@@ -1160,7 +1160,8 @@ On a phone, tablet or narrow till, choose a counter by name in the Floor zone ch
 save a counter as the zone that **Opens first**. On **Counter**, tap **Handed over** beside a ready
 order or **New order** to start a basket. Under **Open orders**, tap a parked order to retrieve it
 or a sent order to see its dishes and actions. Tap **Back to Counter** from the basket. On a phone
-or tablet, tap **Floor** to return to the zone or **All zones** you were viewing.
+or tablet, tap the counter’s name at the bottom to choose another counter, a table zone or
+**All zones**.
 After you open a table, see [Get back to your tables with unsent dishes](table-service.md#unsent-tables).
 
 On a till, if you open **Settings** while taking an order, tap outside the window to return

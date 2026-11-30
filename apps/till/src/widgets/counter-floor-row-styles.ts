@@ -45,6 +45,7 @@ export const counterFloorRowStyles = css`
   }
 
   :host([ready]) .summary {
+    align-content: center;
     grid-template-columns: minmax(0, 1fr);
   }
 

@@ -2218,8 +2218,11 @@ export class TillApp extends LitElement {
     onTick: (signal) => {
       if (this.#themeHash !== undefined) followVenueTheme(this.#themeHash);
       const tab = this.#activeTab();
-      if (this.#inShell() && this.drill === undefined && tab === "floor")
-        void this.#refreshFloorZones();
+      if (this.#inShell() && this.drill === undefined) {
+        const counter = tab === "counter" && this.#handheld();
+        if (tab === "floor" || counter) void this.#refreshFloorZones();
+        if (counter) void this.#pollFloor();
+      }
       const zones = Promise.all([
         this.#readLiveDeviceZones(signal),
         this.#readIdentity(signal),
@@ -3285,7 +3288,12 @@ export class TillApp extends LitElement {
       const zone = this.#url.read("till-zone");
       this.floorReturnZoneId = zone ?? this.floorReturnZoneId;
     }
-    if (from === "floor" && this.activeTabKey !== "floor") this.#stopFirstFloorRead();
+    if (
+      from === "floor" &&
+      this.activeTabKey !== "floor" &&
+      !(handheld && this.activeTabKey === "counter")
+    )
+      this.#stopFirstFloorRead();
     let zone: string | null | undefined;
     if (handheld && this.activeTabKey === "counter") {
       zone = this.counterServiceZoneId;
@@ -5149,8 +5157,7 @@ export class TillApp extends LitElement {
     const initialTab = this.activeTabKey;
     const initialDrill = this.drill;
     if (tableToResume === undefined && this.drill === undefined) this.#openStartingScreen();
-    const needsFloor =
-      (!handheld && landsOnFloor) || (this.#inShell() && this.#activeTab() === "floor");
+    const needsFloor = landsOnFloor || (this.#inShell() && this.#activeTab() === "floor");
     const floorRead = needsFloor ? this.#loadFloorData(replaced) : undefined;
     if (tableToResume !== undefined) {
       const left = () =>
@@ -23654,7 +23661,6 @@ export class TillApp extends LitElement {
       const bill = this.#currentCounterSetMenuBill;
       const copies = this.#counterOffers.ordering(bill);
       return html`<till-counter-screen
-        .handheld=${this.#handheld()}
         .sumUpConnected=${this.sumUpConnected}
         .setMenuBill=${bill?.setMenus}
         .setMenuCopies=${copies}
@@ -23974,8 +23980,7 @@ export class TillApp extends LitElement {
           ></till-menu-browser>`
         : html`${keyed("preparing-floor", this.#tabBody("floor"))}`;
     }
-    // A handheld's tab is always the Floor, so its empty selection is caught here; a Retry nulls the
-    // selection while it reads again, which would otherwise draw the Floor with every venue zone.
+    // Retry clears the selection during its read. Keep the empty view until the new selection answers.
     const noZones =
       handheld &&
       ((this.deviceZonesRetrying && this.deviceZoneSelection === null) ||
@@ -24392,6 +24397,10 @@ export class TillApp extends LitElement {
     const signingIn = this.signInReadView !== undefined;
     const openingScreen = signingIn ? this.#requestedTab() : undefined;
     const shellFormFactor = this.#inShell() || signingIn ? this.formFactor : undefined;
+    const navigation = this.#deviceNavigation();
+    const counters =
+      this.deviceZoneSelection?.zones.filter(({ id }) => navigation?.counterZoneIds.includes(id)) ??
+      [];
     const noBoxAnswering = this.router?.noBoxAnswering ?? false;
     const attendanceMessage = this.attendancePage ? this.#attendanceMessage(true) : "";
     const { lateSendWindow, lateSendApproval } = this;
@@ -25134,11 +25143,35 @@ export class TillApp extends LitElement {
                             );
                           }}
                           @order-dock-resized=${(event: CustomEvent<number>) => this.style.setProperty("--wt-order-dock-height", `${event.detail}px`)}
-                          .counterZones=${this.deviceZoneSelection?.zones.filter((zone) => this.#deviceNavigation()?.counterZoneIds.includes(zone.id)) ?? []}
+                          .counterZones=${counters}
                           .selectedCounterZoneId=${this.counterServiceZoneId}
-                          .showCounter=${(this.#deviceNavigation()?.counterZoneIds.length ?? 0) > 0}
-                          .showFloor=${openingScreen === "floor" || this.formFactor !== "till" || (this.#deviceNavigation()?.floorZoneIds.length ?? 0) > 0}
+                          .showCounter=${counters.length > 0}
+                          .showFloor=${openingScreen === "floor" || this.formFactor !== "till" || (navigation?.floorZoneIds.length ?? 0) > 0}
                           .testingKitchen=${this.#testingKitchen()}
+                          .counterFloorContext=${
+                            this.#handheld() && this.activeTabKey === "counter"
+                              ? {
+                                  zones: this.zones.filter(({ id }) =>
+                                    navigation?.floorZoneIds.includes(id),
+                                  ),
+                                  tables: this.tables,
+                                  ready: counterReadyZones(counters, this.counterWaiting),
+                                }
+                              : undefined
+                          }
+                          @select-floor-zone=${(event: CustomEvent<string | null>) => {
+                            const zone = event.detail;
+                            if (
+                              zone !== null &&
+                              !this.#deviceNavigation()?.floorZoneIds.includes(zone)
+                            )
+                              return;
+                            this.#requestLeave(() => {
+                              this.floorAllZones = zone === null;
+                              if (zone !== null) this.floorReturnZoneId = zone;
+                              this.#onTabSelect("floor");
+                            });
+                          }}
                           .floorKitchenRows=${floorKitchenRows(this.profileKitchenScreen, this.#affordanceList)}
                           .floorKitchenOpen=${this.drill?.fromFloorChooser ?? false}
                           .operatorName=${signingIn ? (this.#signInRead?.displayName ?? this.operatorName) : this.operatorName}

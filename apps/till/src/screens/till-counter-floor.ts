@@ -22,12 +22,6 @@ export class TillCounterFloor extends LitElement {
         max-inline-size: 700px;
         margin-inline: auto;
       }
-      h1 {
-        margin: 0;
-        padding: var(--wt-space-3) var(--wt-space-4);
-        font-size: var(--wt-font-size-lg);
-        overflow-wrap: anywhere;
-      }
       h2 {
         margin: 0;
         padding: var(--wt-space-3) var(--wt-space-4) calc(var(--wt-space-3) / 2);
@@ -58,7 +52,6 @@ export class TillCounterFloor extends LitElement {
   @property({ attribute: false }) live?: TillLiveConnection;
   @property({ attribute: false }) refresh?: () => void;
   @property({ type: String }) zoneId = "";
-  @property() zoneName = "";
   @property({ attribute: false }) waiting: CounterWaitingOrder[] = [];
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) parked: HeldOrderSummary[] = [];
@@ -110,7 +103,6 @@ export class TillCounterFloor extends LitElement {
     );
     const openCount = open.length + parked.length;
     return html`
-      ${this.zoneName ? html`<h1>${this.zoneName}</h1>` : nothing}
       ${
         ready.length === 0
           ? nothing

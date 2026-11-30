@@ -7055,8 +7055,8 @@ Counter and Floor tabs share their own row when Counter has several zones or Pas
 With one Counter zone and no Pass, the tabs and account controls share a row when they fit. Long counter names end in an ellipsis.
 Floor shows the selected table zones. On a handheld with a selected counter, the shared Floor
 bar stays available at tablet widths. Its zone chooser lists counters with their ready marks.
-Choosing a counter opens its orders. **Floor** and **More** stay in the bottom bar, and Floor
-returns to the previous table zone or All zones. A handheld opens on its **Opens first** zone once
+Choosing a counter opens its orders. Its name opens the same zone chooser beside **More** in the
+bottom bar. An urgent job in another zone can appear above the bar. A handheld opens on its **Opens first** zone once
 a choice is saved, or restores a Counter address that names a selected counter. If the choice read
 fails at sign-in, Floor shows the existing notice and the app waits for a successful read before
 offering Counter. Once a table has been opened, Floor can return to that table’s zone as described

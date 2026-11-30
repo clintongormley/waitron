@@ -306,7 +306,6 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false })
   receiptEquipment?: import("../api/device-session-api.js").RoleEquipment["resolved"];
   @property() zoneName = "";
-  @property({ type: Boolean }) handheld = false;
   /** Owned by the app; a switcher pick bubbles up as `menu-selected` for it to update. */
   @property() selectedMenuId = "";
   @property({ type: Boolean }) menuSelectionRequired = false;
@@ -893,7 +892,6 @@ export class TillCounterScreen extends LitElement {
     ) {
       return html`<till-counter-floor
         .zoneId=${this.selectedServiceZoneId}
-        .zoneName=${this.handheld ? this.zoneName : ""}
         .live=${this.live}
         .refresh=${this.refreshFloorOrders}
         .parked=${this.heldOrders.filter((order) => order.id !== this.store.id)}

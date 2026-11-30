@@ -1099,7 +1099,7 @@ it.each(["name", "price"])(
       listWorkingOrders: vi.fn().mockResolvedValue([parkedOrder]),
       retrieveWorkingOrder,
     });
-    const row = page.getByRole("button", { name: /^#51 · Parked coffee/ });
+    const row = page.getByRole("button", { name: /^No\. 51 · Parked coffee/ });
     await vi.waitFor(() => expect(row.query()).not.toBeNull());
     await (target === "price" ? page.getByText("€2.00", { exact: true }) : row).click();
     await vi.waitFor(() => {
@@ -1158,7 +1158,9 @@ it("shows the selected counter's sent and parked orders with no seated bills", a
       ]),
   });
 
-  await expect.element(page.getByRole("button", { name: /^#51 · Parked coffee/ })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: /^No\. 51 · Parked coffee/ }))
+    .toBeVisible();
   await expect.element(page.getByRole("button", { name: /Sent here/ })).toBeVisible();
   expect(
     page.getByRole("heading", { name: "Open orders · 2", exact: true }).query(),
@@ -1984,6 +1986,25 @@ describe("a handheld's zones", () => {
           {
             listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers("room")),
             listWorkingOrders: vi.fn().mockResolvedValue([parkedOrder]),
+            getTablesState: vi.fn().mockResolvedValue([
+              {
+                ...tableIn("table-garden", "garden"),
+                signals: [
+                  {
+                    kind: "ready",
+                    byStation: [
+                      {
+                        stationId: "bar",
+                        stationName: "Bar",
+                        count: 2,
+                        oldestReadyAt: null,
+                        readyWarningAfterMinutes: 3,
+                      },
+                    ],
+                  },
+                ],
+              },
+            ]),
             listCounterWaiting: vi.fn().mockResolvedValue([
               {
                 id: "pickup",
@@ -2028,11 +2049,17 @@ describe("a handheld's zones", () => {
           expect(
             page.getByRole("button", { name: "Handed over #41 Pickup cake" }).query(),
           ).toBeVisible();
-          expect(page.getByRole("button", { name: /^#51 · Parked coffee/ }).query()).toBeVisible();
+          expect(
+            page.getByRole("button", { name: /^No\. 41 · Pickup cake/ }).query(),
+          ).toBeVisible();
+          expect(
+            page.getByRole("button", { name: /^No\. 51 · Parked coffee/ }).query(),
+          ).toBeVisible();
         });
         expect(api.listZoneOffers).toHaveBeenCalledWith("bar");
         expect(location.pathname).toBe("/till/tabs/counter/zone/bar");
-        expect(page.getByRole("heading", { name: "Bar", exact: true }).query()).toBeVisible();
+        expect(zoneChooser(el)?.label).toBe("Bar");
+        expect(page.getByRole("heading", { name: "Bar", exact: true }).query()).toBeNull();
         expect(shell(el).shadowRoot!.querySelector('[role="tablist"]')).toBeNull();
         await expect.element(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
         await page.getByRole("button", { name: "New order", exact: true }).click();
@@ -2040,7 +2067,18 @@ describe("a handheld's zones", () => {
         await expect
           .element(page.getByRole("button", { name: "New order", exact: true }))
           .toBeVisible();
-        await page.getByRole("button", { name: "Floor", exact: true }).click();
+        const cue = shell(el).shadowRoot!.querySelector<HTMLElement>("[data-floor-other-zone]")!;
+        expect(cue.textContent).toContain("Garden");
+        expect(cue.textContent).toContain("Collect from Bar");
+        if (previous === "all") {
+          const counterChooser = await openZoneChooser(el);
+          expect(
+            counterChooser
+              .querySelector('[data-floor-counter-zone="bar"]')
+              ?.getAttribute("aria-checked"),
+          ).toBe("true");
+          await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+        } else await userEvent.click(cue);
         expect(await floorZoneIds(el)).toEqual(["room", "garden"]);
         if (previous === "all") {
           expect(

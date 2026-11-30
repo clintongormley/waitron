@@ -579,7 +579,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [shared panels and payment controls](developers/design-system.md#full-screen-panels-and-payment-controls).
   The Floor zone chooser opens selected Counter zones on tills and handhelds, and opens the
   device's kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
-  **New order**. On a handheld, **Floor** returns to the previous table zone or All zones.
+  **New order**. A handheld keeps the shared zone chooser and urgent cue on Counter.
   Counter orders use the table ticket's dish rows and action bar.
   Demo bar seats have their own table zone and the dashboard offers floor plans for table zones.
   In a table zone set to pay first, **Pay and send** saves the round and sends it to the kitchen

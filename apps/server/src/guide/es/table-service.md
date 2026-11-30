@@ -1238,8 +1238,9 @@ En un móvil, una tableta o una caja con pantalla estrecha, elige el mostrador p
 en el selector de zonas de **Sala**. También puedes guardar un mostrador como la zona que **Abre primero**. En
 **Mostrador**, toca **Entregado** junto a un pedido listo o **Nuevo pedido** para empezar una cesta.
 En **Pedidos abiertos**, toca un pedido aparcado para recuperarlo o uno enviado para ver sus platos
-y acciones. Desde la cesta, toca **Volver al mostrador**. En un móvil o una tableta, toca **Sala**
-para volver a la zona que estabas viendo o a **Todas las zonas**. Tras abrir una mesa, mira
+y acciones. Desde la cesta, toca **Volver al mostrador**. En un móvil o una tableta, toca el
+nombre del mostrador abajo para elegir otro mostrador, una zona de mesas o **Todas las zonas**.
+Tras abrir una mesa, mira
 [Volver a tus mesas con platos sin enviar](table-service.md#unsent-tables).
 
 En la caja, si abres **Ajustes** mientras tomas un pedido, toca fuera de la ventana para volver

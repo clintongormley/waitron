@@ -10,10 +10,15 @@ export const orderNumberStyles = css`
   }
 `;
 
-export function orderNumber(n: number, formerNumbers?: number[]): TemplateResult {
+export function orderNumber(
+  n: number,
+  formerNumbers?: number[],
+  localized = false,
+): TemplateResult {
   const was =
     formerNumbers && formerNumbers.length > 0
       ? t("order.was_numbers").replace("{numbers}", () => formerNumbers.join(", "))
       : null;
-  return html`#${n}${was === null ? nothing : html` <span class="was">${was}</span>`}`;
+  const label = localized ? t("find_page.order_number").replace("{number}", String(n)) : `#${n}`;
+  return html`${label}${was === null ? nothing : html` <span class="was">${was}</span>`}`;
 }

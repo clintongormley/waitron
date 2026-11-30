@@ -38,6 +38,7 @@ import {
   startingFloorControls,
   transferMoreBadge,
   transferMoreLabel,
+  type CounterFloorContext,
   type FloorKitchenRow,
 } from "./floor-bar.js";
 import { floorClockStyles, floorOperatorLine, floorShiftActions } from "./floor-clock-controls.js";
@@ -482,6 +483,7 @@ export class TillShell extends LitElement {
   @property({ type: Boolean }) showCounter = true;
   @property({ type: Boolean }) showFloor = true;
   @property({ type: Boolean }) testingKitchen = false;
+  @property({ attribute: false }) counterFloorContext?: CounterFloorContext;
   @property({ attribute: false }) floorKitchenRows: readonly FloorKitchenRow[] = [];
   @property({ attribute: false }) floorKitchenOpen = false;
   @property() operatorName = "";
