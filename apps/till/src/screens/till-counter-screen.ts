@@ -759,7 +759,7 @@ export class TillCounterScreen extends LitElement {
     const lastOrdersEnded = this.service?.open === true && !menusOn;
     return html`<div class="body grid-body">
       <div class="sale-grid">
-        <div class="menu-cell">
+        <div class="menu-cell" data-menu-scroll>
           ${tableMenuSheet({
             wide: !narrow,
             hidden: narrow && !menuUp,

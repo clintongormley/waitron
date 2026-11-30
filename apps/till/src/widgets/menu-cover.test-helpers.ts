@@ -63,7 +63,7 @@ export function expectCoverUnderBox(screen: Screen, area: Element, foot: number)
 }
 
 /** `screen` in the real shell, as the till lays a table (`drill`) or the Counter (the shell's main
- * slot) out, with a notice and, on a till, the header's Transfers button. */
+ * slot) out, with a notice and, on a till, the header's Floor tab. */
 export async function inTillShell(
   screen: HTMLElement,
   slot: "drill" | "" = "",
@@ -75,7 +75,6 @@ export async function inTillShell(
   const { el: shell, host } = await mountWidget<TillShell>("till-shell", {
     formFactor,
     operatorName: "Ana",
-    transferAvailable: formFactor === "till",
   });
   host.style.height = `${height}px`;
   shell.style.height = "100%";
@@ -85,6 +84,8 @@ export async function inTillShell(
   if (slot !== "") screen.slot = slot;
   shell.append(notice, screen);
   await shell.updateComplete;
-  const transfers = shell.shadowRoot!.querySelector<HTMLElement>("[data-open-transfers]");
-  return { shell, host, notice, transfers };
+  const floorTab = [...shell.shadowRoot!.querySelectorAll<HTMLElement>(".head button.tab")].find(
+    (tab) => tab.textContent?.trim() === "Floor",
+  );
+  return { shell, host, notice, floorTab };
 }

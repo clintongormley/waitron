@@ -139,11 +139,12 @@ export class MenuCover implements ReactiveController {
   };
 
   /** The cover lies over the menu, so a wheel turned on it closes the panel and scrolls the nearest
-   * scrolling box between the menu box and its menu area, if there is one. */
+   * scrolling box between the menu box and its menu area, or the `[data-menu-scroll]` box around
+   * that area where the screen marks one, if there is one. */
   readonly #wheel = (event: Event): void => {
     const switcher = this.#switcher;
     if (switcher === null || !(event.target as Element).matches("[data-menu-cover]")) return;
-    const area = switcher.closest("[data-menu-area]");
+    const area = switcher.closest("[data-menu-scroll]") ?? switcher.closest("[data-menu-area]");
     const ancestors = scrollAncestors(switcher);
     const scroller = ancestors
       .slice(0, area === null ? 0 : ancestors.indexOf(area) + 1)

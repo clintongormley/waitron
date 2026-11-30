@@ -442,13 +442,13 @@ describe("the Counter's menu cover", () => {
 
   afterEach(resetPage);
 
-  it("dims the menu column from 6 under the box to the foot of what the window shows, and nothing beside it", async () => {
+  it("dims the menu column from 6 under the box to the foot of what the window shows of it, and nothing beside it", async () => {
     const { el, button } = await opened();
-    const column = el.shadowRoot!.querySelector(".menu-column")!;
+    const column = el.shadowRoot!.querySelector("[data-menu-area]")!;
+    const cell = el.shadowRoot!.querySelector<HTMLElement>(".menu-cell")!;
     expect(menuCoverOf(el)!.parentElement).toBe(column.parentElement);
-    const host = el.parentElement!;
-    expect(column.getBoundingClientRect().bottom).toBeLessThan(shownBottom(host));
-    expectCoverUnderBox(el, column, Math.min(shownBottom(host), window.innerHeight));
+    expect(column.getBoundingClientRect().bottom).toBeLessThan(shownBottom(cell));
+    expectCoverUnderBox(el, column, Math.min(shownBottom(cell), window.innerHeight));
     expect(hitAt(button)).toBe(menuClearOf(el));
     expect(getComputedStyle(menuClearOf(el)!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   });
@@ -457,25 +457,27 @@ describe("the Counter's menu cover", () => {
     const { el } = await opened((host) => {
       host.style.height = "1200px";
     });
-    const column = el.shadowRoot!.querySelector(".menu-column")!;
-    expect(column.getBoundingClientRect().bottom).toBeGreaterThan(window.innerHeight);
+    const column = el.shadowRoot!.querySelector("[data-menu-area]")!;
+    const cell = el.shadowRoot!.querySelector(".menu-cell")!;
+    expect(cell.getBoundingClientRect().bottom).toBeGreaterThan(window.innerHeight);
     expectCoverUnderBox(el, column, document.documentElement.clientHeight);
   });
 
-  it("at phone width, where the basket stacks under the menu, dims the menu column only", async () => {
+  it("at phone width, where the menu rises as a sheet over the basket, dims the sheet only", async () => {
     await pageAt(390, 844);
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "2");
     const { el } = await mount({ store, takesCash: true, service });
+    const pay = tender(el);
+    await pay.updateComplete;
+    await userEvent.click(pay.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!);
+    await el.updateComplete;
+    const sheet = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet]")!;
+    expect(sheet.matches("[data-menu-area]")).toBe(true);
     await openMenuBox(menuSwitcherOf(el));
     await el.updateComplete;
-    const column = el.shadowRoot!.querySelector(".menu-column")!;
-    const basket = el.shadowRoot!.querySelector(".basket-cell")!;
-    expect(basket.getBoundingClientRect().top).toBeGreaterThan(
-      column.getBoundingClientRect().bottom,
-    );
-    expect(basket.getBoundingClientRect().top).toBeLessThan(window.innerHeight);
-    expectCoverUnderBox(el, column, column.getBoundingClientRect().bottom);
+    expect(el.shadowRoot!.querySelector(".basket-cell")!.closest("[inert]")).not.toBeNull();
+    expectCoverUnderBox(el, sheet, sheet.getBoundingClientRect().bottom);
   });
 
   it("in the till's shell, dims the menu column to the foot of what the shell shows of the screen", async () => {
@@ -495,7 +497,7 @@ describe("the Counter's menu cover", () => {
     await openMenuBox(menuSwitcherOf(el));
     await el.updateComplete;
     const body = el.assignedSlot!.parentElement!;
-    const column = el.shadowRoot!.querySelector(".menu-column")!;
+    const column = el.shadowRoot!.querySelector("[data-menu-area]")!;
     expect(shell.shadowRoot!.contains(body)).toBe(true);
     expectCoverUnderBox(el, column, Math.min(shownBottom(body), window.innerHeight));
   });
@@ -517,7 +519,7 @@ describe("the Counter's menu cover", () => {
     await vi.waitFor(() => expect(asked).not.toEqual([]));
   });
 
-  it("in the till's shell, a tap on the header's Transfers while the panel is open only closes the panel", async () => {
+  it("in the till's shell, a tap on the header's Floor tab while the panel is open only closes the panel", async () => {
     await pageAt(1280, 800);
     const el = document.createElement("till-counter-screen") as TillCounterScreen;
     Object.assign(el, {
@@ -529,23 +531,23 @@ describe("the Counter's menu cover", () => {
       ),
       service,
     });
-    const { shell, notice, transfers: found } = await inTillShell(el);
-    const transfers = found!;
+    const { shell, notice, floorTab: found } = await inTillShell(el);
+    const floorTab = found!;
     await el.updateComplete;
     const asked: Event[] = [];
-    shell.addEventListener("open-transfers", (event) => asked.push(event));
+    shell.addEventListener("screen-select", (event) => asked.push(event));
     const switcher = menuSwitcherOf(el);
     await openMenuBox(switcher);
     await el.updateComplete;
     expect(hitAt(notice)).toBe(menuClearOutsideOf(el));
-    expect(hitAt(transfers)).toBe(menuClearOutsideOf(el));
-    await userEvent.click(transfers, { force: true });
+    expect(hitAt(floorTab)).toBe(menuClearOutsideOf(el));
+    await userEvent.click(floorTab, { force: true });
     await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
     await vi.waitFor(() => expect(isShown(menuClearOutsideOf(el))).toBe(false));
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(asked).toEqual([]);
-    // With the panel closed, the same tap opens the transfers.
-    await userEvent.click(transfers);
+    // With the panel closed, the same tap reaches the Floor tab.
+    await userEvent.click(floorTab);
     await vi.waitFor(() => expect(asked).toHaveLength(1));
   });
 
@@ -605,11 +607,11 @@ describe("the Counter's menu cover", () => {
       service,
       selectedServiceZoneId: "zone-counter",
     });
-    const { shell, transfers: found } = await inTillShell(el);
-    const transfers = found!;
+    const { shell, floorTab: found } = await inTillShell(el);
+    const floorTab = found!;
     await el.updateComplete;
     const asked: Event[] = [];
-    shell.addEventListener("open-transfers", (event) => asked.push(event));
+    shell.addEventListener("screen-select", (event) => asked.push(event));
     await openMenuBox(menuSwitcherOf(el));
     await el.updateComplete;
     expect(isShown(menuClearOutsideOf(el))).toBe(true);
@@ -621,7 +623,7 @@ describe("the Counter's menu cover", () => {
     expect(isShown(menuCoverOf(el))).toBe(false);
     expect(isShown(menuClearOf(el))).toBe(false);
     expect(isShown(menuClearOutsideOf(el))).toBe(false);
-    await userEvent.click(transfers);
+    await userEvent.click(floorTab);
     await vi.waitFor(() => expect(asked).toHaveLength(1));
   });
 });

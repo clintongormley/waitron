@@ -304,7 +304,7 @@ describe("the menu box's cover on a till", () => {
     await vi.waitFor(() => expect(asked).toHaveLength(1));
   });
 
-  it("in the till's shell, a tap on the header's Transfers while the panel is open only closes the panel", async () => {
+  it("in the till's shell, a tap on the header's Floor tab while the panel is open only closes the panel", async () => {
     await pageAt(1280, 800);
     const el = document.createElement("till-table-order-screen") as TillTableOrderScreen;
     Object.assign(el, {
@@ -316,25 +316,25 @@ describe("the menu box's cover on a till", () => {
       party: { ...switcherParty, tableIds: ["t1"] },
       bills: [partyBill("wo-1", 1, "10.00")],
     });
-    const { shell, notice, transfers: found } = await inTillShell(el, "drill");
-    const transfers = found!;
+    const { shell, notice, floorTab: found } = await inTillShell(el, "drill");
+    const floorTab = found!;
     await resized(el);
     await leaveMenuSheet(el);
     expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).toBeNull();
     const asked: Event[] = [];
-    shell.addEventListener("open-transfers", (event) => asked.push(event));
+    shell.addEventListener("screen-select", (event) => asked.push(event));
     const switcher = menuSwitcherOf(el);
     await openMenuBox(switcher);
     await el.updateComplete;
     expect(hitAt(notice)).toBe(menuClearOutsideOf(el));
-    expect(hitAt(transfers)).toBe(menuClearOutsideOf(el));
-    await userEvent.click(transfers, { force: true });
+    expect(hitAt(floorTab)).toBe(menuClearOutsideOf(el));
+    await userEvent.click(floorTab, { force: true });
     await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
     await vi.waitFor(() => expect(isShown(menuClearOutsideOf(el))).toBe(false));
     await resized(el);
     expect(asked).toEqual([]);
-    // With the panel closed, the same tap opens the transfers.
-    await userEvent.click(transfers);
+    // With the panel closed, the same tap reaches the Floor tab.
+    await userEvent.click(floorTab);
     await vi.waitFor(() => expect(asked).toHaveLength(1));
   });
 
@@ -350,12 +350,12 @@ describe("the menu box's cover on a till", () => {
       party: { ...switcherParty, tableIds: ["t1"] },
       bills: [partyBill("wo-1", 1, "10.00")],
     });
-    const { shell, transfers: found } = await inTillShell(el, "drill");
-    const transfers = found!;
+    const { shell, floorTab: found } = await inTillShell(el, "drill");
+    const floorTab = found!;
     await resized(el);
     await leaveMenuSheet(el);
     const asked: Event[] = [];
-    shell.addEventListener("open-transfers", (event) => asked.push(event));
+    shell.addEventListener("screen-select", (event) => asked.push(event));
     await openMenuBox(menuSwitcherOf(el));
     await el.updateComplete;
     expect(isShown(menuClearOutsideOf(el))).toBe(true);
@@ -367,7 +367,7 @@ describe("the menu box's cover on a till", () => {
     expect(isShown(menuCoverOf(el))).toBe(false);
     expect(isShown(menuClearOf(el))).toBe(false);
     expect(isShown(menuClearOutsideOf(el))).toBe(false);
-    await userEvent.click(transfers);
+    await userEvent.click(floorTab);
     await vi.waitFor(() => expect(asked).toHaveLength(1));
   });
 

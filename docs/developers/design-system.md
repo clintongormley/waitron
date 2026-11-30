@@ -1575,11 +1575,11 @@ On a phone, while the panel is open, `[data-menu-cover]` (`apps/till/src/widgets
 sibling of the sheet rather than its child so the rising sheet's translate cannot move it, dims the
 sheet under `--wt-color-scrim` from 6 px under the box to its foot; a tap on it only closes the
 panel. A wheel turned over the cover closes the panel and scrolls the nearest scrolling box
-between the menu box and the menu area. Beside the order on a table, and on the Counter, the same cover dims only the menu column
+between the menu box and the menu area, or the Counter's menu cell (`[data-menu-scroll]`), which
+scrolls the menu around it. Beside the order on a table, and on the Counter, the same cover dims only the menu column
 (`[data-menu-area]`, which the phone's sheet also carries), from 6 px under the box down to the foot
-of what the window shows of the box the screen scrolls in (`data-menu-cover-to-foot`), whatever the
-column's own height; on a phone-width Counter, where the basket stacks under the menu, it stops at
-the column's foot. Beside the order on a table, and on the Counter at every width, two undimmed
+of what the window shows of the box the menu scrolls in (`data-menu-cover-to-foot`), whatever the
+column's own height. Beside the order on a table, and on the Counter, two undimmed
 layers sit under the cover, `[data-menu-clear]` over the
 screen and `[data-menu-clear-outside]` fixed over the window, so the first tap on Pay or on the shell's header or notices only closes the panel; a toast fixed
 over the page still takes its own tap. Guards: `widgets/menu-switcher.test.ts`,
