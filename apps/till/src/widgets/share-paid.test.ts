@@ -7,6 +7,7 @@ import { ShareRun, type ShareTaken } from "../state/share-run.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import { BAR_PRINTER, equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
+import { payPrinterOf } from "../state/pay-equipment.js";
 import { sharePaidScreen, type SharePaid } from "./share-paid.js";
 import type { TillPaidScreen } from "./paid-screen.js";
 
@@ -49,10 +50,12 @@ interface Share {
   tip?: string;
   ownReceipt?: boolean;
   taken?: ShareTaken;
+  /** The device's equipment when the payment was answered. */
+  equipment?: DeviceEquipment | null;
 }
 
-/** Guest 1 of 3 paid as `share` describes, drawn as Paid. */
-function shown(share: Share = {}, over: Partial<SharePaid> = {}): TillPaidScreen {
+/** Guest 1 of 3 paid as `share` describes. */
+function recorded(share: Share = {}): ShareRun {
   const run = new ShareRun();
   run.sending(
     3,
@@ -61,7 +64,12 @@ function shown(share: Share = {}, over: Partial<SharePaid> = {}): TillPaidScreen
     share.tip ?? "0.00",
     share.ownReceipt ?? false,
   );
-  run.taken(share.taken ?? {});
+  const equipment = share.equipment === undefined ? printers(true) : share.equipment;
+  run.taken(share.taken ?? {}, equipment === null ? null : payPrinterOf(equipment));
+  return run;
+}
+
+function drawn(run: ShareRun, over: Partial<SharePaid> = {}): TillPaidScreen {
   const noop = () => {};
   render(
     sharePaidScreen({
@@ -71,7 +79,6 @@ function shown(share: Share = {}, over: Partial<SharePaid> = {}): TillPaidScreen
       place: "Table 4",
       slip: null,
       change: null,
-      equipment: printers(true),
       fullInvoice: false,
       result: nothing,
       notices: html``,
@@ -86,6 +93,10 @@ function shown(share: Share = {}, over: Partial<SharePaid> = {}): TillPaidScreen
   );
   return host.querySelector<TillPaidScreen>("till-paid-screen")!;
 }
+
+/** Guest 1 of 3 paid as `share` describes, drawn as Paid. */
+const shown = (share: Share = {}, over: Partial<SharePaid> = {}): TillPaidScreen =>
+  drawn(recorded(share), over);
 
 describe("sharePaidScreen", () => {
   it("counts a guest's tip in what was taken, and names it on their row", () => {
@@ -112,19 +123,51 @@ describe("sharePaidScreen", () => {
     ["no receipt printer", printers(null), t("paid.own_receipt_no_printer")],
     ["its receipt printer switched off", printers(false), t("paid.own_receipt_no_printer")],
   ])("says where an own receipt went on a device with %s", (_, equipment, line) => {
-    expect(shown({ ownReceipt: true }, { equipment }).receiptLine).toBe(line);
+    expect(shown({ ownReceipt: true, equipment }).receiptLine).toBe(line);
   });
 
   it("says an own receipt waits for a card still at the reader, unless no receipt printer is on", () => {
     const pending = { ownReceipt: true, taken: { pending: "24.44" } };
     expect(shown(pending).receiptLine).toBe("Own receipt prints when the card goes through");
-    expect(shown(pending, { equipment: printers(false) }).receiptLine).toBe(
+    expect(shown({ ...pending, equipment: printers(false) }).receiptLine).toBe(
       t("paid.own_receipt_no_printer"),
     );
   });
 
+  it("names the printer the device had when the guest paid once their card goes through", () => {
+    const taken: ShareTaken = { pending: "24.44" };
+    const run = recorded({ ownReceipt: true, taken });
+    run.received(taken);
+
+    expect(drawn(run).receiptLine).toBe("Own receipt sent to Bar");
+  });
+
+  it("refuses above the foot's buttons with the shared form message", async () => {
+    const screen = shown({}, { refusal: html`Not allowed here.` });
+    await screen.updateComplete;
+
+    const message = screen.querySelector('[slot="message"]')!;
+    expect(message.assignedSlot?.closest("wt-foot-button-bar")).not.toBeNull();
+    expect(message.querySelector('.form-message[role="alert"]')?.textContent).toBe(
+      "Not allowed here.",
+    );
+  });
+
+  it("keeps Paid's next and back to itself, and acts on each once", async () => {
+    let [nexts, closes] = [0, 0];
+    const screen = shown({}, { next: () => (nexts += 1), close: () => (closes += 1) });
+    const heard: string[] = [];
+    for (const type of ["paid-next", "paid-back"])
+      host.addEventListener(type, () => heard.push(type));
+    await screen.updateComplete;
+    screen.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
+    screen.shadowRoot!.querySelector<HTMLElement>("[data-pay-close]")!.click();
+
+    expect([nexts, closes, heard]).toEqual([1, 1, []]);
+  });
+
   it("says nothing of an own receipt while the device's equipment has not been read", async () => {
-    const screen = shown({ ownReceipt: true }, { equipment: null });
+    const screen = shown({ ownReceipt: true, equipment: null });
     await screen.updateComplete;
 
     expect(screen.receiptLine).toBe("");

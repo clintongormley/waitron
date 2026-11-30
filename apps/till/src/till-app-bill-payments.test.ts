@@ -8,6 +8,7 @@ import {
 } from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import type { WtShareList } from "@waitron/ui";
 import { TillApi as RealTillApi } from "./api/client.js";
 import { ServerRouter, withServerTarget } from "./api/server-router.js";
 import {
@@ -1322,6 +1323,18 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await type(el, "tendered", "20");
     await takeBillPaymentFromDialog(el);
     expect(paidScreen(el)!.subtitle).toBe(`Bill 1 · ${money("40.00")} left`);
+    expect(dialog(el)!.balance).toMatchObject({
+      total: "80.00",
+      received: "40.00",
+      outstanding: "40.00",
+    });
+    const guestOne = paidScreen(el)!.querySelector<WtShareList>("wt-share-list")!.shares[0]!;
+    expect([guestOne.name, guestOne.detail, guestOne.amount, guestOne.state]).toEqual([
+      "Guest 1",
+      "cash · no tip",
+      money("20.00"),
+      "paid",
+    ]);
 
     expect(
       vi.mocked(api.previewItemPayment).mock.calls.filter(([, ask]) => ask.method === "cash"),

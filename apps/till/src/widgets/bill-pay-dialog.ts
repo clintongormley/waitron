@@ -86,6 +86,7 @@ import { ShareRun } from "../state/share-run.js";
 import { itemsChoiceOf, paysOnNewBill } from "../state/pay-for-items.js";
 import {
   heldForEquipment,
+  payPrinterOf,
   payRowWantsOpen,
   readyPayReader,
   type FixedReader,
@@ -606,6 +607,8 @@ export class TillBillPayDialog extends LitElement {
     if (changed.has("refunded") && this.refunded !== null) {
       if (this.refunded.state === "completed") this.#endRun();
     }
+    if (changed.has("balance") || changed.has("taken"))
+      this.#run.recorded(this.balance?.payments ?? []);
     if (changed.has("balance") && shareGivenBack(this.balance, this.#run)) this.#shareLost();
     if (changed.has("balance") && !this.#owing()) this.nextOffered = false;
     const wanted = this.#rowWantsOpen();
@@ -687,7 +690,7 @@ export class TillBillPayDialog extends LitElement {
    * holds one fewer, and the next guest is offered while money is owing (on a till, only while the
    * split has guests left). A card in progress that is then received was counted already. */
   #offerNext(taken: PayTaken): void {
-    this.#run.taken(taken);
+    this.#run.taken(taken, this.equipment === null ? null : payPrinterOf(this.equipment));
     if (!this.handheld && !(this.#owing() && this.#run.left > 0)) return this.#run.end();
     const left = this.#sharesLeft();
     if (left > 0) this.people = String(left);
@@ -1401,19 +1404,13 @@ export class TillBillPayDialog extends LitElement {
       billName: this.billName,
       place: this.openingBack || this.tableName || t("action.back"),
       slip: slipFailed ? { ...slip, state: slip.state ?? "failed" } : slip,
-      equipment: this.equipment,
       fullInvoice: this.invoice !== null,
       change: this.taken?.change ?? null,
       result: this.taken?.pending === undefined ? nothing : this.#uncertain(this.taken.pending),
       notices: html`${this.credited === null ? nothing : html`<p class="credited" role="status" data-pay-credited>${this.credited}</p>`}
       ${this.#captureWarning()} ${this.#refundNotice()} ${this.#notice()}`,
       payments: this.#payments(),
-      refusal:
-        message === ""
-          ? nothing
-          : html`<p slot="message" class="share-paid-message" role="alert">
-              ${message} ${recoveryLink(this.#shownRefusal)}
-            </p>`,
+      refusal: message === "" ? nothing : html`${message} ${recoveryLink(this.#shownRefusal)}`,
       next: () => this.#takeNext(),
       changeCount: () => {
         this.#takeNext();
@@ -2249,7 +2246,7 @@ export class TillBillPayDialog extends LitElement {
       preview.applied,
       asked.pay.method,
       preview.tip,
-      ownReceipt,
+      this.confirmationLocked ? null : ownReceipt,
     );
     this.#emit("bill-pay-confirm", {
       ...(quote === undefined ? {} : { quote }),

@@ -1,12 +1,11 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { formMessage, formMessageStyles } from "@waitron/ui";
 import { ref } from "lit/directives/ref.js";
 import { compareDecimal, decimal, equalShare, formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "./paid-screen.js";
 import type { TillPaidScreen } from "./paid-screen.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
-import type { DeviceEquipment } from "../api/device-session-api.js";
-import { payPrinterOf } from "../state/pay-equipment.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { moneyPlus } from "../state/bill-payment.js";
@@ -26,8 +25,6 @@ export interface SharePaid {
   /** The place Pay was opened from, which the top bar's back and Back to it name. */
   readonly place: string;
   readonly slip: PaymentSlipAction | null;
-  /** The device's equipment, whose receipt printer an own receipt is queued on. */
-  readonly equipment: DeviceEquipment | null;
   readonly fullInvoice: boolean;
   /** The change to give from the answer, for cash. */
   readonly change: string | null;
@@ -37,8 +34,7 @@ export interface SharePaid {
   readonly notices: TemplateResult;
   /** The bill's payments, shown only while the bill holds one that is not the split's. */
   readonly payments: TemplateResult | typeof nothing;
-  /** A refusal other than the slip's (which the screen's link shows itself), as a
-   * `slot="message"` element. */
+  /** A refusal other than the slip's, which the screen's link shows itself. */
   readonly refusal: TemplateResult | typeof nothing;
   readonly next: () => void;
   readonly changeCount: () => void;
@@ -48,11 +44,11 @@ export interface SharePaid {
 /** Only what the till knows: the server issues an own receipt once the card is received, and
  * queues it on the device's receipt printer only if that printer is switched on. Before the
  * device's equipment is read the till cannot tell, so it says nothing. */
-function receiptLine(share: PaidShare, paid: SharePaid): string {
+function receiptLine(share: PaidShare, fullInvoice: boolean): string {
   if (share.ownReceipt !== true)
-    return t(paid.fullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");
-  if (paid.equipment === null) return "";
-  const printer = payPrinterOf(paid.equipment);
+    return t(fullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");
+  const printer = share.printer;
+  if (printer === undefined) return "";
   if (printer.kind !== "ready") return t("paid.own_receipt_no_printer");
   return share.state === "card"
     ? t("paid.own_receipt_after_card")
@@ -76,7 +72,7 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
     .sentence=${fill(t(last.method === "card" ? "paid.by_card" : "paid.in_cash"), {
       amount: money(moneyPlus(last.amount, last.tip)),
     })}
-    .receiptLine=${receiptLine(last, paid)}
+    .receiptLine=${receiptLine(last, paid.fullInvoice)}
     .extraLine=${
       paid.change === null || compareDecimal(decimal(paid.change), decimal("0")) <= 0
         ? null
@@ -88,8 +84,14 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
     })}
     .backToTable=${fill(t("paid.back_to"), { place: paid.place })}
     .slip=${paid.slip}
-    @paid-next=${paid.next}
-    @paid-back=${paid.close}
+    @paid-next=${(event: Event) => {
+      event.stopPropagation();
+      paid.next();
+    }}
+    @paid-back=${(event: Event) => {
+      event.stopPropagation();
+      paid.close();
+    }}
   >
     ${paid.result === nothing ? nothing : html`<div slot="result">${paid.result}</div>`}
     <div class="share-paid">
@@ -100,22 +102,19 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
       >
       ${holdsOtherPayments(balance, run) ? paid.payments : nothing}
     </div>
-    ${paid.refusal}
+    ${paid.refusal === nothing ? nothing : html`<div slot="message">${formMessage(paid.refusal)}</div>`}
   </till-paid-screen>`;
 }
 
-export const sharePaidStyles = css`
-  .share-paid {
-    display: grid;
-  }
+export const sharePaidStyles = [
+  formMessageStyles,
+  css`
+    .share-paid {
+      display: grid;
+    }
 
-  .share-paid [data-paid-change-count] {
-    justify-self: center;
-  }
-
-  .share-paid-message {
-    margin: 0;
-    color: var(--wt-color-danger);
-    text-align: center;
-  }
-`;
+    .share-paid [data-paid-change-count] {
+      justify-self: center;
+    }
+  `,
+];

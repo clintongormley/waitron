@@ -1,5 +1,5 @@
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, type WtButton, type WtTopBar } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -36,7 +36,7 @@ function slipLink(action: PaymentSlipAction | null) {
 }
 
 /** What one payment took, with what the host places under it (`slot`) and the next step; the
- * `result` slot takes the tick and amount's place, as a card still at the reader does, and
+ * `result` slot takes the tick and sentence's place, as a card still at the reader does, and
  * `message` is a refusal above the foot's buttons. */
 @customElement("till-paid-screen")
 export class TillPaidScreen extends LitElement {
@@ -122,6 +122,7 @@ export class TillPaidScreen extends LitElement {
   /** Null where the next step already leaves for the table. */
   @property({ attribute: false }) backToTable: string | null = null;
   @property({ attribute: false }) slip: PaymentSlipAction | null = null;
+  @state() private resultGiven = false;
 
   async focusBack(): Promise<void> {
     await this.updateComplete;
@@ -150,23 +151,28 @@ export class TillPaidScreen extends LitElement {
       ></wt-top-bar>
       <div class="paid">
         <div class="result">
-          <slot name="result">
+          <slot
+            name="result"
+            @slotchange=${(event: Event) => {
+              this.resultGiven = (event.target as HTMLSlotElement).assignedElements().length > 0;
+            }}
+          >
             <div class="tick" data-paid-tick aria-hidden="true">
               <wt-icon name="check"></wt-icon>
             </div>
-            <wt-amount-block role="status">
-              <span slot="label">${this.label}</span>
-              ${this.sentence}
-              <div slot="breakdown">
-                ${
-                  this.extraLine === null
-                    ? nothing
-                    : html`<div class="extra" data-paid-extra>${this.extraLine}</div>`
-                }
-                ${this.receiptLine === "" ? nothing : html`<div>${this.receiptLine}</div>`}
-              </div>
-            </wt-amount-block>
           </slot>
+          <wt-amount-block role="status">
+            <span slot="label">${this.label}</span>
+            ${this.resultGiven ? nothing : this.sentence}
+            <div slot="breakdown">
+              ${
+                this.extraLine === null
+                  ? nothing
+                  : html`<div class="extra" data-paid-extra>${this.extraLine}</div>`
+              }
+              ${this.receiptLine === "" ? nothing : html`<div>${this.receiptLine}</div>`}
+            </div>
+          </wt-amount-block>
         </div>
         <slot></slot>
       </div>

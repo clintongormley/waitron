@@ -101,6 +101,23 @@ describe("till-paid-screen", () => {
     expect(getComputedStyle(change).color).toBe(tokenColour(root(el), "--wt-color-text"));
   });
 
+  it("puts what the host gives as the result in the tick and sentence's place, keeping the label and receipt line", async () => {
+    const el = await mount(
+      { receiptLine: "Own receipt prints when the card goes through" },
+      '<p slot="result" data-held>Card payment in progress</p>',
+    );
+    await el.updateComplete;
+
+    expect(el.querySelector("[data-held]")!.checkVisibility()).toBe(true);
+    expect(tick(el)?.checkVisibility() ?? false).toBe(false);
+    expect(status(el).checkVisibility()).toBe(true);
+    expect(text(status(el))).toBe("Guest 2 paid Own receipt prints when the card goes through");
+    const line = [...status(el).querySelectorAll("div")].find(
+      (shown) => text(shown) === "Own receipt prints when the card goes through",
+    );
+    expect(line?.checkVisibility()).toBe(true);
+  });
+
   it("shows no change line and no Next when none is given", async () => {
     const el = await mount({ next: null });
     expect(status(el).querySelector("[data-paid-extra]")).toBeNull();

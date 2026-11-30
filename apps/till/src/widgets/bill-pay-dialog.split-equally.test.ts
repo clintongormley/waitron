@@ -325,7 +325,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
       ?.shares.map(({ name, detail, amount, state }) => [name, detail, amount, state]);
   const breakdown = (el: TillBillPayDialog) =>
     root(el).querySelector("[data-quiet-pay-breakdown] span")?.textContent?.trim();
-  const payment = (id: string, applied: string): BillPaymentView => ({
+  const payment = (id: string, applied: string, tip = "0.00"): BillPaymentView => ({
     id,
     submissionId: `sub-${id}`,
     kind: "share",
@@ -333,7 +333,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     method: "card",
     entry: "reader",
     applied,
-    tip: "0.00",
+    tip,
     tendered: null,
     change: null,
     state: "received",
@@ -454,7 +454,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
       el,
       quotes,
       "24.44",
-      { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44")] },
+      { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44", "2.44")] },
       { change: null, paymentId: "p1" },
     );
     expect(payTopBar(el).heading).toBe("Guest 2 of 3");
@@ -849,13 +849,13 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
       {
         received: "34.44",
         outstanding: "38.86",
-        payments: [payment("p1", "24.44"), payment("other", "10.00")],
+        payments: [payment("p1", "24.44", "2.44"), payment("other", "10.00")],
       },
       { change: null, paymentId: "p1" },
     );
     expect(root(el).querySelector('[data-payment="p1"]')).not.toBeNull();
     const given = state === "completed" ? "24.44" : "0.00";
-    const guest1 = refundedElsewhere("24.44");
+    const guest1 = { ...refundedElsewhere("24.44"), tip: "2.44" };
     el.balance = balanceOf({
       received: (34.44 - Number(given)).toFixed(2),
       outstanding: (38.86 + Number(given)).toFixed(2),

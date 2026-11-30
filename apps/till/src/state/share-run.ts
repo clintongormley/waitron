@@ -1,3 +1,5 @@
+import type { PayPrinter } from "./pay-equipment.js";
+
 /** What the run reads from a payment just taken: `paymentId` names it when the answer did; a card
  * still at the reader holds `pending`; `settled` marks a card the balance already included. */
 export interface ShareTaken {
@@ -7,7 +9,8 @@ export interface ShareTaken {
 }
 
 export interface PaidShare {
-  /** What the share applied to the bill, tip left out. */
+  /** What the share applied to the bill, tip left out: its payment's record once the bill lists
+   * it, as a reader may capture another amount than the one sent. */
   readonly amount: string;
   readonly method: "card" | "cash";
   readonly tip: string;
@@ -16,6 +19,9 @@ export interface PaidShare {
   readonly paymentId?: string;
   /** The guest asked for a receipt of their own. */
   readonly ownReceipt?: true;
+  /** The device's receipt printer when the payment was answered; unset while its equipment was
+   * not read. */
+  readonly printer?: PayPrinter;
 }
 
 type Paid = { -readonly [K in keyof PaidShare]: PaidShare[K] };
@@ -61,19 +67,22 @@ export class ShareRun {
     return this.#cards.has(taken);
   }
 
-  /** The payment about to be sent: a share split among `shareOf`, or null for any other. */
+  /** The payment about to be sent: a share split among `shareOf`, or null for any other. A null
+   * `ownReceipt` is the same request sent again, which keeps what it first asked. */
   sending(
     shareOf: number | null,
     applied: string,
     method: "card" | "cash",
     tip: string,
-    ownReceipt: boolean,
+    ownReceipt: boolean | null,
   ): void {
-    this.#sending = shareOf === null ? null : { of: shareOf, applied, method, tip, ownReceipt };
+    const own = ownReceipt ?? this.#sending?.ownReceipt ?? false;
+    this.#sending =
+      shareOf === null ? null : { of: shareOf, applied, method, tip, ownReceipt: own };
   }
 
   /** Only the payment answered after `sending` counts, so an earlier answer counts nothing. */
-  taken(taken: ShareTaken): void {
+  taken(taken: ShareTaken, printer: PayPrinter | null = null): void {
     const sent = this.#sending;
     this.#sending = null;
     if (taken.settled === true) return;
@@ -89,6 +98,7 @@ export class ShareRun {
       state: taken.pending === undefined ? "received" : "card",
       ...(taken.paymentId === undefined ? {} : { paymentId: taken.paymentId }),
       ...(sent.ownReceipt ? { ownReceipt: true as const } : {}),
+      ...(printer === null ? {} : { printer }),
     };
     this.#paid.push(entry);
     if (taken.pending !== undefined) this.#cards.set(taken, entry);
@@ -100,6 +110,16 @@ export class ShareRun {
     if (entry === undefined) return;
     entry.state = "received";
     this.#cards.delete(taken);
+  }
+
+  /** Each paid guest's amount and tip as the bill's payment `id` recorded them. */
+  recorded(payments: readonly { id: string; applied: string; tip: string }[]): void {
+    for (const entry of this.#paid) {
+      const payment = payments.find(({ id }) => id === entry.paymentId);
+      if (payment === undefined) continue;
+      entry.amount = payment.applied;
+      entry.tip = payment.tip;
+    }
   }
 
   /** The run's count chosen again, its guests paid kept; outside a run, nothing. */
