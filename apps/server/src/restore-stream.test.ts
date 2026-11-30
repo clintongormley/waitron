@@ -1596,21 +1596,16 @@ describe("stageStreamRestore (the setup wizard's path)", () => {
     ).toEqual(["stream-password-hash"]);
   });
 
-  it("does not stage the selected bucket copy when the installed host refuses its disk slot", async () => {
+  it("stages SQLite without reading it into memory once the installed disk accepts the key", async () => {
     const deps = await stageDeps();
     await expect(
       stageStreamRestore({
         ...deps,
-        enrolRestoreDiskKey: async () => {
-          throw new AppError("box_host.failed", { reason: "host_failed" });
-        },
+        enrolRestoreDiskKey: () =>
+          Promise.reject(new AppError("box_host.failed", { reason: "host_failed" })),
       }),
     ).rejects.toMatchObject({ code: "box_host.failed" });
     expect(await leftovers(deps.stateDir)).toEqual([]);
-  });
-
-  it("stages real SQLite without reading its database into memory", async () => {
-    const deps = await stageDeps();
     bulkReadGuard.stateDir = deps.stateDir;
     await stageStreamRestore(deps);
     const staged = new DatabaseSync(join(deps.stateDir, "flows/restore/venue.db"));

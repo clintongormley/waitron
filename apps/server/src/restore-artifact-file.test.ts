@@ -354,37 +354,34 @@ it("CLI forwards an archive path through real file validation and preserves refu
   ).toBe(1);
   expect(failed.at(-1)).toContain("wrong recovery key or corrupt artifact");
 });
-it("does not stage a confirmed archive restore when the installed host refuses its disk slot", async () => {
-  const f = await fixture();
-  await artifact(f);
-  const request = {
-    kind: "archive-file" as const,
-    artifactPath: f.artifactPath,
-    recoveryKey: f.recoveryKey,
-    masterKey: HELD_MASTER_KEY_TEXT,
-    environment: f.environment,
-  };
-  await expect(
-    stageRestoreRequest(f.stateDir, request, (candidate, authority) =>
-      validateArchiveForStaging(
-        candidate,
-        {
-          ...f,
-          oldBoxGone: true,
-          now: () => new Date(),
-          enrolRestoreDiskKey: async () => {
-            throw new AppError("box_host.failed", { reason: "host_failed" });
-          },
-        },
-        authority,
-      ),
-    ),
-  ).rejects.toMatchObject({ code: "box_host.failed" });
-  expect(await readRestoreFlowPhase(f.stateDir)).toBeNull();
-});
 it("default staged archive keeps its payload on a real busy lock, then restores from the file on retry", async () => {
   const f = await fixture();
   const input = await artifact(f);
+  await expect(
+    stageRestoreRequest(
+      f.stateDir,
+      {
+        kind: "archive-file",
+        artifactPath: f.artifactPath,
+        recoveryKey: f.recoveryKey,
+        masterKey: f.masterKey,
+        environment: f.environment,
+      },
+      (candidate, authority) =>
+        validateArchiveForStaging(
+          candidate,
+          {
+            ...f,
+            oldBoxGone: true,
+            now: () => new Date(),
+            enrolRestoreDiskKey: () =>
+              Promise.reject(new AppError("box_host.failed", { reason: "host_failed" })),
+          },
+          authority,
+        ),
+    ),
+  ).rejects.toMatchObject({ code: "box_host.failed" });
+  expect(await readRestoreFlowPhase(f.stateDir)).toBeNull();
   await stageRestoreRequest(
     f.stateDir,
     {

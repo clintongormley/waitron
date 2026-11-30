@@ -1,4 +1,5 @@
-import { readVenue } from "@waitron/db";
+import { readVenue, readCurrentMasterKey } from "@waitron/db";
+import { masterKeyId } from "@waitron/credentials";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -206,6 +207,26 @@ it.each(["superseded key", "host refusal"] as const)(
     expect(await readFile(join(f.deps.stateDir, "trading.env"), "utf8")).toBe(previousIdentity);
   },
 );
+
+it("keeps the successful restore when the previous disk slot cannot be retired", async () => {
+  const f = await fixture(regime(async () => ({ report: "restored" })));
+  const restored = await readCurrentMasterKey(suite.db);
+  const retire = vi.fn(async () => {
+    throw new AppError("box_host.busy", {});
+  });
+  const log = vi.fn();
+  await expect(
+    writeValidated(f.validated, { ...f.deps, log, retireRestoreDiskKey: retire }),
+  ).resolves.toBeUndefined();
+  expect(retire).toHaveBeenCalledExactlyOnceWith(
+    NODE,
+    masterKeyId(restored!.publicKey).toString("hex"),
+  );
+  expect(await readFile(join(f.deps.stateDir, "trading.env"), "utf8")).toContain(NODE);
+  expect(log).toHaveBeenCalledWith("warn", "restore.disk_slot_retire_failed", {
+    errorCode: "box_host.busy",
+  });
+});
 
 it("refuses a wrong master key before hooks or restored identity are published", async () => {
   let entered = false;
