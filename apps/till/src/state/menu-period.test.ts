@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { MenuState } from "../api/client.js";
+import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { menuPeriod } from "./menu-period.js";
 
@@ -124,9 +125,10 @@ describe("menuPeriod in English", () => {
   it("gives no end while the period's run is not marked running", () => {
     setLocale("en-GB");
     const service = running("Lunch", "16:30", null);
-    expect(menuPeriod({ ...service, keepOpen: { ...service.keepOpen!, running: false } })).toEqual(
-      { now: { label: "Now", name: "Lunch", detail: null }, next: null },
-    );
+    expect(menuPeriod({ ...service, keepOpen: { ...service.keepOpen!, running: false } })).toEqual({
+      now: { label: "Now", name: "Lunch", detail: null },
+      next: null,
+    });
   });
 
   it("has nothing to say while the zone's read is still out", () => {
@@ -135,21 +137,33 @@ describe("menuPeriod in English", () => {
 });
 
 describe("menuPeriod in Spanish", () => {
-  it("uses the Spanish words", () => {
+  it("uses the Spanish catalogue's words, which differ from the English", () => {
     setLocale("es-ES");
+    const until = es["menu.period_until"].replace("{time}", "13:00");
+    const span = es["menu.period_span"].replace("{start}", "13:00").replace("{end}", "16:30");
     expect(
-      menuPeriod(running("Barra", "13:00", { name: "Comida", startsAt: "13:00", endsAt: "16:30" })),
+      menuPeriod(running("Bar", "13:00", { name: "Lunch", startsAt: "13:00", endsAt: "16:30" })),
     ).toEqual({
-      now: { label: "Ahora", name: "Barra", detail: "hasta las 13:00" },
-      next: { label: "Después", name: "Comida", detail: "de 13:00 a 16:30" },
+      now: { label: es["menu.period_now"], name: "Bar", detail: until },
+      next: { label: es["menu.period_next"], name: "Lunch", detail: span },
     });
+    expect(until).not.toBe("until 13:00");
+    expect(span).not.toBe("13:00 to 16:30");
     expect(menuPeriod(between(null))!.now).toEqual({
-      label: "Ahora",
-      name: "Cerrado",
-      detail: "ningún periodo en curso",
+      label: es["menu.period_now"],
+      name: es["menu.period_closed"],
+      detail: es["menu.period_none"],
     });
     expect(
       menuPeriod({ ...between(null), open: true, periodName: null, nextPeriod: undefined })!.now,
-    ).toEqual({ label: "Ahora", name: "Abierto", detail: null });
+    ).toEqual({ label: es["menu.period_now"], name: es["service.open"], detail: null });
+    for (const key of [
+      "menu.period_now",
+      "menu.period_next",
+      "menu.period_closed",
+      "menu.period_none",
+      "service.open",
+    ] as const)
+      expect(es[key], key).not.toBe(en[key]);
   });
 });

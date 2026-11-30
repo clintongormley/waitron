@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { MenuState } from "../api/client.js";
+import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillMenuSwitcher } from "./menu-switcher.js";
@@ -269,29 +270,49 @@ describe("till-menu-switcher", () => {
     expect(shared).not.toHaveBeenCalled();
   });
 
-  it("uses the Spanish words", async () => {
+  it("uses the Spanish catalogue's words", async () => {
     setLocale("es-ES");
     const { el } = await mountWidget<TillMenuSwitcher>("till-menu-switcher", {
       menus: twoMenus,
       selectedId: "cat-lunch",
       service: barService,
     });
-    expect(trigger(el).getAttribute("aria-label")).toBe("Carta: Lunch menu");
+    expect(trigger(el).getAttribute("aria-label")).toBe(`${es["menu.switcher"]}: Lunch menu`);
     await open(el);
     expect(text(el.shadowRoot!.querySelector("dl"))).toBe(
-      "Ahora Bar hasta las 13:00 Después Lunch de 13:00 a 16:30",
+      [
+        es["menu.period_now"],
+        "Bar",
+        es["menu.period_until"].replace("{time}", "13:00"),
+        es["menu.period_next"],
+        "Lunch",
+        es["menu.period_span"].replace("{start}", "13:00").replace("{end}", "16:30"),
+      ].join(" "),
     );
-    expect(el.shadowRoot!.querySelector('[role="menu"]')!.getAttribute("aria-label")).toBe("Carta");
+    expect(el.shadowRoot!.querySelector('[role="menu"]')!.getAttribute("aria-label")).toBe(
+      es["menu.switcher"],
+    );
     expect(rows(el).map((row) => text(row.querySelector("[data-menu-audience]")))).toEqual([
-      "Para clientes",
-      "Para el personal",
+      es["menu.for_guests"],
+      es["menu.for_staff"],
     ]);
     el.selectedId = "";
     await el.updateComplete;
-    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe("Carta");
+    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe(es["menu.switcher"]);
     el.service = closedService;
     await el.updateComplete;
-    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe("Ninguna carta");
+    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe(es["menu.none_on"]);
+    for (const key of [
+      "menu.switcher",
+      "menu.none_on",
+      "menu.period_now",
+      "menu.period_next",
+      "menu.period_until",
+      "menu.period_span",
+      "menu.for_guests",
+      "menu.for_staff",
+    ] as const)
+      expect(es[key], key).not.toBe(en[key]);
   });
 
   it("follows the till language without being given new properties", async () => {
@@ -303,6 +324,6 @@ describe("till-menu-switcher", () => {
     });
     setLocale("es-ES");
     await el.updateComplete;
-    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe("Carta");
+    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe(es["menu.switcher"]);
   });
 });

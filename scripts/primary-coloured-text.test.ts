@@ -73,6 +73,11 @@ export const GRAPHIC_USES: readonly GraphicUse[] = [
     draws: "the card-waiting spinner's ring",
   },
   {
+    file: "apps/till/src/widgets/menu-switcher.ts",
+    selector: '[role="menu"] [data-row-check]',
+    draws: "the menu box's tick beside the chosen menu",
+  },
+  {
     file: "apps/till/src/widgets/notice-strip.ts",
     selector: '.line[data-notice-tone="notice"] wt-icon',
     draws: "a blue staff notice's icon",

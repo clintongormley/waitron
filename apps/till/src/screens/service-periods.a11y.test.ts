@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import {
   cleanupWidgets,
@@ -151,9 +151,7 @@ for (const locale of ["en-GB", "es-ES"] as const) {
               const switchers = el.shadowRoot!.querySelectorAll("till-menu-switcher");
               expect(switchers).toHaveLength(1);
               await switchers[0]!.updateComplete;
-              expect(menuBoxName(switchers[0]!)).toBe(
-                locale === "en-GB" ? "No menu on" : "Ninguna carta",
-              );
+              expect(menuBoxName(switchers[0]!)).toBe(t("menu.none_on"));
               expect(switchers[0]!.getBoundingClientRect().right).toBeLessThanOrEqual(width);
               expect(store.lines.map((line) => [line.product.id, line.quantity])).toEqual([
                 ["coffee", "2"],
