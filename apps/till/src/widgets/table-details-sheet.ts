@@ -7,7 +7,7 @@ import type { UnsentDraft } from "../api/drafts-api.js";
 import { countText, currentLocale, named, t } from "../i18n/t.js";
 import { readyText } from "../state/floor-look.js";
 import { seatsFor } from "../state/floor-map.js";
-import { type SheetAction, sheetActions } from "../state/floor-today.js";
+import { type SheetAction, sheetActions, shownUnder } from "../state/floor-today.js";
 import { fireWarningWords, reminderDueAt } from "../state/release-reminder.js";
 import { byPrecedence } from "../state/table-precedence.js";
 import { signalOf, tableWarning } from "../state/table-signals.js";
@@ -71,12 +71,15 @@ const ACTION_LABELS = {
 } as const satisfies Record<SheetAction, string>;
 
 const MENU_ACTION_LABELS = {
-  ...ACTION_LABELS,
   "join-with": "table.action_join",
+  "split-off": ACTION_LABELS["split-off"],
   seats: "floor.seats_label",
   rename: "floor.rename_label",
+  rotate: ACTION_LABELS.rotate,
+  back: ACTION_LABELS.back,
   "take-off": "floor.menu_take_off",
 } as const;
+const MENU_ACTIONS = Object.keys(MENU_ACTION_LABELS) as SheetAction[];
 
 /**
  * Everything the floor knows about one table, in a dialog. It saves nothing.
@@ -200,7 +203,7 @@ export class TillTableDetailsSheet extends LitElement {
       : [];
     if (offered.length === 0) return nothing;
     if (this.floorMenu)
-      return html`${offered.map(
+      return html`${MENU_ACTIONS.filter((action) => offered.includes(action)).map(
         (action) =>
           html`<button
             type="button"
@@ -208,7 +211,12 @@ export class TillTableDetailsSheet extends LitElement {
             ?data-keep-open=${action === "rotate"}
             @click=${() => this.#todayAction(table, action)}
           >
-            <wt-menu-row label=${t(MENU_ACTION_LABELS[action])} chevron divider></wt-menu-row>
+            <wt-menu-row
+              label=${t(MENU_ACTION_LABELS[action])}
+              .value=${(action === "seats" ? seatsFor(table) : action === "rename" ? shownUnder(table) : null) ?? ""}
+              chevron
+              divider
+            ></wt-menu-row>
           </button>`,
       )}`;
     return html`<div class="today-actions">
@@ -357,9 +365,8 @@ export class TillTableDetailsSheet extends LitElement {
           if (!event.detail.open && this.isConnected) this.#emit("details-close");
         }}
       >
-        ${floorTableHeader(table, heading, this.now ?? Date.now())}
+        ${floorTableHeader(table, heading, this.now ?? Date.now(), details)}
         ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
-        ${details === nothing ? nothing : html`<div class="table-menu-jobs">${details}</div>`}
         ${this.#todayActions(table)}
       </wt-row-actions>`;
     }

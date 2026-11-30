@@ -51,7 +51,12 @@ function summary(table: TableState): string {
     .join(" · ");
 }
 
-export function floorTableHeader(table: TableState, heading: string, now: number): TemplateResult {
+export function floorTableHeader(
+  table: TableState,
+  heading: string,
+  now: number,
+  jobs: TemplateResult | typeof nothing,
+): TemplateResult {
   return html`<header class="table-menu-header">
     <span class="table-menu-swatch" data-fill=${mapLook([table], now).fill} aria-hidden="true"
       >${table.shortName}</span
@@ -59,6 +64,7 @@ export function floorTableHeader(table: TableState, heading: string, now: number
     <div>
       <h2>${heading}</h2>
       <p data-table-summary>${summary(table)}</p>
+      ${jobs === nothing ? nothing : html`<div class="table-menu-jobs">${jobs}</div>`}
     </div>
   </header>`;
 }
@@ -121,9 +127,12 @@ export const floorTableMenuStyles = css`
   }
   .table-menu-primary::part(button) {
     inline-size: 100%;
+    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
+    font-size: var(--wt-menu-row-label-size);
+    font-weight: var(--wt-font-weight-bold);
   }
   .floor-table-menu .table-menu-jobs {
-    padding: var(--wt-space-2) var(--wt-space-4);
+    margin-block-start: var(--wt-space-1);
   }
   .floor-table-menu [data-today-action] {
     background: transparent;

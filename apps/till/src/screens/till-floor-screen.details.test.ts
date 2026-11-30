@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clockTime, setLocale } from "../i18n/t.js";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { TillTableDetailsSheet } from "../widgets/table-details-sheet.js";
@@ -116,6 +116,7 @@ describe("till-floor-screen's details sheet", () => {
         ...seated,
         label: "4",
         party: party({ name: "Ana", guestCount: 3, billCount: 2, openedAt }),
+        signals: [{ kind: "bill_requested", requestedAt: openedAt }],
       }),
     ]);
     const opened = vi.fn();
@@ -127,7 +128,16 @@ describe("till-floor-screen's details sheet", () => {
     expect(sheetText(sheet, "[data-table-summary]")).toBe(
       `3 guests · €10.00 · 2 bills · seated ${clockTime(new Date(openedAt))}`,
     );
-    await page.getByRole("button", { name: "Open the order", exact: true }).click();
+    const open = page.getByRole("button", { name: "Open the order", exact: true });
+    const primary = open.element();
+    const style = getComputedStyle(primary);
+    expect
+      .soft([primary.getBoundingClientRect().height, style.fontSize, style.fontWeight])
+      .toEqual([52, "16px", style.getPropertyValue("--wt-font-weight-bold").trim()]);
+    const job = sheet.shadowRoot!.querySelector(".table-menu-jobs")!;
+    const host = sheet.shadowRoot!.querySelector(".table-menu-primary")!;
+    expect(job.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await open.click();
     expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([
       { tableId: "t4", seated: true },
     ]);
@@ -144,12 +154,51 @@ describe("till-floor-screen's details sheet", () => {
     const back = page.getByRole("button", { name: "Back to saved place", exact: true });
     await expect.element(seat, { timeout: 2000 }).toBeVisible();
     expect(back.query()).toBeNull();
+    expect(
+      [...sheet.shadowRoot!.querySelectorAll("wt-menu-row")].map((row) => [row.label, row.value]),
+    ).toEqual([
+      ["Join tables", ""],
+      ["Seats", 4],
+      ["Name", "4"],
+      ["Rotate", ""],
+      ["Take off", ""],
+    ]);
     el.tables = [{ ...free, today: today({ movedFromSaved: true }) }];
     await el.updateComplete;
     await sheet.updateComplete;
     await expect.element(back, { timeout: 2000 }).toBeVisible();
     await seat.click();
     await expect.element(page.getByRole("dialog", { name: "Seat table 4" })).toBeVisible();
+  });
+
+  it("keeps the Spanish summary's facts on one line on a phone", async () => {
+    await pageAt(390, 844);
+    setLocale("es");
+    try {
+      const el = await mount([
+        table("t4", {
+          ...seated,
+          label: "4",
+          party: party({
+            name: "Ana",
+            guestCount: 3,
+            billCount: 2,
+            outstanding: "73.20",
+            openedAt: "2026-10-10T18:24:00.000Z",
+          }),
+        }),
+      ]);
+      const sheet = await askDetails(el, "t4");
+      await expect
+        .element(page.getByRole("dialog", { name: "Mesa 4 · Ana" }), { timeout: 2000 })
+        .toBeVisible();
+      const range = document.createRange();
+      range.selectNodeContents(sheet.shadowRoot!.querySelector("[data-table-summary]")!);
+      expect(range.getClientRects()).toHaveLength(1);
+    } finally {
+      setLocale("en");
+      await resetPage();
+    }
   });
 
   it("leaves layout edits out of an occupied table's menu", async () => {
