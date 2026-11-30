@@ -54,12 +54,12 @@ To apply another theme after saving, choose **Use on every screen** from its row
 The editor opens with the theme's **Logo** first, as "Add your logo" below describes, then the
 theme's four choices:
 
-- **Brand colour**: pick **Waitron's**, one of the swatches, or **Custom** to choose any colour.
-  You can also type a code such as `#1e5b3a` into the box beside **Custom**. A code must be `#`
-  followed by six digits or letters a to f, or Save tells you so under the field.
+- **Brand colour**: pick **Waitron's**, a swatch, or **Custom**. Point to a swatch or tab to it
+  to see its name. You can type a code such as `#1e5b3a` beside **Custom**. If the preview says it
+  is still showing your previous colour, complete the code or pick a swatch.
 - **Background**: **Neutral** or **Tinted**.
 - **Corners**: **Square**, **Standard** or **Round**.
-- **Text size**: a slider from 100% to 130% in steps of 5%, with the four sizes drawn under it,
+- **Text size**: a slider with labelled steps from 100% to 130%, with the four text sizes below it,
   such as "Text on screens: small 12 px · normal 14 px · large 18 px · largest 22 px" at 100%.
 
 Under the brand colour, **Pick a different colour for dark screens** gives the dark version's main

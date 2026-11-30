@@ -143,6 +143,25 @@ async function mountOutside(theme: ThemeChoices): Promise<Preview> {
   return el;
 }
 
+it("dims the held samples with the note outside them", async () => {
+  const { el, host } = await mountWithLogo(null);
+  host.dataset.theme = "dark";
+  el.heldNote = "Showing #ededab until the colour code is complete";
+  await el.updateComplete;
+  const note = el.shadowRoot!.querySelector<HTMLElement>(".held-note")!;
+  expect(note.textContent?.trim()).toBe(el.heldNote);
+  expect(getComputedStyle(note).backgroundColor).toBe("rgb(34, 38, 46)");
+  const panels = panel(el, "light").closest(".panels")!;
+  expect(Number(getComputedStyle(panels).opacity)).toBeLessThan(1);
+  expect(panels.contains(note)).toBe(false);
+  expect(panels.hasAttribute("inert")).toBe(true);
+  expect(panels.contains(el.shadowRoot!.querySelector("wt-segmented-control"))).toBe(false);
+  el.heldNote = "";
+  await el.updateComplete;
+  expect(getComputedStyle(panels).opacity).toBe("1");
+  expect(panels.hasAttribute("inert")).toBe(false);
+});
+
 it("each panel paints its own version of the draft", async () => {
   const { el } = await mountWidget<Preview>("dashboard-theme-preview", {
     theme: deriveTheme(LUCIA_DARK_FIX),

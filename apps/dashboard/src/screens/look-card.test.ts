@@ -651,7 +651,9 @@ describe("editing the Look card in place", () => {
     await userEvent.click(button(el, "save"));
     await el.updateComplete;
     expect(saveTheme).not.toHaveBeenCalled();
-    expect(codeField(el).error).toBe(t("appearance.bad_code"));
+    expect(codeField(el).error).toBe(
+      "A colour code is # and six characters from 0–9 and a–f, like #b12525. Or pick a colour above.",
+    );
     expect(await bottom(el)).toBe(t("form.fix_fields"));
     expect(button(el, "save").disabled).toBe(true);
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(codeField(el));
@@ -670,7 +672,11 @@ describe("editing the Look card in place", () => {
       params: { field: "brandColor", reason: "bad_value" },
     });
     await userEvent.click(button(el, "save"));
-    await expect.poll(() => codeField(el).error).toBe(t("appearance.bad_code"));
+    await expect
+      .poll(() => codeField(el).error)
+      .toBe(
+        "A colour code is # and six characters from 0–9 and a–f, like #b12525. Or pick a colour above.",
+      );
     expect(await bottom(el)).toBe(t("form.fix_fields"));
     expect(button(el, "save").disabled).toBe(false);
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(codeField(el));
@@ -1227,6 +1233,59 @@ describe("readability warnings in the editor", () => {
     expect(codeField(el).error).toBe("");
     expect(segmented(el, "background").error).toBe("");
     expect(segmented(el, "corners").error).toBe("");
+  });
+
+  it("keeps the preview on the last whole colour while hiding its warning and fixes", async () => {
+    setLocale("en-GB");
+    const smallText = theme("t-lucia", "Bar Lucy", { ...LUCIA, text: { size: { sm: 10 } } });
+    const { el } = await mountEditing(inUse(smallText));
+    await userEvent.click(q(el, '[data-color="#ededab"]')!);
+    expect(q(el, "[data-test=fix-all]")).not.toBeNull();
+    expect(q(el, "[data-test=brand-warning-light]")).not.toBeNull();
+    const picker = q(el, 'input[name="brandColorPicker"]')!;
+    expect(getComputedStyle(picker).backgroundImage).toBe("none");
+    await typeInCode(el, "#12zz");
+    expect(
+      q(el, "[data-test=brand-warning-light], [data-test=brand-fix-light], [data-test=fix-all]"),
+    ).toBeNull();
+    expect(getComputedStyle(picker).backgroundImage).toContain("repeating-linear-gradient");
+    expect(button(el, "pick-dark").disabled).toBe(false);
+    expect(text(preview(el).shadowRoot!.querySelector(".held-note"))).toBe(
+      "Showing #ededab until the colour code is complete",
+    );
+    expect(preview(el).theme.light["--wt-color-primary"]).toBe("#ededab");
+    expect(button(el, "save").disabled).toBe(false);
+    const customRow = q(el, ".custom-row")!;
+    expect(customRow.getBoundingClientRect().bottom).toBe(
+      customRow.closest("fieldset")!.getBoundingClientRect().bottom,
+    );
+    await userEvent.click(button(el, "save"));
+    await codeField(el).updateComplete;
+    const codeRoot = codeField(el).shadowRoot!;
+    const codeBox = codeRoot.querySelector('[part="field"]')!.getBoundingClientRect();
+    const error = codeRoot.querySelector("[data-error]")!.getBoundingClientRect();
+    expect(picker.getBoundingClientRect().top).toBe(codeBox.top);
+    expect(error.left).toBe(customRow.getBoundingClientRect().left);
+    expect(error.right).toBe(customRow.getBoundingClientRect().right);
+    expect(error.top).toBeGreaterThanOrEqual(codeBox.bottom);
+    await typeInCode(el, "#ededab");
+    expect(q(el, "[data-test=brand-warning-light]")).not.toBeNull();
+    expect(text(preview(el).shadowRoot!.querySelector(".held-note"))).toBe("");
+  });
+
+  it("keeps the separate dark-screen colour available while the brand code is incomplete", async () => {
+    const darkOwn = theme("t-own", "Own", {
+      ...LUCIA,
+      brandFix: {},
+      handSet: { light: {}, dark: { primary: "#5fa77a" } },
+    });
+    const { el } = await mountEditing(inUse(darkOwn));
+    await typeInCode(el, "#12zz");
+    expect(preview(el).theme.dark["--wt-color-primary"]).toBe("#5fa77a");
+    await userEvent.click(button(el, "use-brand"));
+    await el.updateComplete;
+    expect(preview(el).theme.dark["--wt-color-primary"]).toBe("#1e5b3a");
+    expect(codeField(el).value).toBe("#12zz");
   });
 
   it("the fix is a draft change, and Undo puts the lemon back", async () => {
@@ -1944,6 +2003,15 @@ describe("the Text size slider", () => {
     expect(control.max).toBe(130);
     expect(control.step).toBe(5);
     expect(control.marks).toBe(true);
+    expect([...control.shadowRoot!.querySelectorAll('[part="mark-label"]')].map(text)).toEqual([
+      "100",
+      "105",
+      "110",
+      "115",
+      "120",
+      "125",
+      "130",
+    ]);
     expect(control.continuous).toBe(true);
     expect(control.value).toBe(100);
     expect(text(control.shadowRoot!.querySelector("[part=value]"))).toBe("100%");

@@ -230,10 +230,20 @@ const states: Record<
       return "dashboard-theme-name-dialog";
     },
   },
+  "pointing out a swatch by keyboard": {
+    list: inUse(lucia),
+    reach: async (el) => {
+      (q(el, 'button[data-color=""]') as HTMLButtonElement).focus();
+      await userEvent.tab();
+      visible(q(el, 'button[data-color="#b12525"] .icon-tooltip'));
+      return 'button[data-color="#b12525"]';
+    },
+  },
   "the code field's error": {
     list: inUse(lucia),
     reach: async (el) => {
-      await typeInCode(el, "#12");
+      await userEvent.click(q(el, 'button[data-color="#ededab"]')!);
+      await typeInCode(el, "#12zz");
       await press(el, "save");
       return "wt-input[name=brandColor]";
     },

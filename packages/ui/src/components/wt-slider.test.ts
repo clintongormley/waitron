@@ -737,6 +737,53 @@ describe("step marks", () => {
       expect(mark.getBoundingClientRect().height).toBeGreaterThan(0);
     }
     expect(partOf(el, "marks").getAttribute("aria-hidden")).toBe("true");
+    expect(partOf(el, "mark-labels")).toBeNull();
+  });
+
+  test.each(["ltr", "rtl"])("draws formatted labels underneath the marks (%s)", async (dir) => {
+    const el = await mountMarked();
+    el.dir = dir;
+    el.markFormat = String;
+    await el.updateComplete;
+    const row = el.shadowRoot!.querySelector('[part="mark-labels"]')!;
+    const labels = [...row.querySelectorAll('[part="mark-label"]')];
+    expect(labels.map((label) => label.textContent)).toEqual([
+      "100",
+      "105",
+      "110",
+      "115",
+      "120",
+      "125",
+      "130",
+    ]);
+    expect(row.getAttribute("aria-hidden")).toBe("true");
+    const marks = marksOf(el).map((mark) => mark.getBoundingClientRect());
+    expect(Math.sign(marks[6]!.left - marks[0]!.left)).toBe(dir === "ltr" ? 1 : -1);
+    const bounds = el.getBoundingClientRect();
+    for (const [i, label] of labels.entries()) {
+      const box = label.getBoundingClientRect();
+      const mark = marks[i]!;
+      expect(box.top).toBeGreaterThanOrEqual(mark.bottom);
+      expect(box.left).toBeGreaterThanOrEqual(bounds.left);
+      expect(box.right).toBeLessThanOrEqual(bounds.right);
+      expect(mark.left + mark.width / 2).toBeGreaterThanOrEqual(box.left);
+      expect(mark.left + mark.width / 2).toBeLessThanOrEqual(box.right);
+    }
+    el.markFormat = (value) => `${value}%`;
+    await el.updateComplete;
+    expect(labels[3]!.textContent).toBe("115%");
+  });
+
+  test("prints the same fractional values as the native range", async () => {
+    const el = (await mount(
+      '<wt-slider label="Zoom" min="0.1" max="0.5" step="0.1" value="0.3" marks></wt-slider>',
+    )) as WtSlider;
+    el.markFormat = String;
+    await el.updateComplete;
+    expect(
+      [...el.shadowRoot!.querySelectorAll('[part="mark-label"]')].map((label) => label.textContent),
+    ).toEqual(["0.1", "0.2", "0.3", "0.4", "0.5"]);
+    expect(partOf(el, "value").textContent).toBe("0.3");
   });
 
   test("counts whole steps only, from min", async () => {

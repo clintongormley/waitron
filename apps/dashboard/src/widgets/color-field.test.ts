@@ -12,7 +12,7 @@ import {
   type ColorFieldOptions,
   type ColourValueOptions,
 } from "./color-field.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 
 /** The smallest host the field renders into: it owns the colour and adds the field's styles. */
 @customElement("test-color-field-host")
@@ -92,6 +92,16 @@ it("lays out every palette hue as a column of three tones", async () => {
   const swatches = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".swatch-group [data-color]")];
   expect(swatches).toHaveLength(24);
 
+  for (const option of [
+    ...swatches,
+    noneButton(el),
+    el.shadowRoot!.querySelector('input[type="color"]')!,
+  ]) {
+    const { width, height } = option.getBoundingClientRect();
+    expect(width).toBeGreaterThanOrEqual(44);
+    expect(height).toBeGreaterThanOrEqual(44);
+  }
+
   const boxes = swatches.slice(0, 4).map((swatch) => swatch.getBoundingClientRect());
   expect(boxes[1]!.left).toBe(boxes[0]!.left);
   expect(boxes[2]!.left).toBe(boxes[0]!.left);
@@ -105,7 +115,19 @@ it("lays out every palette hue as a column of three tones", async () => {
 
   const yellow = el.shadowRoot!.querySelector<HTMLElement>('[data-color="#dddd5f"]')!;
   expect(yellow).not.toBeNull();
-  expect(getComputedStyle(yellow).backgroundColor).toBe("rgb(221, 221, 95)");
+  expect(getComputedStyle(yellow.querySelector(".chip")!).backgroundColor).toBe(
+    "rgb(221, 221, 95)",
+  );
+});
+
+it("paints an unframed 36 px colour with the picker’s rounded corners", async () => {
+  const { el } = await mount(null);
+  const swatch = el.shadowRoot!.querySelector('[data-color="#b12525"]')!;
+  const chip = swatch.querySelector(".chip")!;
+  expect(getComputedStyle(swatch).borderTopWidth).toBe("0px");
+  const style = getComputedStyle(chip);
+  expect([style.borderTopWidth, style.borderTopLeftRadius]).toEqual(["0px", "6px"]);
+  expect(chip.getBoundingClientRect().width).toBe(36);
 });
 
 it("starts from an existing colour and can clear it", async () => {
@@ -209,7 +231,7 @@ it.each([
   async (_, color, neighbour, backwards) => {
     const { el } = await mount(color);
     el.style.setProperty("--wt-focus-ring", "3px solid rgb(1, 2, 3)");
-    el.style.setProperty("--wt-selected-ring", "2px solid rgb(4, 5, 6)");
+    el.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
     const chosen = el.shadowRoot!.querySelector<HTMLButtonElement>('[aria-checked="true"]')!;
     el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-color="${neighbour}"]`)!.focus();
     await userEvent.tab({ shift: backwards });
@@ -218,6 +240,10 @@ it.each([
     const style = getComputedStyle(chosen);
     expect([style.outlineWidth, style.outlineColor]).toEqual(["3px", "rgb(1, 2, 3)"]);
     expect([style.borderTopWidth, style.borderTopColor]).toEqual(["2px", "rgb(4, 5, 6)"]);
+    if (color !== null) {
+      expect(style.borderTopLeftRadius).toBe("10px");
+      expect(chosen.querySelector(".chip")!.getBoundingClientRect().width).toBe(32);
+    }
   },
 );
 
@@ -286,6 +312,57 @@ it.each(["light", "dark"] as const)(
   },
 );
 
+it("keeps a pointed-at name readable above the swatches without covering a target", async () => {
+  const { el } = await mount(null);
+  const root = el.shadowRoot!;
+  const above = root.querySelector<HTMLButtonElement>('[data-color="#b12525"]')!;
+  const below = root.querySelector<HTMLButtonElement>('[data-color="#dd5f5f"]')!;
+  await userEvent.hover(below);
+  const name = page.elementLocator(below.querySelector(".icon-tooltip")!);
+  await expect.element(name).toBeVisible();
+  const labelBox = name.element().getBoundingClientRect();
+  expect(labelBox.bottom).toBeLessThanOrEqual(above.getBoundingClientRect().top);
+  await name.hover({ timeout: 1200 });
+  await expect.element(name, { timeout: 1200 }).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(name, { timeout: 1200 }).not.toBeVisible();
+  await userEvent.click(above);
+  expect(el.color).toBe("#b12525");
+});
+
+it.each([
+  [
+    "en-GB",
+    "Dark red|Red|Pale red|Dark orange|Orange|Pale orange|Dark yellow|Yellow|Pale yellow|Dark green|Green|Pale green|Dark teal|Teal|Pale teal|Dark blue|Blue|Pale blue|Dark violet|Violet|Pale violet|Dark magenta|Magenta|Pale magenta|Black",
+  ],
+  [
+    "es-ES",
+    "Rojo oscuro|Rojo|Rojo claro|Naranja oscuro|Naranja|Naranja claro|Amarillo oscuro|Amarillo|Amarillo claro|Verde oscuro|Verde|Verde claro|Turquesa oscuro|Turquesa|Turquesa claro|Azul oscuro|Azul|Azul claro|Morado oscuro|Morado|Morado claro|Magenta oscuro|Magenta|Magenta claro|Negro",
+  ],
+])("names every swatch in %s and shows the focused name until Escape", async (locale, names) => {
+  const localeBefore = currentLocale();
+  try {
+    setLocale(locale);
+    const { el } = await mount(null);
+    const expected = names.split("|");
+    const swatches = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".swatches button")];
+    expect(swatches).toHaveLength(expected.length);
+    for (const [i, swatch] of swatches.entries()) {
+      await expect.element(page.elementLocator(swatch)).toHaveAccessibleName(expected[i]!);
+    }
+    noneButton(el).focus();
+    await userEvent.tab();
+    const tip = swatches[0]!.querySelector(".icon-tooltip")!;
+    await expect.element(page.elementLocator(tip)).toBeVisible();
+    expect(tip.textContent).toBe(expected[0]);
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.elementLocator(tip)).not.toBeVisible();
+    expect(el.shadowRoot!.activeElement).toBe(swatches[0]);
+  } finally {
+    setLocale(localeBefore);
+  }
+});
+
 it("names the no-colour choice by its label and describes it by the colour it then takes, drawn in a chip", async () => {
   const { el } = await mount(null, undefined, {
     noneChoice: { label: "Inherit", chip: "#25b125", describeChip: true },
@@ -297,7 +374,7 @@ it("names the no-colour choice by its label and describes it by the colour it th
   expect(chip.getAttribute("aria-hidden")).toBe("true");
   expect(getComputedStyle(chip).backgroundColor).toBe("rgb(37, 177, 37)");
   const swatch = el.shadowRoot!.querySelector<HTMLElement>('[data-color="#b12525"]')!;
-  await expect.element(page.elementLocator(swatch)).toHaveAccessibleName("#b12525");
+  await expect.element(page.elementLocator(swatch)).toHaveAccessibleName("Dark red");
 });
 
 it("keeps the category inheritance choice on one line when the category has no colour", async () => {
@@ -381,6 +458,11 @@ it("a code field beside the custom colour", async () => {
   expect(field.label).toBe("Colour code");
   const inner = field.shadowRoot!.querySelector("input")!;
   await expect.element(page.elementLocator(inner)).toHaveAccessibleName("Colour code");
+  expect([inner.value, inner.placeholder, inner.matches(":placeholder-shown")]).toEqual([
+    "",
+    "#",
+    true,
+  ]);
   const outer = vi.fn();
   el.addEventListener("wt-change", outer);
   await page.elementLocator(inner).fill("#1E5B3A");
@@ -476,6 +558,13 @@ describe("colourValueField", () => {
     expect(field.error).toBe("Bad code");
     expect(input.disabled).toBe(false);
     expect(field.disabled).toBe(false);
+  });
+
+  it("keeps the empty compact colour code clear of the palette hint", async () => {
+    const { el } = await mountValue(options({ code: "" }));
+    const field = codeField(el);
+    await field.updateComplete;
+    expect(field.shadowRoot!.querySelector("input")!.placeholder).toBe("");
   });
 
   it("reports a pick once and a typed code, and keeps both events inside", async () => {
