@@ -75,6 +75,8 @@ export interface AccountantInvoice {
   customerAddress: string | null;
   total: Decimal;
   vatBreakdown: { rate: string; base: string; tax: string }[];
+  /** The "Original invoice id" column: the invoice a corrective or replacement corrects, the one a
+   * minus row voids, or the receipt a receipt's credit cancels (`sales.credits_sale_id`). */
   correctsSaleId: string | null;
   originalInvoiceNumber: string | null;
   voidedAt: string | null;

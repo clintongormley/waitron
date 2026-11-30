@@ -1150,8 +1150,8 @@ const CORRECTION_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
     es: "Aquí no se puede rectificar esta factura.",
   },
   credit: {
-    en: "This is a receipt's credit, made when the receipt became a full invoice. Correct the full invoice instead.",
-    es: "Es el abono de un tique, hecho al convertirlo en factura completa. Rectifica la factura completa.",
+    en: "This is the credit made when its receipt became a full invoice. Refund from the full invoice instead.",
+    es: "Es el abono hecho al convertir su ticket en factura completa. Haz la devolución desde la factura completa.",
   },
   filing_versions_unusable: FIGURES_UNCHECKED,
   filed_figures_unreadable: FIGURES_UNCHECKED,

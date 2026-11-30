@@ -1162,7 +1162,7 @@ it("words a not_simplified refusal in both places", () => {
 it("words a credit refusal: the receipt's credit is not corrected, its full invoice is", () => {
   const credit = { reason: "credit" };
   expect(codeMessage("sale.correction_not_admitted", "en", credit)).toBe(
-    "This is a receipt's credit, made when the receipt became a full invoice. Correct the full invoice instead.",
+    "This is the credit made when its receipt became a full invoice. Refund from the full invoice instead.",
   );
   const spanish = codeMessage("sale.correction_not_admitted", "es", credit);
   expect(spanish).not.toBe(codeMessage("sale.correction_not_admitted", "en", credit));
