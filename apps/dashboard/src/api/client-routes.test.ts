@@ -961,7 +961,7 @@ describe("DashboardApi routes", () => {
     ]);
   });
 
-  it("saves an outside card terminal and returns its assigned id and new revision", async () => {
+  it("saves an outside card terminal and returns the saved machines and new revision", async () => {
     const saved = {
       otherCardMachines: [
         { id: "a0000000-0000-4000-8000-000000000001", name: "Bar terminal", paysInto: "other" },
@@ -1000,7 +1000,7 @@ describe("DashboardApi routes", () => {
     ]);
   });
 
-  it("loads profile eligibility and assigns a reader to the chosen profile", async () => {
+  it("reads reader profile choices and sends the selected profile IDs", async () => {
     const counter = "a0000000-0000-4000-8000-000000000001";
     const kitchen = "a0000000-0000-4000-8000-000000000002";
     const reader = "a0000000-0000-4000-8000-000000000003";
