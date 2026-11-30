@@ -113,6 +113,7 @@ it.each([
 ])(
   "shows the incoming bill (%s) between ready handovers and New order",
   async (tabLabel, tableLabel, bill) => {
+    await pageAt(390, 844);
     const { el } = await mount({
       counterFloor: true,
       selectedServiceZoneId: "zone-counter",
@@ -120,22 +121,28 @@ it.each([
       incomingTransfers: [
         {
           ...pendingTransfer,
+          createdAt: new Date(Date.now() - 150_000).toISOString(),
           summary: {
             orderNumber: 12,
             tabLabel,
             ...(tableLabel === undefined ? { counter: true as const } : { tableLabel }),
-            sourceDepartmentName: "Deli",
+            sourceDepartmentName: "Terrace bar by the side entrance",
             destinationDepartmentName: "Restaurant",
           },
         },
       ],
     });
-    const job = page.getByRole("button", { name: /Accept transfer · from Deli/ });
+    const job = page.getByRole("button", { name: /from Terrace bar.* 2 min/ });
     await expect.element(job, { timeout: 2000 }).toBeVisible();
-    const title = job.element().querySelector(".floor-job-title")!.getBoundingClientRect();
+    const title = job.element().querySelector(".floor-job-title")!;
+    const text = document.createRange();
+    text.selectNodeContents(title);
+    const firstLine = text.getClientRects()[0]!;
+    expect(title.getBoundingClientRect().height).toBeGreaterThan(firstLine.height * 1.5);
     const chevron = job.element().querySelector("wt-icon")!.getBoundingClientRect();
-    expect.soft(chevron.top + chevron.height / 2).toBeCloseTo(title.top + title.height / 2, 0);
-    expect.soft(job.element().querySelector(".floor-job-time")?.textContent).toMatch(/· \d+ min/);
+    expect
+      .soft(Math.abs(chevron.top + chevron.height / 2 - (firstLine.top + firstLine.height / 2)))
+      .toBeLessThan(1.5);
     expect(job.element().querySelector("strong")?.textContent).toBe(bill);
     expect(waitingList(el).compareDocumentPosition(job.element())).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,

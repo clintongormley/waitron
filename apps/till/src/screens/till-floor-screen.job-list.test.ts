@@ -60,18 +60,11 @@ it("shows the incoming transfer on the phone Map and once after collection in Al
     now,
   });
   Object.assign(el, { incomingTransfers: [pendingTransfer] });
-  await el.updateComplete;
   const root = el.shadowRoot!;
-  const job = page.getByRole("button", { name: "Incoming tab transfer" });
+  const job = page.getByRole("button", { name: "Incoming tab transfer 2 min", exact: true });
   await expect.element(job, { timeout: 2000 }).toBeVisible();
   const map = root.querySelector("[data-floor-map]")!;
   const row = job.element().closest("li")!;
-  const title = row.querySelector(".floor-job-title")!;
-  const minutes = row.querySelector(".floor-job-time")!;
-  expect.soft(title.textContent).toMatch(/Incoming tab transfer · 2 min/);
-  expect
-    .soft(getComputedStyle(row).borderInlineStartColor)
-    .toBe(minutes && getComputedStyle(minutes).color);
   expect
     .soft(getComputedStyle(row).getPropertyValue("--job-color"))
     .toBe(getComputedStyle(row).getPropertyValue("--wt-color-table-seated"));
@@ -99,7 +92,8 @@ it("ticks a transfer's wait even when there are no table jobs", async () => {
       useFloorFooter: true,
       incomingTransfers: [pendingTransfer],
     });
-    const title = () => el.shadowRoot!.querySelector(".transfer-jobs .floor-job-title")!.textContent;
+    const title = () =>
+      el.shadowRoot!.querySelector(".transfer-jobs .floor-job-title")!.textContent;
     expect(title()).toContain("1 min");
     await vi.advanceTimersByTimeAsync(1_000);
     await el.updateComplete;

@@ -306,7 +306,7 @@ export function transferJobs(rows: readonly DepartmentTransfer[], now: number, z
             }}
           >
             <span class="floor-job-title"
-              >${summary === undefined ? t("department_transfer.incoming_notice") : fill(t("department_transfer.accept_from"), { department: summary.sourceDepartmentName })}${time === undefined ? nothing : html` <span class="floor-job-time">· ${time}</span>`}</span
+              >${summary === undefined ? t("department_transfer.incoming_notice") : fill(t("department_transfer.accept_from"), { department: summary.sourceDepartmentName })}${time === undefined ? nothing : html` <span class="floor-job-time">${time}</span>`}</span
             >
             <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
             ${summary === undefined ? nothing : html`<span class="floor-job-detail"><strong>${orderLabel({ label: summary.tabLabel, tableLabel: summary.tableLabel }) ?? fill(t("department_transfer.tab"), { number: String(summary.orderNumber) })}</strong></span>`}
@@ -471,6 +471,11 @@ export const floorJobListStyles = css`
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     column-gap: var(--wt-space-2);
+  }
+  [data-transfer-job] wt-icon {
+    align-self: start;
+    font-size: var(--wt-menu-row-label-size);
+    margin-block-start: calc((1lh - var(--wt-font-size-lg)) / 2);
   }
   .floor-job-title {
     display: block;
