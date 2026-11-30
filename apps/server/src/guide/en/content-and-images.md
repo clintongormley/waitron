@@ -45,8 +45,8 @@ notice.
 Open **Translations** under **Products and menus**, or follow the link on the Languages card.
 Choose a missing count to work on names that need a translation. Choose **Edit all** to include
 names that already have text, or to edit a regional version. You can edit regional names for
-products, variants, options, extras, menus, sections, included folders, units, courses and
-cancellation and discount reasons. To change a photo name for a regional version, choose
+products, variants, options, extras, menus, set menus, sections, included folders, units, courses
+and cancellation and discount reasons. To change a photo name for a regional version, choose
 **Edit all** for its base language. For example, choose English for English (United Kingdom).
 Missing counts and **Translate all** cover the main languages.
 
@@ -85,7 +85,8 @@ fields per batch. A unit's name and abbreviation are separate fields. If you exc
 use **Undo** beside an edited field to take it out of the batch. Closing a dialog with
 your own unsaved edits asks what to do with them.
 
-If a saved name changes while you work, compare **When opened**, **Current** and **Your draft**.
+If a saved name or the language settings change while you work, compare **When opened**,
+**Current** and **Your draft**.
 Choose **Keep draft**, **Use current name** or **Discard edit** for that field. If a Save gets no
 confirmed answer, **Retry these changes** sends the same batch again. **Review latest** lets
 you read the current names and decide each submitted field before preparing a different batch.

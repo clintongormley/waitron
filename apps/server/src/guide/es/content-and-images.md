@@ -51,10 +51,10 @@ la tarjeta muestra un aviso.
 Abre **Traducciones** en **Productos y cartas** o sigue el enlace de la tarjeta de idiomas.
 Pulsa el número de nombres pendientes para traducirlos. Elige **Editar todo** para incluir nombres
 que ya tienen texto o para editar una variante regional. Puedes editar los nombres regionales de
-productos, variantes, opciones, extras, cartas, secciones, carpetas incluidas, unidades, orden de
-platos y motivos de cancelación y descuento. Para cambiar el nombre de una foto para una variante
-regional, elige **Editar todo** en su idioma base. Por ejemplo, elige inglés para inglés (Reino
-Unido). Los recuentos y **Traducir todo** abarcan los idiomas principales.
+productos, variantes, opciones, extras, cartas, menús, secciones, carpetas incluidas, unidades,
+orden de platos y motivos de cancelación y descuento. Para cambiar el nombre de una foto para una
+variante regional, elige **Editar todo** en su idioma base. Por ejemplo, elige inglés para inglés
+(Reino Unido). Los recuentos y **Traducir todo** abarcan los idiomas principales.
 
 Por ejemplo, con el español como predeterminado y el inglés al lado, puedes guardar **Pan de verano**
 en español y dejar el inglés vacío. Si seleccionas inglés en **Vista previa**, verás **Pan de verano**
@@ -92,7 +92,8 @@ campos por lote. El nombre y la abreviatura de una unidad son campos separados. 
 pulsa **Deshacer** junto a un campo editado antes de guardar. Cerrar una ventana con cambios propios sin guardar
 te pregunta qué hacer con ellos.
 
-Si un nombre guardado cambia mientras trabajas, compara **Al abrir**, **Actual** y **Tu borrador**.
+Si cambia un nombre guardado o la configuración de idiomas mientras trabajas, compara
+**Al abrir**, **Actual** y **Tu borrador**.
 Elige **Conservar borrador**, **Usar nombre actual** o **Descartar cambio** para ese campo. Si no se
 confirma un guardado, **Reintentar estos cambios** envía el mismo lote. **Revisar última versión**
 te permite leer los nombres actuales y decidir cada campo enviado antes de preparar otro lote.
