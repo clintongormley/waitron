@@ -21,8 +21,8 @@ import {
   checkCustomItemPin,
   parseCustomItemApproval,
 } from "./custom-item-approval.js";
-import { canEmailInvoice } from "./invoice-email-contact.js";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
+import { canEmailInvoice } from "./invoice-email-contact.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { sendingCfg } from "./made-here.js";
 import { requireDining, switchOrderDining } from "./order-dining.js";
@@ -383,7 +383,7 @@ export function mountTillWorkingOrderRoutes(
           transport,
         );
         return {
-          // Only an A4 invoice printer is offered at payment; a receipt one is reached from the sale.
+          // Only A4 printers are offered at payment; a receipt invoice printer is reached from the sale.
           invoicePrinter: printer?.kind === "a4" ? { id: printer.id, name: printer.name } : null,
           printers,
           emailAvailable,

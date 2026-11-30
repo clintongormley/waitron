@@ -30,7 +30,7 @@ export async function checkedInvoiceChoiceDelivery(
     invoiceType: "F1" | "F2";
     source: InvoiceEmailContactSource;
     context: InvoiceChoiceDeliveryContext | undefined;
-    /** The staging device's invoice printer choices; absent when no device stages the choice. */
+    /** The A4 printers the staging device may choose (`readInvoicePrinterChoices`); empty, or absent, when no device stages the choice, so A4 is refused. */
     printers?: () => Promise<readonly InvoicePrinterChoice[]>;
   },
 ): Promise<StagedInvoiceDelivery | null> {

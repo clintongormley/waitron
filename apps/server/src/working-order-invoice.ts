@@ -25,6 +25,7 @@ import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import type { BillDiscounts } from "./bill-discounts-read.js";
 import { type OrderEditAuthority, requireOrderBillEditor } from "./bill-editing.js";
 import { linkBillCardPaymentsToSale } from "./bill-payment-rows.js";
+import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import {
   type InvoiceChoiceDeliveryContext,
   checkedInvoiceChoiceDelivery,
@@ -42,7 +43,6 @@ import { linkSaleDishes } from "./order-portions.js";
 import { saleReceiptFacts } from "./receipt-guests.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
 import { readReceiptOrder } from "./receipt-order.js";
-import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import { issueOrderMoment } from "./sale-day.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import {

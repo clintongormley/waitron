@@ -2372,7 +2372,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       });
     });
 
-    it("answers no invoice printer while the device's invoice printer is a receipt printer, and the A4 printer it chooses instead", async () => {
+    it("answers no own invoice printer while the device's invoice printer is a receipt printer, still lists the profile's A4, and answers the A4 printer it chooses instead", async () => {
       const receipt = await inTx((tx) =>
         createPrinter(tx, {
           name: "Bar",
