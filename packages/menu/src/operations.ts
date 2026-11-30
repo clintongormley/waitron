@@ -8,6 +8,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { AreaVatRates } from "@waitron/country-packs";
 import {
   AppError,
+  DEFAULT_CUSTOMER_MENU_PRINT,
   centsToDecimal,
   stringToCents,
   type Decimal,
@@ -379,7 +380,13 @@ export async function insertMenu(
   await assertMenuNameFree(tx, name);
   const [row] = await tx
     .insert(menus)
-    .values({ name, ...terms })
+    .values({
+      name,
+      ...terms,
+      ...(terms?.kind === "set_menu" && {
+        customerPrintPreferences: { ...DEFAULT_CUSTOMER_MENU_PRINT, layout: "card" },
+      }),
+    })
     .returning(MENU_COLUMNS);
   return menuSummary(row!);
 }

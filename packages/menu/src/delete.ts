@@ -25,10 +25,14 @@ import { detachMenuSections } from "./sections.js";
 import { manageableProduct } from "./variant-fallback.js";
 import "./errors.js";
 
-export async function assertMenuWritable(tx: Transaction, menuId: string): Promise<void> {
-  const [menu] = await tx.select({ active: menus.active }).from(menus).where(eq(menus.id, menuId));
+export async function assertMenuWritable(tx: Transaction, menuId: string) {
+  const [menu] = await tx
+    .select({ active: menus.active, kind: menus.kind })
+    .from(menus)
+    .where(eq(menus.id, menuId));
   if (menu === undefined) throw new AppError("menu.not_found", { menuId });
   if (!menu.active) throw new AppError("menu.deleted", { menuId });
+  return menu.kind;
 }
 
 export async function deleteMenu(tx: Transaction, menuId: string, personId: string): Promise<void> {

@@ -449,8 +449,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   [Proposal](superpowers/specs/2026-11-11-a1517-allergen-proposal.md) · [Detail](backlog/menu.md#a1517-allergen-points-to-revisit-before-go-live)
 
 - **The customer menu, online and printed (owner, 2026-11-24).** The Customer menu tab prints a published menu in One column, Two columns, Side panel, Card or Price list, with section selection, order and page breaks. Outside sections controls loose dishes and set menus.
-  Paper previews the sheets in the style window. The remaining print work is printing from a set menu’s own page.
-  Add uploaded fonts after the built-in styles and the print work.
+  Paper previews the sheets in the style window. A set menu’s Customer menu tab prints it on its own.
+  Uploaded fonts are the remaining appearance work.
   Delivery 6 still needs Cloud's live test gateway pairing and qualification, shareable dish links
   and production sharing. [Box pairing contract](developers/cloud-connection.md#pair-a-test-gateway-with-the-customer-menu)
   The box-side **Translate all** for course names follows Cloud D645.

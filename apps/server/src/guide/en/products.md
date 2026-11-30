@@ -484,6 +484,12 @@ Choose **Language** above the preview and use the page arrows to check each shee
 switch between **Settings** and **Preview**, and scroll to see the sheets in order. Choose **Print
 or save as PDF** and pick your printer or PDF destination in the browser’s print window.
 
+To print a set menu on its own, open it in **Set menus** and choose **Customer menu**.
+Choose **Card**, **One column** or **Two columns**, then set the paper and style.
+The preview uses the set menu from the latest published menu that offers it.
+To print changes to the dishes or price, publish a menu that offers the set.
+If you see **No published menu sells this set menu**, add the set to a menu and publish it.
+
 ## Patch the live menu in an emergency {#patch-live-menu}
 
 Use a patch when you find a mistake in the menu that is live now, such as a wrong price, while the

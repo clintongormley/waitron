@@ -395,14 +395,6 @@ export class MenusScreen extends LitElement {
           mask-image: none;
         }
       }
-      .structure-actions {
-        position: sticky;
-        inset-block-end: 0;
-        margin-block-start: auto;
-        z-index: 2;
-        padding: var(--wt-space-3);
-        background: var(--wt-color-surface);
-      }
       wt-input[name="structure-search"] {
         flex: 1;
         min-width: 0;
@@ -2381,7 +2373,11 @@ export class MenusScreen extends LitElement {
         }}
         @wt-set-menu-open=${(event: CustomEvent<{ menuId: string }>) => {
           event.stopPropagation();
-          void this.#url.write({ dashboard: "set-menus", setMenu: event.detail.menuId });
+          void this.#url.write({
+            dashboard: "set-menus",
+            setMenu: event.detail.menuId,
+            view: null,
+          });
         }}
         @wt-set-menu-move=${(event: CustomEvent<{ key: string }>) => {
           event.stopPropagation();

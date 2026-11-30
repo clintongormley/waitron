@@ -1,3 +1,4 @@
+import { DEFAULT_CUSTOMER_MENU_PRINT } from "@waitron/shared";
 import { afterEach, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 import type { DashboardApi, DashboardMenuSummary } from "../api/client.js";
@@ -34,6 +35,12 @@ it.each([
       api: {
         listMenus: async () => [daily, { ...daily, id: "unused", name: "Unused", heldBy: [] }],
         getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
+        getCustomerSettings: async () => ({
+          styleId: null,
+          online: { enabled: false, address: null, photos: "large" },
+          print: { ...DEFAULT_CUSTOMER_MENU_PRINT, layout: "card" },
+        }),
+        getCustomerPreview: async () => ({ state: "unpublished" }),
       } as unknown as DashboardApi,
     },
     theme,
@@ -51,5 +58,9 @@ it.each([
   host.append(token);
   expect(getComputedStyle(unused.element()).color).toBe(getComputedStyle(token).color);
   token.remove();
+  await expectNoA11yViolations(host);
+  await page.getByRole("button", { name: "Daily menu", exact: true }).click();
+  await page.getByRole("tab", { name: "Customer menu" }).click();
+  await expect.element(page.getByText("No published menu sells this set menu.")).toBeVisible();
   await expectNoA11yViolations(host);
 });

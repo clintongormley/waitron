@@ -173,6 +173,7 @@ export class MenuOnlinePreview extends LitElement {
   @property({ attribute: false }) status: MenuStatus | null = null;
   @property({ attribute: false }) defaultLanguage = "en";
   @property({ attribute: false }) print?: CustomerMenuPrintPreferences;
+  @property({ attribute: false }) standaloneSet = false;
   @property({ attribute: false }) paperBounds?: PaperBounds;
   @property({ attribute: false }) printAppearance?: CustomerMenuStyleAppearance;
   @property({ attribute: false }) photos: CustomerMenuPhotoSize = "large";
@@ -219,7 +220,10 @@ export class MenuOnlinePreview extends LitElement {
   }
 
   get showingPaper() {
-    return this.print !== undefined && (this.paperBounds !== undefined || this.size === "paper");
+    return (
+      this.print !== undefined &&
+      (this.standaloneSet || this.paperBounds !== undefined || this.size === "paper")
+    );
   }
 
   protected override willUpdate(changed: PropertyValues<this> & Map<string, unknown>): void {
@@ -388,6 +392,7 @@ export class MenuOnlinePreview extends LitElement {
       menu: this.answer.menu,
       menuId: this.menuId,
       preferences: this.print,
+      standaloneSet: this.standaloneSet,
       defaults: WAITRON_DEFAULTS,
       appearance: this.printAppearance ?? this.answer.appearance,
       defaultLanguage: this.defaultLanguage,
@@ -410,7 +415,7 @@ export class MenuOnlinePreview extends LitElement {
       const answer = await this.api.getCustomerPreview(
         this.menuId,
         this.language,
-        this.showingPaper ? "print" : "online",
+        this.standaloneSet || this.showingPaper ? "print" : "online",
         this.printAppearance?.logoImage,
       );
       if (!this.isConnected || request !== this.#request) return;
@@ -462,9 +467,10 @@ export class MenuOnlinePreview extends LitElement {
       }}
     ></wt-combobox>`;
     return html`<div class=${this.paperBounds ? "toolbar print-toolbar" : "toolbar"}>
+      ${this.paperBounds ? this.#paperPaging() : nothing}
       ${
-        this.paperBounds
-          ? this.#paperPaging()
+        this.paperBounds || this.standaloneSet
+          ? nothing
           : html`<wt-segmented-control
               name="customer-preview-size"
               label=${t("customer_menu.preview_size")}
@@ -535,6 +541,8 @@ export class MenuOnlinePreview extends LitElement {
           >${t("menus.retry")}</wt-button
         >`;
     if (this.answer === null) return html`<p role="status">${t("customer_menu.loading")}</p>`;
+    if (this.answer.state === "unpublished" && this.standaloneSet)
+      return html`<div class="unpublished"><p>${t("customer_menu.set_unpublished")}</p></div>`;
     if (this.answer.state === "unpublished")
       return html`<div class="unpublished">
         <p>${t("customer_menu.unpublished")}</p>

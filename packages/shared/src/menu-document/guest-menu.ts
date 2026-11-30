@@ -108,7 +108,7 @@ export function isCustomerMenuAddress(address: string): boolean {
 }
 
 export function publicGuestMenu(
-  document: MenuDocument,
+  document: MenuDocument | { setId: string; set: PublishedSetMenu },
   config: ContentLanguages,
   requested: string | readonly string[],
   eachUnitId: string,
@@ -178,6 +178,16 @@ export function publicGuestMenu(
       })),
     };
   };
+  const languages = [...config.languages];
+  if ("set" in document) {
+    const member = setMenu(document.set);
+    return {
+      name: member.name,
+      language,
+      languages,
+      members: [{ kind: "section", name: "", printSectionId: document.setId, members: [member] }],
+    };
+  }
   const walk = (members: DocumentMember[], root = false): GuestMember[] =>
     members.flatMap((member): GuestMember[] => {
       if (member.kind === "section") {
@@ -263,7 +273,7 @@ export function publicGuestMenu(
   return {
     name: text(document.menuNames, document.menuName),
     language,
-    languages: [...config.languages],
+    languages,
     members,
   };
 }

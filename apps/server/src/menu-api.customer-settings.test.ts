@@ -1,9 +1,22 @@
-import { CORE_MIGRATIONS, customerMenuStyles, withTransaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  customerMenuStyles,
+  kitchenCourses,
+  products,
+  withTransaction,
+} from "@waitron/db";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { createMenu, previewMenu, publishMenu } from "@waitron/menu";
+import {
+  addMember,
+  addSetMenuDishes,
+  createMenu,
+  previewMenu,
+  publishMenu,
+  requireMenuRoot,
+} from "@waitron/menu";
 import { uploadImage } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -26,7 +39,7 @@ const print = {
 };
 const settings = { styleId, online: { enabled: true, address: "lunch", photos: "small" }, print };
 
-async function fixture() {
+async function fixture(withSet = false) {
   await seedVenue(suite.db, { name: "Main" });
   const rows = await withTransaction(suite.db, async (tx) => {
     const [manager, staff] = await seedPersons(tx, [
@@ -47,9 +60,33 @@ async function fixture() {
     ]);
     const menu = await createMenu(tx, { name: "Lunch" });
     const unpublished = await createMenu(tx, { name: "Dinner" });
+    const set = withSet
+      ? await createMenu(tx, {
+          name: "Lunch set",
+          names: { en: "Two courses" },
+          kind: "set_menu",
+          setPrice: "18.00",
+        })
+      : undefined;
+    if (set) {
+      const [course] = await tx.insert(kitchenCourses).values({ name: "Starters" }).returning();
+      const [dish] = await tx
+        .insert(products)
+        .values({
+          name: "Soup",
+          customerName: { en: "Tomato soup" },
+          unitPrice: 500,
+          courseId: course!.id,
+        })
+        .returning();
+      const root = await requireMenuRoot(tx, menu.id);
+      await addMember(tx, root, { kind: "product", productId: dish!.id });
+      await addSetMenuDishes(tx, set.id, [{ productId: dish!.id, excludedVariantIds: [] }]);
+      await addMember(tx, root, { kind: "set_menu", menuId: set.id });
+    }
     const { hash } = await previewMenu(tx, menu.id);
     await publishMenu(tx, menu.id, hash, manager!.id);
-    return { menu, unpublished, managerSession, staffSession };
+    return { menu, unpublished, set, managerSession, staffSession };
   });
   const app = new Hono();
   mountMenuApi(
@@ -59,6 +96,7 @@ async function fixture() {
   );
   return {
     staffToken: rows.staffSession.token,
+    setId: rows.set?.id,
     unpublishedId: rows.unpublished.id,
     send(
       method: "GET" | "PUT" | "POST" | "PATCH",
@@ -85,6 +123,50 @@ it("saves settings and reads the same value through the management API", async (
   expect(read.status).toBe(200);
   expect(read.headers.get("cache-control")).toBe("no-store");
   expect(await read.json()).toEqual(settings);
+});
+
+it("starts a set in Card and saves its own paper and style settings", async () => {
+  const f = await fixture(true);
+  const request = (method: "GET" | "PUT", body?: unknown, resource?: string) =>
+    f.send(method, body, undefined, resource, f.setId);
+  expect(await (await request("GET")).json()).toMatchObject({ print: { layout: "card" } });
+  const refusedOnline = await request("PUT", settings);
+  expect(refusedOnline.status).toBe(409);
+  expect(await refusedOnline.json()).toMatchObject({ error: { code: "set_menu.wrong_place" } });
+  const save = { ...settings, online: { enabled: false, address: null, photos: "small" } };
+  const refusedLayout = await request("PUT", {
+    ...save,
+    print: { ...print, layout: "side-panel" },
+  });
+  expect(refusedLayout.status).toBe(400);
+  expect(await refusedLayout.json()).toMatchObject({ error: { params: { field: "print" } } });
+  const styled = await request(
+    "PUT",
+    { styleId, appearance: { headingFont: "serif" } },
+    "customer-style",
+  );
+  expect(styled.status).toBe(200);
+  expect((await request("PUT", save)).status).toBe(200);
+  expect(await (await request("GET")).json()).toEqual({
+    styleId,
+    print,
+    online: { enabled: false, address: null, photos: "large" },
+  });
+  const preview = await request("GET", undefined, "customer-preview?mode=print");
+  const body = await preview.json();
+  expect(body).toMatchObject({ state: "published", appearance: { headingFont: "serif" } });
+  expect(body.menu.name).toBe("Two courses");
+  expect(body.menu.members).toHaveLength(1);
+  const [section] = body.menu.members;
+  expect(section.printSectionId).toBe(f.setId);
+  expect(section.members).toMatchObject([
+    {
+      kind: "set_menu",
+      name: "Two courses",
+      price: "18.00",
+      lines: [{ courses: ["Starters"], choices: [{ name: "Tomato soup" }] }],
+    },
+  ]);
 });
 
 it("requires menu management permission for reads and writes", async () => {

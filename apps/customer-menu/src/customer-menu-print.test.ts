@@ -119,17 +119,25 @@ it("places every dish and its price on the same printed sheet, with the heading 
   expect(printed[0]).toContain("Starters");
 });
 
-const setMenuLayouts = ["one-column", "card", "price-list"] as const;
-it.each(setMenuLayouts)("paginates a set menu in %s", async (layout) => {
+it.each([
+  ["one-column", false],
+  ["card", false],
+  ["price-list", false],
+  ["card", true],
+  ["two-columns", true],
+] as const)("paginates a set menu in %s (standalone: %s)", async (layout, standalone) => {
   const doc = printDocument();
-  const count = await renderPrintMenu(doc, {
+  const options: Parameters<typeof renderPrintMenu>[1] = {
     menuId: "lunch",
+    standaloneSet: standalone,
     menu: {
-      name: "Lunch menus",
+      name: standalone ? "Two courses" : "Lunch menus",
       language: "en",
       languages: ["en"],
       members: [
-        { ...pepper, name: "Bread", image: null, allergens: null, dietary: [] },
+        ...(standalone
+          ? []
+          : [{ ...pepper, name: "Bread", image: null, allergens: null, dietary: [] }]),
         {
           kind: "set_menu",
           name: "Two courses",
@@ -164,16 +172,30 @@ it.each(setMenuLayouts)("paginates a set menu in %s", async (layout) => {
       orientation: "landscape",
     },
     defaultLanguage: "en",
-  });
+  };
+  const count = await renderPrintMenu(doc, options);
   const pages = [...doc.querySelectorAll(".sheet")];
   expect(count).toBe(pages.length);
   expect(pages.length).toBeGreaterThan(1);
   expect(pages[0]!.textContent).toMatch(/Two courses\s+Starters\s+Soup/);
-  expect(pages[0]!.textContent).toContain("Bread");
+  if (standalone) {
+    expect(pages[0]!.querySelector("h1")?.textContent).toBe("Two courses");
+    for (const [index, page] of pages.entries()) {
+      expect(page.textContent?.match(/Two courses/g)).toHaveLength(1);
+      if (index > 0) {
+        expect(page.textContent).toContain("Two courses (continued)");
+        expect(page.querySelector(".set-course")?.textContent).toBe("Mains (continued)");
+      }
+    }
+  } else expect(pages[0]!.textContent).toContain("Bread");
   expect(pages[0]!.textContent).not.toContain("€18.00");
   const firstMain = pages.find((page) => page.textContent!.includes("Mains"));
   expect(firstMain?.textContent).toMatch(/Mains\s+Fish 1\s*\+€3\.00/);
-  expect([...firstMain!.querySelectorAll("h3")].map((h) => h.textContent)).toContain("Mains");
+  expect(
+    [...firstMain!.querySelectorAll(standalone ? "h2" : "h3")].map(
+      (heading) => heading.textContent,
+    ),
+  ).toContain("Mains");
   for (const page of pages.slice(1)) {
     expect(page.textContent).toContain("Two courses (continued)");
   }
@@ -182,8 +204,8 @@ it.each(setMenuLayouts)("paginates a set menu in %s", async (layout) => {
   const lastPage = pages.at(-1)!;
   expect(lastPage.textContent).toMatch(/Fish 30\s*\+€3\.00\s+€18\.00/);
   const css = (element: Element) => doc.defaultView!.getComputedStyle(element);
-  const course = firstMain!.querySelector("h3")!;
-  const title = pages[0]!.querySelector("h2")!;
+  const course = firstMain!.querySelector(".set-course")!;
+  const title = pages[0]!.querySelector(standalone ? "h1" : "h2")!;
   const total = [...lastPage.querySelectorAll(".price")].find(
     ({ textContent }) => textContent === "€18.00",
   )!;
@@ -192,10 +214,95 @@ it.each(setMenuLayouts)("paginates a set menu in %s", async (layout) => {
   if (layout === "price-list") expect(doc.querySelector(".price-labels")).toBeNull();
   if (layout === "card") {
     expect(parseFloat(css(pages[0]!).paddingInlineStart)).toBeGreaterThan(100);
-    expect(parseFloat(css(total).fontSize)).toBeGreaterThan(parseFloat(css(title).fontSize));
+    if (!standalone)
+      expect(parseFloat(css(total).fontSize)).toBeGreaterThan(parseFloat(css(title).fontSize));
   }
   expect(doc.body.textContent).not.toContain("€0.00");
+
+  if (standalone && layout === "two-columns") {
+    const set = options.menu.members.find((member) => member.kind === "set_menu")!;
+    const lines = set.lines.map((line) => ({ ...line, choices: line.choices.slice(0, 4) }));
+    expect(
+      await renderPrintMenu(doc, {
+        ...options,
+        menu: { ...options.menu, members: [{ ...set, lines }] },
+      }),
+    ).toBe(1);
+    expect(
+      [...doc.querySelectorAll(".column")].map(
+        (column) => column.querySelector(".set-course")?.textContent,
+      ),
+    ).toEqual(["Starters", "Mains"]);
+    expect(css(doc.querySelector(".set-choice")!).justifyContent).toBe("space-between");
+  }
 });
+
+it.each([
+  { courseLengths: [10, 8], icons: false, firstHeadings: ["Starters"], secondHeading: "Mains" },
+  {
+    courseLengths: [1, 11],
+    icons: false,
+    firstHeadings: ["Starters", "Mains"],
+    secondHeading: "Mains (continued)",
+  },
+  {
+    courseLengths: [7],
+    icons: true,
+    firstHeadings: ["Starters"],
+    secondHeading: "Starters (continued)",
+  },
+])(
+  "keeps choices on standalone Card sheets with $courseLengths choices",
+  async ({ courseLengths, icons, firstHeadings, secondHeading }) => {
+    const doc = printDocument();
+    expect(
+      await renderPrintMenu(doc, {
+        menuId: "lunch",
+        menu: {
+          name: "Lunch",
+          language: "en",
+          languages: ["en"],
+          members: [
+            {
+              kind: "set_menu",
+              name: "Lunch",
+              price: "18.00",
+              lines: courseLengths.map((length, course) => ({
+                count: 1,
+                courses: [course === 0 ? "Starters" : "Mains"],
+                choices: Array.from({ length }, (_, index) => ({
+                  name: `Choice ${index + 1}`,
+                  price: "0.00",
+                  unit: "",
+                  allergens: icons ? pepper.allergens : null,
+                  dietary: [],
+                })),
+              })),
+            },
+          ],
+        },
+        defaults: WAITRON_DEFAULTS,
+        standaloneSet: true,
+        preferences: {
+          ...DEFAULT_CUSTOMER_MENU_PRINT,
+          layout: "card",
+          paper: "a5",
+          orientation: "landscape",
+          allergens: icons ? "icons" : "words",
+        },
+        defaultLanguage: "en",
+      }),
+    ).toBe(2);
+    const [first, second] = [...doc.querySelectorAll(".sheet")];
+    expect(
+      [...first!.querySelectorAll(".set-course")].map((heading) => heading.textContent),
+    ).toEqual(firstHeadings);
+    expect(first!.querySelectorAll(".set-choice").length).toBeGreaterThan(1);
+    expect(second!.querySelector(".set-course")?.textContent).toBe(secondHeading);
+    expect(second!.querySelectorAll(".set-choice").length).toBeGreaterThan(0);
+    if (icons) expect(second!.querySelector("footer")?.textContent).toContain("Milk");
+  },
+);
 
 it("starts a set menu on a fresh sheet when the whole menu fits there", async () => {
   const doc = printDocument();

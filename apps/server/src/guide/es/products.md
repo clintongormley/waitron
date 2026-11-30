@@ -525,6 +525,12 @@ Elige el **Idioma** encima de la vista previa y usa las flechas para revisar cad
 cambia entre **Ajustes** y **Vista previa** y desplázate para ver las páginas en orden. Pulsa **Imprimir
 o guardar como PDF** y elige la impresora o el destino del PDF en la ventana del navegador.
 
+Para imprimir un menú por separado, ábrelo en **Menús** y elige **Carta para clientes**.
+Elige **Tarjeta**, **Una columna** o **Dos columnas** y ajusta el papel y el estilo.
+La vista previa usa el menú de la carta publicada más reciente que lo ofrece.
+Para imprimir cambios en los platos o el precio, publica una carta que lo ofrezca.
+Si ves **Ninguna carta publicada ofrece este menú**, añádelo a una carta y publícala.
+
 ## Corrige la carta publicada en una emergencia {#patch-live-menu}
 
 Usa una corrección cuando encuentres un error en la carta publicada, como un precio equivocado,

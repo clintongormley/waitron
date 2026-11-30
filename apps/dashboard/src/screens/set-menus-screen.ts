@@ -28,6 +28,8 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { dashboardPath, leftToBrowser } from "../navigation.js";
+import { renderCustomerOnlineEditor } from "../widgets/menu-customer-online-editor.js";
+import { MenuOnlineSave, menuOnlineStyles } from "../widgets/menu-online-save.js";
 import "../widgets/menu-copy-dialog.js";
 import "../widgets/menu-delete-dialog.js";
 import "../widgets/set-menu-editor.js";
@@ -41,6 +43,7 @@ export class SetMenusScreen extends LitElement {
     pageTitleStyles,
     menuListStyles,
     menuEditorHeadingStyles,
+    menuOnlineStyles,
     css`
       :host {
         display: block;
@@ -81,6 +84,7 @@ export class SetMenusScreen extends LitElement {
   @state() private menus: DashboardMenuSummary[] | null = null;
   @state() private rows: DashboardMenuSummary[] = [];
   @state() private menuId: string | null = null;
+  @state() private customer = false;
   @state() private loading = true;
   @state() private loadError = false;
   @state() private layout: ListLayout = "wide";
@@ -88,6 +92,12 @@ export class SetMenusScreen extends LitElement {
   @state() private copying: MenuSummary | null = null;
   @state() private deleting: MenuSummary | null = null;
 
+  readonly #print = new MenuOnlineSave(
+    this,
+    () => this.api,
+    () => false,
+    true,
+  );
   readonly #listLayout = new MenuListLayout(this, (layout) => (this.layout = layout));
   readonly #url = new UrlStateController(this, () => this.#restore(), dashboardPath);
   readonly #queries = new DashboardQueries(
@@ -144,6 +154,8 @@ export class SetMenusScreen extends LitElement {
   #restore(): void {
     if (this.#url.read("dashboard") !== "set-menus") return;
     this.menuId = this.#url.read("setMenu");
+    this.customer = this.menuId !== null && this.#url.read("view") === "customer";
+    this.#print.show(this.customer ? this.menuId : null);
     if (this.menuId !== null) this.creating = false;
     this.#checkAddress();
   }
@@ -163,13 +175,13 @@ export class SetMenusScreen extends LitElement {
         const address = new URL(guard.href);
         address.pathname = "/set-menus";
         guard.rewrite(address);
-      } else this.#url.write({ setMenu: null }, true);
+      } else this.#url.write({ setMenu: null, view: null }, true);
     }
   }
 
   #open(id: string | null): void {
-    if (!navigationGuardFor(window)) this.menuId = id;
-    void this.#url.write({ dashboard: "set-menus", setMenu: id });
+    void this.#url.write({ dashboard: "set-menus", setMenu: id, view: null });
+    if (!navigationGuardFor(window)) this.#restore();
   }
 
   #price(menu: DashboardMenuSummary) {
@@ -418,18 +430,46 @@ export class SetMenusScreen extends LitElement {
         ? html`<wt-tabs
             data-test="menu-tabs"
             label=${menu.name}
-            value="set-menu"
-            .items=${[{ key: "set-menu", label: t("menus.set_menu_kind") }]}
+            .value=${this.customer ? "customer" : "set-menu"}
+            .items=${[
+              { key: "set-menu", label: t("menus.set_menu_kind") },
+              { key: "customer", label: t("menus.tab_customer_menu") },
+            ]}
+            @wt-tab-change=${(event: CustomEvent<{ value: string }>) => {
+              if (event.target !== event.currentTarget) return;
+              const tabs = event.currentTarget as HTMLElementTagNameMap["wt-tabs"];
+              tabs.value = this.customer ? "customer" : "set-menu";
+              void this.#url.write({ view: event.detail.value === "customer" ? "customer" : null });
+              if (!navigationGuardFor(window)) this.#restore();
+            }}
           >
             <div slot="set-menu">
               ${keyed(
                 id,
-                html`<dashboard-set-menu-editor
-                  .api=${this.api}
-                  .menuId=${id}
-                  @set-menu-terms-saved=${() => void this.#watchMenus()}
-                ></dashboard-set-menu-editor>`,
+                this.customer
+                  ? nothing
+                  : html`<dashboard-set-menu-editor
+                      .api=${this.api}
+                      .menuId=${id}
+                      @set-menu-terms-saved=${() => void this.#watchMenus()}
+                    ></dashboard-set-menu-editor>`,
               )}
+            </div>
+            <div slot="customer" class="online-editor">
+              ${
+                this.customer
+                  ? keyed(
+                      id,
+                      renderCustomerOnlineEditor({
+                        api: this.api,
+                        menuId: id,
+                        menuName: menu.name,
+                        defaultLanguage: currentContentLanguages().defaultLanguage,
+                        online: this.#print,
+                      }),
+                    )
+                  : nothing
+              }
             </div>
           </wt-tabs>`
         : nothing

@@ -17,6 +17,8 @@ export const CUSTOMER_MENU_PRINT_LAYOUTS = [
   "price-list",
 ] as const;
 
+export const SET_MENU_PRINT_LAYOUTS = ["one-column", "two-columns", "card"] as const;
+
 type PrintChoices = typeof CUSTOMER_MENU_PRINT_CHOICES;
 export type CustomerMenuPrintPreferences = {
   [K in keyof PrintChoices]: PrintChoices[K][number];

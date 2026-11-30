@@ -4929,7 +4929,7 @@ describe("publishing a menu", () => {
     const affectedIds = style!.affectedMenus.map(({ id }) => id);
     expect(affectedIds).not.toContain(menuId);
     expect(affectedIds).not.toContain(removed);
-    expect(affectedIds).not.toContain(set.id);
+    expect(affectedIds).toContain(set.id);
     const appearance = { pageColor: "#fbf7ef", headingFont: "serif" };
     const saved = await send(app, "PUT", path, { body: { styleId: style!.id, appearance } });
     expect(saved.status).toBe(200);

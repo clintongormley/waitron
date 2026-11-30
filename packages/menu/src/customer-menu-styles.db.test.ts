@@ -108,8 +108,12 @@ describe("readCustomerMenuStyles", () => {
         affectedMenus: [
           { id: f.breakfast.id, name: "Breakfast" },
           { id: f.brunch.id, name: "Brunch" },
+          { id: f.set.id, name: "Lunch special" },
         ],
-        defaultMenus: [{ id: f.brunch.id, name: "Brunch" }],
+        defaultMenus: [
+          { id: f.brunch.id, name: "Brunch" },
+          { id: f.set.id, name: "Lunch special" },
+        ],
       },
       {
         id: f.terraceId,
@@ -136,17 +140,14 @@ describe("readCustomerMenuStyles", () => {
     });
   });
 
-  it("refuses a deleted menu and a set menu", async () => {
+  it("refuses a deleted menu and offers styles to a set menu", async () => {
     const f = await fixture();
 
     await expect(app((tx) => readCustomerMenuStyles(tx, f.archived.id))).rejects.toMatchObject({
       code: "menu.deleted",
       params: { menuId: f.archived.id },
     });
-    await expect(app((tx) => readCustomerMenuStyles(tx, f.set.id))).rejects.toMatchObject({
-      code: "set_menu.wrong_place",
-      params: { menuId: f.set.id },
-    });
+    expect(await app((tx) => readCustomerMenuStyles(tx, f.set.id))).toHaveLength(3);
   });
 });
 
@@ -223,22 +224,19 @@ describe("writeCustomerMenuStyle", () => {
     expect(await styleCount()).toBe(3);
   });
 
-  it.each([
-    ["a deleted menu", "archived", "menu.deleted", "terraceId"],
-    ["a set menu", "set", "set_menu.wrong_place", null],
-  ] as const)(
-    "refuses a copy for %s, adding no style and leaving the menu's style",
-    async (_, menu, code, assigned) => {
-      const f = await fixture();
-      const menuId = f[menu].id;
-
-      await expect(
-        app((tx) => writeCustomerMenuStyle(tx, menuId, f.terraceId, {}, "Garden")),
-      ).rejects.toMatchObject({ code, params: { menuId } });
-      expect(await styleCount()).toBe(3);
-      expect(await styleOf(menuId)).toBe(assigned ? f[assigned] : null);
-    },
-  );
+  it("refuses a copy for a deleted menu and assigns a copy to an active set", async () => {
+    const f = await fixture();
+    const copy = (id: string) =>
+      app((tx) => writeCustomerMenuStyle(tx, id, f.terraceId, {}, "Garden"));
+    await expect(copy(f.archived.id)).rejects.toMatchObject({
+      code: "menu.deleted",
+      params: { menuId: f.archived.id },
+    });
+    expect(await styleCount()).toBe(3);
+    expect(await styleOf(f.archived.id)).toBe(f.terraceId);
+    const saved = await copy(f.set.id);
+    expect(await styleOf(f.set.id)).toBe(saved.id);
+  });
 });
 
 describe("customerMenuAppearanceFor", () => {
