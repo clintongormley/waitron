@@ -1012,12 +1012,12 @@ closes an open sheet, and `badge` when the receipt cannot print now. Other Pay v
 device still use the folded row, `till-pay-equipment`.
 
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default. Use `layout="row"`
-for buttons that sit side by side, such as the order buttons and Paid's foot on a phone held
-sideways; a row wraps a button that does not fit onto another line unless
+for buttons that sit side by side, such as the order buttons and Pay's and Paid's feet on a phone
+held sideways; a row wraps a button that does not fit onto another line unless
 `--wt-foot-actions-wrap` is `nowrap`. A ghost button in the `link` slot goes below the main actions. Set
 `--wt-foot-padding-bottom` when the surrounding screen supplies its own bottom inset.
-Use the `footer` part to remove the top border when the buttons share the sheet's surface. Paid on
-a phone held sideways also uses it to put the link in a column beside the actions; that rule
+Use the `footer` part to remove the top border when the buttons share the sheet's surface. Pay and
+Paid on a phone held sideways also use it to put the link in a column beside the actions; that rule
 assumes the foot holds only the actions and the link.
 Use `wt-choice-tile` for an individual option that can be picked. Supply `label`, optional `hint` and
 `selected`. Put a second line, such as an extra's allergen marks, in the `detail` slot: it sits
@@ -7699,7 +7699,10 @@ action while sending. The server queues one original for the payment. Use Print 
 Table bills open a full-screen Pay panel from the foot. To pay leads with the amount, with the bill
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are
 stacked choices with a hint each and a help-mode badge linked to the payment guide. Charge and
-Cash are large actions. Other card machine is a text action. Below the stacked choices, Pay offers
+Cash are large actions. Other card machine is a text action. On a phone held sideways, Charge and
+Cash sit side by side with Other card machine in a narrower column beside them, leaving more room
+above the foot for the stacked choices. Each choice's name keeps to one line; its hint wraps first,
+then moves under the name. Below the stacked choices, Pay offers
 Full invoice instead, or shows the saved full invoice's line (`till-pay-invoice-line`). Items shows
 "These items get a receipt of their own" in its place until every item is picked, which pays the
 whole bill and shows the bill's line as Whole bill does. The bill's

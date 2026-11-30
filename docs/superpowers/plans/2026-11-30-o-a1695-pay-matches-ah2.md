@@ -228,3 +228,9 @@ Build: "The change, only if the owner chooses B" above, with the watcher's test 
 every Pay: guests are asked only when splitting equally», with the same test rule. So the
 presented-bill Pay, the Counter's payment panel, a zero bill in the order panel and Find a bill also
 stop asking; the "Untouched" line above no longer holds for them.
+
+2026-11-30, lane P's picture review (`~/waitron-campaign-o/receipts/a1695/impeccable-finish-review-1.md`,
+items 1–3): step 4's "does not change" no longer holds. On a phone held sideways, Charge and Cash
+share a row with Other card machine beside them, and the foot's bottom padding matches its top. On
+every size a way's name keeps to one line, its hint wrapping first and then moving under the name, so
+Spanish's "Dividir a partes iguales" no longer wraps upright.
