@@ -1532,7 +1532,7 @@ own (spec 6.7, A1515-3's 3a); a till row of several portions gets one per portio
 non-portion line is split off when given. A change that alters a dish's price (variant or extras)
 asks about its own amount, Keep, Edit or Remove (PR 5). Owner lands.
 
-_2026-11-30, from 6c's finish review: 6c's changed-dish sheet tells a person without `adjustment.apply` who chooses Change amount or Remove that only Keep is open to them, with no manager sign-in, because the counter's save and payment requests and a sent dish's change take no approver. 7c, which makes the question common, adds an approver to those requests and offers the sign-in in the sheet (CLAUDE.md: a refusal offers any needed sign-in in place)._
+_2026-11-30, from 6c's finish review: 6c's changed-dish sheet tells a person who chooses Change amount or Remove that only Keep is open to them, with no manager sign-in, when they lack `adjustment.apply` or the box refuses the answer as past a limit (`adjustment.approval_required`), because the counter's save and payment requests and a sent dish's change take no discount approver. 7c, which makes the question common, adds a discount approver to those requests and offers the sign-in in the sheet for both refusals (CLAUDE.md: a refusal offers any needed sign-in in place)._
 
 **Today (read).** `planAdjustment`'s line branch (`adjustments-apply.ts:600-742` (†)): the release
 from the set menu at its à la carte price (`atReleasedPrices`, `set-menu-dish-release.ts:19-54` (†)),
@@ -1569,7 +1569,7 @@ discounts no longer counted before the invoice).
 `order-portions.filing.test.ts`; golden huella; `inmutabilidad`; guide guards.
 
 **Tasks.** 7c.1 give, release and carve; 7c.2 portions and the grouping; 7c.3 and 7c.4 the changed
-checks (split by file); 7c.5 guide.
+checks (split by file); 7c.5 guide; 7c.6 the changed-dish question's discount approver and sign-in (dated note above).
 
 ---
 
