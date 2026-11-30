@@ -7726,11 +7726,13 @@ action while sending. The server queues one original for the payment. Use Print 
 
 Table bills open a full-screen Pay panel from the foot. To pay leads with the amount, with the bill
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are
-stacked choices with a hint each and a help-mode badge linked to the payment guide. Charge and
-Cash are large actions. Other card machine is a text action. On a phone held sideways, Charge and
-Cash sit side by side with Other card machine in a narrower column beside them, leaving more room
-above the foot for the stacked choices. Each choice's name keeps to one line; its hint wraps first,
-then moves under the name. Below the stacked choices, Pay offers
+stacked choices with a hint each and a help-mode badge linked to the payment guide. Charge is a
+large, filled action for a reader. Card takes its place, with the same icon, when a separate
+machine is the device’s only card option. Otherwise Other card machine is a text action when
+offered. Cash is large and is filled when it is the only permitted tender. On a phone held sideways,
+the large actions sit side by side with space for the text action, leaving more room for the
+stacked choices. Each choice's name keeps to one line, and its hint wraps first, then moves under
+the name. Below the stacked choices, Pay offers
 Full invoice instead, or shows the saved full invoice's line (`till-pay-invoice-line`). Items shows
 "These items get a receipt of their own" in its place until every item is picked, which pays the
 whole bill and shows the bill's line as Whole bill does. The bill's
@@ -7781,7 +7783,7 @@ amount and Items keep their window or form.
 
 Pay shows the server's checked amount and any required receipt answers. Charge starts the reader
 for that amount. Cash opens the tender fields and takes payment when the change is confirmed.
-Other card machine opens its own fields before confirmation. A presented bill uses its whole
+Card and Other card machine open the same fields before confirmation. A presented bill uses its whole
 payment confirmation, with Pay in parts offered when it still has a balance and no issued invoice.
 Counter, retained whole-payment confirmations and zero-total completion use their existing windows.
 

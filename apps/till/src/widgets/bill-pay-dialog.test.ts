@@ -281,6 +281,57 @@ it("leaves a tip entered for another card machine out of the opening amount when
   expect(text(root(el).querySelector("[data-quiet-pay-amount]"))).toBe(money("120.00"));
 });
 
+it.each([true, false])(
+  "opens separate-machine entry from the main Card button (handheld: %s)",
+  async (handheld) => {
+    const el = await mount({
+      quiet: true,
+      way: "whole",
+      handheld,
+      cardReader: "none",
+      takesReaderCard: false,
+      takesCash: true,
+      takesManualCard: true,
+    });
+    const card = button(el, "[data-quiet-pay-manual]");
+    const cash = button(el, "[data-quiet-pay-cash]");
+    expect(text(card)).toBe("Card");
+    expect(card.getAttribute("variant")).toBe("primary");
+    expect(card.slot).toBe("");
+    expect(card.firstElementChild?.matches('wt-icon[name="pay-card"]')).toBe(true);
+    expect(card.nextElementSibling).toBe(cash);
+    expect(cash.getAttribute("variant")).toBe("secondary");
+
+    el.busy = true;
+    await el.updateComplete;
+    await expect.poll(() => card.shadowRoot!.querySelector("wt-spinner") !== null).toBe(true);
+    expect(card.firstElementChild).toBeNull();
+    el.busy = false;
+    await el.updateComplete;
+
+    await click(el, "[data-quiet-pay-manual]");
+    expect(field(el, "externalRef")).not.toBeNull();
+  },
+);
+
+it.each([true, false])(
+  "fills Cash when it is the only permitted tender (handheld: %s)",
+  async (handheld) => {
+    const el = await mount({
+      quiet: true,
+      way: "whole",
+      handheld,
+      cardReader: "none",
+      takesReaderCard: false,
+      takesCash: true,
+      takesManualCard: false,
+    });
+    const cash = button(el, "[data-quiet-pay-cash]");
+    expect(cash.getAttribute("variant")).toBe("primary");
+    expect(cash.parentElement!.querySelectorAll("wt-button:not([slot])")).toHaveLength(1);
+  },
+);
+
 it("checks the amount again after Remove tip before starting Charge", async () => {
   const el = await mount({
     quiet: true,
@@ -4031,6 +4082,7 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
     ].map((selector) => box(el, selector));
     expect([cash!.top, cash!.left >= charge!.right]).toEqual([charge!.top, true]);
     expect([other!.left >= cash!.right, other!.top < cash!.bottom]).toEqual([true, true]);
+    expect(text(root(el).querySelector("[data-quiet-pay-manual]"))).toBe("Other card machine");
     const view = root(el)
       .querySelector("wt-full-screen-panel")!
       .shadowRoot!.querySelector('[part="body"]')!
