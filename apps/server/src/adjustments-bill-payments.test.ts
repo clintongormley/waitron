@@ -279,9 +279,25 @@ it("refuses a further whole-bill discount that takes a bill holding 10% below th
     held: await held(),
   };
   const fiveOff = { lineId: null, action: "discount_amount", amount: "5.00" };
+  const [ten] = before.held;
   const excess = [
     409,
-    { code: "bill.received_exceeds_total", params: { workingOrderId: billId, excess: "1.00" } },
+    {
+      code: "bill.received_exceeds_total",
+      params: {
+        workingOrderId: billId,
+        excess: "1.00",
+        discounts: [
+          {
+            discountId: ten!.id,
+            on: { kind: "bill", targetName: null },
+            action: "discount_percent",
+            percentBp: 1000,
+            amount: null,
+          },
+        ],
+      },
+    },
   ];
 
   const previewed = await previewOf(billId, 1, fiveOff);
@@ -289,6 +305,12 @@ it("refuses a further whole-bill discount that takes a bill holding 10% below th
 
   expect([previewed.status, previewed.json]).toEqual(excess);
   expect([refused.status, refused.json]).toEqual(excess);
+  // The refused 5.00 does not name itself: the list is the held 10% alone.
+  expect(
+    (refused.json as { params: { discounts: { discountId: string }[] } }).params.discounts.map(
+      ({ discountId }) => discountId,
+    ),
+  ).toEqual([ten!.id]);
   expect({
     lines: await linesOf(billId),
     revision: await revisionOf(billId),
