@@ -195,10 +195,10 @@ imágenes puede preparar una copia distinta, que se guarda como una foto nueva. 
 pertenece a una entrada cuya imagen sustituiste, y ninguna foto actual usa ese archivo, Waitron te
 pide que edites esa entrada o que elijas otro archivo.
 
-Abre el menú **⋮** de la fotografía y elige **Editar** para cambiar un nombre en un idioma
-base, encuadrar la imagen o reemplazarla. Para añadir o cambiar un nombre regional que ves
-en la biblioteca, elige **Editar todo** para esa variante en **Traducciones**. También puedes
-abrir **Editar** desde la foto a tamaño completo.
+Abre el menú **⋮** de la fotografía y elige **Editar** para cambiar un nombre, incluida una
+variante regional, encuadrar la imagen o reemplazarla. También puedes cambiar nombres regionales
+con **Editar todo** para esa variante en **Traducciones**. Puedes abrir **Editar** desde la foto
+a tamaño completo.
 El editor muestra sus dimensiones originales, el nombre de archivo si está registrado, la fecha
 de subida y enlaces a cada sitio donde se usa.
 

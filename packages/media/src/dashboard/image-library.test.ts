@@ -2376,16 +2376,69 @@ it.each([
 const receivedLocale = currentLocale();
 afterEach(() => setLocale(receivedLocale));
 
-it("keeps image name fields in main languages when regional versions are enabled", async () => {
-  setContentLanguages({ defaultLanguage: "en", languages: ["en", "en-US", "es"] });
-  await mount();
+it("saves and clears a regional photo name from Edit photo", async () => {
+  setContentLanguages({ defaultLanguage: "es", languages: ["es", "en", "en-GB"] });
+  const client = api();
+  const original = { ...image, names: { ...image.names, fr: "Pain" } };
+  client.listImages.mockResolvedValue({ images: [original], total: 1 });
+  await mount(client);
   click("[data-test=edit-one]");
   await el.updateComplete;
-  expect(
-    [...el.shadowRoot!.querySelectorAll('wt-input[name^="name-"]')].map((input) =>
-      input.getAttribute("name"),
-    ),
-  ).toEqual(["name-en", "name-es"]);
+  const uk = () => nameInput("en-GB");
+  const input = () => uk().shadowRoot!.querySelector("input")!;
+  expect(uk()?.label).toBe("English (United Kingdom)");
+  expect(uk().required).toBe(false);
+  expect(input().value).toBe("");
+  expect(input().placeholder).toBe("Bread");
+  field("name-en", "");
+  await vi.waitFor(() => expect(input().placeholder).toBe("Pan"));
+  field("name-en", "Bread");
+
+  const tooLong = " ".repeat(200) + "Bun";
+  client.updateImage.mockRejectedValueOnce({
+    code: "image.invalid_metadata",
+    params: { language: "en-GB" },
+    status: 400,
+  });
+  field("name-en-GB", tooLong);
+  await el.updateComplete;
+  click("[data-test=save]");
+  await vi.waitFor(() => expect(uk().error).toBe(codeMessage("image.invalid_metadata")));
+  expect(client.updateImage.mock.calls[0]?.[1].names["en-GB"]).toBe(tooLong);
+  expect(await bottomOf()).toBe(FIX_FIELDS);
+  expect(saveButton().hasAttribute("disabled")).toBe(false);
+
+  const names = { es: "Pan", en: "Bread", "en-GB": "Bun", fr: "Pain" };
+  const saved = { ...original, names, revision: 2 };
+  client.updateImage.mockResolvedValueOnce({ image: saved });
+  client.listImages.mockResolvedValue({ images: [saved], total: 1 });
+  field("name-en-GB", "Bun");
+  await el.updateComplete;
+  expect(uk().error).toBe("");
+  click("[data-test=save]");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-image=one] h2")!.textContent).toBe("Bun"),
+  );
+  expect(client.updateImage).toHaveBeenNthCalledWith(2, "one", {
+    names,
+    framing: image.framing,
+    expectedRevision: 1,
+  });
+
+  click("[data-test=edit-one]");
+  await el.updateComplete;
+  expect(input().value).toBe("Bun");
+  field("name-en-GB", "");
+  await el.updateComplete;
+  expect(input().placeholder).toBe("Bread");
+  click("[data-test=save]");
+  await vi.waitFor(() =>
+    expect(client.updateImage).toHaveBeenNthCalledWith(3, "one", {
+      names: { es: "Pan", en: "Bread", fr: "Pain" },
+      framing: image.framing,
+      expectedRevision: 2,
+    }),
+  );
 });
 
 async function closeReportsDelivered(): Promise<void> {
