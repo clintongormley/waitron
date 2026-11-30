@@ -240,6 +240,28 @@ describe("till-invoice-details-screen's printer list", () => {
     },
   );
 
+  it.each([
+    [390, 844],
+    [1024, 768],
+  ])(
+    "opens the printer list below its field and above the foot button at %ipx by %ipx",
+    async (width, height) => {
+      await page.viewport(width, height);
+      try {
+        const el = await mount({ deliveryOptions: listed });
+        const field = printerField(el);
+        const trigger = field.shadowRoot!.querySelector<HTMLElement>(".trigger")!;
+        await userEvent.click(trigger);
+        await new Promise(requestAnimationFrame);
+        const list = field.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
+        expect(list.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+        expect(list.bottom).toBeLessThanOrEqual(saveButton(el).getBoundingClientRect().top);
+      } finally {
+        await resetPage();
+      }
+    },
+  );
+
   it("starts on its own A4 invoice printer and reads it closed as its name and (A4)", async () => {
     const el = await mount({ deliveryOptions: listed });
     expect(printerField(el).value).toBe("a4");

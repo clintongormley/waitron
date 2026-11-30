@@ -456,6 +456,9 @@ export class WtCombobox extends LitElement {
   /** Puts `label` first in the trigger's name without drawing it, and makes the field compact. */
   @property({ type: Boolean, attribute: "hide-label" }) hideLabel = false;
   @property({ type: Boolean, attribute: "label-above" }) labelAbove = false;
+  /** Always opens the list below the field, scrolling the nearest scrolling box to make room and
+   * keeping the list inside that box rather than the window. */
+  @property({ type: Boolean, attribute: "open-below" }) openBelow = false;
   /** "boxed" draws a bordered box on the surface instead of the filled field (design-system.md →
    * Forms). */
   @property({ reflect: true }) variant: WtComboboxVariant = "filled";
@@ -883,7 +886,7 @@ export class WtCombobox extends LitElement {
 
   private positionPopup(keepTop = false): void {
     if (!this.popup.matches(":popover-open")) return;
-    const anchor = this.trigger.getBoundingClientRect();
+    let anchor = this.trigger.getBoundingClientRect();
     const scrollTop = this.listbox.scrollTop;
     const previousTop = this.popup.getBoundingClientRect().top;
     // Measure at the final width so wrapped rows contribute their drawn height.
@@ -892,11 +895,17 @@ export class WtCombobox extends LitElement {
     this.popup.style.maxWidth = `${innerWidth - 16}px`;
     this.listbox.style.maxHeight = "";
     const natural = this.popup.getBoundingClientRect();
-    const placement = popupPlacement(anchor, natural.height, innerHeight, "above");
-    if (!keepTop) this.panelAbove = placement.top < anchor.top;
-    const maxHeight = this.panelAbove
-      ? Math.max(0, anchor.top - 8)
-      : popupPlacement(anchor, natural.height, innerHeight, "below").maxHeight;
+    let maxHeight: number;
+    if (this.openBelow) {
+      maxHeight = this.makeRoomBelow(natural.height);
+      anchor = this.trigger.getBoundingClientRect();
+    } else {
+      const placement = popupPlacement(anchor, natural.height, innerHeight, "above");
+      if (!keepTop) this.panelAbove = placement.top < anchor.top;
+      maxHeight = this.panelAbove
+        ? Math.max(0, anchor.top - 8)
+        : popupPlacement(anchor, natural.height, innerHeight, "below").maxHeight;
+    }
     const extra = natural.height - this.listbox.getBoundingClientRect().height;
     this.listbox.style.maxHeight = `${Math.max(0, Math.min(this.listbox.getBoundingClientRect().height, maxHeight - extra))}px`;
     const popup = this.popup.getBoundingClientRect();
@@ -908,11 +917,42 @@ export class WtCombobox extends LitElement {
             8,
             keepTop ? Math.min(previousTop, anchor.top - popup.height) : anchor.top - popup.height,
           )
-        : keepTop
+        : keepTop && !this.openBelow
           ? Math.min(previousTop, innerHeight - popup.height - 8)
           : anchor.bottom
     }px`;
     this.listbox.scrollTop = scrollTop;
+  }
+
+  /** Scrolls the field up inside its scrolling box until a list `height` tall fits below it, never
+   * past the box's top, and returns the height left below the field. A margin on the host gives the
+   * box room to scroll when the field sits near the end of its content. */
+  private makeRoomBelow(height: number): number {
+    const box = this.scrollingBox();
+    const top = box ? box.getBoundingClientRect().top + box.clientTop : 0;
+    const bottom = Math.min(innerHeight, box ? top + box.clientHeight : innerHeight);
+    const field = this.trigger.getBoundingClientRect();
+    const scroll = Math.min(field.bottom + height + 8 - bottom, field.top - top);
+    if (box && scroll > 0) {
+      const room = box.scrollHeight - box.clientHeight - box.scrollTop;
+      if (scroll > room) this.style.marginBlockEnd = `${scroll}px`;
+      box.scrollTop += scroll;
+    }
+    return bottom - this.trigger.getBoundingClientRect().bottom - 8;
+  }
+
+  private scrollingBox(): HTMLElement | null {
+    let node: Node | null = this.assignedSlot ?? this.parentNode;
+    while (node) {
+      if (node instanceof ShadowRoot) {
+        node = node.host;
+        continue;
+      }
+      if (node instanceof HTMLElement && /^(auto|scroll)$/.test(getComputedStyle(node).overflowY))
+        return node;
+      node = (node as Element).assignedSlot ?? node.parentNode;
+    }
+    return null;
   }
 
   /** Set while a render runs with focus in the panel. A render can swap the panel's control
@@ -993,13 +1033,16 @@ export class WtCombobox extends LitElement {
 
   override disconnectedCallback(): void {
     this.expanded = false;
+    this.style.marginBlockEnd = "";
     window.removeEventListener("resize", this.onWindowResize);
     super.disconnectedCallback();
   }
 
   private onToggle(event: ToggleEvent): void {
     this.expanded = event.newState === "open";
-    if (!this.expanded) window.removeEventListener("resize", this.onWindowResize);
+    if (this.expanded) return;
+    this.style.marginBlockEnd = "";
+    window.removeEventListener("resize", this.onWindowResize);
   }
 
   private onKeydown(event: KeyboardEvent): void {

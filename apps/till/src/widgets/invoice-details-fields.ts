@@ -718,6 +718,7 @@ export class TillInvoiceDetailsFields extends LitElement {
           : html`<wt-combobox
               name="printer"
               search="never"
+              open-below
               ?preserve-order=${true /* The opener's order: its own invoice printer first, then the server's name order. */}
               .label=${t("invoice.printer")}
               .options=${this.#printerChoices()}

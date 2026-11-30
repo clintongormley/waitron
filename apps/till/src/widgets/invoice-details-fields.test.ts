@@ -121,6 +121,11 @@ it("returns an unconfirmed saved choice as saved until another is chosen", async
   expect(el.check()?.send).toEqual({ by: "print", printer: "office" });
 });
 
+it("opens the printer list below the field, inside the scrolling form", async () => {
+  const el = await mount();
+  expect(el.querySelector("wt-combobox[name=printer]")?.hasAttribute("open-below")).toBe(true);
+});
+
 it("keeps the chosen send when given an equal but new printer list", async () => {
   const el = await mount({ send: { by: "print", printer: "office" } });
   await edit(el, "delivery", "email");
