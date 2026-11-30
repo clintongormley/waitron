@@ -150,6 +150,10 @@ const FRAME_DRAWINGS: Record<string, string> = {
   card: `<g stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></g>`,
   cash: `<g stroke-width="2"><rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.5"/></g>`,
   undo: `<g stroke-width="2.2"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-2"/></g>`,
+  // The till's menu box frame (where it is kept: docs/superpowers/specs/2026-11-27-till-menu-period-dropdown-design.md §4),
+  // `.mpick svg` and `.mdrop .mr .ck svg`.
+  "dropdown-chevron": `<path stroke-width="2.2" d="M6 9l6 6 6-6"/>`,
+  "choice-check": `<path stroke-width="2.6" d="M5 12.5l4.5 4.5L19 7.5"/>`,
 };
 
 async function inkAt48(svg: string): Promise<Uint8ClampedArray> {

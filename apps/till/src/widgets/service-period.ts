@@ -49,13 +49,18 @@ export function serviceClosed(
   zoneName = "",
 ) {
   if (!service) return nothing;
-  if (!service.zoneOpen)
-    return html`<p role="status" data-zone-closed>
-      ${t("menu.zone_closed").replace("{zone}", () => service.closedZoneName ?? zoneName)}
-    </p>`;
+  if (!service.zoneOpen) return zoneClosed(service, zoneName);
   if (!service.open)
     return html`<p role="status" data-service-closed>
       ${t("menu.department_closed").replace("{department}", () => departmentName)}
     </p>`;
   return nothing;
+}
+
+/** The closed zone's line; nothing while the zone is open. */
+export function zoneClosed(service: MenuState["service"] | null, zoneName = "") {
+  if (!service || service.zoneOpen) return nothing;
+  return html`<p role="status" data-zone-closed>
+    ${t("menu.zone_closed").replace("{zone}", () => service.closedZoneName ?? zoneName)}
+  </p>`;
 }

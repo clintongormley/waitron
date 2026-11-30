@@ -8,6 +8,7 @@ import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { TillCounterScreen } from "./till-counter-screen.js";
 import { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { resized } from "./till-table-order-screen.test-helpers.js";
+import { menuBoxName } from "../widgets/menu-switcher.test-helpers.js";
 
 const subject = {
   periodId: "lunch",
@@ -86,8 +87,16 @@ for (const kind of ["counter", "table"] as const) {
         closedZoneName: null,
         keepOpen: { ...subject, running: false },
       });
-      const notice = el.shadowRoot!.querySelector("[data-service-closed]")!;
-      expect(notice.textContent!.trim()).toBe("Restaurant is closed: no period is running");
+      const notice = el.shadowRoot!.querySelector("[data-service-closed]");
+      if (kind === "table" && el.shadowRoot!.querySelector(".ordering.side-by-side") === null) {
+        // The phone's menu sheet leaves it to the menu box.
+        expect(notice).toBeNull();
+        const switcher = el.shadowRoot!.querySelector("till-menu-switcher")!;
+        await switcher.updateComplete;
+        expect(menuBoxName(switcher)).toBe("No menu on");
+      } else {
+        expect(notice!.textContent!.trim()).toBe("Restaurant is closed: no period is running");
+      }
       expect(el.shadowRoot!.querySelector("till-keep-open")).toBeNull();
       expect(calls).toEqual([]);
     });

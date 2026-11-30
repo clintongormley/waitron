@@ -12,6 +12,7 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import { resized } from "./screens/till-table-order-screen.test-helpers.js";
+import { menuBoxName } from "./widgets/menu-switcher.test-helpers.js";
 import type { FormFactor, CapabilityFlag } from "./layout.js";
 import { menuOfferToTillProduct } from "./api/menu-api.js";
 import type { MenuState, TillApi } from "./api/client.js";
@@ -1543,9 +1544,15 @@ describe("an open table's order", () => {
       seated: true,
     });
     await flush(el);
-    expect(
-      tableScreen(el).shadowRoot!.querySelector("[data-service-closed]")?.textContent?.trim(),
-    ).toBe("Deli is closed: no period is running");
+    // At this width the table shows the phone's menu sheet, where the menu box says it is closed.
+    expect(tableScreen(el).departmentName).toBe("Deli");
+    expect(tableScreen(el).shadowRoot!.querySelector("[data-service-closed]")).toBeNull();
+    const switcher = tableScreen(el).shadowRoot!.querySelector("till-menu-switcher")!;
+    await switcher.updateComplete;
+    expect(menuBoxName(switcher)).toBe("No menu on");
+    expect(switcher.shadowRoot!.querySelector("dd")!.textContent!.replace(/\s+/g, " ").trim()).toBe(
+      "Closed no period on",
+    );
   });
 
   it("moves a table off an ended menu while retaining its draft and the counter's selection", async () => {

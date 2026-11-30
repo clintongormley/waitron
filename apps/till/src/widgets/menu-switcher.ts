@@ -1,9 +1,19 @@
-import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-row-actions.js";
+import {
+  actionChoiceStyles,
+  type WtRowActions,
+} from "@waitron/ui/src/components/wt-row-actions.js";
+import type { MenuState } from "../api/client.js";
 import { t } from "../i18n/t.js";
 import { orderableMenus } from "../menu-filter.js";
+import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import { menuPeriod, type MenuPeriodRow } from "../state/menu-period.js";
+import { dropdownBoxChevron, dropdownBoxStyles } from "./dropdown-box-styles.js";
 
 interface SwitcherMenu {
   id: string;
@@ -13,6 +23,21 @@ interface SwitcherMenu {
   audience: "customer" | "staff";
 }
 
+const PERIOD_ID = "menu-period";
+
+function periodRow(row: MenuPeriodRow): TemplateResult {
+  return html`<dt>${row.label}</dt>
+    <dd>
+      <strong>${row.name}</strong>${
+        row.detail === null ? nothing : html` <span class="when-detail">${row.detail}</span>`
+      }
+    </dd>`;
+}
+
+/**
+ * The box at the top of the menu naming the menu on show. It drops down a panel saying which
+ * period is on now and which comes next, above the menus that can be ordered from now.
+ */
 @customElement("till-menu-switcher")
 export class TillMenuSwitcher extends LitElement {
   constructor() {
@@ -22,13 +47,98 @@ export class TillMenuSwitcher extends LitElement {
 
   static override styles = [
     baseStyles,
+    actionChoiceStyles,
+    dropdownBoxStyles,
     css`
       :host {
         display: block;
         min-inline-size: 0;
       }
-      wt-combobox::part(value) {
+      /* With the menu browser's own gap of --wt-space-2, the frame's 10 above search. */
+      :host([slot="menu-picker"]) {
+        margin-block-end: calc(var(--wt-space-1) / 2);
+      }
+      .menu-box {
+        display: block;
+        --dropdown-box-padding-end: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        --wt-row-actions-offset: var(--wt-space-2);
+      }
+      .menu-box[data-open]::part(trigger) {
+        border-color: var(--wt-color-primary);
+        box-shadow: 0 0 0 var(--wt-field-line-width) var(--wt-color-primary);
+      }
+      .menu-box::part(popup) {
+        padding: 0;
+        border-radius: calc(var(--wt-radius-md) + var(--wt-space-1));
+      }
+      .menu-box-trigger {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+        min-inline-size: 0;
+      }
+      [data-menu-box-name] {
+        flex: 1 1 auto;
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: calc(var(--wt-font-size-lg) - var(--wt-field-line-width));
         font-weight: var(--wt-font-weight-bold);
+      }
+      .menu-box[data-open] .dropdown-box-chevron {
+        rotate: 180deg;
+      }
+      .when {
+        display: grid;
+        grid-template-columns:
+          minmax(calc(var(--wt-space-6) + var(--wt-space-4) + var(--wt-space-1)), max-content)
+          minmax(0, 1fr);
+        row-gap: calc(var(--wt-space-1) * 1.5);
+        align-items: baseline;
+        margin: 0;
+        padding: calc(var(--wt-space-3) + var(--wt-space-1) / 2) var(--wt-space-4) var(--wt-space-3);
+        font-size: calc(var(--wt-font-size-md) + var(--wt-field-line-width));
+        line-height: 1.35;
+      }
+      .when:focus-visible {
+        outline: var(--wt-focus-ring);
+        outline-offset: calc(-1 * var(--wt-focus-offset));
+      }
+      .when dt {
+        padding-inline-end: var(--wt-space-2);
+        color: var(--wt-color-text-muted);
+        font-size: calc(var(--wt-font-size-sm) + var(--wt-field-line-width));
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .when dd {
+        margin: 0;
+      }
+      .when-detail {
+        color: var(--wt-color-text-muted);
+      }
+      [role="menu"] [data-row-choice] {
+        display: grid;
+        grid-template-columns: calc(var(--wt-space-5) - var(--wt-space-1) / 2) minmax(0, 1fr);
+        align-items: center;
+        gap: var(--wt-space-3);
+        min-height: var(--wt-field-height);
+        padding: var(--wt-space-1) var(--wt-space-4);
+        border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-radius: 0;
+      }
+      [role="menu"] [data-row-check] {
+        color: var(--wt-color-primary);
+      }
+      [data-menu-row-name] {
+        display: block;
+        font-size: calc(var(--wt-font-size-lg) - var(--wt-field-line-width));
+        font-weight: var(--wt-font-weight-bold);
+      }
+      [data-menu-audience] {
+        display: block;
+        color: var(--wt-color-text-muted);
+        font-size: calc(var(--wt-font-size-sm) + var(--wt-field-line-width));
       }
     `,
   ];
@@ -37,11 +147,79 @@ export class TillMenuSwitcher extends LitElement {
 
   @property() selectedId = "";
 
-  #pick(event: CustomEvent<{ value: string }>): void {
+  @property({ attribute: false }) service: MenuState["service"] | null = null;
+
+  @state() private open = false;
+
+  #scrollers: EventTarget[] = [];
+  // Where opening scrolled a box to, so that scroll's own event does not close the panel.
+  #raised: { scroller: HTMLElement; top: number } | null = null;
+
+  /** Places the open panel again under the box, for a screen that has moved the box. */
+  reposition(): void {
+    this.renderRoot.querySelector<WtRowActions>("wt-row-actions")?.reposition();
+  }
+
+  override disconnectedCallback(): void {
+    this.#watchScroll(false);
+    super.disconnectedCallback();
+  }
+
+  /** The panel does not follow the box when something around it scrolls. */
+  readonly #closeOnScroll = (event: Event): void => {
+    const raised = this.#raised;
+    if (raised?.scroller === event.currentTarget && raised.scroller.scrollTop === raised.top) {
+      this.#raised = null;
+      return;
+    }
+    this.renderRoot.querySelector<WtRowActions>("wt-row-actions")?.hide();
+  };
+
+  /** The panel opens only downwards (spec decision 2): where under the box there is no room for
+   * Now, Next and two menus, scroll the nearest box that can so this box nears its top. */
+  #raiseForRoom(): void {
+    const box = this.renderRoot.querySelector<WtRowActions>("wt-row-actions")!;
+    if (box.roomShortfall(2) <= 0) return;
+    const gap = parseFloat(getComputedStyle(box).getPropertyValue("--wt-row-actions-offset")) || 0;
+    const { top } = box.getBoundingClientRect();
+    const scroller = scrollAncestors(this).find(
+      (node): node is HTMLElement =>
+        node instanceof HTMLElement &&
+        /(auto|scroll)/.test(getComputedStyle(node).overflowY) &&
+        node.scrollHeight > node.clientHeight,
+    );
+    if (scroller === undefined) return;
+    const before = scroller.scrollTop;
+    const edge = scroller.getBoundingClientRect().top + scroller.clientTop;
+    scroller.scrollBy({ top: top - edge - gap, behavior: "instant" });
+    if (scroller.scrollTop !== before) this.#raised = { scroller, top: scroller.scrollTop };
+  }
+
+  #watchScroll(open: boolean): void {
+    this.#raised = null;
+    for (const target of this.#scrollers) target.removeEventListener("scroll", this.#closeOnScroll);
+    this.#scrollers = open ? scrollAncestors(this) : [];
+    for (const target of this.#scrollers) target.addEventListener("scroll", this.#closeOnScroll);
+  }
+
+  #toggle(event: CustomEvent<{ open: boolean }>): void {
     event.stopPropagation();
-    const picker = event.currentTarget as HTMLElementTagNameMap["wt-combobox"];
-    const id = event.detail.value;
-    picker.value = this.selectedId;
+    this.open = event.detail.open;
+    this.#watchScroll(this.open);
+    if (this.open) this.#raiseForRoom();
+    if (this.open && this.renderRoot.querySelector('[role="menu"]') === null)
+      this.renderRoot.querySelector<HTMLElement>(`#${PERIOD_ID}`)?.focus();
+    this.dispatchEvent(
+      new CustomEvent<{ open: boolean }>("menu-switcher-toggle", {
+        detail: { open: this.open },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  #pick(id: string): void {
+    if (id === this.selectedId) return;
     this.dispatchEvent(
       new CustomEvent<{ id: string }>("menu-selected", {
         detail: { id },
@@ -52,22 +230,91 @@ export class TillMenuSwitcher extends LitElement {
   }
 
   override render() {
-    const menus = orderableMenus(this.menus);
-    if (menus.length <= 1) return nothing;
-    const label = t("menu.switcher");
-    return html`<wt-combobox
-      name="menu"
-      variant="boxed"
-      hide-label
-      .label=${label}
-      .placeholder=${label}
-      .options=${menus.map(({ id, name }) => ({ value: id, label: name }))}
-      .value=${this.selectedId}
-      preserve-order
-      search="never"
-      @wt-change=${this.#pick}
-    ></wt-combobox>`;
+    const menus = this.service?.open === false ? [] : orderableMenus(this.menus);
+    const name =
+      menus.length === 0
+        ? t("menu.none_on")
+        : (menus.find((menu) => menu.id === this.selectedId)?.name ?? t("menu.switcher"));
+    const period = menuPeriod(this.service);
+    const many = menus.length > 1;
+    return html`<wt-row-actions
+      class="menu-box dropdown-box"
+      opens-below
+      stays-below
+      starts-at-top
+      fit-trigger
+      ?data-open=${this.open}
+      label=${`${t("menu.switcher")}: ${name}`}
+      @wt-row-actions-toggle=${this.#toggle}
+    >
+      <span slot="trigger" class="menu-box-trigger">
+        <span data-menu-box-name>${name}</span>
+        ${dropdownBoxChevron}
+      </span>
+      <div class="menu-panel">
+        ${
+          period === null
+            ? nothing
+            : html`<dl id=${PERIOD_ID} class="when" tabindex=${menus.length === 0 ? "-1" : nothing}>
+                ${periodRow(period.now)} ${period.next === null ? nothing : periodRow(period.next)}
+              </dl>`
+        }
+        ${
+          menus.length === 0
+            ? nothing
+            : html`<div
+                role="menu"
+                aria-label=${t("menu.switcher")}
+                aria-describedby=${period === null ? nothing : PERIOD_ID}
+              >
+                ${menus.map(
+                  (menu) =>
+                    html`<button
+                      type="button"
+                      role="menuitemradio"
+                      data-row-choice
+                      data-menu-id=${menu.id}
+                      aria-checked=${menu.id === this.selectedId ? "true" : "false"}
+                      @click=${() => this.#pick(menu.id)}
+                    >
+                      <wt-icon
+                        data-row-check
+                        name="choice-check"
+                        size="lg"
+                        aria-hidden="true"
+                      ></wt-icon>
+                      <span>
+                        <span data-menu-row-name>${menu.name}</span>
+                        ${
+                          many
+                            ? html`<span data-menu-audience
+                                >${t(menu.audience === "staff" ? "menu.for_staff" : "menu.for_guests")}</span
+                              >`
+                            : nothing
+                        }
+                      </span>
+                    </button>`,
+                )}
+              </div>`
+        }
+      </div>
+    </wt-row-actions>`;
   }
+}
+
+/** The menu box, slotted into the menu browser's head when `slotted`, else drawn on its own. */
+export function menuSwitcher(
+  menus: readonly SwitcherMenu[],
+  selectedId: string,
+  service: MenuState["service"] | null,
+  slotted: boolean,
+): TemplateResult {
+  return html`<till-menu-switcher
+    slot=${slotted ? "menu-picker" : nothing}
+    .menus=${menus}
+    .selectedId=${selectedId}
+    .service=${service}
+  ></till-menu-switcher>`;
 }
 
 declare global {

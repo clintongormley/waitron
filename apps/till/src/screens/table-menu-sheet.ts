@@ -3,110 +3,124 @@ import { DROPDOWN_ICONS, registerIcons } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import { countText, t } from "../i18n/t.js";
+import { menuCoverStyles } from "../widgets/menu-cover.js";
 
 registerIcons(DROPDOWN_ICONS);
 
 /** Placed against the nearest positioned box above the screen: the shell's drill box, whose
  * padding box reaches the screen's edges, or its region when the screen is embedded, which stops
  * at the page's padding. Nothing between the screen and that box may be positioned. */
-export const tableMenuSheetStyles = css`
-  .menu-sheet,
-  .menu-sheet-scrim {
-    position: absolute;
-    inset: var(--wt-space-3) 0 var(--wt-keyboard-inset) 0;
-    z-index: 2;
-  }
+export const tableMenuSheetStyles = [
+  menuCoverStyles,
+  css`
+    .menu-sheet,
+    .menu-sheet-scrim {
+      position: absolute;
+      inset: var(--wt-space-3) 0 var(--wt-keyboard-inset) 0;
+      z-index: 2;
+    }
 
-  .menu-sheet {
-    display: grid;
-    block-size: auto;
-    --menu-grid-end-room: 0px;
-  }
+    .menu-sheet {
+      display: grid;
+      gap: 0;
+      block-size: auto;
+      --menu-grid-end-room: 0px;
+    }
 
-  .menu-sheet-scrim {
-    inset-block-start: 0;
-    background: var(--wt-color-scrim);
-  }
+    /* With the handle's own 2 below it, the first thing in the sheet sits 8 under the handle. */
+    .menu-sheet-header {
+      padding-block-start: calc(var(--wt-space-1) * 1.5);
+    }
 
-  :is(.menu-sheet, .menu-sheet-scrim).embedded {
-    inset-inline: calc(-1 * var(--wt-page-padding, 0px));
-    inset-block-end: calc(var(--wt-keyboard-inset) - var(--wt-page-padding, 0px));
-  }
+    .menu-sheet::part(body) {
+      margin-block-end: var(--wt-space-3);
+    }
 
-  .menu-sheet[hidden],
-  .menu-sheet-scrim[hidden] {
-    display: none;
-  }
+    .menu-sheet-scrim {
+      inset-block-start: 0;
+      background: var(--wt-color-scrim);
+    }
 
-  .browsing:not(.menu-sheet) {
-    block-size: auto;
-    background: none;
-  }
+    :is(.menu-sheet, .menu-sheet-scrim).embedded {
+      inset-inline: calc(-1 * var(--wt-page-padding, 0px));
+      inset-block-end: calc(var(--wt-keyboard-inset) - var(--wt-page-padding, 0px));
+    }
 
-  .browsing:not(.menu-sheet)::part(body) {
-    overflow: visible;
-  }
+    .menu-sheet[hidden],
+    .menu-sheet-scrim[hidden] {
+      display: none;
+    }
 
-  /* The sheet, its Last added strip and its foot bar reach the screen's edges; the menu does not. */
-  .menu-sheet-header,
-  .menu-sheet::part(body) {
-    padding-inline: var(--wt-space-3);
-  }
+    .browsing:not(.menu-sheet) {
+      block-size: auto;
+      background: none;
+    }
 
-  /* Its height is the keypad's 100cqb below. */
-  .menu-sheet::part(body) {
-    container-type: size;
-  }
+    .browsing:not(.menu-sheet)::part(body) {
+      overflow: visible;
+    }
 
-  /* In the narrow menu sheet, room above the keypad for one tile row and the gap above it: the row
+    /* The sheet, its Last added strip and its foot bar reach the screen's edges; the menu does not. */
+    .menu-sheet-header,
+    .menu-sheet::part(body) {
+      padding-inline: var(--wt-space-3);
+    }
+
+    /* Its height is the keypad's 100cqb below. */
+    .menu-sheet::part(body) {
+      container-type: size;
+    }
+
+    /* In the narrow menu sheet, room above the keypad for one tile row and the gap above it: the row
      height menu-tile-styles.ts gives --menu-tile-height below 720 px, repeated here because the
      keypad is outside .grid. On a sheet too short for both, the keypad scrolls within itself.
      Scrolling clips at the padding edge, so the side padding gives an edge key's focus ring room,
      unpainted, and the equal negative margin leaves the keys in place. */
-  .menu-sheet till-menu-browser::part(weigh) {
-    max-block-size: max(
-      var(--wt-tap-min),
-      calc(100cqb - var(--wt-tap-min) - var(--wt-space-6) - var(--wt-space-2))
-    );
-    overflow-y: auto;
-    padding-inline: var(--wt-space-1);
-    margin-inline: calc(-1 * var(--wt-space-1));
-    background-clip: content-box;
-  }
+    .menu-sheet till-menu-browser::part(weigh) {
+      max-block-size: max(
+        var(--wt-tap-min),
+        calc(100cqb - var(--wt-tap-min) - var(--wt-space-6) - var(--wt-space-2))
+      );
+      overflow-y: auto;
+      padding-inline: var(--wt-space-1);
+      margin-inline: calc(-1 * var(--wt-space-1));
+      background-clip: content-box;
+    }
 
-  .browsing-header .service-period {
-    margin-block-end: var(--wt-space-2);
-  }
+    .browsing-header .service-period {
+      margin-block-end: var(--wt-space-2);
+    }
 
-  .menu-sheet-service p {
-    margin: 0 0 var(--wt-space-2);
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
+    .menu-sheet-service p {
+      margin: 0 0 var(--wt-space-2);
+      color: var(--wt-color-text-muted);
+      font-size: var(--wt-font-size-sm);
+    }
 
-  .menu-sheet-notices {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-2);
-    margin-block-end: var(--wt-space-2);
-  }
+    .menu-sheet-notices {
+      display: flex;
+      flex-direction: column;
+      gap: var(--wt-space-2);
+      margin-block-end: var(--wt-space-2);
+    }
 
-  .menu-sheet-footer wt-foot-button-bar {
-    --wt-foot-padding-inline: var(--wt-space-3);
-    --wt-foot-padding-bottom: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
-  }
+    .menu-sheet-footer wt-foot-button-bar {
+      --wt-foot-padding-inline: var(--wt-space-3);
+      --wt-foot-padding-bottom: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
+    }
 
-  .menu-foot {
-    display: block;
-  }
+    .menu-foot {
+      display: block;
+    }
 
-  .menu-foot-new {
-    margin-inline-start: auto;
-    color: var(--wt-color-text-muted);
-    font-weight: var(--wt-font-weight-normal);
-    white-space: nowrap;
-  }
-`;
+    .menu-foot-new {
+      margin-inline-start: auto;
+      color: var(--wt-color-text-muted);
+      font-weight: var(--wt-font-weight-normal);
+      white-space: nowrap;
+    }
+  `,
+];
 
 export function menuSheetNotices(notices: unknown): TemplateResult | typeof nothing {
   return notices === nothing ? nothing : html`<div class="menu-sheet-notices">${notices}</div>`;
@@ -157,11 +171,12 @@ export function tableMenuSheet(parts: {
       wide
         ? nothing
         : html`<div
-            class="menu-sheet-scrim${edge}"
-            data-menu-sheet-scrim
-            aria-hidden="true"
-            ?hidden=${parts.hidden}
-          ></div>`
+              class="menu-sheet-scrim${edge}"
+              data-menu-sheet-scrim
+              aria-hidden="true"
+              ?hidden=${parts.hidden}
+            ></div>
+            <div class="menu-cover" data-menu-cover aria-hidden="true" hidden></div>`
     }<wt-full-screen-panel
       ?rising=${!wide}
       class=${wide ? "browsing" : `menu-sheet browsing${edge}`}

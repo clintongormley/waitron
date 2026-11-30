@@ -275,7 +275,7 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       const label = picker.querySelector<HTMLElement>(".bill-switcher-name")!;
       const amount = picker.querySelector<HTMLElement>(".bill-switcher-amount")!;
       const position = picker.querySelector<HTMLElement>(".bill-switcher-position")!;
-      const arrow = picker.querySelector('[slot="trigger"] wt-icon[name="chevron-down"]')!;
+      const arrow = picker.querySelector('[slot="trigger"] wt-icon[name="dropdown-chevron"]')!;
       expect(label?.textContent).toBe("Bill 2 · Birthday party by the window");
       expect(amount.textContent!.trim()).toBe("€54.00");
       expect(position.textContent).toBe("2 of 2");
@@ -296,6 +296,11 @@ describe("A803 switcher: the table screen's bill switcher", () => {
         trigger.getBoundingClientRect().right,
       );
       expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      // The menu box's chevron, as the shared dropdown box draws it: about 12 wide in a 20 square.
+      const square = arrow.getBoundingClientRect();
+      expect([square.width, square.height]).toEqual([20, 20]);
+      const drawn = arrow.shadowRoot!.querySelector("path")!.getBBox();
+      expect((drawn.width * square.width) / 16).toBeCloseTo(11.8, 0);
     } finally {
       await resetPage();
     }

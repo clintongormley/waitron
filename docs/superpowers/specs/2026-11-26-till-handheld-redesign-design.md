@@ -1549,6 +1549,8 @@ How to read it:
   muted, "1 of 4" 13 muted at the right, then `chevron-down`; beside it ⋮ (`kebab`) in an outlined
   44 square. Its list (`j` B, opened) is a sheet headed "Bills on Table 4": a teal `check` before
   the current bill, the amounts at the right, "+ New bill" in teal at the foot.
+  (Dated note, 2026-11-30, A1624-1: the bill box now ends in `dropdown-chevron`, shared with the
+  till's menu box.)
 - **Rows** (`af` 1): the grip at the left edge (muted, 36 wide), the quantity 16 semibold, the name
   16 medium with its options 13 muted under it, the price 15 at the right, and a `chevron-down` at
   the far right on a row of more than one. Sent rows sit on the page background, muted, regular

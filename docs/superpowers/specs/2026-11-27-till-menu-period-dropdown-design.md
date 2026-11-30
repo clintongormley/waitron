@@ -58,6 +58,9 @@ Which menus are listed, and in which order, follows today's picker (`orderableMe
 menus). A menu kept on from a period that ended earlier in the business day (the
 `endedPeriodName` the server sends) stays listed as the till offers it today; the plan reads how it
 is offered today and keeps it.
+(Dated note, 2026-11-30, A1624-1: today's till lists no such menu. The server names an ended period
+only for a menu not orderable now (`endedMenus` in `packages/venue-service/src/menu-timetable.ts`), and
+`orderableMenus` lists only orderable ones, so the box lists none either.)
 
 **A zone kept open later** is no longer a case: Keep open is removed (§6). The mock-up's "**Lunch**
 kept open until 17:15" box shows something that will not exist.
@@ -100,6 +103,12 @@ name); it is kept only as a record of what was turned down.
 - **The till** (redesign frame `m`, wide layout): the box sits at the top of the menu column on the
   left, and the panel drops down over that column only.
 - Dark theme: the same tokens; frame `period-line-dark.png`.
+
+(Dated note, 2026-11-30, A1624-1: as built, the arrow is `wt-icon`'s `dropdown-chevron`, turned up
+when open; the tick is `choice-check` at `lg`; the panel hangs `--wt-space-2` under the box. The
+watcher's clearance of 2026-11-29 names `shots-light/1400x1300-full.png` and
+`shots-dark/1400x1300-full.png` in the same folder as the frames to compare with;
+`period-line-light.png` and `period-line-dark.png` show the turned-down first version.)
 
 ## 5. What has to change
 

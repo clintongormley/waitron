@@ -620,8 +620,9 @@ menu and the order sit side by side.
 On a phone or tablet, to move a dish in **New order**, press its row until the outline appears.
 Keep your finger down, drag to the heading of the group you want, then lift your finger.
 
-Tap the menu's name above **Search the menu** to switch between the menus available now. Scroll past
-the first block to find **Shortcuts** or **Full menu**, whichever follows. The same menu starts in
+Tap the menu's name at the top of the menu to see which period is on now and which comes next, and
+to switch between the menus on now. A menu whose period is not on is not listed. Scroll past the
+first block to find **Shortcuts** or **Full menu**, whichever follows. The same menu starts in
 the same order on the counter till and handheld.
 Tap a tile with a folder to open that section. A price range shows what the different variants
 cost. Tap the product to choose one and see its price.

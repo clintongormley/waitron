@@ -11,6 +11,13 @@ import {
   servedMenus,
 } from "../widgets/test-helpers.js";
 import { TillCounterScreen } from "./till-counter-screen.js";
+import {
+  menuBox,
+  menuBoxName,
+  menuBoxRows,
+  menuBoxTrigger,
+  openMenuBox,
+} from "../widgets/menu-switcher.test-helpers.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { ServiceZoneSummary, TillProduct, TillZoneMenu } from "../api/menu-api.js";
@@ -142,6 +149,33 @@ it.each(["en", "es"] as const)(
   },
 );
 
+it("draws the box for one counter menu on that is not chosen yet, so staff can choose it", async () => {
+  const previous = currentLocale();
+  try {
+    setLocale("en-GB");
+    const { el } = await mount({
+      menuSelectionRequired: true,
+      selectedMenuId: "",
+      service: {
+        open: true,
+        zoneOpen: true,
+        periodName: "Lunch",
+        periodOccurrenceKey: "lunch",
+        keepOpen: null,
+        closedZoneName: null,
+      },
+    });
+    expect(menuBrowser(el)).not.toBeNull();
+    expect(menuBrowser(el).menu).toBeUndefined();
+    const switcher = menuBrowser(el).querySelector("till-menu-switcher")!;
+    await switcher.updateComplete;
+    expect(menuBoxName(switcher)).toBe("Menu");
+    expect(menuBoxTrigger(switcher).getBoundingClientRect().height).toBeGreaterThan(0);
+  } finally {
+    setLocale(previous);
+  }
+});
+
 it("keeps the first counter menu choice focused, on its own line above Search with Filter beside Search, on a handheld", async () => {
   await pageAt(390, 844);
   try {
@@ -166,15 +200,14 @@ it("keeps the first counter menu choice focused, on its own line above Search wi
     });
     const browser = menuBrowser(el);
     expect(browser).not.toBeNull();
-    const field = el
-      .shadowRoot!.querySelector("till-menu-switcher")!
-      .shadowRoot!.querySelector("wt-combobox")!;
-    const trigger = field.shadowRoot!.querySelector("button")!;
+    const switcher = el.shadowRoot!.querySelector("till-menu-switcher")!;
+    const field = menuBox(switcher);
+    const trigger = menuBoxTrigger(switcher);
     el.addEventListener("menu-selected", (event) => {
       el.selectedMenuId = (event as CustomEvent<{ id: string }>).detail.id;
     });
-    await userEvent.click(trigger);
-    await userEvent.click(field.shadowRoot!.querySelector('[role="option"]')!);
+    await openMenuBox(switcher);
+    await userEvent.click(menuBoxRows(switcher)[0]!);
     await el.updateComplete;
     await browser.updateComplete;
 
@@ -201,7 +234,10 @@ it("keeps the first counter menu choice focused, on its own line above Search wi
     el.menus = [menus[0]!];
     await el.updateComplete;
     await browser.updateComplete;
-    expect(el.shadowRoot!.querySelector("till-menu-switcher")).toBeNull();
+    await switcher.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll("till-menu-switcher")).toHaveLength(1);
+    expect(el.shadowRoot!.querySelector("till-menu-switcher")).toBe(switcher);
+    expect(menuBoxName(switcher)).toBe("Lunch");
     expect(search.getBoundingClientRect().left).toBe(browser.getBoundingClientRect().left);
   } finally {
     await resetPage();
@@ -233,7 +269,10 @@ describe("closed zone ordering", () => {
       const cards = body(el)!;
       await cards.updateComplete;
       expect(cards.shadowRoot!.querySelector("till-menu-browser")).not.toBeNull();
-      expect(el.shadowRoot!.querySelector("till-menu-switcher")).toBeNull();
+      const switchers = el.shadowRoot!.querySelectorAll("till-menu-switcher");
+      expect(switchers).toHaveLength(1);
+      await switchers[0]!.updateComplete;
+      expect(menuBoxName(switchers[0]!)).toBe("Carta");
       expect(cards.shadowRoot!.querySelector("till-basket")).not.toBeNull();
       expect(store.lines.map((line) => [line.product.id, line.quantity])).toEqual([["p1", "2"]]);
       el.service = {
@@ -248,6 +287,55 @@ describe("closed zone ordering", () => {
       await cards.updateComplete;
       expect(el.shadowRoot!.querySelector("[data-zone-closed]")).toBeNull();
       expect(cards.shadowRoot!.querySelector("till-menu-browser")).not.toBeNull();
+    } finally {
+      setLocale(previous);
+    }
+  });
+});
+
+describe("the Counter's menu box", () => {
+  it("reads No menu on above Last orders when nothing can be ordered, and is not drawn before the read", async () => {
+    const previous = currentLocale();
+    try {
+      setLocale("en-GB");
+      const { el } = await mount({
+        menus: servedMenus(
+          [{ id: "cat-default", name: "Breakfast", isDefault: true, versionId: "v1" }],
+          [],
+        ).map((menu) => ({ ...menu, orderable: false })),
+        service: {
+          open: true,
+          zoneOpen: true,
+          periodName: "Lunch",
+          periodOccurrenceKey: "lunch",
+          keepOpen: null,
+          closedZoneName: null,
+        },
+      });
+      const switchers = el.shadowRoot!.querySelectorAll("till-menu-switcher");
+      expect(switchers).toHaveLength(1);
+      await switchers[0]!.updateComplete;
+      expect(menuBoxName(switchers[0]!)).toBe("No menu on");
+      const ended = el.shadowRoot!.querySelector("[data-last-orders-ended]")!;
+      expect(
+        switchers[0]!.compareDocumentPosition(ended) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      el.service = {
+        open: false,
+        zoneOpen: true,
+        periodName: null,
+        periodOccurrenceKey: null,
+        keepOpen: null,
+        closedZoneName: null,
+      };
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelectorAll("till-menu-switcher")).toHaveLength(1);
+      expect(el.shadowRoot!.querySelector("till-menu-browser")).toBeNull();
+
+      el.service = null;
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("till-menu-switcher")).toBeNull();
     } finally {
       setLocale(previous);
     }

@@ -333,7 +333,7 @@ describe("set-menu folders", () => {
       setMenuCopies: [{ copy: daily, versionId: "lunch" }],
       setMenuBill,
     });
-    el.hasMenuPicker = true;
+    el.hasMenuBox = true;
     el.menu = undefined;
     await el.updateComplete;
     expect(root(el).querySelector('slot[name="menu-picker"]')).not.toBeNull();
@@ -557,7 +557,7 @@ describe("set-menu folders", () => {
       const picker = root(el).querySelector("till-modifier-picker")!;
       await picker.updateComplete;
       picker.shadowRoot!.querySelector<HTMLElement>('wt-choice-tile[id^="variant-"]')!.click();
-      el.hasMenuPicker = true;
+      el.hasMenuBox = true;
       el.menu = undefined;
       await el.updateComplete;
       el.ownSetMenuOffer = corrected(declared({ milk: {} }, true));
@@ -3948,7 +3948,7 @@ describe("typing a weighed dish's weight with a keyboard", () => {
   it("removes an old weight pad when an unrecorded set menu is still on sale", async () => {
     const { el, store } = await weighHam();
     el.setMenuCopies = [{ copy: daily, versionId: "lunch" }];
-    el.hasMenuPicker = true;
+    el.hasMenuBox = true;
     el.menu = undefined;
     await el.updateComplete;
     await blurAll();
@@ -3961,7 +3961,7 @@ describe("typing a weighed dish's weight with a keyboard", () => {
     const menu = lunch();
     const { el } = await mount({
       menu,
-      hasMenuPicker: true,
+      hasMenuBox: true,
       setMenuCopies: [{ copy: daily, versionId: "lunch" }],
     });
     await search(el, "zzz");
@@ -3976,7 +3976,7 @@ describe("typing a weighed dish's weight with a keyboard", () => {
 
   it("removes the weight pad when only the menu picker remains", async () => {
     const { el, store } = await weighHam();
-    el.hasMenuPicker = true;
+    el.hasMenuBox = true;
     el.menu = undefined;
     await el.updateComplete;
     await blurAll();

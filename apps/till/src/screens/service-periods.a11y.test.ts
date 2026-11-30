@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import {
   cleanupWidgets,
@@ -11,6 +11,7 @@ import {
 import { TillCounterScreen } from "./till-counter-screen.js";
 import { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { TillProduct } from "../api/menu-api.js";
+import { menuBoxName } from "../widgets/menu-switcher.test-helpers.js";
 
 const coffee: TillProduct = {
   id: "coffee",
@@ -131,15 +132,27 @@ for (const locale of ["en-GB", "es-ES"] as const) {
                       { ...shared, draftStore: store },
                       theme,
                     );
-              const notice = el.shadowRoot!.querySelector<HTMLElement>("[data-service-closed]")!;
-              expect(notice.textContent!.trim()).toBe(
-                locale === "en-GB"
-                  ? "Restaurant is closed: no period is running"
-                  : "Restaurant está cerrado: no hay ningún periodo en curso",
-              );
-              expect(notice.getAttribute("role")).toBe("status");
-              expect(notice.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-              expect(el.shadowRoot!.querySelector("till-menu-switcher")).toBeNull();
+              const notice = el.shadowRoot!.querySelector<HTMLElement>("[data-service-closed]");
+              if (
+                kind === "table" &&
+                el.shadowRoot!.querySelector(".ordering.side-by-side") === null
+              ) {
+                // The phone's menu sheet leaves it to the menu box.
+                expect(notice).toBeNull();
+              } else {
+                expect(notice!.textContent!.trim()).toBe(
+                  locale === "en-GB"
+                    ? "Restaurant is closed: no period is running"
+                    : "Restaurant está cerrado: no hay ningún periodo en curso",
+                );
+                expect(notice!.getAttribute("role")).toBe("status");
+                expect(notice!.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+              }
+              const switchers = el.shadowRoot!.querySelectorAll("till-menu-switcher");
+              expect(switchers).toHaveLength(1);
+              await switchers[0]!.updateComplete;
+              expect(menuBoxName(switchers[0]!)).toBe(t("menu.none_on"));
+              expect(switchers[0]!.getBoundingClientRect().right).toBeLessThanOrEqual(width);
               expect(store.lines.map((line) => [line.product.id, line.quantity])).toEqual([
                 ["coffee", "2"],
               ]);

@@ -55,6 +55,13 @@ import type { FloorZone, PartyBill, TableParty, TableState } from "../api/floor-
 import type { CurrentOrderRow, OrderGroup, PrintProblem, TabLine } from "../api/kitchen-api.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import type { TillMenuBrowser } from "../widgets/menu-browser.js";
+import {
+  menuBox,
+  menuBoxName,
+  menuBoxRows,
+  menuBoxTrigger,
+  openMenuBox,
+} from "../widgets/menu-switcher.test-helpers.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import type { TillTenderPay } from "../widgets/tender-pay.js";
@@ -5367,7 +5374,12 @@ describe("till-table-order-screen", () => {
     const gridNames = (el: TillTableOrderScreen) =>
       [...grid(el).shadowRoot!.querySelectorAll(".name")].map((n) => n.textContent);
     const picker = (el: TillTableOrderScreen) =>
-      el.shadowRoot!.querySelector("till-menu-switcher")!.shadowRoot!.querySelector("wt-combobox")!;
+      el.shadowRoot!.querySelector("till-menu-switcher")!;
+    const rowNames = (el: TillTableOrderScreen) =>
+      menuBoxRows(picker(el)).map((row) => [
+        row.querySelector("[data-menu-row-name]")!.textContent!.trim(),
+        row.getAttribute("aria-checked"),
+      ]);
 
     it("keeps the first menu choice focused, on its own line above Search with Filter beside Search, on a restricted handheld", async () => {
       await pageAt(390, 844);
@@ -5380,13 +5392,13 @@ describe("till-table-order-screen", () => {
         });
         const browser = grid(el);
         expect(browser).not.toBeNull();
-        const field = picker(el);
-        const trigger = field.shadowRoot!.querySelector("button")!;
+        const field = menuBox(picker(el));
+        const trigger = menuBoxTrigger(picker(el));
         el.addEventListener("menu-selected", (event) => {
           el.selectedMenuId = (event as CustomEvent<{ id: string }>).detail.id;
         });
-        await userEvent.click(trigger);
-        await userEvent.click(field.shadowRoot!.querySelectorAll('[role="option"]')[1]!);
+        await openMenuBox(picker(el));
+        await userEvent.click(menuBoxRows(picker(el))[1]!);
         await el.updateComplete;
         await browser.updateComplete;
 
@@ -5426,7 +5438,10 @@ describe("till-table-order-screen", () => {
     it("filters the round grid to the selected menu; removing the filter shows every menu's products", async () => {
       const { el } = await mount({ ...bothMenus, selectedMenuId: "cat-food" });
       expect(gridNames(el)).toEqual(["Bocadillo"]);
-      expect(picker(el).options.map((option) => option.label)).toEqual(["Comida", "Bebidas"]);
+      expect(rowNames(el)).toEqual([
+        ["Comida", "true"],
+        ["Bebidas", "false"],
+      ]);
 
       // Switching the selection (the app updates the prop) re-filters to the other menu.
       el.selectedMenuId = "cat-drinks";
@@ -5441,7 +5456,8 @@ describe("till-table-order-screen", () => {
       } satisfies TillZoneMenu;
       const { el } = await mount({ ...bothMenus, menus: [foodMenu, drinksBar] });
       expect(grid(el).menu).toBe(foodMenu);
-      expect(picker(el).value).toBe("cat-food");
+      expect(picker(el).selectedId).toBe("cat-food");
+      expect(menuBoxName(picker(el))).toBe("Comida");
       el.selectedMenuId = "cat-drinks";
       await el.updateComplete;
       await grid(el).updateComplete;
@@ -5793,7 +5809,40 @@ describe("closed department ordering", () => {
     const { el } = await mount({ draftStore: draft, service: null, departmentName: "Restaurant" });
     expect(el.shadowRoot!.querySelector("[data-service-closed]")).toBeNull();
     expect(el.shadowRoot!.querySelector("till-menu-browser")).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-menu-switcher")).toBeNull();
     expect(draft.lines.map((line) => [line.product.id, line.quantity])).toEqual([["cafe", "2"]]);
+  });
+
+  it("names the one menu on in the box above search", async () => {
+    const previous = currentLocale();
+    try {
+      setLocale("en-GB");
+      const { el } = await mount({});
+      const switchers = [...grid(el).querySelectorAll("till-menu-switcher")];
+      expect(switchers).toHaveLength(1);
+      expect(el.shadowRoot!.querySelectorAll("till-menu-switcher")).toHaveLength(1);
+      expect(switchers[0]!.slot).toBe("menu-picker");
+      await switchers[0]!.updateComplete;
+      expect(menuBoxName(switchers[0]!)).toBe(grid(el).menu!.name);
+    } finally {
+      setLocale(previous);
+    }
+  });
+
+  it("draws the box for one menu on that is not chosen yet, so staff can choose it", async () => {
+    const previous = currentLocale();
+    try {
+      setLocale("en-GB");
+      const { el } = await mount({ menuSelectionRequired: true, selectedMenuId: "" });
+      expect(grid(el)).not.toBeNull();
+      expect(grid(el).menu).toBeUndefined();
+      const switcher = grid(el).querySelector("till-menu-switcher")!;
+      await switcher.updateComplete;
+      expect(menuBoxName(switcher)).toBe("Menu");
+      expect(menuBoxTrigger(switcher).getBoundingClientRect().height).toBeGreaterThan(0);
+    } finally {
+      setLocale(previous);
+    }
   });
 
   it("keeps saved and draft lines while removing the menu and all add tiles", async () => {
@@ -5812,11 +5861,15 @@ describe("closed department ordering", () => {
       },
       departmentName: "Restaurant",
     });
-    expect(el.shadowRoot!.querySelector("[data-service-closed]")?.textContent?.trim()).toBe(
-      "Restaurant is closed: no period is running",
-    );
     expect(el.shadowRoot!.querySelector("till-menu-browser")).toBeNull();
-    expect(el.shadowRoot!.querySelector("till-menu-switcher")).toBeNull();
+    const switchers = el.shadowRoot!.querySelectorAll("till-menu-switcher");
+    expect(switchers).toHaveLength(1);
+    await switchers[0]!.updateComplete;
+    expect(menuBoxName(switchers[0]!)).toBe("No menu on");
+    expect(el.shadowRoot!.querySelector("[data-service-closed]")).toBeNull();
+    expect(
+      switchers[0]!.shadowRoot!.querySelector("dd")!.textContent!.replace(/\s+/g, " ").trim(),
+    ).toBe("Closed no period on");
     expect(draft.lines.map((line) => [line.product.id, line.quantity])).toEqual([["cafe", "2"]]);
     expect(el.shadowRoot!.querySelector("[data-view=order]")).not.toBeNull();
     expect(el.lines.map((line) => line.id)).toEqual(["line-1"]);

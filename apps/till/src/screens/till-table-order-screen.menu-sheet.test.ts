@@ -20,6 +20,19 @@ import type { TillShell } from "../widgets/till-shell.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { PrintProblem, TabLine } from "../api/kitchen-api.js";
 import type { TillTenderPay } from "../widgets/tender-pay.js";
+import type { WtRowActions } from "@waitron/ui/src/components/wt-row-actions.js";
+import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
+import type { TillMenuSwitcher } from "../widgets/menu-switcher.js";
+import {
+  menuBox,
+  menuBoxIsOpen,
+  menuBoxName,
+  menuBoxPanel,
+  menuBoxRows,
+  menuBoxTrigger,
+  openMenuBox,
+} from "../widgets/menu-switcher.test-helpers.js";
+import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import {
   DRAFT_SIDE_BY_SIDE_MIN_WIDTH,
   type SubmitDraftDetail,
@@ -53,7 +66,7 @@ afterEach(async () => {
 });
 
 /** The screen where the till puts an opened table: the real shell's drill box, with a notice. */
-async function inShell(offered = products, height = 844) {
+async function inShell(offered = products, height = 844, { settled = true } = {}) {
   const { el: shell, host } = await mountWidget<TillShell>("till-shell", {
     formFactor: "phone-portrait",
     operatorName: "Ana",
@@ -76,7 +89,7 @@ async function inShell(offered = products, height = 844) {
   await shell.updateComplete;
   await resized(el);
   await shell.updateComplete;
-  if (sheet(el) !== null) await risen(el);
+  if (settled && sheet(el) !== null) await risen(el);
   const drill = shell.shadowRoot!.querySelector<HTMLElement>(".drill")!;
   return { shell, el, drill, notice, host };
 }
@@ -169,21 +182,22 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect(scrim.getBoundingClientRect().top).toBe(drill.getBoundingClientRect().top);
     expect(getComputedStyle(scrim).backgroundColor).toBe("rgb(7, 8, 9)");
 
-    const picker = browser(el)
-      .querySelector("till-menu-switcher")!
-      .shadowRoot!.querySelector("wt-combobox")!;
-    const field = getComputedStyle(picker.shadowRoot!.querySelector(".field")!);
+    const switcher = browser(el).querySelector("till-menu-switcher")!;
+    const picker = menuBox(switcher);
+    const field = getComputedStyle(menuBoxTrigger(switcher));
     expect([
       field.height,
       field.borderTopWidth,
       field.borderTopLeftRadius,
       field.backgroundColor,
     ]).toEqual([`${token("--wt-tap-min")}px`, "1px", "8px", "rgb(4, 5, 6)"]);
-    expect(picker.shadowRoot!.querySelector(".field-label")?.checkVisibility() ?? false).toBe(
-      false,
+    // The box shows the menu's name and nothing else: no label above it, no count.
+    expect(switcher.shadowRoot!.querySelector('[slot="trigger"]')!.textContent!.trim()).toBe(
+      browser(el).menu!.name,
     );
-    const value = getComputedStyle(picker.shadowRoot!.querySelector(".value")!);
-    expect([value.fontSize, value.fontWeight]).toEqual(["19px", "600"]);
+    const value = getComputedStyle(switcher.shadowRoot!.querySelector("[data-menu-box-name]")!);
+    // The frame's 17 against its 18 large size: one line width under the large size.
+    expect([value.fontSize, value.fontWeight]).toEqual(["18px", "600"]);
     const search = browser(el)
       .shadowRoot!.querySelector("wt-input")!
       .shadowRoot!.querySelector(".field")!;
@@ -196,6 +210,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       t.getBoundingClientRect(),
     );
     const pickerBox = picker.getBoundingClientRect();
+    expect(row.top - pickerBox.bottom).toBe(token("--wt-space-2") + token("--wt-space-1") / 2);
     expect([pickerBox.left, pickerBox.right, row.left, row.right]).toEqual([
       start,
       end,
@@ -786,20 +801,26 @@ describe("till-table-order-screen: the menu sheet's header", () => {
     const { el, host } = await phone({ service: open, zoneName: "Dining room" });
     for (const line of lines) expect(found(el, line), line).toBeNull();
 
-    el.service = { ...open, open: false };
+    el.service = { ...open, open: false, keepOpen: null };
     el.departmentName = "Restaurant";
     await el.updateComplete;
-    const closed = found(el, "[data-menu-sheet] [data-service-closed]")!;
-    expect(closed.textContent!.trim()).toBe("Restaurant is closed: no period is running");
+    // The box says the department is closed, so the sheet draws no line of its own for it.
+    expect(found(el, "[data-service-closed]")).toBeNull();
+    const switchers = sheet(el)!.querySelectorAll("till-menu-switcher");
+    expect(switchers).toHaveLength(1);
+    await switchers[0]!.updateComplete;
+    expect(menuBoxName(switchers[0]!)).toBe("No menu on");
+    expect(
+      switchers[0]!.shadowRoot!.querySelector("dd")!.textContent!.replace(/\s+/g, " ").trim(),
+    ).toBe("Closed no period on");
+    el.service = { ...open, zoneOpen: false };
+    await el.updateComplete;
+    const closed = found(el, "[data-menu-sheet] [data-zone-closed]")!;
+    expect(closed.textContent!.trim()).toBe("Dining room is closed.");
     host.style.setProperty("--wt-font-size-sm", "13px");
     host.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
     const style = getComputedStyle(closed);
     expect([style.fontSize, style.color]).toEqual(["13px", "rgb(1, 2, 3)"]);
-    el.service = { ...open, zoneOpen: false };
-    await el.updateComplete;
-    expect(found(el, "[data-menu-sheet] [data-zone-closed]")!.textContent!.trim()).toBe(
-      "Dining room is closed.",
-    );
 
     el.service = open;
     el.menus = [...el.menus, { ...el.menus[0]!, id: "menu-late", name: "Late", isDefault: false }];
@@ -1245,4 +1266,410 @@ describe("till-table-order-screen: the weighing keypad's focus rings in the shee
       expect([field, ...keys].filter((cut) => cut.left! + cut.right! > 0)).toEqual([]);
     },
   );
+});
+
+describe("till-table-order-screen: the menu box's panel and cover in the sheet", () => {
+  const cover = (el: TillTableOrderScreen) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-menu-cover]");
+  const coverShown = (el: TillTableOrderScreen) => cover(el)?.checkVisibility() === true;
+  const switcherOf = (el: TillTableOrderScreen) =>
+    browser(el).querySelector<TillMenuSwitcher>("till-menu-switcher")!;
+  const token = (el: TillTableOrderScreen, name: string) =>
+    parseFloat(getComputedStyle(el).getPropertyValue(name));
+
+  async function opened(offered = products) {
+    const mounted = await inShell(offered);
+    await openMenuBox(switcherOf(mounted.el));
+    await mounted.el.updateComplete;
+    return mounted;
+  }
+
+  function expectCoverUnderBox(el: TillTableOrderScreen): void {
+    const box = menuBox(switcherOf(el)).getBoundingClientRect();
+    const area = sheet(el)!.getBoundingClientRect();
+    const dim = cover(el)!.getBoundingClientRect();
+    expect(coverShown(el)).toBe(true);
+    expect(dim.top).toBeCloseTo(box.bottom + token(el, "--wt-space-1") * 1.5, 1);
+    expect([dim.left, dim.right]).toEqual([area.left, area.right]);
+    expect(dim.bottom).toBeCloseTo(area.bottom, 1);
+    const probe = document.createElement("span");
+    el.shadowRoot!.append(probe);
+    probe.style.color = "var(--wt-color-scrim)";
+    const scrim = getComputedStyle(probe).color;
+    probe.remove();
+    expect(getComputedStyle(cover(el)!).backgroundColor).toBe(scrim);
+  }
+
+  it("sets the box's top 8 under the sheet's handle, as the frame draws", async () => {
+    const { el } = await inShell();
+    const handle = sheet(el)!.shadowRoot!.querySelector<HTMLElement>("[data-handle]")!;
+    const box = menuBox(switcherOf(el)).getBoundingClientRect();
+    const gap = box.top - handle.getBoundingClientRect().bottom;
+    expect(gap).toBeCloseTo(token(el, "--wt-space-2"), 1);
+  });
+
+  it("hangs the panel 8 under the box, the box's width, and dims the sheet from 6 under the box to its foot", async () => {
+    const { el } = await opened();
+    expect(coverShown(el)).toBe(true);
+    const box = menuBox(switcherOf(el)).getBoundingClientRect();
+    const panel = menuBoxPanel(switcherOf(el)).getBoundingClientRect();
+    expect(panel.top).toBeCloseTo(box.bottom + token(el, "--wt-space-2"), 1);
+    expect([panel.left, panel.width]).toEqual([box.left, box.width]);
+    expectCoverUnderBox(el);
+    // The Order foot is under the cover too; the box is not.
+    expect(hitAt(foot(el)!)).toBe(cover(el));
+    expect(covers(switcherOf(el), hitAt(menuBoxTrigger(switcherOf(el))))).toBe(true);
+  });
+
+  it("dims the same place with the sheet's translate gone, as reduced motion leaves it", async () => {
+    const { el } = await inShell();
+    sheet(el)!.style.translate = "none";
+    await resized(el);
+    await openMenuBox(switcherOf(el));
+    await el.updateComplete;
+    expectCoverUnderBox(el);
+  });
+
+  it("a tap where a tile is only closes the panel and adds nothing", async () => {
+    const { el } = await opened();
+    const tile = [...browser(el).shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].find(
+      (each) => each.querySelector(".name")?.textContent === "Beer",
+    )!;
+    const at = tile.getBoundingClientRect();
+    const dim = cover(el)!.getBoundingClientRect();
+    expect(hitAt(tile)).toBe(cover(el));
+    await userEvent.click(cover(el)!, {
+      position: { x: at.left + at.width / 2 - dim.left, y: at.top + at.height / 2 - dim.top },
+    });
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcherOf(el))).toBe(false));
+    // The cover goes with the panel's toggle event, a task after it closes.
+    await vi.waitFor(() => expect(coverShown(el)).toBe(false));
+    expect(rows(el)).toEqual([]);
+  });
+
+  it("moves the cover and the panel down with the box when a notice arrives", async () => {
+    const { el } = await opened();
+    const box = () => menuBox(switcherOf(el)).getBoundingClientRect();
+    const [boxBefore, panelBefore, coverBefore] = [
+      box(),
+      menuBoxPanel(switcherOf(el)).getBoundingClientRect(),
+      cover(el)!.getBoundingClientRect(),
+    ];
+    el.billGone = "Bill 3 was paid on another device";
+    await el.updateComplete;
+    const notices = el.shadowRoot!.querySelector<HTMLElement>(".menu-sheet-notices")!;
+    const moved =
+      notices.getBoundingClientRect().height + parseFloat(getComputedStyle(notices).marginBottom);
+    expect(moved).toBeGreaterThan(0);
+    expect(box().top - boxBefore.top).toBeCloseTo(moved, 1);
+    expect(menuBoxIsOpen(switcherOf(el))).toBe(true);
+    expect(menuBoxPanel(switcherOf(el)).getBoundingClientRect().top - panelBefore.top).toBeCloseTo(
+      moved,
+      1,
+    );
+    expect(cover(el)!.getBoundingClientRect().top - coverBefore.top).toBeCloseTo(moved, 1);
+    expectCoverUnderBox(el);
+  });
+
+  it("moves the cover and the panel with the box when the sheet finishes rising after the panel opened", async () => {
+    const { el } = await inShell(products, 844, { settled: false });
+    const rises = sheet(el)!.getAnimations();
+    expect(rises).toHaveLength(1);
+    rises[0]!.pause();
+    rises[0]!.currentTime = 0;
+    await openMenuBox(switcherOf(el));
+    await el.updateComplete;
+    const gaps = () => {
+      const box = menuBox(switcherOf(el)).getBoundingClientRect();
+      return [
+        cover(el)!.getBoundingClientRect().top - box.bottom,
+        menuBoxPanel(switcherOf(el)).getBoundingClientRect().top - box.bottom,
+      ];
+    };
+    const expected = [token(el, "--wt-space-1") * 1.5, token(el, "--wt-space-2")];
+    const before = menuBox(switcherOf(el)).getBoundingClientRect().top;
+    expect(gaps()[0]).toBeCloseTo(expected[0]!, 1);
+    expect(gaps()[1]).toBeCloseTo(expected[1]!, 1);
+    rises[0]!.finish();
+    await rises[0]!.finished;
+    expect(before - menuBox(switcherOf(el)).getBoundingClientRect().top).toBeGreaterThan(0);
+    await vi.waitFor(() => {
+      expect(gaps()[0]).toBeCloseTo(expected[0]!, 1);
+      expect(gaps()[1]).toBeCloseTo(expected[1]!, 1);
+    });
+    expect(menuBoxIsOpen(switcherOf(el))).toBe(true);
+    expectCoverUnderBox(el);
+  });
+
+  it("scrolling the sheet closes the panel and takes the cover away", async () => {
+    const many = Array.from({ length: 40 }, (_, n) => dish(`dish-${n}`, `Dish ${n}`));
+    const { el } = await opened(many);
+    const body = menuSheetBody(el)!;
+    expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+    body.scrollTop = 40;
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcherOf(el))).toBe(false));
+    await vi.waitFor(() => expect(coverShown(el)).toBe(false));
+  });
+
+  it("the panel closed, there is no cover", async () => {
+    const { el } = await inShell();
+    expect(coverShown(el)).toBe(false);
+    await openMenuBox(switcherOf(el));
+    await el.updateComplete;
+    expect(coverShown(el)).toBe(true);
+    await userEvent.click(menuBoxTrigger(switcherOf(el)));
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcherOf(el))).toBe(false));
+    await vi.waitFor(() => expect(coverShown(el)).toBe(false));
+  });
+
+  it("opening the bill box draws no menu cover", async () => {
+    const { el } = await inShell();
+    el.party = switcherParty;
+    el.bills = [partyBill("wo-4", 1, "12.00")];
+    await el.updateComplete;
+    await showView(el, "order");
+    const bills = el.shadowRoot!.querySelector<WtRowActions>("[data-bill-switcher]")!;
+    const toggles: string[] = [];
+    el.addEventListener("menu-switcher-toggle", () => toggles.push("menu"));
+    bills.show();
+    await vi.waitFor(() =>
+      expect(bills.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
+    );
+    await el.updateComplete;
+    expect(toggles).toEqual([]);
+    expect(coverShown(el)).toBe(false);
+  });
+
+  /** An 844 × 390 phone on its side, Now and Next and three menus on now. */
+  async function onItsSide(offered = products, lateName = "Late") {
+    await page.viewport(844, 390);
+    const { el, notice } = await inShell(offered, 390);
+    notice.remove();
+    el.handheld = true;
+    el.service = {
+      open: true,
+      zoneOpen: true,
+      periodName: "Bar",
+      periodOccurrenceKey: "bar-2026-11-30",
+      nextPeriod: { name: "Lunch", startsAt: "13:00", endsAt: "16:30" },
+      closedZoneName: null,
+      keepOpen: { periodId: "bar", periodName: "Bar", endsAt: "13:00", running: true },
+    };
+    el.menus = [
+      ...el.menus,
+      { ...el.menus[0]!, id: "menu-late", name: lateName, isDefault: false },
+      {
+        ...el.menus[0]!,
+        id: "menu-staff",
+        name: "Staff meals",
+        isDefault: false,
+        audience: "staff",
+      },
+    ];
+    await el.updateComplete;
+    const switcher = switcherOf(el);
+    const scroller = scrollAncestors(switcher).find(
+      (node): node is HTMLElement =>
+        node instanceof HTMLElement && /(auto|scroll)/.test(getComputedStyle(node).overflowY),
+    )!;
+    return { el, switcher, scroller };
+  }
+
+  /** Gives the sheet room to scroll the box up to `top`, and scrolls it there. */
+  async function boxScrolledTo(switcher: TillMenuSwitcher, scroller: HTMLElement, top: number) {
+    scroller.style.paddingBlockEnd = `${innerHeight}px`;
+    scroller.scrollTop += menuBox(switcher).getBoundingClientRect().top - top;
+    await new Promise((done) => requestAnimationFrame(() => done(null)));
+    // A scroll offset is whole pixels, so the box lands within a pixel of a fractional `top`.
+    expect(Math.abs(menuBox(switcher).getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
+  }
+
+  const partsOf = (switcher: TillMenuSwitcher) => [
+    switcher.shadowRoot!.querySelector("dl")!,
+    ...switcher.shadowRoot!.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
+  ];
+
+  function expectInView(part: Element, seen: DOMRect): void {
+    const box = part.getBoundingClientRect();
+    expect(box.top, part.textContent!).toBeGreaterThanOrEqual(seen.top - 0.5);
+    expect(box.bottom, part.textContent!).toBeLessThanOrEqual(seen.bottom + 0.5);
+  }
+
+  // The box where the screen first draws it, and scrolled to 124 from the window's top, where a
+  // two-menu panel leaves 27 under it.
+  for (const boxTop of [null, 124])
+    it(`on a phone on its side with three menus on now, every part of the panel can be reached, the box at ${
+      boxTop ?? "its first place"
+    }`, async () => {
+      const { switcher, scroller } = await onItsSide();
+      if (boxTop !== null) await boxScrolledTo(switcher, scroller, boxTop);
+      await openMenuBox(switcher);
+      const panel = menuBoxPanel(switcher);
+      const parts = partsOf(switcher);
+      expect(parts).toHaveLength(4);
+      const seen = panel.getBoundingClientRect();
+      expect(seen.top).toBeGreaterThanOrEqual(0);
+      expect(seen.bottom).toBeLessThanOrEqual(innerHeight);
+      // Scrolled only inside the panel, each part comes wholly into the panel's view.
+      for (const part of parts) {
+        panel.scrollTop += Math.max(0, part.getBoundingClientRect().bottom - seen.bottom);
+        panel.scrollTop -= Math.max(0, seen.top - part.getBoundingClientRect().top);
+        expectInView(part, seen);
+      }
+      expect(menuBoxIsOpen(switcher)).toBe(true);
+    });
+
+  it("on a phone on its side, opening with the last menu chosen shows Now and Next, focus on that menu", async () => {
+    const { el, switcher, scroller } = await onItsSide();
+    el.selectedMenuId = "menu-staff";
+    await el.updateComplete;
+    await boxScrolledTo(switcher, scroller, 124);
+    await openMenuBox(switcher);
+    const panel = menuBoxPanel(switcher);
+    const [period, ...choices] = partsOf(switcher);
+    expect(panel.scrollTop).toBe(0);
+    expectInView(period!, panel.getBoundingClientRect());
+    const staff = choices.at(-1)!;
+    expect(staff.getAttribute("aria-checked")).toBe("true");
+    expect(switcher.shadowRoot!.activeElement).toBe(staff);
+  });
+  it("on a phone on its side with five menus, opening by keyboard with the last chosen shows that menu, focus on it", async () => {
+    const { el, switcher, scroller } = await onItsSide();
+    el.menus = [
+      ...el.menus,
+      ...["Terrace", "Tasting"].map((name) => ({
+        ...el.menus[0]!,
+        id: `menu-${name.toLowerCase()}`,
+        name,
+        isDefault: false,
+        audience: "staff" as const,
+      })),
+    ];
+    el.selectedMenuId = "menu-tasting";
+    await el.updateComplete;
+    await boxScrolledTo(switcher, scroller, 124);
+    menuBoxTrigger(switcher).focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(true));
+    await nextFrame();
+    await nextFrame();
+    const tasting = menuBoxRows(switcher).at(-1)!;
+    expect(tasting.getAttribute("aria-checked")).toBe("true");
+    expect(switcher.shadowRoot!.activeElement).toBe(tasting);
+    const panel = menuBoxPanel(switcher);
+    const seen = panel.getBoundingClientRect();
+    expectInView(tasting, {
+      top: seen.top + panel.clientTop,
+      bottom: seen.top + panel.clientTop + panel.clientHeight,
+    } as DOMRect);
+    expect(menuBoxIsOpen(switcher)).toBe(true);
+  });
+  /** Lets a scroll's event, which comes with the next frame, arrive. */
+  const nextFrame = () => new Promise((done) => requestAnimationFrame(() => done(null)));
+
+  it("on a phone on its side, a box too low for Now, Next and two menus scrolls up and opens its panel under it", async () => {
+    const { el, switcher, scroller } = await onItsSide();
+    scroller.style.paddingBlockEnd = `${innerHeight}px`;
+    const start = menuBox(switcher).getBoundingClientRect();
+    expect(innerHeight - start.bottom).toBeLessThan(100);
+    await openMenuBox(switcher);
+    await nextFrame();
+    await nextFrame();
+    expect(menuBoxIsOpen(switcher)).toBe(true);
+    const box = menuBox(switcher).getBoundingClientRect();
+    expect(box.top).toBeLessThan(start.top);
+    expect(box.top).toBeCloseTo(
+      scroller.getBoundingClientRect().top + token(el, "--wt-space-2"),
+      0,
+    );
+    const panel = menuBoxPanel(switcher);
+    const seen = panel.getBoundingClientRect();
+    expect(seen.top).toBeCloseTo(box.bottom + token(el, "--wt-space-2"), 1);
+    expect(panel.scrollTop).toBe(0);
+    const [period, first, second] = partsOf(switcher);
+    for (const part of [period!, first!, second!]) expectInView(part, seen);
+  });
+
+  /** The panel's visible foot: the bottom of what its border and height cap let show. */
+  function shownBottom(switcher: TillMenuSwitcher): number {
+    const panel = menuBoxPanel(switcher);
+    return panel.getBoundingClientRect().top + panel.clientTop + panel.clientHeight;
+  }
+
+  /** Opens the box with `room` under the panel's top, down to 8 above the window's foot. */
+  async function openWithRoom(
+    el: TillTableOrderScreen,
+    switcher: TillMenuSwitcher,
+    scroller: HTMLElement,
+    room: number,
+  ) {
+    const box = menuBox(switcher).getBoundingClientRect();
+    await boxScrolledTo(
+      switcher,
+      scroller,
+      innerHeight - 8 - token(el, "--wt-space-2") - room - box.height,
+    );
+    await openMenuBox(switcher);
+    await nextFrame();
+    await nextFrame();
+  }
+
+  it("on a phone on its side, a box with room for the second menu's top half only scrolls up, that menu whole", async () => {
+    const { el, switcher, scroller } = await onItsSide();
+    await openMenuBox(switcher);
+    const top = menuBoxPanel(switcher).getBoundingClientRect().top;
+    const secondFoot = menuBoxRows(switcher)[1]!.getBoundingClientRect().bottom - top;
+    menuBox(switcher).hide();
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    await openWithRoom(el, switcher, scroller, secondFoot + 10);
+    expect(menuBoxRows(switcher)[1]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      shownBottom(switcher) + 0.5,
+    );
+  });
+
+  it("on a phone on its side, the first opening measures a menu name wrapped at the box's width", async () => {
+    const long =
+      "Late night bar snacks, small plates and sharing boards for the terrace and the bar counter";
+    const { el, switcher, scroller } = await onItsSide(products, long);
+    await openMenuBox(switcher);
+    const panel = menuBoxPanel(switcher);
+    const [first, second, third] = menuBoxRows(switcher);
+    const lineOf = (row: HTMLElement) =>
+      row.querySelector("[data-menu-row-name]")!.getBoundingClientRect().height;
+    expect(lineOf(second!), "the long name wraps at the box's width").toBeGreaterThan(
+      lineOf(first!) * 1.5,
+    );
+    const border = panel.offsetHeight - panel.clientHeight;
+    const third_ = third!.getBoundingClientRect();
+    const needed =
+      third_.top + third_.height / 2 - panel.getBoundingClientRect().top - panel.clientTop + border;
+    menuBox(switcher).hide();
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    // As on the first opening after the box is drawn, the panel has no width of its own yet.
+    panel.style.removeProperty("width");
+    await openWithRoom(el, switcher, scroller, needed - 2);
+    expect(second!.getBoundingClientRect().bottom).toBeLessThanOrEqual(shownBottom(switcher) + 0.5);
+  });
+
+  it("on a phone on its side, a box the sheet cannot scroll up still opens its panel under it, inside the window", async () => {
+    const { el, switcher, scroller } = await onItsSide();
+    scroller.style.overflowY = "hidden";
+    const start = menuBox(switcher).getBoundingClientRect();
+    await openMenuBox(switcher);
+    await nextFrame();
+    const box = menuBox(switcher).getBoundingClientRect();
+    expect(box.top).toBeCloseTo(start.top, 1);
+    const seen = menuBoxPanel(switcher).getBoundingClientRect();
+    expect(seen.top).toBeCloseTo(box.bottom + token(el, "--wt-space-2"), 1);
+    expect(seen.bottom).toBeLessThanOrEqual(innerHeight - 8 + 0.5);
+    expect(menuBoxIsOpen(switcher)).toBe(true);
+  });
+
+  it("side by side there is no cover when the box opens", async () => {
+    await page.viewport(1024, 768);
+    const { el } = await inShell();
+    await openMenuBox(switcherOf(el));
+    await el.updateComplete;
+    expect(cover(el)).toBeNull();
+  });
 });

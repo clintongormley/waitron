@@ -1545,6 +1545,165 @@ describe("fit-trigger and --wt-row-actions-offset", () => {
   });
 });
 
+describe("starts-at-top and stays-below", () => {
+  const choices = Array.from(
+    { length: 6 },
+    (_, index) =>
+      `<button role="menuitemradio" aria-checked="${index === 5}" style="display: block; block-size: 44px">Choice ${index + 1}</button>`,
+  ).join("");
+  async function headedMenu(attributes: string, top: string) {
+    const el = (await mount(`<wt-row-actions label="Menus" opens-below ${attributes}>
+        <div><p style="margin: 0; block-size: 80px">What the choices are for</p>
+        <div role="menu">${choices}</div></div>
+      </wt-row-actions>`)) as WtRowActions;
+    el.style.setProperty("position", "fixed");
+    el.style.setProperty("inset-block-start", top);
+    await el.updateComplete;
+    const trigger = el.shadowRoot!.querySelector("button")!;
+    const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    return { el, trigger, popup, checked: el.querySelectorAll("button")[5]! };
+  }
+
+  it.each([false, true])(
+    "opens a scrolling menu at its top only with starts-at-top, focus on its checked choice either way (starts-at-top=%s)",
+    async (startsAtTop) => {
+      await page.viewport(600, 300);
+      try {
+        const { trigger, popup, checked } = await headedMenu(
+          startsAtTop ? "starts-at-top" : "",
+          "8px",
+        );
+        await userEvent.click(trigger);
+        expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
+        expect(document.activeElement).toBe(checked);
+        await new Promise((done) => requestAnimationFrame(() => done(null)));
+        if (startsAtTop) expect(popup.scrollTop).toBe(0);
+        else expect(popup.scrollTop).toBeGreaterThan(0);
+        // An arrow key still brings the choice it moves to into view.
+        await userEvent.keyboard("{ArrowUp}");
+        const moved = checked.previousElementSibling!.getBoundingClientRect();
+        expect(moved.bottom).toBeLessThanOrEqual(popup.getBoundingClientRect().bottom + 0.5);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    },
+  );
+
+  it.each(["Enter", "a click with no pointer"])(
+    "with starts-at-top, opened by %s, scrolls only as far as brings its checked choice into view; show() after opens at the top",
+    async (how) => {
+      await page.viewport(600, 300);
+      try {
+        const { el, trigger, popup, checked } = await headedMenu("starts-at-top", "8px");
+        trigger.focus();
+        if (how === "Enter") await userEvent.keyboard("{Enter}");
+        // A script's click carries no pointer, as a key's does; checked before the popup's
+        // first size report can place it again.
+        else trigger.click();
+        expect(document.activeElement).toBe(checked);
+        const seen = popup.getBoundingClientRect().top + popup.clientTop;
+        expect(checked.getBoundingClientRect().bottom).toBeCloseTo(seen + popup.clientHeight, 0);
+        expect(popup.scrollTop).toBeGreaterThan(0);
+        await userEvent.keyboard("{Escape}");
+        expect(popup.matches(":popover-open")).toBe(false);
+        el.show();
+        await new Promise((done) => requestAnimationFrame(() => done(null)));
+        expect(popup.scrollTop).toBe(0);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    },
+  );
+
+  it.each([false, true])(
+    "with too little room for two choices under it, opens above only without stays-below (stays-below=%s)",
+    async (staysBelow) => {
+      await page.viewport(600, 400);
+      try {
+        const { trigger, popup } = await headedMenu(staysBelow ? "stays-below" : "", "300px");
+        await userEvent.click(trigger);
+        const box = trigger.getBoundingClientRect();
+        const seen = popup.getBoundingClientRect();
+        if (staysBelow) {
+          expect(seen.top).toBeCloseTo(box.bottom, 0);
+          expect(seen.bottom).toBeLessThanOrEqual(innerHeight - 8 + 0.5);
+        } else expect(seen.bottom).toBeLessThanOrEqual(box.top + 0.5);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    },
+  );
+});
+
+describe("roomShortfall", () => {
+  /** Opens the menu with its trigger at `top`, closing it first if it is open. */
+  async function openAt(el: WtRowActions, top: number) {
+    el.hide();
+    el.style.setProperty("inset-block-start", `${top}px`);
+    await el.updateComplete;
+    el.show();
+  }
+
+  it.each([
+    [2, "the second choice is whole"],
+    [6, "the whole menu shows, unscrolled"],
+  ])("with the trigger raised by the shortfall for %i, %s, and with 3 less, not", async (count) => {
+    await page.viewport(600, 500);
+    try {
+      const el = (await mount(`<wt-row-actions label="Menus" stays-below starts-at-top>
+            <div><p style="margin: 0; block-size: 80px">What the choices are for</p>
+            <div role="menu">${Array.from(
+              { length: 6 },
+              (_, index) =>
+                `<button role="menuitem" style="display: block; block-size: 44px">Choice ${index + 1}</button>`,
+            ).join("")}</div></div>
+          </wt-row-actions>`)) as WtRowActions;
+      el.style.setProperty("position", "fixed");
+      await openAt(el, 300);
+      const short = el.roomShortfall(count);
+      expect(short).toBeGreaterThan(3);
+      const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      const shows = () => {
+        if (count === 6) return popup.scrollHeight <= popup.clientHeight;
+        const seen = popup.getBoundingClientRect().top + popup.clientTop + popup.clientHeight;
+        return el.querySelectorAll("button")[1]!.getBoundingClientRect().bottom <= seen + 0.5;
+      };
+      expect(shows()).toBe(false);
+      await openAt(el, 300 - short);
+      expect(el.roomShortfall(count)).toBeCloseTo(0, 1);
+      expect(shows()).toBe(true);
+      await openAt(el, 300 - short + 3);
+      expect(shows()).toBe(false);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+});
+
+test("roomShortfall measures a fit-trigger popup at its trigger's width from its first opening", async () => {
+  const el = (await mount(`<wt-row-actions label="Menus" stays-below fit-trigger
+      style="position: fixed; inset-block-start: 100px; inset-inline-start: 8px">
+      <div role="menu">${Array.from(
+        { length: 3 },
+        (_, index) =>
+          `<button role="menuitem">Choice ${index + 1}, whose words wrap at the trigger's width</button>`,
+      ).join("")}</div>
+    </wt-row-actions>`)) as WtRowActions;
+  const second = el.querySelectorAll("button")[1]!;
+  let first = { short: NaN, height: NaN };
+  el.addEventListener(
+    "wt-row-actions-toggle",
+    () => (first = { short: el.roomShortfall(2), height: second.offsetHeight }),
+    { once: true },
+  );
+  el.show();
+  const lines = document.createRange();
+  lines.selectNodeContents(second);
+  expect(lines.getClientRects().length, "the choice wraps").toBeGreaterThan(1);
+  expect(first.height).toBe(second.offsetHeight);
+  expect(first.short).toBeCloseTo(el.roomShortfall(2), 1);
+});
+
 test("Escape that closes the menu goes no further, so a dialog around it stays open", async () => {
   const { el, host, popup } = await mountActions();
   el.show();

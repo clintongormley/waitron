@@ -166,6 +166,8 @@ clear layer.**
      every time, not only for two or more menus. The browser already draws its head, and so the
      slot, whenever a menu is shown or more than one is on (`menu-browser.ts:896`). `hasMenuPicker`
      keeps meaning "more than one to choose from", which drives the wait for a choice (`:291–293`).
+     (Dated note, 2026-11-30, A1624-1: with one orderable menu not yet chosen, this left neither the
+     browser nor the box drawn. The flag is now `hasMenuBox`, set exactly when the screen slots a box.)
      `menu-browser.ts` (990 of its 1,000-line limit, `scripts/product-file-size.test.ts:10`) is not
      edited. If the build finds it must be, its head template moves into a new
      `widgets/menu-browser-head.ts` first.

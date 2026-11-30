@@ -7,6 +7,7 @@ import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { countText, currentLocale, fill, named, t } from "../i18n/t.js";
 import { billLabel, billNumberLabel, shownBills } from "../state/bill-state.js";
+import { dropdownBoxChevron, dropdownBoxStyles } from "../widgets/dropdown-box-styles.js";
 
 function owes(bill: PartyBill): string {
   if (bill.deferred === true) return t("table.bill_deferred");
@@ -124,7 +125,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
     .filter((piece) => piece !== undefined)
     .join(" · ");
   return html`<wt-row-actions
-    class="bill-switcher"
+    class="bill-switcher dropdown-box"
     data-bill-switcher
     .bottomSheet=${bottomSheet}
     sheet-variant="menu"
@@ -153,7 +154,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
             ? nothing
             : html`<span class="bill-switcher-position">${position}</span>`
         }
-        <wt-icon name="chevron-down" size="lg" aria-hidden="true"></wt-icon>
+        ${dropdownBoxChevron}
       </span>
       ${
         words === undefined
@@ -253,14 +254,9 @@ export function billActions(
 
 export const billControlStyles = css`
   ${actionChoiceStyles}
-  .bill-switcher::part(trigger) {
-    min-height: var(--wt-tap-min);
-    width: 100%;
-    padding: var(--wt-space-1) var(--wt-space-2) var(--wt-space-1) var(--wt-space-3);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface);
-    text-align: start;
+  ${dropdownBoxStyles}
+  .bill-switcher {
+    --dropdown-box-padding-end: var(--wt-space-2);
   }
   .bill-switcher-menu {
     --wt-menu-row-height: var(--wt-tap-min);
