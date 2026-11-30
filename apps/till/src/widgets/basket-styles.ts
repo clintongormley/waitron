@@ -321,7 +321,7 @@ export const basketStyles = [
     }
 
     /* A selected extra's OWN allergens/diet, indented under its option
-       row, its own list beside the dish's own rows below — never a fold. The chip/badge look comes from
+       row, its own list beside the dish's own rows below. The chip/badge look comes from
        the shared .allergen-chip and dietBadgeStyles; only the indent + spacing is basket-specific. */
     .extra-nutrition {
       display: flex;
