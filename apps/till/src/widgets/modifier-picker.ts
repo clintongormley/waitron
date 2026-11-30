@@ -582,13 +582,20 @@ export class TillModifierPicker extends LitElement {
     if (nutrition?.allergens == null || extraAllergens === undefined)
       return { nutrition, unreviewedExtras: [] };
     const picked = [
-      ...this.#selectedExtras(),
-      ...stale.filter((extra) => this.#countOf(extra.listId, extra.productId) > 0),
+      ...(this.readOnly
+        ? (this.initialSelections?.extras ?? [])
+        : [
+            ...this.#selectedExtras(),
+            ...stale.filter((extra) => this.#countOf(extra.listId, extra.productId) > 0),
+          ]),
       ...(this.retainedExtras ?? []).flatMap(({ listId, productId, ...rest }) =>
         listId === null || productId === null ? [] : [{ ...rest, listId, productId }],
       ),
     ];
-    const own = picked.map((extra) => ({ name: extra.name, allergens: extraAllergens(extra) }));
+    const own = picked.map((extra) => ({ ...extra, allergens: extraAllergens(extra) }));
+    const unreviewed = new Map<string, string>();
+    for (const { productId, name, allergens } of own)
+      if (allergens === null && !unreviewed.has(productId)) unreviewed.set(productId, name);
     return {
       nutrition: {
         ...nutrition,
@@ -597,7 +604,7 @@ export class TillModifierPicker extends LitElement {
           own.map(({ allergens }) => ({ allergens: allergens ?? null })),
         ),
       },
-      unreviewedExtras: own.flatMap(({ name, allergens }) => (allergens === null ? [name] : [])),
+      unreviewedExtras: [...unreviewed.values()],
     };
   }
 

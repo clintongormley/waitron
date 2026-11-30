@@ -1139,6 +1139,39 @@ describe("A1694 the opened row's Contains adds the picked extras' allergens", ()
     expect(contains(picker)).toEqual(["Fish"]);
   });
 
+  it("names an unreviewed extra once when it is picked from two lists, by the first list's name", async () => {
+    const store = new WorkingOrderStore();
+    const unreviewedBread = { ...breads.items[0]!, addAllergens: null };
+    const sides = {
+      ...breads,
+      id: "sides",
+      name: "Sides",
+      items: [{ ...unreviewedBread, name: "Bread roll" }],
+    };
+    store.addProduct(
+      {
+        ...dish,
+        allergens: { fish: {} },
+        offeredModifiers: [{ ...breads, items: [unreviewedBread] }, sides],
+      },
+      "1",
+      { extras: [{ ...bread, quantity: 1 }] },
+    );
+    const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
+    el.openLineDetails(store.lines[0]!);
+    await el.updateComplete;
+    const picker = pickerOf(el)!;
+    await picker.updateComplete;
+    await userEvent.click(extraStepButton(picker, "pick-sides-bread"));
+    await picker.updateComplete;
+    expect(extraCount(picker, "pick-sides-bread")).toBe(1);
+    expect(
+      [
+        ...picker.shadowRoot!.querySelectorAll("[data-line-nutrition] [data-extras-not-reviewed]"),
+      ].map((line) => line.textContent!.trim()),
+    ).toEqual(["Not yet reviewed: Bread"]);
+  });
+
   it("keeps a dish whose allergens are not reviewed as not reviewed, whatever its extras carry", async () => {
     const { picker } = await openUnsent(null);
     const section = picker.shadowRoot!.querySelector("[data-line-nutrition]")!;
@@ -1237,6 +1270,66 @@ describe("A1694 the opened row's Contains adds the picked extras' allergens", ()
     const picker = await openSent(lines);
     expect(picker.readOnly).toBe(true);
     expect(contains(picker)).toEqual(["Eggs", "Fish"]);
+  });
+
+  it("names a sent row's unreviewed extras as recorded, after the menu renames one and withdraws another", async () => {
+    const butter = { listId: "breads", productId: "butter", name: "Butter", price: "0.50" };
+    const held = {
+      lines: [
+        {
+          menuItemId: dish.menuItemId,
+          workingOrderLineId: "l-1",
+          quantity: "1.000",
+          product: dish,
+          extras: [bread, butter].map((extra) => ({
+            ...extra,
+            quantity: 1,
+            descriptions: {},
+            kitchenName: null,
+          })),
+        },
+      ],
+    } as unknown as HeldOrder;
+    const unreviewed = { allergens: null, dietaryDeclarations: [] };
+    const storedLines: StoredLines = {
+      ...sentRows,
+      lines: [
+        sentRows.lines[0]!,
+        { ...sentRows.lines[1]!, nutrition: unreviewed },
+        {
+          ...sentRows.lines[1]!,
+          id: "l-butter",
+          lineNo: 3,
+          productId: "butter",
+          nutrition: unreviewed,
+        },
+      ],
+    };
+    const renamed = { ...breads, items: [{ ...breads.items[0]!, name: "Toast" }] };
+    const { lines } = basketLinesOf(
+      held,
+      storedLines,
+      [{ ...dish, offeredModifiers: [renamed] }],
+      () => undefined,
+    );
+    const store = new WorkingOrderStore();
+    store.loadFrom("wo-9", lines, undefined, 4);
+    const { el } = await mountWidget<TillBasket>("till-basket", {
+      store,
+      lineDetails: true,
+      storedLines,
+    });
+    el.openLineDetails(store.lines[0]!);
+    await el.updateComplete;
+    const picker = pickerOf(el)!;
+    await picker.updateComplete;
+    expect(picker.readOnly).toBe(true);
+    expect(recordedGroups(picker)).toContainEqual(["Breads", "Bread"]);
+    expect(
+      [
+        ...picker.shadowRoot!.querySelectorAll("[data-line-nutrition] [data-extras-not-reviewed]"),
+      ].map((line) => line.textContent!.trim()),
+    ).toEqual(["Not yet reviewed: Bread and Butter"]);
   });
 
   it("leaves out an unsent row's extra the menu withdrew from a dish still on it, so Save keeps only what the panel offers", async () => {

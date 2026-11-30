@@ -125,8 +125,6 @@ export function renderRecordedGroups(
     <slot class="recorded-tools" name="line-details"></slot>`;
 }
 
-/** The declarations as the panel draws them: a group heading over one line of the tiles'
- * pills, or, for a dish nobody has reviewed, only the line saying so. */
 export function renderPanelNutrition(
   nutrition: LineNutrition | null | undefined,
   recordedWhenSent: boolean,
