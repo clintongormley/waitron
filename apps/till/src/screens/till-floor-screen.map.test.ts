@@ -1,4 +1,4 @@
-import { page } from "vitest/browser";
+import { commands, page } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cropToTables } from "@waitron/ui";
 import type { WtFloorMap } from "@waitron/ui";
@@ -118,6 +118,17 @@ function captureOpenTable(el: TillFloorScreen): { detail?: unknown } {
   return seen;
 }
 
+async function holdAndRelease(selector: string): Promise<void> {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await commands.mouseDownOn(selector);
+    await vi.advanceTimersByTimeAsync(600);
+    await commands.mouseUp();
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 async function click(el: TillFloorScreen, selector: string): Promise<void> {
   el.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
   await el.updateComplete;
@@ -208,10 +219,46 @@ describe("till-floor-screen on the new map", () => {
     expect(seen.detail).toEqual({ tableId: "t1", seated: true });
   });
 
+  it("Open the order in the menu uses the same draft choice as a narrow Map tap", async () => {
+    const el = await mount({
+      tables: [planned("t1", { ...seated, party: guests })],
+      useFloorFooter: true,
+    });
+    const seen = captureOpenTable(el);
+    await tap(el, "t1");
+    expect(seen.detail).toEqual({ tableId: "t1", seated: true, draft: true });
+    seen.detail = undefined;
+    mapOf(el).dispatchEvent(new CustomEvent("wt-table-details", { detail: { tableId: "t1" } }));
+    const action = page.getByRole("button", { name: "Open the order", exact: true });
+    await expect.element(action, { timeout: 2000 }).toBeVisible();
+    await action.click();
+    expect(seen.detail).toEqual({ tableId: "t1", seated: true, draft: true });
+  });
+
   it("a tap on a table needing clearing offers Mark cleared", async () => {
     const el = await mount({ tables: [planned("t1", { condition: "needs_clearing" })] });
     await tap(el, "t1");
     expect(el.shadowRoot!.querySelector("[data-clear-dialog]")).not.toBeNull();
+  });
+
+  it("a slow press on Mark cleared in the clearing prompt still clears the table", async () => {
+    const el = await mount({ tables: [planned("t1", { condition: "needs_clearing" })] });
+    const cleared = vi.fn();
+    el.addEventListener("mark-cleared", cleared);
+    await tap(el, "t1");
+    await holdAndRelease("[data-clear-dialog] [data-mark-cleared]");
+    expect(cleared.mock.calls.map(([event]) => event.detail)).toEqual([{ tableId: "t1" }]);
+    expect(el.shadowRoot!.querySelector("till-table-details-sheet")).toBeNull();
+  });
+
+  it("a held Mark cleared button on a waiting card opens the table menu", async () => {
+    const el = await mount({ tables: [table({ condition: "needs_clearing" })] });
+    const cleared = vi.fn();
+    el.addEventListener("mark-cleared", cleared);
+    await holdAndRelease("[data-table] [data-mark-cleared]");
+    const menu = page.getByRole("dialog", { name: "Table 1" });
+    await expect.element(menu, { timeout: 2000 }).toBeVisible();
+    expect(cleared).not.toHaveBeenCalled();
   });
 
   it("offers seating from the map and shows that the zone is closed", async () => {

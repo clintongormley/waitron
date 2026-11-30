@@ -835,7 +835,8 @@ export class TillFloorScreen extends LitElement {
   /** The table tapped that needs moving. */
   @state() private moving: TableState | null = null;
   /** The table whose details sheet is open, read afresh from `tables` on each render. */
-  @state() private details: { tableId: string; restoreFocus?: () => void } | null = null;
+  @state() private details: { tableId: string; restoreFocus: () => void; draft: boolean } | null =
+    null;
   /** The floor's last refusal, in its code's words. */
   @state() private refusal: string | null = null;
   /** A table's Leave it here or Mark moved being sent; any other press for it is ignored meanwhile. */
@@ -910,7 +911,7 @@ export class TillFloorScreen extends LitElement {
     new FloorTablePress(
       this,
       (id) => this.tables.find((table) => table.id === id)?.party?.id,
-      (tableId, restoreFocus) => this.#showDetails(tableId, restoreFocus),
+      (tableId, restoreFocus, draft) => this.#showDetails(tableId, restoreFocus, draft),
     );
   }
 
@@ -1156,11 +1157,12 @@ export class TillFloorScreen extends LitElement {
     event.stopPropagation();
     const tableId = (event as CustomEvent<{ tableId: string }>).detail.tableId;
     const opener = (event.currentTarget as WtFloorMap).tableOpener(tableId);
-    this.#showDetails(tableId, () => opener?.focus({ preventScroll: true }));
+    this.#showDetails(tableId, () => opener?.focus({ preventScroll: true }), this.useFloorFooter);
   }
 
-  #showDetails(tableId: string, restoreFocus?: () => void): void {
-    if (this.tables.some((table) => table.id === tableId)) this.details = { tableId, restoreFocus };
+  #showDetails(tableId: string, restoreFocus: () => void, draft: boolean): void {
+    if (this.tables.some((table) => table.id === tableId))
+      this.details = { tableId, restoreFocus, draft };
   }
 
   /** The tables of the merge `table` is drawn in, or null for a table drawn on its own. */
@@ -1243,7 +1245,7 @@ export class TillFloorScreen extends LitElement {
       ${trackDialog()}
       .table=${table}
       floorMenu
-      .primary=${this.#detailsPrimary(table)}
+      .primary=${this.#detailsPrimary(table, details.draft)}
       .heading=${this.#detailsHeading(table)}
       .savedName=${this.#savedName(table)}
       .now=${this.#drawnAt}
@@ -1255,12 +1257,12 @@ export class TillFloorScreen extends LitElement {
       @details-close=${(event: Event) => {
         event.stopPropagation();
         this.details = null;
-        details.restoreFocus?.();
+        details.restoreFocus();
       }}
     ></till-table-details-sheet>`;
   }
 
-  #detailsPrimary(table: TableState): FloorMenuPrimary | undefined {
+  #detailsPrimary(table: TableState, draft: boolean): FloorMenuPrimary | undefined {
     if (needsClearing(table))
       return { label: "floor.mark_cleared", run: () => this.#markCleared(table) };
     if (needsMovingToday(table))
@@ -1268,7 +1270,10 @@ export class TillFloorScreen extends LitElement {
         ? { label: "floor.mark_moved", run: () => this.#markMoved(table) }
         : undefined;
     if (table.party !== null || table.hasOpenTab)
-      return { label: "floor.menu_open", run: () => this.#openTable(table) };
+      return {
+        label: "floor.menu_open",
+        run: () => this.#openTable(table, null, undefined, draft ? { draft: true } : undefined),
+      };
     if (this.canChangeToday) return { label: "floor.menu_seat", run: () => this.#openTable(table) };
   }
 
@@ -2555,6 +2560,7 @@ export class TillFloorScreen extends LitElement {
       class="tray-item"
       data-tray-table=${table.id}
       data-floor-table=${table.id}
+      ?data-floor-draft=${this.useFloorFooter}
       @click=${() => this.#openTable(table, null, undefined, this.useFloorFooter ? { draft: true } : undefined)}
     >
       <wt-table-token
@@ -2860,7 +2866,6 @@ export class TillFloorScreen extends LitElement {
               slot="footer"
               ?data-mark-cleared=${clear}
               ?data-mark-moved=${!clear}
-              data-floor-table=${table.id}
               variant="primary"
               @click=${() => this.#markWaiting(kind, table)}
             >
@@ -2902,6 +2907,7 @@ export class TillFloorScreen extends LitElement {
               variant="secondary"
               ?data-mark-cleared=${clear}
               ?data-mark-moved=${!clear}
+              data-floor-table=${table.id}
               .loading=${!clear && sending === "mark-moved"}
               .disabled=${!clear && sending !== undefined}
               @click=${() => this.#markWaiting(kind, table)}

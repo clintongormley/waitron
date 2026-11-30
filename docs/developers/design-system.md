@@ -1300,7 +1300,8 @@ heading says "Table 9" / "Mesa 9", or the table's name for today with "Saved as 
 it. On Floor, hold a table on Map or List and release to open its bottom sheet. The sheet shows
 the table summary and jobs. Its main button opens the order, seats a party, marks the table
 cleared or marks it moved. Escape or a tap outside closes the sheet and returns focus to the
-table. The Name row for a free table opens the Rename window (`apps/till/src/widgets/today-name-dialog.ts`), which names a table, or its group when it is
+table while its button is still on the page. The Name row for a free table opens the Rename
+window (`apps/till/src/widgets/today-name-dialog.ts`), which names a table, or its group when it is
 in one, for today. Clear the field to inherit the normal name ("Bar+Window"). The inherited name is
 shortened where it does not fit to as many whole table names as fit, then "+…"; when not even the first
 name and "+…" fit, to as much of the first name as fits, then "…" (`apps/till/src/widgets/fit-placeholder.ts`), and

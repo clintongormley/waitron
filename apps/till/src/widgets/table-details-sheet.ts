@@ -164,6 +164,8 @@ export class TillTableDetailsSheet extends LitElement {
     const menu = this.renderRoot.querySelector("wt-row-actions");
     if (menu === null) return;
     await menu.updateComplete;
+    // Let the release that opened the sheet finish before its popover can light-dismiss.
+    await new Promise(requestAnimationFrame);
     menu.show();
   }
 

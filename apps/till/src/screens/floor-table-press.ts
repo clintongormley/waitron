@@ -29,7 +29,7 @@ export class FloorTablePress implements ReactiveController {
   constructor(
     private readonly host: HTMLElement & ReactiveControllerHost,
     private readonly partyAt: (id: string) => string | undefined,
-    private readonly show: (id: string, restoreFocus: () => void) => void,
+    private readonly show: (id: string, restoreFocus: () => void, draft: boolean) => void,
   ) {
     host.addController(this);
   }
@@ -72,7 +72,11 @@ export class FloorTablePress implements ReactiveController {
   }
 
   #open(control: HTMLElement): void {
-    this.show(control.dataset["floorTable"]!, () => control.focus({ preventScroll: true }));
+    this.show(
+      control.dataset["floorTable"]!,
+      () => control.focus({ preventScroll: true }),
+      control.hasAttribute("data-floor-draft"),
+    );
   }
 
   readonly #down = (event: PointerEvent): void => {

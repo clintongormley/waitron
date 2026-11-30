@@ -4525,7 +4525,7 @@ export const es: Record<StringKey, string> = {
   "floor.menu_seat": "Sentar a un grupo",
   "floor.menu_bill": "1 cuenta",
   "floor.menu_bills": "{n} cuentas",
-  "floor.menu_seated_at": "sentados a las {time}",
+  "floor.menu_seated_at": "en mesa desde {time}",
   "floor.menu_round": "redonda",
   "floor.menu_rect": "rectangular",
   "floor.menu_take_off": "Quitar",

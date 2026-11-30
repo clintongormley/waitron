@@ -161,43 +161,60 @@ async function tableOnList() {
   return { el, opener: opener.element() as HTMLButtonElement };
 }
 
-it.each([0, 20])("releases a held List row after moving %i px", async (dy) => {
-  const { el, opener } = await tableOnList();
-  const opened = vi.fn();
-  el.addEventListener("open-table", opened);
-  const menu = page.getByRole("dialog", { name: /Table 4/ });
-  const { x, y } = opener.getBoundingClientRect();
-  const pointer = (target: EventTarget, type: string, delta = 0) =>
-    target.dispatchEvent(
-      new PointerEvent(type, {
-        bubbles: true,
-        composed: true,
-        pointerId: 1,
-        pointerType: "touch",
-        clientX: x + 12,
-        clientY: y + 12 + delta,
-      }),
-    );
+it.each(["same row", "drag", "outside the row", "another party"] as const)(
+  "releases a held List row with %s",
+  async (release) => {
+    const { el, opener } = await tableOnList();
+    const opened = vi.fn();
+    el.addEventListener("open-table", opened);
+    const menu = page.getByRole("dialog", { name: /Table 4/ });
+    const { x, y } = opener.getBoundingClientRect();
+    const pointer = (target: EventTarget, type: string, dx = 0, dy = 0) =>
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          composed: true,
+          pointerId: 1,
+          pointerType: "touch",
+          clientX: x + 2 + dx,
+          clientY: y + 12 + dy,
+        }),
+      );
 
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  try {
-    pointer(opener, "pointerdown");
-    vi.advanceTimersByTime(500);
-    await el.updateComplete;
-    expect(menu.query()).toBeNull();
-    if (dy) pointer(window, "pointermove", dy);
-    pointer(window, "pointerup", dy);
-    opener.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
-  } finally {
-    vi.useRealTimers();
-  }
-  if (dy) expect(menu.query()).toBeNull();
-  else await expect.element(menu).toBeVisible();
-  expect(opened).not.toHaveBeenCalled();
-});
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      pointer(opener, "pointerdown");
+      vi.advanceTimersByTime(500);
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("till-table-details-sheet")).toBeNull();
+      if (release === "another party") {
+        el.tables = [seated({ signals: [ready] }, { id: "v2" })];
+        await el.updateComplete;
+        expect(el.shadowRoot!.querySelector(".floor-job-open")).toBe(opener);
+      }
+      if (release === "drag") pointer(window, "pointermove", 0, 20);
+      pointer(
+        window,
+        "pointerup",
+        release === "outside the row" ? -4 : 0,
+        release === "drag" ? 20 : 0,
+      );
+      opener.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+    } finally {
+      vi.useRealTimers();
+    }
+    if (release === "same row") await expect.element(menu).toBeVisible();
+    else {
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("till-table-details-sheet")).toBeNull();
+    }
+    expect(opened).not.toHaveBeenCalled();
+  },
+);
 
 it("opens a List table menu with Shift+F10 and returns focus on Escape", async () => {
   const { el, opener } = await tableOnList();
+  expect(getComputedStyle(opener).userSelect).toBe("none");
   opener.focus();
   await userEvent.keyboard("{Shift>}{F10}{/Shift}");
   await expect.element(page.getByRole("dialog", { name: /Table 4/ })).toBeVisible();

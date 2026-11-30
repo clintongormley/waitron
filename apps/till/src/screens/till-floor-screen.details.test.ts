@@ -314,6 +314,7 @@ describe("till-floor-screen's details sheet", () => {
     document.addEventListener("details-close", outside);
     try {
       await askDetails(el, "t4");
+      await expect.element(page.getByRole("dialog", { name: /Terrace 4/ })).toBeVisible();
       await userEvent.keyboard("{Escape}");
       await expect.poll(() => sheetOf(el)).toBeNull();
       expect(outside).not.toHaveBeenCalled();

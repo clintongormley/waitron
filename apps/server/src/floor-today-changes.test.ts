@@ -287,11 +287,16 @@ describe("today's changes", () => {
       (await inTx(v, (tx) => listTablesWithState(tx))).find(({ id }) => id === table.a)?.today
         .movedFromSaved;
     expect(await movedFromSaved()).toBeUndefined();
+    await inTx(v, (tx) => rotateToday(tx, table.a!));
+    expect(await movedFromSaved()).toBe(true);
+    await back(table.a!);
+    expect(await movedFromSaved()).toBeUndefined();
     await inTx(v, (tx) => moveToday(tx, table.a!, { x: 30, y: 30 }));
     expect(await movedFromSaved()).toBe(true);
     await inTx(v, (tx) => rotateToday(tx, table.a!));
     await seats(table.a!, 9);
     await takeOff(table.a!);
+    expect(await movedFromSaved()).toBeUndefined();
     await setToday(table.a!, { fixed: true });
     const label = await labelOf(table.a!);
     await save(zoneId, revision, [
@@ -441,11 +446,16 @@ describe("today's changes", () => {
       [{ key: "a", place: { x: 0, y: 0 } }],
       NOW,
     );
+    await inTx(v, (tx) => moveToday(tx, table.a!, { x: 10, y: 10 }));
     await seat(v, table.a!);
     await save(zoneId, revision, []);
     await reset(zoneId);
-    expect(await resetRow(table.a!)).toMatchObject({ remove: true });
+    expect(await resetRow(table.a!)).toMatchObject({ remove: true, x: null, y: null });
     expect(await todayRow(v, table.a!)).toBeDefined();
+    const retired = (await inTx(v, (tx) => listTablesWithState(tx))).find(
+      ({ id }) => id === table.a,
+    );
+    expect(retired!.today.movedFromSaved).toBeUndefined();
 
     await expect(back(table.a!)).rejects.toMatchObject({
       code: "table.not_on_today_plan",
