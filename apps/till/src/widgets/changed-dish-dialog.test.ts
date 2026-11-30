@@ -98,7 +98,7 @@ describe("till-changed-dish-dialog", () => {
     expect(text(one(el, "[data-changed-confirm]"))).toBe("Confirm");
   });
 
-  it("one discount with Change amount open: Change amount marked chosen, Confirm the only teal", async () => {
+  it("one discount with Change amount open: Change amount teal and pressed, Keep and Remove outlined", async () => {
     const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
       view: viewOf({
         items: [item(burger, { choice: "edit", value: "1.50" })],
@@ -113,11 +113,12 @@ describe("till-changed-dish-dialog", () => {
         text(button),
         button.variant,
         button.getAttribute("aria-description"),
+        button.getAttribute("aria-pressed"),
       ]),
     ).toEqual([
-      ["Keep", "secondary", null],
-      ["Change amount", "secondary", "Chosen"],
-      ["Remove", "secondary", null],
+      ["Keep", "secondary", null, "false"],
+      ["Change amount", "primary", "Chosen", "true"],
+      ["Remove", "secondary", null, "false"],
     ]);
     expect(one<Button>(el, "[data-changed-confirm]").variant).toBe("primary");
   });

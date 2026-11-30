@@ -43,6 +43,15 @@ const base = {
 const states: [string, () => ChangedDishView][] = [
   ["one discount", () => ({ ...base, items: [item(burger)] })],
   [
+    "Change amount open with a valid amount, Confirm ready",
+    () => ({
+      ...base,
+      items: [item(burger, { choice: "edit", value: "1.50" })],
+      confirm: true,
+      ready: true,
+    }),
+  ],
+  [
     "Change amount with a refused amount",
     () => ({
       ...base,

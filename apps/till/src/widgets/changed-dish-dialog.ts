@@ -58,11 +58,13 @@ export class TillChangedDishDialog extends DiscountSheet {
 
   #button(item: ChangedDishItem, choice: ChangedDishChoice, many: boolean) {
     const chosen = item.choice === choice;
-    // With one discount Keep is the way on until Change amount opens; then Confirm is.
-    const primary = many ? chosen : choice === "keep" && item.choice !== "edit";
+    // With one discount Keep is the way on until Change amount opens; then Change amount is drawn
+    // chosen beside Confirm.
+    const primary = many || item.choice === "edit" ? chosen : choice === "keep";
     return html`<wt-button
       data-changed-choice=${choice}
       variant=${primary ? "primary" : "secondary"}
+      aria-pressed=${chosen}
       aria-label=${item.names[choice]}
       aria-description=${chosen ? t("discount_check.chosen") : nothing}
       @click=${() => this.emit("changed-dish-choose", { discountId: item.discountId, choice })}
