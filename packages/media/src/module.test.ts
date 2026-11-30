@@ -4,11 +4,17 @@ import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { CORE_CLASSIFICATION, CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedTaxpayer } from "@waitron/db/testing/seed.js";
+import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { listTranslationGapCounts } from "@waitron/menu";
-import { uploadImage } from "./images.js";
+import {
+  collectSuggestionItems,
+  listTranslationGapCounts,
+  resolveTranslationCells,
+  saveContentTranslations,
+  writeContentLanguages,
+} from "@waitron/menu";
+import { readImage, uploadImage } from "./images.js";
 import { MEDIA_CONFIGURATION_TRANSFER, MEDIA_MODULE, MEDIA_TABLES } from "./module.js";
 import { samplePreparedImage } from "./testing/sample-image.js";
 
@@ -152,6 +158,81 @@ describe("the media module descriptor", () => {
         { language: "fr", count: 1 },
         { language: "en", count: 0 },
       ]);
+    });
+  });
+
+  describe("photo translations", () => {
+    const context = {
+      fallbackLanguage: "en",
+      required: [],
+      contributions: [MEDIA_MODULE.contentTranslations!],
+    };
+
+    it("saves a translated name alongside the photo's original name", async () => {
+      await seedVenueSettings(suite.db);
+      const image = await withTransaction(suite.db, async (tx) => {
+        await writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "fr"] });
+        const { image } = await uploadImage(tx, {
+          image: await samplePreparedImage({ width: 8 }),
+          names: { en: "Bread" },
+        });
+        const ref = { kind: "image", id: image.id, language: "fr", field: "name" } as const;
+        const { cells } = await resolveTranslationCells(tx, [ref], context);
+        await saveContentTranslations(
+          tx,
+          { edits: [{ ...ref, expected: cells[0]!.expected, text: "Pain" }] },
+          context,
+        );
+        return image;
+      });
+
+      const saved = await readImage(suite.db, image.id);
+      expect(saved.names).toEqual({ en: "Bread", fr: "Pain" });
+      expect(saved.revision).toBe(image.revision + 1);
+    });
+
+    it("prefers the default photo name for suggestions and falls back to an enabled name", async () => {
+      await seedVenueSettings(suite.db);
+      await withTransaction(suite.db, async (tx) => {
+        await writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "fr"] });
+        const { image } = await uploadImage(tx, {
+          image: await samplePreparedImage({ width: 8 }),
+          originalFilename: "bread.png",
+          names: { en: "Bread", fr: "Pain" },
+        });
+        await uploadImage(tx, {
+          image: await samplePreparedImage({ width: 9 }),
+          originalFilename: "cake.png",
+          names: { en: "Cake" },
+        });
+        await writeContentLanguages(tx, { defaultLanguage: "de", languages: ["fr", "de", "es"] });
+        const { image: soup } = await uploadImage(tx, {
+          image: await samplePreparedImage({ width: 10 }),
+          names: { de: "Suppe", fr: "Potage" },
+        });
+
+        const items = await collectSuggestionItems(tx, context, new Set());
+        const photos = items
+          .filter(({ kind }) => kind === "image")
+          .map(({ ref, staffName, existing, missing }) => ({ ref, staffName, existing, missing }));
+        expect(photos).toHaveLength(2);
+        expect(photos).toEqual(
+          expect.arrayContaining([
+            {
+              ref: `image:${image.id}`,
+              staffName: "Pain",
+              existing: { fr: "Pain" },
+              missing: ["de", "es"],
+            },
+            {
+              ref: `image:${soup.id}`,
+              staffName: "Suppe",
+              existing: { de: "Suppe", fr: "Potage" },
+              missing: ["es"],
+            },
+          ]),
+        );
+      });
     });
   });
 });
