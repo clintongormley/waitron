@@ -1532,6 +1532,8 @@ own (spec 6.7, A1515-3's 3a); a till row of several portions gets one per portio
 non-portion line is split off when given. A change that alters a dish's price (variant or extras)
 asks about its own amount, Keep, Edit or Remove (PR 5). Owner lands.
 
+_2026-11-30, from 6c's finish review: 6c's changed-dish sheet tells a person without `adjustment.apply` who chooses Change amount or Remove that only Keep is open to them, with no manager sign-in, because the counter's save and payment requests and a sent dish's change take no approver. 7c, which makes the question common, adds an approver to those requests and offers the sign-in in the sheet (CLAUDE.md: a refusal offers any needed sign-in in place)._
+
 **Today (read).** `planAdjustment`'s line branch (`adjustments-apply.ts:600-742` (†)): the release
 from the set menu at its à la carte price (`atReleasedPrices`, `set-menu-dish-release.ts:19-54` (†)),
 the carve (`reprice`'s split, `:1045-1056`), the row of portions (`standInRow`,
