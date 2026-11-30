@@ -32,6 +32,7 @@ export interface RoutingCellEditorCell {
   inherited?: boolean;
   place?: string;
   fallback?: { station: string; reason: string };
+  disabledNotice?: string;
 }
 
 export type RoutingCellSave = { target: RouteTarget; periods: PeriodLine[] };
@@ -67,6 +68,9 @@ export class RoutingCellEditor extends LitElement {
     css`
       :host {
         display: block;
+      }
+      wt-modal {
+        --wt-modal-compact-width: calc(var(--wt-space-6) * 20);
       }
       .form {
         display: grid;
@@ -541,6 +545,8 @@ export class RoutingCellEditor extends LitElement {
   }
 
   private routeExplanation(cell: RoutingCellEditorCell) {
+    if (cell.disabledNotice !== undefined)
+      return html`<p class="warning" data-test="route-explanation">${cell.disabledNotice}</p>`;
     const target = cell.target;
     const station =
       target === null
@@ -548,6 +554,10 @@ export class RoutingCellEditor extends LitElement {
         : target.kind === "no_preparation"
           ? t("prep.no_preparation")
           : (this.stations.find((s) => s.id === target.stationId)?.name ?? target.stationId);
+    if (this.defaultRoute && target === null)
+      return html`<p class="note" data-test="route-explanation">
+        ${t("routing.default_missing")}
+      </p>`;
     if (this.defaultRoute)
       return html`<p class="note" data-test="route-explanation">
         ${t("prep.default_destination")} <strong>${station}</strong>.
@@ -585,8 +595,7 @@ export class RoutingCellEditor extends LitElement {
       generation,
       html`<wt-modal
         open
-        size="standard"
-        height="medium"
+        size="compact"
         heading=${this.cell.label}
         .dismissible=${!this.busy}
         .beforeClose=${this.beforeClose}

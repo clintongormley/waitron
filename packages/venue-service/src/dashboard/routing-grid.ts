@@ -28,6 +28,7 @@ import {
   type SelectedCell,
 } from "../routing.js";
 import { format } from "./hours-view.js";
+import { OverflowFade } from "./paint-grid-parts.js";
 import { DEFAULT_ROUTE_ADDRESS, type PeriodLine, type RoutingModelCell } from "../routing-types.js";
 import "./routing-cell-editor.js";
 import type { RoutingCellEditorCell, RoutingCellSave } from "./routing-cell-editor.js";
@@ -117,7 +118,7 @@ export class RoutingGrid extends LitElement {
       }
       @container (max-width: 40rem) {
         .scroll {
-          --routing-first: calc(var(--wt-space-6) * 3.5);
+          --routing-first: calc(var(--wt-space-6) * 4);
           --routing-zone: calc(var(--wt-space-6) * 3.25);
           --routing-pad: var(--wt-space-1);
           --routing-indent: var(--wt-space-2);
@@ -169,6 +170,14 @@ export class RoutingGrid extends LitElement {
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
       }
+      :host([data-overflow="end"]) .scroll,
+      :host([data-overflow="both"]) .scroll {
+        mask-image: linear-gradient(
+          to right,
+          var(--wt-color-bg) calc(100% - var(--wt-space-5)),
+          transparent
+        );
+      }
       /* Fixed layout: a long warning or label wraps inside its column instead of widening it. */
       table {
         table-layout: fixed;
@@ -203,8 +212,8 @@ export class RoutingGrid extends LitElement {
         position: sticky;
         inset-block-start: 0;
         z-index: 2;
-        font-weight: var(--wt-font-weight-medium);
-        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+        font-size: var(--wt-font-size-md);
       }
       thead th:first-child {
         inline-size: var(--routing-first);
@@ -308,6 +317,9 @@ export class RoutingGrid extends LitElement {
         overflow-wrap: break-word;
       }
       @container (max-width: 40rem) {
+        .arrow {
+          inline-size: var(--wt-space-3);
+        }
         .name {
           overflow-wrap: normal;
           overflow: hidden;
@@ -412,7 +424,7 @@ export class RoutingGrid extends LitElement {
         block-size: var(--wt-space-4);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-sm);
-        background: var(--station-fill);
+        background: var(--station-dot);
       }
       .cell-error {
         display: block;
@@ -439,6 +451,7 @@ export class RoutingGrid extends LitElement {
   /** The cell whose editor is open. */
   @state() private editing: CellAddress | null = null;
 
+  readonly #fade = new OverflowFade(this);
   #lookups: RoutingLookups | null = null;
   #rules: RoutingSelectionRules | null = null;
   #fallbackRules: RoutingRules | null = null;
@@ -557,17 +570,31 @@ export class RoutingGrid extends LitElement {
     };
   }
 
-  #fallbackSentence(stationId: string): string {
+  #disabledStationId(target: RouteTarget | null): string | undefined {
+    return target?.kind === "station" && this.#station(target.stationId)?.active !== true
+      ? target.stationId
+      : undefined;
+  }
+
+  #replacementFor(stationId: string): RouteTarget | null {
     this.#fallbackRules ??= {
       ...this.#rules!,
       timing: new Map(this.model!.stationTimes.map((times) => [times.stationId, { today: null }])),
     };
     const { stationId: receiver } = followFallbacks(this.#fallbackRules, stationId, null);
-    return receiver === null
-      ? t("prep.no_replacement_ask")
-      : format("prep.work_goes_to", {
-          station: this.#targetText({ kind: "station", stationId: receiver }),
-        });
+    return receiver === null ? null : { kind: "station", stationId: receiver };
+  }
+
+  #disabledNotice(stationId: string): string {
+    const disabled = format("routing.disabled_target", {
+      station: this.#station(stationId)?.name ?? stationId,
+    });
+    const replacement = this.#replacementFor(stationId);
+    const outcome =
+      replacement === null
+        ? t("prep.no_replacement_ask")
+        : format("prep.work_goes_to", { station: this.#targetText(replacement) });
+    return `${disabled} ${outcome}`;
   }
 
   #rowName(entry: GridRow): string {
@@ -681,10 +708,7 @@ export class RoutingGrid extends LitElement {
       period === null || periodLines.inherited
         ? shown
         : stationDuring(periodLines.lines, period, shown);
-    const disabled =
-      setHere?.kind === "station" && this.#station(setHere.stationId)?.active !== true
-        ? setHere
-        : null;
+    const disabled = this.#disabledStationId(setHere);
     const target =
       period === null
         ? (shown ?? inherited)
@@ -718,13 +742,10 @@ export class RoutingGrid extends LitElement {
               : "blank";
     const content = this.#button(address, spoken, shown, style, text, lines, [
       this.#error(address),
-      disabled === null
+      disabled === undefined
         ? null
         : html`<span class="warning" data-test="disabled-target"
-            >${format("routing.disabled_target", {
-              station: this.#station(disabled.stationId)?.name ?? disabled.stationId,
-            })}
-            ${this.#fallbackSentence(disabled.stationId)}</span
+            >${this.#disabledNotice(disabled)}</span
           >`,
     ]);
     return { saved, colour: this.#colourOf(target), content };
@@ -843,7 +864,9 @@ export class RoutingGrid extends LitElement {
   }
 
   #editorCell(address: CellAddress): RoutingCellEditorCell {
-    const row = this.#rowNameOf(address.row);
+    const name = this.#rowNameOf(address.row);
+    const row =
+      address.row.kind === "product" ? format("routing.editor_product", { row: name }) : name;
     const zone = this.#zoneName(address.zoneId);
     const label = format("routing.cell_place", { row: this.#rowNameOf(address.row, true), zone });
     if (sameAddress(address, DEFAULT_ROUTE_ADDRESS))
@@ -855,6 +878,19 @@ export class RoutingGrid extends LitElement {
       selected.decidedBy?.kind === "cell"
         ? this.#cells.get(cellKey(selected.decidedBy.address))
         : undefined;
+    const target = own?.target ?? selected.target;
+    const disabled = this.#disabledStationId(target);
+    const disabledFallback = this.#disabledStationId(selected.target);
+    const fallback =
+      disabledFallback === undefined
+        ? { station: this.#targetText(selected.target), reason: this.#source(address, selected) }
+        : {
+            station: this.#targetText(this.#replacementFor(disabledFallback)),
+            reason: format("routing.editor_reason_disabled", {
+              station: this.#station(disabledFallback)?.name ?? disabledFallback,
+            }),
+          };
+
     return {
       address,
       label,
@@ -862,13 +898,11 @@ export class RoutingGrid extends LitElement {
         row,
         zone,
       }),
-      target: own?.target ?? selected.target,
+      target,
       periods: own === undefined ? (deciding?.periods ?? []) : own.periods,
       inherited: own === undefined,
-      fallback: {
-        station: this.#targetText(selected.target),
-        reason: this.#source(address, selected),
-      },
+      fallback,
+      ...(disabled === undefined ? {} : { disabledNotice: this.#disabledNotice(disabled) }),
     };
   }
 
@@ -923,6 +957,7 @@ export class RoutingGrid extends LitElement {
 
   /** A closed editor hands focus back to its cell's button, when the cell is still drawn. */
   protected override updated(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("model")) this.#fade.observe();
     const closed = changed.get("editing") as CellAddress | null | undefined;
     if (!changed.has("editing") || this.editing !== null || !closed) return;
     this.shadowRoot!.querySelector<HTMLElement>(
@@ -1115,10 +1150,12 @@ export class RoutingGrid extends LitElement {
         class="scroll"
         data-test="grid-scroll"
         role="region"
-        aria-label=${t("routing.grid")}
+        aria-label=${t("routing.grid_scroll")}
         tabindex="0"
+        @scroll=${() => this.#fade.refresh()}
       >
         <table
+          class="layout"
           aria-label=${t("routing.grid")}
           style=${styleMap({ "--routing-zones": String(zones.length) })}
         >

@@ -406,6 +406,7 @@ describe("venue-routing-grid", () => {
   });
 
   it("orders columns Every zone then zones, and rows All then the tree then No category", async () => {
+    await page.viewport(1280, 800);
     const { el } = await mount();
     const headers = [...root(el).querySelectorAll<HTMLTableCellElement>("thead th")].map((th) =>
       th.innerText.trim(),
@@ -413,7 +414,10 @@ describe("venue-routing-grid", () => {
     expect(headers).toEqual(["Category or product", "Every zone", "Terrace", "Inside"]);
     for (const th of root(el).querySelectorAll("thead th"))
       expect(th.getAttribute("scope")).toBe("col");
-    expect(root(el).querySelector("table")).not.toBeNull();
+    const table = root(el).querySelector("table")!;
+    const scroller = table.parentElement!;
+    expect(scroller.getAttribute("aria-label")).toBe("Route table scroll area");
+    expect(scroller.getAttribute("aria-label")).not.toBe(table.getAttribute("aria-label"));
     const order = bodyRows(el).map((row) => row.querySelector("th")!.getAttribute("scope"));
     expect(order[0]).toBe("row");
     expect(rowLabels(el)[0]).toBe("All categories");
@@ -509,6 +513,9 @@ describe("venue-routing-grid", () => {
     expect(old.dataset.target).toBe("station:old");
     const editor = await openEditor(el, old);
     const box = field(editor, "target");
+    expect(
+      editor.shadowRoot!.querySelector('[data-test="route-explanation"]')!.textContent!.trim(),
+    ).toContain("Disabled. Its work goes to Kitchen.");
     expect(box.value).toBe("station:old");
     expect(
       box.options.map((option) => [option.label, option.value === box.value, !!option.disabled]),
@@ -525,6 +532,28 @@ describe("venue-routing-grid", () => {
     expect(emitted.changes).toEqual([]);
     expect(old.dataset.target).toBe("station:old");
     expect(shown(old)).toEqual({ text: "Old kitchen (Disabled)", muted: false });
+  });
+
+  it("names the replacement when clearing a cell would leave it following a disabled station", async () => {
+    const { el } = await mount(
+      routing({
+        cells: [
+          { row: { kind: "category", categoryId: "food" }, zoneId: null, target: station("old") },
+          {
+            row: { kind: "product", productId: "burger" },
+            zoneId: "inside",
+            target: station("bar"),
+          },
+        ],
+      }),
+    );
+    const editor = await openEditor(el, combo(el, "p:burger", "inside")!);
+    expect(
+      editor.shadowRoot!.querySelector('[data-test="route-explanation"]')?.textContent,
+    ).toContain("Without this choice they would go to Kitchen, because Old kitchen is disabled.");
+    expect(editor.shadowRoot!.querySelector('[data-test="clear-cell"]')?.textContent?.trim()).toBe(
+      "Go back to Kitchen",
+    );
   });
 
   it("a saved disabled station is drawn with its Spanish disabled wording", async () => {
@@ -689,6 +718,7 @@ describe("venue-routing-grid", () => {
   });
 
   it("removing a zone destroys its open editor instead of handing it to the neighbouring zone", async () => {
+    await page.viewport(1280, 800);
     const { el, emitted } = await mount();
     const box = combo(el, "c:drinks", "terrace")!;
     const editor = await openEditor(el, box);
@@ -1019,7 +1049,7 @@ describe("venue-routing-grid", () => {
     const { el } = await mount();
     const scroller = root(el).querySelector<HTMLElement>('[data-test="grid-scroll"]')!;
     const first = root(el).querySelector("thead th")!.getBoundingClientRect().width;
-    expect(first).toBeLessThanOrEqual(112);
+    expect(first).toBeLessThanOrEqual(128);
     expect(first).toBeLessThan(scroller.clientWidth / 2);
     // A long label wraps instead of widening the column.
     const long = await mount(
@@ -1033,7 +1063,7 @@ describe("venue-routing-grid", () => {
     const label = [...root(long.el).querySelectorAll("tbody th")].find((th) =>
       th.textContent!.includes("A very long"),
     )!;
-    expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(112);
+    expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(128);
   });
 
   it("at phone width the Every zone column and the first zone column fit without scrolling", async () => {
@@ -1074,6 +1104,37 @@ describe("venue-routing-grid", () => {
       scroller.getBoundingClientRect().left + scroller.clientLeft,
       0,
     );
+  });
+
+  it("fits Charcuterie and Lunch mains on one line at 390 px", async () => {
+    await page.viewport(390, 800);
+    const { el } = await mount(
+      routing({
+        categories: routing().categories.map((category) => ({
+          ...category,
+          name:
+            category.id === "drinks"
+              ? "Charcuterie"
+              : category.id === "food"
+                ? "Lunch mains"
+                : category.name,
+        })),
+      }),
+    );
+    for (const row of ["c:drinks", "c:food"]) {
+      const label = rowHeader(el, row).querySelector<HTMLElement>(".name")!;
+      expect(label.scrollWidth, row).toBeLessThanOrEqual(label.clientWidth);
+      expect(boxes(texts(label)[0]!), row).toHaveLength(1);
+    }
+  });
+
+  it("fades the right edge while there are more zones to scroll to", async () => {
+    await page.viewport(390, 800);
+    const { el } = await mount();
+    const scroll = root(el).querySelector<HTMLElement>(".scroll")!;
+    await vi.waitFor(() => expect(getComputedStyle(scroll).maskImage).toContain("linear-gradient"));
+    scroll.scrollLeft = scroll.scrollWidth;
+    await vi.waitFor(() => expect(getComputedStyle(scroll).maskImage).toBe("none"));
   });
 
   it("keeps long category names inside their own column on a phone", async () => {
@@ -1466,7 +1527,7 @@ describe("venue-routing-grid", () => {
         target: station("bar"),
         periods: [{ periodId: "lunch", target: station("kitchen") }],
         inherited: true,
-        place: "Cola on the Terrace",
+        place: "Orders for Cola on the Terrace",
         fallback: { station: "Bar", reason: "the station chosen for Drinks" },
       });
       expect(cola.rowProductIds).toEqual(["cola"]);
@@ -2086,7 +2147,9 @@ describe("station colours", () => {
     const swatch = key.querySelector<HTMLElement>("li .swatch")!;
     expect(swatch.getAttribute("aria-hidden")).toBe("true");
     expect(swatch.dataset.stationColour).toBe("orange");
-    expect(getComputedStyle(swatch).backgroundColor).toBe(fill(el, "--wt-color-station-orange"));
+    expect(getComputedStyle(swatch).backgroundColor).toBe(
+      fill(el, "--wt-color-station-orange-dot"),
+    );
     const search = root(el).querySelector<HTMLElement>('wt-input[name="search"]')!;
     await userEvent.fill(search.shadowRoot!.querySelector("input")!, "bread");
     await el.updateComplete;

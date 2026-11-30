@@ -415,8 +415,7 @@ background); and that `SPECIAL_DAY_LINE` is 3:1 or more from `--wt-color-surface
 
 A prep station's colour (`STATION_COLOURS`, `packages/shared/src/station-colours.ts`) paints its
 Routes cells with `--wt-color-station-<colour>` for choices set in that cell and
-`--wt-color-station-<colour>-pale` for cells that follow another setting. The key uses the full
-fill, and period-line dots use `--wt-color-station-<colour>-dot`. There is no text colour per station: a cell's text keeps
+`--wt-color-station-<colour>-pale` for cells that follow another setting. The key and period-line dots use `--wt-color-station-<colour>-dot`. There is no text colour per station: a cell's text keeps
 `--wt-color-text`, `--wt-color-text-muted`, `--wt-color-warning` or `--wt-color-danger`.
 
 | Fill                         | Light     | Dot       | Dark      | Dot       |
@@ -5797,13 +5796,13 @@ as a row; opening a category lists all its children, and closing one closes the 
 category inside it, so a product that only inherits is hidden at every depth below it
 (`visibleRoutingRows` and `collapseCategory`, `routing-grid-model.ts`). A refresh that moves an open
 category under a closed one closes it the same way (`pruneExpanded`).
-Below 40rem the row-label column is at most 112 px and table cells pad by `--wt-space-1`, so a 390 px
+Below 40rem the row-label column is at most 128 px and table cells pad by `--wt-space-1`, so a 390 px
 window shows the labels, Every zone and one zone column without scrolling (the "at phone width"
 cases in `routing-grid.test.ts`). The first heading reads Category. Zone headings and the first
-column stay visible while you scroll.
+column stay visible while you scroll. A fade marks the right edge while there are more zones beyond it.
 
-Each cell is a borderless button that fills its table cell. All categories × Every zone shows the
-default station. Open it to change the default if you can configure the venue. The repair note above
+An editable cell is a borderless button that fills its table cell. All categories × Every zone
+shows the default station. Open it to change the default if you can configure the venue. The repair note above
 the table appears when there is no active default. Each destination sets the cell's colour, including
 a blank cell that follows a route. A choice waiting to be saved uses the colour of its pending station.
 A cell stays plain when it sends nowhere, sends to a disabled or deleted station, or its station's

@@ -143,6 +143,9 @@ export class PrepStationsScreen extends LitElement {
         justify-content: space-between;
         margin-bottom: var(--wt-space-4);
       }
+      [data-test="routing-preview"] {
+        --wt-modal-compact-width: calc(var(--wt-space-6) * 20);
+      }
       .error {
         color: var(--wt-color-danger);
       }
@@ -543,8 +546,7 @@ export class PrepStationsScreen extends LitElement {
   async #chooseCell({ address, target, periods }: RoutingCellChange) {
     if (this.busy || this.pending) return;
     const isDefault = sameAddress(address, DEFAULT_ROUTE_ADDRESS);
-    if (isDefault && (target?.kind !== "station" || this.view?.routing.canMakeDefault !== true))
-      return;
+    if (isDefault && target?.kind !== "station") return;
     const run = ++this.#cellRun;
     const isCurrent = () => this.isConnected && this.#cellRun === run;
     this.cellChoice = periods === undefined ? { address, target } : { address, target, periods };
@@ -1105,8 +1107,7 @@ export class PrepStationsScreen extends LitElement {
     if (!pending) return nothing;
     const unavailable = !this.#addressShown(pending.change.address);
     return html`<wt-modal
-      size="wide"
-      height="medium"
+      size="compact"
       open
       .dismissible=${!this.busy}
       data-test="routing-preview"
@@ -1233,7 +1234,10 @@ export class PrepStationsScreen extends LitElement {
               <div slot="routing">
                 ${
                   view.routing.defaultStationId === null
-                    ? html`<p data-test="default-repair">${t("routing.default_repair")}</p>`
+                    ? html`<p data-test="default-repair">
+                        ${t("routing.default_missing")}
+                        ${view.routing.canMakeDefault ? t("routing.default_repair") : nothing}
+                      </p>`
                     : nothing
                 }
                 <venue-routing-grid

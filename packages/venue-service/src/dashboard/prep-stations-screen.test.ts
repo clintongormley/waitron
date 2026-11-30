@@ -3482,12 +3482,17 @@ describe("Routing grid", () => {
       expect(routing.querySelector(old)).toBeNull();
   });
 
-  it("the route-change notice opens a wide modal at the medium height", async () => {
+  it("the route-change notice fits its content within 640 px", async () => {
+    await page.viewport(1280, 800);
     const { el } = await mountGrid({ preview: vi.fn().mockResolvedValue([breadMove]) });
     await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-    const preview = q(el, '[data-test="routing-preview"]')!;
-    expect(preview.getAttribute("size")).toBe("wide");
-    expect(preview.getAttribute("height")).toBe("medium");
+    const preview = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+      '[data-test="routing-preview"]',
+    )!;
+    await preview.updateComplete;
+    const dialog = preview.shadowRoot!.querySelector("dialog")!;
+    expect(dialog.getBoundingClientRect().width).toBeCloseTo(640, 0);
+    expect(dialog.getBoundingClientRect().height).toBeLessThan(400);
   });
 
   it("choosing a cell value previews the moves and saves only after confirmation", async () => {
@@ -6324,5 +6329,7 @@ it("Routes repairs a missing default using active stations only, and respects re
   next.routing.canMakeDefault = false;
   const readOnly = await mount(api({ load: vi.fn().mockResolvedValue(next) }));
   expect(gridCombo((await routingGrid(readOnly))!, "all", "every")).toBeNull();
-  expect(q(readOnly, '[data-test="default-repair"]')).not.toBeNull();
+  expect(q(readOnly, '[data-test="default-repair"]')?.textContent?.trim()).toBe(
+    "No default prep station is active.",
+  );
 });

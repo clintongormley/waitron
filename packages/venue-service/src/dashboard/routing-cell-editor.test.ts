@@ -477,11 +477,14 @@ it("puts a refusal naming no shown line at the bottom", async () => {
   expect(bottom(el)).toBe("This station is disabled. Choose an active station.");
 });
 
-it("opens a standard-width modal at the medium height", async () => {
+it("opens a content-sized editor at 640 px on a wide display", async () => {
+  await page.viewport(1280, 800);
   const el = await mount();
   const modal = one<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!;
-  expect(modal.getAttribute("size")).toBe("standard");
-  expect(modal.getAttribute("height")).toBe("medium");
+  await modal.updateComplete;
+  const dialog = modal.shadowRoot!.querySelector("dialog")!;
+  expect(dialog.getBoundingClientRect().width).toBeCloseTo(640, 0);
+  expect(dialog.getBoundingClientRect().height).toBeLessThan(400);
 });
 
 it("Cancel closes and tells the screen", async () => {

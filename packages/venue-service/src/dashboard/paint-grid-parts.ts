@@ -151,23 +151,32 @@ export function placePopover(
 export class OverflowFade implements ReactiveController {
   readonly #host: PaintGridHost;
   readonly #sizes = new ResizeObserver(() => this.refresh());
+  #observed: Element[] = [];
 
   constructor(host: PaintGridHost) {
     this.#host = host;
     host.addController(this);
   }
   hostConnected(): void {
-    if (this.#host.hasUpdated) this.#observe();
+    if (this.#host.hasUpdated) this.observe();
   }
   hostUpdated(): void {
-    if (!this.#host.hasUpdated) this.#observe();
+    if (!this.#host.hasUpdated) this.observe();
   }
   hostDisconnected(): void {
     this.#sizes.disconnect();
+    this.#observed = [];
   }
-  #observe(): void {
-    for (const part of this.#host.renderRoot.querySelectorAll(".scroll, .layout"))
-      this.#sizes.observe(part);
+  observe(): void {
+    const parts = [...this.#host.renderRoot.querySelectorAll(".scroll, .layout")];
+    if (
+      parts.length === this.#observed.length &&
+      parts.every((part, i) => part === this.#observed[i])
+    )
+      return;
+    this.#sizes.disconnect();
+    this.#observed = parts;
+    for (const part of parts) this.#sizes.observe(part);
   }
   refresh(): void {
     const scroll = this.#host.renderRoot.querySelector<HTMLElement>(".scroll");
