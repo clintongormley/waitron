@@ -514,19 +514,20 @@ describe("till-invoice-details-screen's printer list", () => {
       ]);
     });
 
-    it("sends a saved choice back as saved when its own invoice printer is the only choice and no list is shown", async () => {
-      const saved = { medium: "receipt", deviceId: "phone" } as const;
+    it("saves its own invoice printer in place of a saved receipt-paper choice when it is the only choice and no list is shown", async () => {
       const el = await mount({
         deliveryOptions: { ...listed, deviceId: "phone", printers: [{ ...bar, own: "invoice" }] },
         staged: true,
-        savedDelivery: saved,
+        savedDelivery: { medium: "receipt", deviceId: "phone" },
       });
       const sent = confirmations(el);
       expect(named(el, "printer")).toBeNull();
       await fillValid(el);
       saveButton(el).click();
       await el.updateComplete;
-      expect(sent.map((detail) => detail.delivery)).toEqual([saved]);
+      expect(sent.map((detail) => detail.delivery)).toEqual([
+        { medium: "receipt", printerId: "p-bar" },
+      ]);
     });
 
     it.each([

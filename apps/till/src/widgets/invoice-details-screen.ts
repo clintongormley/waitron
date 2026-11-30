@@ -34,8 +34,8 @@ export interface InvoiceRecipientDetail {
   delivery?: InvoiceDeliveryChoice;
 }
 
-/** `receipt` (receipt paper with no printer named, listed only when none of the device's own
- * printers is offered by name), `email`, `saved` (which sends
+/** `receipt` (receipt paper with no printer named, listed only when no receipt printer of the
+ * device's own is offered by name), `email`, `saved` (which sends
  * {@link TillInvoiceDetailsScreen.savedDelivery} back as it is), {@link OWN_A4}, or another A4
  * printer's or a receipt printer's id. */
 type DeliveryMedium = string;
@@ -178,7 +178,8 @@ export class TillInvoiceDetailsScreen extends LitElement {
   }
 
   /** The staged delivery, unless it is a printer another device chose: this device's payment
-   * prints on its own invoice printer, so the screen starts where this device would print it. */
+   * prints on its own invoice printer, so the screen starts where this device would print it; with
+   * the options unread it starts on receipt paper. */
   #saved(): InvoiceDeliveryChoice | undefined {
     const saved = this.savedDelivery;
     const here = this.deliveryOptions?.deviceId ?? this.deviceId;
@@ -286,7 +287,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
   }
 
   #delivery(send: InvoiceSend | undefined): InvoiceDeliveryChoice | undefined {
-    if (!this.#sendOffered()) return this.savedDelivery ?? this.#ownInvoiceReceiptPrinter();
+    if (!this.#sendOffered()) return this.#ownInvoiceReceiptPrinter() ?? this.savedDelivery;
     if (send?.by === "saved") return this.#savedUnoffered();
     const printer = send?.by === "print" ? this.#a4Printer(send.printer) : undefined;
     if (printer !== undefined) return { medium: "a4", pagePrinterId: printer.id };
