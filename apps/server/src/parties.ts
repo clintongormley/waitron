@@ -160,6 +160,9 @@ export interface PartyBill {
   /** The bill's own way of selling, whatever its department now says. */
   dining: Dining;
   diningChoice: DiningChoice;
+  /** What the dishes saved unsent on an open bill add to its total, as the box quotes them; only
+   * the table's bill list sets it, at a table with two or more unpaid bills. */
+  unsentAmount?: string;
 }
 
 export type CommandScope =
@@ -725,6 +728,7 @@ export type FamilyBill = Omit<
   | "setMenuCopies"
   | "reopenedFrom"
   | "discounts"
+  | "unsentAmount"
 > & {
   lines: number;
 };

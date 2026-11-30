@@ -10,6 +10,7 @@ import { parseBillEditExpecteds } from "./bill-editing.js";
 import { asObject } from "./bill-payments-api.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { requestBill } from "./bill-request.js";
+import { withUnsentAmounts } from "./bill-unsent-amounts.js";
 import { assertDeviceStillProven, assertProfileAction } from "./device-session.js";
 import { parseFinishCancellations } from "./finish-party-input.js";
 import { finishPartyService } from "./finish-party-service.js";
@@ -579,11 +580,13 @@ export function mountTillTableRoutes(
   app.get("/api/parties/:id/bills", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
+      const cfg = requestCfg(deps.cfg, session);
       const partyId = requirePartyParam(c.req.param("id"));
       const bills = await deps.db.withWriteLock(async () => {
         const tx = deps.db;
         await checkZones(tx, session, [{ partyId }]);
-        return readPartyBills(tx, partyId, log);
+        const read = await readPartyBills(tx, partyId, log);
+        return withUnsentAmounts(tx, cfg, log, partyId, read);
       });
       return c.json(bills);
     }),

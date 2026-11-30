@@ -375,3 +375,16 @@ export function tidySplit(
   }
   return { split: out, gone, changed };
 }
+
+export function selectedBills(selection: SplitSelection): string[] {
+  return [...selection.wholeBillIds, ...selection.loose.map((source) => source.billId)];
+}
+
+export function refusedSplitSide(
+  refused: { code?: string; field?: string } | undefined,
+): "staying" | "leaving" | undefined {
+  if (refused?.code !== "management.request_invalid") return undefined;
+  if (refused.field === "guestCounts.staying") return "staying";
+  if (refused.field === "guestCounts.leaving") return "leaving";
+  return undefined;
+}

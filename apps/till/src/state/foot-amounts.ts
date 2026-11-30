@@ -49,6 +49,48 @@ function unsentAmount(
   return subtractDecimal(decimal(quotedTotal), decimal(savedBillTotal(shown, openTotal)));
 }
 
+/** {@link unsentAmount} at money scale. */
+export function unsentAdds(
+  shown: PartyBill | undefined,
+  openTotal: Decimal,
+  unsent: readonly OrderLine[],
+  quotedTotal: string | undefined,
+): string {
+  return toScale(unsentAmount(shown, openTotal, unsent, quotedTotal), MONEY_SCALE);
+}
+
+/** `bills` with the bill `left` carrying `adds` as its `unsentAmount` (none at zero), so Still to
+ * pay at this table counts what Pay counted on it until a bills read brings the box's figure; the
+ * same list when that changes nothing. */
+export function withLeftUnsent(
+  bills: PartyBill[],
+  left: string | undefined,
+  adds: string | undefined,
+): PartyBill[] {
+  const bill = bills.find(({ workingOrderId }) => workingOrderId === left);
+  if (bill === undefined || adds === undefined) return bills;
+  const unsentAmount = compareDecimal(decimal(adds), decimal("0")) === 0 ? undefined : adds;
+  if (bill.unsentAmount === unsentAmount) return bills;
+  return bills.map((each) => (each === bill ? { ...bill, unsentAmount } : each));
+}
+
+/** The bill on screen as staff leave it, taken before its draft is saved: whether it held unsent
+ * dishes or an edit still to save. */
+export type LeftBill = { id: string | undefined; unsent: boolean };
+
+/** {@link withLeftUnsent} for the bill `left`, and whether to read the bills again: at a table of
+ * several bills, after one that held unsent dishes or an edit, or whose figure changed, since a read
+ * sent before its save could otherwise land last with the figure the save replaced. */
+export function afterLeaving(
+  bills: PartyBill[],
+  left: LeftBill | undefined,
+  adds: string | undefined,
+): { bills: PartyBill[]; reread: boolean } {
+  if (left === undefined) return { bills, reread: false };
+  const kept = withLeftUnsent(bills, left.id, adds);
+  return { bills: kept, reread: kept.length > 1 && (left.unsent || kept !== bills) };
+}
+
 /** Pay's amount: everything ordered on the bill, sent or not, less what is already paid. */
 export function footPayAmount(
   shown: PartyBill | undefined,
@@ -70,10 +112,11 @@ function aboveZero(owed: Decimal): Decimal[] {
   return compareDecimal(owed, decimal("0")) > 0 ? [owed] : [];
 }
 
-/** What each of the table's bills still owes that the floor's `party.outstanding` sums (open or
- * placed, not left unpaid), each at least zero: the shown bill at `shownOwes` (Pay's amount), a bill
- * not yet in `bills` included, and every other bill at its corrected balance where its invoice was
- * corrected. */
+/** What each of the table's bills still owes (open or placed, not left unpaid), each at least zero:
+ * the shown bill at `shownOwes` (Pay's amount), a bill not yet in `bills` included, and every other
+ * bill at its corrected balance where its invoice was corrected, plus what its saved unsent dishes
+ * add as the box quotes them. The shown bill's unsent dishes come from Pay's amount, since this
+ * device's copy may be newer than the box's. */
 function billsOwed(
   bills: readonly PartyBill[],
   shownBillId: string | undefined,
@@ -81,7 +124,9 @@ function billsOwed(
 ): Decimal[] {
   const shown = bills.find((bill) => bill.workingOrderId === shownBillId);
   const others = bills.flatMap((bill) =>
-    bill === shown || !counted(bill) ? [] : aboveZero(decimal(stillOwed(bill))),
+    bill === shown || !counted(bill)
+      ? []
+      : aboveZero(addDecimal(decimal(stillOwed(bill)), decimal(bill.unsentAmount ?? "0"))),
   );
   if (shown !== undefined && !counted(shown)) return others;
   return [...aboveZero(decimal(shownOwes)), ...others];

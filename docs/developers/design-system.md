@@ -1651,8 +1651,8 @@ The bill picker and its actions sit together before the Eat here / Take away con
   its total, "Paid €5.00 more than this bill comes to" with Refund €5.00 and, where the venue takes
   tips, the person takes payments and the bill comes to more than nothing, Keep €5.00 as tip;
   on a device that cannot take payment, the To pay row with Pay's amount;
-  "Still to pay at this table", what the table's bills still owe (another bill counted without its
-  unsent dishes), only with a party and while a
+  "Still to pay at this table", what the table's bills still owe (another bill counted with its
+  saved unsent dishes), only with a party and while a
   second bill owes; then the pay section. The bill's Full invoice choice (with a saved customer's name and identifier
   below it) and its receipt language when several are offered sit in the flow; Pay itself is in the
   order's foot (see "The order foot" above). A part-paid bill also shows what it has received and still
@@ -1664,8 +1664,9 @@ Guards: `apps/till/src/screens/till-table-order-screen.bill-switcher.test.ts`,
 `till-table-order-screen.table-menu.test.ts`, `till-table-order-screen.panel-footer.test.ts` ("A803
 no tab panel", "A803 pay scope") and `till-table-order-screen.bill-controls.a11y.test.ts` (axe in
 both themes, the ⋮ at a phone's height), and in `apps/till/src/` `till-app-parties.test.ts` ("A803
-bill gone"), `till-app-table-service.test.ts` ("A803 new bill") and `till-app-handheld-pay.test.ts`
-(the refusal on a handheld); weaker than the paragraph: the foot's contents are checked for those
+bill gone"), `till-app-table-service.test.ts` ("A803 new bill"), `till-app-handheld-pay.test.ts`
+(the refusal on a handheld) and `till-app-table-unsent.test.ts` (Still to pay with another bill's
+unsent dishes), with `apps/server/src/till-api.bill-unsent.test.ts` for the box's figure; weaker than the paragraph: the foot's contents are checked for those
 three bills only, and the switcher's checked-row colour is checked as differing, not as a named
 token.
 

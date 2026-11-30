@@ -39,6 +39,8 @@ import {
 import type { BillUnsent, Tender } from "./api/payments-api.js";
 import type { BillEditExpected, BillEditState } from "./api/order-types.js";
 import { billHasUnsent, billUnsentText } from "./state/bill-unsent.js";
+import { afterLeaving, type LeftBill } from "./state/foot-amounts.js";
+import { refusedSplitSide, selectedBills } from "./state/split-selection.js";
 import type { CounterError } from "./state/counter-error.js";
 import {
   billWriteError,
@@ -833,24 +835,11 @@ const dishesKey = (view: PartyAllergyRead) => JSON.stringify(view.dishes);
  * when its read failed. Undefined when the operator session it was opened in has ended. */
 type OpenedDraft = { sync: DraftSync | undefined; read: boolean } | undefined;
 
-function selectedBills(selection: SplitSelection): string[] {
-  return [...selection.wholeBillIds, ...selection.loose.map((source) => source.billId)];
-}
-
 const PRESENTED_CARD_REFUSALS = {
   declined: "declined",
   network_unavailable: "card_network",
   timeout: "card_timeout",
 } as const;
-
-function refusedSplitSide(
-  refused: { code?: string; field?: string } | undefined,
-): "staying" | "leaving" | undefined {
-  if (refused?.code !== "management.request_invalid") return undefined;
-  if (refused.field === "guestCounts.staying") return "staying";
-  if (refused.field === "guestCounts.leaving") return "leaving";
-  return undefined;
-}
 
 function guestField(count: number | null): string {
   return count === null ? "" : String(count);
@@ -20596,12 +20585,18 @@ export class TillApp extends LitElement {
    * lines and balance the caller reads. */
   async #switchToBill(workingOrderId: string): Promise<boolean> {
     this.#switchTo = workingOrderId;
+    const left = this.#billLeaving();
     if (!(await this.#flushBeforeSwitch())) return false;
     const chosen = this.#switchTo;
     this.#switchTo = undefined;
     if (chosen === undefined) return false;
-    this.#showBill(chosen);
+    this.#showBill(chosen, left);
     return true;
+  }
+
+  #billLeaving(): LeftBill {
+    const sync = this.#draftSync;
+    return { id: this.activeTabId, unsent: !!sync?.ownEditWaiting || !!sync?.store.lines.length };
   }
 
   async #flushBeforeSwitch(): Promise<boolean> {
@@ -20614,13 +20609,17 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Slice 11, D4: the floor read carries the bill just left's unsent dishes into the switcher's
-   * marks, on a till as on a handheld. */
-  #showBill(workingOrderId: string): void {
+  /** The floor read carries the bill just left's unsent dishes into the switcher's marks; `left`,
+   * taken before its save, keeps them in the table's Still to pay ({@link afterLeaving}). */
+  #showBill(workingOrderId: string, left?: LeftBill): void {
+    const adds = left && this.renderRoot.querySelector("till-table-order-screen")?.unsentAdds();
+    const { bills, reread } = afterLeaving(this.partyBills, left, adds);
+    this.partyBills = bills;
     this.errorKey = undefined;
     this.finishRefused = false;
     this.billGone = null;
     this.#chooseBill(workingOrderId);
+    if (reread) void this.#rereadBillsOnTimer();
     void this.#refreshFloor();
   }
 
@@ -21510,8 +21509,9 @@ export class TillApp extends LitElement {
         return;
       }
       this.#requestLeave(async () => {
+        const left = this.#billLeaving();
         if (!(await this.#flushBeforeSwitch())) return;
-        this.#showBill(billId);
+        this.#showBill(billId, left);
         await this.#loadTabLines();
         if (this.activeTabId === billId) await this.#openRefund(excess);
       });
