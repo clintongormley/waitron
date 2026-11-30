@@ -6430,6 +6430,7 @@ export class TillApp extends LitElement {
   ): Promise<void> {
     // Single-flight (see `submitting`): set before the first await.
     if (this.submitting || this.#refusePaidInPart()) return;
+    if (this.#refuseUnreadBasket()) return;
     if (this.#store.lines.some((line) => line.blocked === "period_ended")) {
       this.errorKey = "menu.last_orders_ended";
       return;
@@ -6654,6 +6655,7 @@ export class TillApp extends LitElement {
     closedZoneId?: string,
   ): Promise<void> {
     if (this.submitting || this.#refusePaidInPart()) return;
+    if (this.#refuseUnreadBasket()) return;
     const placed = this.stage === "collect";
     const storedChoice = this.#counterStoredInvoice;
     const savedFullInvoice =
@@ -6897,6 +6899,13 @@ export class TillApp extends LitElement {
     this.errorKey = { billPayments: amountToPay(outstanding) };
   }
 
+  /** A basket held after its stored copy could not be read sends no lines until it is loaded again. */
+  #refuseUnreadBasket(): boolean {
+    if (!this.#store.editsHeld || this.stage === "collect") return false;
+    this.errorKey = "held.reread_failed";
+    return true;
+  }
+
   #refusePaidInPart(): boolean {
     const held = this.#basketPaidInPart();
     if (held !== undefined) this.#sayBillPayments(held.outstanding);
@@ -7072,13 +7081,13 @@ export class TillApp extends LitElement {
     return Promise.resolve(false);
   }
 
-  /** A stored order's custom line with no id is read back. Unread, edits stay locked until the basket
-   * is loaded again or cleared, as {@link #readBackSaved} leaves them, so no save sends it as new. */
+  /** A stored order's custom line with no id is read back. Unread, edits are held until the basket is
+   * loaded again or cleared, so no save from it sends the line as new. */
   async #readCustomLineIds(id: string, session: number): Promise<boolean> {
     if (this.#hasLeftCounterOrder(id, session) || !this.#store.holdsNewCustomLine) return true;
     const read = (await this.#reloadCounterOrder(id, session)) === "read";
     if (this.#hasLeftCounterOrder(id, session)) return false;
-    if (!read && this.#store.holdsNewCustomLine) this.#store.lockEdits();
+    if (!read && this.#store.holdsNewCustomLine) this.#store.holdEditsUntilLoad();
     return read;
   }
 
@@ -7725,6 +7734,8 @@ export class TillApp extends LitElement {
     }
     if (order === undefined || zone === undefined) {
       this.#store.markPersisted();
+      this.#store.holdEditsUntilLoad();
+      unlock();
       this.errorKey = "held.reread_failed";
       return false;
     }

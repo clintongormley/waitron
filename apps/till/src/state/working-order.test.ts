@@ -507,6 +507,34 @@ describe("WorkingOrderStore", () => {
     expect(product).toEqual(before);
   });
 
+  describe("a hold on edits until the basket is loaded again", () => {
+    it("outlasts a short lock's release, and refuses additions", () => {
+      const store = new WorkingOrderStore();
+      store.loadFrom("held-1", [{ product: coffee, quantity: "1" }]);
+      store.holdEditsUntilLoad();
+      const unlock = store.lockEdits();
+      unlock();
+      expect(store.editsLocked).toBe(true);
+      expect(store.addProduct(coffee, "1")).toBeFalsy();
+      expect(store.lines).toHaveLength(1);
+    });
+
+    it("ends when the basket is loaded again", () => {
+      const store = new WorkingOrderStore();
+      store.loadFrom("held-1", [{ product: coffee, quantity: "1" }]);
+      store.holdEditsUntilLoad();
+      store.loadFrom("held-1", [{ product: coffee, quantity: "1" }]);
+      expect(store.editsLocked).toBe(false);
+    });
+
+    it("ends when the basket is cleared", () => {
+      const store = new WorkingOrderStore();
+      store.holdEditsUntilLoad();
+      store.clear();
+      expect(store.editsLocked).toBe(false);
+    });
+  });
+
   it("notifies subscribers on add and on clear, then empties the lines", () => {
     const s = new WorkingOrderStore();
     let n = 0;

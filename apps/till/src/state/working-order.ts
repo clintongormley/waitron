@@ -299,6 +299,7 @@ export class WorkingOrderStore {
   /** An operation holding the sending lock without submitting the order. */
   busyAction?: "cancel";
   #editLock: object | null = null;
+  #heldUntilLoad = false;
   #loadGeneration = 0;
   #kitchenNote: string | null = null;
   #savedKitchenNote: string | null = null;
@@ -493,8 +494,20 @@ export class WorkingOrderStore {
     return this.#loadGeneration;
   }
 
+  /** Refuses staff edits until the basket is cleared or loaded again; releasing a
+   * {@link lockEdits} lock does not end it. For a basket whose stored copy could not be read. */
+  holdEditsUntilLoad(): void {
+    this.#heldUntilLoad = true;
+    this.emit("changed");
+  }
+
+  /** Whether {@link holdEditsUntilLoad} holds the basket. */
+  get editsHeld(): boolean {
+    return this.#heldUntilLoad;
+  }
+
   get editsLocked(): boolean {
-    return this.#editLock !== null;
+    return this.#editLock !== null || this.#heldUntilLoad;
   }
 
   /** Only {@link lockEdits}' lock, which a subclass's wider {@link editsLocked} does not change. */
@@ -1067,6 +1080,7 @@ export class WorkingOrderStore {
   clear(): void {
     this.#loadGeneration++;
     this.#editLock = null;
+    this.#heldUntilLoad = false;
     this.#lines.length = 0;
     this.#id = newRowId();
     this.#fullInvoiceOrderId = undefined;
@@ -1121,6 +1135,7 @@ export class WorkingOrderStore {
     this.#persisted = true;
     this.#dirty = false;
     this.#editLock = null;
+    this.#heldUntilLoad = false;
     this.#loadGeneration++;
     this.emit("changed");
   }

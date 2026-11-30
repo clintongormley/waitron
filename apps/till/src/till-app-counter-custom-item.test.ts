@@ -1630,6 +1630,74 @@ describe("a custom item's approval at Pay", () => {
       expect(counter().store.lines.map((line) => line.workingOrderLineId)).toEqual(["l1"]);
     });
 
+    it("a second failed read, after a switch to takeaway, keeps the basket locked, and a second Place saves nothing", async () => {
+      stored.retrieveWorkingOrder.mockRejectedValue({ code: "server.internal", status: 500 });
+      const updateWorkingOrder = vi.fn().mockResolvedValue({ revision: 4 });
+      const { el, counter } = await pinApp({
+        offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
+        api: {
+          ...stored,
+          askSaleDeadEnds: noDeadEnds,
+          placeOrder: vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" }),
+          updateWorkingOrder,
+          switchDining: vi.fn().mockResolvedValue({ revision: 3 }),
+          getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
+        },
+      });
+      await fillIn(el, await approvedWindow(el, counter()), {
+        name: "Birthday cake",
+        price: "12.50",
+      });
+      emit(counter(), "place-order");
+      await flush(el, 8);
+      expect(counter().store.editsLocked).toBe(true);
+      const reads = stored.retrieveWorkingOrder.mock.calls.length;
+      emit(counter(), "dining-change", { dining: "takeaway" });
+      await flush(el, 8);
+      expect(stored.retrieveWorkingOrder.mock.calls.length).toBeGreaterThan(reads);
+      expect(counter().store.editsLocked).toBe(true);
+      expect(counter().store.addProduct(TOSTADA, "1")).toBeFalsy();
+      emit(counter(), "place-order");
+      await flush(el, 8);
+      expect(updateWorkingOrder).not.toHaveBeenCalled();
+      expect(counter().store.lines.map((line) => line.product.name)).toEqual(["Birthday cake"]);
+    });
+
+    it.each(["cash", "reader"] as const)(
+      "a %s payment straight from the pay card sends nothing while the basket is held after a failed read",
+      async (which) => {
+        stored.retrieveWorkingOrder.mockRejectedValue({ code: "server.internal", status: 500 });
+        const recordSale = vi.fn().mockResolvedValue(invoiceOf("12.50"));
+        const pay = vi.fn().mockResolvedValue({ outcome: "declined" });
+        const { el, counter } = await pinApp({
+          offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
+          api: {
+            ...stored,
+            askSaleDeadEnds: noDeadEnds,
+            placeOrder: vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" }),
+            getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
+            recordSale,
+            pay,
+            getTill: readerTill,
+          },
+        });
+        await fillIn(el, await approvedWindow(el, counter()), {
+          name: "Birthday cake",
+          price: "12.50",
+        });
+        emit(counter(), "place-order");
+        await flush(el, 8);
+        expect(counter().store.editsLocked).toBe(true);
+        if (which === "cash")
+          emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+        else emit(counter(), "collect-card", { readerId: "r-2" });
+        await flush(el, 6);
+        expect(recordSale).not.toHaveBeenCalled();
+        expect(pay).not.toHaveBeenCalled();
+        expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+      },
+    );
+
     it("a Place whose read of the order's dishes alone fails still takes the line's id, and leaves the basket open", async () => {
       stored.getTabLines.mockRejectedValueOnce({ code: "server.internal", status: 500 });
       const { el, counter } = await pinApp({
@@ -1649,6 +1717,33 @@ describe("a custom item's approval at Pay", () => {
       await flush(el, 8);
       expect(stored.getTabLines).toHaveBeenCalled();
       expect(counter().store.lines.map((line) => line.workingOrderLineId)).toEqual(["l1"]);
+    });
+
+    it("a save whose read-back fails stays held through a later failed read, so nothing more is saved", async () => {
+      const switchDining = vi.fn().mockResolvedValue({ revision: 4 });
+      const { el, counter, update } = await reopened(
+        [storedCustom("l1")],
+        [listedCustom("l1", 1)],
+        { switchDining },
+      );
+      vi.mocked(counter().api.retrieveWorkingOrder).mockRejectedValue({
+        code: "server.internal",
+        status: 500,
+      });
+      await fillIn(el, await openWindow(el, counter()), { name: "Candles", price: "2.00" });
+      emit(counter(), "counter-bill-pay", {});
+      await flush(el, 8);
+      expect(update).toHaveBeenCalledOnce();
+      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+      expect(counter().store.editsLocked).toBe(true);
+      emit(counter(), "dining-change", { dining: "takeaway" });
+      await flush(el, 8);
+      expect(switchDining).toHaveBeenCalledOnce();
+      expect(counter().store.editsLocked).toBe(true);
+      expect(counter().store.addProduct(TOSTADA, "1")).toBeFalsy();
+      emit(counter(), "counter-bill-pay", {});
+      await flush(el, 8);
+      expect(update).toHaveBeenCalledOnce();
     });
 
     it("a held order's new custom item saved before Pay is read back with its id", async () => {
