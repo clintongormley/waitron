@@ -27,6 +27,21 @@ export const orderLayoutStyles = css`
     --order-end-reach: calc(var(--screen-inline) + var(--wt-screen-edge, 0px));
   }
 
+  [data-order-top-bar] {
+    margin-block-start: calc(-1 * var(--wt-space-4));
+    margin-inline: calc(-1 * var(--order-end-reach));
+  }
+
+  [data-order-top-bar]::part(back-label) {
+    font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
+  }
+
+  /* The subtitle shares the bottom of the table name's tap area. */
+  [data-order-top-bar]:has(> [slot="title"])::part(subtitle) {
+    margin-block-start: calc(-1 * var(--wt-space-2));
+    pointer-events: none;
+  }
+
   .layout > .ordering {
     align-self: stretch;
   }

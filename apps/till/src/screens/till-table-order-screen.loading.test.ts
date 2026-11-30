@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import { seated } from "../../test/party-app-fixture.js";
 import type { WtButton } from "@waitron/ui";
 import { cleanupWidgets, pageAt, resetPage } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
@@ -66,7 +68,7 @@ describe("till-table-order-screen while loading", () => {
     expect(menu?.textContent?.trim()).toBe("Menu");
     expect(menu?.disabled).toBe(true);
     expect(shown(el, "section.screen")?.getAttribute("aria-busy")).toBe("true");
-    expect(shown(el, "[data-back]")).not.toBeNull();
+    expect(shown(el, "wt-top-bar[data-order-top-bar]")).not.toBeNull();
     expect(shown(el, "[data-draft-pane]")).toBeNull();
     expect(shown(el, "[data-party-menu]")).toBeNull();
     expect(shown(el, "[data-table-menu]")).toBeNull();
@@ -123,13 +125,27 @@ describe("till-table-order-screen while loading", () => {
     expect(sideBySide()).toBe(true);
   });
 
-  it("Back while loading still asks to go back to the floor", async () => {
-    const { el } = await mount({ loading: true });
-    let backs = 0;
-    el.addEventListener("back-to-floor", () => backs++);
-    shown(el, "[data-back]")!.click();
-    expect(backs).toBe(1);
-  });
+  it.each([
+    [true, 1, "1 guest"],
+    [false, 2, "2 guests"],
+  ] as const)(
+    "while loading (embedded %s), keeps the table, guests and Back",
+    async (embedded, guestCount, subtitle) => {
+      const { el } = await mount({
+        loading: true,
+        embedded,
+        openingTable: seated({}, { guestCount }),
+      });
+      const bar = el.shadowRoot!.querySelector("wt-top-bar");
+      expect(bar?.shadowRoot?.querySelector(".title")?.textContent).toBe("Table 4");
+      expect(bar?.shadowRoot?.querySelector('[part="subtitle"]')?.textContent).toBe(subtitle);
+      expect(shown(el, "[data-party-menu]")).toBeNull();
+      let backs = 0;
+      el.addEventListener("back-to-floor", () => backs++);
+      await userEvent.click(bar!.shadowRoot!.querySelector("wt-button")!);
+      expect(backs).toBe(1);
+    },
+  );
 
   it("the order replaces the loading line once loading ends", async () => {
     const { el } = await mount({ loading: true });

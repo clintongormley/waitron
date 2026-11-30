@@ -34,6 +34,7 @@ import { WorkingOrderStore } from "./state/working-order.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import {
+  orderBackButton,
   draftRow,
   draftRowLabel,
   draftRows,
@@ -448,7 +449,7 @@ async function act(el: TillApp, kind: string): Promise<void> {
 }
 
 async function back(el: TillApp): Promise<void> {
-  tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-back]")!.click();
+  orderBackButton(tableOrder(el)!).click();
   await flush(el);
 }
 
@@ -1444,6 +1445,30 @@ describe("till-app: a table's draft is kept on the server", () => {
     expect(api.submitDraft).not.toHaveBeenCalled();
   });
 
+  it("asks before Back leaves a handheld order with a staged line edit", async () => {
+    const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(till("phone-portrait")) });
+    const order = await openTable(el);
+    await tap(el, "Beer");
+    const picker = await openDraftLine(order, 0);
+    const note = lineNoteBox(picker);
+    await userEvent.fill(note, "No onions");
+    const back = orderBackButton(order);
+    back.click();
+
+    const warning = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await expect.poll(() => warning.open).toBe(true);
+    emit(warning, "wt-unsaved-choice", { decision: "keep" });
+    await flush(el);
+    expect(tableOrder(el)).toBe(order);
+    expect(note.value).toBe("No onions");
+    await expect.poll(() => warning.open).toBe(false);
+    back.click();
+    await expect.poll(() => warning.open).toBe(true);
+    emit(warning, "wt-unsaved-choice", { decision: "discard" });
+    await expect.poll(() => tableOrder(el)).toBeNull();
+    expect(floor(el)).not.toBeNull();
+  });
+
   it("saves a course picked for a line with the draft", async () => {
     const { el } = await mountApp();
     await openTable(el);
@@ -1736,7 +1761,7 @@ describe("till-app: switching the device's profile with a table order open", () 
     el.shadowRoot!.querySelector<TillProfileDialog>("till-profile-dialog");
 
   async function askToSwitch(el: TillApp): Promise<void> {
-    shell(el).shadowRoot!.querySelector<HTMLElement>("wt-button.profile")!.click();
+    emit(shell(el), "open-profile");
     await flush(el);
     emit(profileDialog(el)!, "profile-switch", { profileId: "pr-bar" });
     await flush(el, 6);

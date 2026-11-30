@@ -1515,7 +1515,10 @@ describe("a floor read started before the metadata re-read and answering after i
       getTablesState,
       ...newerParty,
     });
-    const sevenOnBar = () => shell(el).shadowRoot!.querySelector('[data-bar-table="t7"]') !== null;
+    const sevenOnBar = () =>
+      el
+        .shadowRoot!.querySelector("till-shell")!
+        .barTables.some(({ tableId, unsent }) => tableId === "t7" && unsent);
     await openTable(el, "t7");
     await addDish(el);
     await new Promise((resolve) => setTimeout(resolve, DRAFT_SAVE_DELAY_MS + 50));

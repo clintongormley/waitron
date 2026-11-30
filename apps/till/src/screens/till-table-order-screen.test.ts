@@ -41,6 +41,7 @@ import {
   tokenColour,
 } from "../widgets/test-helpers.js";
 import {
+  orderBackButton,
   draftRow,
   draftRowLabel,
   draftRows,
@@ -809,23 +810,23 @@ describe("till-table-order-screen", () => {
     const { el } = await mount();
     let captured: CustomEvent | undefined;
     el.addEventListener("back-to-floor", (e) => (captured = e as CustomEvent));
-    el.shadowRoot!.querySelector<HTMLElement>("[data-back]")!.click();
+    orderBackButton(el).click();
     expect(captured).toBeInstanceOf(CustomEvent);
     expect(captured!.composed).toBe(true);
     expect(captured!.bubbles).toBe(true);
   });
 
-  it("suppresses its own header + Back when embedded, keeping the table menu", async () => {
+  it("uses the same top bar on an embedded or standalone order", async () => {
     const { el } = await mount({ embedded: true });
-    expect(el.shadowRoot!.querySelector("header.head")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-back]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-party-menu]")).not.toBeNull();
-  });
+    const root = el.shadowRoot!;
+    expect(root.querySelector("h1")).toBeNull();
+    expect(root.querySelector("wt-top-bar")?.backLabel).toBe("Floor");
+    expect(root.querySelector("[data-order-top-bar] [data-party-menu]")).not.toBeNull();
 
-  it("renders its header + Back when standalone (default)", async () => {
-    const { el } = await mount({});
-    expect(el.shadowRoot!.querySelector("header.head")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-back]")).not.toBeNull();
+    el.embedded = false;
+    await el.updateComplete;
+    expect(root.querySelector("h1")?.textContent).toBe("Table order");
+    expect(root.querySelector("wt-top-bar")?.backLabel).toBe("Floor");
   });
 
   it("handles an empty tab: no Sent counts or pending-dishes card, zero total", async () => {
@@ -3841,8 +3842,10 @@ describe("till-table-order-screen", () => {
           return most;
         };
         const tab = actions.querySelector<HTMLElement>("[data-bill-switcher]")!;
-        const back = actions.querySelector<HTMLElement>("[data-back]")!;
-        expect([pin, tab, back].map(linesOf)).toEqual([1, 1, 1]);
+        const backLabel = el
+          .shadowRoot!.querySelector("wt-top-bar")!
+          .shadowRoot!.querySelector('[part="back-label"]')!;
+        expect([pin, tab, backLabel].map(linesOf)).toEqual([1, 1, 1]);
         const pinBox = pin.getBoundingClientRect();
         const tabBox = tab.getBoundingClientRect();
         // Frame af's bill row is a row of its own, so the long pin leaves it the next line.

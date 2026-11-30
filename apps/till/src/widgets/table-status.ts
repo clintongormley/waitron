@@ -66,12 +66,14 @@ export class TillTableStatus extends LitElement {
         border-radius: var(--wt-radius-sm);
       }
 
-      /* The equipment toast's place (till-app.ts): over the page, so it moves nothing. */
       .flash-notice {
-        position: fixed;
-        inset-inline: var(--wt-space-3);
-        top: calc(var(--wt-space-3) + env(safe-area-inset-top));
-        z-index: 10;
+        position: absolute;
+      }
+
+      .flash-notice[open] {
+        position: static;
+        flex-basis: 100%;
+        order: -1;
       }
     `,
   ];

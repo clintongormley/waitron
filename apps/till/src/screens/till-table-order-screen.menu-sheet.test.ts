@@ -337,15 +337,13 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     },
   );
 
-  it("keeps the shell's header and notices above it and usable, the screen's head and dock inert", async () => {
+  it("keeps the shell notice usable and the order's controls inert behind the menu sheet", async () => {
     const { shell, el, notice } = await inShell();
-    const header = shell.shadowRoot!.querySelector<HTMLElement>("header")!;
-    for (const kept of [header, notice]) {
-      expect(kept.closest("[inert]")).toBeNull();
-      expect(covers(kept, hitAt(kept))).toBe(true);
-    }
+    expect(shell.shadowRoot!.querySelector("header.head")).toBeNull();
+    expect(notice.closest("[inert]")).toBeNull();
+    expect(covers(notice, hitAt(notice))).toBe(true);
     const root = el.shadowRoot!;
-    for (const part of ["[data-back]", ".head-actions", "[data-party-menu]"]) {
+    for (const part of ["[data-order-top-bar]", ".head-actions", "[data-party-menu]"]) {
       const found = root.querySelector<HTMLElement>(part)!;
       expect(found.closest("[inert]"), part).not.toBeNull();
       expect(covers(sheet(el)!, hitAt(found)), part).toBe(true);
@@ -1587,6 +1585,8 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     const { el, switcher, scroller } = await onItsSide();
     expect(sheet(el)).toBeNull();
     scroller.style.paddingBlockEnd = `${innerHeight}px`;
+    const lower = innerHeight - 80 - menuBox(switcher).getBoundingClientRect().bottom;
+    scroller.style.paddingBlockStart = `${Math.max(0, lower)}px`;
     const start = menuBox(switcher).getBoundingClientRect();
     await openMenuBox(switcher);
     await nextFrame();

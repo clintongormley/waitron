@@ -189,6 +189,29 @@ describe("Table and bill actions", () => {
     }
   });
 
+  it("keeps the chevron within the trigger when a joined table's name is too long", async () => {
+    const before = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    try {
+      setLocale("es");
+      const el = await mountScreen();
+      const longName = "Long table name ".repeat(8).trim();
+      el.tables = [{ ...table("t4", twoTables), today: { name: longName } as TableState["today"] }];
+      await el.updateComplete;
+      const menu = partyMenu(el);
+      const trigger = menu.shadowRoot!.querySelector("button")!;
+      const icon = menu.querySelector('[slot="trigger"] wt-icon')!.getBoundingClientRect();
+      const bar = el.shadowRoot!.querySelector("wt-top-bar");
+      const bounds = bar?.shadowRoot?.querySelector(".title")?.getBoundingClientRect();
+      expect(trigger.getAttribute("aria-label")).toBe(longName);
+      expect(trigger.getBoundingClientRect().height).toBeLessThan(56);
+      expect(bounds).toBeDefined();
+      expect(icon.right).toBeLessThanOrEqual(bounds!.right);
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+
   it("measures the order edge only for a panel that needs it", async () => {
     await page.viewport(1280, 900);
     const el = await mountScreen();
@@ -261,7 +284,11 @@ describe("Table and bill actions", () => {
       const trigger = sheet.shadowRoot!.querySelector("button")!;
       expect(trigger.getAttribute("aria-label")).toBe("Table 5");
       expect(textOf(sheet.querySelector('[slot="trigger"]')!)).toBe("Table 5");
-      expect(textOf(sheet.nextElementSibling!)).toBe("3 guests · Garcia");
+      expect(
+        textOf(
+          el.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("[part=subtitle]")!,
+        ),
+      ).toBe("3 guests · Garcia");
       expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 
       await userEvent.click(trigger);
@@ -333,7 +360,11 @@ describe("Table and bill actions", () => {
     const sheet = partyMenu(el);
     const trigger = sheet.shadowRoot!.querySelector("button")!;
     expect(trigger.getAttribute("aria-label")).toBe("Terrace long");
-    expect(textOf(sheet.nextElementSibling!)).toBe("3 guests");
+    expect(
+      textOf(
+        el.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("[part=subtitle]")!,
+      ),
+    ).toBe("3 guests");
     await userEvent.click(trigger);
     await expect.element(page.getByRole("dialog", { name: "Terrace long" })).toBeVisible();
   });

@@ -23369,10 +23369,6 @@ export class TillApp extends LitElement {
       });
   }
 
-  /**
-   * Inside the shell only a till reaches this: a handheld's order screen is `embedded` and emits no
-   * `back-to-floor`.
-   */
   #onBackToFloor(): void {
     if (!this.#inShell()) return;
     this.#orderVisit++;
@@ -23973,6 +23969,7 @@ export class TillApp extends LitElement {
           .menuFirstRead=${this.tableMenuFirstRead}
           .retryMenuRead=${this.#openingMenuRead?.retry}
           .menuReadOnPhone=${kindOfFormFactor(this.formFactor ?? "") === "handheld"}
+          .backLabelKey=${this.activeTabKey === "counter" ? "tab.counter" : "tab.floor"}
           slot="drill"
           .lines=${this.tabLines}
           .groups=${this.tabGroups}
@@ -24606,7 +24603,7 @@ export class TillApp extends LitElement {
           )}
         @counter-keep-as-tip=${(event: CustomEvent<{ overpaid: string }>) =>
           void this.#onCounterKeepAsTip(event.detail.overpaid)}
-        @back-to-floor=${() => this.#requestLeave(() => this.#onBackToFloor())}
+        @back-to-floor=${() => this.#requestLeave(() => this.#returnToFloor())}
         @back-to-counter=${() => this.#requestLeave(() => this.#onBackToCounter())}
         @open-equipment=${() => void this.#onOpenEquipment()}
         @open-drawer-close=${(event: CustomEvent<{ opener: HTMLElement | null }>) =>

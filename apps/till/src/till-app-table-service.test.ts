@@ -2514,7 +2514,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       expect(reads()).toBe(readsOnLeaving);
     });
 
-    it("treats a handheld's tap on the button of the table it is on as staying on the order, showing the refusal in the dish's window", async () => {
+    it("shows the refusal in the dish's window while staff stay on the handheld order", async () => {
       const { el, screen, settle } = await changeOnFormFactor(
         phoneFormFactor,
         {
@@ -2526,12 +2526,6 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
         },
         true,
       );
-      shell(el)
-        .shadowRoot!.querySelector<HTMLElement>(`[data-bar-table="${openTable.id}"]`)!
-        .click();
-      await flush(el);
-      expect(tableOrder(el)).toBe(screen);
-
       settle().reject({ code: "ticket.already_started" });
       await flush(el);
 

@@ -806,6 +806,11 @@ Con el teclado, pulsa Intro para abrir el selector, usa las flechas arriba y aba
 a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la última opción.
 Escape cierra la lista.
 
+Toca **Sala** en la parte superior del pedido para volver. Si lo abriste desde el mostrador, toca
+**Mostrador**. En la sala, usa **Sin enviar** o el
+acceso directo de una mesa para retomar otro pedido. En la parte superior del pedido ves el nombre
+de la mesa, el número de comensales y el nombre del grupo.
+
 Toca el nombre de la mesa para ver las acciones que afectan a todo el grupo. Puedes consultar
 **Alergias**, cambiar **Comensales** o **Poner nombre a los clientes**, y activar o desactivar
 **Cuenta pedida**. Usa **Mover a otra mesa**, **Unir mesas** o **Separar la mesa** para cambiar

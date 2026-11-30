@@ -87,7 +87,7 @@ import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH, placeOrderPanels } from "./table-action-p
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
-import { baseStyles, focusFirstInvalid, submitOnEnter } from "@waitron/ui";
+import { baseStyles, focusFirstInvalid, submitOnEnter, visuallyHiddenStyles } from "@waitron/ui";
 import "../widgets/fired-ago.js";
 import "../widgets/sent-orders.js";
 import type { SentLineInfo, SentReorderDetail } from "../widgets/sent-orders.js";
@@ -812,17 +812,8 @@ export class TillTableOrderScreen extends LitElement {
         }
       }
 
-      .head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-      }
-
-      .title {
-        margin: 0;
-        font-size: var(--wt-font-size-xl);
-        font-weight: var(--wt-font-weight-bold);
+      .order-screen-heading {
+        ${visuallyHiddenStyles}
       }
 
       .head-actions {
@@ -1324,6 +1315,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ type: Boolean }) takesCash = true;
   /** Mounted inside a card host, which supplies the header. */
   @property({ type: Boolean }) embedded = false;
+  @property({ attribute: false }) backLabelKey: "tab.floor" | "tab.counter" = "tab.floor";
   /** The move and join target lists read this. Merge and Move dishes offer {@link bills}. */
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) activeTableId?: string;
@@ -2294,7 +2286,10 @@ export class TillTableOrderScreen extends LitElement {
     const opened = this.hasUpdated ? changed.get("loading") === true : true;
     if (opened && !this.loading) this.#opening.opened();
     if (opened && !this.loading && !this.wide) {
-      this.view = this.lines.length > 0 ? "order" : "menu";
+      this.view =
+        this.lines.length > 0 || (this.embedded && this.activeTableId === undefined)
+          ? "order"
+          : "menu";
       this.#clearTopDue = this.view === "order";
     }
     // The app re-points this screen at whichever party holds the table, so a window opened for the
@@ -2889,6 +2884,8 @@ export class TillTableOrderScreen extends LitElement {
         data-order-id=${this.orderId ?? nothing}
         aria-label=${t("table.title")}
       >
+        ${this.embedded ? nothing : html`<h1 class="order-screen-heading">${t("table.title")}</h1>`}
+        ${this.#orderTopBar(sheetUp, columns)}
         ${columns && this.#short.matches ? nothing : this.#head(sheetUp, columns)}
         <div class="layout">
           ${
@@ -2917,16 +2914,8 @@ export class TillTableOrderScreen extends LitElement {
   #head(sheetUp: boolean, columns: boolean): HTMLElement {
     this.#headBox.inert = sheetUp;
     render(
-      html`${
-          this.embedded
-            ? nothing
-            : html`<header class="head">
-                <h1 class="title">${t("table.title")}</h1>
-              </header>`
-        }
-        ${this.#partyMenu()}
-        <div class="head-actions">
-          <till-table-status .tables=${this.tables} .party=${this.party}></till-table-status>
+      html`<div class="head-actions">
+          ${columns ? nothing : this.#tableStatus()}
           ${this.#billControls()} ${columns ? nothing : this.#headControls()}
         </div>
         ${sheetUp ? nothing : columns ? this.#printProblem() : this.#notices()}
@@ -2946,7 +2935,8 @@ export class TillTableOrderScreen extends LitElement {
       retry: this.retryMenuRead,
       embedded: this.embedded,
       orderId: this.orderId,
-      backButton: this.#floorBackButton(),
+      backLabel: t(this.backLabelKey),
+      back: () => this.#back(),
       wide: this.wide,
     });
   }
@@ -2956,8 +2946,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #headControls(): TemplateResult {
-    // No space between the two: an empty order lead must match `:empty`.
-    return html`${diningControl(diningShown(this.dining, this.diningChoice, this.diningStart), this)}${this.#floorBackButton()}`;
+    return html`${diningControl(diningShown(this.dining, this.diningChoice, this.diningStart), this)}`;
   }
 
   /** Side by side only the name, the bill, a kitchen printing problem and a recorded allergy stay
@@ -2977,14 +2966,6 @@ export class TillTableOrderScreen extends LitElement {
   #allergyLine(): HTMLElement {
     render(this.#allergyHeading(), this.#allergyBox, { host: this });
     return this.#allergyBox;
-  }
-
-  #floorBackButton(): TemplateResult | typeof nothing {
-    return this.embedded
-      ? nothing
-      : html`<wt-button class="back" data-back variant="secondary" @click=${() => this.#back()}>
-          ${t("table.back")}
-        </wt-button>`;
   }
 
   /** Browsing and the order: side by side when the screen is wide enough, otherwise one at a time.
@@ -6707,10 +6688,18 @@ export class TillTableOrderScreen extends LitElement {
     ></till-order-kitchen-note>`;
   }
 
-  #partyMenu(): TemplateResult {
+  #tableStatus(): TemplateResult {
+    return html`<till-table-status slot="action" .tables=${this.tables} .party=${this.party}></till-table-status>`;
+  }
+
+  #orderTopBar(inert: boolean, columns: boolean): TemplateResult {
     const party = this.party;
     return tablePartyMenu({
       heading: this.tableHeading,
+      inert,
+      status: columns ? this.#tableStatus() : nothing,
+      backLabel: t(this.backLabelKey),
+      back: () => this.#back(),
       party,
       allergy: this.#allergy() ?? null,
       kitchenNote: party === null ? this.#draftStore?.kitchenNote : this.kitchenNote,

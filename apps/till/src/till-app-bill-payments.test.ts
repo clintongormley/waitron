@@ -1,3 +1,4 @@
+import { orderBackButton } from "./screens/till-table-order-screen.test-helpers.js";
 import {
   INVOICE_SCREEN,
   invoiceBack,
@@ -3453,7 +3454,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
         `Bill 1. ${t("bill_pay.unsent")}`,
       );
 
-      if (way === "back") order.shadowRoot!.querySelector<HTMLElement>("[data-back]")!.click();
+      if (way === "back") orderBackButton(order).click();
       else emit(shell(el), "screen-select", { screen: "floor" });
       await flush(el);
 
@@ -3481,7 +3482,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     expect(order.shadowRoot!.querySelector('[data-take-over="draft-p2"]')).not.toBeNull();
     const saves = vi.mocked(api.saveDraft).mock.calls.length;
 
-    order.shadowRoot!.querySelector<HTMLElement>("[data-back]")!.click();
+    orderBackButton(order).click();
     await flush(el);
     emit(floor(el), "open-table", { tableId: "t5", seated: true });
     await flush(el);

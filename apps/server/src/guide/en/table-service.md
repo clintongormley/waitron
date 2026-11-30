@@ -758,6 +758,10 @@ it on screen.
 With a keyboard, press Enter to open the switcher, use Up and Down to reach a bill, then press
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.
 
+Tap **Floor** at the top of the order to go back. If you opened it from Counter, tap **Counter**.
+Use **Not sent** or a table shortcut on the Floor
+to pick up another draft. The order shows the table name, guest count and party name at the top.
+
 Tap the table name for actions that affect everyone at the table. You can check **Allergies**,
 change **Guests** or **Name the party**, and turn **Bill requested** on or off. Use **Move to another
 table**, **Join tables** or **Split the table** to change where the party sits. **Finish table** is at
