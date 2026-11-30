@@ -30,6 +30,8 @@ import {
 import { listOrderGroups, readHeldCounts, readReleaseReminders } from "./order-group-reads.js";
 import { startGroup } from "./order-group-records.js";
 import { firedPassDishes, readScopedPassBoard } from "./pass-board.js";
+import { readFindBills } from "./find-bill-bills.js";
+import { parseBillsQuery } from "./find-bill-query.js";
 import { readPassCoverage } from "./pass-coverage.js";
 import { foodOnItsWay } from "./delivery-release.js";
 import { listCounterWaiting } from "./working-order-counter.js";
@@ -188,6 +190,54 @@ function expectLiveTicketLookup(details: string[]) {
 }
 
 describe("current service reads with collected history", () => {
+  it("finds live bills without visiting settled Counter history", async () => {
+    const { venue } = await fixture();
+    await withTransaction(suite.db, async (tx) => {
+      const counter = await fireNewOrder(tx, venue.cfg, [
+        { productId: venue.products.burger, quantity: "1" },
+      ]);
+      await tx
+        .update(workingOrders)
+        .set({ status: "settled", settledAt: "2025-01-01T12:00:00.000Z" })
+        .where(eq(workingOrders.id, counter));
+      const query = parseBillsQuery(new URLSearchParams());
+      const before = await readFindBills(tx, query);
+      expect(before.rows.map((row) => row.workingOrderId).sort()).toEqual(
+        [counter, venue.party.tabId].sort(),
+      );
+      await history(tx, counter);
+
+      const execute = vi.spyOn(tx, "execute");
+      const { after, statements } = await readFindBills(tx, query)
+        .then((after) => ({
+          after,
+          statements: execute.mock.calls.map(([statement]) => statement),
+        }))
+        .finally(() => execute.mockRestore());
+      expect(after).toEqual(before);
+
+      const findPlans: string[] = [];
+      let pendingPlan: string | undefined;
+      for (const statement of statements) {
+        if (typeof statement === "string") continue;
+        const explanation = await tx.execute<{ detail: string }>(
+          sql`explain query plan ${statement}`,
+        );
+        const plan = explanation.rows.map(({ detail }) => detail).join("\n");
+        if (plan.includes("MATERIALIZE ranked")) findPlans.push(plan);
+        if (plan.includes("held") && plan.includes("bill_discounts")) pendingPlan = plan;
+      }
+      expect(pendingPlan).toMatch(/SEARCH wo USING .*\(id=\?\)/);
+      expect(pendingPlan).not.toMatch(/SCAN l\b/);
+      expect(findPlans).toHaveLength(2);
+      for (const plan of findPlans) {
+        expect(plan).toContain("working_orders_uncollected_idx");
+        expect(plan).toContain("working_orders_status_idx");
+        expect(plan).not.toMatch(/SCAN wo\b(?! USING INDEX working_orders_uncollected_idx)/);
+      }
+    });
+  });
+
   it("reads Counter waiting without scanning historical bill lines", async () => {
     const { venue } = await fixture();
     const counterId = await withTransaction(suite.db, async (tx) => {

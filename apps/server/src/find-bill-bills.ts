@@ -43,7 +43,25 @@ type RawBill = {
   recipient_identifier_country_code: string | null;
 };
 
-function findBillsRelation(off: PendingOff, inZones?: OrderZoneCondition): SQL {
+function findBillsRelation(
+  off: PendingOff,
+  inZones?: OrderZoneCondition,
+  workingOrderId?: string,
+): SQL {
+  const handover = sql`wo.status = 'settled' and wo.party_id is null and wo.collected_at is null
+    and exists(select 1 from working_order_lines wl join ticket_items ti
+      on ti.working_order_line_id = wl.id where wl.working_order_id = wo.id)
+    and not exists(select 1 from deferred_closures tc where tc.working_order_id = wo.id)`;
+  const live = sql`wo.status in ('open', 'placed')`;
+  const eligible =
+    workingOrderId === undefined
+      ? sql`wo.id in (
+          select wo.id from working_orders wo where ${live}
+          union all
+          select wo.id from working_orders wo indexed by working_orders_uncollected_idx
+          where wo.status <> 'abandoned' and wo.kitchen_ticketed = 1 and ${handover}
+        )`
+      : sql`wo.id = ${workingOrderId} and (${live} or (${handover}))`;
   const zone = VENUE_SERVICE.orderZoneIdSql(sql`wo.id`);
   const active = sql`l.quantity - coalesce(cancelled.quantity, 0)`;
   // The part payments the bill's own ticket took off: their money was paid on the bill but is not
@@ -104,10 +122,7 @@ function findBillsRelation(off: PendingOff, inZones?: OrderZoneCondition): SQL {
     left join invoice_series sr on sr.id = s.series_id
     left join unpaid_departures ud on ud.working_order_id = wo.id
     left join parties p on p.id = wo.party_id
-    where (${inZones?.(sql`wo.id`) ?? sql`1`})
-      and (wo.status in ('open','placed') or (wo.status = 'settled' and wo.party_id is null
-        and wo.collected_at is null and exists(select 1 from working_order_lines wl join ticket_items ti on ti.working_order_line_id = wl.id where wl.working_order_id = wo.id)
-        and not exists(select 1 from deferred_closures tc where tc.working_order_id = wo.id)))
+    where (${inZones?.(sql`wo.id`) ?? sql`1`}) and (${eligible})
   ), bills as (
     select f.*, z.name as zone_name,
       case when f.total_cents + f.corrections > 0
@@ -269,7 +284,7 @@ export async function readFindBill(
   inZones?: OrderZoneCondition,
 ): Promise<BillRow> {
   const { rows } = await tx.execute<RawBill>(
-    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones)} select ${selection} from bills r where r.id = ${workingOrderId} limit 1`,
+    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection} from bills r limit 1`,
   );
   if (rows.length === 0) throw new AppError("working_order.not_found", { workingOrderId });
   return (await projectBills(tx, rows))[0]!;
