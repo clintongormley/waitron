@@ -64,13 +64,17 @@ it("shows the incoming transfer on the phone Map and once after collection in Al
   const root = el.shadowRoot!;
   const job = page.getByRole("button", { name: "Incoming tab transfer" });
   await expect.element(job, { timeout: 2000 }).toBeVisible();
-  expect(job.element().compareDocumentPosition(root.querySelector("[data-floor-map]")!)).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  );
+  const map = root.querySelector("[data-floor-map]")!;
+  const row = job.element().closest("li")!;
+  expect(map.getBoundingClientRect().top - row.getBoundingClientRect().bottom).toBeCloseTo(12);
+  expect(getComputedStyle(row).borderRadius).toBe(getComputedStyle(map).borderRadius);
   el.allZones = true;
   await el.updateComplete;
   await expect.element(job, { timeout: 2000 }).toBeVisible();
   expect(job.all()).toHaveLength(1);
+  expect(job.element().closest("ul")?.previousElementSibling?.textContent?.trim()).toBe(
+    "Other jobs",
+  );
   expect(root.querySelector('[data-job="ready"]')!.compareDocumentPosition(job.element())).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );

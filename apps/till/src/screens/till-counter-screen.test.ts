@@ -106,28 +106,30 @@ const waitingOrder = {
   movableDishes: [],
 };
 
-it("shows the bill and source of an incoming transfer between ready handovers and New order", async () => {
+it.each([
+  ["Lunch", "Lunch"],
+  [null, "Tab 12"],
+])("shows the incoming bill (%s) between ready handovers and New order", async (tabLabel, bill) => {
   const { el } = await mount({
     counterFloor: true,
     selectedServiceZoneId: "zone-counter",
     counterWaiting: [waitingOrder],
-  });
-  Object.assign(el, {
     incomingTransfers: [
       {
         ...pendingTransfer,
         summary: {
           orderNumber: 12,
-          tabLabel: "Lunch",
+          tabLabel,
+          counter: true,
           sourceDepartmentName: "Deli",
           destinationDepartmentName: "Restaurant",
         },
       },
     ],
   });
-  await el.updateComplete;
-  const job = page.getByRole("button", { name: /Incoming tab transfer.*Lunch.*Deli/ });
+  const job = page.getByRole("button", { name: `Accept transfer · from Deli ${bill}` });
   await expect.element(job, { timeout: 2000 }).toBeVisible();
+  expect(job.element().querySelector("strong")?.textContent).toBe(bill);
   expect(waitingList(el).compareDocumentPosition(job.element())).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );

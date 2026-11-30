@@ -19,7 +19,6 @@ import {
   type TableWarning,
 } from "../state/table-signals.js";
 import { quantityText } from "../widgets/dish-format.js";
-import { orderLabel } from "../widgets/order-label.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 
 interface ListActions {
@@ -228,56 +227,53 @@ export function floorJobList(
               )}
             </ul>`
     }
+    ${jobs.other.length || actions.transfers.length ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
     ${transferJobs(actions.transfers, actions.zoneId)}
     ${
       jobs.other.length === 0
         ? nothing
-        : html`
-            <h2 class="floor-job-section">${t("floor.job_other")}</h2>
-            <ul>
-              ${repeat(
-                jobs.other,
-                ({ kind, table }) => `${kind}:${table.id}`,
-                ({ table, kind, name, text, time }) => {
-                  const label = tableJobName(table, name);
-                  const warning =
-                    kind === "table-warning" ? tableWarning(table.signals) : undefined;
-                  const direct = floorOrderAction(table, kind);
-                  const shortcut = direct?.kind === "fire" ? actions.canFire : actions.canPay;
-                  const button =
-                    direct && shortcut
-                      ? action(
-                          t(direct.kind === "fire" ? "table.group_fire" : "action.pay"),
-                          label,
-                          () => actions.open(table, { floorAction: direct }),
-                        )
-                      : kind === "clearing"
-                        ? action(t("floor.job_cleared"), label, () => actions.clear(table))
-                        : kind === "moving" && actions.move
-                          ? action(
-                              t("floor.mark_moved"),
-                              label,
-                              () => actions.move!(table),
-                              actions.moving(table),
+        : html`<ul>
+            ${repeat(
+              jobs.other,
+              ({ kind, table }) => `${kind}:${table.id}`,
+              ({ table, kind, name, text, time }) => {
+                const label = tableJobName(table, name);
+                const warning = kind === "table-warning" ? tableWarning(table.signals) : undefined;
+                const direct = floorOrderAction(table, kind);
+                const shortcut = direct?.kind === "fire" ? actions.canFire : actions.canPay;
+                const button =
+                  direct && shortcut
+                    ? action(
+                        t(direct.kind === "fire" ? "table.group_fire" : "action.pay"),
+                        label,
+                        () => actions.open(table, { floorAction: direct }),
+                      )
+                    : kind === "clearing"
+                      ? action(t("floor.job_cleared"), label, () => actions.clear(table))
+                      : kind === "moving" && actions.move
+                        ? action(
+                            t("floor.mark_moved"),
+                            label,
+                            () => actions.move!(table),
+                            actions.moving(table),
+                          )
+                        : warning && actions.snooze
+                          ? action(t("floor.snooze_warning"), label, () =>
+                              actions.snooze!(table, warning),
                             )
-                          : warning && actions.snooze
-                            ? action(t("floor.snooze_warning"), label, () =>
-                                actions.snooze!(table, warning),
-                              )
-                            : nothing;
-                  return row(
-                    table,
-                    kind,
-                    text,
-                    tableDetails(table, label, kind),
-                    time,
-                    actions.open,
-                    button,
-                  );
-                },
-              )}
-            </ul>
-          `
+                          : nothing;
+                return row(
+                  table,
+                  kind,
+                  text,
+                  tableDetails(table, label, kind),
+                  time,
+                  actions.open,
+                  button,
+                );
+              },
+            )}
+          </ul> `
     }
     ${tableCount(jobs.calm, seated, actions.card)} ${tableCount(jobs.free, free, actions.card)}
   </div>`;
@@ -289,15 +285,8 @@ export function transferJobs(rows: readonly DepartmentTransfer[], zoneId?: strin
     ${repeat(
       rows,
       ({ id }) => id,
-      ({ id, summary }) => {
-        const label =
-          summary &&
-          orderLabel({
-            label: summary.tabLabel,
-            tableLabel: summary.tableLabel,
-            counter: summary.counter,
-          });
-        return html`<li class="floor-job" data-transfer-job=${id}>
+      ({ id, summary }) =>
+        html`<li class="floor-job" data-transfer-job=${id}>
           <button
             class="floor-job-open"
             type="button"
@@ -312,13 +301,14 @@ export function transferJobs(rows: readonly DepartmentTransfer[], zoneId?: strin
             }}
           >
             <span>
-              <span class="floor-job-title">${t("department_transfer.incoming_notice")}</span>
-              ${summary === undefined ? nothing : html`<span class="floor-job-detail">${label ?? fill(t("department_transfer.tab"), { number: String(summary.orderNumber) })} · ${summary.sourceDepartmentName}</span>`}
+              <span class="floor-job-title"
+                >${summary === undefined ? t("department_transfer.incoming_notice") : fill(t("department_transfer.accept_from"), { department: summary.sourceDepartmentName })}</span
+              >
+              ${summary === undefined ? nothing : html`<span class="floor-job-detail"><strong>${summary.tabLabel ?? fill(t("department_transfer.tab"), { number: String(summary.orderNumber) })}</strong></span>`}
             </span>
             <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
           </button>
-        </li>`;
-      },
+        </li>`,
     )}
   </ul>`;
 }

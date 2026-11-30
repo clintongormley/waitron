@@ -23643,7 +23643,7 @@ export class TillApp extends LitElement {
             ) ?? []);
       return html`<till-floor-screen
         .counterReady=${counterReadyZones(counters, this.counterWaiting)}
-        .incomingTransfers=${signingIn ? [] : (transfers ?? [])}
+        .incomingTransfers=${transfers ?? []}
         .refreshCounterWaiting=${counters.length === 0 ? undefined : this.#refreshFloorCounterWaiting}
         .allZones=${this.floorAllZones}
         .setAllZones=${this.#setFloorAllZones}

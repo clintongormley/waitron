@@ -2406,6 +2406,7 @@ export class TillFloorScreen extends LitElement {
         ? floorJobs(listed, this.#drawnAt)
         : null;
     this.#jobChange = jobs?.nextChange ?? Number.POSITIVE_INFINITY;
+    const showMap = firstRead === undefined && empty === nothing && view === "map";
     return html`
       <section
         class="screen"
@@ -2491,7 +2492,7 @@ export class TillFloorScreen extends LitElement {
                   : undefined,
               )
         }
-        ${jobs === null ? transferJobs(this.incomingTransfers, transferZoneId) : nothing}
+        ${jobs === null && !showMap ? transferJobs(this.incomingTransfers, transferZoneId) : nothing}
         ${
           firstRead !== undefined
             ? firstFloorRead(
@@ -2550,6 +2551,7 @@ export class TillFloorScreen extends LitElement {
   ): TemplateResult {
     return html`
       <div class="map">
+        ${transferJobs(this.incomingTransfers, activeKey)}
         <wt-floor-map
           data-floor-map
           .tables=${onMap}

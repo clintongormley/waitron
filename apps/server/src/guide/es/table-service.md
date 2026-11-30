@@ -993,7 +993,7 @@ destino** y pulsa **Guardar**. Tu departamento sigue
 siendo responsable hasta que el mostrador receptor acepte. Mientras la solicitud esté pendiente,
 puedes elegir **Retirar solicitud**.
 
-Para recibir una cuenta, toca **Traspaso entrante de cuenta** en **Sala** o en la cola de
+Para revisar una cuenta entrante, toca **Aceptar traspaso** en **Sala** o en la cola de
 **Mostrador**. También puedes abrir **Traspasos** y elegir **Ver cuenta actual** junto a la
 solicitud. Revisa **Productos pedidos** y **Trabajo pendiente en la estación**, y elige
 **Aceptar traspaso**. Confirma o elige la **Zona de destino** y, si hace falta, una **Mesa de
@@ -1089,8 +1089,8 @@ el cobro de la primera cuenta pendiente.
 Toca el resto de una fila para abrir la mesa, o un recuento con flecha para encontrar una mesa
 ocupada o libre.
 
-Toca una fila de **Traspaso entrante de cuenta** para revisar la solicitud. En el mapa aparece
-encima de las mesas.
+Toca una fila de **Aceptar traspaso** para revisar la solicitud. En el mapa aparece encima de las
+mesas. En la lista, búscala en **Otras tareas**.
 
 Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas para ver sus tareas juntas.
 Toca una mesa para abrirla y vuelve a **Sala** para seguir en la misma lista. Si tu TPV también
