@@ -1263,7 +1263,7 @@ the original till is switched off. Cases: `apps/server/src/till-money.write-sess
 still ends any session open on the device, a second line for a device turned off outside Delete. A
 knock whose proof another knock or Pair overtook is refused `device.join_stale` with no new cookie,
 so the browser keeps the one it has. Cancel and the number check name the ask by its `createdAt` as
-well as its id. Asks under the same device id get successive timestamps even within one millisecond or after a deny.
+well as its id. Asks under the same device id get distinct timestamps even within one millisecond or after a deny.
 After a backward clock step, or when bumping the last timestamp would make the new ask lapse,
 the box uses wall time. A dialog still showing the earlier ask receives `join_request.not_found`.
 A lapsed pairing hold takes precedence for a number check and returns `device.pairing_hold_lapsed`.
