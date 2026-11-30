@@ -23,6 +23,7 @@ import {
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
 import { qrSvg } from "../qr.js";
 import "../widgets/invoice-email-dialog.js";
+import "./till-receipt-full-invoice.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import type { InvoiceEmailRefusal } from "../widgets/invoice-email-dialog.js";
 import type {
@@ -31,6 +32,7 @@ import type {
   OriginalReceiptPrint,
 } from "../api/invoice-delivery-api.js";
 import type { TillSaleResult, TransactionReceipt } from "../api/payments-api.js";
+import type { TillReceiptFullInvoice } from "./till-receipt-full-invoice.js";
 import type { EquipmentItem, RoleEquipment } from "../api/device-session-api.js";
 
 export interface TicketIssuer {
@@ -177,6 +179,9 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) useDeviceInvoicePrinter = false;
   @property({ type: Boolean }) receiptCopiesOnly = false;
   @property({ type: Boolean }) refundable = false;
+  /** With `saleId`, offers a past receipt's Make it a full invoice. */
+  @property({ attribute: false }) fullInvoiceApi?: TillReceiptFullInvoice["api"];
+  @property() saleId = "";
   /** True only while the issuance-time original action remains available on this completion screen. */
   @property({ type: Boolean }) originalReceiptAvailable = false;
   @property({ attribute: false }) originalReceiptPrint?: OriginalReceiptPrint;
@@ -212,6 +217,11 @@ export class TillTicketView extends LitElement {
   constructor() {
     super();
     new ChangeObserver(this, subscribeMediaServer);
+  }
+
+  /** After a refund, what the receipt can become may have changed. */
+  readFullInvoice(): void {
+    this.shadowRoot?.querySelector("till-receipt-full-invoice")?.read();
   }
 
   #documentChoice(document: "receipt" | "invoice"): void {
@@ -978,6 +988,14 @@ export class TillTicketView extends LitElement {
                 @click=${() => this.dispatchEvent(new CustomEvent("give-back-open", { bubbles: true, composed: true }))}
                 >${t("give_back.title")}</wt-button
               >`
+            : nothing
+        }
+        ${
+          this.historical && r.invoiceType === "F2" && r.credits === undefined
+            ? html`<till-receipt-full-invoice
+                .api=${this.fullInvoiceApi}
+                .saleId=${this.saleId}
+              ></till-receipt-full-invoice>`
             : nothing
         }
         ${

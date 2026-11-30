@@ -1,4 +1,4 @@
-import { DraftsApi } from "./drafts-api.js";
+import { FullInvoiceReissueApi } from "./full-invoice-reissue-api.js";
 import type { TillSaleResult, TransactionReceipt } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
@@ -106,7 +106,7 @@ export interface InvoiceDeliveryStatus {
   history: InvoiceDeliveryAttempt[];
 }
 
-export class InvoiceDeliveryApi extends DraftsApi {
+export class InvoiceDeliveryApi extends FullInvoiceReissueApi {
   readonly #request: TillRequest;
   constructor(request: TillRequest) {
     super(request);

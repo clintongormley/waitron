@@ -1,5 +1,5 @@
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { codeMessage } from "../i18n/codes.js";
 import { qrSvg } from "../qr.js";
@@ -2559,5 +2559,56 @@ describe("Give money back", () => {
       historical: true,
     });
     expect(giveBack(spent.el)).toBeNull();
+  });
+});
+
+describe("Make it a full invoice on a past receipt", () => {
+  const preview = { number: "A/1", total: "9.40", lines: [], operationDay: "2026-08-05" };
+  const credits = { invoiceNumber: "A/1", issuedAt: "2026-08-05T12:34:56.000Z" };
+  const mountPast = (over: Partial<TillSaleResult>, historical = true) => {
+    const previewFullInvoice = vi.fn().mockResolvedValue(preview);
+    const mounted = mountWidget<TillTicketView>("till-ticket-view", {
+      result: { ...result, ...over },
+      historical,
+      refundable: true,
+      fullInvoiceApi: { previewFullInvoice },
+      saleId: "sale-1",
+    });
+    return { mounted, previewFullInvoice };
+  };
+  const offer = (el: TillTicketView) =>
+    el.shadowRoot!.querySelector(".receipt-actions till-receipt-full-invoice");
+
+  it("asks for the preview of a past receipt and offers it after Refund", async () => {
+    const { mounted, previewFullInvoice } = mountPast({ invoiceType: "F2" });
+    const { el } = await mounted;
+    await vi.waitFor(() =>
+      expect(offer(el)?.shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
+    );
+    expect(previewFullInvoice).toHaveBeenCalledWith("sale-1");
+    const actions = [...el.shadowRoot!.querySelector(".receipt-actions")!.children];
+    expect(actions.indexOf(offer(el)!)).toBe(
+      actions.indexOf(el.shadowRoot!.querySelector("[data-give-back]")!) + 1,
+    );
+  });
+
+  it("reads the preview again when the till asks after a refund", async () => {
+    const { mounted, previewFullInvoice } = mountPast({ invoiceType: "F2" });
+    const { el } = await mounted;
+    await vi.waitFor(() => expect(previewFullInvoice).toHaveBeenCalledOnce());
+    el.readFullInvoice();
+    expect(previewFullInvoice).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["a full invoice", { invoiceType: "F1" }, true],
+    ["a corrective", { invoiceType: "R5" }, true],
+    ["a credit", { invoiceType: "F2", credits }, true],
+    ["a new sale's receipt", { invoiceType: "F2" }, false],
+  ] as const)("asks nothing for %s", async (_name, over, historical) => {
+    const { mounted, previewFullInvoice } = mountPast(over, historical);
+    const { el } = await mounted;
+    expect(offer(el)).toBeNull();
+    expect(previewFullInvoice).not.toHaveBeenCalled();
   });
 });

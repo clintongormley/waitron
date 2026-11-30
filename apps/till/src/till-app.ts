@@ -8298,6 +8298,7 @@ export class TillApp extends LitElement {
         if (this.givingBack !== open) return;
         this.givingBack = null;
         void this.#readRefundableTenders(true);
+        this.renderRoot.querySelector("till-ticket-view")?.readFullInvoice();
         if (event.detail?.destination === "find-bill") this.#backToFindBill();
       }}
       @give-back-held=${(event: CustomEvent<{ held: boolean }>) => {
@@ -23996,6 +23997,9 @@ export class TillApp extends LitElement {
         return html`<till-ticket-view
           .refundable=${this.giveBackOffered}
           @give-back-open=${() => this.#openGiveBack()}
+          .fullInvoiceApi=${this.api}
+          .saleId=${this.historicalReceipt?.saleId ?? ""}
+          @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.#openHistoricalReceipt({ saleId: event.detail.saleId, workingOrderId: null, refundId: null })}
           .historical=${this.historicalReceipt !== null}
           .receiptCopiesOnly=${this.#ticketDeliveryTarget()?.transaction === true}
           .historicalDelivery=${this.historicalReceipt?.kind === "invoice" && this.#ticketDeliveryTarget() !== undefined}
