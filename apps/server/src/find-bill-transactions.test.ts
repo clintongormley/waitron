@@ -990,6 +990,14 @@ describe("Find a bill after a receipt is made a full invoice", () => {
     expect(methodsOf(unpaid)).toEqual([]);
   });
 
+  it("finds the receipt and its full invoice, never the credit, by the receipt's card digits", async () => {
+    const billId = await parked(venue, "Small beer");
+    const swap = await seedReissuedReceipt(venue, billId);
+    const found = (await list({ q: RECEIPT_CARD_LAST4 })).rows.map((r) => r.saleId);
+    expect(new Set(found)).toEqual(new Set([swap.receipt.saleId, swap.fullInvoice.saleId]));
+    expect(found).toHaveLength(2);
+  });
+
   it("attaches a refund of the receipt to the receipt, never to its credit", async () => {
     const billId = await parked(venue, "Small beer");
     const swap = await seedReissuedReceipt(venue, billId, { refundBeer: true });
