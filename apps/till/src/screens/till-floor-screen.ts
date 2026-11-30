@@ -2382,6 +2382,7 @@ export class TillFloorScreen extends LitElement {
   override render() {
     const { tabs, marks, refusedZone, activeKey, planned, view, listed, onMap, unplaced } =
       this.#zone;
+    const transferZoneId = this.#showAllZones ? undefined : activeKey;
     const firstRead = this.firstRead;
     const knownZone =
       this.knownZones?.find(({ id }) => id === this.activeZone) ?? this.knownZones?.[0];
@@ -2490,7 +2491,7 @@ export class TillFloorScreen extends LitElement {
                   : undefined,
               )
         }
-        ${jobs === null ? transferJobs(this.incomingTransfers, activeKey) : nothing}
+        ${jobs === null ? transferJobs(this.incomingTransfers, transferZoneId) : nothing}
         ${
           firstRead !== undefined
             ? firstFloorRead(
@@ -2518,7 +2519,7 @@ export class TillFloorScreen extends LitElement {
                       allZones: this.#showAllZones,
                       counters: this.#showAllZones ? this.counterReady : [],
                       transfers: this.incomingTransfers,
-                      zoneId: this.#showAllZones ? undefined : activeKey,
+                      zoneId: transferZoneId,
                       openCounter: (zoneId) =>
                         this.#emit("counter-zone-selected", { zoneId, counterFloor: true }),
                       collect: this.canCollectFloorJobs ? this.#jobActions : undefined,

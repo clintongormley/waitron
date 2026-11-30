@@ -76,21 +76,25 @@ it("shows the incoming transfer on the phone Map and once after collection in Al
   );
 });
 
-it("does not show a calm All zones list when a transfer is the only job", async () => {
-  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-    zones: [zone],
-    tables: [table()],
-    tablesAnswered: true,
-    allZones: true,
-    useFloorFooter: true,
-  });
-  Object.assign(el, { incomingTransfers: [pendingTransfer] });
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-floor-calm]")).toBeNull();
-  await expect
-    .element(page.getByRole("button", { name: "Incoming tab transfer" }), { timeout: 2000 })
-    .toBeVisible();
-});
+it.each([true, false])(
+  "opens the only All zones job without choosing a room (tables answered: %s)",
+  async (tablesAnswered) => {
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      zones: [zone],
+      tables: [table()],
+      tablesAnswered,
+      allZones: true,
+      useFloorFooter: true,
+    });
+    Object.assign(el, { incomingTransfers: [pendingTransfer] });
+    await el.updateComplete;
+    const opened: unknown[] = [];
+    el.addEventListener("open-transfers", (event) => opened.push((event as CustomEvent).detail));
+    expect(el.shadowRoot!.querySelector("[data-floor-calm]")).toBeNull();
+    await userEvent.click(page.getByRole("button", { name: "Incoming tab transfer" }));
+    expect(opened).toEqual([{ requestId: pendingTransfer.id, zoneId: undefined }]);
+  },
+);
 
 it("keeps opening the table and collecting its dishes on separate keyboard targets", async () => {
   const markServed = vi.fn().mockResolvedValue({ revision: 4 });
