@@ -692,6 +692,110 @@ const printSection = (id: string, name: string, names: string[]): GuestMember =>
   members: names.map((name) => ({ ...pepper, name })),
 });
 
+function printWithAllergenKey(
+  doc: Document,
+  layout: "card" | "two-columns",
+  members: GuestMember[],
+) {
+  return renderPrintMenu(doc, {
+    menuId: "lunch",
+    menu: { name: "Lunch", language: "en", languages: ["en"], members },
+    defaults: WAITRON_DEFAULTS,
+    appearance: { textFont: "noto-sans", headingFont: "noto-sans" },
+    preferences: {
+      ...DEFAULT_CUSTOMER_MENU_PRINT,
+      allergens: "icons",
+      layout,
+      paper: "a5",
+      orientation: layout === "card" ? "portrait" : "landscape",
+    },
+    defaultLanguage: "en",
+  });
+}
+
+const allAllergens = Object.fromEntries(ALLERGEN_CODES.map((code) => [code, {}]));
+
+function dishNames(container: Element) {
+  return [...container.querySelectorAll(".dish strong")].map((name) => name.textContent);
+}
+
+it.each([
+  { name: "moves the last dish with the key when they fit together", repeats: 21, mainMoves: true },
+  {
+    name: "leaves the last dish in place when it cannot fit with the key",
+    repeats: 28,
+    mainMoves: false,
+  },
+])("in a card, $name", async ({ repeats, mainMoves }) => {
+  const doc = printDocument();
+  const starter = { ...pepper, name: "Starter", image: null, allergens: null, dietary: [] };
+  const main = {
+    ...starter,
+    name: "Main",
+    description: "Roasted vegetables with olive oil and herbs. ".repeat(repeats),
+    allergens: allAllergens,
+    price: { min: "18.00", max: "18.00" },
+  };
+  expect(await printWithAllergenKey(doc, "card", [starter, main])).toBe(2);
+  const [first, second] = doc.querySelectorAll(".sheet");
+  expect(dishNames(first!)).toEqual(mainMoves ? ["Starter"] : ["Starter", "Main"]);
+  expect(dishNames(second!)).toEqual(mainMoves ? ["Main"] : []);
+  expect((mainMoves ? second : first)!.textContent).toContain("€18.00");
+  expect(first!.querySelector("footer")).toBeNull();
+  const key = second!.querySelector("footer")!;
+  expect(key?.querySelector("h2")?.textContent).toBe("Allergen key");
+  expect(key.querySelectorAll(".legend-row")).toHaveLength(ALLERGEN_CODES.length);
+  expect(key.getBoundingClientRect().bottom).toBeLessThan(second!.getBoundingClientRect().bottom);
+});
+
+it.each([
+  { name: "makes room for the key by rebalancing", dishCount: 4, separateKey: false },
+  {
+    name: "prints the key on its own sheet when both columns are full",
+    dishCount: 6,
+    separateKey: true,
+  },
+])("in two columns, $name", async ({ dishCount, separateKey }) => {
+  const doc = printDocument();
+  const dishes = Array.from({ length: dishCount }, (_, index) => ({
+    ...pepper,
+    image: null,
+    name: `Dish ${index + 1}`,
+    description:
+      "Roasted vegetables with olive oil and herbs. Roasted vegetables with olive oil and herbs.",
+    allergens: allAllergens,
+    dietary: [],
+  }));
+  expect(await printWithAllergenKey(doc, "two-columns", dishes)).toBe(separateKey ? 2 : 1);
+  const sheets = [...doc.querySelectorAll(".sheet")];
+  const columns = [...sheets[0]!.querySelectorAll(".column")];
+  const names = dishes.map(({ name }) => name);
+  expect(columns.map(dishNames)).toEqual([
+    names.slice(0, dishCount / 2),
+    names.slice(dishCount / 2),
+  ]);
+  expect(sheets.map((sheet) => Boolean(sheet.querySelector("footer")))).toEqual(
+    separateKey ? [false, true] : [true],
+  );
+  expect(doc.querySelectorAll("footer")).toHaveLength(1);
+  const key = sheets.at(-1)!.querySelector("footer")!;
+  expect(key.querySelectorAll(".legend-row")).toHaveLength(ALLERGEN_CODES.length);
+  for (const dish of sheets[0]!.querySelectorAll(".dish")) {
+    expect(dish.getBoundingClientRect().bottom).toBeLessThan(key.getBoundingClientRect().top);
+  }
+  expect(key.getBoundingClientRect().bottom).toBeLessThan(
+    sheets.at(-1)!.getBoundingClientRect().bottom,
+  );
+  if (separateKey) {
+    const printed = await commands.printMenuPdf(`<!doctype html>${doc.documentElement.outerHTML}`);
+    expect(printed).toHaveLength(2);
+    expect(printed[0]!.match(/Dish \d+/g)?.sort()).toEqual(names);
+    expect(printed[0]).not.toContain("Allergen key");
+    expect(printed[1]).toContain("Allergen key");
+    expect(printed[1]).not.toMatch(/Dish \d+/);
+  }
+});
+
 it("prints two columns in reading order and starts a new sheet before a marked row", async () => {
   const doc = printDocument();
   const count = await renderPrintMenu(doc, {
