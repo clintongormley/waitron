@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
-import type { WtRowActions } from "@waitron/ui";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -67,7 +66,7 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
         await commands.touchGesture({
           at: '[data-draft-select="0"]',
           holdMs: 550,
-          moveTo: '[data-draft-group="new:1"] h3',
+          moveTo: '[data-draft-group="new:1"] [data-draft-group-name]',
         });
         await el.updateComplete;
         expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
@@ -82,19 +81,26 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
           await basket.updateComplete;
           expect(basket.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
         }
-        const more = el.shadowRoot!.querySelector<WtRowActions>('[data-draft-group-more="new:1"]')!;
-        expect(more).not.toBeNull();
-        await more.updateComplete;
-        const trigger = more.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-        const icon = trigger.querySelector("wt-icon")!;
-        await icon.updateComplete;
-        expect(icon.shadowRoot!.querySelector("svg path")!.getAttribute("d")).not.toBe("");
-        trigger.focus();
+        for (const row of [0, 1]) {
+          el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-select="${row}"]`)!.focus();
+          await userEvent.keyboard(" ");
+        }
+        await el.updateComplete;
+        const move =
+          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-draft-move]")!;
+        await move.updateComplete;
+        move.shadowRoot!.querySelector<HTMLButtonElement>("button")!.focus();
         await userEvent.keyboard("{Enter}");
-        const action = more.querySelector<HTMLElement>("[data-draft-later]")!;
-        expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+        await el.updateComplete;
+        const action = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+          '[data-draft-move-to="new"]',
+        )!;
+        expect(action.textContent!.trim()).toBe(
+          locale === "en" ? "+ New course" : "+ Nuevo orden del plato",
+        );
+        await action.updateComplete;
+        expect(action.checkVisibility()).toBe(true);
         for (const control of [
-          trigger,
           action,
           el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!,
         ]) {
@@ -110,9 +116,9 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
         });
         action.shadowRoot!.querySelector<HTMLButtonElement>("button")!.focus();
         await userEvent.keyboard("{Enter}");
-        expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 2 });
-        expect(draft.lines[1]!.place).toEqual({ kind: "new", slot: 2 });
-        expect(draft.lines[2]!.place).toEqual({ kind: "new", slot: 1 });
+        expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 3 });
+        expect(draft.lines[1]!.place).toEqual({ kind: "new", slot: 3 });
+        expect(draft.lines[2]!.place).toEqual({ kind: "new", slot: 2 });
       },
     );
   });

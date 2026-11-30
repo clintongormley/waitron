@@ -596,6 +596,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [ready-food cue on Floor for bills without a table](backlog/till.md#counter-delivery-to-a-table-dropped-from-the-till-redesign-kept-for-later).
   The table order marks dishes whose kitchen ticket has yet to print. When it has a time, the Fire
   reminder sits above its held course.
+  New dishes on the table order sit under headings named after their course, each with a pill
+  saying whether Send sends it now or holds it; Move to… offers **+ New course**. Dragging rows by
+  a grip and removing a dragged dish with Undo remain (9c-1b, 9c-2).
   The wide floor bar, order, menu,
   table-move and bill action panels, and Send and move allergy prompts remain.
   The presented whole payment follows Table Pay.

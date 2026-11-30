@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import "./wt-icon.js";
 
-export type WtCourseHeadingMark = "" | "sent";
+export type WtCourseHeadingMark = "" | "sent" | "now" | "held";
 
 /** The page passes the mark's word in its own language as `markLabel`. */
 @customElement("wt-course-heading")
@@ -16,6 +16,13 @@ export class WtCourseHeading extends LitElement {
         position: relative;
         padding: var(--wt-space-3) var(--wt-space-4) var(--wt-course-heading-padding-bottom);
         background: var(--wt-color-bg);
+      }
+
+      :host([dropping]) {
+        background: var(--wt-color-surface-lifted);
+        outline: var(--wt-field-line-width-active) dashed var(--wt-color-primary);
+        outline-offset: calc(-1 * var(--wt-space-1));
+        border-radius: var(--wt-radius-sm);
       }
 
       /* The mark and the action stay on the title's first line, and the title wraps left of them,
@@ -72,6 +79,16 @@ export class WtCourseHeading extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
+      .mark.now {
+        background: var(--wt-color-primary);
+        color: var(--wt-color-on-primary);
+      }
+
+      .mark.held {
+        background: var(--wt-color-surface-sunken);
+        color: var(--wt-color-text);
+      }
+
       .mark wt-icon {
         align-self: center;
         color: var(--wt-color-success);
@@ -93,13 +110,16 @@ export class WtCourseHeading extends LitElement {
 
   @property({ type: Number }) level = 3;
 
+  /** Something dragged is over this heading and would join its group if dropped. */
+  @property({ type: Boolean, reflect: true }) dropping = false;
+
   /** An empty end group would still take its gap, so it is hidden until it holds something. */
   @state() private hasEnd = false;
 
   override render() {
     const level =
       Number.isInteger(this.level) && this.level >= 1 && this.level <= 6 ? this.level : 3;
-    const marked = this.mark === "sent";
+    const marked = this.mark === "sent" || this.mark === "now" || this.mark === "held";
     // The mark is drawn in the end group, beside the action, but its word belongs to the heading
     // for assistive technology, so the heading carries it unseen and the drawn pill is hidden.
     return html`
@@ -112,9 +132,12 @@ export class WtCourseHeading extends LitElement {
         <div class="end" ?hidden=${!marked && !this.hasEnd}>
           ${
             marked
-              ? html`<span part="mark" class="mark" aria-hidden="true"
-                  ><wt-icon name="check" size="sm" aria-hidden="true"></wt-icon
-                  ><span>${this.markLabel}</span></span
+              ? html`<span part="mark" class="mark ${this.mark}" aria-hidden="true"
+                  >${
+                    this.mark === "sent"
+                      ? html`<wt-icon name="check" size="sm" aria-hidden="true"></wt-icon>`
+                      : nothing
+                  }<span>${this.markLabel}</span></span
                 >`
               : nothing
           }

@@ -56,7 +56,6 @@ const context = (lines: OrderLine[], groups: CurrentOrderGroup[] = []) => ({
   courses,
   groups,
   locale: "en",
-  nextDisplayNumber: 12,
 });
 
 describe("New order layout (A773)", () => {
@@ -81,8 +80,8 @@ describe("New order layout (A773)", () => {
       })),
     ).toEqual([
       { key: "fire", kind: "fire", slot: null, groupId: null, displayNumber: null, indexes: [2] },
-      { key: "new:2", kind: "new", slot: 2, groupId: null, displayNumber: 13, indexes: [3] },
-      { key: "new:4", kind: "new", slot: 4, groupId: null, displayNumber: 14, indexes: [0] },
+      { key: "new:2", kind: "new", slot: 2, groupId: null, displayNumber: null, indexes: [3] },
+      { key: "new:4", kind: "new", slot: 4, groupId: null, displayNumber: null, indexes: [0] },
       {
         key: "join:early",
         kind: "join",
@@ -103,10 +102,7 @@ describe("New order layout (A773)", () => {
     expect(groups[0]!.rows).toEqual([]);
   });
 
-  it("starts the first new slot at the server's next number without allocating for an empty Fire now", () => {
-    expect(draftLayout(context([line("main", { kind: "new", slot: 8 }, "main")]))[0]).toMatchObject(
-      { displayNumber: 12, kind: "new" },
-    );
+  it("lays out nothing for an empty order", () => {
     expect(draftLayout(context([]))).toEqual([]);
   });
 
@@ -125,34 +121,30 @@ describe("New order layout (A773)", () => {
       line("A drink", { kind: "new", slot: 1 }),
     ];
     const layout = draftLayout({ ...context(lines), courses: [...courses].reverse() });
-    expect(layout[0]!.courseNames).toEqual(["Mains", "Desserts"]);
     expect(
       layout[0]!.sections.map((section) => ({
         course: section.course?.id ?? null,
-        heading: section.heading,
         indexes: section.indexes,
       })),
     ).toEqual([
-      { course: null, heading: true, indexes: [4, 1] },
-      { course: "main", heading: true, indexes: [3, 2] },
-      { course: "dessert", heading: true, indexes: [0] },
+      { course: null, indexes: [4, 1] },
+      { course: "main", indexes: [3, 2] },
+      { course: "dessert", indexes: [0] },
     ]);
   });
 
-  it("does not add a course heading to a single kind and uses matching retained course metadata", () => {
+  it("uses matching retained course metadata", () => {
     const retired = { id: "old", name: "Retired course", displayOrder: 4, fireNowZoneIds: [] };
     const data = [
       line("Z", { kind: "fire" }, "old", { course: retired }),
       line("A", { kind: "fire" }, "old", { course: retired }),
     ];
     expect(draftLayout(context(data))[0]).toMatchObject({
-      courseNames: ["Retired course"],
-      sections: [{ course: retired, heading: false, indexes: [1, 0] }],
+      sections: [{ course: retired, indexes: [1, 0] }],
     });
     const mismatch = line("No course", { kind: "fire" }, "missing", { course: retired });
     expect(draftLayout(context([mismatch]))[0]).toMatchObject({
-      courseNames: [],
-      sections: [{ course: null, heading: false, indexes: [0] }],
+      sections: [{ course: null, indexes: [0] }],
     });
   });
 
@@ -165,9 +157,9 @@ describe("New order layout (A773)", () => {
       line("Mismatched", { kind: "fire" }, "starter", { course: retired }),
     ];
     expect(draftLayout(context(lines))[0]!.sections).toEqual([
-      { course: courses[0], heading: true, indexes: [2] },
-      { course: main, heading: true, indexes: [1] },
-      { course: retired, heading: true, indexes: [0] },
+      { course: courses[0], indexes: [2] },
+      { course: main, indexes: [1] },
+      { course: retired, indexes: [0] },
     ]);
   });
 
@@ -181,12 +173,12 @@ describe("New order layout (A773)", () => {
     expect(
       draftLayout({ ...context(lines), courses: [...courses].reverse() })[0]!.sections,
     ).toEqual([
-      { course: null, heading: true, indexes: [3, 1] },
-      { course: courses[0], heading: true, indexes: [2] },
-      { course: courses[1], heading: true, indexes: [0] },
+      { course: null, indexes: [3, 1] },
+      { course: courses[0], indexes: [2] },
+      { course: courses[1], indexes: [0] },
     ]);
     expect(draftLayout({ ...context(lines), courses: [] })[0]!.sections).toEqual([
-      { course: null, heading: false, indexes: [3, 1, 2, 0] },
+      { course: null, indexes: [3, 1, 2, 0] },
     ]);
   });
 
@@ -222,7 +214,9 @@ describe("New order layout (A773)", () => {
     expect(draftLayout({ ...context(data), locale: "sv" })[0]!.sections[0]!.indexes).toEqual([
       1, 0,
     ]);
-    expect(draftLayout(context(data))[0]!.courseNames).toEqual(["Mains"]);
+    expect(draftLayout(context(data))[0]!.sections.map((section) => section.course?.id)).toEqual([
+      "main",
+    ]);
   });
 });
 

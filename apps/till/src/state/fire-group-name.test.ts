@@ -1,0 +1,115 @@
+import { afterEach, describe, expect, it } from "vitest";
+import type { TillCourse } from "../api/device-session-api.js";
+import type { TillProduct } from "../api/menu-api.js";
+import { es } from "../i18n/strings.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
+import { draftLayout } from "./draft-layout.js";
+import type { Place } from "./draft-place.js";
+import { fireGroupNames, type HeldGroupLabel } from "./fire-group-name.js";
+import type { OrderLine } from "./working-order.js";
+
+type Held = HeldGroupLabel & { displayNumber: number };
+
+const courses: TillCourse[] = [
+  { id: "starters", name: "Starters", displayOrder: 1, fireNowZoneIds: [] },
+  { id: "mains", name: "Mains", displayOrder: 2, fireNowZoneIds: [] },
+  { id: "desserts", name: "Desserts", displayOrder: 3, fireNowZoneIds: [] },
+];
+
+const line = (courseId: string | null, place: Place, quantity = "1"): OrderLine => {
+  const product: TillProduct = {
+    id: `p-${courseId}-${quantity}`,
+    name: `Dish ${courseId}`,
+    courseId,
+    unitPrice: "2.00",
+    pricingUnit: "each",
+    category: null,
+    allergens: null,
+  };
+  return { product, quantity, place };
+};
+
+function names(lines: OrderLine[], held: Held[] = [], tillCourses = courses) {
+  const groups = draftLayout({
+    lines,
+    courses: tillCourses,
+    groups: held.map((group, position) => ({
+      id: group.id,
+      state: "held" as const,
+      position,
+      displayNumber: group.displayNumber,
+    })),
+    locale: currentLocale(),
+  });
+  return fireGroupNames(groups, lines, held);
+}
+
+const fire: Place = { kind: "fire" };
+const later = (slot: number): Place => ({ kind: "new", slot });
+
+const before = currentLocale();
+afterEach(() => {
+  setLocale(before);
+});
+
+describe("fireGroupNames", () => {
+  it("names a one-course group by its course, with sends now for fire and held for a new course", () => {
+    expect(names([line("starters", fire), line("mains", later(1))])).toEqual([
+      { name: "Starters", mark: "now", markLabel: "sends now" },
+      { name: "Mains", mark: "held", markLabel: "held · fire later" },
+    ]);
+  });
+
+  it("names a mixed group by its biggest course, then the others in course order", () => {
+    const lines = [line("desserts", fire), line("mains", fire, "2"), line("starters", fire)];
+    expect(names(lines).map((group) => group.name)).toEqual(["Mains + Starters + Desserts"]);
+  });
+
+  it("gives a tie to the earlier course", () => {
+    expect(names([line("mains", fire), line("starters", fire)])[0]!.name).toBe("Starters + Mains");
+  });
+
+  it("names dishes with no course No course", () => {
+    expect(names([line(null, fire, "2"), line("mains", fire)])[0]!.name).toBe("No course + Mains");
+  });
+
+  it("gives a tie between No course and a course to the course", () => {
+    expect(names([line(null, fire), line("mains", fire)])[0]!.name).toBe("Mains + No course");
+  });
+
+  it("numbers headings that read the same by their place in firing order", () => {
+    const lines = [line("mains", later(2)), line("mains", later(1)), line("starters", fire)];
+    expect(names(lines).map((group) => group.name)).toEqual(["Starters", "Mains · 1", "Mains · 2"]);
+  });
+
+  it("skips a number whose heading another heading already reads", () => {
+    const tillCourses = [...courses, { ...courses[1]!, id: "mains-one", name: "Mains · 1" }];
+    const lines = [line("mains", later(1)), line("mains", later(2)), line("mains-one", later(3))];
+    expect(names(lines, [], tillCourses).map((group) => group.name)).toEqual([
+      "Mains · 2",
+      "Mains · 3",
+      "Mains · 1",
+    ]);
+  });
+
+  it("keeps a join's label after its course, with the joined group's table, held", () => {
+    const held = [{ id: "g-7", displayNumber: 7, numberPartyLabel: "Table 4" }];
+    expect(names([line("mains", { kind: "join", groupId: "g-7" })], held)).toEqual([
+      { name: "Mains · Joins Group 7 · Table 4", mark: "held", markLabel: "held · fire later" },
+    ]);
+  });
+
+  it("reads in Spanish", () => {
+    setLocale("es");
+    const spanish = [
+      { ...courses[0]!, name: "Entrantes" },
+      { ...courses[1]!, name: "Principales" },
+    ];
+    const lines = [line("mains", fire, "2"), line("starters", fire), line(null, later(1))];
+    expect(names(lines, [], spanish)).toEqual([
+      { name: "Principales + Entrantes", mark: "now", markLabel: es["table.group_sends_now"] },
+      { name: es["table.course_none"], mark: "held", markLabel: es["table.group_held_later"] },
+    ]);
+    expect(es["table.group_sends_now"]).toBe("sale ya");
+  });
+});

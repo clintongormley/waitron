@@ -63,7 +63,12 @@ it("places this bill's sent rows before its New order on the table screen", asyn
     panel(el).compareDocumentPosition(find(el, "[data-round-controls]")) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).not.toBe(0);
-  expect(inside(el, '[data-sent-section="g3"] [data-held-later]').textContent?.trim()).toBe(
+  const heading = inside(
+    el,
+    '[data-sent-section="g3"] wt-course-heading',
+  ) as HTMLElementTagNameMap["wt-course-heading"];
+  await heading.updateComplete;
+  expect(heading.shadowRoot!.querySelector(".mark.held")!.textContent?.trim()).toBe(
     "held · fire later",
   );
   expect(panel(el).billId).toBe("wo-4");

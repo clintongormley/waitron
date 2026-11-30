@@ -129,7 +129,7 @@ it.each(["send-all", "fire-selected"])(
     el.answerDeadEnds(checks[0]!.sent, answer, checks[0]!.checkId);
     vi.useRealTimers();
     await el.updateComplete;
-    await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-group-select="fire"]')!);
+    await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="0"]')!);
     await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
     await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="2"]')!);
     await userEvent.click(action(el, kind));
@@ -220,7 +220,8 @@ it.each(["send-all", "fire-selected"])(
         row.getAttribute("data-draft-select"),
       ),
     ).toEqual(["1", "0"]);
-    await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-group-select="fire"]')!);
+    await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="0"]')!);
+    await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
     await userEvent.click(action(el, kind));
     expect(submissions).toHaveLength(1);
     expect(submissions[0]!.sent).toEqual([draft.lines[1], draft.lines[0]]);

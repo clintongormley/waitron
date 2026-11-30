@@ -29,7 +29,13 @@ import type { TillCourse } from "../api/device-session-api.js";
 import { menuOfferToTillProduct, type TillProduct, type ZoneDining } from "../api/menu-api.js";
 import type { CustomItemApproval, CustomLine, KitchenNoteSnapshot } from "../api/order-types.js";
 import { productUnit } from "../widgets/product-name.js";
-import { lineCourseId, type DraftPlacement, type Place, type placeFor } from "./draft-place.js";
+import {
+  lineCourseId,
+  samePlace,
+  type DraftPlacement,
+  type Place,
+  type placeFor,
+} from "./draft-place.js";
 
 /**
  * One extras pick on a basket line. `name` and `price` are the client's copy of what the offer
@@ -909,8 +915,23 @@ export class WorkingOrderStore {
     const lines = indexes.flatMap((index) => this.#lines[index] ?? []);
     if (lines.length === 0) return;
     if (shift !== undefined) this.#shiftSlots(shift.from);
+    this.#leaveFamilies(lines.filter((line) => !samePlace(line.place, place)));
     for (const line of lines) line.place = { ...place };
     this.#changedLines();
+  }
+
+  /** These lines leave their split families, unless a whole family goes together; what remains
+   * of a family stays one while it holds two or more. */
+  #leaveFamilies(leaving: readonly OrderLine[]): void {
+    const gone = new Set(leaving);
+    for (const line of leaving) {
+      const family = this.#splitFamilies.get(line);
+      if (family === undefined) continue;
+      const rest = family.filter((member) => !gone.has(member));
+      if (rest.length === 0) continue;
+      for (const member of family) this.#splitFamilies.delete(member);
+      if (rest.length > 1) for (const member of rest) this.#splitFamilies.set(member, rest);
+    }
   }
 
   insertSlotAfter(slot: number | null): number {
@@ -997,6 +1018,7 @@ export class WorkingOrderStore {
       return;
     }
     const recheck = this.#placementAfterEdit();
+    this.#leaveFamilies([this.#lines[index]!]);
     this.#lines.splice(index, 1);
     recheck?.();
     this.#invalidatePricing();

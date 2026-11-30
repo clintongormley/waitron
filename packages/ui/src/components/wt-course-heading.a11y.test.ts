@@ -35,6 +35,25 @@ describe.each(["light", "dark"] as const)("wt-course-heading a11y (%s theme)", (
     await expectNoA11yViolations(host);
   });
 
+  test.each([
+    ["now", "sends now"],
+    ["held", "held · fire later"],
+  ])("with the %s mark", async (kind, word) => {
+    await mountThemed(
+      `<wt-course-heading mark="${kind}" mark-label="${word}">Mains</wt-course-heading>`,
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  });
+
+  test("while dropping, with the sends-now mark", async () => {
+    await mountThemed(
+      '<wt-course-heading dropping mark="now" mark-label="sends now">Mains</wt-course-heading>',
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  });
+
   test("with the sent mark and a button moved under a title too long to sit beside them", async () => {
     const el = await mountThemed(
       '<wt-course-heading mark="sent" mark-label="Sent" style="width: 240px">Sharing plates · fired 12 min ago<button type="button" slot="end">Serve all</button></wt-course-heading>',

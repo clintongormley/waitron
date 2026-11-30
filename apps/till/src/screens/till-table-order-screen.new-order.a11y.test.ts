@@ -75,13 +75,19 @@ describe.each(["en", "es"] as const)("New order %s", (locale) => {
       expect(window.innerWidth).toBe(width);
       const pane = el.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
       expect(pane.checkVisibility()).toBe(true);
-      const courseHeading = pane.querySelector<HTMLElement>(".draft-section-name")!;
-      expect(getComputedStyle(courseHeading).fontWeight).toBe(
-        getComputedStyle(host).getPropertyValue("--wt-font-weight-normal").trim(),
-      );
-      for (const group of pane.querySelectorAll<HTMLElement>("[data-draft-group-select]")) {
-        expect(group.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-        expect(group.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+      expect(pane.querySelectorAll(".draft-section-name")).toHaveLength(0);
+      const mixed = pane.querySelector<HTMLElementTagNameMap["wt-course-heading"]>(
+        '[data-draft-group="new:1"] [data-draft-group-name]',
+      )!;
+      expect([mixed.textContent!.trim(), mixed.mark]).toEqual([
+        locale === "es" ? "Principales + Sin orden del plato" : "Mains + No course",
+        "held",
+      ]);
+      const ticks = pane.querySelectorAll<HTMLElement>("[data-draft-select]");
+      expect(ticks).toHaveLength(4);
+      for (const tick of ticks) {
+        expect(tick.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        expect(tick.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
       }
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       await expectNoA11yViolations(host);
@@ -91,7 +97,7 @@ describe.each(["en", "es"] as const)("New order %s", (locale) => {
       });
 
       await userEvent.click(
-        el.shadowRoot!.querySelector<HTMLButtonElement>('[data-draft-group-select="fire"]')!,
+        el.shadowRoot!.querySelector<HTMLButtonElement>('[data-draft-select="0"]')!,
       );
       await el.updateComplete;
       await userEvent.click(el.shadowRoot!.querySelector<WtButton>("[data-draft-move]")!);

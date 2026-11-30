@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtRowActions } from "@waitron/ui";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
@@ -132,37 +131,38 @@ it("a held row shows that it is ready to drag before moving", async () => {
   pointer(window, "pointercancel", at);
 });
 
-it("a new heading's keyboard menu moves its entire group with no change to quantities", async () => {
+async function openMoveTo(el: TillTableOrderScreen, ...rows: number[]) {
+  for (const row of rows) await userEvent.click(lead(el, row));
+  await el.updateComplete;
+  await userEvent.click(q(el, "[data-draft-move]"));
+  await el.updateComplete;
+  return q(el, '[data-draft-move-to="new"]');
+}
+
+it("Move to + New course by keyboard moves an entire group to the end with no change to quantities", async () => {
   const { el, draft } = await open();
   draft.setLinePlaces([0], { kind: "new", slot: 1 });
   await el.updateComplete;
-  const more = q(el, '[data-draft-group-more="new:1"]') as WtRowActions;
-  expect(more).not.toBeNull();
-  await more.updateComplete;
-  more.shadowRoot!.querySelector<HTMLButtonElement>("button")!.focus();
-  await userEvent.keyboard("{Enter}");
-  expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
-  const later = more.querySelector<HTMLElement>("[data-draft-later]")!;
-  later.shadowRoot!.querySelector<HTMLButtonElement>("button")!.focus();
+  const choice = await openMoveTo(el, 0, 1);
+  expect(choice).not.toBeNull();
+  await (choice as HTMLElementTagNameMap["wt-button"]).updateComplete;
+  choice.shadowRoot!.querySelector<HTMLButtonElement>("button")!.focus();
   await userEvent.keyboard("{Enter}");
   expect(places(draft)).toEqual([
+    { kind: "new", slot: 3, afterGroupId: "g3" },
+    { kind: "new", slot: 3, afterGroupId: "g3" },
     { kind: "new", slot: 2 },
-    { kind: "new", slot: 2 },
-    { kind: "new", slot: 1 },
     { kind: "join", groupId: "g3" },
   ]);
   expect(draft.lines.map((line) => line.quantity)).toEqual(["2", "1", "1", "1"]);
 });
 
 it.each(["api", "revision", "changed-draft", "busy", "locked", "bill", "visit"] as const)(
-  "an open group menu refuses a stale %s action",
+  "an open Move to refuses a stale %s + New course choice",
   async (change) => {
     const { el, draft } = await open();
-    const more = q(el, '[data-draft-group-more="new:1"]') as WtRowActions;
-    await more.updateComplete;
-    await userEvent.click(more.shadowRoot!.querySelector<HTMLButtonElement>("button")!);
-    const later = more.querySelector<HTMLElement>("[data-draft-later]")!;
-    expect(later).not.toBeNull();
+    const choice = await openMoveTo(el, 1);
+    expect(choice).not.toBeNull();
     if (change === "api") el.api = {} as TillTableOrderScreen["api"];
     if (change === "revision") el.currentOrders = { ...current(), revision: 8 };
     if (change === "changed-draft") draft.setLineQuantity(0, "3");
@@ -170,28 +170,26 @@ it.each(["api", "revision", "changed-draft", "busy", "locked", "bill", "visit"] 
     if (change === "locked") draft.lockEdits();
     if (change === "bill") el.orderId = "other";
     if (change === "visit") el.serviceVisit++;
-    later.click();
+    choice.click();
     expect(draft.lines[1]!.place).toEqual({ kind: "new", slot: 1 });
     expect(draft.lines[2]!.place).toEqual({ kind: "new", slot: 2 });
   },
 );
 
-it("an identical service refresh leaves the group's menu usable", async () => {
+it("an identical service refresh leaves an open Move to usable", async () => {
   const { el, draft } = await open();
-  const more = q(el, '[data-draft-group-more="new:2"]') as WtRowActions;
-  await more.updateComplete;
-  await userEvent.click(more.shadowRoot!.querySelector<HTMLButtonElement>("button")!);
+  const choice = await openMoveTo(el, 2);
   el.currentOrders = structuredClone(current());
   el.groups = structuredClone(groups);
   await el.updateComplete;
-  expect(more.isConnected).toBe(true);
-  await userEvent.click(more.querySelector<HTMLElement>("[data-draft-earlier]")!);
-  expect(draft.lines[2]!.place).toEqual({ kind: "new", slot: 1 });
+  expect(choice.isConnected).toBe(true);
+  await userEvent.click(choice);
+  expect(draft.lines[2]!.place).toEqual({ kind: "new", slot: 3, afterGroupId: "g3" });
 });
 
 it("a row can be dropped back into Fire now", async () => {
   const { el, draft } = await open();
-  await drop(el, lead(el, 1), q(el, '[data-draft-group="fire"] h3'));
+  await drop(el, lead(el, 1), q(el, '[data-draft-group="fire"] [data-draft-group-name]'));
   expect(draft.lines[1]!.place).toEqual({ kind: "fire" });
   expect(draft.lines[2]!.place).toEqual({ kind: "new", slot: 2 });
 });
@@ -205,7 +203,7 @@ it("a drop on another mounted table cannot move this bill's draft", async () => 
   other.el.style.zIndex = "10";
   await resized(other.el);
   await showView(other.el, "order", { ifShown: true });
-  await drop(el, lead(el, 0), q(other.el, '[data-draft-group="new:2"] h3'));
+  await drop(el, lead(el, 0), q(other.el, '[data-draft-group="new:2"] [data-draft-group-name]'));
   expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
   expect(other.draft.lines[0]!.place).toEqual({ kind: "fire" });
 });
@@ -250,7 +248,7 @@ it.each(["busy", "sending", "locked"] as const)(
 // Removing the hold/drop wiring leaves the original fire/new placement instead of the literal destination.
 it("a held row moved into another new group changes only that row's saved place", async () => {
   const { el, draft } = await open();
-  await drop(el, lead(el, 0), q(el, '[data-draft-group="new:2"] h3'));
+  await drop(el, lead(el, 0), q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
   expect(places(draft)).toEqual([
     { kind: "new", slot: 2 },
     { kind: "new", slot: 1 },
@@ -265,7 +263,7 @@ it("dragging a selected row moves all selected rows and keeps their identities",
   const originals = [...draft.lines];
   await userEvent.click(lead(el, 0));
   await userEvent.click(lead(el, 1));
-  await drop(el, lead(el, 0), q(el, '[data-draft-group="join:g3"] h3'));
+  await drop(el, lead(el, 0), q(el, '[data-draft-group="join:g3"] [data-draft-group-name]'));
   expect(places(draft)).toEqual([
     { kind: "join", groupId: "g3" },
     { kind: "join", groupId: "g3" },
@@ -278,7 +276,7 @@ it("dragging a selected row moves all selected rows and keeps their identities",
 it("dragging an unselected row leaves the selected row where it was", async () => {
   const { el, draft } = await open();
   await userEvent.click(lead(el, 1));
-  await drop(el, lead(el, 0), q(el, '[data-draft-group="join:g3"] h3'));
+  await drop(el, lead(el, 0), q(el, '[data-draft-group="join:g3"] [data-draft-group-name]'));
   expect(draft.lines[0]!.place).toEqual({ kind: "join", groupId: "g3" });
   expect(draft.lines[1]!.place).toEqual({ kind: "new", slot: 1 });
 });
@@ -309,8 +307,8 @@ it("a gap after a join preserves its held anchor on the new group", async () => 
 
 it("holding a new heading and dropping after another reorders its entire slot", async () => {
   const { el, draft } = await open();
-  const source = q(el, '[data-draft-group="new:1"] h3');
-  const target = q(el, '[data-draft-group="new:2"] h3');
+  const source = q(el, '[data-draft-group="new:1"] [data-draft-group-name]');
+  const target = q(el, '[data-draft-group="new:2"] [data-draft-group-name]');
   await hold(source);
   const box = target.getBoundingClientRect();
   const at = { x: box.x + box.width / 2, y: box.bottom - 2 };
@@ -337,7 +335,7 @@ it.each(["first", "last"] as const)(
     target.scrollIntoView({ block: "center" });
     const { x, y } = point(target);
     expect(el.shadowRoot!.elementFromPoint(x, y)).toBe(target);
-    await drop(el, q(el, `[data-draft-group="${source}"] h3`), target);
+    await drop(el, q(el, `[data-draft-group="${source}"] [data-draft-group-name]`), target);
     expect(places(draft)).toEqual([
       { kind: "new", slot: destination === "first" ? 1 : 2 },
       { kind: "new", slot: 2 },
@@ -426,7 +424,9 @@ it.each(["cancel", "second-pointer", "escape", "outside", "short-pan"] as const)
         new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }),
       );
     const at =
-      end === "outside" ? { x: -100, y: -100 } : point(q(el, '[data-draft-group="new:2"] h3'));
+      end === "outside"
+        ? { x: -100, y: -100 }
+        : point(q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
     if (end === "short-pan") {
       pointer(window, "pointercancel", start);
       pointer(lead(el, 0), "pointerdown", start);
@@ -459,7 +459,7 @@ it.each([
   "party",
 ] as const)("a held drag cannot apply after %s changes, before a render", async (change) => {
   const { el, draft } = await open();
-  const target = point(q(el, '[data-draft-group="new:2"] h3'));
+  const target = point(q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
   await hold(lead(el, 0));
   pointer(window, "pointermove", target);
   if (change === "busy") el.busy = true;

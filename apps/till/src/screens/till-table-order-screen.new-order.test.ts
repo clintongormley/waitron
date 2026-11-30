@@ -16,7 +16,7 @@ import {
   store,
   tap,
 } from "./till-table-order-screen.test-helpers.js";
-import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 
 const held = (id: string, position: number, displayNumber: number): OrderGroup => ({
   id,
@@ -44,8 +44,15 @@ const dish = (name: string, courseId: string | null = null) => ({
 const root = (el: TillTableOrderScreen) => el.shadowRoot!;
 const group = (el: TillTableOrderScreen, key: string) =>
   root(el).querySelector<HTMLElement>(`[data-draft-group="${key}"]`);
-const tick = (el: TillTableOrderScreen, key: string) =>
-  root(el).querySelector<HTMLButtonElement>(`[data-draft-group-select="${key}"]`);
+const rowTicks = (el: TillTableOrderScreen, key: string) => [
+  ...group(el, key)!.querySelectorAll<HTMLButtonElement>("[data-draft-select]"),
+];
+const ticked = (el: TillTableOrderScreen, key: string) =>
+  rowTicks(el, key).map((box) => box.getAttribute("aria-checked"));
+async function tickGroup(el: TillTableOrderScreen, key: string) {
+  for (const box of rowTicks(el, key)) await userEvent.click(box);
+  await el.updateComplete;
+}
 const move = (el: TillTableOrderScreen) => root(el).querySelector<WtButton>("[data-draft-move]");
 async function chooseMove(el: TillTableOrderScreen, key: string) {
   await userEvent.click(move(el)!);
@@ -59,14 +66,14 @@ afterEach(cleanupWidgets);
 
 describe("New order: stored placement and selection", () => {
   it.each(["locked", "sending", "command"])(
-    "ignores a retained group tick while %s, then allows a fresh selection",
+    "ignores a retained row tick while %s, then allows a fresh selection",
     async (state) => {
       const { el } = await mount();
       const draft = store(el);
       draft.addProduct(beer, "1");
       await el.updateComplete;
       await showView(el, "order", { scripted: true });
-      const retained = tick(el, "fire")!;
+      const retained = rowTicks(el, "fire")[0]!;
       let release: (() => void) | undefined;
       if (state === "locked") release = draft.lockEdits();
       else if (state === "sending") draft.sending = true;
@@ -76,14 +83,13 @@ describe("New order: stored placement and selection", () => {
       else if (state === "sending") draft.sending = false;
       else el.groupCommandBusy = false;
       await el.updateComplete;
-      expect(tick(el, "fire")!.getAttribute("aria-checked")).toBe("false");
-      await userEvent.click(tick(el, "fire")!);
-      await el.updateComplete;
-      expect(tick(el, "fire")!.getAttribute("aria-checked")).toBe("true");
+      expect(ticked(el, "fire")).toEqual(["false"]);
+      await tickGroup(el, "fire");
+      expect(ticked(el, "fire")).toEqual(["true"]);
       expect(root(el).querySelectorAll('[data-draft-select][aria-checked="true"]')).toHaveLength(1);
     },
   );
-  it("shows Fire now, numbered new groups and joins, sorting only inside their stored places", async () => {
+  it("names fire, new and join groups by their courses, sorting only inside their stored places", async () => {
     const { el } = await mount({ courses, groups: [held("held", 1, 7)] });
     const draft = store(el);
     draft.addProduct(dish("Zebra", "mains"), "1");
@@ -100,15 +106,11 @@ describe("New order: stored placement and selection", () => {
         part.getAttribute("data-draft-group"),
       ),
     ).toEqual(["fire", "new:2", "join:held"]);
-    expect(group(el, "fire")!.querySelector("[data-draft-group-name]")!.textContent).toContain(
-      "Fire now",
-    );
-    expect(group(el, "new:2")!.querySelector("[data-draft-group-name]")!.textContent).toContain(
-      "Group 9 · Mains",
-    );
-    expect(group(el, "join:held")!.querySelector("[data-draft-group-name]")!.textContent).toContain(
-      "Joins Group 7",
-    );
+    expect(
+      [...root(el).querySelectorAll("[data-draft-group-name]")].map((name) =>
+        name.textContent!.trim(),
+      ),
+    ).toEqual(["No course", "Mains", "No course · Joins Group 7"]);
     expect(
       [...group(el, "new:2")!.querySelectorAll("[data-draft-select]")].map((row) =>
         row.getAttribute("data-draft-select"),
@@ -124,7 +126,7 @@ describe("New order: stored placement and selection", () => {
     ]);
   });
 
-  it("gives only mixed groups quiet course headings, with no selection on a course", async () => {
+  it("gives a mixed group one heading naming its courses, with no course sub-headings", async () => {
     const { el } = await mount({ courses });
     const draft = store(el);
     draft.addProduct({ ...flan, courseId: "dessert" }, "1");
@@ -136,9 +138,13 @@ describe("New order: stored placement and selection", () => {
     const part = group(el, "new:1");
     expect(part).not.toBeNull();
     expect(
-      [...part!.querySelectorAll(".draft-section-name")].map((heading) => heading.textContent),
-    ).toEqual(["Mains", "Desserts"]);
-    expect(part!.querySelectorAll(".draft-section-name button")).toHaveLength(0);
+      [...part!.querySelectorAll("wt-course-heading, h3, h4")].map((heading) =>
+        heading.textContent!.trim(),
+      ),
+    ).toEqual(["Mains + No course + Desserts"]);
+    expect(
+      part!.querySelectorAll(".draft-section-name, [data-draft-group-name] button"),
+    ).toHaveLength(0);
     expect(
       [...part!.querySelectorAll("[data-draft-select]")].map((row) =>
         row.getAttribute("data-draft-select"),
@@ -146,7 +152,7 @@ describe("New order: stored placement and selection", () => {
     ).toEqual(["2", "1", "0"]);
   });
 
-  it("ticks only a group's unsent rows and reports a partial group selection", async () => {
+  it("ticks a group's rows one by one, leaving other groups' rows unticked", async () => {
     const { el } = await mount({ courses, groups: [held("held", 1, 7)] });
     const draft = store(el);
     draft.addProduct(beer, "1");
@@ -156,26 +162,24 @@ describe("New order: stored placement and selection", () => {
     draft.setLinePlaces([2], { kind: "join", groupId: "held" });
     await el.updateComplete;
 
-    expect(tick(el, "new:1")).not.toBeNull();
+    expect(rowTicks(el, "new:1")).toHaveLength(2);
     await showView(el, "order", { scripted: true });
-    await userEvent.click(tick(el, "new:1")!);
-    await el.updateComplete;
-    expect(tick(el, "new:1")!.getAttribute("aria-checked")).toBe("true");
+    await tickGroup(el, "new:1");
+    expect(ticked(el, "new:1")).toEqual(["true", "true"]);
     expect(
       [...root(el).querySelectorAll('[data-draft-select][aria-checked="true"]')].map((row) =>
         row.getAttribute("data-draft-select"),
       ),
     ).toEqual(["0", "1"]);
-    expect(tick(el, "join:held")!.getAttribute("aria-checked")).toBe("false");
+    expect(ticked(el, "join:held")).toEqual(["false"]);
 
     await userEvent.click(root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
     await el.updateComplete;
-    expect(tick(el, "new:1")!.getAttribute("aria-checked")).toBe("mixed");
-    await userEvent.click(tick(el, "new:1")!);
+    expect(ticked(el, "new:1")).toEqual(["false", "true"]);
+    await userEvent.click(root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
     await el.updateComplete;
-    expect(tick(el, "new:1")!.getAttribute("aria-checked")).toBe("true");
-    await userEvent.click(tick(el, "new:1")!);
-    await el.updateComplete;
+    expect(ticked(el, "new:1")).toEqual(["true", "true"]);
+    await tickGroup(el, "new:1");
     expect(root(el).querySelectorAll('[data-draft-select][aria-checked="true"]')).toHaveLength(0);
   });
 
@@ -184,21 +188,23 @@ describe("New order: stored placement and selection", () => {
     const draft = store(el);
     draft.addProduct(beer, "1");
     await el.updateComplete;
-    expect(tick(el, "fire")).not.toBeNull();
+    expect(rowTicks(el, "fire")).toHaveLength(1);
     await showView(el, "order", { scripted: true });
-    await userEvent.click(tick(el, "fire")!);
+    await tickGroup(el, "fire");
     draft.lockEdits();
     await el.updateComplete;
 
     expect(group(el, "fire")).not.toBeNull();
-    expect(root(el).querySelectorAll("[data-draft-group-select]")).toHaveLength(0);
+    expect(group(el, "fire")!.querySelector("[data-draft-group-name]")!.textContent!.trim()).toBe(
+      "No course",
+    );
     expect(root(el).querySelectorAll("[data-draft-select]")).toHaveLength(0);
     const basket = group(el, "fire")!.querySelector<TillBasket>("till-basket")!;
     await basket.updateComplete;
     expect(basket.shadowRoot!.querySelector('[data-draft-row="0"]')!.textContent).toContain("Beer");
   });
 
-  it("keeps Move to quiet until selected, and offers Fire now, every new slot, held targets and a new group", async () => {
+  it("keeps Move to quiet until selected, and offers Fire now, every new slot, held targets and a new course", async () => {
     const { el } = await mount({ groups: [held("later", 3, 4), held("first", 1, 7)] });
     const draft = store(el);
     draft.addProduct(beer, "1");
@@ -209,7 +215,7 @@ describe("New order: stored placement and selection", () => {
     expect(move(el)!.disabled).toBe(true);
     expect(move(el)!.variant).toBe("secondary");
     await showView(el, "order", { scripted: true });
-    await userEvent.click(tick(el, "fire")!);
+    await tickGroup(el, "fire");
     await el.updateComplete;
     expect(move(el)!.disabled).toBe(false);
     await userEvent.click(move(el)!);
@@ -222,8 +228,8 @@ describe("New order: stored placement and selection", () => {
     expect(root(el).querySelector('[data-draft-move-to="join:first"]')!.textContent).toContain(
       "Joins Group 7",
     );
-    expect(root(el).querySelector('[data-draft-move-to="new"]')!.textContent).toContain(
-      "+ New group",
+    expect(root(el).querySelector('[data-draft-move-to="new"]')!.textContent!.trim()).toBe(
+      "+ New course",
     );
   });
 
@@ -237,7 +243,7 @@ describe("New order: stored placement and selection", () => {
     draft.setLinePlaces([2], { kind: "join", groupId: "held" });
     await el.updateComplete;
     await showView(el, "order", { scripted: true });
-    await userEvent.click(tick(el, "fire")!);
+    await tickGroup(el, "fire");
     await chooseMove(el, "new:2");
     expect(draft.lines.map((line) => line.place)).toEqual([
       { kind: "new", slot: 2, afterGroupId: "held" },
@@ -247,7 +253,7 @@ describe("New order: stored placement and selection", () => {
     expect(root(el).querySelector<WtDialog>("[data-draft-move-dialog]")!.open).toBe(false);
   });
 
-  it("inserts a new slot immediately after the last selected source slot, shifting later slots", async () => {
+  it("puts the selection in a new slot after every other slot, leaving the other slots in place", async () => {
     const { el } = await mount();
     const draft = store(el);
     for (const name of ["A", "B", "C", "D"]) draft.addProduct(dish(name), "1");
@@ -260,14 +266,14 @@ describe("New order: stored placement and selection", () => {
     await userEvent.click(root(el).querySelector<HTMLButtonElement>('[data-draft-select="1"]')!);
     await chooseMove(el, "new");
     expect(draft.lines.map((line) => line.place)).toEqual([
-      { kind: "new", slot: 4 },
-      { kind: "new", slot: 4 },
-      { kind: "new", slot: 3 },
       { kind: "new", slot: 5 },
+      { kind: "new", slot: 5 },
+      { kind: "new", slot: 3 },
+      { kind: "new", slot: 4 },
     ]);
   });
 
-  it("uses firing order for a new group's held anchor, even though joins are displayed after all new groups", async () => {
+  it("anchors a new course after the last join, as the end gap does, even though joins are displayed after all new groups", async () => {
     const { el } = await mount({ groups: [held("first", 1, 7), held("later", 2, 8)] });
     const draft = store(el);
     for (const name of ["A", "B", "C"]) draft.addProduct(dish(name), "1");
@@ -276,13 +282,13 @@ describe("New order: stored placement and selection", () => {
     draft.setLinePlaces([2], { kind: "new", slot: 4 });
     await el.updateComplete;
     await showView(el, "order", { scripted: true });
-    await userEvent.click(tick(el, "new:3")!);
-    await userEvent.click(tick(el, "join:first")!);
+    await tickGroup(el, "new:3");
+    await tickGroup(el, "join:first");
     await chooseMove(el, "new");
     expect(draft.lines.map((line) => line.place)).toEqual([
-      { kind: "new", slot: 4, afterGroupId: "later" },
-      { kind: "new", slot: 4, afterGroupId: "later" },
-      { kind: "new", slot: 5 },
+      { kind: "new", slot: 5, afterGroupId: "first" },
+      { kind: "new", slot: 5, afterGroupId: "first" },
+      { kind: "new", slot: 4 },
     ]);
   });
 
@@ -293,7 +299,7 @@ describe("New order: stored placement and selection", () => {
     await el.updateComplete;
     expect(move(el)).not.toBeNull();
     await showView(el, "order", { scripted: true });
-    await userEvent.click(tick(el, "fire")!);
+    await tickGroup(el, "fire");
     await userEvent.click(move(el)!);
     await el.updateComplete;
     const oldChoice = root(el).querySelector<WtButton>('[data-draft-move-to="new"]')!;
@@ -313,9 +319,9 @@ describe("New order: stored placement and selection", () => {
     draft.addProduct(beer, "1");
     draft.setLinePlaces([0], { kind: "join", groupId: "held" });
     await el.updateComplete;
-    expect(group(el, "join:held")!.querySelector("[data-draft-group-name]")!.textContent).toContain(
-      "Joins Group 7 · Table 4",
-    );
+    expect(
+      group(el, "join:held")!.querySelector("[data-draft-group-name]")!.textContent!.trim(),
+    ).toBe("No course · Joins Group 7 · Table 4");
   });
 
   it("moves to a held group, then to Fire now, leaving the other row's stored place intact", async () => {
@@ -326,7 +332,7 @@ describe("New order: stored placement and selection", () => {
     draft.setLinePlaces([1], { kind: "new", slot: 2 });
     await el.updateComplete;
     await showView(el, "order", { scripted: true });
-    await userEvent.click(tick(el, "fire")!);
+    await tickGroup(el, "fire");
     await chooseMove(el, "join:held");
     expect(draft.lines.map((line) => line.place)).toEqual([
       { kind: "join", groupId: "held" },
@@ -339,7 +345,7 @@ describe("New order: stored placement and selection", () => {
     ]);
   });
 
-  it("inserts immediately after a held source and before an existing new slot at that anchor", async () => {
+  it("puts a held source's rows in a new course after every other slot at that anchor", async () => {
     const { el } = await mount({ groups: [held("held", 1, 7)] });
     const draft = store(el);
     draft.addProduct(beer, "1");
@@ -348,11 +354,11 @@ describe("New order: stored placement and selection", () => {
     draft.setLinePlaces([1], { kind: "new", slot: 2, afterGroupId: "held" });
     await el.updateComplete;
     await showView(el, "order", { scripted: true });
-    await userEvent.click(tick(el, "join:held")!);
+    await tickGroup(el, "join:held");
     await chooseMove(el, "new");
     expect(draft.lines.map((line) => line.place)).toEqual([
-      { kind: "new", slot: 2, afterGroupId: "held" },
       { kind: "new", slot: 3, afterGroupId: "held" },
+      { kind: "new", slot: 2, afterGroupId: "held" },
     ]);
   });
 
@@ -362,7 +368,7 @@ describe("New order: stored placement and selection", () => {
     draft.addProduct(beer, "1");
     await el.updateComplete;
     await showView(el, "order", { scripted: true });
-    await userEvent.click(tick(el, "fire")!);
+    await tickGroup(el, "fire");
     await userEvent.click(move(el)!);
     await el.updateComplete;
     const oldChoice = root(el).querySelector<WtButton>('[data-draft-move-to="join:held"]')!;
@@ -379,7 +385,7 @@ describe("New order: stored placement and selection", () => {
     draft.addProduct(beer, "1");
     await el.updateComplete;
     await showView(el, "order", { scripted: true });
-    await userEvent.click(tick(el, "fire")!);
+    await tickGroup(el, "fire");
     await userEvent.click(move(el)!);
     await el.updateComplete;
     const oldChoice = root(el).querySelector<WtButton>('[data-draft-move-to="new"]')!;
@@ -395,7 +401,7 @@ describe("New order: stored placement and selection", () => {
 
     el.draftStore = draft;
     await el.updateComplete;
-    expect(tick(el, "fire")!.getAttribute("aria-checked")).toBe("false");
+    expect(ticked(el, "fire")).toEqual(["false"]);
     expect(move(el)!.disabled).toBe(true);
   });
 
@@ -407,7 +413,7 @@ describe("New order: stored placement and selection", () => {
     draft.setLinePlaces([1], { kind: "new", slot: 2 });
     await el.updateComplete;
     await showView(el, "order", { scripted: true });
-    await userEvent.click(tick(el, "fire")!);
+    await tickGroup(el, "fire");
     await userEvent.click(move(el)!);
     await el.updateComplete;
     const oldChoice = root(el).querySelector<WtButton>('[data-draft-move-to="new:2"]')!;
@@ -425,7 +431,7 @@ describe("New order: stored placement and selection", () => {
     draft.addProduct(beer, "1");
     await el.updateComplete;
     await showView(el, "order", { scripted: true });
-    await userEvent.click(tick(el, "fire")!);
+    await tickGroup(el, "fire");
     await userEvent.click(move(el)!);
     await el.updateComplete;
     draft.sending = true;
@@ -434,7 +440,7 @@ describe("New order: stored placement and selection", () => {
     await el.updateComplete;
     expect(root(el).querySelector<WtDialog>("[data-draft-move-dialog]")!.open).toBe(false);
     expect(draft.lines[0]!.place).toBeUndefined();
-    expect(tick(el, "fire")!.getAttribute("aria-checked")).toBe("true");
+    expect(ticked(el, "fire")).toEqual(["true"]);
   });
 });
 
@@ -608,7 +614,7 @@ describe("New order: compact rows", () => {
     await basketOf(el, 1).updateComplete;
     expect(getComputedStyle(entry).outlineStyle).not.toBe("none");
     expect(getComputedStyle(select).outlineStyle).toBe("none");
-    const at = point(group(el, "fire")!.querySelector<HTMLElement>("h3")!);
+    const at = point(group(el, "fire")!.querySelector<HTMLElement>("[data-draft-group-name]")!);
     pointer(window, "pointermove", at);
     await el.updateComplete;
     pointer(window, "pointerup", at);
@@ -644,7 +650,7 @@ describe("New order: compact rows", () => {
     const row = await rowOf(el, 1);
     const open = vi.spyOn(basketOf(el, 1), "openLineDetails");
     await hold(row);
-    const at = point(group(el, "fire")!.querySelector<HTMLElement>("h3")!);
+    const at = point(group(el, "fire")!.querySelector<HTMLElement>("[data-draft-group-name]")!);
     pointer(window, "pointermove", at);
     await el.updateComplete;
     pointer(window, "pointerup", at);
@@ -781,5 +787,135 @@ describe("New order: compact rows", () => {
     } finally {
       scroll.mockRestore();
     }
+  });
+});
+
+describe("New order: course headings", () => {
+  const heading = (el: TillTableOrderScreen, key: string) =>
+    group(el, key)!.querySelector<HTMLElementTagNameMap["wt-course-heading"]>(
+      "wt-course-heading[data-draft-group-name]",
+    )!;
+  const pills = (el: TillTableOrderScreen) =>
+    [
+      ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-course-heading"]>(
+        "[data-draft-group-name]",
+      ),
+    ].map((each) => [each.textContent!.trim(), each.mark, each.markLabel]);
+
+  it("gives a mixed course one heading naming its courses, with its pill and no course sub-headings", async () => {
+    const { el } = await mount({ courses });
+    const draft = store(el);
+    draft.addProduct({ ...flan, courseId: "dessert" }, "1");
+    draft.addProduct(dish("Steak", "mains"), "1");
+    draft.addProduct(dish("Fish", "mains"), "1");
+    draft.addProduct(dish("Bread"), "1");
+    draft.setLinePlaces([0, 1, 2], { kind: "new", slot: 1 });
+    draft.setLinePlaces([3], { kind: "fire" });
+    await el.updateComplete;
+
+    expect(pills(el)).toEqual([
+      ["No course", "now", "sends now"],
+      ["Mains + Desserts", "held", "held · fire later"],
+    ]);
+    expect(heading(el, "new:1").closest("section")!.getAttribute("aria-label")).toBe(
+      "Mains + Desserts",
+    );
+    expect(
+      root(el).querySelectorAll("[data-draft-group-select], [data-draft-group-more]"),
+    ).toHaveLength(0);
+  });
+
+  it("draws a mixed course's dishes as one list, with no gap between its courses", async () => {
+    const { el } = await mount({ courses });
+    const draft = store(el);
+    draft.addProduct({ ...flan, courseId: "dessert" }, "1");
+    draft.addProduct(dish("Steak", "mains"), "1");
+    draft.addProduct(dish("Fish", "mains"), "1");
+    draft.setLinePlaces([0, 1, 2], { kind: "new", slot: 1 });
+    await el.updateComplete;
+    await showView(el, "order", { ifShown: true, scripted: true });
+    const entries = [];
+    for (const basket of group(el, "new:1")!.querySelectorAll<TillBasket>("till-basket")) {
+      await basket.updateComplete;
+      entries.push(...basket.shadowRoot!.querySelectorAll<HTMLElement>(".entry.draft-row"));
+    }
+    const boxes = entries.map((entry) => entry.getBoundingClientRect());
+
+    expect(group(el, "new:1")!.querySelectorAll("[data-draft-section]")).toHaveLength(2);
+    expect(boxes).toHaveLength(3);
+    expect(boxes.every((box) => box.height > 0)).toBe(true);
+    for (let at = 1; at < boxes.length; at++) {
+      expect(Math.abs(boxes[at]!.top - boxes[at - 1]!.bottom)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("names two Mains courses apart in Move to, each with its pill", async () => {
+    const { el } = await mount({ courses });
+    const draft = store(el);
+    draft.addProduct(dish("Steak", "mains"), "1");
+    draft.addProduct(dish("Fish", "mains"), "1");
+    draft.addProduct(dish("Pie", "mains"), "1");
+    draft.setLinePlaces([0], { kind: "fire" });
+    draft.setLinePlaces([1], { kind: "new", slot: 1 });
+    draft.setLinePlaces([2], { kind: "new", slot: 2 });
+    await el.updateComplete;
+    await showView(el, "order", { ifShown: true, scripted: true });
+    await userEvent.click(root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
+    await userEvent.click(move(el)!);
+    await el.updateComplete;
+
+    expect(
+      [...root(el).querySelectorAll("[data-draft-move-to]")].map((choice) => [
+        choice.getAttribute("data-draft-move-to"),
+        choice.textContent!.trim(),
+      ]),
+    ).toEqual([
+      ["fire", "Mains · 1 · sends now"],
+      ["new:1", "Mains · 2 · held · fire later"],
+      ["new:2", "Mains · 3 · held · fire later"],
+      ["new", "+ New course"],
+    ]);
+  });
+
+  it("puts dishes moved to + New course after every other course, held, and sends them as the pills say with their own course", async () => {
+    const { el, host } = await mount({ courses });
+    host.style.width = "1280px";
+    await resized(el);
+    const draft = store(el);
+    draft.addProduct(dish("Steak"), "1");
+    draft.addProduct(dish("Bread"), "1");
+    draft.addProduct({ ...flan, courseId: "dessert" }, "1");
+    draft.addProduct(dish("Pie", "mains"), "1");
+    draft.setLineCourse(0, "mains");
+    draft.setLinePlaces([0, 1], { kind: "fire" });
+    draft.setLinePlaces([2], { kind: "new", slot: 1 });
+    draft.setLinePlaces([3], { kind: "new", slot: 2 });
+    const submissions: SubmitDraftDetail[] = [];
+    el.addEventListener("submit-draft", (event) =>
+      submissions.push((event as CustomEvent<SubmitDraftDetail>).detail),
+    );
+    await el.updateComplete;
+    await userEvent.click(root(el).querySelector<HTMLButtonElement>('[data-draft-select="0"]')!);
+    await chooseMove(el, "new");
+
+    expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 3 });
+    expect(pills(el)).toEqual([
+      ["No course", "now", "sends now"],
+      ["Desserts", "held", "held · fire later"],
+      ["Mains · 1", "held", "held · fire later"],
+      ["Mains · 2", "held", "held · fire later"],
+    ]);
+    expect(heading(el, "new:3").textContent!.trim()).toBe("Mains · 2");
+    const releases = pills(el).map(([, mark]) => (mark === "now" ? "fire" : "hold"));
+
+    await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-action="send-all"]')!);
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]!.groups.map((each) => each.release)).toEqual(releases);
+    expect(submissions[0]!.groups.at(-1)!.lineIndexes).toEqual([3]);
+    expect(submissions[0]!.sent[3]).toBe(draft.lines[0]);
+    expect(submissions[0]!.lines[3]).toMatchObject({
+      menuItemId: "offer-Steak",
+      courseId: "mains",
+    });
   });
 });

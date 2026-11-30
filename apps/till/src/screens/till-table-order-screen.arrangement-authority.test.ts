@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtRowActions } from "@waitron/ui";
 import type { BillEditExpected } from "../api/order-types.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
@@ -76,27 +75,19 @@ function pointer(target: EventTarget, type: string, at: { x: number; y: number }
     }),
   );
 }
-async function prepare(el: TillTableOrderScreen, kind: "drag" | "heading" | "move") {
+async function prepare(el: TillTableOrderScreen, kind: "drag" | "move") {
   if (kind === "drag") {
     const lead = q(el, '[data-draft-select="0"]');
     const at = point(lead);
     vi.useFakeTimers();
     pointer(lead, "pointerdown", at);
     await vi.advanceTimersByTimeAsync(500);
-    const target = point(q(el, '[data-draft-group="new:2"] h3'));
+    const target = point(q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
     pointer(window, "pointermove", target);
     return () => {
       pointer(window, "pointerup", target);
       vi.useRealTimers();
     };
-  }
-  if (kind === "heading") {
-    const menu = q(el, '[data-draft-group-more="new:1"]') as WtRowActions;
-    await menu.updateComplete;
-    await userEvent.click(menu.shadowRoot!.querySelector<HTMLButtonElement>("button")!);
-    const action = menu.querySelector<HTMLElement>("[data-draft-later]")!;
-    expect(action).not.toBeNull();
-    return () => action.click();
   }
   await userEvent.click(q(el, '[data-draft-select="0"]'));
   await el.updateComplete;
@@ -132,7 +123,7 @@ it.each(["busy", "unread", "ordering"] as const)(
   },
 );
 
-for (const kind of ["drag", "heading", "move"] as const) {
+for (const kind of ["drag", "move"] as const) {
   it.each(["billId", "editorVersion", "draftId", "draftRevision", "missing"] as const)(
     `an open ${kind} leaves the candidate intact when its %s changes before rendering`,
     async (field) => {
@@ -165,15 +156,11 @@ for (const kind of ["drag", "heading", "move"] as const) {
     const source = draft.lines[0]!.draftLineId;
     el.billEdit = { draftRevision: 3, draftId: "draft", editorVersion: 2, billId: "wo-4" };
     activate();
-    expect(draft.lines.map((line) => line.place)).toEqual(
-      kind === "heading"
-        ? [{ kind: "fire" }, { kind: "new", slot: 2 }, { kind: "new", slot: 1 }]
-        : [
-            { kind: "new", slot: 2 },
-            { kind: "new", slot: 1 },
-            { kind: "new", slot: 2 },
-          ],
-    );
+    expect(draft.lines.map((line) => line.place)).toEqual([
+      { kind: "new", slot: 2 },
+      { kind: "new", slot: 1 },
+      { kind: "new", slot: 2 },
+    ]);
     expect(draft.lines.map((line) => line.quantity)).toEqual(["2", "1", "1"]);
     expect(draft.lines[0]!.draftLineId).toBe(source);
   });

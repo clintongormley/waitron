@@ -868,12 +868,9 @@ describe("till-table-order-screen", () => {
       const { el } = await mount({ courses: activeCourses, draftStore });
       const picker = (await coursePicker(el, 0))!;
       await picker.updateComplete;
-      expect(
-        el
-          .shadowRoot!.querySelector("[data-draft-group-name]")
-          ?.textContent?.replace(/[☑☐▣]/g, "")
-          .trim(),
-      ).toBe(`${t("table.destination_fire_now")} · ${course.name}`);
+      expect(el.shadowRoot!.querySelector("[data-draft-group-name]")?.textContent?.trim()).toBe(
+        course.name,
+      );
       expect(picker.options.map((option) => option.value)).toEqual([
         "",
         ...activeCourses.map((choice) => choice.id),
@@ -1241,7 +1238,9 @@ describe("till-table-order-screen", () => {
 
     const sectionNames = (el: TillTableOrderScreen) =>
       [...el.shadowRoot!.querySelectorAll("[data-draft-section]")].map((section) => ({
-        heading: section.querySelector(".draft-section-name")?.textContent?.trim() ?? null,
+        heading:
+          section.querySelector(":scope > :is(h3, h4, wt-course-heading)")?.textContent?.trim() ??
+          null,
         lines: draftRows(section).map(draftRowLabel),
       }));
 
@@ -1534,12 +1533,9 @@ describe("till-table-order-screen", () => {
         await ring(el, [croquettes, "1"]);
         await openMove(el, "Croquetas");
         await move(el, "join:g-mains");
-        expect(
-          el
-            .shadowRoot!.querySelector("[data-draft-group-name]")!
-            .textContent!.replace(/[☑☐▣]/g, "")
-            .trim(),
-        ).toBe(`Joins Group 2 · ${odd}`);
+        expect(el.shadowRoot!.querySelector("[data-draft-group-name]")!.textContent!.trim()).toBe(
+          `${odd} · Joins Group 2`,
+        );
         expect((await submitDraft(el, "send-all"))!.detail.groups).toEqual([
           { release: "hold", lineIndexes: [0], joinGroupId: "g-mains" },
         ]);
@@ -1551,18 +1547,15 @@ describe("till-table-order-screen", () => {
         await openMove(el, "Croquetas");
         expect(heldChoices(el)[0]).toEqual({ id: "join:g-mains", text: "Joins Group 2" });
         await move(el, "join:g-mains");
-        expect(
-          el
-            .shadowRoot!.querySelector("[data-draft-group-name]")!
-            .textContent!.replace(/[☑☐▣]/g, "")
-            .trim(),
-        ).toBe("Joins Group 2 · Starters");
+        expect(el.shadowRoot!.querySelector("[data-draft-group-name]")!.textContent!.trim()).toBe(
+          "Starters · Joins Group 2",
+        );
         expect((await submitDraft(el, "send-all"))!.detail.groups).toEqual([
           { release: "hold", lineIndexes: [0], joinGroupId: "g-mains" },
         ]);
       });
 
-      it("Move to New group changes only the selection and keeps other rows' destinations", async () => {
+      it("Move to New course changes only the selection and keeps other rows' destinations", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu, groups: held });
         await ring(el, [croquettes, "1"], [steak, "1"]);
         await openMove(el, "Steak");
@@ -1612,7 +1605,7 @@ describe("till-table-order-screen", () => {
         expect(underTapSize(options)).toEqual([]);
       });
 
-      it("offers only Fire now and New group when every sent group has fired", async () => {
+      it("offers only Fire now and New course when every sent group has fired", async () => {
         const { el } = await mount({
           courses: serviceCourses,
           products: menu,
@@ -2007,7 +2000,7 @@ describe("till-table-order-screen", () => {
       expect(reorders[0]!.bubbles && reorders[0]!.composed).toBe(true);
     });
 
-    it("moves fresh whole lines in New order to held groups or a new group without a direct sent-line command", async () => {
+    it("moves fresh whole lines in New order to held groups or a new course at the end without a direct sent-line command", async () => {
       const { el, draft } = await mountFreshGroups([steak, fish]);
       const moves = capture(el, "move-group-line");
       const sources = draft.lines.map((line) => line.draftLineId);
@@ -2026,7 +2019,7 @@ describe("till-table-order-screen", () => {
       ]);
       expect(text(targets[1]!)).toBe("Joins Group 3");
       expect(text(targets[3]!)).toBe("Joins Group 5");
-      expect(text(targets[4]!)).toBe(`+ ${t("table.move_new_group")}`);
+      expect(text(targets[4]!)).toBe(`+ ${t("table.new_course")}`);
       await userEvent.click(targets[3]!);
       await el.updateComplete;
       expect(dialog.open).toBe(false);
@@ -2035,7 +2028,7 @@ describe("till-table-order-screen", () => {
       await el.updateComplete;
       expect(draft.lines.map((line) => line.place)).toEqual([
         { kind: "join", groupId: "g5" },
-        { kind: "new", slot: 1 },
+        { kind: "new", slot: 1, afterGroupId: "g5" },
       ]);
       expect(draft.lines.map((line) => line.quantity)).toEqual(["2.000", "1.000"]);
       expect(draft.lines.every((line, index) => line.draftLineId === sources[index])).toBe(true);
