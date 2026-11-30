@@ -318,6 +318,8 @@ it.each(["public", "other-owner"])("refuses a %s opening marker", async (kind) =
 const OLD_MASTER = "0123456789abcdef";
 const NEW_MASTER = "abcdef0123456789";
 const MASTER_BOX = "00000000-0000-4000-8000-000000000001";
+const SLOT_ACCEPTED = '{"ok":true}\n';
+const SLOT_REFUSED = '{"ok":false,"reason":"host_failed"}\n';
 
 const readyDisk = (options) => startupFixture({ chip: true, empty: false, ...options });
 
@@ -359,7 +361,10 @@ it("lets disk enrolment commands share a longer budget than a name-tag write", a
 
 it("enrols the new master slot before retiring only the old numbered master slot", async () => {
   const f = await readyDisk({ masterKeyIds: [OLD_MASTER] });
-  expect(await changeMasterSlot(f)).toBe('{"ok":true}\n');
+  expect(await changeMasterSlot(f, true)).toBe(SLOT_REFUSED);
+  expect(await changeMasterSlot(f)).toBe(SLOT_ACCEPTED);
+  expect(await changeMasterSlot(f)).toBe(SLOT_ACCEPTED);
+  expect(f.writes).toEqual(["add-key"]);
   expect(f.metadata.tokens[2]).toMatchObject({
     type: "waitron-master-key",
     keyslots: ["0"],
@@ -373,6 +378,13 @@ it("enrols the new master slot before retiring only the old numbered master slot
   expect(f.metadata.tokens[1]).toBeUndefined();
   expect(f.metadata.tokens[0]).toMatchObject({ type: "systemd-tpm2", keyslots: ["2"] });
   expect(await changeMasterSlot(f, true)).toBe('{"ok":true}\n');
+});
+
+it("refuses a header whose master token names the chip's slot", async () => {
+  const f = await readyDisk({ masterKeyIds: [OLD_MASTER] });
+  f.metadata.tokens[1].keyslots = ["2"];
+  expect(await changeMasterSlot(f)).toBe(SLOT_REFUSED);
+  expect(f.writes).toEqual([]);
 });
 
 it("boots after power is lost between adding the master slot and binding its token", async () => {
@@ -426,9 +438,7 @@ it.each(["key change", "same key on a different box"])(
 it("keeps both inherited keys if reset happens before commit or after a cleanup refusal", async () => {
   const f = await readyDisk({ masterKeyIds: [OLD_MASTER] });
   f.metadata.tokens[1].published = 1;
-  expect(await changeMasterSlot(f, false, { currentMasterKeyId: OLD_MASTER })).toBe(
-    '{"ok":true}\n',
-  );
+  expect(await changeMasterSlot(f, false, { currentMasterKeyId: OLD_MASTER })).toBe(SLOT_ACCEPTED);
   expect(f.metadata.tokens[2].published).toBe(2);
   const beforeCommit = JSON.parse(JSON.stringify(f.metadata));
   const command = f.deps.command;
@@ -437,24 +447,21 @@ it("keeps both inherited keys if reset happens before commit or after a cleanup 
     command: async (name, args, secret) =>
       args[0] === "luksKillSlot" ? { status: 1, stdout: "" } : command(name, args, secret),
   };
-  expect(await changeMasterSlot(f, true, { diskKey: null }, { disk })).toBe(
-    '{"ok":false,"reason":"host_failed"}\n',
-  );
+  expect(await changeMasterSlot(f, true, { diskKey: null }, { disk })).toBe(SLOT_REFUSED);
   expect(f.metadata).toEqual(beforeCommit);
   const boxId = "00000000-0000-4000-8000-000000000003";
   const setup = { boxId, currentMasterKeyId: "fresh-setup" };
   expect(await changeMasterSlot(f, false, { ...setup, masterKeyId: "3434567890abcdef" })).toBe(
-    '{"ok":true}\n',
+    SLOT_ACCEPTED,
   );
-  expect(await changeMasterSlot(f, false, { ...setup, masterKeyId: "5656567890abcdef" })).toBe(
-    '{"ok":true}\n',
-  );
+  const nextSetup = { ...setup, boxId: "00000000-0000-4000-8000-000000000004" };
+  expect(await changeMasterSlot(f, false, nextSetup)).toBe(SLOT_REFUSED);
+  const successor = { boxId, masterKeyId: "5656567890abcdef" };
+  expect(await changeMasterSlot(f, false, { ...setup, ...successor })).toBe(SLOT_ACCEPTED);
   expect(f.metadata.tokens[1]).toMatchObject({ masterKeyId: OLD_MASTER, keyslots: ["3"] });
   expect(f.metadata.tokens[2]).toMatchObject({ masterKeyId: NEW_MASTER, keyslots: ["0"] });
   expect(await startDisk(f.deps)).toMatchObject({ action: "ready", masterSlots: 3 });
-  expect(await changeMasterSlot(f, true, { boxId, masterKeyId: "5656567890abcdef" })).toBe(
-    '{"ok":true}\n',
-  );
+  expect(await changeMasterSlot(f, true, successor)).toBe(SLOT_ACCEPTED);
   expect(Object.keys(f.metadata.keyslots)).toEqual(["1", "2", "4"]);
 });
 
