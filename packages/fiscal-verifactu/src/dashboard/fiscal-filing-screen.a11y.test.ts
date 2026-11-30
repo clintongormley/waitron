@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "lit";
 import {
@@ -22,6 +22,10 @@ afterEach(async () => {
   setLocale(locale);
   await page.viewport(size.width, size.height);
 });
+
+// Pinned before the answers below are built, so their day and every case's agree.
+vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-20T12:00:00.000Z") });
+afterAll(() => vi.useRealTimers());
 
 const EMPTY = overview({
   cases: [],
