@@ -221,14 +221,14 @@ export const basketStyles = [
       gap: var(--wt-space-2);
     }
 
-    /* The per-line note editor (order-line customisation) — an inline expander opened by the line's
+    /* The per-line note editor — an inline expander opened by the line's
        Note button, indented under the dish like its option/allergen/diet sub-rows. */
     .line-extras-editor {
       padding: var(--wt-space-2) 0 var(--wt-space-3);
       padding-left: var(--wt-space-4);
     }
 
-    /* The at-a-glance read-out of a line's SET note (order-line customisation) — indented under the
+    /* The at-a-glance read-out of a line's SET note — indented under the
        dish like the allergen/diet rows, a label plus the value. */
     .line-extras {
       display: flex;
@@ -320,7 +320,7 @@ export const basketStyles = [
       border-radius: var(--wt-radius-full, 999px);
     }
 
-    /* A selected extra's OWN allergens/diet (nutrition redesign, pass 1), indented under its option
+    /* A selected extra's OWN allergens/diet, indented under its option
        row, its own list beside the dish's own rows below — never a fold. The chip/badge look comes from
        the shared .allergen-chip and dietBadgeStyles; only the indent + spacing is basket-specific. */
     .extra-nutrition {
