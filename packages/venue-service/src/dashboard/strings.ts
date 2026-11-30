@@ -1765,7 +1765,7 @@ const es: Record<keyof typeof en, string> = {
   "venue.order_start": "Cómo empiezan los pedidos",
   "venue.table_pay_first": "Cobrar antes de enviar",
   "venue.table_pay_first_hint":
-    "Los platos se envían a cocina al cobrar la cuenta. Pulsa Finalizar mesa para liberar los sitios.",
+    "Los platos se envían a cocina al cobrar la cuenta. Pulsa Cerrar mesa para liberar los sitios.",
   "venue.table_payment_waiting":
     "La mesa {tableName} tiene platos pendientes de cobro. Cobra la cuenta para enviarlos a cocina, o retíralos, y luego desactiva esta opción.",
   "venue.bill_payment_waiting":

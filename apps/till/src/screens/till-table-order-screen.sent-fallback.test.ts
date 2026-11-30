@@ -82,6 +82,15 @@ it.each([false, true])(
   },
 );
 
+it("only describes the pay-first fallback as saved while it has an unsent dish", async () => {
+  const { el } = await mount({ tablePayFirst: true, lines: [storedServed], currentOrders: null });
+  const heading = () => el.shadowRoot!.querySelector("[data-sent-fallback] h2")!.textContent;
+  expect(heading()).toBe(t("table.sent_title"));
+  el.lines = [...el.lines, { ...storedDish, groupId: null, state: null }];
+  await el.updateComplete;
+  expect(heading()).toBe(t("table.saved_dishes"));
+});
+
 it("replaces the incomplete read-only list with the authoritative Sent snapshot", async () => {
   const { el } = await mount({
     lines: [storedDish],

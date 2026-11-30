@@ -3486,9 +3486,16 @@ export class TillTableOrderScreen extends LitElement {
   #sentFallback(): TemplateResult | typeof nothing {
     const { groups } = this.#dishGroupsFor({ ...this.#dishSources(), setMenus: undefined });
     if (groups.length === 0) return nothing;
+    const waiting =
+      this.tablePayFirst &&
+      groups.some(({ members }) =>
+        members.some(
+          (line) => line.groupId === null && line.sentAt === null && line.state === null,
+        ),
+      );
     // Bill lines lack partial serving quantities, so this fallback offers no actions.
     return html`<section class="sent-fallback" data-sent-fallback>
-      <h2>${t(this.tablePayFirst ? "table.saved_dishes" : "table.sent_title")}</h2>
+      <h2>${t(waiting ? "table.saved_dishes" : "table.sent_title")}</h2>
       <ul>
         ${groups.map(({ members, extras }) => {
           const { 0: dish, length: count } = members;

@@ -232,7 +232,12 @@ export async function applyLineEdits(
   );
   if (
     context?.tablePayFirst === true &&
-    pricedAs.some((line) => line.kind === "line" && line.kitchen !== "none")
+    (pricedAs.some((line) => line.kind === "line" && line.kitchen !== "none") ||
+      changes.some(
+        ({ parent, quantity, copies }) =>
+          kitchenStateOf(parent) === "hold" &&
+          (copies > 0 || compareDecimal(quantity, parent.quantity) > 0),
+      ))
   )
     throw new AppError("bill.pay_before_send", {});
   let chargesUnchanged = preparedChargesUnchanged;

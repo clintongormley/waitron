@@ -110,7 +110,10 @@ describe("the order foot's Send", () => {
     expect.soft(words(root.querySelector("#draft-title")!)).toBe("New · Not sent");
     expect.soft(root.querySelector("[data-draft-group-name]")).toBeNull();
     expect.soft(root.querySelector("[data-draft-remove]")).toBeNull();
-    expect(foot(el, "menu")).not.toBeNull();
+    const menu = foot(el, "menu")!;
+    expect
+      .soft(pay.getBoundingClientRect().left - menu.getBoundingClientRect().right)
+      .toBeLessThan(20);
     expect
       .soft(dockOf(el).getBoundingClientRect().right - pay.getBoundingClientRect().right)
       .toBeLessThan(20);

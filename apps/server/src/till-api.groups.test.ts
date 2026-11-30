@@ -1118,7 +1118,7 @@ describe("the line-editing routes act as the session's operator", () => {
     });
   });
 
-  it("does not send new dishes added to an existing bill after its zone switches to pay first", async () => {
+  it("refuses new dishes and portions while allowing corrections and held groups to finish in a pay-first zone", async () => {
     const party = await withGroups();
     const before = await dishLines(party.tabId);
     const kept = before.map((line) => ({
@@ -1139,6 +1139,31 @@ describe("the line-editing routes act as the session's operator", () => {
       expect.soft(octopusTickets).toEqual([]);
       expect(saved).toMatchObject({ status: 409, json: { code: "bill.pay_before_send" } });
       expect(await dishLines(party.tabId)).toEqual(before);
+      const edit = async (groupId: string, quantity: string, note?: string) => {
+        const tab = await tabLines(party.tabId);
+        const { lineNo } = tab.lines.find((line) => line.groupId === groupId)!;
+        return call("PUT", `/api/working-orders/${party.tabId}/lines/${lineNo}`, {
+          portionLineNos: [],
+          quantity,
+          note,
+          revision: tab.revision,
+          expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)),
+        });
+      };
+      expect(await edit(party.cake.id, "2")).toMatchObject({
+        status: 409,
+        json: { code: "bill.pay_before_send" },
+      });
+      expect((await edit(party.fired.id, "1", "Use a clean glass")).status).toBe(200);
+      const fired = await call(
+        "POST",
+        `/api/parties/${party.partyId}/groups/${party.cake.id}/fire`,
+        {
+          submissionId: randomUUID(),
+          expectedPartyRevision: await revisionOf(party.partyId),
+        },
+      );
+      expect(fired.status).toBe(200);
     });
   });
 
