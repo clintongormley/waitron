@@ -538,7 +538,8 @@ the brand colour, fix shade and hand-set button colour chips on Venue setup → 
 card (`apps/dashboard/src/screens/look-card.ts`), the colour pickers in that card's Advanced
 section (`apps/dashboard/src/widgets/theme-advanced.ts`), the colour chips in the Themes card's rows
 (`apps/dashboard/src/screens/themes-card.ts`), and the till's product tiles (`apps/till/src/widgets/menu-tiles.ts`). The dashboard palette uses `--wt-tap-min` for its swatch targets and Custom well. An inset
-chip shows the colour, with a text-colour border when selected. Each swatch uses a localized name
+chip shows the colour. The selected swatch has a text-colour ring around its target. The Custom
+code box shows a `#` while it is empty. Each swatch uses a localized name
 for its accessible label. A line above the palette shows the name on keyboard focus or pointer
 hover. You can move the pointer onto the name. Press Escape to hide it. A painted till
 tile takes black or white for its labels, whichever `readableTextColor`

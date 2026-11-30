@@ -120,6 +120,14 @@ it("lays out every palette hue as a column of three tones", async () => {
   );
 });
 
+it("paints an unframed 36 px colour with the picker’s rounded corners", async () => {
+  const { el } = await mount(null);
+  const chip = el.shadowRoot!.querySelector('[data-color="#b12525"] .chip')!;
+  const style = getComputedStyle(chip);
+  expect([style.borderTopWidth, style.borderTopLeftRadius]).toEqual(["0px", "6px"]);
+  expect(chip.getBoundingClientRect().width).toBe(36);
+});
+
 it("starts from an existing colour and can clear it", async () => {
   const { el } = await mount("#256bb1");
   await click(el, "");
@@ -229,8 +237,11 @@ it.each([
     expect(chosen.matches(":focus-visible")).toBe(true);
     const style = getComputedStyle(chosen);
     expect([style.outlineWidth, style.outlineColor]).toEqual(["3px", "rgb(1, 2, 3)"]);
-    const ring = getComputedStyle(color === null ? chosen : chosen.querySelector(".chip")!);
-    expect([ring.borderTopWidth, ring.borderTopColor]).toEqual(["2px", "rgb(4, 5, 6)"]);
+    expect([style.borderTopWidth, style.borderTopColor]).toEqual(["2px", "rgb(4, 5, 6)"]);
+    if (color !== null) {
+      expect(style.borderTopLeftRadius).toBe("10px");
+      expect(chosen.querySelector(".chip")!.getBoundingClientRect().width).toBe(32);
+    }
   },
 );
 
@@ -320,11 +331,11 @@ it("keeps a pointed-at name readable above the swatches without covering a targe
 it.each([
   [
     "en-GB",
-    "Dark red|Red|Pale red|Dark orange|Orange|Pale orange|Dark yellow|Yellow|Pale yellow|Dark green|Green|Pale green|Dark teal|Teal|Pale teal|Dark blue|Blue|Pale blue|Dark violet|Violet|Pale violet|Dark magenta|Magenta|Pale magenta",
+    "Dark red|Red|Pale red|Dark orange|Orange|Pale orange|Dark yellow|Yellow|Pale yellow|Dark green|Green|Pale green|Dark teal|Teal|Pale teal|Dark blue|Blue|Pale blue|Dark violet|Violet|Pale violet|Dark magenta|Magenta|Pale magenta|Black",
   ],
   [
     "es-ES",
-    "Rojo oscuro|Rojo|Rojo claro|Naranja oscuro|Naranja|Naranja claro|Amarillo oscuro|Amarillo|Amarillo claro|Verde oscuro|Verde|Verde claro|Turquesa oscuro|Turquesa|Turquesa claro|Azul oscuro|Azul|Azul claro|Morado oscuro|Morado|Morado claro|Magenta oscuro|Magenta|Magenta claro",
+    "Rojo oscuro|Rojo|Rojo claro|Naranja oscuro|Naranja|Naranja claro|Amarillo oscuro|Amarillo|Amarillo claro|Verde oscuro|Verde|Verde claro|Turquesa oscuro|Turquesa|Turquesa claro|Azul oscuro|Azul|Azul claro|Morado oscuro|Morado|Morado claro|Magenta oscuro|Magenta|Magenta claro|Negro",
   ],
 ])("names every swatch in %s and shows the focused name until Escape", async (locale, names) => {
   const localeBefore = currentLocale();
@@ -445,6 +456,11 @@ it("a code field beside the custom colour", async () => {
   expect(field.label).toBe("Colour code");
   const inner = field.shadowRoot!.querySelector("input")!;
   await expect.element(page.elementLocator(inner)).toHaveAccessibleName("Colour code");
+  expect([inner.value, inner.placeholder, inner.matches(":placeholder-shown")]).toEqual([
+    "",
+    "#",
+    true,
+  ]);
   const outer = vi.fn();
   el.addEventListener("wt-change", outer);
   await page.elementLocator(inner).fill("#1E5B3A");

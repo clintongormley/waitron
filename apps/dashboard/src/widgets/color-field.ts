@@ -56,7 +56,7 @@ export const colorFieldStyles = css`
     padding-block-start: calc(1lh + 3 * var(--wt-space-1));
   }
   /* Each half holds four complete hues. They sit together as an 8 × 3 matrix when there is
-           room, then wrap as two 4 × 3 blocks without splitting any hue's three tones. */
+     room, then wrap as two 4 × 3 blocks without splitting any hue's three tones. */
   .swatches {
     display: flex;
     flex-wrap: wrap;
@@ -77,12 +77,23 @@ export const colorFieldStyles = css`
     border-radius: var(--wt-radius-sm);
     cursor: pointer;
   }
+  .swatch:not(.none) {
+    padding: calc(var(--wt-space-1) - 2px);
+    border: 2px solid transparent;
+    border-radius: calc(var(--wt-radius-md) + 2px);
+  }
+  .swatch:not(.none).on {
+    padding: var(--wt-space-1);
+  }
   .swatch:not(.none) > .chip {
     display: block;
     width: 100%;
     height: 100%;
+    border: 0;
+    border-radius: calc((var(--wt-radius-sm) + var(--wt-radius-md)) / 2);
+    forced-color-adjust: none;
   }
-  .swatch.on > .chip,
+  .swatch.on:not(.none),
   .swatch.none.on {
     border-color: var(--wt-color-text);
   }
@@ -136,9 +147,6 @@ export const colorFieldStyles = css`
     height: var(--wt-space-4);
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-sm);
-  }
-  .swatch:not(.none) > .chip {
-    border-width: 2px;
   }
   .note {
     color: var(--wt-color-text-muted);
@@ -272,7 +280,8 @@ export function colorField(options: ColorFieldOptions): TemplateResult {
   const labelId = `${name}-none-label`;
   const descriptionId = `${name}-none-value`;
   const legend = options.legend ?? t("editor.color");
-  const swatch = (value: string, label: string) => html`<button
+  const swatch = (value: string, label: string) =>
+    html`<button
       type="button"
       class="swatch ${color === value ? "on" : ""}"
       role="radio"
@@ -367,6 +376,7 @@ function codeInput(code: NonNullable<ColorFieldOptions["code"]>, busy: boolean):
     name=${code.name}
     label=${code.label}
     hide-label
+    placeholder="#"
     .value=${code.value}
     .error=${code.error}
     .disabled=${busy}
