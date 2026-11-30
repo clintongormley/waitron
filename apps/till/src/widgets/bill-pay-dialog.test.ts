@@ -302,6 +302,13 @@ it.each([true, false])(
     expect(card.nextElementSibling).toBe(cash);
     expect(cash.getAttribute("variant")).toBe("secondary");
 
+    el.busy = true;
+    await el.updateComplete;
+    await expect.poll(() => card.shadowRoot!.querySelector("wt-spinner") !== null).toBe(true);
+    expect(card.firstElementChild).toBeNull();
+    el.busy = false;
+    await el.updateComplete;
+
     await click(el, "[data-quiet-pay-manual]");
     expect(field(el, "externalRef")).not.toBeNull();
   },

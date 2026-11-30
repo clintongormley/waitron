@@ -7729,11 +7729,11 @@ Table bills open a full-screen Pay panel from the foot. To pay leads with the am
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are
 stacked choices with a hint each and a help-mode badge linked to the payment guide. Charge is a
 large, filled action for a reader. Card takes its place, with the same icon, when a separate
-machine is the device’s only card option. When shown separately, Other card machine is a text
-action. Cash is large and is filled when it is the only permitted tender. On a phone held sideways, the large actions
-sit side by side with space for the text action, leaving more room for the stacked choices.
-Each choice's name keeps to one line; its hint wraps first,
-then moves under the name. Below the stacked choices, Pay offers
+machine is the device’s only card option. Otherwise Other card machine is a text action when
+offered. Cash is large and is filled when it is the only permitted tender. On a phone held sideways,
+the large actions sit side by side with space for the text action, leaving more room for the
+stacked choices. Each choice's name keeps to one line, and its hint wraps first, then moves under
+the name. Below the stacked choices, Pay offers
 Full invoice instead, or shows the saved full invoice's line (`till-pay-invoice-line`). Items shows
 "These items get a receipt of their own" in its place until every item is picked, which pays the
 whole bill and shows the bill's line as Whole bill does. The bill's

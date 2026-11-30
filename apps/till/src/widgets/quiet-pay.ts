@@ -218,6 +218,7 @@ export function quietTenderActions(
           data-quiet-pay-manual
           slot=${manual.primary ? nothing : "link"}
           variant=${manual.primary ? "primary" : "ghost"}
+          .loading=${busy && manual.primary === true}
           .disabled=${busy || manual.disabled === true}
           @click=${manual.run}
           >${manual.primary ? cardIcon : nothing}${t(
