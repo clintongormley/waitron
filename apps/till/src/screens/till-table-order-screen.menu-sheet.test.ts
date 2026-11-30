@@ -1299,6 +1299,14 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     expect(getComputedStyle(cover(el)!).backgroundColor).toBe(scrim);
   }
 
+  it("sets the box's top 8 under the sheet's handle, as the frame draws", async () => {
+    const { el } = await inShell();
+    const handle = sheet(el)!.shadowRoot!.querySelector<HTMLElement>("[data-handle]")!;
+    const box = menuBox(switcherOf(el)).getBoundingClientRect();
+    const gap = box.top - handle.getBoundingClientRect().bottom;
+    expect(gap).toBeCloseTo(token(el, "--wt-space-2"), 1);
+  });
+
   it("hangs the panel 8 under the box, the box's width, and dims the sheet from 6 under the box to its foot", async () => {
     const { el } = await opened();
     expect(coverShown(el)).toBe(true);

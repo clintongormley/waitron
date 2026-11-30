@@ -22,8 +22,18 @@ export const tableMenuSheetStyles = [
 
     .menu-sheet {
       display: grid;
+      gap: 0;
       block-size: auto;
       --menu-grid-end-room: 0px;
+    }
+
+    /* With the handle's own 2 below it, the first thing in the sheet sits 8 under the handle. */
+    .menu-sheet-header {
+      padding-block-start: calc(var(--wt-space-1) * 1.5);
+    }
+
+    .menu-sheet::part(body) {
+      margin-block-end: var(--wt-space-3);
     }
 
     .menu-sheet-scrim {
