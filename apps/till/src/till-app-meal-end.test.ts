@@ -214,6 +214,7 @@ describe("till-app: Print the bill", () => {
       expectedPartyRevision: 3,
       expectedEdits: [expect.objectContaining({ billId: "wo-4" })],
       submissionId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      shownInvoice: null,
     });
     expect(vi.mocked(api.getPartyBills).mock.calls.length).toBeGreaterThan(billReads);
     expect(text(printedNotice(el))).toBe(t("bill.issued"));

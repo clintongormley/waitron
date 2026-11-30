@@ -863,6 +863,7 @@ describe("a presented bill on a handheld", () => {
       undefined,
       undefined,
       editOfBill,
+      null,
     ]);
   });
 
@@ -884,6 +885,7 @@ describe("a presented bill on a handheld", () => {
       id: "wo-4",
       lines: [],
       guestCount: 4,
+      shownInvoice: null,
     });
     expect(presented(el)).toBeNull();
     expect(documentChoice(el)).not.toBeNull();
@@ -901,6 +903,7 @@ describe("a presented bill on a handheld", () => {
       lines: [],
       readerId: "r2",
       guestCount: 4,
+      shownInvoice: null,
     });
     expect(vi.mocked(api.takeBillPayment)).not.toHaveBeenCalled();
     expect(vi.mocked(api.collectOrder)).not.toHaveBeenCalled();
@@ -919,6 +922,7 @@ describe("a presented bill on a handheld", () => {
       undefined,
       3,
       editOfBill,
+      null,
     ]);
     expect(vi.mocked(api.pay)).not.toHaveBeenCalled();
     expect(presented(el)).toBeNull();
@@ -976,6 +980,7 @@ describe("a presented bill on a handheld", () => {
       undefined,
       null,
       editOfBill,
+      null,
     ]);
     expect(vi.mocked(api.pay)).not.toHaveBeenCalled();
   });
@@ -1630,6 +1635,7 @@ describe("an unanswered presented payment on a handheld", () => {
         undefined,
         4,
         expect.objectContaining({ billId: "wo-4" }),
+        null,
       ]);
       expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
       expect(vi.mocked(api.pay)).not.toHaveBeenCalled();

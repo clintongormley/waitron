@@ -2686,14 +2686,14 @@ describe("till-app counter: the guests the receipt prints", () => {
     const call = vi.mocked(api.recordSale).mock.calls[0]!;
     expect(call[1]).toStrictEqual({ method: "cash", amount: "5" });
     expect(call[2]).toBe(c.store.id);
-    expect(call.slice(10)).toStrictEqual([undefined, undefined]);
+    expect(call.slice(11)).toStrictEqual([undefined, undefined]);
     expect(call[7]).toBeNull();
   });
 
   it("identifies a zero-total Counter completion as having no table editor", async () => {
     const { el } = await counterWithCoffee();
     await payCash(el);
-    expect(vi.mocked(api.recordSale).mock.calls[0]!.slice(10)).toStrictEqual([
+    expect(vi.mocked(api.recordSale).mock.calls[0]!.slice(11)).toStrictEqual([
       undefined,
       undefined,
     ]);
@@ -2704,7 +2704,7 @@ describe("till-app counter: the guests the receipt prints", () => {
     const { el, c } = await counterWithCoffee();
     emit(c, "collect-order", { method: "cash", amount: "5", guestCount: 2 });
     await flush(el);
-    expect(vi.mocked(api.collectOrder).mock.calls[0]).toHaveLength(5);
+    expect(vi.mocked(api.collectOrder).mock.calls[0]).toHaveLength(6);
     expect(vi.mocked(api.collectOrder).mock.calls[0]![4]).toBeNull();
   });
 
@@ -2724,7 +2724,7 @@ describe("till-app counter: the guests the receipt prints", () => {
     await flush(el);
 
     expect(vi.mocked(api.collectOrder).mock.calls).toStrictEqual([
-      [c.store.id, { method: "cash", amount: "5" }, undefined, 2, null],
+      [c.store.id, { method: "cash", amount: "5" }, undefined, 2, null, null],
     ]);
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeNull();
@@ -2760,6 +2760,7 @@ describe("till-app counter: the guests the receipt prints", () => {
       undefined,
       null,
       "eat_in",
+      { taxId: "12345678Z" },
       undefined,
       undefined,
     );
@@ -3139,6 +3140,7 @@ describe("till-app sends the way the counter order sells (A1522)", () => {
     expect(api.updateWorkingOrder).not.toHaveBeenCalled();
     expect(recordSale.mock.calls[0]!.slice(9)).toEqual([
       "takeaway",
+      null,
       undefined,
       { revision: 2, label: undefined },
     ]);

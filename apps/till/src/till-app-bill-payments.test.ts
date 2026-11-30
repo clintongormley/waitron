@@ -1239,6 +1239,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         applied: "40.00",
         tip: "0.00",
         submissionId: expect.any(String),
+        shownInvoice: null,
       },
     ]);
   });
@@ -1342,6 +1343,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         applied: "40.00",
         tip: "0.00",
         submissionId: expect.any(String),
+        shownInvoice: null,
       },
     ]);
     expect(
@@ -1384,6 +1386,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         applied: "20.00",
         tip: "0.00",
         submissionId: expect.any(String),
+        shownInvoice: null,
       },
       {
         expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
@@ -1394,6 +1397,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         applied: "20.00",
         tip: "0.00",
         submissionId: expect.any(String),
+        shownInvoice: null,
       },
     ]);
     expect(new Set([...itemsSent(), ...sent()].map((request) => request.submissionId)).size).toBe(
@@ -1529,6 +1533,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       entry: "manual",
       externalProvider: "other",
       submissionId: expect.any(String),
+      shownInvoice: null,
     });
   });
 });
@@ -1954,6 +1959,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
         undefined,
         undefined,
         { billId: "wo-4", editorVersion: 7, draftId: null, draftRevision: null },
+        null,
       ]);
       bills.mockResolvedValue([
         billOf({ status: "open", hasPayments: partial, outstanding: "30.00" }),
@@ -2328,8 +2334,9 @@ describe("till-app: a bill payment's refusals and retries", () => {
               4,
               expectedEdit,
               "eat_in",
+              null,
             ]
-          : ["wo-4", { method: "cash", amount: "120.00" }, undefined, 4, expectedEdit],
+          : ["wo-4", { method: "cash", amount: "120.00" }, undefined, 4, expectedEdit, null],
       );
 
       const priorEdit = drafts.edit;
@@ -2397,8 +2404,9 @@ describe("till-app: a bill payment's refusals and retries", () => {
               4,
               expectedEdit,
               "eat_in",
+              null,
             ]
-          : ["wo-4", tender, undefined, 4, expectedEdit],
+          : ["wo-4", tender, undefined, 4, expectedEdit, null],
       );
       const confirmation = () => tableOrder(el).shadowRoot!.querySelector("till-tender-pay")!;
       await expect
@@ -2531,6 +2539,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
           4,
           { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
           "eat_in",
+          null,
         ],
         [
           [],
@@ -2543,6 +2552,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
           4,
           { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
           "eat_in",
+          null,
         ],
       ]);
     },
@@ -6934,6 +6944,7 @@ describe("till-app: a bill payment on the card reader", () => {
         entry: "reader",
         readerId: readers[1]!.id,
         submissionId: expect.any(String),
+        shownInvoice: null,
       },
     ]);
     expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
@@ -7355,6 +7366,7 @@ describe("till-app: a bill payment on the card reader", () => {
         entry: "reader",
         readerId: readers[1]!.id,
         submissionId: expect.any(String),
+        shownInvoice: null,
       },
     ]);
     expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
@@ -7991,6 +8003,7 @@ describe("till-app: giving back a bill payment", () => {
         guestCount: 4,
         expectedEdit: expect.any(Object),
         submissionId: expect.any(String),
+        shownInvoice: null,
       });
       const shown = el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result;
       expect(shown).toEqual(latestTotal === "0.00" ? ticket : undefined);

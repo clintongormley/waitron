@@ -1144,6 +1144,7 @@ it.each(["send-lines", "pay-tab", "bill-pay"])(
         undefined,
         { billId: "bill-table", editorVersion: 0, draftId: null, draftRevision: null },
         "eat_in",
+        null,
       );
     if (action === "bill-pay") expect(api.getBillBalance).toHaveBeenCalled();
   },

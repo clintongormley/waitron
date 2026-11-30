@@ -2041,6 +2041,7 @@ describe("till-app", () => {
       undefined,
       null,
       "eat_in",
+      null,
       undefined,
       undefined,
     );
@@ -3926,6 +3927,7 @@ describe("till-app", () => {
       undefined,
       null,
       "eat_in",
+      null,
       undefined,
       undefined,
     );
@@ -3997,6 +3999,7 @@ describe("till-app", () => {
       undefined,
       null,
       "eat_in",
+      { taxId: "12345678Z" },
       undefined,
       undefined,
     );
@@ -4185,6 +4188,7 @@ describe("till-app", () => {
       lines: [],
       dining: "eat_in",
       expectedEdit: null,
+      shownInvoice: { taxId: "12345678Z" },
     });
   });
 
@@ -4550,6 +4554,7 @@ describe("till-app", () => {
       undefined,
       null,
       "eat_in",
+      { taxId: "12345678Z" },
       undefined,
       undefined,
     );
@@ -4594,6 +4599,7 @@ describe("till-app", () => {
       lines: [{ makeAt: null, menuItemId: "menu-item-cafe-0", quantity: "2" }],
       invoiceType: "F1",
       recipient,
+      shownInvoice: { taxId: "12345678Z" },
     });
     expect(pay).toHaveBeenNthCalledWith(2, {
       dining: "eat_in",
@@ -4602,6 +4608,7 @@ describe("till-app", () => {
       lines: [{ makeAt: null, menuItemId: "menu-item-cafe-0", quantity: "2" }],
       invoiceType: "F1",
       recipient,
+      shownInvoice: { taxId: "12345678Z" },
     });
     expect(ticket(el)).not.toBeNull();
   });
@@ -4641,6 +4648,7 @@ describe("till-app", () => {
       undefined,
       null,
       "eat_in",
+      null,
       undefined,
       undefined,
     );
@@ -4687,6 +4695,7 @@ describe("till-app", () => {
       undefined,
       null,
       "eat_in",
+      null,
       undefined,
       undefined,
     );
@@ -4743,6 +4752,7 @@ describe("till-app", () => {
       undefined,
       null,
       "eat_in",
+      null,
       undefined,
       undefined,
     );
@@ -4813,6 +4823,7 @@ describe("till-app", () => {
       undefined,
       null,
       "eat_in",
+      null,
       undefined,
       undefined,
     );
@@ -5057,6 +5068,7 @@ describe("till-app", () => {
         undefined,
         null,
         "eat_in",
+        null,
         undefined,
         undefined,
       );
@@ -5118,6 +5130,7 @@ describe("till-app", () => {
         { method: "cash", amount: "5" },
         "es-ES",
         undefined,
+        null,
         null,
       );
     });
@@ -5252,6 +5265,7 @@ describe("till-app", () => {
         undefined,
         null,
         "eat_in",
+        null,
         undefined,
         { revision: 4, label: undefined },
       );
@@ -5381,6 +5395,7 @@ describe("till-app", () => {
         undefined,
         null,
         "eat_in",
+        null,
         undefined,
         undefined,
       );
@@ -6785,6 +6800,7 @@ describe("till-app", () => {
       undefined,
       { billId: "wo-7", editorVersion: 0, draftId: null, draftRevision: null },
       "eat_in",
+      null,
     );
     ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=open-drawer]")!.click();
     await flush(el);
@@ -7284,6 +7300,7 @@ describe("till-app", () => {
       undefined,
       null,
       "eat_in",
+      null,
       undefined,
       undefined,
     );
@@ -7374,6 +7391,7 @@ describe("till-app", () => {
       undefined,
       null,
       "eat_in",
+      null,
       undefined,
       undefined,
     );
@@ -7414,6 +7432,7 @@ describe("till-app", () => {
       undefined,
       null,
       "eat_in",
+      null,
       undefined,
       { revision: 3, label: "Table 4" },
     );
@@ -8206,6 +8225,7 @@ describe("till-app", () => {
       undefined,
       null,
       "eat_in",
+      null,
       undefined,
       undefined,
     );
@@ -8602,6 +8622,7 @@ describe("till-app", () => {
       undefined,
       null,
       "eat_in",
+      null,
       undefined,
       undefined,
     );
@@ -11913,6 +11934,7 @@ describe("till-app", () => {
           undefined,
           { billId: "wo-check", editorVersion: 0, draftId: null, draftRevision: null },
           "eat_in",
+          null,
         );
         emit(ticket(el)!, "reprint");
         await flush(el);
@@ -12009,6 +12031,7 @@ describe("till-app", () => {
           undefined,
           { billId: "wo-7", editorVersion: 0, draftId: null, draftRevision: null },
           "eat_in",
+          null,
         );
         expect(updateWorkingOrder).not.toHaveBeenCalled();
         expect(ticket(el)).not.toBeNull();
@@ -12664,6 +12687,7 @@ describe("till-app", () => {
           id: workingOrderId,
           lines: [{ makeAt: null, menuItemId: "menu-item-cafe-0", quantity: "2" }],
           tip: "0.50",
+          shownInvoice: null,
         });
         const view = ticket(el)!;
         expect(view).not.toBeNull();
@@ -12687,6 +12711,7 @@ describe("till-app", () => {
         expectedEdit: null,
         id: c.store.id,
         lines: [{ makeAt: null, menuItemId: "menu-item-cafe-0", quantity: "1" }],
+        shownInvoice: null,
       });
     });
 
@@ -13315,6 +13340,7 @@ describe("till-app", () => {
           { makeAt: null, menuItemId: "menu-item-cafe-0", quantity: "1" },
         ],
         edit: { revision: 3, label: "Table 4" },
+        shownInvoice: null,
       });
     });
 
@@ -13338,6 +13364,7 @@ describe("till-app", () => {
         expectedEdit: null,
         id: "wo-1",
         lines: [{ makeAt: null, menuItemId: "menu-item-cafe-0", quantity: "2" }],
+        shownInvoice: null,
       });
     });
   });
@@ -13858,6 +13885,7 @@ describe("till-app", () => {
         undefined,
         undefined,
         null,
+        null,
       );
       const view = ticket(el)!;
       expect(view).not.toBeNull();
@@ -14027,6 +14055,7 @@ describe("till-app", () => {
         undefined,
         undefined,
         { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
+        null,
       );
     });
     const clockWaiting = {
@@ -14143,6 +14172,7 @@ describe("till-app", () => {
           undefined,
           undefined,
           { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
+          null,
         ],
         [
           "wo-debt",
@@ -14150,6 +14180,7 @@ describe("till-app", () => {
           undefined,
           undefined,
           { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
+          null,
         ],
       ]);
       expect(ticket(el)!.originalReceiptAvailable).toBe(false);
@@ -14406,6 +14437,7 @@ describe("till-app", () => {
           undefined,
           undefined,
           { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
+          null,
         ]);
       },
     );
@@ -14438,6 +14470,7 @@ describe("till-app", () => {
           undefined,
           undefined,
           { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
+          null,
         ]);
     });
     it("A773 Find a bill does not collect a different bill through an old confirmation", async () => {
@@ -14513,6 +14546,7 @@ describe("till-app", () => {
         undefined,
         undefined,
         { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
+        null,
       ]);
     });
     it("A773 Find a bill retries its original unanswered request through a replacement API", async () => {
@@ -14543,6 +14577,7 @@ describe("till-app", () => {
         undefined,
         undefined,
         { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
+        null,
       );
       expect(ticket(el)!.originalReceiptAvailable).toBe(false);
     });
@@ -14607,6 +14642,7 @@ describe("till-app", () => {
         undefined,
         undefined,
         null,
+        null,
       );
       expect(ticket(el)!.originalReceiptAvailable).toBe(false);
       expect(waiting.mock.calls.length).toBeGreaterThan(reads);
@@ -14632,7 +14668,7 @@ describe("till-app", () => {
       );
       await flush(el);
       expect(vi.mocked(currentApi.collectOrder).mock.calls).toStrictEqual([
-        ["wo-debt", { method: "cash", amount: "30.00" }, undefined, undefined, null],
+        ["wo-debt", { method: "cash", amount: "30.00" }, undefined, undefined, null, null],
       ]);
     });
 
@@ -14674,6 +14710,7 @@ describe("till-app", () => {
           },
           undefined,
           undefined,
+          null,
           null,
         );
         expect(ticket(el)!.originalReceiptAvailable).toBe(!invoiced);
@@ -14734,6 +14771,7 @@ describe("till-app", () => {
         },
         undefined,
         undefined,
+        null,
         null,
       );
       const protectionAtRefresh: boolean[] = [];
@@ -21154,6 +21192,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
       undefined,
       null,
       "eat_in",
+      null,
       undefined,
       undefined,
     );
@@ -21370,6 +21409,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
       undefined,
       undefined,
       null,
+      null,
     );
 
     closeTicket(el);
@@ -21446,6 +21486,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
         lines: [],
         dining: "eat_in",
         expectedEdit: null,
+        shownInvoice: saved === "on another till" ? null : { taxId: "12345678Z" },
       });
     },
   );
@@ -21822,6 +21863,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
       { method: "cash", amount: "5" },
       "es-ES",
       undefined,
+      null,
       null,
     );
   });
@@ -22423,6 +22465,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
       },
       undefined,
       undefined,
+      null,
       null,
     );
     expect(ticket(el)).not.toBeNull();
@@ -27716,6 +27759,7 @@ describe("A737 Find a bill page", () => {
       undefined,
       undefined,
       null,
+      null,
     );
     finish(saleResult);
     await flush(el);
@@ -29157,7 +29201,7 @@ describe("retrieved table bills paid at Counter", () => {
     await flush(el);
     expect(updateWorkingOrder).not.toHaveBeenCalled();
     expect(recordSale).toHaveBeenCalledTimes(1);
-    const [lines, , orderId, , , , , , observation, , , edit] = recordSale.mock.calls[0]!;
+    const [lines, , orderId, , , , , , observation, , , , edit] = recordSale.mock.calls[0]!;
     expect(orderId).toBe("wo-1");
     expect(lines).toMatchObject([{ menuItemId: "menu-item-cafe-0", quantity: "3" }]);
     expect(observation).toEqual(expectedEdit);
