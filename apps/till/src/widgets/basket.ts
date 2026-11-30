@@ -23,14 +23,14 @@ import {
 } from "@waitron/ui";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { type Decimal, decimal, formatMoney, grossOf, multiplyDecimal } from "@waitron/shared";
+import { type Decimal, decimal, formatMoney, multiplyDecimal } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { setMenuTag } from "./set-menu-presentation.js";
 import { nutritionIcons } from "./nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import { optionAnswers } from "./option-snapshot.js";
-import { dishGross, extraGross, quantityLabel } from "../state/order-line.js";
+import { extraGross, quantityLabel } from "../state/order-line.js";
 import { asServedAllergens, asServedDiet } from "../state/as-served.js";
 import { extraNutrition } from "./diet-badges.js";
 import { renderLineExtrasEditor } from "./line-extras-editor.js";
@@ -51,7 +51,13 @@ import {
 } from "./draft-row.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { lineProductName, soldByTheUnit } from "./product-name.js";
-import { lineTotal } from "./price-was.js";
+import {
+  dishesTarget,
+  dishTotal,
+  extraTotal,
+  lineIdsOf,
+  listedDishes,
+} from "./basket-listed-lines.js";
 import {
   adjustableListing,
   billGross,
@@ -67,20 +73,6 @@ import type { TillProduct } from "../api/menu-api.js";
 
 /** How long an edit lock lasts before the basket says so, so a quick lock does not flicker. */
 const EDITS_PAUSED_NOTE_DELAY_MS = 500;
-
-/** The stored dishes a basket line stands for: every member of a retrieved row of identical
- * portions, or its one dish. Null when the listing lacks one of them. */
-function listedDishes(
-  line: OrderLine,
-  byId: (id: string | undefined) => TabLine | undefined,
-): TabLine[] | null {
-  const ids = line.portionLineIds ?? [line.workingOrderLineId];
-  const dishes = ids.map(byId);
-  return dishes.every((dish) => dish !== undefined) ? dishes : null;
-}
-
-const lineIdsOf = (dishes: readonly TabLine[]) =>
-  dishes.length > 1 ? { lineIds: dishes.map((dish) => dish.id) } : {};
 
 /** A stored order's lines as the server listed them, and the revision they were read at. */
 export interface StoredLines {
@@ -729,7 +721,7 @@ export class TillBasket extends LitElement {
                     >${setMenuTag(setMenuPrice)}${this.#nutrition(line)}${lineMarks(line)}</span
                   >
                   ${this.#quantityCell(line, index, sent || counterSent)}
-                  ${this.#dishTotal(line, listed, line.setMenuId === undefined ? undefined : (setMenuPrice ?? this.ungroupedSetMenuPrice?.(line) ?? "0.00"))}
+                  ${dishTotal(line, listed, line.setMenuId === undefined ? undefined : (setMenuPrice ?? this.ungroupedSetMenuPrice?.(line) ?? "0.00"))}
                   ${
                     this.lineDetails
                       ? html`<wt-button
@@ -768,7 +760,7 @@ export class TillBasket extends LitElement {
                             if (sent && listed !== undefined)
                               this.#adjust(
                                 "cancel",
-                                this.#dishesTarget(
+                                dishesTarget(
                                   listedDishes(line, (id) =>
                                     id === undefined ? undefined : this.#listedById.get(id),
                                   )!,
@@ -816,7 +808,7 @@ export class TillBasket extends LitElement {
                           >${extra.name}${this.lineDetails ? nothing : pickQuantityBadge(extra.quantity)}</span
                         >
                         ${this.lineDetails ? html`<span class="qty">${formatDecimalInput(multiplyDecimal(decimal(line.quantity), decimal(String(extra.quantity))), currentLocale())}</span>` : nothing}
-                        ${this.#extraTotal(line, extra, listedExtra)}
+                        ${extraTotal(line, extra, listedExtra)}
                         ${
                           this.lineDetails && this.allowPickRemoval && !this.#lineReadOnly(line)
                             ? html`<wt-button
@@ -1066,21 +1058,6 @@ export class TillBasket extends LitElement {
       ?.find((row) => row.productId === extra.productId && row.listId === extra.listId);
   }
 
-  /** The dish's total, and before it the total at its listed price when an adjustment changed it. */
-  #dishTotal(line: OrderLine, listed: TabLine | undefined, placedPrice?: string) {
-    const now = placedPrice === undefined ? dishGross(line) : grossOf(placedPrice, line.quantity);
-    const unit = listed?.listUnitPriceGross;
-    return lineTotal(unit === undefined ? now : grossOf(unit, line.quantity), now);
-  }
-
-  #extraTotal(line: OrderLine, extra: SelectedExtra, listed: TabLine | undefined) {
-    const now = extraGross(line, extra);
-    const unit = listed?.listUnitPriceGross;
-    const before =
-      unit === undefined ? now : extraGross(line, { price: unit, quantity: extra.quantity });
-    return lineTotal(before, now, "option-total");
-  }
-
   /** Cancel on a dish the kitchen has, and Comp on every dish, which covers its extras. */
   #lineActions(
     line: OrderLine,
@@ -1098,7 +1075,7 @@ export class TillBasket extends LitElement {
       "line",
       String(index),
       name,
-      () => this.#dishesTarget(dishes, listing, name),
+      () => dishesTarget(dishes, listing, name),
       sent,
       !this.lineDetails && sent && dishes.every((dish) => dish.movable)
         ? {
@@ -1110,15 +1087,6 @@ export class TillBasket extends LitElement {
           }
         : null,
     );
-  }
-
-  /** A row of several portions is adjusted as one target over all of them; its extras have their
-   * own Comp, as a line of one's do. */
-  #dishesTarget(dishes: readonly TabLine[], listing: StoredLines, name: string): AdjustTarget {
-    if (dishes.length === 1) return lineAdjustTarget(dishes[0]!, listing.lines, name);
-    const row = rowAdjustTarget(dishes, listing.lines, name);
-    delete row.extras;
-    return row;
   }
 
   /** The same, on an extra, whole: on a row of several portions, that extra under every one.
