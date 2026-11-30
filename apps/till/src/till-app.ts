@@ -7095,10 +7095,20 @@ export class TillApp extends LitElement {
    * loaded again or cleared, so no save from it sends the line as new. */
   async #readCustomLineIds(id: string, session: number): Promise<boolean> {
     if (this.#hasLeftCounterOrder(id, session) || !this.#store.holdsNewCustomLine) return true;
+    const visit = this.#store.loadGeneration;
     const read = (await this.#reloadCounterOrder(id, session)) === "read";
     if (this.#hasLeftCounterOrder(id, session)) return false;
-    if (!read && this.#store.holdsNewCustomLine) this.#store.holdEditsUntilLoad();
+    if (!read) this.#holdUnreadCustomLine(id, session, visit);
     return read;
+  }
+
+  /** For a basket whose lines were just stored and could not be read back: a custom line with no id
+   * holds it until it is loaded again or cleared, so no save from it sends the line as new. */
+  #holdUnreadCustomLine(id: string, session: number, visit: number): void {
+    if (this.#hasLeftCounterOrder(id, session) || visit !== this.#store.loadGeneration) return;
+    if (!this.#store.persisted || !this.#store.holdsNewCustomLine) return;
+    this.#store.holdEditsUntilLoad();
+    this.errorKey = "held.reread_failed";
   }
 
   /** The approval held for the refused send is dropped; a right PIN sends it again. */
@@ -7811,7 +7821,7 @@ export class TillApp extends LitElement {
     lateSend?: LateSend,
     closedZoneId?: string,
   ): Promise<void> {
-    if (this.placing) return;
+    if (this.placing || this.#refuseUnreadBasket(false)) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onPlaceOrder(false, false, false, confirmed, zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
@@ -7895,7 +7905,8 @@ export class TillApp extends LitElement {
           });
           if (!current()) return;
           this.#setSavedCounterFlow(parked?.serviceMode);
-          if (!(await this.#adoptCreatedCounterNote(id, basketVisit, session, "park"))) return;
+          if (!(await this.#adoptCreatedCounterNote(id, basketVisit, session, "park")))
+            return this.#holdUnreadCustomLine(id, session, basketVisit);
           this.#commitBasket(payload);
           if (!(await this.#readCustomLineIds(id, session))) return;
           basketVisit = this.#store.loadGeneration;
@@ -21747,7 +21758,8 @@ export class TillApp extends LitElement {
           return;
         this.#store.markPersisted();
         await this.#saveUnsavedReceiptLanguage(id);
-        if ((await this.#reloadCounterOrder(id, session)) !== "read") return;
+        if ((await this.#reloadCounterOrder(id, session)) !== "read")
+          return this.#holdUnreadCustomLine(id, session, basketVisit);
       } else if (
         !(await this.#syncIfDirty(
           id,
