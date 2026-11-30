@@ -18,8 +18,9 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-colour-chooser.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
-import { conjunctionList, type ErrorParams } from "@waitron/shared";
+import { conjunctionList } from "@waitron/shared";
 import { areaKey, roleWorksIn } from "../slots.js";
+import type { StaffRoleAreasInUse } from "../staffing-types.js";
 import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
 import {
   firstUnusedCalendarColour,
@@ -233,7 +234,7 @@ export class StaffRoleDialog extends LitElement {
     if (refusal?.code === "staff_role.name_taken")
       return { field: "name", message: codeMessage(refusal.code) };
     if (refusal?.code === "staff_role.areas_in_use") {
-      const { role, places } = refusal.params as ErrorParams["staff_role.areas_in_use"];
+      const { role, places } = refusal.params as StaffRoleAreasInUse;
       const labels = places.map(({ name, kind }) => {
         const sharedName = this.areas?.some(
           (other) => other.name === name && other.area.kind !== kind,
