@@ -336,20 +336,17 @@ it("previews a separately routed extra beside its dish and combines identical mo
       { productId: burger.id, stationId: f.other },
       { productId: cheese.id, stationId: f.gone },
     ]);
+    const everyZone = { zones: [], periods: [], fromOtherStation: false };
     const expected = [
       {
         names: ["Cheese"],
-        zones: [],
-        periods: [],
-        fromOtherStation: false,
+        ...everyZone,
         destination: { kind: "station", name: "Default" },
         source: { kind: "default" },
       },
       {
         names: ["Burger (Cheese)"],
-        zones: [],
-        periods: [],
-        fromOtherStation: false,
+        ...everyZone,
         destination: { kind: "station", name: "Survivor" },
         source: { kind: "product", name: "Burger", zone: null },
       },

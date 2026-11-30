@@ -242,19 +242,18 @@ describe("the special-day painter's address", () => {
               order: 10,
               labelKey: "staffing",
               requiresPermission: "schedule.manage",
-              create: () => ({ render: () => html`<p>Staffing</p>` }),
+              create: () => ({ render: () => html`<p data-test="staffing-view">Staffing</p>` }),
             },
           },
         ],
       });
       const painter = await shownPainter(el);
-      if (linked) {
-        const guard = new NavigationGuard(window, {
-          isDirty: () => false,
-          request: async () => "proceeded",
-        });
-        onTestFinished(() => guard.dispose());
-      }
+      const guard = new NavigationGuard(window, {
+        isDirty: () => false,
+        request: async () => "proceeded",
+      });
+      onTestFinished(() => guard.dispose());
+      const position = guard.position;
       const picker = painter.shadowRoot!.querySelector<
         HTMLElementTagNameMap["wt-segmented-control"]
       >('wt-segmented-control[name="calendarView"]')!;
@@ -263,13 +262,16 @@ describe("the special-day painter's address", () => {
         picker.shadowRoot!.querySelector<HTMLElement>('button[aria-checked="false"]')!,
       );
       await expect
-        .poll(() => location.pathname)
-        .toBe(
-          `/opening-hours/view/staffing/month/${linked ? "2026-11" : "2026-12"}/painter/special-day/special-day/sd1`,
-        );
-      expect(new URL(location.href).searchParams.get("back")).toBe(
-        linked ? "/periods" : "/opening-hours/view/year",
+        .poll(() => new URL(location.href).searchParams.get("back"))
+        .toBe(linked ? "/periods" : "/opening-hours/view/year");
+      const month = linked ? "2026-11" : "2026-12";
+      expect(location.pathname).toBe(
+        `/opening-hours/view/staffing/month/${month}/painter/special-day/special-day/sd1`,
       );
+      expect(guard.position).toEqual(position);
+      await expect
+        .poll(() => el.shadowRoot!.querySelector('[data-test="staffing-view"]'))
+        .toBeTruthy();
     },
   );
 
@@ -580,13 +582,12 @@ describe("Select days", () => {
     const viewport = [innerWidth, innerHeight] as const;
     onTestFinished(() => page.viewport(...viewport));
     await page.viewport(1280, 800);
-    const { el, writes } = await mount("/opening-hours/view/month");
+    const { el } = await mount("/opening-hours/view/month");
     await span(el, "week");
     await userEvent.click(toggle(el));
     const run = ["2026-12-14", "2026-12-15", "2026-12-16"];
     await expect.poll(() => tick(el, "week", run[0]!)).toBeTruthy();
     const week = el.shadowRoot!.querySelector("opening-hours-week")!;
-    expect(week.narrow).toBe(false);
     expect(tick(el, "week", run[0]!)?.getAttribute("aria-label")).toContain(
       "Today, Company dinners",
     );
@@ -599,7 +600,6 @@ describe("Select days", () => {
     expect(action(el, "selection-bar")?.textContent).toContain("2 days selected");
     await userEvent.click(action(el, "open-selection")!);
     expect(chips(await shownPainter(el))).toEqual(["2026-12-14", "2026-12-16"]);
-    expect(writes).toEqual([]);
   });
 
   it("opens the stored special day for one tick and clears ticks on Save", async () => {

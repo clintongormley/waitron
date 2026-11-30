@@ -81,19 +81,20 @@ it("shows the new destination, removed settings, and unsent work before Delete",
 it("explains which surviving rules send dishes to their new station", async () => {
   const destination = { kind: "station", name: "Kitchen" } as const;
   const everywhere = { zones: [], periods: [], fromOtherStation: false, destination };
+  const drinks = { kind: "category", name: "Drinks", zone: null } as const;
   const impact: StationDeleteImpact = {
     ...allowedImpact,
     routes: [
       {
         ...everywhere,
-        names: ["Drinks"],
+        names: [drinks.name],
         periods: ["Lunch"],
-        source: { kind: "category", name: "Drinks", zone: null },
+        source: drinks,
       },
       {
         ...everywhere,
         names: ["Tea"],
-        source: { kind: "category", name: "Drinks", zone: null },
+        source: drinks,
       },
       {
         ...everywhere,
@@ -168,15 +169,16 @@ it.each([
     expect(api.deleteStation).not.toHaveBeenCalled();
   },
 );
-
-it.each([false, true])("links blockers to their remedies (guard %s)", async (guarded) => {
+const linkDestinations = ["standalone", "routes", "profile"] as const;
+it.each(linkDestinations)("links blockers to their remedies (%s)", async (destination) => {
   history.replaceState(null, "", "/prep-stations/view/stations");
   const push = vi.spyOn(history, "pushState");
   let dirty = true;
   const keep = vi.fn(async () => "kept" as const);
-  const guard = guarded
-    ? new NavigationGuard(window, { isDirty: () => dirty, request: keep })
-    : undefined;
+  const guard =
+    destination === "standalone"
+      ? undefined
+      : new NavigationGuard(window, { isDirty: () => dirty, request: keep });
   const impact: StationDeleteImpact = {
     ...allowedImpact,
     refusals: [
@@ -207,20 +209,20 @@ it.each([false, true])("links blockers to their remedies (guard %s)", async (gua
     ]);
     expect(button(dialog).disabled).toBe(true);
     expect(routes?.pathname).toBe("/prep-stations/view/routing/cell/default");
-    if (guarded) {
-      await userEvent.click(routes!);
+    const link = (destination === "profile" ? devices[0] : routes)!;
+    if (guard) {
+      await userEvent.click(link);
       await expect.poll(() => keep.mock.calls.length).toBe(1);
+      expect(screen.shadowRoot!.querySelector("wt-delete-dialog")).toBe(dialog);
+      expect(location.pathname).toBe("/prep-stations/view/stations");
       dirty = false;
-    } else {
-      const click = new MouseEvent("click", { cancelable: true });
-      click.preventDefault();
-      devices[0]!.dispatchEvent(click);
     }
-    await screen.updateComplete;
-    expect(screen.shadowRoot!.querySelector("wt-delete-dialog")).toBe(dialog);
-    expect(location.pathname).toBe("/prep-stations/view/stations");
-    await userEvent.click(routes!);
+    await userEvent.click(link);
     await expect.poll(() => screen.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
+    expect(new URL(String(push.mock.calls.at(-1)?.[2]), location.origin).pathname).toBe(
+      link.pathname,
+    );
+    if (destination === "profile") return;
     await expect
       .poll(
         () =>
@@ -229,14 +231,12 @@ it.each([false, true])("links blockers to their remedies (guard %s)", async (gua
             ?.shadowRoot?.querySelector("routing-cell-editor")?.cell?.address,
       )
       .toEqual({ row: { kind: "all" }, zoneId: null });
-    expect(new URL(String(push.mock.calls.at(-1)?.[2]), location.origin).pathname).toBe(
-      routes!.pathname,
-    );
   } finally {
     guard?.dispose();
     push.mockRestore();
   }
 });
+
 it("permanent delete cannot confirm a pending or failed read and retries it", async () => {
   const read = deferred<DeleteImpact>();
   const next = deferred<DeleteImpact>();
