@@ -106,8 +106,6 @@ export class TillInvoiceDetailsScreen extends LitElement {
   @property({ attribute: false }) offerSimplified = false;
   @state() private active = true;
   #choiceShown = false;
-  /** The fields have taken their opening choice; later ones are what a withdrawn choice falls to. */
-  #fieldsOpened = false;
   #opening = {};
   readonly #saveButton = () => this.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]");
 
@@ -130,8 +128,9 @@ export class TillInvoiceDetailsScreen extends LitElement {
     ];
   }
 
-  #hasOwnA4(): boolean {
-    return this.#a4Printers().some((printer) => printer.own === "invoice");
+  /** Its own A4 invoice printer, else receipt paper. */
+  #startingMedium(): DeliveryMedium {
+    return this.#a4Printers().some((printer) => printer.own === "invoice") ? OWN_A4 : "receipt";
   }
 
   #row(printer: InvoicePrinterChoice): DeliveryMedium {
@@ -168,8 +167,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
 
   #openingMedium(): DeliveryMedium {
     const medium = this.#savedMedium();
-    if (medium === "saved" && this.#savedUnoffered() === undefined)
-      return this.#hasOwnA4() ? OWN_A4 : "receipt";
+    if (medium === "saved" && this.#savedUnoffered() === undefined) return this.#startingMedium();
     return medium;
   }
 
@@ -218,10 +216,9 @@ export class TillInvoiceDetailsScreen extends LitElement {
   }
 
   #openingSend(): InvoiceSend | undefined {
-    if (this.#fieldsOpened) return this.#send(this.#openingMedium());
     return this.#send(
-      !this.staged && this.savedDelivery === undefined && this.#hasOwnA4()
-        ? OWN_A4
+      !this.staged && this.savedDelivery === undefined
+        ? this.#startingMedium()
         : this.#openingMedium(),
     );
   }
@@ -313,7 +310,6 @@ export class TillInvoiceDetailsScreen extends LitElement {
 
   #fieldsChanged(event: Event): void {
     event.stopPropagation();
-    this.#fieldsOpened = true;
     this.requestUpdate();
   }
 
@@ -351,6 +347,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
       .refusal=${this.refusal}
       .refusalField=${this.refusalField}
       .printers=${this.#printerOptions()}
+      .startPrinter=${this.#startingMedium()}
       .emailOffered=${this.#emailAvailable()}
       .emailNote=${this.deliveryOptions?.emailNeedsReceiptContact === true ? t("invoice.email_needs_receipt_contact") : ""}
       .unconfirmedLabel=${this.#unconfirmedLabel()}

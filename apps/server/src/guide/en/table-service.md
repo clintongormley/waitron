@@ -202,7 +202,7 @@ invoice. Placing a counter order alone does not issue an invoice.
 
 Under **Send the invoice**, choose **Print it** or **Email it**; when email isn't offered, only
 **Printer** shows. **Printer** lists your device's A4 printers by name. For a new full invoice,
-it starts on your A4 invoice printer if your till has one; choose another A4 printer, or
+it starts on your device's A4 invoice printer if it has one; choose another A4 printer, or
 **Receipt printer** if you need the invoice on receipt paper. **Email it** asks for the customer's
 email.
 

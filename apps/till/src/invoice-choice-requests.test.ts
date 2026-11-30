@@ -114,6 +114,37 @@ describe("a table bill's choice, PUT /api/working-orders/:id/invoice-choice", ()
     ).toEqual([{ medium: "a4", pagePrinterId: "pp-annex" }]);
   });
 
+  it("its own A4 invoice printer after another A4 printer was refused and is no longer listed", async () => {
+    const annex = { id: "pp-annex", name: "Annex", kind: "a4", own: null };
+    const getInvoiceDeliveryOptions = vi
+      .fn()
+      .mockResolvedValueOnce({
+        printers: [annex, OFFICE],
+        emailAvailable: false,
+        emailNeedsReceiptContact: false,
+      })
+      .mockResolvedValue({
+        printers: [OFFICE],
+        emailAvailable: false,
+        emailNeedsReceiptContact: false,
+      });
+    const setOrderInvoiceChoice = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "invoice_delivery.printer_invalid" })
+      .mockResolvedValue({ revision: 1 });
+    const { el, form } = await openBillInvoice({
+      getInvoiceDeliveryOptions,
+      setOrderInvoiceChoice,
+    });
+    await fill(form, { ...SPANISH_CUSTOMER, delivery: annex.id });
+    await useFullInvoice(el, form);
+    await useFullInvoice(el, form);
+    expect(setOrderInvoiceChoice.mock.calls.map(([, body]) => body.delivery)).toEqual([
+      { medium: "a4", pagePrinterId: "pp-annex" },
+      { medium: "a4", pagePrinterId: "pp-office" },
+    ]);
+  });
+
   it("email", async () => {
     const { el, api, form } = await openBillInvoice(options({ emailAvailable: true }));
     await fill(form, { ...SPANISH_CUSTOMER, delivery: "email" });

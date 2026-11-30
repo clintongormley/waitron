@@ -288,6 +288,56 @@ describe("till-invoice-details-screen's printer list", () => {
     expect(printerField(gone).value).toBe("a4");
   });
 
+  it.each([
+    { own: "without", printers: listed.printers.filter((p) => p.own === null), start: "receipt" },
+    { own: "with", printers: listed.printers, start: "a4" },
+  ])(
+    "returns Print it from a saved email to its starting choice, $own its own A4 invoice printer",
+    async ({ printers, start }) => {
+      const el = await mount({
+        deliveryOptions: { ...listed, printers, emailAvailable: true },
+        staged: true,
+        savedDelivery: { medium: "email", recipient: "ana@example.com" },
+      });
+      const sent = confirmations(el);
+      await fillValid(el);
+      await choose(el, "delivery", "print");
+      expect(printerField(el).value).toBe(start);
+      await choose(el, "printer", "pp-annex");
+      await choose(el, "delivery", "email");
+      await choose(el, "delivery", "print");
+      expect(printerField(el).value).toBe("pp-annex");
+      await choose(el, "printer", start);
+      saveButton(el).click();
+      await el.updateComplete;
+      expect(sent.map((detail) => detail.delivery)).toEqual([
+        start === "a4" ? { medium: "a4", pagePrinterId: "pp-office" } : { medium: "receipt" },
+      ]);
+    },
+  );
+
+  it("falls back to its own A4 invoice printer when a refused A4 printer is no longer listed", async () => {
+    const el = await mount({ deliveryOptions: listed });
+    const sent = confirmations(el);
+    await fillValid(el);
+    await choose(el, "printer", "pp-annex");
+    saveButton(el).click();
+    el.refusal = t("invoice.delivery_printer_changed");
+    el.refusalField = "printer";
+    el.deliveryOptions = {
+      ...listed,
+      printers: listed.printers.filter((p) => p.id !== "pp-annex"),
+    };
+    await el.updateComplete;
+    expect(printerField(el).value).toBe("a4");
+    saveButton(el).click();
+    await el.updateComplete;
+    expect(sent.map((detail) => detail.delivery)).toEqual([
+      { medium: "a4", pagePrinterId: "pp-annex" },
+      { medium: "a4", pagePrinterId: "pp-office" },
+    ]);
+  });
+
   it("says under Printer that this device can no longer print invoices on the printer", async () => {
     const previous = currentLocale();
     try {

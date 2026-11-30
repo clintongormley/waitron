@@ -194,6 +194,8 @@ export class TillInvoiceDetailsFields extends LitElement {
       !samePrinters(value, old),
   })
   printers: InvoicePrinterOption[] = [];
+  /** The printer Print it takes when none chosen earlier is still offered; one of {@link printers}. */
+  @property({ attribute: false }) startPrinter = "receipt";
   @property({ attribute: false }) emailOffered = false;
   /** Shown under the send choice, such as why Email is not offered. */
   @property({ attribute: false }) emailNote = "";
@@ -648,7 +650,7 @@ export class TillInvoiceDetailsFields extends LitElement {
     this.medium =
       event.detail.value === "email"
         ? "email"
-        : ((kept ? this.#printMedium : undefined) ?? this.printers[0]?.value ?? "receipt");
+        : ((kept ? this.#printMedium : undefined) ?? this.startPrinter);
     this.#changed();
     this.#edited("printer");
     this.#edited("email");
@@ -716,7 +718,7 @@ export class TillInvoiceDetailsFields extends LitElement {
           : html`<wt-combobox
               name="printer"
               search="never"
-              preserve-order
+              ?preserve-order=${true /* The opener's order: its own invoice printer first, then the server's name order. */}
               .label=${t("invoice.printer")}
               .options=${this.#printerChoices()}
               .value=${this.medium}

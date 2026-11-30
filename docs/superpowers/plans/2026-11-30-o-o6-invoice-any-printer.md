@@ -266,6 +266,11 @@ below; it shares `offeredOn` with `readOfferedPrinters`, and `ownInvoicePrinter`
 
 ## PR (a2): the till's grouped list
 
+_As built (2026-11-30): a choice taken away from a new invoice falls back to the starting choice
+(the own A4 invoice printer, else receipt paper), not to receipt paper as before; Print it after
+Email it takes the starting choice when no earlier printer is still offered. One assertion in
+`invoice-details-fields.saving.test.ts` changed for this._
+
 - `invoice-delivery-api.ts`: `printers` replaces `invoicePrinter`; the server stops sending
   `invoicePrinter` (`till-working-order-routes.ts:384`) and its server test bodies follow.
 - `invoice-details-screen.ts` builds the whole list: under "A4 printers", the own invoice printer

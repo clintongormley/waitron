@@ -148,7 +148,7 @@ const anaGarcia = {
 } as const;
 
 describe("till-invoice-details-screen delivery choice", () => {
-  it("offers no delivery choice and sends none when the device has no A4 invoice printer", async () => {
+  it("offers no delivery choice and sends none when the device is offered no A4 printer and no email", async () => {
     const el = await mountDialog();
     const sent = confirmations(el);
     expect(el.shadowRoot!.querySelector("[data-send-heading]")).toBeNull();
@@ -211,7 +211,7 @@ describe("till-invoice-details-screen delivery choice", () => {
     expect(save.disabled).toBe(true);
   });
 
-  it("opens a saved A4 for another printer on the current invoice printer, with Use full invoice active", async () => {
+  it("opens a saved A4 for a printer the device is no longer offered on the device's own A4 invoice printer, with Use full invoice active", async () => {
     const el = await mountWithPrinter({
       savedDelivery: { medium: "a4", pagePrinterId: "pp-retired" },
     });
@@ -227,7 +227,7 @@ describe("till-invoice-details-screen delivery choice", () => {
     expect(sent[0]!.delivery).toEqual({ medium: "a4", pagePrinterId: "pp-office" });
   });
 
-  it("opens a saved A4 on the receipt printer when the read found no invoice printer, with Use full invoice active", async () => {
+  it("opens a saved A4 on the receipt printer when the read found no A4 printer, with Use full invoice active", async () => {
     const { el } = await mountWidget<TillInvoiceDetailsScreen>("till-invoice-details-screen", {
       deliveryOptions: {
         printers: [],
@@ -626,23 +626,27 @@ describe("till-invoice-details-screen email delivery", () => {
     ]);
   });
 
-  it("falls back to the receipt printer when a re-read says email is no longer available", async () => {
-    const el = await mountWithPrinter({ deliveryOptions: withEmail });
-    const sent = confirmations(el);
-    await fillValid(el);
-    await chooseInvoiceDelivery(el, "email");
-    await fill(el, "email", "ana@example.com");
-    el.deliveryOptions = {
-      printers: [officePrinter],
-      emailAvailable: false,
-      emailNeedsReceiptContact: false,
-    };
-    await el.updateComplete;
-    expect(invoiceDeliveryShown(el)).toBe("receipt");
-    expect(emailField(el)).toBeNull();
-    save(el);
-    expect(sent[0]!.delivery).toEqual({ medium: "receipt" });
-  });
+  it.each([
+    { own: "with", printers: [officePrinter], shown: "a4" },
+    { own: "without", printers: [], shown: "receipt" },
+  ])(
+    "falls back to its starting choice when a re-read says email is no longer available, $own its own A4 invoice printer",
+    async ({ printers, shown }) => {
+      const el = await mountWithPrinter({ deliveryOptions: { ...withEmail, printers } });
+      const sent = confirmations(el);
+      await fillValid(el);
+      await chooseInvoiceDelivery(el, "email");
+      await fill(el, "email", "ana@example.com");
+      el.deliveryOptions = { printers, emailAvailable: false, emailNeedsReceiptContact: false };
+      await el.updateComplete;
+      expect(invoiceDeliveryShown(el)).toBe(shown);
+      expect(emailField(el)).toBeNull();
+      save(el);
+      expect(sent[0]!.delivery).toEqual(
+        shown === "a4" ? { medium: "a4", pagePrinterId: "pp-office" } : { medium: "receipt" },
+      );
+    },
+  );
 });
 
 describe("country-free recipient input", () => {
