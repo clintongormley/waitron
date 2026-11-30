@@ -1,5 +1,5 @@
 import { diskKey, masterKeyId, masterKeyMatches, sealingPublicKey } from "@waitron/credentials";
-import { readCurrentMasterKeyCheck } from "@waitron/db";
+import { readCurrentMasterKey, readCurrentMasterKeyCheck, type Database } from "@waitron/db";
 import { AppError, decodeMasterKeyCode, readVariable } from "@waitron/shared";
 import { openBackupQuery } from "@waitron/store";
 import { isDevMode } from "./config.js";
@@ -67,16 +67,24 @@ export function restoreDiskHost(env: Readonly<Record<string, string | undefined>
   return { write: diskMasterKeyWriter(host, places), retireRestoreDiskKey };
 }
 
-export async function writeDiskSlotForCode(
+export async function writeSetupDiskSlot(
   write: WriteDiskMasterKey | undefined,
+  db: Database,
   boxId: string,
   code: string,
   retire: boolean,
 ): Promise<void> {
   if (write === undefined) return;
+  const current = retire ? null : await readCurrentMasterKey(db);
+  const previous =
+    current === null
+      ? retire
+        ? null
+        : "fresh-setup"
+      : masterKeyId(current.publicKey).toString("hex");
   const bytes = decodeMasterKeyCode(code);
   try {
-    await write(boxId, bytes, retire);
+    await write(boxId, bytes, retire, previous);
   } finally {
     bytes.fill(0);
   }

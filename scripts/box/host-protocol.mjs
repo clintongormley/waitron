@@ -175,6 +175,7 @@ function checkedFields(verb, fields) {
           (typeof copy.diskKey !== "string" || !/^[0-9a-f]{64}$/.test(copy.diskKey))) ||
         typeof copy.retire !== "boolean" ||
         (copy.currentMasterKeyId !== null &&
+          copy.currentMasterKeyId !== "fresh-setup" &&
           (typeof copy.currentMasterKeyId !== "string" ||
             !/^[0-9a-f]{16}$/.test(copy.currentMasterKeyId)))
       )

@@ -70,7 +70,7 @@ export function diskStartupAction(state) {
       return "remove-empty";
     if (
       state.emptyPassword === false &&
-      masterSlots <= 2 &&
+      masterSlots <= 3 &&
       state.keySlots === 2 + masterSlots &&
       (state.openedBy === "chip" || (state.openedBy === "master" && masterSlots > 0))
     )
@@ -407,11 +407,14 @@ export async function changeDiskMasterSlot(
         await verify(current.slot, key);
         return;
       }
-      if (!current && slots.length >= 2) {
-        // After reset there is no venue row to identify the key the box last took into use.
+      const freshSetup = currentMasterKeyId === "fresh-setup";
+      const unknownCurrent = freshSetup || currentMasterKeyId === null;
+      if (!current && slots.length >= (unknownCurrent ? 3 : 2)) {
+        // Setup admits a new box ID before writing a key. With no venue row, either inherited
+        // slot could still be the current one. Only this setup's own candidate can be replaced.
         const abandoned = slots.find((slot) =>
-          currentMasterKeyId === null
-            ? slot.published === 0 || slot.published < latestPublication
+          unknownCurrent
+            ? freshSetup && slot.boxId === boxId
             : slot.masterKeyId !== currentMasterKeyId || slot.boxId !== boxId,
         );
         if (abandoned === undefined) throw diskRefused();
@@ -443,7 +446,7 @@ export async function changeDiskMasterSlot(
           diskRecoveryKeyPassphrase(key),
         );
       await verify(slot, key);
-      await writeToken(tokenId, slot, true, true);
+      await writeToken(tokenId, slot, true, true, latestPublication + 1);
     });
   } finally {
     key?.fill(0);

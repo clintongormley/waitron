@@ -182,46 +182,52 @@ const keyFile = async (stateDir: string) =>
   parseEnvFile(await readFile(join(stateDir, "backup.env"), "utf8"));
 
 describe("Make a new master key moves the backup key to N+1 of the new master key", () => {
-  it("keeps the previous master key current when the installed host refuses the slot", async () => {
-    const stateDir = await stateFolder();
-    const f = fixture(stateDir, {
-      writeDiskMasterKey: async () => {
-        throw new AppError("box_host.unavailable", {
-          reason: "unsupported",
-          detail: "unknown_request",
-        });
-      },
-    });
-    const made = await f.make(true);
-    expect(made.status).toBe(200);
-    const answer = await f.confirm(made);
-    expect(answer.status).toBe(409);
-    expect(await answer.json()).toMatchObject({ error: { code: "box_host.unavailable" } });
-    expect((await readCurrentMasterKey(suite.db))?.publicKey).toEqual(
-      new Uint8Array(sealingPublicKey(OLD_MASTER)),
-    );
-    expect((await keyFile(stateDir)).WAITRON_BACKUP_MASTER_KEY_ID).toBe(
-      masterKeyId(sealingPublicKey(OLD_MASTER)).toString("hex"),
-    );
-  });
+  it.each(["box_host.unavailable", "box_host.busy"] as const)(
+    "keeps the previous key current when its new disk slot answers %s",
+    async (code) => {
+      const stateDir = await stateFolder();
+      const f = fixture(stateDir, {
+        writeDiskMasterKey: async () => {
+          throw new AppError(
+            code,
+            code === "box_host.unavailable"
+              ? { reason: "unsupported", detail: "unknown_request" }
+              : {},
+          );
+        },
+      });
+      const made = await f.make(true);
+      expect(made.status).toBe(200);
+      const answer = await f.confirm(made);
+      expect(answer.status).toBe(409);
+      expect(await answer.json()).toMatchObject({ error: { code } });
+      expect((await readCurrentMasterKey(suite.db))?.publicKey).toEqual(
+        new Uint8Array(sealingPublicKey(OLD_MASTER)),
+      );
+      expect((await keyFile(stateDir)).WAITRON_BACKUP_MASTER_KEY_ID).toBe(
+        masterKeyId(sealingPublicKey(OLD_MASTER)).toString("hex"),
+      );
+    },
+  );
 
-  it("lets another write transaction run while the disk slot is being enrolled", async () => {
+  it("rotates during venue writes and installs backup key N+1 even if old-slot cleanup fails", async () => {
+    const stateDir = await stateFolder(3);
     let release!: () => void;
-    const held = new Promise<void>((done) => (release = done));
-    let entered = false;
-    const f = fixture(await stateFolder(), {
+    const waitForDisk = new Promise<void>((done) => (release = done));
+    const calls: boolean[] = [];
+    const f = fixture(stateDir, {
       writeDiskMasterKey: async (_box, _key, retire) => {
-        if (retire) return;
-        entered = true;
-        await held;
+        calls.push(retire);
+        if (!retire) await waitForDisk;
+        if (retire && calls.length === 2) throw new AppError("box_host.busy", {});
       },
     });
-    const made = await f.make(true);
-    expect(made.status).toBe(200);
-    const confirm = f.confirm(made);
+    const response = await f.make(true);
+    expect(response.status).toBe(200);
+    const confirm = f.confirm(response);
     let attempt: Promise<void> | undefined;
     try {
-      await vi.waitFor(() => expect(entered).toBe(true));
+      await vi.waitFor(() => expect(calls).toEqual([false]));
       let current: Uint8Array | undefined;
       attempt = withTransaction(suite.db, readCurrentMasterKey).then((row) => {
         current = row?.publicKey;
@@ -233,19 +239,6 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
       await Promise.all([confirm, attempt]);
     }
     expect((await confirm).status).toBe(204);
-  });
-
-  it("confirmation installs key N+1 for the printed master key even if disk cleanup fails", async () => {
-    const stateDir = await stateFolder(3);
-    const calls: boolean[] = [];
-    const f = fixture(stateDir, {
-      writeDiskMasterKey: async (_box, _key, retire) => {
-        calls.push(retire);
-        if (retire && calls.length === 2) throw new AppError("box_host.busy", {});
-      },
-    });
-    const response = await f.make(true);
-    expect(response.status).toBe(200);
     const next = heldBackupKey(shownBytes(response), 4);
     const shownName = decodeURIComponent(response.headers.get("x-waitron-master-key-name")!);
     const file = await readRecoveryPackPdf(new Uint8Array(await response.arrayBuffer()));
@@ -253,7 +246,6 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
       bucketCode: null,
       masterKey: encodeMasterKeyCode(shownBytes(response)),
     });
-    expect((await f.confirm(response)).status).toBe(204);
     const held = await keyFile(stateDir);
     expect(held).toMatchObject({
       WAITRON_BACKUP_RECOVERY_KEY: next.key,

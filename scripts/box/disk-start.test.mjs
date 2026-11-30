@@ -392,10 +392,9 @@ it.each([{ bindFails: true }, { verifyFails: true }])(
   },
 );
 
-it.each(["key change", "reset", "same key on a different box"])(
+it.each(["key change", "same key on a different box"])(
   "keeps the published box and key when enrolling after %s",
   async (kind) => {
-    const reset = kind === "reset";
     const otherBox = "00000000-0000-4000-8000-000000000002";
     const abandoned = {
       boxId: kind === "same key on a different box" ? otherBox : MASTER_BOX,
@@ -405,10 +404,9 @@ it.each(["key change", "reset", "same key on a different box"])(
       masterKeyIds: [abandoned.masterKeyId, OLD_MASTER],
       masterBoxIds: [abandoned.boxId, MASTER_BOX],
     });
-    if (reset) f.metadata.tokens[2].published = 1;
-    expect(
-      await changeMasterSlot(f, false, { currentMasterKeyId: reset ? null : OLD_MASTER }),
-    ).toBe('{"ok":true}\n');
+    expect(await changeMasterSlot(f, false, { currentMasterKeyId: OLD_MASTER })).toBe(
+      '{"ok":true}\n',
+    );
     expect(f.metadata.tokens[2]).toMatchObject({
       boxId: MASTER_BOX,
       masterKeyId: OLD_MASTER,
@@ -423,26 +421,39 @@ it.each(["key change", "reset", "same key on a different box"])(
   },
 );
 
-it("keeps the most recently accepted key after a reset when old-slot cleanup was interrupted", async () => {
-  const f = await readyDisk({ masterKeyIds: [OLD_MASTER, NEW_MASTER] });
+it("keeps both inherited keys if reset happens before commit or after a cleanup refusal", async () => {
+  const f = await readyDisk({ masterKeyIds: [OLD_MASTER] });
   f.metadata.tokens[1].published = 1;
+  expect(await changeMasterSlot(f, false, { currentMasterKeyId: OLD_MASTER })).toBe(
+    '{"ok":true}\n',
+  );
+  expect(f.metadata.tokens[2].published).toBe(2);
+  const beforeCommit = JSON.parse(JSON.stringify(f.metadata));
   const command = f.deps.command;
-  const interrupted = {
+  const disk = {
     ...f.deps,
     command: async (name, args, secret) =>
       args[0] === "luksKillSlot" ? { status: 1, stdout: "" } : command(name, args, secret),
   };
-  const refused = await changeMasterSlot(f, true, { diskKey: null }, { disk: interrupted });
-  expect(refused).toBe('{"ok":false,"reason":"host_failed"}\n');
-  expect(Object.keys(f.metadata.keyslots)).toEqual(["1", "2", "3", "4"]);
-
-  const freshKey = "3434567890abcdef";
-  expect(await changeMasterSlot(f, false, { masterKeyId: freshKey })).toBe('{"ok":true}\n');
-  expect(f.metadata.tokens[2]).toMatchObject({ masterKeyId: NEW_MASTER, keyslots: ["4"] });
-  expect(Object.values(f.metadata.tokens)).not.toContainEqual(
-    expect.objectContaining({ masterKeyId: OLD_MASTER }),
+  expect(await changeMasterSlot(f, true, { diskKey: null }, { disk })).toBe(
+    '{"ok":false,"reason":"host_failed"}\n',
   );
-  expect(Object.keys(f.metadata.keyslots)).toEqual(["0", "1", "2", "4"]);
+  expect(f.metadata).toEqual(beforeCommit);
+  const boxId = "00000000-0000-4000-8000-000000000003";
+  const setup = { boxId, currentMasterKeyId: "fresh-setup" };
+  expect(await changeMasterSlot(f, false, { ...setup, masterKeyId: "3434567890abcdef" })).toBe(
+    '{"ok":true}\n',
+  );
+  expect(await changeMasterSlot(f, false, { ...setup, masterKeyId: "5656567890abcdef" })).toBe(
+    '{"ok":true}\n',
+  );
+  expect(f.metadata.tokens[1]).toMatchObject({ masterKeyId: OLD_MASTER, keyslots: ["3"] });
+  expect(f.metadata.tokens[2]).toMatchObject({ masterKeyId: NEW_MASTER, keyslots: ["0"] });
+  expect(await startDisk(f.deps)).toMatchObject({ action: "ready", masterSlots: 3 });
+  expect(await changeMasterSlot(f, true, { boxId, masterKeyId: "5656567890abcdef" })).toBe(
+    '{"ok":true}\n',
+  );
+  expect(Object.keys(f.metadata.keyslots)).toEqual(["1", "2", "4"]);
 });
 
 it("retires an old box slot with the same master-key ID after the restored slot is verified", async () => {

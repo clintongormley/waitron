@@ -480,6 +480,7 @@ function makeDeps(overrides: Partial<SetupDeps> = {}): {
   const runFiscalTest = vi.fn().mockResolvedValue({ status: "accepted" });
   const assertFiscalReady = vi.fn().mockResolvedValue(undefined);
   const db = {
+    select: () => ({ from: () => ({ orderBy: () => ({ limit: async () => [] }) }) }),
     withWriteLock: async () => {
       calls.push("sealCredential");
     },
@@ -4562,36 +4563,24 @@ describe("setup routes — remaining refusals and resumption paths", () => {
       await tick();
     });
 
-    it("passes the typed key to the installed box's restore staging without restarting on disk refusal", async () => {
-      const stageRestore = vi
-        .fn()
-        .mockRejectedValue(new AppError("box_host.failed", { reason: "host_failed" }));
-      const { deps, requestRestart } = makeDeps({
-        installationOrigin: "usb",
-        writeDiskMasterKey: async () => {},
-        stageRestore,
-      });
-      const app = new Hono();
-      mountSetup(app, deps, noopLog);
-      const response = await postRestore(app, Uint8Array.from([4, 5]), "preproduction");
-      expect(response.status).toBe(502);
-      expect(stageRestore).toHaveBeenCalledWith(expect.anything(), {
-        oldBoxGone: false,
-        masterKey: RESTORE_MASTER_KEY_TEXT,
-      });
-      await tick();
-      expect(requestRestart).not.toHaveBeenCalled();
-    });
-
-    it("stages a restore directly when this box keeps no setup progress", async () => {
+    it.each([false, true])("stages an archive on an installed box: %s", async (installed) => {
       const deps = restoreDeps();
+      if (installed)
+        deps.stageRestore.mockRejectedValue(
+          new AppError("box_host.failed", { reason: "host_failed" }),
+        );
       const app = new Hono();
-      mountSetup(app, deps, noopLog);
-
+      mountSetup(
+        app,
+        {
+          ...deps,
+          ...(installed ? { installationOrigin: "usb", writeDiskMasterKey: async () => {} } : {}),
+        },
+        noopLog,
+      );
       const res = await postRestore(app, Uint8Array.from([4, 5]), "preproduction");
-
-      expect(res.status).toBe(202);
-      expect(await res.json()).toEqual({ restoreStaged: true, restarting: true });
+      expect(res.status).toBe(installed ? 502 : 202);
+      if (!installed) expect(await res.json()).toEqual({ restoreStaged: true, restarting: true });
       expect(deps.stageRestore).toHaveBeenCalledWith(
         {
           kind: "archive-file",
@@ -4601,10 +4590,10 @@ describe("setup routes — remaining refusals and resumption paths", () => {
           masterKey: RESTORE_MASTER_KEY_TEXT,
           environment: "preproduction",
         },
-        { oldBoxGone: false },
+        { oldBoxGone: false, ...(installed ? { masterKey: RESTORE_MASTER_KEY_TEXT } : {}) },
       );
       await tick();
-      expect(deps.requestRestart).toHaveBeenCalledOnce();
+      expect(deps.requestRestart).toHaveBeenCalledTimes(installed ? 0 : 1);
     });
 
     it("answers a repeated restore after a restart without staging it again", async () => {

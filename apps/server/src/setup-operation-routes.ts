@@ -27,7 +27,7 @@ import { writeBackupKeyOne } from "./backup-key-record.js";
 import type { JoinedBox } from "./box-join-attempt.js";
 import { labelContactUrl } from "./box-name.js";
 import { cloudRestorePointId } from "./cloud-restore-request.js";
-import { writeDiskSlotForCode } from "./disk-master-key.js";
+import { writeSetupDiskSlot } from "./disk-master-key.js";
 import { isSecure } from "./encrypted-connection.js";
 import { errnoOf } from "./errno.js";
 import { resolveLoginLocale } from "./login-locale.js";
@@ -385,8 +385,9 @@ export function mountSetupOperationRoutes(
         const madeAt = new Date();
         const masterKey = makeNewMasterKey(madeAt.toISOString().slice(0, 10));
         const writeDiskSlot = (retire: boolean) =>
-          writeDiskSlotForCode(
+          writeSetupDiskSlot(
             deps.writeDiskMasterKey,
+            db,
             result.nodeId,
             masterKey.made.masterKey,
             retire,
