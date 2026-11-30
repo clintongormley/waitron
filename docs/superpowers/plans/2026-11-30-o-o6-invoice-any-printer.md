@@ -26,13 +26,18 @@ watcher's instruction to split the plan (`questions.md:544`); spec §7.4 and §7
 O6 row and point 3; the fresh reads `~/waitron-campaign-o/receipts/o6-plan-read.md` and
 `o6-plan-read-2.md`, whose findings are applied here.
 
-Lines are `main` at `70a314da3c`, read, not run, unless a run is named. Between `dec2bb5ced`, where
+Lines are `main` at `8a2624bb2a`, read, not run, unless a run is named. Between `dec2bb5ced`, where
 the second read checked them, and `70a314da3c`, no cited code file changed (`git diff --stat
 dec2bb5ced 70a314da3c -- apps/server/src apps/till/src packages/ui/src/components/wt-combobox.ts
 packages/db packages/layouts/src`: none of them listed); the two cited files that did change,
-`design-system.md` and `0000_baseline.sql`, still hold the cited text at the cited lines. The three
-runs named below were made in this worktree (code `76be3cd494`, the files they exercise unchanged
-since) and reproduced by the second read on `dec2bb5ced`.
+`design-system.md` and `0000_baseline.sql`, still hold the cited text at the cited lines. Between
+`70a314da3c` and `8a2624bb2a` (`git diff --stat` over the same paths plus `docs/developers`), the
+cited files that changed are `orders.ts` (the column moved from `:108` to `:109`, cited below as
+`:109`), `core.sql` (now eight comparisons from `:852`, cited below), and the English and Spanish
+`table-service.md` guides, `design-system.md` and `0000_baseline.sql`, whose cited lines are
+unchanged (compared line by line with `diff`). `apps/till` did not change. The three runs named
+below were made in this worktree (code `76be3cd494`, the files they exercise unchanged since) and
+reproduced by the second read on `dec2bb5ced`.
 
 ## Should this exist?
 
@@ -45,7 +50,7 @@ since) and reproduced by the second read on `dec2bb5ced`.
    printers. (b) is the larger part, and the part to keep tight. The owner asked for both and lands
    them.
 2. **True size**, estimated from the sites traced below, not measured: about 350 product and doc
-   lines in 30 file changes (some files change in more than one PR), and about 770 test lines, of
+   lines in 34 file changes (some files change in more than one PR), and about 750 test lines, of
    which about 80 are a one-line fixture change in 18 till test files, across four PRs (sizes per
    PR below). No
    generated files, no migration.
@@ -54,7 +59,10 @@ since) and reproduced by the second read on `dec2bb5ced`.
    revise this plan into two PRs and send it for clearance. What he saw: the three light pictures
    and the proposal at `questions.md:537-542`, also in the mock-up `README.md`. Also the spec's
    Status line (spec lines 3-12) and the watcher's clearance of the order plan (order plan line 17).
-   This revision is not yet cleared.
+   This plan: cleared by the watcher on 2026-11-30 at 11:03 (lane O `questions.md:578`) for (a1),
+   (a2) and every part of (b1) and (b2) not marked **[Q1]**; question 1 is with the owner. This
+   revision makes the two changes that clearance asked for (the line budget in "Files near their
+   size limit" and the test lists).
 
 ## The code as it stands
 
@@ -138,8 +146,8 @@ since) and reproduced by the second read on `dec2bb5ced`.
   `state/bill-state.ts:65-66`, `state/held-invoice.ts:30-32`, `state/deferred-close.ts:141`,
   `till-app.ts:6542`, `:20869`, `state/pay-invoice-choice.ts:32-42` and the screen
   (`invoice-details-screen.ts:121-192`). The column is JSON text (`packages/db/src/schema/orders.ts:49-52`,
-  `:108`; `0000_baseline.sql:217`); its shape is a TypeScript type only (`columns.ts:46`); no CHECK
-  reads it, and the triggers only compare it whole (`packages/db/triggers/core.sql:851` and eight
+  `:109`; `0000_baseline.sql:217`); its shape is a TypeScript type only (`columns.ts:46`); no CHECK
+  reads it, and the triggers only compare it whole (`packages/db/triggers/core.sql:852` and seven
   more, `new.invoice_delivery IS old.invoice_delivery`). The second read stored a receipt choice
   with a printer id and ran the ten server files that stage, pay, merge, move, close and print:
   7 exact-value failures, no database error. `working_orders` is not in the configuration export
@@ -174,6 +182,49 @@ since) and reproduced by the second read on `dec2bb5ced`.
   one whose profile the box has at that moment: the choice stores no staging device. The two kinds
   therefore differ after staging (question 4).
 
+## Files near their size limit
+
+Limits are in `scripts/product-file-size-limits.json`, read by `scripts/product-file-size.test.ts:5`;
+a file not listed may have 1,000 lines (`:10`). Counts are `wc -l` at `8a2624bb2a`. A limit is
+never raised for O6: what does not fit goes in a new file.
+
+- **`apps/till/src/till-app.ts`: 25,206 lines, limit 25,250** (`product-file-size-limits.json:38`),
+  so 44 lines of room. O6 adds at most 7 lines there, all wiring:
+  - **(a2), at most 1:** `handheld: this.handheldMode,` in what `#renderInvoiceDetails` passes to
+    `renderInvoiceDetails` (`till-app.ts:20948-20954`; `handheldMode` is `:2260`). The list, its
+    order, headings and words go in `widgets/invoice-details-screen.ts` (381 lines) and
+    `widgets/invoice-details-fields.ts` (837), the options type in `api/invoice-delivery-api.ts`
+    (286). `till-app.ts` never reads `invoicePrinter` (`git grep -n "invoicePrinter\b"` over
+    `apps/till/src` product files: only `invoice-details-screen.ts:76`, `:114` and
+    `invoice-delivery-api.ts:44`), so the rename costs it nothing.
+  - **(b2), at most 6:** Print the bill's answer handed on with its fallback pair: the call at
+    `:20120`, `#onMealEnded` at `:20124`, its `shown` object at `:20127`, and one name added to the
+    import at `:194`. Reading the pair out of the answer goes beside `confirmsTicket` in
+    `state/meal-end-refusals.ts` (79 lines). The fallback sentence after payment needs no line here:
+    the status object is passed to the ticket view whole (`till-app.ts:24102`;
+    `till-ticket-view.ts:182`). Pay's line needs none either: `payInvoiceChoiceFor` already gets the
+    device's equipment (`till-app.ts:11312`).
+  - **Together:** 25,206 + 1 + 6 = 25,213, 37 under the limit. Other lanes add to this file too, so
+    each till PR checks `wc -l` again on its rebased head.
+- **`apps/till/src/screens/till-table-order-screen.ts`: 7,470 lines, limit 7,500** (`:34`). Print
+  the bill's answer is drawn here (`MealEndShown`, `:535-537`; `#mealEndOutcome`, `:5449-5455`), not
+  in `till-app.ts`. (b2) adds at most 3 lines (a field on `MealEndShown`, an import, a call in
+  `#mealEndOutcome`): 7,473. The sentence itself goes in a new
+  `apps/till/src/widgets/invoice-fallback-note.ts`, shared with the ticket view.
+- **`apps/till/src/screens/till-ticket-view.ts`: 1,065 lines, limit 1,250** (`:35`). (b2) adds the
+  call to the shared sentence, a few lines.
+- **`apps/server/src/receipt-print.ts`: 870 lines, no listed limit, so 1,000.** (b1) brings
+  `receiptPrinterLookup` (8 lines, `corrective-delivery.ts:476-483`), `stagedReceiptPrinters` and the
+  two names in `readOriginalReceiptPrints`: about 50 lines, estimated, to about 920. If the build
+  goes past 980, `stagedReceiptPrinters` and the lookup go in a new
+  `apps/server/src/staged-receipt-printer.ts` instead.
+- **`apps/server/src/parties.ts`: 917 lines, no listed limit.** (b1) adds one mapped field, about 2
+  lines.
+- Every other product file the plan changes, besides `invoice-details-fields.ts` (837, named
+  above), is under 800 lines (`wc -l`); the largest is
+  `apps/till/src/api/floor-api.ts` (786), which gains the optional pair on `EndedMeal` (`:58`).
+  `strings.ts` is outside the check (`product-file-size.test.ts:60`).
+
 ## PR (a1): the server offers and accepts every listed A4 printer
 
 - `document-printer-offers.ts`: `readInvoicePrinterChoices(tx, origin)` beside
@@ -201,6 +252,10 @@ since) and reproduced by the second read on `dec2bb5ced`.
   `till-api.profile-zones.test.ts:1881`, `:1904`): two listed A4s by name; unlisted and switched-off
   ones left out (assertion kept); the own invoice printer marked, including when the profile's list
   lacks it. Fails on `main`: no `printers`.
+- No case for a chosen A4 that goes away after staging. Issuing reserves the stored id whichever A4
+  it names (`invoice-choice-delivery.ts:87-96`), so that is today's path for the device's own A4,
+  and the "disabled-a4" row at `bill-payments.test.ts:2746` already pins it (the delivery is
+  recorded `failed`, `printer_disabled`, `:2823-2825`). (a1) does not change it.
 
 **Size, estimated:** about 55 product lines in 5 files, 150 test lines in 4 files. About 1½ hours.
 
@@ -215,7 +270,8 @@ since) and reproduced by the second read on `dec2bb5ced`.
   invoice printer, else on that row, as today. A saved A4 still listed reopens on it; one this
   device is not offered opens on the starting choice, so saving moves it, as today. It gains a
   `handheld` property for the phone and till words, passed from `till-app.ts` through
-  `renderInvoiceDetails` (`screens/invoice-details-view.ts:36-42`).
+  `renderInvoiceDetails` (`screens/invoice-details-view.ts:36-42`): one line in `till-app.ts`, the
+  whole of (a2)'s change there (see "Files near their size limit").
 - `invoice-details-fields.ts`: the option type takes `group`, `description` and `valueLabel`; the
   fixed receipt row moves to the screen; the Printer dropdown gets `preserve-order`.
 - Every opener (the bill's menu and button, Pay's link, the saved Counter order) reads the same
@@ -326,19 +382,36 @@ apps/till/src/api`, nothing).
   still offered; a receipt invoice printer the profile does not list still offered and marked.
   Fails on `main`: no receipt printers in the answer.
 - `bill-payments.test.ts`, end to end: a phone whose own receipt printer is Terrace stages Bar and
-  pays: the original's job is on Bar. Fails on `main`: on Terrace (`till-sale.ts:348-349`). Then,
-  for Bar switched off, deleted, and taken off the profile's list (three rows of one case): the job
-  is on Terrace and the status read names Terrace and Bar. Fails on `main`: no names in the status.
+  pays: the original's job is on Bar. Fails on `main`: on Terrace (`till-sale.ts:348-349`).
+- **The three ways a chosen printer goes, tested here and only here:** the same file, one case with
+  three rows, Bar switched off, Bar deleted, and Bar taken off the paying device's profile list
+  (question 4): the job is on Terrace and the status read names Terrace and Bar. Fails on `main`:
+  no names in the status.
 - The same file: the original on Bar fails, and a retry from the staging phone resends it on Bar.
   Not red on `main` (Bar cannot be staged there); it pins the decision not to mark `printerChosen`.
-- `owed-receipts.test.ts`: an owed original of a bill staged on Bar prints on Bar; with Bar
-  switched off, it is queued on the sale's device's printer. Fails on `main`: always the device's.
-- `meal-end.test.ts`: Print the bill with Bar staged prints on Bar; with Bar switched off, on the
-  pressing device's printer, and the answer names both. Fails on `main`: printed on the device's own.
+- `owed-receipts.test.ts`, one case, two rows, each kept for a stated reason:
+  - Bar switched on: the owed original prints on Bar. Kept because it is the only check on the owed
+    print's own call site (`till-sale.ts:310-313`): without it, leaving that site unchanged passes
+    every other test. Fails on `main`: on Terrace.
+  - Bar switched off, and Terrace switched off too: the owed original is queued on Terrace. Kept
+    because its answer differs from `bill-payments.test.ts`: the owed print queues on a switched-off
+    fallback (`whileSwitchedOff: true`, `till-sale.ts:312`), where the print after payment finds no
+    printer and refuses with `receipt.no_printer` (`till-sale.ts:350-352`). Not red on `main`
+    (today's owed print always queues there); it pins that the fallback keeps today's owed
+    behaviour.
+  - Not repeated here: Bar deleted and Bar taken off the list. They reach the same fallback through
+    the same `stagedReceiptPrinters` check as the `bill-payments.test.ts` rows.
+- `meal-end.test.ts`, one case: Bar switched off, Print the bill prints on the pressing device's
+  printer, and its answer names Bar and Terrace. Kept because its answer differs: the names come
+  back in Print the bill's own answer (`meal-end.ts:173`), not in the status read the
+  `bill-payments.test.ts` rows check. Fails on `main`: no names in the answer; it fails the same way
+  if Print the bill's call site is left unchanged, since only the new lookup reports a fallback.
+  Not repeated here: "prints on Bar" (the same answer as the first `bill-payments.test.ts` case),
+  Bar deleted and Bar taken off the list.
 - `deferred-close-api.test.ts`: a held receipt choice with a printer id is accepted and matches the
   staged one. Fails on `main`: `delivery.printerId` refused (`deferred-close-api.ts:74`).
 
-**Size, estimated:** about 115 product lines in 9 files, 220 test lines in 6 files. About 2½ hours.
+**Size, estimated:** about 115 product lines in 9 files, 200 test lines in 6 files. About 2½ hours.
 
 ## PR (b2): the till lists receipt printers by name
 
@@ -363,8 +436,11 @@ apps/till/src/api`, nothing).
 - `state/pay-invoice-choice.ts:32-42`: Pay's line names the chosen receipt printer, or the paying
   device's own when this device is not offered it, since that is where it will print.
 - `till-ticket-view.ts`, under the original's status (`:873`), only when it fell back: "Bar was not
-  available, so the invoice went to Terrace." Nothing is added when it printed where chosen. The
-  bill's Print the bill answer (`till-app.ts:20186-20193`) shows the same sentence when it fell back.
+  available, so the invoice went to Terrace." Nothing is added when it printed where chosen. Print
+  the bill's answer on the bill (`#mealEndOutcome`, `till-table-order-screen.ts:5449-5455`, handed
+  on by `till-app.ts:20124-20127`) shows the same sentence when it fell back. Both take it from the
+  new `widgets/invoice-fallback-note.ts`; the lines each file gains are in "Files near their size
+  limit" (at most 6 in `till-app.ts`).
 
 **Tests, written first.**
 - `invoice-details-screen.test.ts`: the full receipt heading in the approved order; a receipt
@@ -383,19 +459,22 @@ Guides en and es: the (a2) paragraph now says receipt printers are listed by nam
 the full list on a phone and a till, light and dark, Spanish, beside the mock-up's 1, 2 and 3; the
 screen after payment with the fallback sentence.
 
-**Size, estimated:** about 85 product and doc lines in 7 files, 170 test lines in 4 files. About
-2 hours.
+**Size, estimated:** about 85 product and doc lines in 11 files (four more than before the size
+check: the new `invoice-fallback-note.ts`, `till-table-order-screen.ts`, `meal-end-refusals.ts` and
+`floor-api.ts`), 170 test lines in 4 files. About 2 hours.
 
 ## Who lands them
 
 The owner, for every PR (order plan, point 3: invoice printing PRs in O6 are owner-landed), though
-none is fiscal. Each PR: full review with two Codex run-it reviews (the till-to-server request and
-answer shapes change); lane P's "ready for the owner"; the owner's visual OK for (a2) and (b2).
+none is fiscal; the watcher confirmed this at 11:03 (the item's money rule, since these change
+where an invoice is issued). Each PR: full review with two Codex run-it reviews (the till-to-server
+request and answer shapes change); lane P's "ready for the owner"; the owner's visual OK for (a2) and (b2).
 
 ## Questions
 
-1. **For the OWNER: what does the phone's own receipt printer mean when another device takes the
-   payment?**
+1. **For the OWNER, still open (the watcher put both halves on the owner's desk, 2026-11-30 11:03,
+   lane O `questions.md:578`): what does the phone's own receipt printer mean when another device
+   takes the payment?**
 
    Example: a waiter fills in a full invoice on a phone whose own receipt printer is **Terrace**,
    and leaves Printer on "Terrace — This phone's receipt printer", as it starts. The guest then pays
@@ -432,24 +511,25 @@ answer shapes change); lane P's "ready for the owner"; the owner's visual OK for
    takes the first printer offered (`screens/ticket-delivery.ts:81-83`), so an invoice sent to Back
    office or Bar can be printed again there only by retrying a failed original. Recommendation: not
    in O6; R3's Print again sheet (order plan R3, spec §7.12 item 1) widens that read to the same
-   list.
+   list. **Watcher, 11:03: not in O6, agreed.**
 3. **O5c after O6.** Recommendation: the Pay sheet's Invoice printer row lists the same printers in
    the same order (its choices come from the same profile list, `device-equipment.ts:291-301`) and
    keeps the two requests the O5 plan set; after (a1) a failed second request leaves the bill on a
-   printer the server still accepts.
+   printer the server still accepts. **Watcher, 11:03: O5c uses the same list and order.**
 4. **For the watcher: whose profile list decides that a chosen receipt printer has gone.**
    Recommended: the printing device's, the only one the box knows at that moment, so a bill staged
    on a waiter's phone and paid at a till with another profile prints where that till may print, and
    the screen after payment says so. This differs from A4, which, as today and as the owner kept, is
    never checked again after staging; making A4 follow the same rule would change today's A4
-   behaviour, which the owner chose to keep.
+   behaviour, which the owner chose to keep. **Watcher, 11:03: as proposed.**
 5. **For the watcher, perhaps the owner: Print the bill with a chosen receipt printer gone.**
    Recommended: print on the pressing device's receipt printer and say so on the bill, as the owner
    chose for payment ("the guest is waiting at the table, so paper should come out somewhere").
-   The alternative is to refuse, as Print the bill does for a gone A4.
+   The alternative is to refuse, as Print the bill does for a gone A4. **Watcher, 11:03: print on
+   the pressing device's own receipt printer and say so; it extends the owner's fallback rule.**
 6. **Four PRs instead of two?** (a) is about 4½ hours and (b) about 4½ in one piece. Recommended:
    cut each into its server and till halves, as above; each half leaves `main` working, and the
-   server halves change nothing staff see.
+   server halves change nothing staff see. **Watcher, 11:03: four PRs.**
 
 ## Where the code and the spec disagree
 
