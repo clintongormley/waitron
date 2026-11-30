@@ -595,7 +595,7 @@ export class TillModifierPicker extends LitElement {
     const own = picked.map((extra) => ({ ...extra, allergens: extraAllergens(extra) }));
     const unreviewed = new Map<string, string>();
     for (const { productId, name, allergens } of own)
-      if (allergens === null && !unreviewed.has(productId)) unreviewed.set(productId, name);
+      if (allergens == null && !unreviewed.has(productId)) unreviewed.set(productId, name);
     return {
       nutrition: {
         ...nutrition,

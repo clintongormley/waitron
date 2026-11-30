@@ -1332,6 +1332,75 @@ describe("A1694 the opened row's Contains adds the picked extras' allergens", ()
     ).toEqual(["Not yet reviewed: Bread and Butter"]);
   });
 
+  const notReviewed = (picker: TillModifierPicker) =>
+    [
+      ...picker.shadowRoot!.querySelectorAll("[data-line-nutrition] [data-extras-not-reviewed]"),
+    ].map((line) => line.textContent!.trim());
+
+  it("names a sent row's extra whose recorded line carries no allergen information", async () => {
+    const unrecorded = { ...sentRows.lines[1]! };
+    delete unrecorded.nutrition;
+    const storedLines: StoredLines = { ...sentRows, lines: [sentRows.lines[0]!, unrecorded] };
+    const store = new WorkingOrderStore();
+    store.loadFrom(
+      "wo-9",
+      [
+        {
+          product: { ...dish, offeredModifiers: [breads] },
+          quantity: "1",
+          workingOrderLineId: "l-1",
+          extras: [{ ...bread, quantity: 1 }],
+        },
+      ],
+      undefined,
+      4,
+    );
+    const { el } = await mountWidget<TillBasket>("till-basket", {
+      store,
+      lineDetails: true,
+      storedLines,
+    });
+    el.openLineDetails(store.lines[0]!);
+    await el.updateComplete;
+    const picker = pickerOf(el)!;
+    await picker.updateComplete;
+    expect(picker.readOnly).toBe(true);
+    expect(contains(picker)).toEqual(["Fish"]);
+    expect(notReviewed(picker)).toEqual(["Not yet reviewed: Bread"]);
+  });
+
+  it("names an editable row's kept extra that the menu no longer offers, with the dish withdrawn", async () => {
+    const doneness = {
+      kind: "options" as const,
+      id: "doneness",
+      name: "Doneness",
+      customerName: null,
+      kitchenName: null,
+      defaultLabelId: null,
+      labels: [
+        { id: "rare", name: "Rare", customerName: null, kitchenName: null, available: true },
+      ],
+    };
+    const store = new WorkingOrderStore();
+    store.loadFrom("draft", [
+      {
+        product: { ...dish, allergens: { fish: {} }, offeredModifiers: [doneness] },
+        quantity: "1",
+        notOffered: true,
+        notOfferedExtras: [{ ...bread, quantity: 1 }],
+      },
+    ]);
+    const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
+    el.openLineDetails(store.lines[0]!);
+    await el.updateComplete;
+    const picker = pickerOf(el)!;
+    await picker.updateComplete;
+    expect(picker.readOnly).toBe(false);
+    expect(picker.shadowRoot!.querySelector(".retained-extras")!.textContent).toContain("Bread");
+    expect(contains(picker)).toEqual(["Fish"]);
+    expect(notReviewed(picker)).toEqual(["Not yet reviewed: Bread"]);
+  });
+
   it("leaves out an unsent row's extra the menu withdrew from a dish still on it, so Save keeps only what the panel offers", async () => {
     const held = {
       lines: [
