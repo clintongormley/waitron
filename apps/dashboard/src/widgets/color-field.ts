@@ -58,7 +58,7 @@ export const colorFieldStyles = css`
   /* Each half holds four complete hues. They sit together as an 8 × 3 matrix when there is
            room, then wrap as two 4 × 3 blocks without splitting any hue's three tones. */
   .swatches {
-      display: flex;
+    display: flex;
     flex-wrap: wrap;
     row-gap: var(--wt-space-2);
   }
