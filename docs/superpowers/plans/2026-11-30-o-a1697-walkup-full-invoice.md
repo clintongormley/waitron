@@ -103,8 +103,12 @@ the limit can be sold.
      invoice is enabled on the empty basket; choose it, add the item, tap Pay; the basket and the
      F1 choice are saved.
 3. No new product text, in English or Spanish: the existing over-limit message and refusal stay.
-   No guide change: no guide sentence describes the Counter's Full invoice. No server change. The
-   owner's rule stays.
+   No guide change. (Correction, 2026-12-01: this step first said no guide sentence describes the
+   Counter's Full invoice. Two do: `apps/server/src/guide/en/table-service.md:221` and
+   `apps/server/src/guide/es/table-service.md:216`, "At the counter, choose Full invoice, or Full
+   invoice instead on Pay". Both still read true after this change, which only stops offering it on
+   a bill that comes to €0.00, a case the code handles by itself, so they are left as they are.) No
+   server change. The owner's rule stays.
 
 ## Size, fiscal, and who lands it
 
@@ -122,11 +126,28 @@ button in place, drop step 1's first half and keep the over-limit fix.
 
 ## As built (2026-12-01)
 
-Gap 1 is as planned (a45033e047). Gap 2 is fixed differently: since #4800 an empty Counter basket
-draws no Full invoice button, so there was nothing to enable. Instead (watcher, 2026-11-30 23:51,
-option a), when the basket is empty and the till issues full invoices, the over-limit refusal
-carries its own **Full invoice** button (`widgets/counter-error-message.ts`). It opens the customer
-form; once the customer is confirmed for that basket while it is still empty, the refused item is
-added (`state/over-limit-add.ts`). Leaving the form adds nothing. A basket that already holds items
-gets no button on the refusal and keeps its own Full invoice button under the basket. Pinned by the
-three over-limit cases in `till-app-counter-payment-window.test.ts` (8259c70226).
+Gap 1 is as planned, in the commit "Stop offering the Counter's Full invoice on a basket that comes
+to nothing", with one part taken back: that commit also stopped greying out Full invoice on an
+empty basket. Since #4800 an empty Counter basket draws no Full invoice button at all, so that part
+reached no real till; the commit "Keep Full invoice greyed out on an empty Counter basket, as on
+main" puts the rule and its `tender-pay.test.ts` case back as main has them.
+
+Gap 2 is not on this branch. A Full invoice button on the over-limit refusal was built here, then
+taken off by the commit "Take the over-limit first item off this branch (A1697); it moves to
+A1716" (watcher, 2026-12-01 00:26), so `apps/till/src/state/working-order.ts` is back under its
+size cap. It lands separately as A1716.
+
+Two loose ends found in review are fixed here:
+
+- **Pay's Full invoice instead at €0.00.** The Pay screen still offered it on a Counter bill that
+  comes to €0.00 (a set menu at €0.00, for example). It now leaves it out once the bill's balance
+  reads €0.00 (`state/pay-invoice-choice.ts`), from the bill's balance rather than the basket's own
+  sum, because a set menu's price is not in the basket's lines. Commit "Pay offers no Full invoice
+  instead on a Counter bill that comes to nothing".
+- **A full invoice chosen, then the basket taken down to €0.00.** Cash or the card reader still
+  sent the full invoice and the box refused it, with no button left to take the choice back. Now a
+  choice held only on the till is dropped, and one already saved to the box (Pay saves it before
+  opening; staff can go back and remove items) is first changed back to a receipt on the box, then
+  the payment follows as an ordinary receipt. Commit "A Counter basket that comes to nothing pays
+  with a receipt, even after Full invoice was chosen". Pinned by four cases in
+  `invoice-choice-requests.test.ts`.
