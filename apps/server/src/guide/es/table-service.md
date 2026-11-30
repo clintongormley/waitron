@@ -1234,15 +1234,12 @@ pantalla estrecha, toca el nombre de la zona abajo y elige **Elegir zonas para e
 En las demás pantallas, abre **Más** (☰) y elige **Zonas en este dispositivo** en **Ajustes**.
 Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca **Guardar**.
 
-Si la caja abre en una zona de mostrador, empiezas en **Mostrador**. Desde una sala en una
-pantalla estrecha, toca el botón de zona y elige el mostrador por su nombre. Toca **Entregado**
-junto a un pedido listo o **Nuevo pedido** para empezar una cesta. En **Pedidos abiertos**, toca
-un pedido aparcado para recuperarlo. Toca un pedido enviado para ver sus platos y acciones.
-Para ver los pedidos de otro mostrador, elígelo por su nombre. Toca **Volver al mostrador** desde
-la cesta o **Sala** para volver a las mesas.
-Un móvil o una tableta no tiene Mostrador, así que su Sala muestra
-todas las zonas que has elegido. Hasta que guardas una elección, un móvil o una tableta se abre donde siempre.
-Después se abre en tu zona de **Abre primero**. Tras abrir una mesa, mira
+En un móvil, una tableta o una caja con pantalla estrecha, elige el mostrador por su nombre
+en el selector de zonas de **Sala**. También puedes guardar un mostrador como la zona que **Abre primero**. En
+**Mostrador**, toca **Entregado** junto a un pedido listo o **Nuevo pedido** para empezar una cesta.
+En **Pedidos abiertos**, toca un pedido aparcado para recuperarlo o uno enviado para ver sus platos
+y acciones. Desde la cesta, toca **Volver al mostrador**. En un móvil o una tableta, toca **Sala**
+para volver a la zona que estabas viendo o a **Todas las zonas**. Tras abrir una mesa, mira
 [Volver a tus mesas con platos sin enviar](table-service.md#unsent-tables).
 
 En la caja, si abres **Ajustes** mientras tomas un pedido, toca fuera de la ventana para volver

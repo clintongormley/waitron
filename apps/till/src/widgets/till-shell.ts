@@ -35,6 +35,7 @@ import {
   floorMoreSheet,
   measureFloorControls,
   restoreFloorZoneFocus,
+  startingFloorControls,
   transferMoreBadge,
   transferMoreLabel,
   type FloorKitchenRow,
@@ -45,7 +46,7 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 import { canPressBuzz } from "../press-buzz.js";
 import { PressBuzzController, pressBuzzOn, setPressBuzz } from "../press-buzz-choice.js";
 import { HelpIdleController } from "../state/help-idle.js";
-import type { FormFactor } from "../layout.js";
+import { kindOfFormFactor, type FormFactor } from "../layout.js";
 import {
   builtInScreensFor,
   resolveBuiltInScreen,
@@ -521,7 +522,10 @@ export class TillShell extends LitElement {
   @state() private narrowFloor = false;
 
   get isNarrowFloor(): boolean {
-    return this.narrowFloor;
+    return (
+      this.narrowFloor ||
+      (kindOfFormFactor(this.formFactor) === "handheld" && this.counterZones.length > 0)
+    );
   }
 
   #floorControls?: HTMLElement;
@@ -818,7 +822,9 @@ export class TillShell extends LitElement {
 
   #setNarrowFloor(narrow: boolean): void {
     if (this.narrowFloor === narrow) return;
+    const hadFloorControls = this.isNarrowFloor;
     this.narrowFloor = narrow;
+    if (hadFloorControls === this.isNarrowFloor) return;
     if (narrow) {
       const focused = this.shadowRoot!.activeElement;
       if (focused?.matches('.head wt-row-actions[data-test="more-menu"]'))
@@ -836,7 +842,7 @@ export class TillShell extends LitElement {
     if (!open) return;
     open.hide();
     void this.#settled().then(() => {
-      if (this.narrowFloor) return;
+      if (this.isNarrowFloor) return;
       if (open.hasAttribute("data-floor-zone-chooser")) void restoreFloorZoneFocus(this);
       else this.renderRoot.querySelector<WtRowActions>('.head [data-test="more-menu"]')?.focus();
     });
@@ -1383,7 +1389,7 @@ export class TillShell extends LitElement {
     </wt-row-actions>`;
   }
 
-  #floorMenu(floor: TillFloorScreen): TemplateResult {
+  #floorMenu(floor?: TillFloorScreen): TemplateResult {
     const items = this.#items(true);
     return floorMoreSheet(
       this.transferCount,
@@ -1392,7 +1398,7 @@ export class TillShell extends LitElement {
         <section aria-label=${t("floor.menu_you")}>
           ${this.#operatorActions(false, true)}${waiterFloatMenu(this.waiterFloat)}${hoursApprovalMenuItem(this.hoursApprovalCount, () => this.#emit("hours-approval"), true)}
         </section>
-        ${floor.zonePlanRows()}
+        ${floor?.zonePlanRows() ?? nothing}
         ${floorMenuSection("floor.menu_bills_cash", html`${items["find-bill"]}${this.#drawerItem("cash", true)}${this.#drawerItem("close", true)}${items["transfer-button"]}`)}
         ${this.clockAvailable || items.schedule !== nothing ? floorMenuSection("floor.menu_time", html`${this.#operatorHours(true)}${items.schedule}`) : nothing}
         ${floorMenuSection(
@@ -1625,8 +1631,11 @@ export class TillShell extends LitElement {
       this.phone &&
       this.drillNodes?.some((node) => node.localName === "till-hours-approval-screen");
     const floor = this.querySelector<TillFloorScreen>(":scope > till-floor-screen");
-    const bottomFloor = this.narrowFloor && !hasDrill && !this.#barless() ? floor : null;
-    const startingFooter = this.starting && this.narrowFloor && !hasDrill && !this.#barless();
+    const handheld = kindOfFormFactor(this.formFactor) === "handheld";
+    const showFooter = !hasDrill && !this.#barless();
+    const bottomFloor = showFooter && this.isNarrowFloor ? floor : null;
+    const counterFooter = showFooter && handheld && this.activeScreen === "counter";
+    const startingFooter = this.starting && this.isNarrowFloor && showFooter;
     if (floor) floor.useFloorFooter = Boolean(bottomFloor);
     const nameInMore = this.#nameInMore();
     this.#shownName = nameInMore;
@@ -1634,7 +1643,9 @@ export class TillShell extends LitElement {
     const screens = builtInScreensFor(this.formFactor).filter(
       (screen): screen is TabScreen =>
         screen !== "order" &&
-        (this.formFactor !== "till" || (screen === "counter" ? this.showCounter : this.showFloor)),
+        (screen === "counter"
+          ? this.formFactor === "till" && this.showCounter
+          : handheld || this.showFloor),
     );
     const requestedScreen = resolveBuiltInScreen(this.formFactor, this.activeScreen ?? null);
     const activeScreen = screens.find((screen) => screen === requestedScreen) ?? screens[0];
@@ -1658,6 +1669,7 @@ export class TillShell extends LitElement {
         ${
           this.#barless() ||
           bottomFloor ||
+          counterFooter ||
           startingFooter ||
           this.floorKitchenOpen ||
           phoneApprovalOpen
@@ -1704,24 +1716,16 @@ export class TillShell extends LitElement {
           </div>
         </div>
         ${
-          bottomFloor
+          bottomFloor || counterFooter
             ? floorControls(
                 this,
-                bottomFloor,
-                this.#floorMenu(bottomFloor),
+                bottomFloor ?? undefined,
+                this.#floorMenu(bottomFloor ?? undefined),
                 this.#clock.now,
                 (event, detail) => this.#emit(event, detail),
               )
             : startingFooter
-              ? html`<div class="floor-controls">
-                  <footer class="floor-bar">
-                    <wt-button variant="secondary" disabled>${t("floor.zones")}</wt-button>
-                    <wt-button variant="secondary" disabled data-view-toggle
-                      >${t("floor.view_list")}</wt-button
-                    >
-                    ${this.#tillMenu()}
-                  </footer>
-                </div>`
+              ? startingFloorControls(this.#tillMenu())
               : nothing
         }
       </div>

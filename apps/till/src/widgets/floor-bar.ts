@@ -461,7 +461,7 @@ export function pendingFloorControls(floor: TillFloorScreen, active: string | un
 
 export function floorControls(
   shell: TillShell,
-  floor: TillFloorScreen,
+  floor: TillFloorScreen | undefined,
   menu: TemplateResult,
   now: number,
   emit: (type: string, detail?: unknown) => void,
@@ -471,26 +471,44 @@ export function floorControls(
       ? emit("screen-select", { screen: "counter", counterFloor: true })
       : emit("counter-zone-selected", { zoneId, counterFloor: true });
   const counters =
-    shell.formFactor === "till" && shell.showCounter
+    floor && shell.showCounter
       ? shell.counterZones.map(
           (zone) => floor.counterReady.find(({ id }) => id === zone.id) ?? zone,
         )
       : [];
   return html`<div class="floor-controls">
-    ${floor.otherZoneLine(openCounter)}
+    ${floor?.otherZoneLine(openCounter) ?? nothing}
     ${shell.clockAvailable ? floorBreakStrip(shell.clockState, now, shell.clockBusy, () => emit("clock-action", { action: "break-end" })) : nothing}
     <footer data-floor-bar class="floor-bar">
-      ${floor.footerControls({
-        choose: () => emit("open-device-zones"),
-        counters,
-        openCounter,
-        kitchen: shell.floorKitchenRows,
-        openKitchen: (stationId) =>
-          emit(stationId === undefined ? "show-expo" : "show-station", {
-            stationId,
-            fromFloorChooser: true,
-          }),
-      })}${menu}
+      ${
+        floor === undefined
+          ? html`<wt-button
+              variant="secondary"
+              @click=${() => emit("screen-select", { screen: "floor" })}
+              >${t("tab.floor")}</wt-button
+            >`
+          : floor.footerControls({
+              choose: () => emit("open-device-zones"),
+              counters,
+              openCounter,
+              kitchen: shell.floorKitchenRows,
+              openKitchen: (stationId) =>
+                emit(stationId === undefined ? "show-expo" : "show-station", {
+                  stationId,
+                  fromFloorChooser: true,
+                }),
+            })
+      }${menu}
+    </footer>
+  </div>`;
+}
+
+export function startingFloorControls(menu: TemplateResult): TemplateResult {
+  return html`<div class="floor-controls">
+    <footer class="floor-bar">
+      <wt-button variant="secondary" disabled>${t("floor.zones")}</wt-button>
+      <wt-button variant="secondary" disabled data-view-toggle>${t("floor.view_list")}</wt-button>
+      ${menu}
     </footer>
   </div>`;
 }

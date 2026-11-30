@@ -1929,13 +1929,13 @@ describe("a handheld's zones", () => {
   );
 
   it.each(handhelds)(
-    "reads the device's zones at sign-in and with every zone chosen keeps every zone (%s)",
+    "reads the device's zones at sign-in and keeps the table zones on Floor (%s)",
     async (formFactor) => {
       const { el, api } = await mountHandheld(
         selection(["bar", "shop", "room", "garden"], "bar", false),
         formFactor,
       );
-      expect(await floorZoneIds(el)).toEqual(orderedFloorZones.map((zone) => zone.id));
+      expect(await floorZoneIds(el)).toEqual(["room", "garden"]);
       expect(api.getDeviceZones).toHaveBeenCalledOnce();
     },
   );
@@ -1970,14 +1970,89 @@ describe("a handheld's zones", () => {
     },
   );
 
-  it.each(handhelds)(
-    "keeps a chosen counter zone on the handheld's Floor and drops an unchosen one (%s)",
-    async (formFactor) => {
-      const { el } = await mountHandheld(selection(["bar", "room"], "room"), formFactor);
-      const ids = await floorZoneIds(el);
-      expect(ids).toContain("bar");
-      expect(ids).not.toContain("shop");
-      expect(ids).not.toContain("garden");
+  it.each([
+    ["phone-portrait", 390, 844, "garden"],
+    ["tablet-landscape", 844, 390, "all"],
+  ] as const)(
+    "opens a chosen Counter and returns to the previous Floor view (%s)",
+    async (formFactor, width, height, previous) => {
+      await pageAt(width, height);
+      try {
+        const { el, api } = await mountHandheld(
+          selection(["bar", "room", "garden"], "room"),
+          formFactor,
+          {
+            listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers("room")),
+            listWorkingOrders: vi.fn().mockResolvedValue([parkedOrder]),
+            listCounterWaiting: vi.fn().mockResolvedValue([
+              {
+                id: "pickup",
+                zoneId: "bar",
+                orderNumber: 41,
+                label: "Pickup cake",
+                status: "settled",
+                items: [],
+                counts: { ordered: 1, waiting: 0, ready: 1, held: 0, unsent: 0 },
+                total: "4.00",
+                openedAt: parkedOrder.openedAt,
+                settledAt: parkedOrder.openedAt,
+                readyAt: parkedOrder.openedAt,
+                collectedAt: null,
+                canHandOver: true,
+                serviceMode: "prepay",
+                movableDishes: [],
+              } satisfies CounterWaitingOrder,
+            ]),
+          },
+        );
+        if (previous === "all") {
+          await openZoneChooser(el);
+          await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+        } else await showZone(el, previous);
+        await vi.waitFor(() =>
+          expect(zoneChooser(el)?.shadowRoot!.querySelector(":popover-open")).toBeNull(),
+        );
+        const chooser = await openZoneChooser(el);
+        expect(
+          [...chooser.querySelectorAll("[data-floor-counter-zone]")].map((row) =>
+            row.getAttribute("data-floor-counter-zone"),
+          ),
+        ).toEqual(["bar"]);
+        expect(chooser.querySelector('[data-floor-zone="bar"]')).toBeNull();
+        const bar = chooser.querySelector<HTMLButtonElement>('[data-floor-counter-zone="bar"]')!;
+        await vi.waitFor(() =>
+          expect(bar.querySelector(".floor-zone-mark")?.textContent).toBe("1 ready to hand over"),
+        );
+        await userEvent.click(bar);
+        await vi.waitFor(() => {
+          expect(
+            page.getByRole("button", { name: "Handed over #41 Pickup cake" }).query(),
+          ).toBeVisible();
+          expect(page.getByRole("button", { name: /^#51 · Parked coffee/ }).query()).toBeVisible();
+        });
+        expect(api.listZoneOffers).toHaveBeenCalledWith("bar");
+        expect(location.pathname).toBe("/till/tabs/counter/zone/bar");
+        expect(page.getByRole("heading", { name: "Bar", exact: true }).query()).toBeVisible();
+        expect(shell(el).shadowRoot!.querySelector('[role="tablist"]')).toBeNull();
+        await expect.element(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
+        await page.getByRole("button", { name: "New order", exact: true }).click();
+        await page.getByRole("button", { name: "Back to Counter" }).click();
+        await expect
+          .element(page.getByRole("button", { name: "New order", exact: true }))
+          .toBeVisible();
+        await page.getByRole("button", { name: "Floor", exact: true }).click();
+        expect(await floorZoneIds(el)).toEqual(["room", "garden"]);
+        if (previous === "all") {
+          expect(
+            zoneChooser(el)?.querySelector("[data-floor-all-zones]")?.getAttribute("aria-checked"),
+          ).toBe("true");
+        } else {
+          expect(await activeTab(el)).toBe(previous);
+          expect(location.pathname).toBe(`/till/tabs/floor/zone/${previous}`);
+        }
+      } finally {
+        await resetPage();
+      }
     },
   );
 
@@ -2014,9 +2089,9 @@ describe("a handheld's zones", () => {
     await vi.waitFor(() => expect(floor(el).zones.map((zone) => zone.id)).toEqual(["garden"]));
   });
 
-  it("a profile switch shows the new profile's own zones", async () => {
+  it("a profile switch leaves the old Counter for the new profile's Floor", async () => {
     const { el, api } = await mountHandheld(
-      { ...selection(["room", "garden"], "room"), profileId: "profile" },
+      { ...selection(["bar", "room", "garden"], "bar"), profileId: "profile" },
       "phone-portrait",
       {
         getDeviceIdentity: vi.fn().mockResolvedValue({
@@ -2032,7 +2107,7 @@ describe("a handheld's zones", () => {
         switchDeviceProfile: vi.fn().mockResolvedValue({ activeProfileId: "other" }),
       },
     );
-    expect(await floorZoneIds(el)).toEqual(["room", "garden"]);
+    await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("bar"));
     api.getDeviceZones.mockResolvedValue({
       ...selection(["shop", "garden"], "garden"),
       profileId: "other",
@@ -2050,16 +2125,16 @@ describe("a handheld's zones", () => {
       }),
     );
     await vi.waitFor(() => expect(api.getDeviceZones).toHaveBeenCalledTimes(2));
-    await vi.waitFor(() =>
-      expect(floor(el).zones.map((zone) => zone.id)).toEqual(["shop", "garden"]),
-    );
+    await vi.waitFor(() => expect(floor(el)?.zones.map((zone) => zone.id)).toEqual(["garden"]));
+    expect(counter(el)).toBeNull();
+    expect(location.pathname).not.toContain("/zone/bar");
   });
 
   describe("an unsaved handheld opens as today; a saved one opens on its Opens first zone", () => {
     const all = ["bar", "shop", "room", "garden"];
     it.each(handhelds)("unsaved, no URL zone, opens on the first tab (%s)", async (formFactor) => {
       const { el } = await mountHandheld(selection(all, "garden", false), formFactor);
-      expect(await activeTab(el)).toBe("bar");
+      expect(await activeTab(el)).toBe("room");
     });
     it.each(handhelds)("unsaved, with a URL zone, opens on it (%s)", async (formFactor) => {
       history.replaceState(null, "", "/till/tabs/floor/zone/room");
@@ -2067,17 +2142,40 @@ describe("a handheld's zones", () => {
       expect(await activeTab(el)).toBe("room");
     });
     it.each(handhelds)("saved, opens on its counter Opens first zone (%s)", async (formFactor) => {
-      const { el } = await mountHandheld(selection(all, "shop", true), formFactor);
-      expect(await activeTab(el)).toBe("shop");
+      const { el, api } = await mountHandheld(selection(all, "shop", true), formFactor, {
+        listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers("bar")),
+      });
+      await expect
+        .element(page.getByRole("button", { name: "New order", exact: true }))
+        .toBeVisible();
+      expect(counter(el)?.selectedServiceZoneId).toBe("shop");
+      expect(api.listZoneOffers.mock.calls[0]?.[0]).toBe("shop");
     });
     it.each(handhelds)(
       "saved, opens on its Opens first zone over a URL zone (%s)",
       async (formFactor) => {
         history.replaceState(null, "", "/till/tabs/floor/zone/room");
         const { el } = await mountHandheld(selection(all, "shop", true), formFactor);
-        expect(await activeTab(el)).toBe("shop");
+        await expect
+          .element(page.getByRole("button", { name: "New order", exact: true }))
+          .toBeVisible();
+        expect(counter(el)?.selectedServiceZoneId).toBe("shop");
       },
     );
+    it.each(["shop", "", "bar"])("restores only a selected Counter address (%s)", async (zone) => {
+      history.replaceState(null, "", `/till/tabs/counter${zone ? `/zone/${zone}` : ""}`);
+      const { el } = await mountHandheld(selection(["shop", "room"], "room"));
+      if (zone === "shop") {
+        await expect
+          .element(page.getByRole("button", { name: "New order", exact: true }))
+          .toBeVisible();
+        expect(counter(el)?.selectedServiceZoneId).toBe("shop");
+      } else {
+        expect(await activeTab(el)).toBe("room");
+        expect(counter(el)).toBeNull();
+        expect(location.pathname).not.toContain("/zone/bar");
+      }
+    });
   });
 
   async function openTable(
@@ -2653,7 +2751,7 @@ describe("a handheld's zones", () => {
 
     it("a send after signing in again comes back to the zone of a different table", async () => {
       const { el, drafts } = await mountTables(
-        selection(["bar", "room", "garden"], "bar"),
+        selection(["bar", "room", "garden"], "room"),
         "phone-portrait",
         allergyNone,
       );
@@ -2663,7 +2761,7 @@ describe("a handheld's zones", () => {
       expect(await activeTab(el)).toBe("garden");
       await signOut(el);
       await signIn(el, "person", "Ana");
-      expect(await activeTab(el)).toBe("bar");
+      expect(await activeTab(el)).toBe("room");
       await openFromFloor(el, "table-room");
       await sendFromTable(el, drafts);
       expect(await activeTab(el)).toBe("room");
@@ -3144,7 +3242,9 @@ describe("a handheld's zones", () => {
         });
         await tick(el);
         expect(waiting(el)).toBeUndefined();
-        await backToFloor(el, formFactor, formFactor === "till" ? ["garden"] : ["bar", "garden"]);
+        await backToFloor(el, formFactor, ["garden"]);
+        if (formFactor === "phone-portrait")
+          expect(zoneChooser(el)?.querySelector('[data-floor-counter-zone="bar"]')).not.toBeNull();
       },
     );
 

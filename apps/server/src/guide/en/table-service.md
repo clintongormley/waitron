@@ -1156,13 +1156,11 @@ floor, tap the current zone at the bottom, then **Choose zones for this phone…
 open **More** (☰), then choose **Zones on this device** under **Settings**. Tick **Show** for each
 zone you want, choose the one that **Opens first**, and tap **Save**.
 
-If your till opens on a counter zone, you start on **Counter**. From a narrow table floor,
-tap the zone button and choose the counter by name. Tap **Handed over** beside a ready order, or
-**New order** to start a basket. Under **Open orders**, tap a parked order to retrieve it. Tap a
-sent order to see its dishes and actions. To see another counter’s orders, choose that counter.
-Tap **Back to Counter** from the basket, or **Floor** to return to the tables.
-A phone or tablet has no Counter, so its Floor shows every zone you chose. Until you save a choice,
-a phone or tablet opens where it always has. After that it opens on your **Opens first** zone.
+On a phone, tablet or narrow till, choose a counter by name in the Floor zone chooser. You can also
+save a counter as the zone that **Opens first**. On **Counter**, tap **Handed over** beside a ready
+order or **New order** to start a basket. Under **Open orders**, tap a parked order to retrieve it
+or a sent order to see its dishes and actions. Tap **Back to Counter** from the basket. On a phone
+or tablet, tap **Floor** to return to the zone or **All zones** you were viewing.
 After you open a table, see [Get back to your tables with unsent dishes](table-service.md#unsent-tables).
 
 On a till, if you open **Settings** while taking an order, tap outside the window to return
