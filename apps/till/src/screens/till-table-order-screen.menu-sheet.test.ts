@@ -20,7 +20,16 @@ import type { TillShell } from "../widgets/till-shell.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { PrintProblem, TabLine } from "../api/kitchen-api.js";
 import type { TillTenderPay } from "../widgets/tender-pay.js";
-import { menuBox, menuBoxName, menuBoxTrigger } from "../widgets/menu-switcher.test-helpers.js";
+import type { WtRowActions } from "@waitron/ui/src/components/wt-row-actions.js";
+import type { TillMenuSwitcher } from "../widgets/menu-switcher.js";
+import {
+  menuBox,
+  menuBoxIsOpen,
+  menuBoxName,
+  menuBoxTrigger,
+  openMenuBox,
+} from "../widgets/menu-switcher.test-helpers.js";
+import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import {
   DRAFT_SIDE_BY_SIDE_MIN_WIDTH,
   type SubmitDraftDetail,
@@ -1254,4 +1263,146 @@ describe("till-table-order-screen: the weighing keypad's focus rings in the shee
       expect([field, ...keys].filter((cut) => cut.left! + cut.right! > 0)).toEqual([]);
     },
   );
+});
+
+describe("till-table-order-screen: the menu box's panel and cover in the sheet", () => {
+  const cover = (el: TillTableOrderScreen) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-menu-cover]");
+  const coverShown = (el: TillTableOrderScreen) => cover(el)?.checkVisibility() === true;
+  const switcherOf = (el: TillTableOrderScreen) =>
+    browser(el).querySelector<TillMenuSwitcher>("till-menu-switcher")!;
+  const panelOf = (el: TillTableOrderScreen) =>
+    menuBox(switcherOf(el)).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  const token = (el: TillTableOrderScreen, name: string) =>
+    parseFloat(getComputedStyle(el).getPropertyValue(name));
+
+  async function opened(offered = products) {
+    const mounted = await inShell(offered);
+    await openMenuBox(switcherOf(mounted.el));
+    await mounted.el.updateComplete;
+    return mounted;
+  }
+
+  function expectCoverUnderBox(el: TillTableOrderScreen): void {
+    const box = menuBox(switcherOf(el)).getBoundingClientRect();
+    const area = sheet(el)!.getBoundingClientRect();
+    const dim = cover(el)!.getBoundingClientRect();
+    expect(coverShown(el)).toBe(true);
+    expect(dim.top).toBeCloseTo(box.bottom + token(el, "--wt-space-1") * 1.5, 1);
+    expect([dim.left, dim.right]).toEqual([area.left, area.right]);
+    expect(dim.bottom).toBeCloseTo(area.bottom, 1);
+    const probe = document.createElement("span");
+    el.shadowRoot!.append(probe);
+    probe.style.color = "var(--wt-color-scrim)";
+    const scrim = getComputedStyle(probe).color;
+    probe.remove();
+    expect(getComputedStyle(cover(el)!).backgroundColor).toBe(scrim);
+  }
+
+  it("hangs the panel 8 under the box, the box's width, and dims the sheet from 6 under the box to its foot", async () => {
+    const { el } = await opened();
+    expect(coverShown(el)).toBe(true);
+    const box = menuBox(switcherOf(el)).getBoundingClientRect();
+    const panel = panelOf(el).getBoundingClientRect();
+    expect(panel.top).toBeCloseTo(box.bottom + token(el, "--wt-space-2"), 1);
+    expect([panel.left, panel.width]).toEqual([box.left, box.width]);
+    expectCoverUnderBox(el);
+    // The Order foot is under the cover too; the box is not.
+    expect(hitAt(foot(el)!)).toBe(cover(el));
+    expect(covers(switcherOf(el), hitAt(menuBoxTrigger(switcherOf(el))))).toBe(true);
+  });
+
+  it("dims the same place with the sheet's translate gone, as reduced motion leaves it", async () => {
+    const { el } = await inShell();
+    sheet(el)!.style.translate = "none";
+    await resized(el);
+    await openMenuBox(switcherOf(el));
+    await el.updateComplete;
+    expectCoverUnderBox(el);
+  });
+
+  it("a tap where a tile is only closes the panel and adds nothing", async () => {
+    const { el } = await opened();
+    const tile = [...browser(el).shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].find(
+      (each) => each.querySelector(".name")?.textContent === "Beer",
+    )!;
+    const at = tile.getBoundingClientRect();
+    const dim = cover(el)!.getBoundingClientRect();
+    expect(hitAt(tile)).toBe(cover(el));
+    await userEvent.click(cover(el)!, {
+      position: { x: at.left + at.width / 2 - dim.left, y: at.top + at.height / 2 - dim.top },
+    });
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcherOf(el))).toBe(false));
+    // The cover goes with the panel's toggle event, a task after it closes.
+    await vi.waitFor(() => expect(coverShown(el)).toBe(false));
+    expect(rows(el)).toEqual([]);
+  });
+
+  it("moves the cover and the panel down with the box when a notice arrives", async () => {
+    const { el } = await opened();
+    const box = () => menuBox(switcherOf(el)).getBoundingClientRect();
+    const [boxBefore, panelBefore, coverBefore] = [
+      box(),
+      panelOf(el).getBoundingClientRect(),
+      cover(el)!.getBoundingClientRect(),
+    ];
+    el.billGone = "Bill 3 was paid on another device";
+    await el.updateComplete;
+    const notices = el.shadowRoot!.querySelector<HTMLElement>(".menu-sheet-notices")!;
+    const moved =
+      notices.getBoundingClientRect().height + parseFloat(getComputedStyle(notices).marginBottom);
+    expect(moved).toBeGreaterThan(0);
+    expect(box().top - boxBefore.top).toBeCloseTo(moved, 1);
+    expect(menuBoxIsOpen(switcherOf(el))).toBe(true);
+    expect(panelOf(el).getBoundingClientRect().top - panelBefore.top).toBeCloseTo(moved, 1);
+    expect(cover(el)!.getBoundingClientRect().top - coverBefore.top).toBeCloseTo(moved, 1);
+    expectCoverUnderBox(el);
+  });
+
+  it("scrolling the sheet closes the panel and takes the cover away", async () => {
+    const many = Array.from({ length: 40 }, (_, n) => dish(`dish-${n}`, `Dish ${n}`));
+    const { el } = await opened(many);
+    const body = menuSheetBody(el)!;
+    expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+    body.scrollTop = 40;
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcherOf(el))).toBe(false));
+    await vi.waitFor(() => expect(coverShown(el)).toBe(false));
+  });
+
+  it("the panel closed, there is no cover", async () => {
+    const { el } = await inShell();
+    expect(coverShown(el)).toBe(false);
+    await openMenuBox(switcherOf(el));
+    await el.updateComplete;
+    expect(coverShown(el)).toBe(true);
+    await userEvent.click(menuBoxTrigger(switcherOf(el)));
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcherOf(el))).toBe(false));
+    await vi.waitFor(() => expect(coverShown(el)).toBe(false));
+  });
+
+  it("opening the bill box draws no menu cover", async () => {
+    const { el } = await inShell();
+    el.party = switcherParty;
+    el.bills = [partyBill("wo-4", 1, "12.00")];
+    await el.updateComplete;
+    await showView(el, "order");
+    const bills = el.shadowRoot!.querySelector<WtRowActions>("[data-bill-switcher]")!;
+    const toggles: string[] = [];
+    el.addEventListener("menu-switcher-toggle", () => toggles.push("menu"));
+    bills.show();
+    await vi.waitFor(() =>
+      expect(bills.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
+    );
+    await el.updateComplete;
+    expect(toggles).toEqual([]);
+    expect(coverShown(el)).toBe(false);
+  });
+
+  it("side by side there is no cover when the box opens", async () => {
+    await page.viewport(1024, 768);
+    const { el } = await inShell();
+    await openMenuBox(switcherOf(el));
+    await el.updateComplete;
+    expect(cover(el)).toBeNull();
+  });
 });

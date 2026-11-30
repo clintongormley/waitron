@@ -141,6 +141,7 @@ import "../widgets/tender-pay.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
+import { MenuCover } from "../widgets/menu-cover.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
 import "../widgets/diet-filter.js";
 import "../widgets/modifier-picker.js";
@@ -2455,6 +2456,7 @@ export class TillTableOrderScreen extends LitElement {
   constructor() {
     super();
     new ContentLanguageController(this);
+    new MenuCover(this);
   }
 
   #kitchenNoteVisit = 0;

@@ -3,7 +3,10 @@ import { customElement, property, state } from "lit/decorators.js";
 import { DROPDOWN_ICONS, baseStyles, registerIcons } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
-import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
+import {
+  actionChoiceStyles,
+  type WtRowActions,
+} from "@waitron/ui/src/components/wt-row-actions.js";
 import type { MenuState } from "../api/client.js";
 import { t } from "../i18n/t.js";
 import { orderableMenus } from "../menu-filter.js";
@@ -22,6 +25,20 @@ interface SwitcherMenu {
 }
 
 const PERIOD_ID = "menu-period";
+
+/** The nearest element above `element` in the composed tree that scrolls, else the document. */
+function scrollerAbove(element: Element): EventTarget {
+  let node: Node | null = element.assignedSlot ?? element.parentNode;
+  while (node !== null) {
+    if (node instanceof ShadowRoot) node = node.host;
+    else if (!(node instanceof Element)) break;
+    else {
+      if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return node;
+      node = node.assignedSlot ?? node.parentNode;
+    }
+  }
+  return document;
+}
 
 function periodRow(row: MenuPeriodRow): TemplateResult {
   return html`<dt>${row.label}</dt>
@@ -153,9 +170,33 @@ export class TillMenuSwitcher extends LitElement {
 
   @state() private open = false;
 
+  #scroller: EventTarget | null = null;
+
+  /** Places the open panel again under the box, for a screen that has moved the box. */
+  reposition(): void {
+    this.renderRoot.querySelector<WtRowActions>("wt-row-actions")?.reposition();
+  }
+
+  override disconnectedCallback(): void {
+    this.#watchScroll(false);
+    super.disconnectedCallback();
+  }
+
+  /** The menu head is not pinned, so a scroll would leave the box behind its panel. */
+  readonly #closeOnScroll = (): void => {
+    this.renderRoot.querySelector<WtRowActions>("wt-row-actions")?.hide();
+  };
+
+  #watchScroll(open: boolean): void {
+    this.#scroller?.removeEventListener("scroll", this.#closeOnScroll);
+    this.#scroller = open ? scrollerAbove(this) : null;
+    this.#scroller?.addEventListener("scroll", this.#closeOnScroll);
+  }
+
   #toggle(event: CustomEvent<{ open: boolean }>): void {
     event.stopPropagation();
     this.open = event.detail.open;
+    this.#watchScroll(this.open);
     if (this.open && this.renderRoot.querySelector('[role="menu"]') === null)
       this.renderRoot.querySelector<HTMLElement>(`#${PERIOD_ID}`)?.focus();
     this.dispatchEvent(
