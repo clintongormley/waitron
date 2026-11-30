@@ -4019,7 +4019,11 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
     cleanupWidgets();
 
     await pageAt(667, 390);
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
     const el = await phonePay();
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    await el.updateComplete;
     const [charge, cash, other] = [
       "[data-quiet-pay-card]",
       "[data-quiet-pay-cash]",
