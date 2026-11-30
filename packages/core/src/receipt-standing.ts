@@ -23,7 +23,7 @@ import {
   type CorrectionAmountLine,
 } from "./correction-allocation.js";
 import { readCorrectionHistorySources } from "./correction-history.js";
-import { correctionTargetFor } from "./correction-target.js";
+import { replacementOrSelf } from "./correction-target.js";
 import { formatInvoiceNumber, type RecordSaleLine } from "./record-sale.js";
 import "./errors.js";
 
@@ -53,16 +53,19 @@ export interface ReceiptStanding {
 
 /**
  * What the receipt `receiptId` stands at once every corrective of it is counted: what a full
- * invoice issued in its place repeats, and its credit negates. For a receipt already reissued,
- * `correctionTargetFor` answers its full invoice, so a caller refuses that receipt first. Refused
- * as `readCorrectionAmountHistory` refuses its history, and with `sale.correction_history_unusable`
+ * invoice issued in its place repeats, and its credit negates. Refused as
+ * `readCorrectionAmountHistory` refuses its history, and with `sale.correction_history_unusable`
  * when a stored split carries a surcharge or a divided set menu's part would be left above nothing.
  */
 export async function readReceiptStanding(
   tx: Transaction,
   receiptId: SaleId,
 ): Promise<ReceiptStanding> {
-  const standsAs = await correctionTargetFor(tx, receiptId);
+  return standingOf(tx, await replacementOrSelf(tx, receiptId));
+}
+
+/** {@link readReceiptStanding} for a receipt whose `standsAs` the caller has already read. */
+export async function standingOf(tx: Transaction, standsAs: SaleId): Promise<ReceiptStanding> {
   const { history, invoiceLines, figures, partsTaken } = await readCorrectionHistorySources(
     tx,
     standsAs,

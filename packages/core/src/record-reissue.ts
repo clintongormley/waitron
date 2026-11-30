@@ -24,7 +24,8 @@ import {
 } from "@waitron/shared";
 import type { NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
 import type { Counterparty, CreditAdmission, FiscalBackend, TrustedClock } from "@waitron/fiscal";
-import { readReceiptStanding, type ReceiptStanding } from "./receipt-standing.js";
+import { replacementOrSelf } from "./correction-target.js";
+import { standingOf, type ReceiptStanding } from "./receipt-standing.js";
 import { recordSale, writeSale } from "./record-sale.js";
 import type { RecordSaleInput, RecordSaleLine, SaleReceiptFacts } from "./record-sale.js";
 
@@ -218,11 +219,7 @@ async function admitReissue(
     throw refuse("not_simplified");
   }
   const receiptId = brandSaleId(receipt.id);
-  const [replacement] = await tx
-    .select({ id: sales.id })
-    .from(sales)
-    .where(and(eq(sales.correctsSaleId, receiptId), eq(sales.replacesOriginal, true)));
-  const standsAs = replacement === undefined ? receiptId : brandSaleId(replacement.id);
+  const standsAs = await replacementOrSelf(tx, receiptId);
   const either = [receiptId, standsAs];
 
   const [voided] = await tx
@@ -284,7 +281,7 @@ async function admitReissue(
   const admission = await backend.creditAdmissionFor(tx, standsAs);
   if (!admission.eligible) throw refuse(admission.reason);
 
-  const standing = await readReceiptStanding(tx, receiptId);
+  const standing = await standingOf(tx, standsAs);
   if (compareDecimal(standing.total, decimal("0.00")) <= 0) throw refuse("nothing_left");
 
   const facts =
