@@ -9,7 +9,7 @@ import {
 } from "./test-helpers.js";
 import type { TillClockState } from "../api/attendance-api.js";
 import type { ShellAffordance, TillShell } from "./till-shell.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./till-shell.js";
 import "../screens/till-floor-screen.js";
 
@@ -497,12 +497,8 @@ it.each([
       const more = () => el.shadowRoot!.querySelector<HTMLElement>(".floor-menu")!;
       await vi.waitFor(() => expect(more()).not.toBeNull());
       await userEvent.click(more().shadowRoot!.querySelector("button")!);
-      const hours = page.getByRole("region", {
-        name: locale === "en-GB" ? "Your time" : "Tu jornada",
-      });
-      await expect
-        .element(hours.getByRole("button", { name: locale === "en-GB" ? "My hours" : "Mis horas" }))
-        .toBeVisible();
+      const hours = page.getByRole("region", { name: t("floor.menu_time") });
+      await expect.element(hours.getByRole("button", { name: t("hours.mine") })).toBeVisible();
       const start = page.getByText(label, { exact: true });
       expect(start.elements(), `visible clock-in label: ${label}`).toHaveLength(1);
       await expect.element(start).toBeVisible();
