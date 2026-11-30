@@ -89,6 +89,7 @@ export const colorFieldStyles = css`
     translate: -50%;
     z-index: 4;
     display: none;
+    pointer-events: none;
     padding: var(--wt-space-1) var(--wt-space-2);
     border-radius: var(--wt-radius-sm);
     background: var(--wt-color-text);

@@ -299,6 +299,20 @@ it.each(["light", "dark"] as const)(
   },
 );
 
+it("keeps the whole swatch target clickable when the swatch below shows its name", async () => {
+  const { el } = await mount(null);
+  const root = el.shadowRoot!;
+  const above = root.querySelector<HTMLButtonElement>('[data-color="#b12525"]')!;
+  const below = root.querySelector<HTMLButtonElement>('[data-color="#dd5f5f"]')!;
+  await userEvent.hover(below);
+  await expect.element(page.elementLocator(below.querySelector(".icon-tooltip")!)).toBeVisible();
+  const { x, y, width, height } = above.getBoundingClientRect();
+  const hit = root.elementFromPoint(x + width / 2, y + height * 0.75);
+  expect(hit?.closest("button")?.getAttribute("data-color")).toBe("#b12525");
+  await userEvent.click(above);
+  expect(el.color).toBe("#b12525");
+});
+
 it.each([
   [
     "en-GB",
