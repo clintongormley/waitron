@@ -119,7 +119,7 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition): SQL {
   ), refund_rows as (
     select r.*, coalesce(r.sale_id, (
       select i.id from invoices i where i.working_order_id = bp.working_order_id
-        and i.type not in ('correction', 'full-correction', 'receipt-credit')
+        and i.type not in ('correction', 'full-correction')
         order by i.issued_at desc, i.id desc limit 1
     )) as invoice_id, (select p.card_last4 from payments p
       where p.provider = r.provider and p.payment_ref = r.provider_payment_ref) as last4

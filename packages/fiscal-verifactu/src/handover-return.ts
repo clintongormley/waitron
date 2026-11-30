@@ -626,14 +626,23 @@ export async function receiveReturnedOriginals(
     const own = held(tx, "sale_reissues", row.id);
     let conflict = own !== undefined && canonicalize(own) !== canonicalize(row);
     if (!own) {
+      const { id, original_sale_id, credit_sale_id, invoice_sale_id, created_at } = row;
+      if (
+        typeof id !== "string" ||
+        typeof original_sale_id !== "string" ||
+        typeof credit_sale_id !== "string" ||
+        typeof invoice_sale_id !== "string" ||
+        typeof created_at !== "string"
+      )
+        throw new AppError("fiscal.return_invalid", { reason: "malformed batch" });
       try {
         await inSavepoint(async (reissueTx) => {
           await reissueTx.insert(saleReissues).values({
-            id: String(row.id),
-            originalSaleId: String(row.original_sale_id),
-            creditSaleId: String(row.credit_sale_id),
-            invoiceSaleId: String(row.invoice_sale_id),
-            createdAt: String(row.created_at),
+            id,
+            originalSaleId: original_sale_id,
+            creditSaleId: credit_sale_id,
+            invoiceSaleId: invoice_sale_id,
+            createdAt: created_at,
           });
         });
       } catch (error) {

@@ -1116,8 +1116,10 @@ describe("the month's CSV and README", () => {
         .decode(renderTaxOfficeCsv([], language, "Europe/Madrid"))
         .replace(/^\uFEFF/, "")
         .split("\r\n")[0];
-    expect(header("en")).toMatch(/,"Cancelled on","Made from receipt"$/);
-    expect(header("es")).toMatch(/,"Anulada el","Emitida a partir del ticket"$/);
+    for (const language of ["en", "es"] as const) {
+      const { cancelledOn, reissueOf } = TAX_OFFICE_EXPORT_WORDS[language].columns;
+      expect(header(language)?.endsWith(`,"${cancelledOn}","${reissueOf}"`)).toBe(true);
+    }
   });
 
   it("writes the receipt a credit or full invoice was made from in the last cell", () => {

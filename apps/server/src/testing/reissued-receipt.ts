@@ -90,12 +90,12 @@ async function numbered(tx: Transaction, saleId: string): Promise<IssuedDocument
 }
 
 /**
- * A receipt made a full invoice, through core's own writers: the open bill `billId` settled by a
- * receipt for one beer (3.00) and two chips (6.00) at 10%, paid by card; with `refundBeer`, the
- * beer given back by card (a corrective of -3.00 and its completed refund); `cardProvider`
- * names the card payment's provider (default `fake`); then the swap, a
- * credit on the receipt series and a full invoice naming {@link REISSUE_CUSTOMER}. Gives the
- * taxpayer a domicile when it has none, as a full invoice needs.
+ * A receipt made a full invoice on the open bill `billId`. Core's `recordSale` writes the receipt,
+ * for one beer (3.00) and two chips (6.00) at 10%, settled by card; the seed itself inserts a
+ * captured card payment (provider `cardProvider`, default `fake`) and sets the bill settled. With
+ * `refundBeer`, core's `recordCorrection` writes the beer's -3.00 corrective and the seed inserts a
+ * completed card refund. Then it gives the taxpayer a domicile if it has none, and core's
+ * `recordReissue` writes the credit and the full invoice naming {@link REISSUE_CUSTOMER}.
  */
 export async function seedReissuedReceipt(
   venue: BillVenue,

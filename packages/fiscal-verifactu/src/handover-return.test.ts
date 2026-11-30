@@ -380,6 +380,25 @@ it("returns a receipt made a full invoice with its credit, its full invoice and 
   expect(await withTransaction(receiver.db, listFilingCases)).toEqual([]);
 });
 
+it("refuses a returned reissue row whose ids or time are not text, writing no row", async () => {
+  const source = await original("Source", 1, copyBase);
+  await reissue(source.saleId, source, 2);
+  const returned = await withTransaction(suite.db, (tx) =>
+    readReturnedOriginals(tx, source.nodeId),
+  );
+  for (const [key, value] of [
+    ["id", 7],
+    ["original_sale_id", null],
+    ["credit_sale_id", null],
+    ["created_at", null],
+  ] as const) {
+    const batch = structuredClone(returned);
+    batch.reissues[0]![key] = value;
+    await expect(receive(batch)).rejects.toMatchObject({ code: "fiscal.return_invalid" });
+    expect(receiver.db.all<ReturnRow>(sql`select * from sale_reissues`)).toEqual([]);
+  }
+});
+
 it("returns a full invoice made on this box from a receipt another box sold, to a box without the receipt", async () => {
   const parent = await original("Parent", 1);
   const source = await seedNode(suite.db, "Source");

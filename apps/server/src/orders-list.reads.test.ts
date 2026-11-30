@@ -217,6 +217,7 @@ describe("which index a read starts from", () => {
       expect(result).toMatch(/working_orders_opened_at_idx/);
   });
 
+  // Passes even without rowsSql's `indexed by`; fails only once the planner picks another index.
   it("invoices with no bill are read through the bill-id index, never the credit's", async () => {
     for (const filter of [{}, { status: "unpaid" as const }]) {
       for (const result of await plan(filter)) {

@@ -999,21 +999,21 @@ const madeFromReceipt = () => page([invoice({ kind: "F1", reissueOf: "A/123" })]
 it("names the receipt a credit or full invoice was made from", async () => {
   const el = await mount({ listTaxOfficeInvoices: vi.fn().mockResolvedValue(madeFromReceipt()) });
   await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
-  expect(await tableText(el)).toContain("Made from receipt A/123");
+  expect(await tableText(el)).toContain(en["tax_office.reissue_of"].replace("{number}", "A/123"));
 });
 
 it("names the receipt it was made from in Spanish", async () => {
   setLocale("es-ES");
   const el = await mount({ listTaxOfficeInvoices: vi.fn().mockResolvedValue(madeFromReceipt()) });
   await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
-  expect(await tableText(el)).toContain("Emitida a partir del ticket A/123");
+  expect(await tableText(el)).toContain(es["tax_office.reissue_of"].replace("{number}", "A/123"));
 });
 
 it("draws no receipt line for an invoice not made from a receipt", async () => {
   const el = await mount({ listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([invoice()])) });
   await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
   const text = await tableText(el);
-  expect(text).not.toContain("Made from receipt");
+  expect(text).not.toContain(en["tax_office.reissue_of"].replace(" {number}", ""));
   expect(text).not.toContain("A/123");
 });
 
