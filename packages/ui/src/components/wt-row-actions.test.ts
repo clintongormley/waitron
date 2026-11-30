@@ -1654,6 +1654,30 @@ describe("roomShortfall", () => {
   });
 });
 
+test("roomShortfall measures a fit-trigger popup at its trigger's width from its first opening", async () => {
+  const el = (await mount(`<wt-row-actions label="Menus" stays-below fit-trigger
+      style="position: fixed; inset-block-start: 100px; inset-inline-start: 8px">
+      <div role="menu">${Array.from(
+        { length: 3 },
+        (_, index) =>
+          `<button role="menuitem">Choice ${index + 1}, whose words wrap at the trigger's width</button>`,
+      ).join("")}</div>
+    </wt-row-actions>`)) as WtRowActions;
+  const second = el.querySelectorAll("button")[1]!;
+  let first = { short: NaN, height: NaN };
+  el.addEventListener(
+    "wt-row-actions-toggle",
+    () => (first = { short: el.roomShortfall(2), height: second.offsetHeight }),
+    { once: true },
+  );
+  el.show();
+  const lines = document.createRange();
+  lines.selectNodeContents(second);
+  expect(lines.getClientRects().length, "the choice wraps").toBeGreaterThan(1);
+  expect(first.height).toBe(second.offsetHeight);
+  expect(first.short).toBeCloseTo(el.roomShortfall(2), 1);
+});
+
 test("Escape that closes the menu goes no further, so a dialog around it stays open", async () => {
   const { el, host, popup } = await mountActions();
   el.show();

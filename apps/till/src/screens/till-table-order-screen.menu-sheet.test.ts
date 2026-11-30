@@ -1441,7 +1441,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
   });
 
   /** An 844 × 390 phone on its side, Now and Next and three menus on now. */
-  async function onItsSide(offered = products) {
+  async function onItsSide(offered = products, lateName = "Late") {
     await page.viewport(844, 390);
     const { el, notice } = await inShell(offered, 390);
     notice.remove();
@@ -1457,7 +1457,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     };
     el.menus = [
       ...el.menus,
-      { ...el.menus[0]!, id: "menu-late", name: "Late", isDefault: false },
+      { ...el.menus[0]!, id: "menu-late", name: lateName, isDefault: false },
       {
         ...el.menus[0]!,
         id: "menu-staff",
@@ -1593,6 +1593,30 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     expect(menuBoxRows(switcher)[1]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       shownBottom(switcher) + 0.5,
     );
+  });
+
+  it("on a phone on its side, the first opening measures a menu name wrapped at the box's width", async () => {
+    const long =
+      "Late night bar snacks, small plates and sharing boards for the terrace and the bar counter";
+    const { el, switcher, scroller } = await onItsSide(products, long);
+    await openMenuBox(switcher);
+    const panel = menuBoxPanel(switcher);
+    const [first, second, third] = menuBoxRows(switcher);
+    const lineOf = (row: HTMLElement) =>
+      row.querySelector("[data-menu-row-name]")!.getBoundingClientRect().height;
+    expect(lineOf(second!), "the long name wraps at the box's width").toBeGreaterThan(
+      lineOf(first!) * 1.5,
+    );
+    const border = panel.offsetHeight - panel.clientHeight;
+    const third_ = third!.getBoundingClientRect();
+    const needed =
+      third_.top + third_.height / 2 - panel.getBoundingClientRect().top - panel.clientTop + border;
+    menuBox(switcher).hide();
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    // As on the first opening after the box is drawn, the panel has no width of its own yet.
+    panel.style.removeProperty("width");
+    await openWithRoom(el, switcher, scroller, needed - 2);
+    expect(second!.getBoundingClientRect().bottom).toBeLessThanOrEqual(shownBottom(switcher) + 0.5);
   });
 
   it("on a phone on its side, a box the sheet cannot scroll up still opens its panel under it, inside the window", async () => {

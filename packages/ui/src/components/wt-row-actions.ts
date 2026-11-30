@@ -413,10 +413,7 @@ export class WtRowActions extends LitElement {
       style.removeProperty("width");
       return;
     }
-    const trigger = this.trigger.getBoundingClientRect();
-    if (this.fitTrigger) this.popup.style.width = `${trigger.width}px`;
-    else this.popup.style.removeProperty("width");
-    const { anchor, border, height, room, contentTop } = this.#measure();
+    const { trigger, anchor, border, height, room, contentTop } = this.#measure();
     let cap = room;
     const opensBelow = this.opensBelow || this.staysBelow;
     let below = opensBelow;
@@ -464,6 +461,9 @@ export class WtRowActions extends LitElement {
 
   #measure() {
     const trigger = this.trigger.getBoundingClientRect();
+    // Set before measuring, as text that wraps at this width is taller.
+    if (this.fitTrigger) this.popup.style.width = `${trigger.width}px`;
+    else this.popup.style.removeProperty("width");
     // The gap between trigger and popup, as a pixel length; the placement treats it as part of the trigger.
     const offset =
       parseFloat(getComputedStyle(this).getPropertyValue("--wt-row-actions-offset")) || 0;
@@ -478,7 +478,7 @@ export class WtRowActions extends LitElement {
     const room = Math.max(0, innerHeight - anchor.bottom - 8);
     const contentTop =
       this.popup.getBoundingClientRect().top + this.popup.clientTop - this.popup.scrollTop;
-    return { anchor, border, height, room, contentTop };
+    return { trigger, anchor, border, height, room, contentTop };
   }
 
   /** The menu's drawn actions, slotted directly or inside a slotted group. */
