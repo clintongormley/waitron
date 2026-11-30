@@ -3281,7 +3281,7 @@ describe("till-app: the next guest on a handheld", () => {
     },
   );
 
-  it("after the first of three shares, the sheet offers the second, which previews a share among two", async () => {
+  it("after the first of three shares, Paid offers the second, which previews a share among two", async () => {
     const { el } = await mountApp(
       onPhone({
         previewBillPayment: vi.fn().mockResolvedValue(share),
@@ -3325,7 +3325,7 @@ describe("till-app: the next guest on a handheld", () => {
       });
   });
 
-  it("a card still at the reader warns, and offers the next guest with no count", async () => {
+  it("a card still at the reader warns, and Paid offers the next guest by name and share", async () => {
     const { el } = await mountApp(
       onPhone({
         previewBillPayment: vi.fn().mockResolvedValue(share),

@@ -358,7 +358,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     await settle(el);
   }
 
-  /** On a phone, Charge pressed and answered as the app answers it, then Take the next. */
+  /** On a phone, Charge pressed and answered as the app answers it, then Paid's Next. */
   async function chargeThenNext(
     el: TillBillPayDialog,
     quotes: TablePayQuoteRequest[],
@@ -443,7 +443,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     ]);
   });
 
-  it("on a phone, Take the next opens the next guest's screen, the record's guests paid or with a card in progress", async () => {
+  it("on a phone, Paid's Next opens the next guest's screen, the record's guests paid or with a card in progress", async () => {
     const el = await onPhone();
     const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
     el.quoteContext = "table bill";
@@ -564,7 +564,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
       },
     ],
   ])(
-    "on a phone after Take the next with %s, Back twice shows the four ways with the share chosen, and another way stays on Pay",
+    "on a phone after Paid's Next with %s, Back twice shows the four ways with the share chosen, and another way stays on Pay",
     async (_paid, taken, balance) => {
       const el = await onPhone();
       const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");

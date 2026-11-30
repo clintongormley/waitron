@@ -7604,7 +7604,8 @@ own row when the zone offers sending before payment.
 ### Shared bill payment window
 
 **Print payment slip** appears after each confirmed payment when the device has a payment slip
-printer. An earlier payer uses the Pay confirmation and the last payer uses Customer document.
+printer. An earlier payer uses the Pay confirmation, or the Paid screen's link after a guest's equal share,
+and the last payer uses Customer document.
 Readers configured to print their own slips handle their own card payments. The till disables the
 action while sending. The server queues one original for the payment. Use Print Queue for copies.
 

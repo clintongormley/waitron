@@ -361,8 +361,8 @@ export class TillBillPayDialog extends LitElement {
   #quoteTimer?: ReturnType<typeof setTimeout>;
   /** The row's QR has put the camera in place of the body. */
   @state() private scanning = false;
-  /** On a handheld, after a payment that leaves money owing: the sheet offers the next guest in
-   * place of the form. */
+  /** After a payment that leaves money owing: a handheld's sheet offers the next guest in place of
+   * the form, and on a phone or a till a guest's equal share shows Paid. */
   @state() private nextOffered = false;
   /** Split equally is open over the form. */
   @state() private splitShown: SplitOpening | null = null;
@@ -372,7 +372,7 @@ export class TillBillPayDialog extends LitElement {
   #run = new ShareRun();
   /** The paying guest's row last brought into view, so a waiter's own scrolling is left alone. */
   #shownPaying = -1;
-  /** Take the next was pressed since the payment last taken. */
+  /** The next guest's Pay was opened (`#takeNext`) since the payment last taken. */
   #leftTaken = false;
   /** The payment last taken paid for items, which wait for its card on a bill of their own. */
   #takenForItems = false;
@@ -684,8 +684,8 @@ export class TillBillPayDialog extends LitElement {
   }
 
   /** The run of shares counts the one just paid, a card still in progress included, the form
-   * holds one fewer, and the next guest is offered while money is owing. A card in progress that
-   * is then received was counted already. */
+   * holds one fewer, and the next guest is offered while money is owing (on a till, only while the
+   * split has guests left). A card in progress that is then received was counted already. */
   #offerNext(taken: PayTaken): void {
     this.#run.taken(taken);
     if (!this.handheld && !(this.#owing() && this.#run.left > 0)) return this.#run.end();
@@ -1543,7 +1543,6 @@ export class TillBillPayDialog extends LitElement {
     return { body: this.#notice(), actions };
   }
 
-  /** The next guest's Pay opens. */
   #takeNext(): void {
     if (!this.isConnected || !this.#active || this.busy) return;
     this.nextOffered = false;

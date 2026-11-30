@@ -313,8 +313,8 @@ o **Cancelar** para salir sin imprimir.
 
 Si quien paga quiere justificante, elige **Imprimir justificante de pago** después de cobrar en
 efectivo, con **Otro datáfono** o con lector de tarjetas. Si es un pago parcial, usa el botón en
-**Cobrar** cuando aparezca el pago recibido; tras la parte igual de un comensal, está bajo
-**Siguiente** en **Pagado**. Tras el último pago, usa **Documento para el cliente**.
+**Cobrar** cuando aparezca el pago recibido; tras la parte igual de un comensal, está al pie
+de **Pagado**. Tras el último pago, usa **Documento para el cliente**.
 El botón aparece cuando tu dispositivo tiene impresora de justificantes. Si el lector imprime su
 propio justificante, el lector se encarga de ese pago. El justificante muestra el
 pago y cómo se hizo. Con **Otro datáfono**, incluye el datáfono y el número de operación que indicaste.
