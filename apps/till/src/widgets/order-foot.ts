@@ -67,9 +67,19 @@ export const orderFootStyles = css`
     align-self: center;
   }
 
-  @media ${unsafeCSS(LANDSCAPE_PHONE)}, (width <= 440px) {
+  @media ${unsafeCSS(LANDSCAPE_PHONE)}, (orientation: portrait) and (width <= 900px) {
     [data-counter-order-foot] wt-button {
       --wt-action-padding: 0 var(--wt-space-2);
+    }
+  }
+
+  @media (width <= 440px) {
+    [data-counter-order-foot] {
+      --wt-foot-padding-inline: var(--wt-space-2);
+      --wt-foot-action-font-size: var(--wt-font-size-md);
+    }
+    [data-counter-order-foot] .pay-label {
+      column-gap: var(--wt-space-1);
     }
   }
 

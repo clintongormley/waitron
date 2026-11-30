@@ -139,8 +139,13 @@ export class TillMenuBrowser extends LitElement {
         --name-ellipsis-room: 0px;
         display: flow-root;
         overflow: visible;
-        overflow-wrap: anywhere;
+        overflow-wrap: normal;
         text-overflow: clip;
+        font-size: var(--wt-font-size-md);
+      }
+
+      :host([wrap-dish-names]) [data-kind="product"][data-in-order] .name {
+        font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-sm)) / 2);
       }
 
       :host([pinned-head]) [data-menu-head] {

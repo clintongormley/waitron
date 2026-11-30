@@ -217,9 +217,15 @@ export class TillCounterScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
+      @media (width <= 900px) {
+        .counter-heading {
+          font-size: var(--wt-font-size-md);
+        }
+      }
+
       @media (orientation: portrait) {
         .sale-grid {
-          grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
+          grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
         }
       }
 

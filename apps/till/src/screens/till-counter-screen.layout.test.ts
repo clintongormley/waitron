@@ -194,7 +194,7 @@ it.each(["es", "en"])("one long word in a 70 px box under lang=%s", async (lang)
 
 /** A product name's computed size on Waitron's look at each text size, on a phone and from 720 px. */
 const NAME_SIZE: Record<number, string> = { 100: "14px", 130: "18px" };
-const PHONE_NAME_SIZE: Record<number, string> = { 100: "15px", 130: "19.25px" };
+const PHONE_NAME_SIZE: Record<number, string> = { 100: "13px", 130: "17px" };
 
 /** Fails unless the counter's product names are drawn at `scale`%, so a sheet that stopped reaching
  * the widgets cannot let a 130% case pass as its 100% twin. */
@@ -391,6 +391,7 @@ it("the same names under English stay inside their boxes too, no tile breaking a
 
 it("opens Menu on a phone and returns to the same Counter order after adding a dish", async () => {
   const el = (await mountCounter(390, 844, "5")) as TillCounterScreen;
+  setLocale("es-ES");
   el.orderFlow = "ticket_then_pay";
   await el.updateComplete;
   const root = el.shadowRoot!;
@@ -409,7 +410,7 @@ it("opens Menu on a phone and returns to the same Counter order after adding a d
   const browser = root.querySelector("till-menu-browser")!;
   await browser.updateComplete;
   await userEvent.click(browser.shadowRoot!.querySelector<HTMLElement>('[data-kind="product"]')!);
-  expect(sheet.querySelector("[data-menu-foot-new]")?.textContent).toContain("42.00");
+  expect(sheet.querySelector("[data-menu-foot-new]")?.textContent).toContain("42,00");
   await userEvent.click(sheet.querySelector<HTMLElement>("[data-menu-foot]")!);
   expect(sheet).not.toBeVisible();
   expect(root.querySelector("till-basket")).toBeVisible();
@@ -440,6 +441,9 @@ it("draws the whole name of a counted Spanish dish in the phone Menu", async () 
     ...browser.shadowRoot!.querySelectorAll<HTMLElement>('[data-kind="product"] .name'),
   ].find((tile) => tile.textContent?.trim() === "Hamburguesa")!;
   expect(name).toBeVisible();
+  const word = [...name.childNodes].find((node) => node.textContent?.trim() === "Hamburguesa")!;
+  expect(textRects(word)).toHaveLength(1);
+  expect(getComputedStyle(name).overflowWrap).toBe("normal");
   await expect
     .poll(() =>
       Math.max(name.scrollWidth - name.clientWidth, name.scrollHeight - name.clientHeight),
@@ -490,7 +494,9 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   const basket = screen.shadowRoot!.querySelector("till-basket")!;
   const top = basket.shadowRoot!.querySelector("wt-top-bar")!;
   expect(top).toBeVisible();
-  expect(top.shadowRoot!.querySelector(".back wt-button")).toBeVisible();
+  const back = top.shadowRoot!.querySelector(".back wt-button")!;
+  expect(back.querySelector(".back-label")?.textContent).toBe("Mostrador");
+  expect(back).toHaveAttribute("aria-label", "Volver al mostrador");
   expect(top.querySelector(".bill-actions")).toBeVisible();
   const zone = screen.shadowRoot!.querySelector("[data-service-zone]")!;
   expect(zone.textContent).toContain("Downstairs bar");
@@ -539,7 +545,17 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
 });
 
 it("keeps a short dish name in one line in the upright 800 px Counter ticket", async () => {
-  const el = await mountCounter(800, 1280, "2");
+  const el = (await mountCounter(800, 1280, "5")) as TillCounterScreen;
+  setLocale("es-ES");
+  el.orderFlow = "ticket_then_pay";
+  await el.updateComplete;
+  const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  const payLabel = inShadow(tender, ".pay-label");
+  expect(textRects(payLabel)[0]?.top).toBe(
+    textRects(payLabel.querySelector(".foot-amount")!)[0]?.top,
+  );
+  expect(textRects(inShadow(tender, '[data-foot="send"]'))).toHaveLength(1);
   const basket = el.shadowRoot!.querySelector("till-basket")!;
   const name = inShadow(basket, '[data-draft-row="1"] .product-name');
   expect(name.textContent?.trim()).toBe("Croquetas");
