@@ -32,7 +32,8 @@ export interface SharePaid {
   readonly notices: TemplateResult;
   /** The bill's payments, shown only while the bill holds one that is not the split's. */
   readonly payments: TemplateResult | typeof nothing;
-  /** A refusal other than the slip's, which the screen's link shows itself. */
+  /** A refusal other than the slip's (which the screen's link shows itself), as a
+   * `slot="message"` element. */
   readonly refusal: TemplateResult | typeof nothing;
   readonly next: () => void;
   readonly changeCount: () => void;
@@ -78,8 +79,9 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
       <wt-button variant="ghost" data-paid-change-count @click=${paid.changeCount}
         >${t("split_equally.change_count")}</wt-button
       >
-      ${holdsOtherPayments(balance, run) ? paid.payments : nothing} ${paid.refusal}
+      ${holdsOtherPayments(balance, run) ? paid.payments : nothing}
     </div>
+    ${paid.refusal}
   </till-paid-screen>`;
 }
 
@@ -90,5 +92,11 @@ export const sharePaidStyles = css`
 
   .share-paid [data-paid-change-count] {
     justify-self: center;
+  }
+
+  .share-paid-message {
+    margin: 0;
+    color: var(--wt-color-danger);
+    text-align: center;
   }
 `;

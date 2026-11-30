@@ -312,13 +312,28 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     ["Counter on a phone", true, { counter: true }, "share"],
     ["An amount on a phone", true, {}, "contribution"],
     ["An amount on a till", false, {}, "contribution"],
+    ["Items on a phone", true, {}, "items"],
+    ["Items on a till", false, {}, "items"],
   ] as const)(
     "%s keeps today's window or form after a part payment",
     async (_, phone, over, way) => {
-      const { el, quotes } = await started(phone, over);
+      const lines = [
+        {
+          lineNo: 1,
+          lineId: "line-1",
+          name: "Paella",
+          quantity: "1",
+          total: "20.00",
+          unitTotal: null,
+        },
+      ];
+      const { el, quotes } = await started(phone, { ...over, lines });
       await choose(el, way);
       if (way === "share") await splitAmong(el, 3);
-      else {
+      else if (way === "items") {
+        root(el).querySelector<HTMLInputElement>('input[name="line"][value="1"]')!.click();
+        await settle(el);
+      } else {
         const input = root(el)
           .querySelector('wt-input[name="amount"]')!
           .shadowRoot!.querySelector("input")!;
@@ -338,6 +353,57 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       expect(root(el).querySelector("[data-pay-next]") !== null).toBe(phone);
     },
   );
+
+  it.each([true, false])(
+    "a paid guest's share refunded elsewhere under Paid ends the split: the next-guest window on a phone, today's form on a till (phone %s)",
+    async (phone) => {
+      const { el, quotes } = await started(phone);
+      await firstPaid(el, quotes);
+      expect(paid(el)).not.toBeNull();
+
+      el.balance = balanceOf({
+        outstanding: "73.30",
+        payments: [
+          payment("p1", "24.44", {
+            refunds: [
+              {
+                id: "r1",
+                paymentId: "p1",
+                submissionId: "sub-r1",
+                appliedAmount: "24.44",
+                tipAmount: "0.00",
+                reason: "",
+                state: "completed",
+                createdAt: "2026-11-28T20:05:00Z",
+                completedAt: "2026-11-28T20:05:00Z",
+              },
+            ],
+          }),
+        ],
+      });
+      await settle(el);
+
+      expect(paid(el)).toBeNull();
+      expect(root(el).querySelector("[data-pay-next]") !== null).toBe(phone);
+      expect(root(el).querySelector('input[name="way"][value="share"]') !== null).toBe(!phone);
+    },
+  );
+
+  it("puts a refusal other than the slip's above the foot's buttons", async () => {
+    const { el, quotes } = await started(true);
+    await firstPaid(el, quotes);
+    el.refusal = { code: "take_payment.not_permitted", text: "Not allowed here." };
+    await settle(el);
+
+    const message = root(el).querySelector('till-paid-screen [slot="message"]')!;
+    expect(text(message)).toContain("Not allowed here.");
+    const next = inPaid(el, "[data-pay-next]")!;
+    expect(message.assignedSlot?.closest("wt-foot-button-bar")).not.toBeNull();
+    expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      next.getBoundingClientRect().top,
+    );
+    expect(root(el).querySelector('.share-paid [role="alert"]')).toBeNull();
+  });
 
   it("Change the number of guests opens Split equally with the paid guest kept, and re-shares among the new count", async () => {
     const { el, quotes } = await started(true);

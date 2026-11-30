@@ -661,6 +661,7 @@ export class TillBillPayDialog extends LitElement {
       this.#entry?.commit(this.#entryBaseline);
     }
     this.#run.end();
+    if (!this.handheld) this.nextOffered = false;
     if (!onSharePay) return;
     this.quietEntry = false;
     this.#openSplit();
@@ -1408,7 +1409,9 @@ export class TillBillPayDialog extends LitElement {
       refusal:
         message === ""
           ? nothing
-          : html`<p role="alert">${message} ${recoveryLink(this.#shownRefusal)}</p>`,
+          : html`<p slot="message" class="share-paid-message" role="alert">
+              ${message} ${recoveryLink(this.#shownRefusal)}
+            </p>`,
       next: () => this.#takeNext(),
       changeCount: () => {
         this.#takeNext();

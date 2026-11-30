@@ -36,7 +36,8 @@ function slipLink(action: PaymentSlipAction | null) {
 }
 
 /** What one payment took, with what the host places under it (`slot`) and the next step; the
- * `result` slot takes the tick and amount's place, as a card still at the reader does. */
+ * `result` slot takes the tick and amount's place, as a card still at the reader does, and
+ * `message` is a refusal above the foot's buttons. */
 @customElement("till-paid-screen")
 export class TillPaidScreen extends LitElement {
   static override styles = [
@@ -170,6 +171,7 @@ export class TillPaidScreen extends LitElement {
         <slot></slot>
       </div>
       <wt-foot-button-bar slot="footer">
+        <slot name="message"></slot>
         ${
           this.next === null
             ? nothing

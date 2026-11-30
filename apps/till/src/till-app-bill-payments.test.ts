@@ -1321,7 +1321,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await splitAmong(el, 3);
     await type(el, "tendered", "20");
     await takeBillPaymentFromDialog(el);
-    expect(paidScreen(el)!.subtitle.endsWith(`${money("40.00")} left`)).toBe(true);
+    expect(paidScreen(el)!.subtitle).toBe(`Bill 1 · ${money("40.00")} left`);
 
     expect(
       vi.mocked(api.previewItemPayment).mock.calls.filter(([, ask]) => ask.method === "cash"),
