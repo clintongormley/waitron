@@ -396,9 +396,10 @@ describe("Opening hours month", () => {
       'wt-combobox[name="departmentId"]',
     ];
     const head = root(el).querySelector(".head")!;
-    expect([...head.children].map((child) => parts.find((part) => child.matches(part)))).toEqual(
-      parts,
+    const controls = [...head.children].flatMap((child) =>
+      child instanceof HTMLSlotElement ? child.assignedElements() : [child],
     );
+    expect(controls.map((child) => parts.find((part) => child.matches(part)))).toEqual(parts);
   });
 
   it.each([

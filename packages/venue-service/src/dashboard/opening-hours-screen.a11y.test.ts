@@ -180,9 +180,9 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
       screen.shadowRoot!.querySelector("[data-test=view-switch] input:checked"),
     ).not.toBeNull();
     if (selecting) {
-      await userEvent.click(
-        screen.shadowRoot!.querySelector<HTMLElement>("[data-test=select-days]")!,
-      );
+      const toggle = screen.shadowRoot!.querySelector<HTMLElement>("[data-test=select-days]")!;
+      expect(toggle.assignedSlot?.parentElement?.hasAttribute("data-calendar-toolbar")).toBe(true);
+      await userEvent.click(toggle);
       const date = screen
         .shadowRoot!.querySelector(view)!
         .shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox][tabindex='0']")!;
