@@ -34,6 +34,7 @@ import {
   basisPointsToDecimal,
   compareDecimal,
   decimal,
+  normaliseUuid,
 } from "@waitron/shared";
 import type { Hono } from "hono";
 import type { GatedWork } from "./content-translations-api.js";
@@ -85,9 +86,13 @@ function screenCustomerName(value: unknown): Record<string, string> | null {
   return Object.keys(names).length === 0 ? null : names;
 }
 
-/** The product ids a bulk write names: at least one, each once. */
+/** The product ids a bulk write names, lower-cased: at least one, each once. */
 function productIdList(body: unknown): string[] {
-  const ids = idList(isPlainObject(body) ? body.productIds : undefined, "productIds", "ProductId");
+  const ids = idList(
+    isPlainObject(body) ? body.productIds : undefined,
+    "productIds",
+    "ProductId",
+  ).map((id) => normaliseUuid(id, "ProductId"));
   if (ids.length === 0 || new Set(ids).size !== ids.length)
     throw new AppError("management.request_invalid", { field: "productIds" });
   return ids;

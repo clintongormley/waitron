@@ -1797,6 +1797,7 @@ describe("dashboard product availability", () => {
     [null, "productIds"],
     [{ productIds: [], available: false }, "productIds"],
     [{ productIds: [productId, productId], available: false }, "productIds"],
+    [{ productIds: [productId, productId.toUpperCase()], available: false }, "productIds"],
     [{ productIds: [1], available: false }, "productIds"],
     [{ productIds: [productId] }, "available"],
     [{ productIds: [productId], available: null }, "available"],
@@ -7640,6 +7641,16 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
     expect(await rowsOf(id)).toEqual(rows);
   });
 
+  it("schedules for a product named by its id in capitals", async () => {
+    const app = mountOn();
+    const id = await createNamedProductVia(app, `Capitals ${crypto.randomUUID()}`);
+    const scheduled = await send(app, "PUT", schedulePath, {
+      body: { productIds: [id.toUpperCase()], rate: "4.00", from: later },
+    });
+    expect(scheduled.status).toBe(200);
+    expect((await rowsOf(id)).at(-1)).toEqual([later, 400]);
+  });
+
   it("refuses the editor's request for a change from the venue's day, writing nothing", async () => {
     const app = mountOn();
     const id = await createNamedProductVia(app, `From today ${crypto.randomUUID()}`);
@@ -7689,6 +7700,7 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
     [{ rate: "4.00", from: later }, "productIds"],
     [{ productIds: [], rate: "4.00", from: later }, "productIds"],
     [{ productIds: [productId, productId], rate: "4.00", from: later }, "productIds"],
+    [{ productIds: [productId, productId.toUpperCase()], rate: "4.00", from: later }, "productIds"],
     [{ productIds: [1], rate: "4.00", from: later }, "productIds"],
     [{ productIds: [productId], from: later }, "rate"],
     [{ productIds: [productId], rate: 4, from: later }, "rate"],
