@@ -418,10 +418,16 @@ export class TillShell extends LitElement {
       }
 
       [data-till-menu] > wt-count-badge::part(badge) {
-        min-width: var(--wt-space-3);
-        padding-inline: calc(var(--wt-space-1) / 2);
-        font-size: calc(var(--wt-font-size-sm) * 0.85);
-        line-height: var(--wt-space-3);
+        min-width: var(--wt-space-4);
+        line-height: var(--wt-space-4);
+      }
+
+      .transfer-menu-value {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--wt-space-1);
+        margin-inline-start: auto;
+        color: var(--wt-color-text-muted);
       }
 
       /* A max-height set through ::part outranks the one wt-row-actions sets on its own popup, so
@@ -1149,18 +1155,28 @@ export class TillShell extends LitElement {
       : nothing;
   }
 
-  #transferButton(inFloorMenu = false): TemplateResult | typeof nothing {
+  #transferButton(menu: "floor" | "handheld" | "till"): TemplateResult | typeof nothing {
     if (!this.transferAvailable) return nothing;
     const label = t("department_transfer.short");
     const open = () => this.#emit("open-transfers");
     const help = "help.more.transfers";
-    return inFloorMenu
-      ? floorMoreRow(label, open, { value: this.transferCount, help, transfers: true })
-      : this.#withHelp(
-          html`<wt-button icon="menu-open" data-open-transfers @click=${open}>${label}</wt-button>`,
-          help,
-          label,
-        );
+    if (menu === "floor") {
+      return floorMoreRow(label, open, { value: this.transferCount, help, transfers: true });
+    }
+    return this.#withHelp(
+      html`<wt-button icon="menu-open" data-open-transfers @click=${open}
+        >${label}${
+          menu === "till"
+            ? html`<span class="transfer-menu-value">
+                ${this.transferCount ?? nothing}
+                <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
+              </span>`
+            : nothing
+        }</wt-button
+      >`,
+      help,
+      label,
+    );
   }
 
   /** A handheld's More entries for the screens and settings. */
@@ -1215,7 +1231,7 @@ export class TillShell extends LitElement {
         this.transferCount !== undefined
           ? html`<span data-test="department-transfers">${this.#transferText()}</span>`
           : nothing,
-      "transfer-button": this.#transferButton(inFloorMenu),
+      "transfer-button": this.#transferButton(inFloorMenu ? "floor" : "handheld"),
     };
   }
 
@@ -1488,7 +1504,7 @@ export class TillShell extends LitElement {
       label=${this.#moreLabel()}
     >
       ${this.#moreBadge()}${waiterFloatMenu(this.waiterFloat)}${this.affordances.includes("find-bill") ? action("find-bill", "find-bill", t("find_bill.open")) : nothing}
-      ${this.#transferButton(true)}
+      ${this.#transferButton("till")}
       ${this.affordances.includes("schedule") ? action("schedule", "show-schedule", t("schedule.open")) : nothing}
       ${hoursApprovalMenuItem(this.hoursApprovalCount, () => this.#emit("hours-approval"))}
       ${this.canSwitchProfile ? action("profile", "open-profile", t("profile.open"), "help.more.profile") : nothing}

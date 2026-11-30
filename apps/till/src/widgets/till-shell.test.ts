@@ -803,7 +803,7 @@ const moreItems = (el: TillShell) =>
   [...menuOf(el)!.querySelectorAll(":scope > *, :scope > .settings-group > *")]
     .filter((child) => !child.matches(".settings-group, .menu-rule, .settings-heading"))
     .map((child) => {
-      const item = child.matches("wt-menu-row:not([action])") ? child.firstElementChild! : child;
+      const item = child.localName === "wt-menu-row" ? child.firstElementChild! : child;
       return (item.getAttribute("data-test") ?? item.className) || item.localName;
     });
 
@@ -1077,7 +1077,7 @@ describe("a handheld's More", () => {
       expect(moreItems(el)).toEqual([
         "wt-count-badge",
         "find-bill",
-        "wt-menu-row", // Transfers
+        "wt-button", // Transfers
         "schedule",
         "profile",
         "wt-language-chooser",
@@ -2126,7 +2126,7 @@ describe("till-shell above phone width", () => {
           const button = el.shadowRoot!.querySelector<HTMLElement>(
             'header [data-test="more-menu"] [data-open-transfers]',
           )!;
-          expect(button).toHaveProperty("label", short);
+          expect(button.textContent!.trim()).toBe(short);
           expect(t("department_transfer.short")).toBe(short);
           expect(t("department_transfer.title")).toBe(title);
         }),

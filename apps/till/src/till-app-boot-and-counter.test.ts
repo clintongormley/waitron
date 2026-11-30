@@ -4577,10 +4577,9 @@ describe("department transfers across operator lifetimes", () => {
     ],
   };
   async function openTransfers(el: TillApp) {
+    await page.getByRole("button", { name: new RegExp(`^${t("shell.more")}(,|$)`) }).click();
     const button = shell(el)?.shadowRoot?.querySelector<HTMLElement>("[data-open-transfers]");
     expect(button).not.toBeNull();
-    const more = button!.closest('wt-row-actions[data-test="more-menu"]')!;
-    await userEvent.click(more.shadowRoot!.querySelector("button")!);
     await userEvent.click(button!.shadowRoot!.querySelector("button")!);
     await vi.waitFor(() => expect(transferRoot(el)?.querySelector("wt-dialog")).not.toBeNull());
   }

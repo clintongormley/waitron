@@ -39,7 +39,9 @@ it.each([
       expect(more).not.toBeNull();
       const transfers = more.querySelector("[data-open-transfers]");
       expect(transfers).not.toBeNull();
-      expect(transfers!.previousElementSibling).toBe(more.querySelector(".find-bill"));
+      expect(transfers!.closest("wt-menu-row")!.previousElementSibling).toBe(
+        more.querySelector(".find-bill"),
+      );
       expect(more.querySelector(".schedule")).not.toBeNull();
       expect(more.querySelector(".profile")).not.toBeNull();
       expect(more.querySelector("wt-language-chooser")).not.toBeNull();
@@ -151,16 +153,23 @@ it("shows the count in More and keeps the menu reachable in short landscape", as
     await more.updateComplete;
     const badge = more.querySelector("wt-count-badge")!;
     await badge.updateComplete;
+    const badgeFace = badge.shadowRoot!.querySelector('[part="badge"]')!;
+    expect.soft(getComputedStyle(badgeFace).fontSize).toBe("12px");
     const icon = more.shadowRoot!.querySelector("wt-icon")!.getBoundingClientRect();
     const pill = badge.getBoundingClientRect();
-    expect.soft(pill.bottom).toBeLessThanOrEqual(icon.top + 1);
-    expect.soft(pill.right).toBeGreaterThan(icon.right);
+    expect.soft(pill.left).toBeGreaterThanOrEqual(icon.right - 4);
+    expect.soft(pill.top).toBeLessThan(icon.top);
 
     await userEvent.click(more.shadowRoot!.querySelector("button")!);
     const transfers = more.querySelector("[data-open-transfers]")!;
-    const trailing = transfers.shadowRoot!.querySelector('[part="trailing"]');
+    const trailing = transfers.querySelector(".transfer-menu-value");
     expect.soft(trailing?.textContent?.trim()).toBe("2");
     const row = transfers.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+    const findBill = more.querySelector(".find-bill")!.shadowRoot!.querySelector("button")!;
+    expect.soft(row.height).toBe(findBill.getBoundingClientRect().height);
+    expect
+      .soft(transfers.shadowRoot!.querySelector("wt-icon")?.getAttribute("name"))
+      .toBe("menu-open");
     expect.soft(trailing?.getBoundingClientRect().left).toBeGreaterThan(row.left + row.width / 2);
     const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
     expect(popup.getBoundingClientRect().bottom).toBeLessThan(innerHeight);
