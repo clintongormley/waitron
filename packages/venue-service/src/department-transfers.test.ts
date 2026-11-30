@@ -213,6 +213,7 @@ describe("departmental tab transfers", () => {
         zoneId: v.az,
         departmentId: v.a,
         serviceMode: "table_tab",
+        tablePayFirst: false,
       });
       const [tab] = await tx.select().from(workingOrders).where(eq(workingOrders.id, v.tab));
       expect(tab).toMatchObject({ status: "open", revision: 0 });
@@ -611,6 +612,7 @@ describe("departmental tab transfers", () => {
       zoneId: v.az,
       departmentId: v.a,
       serviceMode: "table_tab",
+      tablePayFirst: false,
     });
     if (!confirmed) vi.setSystemTime(new Date("2026-10-06T01:15:00+02:00"));
     expect(
@@ -993,6 +995,7 @@ describe("departmental tab transfers", () => {
       zoneId: v.bz,
       departmentId: v.b,
       serviceMode: "table_tab",
+      tablePayFirst: false,
     });
     const [tab] = await suite.db.select().from(workingOrders).where(eq(workingOrders.id, v.tab));
     expect(tab).toMatchObject({

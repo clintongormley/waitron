@@ -53,6 +53,7 @@ type TillSaleDeps = BaseTillSaleDeps & {
 };
 import { type DiskFullState } from "./disk-full-state.js";
 import { type DishesNotSent } from "./dish-not-sent-alert.js";
+import { withRecoverableWrite } from "./optional-document.js";
 import { readIssuedSales, type IssuedSale } from "./sale-due.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { readReceiptOrder } from "./receipt-order.js";
@@ -474,39 +475,39 @@ export async function releasePaidTableRound(
   const lines = await unsentDishLines(tx, workingOrderId, "ungrouped");
   if (lines.length === 0) return null;
   const madeHereSink = new Set<string>();
-  let bodyError: unknown;
-  try {
-    const unrouted = await tx.transaction(async () => {
-      try {
-        const routing = routingOnce(tx, new Date());
-        await lateUnsentDishes(tx, workingOrderId, lines, "mark", routing);
-        return await fireLines(
-          tx,
-          { ...cfg, madeHereSink },
-          workingOrderId,
-          lines.map((line) => ({ ...line, release: true })),
-          { routing, paymentRelease: true, unroutable: "skip" },
-        );
-      } catch (error) {
-        bodyError = error;
+  const outcome = await withRecoverableWrite(
+    tx,
+    async () => {
+      const routing = routingOnce(tx, new Date());
+      await lateUnsentDishes(tx, workingOrderId, lines, "mark", routing);
+      const unrouted = await fireLines(
+        tx,
+        { ...cfg, madeHereSink },
+        workingOrderId,
+        lines.map((line) => ({ ...line, release: true })),
+        { routing, paymentRelease: true, unroutable: "skip" },
+      );
+      return { unrouted };
+    },
+    (error): { notSent: DishesNotSent } => {
+      if (
+        !isAppError(error) ||
+        diskFullIn(error) ||
+        !["station.no_default", "allergy.unanswered"].includes(error.code)
+      )
         throw error;
-      }
-    });
-    for (const id of madeHereSink) cfg.madeHereSink?.add(id);
-    return unrouted.length === 0 ? null : { productIds: unrouted.map((line) => line.productId!) };
-  } catch (error) {
-    if (
-      error !== bodyError ||
-      !isAppError(error) ||
-      diskFullIn(error) ||
-      !["station.no_default", "allergy.unanswered"].includes(error.code)
-    )
-      throw error;
-    return {
-      productIds: lines.flatMap(({ productId }) => (productId === null ? [] : [productId])),
-      ...(error.code === "allergy.unanswered" ? { allergyUnanswered: true } : {}),
-    };
-  }
+      return {
+        notSent: {
+          productIds: lines.flatMap(({ productId }) => (productId === null ? [] : [productId])),
+          ...(error.code === "allergy.unanswered" ? { allergyUnanswered: true } : {}),
+        },
+      };
+    },
+  );
+  if ("notSent" in outcome) return outcome.notSent;
+  for (const id of madeHereSink) cfg.madeHereSink?.add(id);
+  const { unrouted } = outcome;
+  return unrouted.length === 0 ? null : { productIds: unrouted.map((line) => line.productId!) };
 }
 
 /** Close a bill whose issued sale owes nothing without taking a tender. */
