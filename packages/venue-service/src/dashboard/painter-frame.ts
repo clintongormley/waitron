@@ -254,6 +254,7 @@ export class PainterFrame extends LitElement {
                   </div>`
             }
           </div>
+          <slot name="hint"></slot>
           ${
             this.refusal
               ? html`<p class="refusal" role="alert" data-error>${this.refusal}</p>`

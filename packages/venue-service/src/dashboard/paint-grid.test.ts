@@ -322,7 +322,7 @@ test("periods paint with their palette tokens; Closed and an empty department da
 
 test("a block is a button named by its day, period and range", async () => {
   const el = await grid();
-  expect(block(el, "thu").getAttribute("aria-label")).toBe("Thursday, Lunch 13:00–16:00");
+  expect(block(el, "thu").getAttribute("aria-label")).toBe("Lunch 13:00–16:00, Thursday");
 });
 
 test.each(["en", "es"] as const)("text reads in %s", async (locale) => {
@@ -489,8 +489,8 @@ test("after a drag that ends off any block, a later click with no pointerdown op
   expect(menu(el).matches(":popover-open")).toBe(true);
 });
 
-test("the menu is a dialog the block controls, and Tab from its last choice reaches the next block", async () => {
-  const el = await grid({ thu: [lunch, dinner] });
+test("the menu is a dialog the block controls, and Tab from its last choice reaches the next day", async () => {
+  const el = await grid({ thu: [lunch, dinner], fri: [] });
   expect(block(el, "thu").getAttribute("aria-haspopup")).toBe("dialog");
   expect(menu(el).getAttribute("role")).toBe("dialog");
   expect(block(el, "thu").getAttribute("aria-controls")).toBe(menu(el).id);
@@ -499,7 +499,7 @@ test("the menu is a dialog the block controls, and Tab from its last choice reac
   await el.updateComplete;
   menuButton(el, "Delete").focus();
   await userEvent.tab();
-  expect(deepActive()).toBe(block(el, "thu", 1));
+  expect(deepActive()).toBe(el.shadowRoot!.querySelector('.day[data-column="fri"]'));
 });
 
 test("the selected block's outline reads the focus-ring tokens", async () => {
@@ -1356,15 +1356,14 @@ test("a column the days map does not hold draws as an empty day and paints into 
   ]);
 });
 
-test("Enter on another block while a block's menu is open moves the menu to that block", async () => {
+test("Escape, Down and Enter move the menu to the next block", async () => {
   const el = await grid({ thu: [lunch, dinner] });
   block(el, "thu").focus();
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
   expect(menu(el).matches(":popover-open")).toBe(true);
   expect(menu(el).getAttribute("aria-label")).toBe("Lunch 13:00–16:00");
-  menuButton(el, "Delete").focus();
-  await userEvent.tab();
+  await userEvent.keyboard("{Escape}{ArrowDown}");
   expect(deepActive()).toBe(block(el, "thu", 1));
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;

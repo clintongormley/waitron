@@ -32,6 +32,12 @@ In the standard week or a special day, choose a **Department** and then a **Zone
 
 Choose the department again to paint its periods.
 
+## Edit hours with the keyboard {#keyboard-painting}
+
+In a standard week or special day, press **Tab** to reach a day and **Enter** to open **Add hours**. Choose **Period**, **From** and **To**, then choose **Add**. You can add an overnight period such as 23:00 to 01:00. Keep both times within that day's business-day ruler.
+
+Press **Up** or **Down** to move between blocks, or **Left** and **Right** to move between days. On a block, hold **Shift** and press **Up** or **Down** to move its end. Press **Delete** to remove the block. Choose **Save** when you've finished editing.
+
 ## Compare prep-station hours {#station-hours}
 
 In Month or Week, choose **All prep stations** in **Show** to compare station hours. Choose one station to see its hours, or choose **Show all** to see departments followed by stations. Each station has one row in its own colour. Click anywhere on it to open the day box, including a closed stretch.

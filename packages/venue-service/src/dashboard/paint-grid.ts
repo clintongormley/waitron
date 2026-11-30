@@ -4,6 +4,7 @@ import { ifDefined } from "lit/directives/if-defined.js";
 import { styleMap } from "lit/directives/style-map.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { t } from "./strings.js";
+import { AddHours, addHoursStyles, quarterSteps } from "./paint-grid-add-hours.js";
 import { closedHatch, periodColourStyles } from "./period-colour-styles.js";
 import {
   ColumnStroke,
@@ -50,7 +51,13 @@ export class PaintGrid extends LitElement {
   static override styles = [
     periodColourStyles,
     paintGridStyles,
+    addHoursStyles,
     css`
+      .day:focus-visible,
+      .day[data-adding] {
+        outline: var(--wt-focus-ring);
+        outline-offset: calc(-2 * var(--wt-focus-offset));
+      }
       .block,
       .all-closed,
       .preview {
@@ -194,6 +201,15 @@ export class PaintGrid extends LitElement {
       );
     },
   });
+  readonly #addHours = new AddHours(
+    this,
+    () => this.#brushes(),
+    (brush) => this.#name(brush),
+    (key, paint) => {
+      const cutover = this.#cutover(key);
+      this.#emit(key, paintStretch(this.#day(key), paint, cutover, this.closedErases));
+    },
+  );
   readonly #chooser = new CopyChooser(this, {
     columns: () => this.columns,
     trigger: (key) =>
@@ -219,7 +235,14 @@ export class PaintGrid extends LitElement {
       this.#stroke.stop();
       this.#closeMenu();
       this.#chooser.close(false);
+      this.#addHours.close(false);
     }
+    const adding = this.#addHours.key;
+    if (adding !== undefined && this.closedAllDay.has(adding)) this.#addHours.close(false);
+  }
+
+  #brushes(): readonly (string | null)[] {
+    return this.paintable ?? [...this.periods.map(({ id }) => id), null];
   }
 
   #day(key: string): readonly Paint[] {
@@ -262,12 +285,23 @@ export class PaintGrid extends LitElement {
   /** Focuses the block starting at `startsAt` once the host has redrawn, else the column. */
   async #focusAfter(key: string, startsAt: string | undefined): Promise<void> {
     await this.updateComplete;
-    const column = this.renderRoot.querySelector<HTMLElement>(`.day[data-column="${key}"]`);
+    const column = this.#dayBody(key);
     const target =
       startsAt === undefined
         ? null
         : (column?.querySelector<HTMLElement>(`button.block[data-starts="${startsAt}"]`) ?? null);
     (target ?? column)?.focus();
+  }
+  #dayBody(key: string): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>(`.day[data-column="${key}"]`);
+  }
+  #covering(key: string, clock: string, day = this.#day(key)): Paint | undefined {
+    const cutover = this.#cutover(key);
+    const [at] = stepSpan({ startsAt: clock, endsAt: clock }, cutover);
+    return day.find((paint) => {
+      const [start, end] = stepSpan(paint, cutover);
+      return start <= at && at < end;
+    });
   }
   #onMenuKeydown(event: KeyboardEvent): void {
     const selected = this.selected;
@@ -305,11 +339,7 @@ export class PaintGrid extends LitElement {
       this.closedErases,
     );
     const block = this.#day(selected.key)[index]!;
-    const [from] = stepSpan(block, cutover);
-    const covering = day.find((paint) => {
-      const [start, end] = stepSpan(paint, cutover);
-      return start <= from && from < end;
-    });
+    const covering = this.#covering(selected.key, block.startsAt, day);
     this.#emit(selected.key, day);
     void this.#focusAfter(selected.key, covering?.startsAt);
   }
@@ -325,13 +355,79 @@ export class PaintGrid extends LitElement {
     this.#emit(key, day);
     void this.#focusAfter(key, (day[index] ?? day[index - 1])?.startsAt);
   }
-  #onBlockKeydown(event: KeyboardEvent, key: string, startsAt: string): void {
-    if (!isDeleteKey(event)) return;
+  #resize(key: string, startsAt: string, later: boolean): void {
+    const day = this.#day(key);
+    const index = day.findIndex((paint) => paint.startsAt === startsAt);
+    const block = day[index];
+    if (!block) return;
+    const cutover = this.#cutover(key);
+    const [start, end] = stepSpan(block, cutover);
+    const steps = quarterSteps(cutover);
+    const next = later
+      ? steps.find((step) => step > end)
+      : steps.reverse().find((step) => step < end);
+    if (next === undefined || next <= start) return;
+    const stretch = { ...block, endsAt: clockAt(next, cutover) };
+    const resized = paintStretch(deleteBlock(day, index), stretch, cutover, false);
+    this.#emit(key, resized);
+    void this.#focusAfter(key, this.#covering(key, startsAt, resized)?.startsAt);
+  }
+
+  #moveFocus(key: string, arrow: string, startsAt?: string): boolean {
+    if (arrow === "ArrowLeft" || arrow === "ArrowRight") {
+      const index = this.columns.findIndex((column) => column.key === key);
+      const neighbour = this.columns[index + (arrow === "ArrowLeft" ? -1 : 1)];
+      if (!neighbour) return false;
+      const block = startsAt === undefined ? undefined : this.#covering(neighbour.key, startsAt);
+      void this.#focusAfter(neighbour.key, block?.startsAt);
+      return true;
+    }
+    const cutover = this.#cutover(key);
+    const ordered = [...this.#day(key)].sort(
+      (a, b) => stepSpan(a, cutover)[0] - stepSpan(b, cutover)[0],
+    );
+    const current = ordered.findIndex((paint) => paint.startsAt === startsAt);
+    const next = arrow === "ArrowDown" ? current + 1 : (current < 0 ? ordered.length : current) - 1;
+    const block = ordered[next];
+    if (!block) return false;
+    void this.#focusAfter(key, block.startsAt);
+    return true;
+  }
+  #onGridKeydown(event: KeyboardEvent, column: PaintColumn, startsAt?: string): void {
+    this.#stroke.forgetDrag();
+    if (
+      this.readOnly ||
+      event.composedPath()[0] !== event.currentTarget ||
+      event.defaultPrevented ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.isComposing
+    )
+      return;
+    const { key } = column;
+    if (event.key === "Enter" && startsAt === undefined && !this.closedAllDay.has(key)) {
+      event.preventDefault();
+      void this.#addHours.open(column, this.#cutover(key), event.currentTarget as HTMLElement);
+      return;
+    }
+    if (startsAt !== undefined && isDeleteKey(event)) {
+      const index = this.#day(key).findIndex((paint) => paint.startsAt === startsAt);
+      if (index >= 0) {
+        event.preventDefault();
+        this.#closeMenu();
+        this.#deleteAt(key, index);
+      }
+      return;
+    }
+    if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    if (event.shiftKey) {
+      if (startsAt === undefined || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+      this.#resize(key, startsAt, event.key === "ArrowDown");
+    } else if (!this.#moveFocus(key, event.key, startsAt)) {
+      return;
+    }
     event.preventDefault();
-    const index = this.#day(key).findIndex((paint) => paint.startsAt === startsAt);
-    if (index < 0) return;
-    this.#closeMenu();
-    this.#deleteAt(key, index);
   }
 
   #clear(key: string): void {
@@ -361,14 +457,15 @@ export class PaintGrid extends LitElement {
       data-index=${index}
       data-starts=${paint.startsAt}
       data-colour=${this.#colour(paint.periodId) ?? nothing}
-      aria-label=${`${column.label}, ${name} ${paint.startsAt}–${paint.endsAt}`}
+      tabindex="-1"
+      aria-label=${`${name} ${paint.startsAt}–${paint.endsAt}, ${column.label}`}
       aria-haspopup="dialog"
       aria-controls="block-menu"
       aria-expanded=${expanded ? "true" : "false"}
       style=${this.#position(start, end)}
       @click=${(event: Event) =>
         void this.#select(column.key, paint.startsAt, event.currentTarget as HTMLElement)}
-      @keydown=${(event: KeyboardEvent) => this.#onBlockKeydown(event, column.key, paint.startsAt)}
+      @keydown=${(event: KeyboardEvent) => this.#onGridKeydown(event, column, paint.startsAt)}
     >
       <span>${name}</span> ${paint.startsAt}–${paint.endsAt}
     </button>`;
@@ -417,7 +514,7 @@ export class PaintGrid extends LitElement {
   #menu() {
     const selected = this.selected;
     const paint = selected === null ? undefined : this.#day(selected.key)[this.#selectedIndex()];
-    const choices = this.paintable ?? [...this.periods.map(({ id }) => id), null];
+    const choices = this.#brushes();
     return html`<div
       class="menu"
       id="block-menu"
@@ -511,10 +608,11 @@ export class PaintGrid extends LitElement {
                 this.columnErrors.has(column.key) ? `column-error-${column.key}` : undefined,
               )}
               data-column=${column.key}
-              tabindex="-1"
+              tabindex=${this.readOnly || shut ? "-1" : "0"}
+              ?data-adding=${this.#addHours.key === column.key}
               @lostpointercapture=${this.#stroke.abort}
               @pointerdown=${(event: PointerEvent) => this.#stroke.start(event, column.key)}
-              @keydown=${() => this.#stroke.forgetDrag()}
+              @keydown=${(event: KeyboardEvent) => this.#onGridKeydown(event, column)}
             >
               ${hourLines(cutover)}
               ${shut ? nothing : (this.underlay.get(column.key) ?? []).map((paint) => this.#underlay(paint, cutover))}
@@ -534,7 +632,7 @@ export class PaintGrid extends LitElement {
           })}
         </div>
       </div>
-      ${this.#menu()} ${this.#chooser.render()}`;
+      ${this.#menu()} ${this.#chooser.render()} ${this.#addHours.render()}`;
   }
 }
 

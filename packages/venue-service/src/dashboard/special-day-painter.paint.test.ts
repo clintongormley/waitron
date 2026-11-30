@@ -33,13 +33,14 @@ afterEach(() => {
 
 const DEC_14 = "2026-12-14";
 
-it("moves the explanation and paint hint into one help-mode bubble", async () => {
+it("shows keyboard instructions beside the help-mode painting explanation", async () => {
   const { painter } = await mount();
   const help = painter.shadowRoot!.querySelector("wt-help-tooltip");
   expect(help).not.toBeNull();
   expect(painter.shadowRoot!.querySelectorAll("wt-help-tooltip")).toHaveLength(1);
   expect(part(painter, "explain")).toBeNull();
-  expect(part(painter, "hint")).toBeNull();
+  expect(part(painter, "hint")?.checkVisibility()).toBe(true);
+  expect(part(painter, "hint")?.textContent).toContain("Keyboard:");
   expect(part(painter, "periods-link")).toBeNull();
   await help!.updateComplete;
   expect(help!.checkVisibility()).toBe(false);

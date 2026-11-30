@@ -32,6 +32,12 @@ En la semana estándar o en un día especial, elige un **Departamento** y luego 
 
 Vuelve a elegir el departamento para pintar sus periodos.
 
+## Edita el horario con el teclado {#keyboard-painting}
+
+En la semana estándar o en un día especial, pulsa **Tab** para ir a un día e **Intro** para abrir **Añadir horas**. Elige **Periodo**, **Desde** y **Hasta**, y pulsa **Añadir**. Puedes añadir un periodo que pase de medianoche, como de 23:00 a 01:00. Las dos horas deben quedar dentro de la jornada indicada en la escala.
+
+Pulsa **↑** o **↓** para moverte entre bloques y **←** o **→** para cambiar de día. En un bloque, mantén pulsada **Mayús** y pulsa **↑** o **↓** para mover el final. Pulsa **Supr** para eliminar el bloque. Pulsa **Guardar** cuando termines.
+
 ## Compara los horarios de las estaciones {#station-hours}
 
 En Mes o Semana, elige **Todas las estaciones de preparación** en **Mostrar** para comparar sus horarios. Elige una estación para ver su horario, o **Mostrar todo** para ver los departamentos seguidos de las estaciones. Cada estación tiene una fila de su propio color. Pulsa cualquier punto de la fila, incluidos los tramos cerrados, para abrir la ventana del día.

@@ -37,7 +37,7 @@ import type { SpecialDayDetail, SpecialDayInput, SpecialDaySummary } from "../sp
 import type { AddDates, RemoveDates } from "./add-dates-calendar.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 import type { PaintChange, PaintColumn, PaintPeriod } from "./paint-grid.js";
-import { paintRow, paintRowStyles } from "./paint-row.js";
+import { paintKeyboardHint, paintRow, paintRowStyles } from "./paint-row.js";
 import {
   painterZonePicker,
   painterZonePickerStyles,
@@ -1853,7 +1853,8 @@ export class SpecialDayPainter extends LitElement {
 
   override render() {
     if (!this.model) return nothing;
-    const locked = this.readOnly || this.saving || this.loading || this.loadFailed;
+    const editable = !this.readOnly && !this.loading && !this.loadFailed;
+    const locked = !editable || this.saving;
     const stored = this.specialDayId !== null && !this.loading && !this.loadFailed;
     return html`<painter-frame
         .open=${this.open}
@@ -1900,6 +1901,7 @@ export class SpecialDayPainter extends LitElement {
               >`
             : nothing
         }
+        ${editable && !this.offered && this.draft.dates.length > 0 && this.department() ? paintKeyboardHint() : nothing}
         ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
         <div class="body">
           ${this.pickerFor()}

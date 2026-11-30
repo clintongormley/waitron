@@ -235,6 +235,14 @@ const en = {
   "paint.closed_all_day": "Closed all day",
   "paint.replaces": "replaces {names}",
   "paint.change_to": "Change to",
+  "paint.add_on_day": "Add hours on {day}",
+  "paint.add_period": "Period",
+  "paint.add_from": "From",
+  "paint.add_to": "To",
+  "paint.add": "Add",
+  "paint.add_range_error": "Choose an end after From and no later than the changeover.",
+  "paint.search_time": "Find a time",
+  "paint.no_time_matches": "No matching times",
   "paint.delete": "Delete",
   "paint.day_options": "{day} options",
   "paint.copy_to": "Copy to…",
@@ -264,6 +272,8 @@ const en = {
   "painter.new_period": "+ New period",
   "painter.edit_period": "Edit {name}",
   "painter.hint": "Drag down a day to paint · drag over a block to replace it",
+  "painter.keyboard_keys":
+    "Keyboard: {Tab} to a day, {Enter} to add hours, {←}{→}{↑}{↓} between blocks, {Shift} + {↑}{↓} to move the end, {Delete} to remove.",
   "painter.help": "Help: Painting hours",
   "painter.guide": "Opening hours guide",
   "painter.explain":
@@ -1326,6 +1336,15 @@ const es: Record<keyof typeof en, string> = {
   "paint.closed_all_day": "Cerrado todo el día",
   "paint.replaces": "sustituye {names}",
   "paint.change_to": "Cambiar a",
+  "paint.add_on_day": "Añadir horas para {day}",
+  "paint.add_period": "Periodo",
+  "paint.add_from": "Desde",
+  "paint.add_to": "Hasta",
+  "paint.add": "Añadir",
+  "paint.add_range_error":
+    "Elige un final posterior al inicio que no pase al día siguiente de servicio.",
+  "paint.search_time": "Buscar una hora",
+  "paint.no_time_matches": "No hay horas que coincidan",
   "paint.delete": "Eliminar",
   "paint.day_options": "Opciones de {day}",
   "paint.copy_to": "Copiar a…",
@@ -1356,6 +1375,8 @@ const es: Record<keyof typeof en, string> = {
   "painter.edit_period": "Editar {name}",
   "painter.hint":
     "Arrastra hacia abajo en un día para pintar · arrastra sobre un bloque para sustituirlo",
+  "painter.keyboard_keys":
+    "Teclado: {Tab} para ir a un día, {Intro} para añadir horas, {←}{→}{↑}{↓} para moverte entre bloques, {Mayús} + {↑}{↓} para mover el final y {Supr} para eliminar.",
   "painter.help": "Ayuda: Pintar horarios",
   "painter.guide": "Guía de horarios",
   "painter.explain":

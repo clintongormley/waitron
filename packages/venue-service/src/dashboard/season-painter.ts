@@ -30,7 +30,7 @@ import { t } from "./strings.js";
 import { clockChangeConflictText } from "./clock-change-conflict.js";
 import { refusalOf } from "./refusal.js";
 import { periodColourStyles } from "./period-colour-styles.js";
-import { paintRow, paintRowStyles } from "./paint-row.js";
+import { paintKeyboardHint, paintRow, paintRowStyles } from "./paint-row.js";
 import {
   painterZonePicker,
   painterZonePickerStyles,
@@ -166,6 +166,9 @@ export class SeasonPainter extends LitElement {
       paint-grid {
         container-type: size;
         --paint-grid-fill: ${paintGridFill(1)};
+        @media (width >= 720px) {
+          --paint-grid-min-row: var(--wt-space-1);
+        }
       }
     `,
   ];
@@ -752,6 +755,7 @@ export class SeasonPainter extends LitElement {
           this.forget();
         }}
       >
+        ${this.readOnly ? nothing : paintKeyboardHint()}
         ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
         ${this.seasonChip()}
         <p slot="row" class="covers" data-test="covers">
