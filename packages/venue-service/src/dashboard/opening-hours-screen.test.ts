@@ -1243,9 +1243,9 @@ describe("Year view", () => {
       (path) => path.includes("/opening-hours/month?") && !path.endsWith("month=2026-10"),
     );
     const year = await shownYear(view);
-    yearDate(year, "2026-12-10").click();
+    await userEvent.click(yearDate(year, "2026-12-10"));
     await expect.poll(() => held.length).toBe(1);
-    yearDate(year, "2026-11-04").click();
+    await userEvent.click(yearDate(year, "2026-11-04"));
     await expect.poll(() => dayBox(el)?.heading).toBe("Wednesday 4 November");
     await expect.poll(() => held.length).toBe(2);
     // A probe read released just after December's travels the same promise chain behind it, so
