@@ -1327,6 +1327,7 @@ export const en = {
   "allergens.sent_not_recorded": "The declaration was not recorded when this dish was sent.",
   "floor.allergy": "Allergy",
   "allergens.as_served_none": "No declared allergens",
+  "allergens.extras_not_reviewed": "Not yet reviewed: {extras}",
   // Dietary classification
   "diet.label": "Diet",
   "diet.vegan": "Vegan",
@@ -4179,6 +4180,7 @@ export const es: Record<StringKey, string> = {
   "allergens.sent_not_recorded": "No se registró la declaración al enviar este plato.",
   "floor.allergy": "Alergia",
   "allergens.as_served_none": "Sin alérgenos declarados",
+  "allergens.extras_not_reviewed": "Pendiente de revisión: {extras}",
   "diet.label": "Dieta",
   "diet.vegan": "Vegano",
   "diet.vegetarian": "Vegetariano",

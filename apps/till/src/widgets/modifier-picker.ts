@@ -13,7 +13,7 @@ import type {
   LeaveReason,
   WtDialog,
 } from "@waitron/ui";
-import type { OptionSelection, OptionSnapshot } from "@waitron/shared";
+import type { OptionSelection, OptionSnapshot, ProductAllergens } from "@waitron/shared";
 import { compareDecimal, decimal, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
@@ -25,6 +25,7 @@ import {
 } from "../state/order-line.js";
 import { optionSnapshotOf } from "../state/held-options.js";
 import { sameExtraSelections } from "../state/held-extras.js";
+import { allergensWithExtras } from "../state/party-allergy.js";
 import {
   lineProductName,
   productName,
@@ -216,6 +217,8 @@ export class TillModifierPicker extends LitElement {
   /** How many of the dish the line holds when the picker opens; the quantity field and stepper start from it. */
   @property() quantity = "1";
 
+  /** Picks no offered list carries that the row keeps: those a Save keeps or, on a read-only row,
+   * all it holds. Contains counts them. */
   @property({ attribute: false }) retainedExtras: OrderLine["notOfferedExtras"];
 
   /** The answers a line already carries, when the dialog was opened to EDIT one. Present also when
@@ -242,6 +245,10 @@ export class TillModifierPicker extends LitElement {
   @property() minQuantityMessage = "";
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) nutrition: LineNutrition | null = null;
+  /** A picked extra's own allergens, which Contains adds to {@link nutrition}'s. */
+  @property({ attribute: false }) extraAllergens?: (
+    extra: SelectedExtra,
+  ) => ProductAllergens | null | undefined;
   @property({ type: Boolean }) recordedWhenSent = false;
   @property({ attribute: false }) stagedRemoval?: StagedRemoval;
   #removalStaged = false;
@@ -565,6 +572,40 @@ export class TillModifierPicker extends LitElement {
         )
       );
     });
+  }
+
+  #nutritionWithExtras(stale: readonly SelectedExtra[]): {
+    nutrition: LineNutrition | null;
+    unreviewedExtras: string[];
+  } {
+    const { nutrition, extraAllergens } = this;
+    if (nutrition?.allergens == null || extraAllergens === undefined)
+      return { nutrition, unreviewedExtras: [] };
+    const picked = [
+      ...(this.readOnly
+        ? (this.initialSelections?.extras ?? [])
+        : [
+            ...this.#selectedExtras(),
+            ...stale.filter((extra) => this.#countOf(extra.listId, extra.productId) > 0),
+          ]),
+      ...(this.retainedExtras ?? []).flatMap(({ listId, productId, ...rest }) =>
+        listId === null || productId === null ? [] : [{ ...rest, listId, productId }],
+      ),
+    ];
+    const own = picked.map((extra) => ({ ...extra, allergens: extraAllergens(extra) }));
+    const unreviewed = new Map<string, string>();
+    for (const { productId, name, allergens } of own)
+      if (allergens == null && !unreviewed.has(productId)) unreviewed.set(productId, name);
+    return {
+      nutrition: {
+        ...nutrition,
+        allergens: allergensWithExtras(
+          nutrition.allergens,
+          own.map(({ allergens }) => ({ allergens: allergens ?? null })),
+        ),
+      },
+      unreviewedExtras: [...unreviewed.values()],
+    };
   }
 
   #selectedExtras(): SelectedExtra[] {
@@ -894,9 +935,13 @@ export class TillModifierPicker extends LitElement {
               ${this.#renderRetainedExtras()}`,
       facts: adding
         ? undefined
-        : renderPanelNutrition(this.nutrition, this.recordedWhenSent, {
-            recorded: this.readOnly,
-          }),
+        : (() => {
+            const { nutrition, unreviewedExtras } = this.#nutritionWithExtras(stale);
+            return renderPanelNutrition(nutrition, this.recordedWhenSent, {
+              recorded: this.readOnly,
+              unreviewedExtras,
+            });
+          })(),
       beforeAdd: this.#stepsPortions
         ? renderPortionStepper({
             value: Number(this.editedQuantity),

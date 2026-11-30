@@ -419,8 +419,7 @@ Six things it is worth knowing about that payload:
   a following CHILD LINE uses on the kitchen and expo screens — `addAllergens` and `suitableFor`,
   the field names `readQueueSubItems` (`apps/server/src/working-order-station-queue.ts`) hands those screens —
   because a pick is what becomes such a line. A split-off child puts those same marks on the
-  dish's cross-reference. Shown beside the dish's own, never folded
-  into them. The menu freezes both fields when it is published, and a child line's marks are the
+  dish's cross-reference. The menu freezes both fields when it is published, and a child line's marks are the
   published ones ([products.md](products.md#published-declarations)).
 
 ## On the filed sale
