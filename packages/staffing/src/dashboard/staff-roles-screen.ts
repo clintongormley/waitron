@@ -321,6 +321,7 @@ export class StaffRolesScreen extends LitElement {
       }
       <wt-data-table
         data-test="staff-roles"
+        wrap-to-fit
         aria-label=${t("staffing.role.title")}
         .rows=${staffRoles ?? NO_STAFF_ROLES}
         .columns=${this.#columns()}

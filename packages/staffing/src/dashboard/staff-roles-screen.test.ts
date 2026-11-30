@@ -335,6 +335,25 @@ describe("the staff roles page", () => {
     expect(cells("role-c")[1]).toBe(shown);
   });
 
+  it("keeps the People names visible beside actions on a phone", async () => {
+    const names = ["Diego Molina", "Sofia Navarro", "Javier Torres", "Lucia Fernandez"];
+    const role = { ...waiter, holderIds: names };
+    await mount(
+      fakeRequest(() => [role], {
+        [`GET ${BASE}`]: () => ({ staffRoles: [listed(role, (name) => name)] }),
+      }),
+    );
+    host.style.width = "390px";
+    const [, peopleCell, actions] = [...row(role.id).querySelectorAll("td")];
+    const text = document.createRange();
+    text.selectNodeContents(peopleCell!);
+    const lines = [...text.getClientRects()];
+    expect(peopleCell!.textContent!.trim()).toBe(names.join(", "));
+    expect(Math.max(...lines.map((line) => line.right))).toBeLessThan(
+      actions!.getBoundingClientRect().left,
+    );
+  });
+
   it("centres the swatch on the name, and keeps the name on the row's text line", async () => {
     await mount(fakeRequest(() => [waiter]));
     const [nameCell, peopleCell] = [...row("role-w").querySelectorAll("td")];
