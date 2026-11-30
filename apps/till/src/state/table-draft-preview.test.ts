@@ -2,7 +2,11 @@ import { expect, it, vi } from "vitest";
 import { TillApi } from "../api/client.js";
 import type { DraftPreview } from "../api/drafts-api.js";
 import { partyBillOf } from "../widgets/test-helpers.js";
-import { TableDraftPreview, draftPreviewAuthority } from "./table-draft-preview.js";
+import {
+  DRAFT_PREVIEW_RETRY_MS,
+  TableDraftPreview,
+  draftPreviewAuthority,
+} from "./table-draft-preview.js";
 
 const source = {
   bill: partyBillOf("party", "bill", 1, { revision: 7 }),
@@ -49,4 +53,200 @@ it("discards a returned price for a different draft revision and uses the next m
   await matching;
   expect(preview.quote?.total).toBe("16.00");
   expect(notified).toHaveBeenCalledOnce();
+});
+
+const quoted: DraftPreview = {
+  billId: "bill",
+  billRevision: 7,
+  draftId: "draft",
+  draftRevision: 4,
+  total: "16.00",
+  exact: true,
+  menus: [],
+  copies: [],
+  lines: [],
+};
+
+/** Each read the box is asked waits for the test to answer or refuse it, or for its abort. */
+function boxReads(api: TillApi) {
+  const reads: { answer: (quote?: DraftPreview) => void; refuse: () => void }[] = [];
+  vi.spyOn(api, "getDraftPreview").mockImplementation(
+    (_party, _bill, { signal } = {}) =>
+      new Promise((resolve, reject) => {
+        signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        reads.push({
+          answer: (quote = quoted) => resolve(quote),
+          refuse: () => reject(new Error("refused")),
+        });
+      }),
+  );
+  return reads;
+}
+
+function withFakeTimers(test: () => Promise<void>) {
+  return async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await test();
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+}
+
+it(
+  "asks the box once more after the wait when it refuses, and keeps that answer",
+  withFakeTimers(async () => {
+    const api = new TillApi();
+    const reads = boxReads(api);
+    const preview = new TableDraftPreview(() => {});
+    preview.follow(draftPreviewAuthority({ ...source, api }));
+    reads[0]!.refuse();
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS - 1);
+    expect(reads).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(reads).toHaveLength(2);
+    reads[1]!.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(preview.quote?.total).toBe("16.00");
+  }),
+);
+
+it(
+  "asks the box only once more on its own when it refuses twice",
+  withFakeTimers(async () => {
+    const api = new TillApi();
+    const reads = boxReads(api);
+    const preview = new TableDraftPreview(() => {});
+    preview.follow(draftPreviewAuthority({ ...source, api }));
+    reads[0]!.refuse();
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS);
+    reads[1]!.refuse();
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS * 10);
+    expect(reads).toHaveLength(2);
+    expect(preview.quote).toBeUndefined();
+  }),
+);
+
+it(
+  "drops a refused revision's retry when it moves to another revision",
+  withFakeTimers(async () => {
+    const api = new TillApi();
+    const reads = boxReads(api);
+    const preview = new TableDraftPreview(() => {});
+    preview.follow(draftPreviewAuthority({ ...source, api }));
+    reads[0]!.refuse();
+    await vi.advanceTimersByTimeAsync(1000);
+    const edit = { ...source.edit, draftRevision: 5 };
+    preview.follow(draftPreviewAuthority({ ...source, api, edit, routingRevision: 5 }));
+    expect(reads).toHaveLength(2);
+    reads[1]!.refuse();
+
+    // The first revision's retry would have been due at the wait; the second's is due a second later.
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS - 1);
+    expect(reads).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(reads).toHaveLength(3);
+  }),
+);
+
+it(
+  "runs the retry that came due while another read was out once that read is refused",
+  withFakeTimers(async () => {
+    const api = new TillApi();
+    const reads = boxReads(api);
+    const preview = new TableDraftPreview(() => {});
+    preview.follow(draftPreviewAuthority({ ...source, api }));
+    reads[0]!.refuse();
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS - 100);
+    preview.askAgain();
+    expect(reads).toHaveLength(2);
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(reads).toHaveLength(2);
+    reads[1]!.refuse();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reads).toHaveLength(3);
+    reads[2]!.answer();
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS * 10);
+    expect(reads).toHaveLength(3);
+    expect(preview.quote?.total).toBe("16.00");
+  }),
+);
+
+it(
+  "runs no retry that came due while another read was out once that read answers",
+  withFakeTimers(async () => {
+    const api = new TillApi();
+    const reads = boxReads(api);
+    const preview = new TableDraftPreview(() => {});
+    preview.follow(draftPreviewAuthority({ ...source, api }));
+    reads[0]!.refuse();
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS - 100);
+    preview.askAgain();
+    await vi.advanceTimersByTimeAsync(100);
+    reads[1]!.answer();
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS * 10);
+    expect(reads).toHaveLength(2);
+    expect(preview.quote?.total).toBe("16.00");
+  }),
+);
+
+it(
+  "drops a retry that came due while a read was out when it moves to another revision",
+  withFakeTimers(async () => {
+    const api = new TillApi();
+    const reads = boxReads(api);
+    const preview = new TableDraftPreview(() => {});
+    preview.follow(draftPreviewAuthority({ ...source, api }));
+    reads[0]!.refuse();
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS - 100);
+    preview.askAgain();
+    await vi.advanceTimersByTimeAsync(100);
+    const edit = { ...source.edit, draftRevision: 5 };
+    preview.follow(draftPreviewAuthority({ ...source, api, edit, routingRevision: 5 }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reads).toHaveLength(3);
+
+    reads[2]!.refuse();
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS - 1);
+    expect(reads).toHaveLength(3);
+  }),
+);
+
+it(
+  "still asks once more at the wait when the box refuses a read asked again before it",
+  withFakeTimers(async () => {
+    const api = new TillApi();
+    const reads = boxReads(api);
+    const preview = new TableDraftPreview(() => {});
+    preview.follow(draftPreviewAuthority({ ...source, api }));
+    reads[0]!.refuse();
+    await vi.advanceTimersByTimeAsync(1000);
+    preview.askAgain();
+    reads[1]!.refuse();
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS - 1001);
+    expect(reads).toHaveLength(2);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(reads).toHaveLength(3);
+    reads[2]!.refuse();
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS * 10);
+    expect(reads).toHaveLength(3);
+  }),
+);
+
+it("asks nothing again while a read is out or once the box has answered", async () => {
+  const api = new TillApi();
+  const reads = boxReads(api);
+  const preview = new TableDraftPreview(() => {});
+  preview.follow(draftPreviewAuthority({ ...source, api }));
+  preview.askAgain();
+  expect(reads).toHaveLength(1);
+
+  reads[0]!.answer();
+  await vi.waitFor(() => expect(preview.quote?.total).toBe("16.00"));
+  preview.askAgain();
+  expect(reads).toHaveLength(1);
 });

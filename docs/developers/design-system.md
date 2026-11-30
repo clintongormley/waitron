@@ -1362,7 +1362,9 @@ always outlined; absent where the bill is not paid on
 the sheet; while set menus or discounts could reprice the unsent dishes and the box has not
 priced them (as the menu's Order button leaves out its rise), Pay shows its word alone, keeping
 the amount's room, and the bill switcher, the ⋮ heading, To pay and Still to pay at this table
-show no amount), and **Send** with the count of dishes it sends, filling the rest, outlined, disabled
+show no amount; a refused price read is asked once more 3 seconds later, or once a read still out
+then is refused, and again when Pay is pressed while no amount is in and none is being asked; Pay
+still opens as it would), and **Send** with the count of dishes it sends, filling the rest, outlined, disabled
 and reading "Send" with nothing to send. As the frames draw it, the foot pads 10 12 22 and its
 buttons' text is `(--wt-font-size-md + --wt-font-size-lg) / 2` (16 px), Menu padded 14 each side; the
 three stay on one row (`--wt-foot-actions-wrap: nowrap`), and a font or translation too wide for it
@@ -1389,8 +1391,10 @@ and also reports it to the app as
 `--wt-order-dock-height`, kept apart from the floor's `--wt-floor-controls-height`, and the bottom
 messages (`.submitted-toast`: Served, Undo and the rest) sit `--wt-space-2` above the larger of the
 two (`apps/till/src/widgets/floor-bar.ts`); since the dock ends at the window's bottom, that is
-`--wt-space-2` above the dock. Guards: `till-table-order-screen.order-foot.test.ts`
-and `apps/till/src/till-app-order-dock-messages.test.ts`, weaker than the paragraph: the screen
+`--wt-space-2` above the dock. Guards: `till-table-order-screen.order-foot.test.ts`,
+`till-table-order-screen.bill-discounts.test.ts` and `apps/till/src/state/table-draft-preview.test.ts`
+(Pay's missing amount and the price read asked again), and
+`apps/till/src/till-app-order-dock-messages.test.ts`, weaker than the paragraph: the screen
 cases use a stand-in for the shell's scroll area; the app cases lay the page out as `index.html`
 does, and check the messages at 390 × 844, 844 × 390, 800 × 1280, 1024 × 768 and 1280 × 800, and the
 dock's edges at four of those sizes, beside the menu with the draft bar's buttons ending where the

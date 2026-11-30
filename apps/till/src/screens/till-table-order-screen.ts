@@ -1771,7 +1771,7 @@ export class TillTableOrderScreen extends LitElement {
       draft.some(({ setMenuId }) => setMenuId !== undefined);
     const priced = possible || (bill?.discounts ?? []).length > 0;
     this.#draftPreview.follow(
-      priced && !this.loading
+      priced && !this.loading && this.isConnected
         ? draftPreviewAuthority({
             api: this.api,
             bill,
@@ -3244,6 +3244,7 @@ export class TillTableOrderScreen extends LitElement {
       sendDisabled: store !== null && this.#sendAllDisabled(store),
       onMenu: () => void this.#showMenu(),
       onPay: () => {
+        if (this.#payQuoteOut(store)) this.#draftPreview.askAgain();
         if (this.#payQuietTap("sheet")) return;
         // A printed bill takes part payments; the presented sheet takes the whole amount only.
         if (shown?.status === "placed" && shown.invoiceNumber === undefined)

@@ -17,6 +17,7 @@ import {
   row,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { storedServed } from "./till-table-order-screen.sent-fallback.test-helpers.js";
+import { DRAFT_PREVIEW_RETRY_MS } from "../state/table-draft-preview.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -179,19 +180,27 @@ it("a bill with no discounts draws no Discounts heading and nothing under its di
 });
 
 /** The bill with one €3.00 Beer added: `total` is the bill as saved; `quoted` is the box's quote,
- * answered once `answered` settles; `others` are the table's other bills. */
+ * answered once `answered` settles (the nth read waits for `answers[n]`, the last one repeating);
+ * `others` are the table's other bills. */
 async function screenWithNewBeer(
   discounts: PendingDiscountView[],
   total: string,
   quoted: string,
   {
     answered = Promise.resolve(),
+    answers = [answered],
     others = [],
     canSettle = true,
-  }: { answered?: Promise<void>; others?: PartyBill[]; canSettle?: boolean } = {},
+  }: {
+    answered?: Promise<void>;
+    answers?: readonly Promise<void>[];
+    others?: PartyBill[];
+    canSettle?: boolean;
+  } = {},
 ) {
+  let reads = 0;
   const getDraftPreview = vi.fn(async (): Promise<DraftPreview> => {
-    await answered;
+    await answers[Math.min(reads++, answers.length - 1)];
     return {
       billId: "wo-4",
       billRevision: 4,
@@ -327,4 +336,105 @@ it("shows no To pay figure on a device that cannot take payment while the box's 
   }
 
   await vi.waitFor(() => expect(toPay()).toBe("€43.20"), { timeout: 2000 });
+});
+
+const refused = () => {
+  const answer = Promise.reject(new Error("refused"));
+  answer.catch(() => {});
+  return answer;
+};
+
+it("asks the box again a few seconds after it refuses to quote a discounted bill's new dish, then shows its figure on Pay and the switcher", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const { el, getDraftPreview } = await screenWithNewBeer([tenPercent], "40.50", "43.20", {
+      answers: [refused(), Promise.resolve()],
+    });
+    await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce());
+    await expect(getDraftPreview.mock.results[0]!.value).rejects.toThrow("refused");
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[data-pay-sheet] .foot-amount")).toBeNull();
+    expect(root.querySelector("[data-bill-switcher] .bill-switcher-amount")).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS);
+    await vi.waitFor(() => expect(payAmount(el)).toBe("€43.20"), { timeout: 2000 });
+    expect(switcherAmount(el)).toBe("€43.20");
+    expect(getDraftPreview).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("asks the box only once more on its own when it refuses to quote a discounted bill's new dish twice, leaving Pay and the switcher without a figure", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const { el, getDraftPreview } = await screenWithNewBeer([tenPercent], "40.50", "43.20", {
+      answers: [refused(), refused()],
+    });
+    await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce());
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS);
+    await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledTimes(2));
+    await expect(getDraftPreview.mock.results[1]!.value).rejects.toThrow("refused");
+
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS * 10);
+    await el.updateComplete;
+    expect(getDraftPreview).toHaveBeenCalledTimes(2);
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[data-pay-sheet] .foot-amount")).toBeNull();
+    expect(root.querySelector("[data-bill-switcher] .bill-switcher-amount")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("asks the box again when Pay is pressed after it refused to quote a discounted bill's new dish, and Pay still says to send the dishes first", async () => {
+  let answer!: () => void;
+  const second = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  const { el, getDraftPreview } = await screenWithNewBeer([tenPercent], "40.50", "43.20", {
+    answers: [refused(), second],
+  });
+  const root = el.shadowRoot!;
+  try {
+    await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce());
+    await expect(getDraftPreview.mock.results[0]!.value).rejects.toThrow("refused");
+    await el.updateComplete;
+
+    root.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    expect(getDraftPreview).toHaveBeenCalledTimes(2);
+    await el.updateComplete;
+    expect(root.querySelector("[data-pay-unsent]")).not.toBeNull();
+    expect(root.querySelector("[data-pay-sheet] .foot-amount")).toBeNull();
+  } finally {
+    answer();
+  }
+
+  await vi.waitFor(() => expect(payAmount(el)).toBe("€43.20"), { timeout: 2000 });
+  expect(switcherAmount(el)).toBe("€43.20");
+});
+
+it("asks the box nothing for a discounted bill's new dish once the screen is removed with an update queued, and asks again when it is put back", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const { el, getDraftPreview } = await screenWithNewBeer([tenPercent], "40.50", "43.20", {
+      answers: [refused()],
+    });
+    await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce());
+    await expect(getDraftPreview.mock.results[0]!.value).rejects.toThrow("refused");
+    const parent = el.parentNode!;
+
+    el.requestUpdate();
+    el.remove();
+    await el.updateComplete;
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS * 10);
+    expect(getDraftPreview).toHaveBeenCalledOnce();
+
+    parent.appendChild(el);
+    await el.updateComplete;
+    expect(getDraftPreview).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
 });
