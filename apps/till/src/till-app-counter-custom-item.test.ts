@@ -1876,6 +1876,38 @@ describe("a custom item's approval at Pay", () => {
       },
     );
 
+    it("a saved order's new custom item whose resent reader payment is refused for its approval, before the box took the edit, is paid with the item after a PIN", async () => {
+      const pay = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockRejectedValueOnce(NOT_PERMITTED)
+        .mockResolvedValue({ outcome: "declined" });
+      const { el, counter } = await reopened(
+        [storedCustom("l1")],
+        [listedCustom("l1", 1)],
+        { pay, getTill: readerTill },
+        pinApp,
+      );
+      await fillIn(el, await approvedWindow(el, counter()), { name: "Candles", price: "2.00" });
+      await collect(el, counter());
+      expect(counter().store.editsHeldFor).toBe("card_unanswered");
+      await collect(el, counter());
+      expect(pay).toHaveBeenCalledTimes(2);
+      expect(approval(counter())!.sheet!.prompt).toBe(t("custom_item.approval_refused"));
+      await enterPin(el, approval(counter())!, "m-2", "5678");
+      await flush(el, 6);
+      expect(pay).toHaveBeenCalledTimes(3);
+      expect(sentLines(pay, 2)).toEqual([
+        { workingOrderLineId: "l1", custom: true, quantity: "1", makeAt: KITCHEN.id },
+        {
+          custom: { name: "Candles", unitPriceGross: "2.00", takeawayRateBp: null },
+          quantity: "1",
+          makeAt: null,
+        },
+      ]);
+      expect(pay.mock.calls[2]![0]).toMatchObject({ edit: { revision: 2 }, ...byLuis });
+    });
+
     it("a saved order's new custom item whose resent reader payment is refused, and whose order cannot then be read, is held as unread", async () => {
       const pay = vi
         .fn()
