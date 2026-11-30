@@ -398,6 +398,13 @@ it("keeps the Add set draft while a live refresh makes the department unavailabl
   await saveDialog(screen);
   expect(writes).toEqual([]);
   model = casaMarina();
+  model.departments.shift();
+  screen.api.rereadFloorPlanSets();
+  await expect
+    .poll(() => dialog.querySelector("wt-form-actions")!.error)
+    .toBe("This department no longer exists.");
+  expect(dialog.querySelector("wt-input")!.value).toBe("Brunch");
+  model = casaMarina();
   screen.api.rereadFloorPlanSets();
   await expect.poll(() => dialog.querySelector("wt-form-actions")!.error).toBe("");
   await saveDialog(screen);
@@ -685,15 +692,25 @@ it("keeps the delete dialog open with the refusal when the delete is refused", a
   expect(dialog.busy).toBe(false);
 });
 
-it("speaks Spanish in the set menu", async () => {
+it("speaks Spanish in the set menu and fits the confirmation action on a phone", async () => {
   setLocale("es");
-  const { root } = await mountScreen();
+  await page.viewport(390, 900);
+  const model = casaMarina();
+  model.departments[0]!.sets[1]!.name = "Summer terrace";
+  const { root } = await mountScreen({ model });
   expect(menuItems(root, "dinner").map((item) => text(item))).toEqual([
     VENUE_SERVICE_STRINGS.es["floor_plans.rename"],
     VENUE_SERVICE_STRINGS.es["floor_plans.copy"],
     VENUE_SERVICE_STRINGS.es["floor_plans.make_default"],
     VENUE_SERVICE_STRINGS.es["floor_plans.delete"],
   ]);
+  askDefault(root);
+  await expect
+    .element(page.getByRole("dialog", { name: "¿Hacer Summer terrace el predeterminado?" }))
+    .toBeVisible();
+  const [cancel, confirm] = [...defaultDialog(root)!.querySelectorAll("wt-button")];
+  expect(text(confirm!)).toBe("Hacer predeterminado");
+  expect(confirm!.getBoundingClientRect().height).toBe(cancel!.getBoundingClientRect().height);
 });
 
 it("follows the live read while Delete… is open, and closes once the set is gone", async () => {

@@ -2028,7 +2028,7 @@ const es: Record<keyof typeof en, string> = {
   "floor_plans.set_gone": "Este conjunto ya no existe.",
   "floor_plans.make_default": "Hacer predeterminado…",
   "floor_plans.default_heading": "¿Hacer {set} el predeterminado?",
-  "floor_plans.default_confirm": "Hacer {set} el predeterminado",
+  "floor_plans.default_confirm": "Hacer predeterminado",
   "floor_plans.default_follower":
     "{periods} sigue el predeterminado, así que desde su próximo servicio la caja coloca las mesas libres donde las tiene {set}.",
   "floor_plans.default_followers":
