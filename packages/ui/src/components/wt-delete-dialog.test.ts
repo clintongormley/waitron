@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { html } from "lit";
 import type { DeleteImpact } from "@waitron/shared";
 import { cleanup, formMessageOf, host, mount, mountInShadowRoot } from "../test-helpers.js";
 import * as ui from "../index.js";
@@ -171,6 +172,32 @@ test("a compact delete confirmation shows its summary and work alongside any ref
   expect(root.querySelector("[data-target], [data-irreversible]")).toBeNull();
   expect(inner(el, "cancel")).toBe(deepActiveElement());
   expect(inner(el, "confirm").disabled).toBe(true);
+});
+
+test("a delete summary can introduce linked refusals and end with the irreversible warning", async () => {
+  const el = await openDialog({ impact: refusedImpact() });
+  el.copy = {
+    ...copy,
+    refusal: () => html`Choose another station in <a href="/settings">Settings</a>.`,
+    beforeRefusals: () => "Orders still go here.",
+    summary: () => ({
+      sentence: "First setting.",
+      paragraphs: ["Second setting."],
+      ends: [],
+      irreversible: "This cannot be undone.",
+    }),
+  };
+  await settle(el);
+  const root = el.shadowRoot!;
+  expect(root.querySelector("li a")?.getAttribute("href")).toBe("/settings");
+  const body = [...root.querySelectorAll("wt-modal > .summary, [data-group], [data-irreversible]")];
+  expect(body.map((el) => el.textContent?.trim().replace(/\s+/g, " "))).toEqual([
+    "Orders still go here.",
+    "Why it can't be deleted Choose another station in Settings.",
+    "First setting.",
+    "Second setting.",
+    "This cannot be undone.",
+  ]);
 });
 
 test("shows guidance before either choice and retains the safe initial focus", async () => {
@@ -636,9 +663,11 @@ test("paints its groups, status and refusals from tokens", async () => {
   expect(getComputedStyle(root.querySelector('[data-group="ends"]')!).marginBottom).toBe("13px");
   expect(getComputedStyle(root.querySelector('[role="status"]')!).color).toBe("rgb(1, 2, 3)");
   const refusal = getComputedStyle(root.querySelector('[data-group="refusals"] h3')!);
-  expect(refusal.color).toBe("rgb(1, 2, 3)");
-  expect(refusal.textTransform).toBe("uppercase");
-  expect(refusal.letterSpacing).toBe("2px");
+  const standard = getComputedStyle(root.querySelector('[data-group="ends"] h3')!);
+  expect(refusal.color).toBe(standard.color);
+  expect(refusal.fontSize).toBe(standard.fontSize);
+  expect(refusal.textTransform).toBe("none");
+  expect(refusal.fontWeight).toBe(standard.fontWeight);
 });
 
 test("places media beside a wrapping target name without leaving a gap when empty", async () => {

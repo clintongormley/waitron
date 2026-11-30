@@ -5,7 +5,7 @@ import { en, es } from "./strings.js";
 const ALL_FIELDS = ["ends", "removes", "loading"] as const;
 
 describe.each([
-  { module: "venue-service", prefix: "prep.delete", fields: ALL_FIELDS },
+  { module: "venue-service", prefix: "prep.delete", fields: ["loading"] as const },
   { module: "adjustments", prefix: "adjustments.delete", fields: ALL_FIELDS },
   { module: "venue-service", prefix: "venue.delete", fields: ALL_FIELDS },
   { module: "venue-service", prefix: "period.delete", fields: ["loading"] as const },

@@ -457,9 +457,9 @@ checks again when stations, zones, devices or profiles change, and every minute.
 
 ## Delete a prep station {#delete-prep-station}
 
-Choose **Delete** from the station's row menu. The window shows **Checking what changes…**
-while it reads the impact. Review **Work that ends** and **Settings that are removed**
-when those sections appear, then decide whether to delete the station.
+Choose **Delete** from the station's row menu. Check where dishes will go next and which settings
+will be cleared before you confirm. Follow any links under **Before you can delete it** to change
+the route or device profile. Finish any dishes that are still waiting or being prepared, then try again.
 
 ## Choose the language on station paper {#paper-language}
 
@@ -475,7 +475,7 @@ instructions and selects their recorded English or Spanish wording to match its 
 
 ## Choose where unrouted dishes go {#default-station}
 
-In **Prep stations**, open **Routes** and select the station in the first row, under **Every zone**.
+In **Prep stations**, open **Routes** and select the top-left cell, **All categories, Every zone**.
 Choose where dishes with no route should go and select **Save**. If a review opens, check which
 dishes move and select **Confirm**. To delete the default station, choose another one here first.
 

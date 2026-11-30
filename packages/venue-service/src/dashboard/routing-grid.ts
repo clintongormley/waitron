@@ -520,6 +520,12 @@ export class RoutingGrid extends LitElement {
     this.editing = null;
   }
 
+  openDefaultEditor(): boolean {
+    if (!this.model?.canMakeDefault) return false;
+    this.editing = DEFAULT_ROUTE_ADDRESS;
+    return true;
+  }
+
   #periodLines(
     row: RoutingRow,
     zoneId: string | null,
@@ -969,6 +975,7 @@ export class RoutingGrid extends LitElement {
     if (changed.has("model")) this.#fade.observe();
     const closed = changed.get("editing") as CellAddress | null | undefined;
     if (!changed.has("editing") || this.editing !== null || !closed) return;
+    if (sameAddress(closed, DEFAULT_ROUTE_ADDRESS)) this.#emit("routing-default-close", {});
     this.shadowRoot!.querySelector<HTMLElement>(
       `td[data-row="${rowKey(closed.row)}"][data-zone="${zoneKey(closed.zoneId)}"] button`,
     )?.focus();

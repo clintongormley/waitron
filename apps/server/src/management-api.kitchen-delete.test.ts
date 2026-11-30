@@ -282,7 +282,7 @@ it("station bound to an active KDS refuses deletion with distinct device count",
       {
         code: "station.screen_in_use",
         params: { stationId: station, count: 1 },
-        targets: [{ id: device!.id, name: "Bound display" }],
+        targets: [{ id: device!.id, name: "Bound display", profileId: profile!.id }],
       },
     ],
     removes: [

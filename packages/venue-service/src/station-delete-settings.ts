@@ -13,20 +13,29 @@ import {
 import {
   AppError,
   createLabelComparator,
+  type DeleteImpact,
   type DeleteImpactItem,
+  type DeleteImpactRefusal,
   type DeleteTarget,
 } from "@waitron/shared";
 import { readDevicesKitchenScreens } from "./kitchen-screens.js";
+import { previewStationRoutingRemoval } from "./routing-store.js";
+import type { StationDeleteRoute } from "./station-delete-routing.js";
 import "./errors.js";
 
-export type StationDeleteSettings = { removes: DeleteImpactItem[]; boundScreens: DeleteTarget[] };
+type StationScreenTarget = DeleteTarget & { profileId: string };
+export type StationDeleteSettings = {
+  removes: DeleteImpactItem[];
+  boundScreens: StationScreenTarget[];
+};
+export type StationDeleteImpact = Omit<DeleteImpact, "refusals"> & {
+  refusals: (Omit<DeleteImpactRefusal, "targets"> & {
+    targets: (DeleteTarget & { profileId?: string })[];
+  })[];
+  routes?: StationDeleteRoute[];
+};
 
-async function settings(tx: Transaction, id: string) {
-  const [station] = await tx
-    .select({ id: kitchenStations.id })
-    .from(kitchenStations)
-    .where(and(eq(kitchenStations.id, id), eq(kitchenStations.active, true)));
-  if (station === undefined) throw new AppError("station.not_found", { stationId: id });
+async function routingRowsToRemove(tx: Transaction, id: string) {
   const cells = await tx
     .select({ id: routingCells.id })
     .from(routingCells)
@@ -43,6 +52,16 @@ async function settings(tx: Transaction, id: string) {
         ),
       ),
     );
+  return { cells, periods };
+}
+
+async function settings(tx: Transaction, id: string) {
+  const [station] = await tx
+    .select({ id: kitchenStations.id })
+    .from(kitchenStations)
+    .where(and(eq(kitchenStations.id, id), eq(kitchenStations.active, true)));
+  if (station === undefined) throw new AppError("station.not_found", { stationId: id });
+  const { cells, periods } = await routingRowsToRemove(tx, id);
   const withLastOrders = await tx
     .select({ id: menuPeriods.id, lastOrders: menuPeriods.lastOrders })
     .from(menuPeriods).where(sql`exists (
@@ -68,11 +87,11 @@ async function settings(tx: Transaction, id: string) {
     .from(kitchenStations)
     .where(eq(kitchenStations.whenClosedSendsToStationId, id));
   const displays = await tx
-    .select({ id: devices.id, name: devices.label })
+    .select({ id: devices.id, name: devices.label, profileId: deviceProfiles.id })
     .from(devices)
     .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
     .where(and(eq(devices.active, true), deviceNotDeleted(), eq(deviceProfiles.formFactor, "kds")));
-  const bound: DeleteTarget[] = [];
+  const bound: StationScreenTarget[] = [];
   const resolved = await readDevicesKitchenScreens(
     tx,
     displays.map((display) => display.id),
@@ -126,7 +145,10 @@ async function settings(tx: Transaction, id: string) {
     daily,
     incoming,
     preferring,
-    impact: { removes, boundScreens: targets(bound) },
+    impact: {
+      removes,
+      boundScreens: bound.sort((a, b) => compare(a.name, b.name) || a.id.localeCompare(b.id)),
+    },
   };
 }
 
@@ -135,6 +157,17 @@ export async function readStationDeleteSettings(
   id: string,
 ): Promise<StationDeleteSettings> {
   return (await settings(tx, id)).impact;
+}
+
+export async function readStationDeleteRouting(tx: Transaction, id: string) {
+  const { cells, periods } = await routingRowsToRemove(tx, id);
+  if (cells.length === 0 && periods.length === 0) return [];
+  return previewStationRoutingRemoval(
+    tx,
+    id,
+    new Set(cells.map((row) => row.id)),
+    new Set(periods.map((row) => row.id)),
+  );
 }
 
 export async function clearStationDeleteSettings(tx: Transaction, id: string): Promise<void> {

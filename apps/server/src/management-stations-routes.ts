@@ -204,7 +204,12 @@ export function mountManagementStationRoutes(
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const id = requireStationId(c.req.param("id"));
-      return c.json(await withVenueAuth(deps, sessionId, (tx) => readStationDeleteImpact(tx, id)));
+      const includeRoutes = c.req.query("includeRoutes") !== "false";
+      return c.json(
+        await withVenueAuth(deps, sessionId, (tx) =>
+          readStationDeleteImpact(tx, id, includeRoutes),
+        ),
+      );
     }),
   );
 

@@ -1807,11 +1807,11 @@ it("retains Delete after a failed write, without a disposition draft", async () 
   expect(q(el, '[data-test="delete-confirm"]')!.hasAttribute("disabled")).toBe(false);
 });
 it.each([
-  ["en", "Delete…", "Delete station"],
+  ["en", "Delete…", "Delete Upstairs bar?"],
   [
     "es",
     VENUE_SERVICE_STRINGS.es["prep.delete_dialog"],
-    VENUE_SERVICE_STRINGS.es["prep.delete_heading"],
+    VENUE_SERVICE_STRINGS.es["prep.delete_heading"].replace("{station}", "Upstairs bar"),
   ],
 ] as const)("offers only translated permanent Delete in %s", async (locale, label, heading) => {
   setLocale(locale);
@@ -4135,21 +4135,33 @@ describe("Routing grid", () => {
       );
     });
 
-    it("opens the default in the first cell and saves directly when nobody moves", async () => {
-      const { a, el } = await mountGrid({
-        setDefaultStation: vi.fn().mockResolvedValue(undefined),
-      });
-      expect(q(el, '[data-test="default-setting"]')).toBeNull();
-      await chooseCell(el, "all", "every", "Kitchen");
-      expect(a.preview).toHaveBeenCalledExactlyOnceWith({
-        kind: "default",
-        address: { row: { kind: "all" }, zoneId: null },
-        target: kitchenTarget,
-      });
-      expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("kitchen");
-      expect(a.setCell).not.toHaveBeenCalled();
-      await vi.waitFor(() => expect(cellEditor(el)).toBeNull());
-    });
+    it.each(["button", "link"])(
+      "opens the default by %s and saves directly when nobody moves",
+      async (opening) => {
+        if (opening === "link")
+          history.replaceState(null, "", "/prep-stations/view/routing/cell/default");
+        const { a, el } = await mountGrid({
+          setDefaultStation: vi.fn().mockResolvedValue(undefined),
+        });
+        expect(q(el, '[data-test="default-setting"]')).toBeNull();
+        if (opening === "link")
+          await expect
+            .poll(() => cellEditor(el)?.cell?.address)
+            .toEqual({ row: { kind: "all" }, zoneId: null });
+        const replace = vi.spyOn(history, "replaceState");
+        await chooseCell(el, "all", "every", "Kitchen");
+        expect(a.preview).toHaveBeenCalledExactlyOnceWith({
+          kind: "default",
+          address: { row: { kind: "all" }, zoneId: null },
+          target: kitchenTarget,
+        });
+        expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("kitchen");
+        expect(a.setCell).not.toHaveBeenCalled();
+        await vi.waitFor(() => expect(cellEditor(el)).toBeNull());
+        if (opening === "link")
+          expect(writtenPaths(replace)).toContain("/prep-stations/view/routing");
+      },
+    );
     it("shows a refused default write in the cell and its open editor", async () => {
       const { a, el } = await mountGrid({
         setDefaultStation: vi
@@ -5594,9 +5606,9 @@ it("permanent delete names current refusals and never offers a disposition", asy
   await settle(el);
   const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
   await dialog.updateComplete;
-  expect(dialog.copy!.heading).toBe("Delete station");
-  expect(dialog.shadowRoot!.textContent).toContain(
-    "Choose another default station on Routes first.",
+  expect(dialog.copy!.heading).toBe("Delete Bar?");
+  expect(dialog.shadowRoot!.textContent?.replace(/\s+/g, " ")).toContain(
+    "Choose another station for All categories, Every zone on Routes",
   );
   expect(dialog.shadowRoot!.querySelector("wt-combobox")).toBeNull();
   expect(

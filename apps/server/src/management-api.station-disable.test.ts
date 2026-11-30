@@ -152,6 +152,14 @@ async function active() {
   return (await suite.db.select().from(kitchenStations).where(eq(kitchenStations.id, grill)))[0]!
     .active;
 }
+const burgerFallback = {
+  names: ["Burger"],
+  zones: [],
+  periods: [],
+  destination: { kind: "station", name: "Bar" },
+  source: { kind: "default" },
+  fromOtherStation: false,
+};
 it.each(["queued", "preparing", "ready", "held"] as const)(
   "Delete impact distinguishes preparation from ready %s work",
   async (state) => {
@@ -176,6 +184,7 @@ it.each(["queued", "preparing", "ready", "held"] as const)(
             ],
       ends: [],
       removes: [{ key: "station_routing_cells", count: 1, targets: [] }],
+      ...(state === "ready" ? { routes: [burgerFallback] } : {}),
     });
     expect(await active()).toBe(true);
   },
@@ -205,6 +214,7 @@ it.each(["served", "collected", "abandoned", "made_here", "another_station"] as 
       ends: [],
       removes:
         kind === "another_station" ? [] : [{ key: "station_routing_cells", count: 1, targets: [] }],
+      ...(kind === "another_station" ? {} : { routes: [burgerFallback] }),
     });
   },
 );

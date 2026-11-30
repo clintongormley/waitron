@@ -26,7 +26,12 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { clearStationDeleteSettings, readStationDeleteSettings } from "@waitron/venue-service";
+import {
+  clearStationDeleteSettings,
+  readStationDeleteRouting,
+  readStationDeleteSettings,
+  type StationDeleteImpact,
+} from "@waitron/venue-service";
 import { bumpRevisionKeepingPayment } from "./working-order-edit-state.js";
 import { kitchenWork } from "./kitchen-ticket-state.js";
 
@@ -111,7 +116,7 @@ async function stationDeleteRules(tx: Transaction, id: string) {
         eq(deviceProfiles.formFactor, "till"),
       ),
     );
-  const refusals: DeleteImpact["refusals"] = [];
+  const refusals: StationDeleteImpact["refusals"] = [];
   if (station.isDefault)
     refusals.push({ code: "station.is_default", params: { stationId: id }, targets: [target] });
   if (settings.boundScreens.length)
@@ -151,8 +156,21 @@ async function stationDeleteRules(tx: Transaction, id: string) {
   return { impact, unsent, drafts };
 }
 
-export async function readStationDeleteImpact(tx: Transaction, id: string): Promise<DeleteImpact> {
-  return (await stationDeleteRules(tx, id)).impact;
+export async function readStationDeleteImpact(
+  tx: Transaction,
+  id: string,
+  includeRoutes = true,
+): Promise<StationDeleteImpact> {
+  const { impact } = await stationDeleteRules(tx, id);
+  if (
+    !includeRoutes ||
+    impact.refusals.length > 0 ||
+    !impact.removes.some(
+      (item) => item.key === "station_routing_cells" || item.key === "station_routing_periods",
+    )
+  )
+    return impact;
+  return { ...impact, routes: await readStationDeleteRouting(tx, id) };
 }
 
 export async function deleteStation(

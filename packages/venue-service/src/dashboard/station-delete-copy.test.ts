@@ -1,125 +1,60 @@
 import { afterEach, expect, it } from "vitest";
+import { render } from "lit";
 import { setLocale } from "@waitron/dashboard-kit";
+import type { StationDeleteImpact } from "../station-delete-settings.js";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 import { stationDeleteCopy, stationDeleteError } from "./station-delete-copy.js";
+
 afterEach(() => setLocale("en"));
+
 it.each([
-  [
-    "en",
-    "Delete station",
-    "Choose another default station on Routes first.",
-    "Move these screens first: Grill, Bar.",
-    "3 dishes are still waiting or being prepared.",
-  ],
+  ["en", "Delete Bar?", "Delete Bar", "no preparation", "the till will ask"],
   [
     "es",
-    VENUE_SERVICE_STRINGS.es["prep.delete_heading"],
-    VENUE_SERVICE_STRINGS.es["prep.delete_default"],
-    "Cambia primero estas pantallas: Grill, Bar.",
-    "3 platos siguen pendientes o en preparación.",
+    VENUE_SERVICE_STRINGS.es["prep.delete_heading"].replace("{station}", "Bar"),
+    VENUE_SERVICE_STRINGS.es["prep.delete_named"].replace("{station}", "Bar"),
+    VENUE_SERVICE_STRINGS.es["prep.delete_routes_no_prep"].split("{dishes}")[1],
+    VENUE_SERVICE_STRINGS.es["prep.delete_routes_ask"].split("{dishes}")[1],
   ],
 ] as const)(
-  "writes named and counted refusals in %s without technical identifiers",
-  (locale, heading, defaultLine, screens, work) => {
+  "distinguishes No preparation from asking for a station in %s",
+  (locale, heading, confirm, noPrep, ask) => {
     setLocale(locale);
-    const copy = stationDeleteCopy();
+    const shared = { zones: ["Terrace"], periods: ["Lunch"], fromOtherStation: true, source: null };
+    const impact: StationDeleteImpact = {
+      target: { id: "bar", name: "Bar" },
+      refusals: [],
+      ends: [],
+      removes: [],
+      routes: [
+        { ...shared, names: ["Coffee"], destination: { kind: "no_preparation" } },
+        { ...shared, names: ["Tea"], destination: null },
+        {
+          ...shared,
+          names: ["Soup"],
+          destination: { kind: "station", name: "Kitchen" },
+          source: { kind: "disabled", name: "Offline" },
+        },
+      ],
+    };
+    const copy = stationDeleteCopy("Bar", impact, () => {});
     expect(copy.heading).toBe(heading);
-    expect(
-      copy.refusal({
-        code: "station.is_default",
-        params: { stationId: "private-id" },
-        targets: [],
-      }),
-    ).toBe(defaultLine);
-    expect(
-      copy.refusal({
-        code: "station.screen_in_use",
-        params: { count: 2 },
-        targets: [
-          { id: "private-id", name: "Grill" },
-          { id: "other-id", name: "Bar" },
-        ],
-      }),
-    ).toBe(screens);
-    expect(
-      copy.refusal({ code: "station.work_in_progress", params: { count: 3 }, targets: [] }),
-    ).toBe(work);
+    expect(copy.confirm).toBe(confirm);
+    const summary = copy.summary(impact);
+    const host = document.createElement("div");
+    render([summary.sentence, ...(summary.paragraphs ?? [])], host);
+    expect(host.textContent).toContain(noPrep!);
+    expect(host.textContent).toContain(ask!);
+    expect(host.textContent).toContain("Lunch");
+    expect(host.textContent).toContain("Terrace");
+    expect(host.textContent).toContain(
+      VENUE_SERVICE_STRINGS[locale]["routing.editor_reason_disabled"].replace(
+        "{station}",
+        "Offline",
+      ),
+    );
   },
 );
-it.each([
-  [
-    "station_unsent_lines",
-    "2 unsent order lines return to normal routing.",
-    "2 líneas de pedidos sin enviar vuelven al enrutamiento normal.",
-  ],
-  [
-    "station_draft_lines",
-    "2 draft lines return to normal routing.",
-    "2 líneas de borradores vuelven al enrutamiento normal.",
-  ],
-  [
-    "station_printers",
-    "Remove these printer links: Grill, Bar.",
-    "Quita estos vínculos de impresoras: Grill, Bar.",
-  ],
-  [
-    "station_made_here",
-    "Remove Made here from these devices: Grill, Bar.",
-    "Quita Hecho aquí de estos dispositivos: Grill, Bar.",
-  ],
-  [
-    "station_routing_cells",
-    "Remove 2 normal routing rules.",
-    "Quita 2 reglas de enrutamiento normal.",
-  ],
-  [
-    "station_routing_periods",
-    "Remove 2 period routing rules.",
-    "Quita 2 reglas de enrutamiento por periodo.",
-  ],
-  [
-    "station_last_orders",
-    "Remove last orders settings from 2 periods.",
-    "Quita los ajustes de últimos pedidos de 2 periodos.",
-  ],
-  [
-    "station_profile_screens",
-    "Remove this station from these profiles: Grill, Bar.",
-    "Quita esta estación de estos perfiles: Grill, Bar.",
-  ],
-  [
-    "station_daily_states",
-    "Remove 2 daily station settings.",
-    "Quita 2 ajustes diarios de la estación.",
-  ],
-  [
-    "station_daily_destinations",
-    "These closed stations use normal routing: Grill, Bar.",
-    "Estas estaciones cerradas usan el enrutamiento normal: Grill, Bar.",
-  ],
-  [
-    "station_closed_defaults",
-    "These stations no longer send their dishes here when closed: Grill, Bar.",
-    "Estas estaciones ya no envían aquí sus platos cuando cierran: Grill, Bar.",
-  ],
-] as const)("discloses %s in both languages", (key, en, es) => {
-  for (const [locale, line] of [
-    ["en", en],
-    ["es", es],
-  ] as const) {
-    setLocale(locale);
-    expect(
-      stationDeleteCopy().item({
-        key,
-        count: 2,
-        targets: [
-          { id: "private-id", name: "Grill" },
-          { id: "other-id", name: "Bar" },
-        ],
-      }),
-    ).toBe(line);
-  }
-});
 
 it.each([
   [
@@ -133,9 +68,9 @@ it.each([
   [
     "es",
     VENUE_SERVICE_STRINGS.es["prep.delete_default"],
-    "Cambia primero las pantallas vinculadas.",
-    "Cambia primero la pantalla vinculada.",
-    "3 platos siguen pendientes o en preparación.",
+    VENUE_SERVICE_STRINGS.es["prep.delete_screen_error"],
+    VENUE_SERVICE_STRINGS.es["prep.delete_screen_error_one"],
+    VENUE_SERVICE_STRINGS.es["prep.delete_work"].replace("{count}", "3"),
     VENUE_SERVICE_STRINGS.es["prep.save_error"],
   ],
 ] as const)(
@@ -155,141 +90,3 @@ it.each([
     expect(stationDeleteError(new Error("private diagnostic"))).toBe(fallback);
   },
 );
-
-it.each(["en", "es"] as const)(
-  "uses the present-tense delete headings and loading line in %s",
-  (locale) => {
-    setLocale(locale);
-    const copy = stationDeleteCopy();
-    expect([copy.ends, copy.removes, copy.loading]).toEqual(
-      locale === "en"
-        ? ["Work that ends", "Settings that are removed", "Checking what changes…"]
-        : [
-            VENUE_SERVICE_STRINGS.es["prep.delete_ends"],
-            VENUE_SERVICE_STRINGS.es["prep.delete_removes"],
-            VENUE_SERVICE_STRINGS.es["prep.delete_loading"],
-          ],
-    );
-  },
-);
-
-const grill = [{ id: "private-id", name: "Grill" }];
-it.each([
-  [
-    "station_unsent_lines",
-    [],
-    "1 unsent order line returns to normal routing.",
-    "1 línea de pedido sin enviar vuelve al enrutamiento normal.",
-  ],
-  [
-    "station_draft_lines",
-    [],
-    "1 draft line returns to normal routing.",
-    "1 línea de borrador vuelve al enrutamiento normal.",
-  ],
-  [
-    "station_printers",
-    grill,
-    "Remove this printer link: Grill.",
-    "Quita este vínculo de impresora: Grill.",
-  ],
-  [
-    "station_made_here",
-    grill,
-    "Remove Made here from this device: Grill.",
-    "Quita Hecho aquí de este dispositivo: Grill.",
-  ],
-  [
-    "station_routing_cells",
-    [],
-    "Remove 1 normal routing rule.",
-    "Quita 1 regla de enrutamiento normal.",
-  ],
-  [
-    "station_routing_periods",
-    [],
-    "Remove 1 period routing rule.",
-    "Quita 1 regla de enrutamiento por periodo.",
-  ],
-  [
-    "station_last_orders",
-    [],
-    "Remove last orders settings from 1 period.",
-    "Quita los ajustes de últimos pedidos de 1 periodo.",
-  ],
-  [
-    "station_profile_screens",
-    grill,
-    "Remove this station from this profile: Grill.",
-    "Quita esta estación de este perfil: Grill.",
-  ],
-  [
-    "station_daily_states",
-    [],
-    "Remove 1 daily station setting.",
-    "Quita 1 ajuste diario de la estación.",
-  ],
-  [
-    "station_daily_destinations",
-    grill,
-    "This closed station uses normal routing: Grill.",
-    "Esta estación cerrada usa el enrutamiento normal: Grill.",
-  ],
-  [
-    "station_closed_defaults",
-    grill,
-    "This station no longer sends its dishes here when closed: Grill.",
-    "Esta estación ya no envía aquí sus platos cuando cierra: Grill.",
-  ],
-] as const)("words %s in the singular for one item in both languages", (key, targets, en, es) => {
-  for (const [locale, line] of [
-    ["en", en],
-    ["es", es],
-  ] as const) {
-    setLocale(locale);
-    expect(stationDeleteCopy().item({ key, count: 1, targets: [...targets] })).toBe(line);
-  }
-});
-
-it("words a counted line by its count, whatever names it carries", () => {
-  expect(stationDeleteCopy().item({ key: "station_unsent_lines", count: 2, targets: grill })).toBe(
-    "2 unsent order lines return to normal routing.",
-  );
-});
-
-it.each([
-  ["en", "Move this screen first: Grill.", "1 dish is still waiting or being prepared."],
-  ["es", "Cambia primero esta pantalla: Grill.", "1 plato sigue pendiente o en preparación."],
-] as const)(
-  "words a refusal about one screen or one dish in the singular in %s",
-  (locale, screen, work) => {
-    setLocale(locale);
-    const copy = stationDeleteCopy();
-    expect(
-      copy.refusal({
-        code: "station.screen_in_use",
-        params: { count: 1 },
-        targets: [{ id: "private-id", name: "Grill" }],
-      }),
-    ).toBe(screen);
-    expect(
-      copy.refusal({ code: "station.work_in_progress", params: { count: 1 }, targets: [] }),
-    ).toBe(work);
-    expect(stationDeleteError({ code: "station.work_in_progress", params: { count: 1 } })).toBe(
-      work,
-    );
-  },
-);
-
-it.each([
-  ["en", "deleted"],
-  ["es", "eliminado"],
-])("marks the deleted settings owner in %s", (locale, mark) => {
-  setLocale(locale);
-  const line = stationDeleteCopy().item({
-    key: "station_made_here",
-    count: 1,
-    targets: [{ id: "gone", name: "Terrace", deleted: true }],
-  });
-  expect(line).toContain(`Terrace (${mark})`);
-});
