@@ -28,6 +28,20 @@ function printerName(equipment: DeviceEquipment | null, id: string): string | nu
   return null;
 }
 
+/** The name of receipt printer `id` when the server prints this device's full invoice on it
+ * (`readInvoicePrinterChoices`): switched on, and listed for its invoices or its own invoice or
+ * receipt printer; null otherwise. */
+function invoiceReceiptPrinterName(equipment: DeviceEquipment | null, id: string): string | null {
+  for (const role of equipment?.roles ?? []) {
+    if (role.role !== "invoice" && role.role !== "receipt") continue;
+    if (role.resolved?.id === id) return role.resolved.available ? role.resolved.name : null;
+    if (role.role !== "invoice") continue;
+    const listed = role.choices.find((each) => each.id === id && each.kind === "receipt");
+    if (listed?.available) return listed.name;
+  }
+  return null;
+}
+
 /** Receipt paper is named after the receipt printer this device chose, else its own receipt
  * printer; with none, no delivery is shown, since "Printed on A4" would be wrong for it. A choice
  * another device saved is named after this device's own invoice printer, else its receipt printer. */
@@ -44,7 +58,7 @@ function deliveryOf(
     return { by: "print", printer: printerName(equipment, delivery.pagePrinterId) };
   const chosen =
     delivery.medium === "receipt" && delivery.printerId !== undefined && !elsewhere
-      ? printerName(equipment, delivery.printerId)
+      ? invoiceReceiptPrinterName(equipment, delivery.printerId)
       : null;
   if (chosen !== null) return { by: "print", printer: chosen };
   const receipt = equipment?.roles.find((role) => role.role === "receipt")?.resolved?.name;

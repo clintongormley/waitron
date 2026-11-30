@@ -108,5 +108,52 @@ describe("Pay's saved full invoice line", () => {
         printer: "Counter",
       });
     });
+
+    it.each([
+      [
+        "switched off",
+        [roleOf("invoice", office, [office, { ...bar, available: false }])],
+        "p-bar",
+      ],
+      ["listed only for ordinary receipts", [], "p-side"],
+    ] as const)(
+      "names its own receipt printer for a receipt printer this device saved that is %s",
+      (_why, invoiceRoles, printerId) => {
+        const side = equipmentItem("p-side", "Side", { kind: "receipt" });
+        const equipment = {
+          deviceId: "till",
+          roles: [
+            ...(invoiceRoles.length > 0 ? invoiceRoles : [roleOf("invoice", office, [office])]),
+            roleOf("receipt", counter, [counter, side]),
+          ],
+        };
+        const saved = {
+          ...guest,
+          delivery: { medium: "receipt", printerId, deviceId: "till" } as const,
+        };
+        expect(payInvoiceOf(saved, equipment, balanceOf(), null)?.delivery).toEqual({
+          by: "print",
+          printer: "Counter",
+        });
+      },
+    );
+
+    it("names a receipt printer this device saved when it is its own receipt or invoice printer", () => {
+      const receipt = (printerId: string) => ({
+        ...guest,
+        delivery: { medium: "receipt", printerId, deviceId: "till" } as const,
+      });
+      expect(payInvoiceOf(receipt("p-counter"), here(office), balanceOf(), null)?.delivery).toEqual(
+        { by: "print", printer: "Counter" },
+      );
+      const ownBar = {
+        deviceId: "till",
+        roles: [roleOf("invoice", bar, []), roleOf("receipt", counter, [counter])],
+      };
+      expect(payInvoiceOf(receipt("p-bar"), ownBar, balanceOf(), null)?.delivery).toEqual({
+        by: "print",
+        printer: "Bar",
+      });
+    });
   });
 });
