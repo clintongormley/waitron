@@ -19,10 +19,14 @@ export interface FireGroupName {
 function coursesName(group: LayoutGroup, lines: readonly OrderLine[]): string {
   const counted = group.sections.map((section) => ({
     name: section.course?.name ?? t("table.course_none"),
+    none: section.course === null,
     items: newOrderItems(section.indexes.map((index) => lines[index]!)),
   }));
-  // Sections arrive in course order, so the first of the largest is the earliest of a tie.
-  const biggest = counted.reduce((best, each) => (each.items > best.items ? each : best));
+  // Sections arrive in course order, so the first of the largest is the earliest of a tie; a
+  // course still beats No course in a tie, though No course sorts first.
+  const biggest = counted.reduce((best, each) =>
+    each.items > best.items || (each.items === best.items && best.none) ? each : best,
+  );
   return [biggest, ...counted.filter((each) => each !== biggest)]
     .map((each) => each.name)
     .join(" + ");

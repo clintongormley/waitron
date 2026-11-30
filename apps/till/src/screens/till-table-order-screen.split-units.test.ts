@@ -176,11 +176,9 @@ it("does not absorb an identical later addition into the split family", async ()
 });
 
 it.each([
-  "move",
   "note",
   "station",
   "course",
-  "remove",
   "price",
   "unit",
   "options",
@@ -191,11 +189,9 @@ it.each([
   const { el, draft } = await expandedUnits();
   const header = fold(el);
   expect(header).not.toBeNull();
-  if (change === "move") draft.setLinePlaces([1], { kind: "new", slot: 1 });
-  else if (change === "note") draft.lines[1]!.note = "No ice";
+  if (change === "note") draft.lines[1]!.note = "No ice";
   else if (change === "station") draft.lines[1]!.makeAt = "bar";
   else if (change === "course") draft.lines[1]!.courseId = "mains";
-  else if (change === "remove") draft.removeLine(1);
   else if (change === "price") draft.lines[1]!.product = { ...beer, unitPrice: "4.00" };
   else if (change === "unit") {
     for (const line of draft.lines) line.product = ham;
@@ -220,6 +216,35 @@ it.each([
   await el.updateComplete;
   expect(fold(el)).toBeNull();
 });
+
+it.each(["move", "remove"] as const)(
+  "after %s takes one portion out, folds the other two into ×2 and leaves that portion apart",
+  async (change) => {
+    const { el, draft } = await expandedUnits();
+    const [first, leaving, third] = draft.lines;
+    const place = first!.place;
+    if (change === "move") draft.setLinePlaces([1], { kind: "new", slot: 1 });
+    else draft.removeLine(1);
+    await el.updateComplete;
+    const header = fold(el);
+    expect(header).not.toBeNull();
+    expect(header!.textContent!.replace(/\s+/g, " ").trim()).toBe("Beer ×2 ⌃");
+    expect(header!.getAttribute("aria-expanded")).toBe("true");
+    await userEvent.click(header!);
+    await el.updateComplete;
+    expect(draft.lines).not.toContain(third);
+    expect(draft.lines.map((line) => [line, line.quantity, line.noMerge, line.place])).toEqual(
+      change === "move"
+        ? [
+            [first, "2", undefined, place],
+            [leaving, "1", true, { kind: "new", slot: 1 }],
+          ]
+        : [[first, "2", undefined, place]],
+    );
+    expect(draft.total).toBe(change === "move" ? "9.00" : "6.00");
+    expect(fold(el)).toBeNull();
+  },
+);
 
 it("folds a complete family after all its rows move to the same new group", async () => {
   const { el, draft } = await expandedUnits();

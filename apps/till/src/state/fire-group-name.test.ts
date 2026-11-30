@@ -74,6 +74,10 @@ describe("fireGroupNames", () => {
     expect(names([line(null, fire, "2"), line("mains", fire)])[0]!.name).toBe("No course + Mains");
   });
 
+  it("gives a tie between No course and a course to the course", () => {
+    expect(names([line(null, fire), line("mains", fire)])[0]!.name).toBe("Mains + No course");
+  });
+
   it("numbers headings that read the same by their place in firing order", () => {
     const lines = [line("mains", later(2)), line("mains", later(1)), line("starters", fire)];
     expect(names(lines).map((group) => group.name)).toEqual(["Starters", "Mains · 1", "Mains · 2"]);
