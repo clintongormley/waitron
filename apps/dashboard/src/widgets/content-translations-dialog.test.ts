@@ -269,7 +269,9 @@ describe("staged translation dialog", () => {
     expect(field(el, "one", language).label).toBe(language);
     expect(field(el, "one", defaultLanguage).label).toBe(defaultLanguage);
     expect(field(el, "one", defaultLanguage).required).toBe(false);
-    expect(field(el, "one", defaultLanguage).placeholder).toBe("STAFF one");
+    expect(field(el, "one", defaultLanguage).shadowRoot!.querySelector("input")!.placeholder).toBe(
+      "STAFF one",
+    );
   });
   it("reads one opening page through the passive client and saves through the active client", async () => {
     const passive = {
@@ -619,7 +621,9 @@ describe("staged translation dialog", () => {
     expect(field(el, "one").value).toBe("");
     expect(field(el, "one", "en").value).toBe("");
     expect(field(el, "one", "en").required).toBe(false);
-    expect(field(el, "one", "en").placeholder).toBe("STAFF one");
+    expect(field(el, "one", "en").shadowRoot!.querySelector("input")!.placeholder).toBe(
+      "STAFF one",
+    );
     expect(q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save]")!.disabled).toBe(true);
     expect(q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save]")!.variant).toBe(
       "secondary",

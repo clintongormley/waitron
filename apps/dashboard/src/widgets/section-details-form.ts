@@ -275,7 +275,7 @@ export class SectionDetailsForm extends LitElement {
             ${t("sections.customer_names")}
           </legend>
           ${optionalTextFields(
-            context,
+            { ...context, fallbackAsInherited: true },
             "names",
             t("sections.customer_name"),
             this.names,

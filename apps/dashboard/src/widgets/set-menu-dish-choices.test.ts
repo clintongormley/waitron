@@ -163,6 +163,36 @@ it("marks an over-limit variant surcharge and holds Save until it is fixed", asy
   expect(api.saveSetMenuVariantChoices).not.toHaveBeenCalled();
 });
 
+it("shows the dish surcharge only while the blank variant is included and saves a matching override", async () => {
+  const { api } = await mountDishes(wineDetails);
+  api.saveSetMenuVariantChoices.mockResolvedValue(wineDetails);
+  await openVariants();
+  const glass = choices().getByRole("textbox", { name: "Surcharge for Glass" });
+  const toggle = choices().getByRole("switch", { name: "Include Glass" });
+  const root = () => glass.element().getRootNode() as ShadowRoot;
+  const arrow = () => root().querySelector('wt-icon[name="inherit"]')?.checkVisibility() ?? false;
+
+  await expect.element(glass).toHaveAttribute("placeholder", "2.00");
+  await expect.element(glass).toHaveValue("");
+  expect(arrow()).toBe(true);
+  expect(glass.element()).toHaveAccessibleDescription("2.00 inherited €");
+
+  await toggle.click();
+  await expect.element(glass).toBeDisabled();
+  expect(arrow()).toBe(false);
+  await toggle.click();
+  await expect.element(glass).toBeEnabled();
+  expect(arrow()).toBe(true);
+
+  await glass.fill("2.00");
+  expect(arrow()).toBe(false);
+  await choices().getByRole("button", { name: "Save", exact: true }).click();
+  expect(api.saveSetMenuVariantChoices).toHaveBeenCalledExactlyOnceWith("daily", "wine-item", [
+    { variantId: "glass", included: true, surcharge: "2.00" },
+    { variantId: "bottle", included: true, surcharge: null },
+  ]);
+});
+
 it("keeps the variants dialog open with the server's refusal and sends a blank surcharge as none", async () => {
   const { api } = await mountDishes(wineDetails);
   api.saveSetMenuVariantChoices.mockRejectedValueOnce({ code: "set_menu.not_found" });

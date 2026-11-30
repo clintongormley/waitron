@@ -348,6 +348,8 @@ In **Structure**, open a product’s row menu and choose **Edit product**. Choos
 In **Structure**, open the menu or section’s row actions to add dishes or sections. Drag a row
 by its handle to move it. To move or remove several at once, choose **Select** and tick their
 rows. Choose a section row and copy the address if you need to link back to that section.
+When naming a menu or section, leave a customer-facing name blank to use the name beside the
+arrow. Type the name to fix it for that language.
 
 Enter a price beside a dish to set its price on this menu. Expand a dish with variants to price
 each one. Clear an entered price to use the usual price. A price you change applies everywhere
@@ -367,8 +369,9 @@ In **Dishes**, add the dishes you want to offer. [Set each dish’s course on it
 Keep dishes sold by weight on the full menu, where staff can sell them separately. Use
 **Variants** to choose which versions are included.
 Enter a surcharge beside each dish that costs extra, then choose **Save** under **Dishes**.
-Leave the amount blank for a dish that is included in the set-menu price. Set variant surcharges
-in **Variants**.
+Leave the amount blank for a dish that is included in the set-menu price. In **Variants**,
+leave the surcharge blank to follow the dish's surcharge shown beside the arrow. Enter an
+amount to fix it for that variant.
 
 Under **What one set menu includes**, set how many dishes you offer from each course. For example,
 use one line for one starter and another for one main. Put two courses on the same line to let
@@ -513,8 +516,9 @@ change:
 - An options list's choice, and the name of an extras list or an options list: its three names.
 - A section: its internal name, customer-facing name and image.
 
-Customer-facing names and descriptions show a field for each content language. Choose or remove an
-image as you would in the product editor. A dish with variants is charged at each variant's own
+Customer-facing names and descriptions show a field for each content language. Leave a field
+blank to use the text beside the arrow or type the text you want to fix in the live menu. Choose
+or remove an image as you would in the product editor. A dish with variants is charged at each variant's own
 price, so correct the price on its variants, which its form lists with their price; correcting the dish
 never changes them, except their allergens and diets. A change to an extra, an options list's choice
 or a list's name is made everywhere that list appears in this menu. A product sold both as a dish and as an extra, or in two
