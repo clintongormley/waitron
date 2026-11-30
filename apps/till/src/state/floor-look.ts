@@ -248,6 +248,14 @@ function oldestStation(members: readonly TableState[]) {
     .sort((a, b) => stamp(a.oldestReadyAt) - stamp(b.oldestReadyAt))[0];
 }
 
+export function readyJobWarns(tables: readonly TableState[], now: number): boolean {
+  const station = oldestStation(tables);
+  return (
+    station !== undefined &&
+    now >= stamp(station.oldestReadyAt) + station.readyWarningAfterMinutes * 60_000
+  );
+}
+
 function stamp(value: string | null | undefined): number {
   const time = Date.parse(value ?? "");
   return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;

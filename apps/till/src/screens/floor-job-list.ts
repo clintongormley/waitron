@@ -4,6 +4,7 @@ import { formatMoney } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { readyText } from "../state/floor-look.js";
+import type { CounterReadyZone } from "../state/counter-ready.js";
 import type { FloorJobActions } from "../state/floor-job-actions.js";
 import { collectedMinutes, type floorJobs } from "../state/floor-jobs.js";
 import { tableWarning, type TableWarning } from "../state/table-signals.js";
@@ -13,6 +14,9 @@ import { unsentText } from "../widgets/table-details-sheet.js";
 interface ListActions {
   open: (table: TableState) => void;
   card: (table: TableState) => TemplateResult;
+  allZones: boolean;
+  counters: readonly CounterReadyZone[];
+  openCounter: (zoneId: string) => void;
   collect?: FloorJobActions;
   clear: (table: TableState) => void;
   move?: (table: TableState) => void;
@@ -90,7 +94,14 @@ export function floorJobList(
 ): TemplateResult {
   const collect = actions.collect;
   const collectedName = collect?.undoName;
-  return html`<div class="floor-jobs" data-floor-job-list>
+  const calm =
+    actions.allZones &&
+    jobs.stations.length === 0 &&
+    jobs.other.length === 0 &&
+    actions.counters.length === 0 &&
+    collectedName === undefined;
+  return html`<div class="floor-jobs" data-floor-job-list ?data-floor-calm=${calm}>
+    ${calm ? html`<h2>${t("floor.job_nothing_to_do")}</h2>` : nothing}
     <div class="floor-job-undo">
       <span role="status"
         >${collectedName === undefined ? nothing : fill(t("floor.job_collected_table"), { table: collectedName })}</span
@@ -156,6 +167,27 @@ export function floorJobList(
           `
     }
     ${
+      actions.counters.length === 0
+        ? nothing
+        : html`<h2 class="floor-job-section">${t("counter.floor_ready")}</h2>
+            <ul>
+              ${actions.counters.map(
+                ({ id, name, words }) =>
+                  html`<li class="floor-job" data-job="ready">
+                    <button
+                      class="floor-job-open"
+                      type="button"
+                      @click=${() => actions.openCounter(id)}
+                    >
+                      <span class="floor-job-title">${name}</span>
+                      <span class="floor-job-detail">${words}</span>
+                    </button>
+                    <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
+                  </li>`,
+              )}
+            </ul>`
+    }
+    ${
       jobs.other.length === 0
         ? nothing
         : html`
@@ -196,14 +228,46 @@ export function floorJobList(
             </ul>
           `
     }
-    ${tableCount(jobs.calm, countText(jobs.calm.length, "floor.job_seated_count", "floor.job_seated_one"), actions.card)}
-    ${tableCount(jobs.free, countText(jobs.free.length, "floor.job_free_count", "floor.job_free_one"), actions.card)}
+    <div class="floor-job-counts">
+      ${tableCount(jobs.calm, countText(jobs.calm.length, "floor.job_seated_count", "floor.job_seated_one"), actions.card)}
+      ${tableCount(jobs.free, countText(jobs.free.length, "floor.job_free_count", "floor.job_free_one"), actions.card)}
+    </div>
   </div>`;
 }
 
 export const floorJobListStyles = css`
   .screen[data-floor-footer]:has(> .floor-jobs) {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  .floor-job-counts {
+    display: contents;
+  }
+  .floor-jobs[data-floor-calm] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+  }
+  [data-floor-calm] h2 {
+    margin: 0;
+    font-size: var(--wt-font-size-xl);
+  }
+  [data-floor-calm] .floor-job-counts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    column-gap: var(--wt-space-2);
+  }
+  [data-floor-calm] .floor-job-counts:has(details[open]) {
+    display: block;
+  }
+  [data-floor-calm] .floor-job-count {
+    justify-content: center;
+    gap: var(--wt-space-1);
+    border: 0;
+    background: transparent;
+    padding: 0 var(--wt-space-1);
   }
   .floor-jobs ul {
     list-style: none;

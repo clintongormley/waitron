@@ -40,10 +40,11 @@ it("sorts stations by name and a station’s tables by oldest ready time, unknow
 
 it("groups shared jobs once and includes a reserved table in the free count", () => {
   const readyRows: TableSignal[] = [ready(["Bar", 3]), { kind: "held", count: 2 }];
-  const first = seated({ signals: [...readyRows, noOrderWarning(at(1))] });
+  const first = seated({ zoneId: "room", signals: [...readyRows, noOrderWarning(at(1))] });
   const second = seated({
     id: "t5",
     label: "5",
+    zoneId: "garden",
     signals: [...readyRows, noOrderWarning(at(1))],
   });
   const booked = table({ id: "t6", label: "6", nextReservation: { time: "21:30" } });
