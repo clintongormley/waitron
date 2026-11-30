@@ -313,7 +313,6 @@ describe("the lists", () => {
       "packages/venue-service/src/dashboard/opening-hours-year.test.ts",
       "packages/venue-service/src/dashboard/paint-grid.test.ts",
       "packages/venue-service/src/dashboard/painter-frame.test.ts",
-      "packages/venue-service/src/dashboard/period-dialog.test.ts",
       "packages/venue-service/src/dashboard/periods-list.test.ts",
       "packages/venue-service/src/dashboard/prep-stations-screen.a11y.test.ts",
       "packages/venue-service/src/dashboard/prep-stations-screen.test.ts",

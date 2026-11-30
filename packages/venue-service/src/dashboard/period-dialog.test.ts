@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { setLocale } from "@waitron/dashboard-kit";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, setHelpMode } from "@waitron/ui";
 import { CALENDAR_COLOURS } from "../hours-types.js";
 import type { PeriodDialog } from "./period-dialog.js";
 import "./period-dialog.js";
@@ -128,15 +128,21 @@ it("a save sends no end offset", async () => {
   for (const { input } of sent) expect(Object.keys(input)).not.toContain("endOffsetMinutes");
 });
 
-it("headed Edit period · Restaurant for a period and Add period · Restaurant for a new one", async () => {
-  const edit = await mount(true);
-  expect(edit.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Edit period · Restaurant");
-  edit.remove();
-  const fresh = await mount();
-  expect(fresh.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Add period · Restaurant");
+it("uses the period name or Add period as the standard modal title, with the department below", async () => {
+  for (const [editing, heading] of [
+    [true, "Lunch"],
+    [false, "Add period"],
+  ] as const) {
+    const el = await mount(editing);
+    const modal = el.shadowRoot!.querySelector("wt-modal")!;
+    expect(modal.heading).toBe(heading);
+    expect(modal.size).toBe("standard");
+    expect(modal.querySelector(".department")?.textContent?.trim()).toBe("Restaurant");
+    el.remove();
+  }
 });
 
-it("shows what the chosen customer menu includes under it, and nothing for a menu that includes none", async () => {
+it("shows only the customer menu's name even when it includes other menus", async () => {
   const el = await mount(true);
   el.menus = [
     { id: "lunch", name: "Lunch", active: true, includes: ["Desserts", "Drinks"] },
@@ -145,26 +151,24 @@ it("shows what the chosen customer menu includes under it, and nothing for a men
   ];
   await el.updateComplete;
   const includes = () => el.shadowRoot!.querySelector("[data-test=menu-includes]");
-  expect(includes()).not.toBeNull();
-  expect(includes()!.textContent!.trim()).toBe("Includes Desserts, Drinks");
+  expect(includes()).toBeNull();
+  expect(field(el, "menuId").value).toBe("lunch");
   await change(el, "menuId", { value: "desserts" });
   expect(includes()).toBeNull();
 });
 
-it("orders Name, Colour, Customer menu, Staff-only menus, in English and Spanish", async () => {
+it("orders Colour, Name, Customer menu, Staff-only menus, in English and Spanish", async () => {
   const el = await mount(true);
   const order = () =>
     [...el.shadowRoot!.querySelectorAll("[name]")].map((node) => node.getAttribute("name"));
-  expect(order()).toEqual(["name", "colour", "menuId", "staffMenuIds"]);
+  expect(order()).toEqual(["colour", "name", "menuId", "staffMenuIds"]);
+  expect(el.shadowRoot!.querySelectorAll("wt-card[raised]")).toHaveLength(2);
   expect(field(el, "menuId").label).toBe("Customer menu");
   setLocale("es");
   el.requestUpdate();
   await el.updateComplete;
   expect(field(el, "menuId").label).toBe(VENUE_SERVICE_STRINGS.es["period.customer_menu"]);
-  expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Editar periodo · Restaurant");
-  expect(el.shadowRoot!.querySelector("[data-test=menu-includes]")!.textContent!.trim()).toBe(
-    "Incluye Drinks",
-  );
+  expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Lunch");
 });
 
 it("offers active customer menus by name and excludes the customer choice from staff menus", async () => {
@@ -494,11 +498,11 @@ it("Escape with the colour panel open closes only the panel, and the dialog stay
   expect(chooser(el).shadowRoot!.activeElement).toBe(chooserTrigger(el));
 });
 
-it("the colour chooser is required and draws its mark", async () => {
+it("the colour swatch exposes its required state to screen readers", async () => {
   const el = await mount(true);
   expect(chooser(el).required).toBe(true);
   await chooser(el).updateComplete;
-  expect(chooser(el).shadowRoot!.querySelector("[data-required]")).not.toBeNull();
+  expect(chooserTrigger(el).getAttribute("aria-required")).toBe("true");
 });
 
 it("the keyboard opens the colour chooser, an arrow chooses the next colour and Escape closes it", async () => {
@@ -550,8 +554,12 @@ it("with no colour chosen, the chooser shows none and its first tile is the tab 
   ).toEqual([0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]);
 });
 
-it("a Save refused only for its colour moves focus to the colour field", async () => {
+it.each([true, false])("swatch error fits and gets focus (%s)", async (isPage) => {
+  const [width, height] = [innerWidth, innerHeight];
+  onTestFinished(() => page.viewport(width, height));
+  await page.viewport(390, 844);
   const el = document.createElement("period-dialog");
+  el.page = isPage;
   el.menus = menus;
   el.departmentName = "Restaurant";
   el.period = { ...structuredClone(period), colour: "beige" as never };
@@ -563,6 +571,16 @@ it("a Save refused only for its colour moves focus to the colour field", async (
   await change(el, "name", { value: "Dinner" });
   save(el).click();
   await expect.poll(() => chooser(el).shadowRoot!.activeElement).toBe(chooserTrigger(el));
+  const colour = chooser(el);
+  const row = colour.parentElement!.getBoundingClientRect();
+  const button = chooserTrigger(el).getBoundingClientRect();
+  const name = field(el, "name").getBoundingClientRect();
+  const error = colour.shadowRoot!.querySelector('[part="error"]')!;
+  expect(error.textContent?.trim()).toBe("Choose a colour.");
+  expect(error.getBoundingClientRect().width).toBeCloseTo(row.width, 0);
+  expect(button.width).toBeCloseTo(button.height, 0);
+  expect(button.top).toBeCloseTo(name.top, 0);
+  expect(button.right).toBeLessThan(name.left);
 });
 
 it("a refusal naming colour shows on the colour field", async () => {
@@ -623,9 +641,8 @@ it("an included menu absent from a read still leaves the customer menu selectabl
   el.menus = [{ id: "lunch", name: "Lunch", active: true, includes: ["missing"] }];
   await el.updateComplete;
   expect(field(el, "menuId").options).toEqual([{ value: "lunch", label: "Lunch" }]);
-  expect(el.shadowRoot!.querySelector("[data-test=menu-includes]")!.textContent!.trim()).toBe(
-    "Includes missing",
-  );
+  expect(field(el, "menuId").value).toBe("lunch");
+  expect(el.shadowRoot!.querySelector("[data-test=menu-includes]")).toBeNull();
 });
 
 it("departed controls cannot edit, submit or close a reopened period", async () => {
@@ -672,11 +689,6 @@ it("labels its submit with submitLabel when one is given, else Save", async () =
   expect(save(el).textContent!.trim()).toBe("Add and paint with it");
 });
 
-const seasons = [
-  { id: "summer", startsOn: "06-01", colour: "amber" },
-  { id: "winter", startsOn: "12-01", colour: "blue" },
-  { id: "spring", startsOn: "03-01", colour: "green" },
-];
 async function mountEdit(setup: (el: PeriodDialog) => void) {
   const el = await mount(true);
   el.open = false;
@@ -686,140 +698,6 @@ async function mountEdit(setup: (el: PeriodDialog) => void) {
   await el.updateComplete;
   return el;
 }
-function paintedChips(el: PeriodDialog) {
-  return [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=painted-in] .chip")].map(
-    (chip) => ({
-      text: chip.textContent!.trim(),
-      tag: chip.localName,
-      href: chip.getAttribute("href"),
-      tint: chip.getAttribute("data-tint"),
-      special: chip.hasAttribute("data-special-day"),
-    }),
-  );
-}
-
-it("Open in shows season chips in the order given with their tints, then special days; as links when paintedInLinks, plain otherwise", async () => {
-  const paintedIn = {
-    seasons: [
-      { id: "winter", name: "Winter" },
-      { id: "summer", name: "Summer" },
-    ],
-    specialDays: [{ id: "sd1", name: "Company dinners" }],
-  };
-  const el = await mountEdit((el) => {
-    el.paintedIn = paintedIn;
-    el.seasons = seasons;
-    el.departmentId = "restaurant";
-    el.paintedInLinks = true;
-  });
-  expect(
-    el.shadowRoot!.querySelector("[data-test=painted-in]")!.textContent!.includes("Open in"),
-  ).toBe(true);
-  expect(paintedChips(el)).toEqual([
-    {
-      text: "Winter",
-      tag: "a",
-      href: "/opening-hours/view/season/season/winter/department/restaurant?back=/periods",
-      tint: "blue",
-      special: false,
-    },
-    {
-      text: "Summer",
-      tag: "a",
-      href: "/opening-hours/view/season/season/summer/department/restaurant?back=/periods",
-      tint: "amber",
-      special: false,
-    },
-    {
-      text: "Company dinners",
-      tag: "a",
-      href: "/opening-hours/view/special-day/special-day/sd1?back=/periods",
-      tint: null,
-      special: true,
-    },
-  ]);
-  for (const chip of el.shadowRoot!.querySelectorAll("[data-test=painted-in] a.chip"))
-    expect(getComputedStyle(chip).textDecorationLine).toBe("none");
-  const winter = el.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=painted-in] a.chip")!;
-  expect(winter.getAttribute("aria-label")).toBe("Lunch in Winter");
-  expect(winter.getBoundingClientRect().height).toBeGreaterThanOrEqual(28);
-  el.paintedInLinks = false;
-  await el.updateComplete;
-  expect(paintedChips(el).map(({ tag, href }) => ({ tag, href }))).toEqual([
-    { tag: "span", href: null },
-    { tag: "span", href: null },
-    { tag: "span", href: null },
-  ]);
-  expect(paintedChips(el).map(({ tint }) => tint)).toEqual(["blue", "amber", null]);
-  setLocale("es");
-  el.requestUpdate();
-  await el.updateComplete;
-  expect(
-    el
-      .shadowRoot!.querySelector("[data-test=painted-in]")!
-      .textContent!.includes(VENUE_SERVICE_STRINGS.es["period.painted_in"]),
-  ).toBe(true);
-});
-
-it("a season chip whose season is not in seasons stays a season chip, untinted", async () => {
-  const el = await mountEdit((el) => {
-    el.paintedIn = {
-      seasons: [{ id: "autumn", name: "Autumn" }],
-      specialDays: [{ id: "sd1", name: "Company dinners" }],
-    };
-    el.departmentId = "restaurant";
-  });
-  expect(paintedChips(el).map(({ text, tint, special }) => ({ text, tint, special }))).toEqual([
-    { text: "Autumn", tint: null, special: false },
-    { text: "Company dinners", tint: null, special: true },
-  ]);
-});
-
-it("Open in draws plain chips when links are asked for but no department is given", async () => {
-  const el = await mountEdit((el) => {
-    el.paintedIn = {
-      seasons: [{ id: "winter", name: "Winter" }],
-      specialDays: [{ id: "sd1", name: "Company dinners" }],
-    };
-    el.seasons = seasons;
-    el.paintedInLinks = true;
-  });
-  expect(paintedChips(el).map(({ text, tag, href }) => ({ text, tag, href }))).toEqual([
-    { text: "Winter", tag: "span", href: null },
-    { text: "Company dinners", tag: "span", href: null },
-  ]);
-});
-
-it("a period painted nowhere says Nowhere yet", async () => {
-  const el = await mountEdit((el) => {
-    el.paintedIn = { seasons: [], specialDays: [] };
-    el.seasons = seasons;
-    el.departmentId = "restaurant";
-  });
-  const note = () => el.shadowRoot!.querySelector("[data-test=not-painted]");
-  expect(note()?.textContent?.trim()).toBe("Nowhere yet");
-  expect(paintedChips(el)).toEqual([]);
-  setLocale("es");
-  el.requestUpdate();
-  await el.updateComplete;
-  expect(note()?.textContent?.trim()).toBe(VENUE_SERVICE_STRINGS.es["period.not_painted"]);
-});
-
-it("no Open in section while paintedIn is not given, nor when adding", async () => {
-  const edit = await mount(true);
-  expect(edit.shadowRoot!.querySelector("[data-test=painted-in]")).toBeNull();
-  expect(edit.shadowRoot!.querySelector("[data-test=not-painted]")).toBeNull();
-  edit.remove();
-  const add = await mount();
-  add.open = false;
-  await add.updateComplete;
-  add.paintedIn = { seasons: [], specialDays: [] };
-  add.open = true;
-  await add.updateComplete;
-  expect(add.shadowRoot!.querySelector("[data-test=painted-in]")).toBeNull();
-  expect(add.shadowRoot!.querySelector("[data-test=not-painted]")).toBeNull();
-});
-
 const departments = [
   {
     id: "restaurant",
@@ -843,13 +721,10 @@ async function mountAdd(list: typeof departments | (typeof departments)[number][
   return el;
 }
 
-it("from the Periods page, Add asks for the department first, preselects a lone department, and sends it", async () => {
+it("Add displays the lone department below the title and sends it", async () => {
   const el = await mountAdd([departments[1]!]);
-  const names = [...el.shadowRoot!.querySelectorAll("[name]")].map((n) => n.getAttribute("name"));
-  expect(names[0]).toBe("departmentId");
-  expect(field(el, "departmentId").required).toBe(true);
-  expect(field(el, "departmentId").label).toBe("Department");
-  expect(field(el, "departmentId").value).toBe("bar");
+  expect(el.shadowRoot!.querySelector('[name="departmentId"]')).toBeNull();
+  expect(el.shadowRoot!.querySelector(".department")?.textContent?.trim()).toBe("Bar");
   expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Add period");
   const writes: { departmentId?: string; input: object }[] = [];
   el.addEventListener("period-save", (e) => writes.push((e as CustomEvent).detail));
@@ -1032,24 +907,12 @@ it("typing in another field keeps the chooser's choices; a language change rebui
     el.requestUpdate();
     await el.updateComplete;
     expect(chooser(el).choices).not.toBe(before);
-    expect(chooser(el).choices.map((choice) => [choice.value, choice.label])).toEqual([
-      ["red", "Rojo"],
-      ["orange", "Naranja"],
-      ["amber", "Ámbar"],
-      ["yellow", "Amarillo"],
-      ["lime", "Lima"],
-      ["green", "Verde"],
-      ["teal", "Turquesa"],
-      ["cyan", "Cian"],
-      ["sky", "Celeste"],
-      ["blue", "Azul"],
-      ["indigo", "Índigo"],
-      ["purple", "Morado"],
-      ["magenta", "Magenta"],
-      ["pink", "Rosa"],
-      ["brown", "Marrón"],
-      ["grey", "Gris"],
-    ]);
+    expect(chooser(el).choices.map(({ value, label }) => ({ value, label }))).toEqual(
+      CALENDAR_COLOURS.map((value) => ({
+        value,
+        label: VENUE_SERVICE_STRINGS.es[`hours.colour.${value}`],
+      })),
+    );
   } finally {
     setLocale("en");
   }
@@ -1081,23 +944,19 @@ async function mountPlanned(floorPlanSetId: string | null = null, departmentId =
     el.floorPlans = floorPlans;
   });
 }
-it("draws Floor plan after Staff-only menus and before Open in, not required, for a department with tables", async () => {
+it("draws optional Floor plan in the first card before the menus for a department with tables", async () => {
   const el = await mountEdit((dialog) => {
     dialog.period = { ...structuredClone(period), floorPlanSetId: null };
     dialog.departmentId = "restaurant";
     dialog.floorPlans = floorPlans;
-    dialog.paintedIn = { seasons: [], specialDays: [] };
   });
-  const order = [...el.shadowRoot!.querySelectorAll("[name], [data-test=painted-in]")].map(
-    (node) => node.getAttribute("name") ?? node.getAttribute("data-test"),
+  const cards = [...el.shadowRoot!.querySelectorAll("wt-card")];
+  const order = cards.map((card) =>
+    [...card.querySelectorAll("[name]")].map((node) => node.getAttribute("name")),
   );
   expect(order).toEqual([
-    "name",
-    "colour",
-    "menuId",
-    "staffMenuIds",
-    "floorPlanSetId",
-    "painted-in",
+    ["colour", "name", "floorPlanSetId"],
+    ["menuId", "staffMenuIds"],
   ]);
   expect(field(el, "floorPlanSetId").label).toBe("Floor plan");
   expect(field(el, "floorPlanSetId").required).toBe(false);
@@ -1260,7 +1119,16 @@ function submittedInput(el: PeriodDialog) {
 
 it("shows saved choices, saves a changed offset and keeps Save quiet until the draft changes", async () => {
   const el = await mount(true, lastOrderDraft);
-  expect(el.shadowRoot!.querySelector("h2#last-orders-heading")?.textContent).toBe("Last orders");
+  const fold = lastOrders(el);
+  expect(fold?.heading).toBe("Last orders");
+  expect(fold!.open).toBe(false);
+  setHelpMode(true);
+  onTestFinished(() => setHelpMode(false));
+  const help = fold!.querySelector("wt-help-tooltip")!;
+  await help.updateComplete;
+  await expect
+    .element(page.elementLocator(help.shadowRoot!.querySelector("button")!))
+    .toHaveAccessibleName("Help with last orders");
   expect(field(el, "lastOrders.bar").value).toBe("60");
   expect(field(el, "lastOrders.noPreparation").value).toBe("0");
   expect(save(el).disabled).toBe(true);
@@ -1285,6 +1153,7 @@ it("preserves the saved time of a station hidden by the current menu and routing
 
 it("lists last-order times from earliest to latest", async () => {
   const el = await mount(true, lastOrderDraft);
+  await userEvent.click(foldButton(el));
   const fieldControl = field(el, "lastOrders.bar");
   const trigger = fieldControl.shadowRoot!.querySelector<HTMLElement>("[role=combobox]")!;
   await userEvent.click(trigger);
@@ -1307,9 +1176,89 @@ it("lists last-order times from earliest to latest", async () => {
   ]);
 });
 
+function lastOrders(el: PeriodDialog) {
+  return el.shadowRoot!.querySelector("wt-disclosure");
+}
+
+function foldButton(el: PeriodDialog) {
+  return lastOrders(el)!.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
+}
+
+it.each([true, false])(
+  "opens Last orders after the first menu is chosen (page: %s)",
+  async (isPage) => {
+    let answer!: LastOrderRead[1];
+    const el = await mount(false, (dialog) => {
+      dialog.page = isPage;
+      dialog.departmentId = "restaurant";
+      dialog.watchLastOrderChoices = (_draft, apply) => {
+        answer = apply;
+        return () => {};
+      };
+    });
+    expect(lastOrders(el)).toBeNull();
+    await change(el, "menuId", { value: "lunch" });
+    expect(lastOrders(el)?.open).toBe(true);
+    answer([]);
+    await el.updateComplete;
+    expect(lastOrders(el)).toBeNull();
+  },
+);
+
+it("marks a changed cutoff in bold and restores normal weight on changing it back", async () => {
+  const el = await mount(true, lastOrderDraft);
+  await userEvent.click(foldButton(el));
+  const control = field(el, "lastOrders.bar");
+  const value = control.shadowRoot!.querySelector('[part="value"]')!;
+  const weight = () => getComputedStyle(value).fontWeight;
+  const initial = weight();
+  expect(control.hasAttribute("hide-label")).toBe(true);
+  await change(el, "lastOrders.bar", { value: "-45" });
+  const bold = getComputedStyle(el).getPropertyValue("--wt-font-weight-bold").trim();
+  expect(initial).not.toBe(bold);
+  expect(weight()).toBe(bold);
+  await change(el, "lastOrders.bar", { value: "60" });
+  expect(weight()).toBe(initial);
+  expect(save(el).disabled).toBe(true);
+});
+
+it.each(["en", "es"] as const)(
+  "summarises zero, uniform and mixed cutoffs in %s",
+  async (locale) => {
+    setLocale(locale);
+    const el = await mount(true, (dialog) => {
+      lastOrderDraft(dialog);
+      dialog.period = { ...dialog.period!, lastOrders: [] };
+    });
+    const fold = lastOrders(el);
+    expect(fold).not.toBeNull();
+    const summary = () =>
+      fold!.querySelector('[slot="summary"]')?.textContent?.replace(/\s+/g, " ").trim();
+    const words = VENUE_SERVICE_STRINGS[locale];
+    const before = words["period.last_orders_before"].replace(
+      "{duration}",
+      words["period.last_orders_minutes"].replace("{minutes}", "45"),
+    );
+    const after = words["period.last_orders_after"].replace(
+      "{duration}",
+      words["period.last_orders_hour_half"],
+    );
+    const first = words["period.last_orders_summary_first"].replace("{offset}", before);
+    const mixed = (offset: string) =>
+      `Bar: ${first} · ${words["prep.no_preparation"]}: ${words["period.last_orders_summary_next"].replace("{offset}", offset)}`;
+    expect(summary()).toBe(words["period.last_orders_summary_zero"]);
+    await change(el, "lastOrders.bar", { value: "-45" });
+    expect(summary()).toBe(mixed(words["period.last_orders_summary_end"]));
+    await change(el, "lastOrders.noPreparation", { value: "90" });
+    expect(summary()).toBe(mixed(after));
+    await change(el, "lastOrders.noPreparation", { value: "-45" });
+    expect(summary()).toBe(words["period.last_orders_summary_uniform"].replace("{offset}", before));
+  },
+);
+
 type LastOrderRead = Parameters<NonNullable<PeriodDialog["watchLastOrderChoices"]>>;
 it.each(["pending", "refused", "outdated"] as const)(
-  "omits Last orders while the choices are %s",
+  "keeps Last orders through %s choices without sending unavailable offsets",
   async (readState) => {
     const watches: LastOrderRead[] = [];
     const el = await mount(true, (dialog) => {
@@ -1321,18 +1270,26 @@ it.each(["pending", "refused", "outdated"] as const)(
     });
     const choices = [{ kind: "station" as const, stationId: "bar", name: "Bar" }];
     await vi.waitFor(() => expect(watches).toHaveLength(1));
+    const fold = lastOrders(el);
+    expect(fold).not.toBeNull();
+    expect(fold!.querySelector('[slot="summary"]')).toBeNull();
     if (readState === "refused") {
       watches[0]![2](new Error("read failed"));
       await el.updateComplete;
-      expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toContain(
-        "Could not load Last orders",
-      );
+      expect(fold!.textContent).toContain("Could not load Last orders");
+      expect(fold!.open).toBe(true);
+      expect(fold!.hasError).toBe(true);
+      expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     }
     if (readState === "outdated") {
       watches[0]![1](choices);
       await el.updateComplete;
+      await userEvent.click(foldButton(el));
       await change(el, "lastOrders.bar", { value: "30" });
       await change(el, "menuId", { value: "drinks" });
+      expect(lastOrders(el)).toBe(fold);
+      expect(fold!.open).toBe(true);
+      expect(fold!.querySelector('[slot="summary"]')).toBeNull();
       await vi.waitFor(() => expect(watches).toHaveLength(2));
       watches[0]![1](choices);
       await el.updateComplete;
@@ -1340,5 +1297,20 @@ it.each(["pending", "refused", "outdated"] as const)(
     }
     await change(el, "name", { value: "Early lunch" });
     expect(submittedInput(el)).not.toHaveProperty("lastOrders");
+    if (readState === "refused") {
+      watches[0]![1](choices);
+      await el.updateComplete;
+      expect(lastOrders(el)).toBe(fold);
+      expect(fold!.open).toBe(true);
+      expect(fold!.hasError).toBe(false);
+      expect(field(el, "lastOrders.bar").value).toBe("60");
+    }
+    if (readState === "outdated") {
+      await change(el, "menuId", { value: "lunch" });
+      watches[2]![1](choices);
+      await el.updateComplete;
+      expect(lastOrders(el)).toBe(fold);
+      expect(field(el, "lastOrders.bar").value).toBe("30");
+    }
   },
 );

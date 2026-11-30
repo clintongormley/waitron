@@ -18,16 +18,15 @@ describe.each(["light", "dark"] as const)("Period dialog (%s)", (theme) => {
     "refused",
     "page-refused",
     "saving",
-    "painted-in-links",
-    "painted-in-plain",
-    "not-painted",
     "add-from-page",
     "floor-plan",
     "last-orders",
+    "last-orders-open",
+    "last-orders-refused",
   ])("%s", async (state) => {
     setLocale("en");
     const el = (await mountThemed("<period-dialog></period-dialog>", theme)) as PeriodDialog;
-    el.page = ["add-from-page", "painted-in-links", "page-refused"].includes(state);
+    el.page = ["add-from-page", "last-orders-open", "page-refused"].includes(state);
     el.departmentName = "Restaurant";
     el.menus = [
       { id: "lunch", name: "Lunch", active: true, includes: ["Drinks"] },
@@ -44,28 +43,6 @@ describe.each(["light", "dark"] as const)("Period dialog (%s)", (theme) => {
         floorPlanSetId: null,
       };
     }
-    if (state.startsWith("painted-in") || state === "not-painted") {
-      el.seasons = [
-        { id: "autumn", colour: "orange" },
-        { id: "winter", colour: "blue" },
-        { id: "spring", colour: "green" },
-        { id: "summer", colour: "amber" },
-      ];
-      el.departmentId = "restaurant";
-      el.paintedInLinks = state === "painted-in-links";
-      el.paintedIn =
-        state === "not-painted"
-          ? { seasons: [], specialDays: [] }
-          : {
-              seasons: [
-                { id: "autumn", name: "Autumn" },
-                { id: "winter", name: "Winter" },
-                { id: "spring", name: "Spring" },
-                { id: "summer", name: "Summer" },
-              ],
-              specialDays: [{ id: "sd1", name: "Company dinners" }],
-            };
-    }
     if (state === "floor-plan") {
       el.departmentId = "restaurant";
       el.floorPlans = [
@@ -78,10 +55,11 @@ describe.each(["light", "dark"] as const)("Period dialog (%s)", (theme) => {
         },
       ];
     }
-    if (state === "last-orders") {
+    if (state.startsWith("last-orders")) {
       el.departmentId = "restaurant";
-      el.watchLastOrderChoices = (_draft, apply) => {
-        apply([{ kind: "station", stationId: "bar", name: "Bar" }]);
+      el.watchLastOrderChoices = (_draft, apply, failed) => {
+        if (state === "last-orders-refused") failed(new Error("offline"));
+        else apply([{ kind: "station", stationId: "bar", name: "Bar" }]);
         return () => {};
       };
     }
@@ -92,14 +70,16 @@ describe.each(["light", "dark"] as const)("Period dialog (%s)", (theme) => {
       ];
     el.open = true;
     await el.updateComplete;
-    if (state === "last-orders") {
-      await el.updateComplete;
-      expect(el.shadowRoot!.querySelector('[name="lastOrders.bar"]')).not.toBeNull();
+    if (state.startsWith("last-orders")) {
+      const fold = el.shadowRoot!.querySelector("wt-disclosure")!;
+      await fold.updateComplete;
+      if (state === "last-orders-open") {
+        fold.shadowRoot!.querySelector("button")!.click();
+        await fold.updateComplete;
+      }
+      expect(fold.open).toBe(state !== "last-orders");
+      expect(fold.hasError).toBe(state === "last-orders-refused");
     }
-    if (state.startsWith("painted-in"))
-      expect(el.shadowRoot!.querySelectorAll("[data-test=painted-in] .chip")).toHaveLength(5);
-    if (state === "not-painted")
-      expect(el.shadowRoot!.querySelector("[data-test=not-painted]")).not.toBeNull();
     if (state === "add-from-page")
       expect(el.shadowRoot!.querySelector("[name=departmentId]")).not.toBeNull();
     if (state === "floor-plan")
@@ -132,7 +112,8 @@ describe.each(["light", "dark"] as const)("Period dialog (%s)", (theme) => {
         )!.error,
       ).toBe("Choose a colour.");
     }
-    if (state.endsWith("refused")) el.refusal = { code: "menu_period.name_taken" };
+    if (state === "refused" || state === "page-refused")
+      el.refusal = { code: "menu_period.name_taken" };
     if (state === "saving") {
       name.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Dinner" } }));
       el.busy = true;

@@ -2,7 +2,6 @@ import { html, nothing, type ReactiveController, type ReactiveControllerHost } f
 import { keyed } from "lit/directives/keyed.js";
 import type { PeriodFloorPlans } from "../floor-plan-set-types.js";
 import type { MenuPeriodInput, OpeningHoursModel } from "../menu-timetable-types.js";
-import type { PaintedIn } from "../period-delete.js";
 import { NO_COLOUR_USERS, type ColourUser } from "./calendar-colours.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 import type { PaintPot } from "./paint-row.js";
@@ -25,7 +24,6 @@ export class PeriodEditing implements ReactiveController {
     period?: Period;
     /** Null while the dialog asks for the department. */
     departmentId: string | null;
-    paintedIn?: PaintedIn;
   };
   private busy = false;
   private colours?: {
@@ -48,10 +46,6 @@ export class PeriodEditing implements ReactiveController {
       page?: boolean;
       onClose?: () => void;
       onCreated?: (periodId: string, departmentId: string) => void;
-      /** Where the period is painted, from the host's own Painted-in watch; without it, opening a
-       *  period reads Painted in once. */
-      paintedIn?: (periodId: string) => PaintedIn | undefined;
-      paintedInLinks?: boolean;
       readOnly?: () => boolean;
       draftParent?: () => object | undefined;
       /** Keeps reading the floor plan sets after a dialog closes, once the host has called
@@ -165,20 +159,6 @@ export class PeriodEditing implements ReactiveController {
     this.editor = editor;
     this.watchFloorPlans();
     this.host.requestUpdate();
-    if (period && !this.options.paintedIn) void this.readPaintedIn(editor, period.id);
-  }
-
-  private async readPaintedIn(editor: NonNullable<PeriodEditing["editor"]>, periodId: string) {
-    let row;
-    try {
-      const rows = await this.options.api().readPaintedIn(periodId);
-      row = rows.find((candidate) => candidate.periodId === periodId);
-    } catch {
-      return;
-    }
-    if (this.editor !== editor || !row) return;
-    editor.paintedIn = { seasons: row.seasons, specialDays: row.specialDays };
-    this.host.requestUpdate();
   }
 
   private async save(event: CustomEvent<SaveDetail>) {
@@ -237,11 +217,6 @@ export class PeriodEditing implements ReactiveController {
     onClose?.();
   }
 
-  private paintedIn(editor: NonNullable<PeriodEditing["editor"]>): PaintedIn | undefined {
-    if (!this.options.paintedIn) return editor.paintedIn;
-    return editor.period && this.options.paintedIn(editor.period.id);
-  }
-
   /** Built once per model and editor, so a redraw that changes neither keeps the dialog's choices. */
   private coloursFor(
     model: OpeningHoursModel,
@@ -284,9 +259,6 @@ export class PeriodEditing implements ReactiveController {
         .open=${true}
         .page=${this.options.page ?? false}
         .period=${editor.period}
-        .paintedIn=${this.paintedIn(editor)}
-        .paintedInLinks=${this.options.paintedInLinks ?? false}
-        .seasons=${model.seasons}
         .departmentId=${department?.id ?? ""}
         .departmentName=${department?.name ?? ""}
         .colourUsers=${colours.colourUsers}

@@ -19,6 +19,9 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-colour-chooser.js";
+import "@waitron/ui/src/components/wt-card.js";
+import "@waitron/ui/src/components/wt-disclosure.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { CALENDAR_COLOURS, type CalendarColour } from "../hours-types.js";
 import { LAST_ORDER_MINUTES } from "../menu-timetable-rules.js";
 import type {
@@ -28,7 +31,6 @@ import type {
   OpeningHoursModel,
 } from "../menu-timetable-types.js";
 import { parseTargetKey, targetKey } from "../routing.js";
-import type { PaintedIn } from "../period-delete.js";
 import type { PeriodFloorPlans } from "../floor-plan-set-types.js";
 import {
   firstUnusedCalendarColour,
@@ -37,8 +39,7 @@ import {
   type ColourUser,
 } from "./calendar-colours.js";
 import { format } from "./hours-view.js";
-import { periodsPath, seasonPainterPath, specialDayPainterPath } from "./opening-hours-paths.js";
-import { seasonTints, seasonTintStyles } from "./season-tint.js";
+import { guideHref } from "./help-guide.js";
 import { t } from "./strings.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 
@@ -97,72 +98,111 @@ const fields: Field[] = [
 export class PeriodDialog extends LitElement {
   static override styles = [
     baseStyles,
-    seasonTintStyles,
     css`
       :host {
         display: block;
       }
+      wt-modal {
+        --wt-dialog-surface: var(--wt-color-bg);
+      }
       .form {
         display: grid;
-        gap: var(--wt-space-4);
-        padding-block: var(--wt-space-3);
+        gap: var(--wt-space-5);
+        max-inline-size: var(--wt-form-max-width);
+        margin-block-end: var(--wt-space-5);
       }
-      .last-orders {
-        display: grid;
-        gap: var(--wt-space-3);
-      }
-      .last-orders-heading {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: var(--wt-space-2) var(--wt-space-3);
-      }
-      .last-orders h2 {
+      .department {
         margin: 0;
-        font-size: var(--wt-font-size-md);
-        font-weight: var(--wt-font-weight-normal);
-      }
-      .last-orders a {
-        color: var(--wt-color-primary-text);
-      }
-      .painted {
-        display: grid;
-        gap: var(--wt-space-2);
-      }
-      .chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
-      .painted [data-test="not-painted"] {
         color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-md);
       }
-      .chip {
-        display: inline-flex;
-        align-items: center;
-        min-block-size: calc(var(--wt-space-5) + var(--wt-space-1));
-        box-sizing: border-box;
-        max-inline-size: 100%;
-        overflow-wrap: anywhere;
-        padding-inline: var(--wt-space-3);
-        border: 1px solid var(--wt-color-palette-purple);
-        border-radius: var(--wt-radius-full);
-        color: var(--wt-color-text);
-        text-decoration: none;
+      .card-fields {
+        display: grid;
+        gap: var(--wt-space-4);
       }
-      .chip[data-tint] {
-        background: var(--season-tint);
-        color: var(--season-on-tint);
-        border-color: var(--season-tint-line);
-      }
-      [data-test="not-painted"] {
-        color: var(--wt-color-warning);
-      }
-      [data-test="menu-includes"] {
-        margin: calc(-1 * var(--wt-space-3)) 0 0;
+      .group-label {
+        margin: 0 0 var(--wt-space-2);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+        text-transform: uppercase;
+      }
+      .name-row {
+        display: grid;
+        grid-template-columns: var(--wt-field-height) minmax(0, 1fr);
+        column-gap: var(--wt-space-2);
+        align-items: start;
+        container-type: inline-size;
+      }
+      .name-row wt-colour-chooser {
+        display: contents;
+      }
+      .name-row wt-colour-chooser::part(field) {
+        grid-area: 1 / 1;
+      }
+      .name-row wt-colour-chooser::part(error) {
+        grid-area: 2 / 1;
+        inline-size: 100cqi;
+      }
+      .name-row wt-input {
+        grid-area: 1 / 2;
+      }
+      wt-disclosure::part(chevron) {
+        transform: rotate(-90deg);
+      }
+      wt-disclosure[open]::part(chevron) {
+        transform: none;
+      }
+      wt-help-tooltip[data-help-on] {
+        inset-block-start: calc(var(--wt-tap-min) / 2);
+        inset-inline-end: calc(var(--wt-help-badge-target) / 2);
+      }
+      wt-disclosure::part(summary) {
+        padding-block-start: var(--wt-space-4);
+        font-size: var(--wt-font-size-md);
+        text-wrap: pretty;
+      }
+      .summary-value {
+        color: var(--wt-color-text);
+      }
+      .station-rows {
+        container-type: inline-size;
+      }
+      .station-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) min(
+            50%,
+            calc(var(--wt-tap-min) * 6 + var(--wt-space-2))
+          );
+        align-items: center;
+        gap: var(--wt-space-2);
+        padding-block: var(--wt-space-2);
+        font-size: var(--wt-font-size-md);
+        overflow-wrap: anywhere;
+      }
+      .station-row:first-child {
+        padding-block-start: var(--wt-space-5);
+      }
+      .station-row + .station-row {
+        border-block-start: 1px solid var(--wt-color-border);
+      }
+      .station-row [data-changed]::part(value) {
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .prep-stations {
+        display: block;
+        margin-block-start: var(--wt-space-2);
+        color: var(--wt-color-primary-text);
+        text-align: end;
+      }
+      .last-orders-error {
+        margin: 0;
+        color: var(--wt-color-danger);
+      }
+      @container (max-width: 420px) {
+        .station-row {
+          grid-template-columns: minmax(0, 1fr);
+        }
       }
     `,
   ];
@@ -179,11 +219,7 @@ export class PeriodDialog extends LitElement {
   /** The department's other periods; their colours are marked as used. */
   @property({ attribute: false }) colourUsers: readonly ColourUser[] = [];
   @property({ attribute: false }) refusal?: { code: string; params?: Record<string, unknown> };
-  /** Where the period is painted; absent draws no Painted in. */
-  @property({ attribute: false }) paintedIn?: PaintedIn;
-  @property({ attribute: false }) seasons: readonly { id: string; colour: string }[] = [];
   @property() departmentId = "";
-  @property({ type: Boolean }) paintedInLinks = false;
   /** Given when adding without a fixed department, so the dialog asks for one. */
   @property({ attribute: false }) departments?: readonly Department[];
   /** The departments that offer a Floor plan field, with their sets; absent draws none. */
@@ -191,6 +227,7 @@ export class PeriodDialog extends LitElement {
   @property({ attribute: false }) watchLastOrderChoices?: OpeningHoursApi["watchLastOrderChoices"];
   @state() private lastOrderChoices?: readonly LastOrderChoice[];
   @state() private lastOrderReadFailed = false;
+  @state() private lastOrdersOpen = false;
   private lastOrderRead?: {
     key: string;
     watch: NonNullable<PeriodDialog["watchLastOrderChoices"]>;
@@ -251,6 +288,7 @@ export class PeriodDialog extends LitElement {
         : this.departments?.length === 1
           ? { ...empty(this.departments[0]!.colourUsers), departmentId: this.departments[0]!.id }
           : empty(this.colourUsers);
+      this.lastOrdersOpen = this.period === undefined;
       this.colourPicked = false;
       this.baseline = copy(this.input);
       this.feedback.reset();
@@ -499,55 +537,6 @@ export class PeriodDialog extends LitElement {
     this.dispatchEvent(new CustomEvent("period-close", { bubbles: true, composed: true }));
     return true;
   }
-  private paintedInSection() {
-    const painted = this.paintedIn;
-    if (!this.period || !painted) return nothing;
-    const tints = seasonTints(this.seasons);
-    const links = this.paintedInLinks && this.departmentId !== "";
-    const chip = (text: string, href: string, special: boolean, tint?: string) =>
-      links
-        ? html`<a
-            class="chip"
-            data-painted-in
-            aria-label=${
-              special
-                ? format("period.open_on_day", { period: this.period!.name, day: text })
-                : format("period.open_in_season", { period: this.period!.name, season: text })
-            }
-            href=${`${href}?back=${periodsPath}`}
-            data-tint=${tint || nothing}
-            ?data-special-day=${special}
-            >${text}</a
-          >`
-        : html`<span class="chip" data-tint=${tint || nothing} ?data-special-day=${special}
-            >${text}</span
-          >`;
-    return html`<div
-      class="painted"
-      data-test="painted-in"
-      role="group"
-      aria-labelledby="painted-in-label"
-    >
-      <span id="painted-in-label">${t("period.painted_in")}</span>
-      ${
-        painted.seasons.length || painted.specialDays.length
-          ? html`<div class="chips">
-              ${painted.seasons.map((season) =>
-                chip(
-                  season.name,
-                  seasonPainterPath({ seasonId: season.id, departmentId: this.departmentId }),
-                  false,
-                  tints.get(season.id),
-                ),
-              )}
-              ${painted.specialDays.map((day) =>
-                chip(day.name, specialDayPainterPath({ specialDayId: day.id }), true),
-              )}
-            </div>`
-          : html`<span data-test="not-painted">${t("period.not_painted")}</span>`
-      }
-    </div>`;
-  }
   private menuOptions(exclude?: string) {
     return this.menus
       .filter((menu) => menu.active && menu.id !== exclude)
@@ -579,42 +568,118 @@ export class PeriodDialog extends LitElement {
       }}
     ></wt-combobox>`;
   }
+  private lastOrdersSummary(rows: readonly { label: string; minutes: number }[]) {
+    const first = rows[0];
+    if (!first) return nothing;
+    if (rows.every(({ minutes }) => minutes === first.minutes)) {
+      return html`<span slot="summary"
+        >${
+          first.minutes === 0
+            ? t("period.last_orders_summary_zero")
+            : format("period.last_orders_summary_uniform", {
+                offset: adjustmentLabel(first.minutes),
+              })
+        }</span
+      >`;
+    }
+    return html`<span slot="summary"
+      >${rows.map(({ label, minutes }, index) => {
+        const offset =
+          minutes === 0 ? t("period.last_orders_summary_end") : adjustmentLabel(minutes);
+        const words = format(
+          index ? "period.last_orders_summary_next" : "period.last_orders_summary_first",
+          { offset },
+        );
+        return html`${index ? " · " : nothing}<span>${label}:</span>
+          <span class="summary-value">${words}</span>`;
+      })}</span
+    >`;
+  }
   private lastOrdersSection(current: () => boolean) {
-    if (!this.lastOrderChoices?.length) return nothing;
+    if (!this.draft.menuId || this.lastOrderChoices?.length === 0) return nothing;
+    const choices = this.lastOrderChoices?.length ? this.lastOrderChoices : [];
+    const rows = choices.map((choice) => {
+      const key = targetKey(choice);
+      return {
+        choice,
+        key,
+        label: choice.name ?? t("prep.no_preparation"),
+        minutes: this.draft.lastOrders.find((entry) => targetKey(entry) === key)?.minutes ?? 0,
+        saved: this.baseline?.lastOrders.find((entry) => targetKey(entry) === key)?.minutes ?? 0,
+      };
+    });
     const options = LAST_ORDER_MINUTES.map((minutes) => ({
       value: String(minutes),
       label: adjustmentLabel(minutes),
     }));
-    return html`<section class="last-orders" aria-labelledby="last-orders-heading">
-      <div class="last-orders-heading">
-        <h2 id="last-orders-heading">${t("period.last_orders")}</h2>
-        <a href="/prep-stations/view/routing">${t("nav.prep_stations")}</a>
+    return html`<wt-disclosure
+      card
+      heading=${t("period.last_orders")}
+      .open=${this.lastOrdersOpen}
+      .hasError=${this.lastOrderReadFailed}
+      @wt-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+        this.lastOrdersOpen = event.detail.open;
+      }}
+    >
+      ${this.lastOrdersSummary(rows)}
+      <wt-help-tooltip
+        slot="help"
+        mode="help-mode"
+        aria-label=${t("period.last_orders_help_label")}
+        guide-href=${guideHref("periods")}
+        guide-label=${t("period.guide")}
+        >${t("period.last_orders_help")}</wt-help-tooltip
+      >
+      ${
+        this.lastOrderReadFailed
+          ? html`<p class="last-orders-error" role="alert">
+              ${t("period.last_orders_read_failed")}
+            </p>`
+          : nothing
+      }
+      <div class="station-rows">
+        ${repeat(
+          rows,
+          ({ key }) => key,
+          ({ choice, key, label, minutes, saved }) => {
+            const field = choice.kind === "station" ? choice.stationId : "noPreparation";
+            return html`<div class="station-row">
+              <span aria-hidden="true">${label}</span>
+              <wt-combobox
+                name=${`lastOrders.${field}`}
+                label=${label}
+                hide-label
+                search="never"
+                preserve-order
+                .options=${options}
+                .value=${String(minutes)}
+                ?data-changed=${minutes !== saved}
+                ?disabled=${this.busy}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  event.stopPropagation();
+                  if (!current() || !this.lastOrderChoices?.includes(choice)) return;
+                  const changed = Number(event.detail.value);
+                  if (!LAST_ORDER_MINUTES.includes(changed)) return;
+                  const lastOrders = this.draft.lastOrders.filter(
+                    (entry) => targetKey(entry) !== key,
+                  );
+                  if (changed !== 0) lastOrders.push({ ...parseTargetKey(key)!, minutes: changed });
+                  this.draft = { ...this.draft, lastOrders };
+                  this.scope?.changed();
+                }}
+              ></wt-combobox>
+            </div>`;
+          },
+        )}
       </div>
-      ${repeat(this.lastOrderChoices, targetKey, (choice) => {
-        const key = targetKey(choice);
-        const field = choice.kind === "station" ? choice.stationId : "noPreparation";
-        const entry = this.draft.lastOrders.find((entry) => targetKey(entry) === key);
-        return html`<wt-combobox
-          name=${`lastOrders.${field}`}
-          label=${choice.name ?? t("prep.no_preparation")}
-          search="never"
-          preserve-order
-          .options=${options}
-          .value=${String(entry?.minutes ?? 0)}
-          ?disabled=${this.busy}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            event.stopPropagation();
-            if (!current() || !this.lastOrderChoices?.includes(choice)) return;
-            const minutes = Number(event.detail.value);
-            if (!LAST_ORDER_MINUTES.includes(minutes)) return;
-            const lastOrders = this.draft.lastOrders.filter((entry) => targetKey(entry) !== key);
-            if (minutes !== 0) lastOrders.push({ ...parseTargetKey(key)!, minutes });
-            this.draft = { ...this.draft, lastOrders };
-            this.scope?.changed();
-          }}
-        ></wt-combobox>`;
-      })}
-    </section>`;
+      ${
+        rows.length
+          ? html`<a class="prep-stations" href="/prep-stations/view/routing"
+              >${t("nav.prep_stations")}</a
+            >`
+          : nothing
+      }
+    </wt-disclosure>`;
   }
   override render(): unknown {
     if (!this.open) return nothing;
@@ -628,42 +693,34 @@ export class PeriodDialog extends LitElement {
             ? t("menu.department_gone")
             : t("menu.save_error")
         : "";
-    const includes = this.menus.find((menu) => menu.id === this.draft.menuId)?.includes ?? [];
+    const loneDepartment =
+      this.choosesDepartment && this.departments?.length === 1 ? this.departments[0] : undefined;
+    const pickDepartment =
+      this.choosesDepartment &&
+      (loneDepartment?.id !== this.draft.departmentId || this.refusalField() === "departmentId");
+    const departmentName = this.departmentName || loneDepartment?.name;
     const generation = this.generation;
     const current = () =>
       generation === this.generation && this.isConnected && this.open && !this.busy;
-    const form = html`
-      <div class="form">
-        ${
-          this.choosesDepartment
-            ? html`<wt-combobox
-                name="departmentId"
-                label=${t("menu.department")}
-                required
-                .value=${this.draft.departmentId}
-                .options=${this.departments!.map((department) => ({ value: department.id, label: department.name }))}
-                .error=${this.error("departmentId")}
-                ?disabled=${this.busy}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  event.stopPropagation();
-                  if (current()) this.changed("departmentId", event.detail.value);
-                }}
-              ></wt-combobox>`
-            : nothing
-        }
-        <wt-input
-          name="name"
-          label=${t("menu.period_name")}
+    const departmentField = pickDepartment
+      ? html`<wt-combobox
+          name="departmentId"
+          label=${t("menu.department")}
           required
-          .value=${this.draft.name}
-          .error=${this.error("name")}
+          .value=${this.draft.departmentId}
+          .options=${this.departments!.map((department) => ({ value: department.id, label: department.name }))}
+          .error=${this.error("departmentId")}
           ?disabled=${this.busy}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             event.stopPropagation();
-            if (current()) this.changed("name", event.detail.value);
+            if (current()) this.changed("departmentId", event.detail.value);
           }}
-        ></wt-input>
+        ></wt-combobox>`
+      : nothing;
+    const nameRow = html`
+      <div class="name-row">
         <wt-colour-chooser
+          swatch
           name="colour"
           label=${t("hours.colour")}
           required
@@ -677,6 +734,22 @@ export class PeriodDialog extends LitElement {
             if (current()) this.changed("colour", event.detail.value);
           }}
         ></wt-colour-chooser>
+        <wt-input
+          name="name"
+          label=${t("menu.period_name")}
+          required
+          .value=${this.draft.name}
+          .error=${this.error("name")}
+          ?disabled=${this.busy}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => {
+            event.stopPropagation();
+            if (current()) this.changed("name", event.detail.value);
+          }}
+        ></wt-input>
+      </div>
+    `;
+    const menuFields = html`
+      <div class="card-fields">
         <wt-combobox
           name="menuId"
           label=${t("period.customer_menu")}
@@ -690,17 +763,11 @@ export class PeriodDialog extends LitElement {
             if (current()) this.changed("menuId", event.detail.value);
           }}
         ></wt-combobox>
-        ${
-          includes.length
-            ? html`<p data-test="menu-includes">
-                ${format("period.includes", { menus: includes.join(", ") })}
-              </p>`
-            : nothing
-        }
         <wt-combobox
           name="staffMenuIds"
           label=${t("opening.staff_menus")}
           multiple
+          placeholder=${t("period.staff_menus_hint")}
           .values=${this.draft.staffMenuIds}
           .options=${this.menuOptions(this.draft.menuId)}
           .error=${this.error("staffMenuIds")}
@@ -710,16 +777,25 @@ export class PeriodDialog extends LitElement {
             if (current()) this.changed("staffMenuIds", [...event.detail.values]);
           }}
         ></wt-combobox>
-        ${this.floorPlanField(current)} ${this.lastOrdersSection(current)}
-        ${this.paintedInSection()}
+      </div>
+    `;
+    const form = html`
+      <div class="form">
+        ${!pickDepartment && departmentName ? html`<p class="department">${departmentName}</p>` : nothing}
+        <wt-card raised>
+          <div class="card-fields">
+            ${departmentField} ${nameRow} ${this.floorPlanField(current)}
+          </div>
+        </wt-card>
+        <section aria-labelledby="menus-heading">
+          <h2 class="group-label" id="menus-heading">${t("period.menus")}</h2>
+          <wt-card raised>${menuFields}</wt-card>
+        </section>
+        ${this.lastOrdersSection(current)}
       </div>
       <wt-form-actions
         slot=${this.page ? nothing : "footer"}
-        .error=${bottomMessage(
-          bottom,
-          marked ? t("menu.fix_fields") : "",
-          this.lastOrderReadFailed ? t("period.last_orders_read_failed") : "",
-        )}
+        .error=${bottomMessage(bottom, marked ? t("menu.fix_fields") : "")}
       >
         <wt-button
           slot="cancel"
@@ -756,8 +832,8 @@ export class PeriodDialog extends LitElement {
       generation,
       html`<wt-modal
         open
-        size="compact"
-        heading=${this.choosesDepartment ? t("period.add") : format(this.period ? "period.edit_heading" : "period.add_heading", { department: this.departmentName })}
+        size="standard"
+        heading=${this.period?.name ?? t("period.add")}
         .dismissible=${!this.busy}
         .beforeClose=${this.beforeClose}
         @wt-close=${(event: Event) => {

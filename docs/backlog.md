@@ -524,11 +524,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   till's side of "which period is on" is A1624.
   [Design](superpowers/specs/2026-11-29-calendar-redesign-design.md)
 
-- **A1712. Period editor in cards (owner, 30 November 2026).** Group the editor into three cards,
-  with a colour swatch beside Name, a Last orders section that folds to one line, and no "Open
-  in" chips in the editor.
-  [Design](superpowers/specs/2026-11-30-a1712-period-editor-cards.md)
-
 - **Try the Calendar's long press on real Android and iOS phones (A720).**
   [Detail](backlog/service-periods.md#loose-ends-left-by-a720)
 

@@ -109,7 +109,7 @@ token.
     `--wt-radius-sm`.
   - At its centre is a 28px square of the chosen colour with `--wt-radius-sm` corners.
   - A small muted chevron sits in its bottom-right corner.
-  - **Accessible name:** "Colour: Purple".
+  - **Accessible name:** the existing label and colour name, for example "Colour Purple".
 - **Name** fills the rest of the row and keeps its required mark.
 - **Floor plan** sits below at full card width, with the shared inherited cue ("↳ Standard",
   muted) as today.
@@ -162,7 +162,6 @@ The Spanish column holds proposals for the lane to settle with the existing stri
 | Offset at the end, in the folded line | the period ends | que termina el periodo |
 | Staff-only menus hint | Menus only staff can order from | Cartas que solo pide el personal |
 | Help bubble | (decision 10) | the same in Spanish |
-| Swatch button's name | Colour: {colour} | Color: {colour} |
 
 Strings that go:
 

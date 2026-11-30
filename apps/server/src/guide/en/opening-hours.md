@@ -89,4 +89,4 @@ When you delete a period, check the seasons and special days that use it. To kee
 
 When you save a new period, Calendar opens the current season’s week with that period selected. Drag across the week to give it hours, then choose **Save**. If you leave the week before setting its hours, use **Set hours** on the period’s row to return.
 
-In **Last orders**, choose when each prep station stops taking orders for that period. For example, set Kitchen to **15 minutes before the end** and Bar to **1 hour after the end**. Follow **Prep stations** to change where dishes go.
+Expand **Last orders** when editing a period. Set a cutoff in each row, one for each prep station the period's menus send dishes to. For example, set Kitchen to **15 minutes before the end** and Bar to **1 hour after the end**. Follow **Prep stations** to change where dishes go.

@@ -38,13 +38,63 @@ export class WtColourChooser extends LitElement {
         max-width: var(--wt-field-max-width);
       }
 
+      :host([swatch]) {
+        inline-size: var(--wt-field-height);
+      }
+
+      :host([swatch]) .field {
+        background: transparent;
+        box-shadow: none;
+        outline: none;
+      }
+
+      :host([swatch]) .field::after {
+        content: none;
+      }
+
+      :host([swatch]) .trigger {
+        justify-content: center;
+        padding: 0;
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-radius: var(--wt-radius-sm);
+        background: var(--wt-color-surface);
+      }
+
+      :host([swatch]) .trigger:focus-visible {
+        outline: var(--wt-focus-ring);
+        outline-offset: var(--wt-focus-offset);
+      }
+
+      :host([swatch]) .field[data-invalid] .trigger {
+        border-color: var(--wt-color-danger);
+      }
+
+      :host([swatch]) .trigger:disabled {
+        background: var(--wt-color-field-fill-disabled);
+      }
+
+      :host([swatch]) .trigger .swatch {
+        inline-size: calc(var(--wt-space-5) + var(--wt-space-1));
+        block-size: calc(var(--wt-space-5) + var(--wt-space-1));
+      }
+
+      :host([swatch]) .chevron {
+        position: absolute;
+        inset-inline-end: var(--wt-space-1);
+        inset-block-end: var(--wt-space-1);
+        inline-size: var(--wt-font-size-sm);
+        block-size: var(--wt-font-size-sm);
+        color: var(--wt-color-text-muted);
+      }
+
       /* The trigger under it takes the click: the label names the trigger through aria-labelledby,
          not through for. */
       .field-label {
         pointer-events: none;
       }
 
-      .field-label.visually-hidden {
+      .field-label.visually-hidden,
+      :host([swatch]) .value {
         ${visuallyHiddenStyles}
       }
 
@@ -176,6 +226,8 @@ export class WtColourChooser extends LitElement {
   @property({ type: Boolean }) required = false;
   /** Keeps the label only as the trigger's name, for a field in a table row. */
   @property({ type: Boolean, attribute: "hide-label" }) hideLabel = false;
+  /** Shows only the colour square and chevron, keeping the trigger's accessible name. */
+  @property({ type: Boolean, reflect: true }) swatch = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property() error = "";
   /** A used colour's accessible name; `names` are its `usedBy`, joined with ", ". */
@@ -355,6 +407,7 @@ export class WtColourChooser extends LitElement {
   override render() {
     const chosen = this.chosen;
     const hasError = this.error !== "";
+    const hiddenLabel = this.hideLabel || this.swatch;
     const stopIndex = chosen ? this.choices.indexOf(chosen) : 0;
     const triggerId = this.name || this.generatedTriggerId;
     return html`
@@ -367,10 +420,10 @@ export class WtColourChooser extends LitElement {
         ?data-compact=${this.hideLabel}
       >
         <label
-          class=${this.hideLabel ? "field-label visually-hidden" : "field-label"}
+          class=${hiddenLabel ? "field-label visually-hidden" : "field-label"}
           id=${this.labelId}
           ><span class="field-label-text">${this.label}</span>${
-            this.required && !this.hideLabel
+            this.required && !hiddenLabel
               ? html`<span class="required" data-required aria-hidden="true">*</span>`
               : nothing
           }</label
@@ -398,7 +451,7 @@ export class WtColourChooser extends LitElement {
           <wt-icon class="chevron" name="chevron-down"></wt-icon>
         </button>
       </div>
-      ${hasError ? html`<p id=${this.errorId} class="error" data-error>${this.error}</p>` : nothing}
+      ${hasError ? html`<p id=${this.errorId} class="error" part="error" data-error>${this.error}</p>` : nothing}
       <div
         id=${this.panelId}
         popover
