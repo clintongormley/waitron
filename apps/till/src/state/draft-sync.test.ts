@@ -564,6 +564,45 @@ describe("DraftSync: saving", () => {
   });
 });
 
+describe("DraftSync: holding saves", () => {
+  it("sends no save while held, then one save 400 ms after the release", async () => {
+    const draft = sync();
+    await draft.load();
+    const release = draft.holdSaves();
+    draft.store.addProduct(beer, "1");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(server.saveDraft).not.toHaveBeenCalled();
+
+    release();
+    await vi.advanceTimersByTimeAsync(DRAFT_SAVE_DELAY_MS - 1);
+    expect(server.saveDraft).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(server.saveDraft).toHaveBeenCalledOnce();
+    release();
+    await vi.advanceTimersByTimeAsync(DRAFT_SAVE_DELAY_MS);
+    expect(server.saveDraft).toHaveBeenCalledOnce();
+  });
+
+  it("flush() ends the hold and saves at once", async () => {
+    const draft = sync();
+    await draft.load();
+    const release = draft.holdSaves();
+    draft.store.addProduct(beer, "1");
+
+    expect(await draft.flush()).toBe("saved");
+    expect(server.saveDraft).toHaveBeenCalledOnce();
+
+    const later = draft.holdSaves();
+    release();
+    draft.store.addProduct(steak, "1");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(server.saveDraft).toHaveBeenCalledOnce();
+    later();
+    await settle();
+    expect(server.saveDraft).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("DraftSync: a refused save", () => {
   it("answers failed and says nothing when a refusal for the order's person lands after the order was dropped", async () => {
     let reject!: () => void;

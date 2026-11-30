@@ -282,6 +282,13 @@ function replaceLineSelection(line: OrderLine, selection: LineSelection): void {
  * answered a payment of it. */
 export type EditsHeldFor = "unread" | "card_unanswered";
 
+/** What {@link WorkingOrderStore.restoreLines} puts back; taken by `snapshotForUndo`. */
+export type LinesSnapshot = readonly {
+  readonly line: OrderLine;
+  readonly place: Place | undefined;
+  readonly family: readonly OrderLine[] | undefined;
+}[];
+
 export class WorkingOrderStore {
   protected placer?: (courseId: string | null, exceptIndex?: number) => ReturnType<typeof placeFor>;
   protected firstOrderPlacement?: () => DraftPlacement | undefined;
@@ -1024,6 +1031,29 @@ export class WorkingOrderStore {
     this.#invalidatePricing();
     this.#markDirty();
     this.emit("changed");
+  }
+
+  snapshotForUndo(): LinesSnapshot {
+    return this.#lines.map((line) => ({
+      line,
+      place: line.place === undefined ? undefined : { ...line.place },
+      family: this.#splitFamilies.get(line),
+    }));
+  }
+
+  /** Puts back the line objects, their places and their split families as the snapshot holds them,
+   * so a removed line returns under its old draft line id. */
+  restoreLines(snapshot: LinesSnapshot): void {
+    if (this.#refusesEdits) return;
+    this.#lines.length = 0;
+    for (const { line, place, family } of snapshot) {
+      this.#lines.push(line);
+      if (place === undefined) delete line.place;
+      else line.place = { ...place };
+      if (family === undefined) this.#splitFamilies.delete(line);
+      else this.#splitFamilies.set(line, family);
+    }
+    this.#changedLines();
   }
 
   /** Rewrites each line named by its index, as a basket refresh re-priced it. The line object stays

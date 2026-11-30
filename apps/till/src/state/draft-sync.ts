@@ -301,6 +301,8 @@ export class DraftSync {
   /** Signing out: no save starts after this. */
   #closed = false;
   #timer?: ReturnType<typeof setTimeout>;
+  /** While any hold is here, an edit waits unsaved; `flush()` empties it. */
+  readonly #holds = new Set<symbol>();
   #reads = 0;
   #muted = false;
   #dropped = false;
@@ -607,9 +609,22 @@ export class DraftSync {
     return true;
   }
 
+  /** Keeps edits unsaved until the returned release, after which they save as a fresh edit would.
+   * A release after `flush()` ended the hold does nothing. */
+  holdSaves(): () => void {
+    const hold = Symbol("hold");
+    this.#holds.add(hold);
+    this.#cancelTimer();
+    return () => {
+      if (!this.#holds.delete(hold) || this.#holds.size > 0) return;
+      if (this.#unsaved) this.#scheduleSaveOfEdit();
+    };
+  }
+
   /** Sends any unsaved edit now; resolves once every save has answered, with the last outcome, or
    * as `failed` once `signal` aborts, which also cuts off the save this sends. */
   flush(signal?: AbortSignal): Promise<DraftSaveOutcome> {
+    this.#holds.clear();
     if (this.#ended || this.#edit === null || this.candidate !== null)
       return Promise.resolve(this.#editorRefusal ?? "failed");
     if (this.#editorRefusal !== undefined) return Promise.resolve(this.#editorRefusal);
@@ -893,7 +908,7 @@ export class DraftSync {
 
   #scheduleSave(): void {
     this.#cancelTimer();
-    if (this.#ended || this.store.editsLocked || this.#sendUnderWay) return;
+    if (this.#ended || this.store.editsLocked || this.#sendUnderWay || this.#holds.size > 0) return;
     this.#timer = setTimeout(() => {
       this.#timer = undefined;
       void this.#save();

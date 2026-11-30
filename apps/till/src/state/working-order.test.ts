@@ -1552,6 +1552,80 @@ describe("WorkingOrderStore.setLineCourse", () => {
   });
 });
 
+describe("WorkingOrderStore.restoreLines", () => {
+  const burger: TillProduct = {
+    ...coffee,
+    id: "burger",
+    name: "Burger",
+    menuItemId: "offer-burger",
+  };
+
+  it("puts back the same removed lines, the other lines' places and the fold", () => {
+    const store = new DraftStore();
+    store.loadFrom("draft", [
+      {
+        product: coffee,
+        quantity: "1",
+        draftLineId: "line-cafe",
+        note: "no sugar",
+        options: [{ listId: "milk", labelId: "oat" }],
+        courseId: "drinks",
+      },
+      { product: burger, quantity: "3", courseId: "mains", place: { kind: "new", slot: 1 } },
+    ]);
+    store.splitLine(1);
+    const before = [...store.lines];
+    const cafe = before[0]!;
+    const snapshot = store.snapshotForUndo();
+    store.removeLine(2);
+    store.removeLine(0);
+    store.lines[0]!.place = { kind: "fire" };
+    store.markPersisted();
+
+    store.restoreLines(snapshot);
+
+    expect(store.lines).toEqual(before);
+    expect(store.lines.every((line, index) => line === before[index])).toBe(true);
+    expect(cafe).toMatchObject({
+      draftLineId: "line-cafe",
+      note: "no sugar",
+      options: [{ listId: "milk", labelId: "oat" }],
+      courseId: "drinks",
+    });
+    expect(store.lines.slice(1).map((line) => line.place)).toEqual([
+      { kind: "new", slot: 1 },
+      { kind: "new", slot: 1 },
+      { kind: "new", slot: 1 },
+    ]);
+    expect(store.splitFamily(before[1]!)).toEqual(before.slice(1));
+    expect(store.dirty).toBe(true);
+  });
+
+  it("on a first order, putting back the starter holds the mains again", () => {
+    const store = new DraftStore();
+    store.loadFrom("draft", [
+      { product: coffee, quantity: "1", courseId: "starters", place: { kind: "fire" } },
+      { product: burger, quantity: "1", courseId: "mains", place: { kind: "new", slot: 1 } },
+    ]);
+    store.firstOrderPlacement = () => (_before, after) => {
+      const starter = after.some((line) => line.courseId === "starters");
+      for (const line of after)
+        if (line.courseId === "mains")
+          line.place = starter ? { kind: "new", slot: 1 } : { kind: "fire" };
+    };
+    const [starter, mains] = store.lines;
+    const snapshot = store.snapshotForUndo();
+    store.removeLine(0);
+    expect(mains!.place).toEqual({ kind: "fire" });
+
+    store.restoreLines(snapshot);
+
+    expect(store.lines).toEqual([starter, mains]);
+    expect(store.lines[0]).toBe(starter);
+    expect(mains!.place).toEqual({ kind: "new", slot: 1 });
+  });
+});
+
 describe("WorkingOrderStore.lastAdded", () => {
   const product = (menuItemId: string): TillProduct => ({
     ...coffee,
