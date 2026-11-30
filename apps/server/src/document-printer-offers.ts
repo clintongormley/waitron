@@ -14,6 +14,7 @@ import { readVisibleOrder } from "./orders-detail.js";
 import { readInvoiceDeliveries } from "./invoice-delivery-status.js";
 import { expireInvoiceDeliveryClaims } from "./invoice-delivery.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
+import { ownInvoicePrinter } from "./receipt-print.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import type { Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
@@ -228,8 +229,8 @@ export async function readOfferedPrinters(
   };
 }
 
-/** The active printers `profileId` lists for `roleName`, by name, as `deviceId` may use them. Both
- * kinds can deliver a document; a portable receipt printer serves only the device holding it. */
+/** The active printers `profileId` lists for `roleName`, by name, as `deviceId` may use them; for
+ * receipts, a portable printer is offered only to the device holding it. */
 function offeredOn(
   equipment: PrinterEquipment,
   deviceId: string,
@@ -280,12 +281,8 @@ export async function readInvoicePrinterChoices(
   const choices = offeredOn(equipment, deviceId, device.profileId, "invoice").filter(
     (printer) => printer.kind === "a4",
   );
-  // As resolveInvoicePrinter (receipt-print.ts) reads the device's own invoice printer.
-  const ownId = equipment.roles
-    .get(deviceId)!
-    .find((state) => state.role === "invoice")!.resolvedId;
-  const printer = ownId === null ? undefined : equipment.printers.get(ownId);
-  const own = printer?.active === true && printer.kind === "a4" ? printer : undefined;
+  const printer = ownInvoicePrinter(equipment, deviceId);
+  const own = printer?.kind === "a4" ? printer : undefined;
   if (own !== undefined && !choices.some((choice) => choice.id === own.id)) {
     choices.push({ id: own.id, name: own.name, kind: own.kind });
     choices.sort(byName);

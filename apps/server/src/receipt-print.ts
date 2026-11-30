@@ -23,7 +23,7 @@ import {
 } from "@waitron/printing";
 import type { EscSetting } from "@waitron/printing";
 import { profileAllows, readPrinterEquipment, readPrinterRoles } from "@waitron/layouts";
-import type { ProfilePrinterRole } from "@waitron/layouts";
+import type { PrinterEquipment, ProfilePrinterRole } from "@waitron/layouts";
 import { readKitchenLanguage } from "./kitchen-language.js";
 import { formatOrderNumberSlip } from "./order-number-slip.js";
 import { readReceiptLanguage } from "@waitron/menu";
@@ -176,7 +176,15 @@ export async function resolveInvoicePrinter(
 ): Promise<InvoicePrinter | undefined> {
   if (origin.source !== "device") return undefined;
   const equipment = await readPrinterEquipment(tx, [origin.deviceId], { lists: false });
-  const role = equipment.roles.get(origin.deviceId)?.find((state) => state.role === "invoice");
+  return ownInvoicePrinter(equipment, origin.deviceId);
+}
+
+/** {@link resolveInvoicePrinter} over equipment already read for `deviceId`. */
+export function ownInvoicePrinter(
+  equipment: PrinterEquipment,
+  deviceId: string,
+): InvoicePrinter | undefined {
+  const role = equipment.roles.get(deviceId)?.find((state) => state.role === "invoice");
   const printer = role?.resolvedId == null ? undefined : equipment.printers.get(role.resolvedId);
   if (printer === undefined || !printer.active) return undefined;
   return { kind: printer.kind, id: printer.id, name: printer.name };

@@ -227,6 +227,11 @@ never raised for O6: what does not fit goes in a new file.
 
 ## PR (a1): the server offers and accepts every listed A4 printer
 
+_As built (2026-11-30): `readInvoicePrinterChoices` reads the device's printer equipment once and
+shares two helpers instead of calling the two reads named below: `offeredOn` with
+`readOfferedPrinters`, and `ownInvoicePrinter` with `resolveInvoicePrinter`. Line numbers in this
+plan are `main` at `8a2624bb2a`._
+
 - `document-printer-offers.ts`: `readInvoicePrinterChoices(tx, origin)` beside
   `readOfferedPrinters`, built on it and on the profile-id read `offeredInvoicePrinter` already does
   (shared, not copied). In (a1) it answers, by name: the listed active A4 printers, and the device's
