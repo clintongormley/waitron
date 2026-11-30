@@ -275,13 +275,13 @@ describe("A725 Calendar station month, migrated from Times", () => {
     expect(text(el.shadowRoot!.querySelector("[data-test=station-change-policy]"))).toBe(
       "Changes after sending: While held or waiting",
     );
-    const hint = text(monthRoot(el)!.querySelector("[data-test=station-explanation]"));
-    expect(hint).toBe("Last orders after a period ends extend the station's hours shown here.");
+    expect(monthRoot(el)!.querySelector("[data-test=station-explanation]")).toBeNull();
     cell(el, "2026-12-01")!.querySelector<HTMLElement>(".day")!.click();
     const box = () => el.shadowRoot!.querySelector("calendar-day-box");
     await expect.poll(() => box()?.shown).toBe(true);
     await expect.poll(() => box()?.rows.map((row) => row.name)).toContain("Grill");
     expect(box()!.querySelector("[data-test=special-add], [data-test=special-edit]")).toBeNull();
+    expect(text(box()!.querySelector('a[href="/periods"]'))).toBe("View Periods");
   });
 
   it("draws a station with one sender from passive month and station reads", async () => {
@@ -291,9 +291,7 @@ describe("A725 Calendar station month, migrated from Times", () => {
     expect(view.station?.state).toBe("ready");
     expect(view.readOnly).toBe(false);
     expect(el.shadowRoot!.querySelector("[data-test=station-change-policy]")).toBeNull();
-    expect(text(monthRoot(el)!.querySelector("[data-test=station-explanation]"))).toContain(
-      "Change its hours through the periods",
-    );
+    expect(monthRoot(el)!.querySelector("[data-test=station-explanation]")).toBeNull();
     expect(readsOf(calls, "month?")).toEqual([
       "/management-api/venue-service/opening-hours/month?month=2026-12",
     ]);
@@ -689,10 +687,10 @@ it("draws one row per station from one batch and keeps the default bounded on cl
   cell(el, "2026-12-01")!.querySelector<HTMLElement>(".day")!.click();
   await expect.poll(() => el.shadowRoot!.querySelector("calendar-day-box")?.shown).toBe(true);
   const box = el.shadowRoot!.querySelector("calendar-day-box")!;
-  expect(box.rows.map(({ name }) => name)).toEqual(["Prep stations", "Grill", "Kitchen", "Pass"]);
+  expect(box.rows.map(({ name }) => name)).toEqual(["Prep stations", "Grill", "Kitchen · Pass"]);
   expect(box.querySelector('[data-test="special-add"]')).not.toBeNull();
   expect(box.querySelector('a[data-test="edit-week"]')).not.toBeNull();
-  expect(box.querySelector('a[href="/periods"]')).toBeNull();
+  expect(text(box.querySelector('a[href="/periods"]'))).toBe("Change last orders in Periods");
 });
 
 it("keeps batch loading and errors distinct from Closed and recovers on reread", async () => {

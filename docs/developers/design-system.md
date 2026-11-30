@@ -6174,7 +6174,7 @@ Opening hours' Year.
   zones on the department's hours. Staffing uses the compact box with flat rows and its own actions.
   The Calendar's Prep stations section shows the selected station or all active stations, according
   to Show. Stations with the same confirmed hours share a row, including when they are closed.
-  The section links to Periods for Last orders. An error stays beside the hours, and a missing
+  The section links to Periods for Last orders. A read error appears above the hours, and a missing
   reading stays in the loading state while the read is pending.
   The first action edits the named special day or the season's standard week. Ordinary dates offer
   Make a special day. Viewers can open the season's standard week, including on special days.

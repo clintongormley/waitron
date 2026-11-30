@@ -69,7 +69,9 @@ describe("openingHoursDay", () => {
   });
 
   it("reads a day closed all day as closed departments and zones as their department", () => {
-    expect(dayBox("2026-12-25").rows).toEqual([
+    const box = dayBox("2026-12-25");
+    expect(box).toMatchObject({ name: "", line: "Christmas Day" });
+    expect(box.rows).toEqual([
       { name: "Restaurant", text: "Closed", strong: true, note: "Terrace: as Restaurant" },
       { name: "Bar", text: "Closed", strong: true },
     ]);
@@ -237,6 +239,12 @@ it.each(["en", "es"])("summarises open hours and inherited zones in %s", (locale
     [
       [{ startsAt: "23:00", endsAt: "00:00" }],
       locale === "en" ? "closes 23:00" : "cierra a las 23:00",
+    ],
+    [
+      [{ startsAt: "09:00", endsAt: "10:00" }],
+      locale === "en"
+        ? "opens 10:00"
+        : VENUE_SERVICE_STRINGS.es["painter.zone_opens"].replace("{time}", "10:00"),
     ],
     [[{ startsAt: "15:00", endsAt: "17:00" }], "09:00–15:00 · 17:00–00:00"],
     [

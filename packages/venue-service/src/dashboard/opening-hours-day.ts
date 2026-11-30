@@ -8,7 +8,7 @@ import type { ClosedRange } from "../service-day.js";
 import type { StationsServiceTimes } from "../station-service-times.js";
 import { joinPlacedRanges, placeOnDay, zoneOwnHours, type Placed } from "../zone-own-hours.js";
 import type { DayBoxRow } from "./calendar-day-box.js";
-import { dateFormat, format, formatLocale } from "./hours-view.js";
+import { dateFormat, format, formatLocale, zoneEdgeCaption } from "./hours-view.js";
 import { periodsPath } from "./opening-hours-paths.js";
 import type { MonthDepartment } from "./opening-hours-month.js";
 import { stationShowModel, type ShowStation } from "./station-show.js";
@@ -157,13 +157,7 @@ export function openingHoursDay(
 
 function zoneHoursText(own: ReturnType<typeof zoneOwnHours>): string {
   const ranges = joinPlacedRanges(own.ranges);
-  const first = ranges[0];
-  const last = ranges.at(-1);
-  if (first && own.closed.every(({ end }) => end <= first.start))
-    return format("painter.zone_opens", { time: first.startsAt });
-  if (last && own.closed.every(({ start }) => start >= last.end))
-    return format("painter.zone_closes", { time: last.endsAt });
-  return openHoursText(ranges);
+  return zoneEdgeCaption(ranges, own.closed) ?? openHoursText(ranges);
 }
 
 export function dayStationRows(

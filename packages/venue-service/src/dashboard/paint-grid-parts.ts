@@ -105,9 +105,8 @@ export function columnMenu(
 /** How far a popover is kept from the window's edges. */
 export const POPOVER_MARGIN = 8;
 
-/** Opens `popup` below `trigger`, lined up with its start or end edge, kept on screen; with
- *  `flipAbove`, a popup that does not fit below goes above `trigger`, else beside it, so that it
- *  covers `trigger` only when it fits none of those. */
+/** Opens below the trigger. `flipAbove` tries above or beside it when the box will not fit.
+ *  With a toolbar boundary, use the available height below or above and let the box scroll. */
 export function placePopover(
   popup: HTMLElement,
   trigger: HTMLElement,

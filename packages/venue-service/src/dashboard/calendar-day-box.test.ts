@@ -605,6 +605,15 @@ it("keeps a filled phone pop-up between its date and the bottom of a crowded vie
   expect(placed.top).toBeGreaterThanOrEqual(anchor.getBoundingClientRect().bottom - 1);
   insideViewport(placed);
   expect(popup().scrollHeight).toBeGreaterThan(popup().clientHeight);
+  await new Promise<void>((resolve) => {
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      requestAnimationFrame(() => resolve());
+    });
+    observer.observe(popup());
+  });
+  toolbar.style.height = "400px";
+  await expect.poll(() => popup().getBoundingClientRect().top).toBeGreaterThanOrEqual(400);
 });
 
 it("keeps the flat Staffing box's gap between its detail and actions", async () => {

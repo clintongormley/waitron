@@ -230,11 +230,8 @@ export class CalendarDayBox extends LitElement {
   readonly #onResize = this.#onScroll;
 
   #anchorInView(): boolean {
-    const anchor = this.#anchor!;
-    const date = anchor.getBoundingClientRect();
-    const toolbar = this.toolbar;
-    const upper = toolbar && !toolbar.contains(anchor) ? toolbar.getBoundingClientRect().bottom : 0;
-    let top = Math.max(date.top, upper, 0);
+    const date = this.#anchor!.getBoundingClientRect();
+    let top = Math.max(date.top, 0);
     let left = Math.max(date.left, 0);
     let bottom = Math.min(date.bottom, innerHeight);
     let right = Math.min(date.right, innerWidth);

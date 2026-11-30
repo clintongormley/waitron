@@ -16,6 +16,7 @@ import { DEPARTMENTS, monthModel } from "../testing/opening-hours-month-fixture.
 import { emptyPageAtTop, resizeViewport } from "../testing/window-settled.js";
 import { OpeningHoursApi } from "./opening-hours-client.js";
 import type { StationShow } from "./station-show.js";
+import { t } from "./strings.js";
 import { weekDates } from "./week-rows.js";
 import "./opening-hours-screen.js";
 
@@ -1301,6 +1302,7 @@ it("keeps loaded departments visible when Show all's station times fail, then ad
     "Prep-station times could not be loaded. They will be tried again.",
   );
   expect(dayBox(el)!.rows.at(-1)!.text).toBe("");
+  expect(dayBox(el)!.rows.at(-1)!.note).toBeUndefined();
   dayBox(el)!.hide();
   await expect.poll(() => boxOpen(el)).toBe(false);
   answers.timesFail = undefined;
@@ -1420,8 +1422,8 @@ it.each(["en", "es"])("groups stations with confirmed matching hours in %s", asy
         .map(({ name, text }) => [name, text]),
     )
     .toEqual([
-      [locale === "es" ? "Estaciones de preparación" : "Prep stations", ""],
-      ["Default · Grill", locale === "es" ? "Cerrada" : "Closed"],
+      [t("nav.prep_stations"), ""],
+      ["Default · Grill", t("month.no_orders")],
     ]);
 });
 
