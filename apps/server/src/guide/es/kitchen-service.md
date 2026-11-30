@@ -167,11 +167,11 @@ o toda la comanda a la vez. Edítala en **Estaciones de preparación**, abre **P
 estación** y elige **Marcado en la pantalla**. Una tarjeta de una estación que avanza toda la
 comanda muestra **Toda la comanda** mientras un toque aún pueda avanzarla, y un toque en uno de sus platos avanza los platos de
 la tarjeta que están en la misma fase.
-Para cambiar los tiempos, edita la estación en **Estaciones de preparación** y abre **Pantalla de
-la estación**. En la pantalla de la estación, **Demora** pone el borde superior en ámbar,
-**Con retraso** pone todo el borde en rojo y **Olvidado** hace que el borde rojo pulse. Pon cada
-tiempo por encima del anterior. **Listo sin recoger** cuenta desde que el plato está listo y pone
-la barra Listo en ámbar en la vista ancha de la sala. Consulta
+Para fijar cuándo la estación marca un plato con **Demora**, **Con retraso** u **Olvidado**, edita la
+estación en **Estaciones de preparación** y abre **Pantalla de la estación**. Pon cada tiempo por
+encima del anterior. **Listo sin recoger** cuenta desde que el plato está listo. En una tableta o un
+móvil con la sala en pantalla ancha, la barra Listo se vuelve ámbar cuando un plato listo ha
+esperado ese tiempo. Consulta
 [Ver qué mesas tienen comida lista](table-service.md#ready-bar).
 
 Para configurar una estación nueva, abre **Estaciones de preparación** y elige **Añadir una

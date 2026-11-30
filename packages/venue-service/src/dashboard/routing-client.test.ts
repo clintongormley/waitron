@@ -1,3 +1,4 @@
+import type { DeleteImpact } from "@waitron/shared";
 import { expect, it, vi } from "vitest";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { PrepStationsApi } from "./routing-client.js";
@@ -406,11 +407,11 @@ it("delete impact reads passively in the background and delete sends no body or 
   ]);
 });
 
-it("delete impact refreshes blockers, removed bindings and product routes passively", async () => {
+it("delete impact refreshes a new blocker and a removed binding through the module's subscription", async () => {
   const { LiveData } = await import("@waitron/dashboard-kit");
   const { QUERY_DEPENDENCIES } = await import("./live-queries.js");
   const liveData = new LiveData();
-  let model: Awaited<ReturnType<PrepStationsApi["getStationDeleteImpact"]>> = {
+  let model: DeleteImpact = {
     target: { id: "grill", name: "Grill" },
     refusals: [],
     ends: [],
@@ -445,24 +446,8 @@ it("delete impact refreshes blockers, removed bindings and product routes passiv
     liveData.invalidate([{ type: "devices", id: "till-1" }]);
     await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(3));
     expect(observed.snapshot.value).toEqual(model);
-    model = {
-      ...model,
-      refusals: [],
-      routes: [
-        {
-          names: ["Soup"],
-          zones: [],
-          periods: [],
-          fromOtherStation: false,
-          destination: { kind: "station", name: "Kitchen" },
-          source: { kind: "default" },
-        },
-      ],
-    };
-    liveData.invalidate([{ type: "products", id: "soup" }]);
-    await vi.waitFor(() => expect(observed.snapshot.value).toEqual(model));
     expect(request.mock.calls).toEqual(
-      Array.from({ length: 4 }, () => [
+      Array.from({ length: 3 }, () => [
         "/management-api/stations/grill/delete-impact",
         "GET",
         undefined,

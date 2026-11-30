@@ -134,20 +134,6 @@ it("refreshes a station's delete warning when a period's Last orders change", ()
   expect(QUERY_DEPENDENCIES["station-delete-impact"]).toContain("menu_periods");
 });
 
-it("refreshes the station delete preview when product names, extra lists or published menus change", () => {
-  expect(QUERY_DEPENDENCIES["station-delete-impact"]).toEqual(
-    expect.arrayContaining([
-      "categories",
-      "products",
-      "product_modifiers",
-      "extra_lists",
-      "extra_list_items",
-      "menu_releases",
-      "menu_versions",
-    ]),
-  );
-});
-
 it("reads the Opening hours month again on a change to anything its plan reads", () => {
   const watched: readonly string[] = QUERY_DEPENDENCIES["opening-hours-month"];
   expect(CALENDAR_MONTH_PLAN_READS.filter((table) => !watched.includes(table))).toEqual([]);

@@ -81,6 +81,7 @@ import type { StationDeleteImpact } from "../station-delete-settings.js";
 type StationAction = {
   stationId: string;
   impact: StationDeleteImpact | null;
+  routesChecked: boolean;
   loading: boolean;
   readError: string;
   actionError: string;
@@ -921,6 +922,7 @@ export class PrepStationsScreen extends LitElement {
     this.stationAction = {
       stationId: id,
       impact: null,
+      routesChecked: false,
       loading: true,
       readError: "",
       actionError: "",
@@ -942,14 +944,23 @@ export class PrepStationsScreen extends LitElement {
           read: () => {
             const api = initial ? this.api : (this.api.background ?? this.api);
             initial = false;
-            return api.getStationDeleteImpact(action.stationId);
+            return this.stationAction?.routesChecked
+              ? api.getStationDeleteImpact(action.stationId, false)
+              : api.getStationDeleteImpact(action.stationId);
           },
         },
         (impact) => {
           if (!this.isConnected || identity !== this.#stationActionIdentity || !this.stationAction)
             return;
           if (impact.target.id !== action.stationId) throw new Error("Unexpected station");
-          this.stationAction = { ...this.stationAction, impact, loading: false, readError: "" };
+          const routes = this.stationAction.impact?.routes ?? impact.routes;
+          this.stationAction = {
+            ...this.stationAction,
+            impact: routes === undefined ? impact : { ...impact, routes },
+            routesChecked: this.stationAction.routesChecked || impact.refusals.length === 0,
+            loading: false,
+            readError: "",
+          };
         },
       )
       .catch(() => undefined);

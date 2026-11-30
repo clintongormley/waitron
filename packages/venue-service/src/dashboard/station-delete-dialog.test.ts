@@ -1,7 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
-import { LiveData } from "@waitron/dashboard-kit";
+import { LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
+import { PrepStationsApi } from "./routing-client.js";
 import type { DeleteImpact } from "@waitron/shared";
 import type { StationDeleteImpact } from "../station-delete-settings.js";
 registerIcons({ kebab: "M8 2v12", grip: "M5 2v12M11 2v12" });
@@ -235,20 +236,33 @@ it("permanent delete keeps independent action and read errors, recovering only t
 });
 it("permanent delete live blockers disable the open dialog and their removal enables it", async () => {
   const liveData = new LiveData();
-  const read = vi.fn().mockResolvedValue(allowedImpact);
-  const { screen } = await mountDelete({ liveData, getStationDeleteImpact: read });
+  let impact = allowedImpact;
+  const request = vi.fn(async () => impact);
+  const client = new PrepStationsApi(request as DashboardRequest, liveData);
+  const { screen } = await mountDelete({
+    liveData,
+    getStationDeleteImpact: client.getStationDeleteImpact.bind(client),
+    background: client.background,
+  });
   const dialog = await openDelete(screen);
   await ready(dialog);
-  read.mockResolvedValue({
+  impact = {
     ...allowedImpact,
     refusals: [
       { code: "station.work_in_progress", params: { stationId: "bar", count: 2 }, targets: [] },
     ],
-  });
+  };
   liveData.invalidate([{ type: "ticket_items" }]);
   await expect.poll(() => dialog.impact?.refusals.length).toBe(1);
+  expect(request).toHaveBeenNthCalledWith(
+    2,
+    "/management-api/stations/bar/delete-impact?includeRoutes=false",
+    "GET",
+    undefined,
+    { passive: true },
+  );
   expect(button(dialog).disabled).toBe(true);
-  read.mockResolvedValue(allowedImpact);
+  impact = allowedImpact;
   liveData.invalidate([{ type: "ticket_items" }]);
   await expect.poll(() => dialog.impact?.refusals.length).toBe(0);
   expect(button(dialog).disabled).toBe(false);

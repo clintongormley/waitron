@@ -42,7 +42,7 @@ function named(key: string, rows: DeleteTarget[]): DeleteImpactItem {
   return { key, count: targets.length, targets };
 }
 
-async function stationDeleteRules(tx: Transaction, id: string, preview = false) {
+async function stationDeleteRules(tx: Transaction, id: string) {
   const [station] = await tx
     .select({
       id: kitchenStations.id,
@@ -123,9 +123,7 @@ async function stationDeleteRules(tx: Transaction, id: string, preview = false) 
     refusals.push({
       code: "station.screen_in_use",
       params: { stationId: id, count: settings.boundScreens.length },
-      targets: preview
-        ? settings.boundScreens
-        : settings.boundScreens.map(({ id, name }) => ({ id, name })),
+      targets: settings.boundScreens,
     });
   if (preparation.length)
     refusals.push({
@@ -161,9 +159,11 @@ async function stationDeleteRules(tx: Transaction, id: string, preview = false) 
 export async function readStationDeleteImpact(
   tx: Transaction,
   id: string,
+  includeRoutes = true,
 ): Promise<StationDeleteImpact> {
-  const { impact } = await stationDeleteRules(tx, id, true);
+  const { impact } = await stationDeleteRules(tx, id);
   if (
+    !includeRoutes ||
     impact.refusals.length > 0 ||
     !impact.removes.some(
       (item) => item.key === "station_routing_cells" || item.key === "station_routing_periods",

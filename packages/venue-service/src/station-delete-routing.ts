@@ -143,7 +143,7 @@ export function groupStationDeleteRoutes({
     const key = JSON.stringify({ ...route, zones: [] });
     const match = byRoute.get(key);
     if (match === undefined) byRoute.set(key, route);
-    else match.zones.push(...route.zones);
+    else for (const zone of route.zones) if (!match.zones.includes(zone)) match.zones.push(zone);
   }
   return [...byRoute.values()].map((route) =>
     route.zones.length === zones.length ? { ...route, zones: [] } : route,

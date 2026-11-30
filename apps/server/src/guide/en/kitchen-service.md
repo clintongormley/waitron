@@ -146,11 +146,10 @@ station sets whether its station screen moves preparation on one item at a time 
 ticket at once. Edit it in **Prep stations**, open **Station screen** and choose **Done on the
 screen**. A card from a whole-ticket station shows **Whole ticket** while a tap can still move it
 on, and a tap on one of its dishes moves the card's dishes at the same stage.
-To change the timers, edit the station in **Prep stations** and open **Station screen**. On the
-station screen, **Late** turns the top edge amber, **Overdue** turns the border red, and
-**Forgotten** makes the red border pulse. Set each time higher than the one before it.
-**Ready warning** counts from when a dish is ready and turns the Ready bar amber on the wide
-handheld floor. See
+To set when the station marks dishes as **Late**, **Overdue** or **Forgotten**, edit the station in
+**Prep stations** and open **Station screen**. Set each time higher than the one before it.
+**Ready warning** counts from when a dish is ready. On a wide handheld floor, the Ready bar turns
+amber once a ready dish has waited that long. See
 [See which tables have food ready](table-service.md#ready-bar).
 
 To set up a new station, open **Prep stations** and choose **Add a station**. Open **Tickets**,

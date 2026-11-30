@@ -307,6 +307,43 @@ it("previews the configured destinations after removing the station and its peri
   });
 });
 
+it("counts matching category names in one zone as one affected zone", async () => {
+  await run(async (tx) => {
+    const f = await fixture(tx);
+    await seedZone(tx, { name: "Terrace" });
+    for (const name of ["Food", "Drinks"]) {
+      const parent = await createCategory(tx, { name });
+      const category = await createCategory(tx, { name: "Specials", parentId: parent.id });
+      await createProduct(tx, {
+        name: `Other ${name}`,
+        categoryId: parent.id,
+        pricingUnit: "each",
+        unitPrice: "3.00",
+      });
+      const product = await createProduct(tx, {
+        name: `${name} special`,
+        categoryId: category.id,
+        pricingUnit: "each",
+        unitPrice: "3.00",
+      });
+      await tx.insert(routingCells).values([
+        { categoryId: category.id, zoneId: f.zone, stationId: f.other },
+        { productId: product.id, zoneId: f.zone, stationId: f.gone },
+      ]);
+    }
+    expect(await stationDelete.readStationDeleteRouting(tx, f.gone)).toEqual([
+      {
+        names: ["Specials"],
+        zones: ["Zone"],
+        periods: [],
+        fromOtherStation: false,
+        destination: { kind: "station", name: "Survivor" },
+        source: { kind: "category", name: "Specials", zone: "Zone" },
+      },
+    ]);
+  });
+});
+
 it("clears owned daily dates and incoming destinations without reopening their owners", async () => {
   await run(async (tx) => {
     const f = await fixture(tx);
