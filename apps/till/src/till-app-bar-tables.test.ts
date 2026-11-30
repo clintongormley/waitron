@@ -990,8 +990,12 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
       } else if (view === "tray") {
         floor(el)!.shadowRoot!.querySelector<HTMLButtonElement>('[data-tray-table="t4"]')!.click();
       } else {
-        const map = floor(el)!.shadowRoot!.querySelector("wt-floor-map")!;
-        await userEvent.click(map.shadowRoot!.querySelector<HTMLElement>('[data-table-id="t4"]')!);
+        const tableOnMap = () =>
+          floor(el)
+            ?.shadowRoot?.querySelector("wt-floor-map")
+            ?.shadowRoot?.querySelector<HTMLElement>('[data-table-id="t4"]');
+        await vi.waitFor(() => expect(tableOnMap()).toBeInstanceOf(HTMLElement));
+        await userEvent.click(tableOnMap()!);
       }
       await vi.waitFor(() => expect(tableOrder(el)?.orderId).toBe("wo-5"));
       expect(barButton(el, "t4")).not.toBeNull();
@@ -1025,7 +1029,11 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
     await pageAt(900, 844);
     server.bills.add("wo-5");
     const t4 = t4Unsent(savedAt(unsent("wo-5", "p1"), "2026-10-26T12:05:00.000Z", 2));
-    const { el } = await mountApp({ ...twoBills, getTablesState: vi.fn().mockResolvedValue([t4]) });
+    const { el } = await mountApp({
+      ...twoBills,
+      getTablesState: vi.fn().mockResolvedValue([t4]),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
+    });
     await openTable(el);
     expect(tableOrder(el)?.orderId).toBe("wo-4");
     await toFloor(el);

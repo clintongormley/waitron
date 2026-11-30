@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { deviceZonesFixture } from "../test/device-zones.js";
 import type { WtInput } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import type { AllergySendTarget, PartyAllergyRead } from "@waitron/module";
@@ -1500,9 +1501,13 @@ describe("a floor read started before the metadata re-read and answering after i
   );
 
   it("leaves a handheld's bar on the re-read's newer list after a left table's save", async () => {
+    const viewport = { width: innerWidth, height: innerHeight };
+    onTestFinished(() => page.viewport(viewport.width, viewport.height));
+    await page.viewport(1280, 900);
     const formFactor = "phone-portrait" as const;
     const getTablesState = vi.fn().mockResolvedValue([table4, table7]);
     const { el } = await mountApp({
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
       getTill: vi.fn().mockResolvedValue(till(formFactor)),
       getDeviceIdentity: vi
         .fn()

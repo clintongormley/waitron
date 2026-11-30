@@ -10660,7 +10660,11 @@ export class TillApp extends LitElement {
     const formFactor = this.formFactor;
     this.#applyProfileSetup(pending.till, pending.asked);
     if (formFactor !== this.formFactor) {
-      this.#setActiveTab(this.activeTabKey, true, true);
+      const tab =
+        formFactor === "till" && this.#handheld() && this.activeTabKey === "counter"
+          ? this.#homeScreen()
+          : this.activeTabKey;
+      this.#setActiveTab(tab, true, true);
       if (this.activeTabKey === "floor" && !this.#floorLoaded) void this.#loadFloorData();
     }
     if (timeout !== this.#inactivityTimeoutSeconds) this.#configureSessionActivity();

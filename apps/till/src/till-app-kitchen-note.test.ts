@@ -1936,6 +1936,7 @@ it.each(["phone-portrait", "tablet-landscape"] as const)(
   async (formFactor) => {
     const { el, server } = await mountedTable(
       {
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["zone-counter"])),
         getTill: vi.fn().mockResolvedValue({
           ...till,
           formFactor,
