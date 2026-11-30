@@ -63,11 +63,12 @@ it("shows the incoming transfer on the phone Map and once after collection in Al
   const root = el.shadowRoot!;
   const job = page.getByRole("button", { name: "Incoming tab transfer 2 min", exact: true });
   await expect.element(job, { timeout: 2000 }).toBeVisible();
-  const map = root.querySelector("[data-floor-map]")!;
+  const map = root.querySelector<HTMLElement>("[data-floor-map]")!;
   const row = job.element().closest("li")!;
-  expect
-    .soft(getComputedStyle(row).getPropertyValue("--job-color"))
-    .toBe(getComputedStyle(row).getPropertyValue("--wt-color-table-seated"));
+  map.style.color = "var(--wt-color-table-seated)";
+  const transferColour = getComputedStyle(map).color;
+  expect(getComputedStyle(row).borderInlineStartColor).toBe(transferColour);
+  expect(getComputedStyle(row.querySelector(".floor-job-time")!).color).toBe(transferColour);
   expect(map.getBoundingClientRect().top - row.getBoundingClientRect().bottom).toBeCloseTo(12);
   expect(getComputedStyle(row).borderRadius).toBe(getComputedStyle(map).borderRadius);
   el.allZones = true;
@@ -112,9 +113,8 @@ it.each([true, false])(
       tablesAnswered,
       allZones: true,
       useFloorFooter: true,
+      incomingTransfers: [pendingTransfer],
     });
-    Object.assign(el, { incomingTransfers: [pendingTransfer] });
-    await el.updateComplete;
     const opened: unknown[] = [];
     el.addEventListener("open-transfers", (event) => opened.push((event as CustomEvent).detail));
     expect(el.shadowRoot!.querySelector("[data-floor-calm]")).toBeNull();

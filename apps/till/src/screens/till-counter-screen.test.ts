@@ -113,8 +113,7 @@ it.each([
 ])(
   "shows the incoming bill (%s) between ready handovers and New order",
   async (tabLabel, tableLabel, bill) => {
-    await pageAt(390, 844);
-    const { el } = await mount({
+    const { el, host } = await mount({
       counterFloor: true,
       selectedServiceZoneId: "zone-counter",
       counterWaiting: [waitingOrder],
@@ -132,6 +131,7 @@ it.each([
         },
       ],
     });
+    host.style.inlineSize = "390px";
     const job = page.getByRole("button", { name: /from Terrace bar.* 2 min/ });
     await expect.element(job, { timeout: 2000 }).toBeVisible();
     const title = job.element().querySelector(".floor-job-title")!;
