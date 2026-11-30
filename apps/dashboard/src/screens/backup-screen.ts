@@ -1207,7 +1207,7 @@ export class BackupScreen extends LitElement {
           </dd>
         </div>
         ${
-          s.destinations.length === 0 && cloud === undefined
+          s.destinations.length === 0 && !s.cloud
             ? html`<div>
                 <dt>${t("backup.status.last")}</dt>
                 <dd>${t("backup.status.never")}</dd>
@@ -1241,7 +1241,7 @@ export class BackupScreen extends LitElement {
             : nothing
         }
         ${
-          s.enabled
+          s.enabled && !s.cloud
             ? html`<div>
                 <dt>${t("backup.status.archive_current")}</dt>
                 <dd data-test="archive-current">

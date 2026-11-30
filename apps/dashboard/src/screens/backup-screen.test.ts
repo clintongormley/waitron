@@ -869,6 +869,111 @@ describe("backup-screen", () => {
   });
 });
 
+describe("whose key the status lines name (A1665)", () => {
+  const cloudRow = {
+    id: "cloud",
+    lastBackupAt: "2026-11-29T10:45:59Z",
+    ageSeconds: 60,
+    stale: false,
+    readErrorCode: null,
+    storedUnderCurrentKey: false,
+    uploadErrorCode: null,
+    pruneErrorCode: null,
+  };
+  const CLOUD_ONLY: BackupStatusView = {
+    ...ENABLED,
+    destinations: [],
+    cloud: true,
+    cloudBackups: "available",
+    backupStatus: { configured: true, destinations: [cloudRow] },
+    archiveUnderCurrentKey: false,
+  };
+  const CLOUD_ONLY_OFF: BackupStatusView = {
+    ...CLOUD_ONLY,
+    enabled: false,
+    storedDisabled: true,
+    backupStatus: { configured: false },
+  };
+  const withLocal = (archiveUnderCurrentKey: boolean): BackupStatusView => ({
+    ...ENABLED,
+    cloud: true,
+    cloudBackups: "available",
+    backupStatus: {
+      configured: true,
+      destinations: [
+        { ...cloudRow, id: "primary", storedUnderCurrentKey: archiveUnderCurrentKey },
+        cloudRow,
+      ],
+    },
+    archiveUnderCurrentKey,
+  });
+
+  async function statusRows(locale: string, status: BackupStatusView) {
+    const before = currentLocale();
+    onTestFinished(() => setLocale(before));
+    setLocale(locale);
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi({}, status),
+    });
+    await flush(el);
+    return [...el.shadowRoot!.querySelectorAll("[data-test=status] > div")].map((row) => [
+      row.querySelector("dt")!.textContent!.trim(),
+      row.querySelector("dd")!.textContent!.trim(),
+    ]);
+  }
+
+  it.each([
+    ["en-GB", "Backup key fingerprint", "Backup under the current key"],
+    ["es-ES", "Huella de la clave de las copias", "Copia con la clave actual"],
+  ])(
+    "with Waitron Cloud alone, names the fingerprint the backup key's and leaves out the current-key line (%s)",
+    async (locale, fingerprint, current) => {
+      const rows = await statusRows(locale, CLOUD_ONLY);
+      expect(rows).toContainEqual([fingerprint, "ab12cd34"]);
+      expect(rows.map(([label]) => label)).not.toContain(current);
+    },
+  );
+
+  it.each([
+    ["en-GB", "Backup key fingerprint", "No backup has run yet"],
+    ["es-ES", "Huella de la clave de las copias", "Aún no se ha hecho ninguna copia"],
+  ])(
+    "with Waitron Cloud alone and scheduled backups off, claims no missing backup (%s)",
+    async (locale, fingerprint, never) => {
+      const rows = await statusRows(locale, CLOUD_ONLY_OFF);
+      expect(rows).toContainEqual([fingerprint, "ab12cd34"]);
+      expect(rows.flat()).not.toContain(never);
+    },
+  );
+
+  it.each([
+    ["en-GB", true, "Backup under the current key", "Stored a backup under the current key"],
+    ["en-GB", false, "Backup under the current key", "Stored a backup under the current key"],
+    ["es-ES", true, "Copia con la clave actual", "Ha guardado una copia con la clave actual"],
+    ["es-ES", false, "Copia con la clave actual", "Ha guardado una copia con la clave actual"],
+  ])(
+    "with Waitron Cloud beside a folder, leaves the current-key answer to the folder's own row (%s, stored %s)",
+    async (locale, stored, current, folderStored) => {
+      const rows = await statusRows(locale, withLocal(stored));
+      expect(rows.map(([label]) => label)).not.toContain(current);
+      const folder = rows.find(([, value]) => value.includes("/mnt/usb/waitron"));
+      expect(folder![1].includes(folderStored)).toBe(stored);
+    },
+  );
+
+  it.each([
+    ["en-GB", "Backup key fingerprint", "Backup under the current key", "yes"],
+    ["es-ES", "Huella de la clave de las copias", "Copia con la clave actual", "sí"],
+  ])(
+    "without Waitron Cloud, names the backup key and keeps the current-key line (%s)",
+    async (locale, fingerprint, current, answer) => {
+      const rows = await statusRows(locale, ENABLED);
+      expect(rows).toContainEqual([fingerprint, "ab12cd34"]);
+      expect(rows).toContainEqual([current, answer]);
+    },
+  );
+});
+
 describe("the status watcher's read alerts", () => {
   function failFirstRead(): DashboardApi {
     return stubApi({
