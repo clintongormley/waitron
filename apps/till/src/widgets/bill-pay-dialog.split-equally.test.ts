@@ -89,6 +89,11 @@ async function toWays(el: TillBillPayDialog): Promise<void> {
   await back(payTopBar(el), el);
   await back(splitBar(el), el);
 }
+/** Next on the Paid screen that follows a guest's share. */
+const paidNext = (el: TillBillPayDialog) =>
+  root(el)
+    .querySelector("till-paid-screen")
+    ?.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]");
 const shareTile = (el: TillBillPayDialog) =>
   root(el).querySelector<HTMLElement>('[data-quiet-pay-way="share"]')!;
 
@@ -373,7 +378,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     el.taken = taken;
     await settle(el);
     const asked = quotes.length;
-    root(el).querySelector<HTMLElement>("[data-pay-next]")!.click();
+    paidNext(el)!.click();
     await settle(el);
     await expect.poll(() => quotes.length).toBeGreaterThan(asked);
   }
@@ -693,7 +698,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     });
     el.taken = { change: null, paymentId: "p1" };
     await settle(el);
-    expect(root(el).querySelector("[data-pay-next]")).not.toBeNull();
+    expect(paidNext(el)).not.toBeNull();
 
     el.balance = balanceOf({
       received: "0.00",

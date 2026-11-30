@@ -12,8 +12,9 @@ function paidShare(
   taken: ShareTaken,
   method: "card" | "cash" = "card",
   tip = "0.00",
+  ownReceipt = false,
 ): ShareTaken {
-  run.sending(of, applied, method, tip);
+  run.sending(of, applied, method, tip, ownReceipt);
   run.taken(taken);
   return taken;
 }
@@ -39,14 +40,14 @@ describe("ShareRun", () => {
     expect(run.paid).toEqual([{ amount: "24.44", method: "card", tip: "0.00", state: "received" }]);
   });
 
-  it("keeps how each guest paid and the tip they left", () => {
+  it("keeps how each guest paid, the tip they left and whether they asked for their own receipt", () => {
     const run = new ShareRun();
     paidShare(run, 3, "24.44", received(), "card", "2.44");
-    paidShare(run, 2, "24.43", received(), "cash", "0.00");
+    paidShare(run, 2, "24.43", received(), "cash", "0.00", true);
 
     expect(run.paid).toEqual([
       { amount: "24.44", method: "card", tip: "2.44", state: "received" },
-      { amount: "24.43", method: "cash", tip: "0.00", state: "received" },
+      { amount: "24.43", method: "cash", tip: "0.00", state: "received", ownReceipt: true },
     ]);
   });
 
@@ -77,7 +78,7 @@ describe("ShareRun", () => {
   it("ends at a payment that is not a share", () => {
     const run = new ShareRun();
     paidShare(run, 3, "24.44", card());
-    run.sending(null, "5.00", "cash", "0.00");
+    run.sending(null, "5.00", "cash", "0.00", false);
     run.taken(received());
 
     expect(run.of).toBeNull();
@@ -88,7 +89,7 @@ describe("ShareRun", () => {
   it("leaves the run alone at a payment the balance already included", () => {
     const run = new ShareRun();
     paidShare(run, 3, "24.44", received());
-    run.sending(null, "5.00", "cash", "0.00");
+    run.sending(null, "5.00", "cash", "0.00", false);
     run.taken(settled());
 
     expect(run.of).toBe(3);

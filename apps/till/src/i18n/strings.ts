@@ -2439,11 +2439,16 @@ export const en = {
   "split_equally.card": "card in progress",
   "split_equally.note": "Shares differ by a cent where the bill does not divide evenly.",
   "split_equally.start": "Start with {guest} · {amount}",
+  "split_equally.next": "next",
+  "split_equally.next_guest": "Next: {guest} · {amount}",
+  "split_equally.change_count": "Change the number of guests",
+  "split_equally.guest_paid": "{guest} paid",
   "paid.title": "Paid",
   "paid.by_card": "{amount} by card",
   "paid.in_cash": "{amount} in cash",
   "paid.change": "Give {amount} in change",
   "paid.back_to": "Back to {place}",
+  "paid.receipt_at_end": "On the bill's receipt at the end",
   "bill_pay.unconfirmed":
     "This payment could not be confirmed. Check again continues this same payment: if it was not recorded, it may charge the card or record the cash payment.",
   "bill_pay.unconfirmed_elsewhere":
@@ -5241,11 +5246,16 @@ export const es: Record<StringKey, string> = {
   "split_equally.card": "tarjeta en curso",
   "split_equally.note": "Las partes difieren en un céntimo cuando la cuenta no se divide exacta.",
   "split_equally.start": "Empezar con {guest} · {amount}",
+  "split_equally.next": "siguiente",
+  "split_equally.next_guest": "Siguiente: {guest} · {amount}",
+  "split_equally.change_count": "Cambiar el número de comensales",
+  "split_equally.guest_paid": "{guest} ha pagado",
   "paid.title": "Pagado",
   "paid.by_card": "{amount} con tarjeta",
   "paid.in_cash": "{amount} en efectivo",
   "paid.change": "Devuelve {amount} de cambio",
   "paid.back_to": "Volver a {place}",
+  "paid.receipt_at_end": "En el ticket de la cuenta al final",
   "bill_pay.unconfirmed":
     "No se ha podido confirmar este cobro. Comprobar de nuevo continúa ese mismo cobro: si no estaba registrado, puede cobrar la tarjeta o registrar el efectivo.",
   "bill_pay.unconfirmed_elsewhere":

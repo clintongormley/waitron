@@ -14,7 +14,7 @@ import type { PaymentSlipAction } from "./pay-equipment.js";
 function slipLink(action: PaymentSlipAction | null) {
   if (action === null) return nothing;
   if (action.state === "queued")
-    return html`<p slot="link" class="slip-printed" data-paid-slip-printed>
+    return html`<p slot="link" class="slip-printed" role="status" data-paid-slip-printed>
       ${t("payment_slip.printed")}
     </p>`;
   return html`<div slot="link" class="slip">
@@ -35,7 +35,8 @@ function slipLink(action: PaymentSlipAction | null) {
   </div>`;
 }
 
-/** What one payment took, with what the host places under it (`slot`) and the next step. */
+/** What one payment took, with what the host places under it (`slot`) and the next step; the
+ * `result` slot takes the tick and amount's place, as a card still at the reader does. */
 @customElement("till-paid-screen")
 export class TillPaidScreen extends LitElement {
   static override styles = [
@@ -66,7 +67,7 @@ export class TillPaidScreen extends LitElement {
         color: var(--wt-color-text);
       }
 
-      ::slotted(wt-share-list) {
+      slot:not([name])::slotted(*) {
         margin-block: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
       }
 
@@ -148,19 +149,23 @@ export class TillPaidScreen extends LitElement {
       ></wt-top-bar>
       <div class="paid">
         <div class="result">
-          <div class="tick" data-paid-tick aria-hidden="true"><wt-icon name="check"></wt-icon></div>
-          <wt-amount-block role="status">
-            <span slot="label">${this.label}</span>
-            ${this.sentence}
-            <div slot="breakdown">
-              ${
-                this.extraLine === null
-                  ? nothing
-                  : html`<div class="extra" data-paid-extra>${this.extraLine}</div>`
-              }
-              <div>${this.receiptLine}</div>
+          <slot name="result">
+            <div class="tick" data-paid-tick aria-hidden="true">
+              <wt-icon name="check"></wt-icon>
             </div>
-          </wt-amount-block>
+            <wt-amount-block role="status">
+              <span slot="label">${this.label}</span>
+              ${this.sentence}
+              <div slot="breakdown">
+                ${
+                  this.extraLine === null
+                    ? nothing
+                    : html`<div class="extra" data-paid-extra>${this.extraLine}</div>`
+                }
+                <div>${this.receiptLine}</div>
+              </div>
+            </wt-amount-block>
+          </slot>
         </div>
         <slot></slot>
       </div>
@@ -168,14 +173,20 @@ export class TillPaidScreen extends LitElement {
         ${
           this.next === null
             ? nothing
-            : html`<wt-button variant="primary" @click=${() => this.#send("paid-next")}
+            : html`<wt-button
+                variant="primary"
+                data-pay-next
+                @click=${() => this.#send("paid-next")}
                 >${this.next}</wt-button
               >`
         }
         ${
           this.backToTable === null
             ? nothing
-            : html`<wt-button variant="secondary" @click=${() => this.#send("paid-back")}
+            : html`<wt-button
+                variant="secondary"
+                data-pay-close
+                @click=${() => this.#send("paid-back")}
                 >${this.backToTable}</wt-button
               >`
         }

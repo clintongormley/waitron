@@ -71,6 +71,7 @@ import { nextShareLabel } from "./next-share-label.js";
 import { SplitOpening, splitEquallyScreen } from "./split-equally-pay.js";
 import { paymentsList } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareGivenBack, shareList, shareTitle } from "./share-pay.js";
+import { sharePaidScreen, sharePaidStyles } from "./share-paid.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
@@ -234,6 +235,7 @@ export class TillBillPayDialog extends LitElement {
     guestsStepperStyles,
     payNoticeStyles,
     billPayDialogStyles,
+    sharePaidStyles,
   ];
 
   /** The bill's total, received, reserved and outstanding; null while it is being read. */
@@ -669,7 +671,10 @@ export class TillBillPayDialog extends LitElement {
   #accept(taken: PayTaken | null): void {
     this.#leftTaken = false;
     this.#startAgain();
-    if (this.handheld && taken !== null) this.#offerNext(taken);
+    // A till follows no card left at the reader, so it could never uncount one later declined.
+    if (taken !== null && (this.handheld || (this.#splitsOnScreen && taken.pending === undefined)))
+      this.#offerNext(taken);
+    else if (taken !== null) this.#run.end();
     this.#entryBaseline = this.#draft();
     this.#entry?.commit(this.#entryBaseline);
     this.#tip?.dispose();
@@ -682,6 +687,7 @@ export class TillBillPayDialog extends LitElement {
    * is then received was counted already. */
   #offerNext(taken: PayTaken): void {
     this.#run.taken(taken);
+    if (!this.handheld && !(this.#owing() && this.#run.left > 0)) return this.#run.end();
     const left = this.#sharesLeft();
     if (left > 0) this.people = String(left);
     this.nextOffered = this.#owing();
@@ -1101,7 +1107,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override render() {
-    const split = this.#splitScreen();
+    const split = this.#splitScreen() ?? this.#paidScreen();
     const opening = this.#opening || split !== null;
     const view = opening
       ? undefined
@@ -1355,17 +1361,7 @@ export class TillBillPayDialog extends LitElement {
 
   #splitScreen(): TemplateResult | null {
     const opening = this.splitShown;
-    if (
-      opening === null ||
-      this.busy ||
-      this.preview !== null ||
-      this.nextOffered ||
-      this.confirmationLocked ||
-      this.showsRefundAcknowledgment ||
-      this.scanning ||
-      this.askingSecondCard
-    )
-      return null;
+    if (opening === null || this.nextOffered || this.#screensHidden) return null;
     return splitEquallyScreen(
       this,
       opening,
@@ -1376,6 +1372,50 @@ export class TillBillPayDialog extends LitElement {
       },
       ({ guests }) => this.#startSplit(guests),
     );
+  }
+
+  get #screensHidden(): boolean {
+    return (
+      this.busy ||
+      this.preview !== null ||
+      this.confirmationLocked ||
+      this.showsRefundAcknowledgment ||
+      this.scanning ||
+      this.askingSecondCard
+    );
+  }
+
+  /** After a guest of Split equally pays, while the split has guests left. */
+  #paidScreen(): TemplateResult | null {
+    const balance = this.balance;
+    const shareLeft = this.#splitsOnScreen && this.chosenWay === "share" && this.#run.left > 0;
+    if (!this.nextOffered || !shareLeft || balance === null || this.#screensHidden) return null;
+    // A slip that failed to print is said once, under Print payment slip when it is offered.
+    const slip = this.paymentSlip ?? null;
+    const slipFailed = slip !== null && this.#shownRefusal?.code === "payment_slip.capture_failed";
+    const message = slipFailed ? "" : this.#bottomMessage(new Map());
+    return sharePaidScreen({
+      run: this.#run,
+      balance,
+      billName: this.billName,
+      place: this.openingBack || this.tableName || t("action.back"),
+      slip: slipFailed ? { ...slip, state: slip.state ?? "failed" } : slip,
+      change: this.taken?.change ?? null,
+      result: this.taken?.pending === undefined ? nothing : this.#uncertain(this.taken.pending),
+      notices: html`${this.credited === null ? nothing : html`<p class="credited" role="status" data-pay-credited>${this.credited}</p>`}
+      ${this.#captureWarning()} ${this.#refundNotice()} ${this.#notice()}`,
+      payments: this.#payments(),
+      refusal:
+        message === ""
+          ? nothing
+          : html`<p role="alert">${message} ${recoveryLink(this.#shownRefusal)}</p>`,
+      next: () => this.#takeNext(),
+      changeCount: () => {
+        this.#takeNext();
+        this.#openSplit();
+      },
+      close: () => this.#requestClose(),
+    });
   }
 
   #quietMethod(method: "cash" | "manual"): void {
@@ -1490,19 +1530,21 @@ export class TillBillPayDialog extends LitElement {
         variant="primary"
         data-pay-next
         .disabled=${this.busy}
-        @click=${() => {
-          if (!this.isConnected || !this.#active || this.busy) return;
-          this.nextOffered = false;
-          this.quietEntry = false;
-          this.#leftTaken = true;
-          if (this.refusal?.code === "payment_slip.capture_failed")
-            this.#feedback.dismiss("refusal");
-        }}
+        @click=${() => this.#takeNext()}
       >
         ${label}
       </wt-button>
     </wt-form-actions>`;
     return { body: this.#notice(), actions };
+  }
+
+  /** The next guest's Pay opens. */
+  #takeNext(): void {
+    if (!this.isConnected || !this.#active || this.busy) return;
+    this.nextOffered = false;
+    this.quietEntry = false;
+    this.#leftTaken = true;
+    if (this.refusal?.code === "payment_slip.capture_failed") this.#feedback.dismiss("refusal");
   }
 
   async #focusInvalid(): Promise<void> {
@@ -2197,19 +2239,19 @@ export class TillBillPayDialog extends LitElement {
     const reader =
       this.#namesShownReader && onReader && !this.confirmationLocked ? this.#readyReader() : null;
     this.#sent = reader === null ? null : sentCard(reader, preview.charged!);
+    const ownReceipt = this.#ownReceiptAsked(preview) && this.ownReceipt === true;
     this.#run.sending(
       asked.choice.kind === "share" ? asked.choice.shareOf : null,
       preview.applied,
       asked.pay.method,
       preview.tip,
+      ownReceipt,
     );
     this.#emit("bill-pay-confirm", {
       ...(quote === undefined ? {} : { quote }),
       ...this.#guestsDetail(guestsShown),
       ...(reader?.id === undefined ? {} : { readerId: reader.id }),
-      ...(this.#ownReceiptAsked(preview) && this.ownReceipt === true
-        ? { ownReceipt: true as const }
-        : {}),
+      ...(ownReceipt ? { ownReceipt: true as const } : {}),
     } satisfies BillPayConfirmDetail);
   }
 

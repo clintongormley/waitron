@@ -868,7 +868,10 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
       el.taken = taken;
       await el.updateComplete;
       quotes.length = 0;
-      await pressed(el, "[data-pay-next]");
+      const shown = el.shadowRoot!.querySelector("till-paid-screen")!;
+      await shown.updateComplete;
+      shown.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
+      await el.updateComplete;
     };
     await pressed(el, '[data-quiet-pay-way="share"]');
     await splitAmong(el, 3);

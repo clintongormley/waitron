@@ -48,6 +48,7 @@ import {
   choosePayMethod,
   paymentStart,
   shownBalance,
+  paidScreen,
   balanceShows,
   openTable,
   openDialog,
@@ -1320,7 +1321,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await splitAmong(el, 3);
     await type(el, "tendered", "20");
     await takeBillPaymentFromDialog(el);
-    expect(shownBalance(el)).toEqual(balanceShows("80.00", "40.00", "40.00"));
+    expect(paidScreen(el)!.subtitle.endsWith(`${money("40.00")} left`)).toBe(true);
 
     expect(
       vi.mocked(api.previewItemPayment).mock.calls.filter(([, ask]) => ask.method === "cash"),

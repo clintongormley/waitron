@@ -14,18 +14,26 @@ export interface PaidShare {
   readonly state: "received" | "card";
   /** The bill's payment it is, when the answer named it. */
   readonly paymentId?: string;
+  /** The guest asked for a receipt of their own. */
+  readonly ownReceipt?: true;
 }
 
 type Paid = { -readonly [K in keyof PaidShare]: PaidShare[K] };
 
-/** On a handheld, the equal shares paid in a row in one opening of Pay: `of` is the count the
+/** The equal shares paid in a row in one opening of Pay: `of` is the count the
  * first was split among. A card still in progress counts as paid; one later declined ends the run,
  * since it may leave its share owing. */
 export class ShareRun {
   #of: number | null = null;
   #paid: Paid[] = [];
   #cards = new Map<ShareTaken, Paid>();
-  #sending: { of: number; applied: string; method: "card" | "cash"; tip: string } | null = null;
+  #sending: {
+    of: number;
+    applied: string;
+    method: "card" | "cash";
+    tip: string;
+    ownReceipt: boolean;
+  } | null = null;
 
   get of(): number | null {
     return this.#of;
@@ -54,8 +62,14 @@ export class ShareRun {
   }
 
   /** The payment about to be sent: a share split among `shareOf`, or null for any other. */
-  sending(shareOf: number | null, applied: string, method: "card" | "cash", tip: string): void {
-    this.#sending = shareOf === null ? null : { of: shareOf, applied, method, tip };
+  sending(
+    shareOf: number | null,
+    applied: string,
+    method: "card" | "cash",
+    tip: string,
+    ownReceipt: boolean,
+  ): void {
+    this.#sending = shareOf === null ? null : { of: shareOf, applied, method, tip, ownReceipt };
   }
 
   /** Only the payment answered after `sending` counts, so an earlier answer counts nothing. */
@@ -74,6 +88,7 @@ export class ShareRun {
       tip: sent.tip,
       state: taken.pending === undefined ? "received" : "card",
       ...(taken.paymentId === undefined ? {} : { paymentId: taken.paymentId }),
+      ...(sent.ownReceipt ? { ownReceipt: true as const } : {}),
     };
     this.#paid.push(entry);
     if (taken.pending !== undefined) this.#cards.set(taken, entry);
