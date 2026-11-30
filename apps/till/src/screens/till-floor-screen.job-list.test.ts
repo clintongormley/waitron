@@ -1,8 +1,10 @@
 import { expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { held, seated, table, zone } from "../../test/party-app-fixture.js";
+import { noOrderWarning } from "../../test/table-warning.js";
 import type { TableSignal } from "@waitron/shared";
-import { mountWidget } from "../widgets/test-helpers.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 
 const now = Date.parse("2026-11-28T12:00:00Z");
@@ -97,6 +99,37 @@ it("uses the approved title and strip sizes, and colours clearing and overdue co
   const clear = root.querySelector('[data-job="clearing"]')!;
   expect.soft(getComputedStyle(clear.querySelector(".floor-job-title")!).fontSize).toBe("16px");
   expect(getComputedStyle(clear).borderInlineStartColor).toBe(edge());
+});
+
+it("keeps the Spanish guest count and bill amount on one line beside Snooze at phone width", async () => {
+  const priorLocale = currentLocale();
+  try {
+    setLocale("es-ES");
+    await pageAt(390, 844);
+    const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      tables: [seated({ signals: [noOrderWarning()] }, { guestCount: 2, outstanding: "32.00" })],
+      zones: [zone],
+      useFloorFooter: true,
+      canSnoozeWarnings: true,
+      now,
+    });
+    host.id = "app";
+    const snooze = page.getByRole("button", { name: /Posponer 5 min/ });
+    await expect.element(snooze).toBeVisible();
+    expect(snooze.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    const detail = el.shadowRoot!.querySelector<HTMLElement>(
+      "[data-job=table-warning] .floor-job-detail",
+    )!;
+    expect(detail.textContent).toContain("32,00");
+    const range = document.createRange();
+    range.selectNodeContents(detail);
+    const rects = [...range.getClientRects()].filter(({ width }) => width > 0);
+    expect(rects.at(-1)!.top).toBeCloseTo(rects[0]!.top, 0);
+  } finally {
+    cleanupWidgets();
+    setLocale(priorLocale);
+    await resetPage();
+  }
 });
 
 it("names every dish a station has ready on its collection row", async () => {

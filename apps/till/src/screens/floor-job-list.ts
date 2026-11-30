@@ -340,6 +340,9 @@ export const floorJobListStyles = css`
   .floor-job:is([data-job="not-sent"], [data-job="delivery"]) {
     --job-color: var(--wt-color-table-seated);
   }
+  .floor-job[data-job="table-warning"] > wt-button {
+    --wt-button-padding-inline: var(--wt-space-2);
+  }
   .floor-job-open {
     align-self: stretch;
     border: 0;
