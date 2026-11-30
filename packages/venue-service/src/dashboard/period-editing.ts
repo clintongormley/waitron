@@ -47,6 +47,7 @@ export class PeriodEditing implements ReactiveController {
       chooseDepartment?: boolean;
       page?: boolean;
       onClose?: () => void;
+      onCreated?: (periodId: string, departmentId: string) => void;
       /** Where the period is painted, from the host's own Painted-in watch; without it, opening a
        *  period reads Painted in once. */
       paintedIn?: (periodId: string) => PaintedIn | undefined;
@@ -212,7 +213,14 @@ export class PeriodEditing implements ReactiveController {
       this.created = { id: created, departmentId: departmentId! };
       this.options.chose(created);
     }
-    if (this.editor === editor && component.commitSubmitted(input)) this.close();
+    if (this.editor === editor && component.commitSubmitted(input)) {
+      const onCreated = this.options.onCreated;
+      this.close(
+        created !== undefined && onCreated && this.host.isConnected
+          ? () => onCreated(created, departmentId!)
+          : undefined,
+      );
+    }
     api.rereadWatches();
   }
   private setBusy(busy: boolean) {
@@ -224,11 +232,11 @@ export class PeriodEditing implements ReactiveController {
     this.busy = false;
     this.host.requestUpdate();
   }
-  private close() {
+  private close(onClose = this.options.onClose) {
     this.editor = undefined;
     if (!this.options.keepFloorPlans) this.#unwatchFloorPlans();
     this.host.requestUpdate();
-    this.options.onClose?.();
+    onClose?.();
   }
 
   private paintedIn(editor: NonNullable<PeriodEditing["editor"]>): PaintedIn | undefined {

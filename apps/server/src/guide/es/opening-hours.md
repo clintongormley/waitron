@@ -73,6 +73,8 @@ Elige **Personal** en el editor de una temporada o un día especial para indicar
 
 Abre **Periodos** en **Configuración del local**, junto a **Calendario**. Elige una fila para editarla, o **Añadir periodo** para crear uno. Usa el menú **⋯** de la fila para editarlo o eliminarlo.
 
-En **Pintado en**, elige una temporada o un día especial para consultar su horario.
+La columna **Horario** muestra la semana estándar de la temporada actual. Elige una temporada o un día especial en **Abierto en** para consultar su horario.
+
+Al guardar un periodo nuevo, el Calendario abre la semana de la temporada actual con ese periodo seleccionado. Arrastra por la semana para marcar su horario y pulsa **Guardar**. Si sales de la semana sin fijar el horario, elige **Poner horario** en la fila del periodo para volver.
 
 En **Últimos pedidos**, elige cuándo deja de aceptar pedidos cada estación de preparación para ese periodo. Por ejemplo, selecciona **15 minutos antes del final** para Cocina y **1 hora después del final** para Barra. Abre **Estaciones de preparación** para cambiar adónde van los platos.

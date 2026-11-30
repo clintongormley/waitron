@@ -29,13 +29,16 @@ afterEach(() => {
   setLocale("en");
 });
 
-async function mount(options: Partial<Pick<SeasonPainter, "zoneId" | "seasonId" | "model">> = {}) {
+async function mount(
+  options: Partial<Pick<SeasonPainter, "zoneId" | "seasonId" | "model" | "initialPeriodId">> = {},
+) {
   const writes: Write[] = [];
   painter = document.createElement("season-painter");
   painter.api = painterApi(writes, () => ({ id: "p-new" }));
   painter.model = options.model ?? painterModel();
   painter.seasonId = options.seasonId ?? "winter";
   painter.departmentId = "d1";
+  painter.initialPeriodId = options.initialPeriodId ?? "";
   if (options.zoneId) painter.zoneId = options.zoneId;
   painter.open = true;
   applyTokens(painter);
@@ -76,6 +79,25 @@ it("keeps the painting instructions in help mode without a Periods link", async 
   await help!.updateComplete;
   expect(help!.guideHref).toBe("/help/es/opening-hours#select-days");
 });
+it("picks the requested period when it arrives and clears its saved notice on the first paint", async () => {
+  const { painter } = await mount({ initialPeriodId: "brunch" });
+  expect(grid(painter).chosen).toBe("p1");
+  expect(chip(painter, "period-saved")).toBeNull();
+
+  const model = painterModel();
+  model.departments[0]!.periods = [
+    ...model.departments[0]!.periods,
+    { ...model.departments[0]!.periods[0]!, id: "brunch", name: "Brunch" },
+  ];
+  painter.model = model;
+  await settle(painter);
+  expect(grid(painter).chosen).toBe("brunch");
+  expect(chip(painter, "period-saved")?.textContent).toContain("Brunch is saved.");
+  await drag(painter, "1", 3 * 60, 4 * 60);
+  expect(grid(painter).days.get("1")).toContainEqual(slot("brunch", "09:00", "10:00"));
+  expect(chip(painter, "period-saved")).toBeNull();
+});
+
 it("titles the season's week and steps through the seasons with ‹ and ›", async () => {
   const { painter } = await mount();
   const navigations: unknown[] = [];

@@ -3394,7 +3394,7 @@ Add, the home shortcut picker and the till's Add bill (owner, 2026-10-12, A546).
 without an owner decision, on a discovered card reader's Add, the Add products and Add to menus
 pickers, the till's modifier picker when adding a dish, and a weighed item's Add. The period dialog (`period-dialog`) opened from a painter's + New period says "Add
 and paint with it" (the opening-hours seasons spec, mockup 9); opened from the Periods page's
-"+ Add period" it says Save. Nothing guards it across screens.
+"Add period" it says Save. Nothing guards it across screens.
 
 The season painter (`season-painter.ts`, under `packages/venue-service/src/dashboard/`) edits one
 season's week for every active department and zone, in a full-screen frame (`painter-frame.ts`, a
@@ -7882,24 +7882,25 @@ staged input. Cases: the `floor-plans-screen*.test.ts`, `floor-plan-set-dialog*.
 
 ### Periods page
 
-Periods is a module-contributed page under Venue setup, beside Calendar and Seasons,
-at `/periods`. It opens from the menu, page search, the Year's Periods link and the
-Departments warning's Set up periods link. It renders `periods-list` directly, without a
-Calendar window or Close action. Painters retain their inline period pencils and + New period.
+Periods is a module-contributed page under Venue setup, beside Calendar, at `/periods`. It opens
+from the menu, page search, the Year's Periods link and the Departments warning's Set up periods
+link. It renders `periods-list` directly. Painters retain their inline period pencils and + New
+period.
 
-The list has an h1 and Add period, department heading rows and period rows, with the columns
-Period, Customer menu, Staff-only menus, Floor plan, Painted in and pinned Actions. A row or
-Edit in its `wt-row-actions` opens `/periods/period/<id>`; Add opens
-`/periods/view/new`. A viewer has no Add, Actions or editable rows. Floor plan appears
-only while a department offers one. A period shows its saved plan name, including the current
-default when set explicitly. A blank cell follows the department's default. A period without
-plans, or whose saved plan is missing from the current list, shows “—”.
-Painted in keeps season and special-day chips, their tints and native modified clicks, and links
-to the painter with `?back=/periods`.
+The list has an h1 and Add period. Its desktop table groups periods by department, with the
+columns Period, Hours, Customer menu, Staff-only menus, Floor plan, Open in and pinned Actions.
+Hours groups consecutive days with identical times in the current season's standard week. A
+period with no hours says “No hours yet.” and offers Set hours to a manager when there is a
+season. Floor plan appears when any department offers one. The department default is muted
+when inherited and shown in normal text when saved explicitly. Open in links to the season or
+special-day painter with `?back=/periods`. Its chips are at least 28 px tall and their accessible
+names include the period.
 
-Guard, weaker than the layout contract: the M1 cases in `periods-list.test.ts` check that the
-table and its cells fit at 1280 px in English and Spanish, each again in Verdana. Their data offers
-no floor plan, so those cases do not check fit with the Floor plan column.
+Below 600 px, department headings group cards. A card shows the period's name and menu button,
+its hours, the customer and staff-only menus, and its Open in chips where present. The name is
+a link for keyboard users and a tap on the card opens the same editor. The desktop table uses
+`/periods/period/<id>` for a row or Edit in its `wt-row-actions`. Add opens `/periods/view/new`.
+Viewers can follow the Open in links.
 
 The editor has “Periods ›” above its h1. `PeriodEditing` uses `period-dialog`’s page presentation
 without a modal, sharing its fields, validation, submitted baseline and draft scope with the
@@ -7907,10 +7908,11 @@ painters’ existing dialog presentation. It asks for Department when adding, th
 Customer menu, Staff-only menus and Floor plan where offered. The plan chooser offers Inherit with
 the current default's name and a named choice for every plan, including the default.
 Last orders gives each station its own time and links to Routes in Prep stations. When the choices
-read fails, its message is above the buttons. An edited period shows Painted in.
+read fails, its message is above the buttons. An edited period shows Open in, with “Nowhere yet” when it has no hours.
 The page’s footer is Cancel and Save. Delete stays in the list menu.
-Save refreshes the list. A successful creation closes Add, even if the choices read has yet to
-answer. An edit with an unsaved time waits in the form for the choices to be available. A list
+Save refreshes the period data. After Add, the current season's week opens with the saved period
+picked. Set hours uses the same Calendar address, with a `paint` part. Cancel returns to Periods.
+When there is no season, Add returns to the list. An edit with an unsaved time waits in the form for the choices to be available. A list
 refresh failure is a load error. Cancel, parent, sidebar and browser navigation ask before
 discarding changed input. Invalid and viewer-only edit
 addresses return to the list after loading; a period removed from live data closes its editor.

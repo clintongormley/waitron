@@ -604,6 +604,76 @@ it("Painted in opens its painter through the shell and Close returns to Periods"
     document.removeEventListener("click", preventNativeNavigation);
   }
 });
+it("opens the week after Add and can reopen it from Set hours after Cancel", async () => {
+  const read = structuredClone(model);
+  const { el } = await mount({
+    path: "/periods",
+    request: (async (path, method, body, options) => {
+      if (method === "POST" && path.endsWith("/departments/restaurant/menu-periods")) {
+        read.departments[0]!.periods.push({
+          ...model.departments[0]!.periods[0]!,
+          id: "brunch",
+          name: "Brunch",
+          colour: "green",
+        });
+        return { id: "brunch" };
+      }
+      if (path.endsWith("/opening-hours")) return structuredClone(read);
+      if (path.endsWith("/menu-periods/painted-in")) {
+        const current = (await request(path, method, body, options)) as {
+          periodId: string;
+          seasons: unknown[];
+          specialDays: unknown[];
+        }[];
+        return read.departments[0]!.periods.length === 1
+          ? current
+          : [...current, { periodId: "brunch", seasons: [], specialDays: [] }];
+      }
+      return request(path, method, body, options);
+    }) as DashboardRequest,
+  });
+  const periods = () => el.shadowRoot!.querySelector("periods-list")?.shadowRoot;
+  const add = () => periods()?.querySelector<HTMLElement>("[data-test=add-period]");
+  await expect.poll(() => add()?.hasAttribute("disabled")).toBe(false);
+  await userEvent.click(add()!);
+  const editor = () => periods()?.querySelector("period-dialog")?.shadowRoot;
+  await expect.poll(() => editor()?.querySelector("[name=name]")).toBeTruthy();
+  for (const [field, value] of [
+    ["name", "Brunch"],
+    ["menuId", "menu"],
+  ]) {
+    editor()!
+      .querySelector(`[name=${field}]`)!
+      .dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
+  }
+  await userEvent.click(editor()!.querySelector<HTMLElement>("[data-test=save-period]")!);
+  const href = "/opening-hours/view/season/season/spring/department/restaurant/paint/brunch";
+  const painter = () => calendar(el).shadowRoot!.querySelector("season-painter")?.shadowRoot;
+  for (const entry of ["after Add", "after Set hours"]) {
+    await expect.poll(() => location.pathname).toBe(href);
+    expect(location.search).toBe("?back=/periods");
+    const brush = () => painter()?.querySelector("paint-grid")?.chosen;
+    await expect.poll(brush).toBe("brunch");
+    const cancel = () =>
+      painter()
+        ?.querySelector("painter-frame")
+        ?.shadowRoot?.querySelector<HTMLElement>("[data-test=cancel]");
+    await expect.poll(cancel).toBeTruthy();
+    await userEvent.click(cancel()!);
+    await expect.poll(() => location.pathname).toBe("/periods");
+    const setHours = () =>
+      periods()
+        ?.querySelector("wt-data-table")
+        ?.shadowRoot?.querySelector<HTMLAnchorElement>(
+          'tr[data-row-key="period:brunch"] a[href*="/paint/"]',
+        );
+    await expect.poll(() => setHours()?.textContent?.trim()).toBe("Set hours");
+    if (entry === "after Add") await userEvent.click(setHours()!);
+  }
+});
+
 it("a direct Painted in address closes to Periods without stepping outside this document", async () => {
   const { el } = await mount({
     path: "/opening-hours/view/season/season/spring/department/restaurant?back=/periods",

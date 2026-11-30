@@ -75,7 +75,7 @@ import type { StationServiceTimes, StationsServiceTimes } from "../station-servi
 
 const NO_STATIONS: readonly PrepStation[] = [];
 /** What a painter address names, as written; `painterTarget` resolves it against the model. */
-type PainterAddress = { seasonId: string; departmentId: string; zoneId: string };
+type PainterAddress = { seasonId: string; departmentId: string; zoneId: string; paint?: string };
 type SpecialAddress = {
   specialDayId: string | null;
   date: LocalDate | null;
@@ -242,6 +242,7 @@ export class OpeningHoursScreen extends LitElement {
         station: "station",
         show: "show",
         zone: "zone",
+        paint: "paint",
         "special-day": "special-day",
         date: "date",
         to: "to",
@@ -298,6 +299,7 @@ export class OpeningHoursScreen extends LitElement {
       seasonId: this.url.read("season") ?? "",
       departmentId: this.url.read("department") ?? "",
       zoneId: this.url.read("zone") ?? "",
+      paint: this.url.read("paint") ?? undefined,
     };
     const date = this.url.read("date") ?? "";
     if (view === "season") {
@@ -1017,13 +1019,14 @@ export class OpeningHoursScreen extends LitElement {
     if (this.moduleView) return this.moduleMonth();
     return this.url.read("view") === view ? parseCalendarMonth(this.url.read("month")) : null;
   }
-  private painterUrl({ seasonId, departmentId, zoneId }: PainterAddress) {
+  private painterUrl({ seasonId, departmentId, zoneId, paint }: PainterAddress) {
     const url = new URL(navigationGuardFor(window)?.href ?? location.href);
     url.pathname = seasonPainterPath({
       seasonId,
       departmentId,
       zoneId,
       month: this.painterMonth("season"),
+      paint,
     });
     url.searchParams.delete("station");
     return url;
@@ -1101,6 +1104,7 @@ export class OpeningHoursScreen extends LitElement {
     const active = model.departments.filter((department) => department.active);
     const department = active.find((candidate) => candidate.id === named.departmentId) ?? active[0];
     return {
+      ...named,
       seasonId: chosenSeasonId(model.seasons, model.currentSeasonId, named.seasonId),
       departmentId: department?.id ?? "",
       zoneId: department?.zones.find((zone) => zone.id === named.zoneId)?.id ?? "",
@@ -1170,6 +1174,7 @@ export class OpeningHoursScreen extends LitElement {
       .otherView=${this.otherPainter("season", named.seasonId, named.departmentId)}
       .departmentId=${named.departmentId}
       .zoneId=${named.zoneId}
+      .initialPeriodId=${named.paint ?? ""}
       .readOnly=${this.readOnly}
       @painter-navigate=${(event: CustomEvent<PainterNavigation>) => {
         event.stopPropagation();

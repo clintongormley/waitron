@@ -73,6 +73,8 @@ Select **Staffing** in a season or special-day editor to set how many people you
 
 Open **Periods** under **Venue setup**, beside **Calendar**. Choose a row to edit it, or **Add period** to create one. Use the row’s **⋯** menu to edit or delete it.
 
-In **Painted in**, choose a season or special day to check its timetable.
+The **Hours** column shows the standard week for the current season. Choose a season or special day in **Open in** to check its timetable.
+
+When you save a new period, Calendar opens the current season’s week with that period selected. Drag across the week to give it hours, then choose **Save**. If you leave the week before setting its hours, use **Set hours** on the period’s row to return.
 
 In **Last orders**, choose when each prep station stops taking orders for that period. For example, set Kitchen to **15 minutes before the end** and Bar to **1 hour after the end**. Follow **Prep stations** to change where dishes go.

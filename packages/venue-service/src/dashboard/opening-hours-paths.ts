@@ -16,6 +16,7 @@ export function seasonPainterPath(address: {
   departmentId?: string;
   zoneId?: string;
   month?: string | null;
+  paint?: string;
 }): string {
   return path([
     ["view", "season"],
@@ -23,6 +24,7 @@ export function seasonPainterPath(address: {
     ["department", address.departmentId],
     ["zone", address.zoneId],
     ["month", address.month],
+    ["paint", address.paint],
   ]);
 }
 
