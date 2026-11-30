@@ -558,6 +558,10 @@ describe("the menu tables carry no taxpayer column", () => {
       // One expression column, which `pragma index_info` reports with no name.
       section_members_folder_image_idx: { unique: false, columns: "folder_image" },
       menu_versions_menu_number_uq: { unique: true, columns: "menu_id, number" },
+      menu_versions_created_by_idx: {
+        unique: false,
+        columns: "created_by, created_at, menu_id, number",
+      },
       menu_versions_id_menu_key: { unique: true, columns: "id, menu_id" },
       menu_version_images_filename_idx: { unique: false, columns: "filename" },
       menu_releases_one_live_uq: { unique: true, columns: "menu_id" },
