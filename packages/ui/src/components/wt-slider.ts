@@ -33,19 +33,44 @@ export class WtSlider extends LitElement {
       .range [part="value"] {
         align-self: center;
       }
-      [part="marks"] {
+      [part="marks"],
+      [part="mark-labels"] {
+        grid-column: 1;
         position: relative;
+      }
+      [part="marks"] {
         height: var(--wt-space-2);
       }
-      [part="mark"] {
+      [part="mark"],
+      [part="mark-label"] {
         position: absolute;
-        top: 0;
-        transform: translateX(-50%);
+        inset-block-start: 0;
+        inset-inline-start: calc(
+          var(--wt-slider-thumb-size) / 2 + var(--mark-at) * (100% - var(--wt-slider-thumb-size))
+        );
+        translate: -50%;
+      }
+      :host(:dir(rtl)) :where([part="mark"], [part="mark-label"]) {
+        translate: 50%;
+      }
+      [part="mark"] {
         width: var(--wt-field-line-width);
         height: var(--wt-space-2);
         background-color: var(--wt-color-text-muted);
       }
-      [part="label"] {
+      [part="mark-labels"] {
+        min-height: 1lh;
+      }
+      [part="mark-label"][data-first] {
+        inset-inline-start: 0;
+        translate: none;
+      }
+      [part="mark-label"][data-last] {
+        inset-inline: auto 0;
+        translate: none;
+      }
+      [part="label"],
+      [part="mark-labels"] {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
@@ -141,6 +166,7 @@ export class WtSlider extends LitElement {
   @property() hint = "";
   /** Draws one mark per step under the range, and the value at the range's end. */
   @property({ type: Boolean }) marks = false;
+  @property({ attribute: false }) markFormat?: (value: number) => string;
   @property({ attribute: false }) format: (value: number) => string = String;
   @property({ attribute: false }) valueText: ((value: number) => string) | null = null;
   /** The number under the latest drag, until a new `value` replaces it. */
@@ -232,19 +258,31 @@ export class WtSlider extends LitElement {
       @change=${this.#onChange}
     />`;
     const label = html`<label for=${this.#id} part="label">${this.label}</label>`;
+    const marks = this.marks ? this.#markFractions() : [];
+    const markFormat = this.markFormat;
     const control = this.marks
       ? html`<div class="row" aria-disabled=${this.disabled ? "true" : nothing}>${label}</div>
           <div class="range">
             ${input}${value}
             <div part="marks" aria-hidden="true">
-              ${this.#markFractions().map(
-                (at) =>
-                  html`<span
-                    part="mark"
-                    style="left: calc(var(--wt-slider-thumb-size) / 2 + ${at} * (100% - var(--wt-slider-thumb-size)))"
-                  ></span>`,
-              )}
+              ${marks.map((at) => html`<span part="mark" style="--mark-at: ${at}"></span>`)}
             </div>
+            ${
+              markFormat && marks.length
+                ? html`<div part="mark-labels" aria-hidden="true">
+                    ${marks.map(
+                      (at, index) =>
+                        html`<span
+                          part="mark-label"
+                          style="--mark-at: ${at}"
+                          ?data-first=${at === 0}
+                          ?data-last=${at === 1}
+                          >${markFormat(this.min + index * this.step)}</span
+                        >`,
+                    )}
+                  </div>`
+                : nothing
+            }
           </div>`
       : html`<div class="row" aria-disabled=${this.disabled ? "true" : nothing}>
             ${label}${value}

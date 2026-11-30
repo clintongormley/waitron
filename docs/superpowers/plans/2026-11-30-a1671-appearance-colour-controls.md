@@ -4,12 +4,17 @@
 The owner answered “y” to “Is this the look to write up and queue?” after seeing f1–f10, in waitron-39
 around 16:52 CET on 29 November. The relay is `desk/approvals/a1671-appearance-owner-words.md`.
 The watcher’s 17:06 ruling keeps the slider’s teal and includes pictures of every affected editor.
-The build plan awaits watcher clearance.
+Claude reviewed the plan at `d4dc7ce5dd`. The watcher cleared it on 30 November at 00:44 CET,
+with product +180–240 and tests +100–150.
 
 You can choose a named colour on a 44 px target, see which colour the preview is using while you fix
 a mistyped code, and read the text-size steps. Reuse the shared dashboard palette field, the Look draft
 and preview, and the native range inside `wt-slider`. Scope is presentation, feedback and guides.
 Allow 180–240 product lines and 100–150 test lines, plus guides. The backlog has no A1671 entry.
+
+The watcher cleared three changes from the spec. The chosen palette ring uses text colour (§4c).
+Only the brand-code error suggests picking a swatch (§4d). `markFormat` formats the step labels,
+while `format` keeps the slider’s current value as a percentage (§4g).
 
 - [ ] **Colour controls.** In `apps/dashboard/src/widgets/color-field.test.ts`, first measure all 24
   swatches, the Custom well and the Waitron’s choice. Check each swatch’s accessible name against the
@@ -45,7 +50,8 @@ Allow 180–240 product lines and 100–150 test lines, plus guides. The backlog
   `docs/developers/design-system.md`. Observe each new test fail for its intended reason before implementation,
   then run the affected suites, Dashboard and UI typechecks, `apps/server/src/guide-content.test.ts` and
   `scripts/guide-links.test.ts`. Picture f2–f5 and f9, the product, category, section and include-folder forms,
-  customer menu Style and theme Advanced at 1440 and 390 in both themes and languages. For f5 picture the note
+  customer menu Style and theme Advanced at 1440 and 390 in both themes. Capture both languages
+  where the swatch name or preview note is shown, and English for the other forms. For f5 picture the note
   with Save ready and then the field error with Save disabled. Note that f5 combines these moments, the track
   stays teal and the Themes toolbar sits below its heading. Post `READY FOR LANE P` for the Impeccable frame
   review, then get the owner’s visual decision.

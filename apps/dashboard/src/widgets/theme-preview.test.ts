@@ -143,6 +143,20 @@ async function mountOutside(theme: ThemeChoices): Promise<Preview> {
   return el;
 }
 
+it("dims the samples while leaving the note and its controls readable", async () => {
+  const { el } = await mountWithLogo(null);
+  el.heldNote = "Showing #ededab until the colour code is complete";
+  await el.updateComplete;
+  const note = el.shadowRoot!.querySelector<HTMLElement>(".held-note")!;
+  expect(note.textContent?.trim()).toBe(el.heldNote);
+  const panels = panel(el, "light").closest(".panels")!;
+  expect(Number(getComputedStyle(panels).opacity)).toBeLessThan(1);
+  expect(panels.contains(note)).toBe(false);
+  el.heldNote = "";
+  await el.updateComplete;
+  expect(getComputedStyle(panels).opacity).toBe("1");
+});
+
 it("each panel paints its own version of the draft", async () => {
   const { el } = await mountWidget<Preview>("dashboard-theme-preview", {
     theme: deriveTheme(LUCIA_DARK_FIX),

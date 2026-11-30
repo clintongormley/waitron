@@ -58,14 +58,14 @@ de **Temas**.
 El editor se abre con el **Logotipo** del tema en primer lugar, como explica «Añade tu logotipo»,
 más abajo, y después las cuatro elecciones del tema:
 
-- **Color de marca**: elige **De Waitron**, una de las muestras, o **Personalizado** para escoger
-  cualquier color. También puedes escribir un código como `#1e5b3a` en la casilla junto a
-  **Personalizado**. Un código debe ser `#` seguido de seis dígitos o letras de la a a la f; si no
-  lo es, Guardar te lo indica debajo del campo.
+- **Color de marca**: elige **De Waitron**, una muestra o **Personalizado**. Pasa el puntero por
+  una muestra o llega a ella con el tabulador para ver su nombre. Puedes escribir un código como
+  `#1e5b3a` junto a **Personalizado**. Si la vista previa indica que aún muestra el color anterior,
+  completa el código o elige una muestra.
 - **Fondo**: **Neutro** o **Teñido**.
 - **Esquinas**: **Rectas**, **Estándar** o **Redondeadas**.
-- **Tamaño del texto**: un control deslizante del 100 % al 130 % en pasos del 5 %, con los cuatro
-  tamaños dibujados debajo, por ejemplo «Texto en pantalla: pequeño 12 px · normal 14 px · grande 18 px
+- **Tamaño del texto**: un control deslizante con los pasos del 100 % al 130 % marcados con
+  números, con los cuatro tamaños debajo, por ejemplo «Texto en pantalla: pequeño 12 px · normal 14 px · grande 18 px
   · muy grande 22 px» al 100 %.
 
 Debajo del color de marca, **Elegir otro color para las pantallas oscuras** da a los botones

@@ -1,8 +1,29 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { CATEGORY_PALETTE } from "@waitron/ui";
+import { CATEGORY_PALETTE, trackIconTooltip } from "@waitron/ui";
 import { isStoredColor } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-input.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
+
+const PALETTE_HUES = [
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "teal",
+  "blue",
+  "violet",
+  "magenta",
+] as const;
+
+function swatchName(index: number): string {
+  const hue = t(`editor.color.${PALETTE_HUES[Math.floor(index / 3)]!}`);
+  const tone = index % 3;
+  if (tone === 1) return hue;
+  const name = fill(tone === 0 ? "editor.color.dark" : "editor.color.pale", {
+    colour: hue.toLowerCase(),
+  });
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
 
 const BLACK = "#000000";
 const PALETTE_GROUP_SIZE = CATEGORY_PALETTE.length / 2;
@@ -34,26 +55,62 @@ export const colorFieldStyles = css`
            room, then wrap as two 4 × 3 blocks without splitting any hue's three tones. */
     display: flex;
     flex-wrap: wrap;
-    gap: var(--wt-space-2);
+    row-gap: var(--wt-space-2);
   }
   .swatch-group {
     display: grid;
-    grid-template-rows: repeat(3, var(--wt-space-6));
+    grid-template-rows: repeat(3, var(--wt-tap-min));
     grid-auto-flow: column;
-    grid-auto-columns: var(--wt-space-6);
-    gap: var(--wt-space-2);
+    grid-auto-columns: var(--wt-tap-min);
   }
   .swatch {
-    width: var(--wt-space-6);
-    height: var(--wt-space-6);
-    padding: 0;
-    border: 1px solid var(--wt-color-border);
+    position: relative;
+    width: var(--wt-tap-min);
+    height: var(--wt-tap-min);
+    padding: var(--wt-space-1);
+    border: 0;
+    background: transparent;
     border-radius: var(--wt-radius-sm);
     cursor: pointer;
   }
-  /* A border, not an outline: the outline is the focus ring, which a chosen item must still show. */
-  .swatch.on {
-    border: var(--wt-selected-ring);
+  .swatch:not(.none) > .chip {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .swatch.on > .chip,
+  .swatch.none.on {
+    border-color: var(--wt-color-text);
+  }
+  .icon-tooltip {
+    position: absolute;
+    inset-block-end: 100%;
+    inset-inline-start: 50%;
+    translate: -50%;
+    z-index: 4;
+    display: none;
+    padding: var(--wt-space-1) var(--wt-space-2);
+    border-radius: var(--wt-radius-sm);
+    background: var(--wt-color-text);
+    color: var(--wt-color-surface);
+    font-size: var(--wt-font-size-sm);
+    white-space: nowrap;
+  }
+  .swatch-group > :nth-child(-n + 3) > .icon-tooltip {
+    inset-inline-start: 0;
+    translate: none;
+  }
+  .swatch-group > :nth-last-child(-n + 3) > .icon-tooltip {
+    inset-inline: auto 0;
+    translate: none;
+  }
+  .swatch:focus-visible:not([data-tooltip-hidden]) > .icon-tooltip {
+    display: block;
+  }
+  @media (hover: hover) {
+    .swatch:hover:not([data-tooltip-hidden]) > .icon-tooltip {
+      display: block;
+    }
   }
   .swatch.none {
     display: inline-grid;
@@ -62,17 +119,14 @@ export const colorFieldStyles = css`
     column-gap: var(--wt-space-2);
     width: auto;
     height: auto;
-    min-height: var(--wt-space-6);
+    min-width: var(--wt-tap-min);
+    min-height: var(--wt-tap-min);
     padding: var(--wt-space-1) var(--wt-space-2);
+    border: 2px solid var(--wt-color-border);
     background: var(--wt-color-surface);
     color: var(--wt-color-text);
     font-size: var(--wt-font-size-sm);
     text-align: start;
-  }
-  /* The selected ring is a border 1px wider than the plain one: the padding gives it back, so
-     choosing this size-to-fit button does not resize it. */
-  .swatch.none.on {
-    padding: calc(var(--wt-space-1) - 1px) calc(var(--wt-space-2) - 1px);
   }
   .swatch.none > :not(.chip) {
     grid-column: 1 / -1;
@@ -85,6 +139,9 @@ export const colorFieldStyles = css`
     height: var(--wt-space-4);
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-sm);
+  }
+  .swatch:not(.none) > .chip {
+    border-width: 2px;
   }
   .note {
     color: var(--wt-color-text-muted);
@@ -99,8 +156,8 @@ export const colorFieldStyles = css`
     font-size: var(--wt-font-size-sm);
   }
   .custom input[type="color"] {
-    width: var(--wt-space-6);
-    height: var(--wt-space-6);
+    width: var(--wt-tap-min);
+    height: var(--wt-tap-min);
     padding: 0;
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-sm);
@@ -125,6 +182,13 @@ export const colorFieldStyles = css`
   .custom input[type="color"].empty {
     background: transparent;
   }
+  .custom input[type="color"].mistyped {
+    background: repeating-linear-gradient(
+      135deg,
+      var(--wt-color-surface) 0 var(--wt-space-2),
+      var(--wt-color-border) var(--wt-space-2) var(--wt-space-4)
+    );
+  }
   .custom input[type="color"].empty::-webkit-color-swatch {
     visibility: hidden;
   }
@@ -134,7 +198,7 @@ export const colorFieldStyles = css`
   .custom-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--wt-space-2);
   }
   .field-error {
@@ -158,6 +222,7 @@ export interface ColorFieldOptions {
   legend?: string;
   /** Replaces the no-colour choice's label and chip; choosing it still reports null. */
   noneChoice?: { label: string; chip: string | null; describeChip?: boolean };
+  codeInvalid?: boolean;
   /** A text field beside the custom input holding the colour as typed. */
   code?: {
     name: string;
@@ -175,7 +240,7 @@ export interface ColorFieldOptions {
  */
 export function colorField(options: ColorFieldOptions): TemplateResult {
   const { color, busy, error, name, errorId, change, customEvent = "input" } = options;
-  const { noneChoice, code } = options;
+  const { noneChoice, code, codeInvalid } = options;
   // Without a code field, offer black directly because the empty picker already holds it.
   const blackSwatch = code === undefined;
   const chip = isStoredColor(noneChoice?.chip) ? noneChoice.chip : null;
@@ -183,33 +248,39 @@ export function colorField(options: ColorFieldOptions): TemplateResult {
   const labelId = `${name}-none-label`;
   const descriptionId = `${name}-none-value`;
   const legend = options.legend ?? t("editor.color");
-  const swatch = (value: string, label?: string) =>
-    html`<button
+  const swatch = (value: string, label: string) => html`<button
       type="button"
       class="swatch ${color === value ? "on" : ""}"
-      style=${`background:${value}`}
       role="radio"
       aria-checked=${color === value}
-      aria-label=${label ?? value}
-      title=${label ?? nothing}
+      aria-label=${label}
       data-color=${value}
       .disabled=${busy}
+      @pointerenter=${trackIconTooltip}
+      @pointerleave=${trackIconTooltip}
+      @focus=${trackIconTooltip}
+      @blur=${trackIconTooltip}
       @click=${(event: Event) => {
         event.stopPropagation();
         change(value);
       }}
-    ></button>`;
+    >
+      <span class="chip" aria-hidden="true" style=${`background:${value}`}></span
+      ><span class="icon-tooltip" aria-hidden="true">${label}</span>
+    </button>`;
   const custom = html`<label class="custom"
     >${t("editor.color_custom")}
     <input
       type="color"
       class=${
-        color === null
-          ? "empty"
-          : (blackSwatch && color === BLACK) ||
-              (CATEGORY_PALETTE as readonly string[]).includes(color)
-            ? ""
-            : "on"
+        codeInvalid
+          ? "empty mistyped"
+          : color === null
+            ? "empty"
+            : (blackSwatch && color === BLACK) ||
+                (CATEGORY_PALETTE as readonly string[]).includes(color)
+              ? ""
+              : "on"
       }
       name=${name}
       aria-invalid=${error ? "true" : "false"}
@@ -249,7 +320,10 @@ export function colorField(options: ColorFieldOptions): TemplateResult {
       </button>
       <div class="swatches">
         ${PALETTE_GROUPS.map(
-          (group) => html`<div class="swatch-group">${group.map((value) => swatch(value))}</div>`,
+          (group, half) =>
+            html`<div class="swatch-group">
+              ${group.map((value, index) => swatch(value, swatchName(half * PALETTE_GROUP_SIZE + index)))}
+            </div>`,
         )}
         ${blackSwatch ? swatch(BLACK, t("editor.color_black")) : nothing}
       </div>

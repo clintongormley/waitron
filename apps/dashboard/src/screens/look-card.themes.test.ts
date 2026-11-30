@@ -765,7 +765,9 @@ describe("Save as new theme…", () => {
     await settle(el);
     expect(nameDialogOf(el).open).toBe(false);
     expect(hardDialog(el).open).toBe(false);
-    expect(codeField(el).error).toBe(t("appearance.bad_code"));
+    expect(codeField(el).error).toBe(
+      "A colour code is # and six characters from 0–9 and a–f, like #b12525. Or pick a colour above.",
+    );
     expect(button(el, "save-as-new").disabled).toBe(true);
     expect(createTheme).not.toHaveBeenCalled();
     await typeInCode(el, "#225588");

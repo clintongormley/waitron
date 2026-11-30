@@ -805,7 +805,6 @@ export class LookCard extends LitElement {
               : html`<p class="fixed">
                   <wt-button
                     data-test="brand-fix-${mode}"
-                    size="sm"
                     ?disabled=${busy}
                     @click=${() => this.#setBrandFix(mode, true)}
                     >${brandFixLabel(mode, warning.fix)}</wt-button
@@ -825,7 +824,6 @@ export class LookCard extends LitElement {
           data-test="pick-dark"
           class="link flush"
           variant="ghost"
-          size="sm"
           ?disabled=${busy}
           @click=${() => void this.#advanced().reveal("dark", "primary")}
           >${t("appearance.pick_dark")}</wt-button
@@ -957,7 +955,7 @@ export class LookCard extends LitElement {
         };
         await this.#focusInvalid();
       } else if (code === "theme.invalid" && field === "brandColor") {
-        this.refusedCode = t("appearance.bad_code");
+        this.refusedCode = t("appearance.bad_brand_code");
         await this.#focusInvalid();
       } else if (code === "theme.invalid" && isHandField(field)) {
         this.refusedHand = field;
@@ -1033,13 +1031,17 @@ export class LookCard extends LitElement {
     const editing = this.#editing!;
     const inUse = this.#inUse(editing);
     const name = this.#name(editing);
+    const invalidBrand = codeInvalid(draft);
     const badForm =
       this.submitted &&
-      (codeInvalid(draft) ||
-        invalidHandCodes(draft).length > 0 ||
-        invalidTextCodes(draft).length > 0);
+      (invalidBrand || invalidHandCodes(draft).length > 0 || invalidTextCodes(draft).length > 0);
     const codeError =
-      this.submitted && codeInvalid(draft) ? t("appearance.bad_code") : this.refusedCode;
+      this.submitted && invalidBrand ? t("appearance.bad_brand_code") : this.refusedCode;
+    const heldNote = invalidBrand
+      ? fill("appearance.preview_held", {
+          colour: draft.choices.brandColor ?? t("appearance.preview_waitron_colour"),
+        })
+      : "";
     const handErrors = this.#errorsFor(draft);
     const textErrors = this.#textErrorsFor(draft);
     const message =
@@ -1070,6 +1072,7 @@ export class LookCard extends LitElement {
               .name=${name}
               .logo=${draft.choices.logo}
               .legalName=${this.legalName}
+              .heldNote=${heldNote}
             ></dashboard-theme-preview>
             <div class="choices">
               <dashboard-theme-logo-field
@@ -1085,6 +1088,7 @@ export class LookCard extends LitElement {
               ></dashboard-theme-logo-field>
               ${colorField({
                 color: draft.choices.brandColor,
+                codeInvalid: invalidBrand,
                 busy,
                 error: "",
                 name: "brandColorPicker",
@@ -1105,7 +1109,7 @@ export class LookCard extends LitElement {
                     this.#change((d) => typeCode(d, text, this.#expected), { code: true }),
                 },
               })}
-              ${this.#brandLines(draft, busy)} ${this.#keptNote(draft)}
+              ${invalidBrand ? nothing : this.#brandLines(draft, busy)} ${this.#keptNote(draft)}
               <wt-segmented-control
                 name="background"
                 label=${t("appearance.background")}
@@ -1144,6 +1148,7 @@ export class LookCard extends LitElement {
                 continuous
                 .value=${draft.choices.textScale}
                 .format=${textScaleLabel}
+                .markFormat=${String}
                 .valueText=${textScaleSpoken}
                 hint=${t("appearance.text_size_hint")}
                 .error=${this.refusedTextScale}
@@ -1178,7 +1183,7 @@ export class LookCard extends LitElement {
               }}
             ></dashboard-theme-advanced>`,
           )}
-          ${this.#fixAllLine(busy)}
+          ${invalidBrand ? nothing : this.#fixAllLine(busy)}
         </div>
         ${this.#resetButton(draft, busy)}
         <wt-form-actions .error=${message}>

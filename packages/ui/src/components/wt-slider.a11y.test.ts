@@ -76,6 +76,11 @@ describe.each(["light", "dark"] as const)("wt-slider a11y (%s theme)", (theme) =
     el.format = (n) => `${n}%`;
     el.valueText = (n) => `${n} percent`;
     await el.updateComplete;
+    el.markFormat = String;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="mark-labels"]')?.getAttribute("aria-hidden")).toBe(
+      "true",
+    );
     await expectNoA11yViolations(host);
     const marks = el.shadowRoot!.querySelector('[part="marks"]')!;
     expect(marks.getAttribute("aria-hidden")).toBe("true");

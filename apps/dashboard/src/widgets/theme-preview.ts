@@ -46,6 +46,11 @@ export class ThemePreview extends LitElement {
         display: var(--wt-theme-preview-picker, none);
         margin-block-end: var(--wt-space-3);
       }
+      .preview-stage {
+        position: relative;
+        display: grid;
+        align-items: center;
+      }
       .panels {
         display: grid;
         grid-template-columns: var(--wt-theme-preview-columns, minmax(0, 1fr));
@@ -56,6 +61,23 @@ export class ThemePreview extends LitElement {
         .panels {
           grid-template-columns: var(--wt-theme-preview-columns, repeat(2, minmax(0, 1fr)));
         }
+      }
+      .preview-stage[data-held] .panels {
+        opacity: var(--wt-opacity-disabled);
+      }
+      .held-note {
+        position: absolute;
+        justify-self: center;
+        margin: var(--wt-space-2);
+        text-align: center;
+      }
+      .held-note:not(:empty) {
+        padding: var(--wt-space-2) var(--wt-space-3);
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+        background: var(--wt-color-surface-lifted);
+        color: var(--wt-color-text);
+        box-shadow: var(--wt-shadow-2);
       }
       figure[data-unselected] {
         display: var(--wt-theme-preview-other, block);
@@ -278,6 +300,7 @@ export class ThemePreview extends LitElement {
   @property({ attribute: false }) name = "";
   @property({ attribute: false }) logo: ThemeLogo | null = null;
   @property({ attribute: false }) legalName = "";
+  @property({ attribute: false }) heldNote = "";
 
   @state() private mode?: Mode;
   readonly #scheme = new ColorSchemeController(this);
@@ -377,7 +400,12 @@ export class ThemePreview extends LitElement {
           this.mode = event.detail.value;
         }}
       ></wt-segmented-control>
-      <div class="panels">${MODES.map((mode) => this.#panel(mode, chosen))}</div>`;
+      <div class="preview-stage" ?data-held=${this.heldNote !== ""}>
+        <div class="panels" ?inert=${this.heldNote !== ""}>
+          ${MODES.map((mode) => this.#panel(mode, chosen))}
+        </div>
+        <p class="held-note" role="status">${this.heldNote}</p>
+      </div>`;
   }
 }
 
