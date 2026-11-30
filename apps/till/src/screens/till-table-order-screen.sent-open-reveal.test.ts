@@ -189,8 +189,8 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
     expect(box.hasAttribute("data-open")).toBe(true);
     const line = box.querySelector("[data-sent-row] .row-text")!.getBoundingClientRect();
     const name = box.querySelector(".row-name")!.getBoundingClientRect();
-    const more = box.querySelector(".row-more")!.getBoundingClientRect();
-    expect(more.top).toBeGreaterThanOrEqual(name.bottom - 0.5);
+    const note = box.querySelector(".row-note")!.getBoundingClientRect();
+    expect(note.top).toBeGreaterThanOrEqual(name.bottom - 0.5);
     const serve = [...box.querySelectorAll("[data-sent-serve]")].at(-1)!.getBoundingClientRect();
     // Line and buttons cannot both show between the scroll area's top and the bar.
     expect(serve.bottom - line.top + gapOf(el, "--wt-space-1")).toBeGreaterThan(
