@@ -14,10 +14,14 @@ import type {
   ReleaseReminder,
   TabLine,
 } from "../api/kitchen-api.js";
-import { clockTime, currentLocale, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { type SentSlice, byFiringOrder } from "../state/sent-panel.js";
-import { sentPortionsApart, sentRowPortionKey } from "../state/portion-groups.js";
+import {
+  sentPortionsApart,
+  sentRowPortionKey,
+  sentSliceNotPrinted,
+} from "../state/portion-groups.js";
 import {
   type SentRow,
   type SentSection,
@@ -27,13 +31,7 @@ import {
 import { sentMenuDishes } from "../state/set-menus.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { setMenuTag } from "./set-menu-presentation.js";
-import {
-  delayUntil,
-  fireWarningAge,
-  fireWarningWords,
-  nextFireWarningChange,
-  reminderDueAt,
-} from "../state/release-reminder.js";
+import { delayUntil, nextFireWarningChange, reminderDueAt } from "../state/release-reminder.js";
 import { optionNames } from "./option-snapshot.js";
 import { groupName } from "./group-name.js";
 import { nutritionIcons } from "./nutrition-icons.js";
@@ -51,6 +49,7 @@ import {
 import { sentPortions, unfolds } from "../state/sent-portions.js";
 import { boxState, portionsBelow, unfoldArrow } from "./sent-row-unfold.js";
 import { revealOpenBox, scrollAreaOf } from "./row-text.js";
+import { sentOrderReminder } from "./sent-order-reminder.js";
 import { sentOrdersStyles } from "./sent-orders-styles.js";
 import { sentPortionPrices, sentRowPrice } from "./sent-row-prices.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -85,6 +84,7 @@ export interface SentReorderDetail {
 interface SentModel {
   sections: SentSection[];
   reminder: ReleaseReminder | null;
+  unprintedLineIds: ReadonlySet<string>;
   courseNames: ReadonlyMap<string, string>;
   linesById: ReadonlyMap<string, TabLine>;
   /** Each slice the sections list, by line id and kind; the first one listed. */
@@ -108,6 +108,7 @@ export class TillSentOrders extends LitElement {
   @property({ attribute: false }) allergy: PartyAllergySnapshot | null = null;
   /** The bill's lines, which say which rows are identical portions; none known groups none. */
   @property({ attribute: false }) lines: readonly TabLine[] = [];
+  @property({ attribute: false }) unprintedLineIds: ReadonlySet<string> = new Set();
   @property({ attribute: false }) setMenus: BillSetMenuState | null = null;
   @property({ attribute: false }) coursePrices?: ReadonlyMap<string, CoursePrice>;
   #setMenuDishes = new Map<string, { setMenuId: string; price: string }>();
@@ -306,6 +307,7 @@ export class TillSentOrders extends LitElement {
       this.scope,
       this.billId,
       this.lines,
+      this.unprintedLineIds,
       this.allergy,
       this.#setMenuDishes,
     ];
@@ -321,7 +323,12 @@ export class TillSentOrders extends LitElement {
     const apart = sentPortionsApart(this.allergy, this.#setMenuDishes);
     const lines = this.#groupingLines(current);
     const sections = sentSections(current, this.billId, (slice) =>
-      sentRowPortionKey(slice, lines, apart(slice)),
+      sentRowPortionKey(
+        slice,
+        lines,
+        apart(slice),
+        sentSliceNotPrinted(slice, this.unprintedLineIds),
+      ),
     );
     const courseNames = new Map<string, string>();
     for (const course of current.retainedCourses)
@@ -332,7 +339,14 @@ export class TillSentOrders extends LitElement {
         for (const slice of row.slices)
           if (!slices.has(sliceId(slice))) slices.set(sliceId(slice), slice);
     const linesById = new Map(this.lines.map((line) => [line.id, line]));
-    return { sections, reminder: current.reminder, courseNames, linesById, slices };
+    return {
+      sections,
+      reminder: current.reminder,
+      unprintedLineIds: this.unprintedLineIds,
+      courseNames,
+      linesById,
+      slices,
+    };
   }
   /** The bill's lines rows are grouped by: a line the bill reads served while the current orders
    * have it waiting takes its waiting facts from the current orders, whose kitchen record is the
@@ -893,6 +907,10 @@ export class TillSentOrders extends LitElement {
       open: (event) => this.#clickRow(row, event, view.portion !== undefined),
       opened: open ? this.#openControls(row, opening, section.group?.id ?? null, state) : nothing,
       stateInBox: state !== undefined,
+      notPrinted: sentSliceNotPrinted(
+        row.lead,
+        this.#pressedModel?.unprintedLineIds ?? this.unprintedLineIds,
+      ),
       ...view,
     });
   }
@@ -924,57 +942,17 @@ export class TillSentOrders extends LitElement {
       },
     });
   }
-  #reminder(model: SentModel): TemplateResult | typeof nothing {
-    const reminder = model.reminder;
-    const section = model.sections.find(
-      (section) => isHeld(section) && section.group?.id === reminder?.groupId,
+  #reminder(section: SentSection, reminder: ReleaseReminder | null) {
+    if (reminder === null || section.group?.id !== reminder.groupId || !isHeld(section))
+      return nothing;
+    return sentOrderReminder(
+      section.group,
+      reminder,
+      this.#displayNow(),
+      () => this.#courseNames(section),
+      this.busy,
+      (name, groupId) => this.#groupCommand(name, groupId),
     );
-    const dueAt = reminderDueAt(reminder);
-    if (!section || dueAt === Number.POSITIVE_INFINITY) return nothing;
-    const now = this.#displayNow();
-    const due = dueAt <= now;
-    const group = section.group!;
-    const names = due ? "" : this.#courseNames(section);
-    const label = groupName(group);
-    const warning = due
-      ? `${fireWarningWords(reminder, "table.reminder_due")} · ${fireWarningAge(dueAt, now)}`
-      : t("table.reminder_at").replace("{time}", clockTime(dueAt));
-    return html`<div class="reminder" data-group-reminder=${due ? "due" : "waiting"}>
-      <span>${[label, ...(names === "" ? [] : [names]), warning].join(" · ")}</span>
-      <div class="reminder-actions" ?hidden=${!due && group.remindAt === null}>
-        ${
-          group.remindAt === null
-            ? nothing
-            : html`<wt-button
-                variant="secondary"
-                data-reminder-unsnooze
-                aria-label=${`${t("table.reminder_clear_snooze")} · ${label}`}
-                ?disabled=${this.busy}
-                @click=${() => this.#groupCommand("unsnooze-group", group.id)}
-                >${t("table.reminder_clear_snooze")}</wt-button
-              >`
-        }
-        ${
-          !due
-            ? nothing
-            : html`<wt-button
-                  variant="secondary"
-                  data-reminder-snooze
-                  ?disabled=${this.busy}
-                  @click=${() => this.#groupCommand("snooze-group", group.id)}
-                  >${t("table.reminder_snooze").replace("{n}", "5")}</wt-button
-                >
-                <wt-button
-                  variant=${this.busy ? "secondary" : "primary"}
-                  data-reminder-fire
-                  aria-label=${`${t("table.group_fire")} · ${label}`}
-                  ?disabled=${this.busy}
-                  @click=${() => this.#groupCommand("fire-group", group.id)}
-                  >${t("table.group_fire")}</wt-button
-                >`
-        }
-      </div>
-    </div>`;
   }
   protected override render(): TemplateResult | typeof nothing {
     const live = this.#model();
@@ -983,11 +961,11 @@ export class TillSentOrders extends LitElement {
     const expected = this.#heldOrder()!;
     return html`<section data-sent-panel ?data-course-prices=${this.coursePrices !== undefined}>
       <h2 class="visually-hidden">${t("table.sent_title")}</h2>
-      ${this.#reminder(model)}
       ${repeat(
         model.sections,
         (section) => section.group?.id ?? null,
-        (section) => this.#section(section, expected, model.linesById),
+        (section) =>
+          html`${this.#reminder(section, model.reminder)}${this.#section(section, expected, model.linesById)}`,
       )}
     </section>`;
   }

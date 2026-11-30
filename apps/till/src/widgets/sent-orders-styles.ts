@@ -60,16 +60,41 @@ export const sentOrdersStyles = [
     }
     .reminder {
       display: grid;
-      gap: var(--wt-space-2);
-      padding: var(--wt-space-3);
+      grid-template-columns: var(--wt-space-5) minmax(0, 1fr);
+      align-items: center;
+      gap: var(--wt-space-2) calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+      padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2) var(--wt-space-3);
+      padding-inline-start: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+      border-bottom: 1px solid var(--wt-color-border);
       background: var(--wt-color-surface-raised);
       overflow-wrap: anywhere;
     }
+    .reminder[data-group-reminder="due"] {
+      margin-block-start: var(--wt-space-2);
+      background: var(--wt-color-notice-warning-tint);
+      color: var(--wt-color-notice-text);
+      font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
+      line-height: 1.25;
+      font-weight: var(--wt-font-weight-bold);
+    }
+    .reminder svg {
+      width: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
+      color: var(--wt-color-text-muted);
+    }
+    .reminder[data-group-reminder="due"] svg {
+      color: var(--wt-color-warning);
+    }
+    .reminder-age {
+      white-space: nowrap;
+    }
     .reminder-actions:not([hidden]) {
       display: flex;
-      justify-content: flex-end;
+      grid-column: 2;
       flex-wrap: wrap;
       gap: var(--wt-space-2);
+    }
+    [data-reminder-fire] {
+      min-inline-size: clamp(var(--wt-tap-min), 38%, calc(4 * var(--wt-space-5)));
     }
   `,
 ];

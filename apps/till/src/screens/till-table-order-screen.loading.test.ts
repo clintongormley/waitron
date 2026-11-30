@@ -44,6 +44,7 @@ describe("till-table-order-screen while loading", () => {
         stationId: "st-1",
         stationName: "Cocina",
         printerIds: ["p-kitchen"],
+        lineIds: [],
         since: "2026-09-27T10:00:00Z",
       },
     ];

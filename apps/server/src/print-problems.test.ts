@@ -434,6 +434,12 @@ describe("a printing problem on the table and the station (Review Focus 6)", () 
       stationName: "Kitchen",
       since: createdAt,
       printerIds: [v.kitchenPrinterId],
+      lineIds: (
+        await db
+          .select({ id: workingOrderLines.id })
+          .from(workingOrderLines)
+          .where(eq(workingOrderLines.workingOrderId, table.tabId))
+      ).map(({ id }) => id),
     };
     const snapshot = (printProblems: unknown[], nextPrintCheckInMs: number | null = null) => ({
       printProblems,
@@ -469,11 +475,18 @@ describe("a printing problem on the table and the station (Review Focus 6)", () 
 
     const next = await submit(v, table4.partyId, [{ release: "fire", lines: [line(v, "fish")] }]);
     expect(next.groups).toMatchObject([{ state: "fired" }]);
-    expect(await problemsOf(table4.partyId)).toMatchObject([
+    const dishes = await db
+      .select({ id: workingOrderLines.id, name: workingOrderLines.name })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, table4.tabId));
+    expect(dishes.map(({ name }) => name).sort()).toEqual(["Burger", "Fish"]);
+    const { printProblems } = await inTx((tx) => listPrintProblems(tx, table4.partyId));
+    expect(printProblems).toMatchObject([
       {
         workingOrderId: table4.tabId,
         stationId: v.kitchenStationId,
         since: await createdAtOf(job),
+        lineIds: [dishes.find(({ name }) => name === "Burger")!.id],
       },
     ]);
   });

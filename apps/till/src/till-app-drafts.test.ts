@@ -2382,6 +2382,7 @@ describe("till-app: sending the draft", () => {
           stationId: "st-1",
           stationName: "Cocina",
           printerIds: ["p-kitchen"],
+          lineIds: [],
           since: "2026-09-27T10:00:00Z",
         },
       ];
@@ -2414,6 +2415,7 @@ describe("till-app: sending the draft", () => {
           stationId: "st-1",
           stationName: "Cocina",
           printerIds: ["p-kitchen"],
+          lineIds: [],
           since: "2026-09-27T10:00:00Z",
         },
       ];
@@ -2495,6 +2497,7 @@ describe("till-app: sending the draft", () => {
             stationId: "st-1",
             stationName: "Cocina",
             printerIds: ["p-kitchen"],
+            lineIds: [],
             since: "2026-09-27T10:00:00Z",
           },
         ];

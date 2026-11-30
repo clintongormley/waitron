@@ -19,6 +19,7 @@ export interface SentRowView {
   price: string;
   inMenu: boolean;
   options: readonly string[];
+  notPrinted: boolean;
   /** Beside the name: nutrition icons, the set-menu tag and the guest allergy mark. */
   marks: TemplateResult;
   press: (event: PointerEvent) => void;
@@ -114,7 +115,11 @@ export function sentRow(view: SentRowView): TemplateResult {
   const first = row.lead;
   const dish = first.row;
   const fired = first.kind === "fired";
-  const state = stateText(view);
+  const state = view.notPrinted
+    ? html`<span class="row-not-printed"
+        ><wt-icon name="menu-print" aria-hidden="true"></wt-icon>${t("table.row_not_printed")}</span
+      >`
+    : stateText(view);
   const open = view.opened !== nothing;
   const served =
     row.left.length > 0 && row.served !== "0"
@@ -219,9 +224,17 @@ export const sentRowStyles = [
     .sent-row .row-name {
       font-weight: var(--wt-font-weight-normal);
     }
-    .sent-row .row-ready {
+    .sent-row :is(.row-ready, .row-not-printed) {
       color: var(--wt-color-warning);
       font-weight: var(--wt-font-weight-bold);
+    }
+    .row-not-printed {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--wt-space-1);
+    }
+    .row-not-printed wt-icon {
+      color: inherit;
     }
   `,
 ];

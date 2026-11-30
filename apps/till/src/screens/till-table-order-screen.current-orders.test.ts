@@ -702,7 +702,7 @@ describe("the release reminder in Sent", () => {
       currentOrders: { ...orders, reminder: { ...orders.reminder!, courseName: "Desserts" } },
     });
     expect(reminder(el)!.dataset.groupReminder).toBe("due");
-    expect(text(reminder(el)!.querySelector("span")!)).toBe("Group 3 · Fire the desserts · 0 min");
+    expect(text(reminder(el)!.querySelector("span")!)).toBe("Fire the desserts · 0 min");
     const snoozeTop = sq(el, "[data-reminder-snooze]")!.getBoundingClientRect().top;
     const fireButton = sq(el, "[data-reminder-fire]")!;
     expect(text(fireButton)).toBe("Fire");

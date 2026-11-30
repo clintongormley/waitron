@@ -574,14 +574,15 @@ Para cambiar cuánto tiempo puede pasar sin actividad, ajusta **Mesa sin activid
 ## Marchar un grupo en espera {#held-course-warning}
 
 Toca **Servir todo** en el encabezado de un grupo enviado cuando hayas servido todos sus platos.
-Busca **Marchar platos principales** u otro orden de platos en espera en Sala. Abre el pedido
-de la mesa y toca **Marchar** para enviarlo a cocina o **Posponer 5 min** para volver más tarde.
+Busca **Marchar platos principales** u otro grupo en espera en Sala. Abre el pedido de la mesa y
+busca el aviso justo encima de ese grupo. Toca **Marchar** para enviarlo a cocina o
+**Posponer 5 min** para volver más tarde.
 
 ## Reimprimir una comanda de cocina {#kitchen-ticket-reprint}
 
 Cuando veas **Comanda de cocina sin imprimir** en el pedido o arriba de la carta, revisa la
-impresora y pulsa **Reimprimir**. En cada cuenta que lo necesite, se vuelven a imprimir los platos
-marchados para todas las estaciones y las comandas de platos en espera que ya se enviaron,
+impresora. Busca **Sin imprimir** debajo de los platos afectados y pulsa **Reimprimir**. En cada
+cuenta que lo necesite, se vuelven a imprimir los platos marchados para todas las estaciones y las comandas de platos en espera que ya se enviaron,
 marcadas **EN ESPERA**.
 
 La línea se pone azul mientras las nuevas comandas están pendientes de imprimirse. Si vuelve a

@@ -5734,6 +5734,7 @@ describe("till-table-order-screen — printing problems", () => {
       stationId: "st-1",
       stationName: "Cocina",
       printerIds: ["p-kitchen"],
+      lineIds: [],
       since: "2026-09-27T10:00:00Z",
     },
     {
@@ -5741,6 +5742,7 @@ describe("till-table-order-screen — printing problems", () => {
       stationId: "st-2",
       stationName: "Barra",
       printerIds: ["p-bar"],
+      lineIds: [],
       since: "2026-09-27T10:01:00Z",
     },
     {
@@ -5748,6 +5750,7 @@ describe("till-table-order-screen — printing problems", () => {
       stationId: "st-1",
       stationName: "Cocina",
       printerIds: ["p-kitchen"],
+      lineIds: [],
       since: "2026-09-27T10:02:00Z",
     },
   ];
