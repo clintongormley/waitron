@@ -34,7 +34,6 @@ export interface DishOptionsPanelProps {
   onNoteChange: (note: string) => void;
   /** What an opened row shows under its note: its amount, course and tools. */
   afterNote?: unknown;
-  /** The dish's declarations, last. */
   facts?: unknown;
   /** Makes the body unusable while the host cannot take a change. */
   inert?: boolean;

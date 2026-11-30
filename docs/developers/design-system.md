@@ -1468,7 +1468,7 @@ sold in whole units whose row count is not whole, “Quantity”), course (label
 tools, one `--wt-space-3` gap apart; boxed fields and buttons line up with the note, 12 px in, and a
 line of text there starts 16 px in, where the headings' text does. Last come the dish's declarations
 (`widgets/dish-options-recorded.ts`): “Contains” as a group heading over one line of the tiles'
-allergen pills, then “Dietary” the same way; a dish nobody has reviewed shows only “Allergens not yet
+allergen pills (the dish's own, with those of the extras picked), then “Dietary” the same way, for the dish alone; a dish nobody has reviewed shows only “Allergens not yet
 reviewed”, with no heading. A flagged row's Remove and Keep sit under one
 line: ⚠, the badge the order row shows, then, for a sold-out dish, “Bravas sold out after it was
 added.”, and “Remove takes it off this order; Keep leaves it on until it can be sent.”; Remove's text
