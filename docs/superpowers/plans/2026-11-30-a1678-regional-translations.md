@@ -7,60 +7,49 @@ lands. Use its final kinds and owning-module adapters.
 [Design §§4.4, 4.5 and 4.7](../specs/2026-11-28-languages-and-translations-design.md#44-products-and-menus--translations-frames-6-9) ·
 [A1654 plan](2026-11-28-k-a1654-languages-and-translations.md)
 
-1. **Read and save the full tag.** Use the enabled tags already saved by `checkedContentLanguages`.
-   In `content-translation-targets.ts`, keep `readTranslationSettings` base-only by default and
-   request the full list for the editor’s page, retained cells and batch. In
-   `content-translation-cells.ts` validate canonical `contentLanguageTag` values for those calls and
-   `content-translation-baseline.ts`. Reuse the transaction, stale checks and owning writers. Store
-   `en-GB` in the existing name map alongside `en` (also in the unit abbreviation map when editing
-   that field). Clearing deletes that key. Retain `menu.manage` and the save-origin check. In
-   `apps/server/src/content-translations-api.test.ts`, start with an enabled `en-GB` read, save and
-   clear that fails on the initial page read. Check another regional tag and the base survive, an
-   exact batch retry works, and disabled tags, noncanonical tags and callers without `menu.manage`
-   are refused on save. Exercise a product and a kind supplied by slice 3.
+1. **Read and save the full tag.** Add `readTranslationEditorSettings` in
+   `content-translation-targets.ts` for `listTranslationItems`, `resolveTranslationCells`,
+   `saveContentTranslations` and `listContentSuggestions`. Keep `readTranslationSettings` for
+   base-only jobs and readers. Validate full canonical tags in `content-translation-cells.ts`,
+   `content-translation-pages.ts` and `content-translation-baseline.ts` for columns, cells, edits
+   and `config.languages`. Keep the base-code check for main, required and Missing in languages.
+   Store and clear `en-GB` in the existing name or unit abbreviation map, as the product editor
+   already does for names. A kind whose writer stores only base languages, such as images, has
+   read-only regional cells. Refuse their saves before calling the writer. Reuse the batch,
+   stale checks, `menu.manage` and save-origin check. In `content-translations-api.test.ts`, start
+   red on a regional product page read, then check save, retry and clear preserve sibling keys.
+   Check that a disabled or noncanonical tag is refused and that a regional image save leaves the
+   English name intact. Keep the existing permission assertions.
    [Saved settings](../../../packages/menu/src/content-languages.ts#L166) ·
-   [Settings filter](../../../packages/menu/src/content-translation-targets.ts#L104) ·
-   [Map writes](../../../packages/menu/src/content-translations.ts#L143) ·
-   [Permission](../../../apps/server/src/menu-api.ts#L113) ·
-   [Save origin](../../../apps/server/src/content-translations-api.ts#L163)
+   [Product storage example](../../../apps/dashboard/src/widgets/product-editor.test.ts#L7254) ·
+   [Image storage limit](../../../packages/media/src/images.ts#L133)
 
 2. **Open the existing editor.** In `content-languages-screen.ts`, keep “Blank names use English”
-   and open **All names** for the exact tag with the existing **Edit all**. Reuse paging, drafts and
-   the main reference column. In `content-translations-window.ts`, name the regional tag’s base in
-   the blank hint. Keep inherited text out of the input value. Show every language can expose
-   regional columns. In `content-translations-dialog.ts` and `content-translation-pages.ts`, keep
-   Missing in and Missing in any language on base languages. Start red in
-   `content-languages-screen.test.ts` on the absent link and in
-   `content-translations-window.test.ts` on a blank UK field naming the venue’s main language
-   instead of English. Use a Catalan-main fixture as in frame 6. Update the English and Spanish
-   `content-and-images.md` guides.
-   [Row action](../../../apps/dashboard/src/screens/content-languages-screen.ts#L373) ·
-   [Grid input](../../../apps/dashboard/src/widgets/content-translations-window.ts#L375)
+   and open **All names** for the exact tag with **Edit all**. Keep paging, drafts and the design’s
+   main-language reference column. In `content-translations-window.ts`, the UK field stays empty
+   when inherited and its hint names English first and the main language second if they differ.
+   In `content-translations-dialog.ts` keep a regional single-language view on **All names** and
+   preserve its column when returning from **Show every language**. Missing in and Missing in any
+   language still filter base languages in the full grid. Start red on the missing action in
+   `content-languages-screen.test.ts`. In `content-translations-window.test.ts` and
+   `content-translations-dialog.window.test.ts`, check the empty UK field and its hint, and that
+   the UK column returns after showing every language. Use a Catalan-main fixture. Update both
+   `content-and-images.md` guides and state which names support regional wording.
 
-3. **Keep the existing counting, automation and publishing rules.** Keep `mainContentLanguages` in
-   `content-translation-candidates.ts` and on the job side of `content-translation-targets.ts`. In
-   `content-suggestion-store.ts`, return editor configuration and matching cell tokens for
-   suggestion review while preserving base-language eligibility. Regional tags stay manual and out
-   of Cloud targets, examples and the 20-language limit. Reports count base-language gaps. Folder
-   discovery still requires a local override. A regional key can satisfy that rule, and the folder
-   inherits its source menu’s wording for keys it omits. In `content-translation-gaps.test.ts` and
-   `content-suggestion-collect.job.test.ts`, pin the base counts and job payload with a distinct
-   regional value, including a folder with a base override. In `content-suggestion-store.list.test.ts`,
-   assert that a pending base suggestion
-   returns the same token as its editor cell when a regional version is enabled. Customer reads
-   already choose full tag, then base, then venue main and any staff fallback. Extend
-   `apps/server/src/customer-menu-public.test.ts` to check the UK wording appears only after
-   publishing and clearing it takes effect only after republishing. Run the recorded-sale assertions
-   in `till-api.receipt.test.ts`. Scope excludes language settings, schema, Cloud, receipt and
-   kitchen changes, and individual editors.
-   [Gap query](../../../packages/menu/src/content-translation-candidates.ts#L53) ·
+3. **Keep counting and Translate all on base languages.** In `content-suggestion-store.ts`, use
+   editor settings for suggestion review so its cell tokens match the editor’s. Keep regional tags
+   out of Cloud jobs and the language limit. Reuse the base-only gap query and existing folder
+   discovery, which requires a local override. Run `content-translation-gaps.test.ts` and check
+   the payload with an enabled regional tag in `content-suggestion-collect.job.test.ts`. In
+   `content-suggestion-store.list.test.ts`, check a pending base suggestion still matches its
+   editor cell. Reuse customer fallback in order of full tag, base and venue main. Saving updates
+   working menus, with the usual separate publish step for diners. Scope excludes language
+   settings, schema, Cloud, published editions, receipts, kitchens and individual editors.
+   [Gap query](../../../packages/menu/src/content-translation-candidates.ts#L66) ·
    [Cloud job](../../../packages/menu/src/content-suggestion-collect.ts#L357) ·
-   [Suggestion review](../../../apps/dashboard/src/widgets/content-translations-pages.ts#L345) ·
-   [Public edition](../../../apps/server/src/customer-menu-public-view.ts#L60) ·
-   [Fallback](../../../packages/shared/src/menu-document/customer-menu-presentation.ts#L18) ·
-   [Receipt snapshots](../../../packages/shared/src/content-languages.ts#L239)
+   [Customer fallback](../../../packages/shared/src/menu-document/customer-menu-presentation.ts#L18)
 
-Estimate 150–230 product lines and 140–210 test lines, plus guides. Run each changed behavior red
-then green. Lane K’s 30 Nov 02:58 direction calls for Claude’s plan read and watcher clearance
-before building. Put the built page beside frame 6, with the editor open in separate captures. Show
-desktop and 390 px in light and dark to Lane P, then get the owner’s built-screen OK before landing.
+Estimate 150–230 product lines and 140–210 test lines, plus guides. Run changed behavior red then
+green. After watcher clearance and slice 3, show the built page beside frame 6 and the editor’s UK
+column and hint in desktop and 390 px light and dark captures. Lane P reviews them, then the owner
+decides whether the built screens can land.
