@@ -144,8 +144,9 @@ export interface RecordCorrectionInput {
 }
 
 /**
- * Records a corrective invoice for a prior sale: a new record with its own number
- * that points at the latest version of the invoice it corrects (`latestVersionOf`). It settles nothing; a refund is a separate payments
+ * Records a corrective invoice for a prior sale: a new record with its own number that corrects the
+ * invoice (`correctsSaleId`), and tells the backend the invoice's latest version (`rectifiesSaleId`,
+ * `latestVersionOf`) as the one it rectifies. It settles nothing; a refund is a separate payments
  * action.
  *
  * `byRestatement` beside `wholeInvoice` throws a plain `Error` before every other check; then a
@@ -170,7 +171,8 @@ export interface RecordCorrectionInput {
  * correction's lines may name a line or not, and may name the same one; with it, each names a
  * different invoice line. A restatement whose invoice's corrections do not add up to its latest
  * version's figures is refused with `sale.correction_history_unusable` after all of those and
- * before the number. A failed integrity check records an incident and the correction proceeds
+ * before the number; then a plain `Error` when the restated total is not above zero, its split does
+ * not add up to it, or a rate is left below zero, also before the number. A failed integrity check records an incident and the correction proceeds
  * anyway.
  */
 export async function recordCorrection(

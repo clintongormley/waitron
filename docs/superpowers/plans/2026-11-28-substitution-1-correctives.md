@@ -204,7 +204,8 @@ the new CHECKs, triggers or fake is fixed in the PR that adds it.
   goes too)". Stacked on PR 1a; rebuilds core's starting migration again. **First line of the PR:
   "Resets every venue: core's starting migration is rebuilt."** Its tasks are under
   [PR 1a2's tasks](#pr-1a2s-tasks) below.
-- **PR 1b — Tasks 3, 4** (core files a restatement through the seam and checks filed figures).
+- **PR 1b — Tasks 3, 4** (core stores a restatement through the seam, the Veri\*Factu backend
+  refusing one until PR 1c, and checks filed figures).
 - **PR 1c — Tasks 6a, 6b** (the Veri\*Factu record, and admission telling a restatement from a
   replacement).
 
@@ -569,7 +570,8 @@ false, reason: "not_simplified" }` (`:49-51`), the answer an "I" corrective alre
   `filedFiguresFor` and compare, then spread `restatementFields`; `FechaOperacion` through
   `fechaOperacionFor` (`backend.ts:136-144`). Register `replaced_figures_differ` beside Task 6a's
   reason. Remove the plain `Error` PR 1b throws at the top of `recordCorrection` for a correction
-  carrying `restatement`, and the contract comment's sentence saying it refuses one.
+  carrying `restatement`, the contract comment's sentence saying it refuses one, and the two
+  `correction-form.test.ts` cases under "a restatement, until A1642 PR 1c files one" that assert it.
 - [ ] **Step 4:** the command passes; then
   `pnpm --filter @waitron/fiscal-verifactu exec vitest run src/write-path.e2e.test.ts src/inmutabilidad.test.ts`.
 - [ ] **Step 5:** commit. **PR 1c leaves:** nothing changes for anyone; the writer can file a
@@ -750,7 +752,8 @@ The rule: a restatement when the invoice names nobody (`!fullInvoice`), it is no
 target holds no correction by differences, and the restated total is above zero; otherwise by
 differences. Every caller is unchanged (S8). The rule also says what a correction files when its
 restated figures would not reconcile (the split not adding up to the restated total, or a rate left
-below zero), presumably by differences: PR 1b's seam refuses it with a plain `Error`.
+below zero). Filing it by differences files the same figures, so the rule must say whether it is
+refused instead. PR 1b's seam refuses it with a plain `Error`.
 
 The full-invoice swap (#4704, #4728) knows only a Q37 replacement as a receipt's later version:
 `replacementOrSelf`, and with it `ReceiptStanding.standsAs` (`packages/core/src/receipt-standing.ts`),
