@@ -395,4 +395,10 @@ describe("toWireCustomLine", () => {
       });
     }
   });
+
+  it("refuses a stored line that has lost its id: the server takes no such line", () => {
+    expect(() => toWireCustomLine({ product, quantity: "1", custom: true })).toThrow(
+      /stored custom line/,
+    );
+  });
 });

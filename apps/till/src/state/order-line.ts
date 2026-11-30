@@ -119,18 +119,14 @@ export function toWireLineExtras(line: { note?: string }): { note?: string } {
 }
 
 /** A custom line as the server takes it. A stored one sends `custom: true` and its id, since the
- * server refuses its name or price sent again. */
+ * server refuses its name or price sent again; it has no shape without its id. */
 export function toWireCustomLine(line: OrderLine): SaleLine {
   const { custom, workingOrderLineId } = line;
   if (custom === undefined) throw new Error("toWireCustomLine: not a custom line");
-  return {
-    ...(workingOrderLineId === undefined
-      ? { custom: custom === true ? custom : { ...custom } }
-      : { workingOrderLineId, custom: true }),
-    quantity: line.quantity,
-    makeAt: line.makeAt ?? null,
-    ...toWireLineExtras(line),
-  };
+  const rest = { quantity: line.quantity, makeAt: line.makeAt ?? null, ...toWireLineExtras(line) };
+  if (workingOrderLineId !== undefined) return { workingOrderLineId, custom: true, ...rest };
+  if (custom === true) throw new Error("toWireCustomLine: a stored custom line without its id");
+  return { custom: { ...custom }, ...rest };
 }
 
 /** Serialize the selected menu identity; the server refuses a line that names no menu item. */
