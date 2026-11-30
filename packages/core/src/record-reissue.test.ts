@@ -56,6 +56,17 @@ const saleClock = clockAt("2026-09-30T11:05:00Z", 120);
 const refundClock = clockAt("2026-10-01T09:00:00Z", 120);
 const swapClock = clockAt("2026-10-02T08:30:00Z", 120);
 
+const FREE_BREAD: RecordSaleLine = {
+  lineNo: 3,
+  name: "Bread",
+  descriptions: { "es-ES": "Bread" },
+  quantity: "1",
+  unitPrice: "0.00",
+  vatRate: "21.00",
+  lineTotal: "0.00",
+  lineGross: "0.00",
+};
+
 const acme = { taxId: "12345678Z", legalName: "Acme SL", countryCode: "ES" };
 const acmeAddress = "Calle Mayor 2, 28013 Madrid";
 
@@ -407,19 +418,7 @@ it("credits a divided set menu's parts negated, on a receipt that kept no receip
 
 it("keeps a 0.00 VAT group a free line still stands at, on the credit and the full invoice", async () => {
   const receipt = await sell({
-    lines: [
-      ...beerAndChips(),
-      {
-        lineNo: 3,
-        name: "Bread",
-        descriptions: { "es-ES": "Bread" },
-        quantity: "1",
-        unitPrice: "0.00",
-        vatRate: "21.00",
-        lineTotal: "0.00",
-        lineGross: "0.00",
-      },
-    ],
+    lines: [...beerAndChips(), FREE_BREAD],
   });
   const [beer] = await lineIdsOf(receipt);
   await giveBack(seat, receipt, "3.00", [beer!]);
@@ -850,19 +849,7 @@ it("refuses as unsupported on a regime that files no credits", async () => {
 
 it("refuses a receipt that stands at 0.00 while a 0.00 line still stands on it", async () => {
   const receipt = await sell({
-    lines: [
-      ...beerAndChips(),
-      {
-        lineNo: 3,
-        name: "Bread",
-        descriptions: { "es-ES": "Bread" },
-        quantity: "1",
-        unitPrice: "0.00",
-        vatRate: "21.00",
-        lineTotal: "0.00",
-        lineGross: "0.00",
-      },
-    ],
+    lines: [...beerAndChips(), FREE_BREAD],
   });
   await giveBack(seat, receipt, "9.00");
   const standing = await withTransaction(suite.db, (tx) => readReceiptStanding(tx, receipt));
