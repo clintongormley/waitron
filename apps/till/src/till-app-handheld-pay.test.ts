@@ -853,6 +853,26 @@ describe("a presented bill on a handheld", () => {
     expect(vi.mocked(api.pay).mock.calls[0]![0]).not.toHaveProperty("guestCount");
   });
 
+  it("a full invoice's presented bill paid on the reader names the invoice's customer", async () => {
+    const recipient = {
+      taxId: "P1234567",
+      identifierType: "passport" as const,
+      identifierCountryCode: "FR",
+      legalName: "Example Guest",
+      address: "1 Main Street, 28013 Madrid, Madrid",
+      countryCode: "ES",
+    };
+    const { el } = await openPresented({
+      getPartyBills: vi.fn().mockResolvedValue([{ ...placedBill, invoiceType: "F1", recipient }]),
+    });
+    await takeOnReader(el);
+    expect(vi.mocked(api.pay).mock.calls[0]![0].shownInvoice).toEqual({
+      taxId: "P1234567",
+      identifierType: "passport",
+      identifierCountryCode: "FR",
+    });
+  });
+
   it("another card machine with no operation number sends none", async () => {
     const { el } = await openPresented();
     await payFromSheet(el, { method: "manual" });

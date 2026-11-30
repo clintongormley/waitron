@@ -21491,6 +21491,44 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
     },
   );
 
+  it("pays a reloaded order on the reader naming the full invoice's customer it read", async () => {
+    const pay = vi.fn().mockResolvedValue({ outcome: "captured", ticket: saleResult });
+    const { el, c } = await counterWaiting({
+      zonePolicy: { serviceMode: "ticket_then_pay" },
+      getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
+      listCounterWaiting: vi.fn().mockResolvedValue([sentOrder]),
+      retrievePlacedOrder: vi.fn().mockResolvedValue({
+        ...placedRead("wo-sent"),
+        invoiceType: "F1",
+        recipient: {
+          taxId: "P1234567",
+          identifierType: "passport",
+          identifierCountryCode: "FR",
+          legalName: "Example Guest",
+          address: "1 Main Street, 28013 Madrid, Madrid",
+          countryCode: "ES",
+        },
+        dining: "eat_in",
+        diningChoice: "locked",
+        expectedEdit: null,
+      }),
+      pay,
+    });
+    pressPay(el, "wo-sent");
+    await flush(el);
+    expect(tenderPay(el).stage).toBe("collect");
+
+    emit(c, "collect-card", {});
+    await flush(el);
+
+    expect(pay).toHaveBeenCalledOnce();
+    expect(pay.mock.calls[0]![0].shownInvoice).toEqual({
+      taxId: "P1234567",
+      identifierType: "passport",
+      identifierCountryCode: "FR",
+    });
+  });
+
   const clockWaiting = {
     owner: "box-clock",
     key: "clock.unconfirmed",
