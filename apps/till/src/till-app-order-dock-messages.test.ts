@@ -503,3 +503,95 @@ describe("the order's dock reaches the window's edges", () => {
     },
   );
 });
+
+/** The order's rows as drawn, the sent ones and then the New order's, through the shadow roots that
+ * draw them. */
+function orderRows(order: HTMLElement): HTMLElement[] {
+  const root = order.shadowRoot!;
+  const inside = (host: string, row: string) =>
+    [...root.querySelectorAll(host)].flatMap((each) => [
+      ...each.shadowRoot!.querySelectorAll<HTMLElement>(row),
+    ]);
+  return [
+    ...inside("till-sent-orders", "[data-sent-row]"),
+    ...inside("till-basket", "[data-draft-row]"),
+  ];
+}
+
+describe("the order's last dish scrolls clear of its dock", () => {
+  let font: FontFace | undefined;
+  const oldWidth = innerWidth,
+    oldHeight = innerHeight;
+  afterEach(async () => {
+    if (font !== undefined) document.fonts.delete(font);
+    font = undefined;
+    setLocale("en");
+    await page.viewport(oldWidth, oldHeight);
+  });
+
+  // An unsent dish brings the draft bar into the dock; a sent one leaves the dock the foot alone.
+  it.each([
+    [844, 390, "phone-portrait", "en", "unsent"],
+    [844, 390, "phone-portrait", "es", "unsent"],
+    [844, 390, "phone-portrait", "en", "sent"],
+    [844, 390, "phone-portrait", "es", "sent"],
+    [390, 844, "phone-portrait", "en", "unsent"],
+    [800, 1280, "phone-portrait", "en", "unsent"],
+    [1280, 800, "till", "en", "unsent"],
+  ] as const)(
+    "at %i × %i (%s) in %s with one %s dish, the dish's row shows whole above the dock",
+    async (width, height, formFactor, locale, kind) => {
+      await page.viewport(width, height);
+      font = await loadPhoneFont();
+      const { el, host } = await mountApp({
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+        readCurrentOrders: vi.fn(async () => ({
+          ...structuredClone(orders),
+          groups: kind === "sent" ? structuredClone(orders.groups) : [],
+        })),
+      });
+      asPage(host, el);
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      const opened = await openPartyTable(el);
+      if (kind === "unsent")
+        opened
+          .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
+          .store.addProduct(dish, "1");
+      setLocale(locale);
+      await flush(el);
+      await expect
+        .poll(() => tableOrder(el)?.shadowRoot?.querySelector("[data-order-dock]") ?? null)
+        .not.toBeNull();
+      const order = tableOrder(el)!;
+      await resized(order);
+      const root = order.shadowRoot!;
+      expect(root.querySelector(".draft-bar") !== null).toBe(kind === "unsent");
+      const rows = orderRows(order);
+      expect(rows).toHaveLength(1);
+      const row = rows[0]!;
+      const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
+      const scroller = order.assignedSlot!.parentElement!;
+      const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
+
+      scroller.scrollTop = scroller.scrollHeight;
+      await resized(order);
+      expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        dock.getBoundingClientRect().top + 0.5,
+      );
+      // Back from the end until the row's foot meets the dock's top: the row stands whole between
+      // the top bar and the dock.
+      scroller.scrollTop = Math.max(
+        0,
+        scroller.scrollTop + row.getBoundingClientRect().bottom - dock.getBoundingClientRect().top,
+      );
+      await resized(order);
+      const box = row.getBoundingClientRect();
+      const top = Math.max(
+        header.getBoundingClientRect().bottom,
+        scroller.getBoundingClientRect().top,
+      );
+      expect(box.bottom).toBeLessThanOrEqual(dock.getBoundingClientRect().top + 0.5);
+      expect(box.top).toBeGreaterThanOrEqual(top - 0.5);
+    },
+  );
+});

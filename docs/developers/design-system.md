@@ -1394,7 +1394,10 @@ and that Move to…, Remove and Fire share one row at the normal button size, in
 in `PHONE_FONT`, and in Spanish with the buttons' letters spaced 0.15 em wider; the "on a handheld turned sideways" cases
 check the bar's one row and the room above the dock at 844 × 390, with and without a new dish, in
 English and Spanish in `PHONE_FONT`, and the one row again in Spanish with the buttons' letters
-spaced 0.2 em wider, where a label breaks inside its button.
+spaced 0.2 em wider, where a label breaks inside its button; the "last dish scrolls clear" cases
+check that an order of one dish can be scrolled until its row stands whole between the top bar and
+the dock, at 844 × 390 with one unsent dish and with one sent dish in English and Spanish, and with
+one unsent dish at 390 × 844, 800 × 1280 and 1280 × 800.
 
 **Table screen below the width: the rising menu, its Order foot and tile numbers (A797 slice 10).**
 Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen is not
