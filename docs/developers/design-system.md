@@ -1647,7 +1647,7 @@ The bill picker and its actions sit together before the Eat here / Take away con
   tips, the person takes payments and the bill comes to more than nothing, Keep €5.00 as tip;
   on a device that cannot take payment, the To pay row with Pay's amount;
   "Still to pay at this table", what the table's bills still owe (another bill counted with its
-  saved unsent dishes, as the box prices them), only with a party and while a
+  saved unsent dishes), only with a party and while a
   second bill owes; then the pay section. The bill's Full invoice choice (with a saved customer's name and identifier
   below it) and its receipt language when several are offered sit in the flow; Pay itself is in the
   order's foot (see "The order foot" above). A part-paid bill also shows what it has received and still
