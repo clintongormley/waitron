@@ -52,11 +52,11 @@ afterEach(async () => {
   await page.viewport(before.width, before.height);
 });
 
-async function mountShell(locale: ShellLocale, alerts: AlertView[]) {
+async function mountShell(locale: ShellLocale, alerts: AlertView[], width = 390) {
   before = { width: window.innerWidth, height: window.innerHeight };
   setLocale(locale);
-  await page.viewport(390, 844);
-  await vi.waitFor(() => expect(window.innerWidth).toBe(390));
+  await page.viewport(width, 844);
+  await vi.waitFor(() => expect(window.innerWidth).toBe(width));
   const api = stubShellApi(true, locale);
   const listAlerts = vi.fn().mockResolvedValue({ visible: true, alerts });
   Object.assign(api, {
@@ -68,16 +68,26 @@ async function mountShell(locale: ShellLocale, alerts: AlertView[]) {
   return { el, api, listAlerts };
 }
 
-it.each(["en-GB", "es-ES"] as const)(
-  "shows the whole alert and its area on a phone without panning (%s)",
-  async (locale) => {
+it.each([
+  ["en-GB", 390],
+  ["es-ES", 390],
+  ["es-ES", 540],
+  ["es-ES", 700],
+] as const)(
+  "shows the whole alert and its area without panning (%s, %d px)",
+  async (locale, width) => {
     history.replaceState(null, "", "/alerts");
-    const { el } = await mountShell(locale, [station, refusals]);
+    const alerts: AlertView[] = [station, refusals];
+    for (const area of ["backup", "drawers", "card_reader", "invoice_delivery"] as const)
+      alerts.push({ ...refusals, key: `incident:${area}`, area });
+    const { el } = await mountShell(locale, alerts, width);
     const tableIn = () =>
       el
         .shadowRoot!.querySelector("dashboard-alerts-screen")
         ?.shadowRoot?.querySelector("[data-test=open-alerts-table]");
-    await expect.poll(() => tableIn()?.shadowRoot?.querySelectorAll("tbody tr").length).toBe(2);
+    await expect
+      .poll(() => tableIn()?.shadowRoot?.querySelectorAll("tbody tr").length)
+      .toBe(alerts.length);
     const table = tableIn()!;
     await document.fonts.ready;
     const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;

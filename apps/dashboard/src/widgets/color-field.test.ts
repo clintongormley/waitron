@@ -387,6 +387,14 @@ it("a code field beside the custom colour", async () => {
   expect(change).toHaveBeenLastCalledWith("#1E5B3A");
   expect(outer).not.toHaveBeenCalled();
 
+  await page.elementLocator(inner).fill("#000000");
+  expect(change).toHaveBeenLastCalledWith("#000000");
+  el.color = "#000000";
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[data-color="#000000"]')).toBeNull();
+  const { row, ringColor } = await customSquarePixels(el.shadowRoot!);
+  expect(row[0]).toEqual(ringColor);
+
   el.code = { ...code, value: "#12", error: "Enter a colour as # and six digits or letters a–f." };
   await el.updateComplete;
   await field.updateComplete;

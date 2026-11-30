@@ -45,7 +45,7 @@ export class AlertsScreen extends LitElement {
         margin: 0 0 var(--wt-space-4);
         color: var(--wt-color-text);
       }
-      /* Leave the area label visible beside the pinned actions on a phone. */
+      /* Leave room for the area label beside the pinned actions. */
       wt-data-table::part(alert-message) {
         display: block;
         max-width: min(60ch, calc(100dvw - 4 * var(--wt-tap-min) - 3 * var(--wt-space-6)));
@@ -54,7 +54,7 @@ export class AlertsScreen extends LitElement {
         display: flex;
         gap: var(--wt-space-2);
       }
-      @media (max-width: 440px) {
+      @media (max-width: 768px) {
         wt-data-table::part(alert-area) {
           display: block;
           max-inline-size: 10ch;
