@@ -219,6 +219,62 @@ const drawnView = (el: Screen) =>
       : undefined;
 
 describe("the special-day painter's address", () => {
+  it.each([true, false])(
+    "switches a saved special day to Staffing and keeps its return address (linked %s)",
+    async (linked) => {
+      const base = "/opening-hours/view/special-day/special-day/sd1";
+      const address = linked ? `${base}/month/2026-11?back=/periods` : base;
+      const { el } = await mount(address, true, [], [], {
+        ctx: {
+          request: request({ writes: [], months: [], failing: [] }),
+          calendarPainter: {
+            labelKey: "staffing",
+            readPermission: "venue.view",
+            path: ({ kind, id, month }) =>
+              `/opening-hours/view/staffing/month/${month}/painter/${kind}/${kind}/${id}`,
+          },
+        },
+        views: [
+          {
+            canWrite: false,
+            view: {
+              id: "staffing",
+              order: 10,
+              labelKey: "staffing",
+              requiresPermission: "schedule.manage",
+              create: () => ({ render: () => html`<p data-test="staffing-view">Staffing</p>` }),
+            },
+          },
+        ],
+      });
+      const painter = await shownPainter(el);
+      const guard = new NavigationGuard(window, {
+        isDirty: () => false,
+        request: async () => "proceeded",
+      });
+      onTestFinished(() => guard.dispose());
+      const position = guard.position;
+      const picker = painter.shadowRoot!.querySelector<
+        HTMLElementTagNameMap["wt-segmented-control"]
+      >('wt-segmented-control[name="calendarView"]')!;
+      await picker.updateComplete;
+      await userEvent.click(
+        picker.shadowRoot!.querySelector<HTMLElement>('button[aria-checked="false"]')!,
+      );
+      await expect
+        .poll(() => new URL(location.href).searchParams.get("back"))
+        .toBe(linked ? "/periods" : "/opening-hours/view/year");
+      const month = linked ? "2026-11" : "2026-12";
+      expect(location.pathname).toBe(
+        `/opening-hours/view/staffing/month/${month}/painter/special-day/special-day/sd1`,
+      );
+      expect(guard.position).toEqual(position);
+      await expect
+        .poll(() => el.shadowRoot!.querySelector('[data-test="staffing-view"]'))
+        .toBeTruthy();
+    },
+  );
+
   it("replaces a Staffing close and opens the stored Opening hours day through an unguarded host", async () => {
     let host: CalendarViewHost | undefined;
     const address =
@@ -520,6 +576,30 @@ describe("Select days", () => {
     expect(writes).toEqual([]);
     await cancel(painter);
     await expect.poll(() => action(el, "selection-bar")?.textContent).toContain("5 days selected");
+  });
+
+  it("drags a run on the desktop Week, skips day details, and removes one tick", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(1280, 800);
+    const { el } = await mount("/opening-hours/view/month");
+    await span(el, "week");
+    await userEvent.click(toggle(el));
+    const run = ["2026-12-14", "2026-12-15", "2026-12-16"];
+    await expect.poll(() => tick(el, "week", run[0]!)).toBeTruthy();
+    const week = el.shadowRoot!.querySelector("opening-hours-week")!;
+    expect(tick(el, "week", run[0]!)?.getAttribute("aria-label")).toContain(
+      "Today, Company dinners",
+    );
+    await commands.mouseDrag(run.map((date) => `opening-hours-week label[data-date="${date}"]`));
+    expect(run.map((date) => tick(el, "week", date)?.checked)).toEqual([true, true, true]);
+    const bar = week.shadowRoot!.querySelector<HTMLElement>(".block")!;
+    await userEvent.click(bar);
+    expect(el.shadowRoot!.querySelector("calendar-day-box")).toBeNull();
+    await userEvent.click(tick(el, "week", run[1]!)!);
+    expect(action(el, "selection-bar")?.textContent).toContain("2 days selected");
+    await userEvent.click(action(el, "open-selection")!);
+    expect(chips(await shownPainter(el))).toEqual(["2026-12-14", "2026-12-16"]);
   });
 
   it("opens the stored special day for one tick and clears ticks on Save", async () => {

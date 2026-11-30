@@ -256,6 +256,18 @@ it("shows the current season's grouped hours and distinguishes periods open only
   expect(cell(viewer, "period:p2", "hours")?.querySelector("a")).toBeNull();
 });
 
+it("shows stored season hours without calling the season current when none is known", async () => {
+  const read = {
+    ...withWinterHours(),
+    clockReadable: false,
+    currentBusinessDay: null,
+    currentSeasonId: null,
+  };
+  const grid = await loaded(await mount(answering(() => read)));
+  expect(grid.columns.find(({ key }) => key === "hours")?.label).toBe("Hours in Winter");
+  expect(cell(grid, "period:p1", "hours")?.textContent).toContain("20:00–00:30");
+});
+
 it("shows Varies by day when the period has more than three runs", async () => {
   const read = withWinterHours();
   read.departments[0]!.seasonWeeks = [

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { registerIcons } from "@waitron/ui";
+import { NavigationGuard, registerIcons } from "@waitron/ui";
 import { LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
 import { PrepStationsApi } from "./routing-client.js";
 import type { DeleteImpact } from "@waitron/shared";
@@ -78,6 +78,56 @@ it("shows the new destination, removed settings, and unsent work before Delete",
   expect(root.textContent).not.toContain("private-id");
 });
 
+it("explains which surviving rules send dishes to their new station", async () => {
+  const destination = { kind: "station", name: "Kitchen" } as const;
+  const everywhere = { zones: [], periods: [], fromOtherStation: false, destination };
+  const drinks = { kind: "category", name: "Drinks", zone: null } as const;
+  const impact: StationDeleteImpact = {
+    ...allowedImpact,
+    routes: [
+      {
+        ...everywhere,
+        names: [drinks.name],
+        periods: ["Lunch"],
+        source: drinks,
+      },
+      {
+        ...everywhere,
+        names: ["Tea"],
+        source: drinks,
+      },
+      {
+        ...everywhere,
+        names: ["Cake", "Soup"],
+        zones: ["Terrace"],
+        source: { kind: "all", zone: "Terrace" },
+      },
+      {
+        ...everywhere,
+        names: ["Bread"],
+        source: { kind: "no_category", zone: null },
+      },
+    ],
+    removes: [{ key: "station_unsent_lines", count: 1, targets: [] }],
+  };
+  const { screen } = await mountDelete({
+    getStationDeleteImpact: vi.fn().mockResolvedValue(impact),
+  });
+  const dialog = await openDelete(screen);
+  await ready(dialog);
+  expect(
+    [...dialog.shadowRoot!.querySelectorAll(".summary")].map((line) =>
+      line.textContent!.trim().replace(/\s+/g, " "),
+    ),
+  ).toEqual([
+    "During Lunch, Drinks goes to Kitchen instead, the station chosen for Drinks in all zones.",
+    "Tea goes to Kitchen instead, the station chosen for Drinks.",
+    "Cake and Soup in Terrace go to Kitchen instead, the station chosen for All categories in Terrace.",
+    "Bread goes to Kitchen instead, the station chosen for No category.",
+    "1 unsent order line returns to normal routing.",
+  ]);
+});
+
 it.each([
   [
     "station.is_default",
@@ -119,10 +169,16 @@ it.each([
     expect(api.deleteStation).not.toHaveBeenCalled();
   },
 );
-
-it("links blocked devices to their profile and opens the default Routes editor", async () => {
+const linkDestinations = ["standalone", "routes", "profile"] as const;
+it.each(linkDestinations)("links blockers to their remedies (%s)", async (destination) => {
   history.replaceState(null, "", "/prep-stations/view/stations");
   const push = vi.spyOn(history, "pushState");
+  let dirty = true;
+  const keep = vi.fn(async () => "kept" as const);
+  const guard =
+    destination === "standalone"
+      ? undefined
+      : new NavigationGuard(window, { isDirty: () => dirty, request: keep });
   const impact: StationDeleteImpact = {
     ...allowedImpact,
     refusals: [
@@ -153,8 +209,36 @@ it("links blocked devices to their profile and opens the default Routes editor",
     ]);
     expect(button(dialog).disabled).toBe(true);
     expect(routes?.pathname).toBe("/prep-stations/view/routing/cell/default");
-    await userEvent.click(routes!);
+    const link = (destination === "profile" ? devices[0] : routes)!;
+    if (destination === "profile") {
+      let browserCanOpen = false;
+      link.addEventListener(
+        "click",
+        (click) => {
+          browserCanOpen = !click.defaultPrevented;
+          click.preventDefault();
+        },
+        { once: true },
+      );
+      link.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
+      );
+      expect(browserCanOpen).toBe(true);
+      expect(screen.shadowRoot!.querySelector("wt-delete-dialog")).toBe(dialog);
+    }
+    if (guard) {
+      await userEvent.click(link);
+      await expect.poll(() => keep.mock.calls.length).toBe(1);
+      expect(screen.shadowRoot!.querySelector("wt-delete-dialog")).toBe(dialog);
+      expect(location.pathname).toBe("/prep-stations/view/stations");
+      dirty = false;
+    }
+    await userEvent.click(link);
     await expect.poll(() => screen.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
+    expect(new URL(String(push.mock.calls.at(-1)?.[2]), location.origin).pathname).toBe(
+      link.pathname,
+    );
+    if (destination === "profile") return;
     await expect
       .poll(
         () =>
@@ -163,13 +247,12 @@ it("links blocked devices to their profile and opens the default Routes editor",
             ?.shadowRoot?.querySelector("routing-cell-editor")?.cell?.address,
       )
       .toEqual({ row: { kind: "all" }, zoneId: null });
-    expect(new URL(String(push.mock.calls.at(-1)?.[2]), location.origin).pathname).toBe(
-      routes!.pathname,
-    );
   } finally {
+    guard?.dispose();
     push.mockRestore();
   }
 });
+
 it("permanent delete cannot confirm a pending or failed read and retries it", async () => {
   const read = deferred<DeleteImpact>();
   const next = deferred<DeleteImpact>();
@@ -234,9 +317,15 @@ it("permanent delete keeps independent action and read errors, recovering only t
   expect(dialog.actionError).not.toBe("");
   expect(button(dialog).disabled).toBe(false);
 });
-it("permanent delete live blockers disable the open dialog and their removal enables it", async () => {
+it("permanent delete reads routes once the first live blocker clears and disables Delete if work returns", async () => {
   const liveData = new LiveData();
-  let impact = allowedImpact;
+  const blocked: DeleteImpact = {
+    ...allowedImpact,
+    refusals: [
+      { code: "station.work_in_progress", params: { stationId: "bar", count: 1 }, targets: [] },
+    ],
+  };
+  let impact = blocked;
   const request = vi.fn(async () => impact);
   const client = new PrepStationsApi(request as DashboardRequest, liveData);
   const { screen } = await mountDelete({
@@ -246,25 +335,47 @@ it("permanent delete live blockers disable the open dialog and their removal ena
   });
   const dialog = await openDelete(screen);
   await ready(dialog);
-  impact = {
+  expect(dialog.shadowRoot!.textContent).toContain("1 dish is still waiting or being prepared.");
+  expect(button(dialog).disabled).toBe(true);
+  const cleared: StationDeleteImpact = {
     ...allowedImpact,
-    refusals: [
-      { code: "station.work_in_progress", params: { stationId: "bar", count: 2 }, targets: [] },
+    removes: [{ key: "station_routing_cells", count: 1, targets: [] }],
+    routes: [
+      {
+        names: ["Coffee"],
+        zones: [],
+        periods: [],
+        fromOtherStation: false,
+        destination: { kind: "station", name: "Kitchen" },
+        source: { kind: "default" },
+      },
     ],
   };
+  impact = cleared;
+  liveData.invalidate([{ type: "ticket_items" }]);
+  await expect.poll(() => dialog.shadowRoot!.textContent).toContain("Coffee goes to Kitchen");
+  expect(request).toHaveBeenLastCalledWith(
+    "/management-api/stations/bar/delete-impact",
+    "GET",
+    undefined,
+    { passive: true },
+  );
+  expect(button(dialog).disabled).toBe(false);
+  impact = blocked;
   liveData.invalidate([{ type: "ticket_items" }]);
   await expect.poll(() => dialog.impact?.refusals.length).toBe(1);
   expect(request).toHaveBeenNthCalledWith(
-    2,
+    3,
     "/management-api/stations/bar/delete-impact?includeRoutes=false",
     "GET",
     undefined,
     { passive: true },
   );
   expect(button(dialog).disabled).toBe(true);
-  impact = allowedImpact;
-  liveData.invalidate([{ type: "ticket_items" }]);
+  impact = { ...allowedImpact, removes: cleared.removes };
+  liveData.invalidate([{ type: "device_profiles" }]);
   await expect.poll(() => dialog.impact?.refusals.length).toBe(0);
+  expect(dialog.shadowRoot!.textContent).toContain("Coffee goes to Kitchen");
   expect(button(dialog).disabled).toBe(false);
 });
 it("permanent delete refreshes a refusal created after the read", async () => {

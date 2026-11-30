@@ -1,13 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, and, isNotNull, sql } from "drizzle-orm";
 import { beforeAll, expect, it } from "vitest";
-import { createCategory, createProduct } from "@waitron/menu";
+import {
+  createCategory,
+  createExtraList,
+  createProduct,
+  writeProductModifiers,
+} from "@waitron/menu";
 import {
   CORE_MIGRATIONS,
   menus,
   departments,
   deviceProfiles,
   devices,
+  floorZones,
   kitchenStations,
   menuPeriods,
   routingCellPeriods,
@@ -304,6 +310,55 @@ it("previews the configured destinations after removing the station and its peri
     expect(terraceRoutes.get(tea)).toMatchObject({
       route: { kind: "station", stationId: f.other },
     });
+  });
+});
+
+it("previews a separately routed extra beside its dish and combines identical moves across zones", async () => {
+  await run(async (tx) => {
+    const f = await fixture(tx);
+    const terrace = await seedZone(tx, { name: "Terrace" });
+    const product = (name: string) =>
+      createProduct(tx, { name, categoryId: null, pricingUnit: "each", unitPrice: "3.00" });
+    const burger = await product("Burger");
+    const cheese = await product("Cheese");
+    const toppings = await createExtraList(
+      tx,
+      {
+        name: "Toppings",
+        minPicks: 0,
+        maxPicks: 1,
+        items: [{ productId: cheese.id, price: "0.50" }],
+      },
+      "en",
+    );
+    await writeProductModifiers(tx, burger.id, [{ kind: "extras", id: toppings.id }]);
+    await tx.insert(routingCells).values([
+      { productId: burger.id, stationId: f.other },
+      { productId: cheese.id, stationId: f.gone },
+    ]);
+    const everyZone = { zones: [], periods: [], fromOtherStation: false };
+    const expected = [
+      {
+        names: ["Cheese"],
+        ...everyZone,
+        destination: { kind: "station", name: "Default" },
+        source: { kind: "default" },
+      },
+      {
+        names: ["Burger (Cheese)"],
+        ...everyZone,
+        destination: { kind: "station", name: "Survivor" },
+        source: { kind: "product", name: "Burger", zone: null },
+      },
+    ];
+    expect(await stationDelete.readStationDeleteRouting(tx, f.gone)).toEqual(expected);
+    await tx
+      .update(floorZones)
+      .set({ active: false })
+      .where(inArray(floorZones.id, [f.zone, terrace.id]));
+    expect(await stationDelete.readStationDeleteRouting(tx, f.gone)).toEqual(expected);
+    await stationDelete.clearStationDeleteSettings(tx, f.gone);
+    expect(await stationDelete.readStationDeleteRouting(tx, f.gone)).toEqual([]);
   });
 });
 
