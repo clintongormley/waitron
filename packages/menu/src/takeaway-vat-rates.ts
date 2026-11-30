@@ -21,6 +21,7 @@ import {
   stringToBasisPoints,
   timeZoneOffsetMinutes,
   type DatedRate,
+  type TakeawayVatChange,
 } from "@waitron/shared";
 import { batches } from "./batches.js";
 import { readLiveProductRows } from "./required-product-rows.js";
@@ -320,7 +321,7 @@ export async function removeTakeawayVatChange(
 export function takeawayVatChangesAfter(
   own: readonly DatedRate[],
   today: string,
-): { from: string; rate: string }[] {
+): TakeawayVatChange[] {
   return own.flatMap((row) =>
     row.from !== null && row.from > today ? [{ from: row.from, rate: row.rate }] : [],
   );

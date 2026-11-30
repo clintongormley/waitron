@@ -28,7 +28,7 @@ import {
   venueDateAt,
 } from "./takeaway-vat-rates.js";
 export { parseProductEditorInput, type ProductEditorInput } from "./product-editor-input.js";
-import type { InheritedValues, ProductEditorValue } from "@waitron/shared";
+import type { InheritedValues, ProductEditorValue, ProductTakeawayVatRates } from "@waitron/shared";
 export type { InheritedValues, ProductEditorValue } from "@waitron/shared";
 import "./errors.js";
 
@@ -99,7 +99,7 @@ async function takeawayRatesOf(
   productId: string,
   parentId: string | null,
   today: () => Promise<string>,
-): Promise<{ rates: Map<string, string>; fields: TakeawayVatFields }> {
+): Promise<{ rates: Map<string, string>; fields: ProductTakeawayVatRates }> {
   const topLevel = parentId ?? productId;
   const own = await readOwnTakeawayVatSchedules(tx, [...new Set([productId, topLevel])]);
   const ownRows = own.get(productId) ?? [];
@@ -121,18 +121,13 @@ async function takeawayRatesOf(
   };
 }
 
-export type TakeawayVatFields = Pick<
-  ProductEditorValue,
-  "takeawayVatRate" | "takeawayVatRateWas" | "takeawayVatChanges"
->;
-
 /** The three takeaway fields {@link readProductEditor} answers for the product, on `today`, the
  * venue's day. */
 export async function readTakeawayVatRatesOf(
   tx: Transaction,
   productId: string,
   today: string,
-): Promise<TakeawayVatFields> {
+): Promise<ProductTakeawayVatRates> {
   const [row] = await tx
     .select({ id: products.id, parentId: products.parentId })
     .from(products)
