@@ -6625,7 +6625,6 @@ describe("a custom item's approval", () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       null,
       "eat_in",
       null,

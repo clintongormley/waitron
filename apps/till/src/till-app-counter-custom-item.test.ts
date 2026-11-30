@@ -428,10 +428,10 @@ describe("what the Counter sends for a custom item", () => {
       price: "12.50",
       station: KITCHEN.id,
     });
-    emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+    emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
     await flush(el);
     expect(api.recordSale).toHaveBeenCalledOnce();
-    const [lines, , , , , , , , , dining] = vi.mocked(api.recordSale).mock.calls[0]!;
+    const [lines, , , , , , , , dining] = vi.mocked(api.recordSale).mock.calls[0]!;
     expect(dining).toBe("eat_in");
     expect(lines).toEqual([{ custom: cake, quantity: "1", makeAt: KITCHEN.id }]);
   });
@@ -461,9 +461,9 @@ describe("what the Counter sends for a custom item", () => {
     expect(dialog.takeaway).toBe(true);
     expect(dialog.rates).toEqual(RATES);
     await fillIn(el, dialog, { name: "Birthday cake", price: "12.50", rate: "10.00" });
-    emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+    emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
     await flush(el);
-    const [lines, , , , , , , , , dining] = vi.mocked(api.recordSale).mock.calls[0]!;
+    const [lines, , , , , , , , dining] = vi.mocked(api.recordSale).mock.calls[0]!;
     expect(dining).toBe("takeaway");
     expect(lines).toEqual([
       { custom: { ...cake, takeawayRateBp: 1000 }, quantity: "1", makeAt: null },
@@ -793,7 +793,7 @@ describe("the kitchen question with a custom item in the basket", () => {
       [listedCustom("l1", 1, { stationId: OLD_STATION })],
       { askSaleDeadEnds, recordSale },
     );
-    emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+    emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
     await flush(el);
     await flush(el);
 
@@ -859,7 +859,7 @@ describe("a person without the permission, through a supervisor's PIN", () => {
       name: "Birthday cake",
       price: "12.50",
     });
-    emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+    emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
     await flush(el);
     expect(vi.mocked(api.recordSale).mock.calls[0]!.at(-1)).toEqual(byMarta.customItemApproval);
   });
@@ -1329,7 +1329,7 @@ describe("a custom item's approval at Pay", () => {
         api: "recordSale",
         answer: invoiceOf("12.50"),
         send: (counter: TillCounterScreen) =>
-          emit(counter, "confirm-payment", { method: "cash", amount: "20", guestCount: null }),
+          emit(counter, "confirm-payment", { method: "cash", amount: "20" }),
         approvalOf: (call: unknown[]) => call.at(-1),
         extra: {},
       },
@@ -1395,9 +1395,9 @@ describe("a custom item's approval at Pay", () => {
         },
       });
       await fillIn(el, await openWindow(el, counter()), { name: "Birthday cake", price: "12.50" });
-      emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+      emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
       await flush(el, 6);
-      expect(recordSale.mock.calls[0]!).toHaveLength(13);
+      expect(recordSale.mock.calls[0]!).toHaveLength(12);
       await enterPin(el, approval(counter())!, "m-2", "5678");
       await flush(el, 6);
       expect(recordSale).toHaveBeenCalledTimes(2);
@@ -1413,7 +1413,7 @@ describe("a custom item's approval at Pay", () => {
         price: "12.50",
       });
       const store = counter().store;
-      emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+      emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
       await flush(el);
       (el as unknown as { activeTabKey?: string }).activeTabKey = "floor";
       await flush(el);
@@ -1434,7 +1434,7 @@ describe("a custom item's approval at Pay", () => {
         name: "Birthday cake",
         price: "12.50",
       });
-      emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+      emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
       await flush(el, 6);
       await cancelPin(el, counter());
       await flush(el, 6);
@@ -1713,7 +1713,7 @@ describe("a custom item's approval at Pay", () => {
           price: "12.50",
         });
         await collect(el, counter());
-        emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+        emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
         await flush(el, 6);
         expect(recordSale).not.toHaveBeenCalled();
         expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.card_unanswered"));
@@ -2256,7 +2256,7 @@ describe("a custom item's approval at Pay", () => {
       expect((el as unknown as { stage: string }).stage).toBe("collect");
       counter().store.holdEditsUntilLoad();
       counter().store.adoptLines(new Map());
-      emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+      emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
       await flush(el, 6);
       expect(recordSale).not.toHaveBeenCalled();
       expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
@@ -2316,8 +2316,7 @@ describe("a custom item's approval at Pay", () => {
         emit(counter(), "place-order");
         await flush(el, 8);
         expect(counter().store.editsLocked).toBe(true);
-        if (which === "cash")
-          emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+        if (which === "cash") emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
         else emit(counter(), "collect-card", { readerId: "r-2" });
         await flush(el, 6);
         expect(recordSale).not.toHaveBeenCalled();

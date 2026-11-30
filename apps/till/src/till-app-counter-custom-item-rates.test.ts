@@ -187,10 +187,10 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
     await chooseRates(el, await ratesReady(el), ["21.00"]);
     expect(answers).toEqual([true]);
 
-    emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+    emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
     await flush(el);
     expect(ratesDialog(el)).toBeNull();
-    const [lines, , , , , , , , , dining] = vi.mocked(api.recordSale).mock.calls[0]!;
+    const [lines, , , , , , , , dining] = vi.mocked(api.recordSale).mock.calls[0]!;
     expect(dining).toBe("takeaway");
     expect(lines).toEqual([
       { custom: { ...cake, takeawayRateBp: 2100 }, quantity: "1", makeAt: null },
@@ -207,9 +207,9 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
     emit(counter(), "dining-change", { dining: "eat_in" });
     await flush(el);
 
-    emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+    emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
     await flush(el);
-    const [lines, , , , , , , , , dining] = vi.mocked(api.recordSale).mock.calls[0]!;
+    const [lines, , , , , , , , dining] = vi.mocked(api.recordSale).mock.calls[0]!;
     expect(dining).toBe("eat_in");
     expect(lines).toEqual([{ custom: cake, quantity: "1", makeAt: null }]);
   });
@@ -233,7 +233,7 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
 
 describe("a takeaway basket's custom item with no rate, as it is sent", () => {
   it.each([
-    ["a cash payment", "confirm-payment", { method: "cash", amount: "20", guestCount: null }],
+    ["a cash payment", "confirm-payment", { method: "cash", amount: "20" }],
     ["Park", "park-order", { label: undefined }],
   ])("%s asks first, Cancel sends nothing, and a rate sends it", async (_, event, detail) => {
     const { el, api, counter } = await counterApp();
