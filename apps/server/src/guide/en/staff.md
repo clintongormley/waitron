@@ -117,8 +117,8 @@ and your working-time record as a PDF and an Excel spreadsheet (`.xlsx`). There 
 the whole sales already recorded whose void you authorised, the refunds you asked for, authorised
 or recorded the outcome of, and the cash-drawer openings you made or authorised. It also includes
 the cash you added, took out or counted, the drawer closes you finished, bill payments you requested
-or confirmed, and receipt reprints you requested. The `adjustments.json` file lists the voids,
-comps and discounts on a bill that you made giving a reason or approved for someone else. If you
+or confirmed, and receipt reprints you requested. The `adjustments.json` file lists the
+item cancellations and discounts you made with a reason or approved for someone else. If you
 decided any payment holds, look for `payment-holds.json`.
 
 Check `service-actions.json` for your order and table service actions and

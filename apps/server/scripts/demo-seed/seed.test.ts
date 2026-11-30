@@ -881,7 +881,7 @@ describe("seedDemoRestaurant", () => {
       "Complaint",
       "On the house",
       "Staff meal",
-      "Discount",
+      "General discount",
       "Friends and family",
       "Employee discount",
       "Manager special",

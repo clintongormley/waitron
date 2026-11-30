@@ -6,29 +6,29 @@ mantiene el pago bloqueado para que puedas practicar su recuperación. En **Pago
 un encargado elige **Consultar al proveedor** y confirma. Así termina el intento de práctica sin
 registrar un cobro.
 
-## Invitar o aplicar un descuento {#comps-and-discounts}
+## Aplicar un descuento {#comps-and-discounts}
 
 Para aplicar un descuento a toda la cuenta de una mesa, elige **Descuento en la cuenta** en **⋮**
 junto al selector de cuentas. Elige **Revisar descuento** para ver el importe antes de aplicarlo.
 Usa la flecha para volver y cambiar el importe o el motivo.
 
-Elige un motivo en **Descuento…** al dejar un artículo gratis o reducir su precio. Con **Aplicar invitaciones**,
-puedes aplicarlo hasta los límites del motivo y de la cuenta. Si necesitas autorización, elige a
-alguien con **Autorizar invitaciones** y pídele que introduzca su PIN. Puede superar esos límites
-y aplicar sus propias invitaciones sin el PIN de otra persona. Por defecto, el personal puede aplicar
-invitaciones dentro de los límites; supervisores, encargados y administradores pueden autorizarlas.
+Elige un motivo en **Descuento…** al dejar un artículo gratis o reducir su precio. Con **Aplicar descuentos**,
+puedes aplicarlo dentro de los límites del motivo y de la cuenta. Si necesitas aprobación, elige a
+alguien con **Aprobar descuentos** y pídele que introduzca su PIN. También puede aplicar sus propios
+descuentos por encima de esos límites. Por defecto, el personal puede aplicar descuentos dentro de
+los límites, y supervisores, encargados y administradores pueden aprobarlos.
 
 En **Cancelaciones y descuentos**, dentro de **Configuración del local**, elige **Siempre** en
 **Cuándo necesita aprobación** para que el personal que no puede aprobar descuentos necesite el
 PIN de una persona autorizada cada vez que use ese motivo. Los nuevos motivos de descuento empiezan en **Siempre**.
 Para permitir descuentos hasta un límite sin aprobación, elige **Solo al superar estos límites**.
-**Queja**, **Invitación** y **Descuento** siempre necesitan aprobación. **Comida de personal**
-permite hasta un 50 % por artículo antes de pedir aprobación.
+En un local nuevo, **Queja**, **Invitación** y **Descuento general** empiezan en **Siempre**.
+**Comida de personal** empieza con un límite del 50 % por artículo.
 
-Si una invitación deja la cuenta a cero, Waitron la cierra y emite la factura en el momento. Entrega esa factura al cliente.
+Si un descuento deja la cuenta a cero, Waitron la cierra y emite la factura en el momento. Entrega esa factura al cliente.
 
-Si cambias los extras de un plato con invitación o descuento, o su variante en un pedido aparcado,
-la invitación o el descuento se quita de ese plato.
+Si cambias los extras de un plato con descuento o su variante en un pedido aparcado,
+el descuento se quita de ese plato.
 
 ## Repartir una cuenta del mostrador {#counter-part-payments}
 
@@ -704,11 +704,11 @@ En **Pedido**, usa **Platos** para enviar y marchar los platos. Un plato cubiert
 para ver cada menú, sus platos y los sitios por pedir, seguidos de los platos a la carta.
 El total incluye los platos que has añadido y aún están sin enviar.
 
-Para invitar a un menú, abre su línea en **Cuenta** y pulsa **Descuento…**. Para anular o mover algo
+Para invitar a un menú, abre su línea en **Cuenta** y pulsa **Descuento…**. Para cancelar o mover algo
 de un menú, elige el plato en **Platos**.
 
-Una invitación o un descuento en un menú cubre su precio y sus suplementos, no los extras de pago.
-Si se anulan, se mueven o se pagan aparte algunos de sus platos, el descuento se quita; si mueves o
+Un descuento en un menú cubre su precio y sus suplementos, no los extras de pago.
+Si se cancelan, se mueven o se pagan aparte algunos de sus platos, el descuento se quita; si mueves o
 pagas todos, se va con ellos.
 
 Para pasar un menú a otra cuenta, abre **Mover platos** y selecciona el menú. Sus platos se

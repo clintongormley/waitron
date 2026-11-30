@@ -40,7 +40,7 @@ const PROVISIONED = [
   "Complaint",
   "On the house",
   "Staff meal",
-  "Discount",
+  "General discount",
   ...EXTRAS,
 ];
 

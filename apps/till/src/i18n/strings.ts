@@ -1740,7 +1740,7 @@ export const en = {
   "adjust.over_simplified_limit_free":
     "This would raise the bill above the limit for a simplified invoice. Close, choose Full invoice on the bill, and try again.",
   "adjust.no_reasons":
-    "No reason allows this yet. One can be added in the dashboard, under Voids and comps.",
+    "No reason allows this yet. One can be added in the dashboard, under Cancellations and discounts.",
   "adjust.takes_off": "Takes {amount} off the bill",
   "adjust.bill_goes": "The bill goes from {before} to {after}",
   "adjust.bill_stays": "The bill stays at {total}",

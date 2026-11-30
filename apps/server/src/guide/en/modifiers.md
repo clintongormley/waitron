@@ -93,7 +93,7 @@ search those products, or choose **Edit list** to open the list's editor. An unu
 Deleting a list removes it from every product carrying it. The confirmation dialog lists those
 products before you confirm. Deleting cannot be undone.
 
-**An open order does not block a delete, and you are not told to finish or void one.** The delete
+**You can delete a list while orders are open.** The delete
 changes nothing on an open order by itself: an extras pick is its own order line, and an options
 answer is stored as the wording that was chosen. An extra picked from a deleted list stays on a
 parked counter order with its charge. To remove it, open the dish and save a change. If the dish

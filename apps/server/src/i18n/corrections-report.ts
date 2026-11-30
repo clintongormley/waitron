@@ -33,7 +33,7 @@ export const CORRECTIONS_REPORT_WORDS = {
     ],
     freeSheet: "Given free",
     wholeBill: "Whole bill",
-    freeKinds: { comp: "Comp", discount: "Discount to zero" },
+    freeKinds: { comp: "Free", discount: "Discount to zero" },
     freeColumns: [
       "Date",
       "Invoice number",

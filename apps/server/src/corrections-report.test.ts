@@ -216,7 +216,7 @@ describe("corrections workbook", () => {
         "A/12",
         "Burger",
         "1.000",
-        words.freeKinds.comp,
+        language === "en" ? "Free" : words.freeKinds.comp,
         "Bar",
         "11.00",
         "11.00",
@@ -245,7 +245,7 @@ describe("corrections workbook", () => {
     expect(CORRECTIONS_REPORT_WORDS.en.freeSheet).toBe("Given free");
     expect(CORRECTIONS_REPORT_WORDS.en.wholeBill).toBe("Whole bill");
     expect(CORRECTIONS_REPORT_WORDS.en.freeKinds).toEqual({
-      comp: "Comp",
+      comp: "Free",
       discount: "Discount to zero",
     });
     expect(CORRECTIONS_REPORT_WORDS.es.freeColumns).toHaveLength(11);

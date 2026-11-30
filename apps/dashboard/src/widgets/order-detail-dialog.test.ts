@@ -504,18 +504,18 @@ const heldComp: OrderDetailDto["discounts"][number] = {
   takes: "4.50",
 };
 
-it("lists an open bill's pending discounts and comps with their names and what they take off", async () => {
+it("lists an open bill's pending discounts with their names and what they take off", async () => {
   const discounts = [heldDiscount, heldComp];
   setLocale("en-GB");
   expect(await shownDiscounts({ ...detail, discounts })).toEqual([
     "Discount: Guest complaint −€1.20",
-    "Comp: Guest complaint −€4.50",
+    "Discount: Guest complaint −€4.50",
   ]);
   cleanupWidgets();
   setLocale("es-ES");
   expect(await shownDiscounts({ ...detail, discounts })).toEqual([
     "Descuento: Guest complaint −1,20 €",
-    "Invitación: Guest complaint −4,50 €",
+    "Descuento: Guest complaint −4,50 €",
   ]);
 });
 

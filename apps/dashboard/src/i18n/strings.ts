@@ -18,9 +18,9 @@ export const en = {
   "permission.cash.drawer.help":
     "Open a cash drawer manually from the till or Printers. Opening the drawer this way records who requested and authorised it. Using Printers also needs Manage devices and printers.",
   "permission.adjustment.apply.help":
-    "Apply comps to items or bills within the reason and bill limits. Beyond a limit, ask someone with Approve comps for their PIN.",
+    "Apply discounts to items or bills within the reason and bill limits. Beyond a limit, ask someone with Approve discounts for their PIN.",
   "permission.adjustment.approve.help":
-    "Apply comps beyond the reason or bill limits and approve them for other staff with your PIN. The selected reason still determines which actions are available.",
+    "Apply discounts beyond the reason or bill limits and approve them for other staff with your PIN. The selected reason still determines which actions are available.",
   "permission.report.view.help":
     "View sales reports and the adjustments report in the dashboard. In Orders, browse the full order history.",
   "permission.report.export.help":
@@ -56,7 +56,7 @@ export const en = {
   "permission.purchase.manage.help":
     "Record and review supplier invoices on Purchases. Remove an invoice there if it was entered by mistake.",
   "permission.adjustment.manage.help":
-    "Configure the reasons and limits for comps, discounts and voids in Voids and comps. Applying or approving a comp uses separate permissions.",
+    "Set cancellation reasons and discount reasons and limits in Cancellations and discounts. Applying or approving discounts uses separate permissions.",
   "permission.booking.manage.help":
     "Create and change reservations on Bookings. Seat guests, cancel a reservation or mark it as completed or a no-show.",
   "permission.system.manage.help":
@@ -98,8 +98,8 @@ export const en = {
   "permission.sale.rectify": "Issue corrective receipts and invoices",
   "permission.order.custom_item": "Add custom items",
   "permission.cash.drawer": "Open cash drawers",
-  "permission.adjustment.apply": "Apply comps",
-  "permission.adjustment.approve": "Approve comps",
+  "permission.adjustment.apply": "Apply discounts",
+  "permission.adjustment.approve": "Approve discounts",
   "permission.report.view": "View reports",
   "permission.report.export": "Export reports",
   "permission.fiscal.view": "View fiscal records",
@@ -117,7 +117,7 @@ export const en = {
   "permission.venue.configure": "Change venue settings",
   "permission.hardware.manage": "Manage devices and printers",
   "permission.purchase.manage": "Manage purchases",
-  "permission.adjustment.manage": "Manage comps",
+  "permission.adjustment.manage": "Manage discounts",
   "permission.booking.manage": "Manage bookings",
   "permission.system.manage": "Manage the system",
   "permission.node.manage": "Manage boxes",
@@ -404,7 +404,6 @@ export const en = {
   "orders.detail.served_by": "Served by {name}",
   "orders.detail.was": "was {price}",
   "orders.detail.pending_discount": "Discount: {name} −{amount}",
-  "orders.detail.pending_comp": "Comp: {name} −{amount}",
   "orders.detail.invoices": "Invoices",
   "orders.detail.corrective_invoice": "Corrective invoice",
   "orders.detail.corrective_receipt": "Corrective receipt",
@@ -5125,9 +5124,9 @@ export const es: Record<StringKey, string> = {
   "permission.cash.drawer.help":
     "Abre un cajón de efectivo manualmente desde la caja o Impresoras. Esta apertura registra quién la pidió y quién la autorizó. Para usar Impresoras también necesitas Gestionar dispositivos e impresoras.",
   "permission.adjustment.apply.help":
-    "Aplica invitaciones a platos o cuentas dentro de los límites del motivo y de la cuenta. Si los superas, pide el PIN a alguien con Aprobar invitaciones.",
+    "Aplica descuentos a platos o cuentas dentro de los límites del motivo y de la cuenta. Si los superas, pide el PIN a alguien con Aprobar descuentos.",
   "permission.adjustment.approve.help":
-    "Aplica invitaciones que superan los límites del motivo o de la cuenta y autorízalas para otros empleados con tu PIN. El motivo elegido sigue determinando las acciones disponibles.",
+    "Aplica descuentos que superan los límites del motivo o de la cuenta y apruébalos para otros empleados con tu PIN. El motivo elegido sigue determinando las acciones disponibles.",
   "permission.report.view.help":
     "Consulta los informes de ventas y de ajustes en el panel. En Pedidos, consulta el historial completo.",
   "permission.report.export.help":
@@ -5163,7 +5162,7 @@ export const es: Record<StringKey, string> = {
   "permission.purchase.manage.help":
     "Registra y consulta facturas de proveedores en Compras. Elimina allí una factura si se introdujo por error.",
   "permission.adjustment.manage.help":
-    "Configura los motivos y límites de invitaciones, descuentos y anulaciones en Cancelaciones y descuentos. Aplicar o aprobar una invitación utiliza permisos aparte.",
+    "Configura los motivos de cancelación y los motivos y límites de descuento en Cancelaciones y descuentos. Aplicar o aprobar descuentos requiere permisos distintos.",
   "permission.booking.manage.help":
     "Crea y cambia reservas en Reservas. Sienta a los clientes, cancela una reserva o márcala como finalizada o no presentada.",
   "permission.system.manage.help":
@@ -5204,8 +5203,8 @@ export const es: Record<StringKey, string> = {
   "permission.sale.rectify": "Emitir tickets y facturas rectificativos",
   "permission.order.custom_item": "Añadir artículos libres",
   "permission.cash.drawer": "Abrir cajones",
-  "permission.adjustment.apply": "Aplicar invitaciones",
-  "permission.adjustment.approve": "Aprobar invitaciones",
+  "permission.adjustment.apply": "Aplicar descuentos",
+  "permission.adjustment.approve": "Aprobar descuentos",
   "permission.report.view": "Ver informes",
   "permission.report.export": "Exportar informes",
   "permission.fiscal.view": "Ver registros fiscales",
@@ -5223,7 +5222,7 @@ export const es: Record<StringKey, string> = {
   "permission.venue.configure": "Cambiar ajustes del local",
   "permission.hardware.manage": "Gestionar dispositivos e impresoras",
   "permission.purchase.manage": "Gestionar compras",
-  "permission.adjustment.manage": "Gestionar invitaciones",
+  "permission.adjustment.manage": "Gestionar descuentos",
   "permission.booking.manage": "Gestionar reservas",
   "permission.system.manage": "Gestionar el sistema",
   "permission.node.manage": "Gestionar servidores",
@@ -5516,7 +5515,6 @@ export const es: Record<StringKey, string> = {
   "orders.detail.served_by": "Servido por {name}",
   "orders.detail.was": "antes {price}",
   "orders.detail.pending_discount": "Descuento: {name} −{amount}",
-  "orders.detail.pending_comp": "Invitación: {name} −{amount}",
   "orders.detail.invoices": "Facturas",
   "orders.detail.corrective_invoice": "Factura rectificativa",
   "orders.detail.corrective_receipt": "Ticket rectificativo",

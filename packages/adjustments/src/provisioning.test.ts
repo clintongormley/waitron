@@ -89,7 +89,7 @@ describe("ADJUSTMENTS_PROVISIONING", () => {
       ["comp", "Complaint", "0.00", null, false],
       ["comp", "On the house", "0.00", null, false],
       ["comp", "Staff meal", null, 5000, false],
-      ["comp", "Discount", "0.00", null, false],
+      ["comp", "General discount", "0.00", null, false],
     ]);
     expect(seeded.map((reason) => reason.position)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
     expect(seeded.map((reason) => [reason.name, reason.names])).toEqual(
@@ -102,8 +102,11 @@ describe("ADJUSTMENTS_PROVISIONING", () => {
         "Complaint",
         "On the house",
         "Staff meal",
-        "Discount",
-      ].map((english) => [expected[english].es, { en: english, es: expected[english].es }]),
+        "General discount",
+      ].map((english) => {
+        const spanish = english === "General discount" ? "Descuento general" : expected[english].es;
+        return [spanish, { en: english, es: spanish }];
+      }),
     );
     const all = ["comp", "discount_percent", "discount_amount"];
     expect(seeded.map((reason) => reason.actions)).toEqual([
@@ -155,23 +158,46 @@ describe("ADJUSTMENTS_PROVISIONING", () => {
       "Complaint",
       "On the house",
       "Staff meal",
-      "Discount",
+      "General discount",
     ]);
   });
 
   it.each([
-    ["ES", "Valencia", "es-ES", ["ca-ES-valencia", "es"], "es"],
-    ["ES", "Barcelona", "ca-ES", ["ca", "es"], "es"],
-    ["ES", "Madrid", "en-GB", ["es"], "en"],
-    ["GB", "London", "en-GB", [], "en"],
+    [
+      "ES",
+      "Valencia",
+      "es-ES",
+      ["ca-ES-valencia", "es"],
+      "es",
+      { "ca-ES-valencia": "Descompte general", es: "Descuento general" },
+    ],
+    [
+      "ES",
+      "Barcelona",
+      "ca-ES",
+      ["ca", "es"],
+      "es",
+      { ca: "Descompte general", es: "Descuento general" },
+    ],
+    [
+      "ES",
+      "Pontevedra",
+      "en-GB",
+      ["gl", "es"],
+      "en",
+      { gl: "Desconto xeral", es: "Descuento general" },
+    ],
+    ["ES", "Madrid", "en-GB", ["es"], "en", { es: "Descuento general" }],
+    ["GB", "London", "en-GB", [], "en", {}],
   ] as const)(
     "names the reasons of a venue in %s, %s, with %s receipts, in its content and staff languages",
-    async (country, province, receipt, languages, staffLanguage) => {
+    async (country, province, receipt, languages, staffLanguage, discountNames) => {
       const node = await provisionedNode({ country, province, invoiceLocales: [receipt] });
 
       await db.transaction((tx) => ADJUSTMENTS_PROVISIONING.seed!.run(tx, node));
 
       const seeded = await reasons();
+      expect(seeded.at(-1)?.names).toEqual({ en: "General discount", ...discountNames });
       expect(seeded.map((reason) => reason.names.en)).toEqual(Object.keys(STARTER_REASON_NAMES));
       expect(seeded.map((reason) => reason.names)).toEqual(
         seeded.map((reason) => {

@@ -68,7 +68,7 @@ describe("a newly set-up venue's till", () => {
       compReason(expected.Complaint.es),
       compReason(expected["On the house"].es),
       compReason(expected["Staff meal"].es, ["discount_percent", "discount_amount"], 5000, null),
-      compReason(expected.Discount.es),
+      compReason("Descuento general"),
     ]);
     const reasonId = (listed.json as unknown as { id: string }[])[0]!.id;
 
