@@ -1382,10 +1382,19 @@ the top bar and the sheet, a strip of the order behind shows under `--wt-color-s
 notice (`[data-print-problem]`, `[data-bill-gone]`) in its header, in place of the covered screen
 head. The printing problem is one row at every width, on `--wt-color-tab-warning-tint` in
 `--wt-color-text`: its words wrap within their own column and **Reprint** stays at the row's end. The header draws no open period, zone or receipt printer line (side by side keeps them); only
-a closed zone or department (`[data-zone-closed]`, `[data-service-closed]`) shows there, muted at
-`--wt-font-size-sm`, because each stops or changes ordering and the sheet shows it nowhere else. The menu
-picker (`till-menu-switcher`) is a boxed `wt-combobox` with `hide-label`: 44 px, on the surface, the
-menu's name bold, at every width. The till's menu search field fills with `--wt-color-surface`
+a closed zone (`[data-zone-closed]`) shows there, muted at `--wt-font-size-sm`, because it stops
+ordering and the sheet shows it nowhere else. A closed department shows as the menu box's "No menu
+on" and its panel's Now "Closed". The menu box (`till-menu-switcher`) is a `wt-row-actions` with
+`opens-below` and `fit-trigger`, styled as the bill box (`apps/till/src/widgets/dropdown-box-styles.ts`):
+44 px, outlined, on the surface, the menu's name bold and a `chevron-down`, at every width, drawn
+for one menu too and reading "No menu on" when none can be ordered from. Open, it takes a
+`--wt-color-primary` ring and its chevron turns up; its panel hangs `--wt-space-2` under it at its
+width, with Now and Next (a `<dl>`) above the menus on now as `menuitemradio` rows, each with "For
+guests" or "For staff" when there are two or more. Scrolling what holds the box closes the panel.
+On a phone, while the panel is open, `[data-menu-cover]` (`apps/till/src/widgets/menu-cover.ts`), a
+sibling of the sheet rather than its child so the rising sheet's translate cannot move it, dims the
+sheet under `--wt-color-scrim` from 6 px under the box to its foot; a tap on it only closes the
+panel. The till's menu search field fills with `--wt-color-surface`
 rather than the outlined `wt-input`'s page colour. Last added's label and name sit together in a
 44 px tap area, the name at `--wt-font-size-lg` bold, and the foot's bar pads 10 12 22 so Order
 spans it. Side by side, a table draws no Last added and no bar under the menu; the Counter keeps
