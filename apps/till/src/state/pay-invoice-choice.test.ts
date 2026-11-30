@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { payInvoiceOf } from "./pay-invoice-choice.js";
+import { payInvoiceChoiceFor, payInvoiceOf } from "./pay-invoice-choice.js";
 import { balanceOf, equipmentItem, paymentOf, roleOf } from "../../test/bill-pay-app.js";
 
 const office = equipmentItem("pp-office", "Office", { kind: "a4" });
@@ -109,34 +109,106 @@ describe("Pay's saved full invoice line", () => {
       });
     });
 
-    it.each([
-      [
-        "switched off",
-        [roleOf("invoice", office, [office, { ...bar, available: false }])],
-        "p-bar",
-      ],
-      ["listed only for ordinary receipts", [], "p-side"],
-    ] as const)(
-      "names its own receipt printer for a receipt printer this device saved that is %s",
-      (_why, invoiceRoles, printerId) => {
-        const side = equipmentItem("p-side", "Side", { kind: "receipt" });
-        const equipment = {
-          deviceId: "till",
-          roles: [
-            ...(invoiceRoles.length > 0 ? invoiceRoles : [roleOf("invoice", office, [office])]),
-            roleOf("receipt", counter, [counter, side]),
-          ],
-        };
-        const saved = {
-          ...guest,
-          delivery: { medium: "receipt", printerId, deviceId: "till" } as const,
-        };
-        expect(payInvoiceOf(saved, equipment, balanceOf(), null)?.delivery).toEqual({
-          by: "print",
-          printer: "Counter",
-        });
-      },
-    );
+    const savedHere = (printerId: string) => ({
+      ...guest,
+      delivery: { medium: "receipt", printerId, deviceId: "till" } as const,
+    });
+
+    it("names its own receipt printer for a receipt printer this device saved that is listed only for ordinary receipts", () => {
+      const side = equipmentItem("p-side", "Side", { kind: "receipt" });
+      const equipment = {
+        deviceId: "till",
+        roles: [roleOf("invoice", office, [office]), roleOf("receipt", counter, [counter, side])],
+      };
+      expect(payInvoiceOf(savedHere("p-side"), equipment, balanceOf(), null)?.delivery).toEqual({
+        by: "print",
+        printer: "Counter",
+      });
+    });
+
+    it("names its own receipt printer for a receipt printer this device saved that is switched off and so no longer listed for its invoices", () => {
+      const equipment = {
+        deviceId: "till",
+        roles: [
+          roleOf("invoice", office, [office]),
+          { ...roleOf("receipt", counter, [counter]), default: { ...bar, available: false } },
+        ],
+      };
+      expect(payInvoiceOf(savedHere("p-bar"), equipment, balanceOf(), null)?.delivery).toEqual({
+        by: "print",
+        printer: "Counter",
+      });
+    });
+
+    it("names its own receipt printer for its own invoice printer, saved here, while that is switched off", () => {
+      const equipment = {
+        deviceId: "till",
+        roles: [
+          roleOf("invoice", { ...bar, available: false }, []),
+          roleOf("receipt", counter, [counter]),
+        ],
+      };
+      expect(payInvoiceOf(savedHere("p-bar"), equipment, balanceOf(), null)?.delivery).toEqual({
+        by: "print",
+        printer: "Counter",
+      });
+    });
+
+    it("names no receipt printer when this device may not print receipts", () => {
+      const equipment = {
+        deviceId: "till",
+        roles: [roleOf("invoice", office, [office, bar]), roleOf("receipt", counter, [counter])],
+      };
+      const plain = { ...guest, delivery: { medium: "receipt", deviceId: "till" } as const };
+      for (const saved of [savedHere("p-bar"), savedHere("p-counter"), plain])
+        expect(payInvoiceOf(saved, equipment, balanceOf(), null, false)?.delivery).toBeNull();
+      const ownBar = {
+        deviceId: "till",
+        roles: [roleOf("invoice", bar, []), roleOf("receipt", counter, [counter])],
+      };
+      expect(payInvoiceOf(elsewhere, ownBar, balanceOf(), null, false)?.delivery).toBeNull();
+      expect(payInvoiceOf(elsewhere, here(office), balanceOf(), null, false)?.delivery).toEqual({
+        by: "print",
+        printer: "Office",
+      });
+    });
+
+    it("passes on whether this device may print receipts from the facts Pay reads", () => {
+      const stored = {
+        orderId: "wo-4",
+        invoiceType: "F1",
+        recipient: {
+          taxId: "B12345678",
+          legalName: guest.legalName,
+          address: "1 Example Street",
+          countryCode: "ES",
+        },
+        invoiceDelivery: { medium: "receipt", printerId: "p-bar", deviceId: "till" },
+      } as const;
+      const facts = (printsReceipts: boolean) => ({
+        fullInvoices: true,
+        bills: [],
+        partyOpen: false,
+        counterOrderId: "wo-4",
+        chosen: undefined,
+        stored,
+        equipment: here(office),
+        limit: null,
+        printsReceipts,
+      });
+      const open = {
+        surface: "counter",
+        billId: "wo-4",
+        visit: 1,
+        counterPayPanel: true,
+        balance: balanceOf(),
+      } as const;
+      expect(payInvoiceChoiceFor(open, facts(true)).invoice?.delivery).toEqual({
+        by: "print",
+        printer: "Bar",
+      });
+      expect(payInvoiceChoiceFor(open, facts(false)).invoice?.delivery).toBeNull();
+    });
 
     it("names a receipt printer this device saved when it is its own receipt or invoice printer", () => {
       const receipt = (printerId: string) => ({

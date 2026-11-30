@@ -28,10 +28,15 @@ function printerName(equipment: DeviceEquipment | null, id: string): string | nu
   return null;
 }
 
-/** The name of receipt printer `id` when the server prints this device's full invoice on it
- * (`readInvoicePrinterChoices`): switched on, and listed for its invoices or its own invoice or
- * receipt printer; null otherwise. */
-function invoiceReceiptPrinterName(equipment: DeviceEquipment | null, id: string): string | null {
+/** The name of receipt printer `id` when this device may print receipts and the printer is its own
+ * invoice or receipt printer while switched on, or is listed in its invoice role's choices; null
+ * otherwise. */
+function invoiceReceiptPrinterName(
+  equipment: DeviceEquipment | null,
+  id: string,
+  printsReceipts: boolean,
+): string | null {
+  if (!printsReceipts) return null;
   for (const role of equipment?.roles ?? []) {
     if (role.role !== "invoice" && role.role !== "receipt") continue;
     if (role.resolved?.id === id) return role.resolved.available ? role.resolved.name : null;
@@ -42,25 +47,29 @@ function invoiceReceiptPrinterName(equipment: DeviceEquipment | null, id: string
   return null;
 }
 
-/** Receipt paper is named after the receipt printer this device chose, else its own receipt
- * printer; with none, no delivery is shown, since "Printed on A4" would be wrong for it. A choice
- * another device saved is named after this device's own invoice printer, else its receipt printer. */
+/** Receipt paper is named after the receipt printer this device chose while the box still prints
+ * its invoices there, else its own receipt printer; with none, or on a device that may not print
+ * receipts, no delivery is shown, since "Printed on A4" would be wrong for it. A choice another
+ * device saved is named after this device's own invoice printer, else its receipt printer. */
 function deliveryOf(
   delivery: InvoiceDeliveryChoice | undefined,
   equipment: DeviceEquipment | null,
+  printsReceipts: boolean,
 ): PayInvoiceDelivery {
   if (delivery === undefined) return null;
   if (delivery.medium === "email") return { by: "email", address: delivery.recipient };
   const elsewhere = savedElsewhere(delivery, equipment?.deviceId);
   const own = elsewhere ? ownInvoicePrinter(equipment) : null;
-  if (own !== null) return { by: "print", printer: own.name };
+  if (own !== null && (printsReceipts || own.kind === "a4"))
+    return { by: "print", printer: own.name };
   if (delivery.medium === "a4" && !elsewhere)
     return { by: "print", printer: printerName(equipment, delivery.pagePrinterId) };
   const chosen =
     delivery.medium === "receipt" && delivery.printerId !== undefined && !elsewhere
-      ? invoiceReceiptPrinterName(equipment, delivery.printerId)
+      ? invoiceReceiptPrinterName(equipment, delivery.printerId, printsReceipts)
       : null;
   if (chosen !== null) return { by: "print", printer: chosen };
+  if (!printsReceipts) return null;
   const receipt = equipment?.roles.find((role) => role.role === "receipt")?.resolved?.name;
   return receipt === undefined ? null : { by: "print", printer: receipt };
 }
@@ -79,11 +88,12 @@ export function payInvoiceOf(
   equipment: DeviceEquipment | null,
   balance: BillBalance | null,
   limit: string | null,
+  printsReceipts = true,
 ): PayInvoice | null {
   if (invoice === null) return null;
   return {
     name: invoice.legalName,
-    delivery: deliveryOf(invoice.delivery, equipment),
+    delivery: deliveryOf(invoice.delivery, equipment, printsReceipts),
     receiptAllowed: receiptAllowed(balance, limit),
   };
 }
@@ -98,6 +108,7 @@ export interface PayInvoiceFacts {
   stored: ReturnType<typeof storedInvoiceOf> | undefined;
   equipment: DeviceEquipment | null;
   limit: string | null;
+  printsReceipts: boolean;
 }
 
 /** Offered where the bill's menu or the Counter's button offers Full invoice: a bill in the
@@ -118,7 +129,14 @@ export function payInvoiceChoiceFor(
   if (!offered) return { offered, invoice: null };
   const held = payHeldInvoice(open, facts);
   const saved = held && { legalName: held.recipient.legalName, delivery: held.delivery };
-  return { offered, invoice: payInvoiceOf(saved, facts.equipment, open.balance, facts.limit) };
+  const invoice = payInvoiceOf(
+    saved,
+    facts.equipment,
+    open.balance,
+    facts.limit,
+    facts.printsReceipts,
+  );
+  return { offered, invoice };
 }
 
 /** The choice this till holds for the bill Pay is open on, which Pay draws and its payment names,

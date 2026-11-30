@@ -11130,6 +11130,7 @@ export class TillApp extends LitElement {
       counterOrderId: this.#store.id,
       equipment: this.deviceEquipment,
       limit: this.#simplifiedInvoiceLimit,
+      printsReceipts: this.#mayPrintReceipt,
     });
   }
 
