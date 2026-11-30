@@ -220,11 +220,15 @@ describe("the payment routes the Give back window calls with FF/12's id", () => 
   }
 
   it("reads the receipt's payments as refundable", async () => {
-    const { saleId, invoiceSaleId } = await paidTwoWays();
+    const { saleId, invoiceSaleId, card } = await paidTwoWays();
     const read = (id: string) =>
       send(venue.app, adminCookie, "GET", `/api/transactions/${id}/refundable-tenders`);
     const fromReceipt = await read(saleId);
     expect(fromReceipt.status, JSON.stringify(fromReceipt.json)).toBe(200);
+    expect(fromReceipt.json).toEqual([
+      expect.objectContaining({ method: "cash", appliedRemaining: "4.00" }),
+      expect.objectContaining({ tenderId: card, method: "card", appliedRemaining: "5.00" }),
+    ]);
     expect(await read(invoiceSaleId)).toEqual(fromReceipt);
   });
 
