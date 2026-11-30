@@ -224,9 +224,7 @@ const result = (el: DashboardApp, id: string) =>
 const calendar = (el: DashboardApp) =>
   el.shadowRoot!.querySelector("dashboard-opening-hours-screen")!;
 const calendarChips = (el: DashboardApp) =>
-  calendar(el)
-    ?.shadowRoot?.querySelector("opening-hours-year")
-    ?.shadowRoot?.querySelector("season-chips");
+  calendar(el)?.shadowRoot?.querySelector("opening-hours-year")?.querySelector("season-chips");
 
 it("opens Team Rota Month, Everyone and the Routes tab from search", async () => {
   const { el } = await mount();
