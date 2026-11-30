@@ -43,29 +43,30 @@ describe("A964 frame menu", () => {
     expect(lines).not.toContain("GROUP 3");
     expect(lines).toContain("2 x Pass roast");
   });
-  it.each(["VOID", "RECALLED", "HOLD CANCELLED"] as const)(
-    "translates Spanish %s corrections",
-    (kind) => {
-      const lines = printedLines(
-        formatCorrectionSlip(
-          {
-            locale: "es",
-            kind,
-            stationName: "Grill",
-            tableLabel: "Table 7",
-            orderNumber: "12",
-            at: firedAt.toISOString(),
-            item,
-          },
-          layout,
-          TEST_TIME_ZONE,
-        ),
-      );
-      expect(lines).not.toContain(`*** ${kind} ***`);
-      expect(lines).not.toContain("GROUP 3");
-      expect(lines).toContain("2 x Pass roast");
-    },
-  );
+  it.each([
+    ["VOID", "CANCELADO"],
+    ["RECALLED", "RETIRADO"],
+    ["HOLD CANCELLED", "EN ESPERA CANCELADO"],
+  ] as const)("translates Spanish %s corrections", (kind, heading) => {
+    const lines = printedLines(
+      formatCorrectionSlip(
+        {
+          locale: "es",
+          kind,
+          stationName: "Grill",
+          tableLabel: "Table 7",
+          orderNumber: "12",
+          at: firedAt.toISOString(),
+          item,
+        },
+        layout,
+        TEST_TIME_ZONE,
+      ),
+    );
+    expect(lines).toContain(`*** ${heading} ***`);
+    expect(lines).not.toContain("GROUP 3");
+    expect(lines).toContain("2 x Pass roast");
+  });
   it.each(["added", "removed"] as const)(
     "translates held changes while retaining the %s sign",
     (direction) => {

@@ -629,7 +629,7 @@ describe("a correction slip on a printer shared by several stations", () => {
 
     expect(slips.map((slip) => slip.printerId).sort()).toEqual([p, venue.py].sort());
     for (const slip of slips) {
-      expect(slip.printed[0]).toBe("*** VOID ***");
+      expect(slip.printed[0]).toBe("*** CANCELLED ***");
       expect(slip.printed.join("\n")).toContain("Steak");
       expect(slip.printed.join("\n")).not.toContain("Tart");
       expect(slip.stationIds).toEqual([venue.y]);

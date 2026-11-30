@@ -1482,7 +1482,7 @@ describe("A773 hold paper: cancels of a whole dish, and released work", () => {
 
         const after = await slips(tx, venue);
         const added = (name: string) => after[name]!.slice(before[name]!.length);
-        const word = "*** VOID ***";
+        const word = "*** CANCELLED ***";
         const head = ["Split extras", "Order 1", LATER_CLOCK];
         const grill = [word, "Grill", ...head, "1 x BURG", "  > with CHIPS from Fryer", ""];
         const fryer = [

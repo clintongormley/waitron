@@ -167,7 +167,7 @@ describe("editing split-off extras", () => {
       expect((await state(tx, id)).items.map((item) => item.stationId)).toEqual([
         venue.stations.grill,
       ]);
-      expect((await slips(tx, venue.printers.fryer)).join("\n")).toContain("VOID");
+      expect((await slips(tx, venue.printers.fryer)).join("\n")).toContain("*** CANCELLED ***");
       expect((await slips(tx, venue.printers.grill)).join("\n")).toContain("RECALLED");
       expect((await slips(tx, venue.printers.grill)).at(-1)).not.toContain("CHIPS");
     });
@@ -199,7 +199,7 @@ describe("editing split-off extras", () => {
         (await state(tx, id)).items.find((item) => item.stationId === venue.stations.fryer)
           ?.quantity,
       ).toBe(2000);
-      expect((await slips(tx, venue.printers.fryer)).at(-1)).toContain("VOID");
+      expect((await slips(tx, venue.printers.fryer)).at(-1)).toContain("*** CANCELLED ***");
       expect((await slips(tx, venue.printers.fryer)).at(-1)).toContain("2");
     });
   });
@@ -563,7 +563,7 @@ describe("editing split-off extras", () => {
       await addTabRound(tx, venue.cfg, id, [line(venue, "water", "2", 1)]);
       await cancelItemForTest(tx, venue.cfg, id, 1, "1", OPERATOR);
       expect((await state(tx, id)).items[0]?.quantity).toBe(1000);
-      expect((await slips(tx, venue.printers.fryer)).at(-1)).toContain("VOID");
+      expect((await slips(tx, venue.printers.fryer)).at(-1)).toContain("*** CANCELLED ***");
       expect(await slips(tx, venue.printers.grill)).toEqual([]);
     });
   });
@@ -614,7 +614,7 @@ describe("editing split-off extras", () => {
       expect(await state(tx, id)).toEqual({ lines: [water], items: [] });
       const printed = (await slips(tx, venue.printers.fryer)).slice(before.fryer.length);
       expect(printed).toHaveLength(1);
-      expect(printed[0]).toContain("*** VOID ***");
+      expect(printed[0]).toContain("*** CANCELLED ***");
       expect(printed[0]).toContain("1 x CHIPS");
     });
   });

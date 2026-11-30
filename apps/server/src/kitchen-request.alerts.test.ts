@@ -236,7 +236,7 @@ describe("A773 requested lifecycle: alerts and slips", () => {
       expect(newSince(before, after, "grill")).toEqual([]);
       const fryer = newSince(before, after, "fryer");
       expect(fryer).toHaveLength(1);
-      expect(fryer[0]).toContain("VOID");
+      expect(fryer[0]).toContain("*** CANCELLED ***");
       expect(fryer[0]).toContain("CHIPS");
       // The pass prints a copy of Fryer's void and nothing of the burger's own.
       expect(newSince(before, after, "pass")).toEqual(fryer);

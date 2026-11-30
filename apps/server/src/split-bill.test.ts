@@ -510,7 +510,7 @@ describe("splitting a line the kitchen has", () => {
       { orderId: to, kind: "void", quantity: 1000 },
     ]);
     const slip = (await printedBy(printerId)).at(-1)!;
-    expect(slip).toContain("*** VOID ***");
+    expect(slip).toContain("*** CANCELLED ***");
     expect(slip).toContain("1 x Agua");
     expect(await queueAt(stationId)).toEqual({ [from]: [thousandthsToDecimal(1000)] });
   });
@@ -590,7 +590,7 @@ describe("splitting a line the kitchen has", () => {
     await asApp((tx) => cancelItemForTest(tx, cfg, checkId, 1, "1"));
 
     const slip = (await printedBy(printerId)).at(-1)!;
-    expect(slip).toContain("*** VOID ***");
+    expect(slip).toContain("*** CANCELLED ***");
     expect(slip).toContain("T1");
     expect(slip).toContain("1 x Agua");
     expect(await noticesOn(checkId)).toEqual([

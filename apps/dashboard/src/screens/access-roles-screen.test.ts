@@ -48,6 +48,11 @@ it.each(["en-GB", "es-ES"])("offers permission help and role-page links (%s)", a
     expect(help, permission).not.toBeNull();
     expect(help!.getAttribute("mode")).toBe("help-mode");
     expect(help!.textContent).toContain(t(text.help!));
+    if (locale === "en-GB" && permission === "adjustment.manage") {
+      expect(help!.textContent).toContain(
+        "Set the cancel reasons, and the discount reasons and their limits, in Cancellations and discounts.",
+      );
+    }
     await help!.updateComplete;
     const guide = help!.shadowRoot!.querySelector<HTMLAnchorElement>("a");
     expect(guide?.getAttribute("href")).toBe(

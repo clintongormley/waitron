@@ -636,7 +636,7 @@ describe("formatCorrectionSlip", () => {
     );
     expect(lines).toEqual([header, "Bar", "Table 4", orderLine, "14:30", "1 x Steak", ""]);
   });
-  it("prints a VOID header, station, table, order, time, and the item via emitItem, ending in a cut", () => {
+  it("prints a CANCELLED header, station, table, order, time, and the item via emitItem, ending in a cut", () => {
     const bytes = formatCorrectionSlip(
       {
         locale: "en-GB",
@@ -652,7 +652,7 @@ describe("formatCorrectionSlip", () => {
     );
 
     const text = decodeTicket(bytes);
-    expect(text).toContain("*** VOID ***");
+    expect(text).toContain("*** CANCELLED ***");
     expect(text).toContain("Kitchen");
     expect(text).toContain("Table 6");
     expect(text).toContain("A-12");
@@ -680,7 +680,7 @@ describe("formatCorrectionSlip", () => {
       ),
     );
     expect(text).toContain("*** RECALLED ***");
-    expect(text).not.toContain("VOID");
+    expect(text).not.toContain("*** CANCELLED ***");
     expect(text).toContain("09:05");
   });
 
@@ -700,7 +700,7 @@ describe("formatCorrectionSlip", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(text).toContain("VOID");
+    expect(text).toContain("*** CANCELLED ***");
     expect(text).toContain("A-9");
     expect(text).not.toContain("Table");
   });

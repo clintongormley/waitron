@@ -56,7 +56,7 @@ export const en = {
   "permission.purchase.manage.help":
     "Record and review supplier invoices on Purchases. Remove an invoice there if it was entered by mistake.",
   "permission.adjustment.manage.help":
-    "Set cancellation reasons and discount reasons and limits in Cancellations and discounts. Applying or approving discounts uses separate permissions.",
+    "Set the cancel reasons, and the discount reasons and their limits, in Cancellations and discounts. Applying or approving discounts uses separate permissions.",
   "permission.booking.manage.help":
     "Create and change reservations on Bookings. Seat guests, cancel a reservation or mark it as completed or a no-show.",
   "permission.system.manage.help":

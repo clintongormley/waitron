@@ -252,7 +252,7 @@ async function kitchenTicket(
       .where(eq(printJobs.printerId, kitchenPrinterId))
       .orderBy(desc(sql`${printJobs}.rowid`))
       .limit(1);
-    expect(decodeTicket(slip!.payload!)).toContain("*** ANULADO ***");
+    expect(decodeTicket(slip!.payload!)).toContain("*** CANCELADO ***");
     return slip!.id;
   });
 }

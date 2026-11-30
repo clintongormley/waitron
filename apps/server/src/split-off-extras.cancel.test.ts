@@ -103,9 +103,9 @@ describe("cancelling and recalling split-off extras", () => {
         cancelLine(tx, venue.cfg, venue.party.tabId, 1).then(() => {}),
       );
       expect(output.grill).toHaveLength(1);
-      expect(output.grill[0]).toContain("VOID");
+      expect(output.grill[0]).toContain("*** CANCELLED ***");
       expect(output.fryer).toHaveLength(1);
-      expect(output.fryer[0]).toContain("VOID");
+      expect(output.fryer[0]).toContain("*** CANCELLED ***");
       expect(output.fryer[0]).toContain("CHIPS");
       expect(output.grillNotices).toEqual([expect.objectContaining({ kind: "void" })]);
       expect(output.fryerNotices).toEqual([
@@ -176,7 +176,7 @@ describe("cancelling and recalling split-off extras", () => {
         cancelLine(tx, venue.cfg, venue.party.tabId, child.lineNo).then(() => {}),
       );
       expect(output.fryer).toHaveLength(1);
-      expect(output.fryer[0]).toContain("VOID");
+      expect(output.fryer[0]).toContain("*** CANCELLED ***");
       expect(output.fryer[0]).toContain("CHIPS");
       expect(output.grill).toHaveLength(1);
       expect(output.grill[0]).toContain(kitchenTicketWords("en").changed);
@@ -194,7 +194,7 @@ describe("cancelling and recalling split-off extras", () => {
       );
       expect(output.grill).toEqual([]);
       expect(output.fryer).toHaveLength(1);
-      expect(output.fryer[0]).toContain("VOID");
+      expect(output.fryer[0]).toContain("*** CANCELLED ***");
       expect(await records(tx, venue.party.tabId)).toEqual([]);
     });
   });
