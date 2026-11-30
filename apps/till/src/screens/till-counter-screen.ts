@@ -430,6 +430,11 @@ export class TillCounterScreen extends LitElement {
           <till-basket
             stacked
             .store=${this.store}
+            .readKitchenNoteInset=${() =>
+              matchMedia(PHONE_WIDTH).matches
+                ? 0
+                : (this.renderRoot.querySelector(".basket-cell")?.getBoundingClientRect().left ??
+                  0)}
             .placedPrice=${placedPrice}
             .ungroupedSetMenuPrice=${ungroupedPrice}
             .lineDetails=${true}

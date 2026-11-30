@@ -46,6 +46,12 @@ servicio, pulsa **Cobrar** para continuar.
 Si se rechaza el cobro en efectivo de un pedido aparcado que has editado, los cambios siguen en
 la cesta. Corrige el importe y vuelve a intentarlo, o aparca el pedido para guardar los cambios sin cobrar.
 
+## Añadir una nota a una cuenta del mostrador {#counter-kitchen-note}
+
+Para dar a la cocina una indicación para la cuenta que tienes abierta, pulsa **⋮** encima de la
+cesta y elige **Nota para la cocina**. Escribe la nota y pulsa **Guardar**. El menú muestra el
+principio de la nota guardada. Para quitarla, vuelve a abrirla, pulsa **Borrar** y después **Guardar**.
+
 ## Registrar una entrada o salida de efectivo {#drawer-cash-entry}
 
 Si repones cambio o retiras efectivo, abre **Más** y elige **Entrada o salida de efectivo** en una

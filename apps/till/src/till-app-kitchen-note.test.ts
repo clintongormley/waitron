@@ -264,11 +264,16 @@ async function mounted(
   }
   return el;
 }
+async function openCounterNote(el: TillApp) {
+  const root = basket(el).shadowRoot!;
+  const menu = root.querySelector("wt-row-actions");
+  expect(menu).not.toBeNull();
+  await userEvent.click(menu!);
+  await userEvent.click(root.querySelector<HTMLButtonElement>('[data-action="kitchen-note"]')!);
+  return heading(el);
+}
 async function edit(el: TillApp, text: string) {
-  const h = heading(el);
-  await userEvent.click(
-    page.elementLocator(h.shadowRoot!.querySelector<HTMLElement>("[data-edit]")!),
-  );
+  const h = await openCounterNote(el);
   await h.updateComplete;
   const field = h.shadowRoot!.querySelector("wt-textarea")!;
   await field.updateComplete;
@@ -681,9 +686,7 @@ it("a note editor is usable again after the bill changes canonical scope", async
   await edit(el, "Counter draft");
   const h = heading(el);
   expect(h.busy).toBe(false);
-  await userEvent.click(
-    page.elementLocator(h.shadowRoot!.querySelector<HTMLElement>("[data-edit]")!),
-  );
+  await openCounterNote(el);
   expect(h.shadowRoot!.querySelector("wt-dialog")?.open).toBe(true);
 });
 it("a new visit can save while an old visit's response is still pending", async () => {
@@ -1569,13 +1572,21 @@ it("keeps a newer passive note when another floor read carries an older snapshot
 });
 
 describe("note failure recovery and callback boundaries", () => {
-  it("saves a fresh counter instruction through the editor without a server write", async () => {
+  it("saves and reopens a fresh Counter instruction without a server write", async () => {
     const el = await mounted({}, false);
     await edit(el, "Fresh local instruction");
     expect(basket(el).store.kitchenNote).toBe("Fresh local instruction");
     expect(basket(el).store.persisted).toBe(false);
     expect(api.setKitchenNote).not.toHaveBeenCalled();
     expect(heading(el).shadowRoot!.querySelector("wt-dialog")).toBeNull();
+    const menu = basket(el).shadowRoot!.querySelector("wt-row-actions")!;
+    expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
+    const h = await openCounterNote(el);
+    expect(menu.querySelector('[data-action="kitchen-note"]')?.textContent).toContain(
+      "Fresh local instruction",
+    );
+    const field = h.shadowRoot!.querySelector("wt-textarea")!;
+    expect(field.shadowRoot!.querySelector("textarea")?.value).toBe("Fresh local instruction");
   });
   it("saves an unseated table instruction through its editor", async () => {
     const { el } = await mountedTable({ seatTable: vi.fn() }, null);

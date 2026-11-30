@@ -3,6 +3,7 @@ import { type BillDiscountsView, discountFoot, discountsUnder } from "./bill-dis
 import "./modifier-picker.js";
 import "./order-kitchen-note.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
+import { billNoteMenu, billNoteMenuStyles } from "./bill-note-menu.js";
 import type { ModifierConfirmDetail, StagedRemoval } from "./modifier-picker.js";
 import type { ProductAllergens } from "@waitron/shared";
 import {
@@ -97,6 +98,7 @@ export class TillBasket extends LitElement {
     lineExtrasEditorStyles,
     priceWasStyles,
     notOfferedBadgeStyles,
+    billNoteMenuStyles,
     css`
       :host {
         display: block;
@@ -665,6 +667,7 @@ export class TillBasket extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener("resize", this.#resizeKitchenNote);
     this.addEventListener("pointerdown", this.#clearPress, true);
     this.#gestures = new Gestures(this, {
       longPress: () => {
@@ -677,6 +680,7 @@ export class TillBasket extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    window.removeEventListener("resize", this.#resizeKitchenNote);
     this.removeEventListener("pointerdown", this.#clearPress, true);
     this.#gestures?.disconnect();
     this.#gestures = undefined;
@@ -844,16 +848,27 @@ export class TillBasket extends LitElement {
   }
 
   @property({ type: Boolean }) hideKitchenNote = false;
+  @property({ attribute: false }) readKitchenNoteInset?: () => number;
 
-  #kitchenHeading() {
+  readonly #resizeKitchenNote = () => {
+    const editor = this.renderRoot.querySelector("till-order-kitchen-note");
+    if (editor?.editorOpen) editor.panelInset = this.readKitchenNoteInset?.() ?? 0;
+  };
+
+  #kitchenNote() {
     if (this.hideKitchenNote) return nothing;
     const store = this.store;
-    return html`<till-order-kitchen-note
+    const busy = store.sending || store.editsLocked || this.orderInFlight;
+    const editor = html`<till-order-kitchen-note
+      .hideHeading=${true}
+      .billLabel=${store.label || t("floor.unsent_bill_unnumbered")}
+      .readPanelInset=${this.readKitchenNoteInset}
+      .focusMenu=${() => this.renderRoot.querySelector("wt-row-actions")?.focus()}
       .scopeKey=${store.kitchenNoteScopeKey}
       .note=${store.kitchenNote}
       .revision=${store.kitchenNoteRevision}
       .visit=${store.loadGeneration}
-      .busy=${store.sending || store.editsLocked || this.orderInFlight}
+      .busy=${busy}
       @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => {
         if (store.persisted) return;
         event.stopPropagation();
@@ -862,12 +877,16 @@ export class TillBasket extends LitElement {
           store.kitchenNote = detail.note;
       }}
     ></till-order-kitchen-note>`;
+    const menu = billNoteMenu(store.kitchenNote, busy, () =>
+      this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu"),
+    );
+    return html`${menu}${editor}`;
   }
 
   override render() {
     const lines = this.store.lines;
     if (lines.length === 0) {
-      return html`${this.#kitchenHeading()} ${this.#pausedNote()}
+      return html`${this.#kitchenNote()} ${this.#pausedNote()}
         <p class="empty">${t("basket.empty")}</p>`;
     }
     // The owner of `lineIndexes` hears of a change after this basket does, so a place the store no
@@ -882,7 +901,7 @@ export class TillBasket extends LitElement {
       ? null
       : adjustableListing(this.store, listing, this.orderInFlight);
     return html`
-      ${this.#kitchenHeading()} ${this.#pausedNote()}
+      ${this.#kitchenNote()} ${this.#pausedNote()}
       <div class="order-lines" ?data-course-prices=${this.coursePrices !== undefined}>
         ${shown.map(([line, index]) => {
           const listed = this.#listed(line, listing);

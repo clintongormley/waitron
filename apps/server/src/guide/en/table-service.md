@@ -44,6 +44,12 @@ choose **Pay** to continue.
 If cash is refused while you pay an edited parked order, your edits stay in the basket.
 Correct the payment amount and try again, or park the order to save the edits without paying.
 
+## Add a note for a Counter bill {#counter-kitchen-note}
+
+To give the kitchen one instruction for the bill you have open, tap **⋮** above the basket and
+choose **Note for the kitchen**. Write the note and tap **Save**. The menu shows the start of the
+saved note. To remove it, open it again, tap **Clear**, then **Save**.
+
 ## Record cash in or out {#drawer-cash-entry}
 
 When you top up change or take cash out, open **More** and choose **Cash in or out** on a till

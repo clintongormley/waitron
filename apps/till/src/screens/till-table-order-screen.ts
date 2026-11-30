@@ -6984,7 +6984,7 @@ export class TillTableOrderScreen extends LitElement {
       .revision=${party === null ? (draft?.kitchenNoteRevision ?? 0) : this.kitchenNoteRevision}
       .visit=${this.#kitchenNoteVisit}
       .busy=${this.busy}
-      .focusTableMenu=${() => this.renderRoot.querySelector<HTMLElement>("[data-party-menu]")?.focus()}
+      .focusMenu=${() => this.renderRoot.querySelector<HTMLElement>("[data-party-menu]")?.focus()}
       @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => {
         if (this.party !== null || draft === null) return;
         event.stopPropagation();
