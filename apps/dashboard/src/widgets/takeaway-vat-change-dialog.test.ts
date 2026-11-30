@@ -245,6 +245,21 @@ it("names the new earliest day in a From refusal once the earliest day has moved
   expect(from().error).toBe(tooEarlyEs("2027-01-02"));
 });
 
+it("accepts a From later than the earliest day and words a server refusal of it as a later day", async () => {
+  const { el, rate, from, save } = await fixture();
+  await chooseOption(rate(), "21");
+  await setFrom(el, from(), "2027-03-01");
+  await el.updateComplete;
+  expect(from().error).toBe("");
+  expect(save().disabled).toBe(false);
+  el.refusal = { code: "product.invalid", params: { field: "takeawayVatFrom" } };
+  await el.updateComplete;
+  expect(from().error).toBe("Choose a later day.");
+  setLocale("es-ES");
+  await el.updateComplete;
+  expect(from().error).toBe(es["takeaway_vat_change.later_day"]);
+});
+
 it("words a From refusal as a missing day when there is no earliest day", async () => {
   const { el, from } = await fixture({ earliest: null });
   el.refusal = { code: "product.invalid", params: { field: "takeawayVatFrom" } };
