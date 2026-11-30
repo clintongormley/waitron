@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, URL } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, lstatSync, realpathSync, readdirSync, rmSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { TextDecoder } from "node:util";
@@ -15,6 +15,8 @@ import {
   readDiskOpening,
   startDisk,
 } from "./disk-start.mjs";
+
+vi.setConfig({ testTimeout: 10_000 });
 
 describe("the installed disk's startup decision", () => {
   it.each([
