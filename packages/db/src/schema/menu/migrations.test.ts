@@ -429,7 +429,9 @@ describe("the menu tables carry no taxpayer column", () => {
 
     expect(foreignKeys).toEqual({
       "categories(parent_id)": "categories(id) on delete restrict",
+      "customer_menu_styles(heading_font_hash)": "media_fonts(hash) on delete restrict",
       "customer_menu_styles(logo_image)": "media_images(filename) on delete restrict",
+      "customer_menu_styles(text_font_hash)": "media_fonts(hash) on delete restrict",
       "extra_list_items(list_id)": "extra_lists(id) on delete cascade",
       "extra_list_items(product_id)": "products(id) on delete restrict",
       "menu_item_variant_overrides(menu_item_id, product_id)":

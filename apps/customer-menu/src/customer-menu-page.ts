@@ -1,3 +1,4 @@
+import { menuFontFamily, menuFontSource } from "./customer-menu-appearance.js";
 import "./customer-menu-font.css";
 import {
   ALLERGEN_CODES,
@@ -692,4 +693,13 @@ declare global {
   interface HTMLElementTagNameMap {
     "customer-menu-page": CustomerMenuPage;
   }
+}
+
+export function addMenuFont(doc: Document, hash: string, url: string): FontFace {
+  const face = new FontFace(menuFontFamily(hash), menuFontSource(url), {
+    weight: "400",
+    display: "swap",
+  });
+  doc.fonts.add(face);
+  return face;
 }

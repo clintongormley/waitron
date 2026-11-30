@@ -524,19 +524,17 @@ moved to the top bar, so it does not bind where the toast goes.
 
 ## Uploaded font files for themes (owner, 2026-10-20, A841 Q7 B) — after A841.
 
-A theme's
-Typeface may also be a font file the venue uploads, so every screen draws the bar's own face. The
-owner asked for it "designed and built after this as their own item". To settle in its own design:
-the licence (the venue must be allowed to serve the font to its own screens; Waitron cannot check
-that), which formats and what size limit, where the files are stored and served (the image library
-takes images only), how a till caches them for a restart without the box, `font-display: swap` so
-no screen waits for a file, registering each font for the whole page (a page-level `@font-face`
-or `document.fonts.add`) so the theme editor's preview can draw it — an `@font-face` inside a
-component's shadow stylesheet does nothing in Chromium 156 ([A841 design](https://github.com/clintongormley/waitron/blob/f8d93fd328/docs/superpowers/specs/2026-10-19-a841-theme-editor-design.md), section 5a) — and re-running A841's 130% layout cases and hyphenation check in the
-uploaded face. It plugs into A841's seam: the typeface list (`TYPEFACES` in
-`packages/ui-core/src/theme/text.ts`), `typefaceStack()`, the dashboard's
-`appearance.typeface.<value>` words in English and Spanish, and `@font-face` ahead of
-`/api/theme`'s blocks (A841 design, section 5a).
+A theme's Typeface may also be a font file the venue uploads, so every screen draws the bar's own
+typeface. The owner asked for it "designed and built after this as their own item". Reuse the
+[customer menu font storage, WOFF2 limits and licence wording](../superpowers/plans/2026-11-30-h-customer-menu-fonts.md).
+The menu module owns the saved files today. Design how themes share that storage and how a till
+caches a font for a restart without the box. Register fonts for the whole page so the theme preview
+can draw them. A841 records the Chromium check of a font registered in a shadow stylesheet.
+Use `font-display: swap` so the till can draw text while its font loads, and rerun A841's 130% layout
+cases and hyphenation check with the uploaded font. Use A841's typeface list (`TYPEFACES` in `packages/ui-core/src/theme/text.ts`),
+`typefaceStack()`, the dashboard's English and Spanish `appearance.typeface.<value>` words, and
+`@font-face` ahead of `/api/theme`'s blocks.
+[A841 design, section 5a](https://github.com/clintongormley/waitron/blob/f8d93fd328/docs/superpowers/specs/2026-10-19-a841-theme-editor-design.md)
 
 
 ## A1013. Online booking for customers (owner, 2026-10-22).

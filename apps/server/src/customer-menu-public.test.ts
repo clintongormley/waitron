@@ -8,6 +8,7 @@ import {
   CORE_MIGRATIONS,
   customerMenuStyles,
   installChangeFeed,
+  subscribeToChanges,
   withTransaction,
 } from "@waitron/db";
 import { seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
@@ -36,6 +37,7 @@ import { AppError, type CustomerMenuPhotoSize } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createCustomerMenuApp, startCustomerMenuListener } from "./customer-menu-public.js";
+import { customerMenuTestFont } from "./testing/customer-menu-font.js";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 
@@ -366,6 +368,39 @@ it("serves the guest snapshot and exact HTTPS reads, with relative redirects and
   );
 });
 
+it("serves uploaded fonts through the customer listener only while their menu is online", async () => {
+  const { ask, menu } = await httpsFixture();
+  const font = customerMenuTestFont();
+  const path = `/_customer-menu/fonts/${font.hash}.woff2`;
+  expect((await ask(path)).status).toBe(404);
+  const changes: string[] = [];
+  onTestFinished(
+    subscribeToChanges(({ resources }) => changes.push(...resources.map(({ type }) => type))),
+  );
+  await withTransaction(suite.db, async (tx) => {
+    const [style] = await readCustomerMenuStyles(tx, menu.id);
+    await writeCustomerMenuStyle(tx, menu.id, style!.id, { headingFontFile: font });
+  });
+  expect(new Set(changes)).toEqual(new Set(["customer_menu_styles"]));
+  const page = await ask("/lunch/en");
+  expect(page.body).toContain(path);
+  expect(page.body).not.toContain(font.name);
+  expect(await ask(path, "HEAD")).toMatchObject({ status: 200, body: "" });
+  expect(await ask(path)).toMatchObject({
+    status: 200,
+    body: expect.stringMatching(/^wOF2/),
+    headers: {
+      "content-type": "font/woff2",
+      "cache-control": "public, max-age=31536000, immutable",
+    },
+  });
+  expect((await ask(path + "?query")).status).toBe(404);
+  await withTransaction(suite.db, (tx) =>
+    saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, enabled: false }),
+  );
+  expect((await ask(path)).status).toBe(404);
+});
+
 it("strips queries only from page paths", async () => {
   const { ask, photo } = await httpsFixture();
   for (const path of ["/", "/lunch", "/lunch/en"])
@@ -548,6 +583,7 @@ it("answers 503 when the box steps down while a menu or photo is being read", as
   const app = createCustomerMenuApp(
     await guestBuild(),
     {
+      ...view,
       read: async () => {
         const read = await view.read();
         serving = false;
@@ -577,7 +613,7 @@ it("asks guests to retry while the photo renderer is busy", async () => {
   const app = createCustomerMenuApp(
     await guestBuild(),
     {
-      read: view.read,
+      ...view,
       readPhoto: async () => {
         throw new AppError("image.busy", {});
       },
@@ -600,10 +636,10 @@ it("logs a failed menu read and answers 503", async () => {
   const app = createCustomerMenuApp(
     await guestBuild(),
     {
+      ...view,
       read: async () => {
         throw new AppError("storage.disk_full", {});
       },
-      readPhoto: view.readPhoto,
     },
     async () => true,
     log,
@@ -618,7 +654,7 @@ it("answers 503 when a menu read takes longer than four seconds", async () => {
   const { view } = await fixture();
   const app = createCustomerMenuApp(
     await guestBuild(),
-    { read: () => new Promise(() => {}), readPhoto: view.readPhoto },
+    { ...view, read: () => new Promise(() => {}) },
     async () => true,
     () => {},
   );

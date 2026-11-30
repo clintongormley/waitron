@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { log } from "node:console";
 import { once } from "node:events";
 import { createServer } from "node:http";
@@ -18,6 +20,11 @@ const icons = ["favicon.ico", "favicon.svg", "apple-touch-icon.png"].map(
   (name) => `/_customer-menu/${name}`,
 );
 const photoUrl = `/_customer-menu/photos/v1/${photoReference}/square/5000-5000-100.webp`;
+const fontBytes = await readFile(
+  new URL("../../dashboard/src/assets/google-sans-medium-latin.woff2", import.meta.url),
+);
+const fontHash = createHash("sha256").update(fontBytes).digest("hex");
+const uploadedFontUrl = `/_customer-menu/fonts/${fontHash}.woff2`;
 const snapshot = {
   address: "lunch",
   defaultLanguage: "en",
@@ -25,7 +32,9 @@ const snapshot = {
   appearance: prepareMenuAppearance(SERVER_THEME_DEFAULTS, {
     ...menuAppearances.dark,
     headingFont: "noto-sans",
+    textFontFile: { hash: fontHash, name: "Menu face.woff2" },
   }),
+  fontUrls: { [fontHash]: uploadedFontUrl },
   menu: published().menu,
   photoUrls: {
     [photoReference]: {
@@ -40,6 +49,7 @@ const app = createCustomerMenuApp(
   fileURLToPath(new URL("../../customer-menu/dist", import.meta.url)),
   {
     read: async () => ({ menus: new Map([["lunch", new Map([["en", snapshot]])]]) }),
+    readFont: async (hash) => (hash === fontHash ? fontBytes : null),
     readPhoto: async (path) => {
       if (path !== photoUrl) return null;
       await releasePhoto.promise;
@@ -83,6 +93,7 @@ try {
       new URL(response.url()).pathname,
     ),
   );
+  const uploadedFont = page.waitForResponse(origin + uploadedFontUrl);
   const photoRequest = page.waitForRequest(origin + photoUrl);
   await page.goto(origin + path, { waitUntil: "domcontentloaded", timeout: 15_000 });
   await page
@@ -112,6 +123,18 @@ try {
     guestMenuWords("es", "en").text.noDishes,
   );
   assert.deepEqual(fontStatuses, ["loaded"]);
+  assert((await uploadedFont).ok(), uploadedFontUrl);
+  const painted = await page
+    .locator("customer-menu-page article")
+    .evaluate(async (article, hash) => {
+      const face = [...globalThis.document.fonts].find(
+        (font) => font.family === `Waitron-menu-${hash}`,
+      );
+      if (face) await face.loaded;
+      return { status: face?.status, family: globalThis.getComputedStyle(article).fontFamily };
+    }, fontHash);
+  assert.equal(painted.status, "loaded");
+  assert(painted.family.startsWith(`Waitron-menu-${fontHash}`));
   const photo = page.locator(`img[src="${photoUrl}"]`);
   await photo.waitFor();
   await photo.evaluate((image) => {
@@ -122,7 +145,7 @@ try {
   await photo.evaluate((image) => image.decode());
   assert.deepEqual(errors, []);
   log(
-    "Built customer menu loaded its hashed Noto Sans font and rendered before its published photo was released.",
+    "Built customer menu loaded its built-in and uploaded fonts and rendered before its published photo was released.",
   );
 } finally {
   releasePhoto.resolve();

@@ -14,6 +14,7 @@ import {
   EACH_UNIT_ID,
   nextQueuedMenuActivation,
   readContentLanguages,
+  readCustomerMenuFont,
   readLiveDocuments,
 } from "@waitron/menu";
 import { publicGuestMenu, settingsChangeType, type GuestMember } from "@waitron/shared";
@@ -21,6 +22,7 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
 
 export const CUSTOMER_PHOTOS = "/_customer-menu/photos/";
+export const CUSTOMER_FONTS = "/_customer-menu/fonts/";
 type Photo = NonNullable<ReturnType<typeof parseRendition>>;
 
 export function collectPhotoReferences(members: GuestMember[], references: Set<string>): void {
@@ -55,7 +57,8 @@ async function buildView(db: Database, venueLocale: string) {
     .orderBy(menus.onlineAddress);
   const snapshots = new Map<string, Map<string, CustomerMenuSnapshot>>();
   const photos = new Map<string, Photo>();
-  const view = { menus: snapshots, photos };
+  const fonts = new Set<string>();
+  const view = { menus: snapshots, photos, fonts };
   if (online.length === 0) return { view, expiresAt: Infinity };
   const menuIds = online.map(({ id }) => id);
   // An edition can fall due during the rebuild, so read the deadline before the versions.
@@ -68,6 +71,12 @@ async function buildView(db: Database, venueLocale: string) {
     const appearance = prepareMenuAppearance(
       SERVER_THEME_DEFAULTS,
       await customerMenuAppearanceFor(db, id),
+    );
+    const fontUrls = Object.fromEntries(
+      (appearance?.fontHashes ?? []).map((hash) => {
+        fonts.add(hash);
+        return [hash, `${CUSTOMER_FONTS}${hash}.woff2`];
+      }),
     );
     const localized = languages.languages.map((language) =>
       publicGuestMenu(edition.document, languages, language, EACH_UNIT_ID),
@@ -100,6 +109,7 @@ async function buildView(db: Database, venueLocale: string) {
             menu,
             photoUrls,
             logoUrl,
+            ...(appearance?.fontHashes && { fontUrls }),
             appearance,
           },
         ]),
@@ -148,6 +158,11 @@ export function createPublicMenuView(db: Database, venueLocale: string) {
 
   return {
     read,
+    async readFont(hash: string) {
+      if (!(await read()).fonts.has(hash)) return null;
+      const bytes = await readCustomerMenuFont(db, hash);
+      return (await read()).fonts.has(hash) ? (bytes ?? null) : null;
+    },
     async readPhoto(path: string) {
       const recipe = (await read()).photos.get(path);
       if (!recipe) return null;

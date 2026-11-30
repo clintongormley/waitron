@@ -14,7 +14,9 @@ import { eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mediaBlobs, mediaImages, readImageBytes } from "@waitron/media";
 import {
+  customerMenuStyles,
   invoiceSeries,
+  mediaFonts,
   nodes,
   openVenueDatabase,
   readStandardSeriesId,
@@ -40,6 +42,7 @@ import {
 import { modulesWithSets, type WaitronModule } from "@waitron/module";
 import { allocationFixture } from "@waitron/fiscal-verifactu/test/allocation-fixture.js";
 import { nodeId } from "@waitron/shared";
+import { customerMenuTestFont } from "./testing/customer-menu-font.js";
 import { mintMasterKey } from "./testing/master-key.js";
 import { createRecoveryRestoreRunner } from "./recovery-module-operation.js";
 import { ALL_MODULES } from "./modules.js";
@@ -241,6 +244,15 @@ async function buildArtifact(older: boolean, artifact: string): Promise<void> {
     await seedFiscalRecord(store.venue);
     artifactSecrets.set(artifact, (await mintMasterKey(store.venue)).secret);
     await seedImage(store.venue);
+    const font = customerMenuTestFont();
+    await store.venue.insert(mediaFonts).values(font);
+    await store.venue.insert(customerMenuStyles).values({
+      name: "Restore style",
+      nameKey: "restore style",
+      isDefault: true,
+      appearance: {},
+      headingFontHash: font.hash,
+    });
     const head = await withTransaction(store.venue, (tx) => readChainHead(tx, nodeId(F.nodeId)));
     expect(head).toMatchObject({ secuencia: 1, ultimaHuella: HUELLA });
     // The journal table is left alone: this database is at the head of the SHIPPED chain and one
@@ -447,6 +459,20 @@ describe("fiscal restore, end to end", () => {
         expect(images[0]).toMatchObject({ names: { es: "Pan" } });
         const restored = await readImageBytes(tx, images[0]!.filename);
         expect(restored?.bytes).toEqual(new Uint8Array(BASELINE_MEDIA));
+        const font = customerMenuTestFont();
+        const stored = await tx
+          .select()
+          .from(mediaFonts)
+          .where(eq(mediaFonts.hash, font.hash))
+          .get();
+        expect(stored?.name).toBe(font.name);
+        expect(stored && createHash("sha256").update(stored.bytes).digest("hex")).toBe(font.hash);
+        const style = await tx
+          .select()
+          .from(customerMenuStyles)
+          .where(eq(customerMenuStyles.isDefault, true))
+          .get();
+        expect(style?.headingFontHash).toBe(font.hash);
       });
       const ledger = await db.select({ huella: verifactuRecords.huella }).from(verifactuRecords);
       expect(ledger).toHaveLength(1);

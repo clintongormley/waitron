@@ -5,6 +5,9 @@ import {
   colorOrNull,
   HOME_ORDERS,
   CUSTOMER_MENU_PHOTO_SIZES,
+  CUSTOMER_MENU_FONT_HASH,
+  CUSTOMER_MENU_FONT_MAX_BYTES,
+  isCustomerMenuFontFile,
   checkedCustomerMenuPrint,
   MAX_SET_MENU_AMOUNT_CENTS,
   MEDIA_FILENAME,
@@ -18,6 +21,7 @@ import { dropMenuPricesOfProductsWithVariants } from "./menu-removal.js";
 import { syncMenuOffers } from "./menu-structure.js";
 import { MENU_SETTINGS } from "./settings.js";
 import { readVenueVatRates, vatRatesOfArea } from "./takeaway-vat-rates.js";
+import { customerMenuFontHash, isCustomerMenuFontName } from "./customer-menu-fonts.js";
 import { checkedCustomerMenuAppearance } from "./customer-menu-styles.js";
 import { firstNewClash, foldName } from "./name-uniqueness.js";
 import { unitStaffText, validateUnitPrecision } from "./unit-validation.js";
@@ -237,7 +241,28 @@ function checkContentLanguages(
   checkedContentLanguages(config, required);
 }
 
-function checkCustomerMenuStyles(rows: Rows, images: Rows): void {
+function checkedFontHashes(rows: Rows): Set<string> {
+  const invalid = () => new AppError("setup.request_invalid", { field: "media_fonts" });
+  const hashes = new Set<string>();
+  for (const { hash, name, bytes } of rows) {
+    if (
+      typeof hash !== "string" ||
+      !CUSTOMER_MENU_FONT_HASH.test(hash) ||
+      hashes.has(hash) ||
+      !isCustomerMenuFontName(name) ||
+      typeof bytes !== "string" ||
+      bytes.length > CUSTOMER_MENU_FONT_MAX_BYTES * 2 + 2 ||
+      !/^\\x(?:[a-fA-F0-9]{2})+$/.test(bytes)
+    )
+      throw invalid();
+    const decoded = Buffer.from(bytes.slice(2), "hex");
+    if (!isCustomerMenuFontFile(decoded) || customerMenuFontHash(decoded) !== hash) throw invalid();
+    hashes.add(hash);
+  }
+  return hashes;
+}
+
+function checkCustomerMenuStyles(rows: Rows, images: Rows, fonts: Set<string>): void {
   const refuse = (field: string): never => {
     throw new AppError("setup.request_invalid", { field: `customer_menu_styles.${field}` });
   };
@@ -254,6 +279,10 @@ function checkCustomerMenuStyles(rows: Rows, images: Rows): void {
         !filenames.has(row.logo_image))
     )
       refuse("logo_image");
+    for (const field of ["heading_font_hash", "text_font_hash"]) {
+      const value = row[field];
+      if (value != null && (typeof value !== "string" || !fonts.has(value))) refuse(field);
+    }
     if (typeof row.appearance !== "string") refuse("appearance");
     let appearance: unknown;
     try {
@@ -274,8 +303,9 @@ export function validateMenuConfiguration(
   },
 ): void {
   if (bundle !== undefined) checkContentLanguages(bundle.contentLanguages, bundle);
+  const fonts = checkedFontHashes(tables.media_fonts ?? []);
   if (tables.customer_menu_styles !== undefined)
-    checkCustomerMenuStyles(tables.customer_menu_styles, tables.media_images ?? []);
+    checkCustomerMenuStyles(tables.customer_menu_styles, tables.media_images ?? [], fonts);
   for (const row of tables.units ?? []) {
     for (const [column, field] of [
       ["staff_name", "staffName"],
@@ -374,6 +404,7 @@ export function validateMenuConfiguration(
 export const MENU_CONFIGURATION_TRANSFER = {
   kind: "tables",
   tables: [
+    { name: "media_fonts", before: ["customer_menu_styles"] },
     { name: "customer_menu_styles", before: ["menus"] },
     { name: "units" },
     { name: "menu_items" },

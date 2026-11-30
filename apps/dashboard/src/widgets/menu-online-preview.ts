@@ -1,6 +1,6 @@
-import "@waitron/customer-menu";
+import { addMenuFont } from "@waitron/customer-menu";
 import { renderPrintMenu } from "@waitron/customer-menu/print";
-import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
+import { prepareMenuAppearance, staffMenuFontUrl } from "@waitron/customer-menu/appearance";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import {
   contentLanguageDisplayName,
@@ -175,6 +175,7 @@ export class MenuOnlinePreview extends LitElement {
   @property({ attribute: false }) print?: CustomerMenuPrintPreferences;
   @property({ attribute: false }) standaloneSet = false;
   @property({ attribute: false }) paperBounds?: PaperBounds;
+  @property({ attribute: false }) fontSource = staffMenuFontUrl;
   @property({ attribute: false }) printAppearance?: CustomerMenuStyleAppearance;
   @property({ attribute: false }) photos: CustomerMenuPhotoSize = "large";
   @property({ attribute: false }) waitingForSettings = false;
@@ -195,6 +196,7 @@ export class MenuOnlinePreview extends LitElement {
   @state() private allPaperFits = false;
   #request = 0;
   #printRequest = 0;
+  readonly #screenFonts = new Map<string, FontFace>();
   #scrollTarget?: EventTarget;
   readonly #resize = new ResizeObserver(() => requestAnimationFrame(() => this.#fitPaper()));
 
@@ -217,6 +219,7 @@ export class MenuOnlinePreview extends LitElement {
     this.#resize.disconnect();
     this.#scrollTarget?.removeEventListener("scroll", this.#followPaper);
     this.#printRequest++;
+    this.#useScreenFonts([]);
   }
 
   get showingPaper() {
@@ -261,6 +264,25 @@ export class MenuOnlinePreview extends LitElement {
 
   protected override updated(changed: PropertyValues<this> & Map<string, unknown>): void {
     if (this.showingPaper && this.#paperChanged(changed)) void this.#showPaper();
+    this.#useScreenFonts(this.showingPaper ? [] : (this.#screenAppearance()?.fontHashes ?? []));
+  }
+
+  #screenAppearance() {
+    if (this.answer?.state !== "published") return undefined;
+    return this.draftAppearance ?? prepareMenuAppearance(WAITRON_DEFAULTS, this.answer.appearance);
+  }
+
+  #useScreenFonts(hashes: readonly string[]): void {
+    const doc = this.ownerDocument;
+    for (const [hash, face] of this.#screenFonts) {
+      if (hashes.includes(hash)) continue;
+      doc.fonts.delete(face);
+      this.#screenFonts.delete(hash);
+    }
+    for (const hash of hashes) {
+      if (this.#screenFonts.has(hash)) continue;
+      this.#screenFonts.set(hash, addMenuFont(doc, hash, this.fontSource(hash)));
+    }
   }
 
   #scrollBox() {
@@ -395,6 +417,7 @@ export class MenuOnlinePreview extends LitElement {
       standaloneSet: this.standaloneSet,
       defaults: WAITRON_DEFAULTS,
       appearance: this.printAppearance ?? this.answer.appearance,
+      fontSource: this.fontSource,
       defaultLanguage: this.defaultLanguage,
       photoSource: (filename, size) => {
         const source = photos?.[filename]?.[size === "small" ? "square" : "display"];
@@ -579,7 +602,7 @@ export class MenuOnlinePreview extends LitElement {
       <customer-menu-page
         class=${this.size}
         .menu=${this.answer.menu}
-        .appearance=${this.draftAppearance ?? prepareMenuAppearance(WAITRON_DEFAULTS, this.answer.appearance)}
+        .appearance=${this.#screenAppearance()}
         .photos=${this.photos}
         .photoSource=${previewPhoto}
         .defaultLanguage=${this.defaultLanguage}

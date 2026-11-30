@@ -1,7 +1,7 @@
 import {
+  CUSTOMER_MENU_FONT_HASH,
   isStoredColor,
   MEDIA_FILENAME,
-  type CustomerMenuAppearance,
   type CustomerMenuFont,
   type CustomerMenuStyleAppearance,
 } from "@waitron/shared";
@@ -38,12 +38,42 @@ function menuFontStack(font: CustomerMenuFont, defaults: WaitronDefaults): strin
     : typefaceStack(font, defaults);
 }
 
+export function menuFontFamily(hash: string): string {
+  return `Waitron-menu-${hash}`;
+}
+
+export function menuFontSource(url: string): string {
+  return `url(${JSON.stringify(url)}) format("woff2")`;
+}
+
+export function staffMenuFontUrl(hash: string): string {
+  return `/management-api/media/fonts/${hash}.woff2`;
+}
+
 function menuAppearanceTokens(
-  appearance: CustomerMenuAppearance,
+  appearance: CustomerMenuStyleAppearance,
   scheme: Mode,
   defaults: WaitronDefaults,
 ): Record<string, string> {
-  const { pageColor, textColor, headingColor, textFont, headingFont } = appearance;
+  const {
+    pageColor,
+    textColor,
+    headingColor,
+    textFont,
+    headingFont,
+    headingFontFile,
+    textFontFile,
+  } = appearance;
+  const headingHash =
+    headingFontFile && CUSTOMER_MENU_FONT_HASH.test(headingFontFile.hash)
+      ? headingFontFile.hash
+      : undefined;
+  const textHash =
+    textFontFile && CUSTOMER_MENU_FONT_HASH.test(textFontFile.hash) ? textFontFile.hash : undefined;
+  const uploadedStack = (hash: string | undefined, fallback: CustomerMenuFont) =>
+    hash
+      ? `${menuFontFamily(hash)}, ${menuFontStack(fallback, defaults)}`
+      : menuFontStack(fallback, defaults);
   const { [scheme]: palette } = deriveThemeFrom(defaults, {
     ...WAITRON_CHOICES,
     brandColor: headingColor ?? null,
@@ -62,20 +92,22 @@ function menuAppearanceTokens(
     ...palette,
     "--wt-menu-dish-line": `color-mix(in oklab, var(--wt-color-text) ${scheme === "light" ? 12 : 24}%, var(--wt-color-bg))`,
     ...(tint && { "--wt-color-text-muted": tintedSecondaryText(palette, tint) }),
-    "--wt-menu-heading-font": menuFontStack(headingFont ?? "system", defaults),
-    ...(textFont === "noto-sans" && {
-      "--wt-font-family": menuFontStack(textFont, defaults),
+    "--wt-menu-heading-font": uploadedStack(headingHash, headingFont ?? "system"),
+    ...((textHash || textFont === "noto-sans") && {
+      "--wt-font-family": uploadedStack(textHash, textFont ?? "system"),
       "--wt-menu-text-font-adjust": "from-font",
     }),
-    ...(headingFont === "noto-sans" && {
+    ...((headingHash || headingFont === "noto-sans") && {
       "--wt-menu-heading-font-adjust": "from-font",
     }),
-    ...(headingFont === "serif" && {
-      "--wt-menu-heading-weight": "var(--wt-font-weight-normal)",
-    }),
-    ...(textFont === "serif" && {
-      "--wt-menu-entry-weight": "var(--wt-font-weight-medium)",
-    }),
+    ...(!headingHash &&
+      headingFont === "serif" && {
+        "--wt-menu-heading-weight": "var(--wt-font-weight-normal)",
+      }),
+    ...(!textHash &&
+      textFont === "serif" && {
+        "--wt-menu-entry-weight": "var(--wt-font-weight-medium)",
+      }),
     ...(headingColor && {
       "--wt-menu-heading-color": headingColor,
       "--wt-menu-current-section-text": "var(--wt-color-text)",
@@ -97,9 +129,17 @@ export function prepareMenuAppearance(
     (font) => font !== undefined && font !== "system" && font !== "serif" && font !== "noto-sans",
   );
   if (invalidColor || invalidFont) return undefined;
+  const fontHashes = [
+    ...new Set(
+      [appearance.headingFontFile?.hash, appearance.textFontFile?.hash].filter(
+        (hash): hash is string => typeof hash === "string" && CUSTOMER_MENU_FONT_HASH.test(hash),
+      ),
+    ),
+  ];
   const scheme = menuColorScheme(pageColor);
   return {
     scheme,
+    ...(fontHashes.length > 0 && { fontHashes }),
     tokens: menuAppearanceTokens(appearance, scheme, defaults),
     ...(appearance.logoImage &&
       MEDIA_FILENAME.test(appearance.logoImage) && {

@@ -38,6 +38,42 @@ const pepper: Extract<GuestMember, { kind: "product" }> = {
   dietary: ["vegetarian"],
 };
 
+it("loads an uploaded face before measuring and paginates with fallback if the face fails", async () => {
+  const fontUrl = new URL("./assets/menu-noto-sans.woff2", import.meta.url).href;
+  const hash = "ab".repeat(32);
+  const family = `Waitron-menu-${hash}`;
+  const doc = printDocument();
+  const menu: PublicGuestMenu = {
+    name: "Lunch",
+    language: "en",
+    languages: ["en"],
+    members: Array.from({ length: 45 }, (_, i) => ({
+      ...pepper,
+      image: null,
+      name: `Pepper ${i + 1}`,
+    })),
+  };
+  const options = {
+    menu,
+    menuId: "lunch",
+    defaults: WAITRON_DEFAULTS,
+    defaultLanguage: "en",
+    preferences: { ...DEFAULT_CUSTOMER_MENU_PRINT, layout: "one-column" as const },
+    appearance: { headingFontFile: { hash, name: "Menu Noto.woff2" } },
+  };
+  const pages = await renderPrintMenu(doc, { ...options, fontSource: () => fontUrl });
+  expect([...doc.fonts].find((face) => face.family === family)?.status).toBe("loaded");
+  expect(doc.defaultView!.getComputedStyle(doc.querySelector("h1")!).fontFamily).toContain(family);
+  expect(pages).toBeGreaterThan(1);
+  const fallback = await renderPrintMenu(doc, {
+    ...options,
+    fontSource: () => "data:font/woff2;base64,YmFk",
+  });
+  expect([...doc.fonts].find((face) => face.family === family)?.status).toBe("error");
+  expect(fallback).toBeGreaterThan(1);
+  expect(doc.querySelectorAll(".dish")).toHaveLength(45);
+});
+
 it("places every dish and its price on the same printed sheet, with the heading beside the first dish", async () => {
   const dishes: GuestMember[] = Array.from({ length: 24 }, (_, i) => ({
     kind: "product",

@@ -1,3 +1,4 @@
+import { customerMenuTestFont } from "./testing/customer-menu-font.js";
 import { addShortcut } from "@waitron/menu/test/menu-home-fixture.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import {
@@ -93,6 +94,7 @@ import {
   outgoingMail,
   menus,
   customerMenuStyles,
+  mediaFonts,
   saveVenueFields,
   readVenueSettings,
   categories,
@@ -1980,7 +1982,7 @@ it("round-trips current menus and their Home positions while leaving deleted men
   });
 });
 
-it("round-trips the edited customer menu style and its menu reference", async () => {
+it("round-trips the edited customer menu style, its uploaded font and its menu reference", async () => {
   const source = await applyVenue(planVenue(venue("B55667788"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
@@ -1991,12 +1993,14 @@ it("round-trips the edited customer menu style and its menu reference", async ()
     uppercaseNames: true,
     dishLines: true,
   } as const;
+  const font = customerMenuTestFont();
   const preparedLogo = await samplePreparedImage({ width: 42 });
   const sourceStyle = await withTransaction(suite.db, async (tx) => {
+    await tx.insert(mediaFonts).values(font);
     const { image } = await uploadImage(tx, { image: preparedLogo, names: { es: "Logo" } });
     const [style] = await tx
       .update(customerMenuStyles)
-      .set({ appearance, logoImage: image.filename })
+      .set({ appearance, logoImage: image.filename, headingFontHash: font.hash })
       .where(eq(customerMenuStyles.isDefault, true))
       .returning({ id: customerMenuStyles.id });
     const menu = await createMenu(tx, { name: "Customer style menu" });
@@ -2015,10 +2019,20 @@ it("round-trips the edited customer menu style and its menu reference", async ()
     {
       id: sourceStyle.id,
       logo_image: sourceStyle.logo,
+      heading_font_hash: font.hash,
       appearance: JSON.stringify(appearance),
       is_default: 1,
     },
   ]);
+  expect(bundle.tables.media_fonts).toMatchObject([{ hash: font.hash, name: font.name }]);
+  const [exportedFont] = bundle.tables.media_fonts!;
+  const corrupt = {
+    ...bundle,
+    tables: { ...bundle.tables, media_fonts: [{ ...exportedFont, hash: "a".repeat(64) }] },
+  };
+  expect(() => validateConfigurationBundle(corrupt, ALL_MODULES, versions)).toThrowError(
+    expect.objectContaining({ code: "setup.request_invalid", params: { field: "media_fonts" } }),
+  );
   await applyVenue(planVenue(venue("B88776655"), ALL_MODULES), {
     db: targetSuite.db,
     modules: ALL_MODULES,
@@ -2029,6 +2043,10 @@ it("round-trips the edited customer menu style and its menu reference", async ()
   expect(styles[0]!.id).not.toBe(sourceStyle.id);
   expect(styles[0]!.appearance).toEqual(appearance);
   expect(styles[0]!.logoImage).toBe(sourceStyle.logo);
+  expect(styles[0]!.headingFontHash).toBe(font.hash);
+  expect(await targetSuite.db.select().from(mediaFonts)).toEqual([
+    { ...font, bytes: new Uint8Array(font.bytes) },
+  ]);
   const [menu] = await targetSuite.db
     .select()
     .from(menus)

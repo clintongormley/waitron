@@ -2,6 +2,7 @@ import type { ChangeSource } from "@waitron/shared";
 
 /** The tables this module's code owns. They live in core's set, which classifies them. */
 export const MENU_TABLES = [
+  "media_fonts",
   "customer_menu_styles",
   "units",
   "menu_items",
@@ -23,7 +24,7 @@ export const MENU_TABLES = [
   "content_suggestions",
 ] as const;
 
-export const MENU_CHANGE_SOURCES: readonly ChangeSource[] = MENU_TABLES.map((table) => ({
-  table,
-  type: table,
-}));
+// Readers follow font assignments through changes to the style.
+export const MENU_CHANGE_SOURCES: readonly ChangeSource[] = MENU_TABLES.filter(
+  (table) => table !== "media_fonts",
+).map((table) => ({ table, type: table }));

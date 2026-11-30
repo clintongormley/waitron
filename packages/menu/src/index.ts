@@ -366,3 +366,4 @@ export { readProductDeclarationValues } from "./product-declarations.js";
 export { readPublishedDeclarations, type PublishedLine } from "./published-declarations.js";
 
 export { MENU_PERSONAL_DATA } from "./personal-data.js";
+export { prepareCustomerMenuFont, readCustomerMenuFont } from "./customer-menu-fonts.js";

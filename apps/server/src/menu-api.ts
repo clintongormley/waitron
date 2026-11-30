@@ -210,7 +210,7 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
 
   mountMenuCollectionRoutes(app, deps, gated, log);
   mountMenuCustomerSettingsRoutes(app, gated, log);
-  mountMenuCustomerStyleRoutes(app, gated, log);
+  mountMenuCustomerStyleRoutes(app, deps.db, gated, log);
   mountMenuCustomerPreviewRoute(app, gated, log, deps.venueLocale ?? FALLBACK_LOCALE);
 
   app.get("/management-api/menus/:id/read", (c) =>

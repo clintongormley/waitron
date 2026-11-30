@@ -1,5 +1,6 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { LeaveController, registerIcons } from "@waitron/ui";
+import { chooseFiles } from "@waitron/ui/src/test-helpers.js";
 import { printEquipmentLabel } from "@waitron/ui/src/print-label.js";
 import { LitElement, html } from "lit";
 import { toDataURL } from "qrcode";
@@ -20,7 +21,12 @@ import type { MenuReadPart } from "../api/menu-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { setLocale, t } from "../i18n/t.js";
 import { useLocale } from "../testing/locale-setup.js";
-import { cleanupWidgets, menuReadFixture, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  dialogClosed,
+  menuReadFixture,
+  mountWidget,
+} from "../widgets/test-helpers.js";
 import "./menus-screen.js";
 
 vi.mock("@waitron/ui/src/print-label.js", { spy: true });
@@ -598,6 +604,41 @@ it("scopes Escape and Discard to the style draft and keeps the staged Online set
   const editor = screen.querySelector("dashboard-menu-customer-style-dialog")!.shadowRoot!;
   await page.elementLocator(editor.querySelector("wt-button[slot=cancel]")!).click();
   await expect.element(styleDialog()).not.toBeInTheDocument();
+});
+
+it("discards a font that finishes loading after the style editor closes", async () => {
+  const bytes = await (
+    await fetch(new URL("../assets/google-sans-medium-latin.woff2", import.meta.url))
+  ).arrayBuffer();
+  const ready = gate<void>();
+  const load = FontFace.prototype.load;
+  const loadFont = vi.spyOn(FontFace.prototype, "load").mockImplementationOnce(async function (
+    this: FontFace,
+  ) {
+    await ready.promise;
+    return load.call(this);
+  });
+  try {
+    const { app } = await open();
+    await styleButton().click();
+    await expect.element(styleDialog()).toBeVisible();
+    const screen = app.shadowRoot!.querySelector("dashboard-menus-screen")!.shadowRoot!;
+    const editor = screen.querySelector("dashboard-menu-customer-style-dialog")!.shadowRoot!;
+    chooseFiles(
+      editor.querySelector("wt-file-input[name=headingFontFile]")!,
+      new File([bytes], "Menu.woff2", { type: "font/woff2" }),
+    );
+    await expect.poll(() => loadFont.mock.calls.length).toBe(1);
+    const closed = dialogClosed(editor.querySelector("wt-modal")!);
+    await page.elementLocator(editor.querySelector("wt-button[slot=cancel]")!).click();
+    await closed;
+    ready.resolve();
+    await loadFont.mock.results[0]!.value;
+    expect(app.leave.coordinator.isDirty()).toBe(false);
+  } finally {
+    ready.resolve();
+    loadFont.mockRestore();
+  }
 });
 
 it("saves the staged switch and keeps the public access notice visible after saving On", async () => {

@@ -2,6 +2,7 @@ import type { CustomerMenuAppearance } from "@waitron/shared";
 import { sql } from "drizzle-orm";
 import { check, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { flag, id, json, jsonShapeCheck, label, newId, now, table, ts } from "../columns.js";
+import { mediaFonts } from "../media/fonts.js";
 import { mediaImages } from "../media/images.js";
 
 export const customerMenuStyles = table(
@@ -13,6 +14,12 @@ export const customerMenuStyles = table(
     isDefault: flag("is_default").notNull().default(false),
     appearance: json<CustomerMenuAppearance>("appearance").notNull(),
     logoImage: label("logo_image").references(() => mediaImages.filename, { onDelete: "restrict" }),
+    headingFontHash: label("heading_font_hash").references(() => mediaFonts.hash, {
+      onDelete: "restrict",
+    }),
+    textFontHash: label("text_font_hash").references(() => mediaFonts.hash, {
+      onDelete: "restrict",
+    }),
     updatedAt: ts("updated_at").notNull().$defaultFn(now),
   },
   (t) => [

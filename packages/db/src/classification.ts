@@ -280,6 +280,7 @@ const HOSTED_CLASSIFICATION: readonly ClassifiedTable[] = [
   ),
 
   // menu
+  classify("media_fonts", "state", "customer menu font bytes keyed by content hash"),
   classify("customer_menu_styles", "state", MENU_STATE),
   classify("units", "state", MENU_STATE),
   classify("menu_items", "state", MENU_STATE),

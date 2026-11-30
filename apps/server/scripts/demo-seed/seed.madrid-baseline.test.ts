@@ -781,6 +781,7 @@ for (const locale of ["en", "es"] as const) {
     };
     const historicalSeeded = madridWithRenamedTables(canonical.seeded, { menus: "catalogues" });
     delete historicalSeeded.tables.customer_menu_styles;
+    delete historicalSeeded.tables.media_fonts;
     const historicalMenus = historicalSeeded.tables.catalogues!;
     historicalMenus.foreignKeys = historicalMenus.foreignKeys.filter(
       (key) => key.from !== "customer_menu_style_id",
@@ -3280,11 +3281,23 @@ for (const locale of ["en", "es"] as const) {
                   is_default: 1,
                   appearance: {},
                   logo_image: null,
+                  heading_font_hash: null,
+                  text_font_hash: null,
                   updated_at: "2026-10-08T10:00:00.000Z",
                 },
               },
       };
       phases[phase]!.customer_menu_styles = phase === "before" ? 0 : 1;
+      expected[phase].tables.media_fonts = {
+        columns: [
+          { name: "hash", type: "TEXT", notnull: 1, dflt_value: null, pk: 1 },
+          { name: "name", type: "TEXT", notnull: 1, dflt_value: null, pk: 0 },
+          { name: "bytes", type: "BLOB", notnull: 1, dflt_value: null, pk: 0 },
+        ],
+        foreignKeys: [],
+        rows: {},
+      };
+      phases[phase]!.media_fonts = 0;
 
       delete phases[phase]!.menu_details;
       delete phases[phase]!.category_details;
