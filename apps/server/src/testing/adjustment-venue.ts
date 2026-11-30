@@ -37,7 +37,12 @@ import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { createPinThrottle, loginWithPin, registerModulePermissions } from "@waitron/identity";
 import { createPrinter } from "@waitron/printing";
 import { planVenue } from "@waitron/provisioning";
-import { decimal, nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
+import {
+  decimal,
+  nodeId as brandNodeId,
+  seriesId as brandSeriesId,
+  type ExtraSelection,
+} from "@waitron/shared";
 import { deploymentEnvironment } from "../config.js";
 import { DEVICE_COOKIE } from "../device-session.js";
 import type { Logger } from "../logger.js";
@@ -532,12 +537,13 @@ export async function takeawayRates(
 }
 
 /** One round line: a product by name, a quantity, the variant it is sold as, and extras picks for
- * the Pizza. */
+ * the Pizza: of its Olives, or `extras` as the till sends them. */
 export interface RoundLine {
   name: string;
   quantity?: string;
   variantId?: string;
   olives?: number;
+  extras?: ExtraSelection[];
 }
 
 /** The round `lines` ask for, as a placed group's lines. */
@@ -546,14 +552,19 @@ function roundLines(venue: AdjustmentVenue, lines: RoundLine[]): TabRoundLine[] 
     menuItemId: venue.item(line.name),
     quantity: line.quantity ?? "1",
     ...(line.variantId === undefined ? {} : { variantId: line.variantId }),
-    ...(line.olives === undefined
+    ...(line.olives === undefined && line.extras === undefined
       ? {}
       : {
           extras: [
-            {
-              listId: venue.pizzaExtras,
-              picks: [{ productId: venue.olivesId, quantity: line.olives }],
-            },
+            ...(line.olives === undefined
+              ? []
+              : [
+                  {
+                    listId: venue.pizzaExtras,
+                    picks: [{ productId: venue.olivesId, quantity: line.olives }],
+                  },
+                ]),
+            ...(line.extras ?? []),
           ],
         }),
   }));

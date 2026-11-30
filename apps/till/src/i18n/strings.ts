@@ -1699,6 +1699,14 @@ export const en = {
   "bill_discount.remove_dish": "Remove the {dish}'s discount",
   "bill_discount.dish_named": "The {dish}'s discount",
   "bill_discount.removed": "{name} removed",
+  "bill_discount.approval_over":
+    "Removing this makes {reason} discounts take {takes}, {over} over its limit.",
+  "bill_discount.approval_past": "Removing this takes {reason} discounts past its limit.",
+  "bill_discount.approval_changed":
+    "The bill changed, so the PIN was not used. Check what removing this does now.",
+  "bill_discount.giving_over":
+    "With this discount, {reason} discounts take {takes}, {over} over its limit.",
+  "bill_discount.giving_past": "With this discount, {reason} discounts go past its limit.",
   "discount_check.heading": "Check the discount",
   "discount_check.heading_many": "Check {n} discounts",
   "discount_check.remove": "Remove it",
@@ -1731,6 +1739,15 @@ export const en = {
   "discount_check.not_changed": "Not changed: check the discount",
   "discount_check.not_changed_many": "Not changed: check {n} discounts",
   "discount_check.back_move": "Back to Move dishes",
+  "discount_check.back_split": "Back to Split the table",
+  "discount_check.not_split": "Not split: check the discount",
+  "discount_check.not_split_many": "Not split: check {n} discounts",
+  "discount_check.not_discarded": "Not discarded: check the discount",
+  "discount_check.not_discarded_many": "Not discarded: check {n} discounts",
+  "discount_check.tip_not_kept": "Tip not kept: check the discount",
+  "discount_check.tip_not_kept_many": "Tip not kept: check {n} discounts",
+  "discount_check.placed_remove_only":
+    "A different discount cannot be given once the order is sent. Remove it, then try again.",
   "cancel_below_paid.paid": "Cancelling this leaves the bill below the {amount} already paid.",
   "cancel_below_paid.unknown": "Cancelling this leaves the bill below what has already been paid.",
   "cancel_below_paid.remove_percent": "Remove the {value} off",
@@ -4541,6 +4558,14 @@ export const es: Record<StringKey, string> = {
   "bill_discount.remove_dish": "Quitar el descuento de {dish}",
   "bill_discount.dish_named": "El descuento de {dish}",
   "bill_discount.removed": "Quitado: {name}",
+  "bill_discount.approval_over":
+    "Si lo quitas, los descuentos «{reason}» suman {takes}, {over} más de su límite.",
+  "bill_discount.approval_past": "Si lo quitas, los descuentos «{reason}» pasan de su límite.",
+  "bill_discount.approval_changed":
+    "La cuenta ha cambiado y no se ha usado el PIN. Revisa lo que supone quitarlo ahora.",
+  "bill_discount.giving_over":
+    "Con este descuento, los descuentos «{reason}» suman {takes}, {over} más de su límite.",
+  "bill_discount.giving_past": "Con este descuento, los descuentos «{reason}» pasan de su límite.",
   "discount_check.heading": "Revisa el descuento",
   "discount_check.heading_many": "Revisa {n} descuentos",
   "discount_check.remove": "Quitarlo",
@@ -4573,6 +4598,15 @@ export const es: Record<StringKey, string> = {
   "discount_check.not_changed": "No se ha cambiado: revisa el descuento",
   "discount_check.not_changed_many": "No se ha cambiado: revisa {n} descuentos",
   "discount_check.back_move": "Volver a Mover platos",
+  "discount_check.back_split": "Volver a Separar la mesa",
+  "discount_check.not_split": "No se ha separado: revisa el descuento",
+  "discount_check.not_split_many": "No se ha separado: revisa {n} descuentos",
+  "discount_check.not_discarded": "No se ha descartado: revisa el descuento",
+  "discount_check.not_discarded_many": "No se ha descartado: revisa {n} descuentos",
+  "discount_check.tip_not_kept": "No se ha dejado la propina: revisa el descuento",
+  "discount_check.tip_not_kept_many": "No se ha dejado la propina: revisa {n} descuentos",
+  "discount_check.placed_remove_only":
+    "Con el pedido ya enviado no se puede dar otro descuento. Quítalo y vuelve a intentarlo.",
   "cancel_below_paid.paid":
     "Si cancelas esto, la cuenta queda por debajo de los {amount} ya pagados.",
   "cancel_below_paid.unknown": "Si cancelas esto, la cuenta queda por debajo de lo ya pagado.",

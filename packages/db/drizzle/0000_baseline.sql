@@ -3824,7 +3824,7 @@ BEGIN
     OR NOT exists (SELECT 1 FROM working_orders WHERE id = new.reopened_from AND status = 'placed');
 END;
 --> statement-breakpoint
--- Its placed-to-open branch names the modes `paysAfterSending` (apps/server/src/working-order-context.ts)
+-- Its first placed-to-open branch names the modes `paysAfterSending` (apps/server/src/working-order-context.ts)
 -- lists; the two lists change together, and nothing guards that.
 CREATE TRIGGER working_orders_enforce_transition
 BEFORE UPDATE ON working_orders
@@ -3885,6 +3885,48 @@ BEGIN
         AND old.party_id IS NULL
         AND old.service_mode IS 'ticket_then_pay'
         AND NOT EXISTS (SELECT 1 FROM sales WHERE working_order_id = old.id)
+        AND new.id IS old.id
+        AND new.source IS old.source
+        AND new.device_id IS old.device_id
+        AND new.node_id IS old.node_id
+        AND new.order_number IS old.order_number
+        AND new.label IS old.label
+        AND new.opened_at IS old.opened_at
+        AND new.trusted_opened_at IS old.trusted_opened_at
+        AND new.before_restore IS old.before_restore
+        AND new.settled_at IS old.settled_at
+        AND new.delivery_table_id IS old.delivery_table_id
+        AND new.delivery_table_label IS old.delivery_table_label
+        AND new.collected_at IS old.collected_at
+        AND new.revision IS old.revision
+        AND new.invoice_type IS old.invoice_type
+        AND new.recipient_tax_id IS old.recipient_tax_id
+        AND new.recipient_legal_name IS old.recipient_legal_name
+        AND new.recipient_address IS old.recipient_address
+        AND new.recipient_country_code IS old.recipient_country_code
+        AND new.recipient_identifier_type IS old.recipient_identifier_type
+        AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
+        AND new.invoice_delivery IS old.invoice_delivery
+        AND new.receipt_locale IS old.receipt_locale
+        AND new.party_id IS old.party_id
+        AND new.bill_number IS old.bill_number
+        AND new.bill_name IS old.bill_name
+        AND new.editor_id IS old.editor_id
+        AND new.editor_version IS old.editor_version
+        AND new.dining IS old.dining
+        AND new.zone_id IS old.zone_id
+        AND new.department_id IS old.department_id
+        AND new.service_mode IS old.service_mode
+        AND new.items_paid_from IS old.items_paid_from
+        AND new.set_menus_exact IS old.set_menus_exact
+        AND new.reopened_from IS old.reopened_from)
+    OR (old.status = 'placed' AND new.status = 'open'
+        AND new.kitchen_ticketed IS old.kitchen_ticketed
+        AND NOT EXISTS (SELECT 1 FROM sales WHERE working_order_id = old.id)
+        AND (EXISTS (SELECT 1 FROM bill_discounts WHERE working_order_id = old.id)
+          OR EXISTS (SELECT 1 FROM bill_discounts
+                     JOIN working_order_lines ON working_order_lines.id = bill_discounts.line_id
+                     WHERE working_order_lines.working_order_id = old.id))
         AND new.id IS old.id
         AND new.source IS old.source
         AND new.device_id IS old.device_id

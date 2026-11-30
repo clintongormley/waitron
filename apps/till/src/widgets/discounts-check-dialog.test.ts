@@ -3,8 +3,15 @@ import { commands, page } from "vitest/browser";
 import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { setLocale } from "../i18n/t.js";
 import { checkWords, type NoLongerApplies } from "../state/discount-check-words.js";
+import { render } from "lit";
+import type { StaffMember } from "../api/device-session-api.js";
 import "./discounts-check-dialog.js";
-import type { DiscountCheckView, TillDiscountsCheckDialog } from "./discounts-check-dialog.js";
+import {
+  discountApproval,
+  type DiscountCheckView,
+  type TillDiscountsCheckDialog,
+} from "./discounts-check-dialog.js";
+import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 
 declare module "vitest/browser" {
@@ -290,5 +297,46 @@ describe("till-discounts-check-dialog", () => {
     );
     const back = one<Button>(el, "[data-check-back]").shadowRoot!.querySelector("button")!;
     expect(getComputedStyle(back).color).toBe(tokens["--wt-color-primary-text"]);
+  });
+});
+
+describe("discountApproval", () => {
+  const approver: StaffMember = { personId: "p-1", displayName: "Ana" };
+  const stepOf = (approval: { prompt: string } | null) => {
+    const discounts: Parameters<typeof discountApproval>[0] = {
+      approval: approval === null ? null : { authorizers: [approver], error: null, ...approval },
+      approve: vi.fn(async () => {}),
+      cancelApproval: vi.fn(),
+    };
+    const host = document.createElement("div");
+    document.body.append(host);
+    const outside = vi.fn();
+    host.addEventListener("override-confirm", outside);
+    host.addEventListener("override-cancel", outside);
+    render(discountApproval(discounts), host);
+    const dialog = host.querySelector<TillSupervisorOverrideDialog>(
+      "till-supervisor-override-dialog[data-discount-approval]",
+    );
+    return { discounts, host, dialog, outside };
+  };
+  const fire = (target: Element, type: string, detail?: unknown) =>
+    target.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+
+  it("draws nothing while no Remove waits on a PIN", () => {
+    const { dialog, host } = stepOf(null);
+    expect(dialog).toBeNull();
+    host.remove();
+  });
+
+  it("asks for the PIN with the step's words and sends it, the event stopping there", () => {
+    const { discounts, dialog, host, outside } = stepOf({ prompt: "Takes 5.00 past" });
+    expect(dialog!.reason).toBe("Takes 5.00 past");
+    expect(dialog!.authorizers).toEqual([approver]);
+    fire(dialog!, "override-confirm", { personId: "p-1", pin: "1234" });
+    expect(discounts.approve).toHaveBeenCalledWith({ personId: "p-1", pin: "1234" });
+    fire(dialog!, "override-cancel");
+    expect(discounts.cancelApproval).toHaveBeenCalledOnce();
+    expect(outside).not.toHaveBeenCalled();
+    host.remove();
   });
 });

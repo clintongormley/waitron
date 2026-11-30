@@ -68,6 +68,11 @@ function parseAsk(
   const reapplies =
     body.reapplies === undefined ? undefined : requireBodyUuid(body.reapplies, "reapplies");
   if (reapplies !== undefined && action === "cancel") throw invalid("reapplies");
+  const replaces =
+    body.replacesDiscountId === undefined
+      ? undefined
+      : requireBodyUuid(body.replacesDiscountId, "replacesDiscountId").toLowerCase();
+  if (replaces !== undefined && action === "cancel") throw invalid("replacesDiscountId");
   if (
     note !== undefined &&
     note !== null &&
@@ -89,6 +94,7 @@ function parseAsk(
     note: typeof note === "string" ? note : null,
     operatorId,
     ...(reapplies === undefined ? {} : { reapplies: reapplies.toLowerCase() }),
+    ...(replaces === undefined ? {} : { replacesDiscountId: replaces }),
   };
 }
 
@@ -117,8 +123,9 @@ function requireApproverPermission(
 }
 
 /**
- * The approver whose PIN the transaction will check: the plan, read now, needs an approver. A plan
- * that cannot be made is refused inside the transaction, so it names no one here.
+ * The approver whose PIN the transaction will check: the plan, read now, needs an approver, or
+ * judged a dish's floor without the write the transaction makes to judge it. A plan that cannot be
+ * made is refused inside the transaction, so it names no one here.
  */
 export async function approverToCheck(
   db: Database,
@@ -127,13 +134,15 @@ export async function approverToCheck(
   venueLocale: string,
 ): Promise<{ personId: string; pin: string } | undefined> {
   if (approver === undefined) return undefined;
-  let approval;
+  let plan;
   try {
-    ({ approval } = await planAdjustment(db, ask, venueLocale));
+    // Outside a transaction it may write nothing, even to undo it. A different answer here only
+    // moves where the PIN's key is derived: the transaction plans again and decides.
+    plan = await planAdjustment(db, null, ask, venueLocale);
   } catch {
     return undefined;
   }
-  return approval === null ? undefined : approver;
+  return plan.approval === null && !plan.floorUntried ? undefined : approver;
 }
 
 /**

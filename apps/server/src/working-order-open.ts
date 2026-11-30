@@ -27,7 +27,7 @@ import {
   normalisePartyName,
 } from "@waitron/shared";
 import { eq, and, sql } from "drizzle-orm";
-import { assertLinesKeptExcess, readBillExcess } from "./bill-payment-rows.js";
+import { assertLinesKeptExcess, readBillExcessBeforeEdit } from "./bill-payment-rows.js";
 import {
   type CustomItemConfirmation,
   type CustomOrderLine,
@@ -528,7 +528,7 @@ export async function insertTabRound(
   rows: WorkingOrderLineInsert[],
 ): Promise<(FireableLine & { lineNo: number; groupId: string | null })[]> {
   const before = await totalBeforeEdit(tx, cfg, round.tabId);
-  const excessBefore = await readBillExcess(tx, round.tabId);
+  const excessBefore = await readBillExcessBeforeEdit(tx, round.tabId);
   const inserted: (FireableLine & { lineNo: number; groupId: string | null })[] = [];
   const contextByLine = await VENUE_SERVICE.lineContextColumns(
     tx,

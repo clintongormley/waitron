@@ -68,7 +68,11 @@ it("Remove on the table's foot sends the discount's id with the bill's revision,
   expect(api.removeDiscount).toHaveBeenCalledExactlyOnceWith(
     "wo-4",
     "d-10",
-    { expectedRevision: 0, expectedEdit: expect.objectContaining({ billId: "wo-4" }) },
+    {
+      expectedRevision: 0,
+      expectedEdit: expect.objectContaining({ billId: "wo-4" }),
+      submissionId: expect.any(String),
+    },
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
   expect(getPartyBills.mock.calls.length).toBeGreaterThan(readsBefore);
@@ -119,6 +123,7 @@ it("a Remove the box does not answer is sent again, as the till's other bill wri
   await flush(el, 6);
 
   const [first, second] = vi.mocked(api.removeDiscount).mock.calls;
+  expect(first![2]).toMatchObject({ submissionId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   expect(second!.slice(0, 3)).toEqual(first!.slice(0, 3));
   expect(el.shadowRoot!.querySelector(".error")).toBeNull();
   expect(footRows(order.shadowRoot!)).toEqual([]);
@@ -222,10 +227,71 @@ it("dt-d: a placed Counter order waiting for payment keeps Remove on its foot, a
   expect(api.removeDiscount).toHaveBeenCalledExactlyOnceWith(
     "wo-42",
     "d-10",
-    { expectedRevision: 2, expectedEdit: null },
+    { expectedRevision: 2, expectedEdit: null, submissionId: expect.any(String) },
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
   expect(retrievePlacedOrder.mock.calls.length).toBeGreaterThan(readsBefore);
   await bar(el).updateComplete;
   expect(said(bar(el))).toBe("10% removed");
+});
+
+it("a Remove that would take another discount past its limit asks for an approver's PIN, saying which and by how much, and sends the Remove again with it", async () => {
+  const complaint = { ...tenPercent, id: "d-50", reasonName: "Guest complaint" };
+  const getPartyBills = vi
+    .fn()
+    .mockResolvedValueOnce([billOf({ discounts: [tenPercent, complaint], total: "100.00" })])
+    .mockResolvedValueOnce([billOf({ discounts: [tenPercent, complaint], total: "100.00" })])
+    .mockResolvedValue([billOf({ discounts: [complaint], total: "60.00" })]);
+  const martha = { personId: "p-m", displayName: "Martha" };
+  const api = stubApi({
+    getPartyBills,
+    getTabLines: vi.fn().mockResolvedValue({ lines: bill120, revision: 0 }),
+    listApprovers: vi.fn().mockResolvedValue([martha]),
+    removeDiscount: vi
+      .fn()
+      .mockRejectedValueOnce({
+        code: "adjustment.approval_required",
+        approval: "limit",
+        discounts: [{ discountId: "d-50", reasonId: "r-complaint", takes: "50.00", over: "20.00" }],
+      })
+      .mockResolvedValue({ revision: 1, party: { id: "v1", revision: 4 } }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const order = await openTable(el);
+
+  const [ten] = footRows(order.shadowRoot!);
+  await ten!.updateComplete;
+  expect(ten!.label).toBe("10%");
+  removeOf(ten!).click();
+  await flush(el, 6);
+
+  const step = el.shadowRoot!.querySelector<
+    HTMLElementTagNameMap["till-supervisor-override-dialog"]
+  >("till-supervisor-override-dialog[data-discount-approval]")!;
+  expect(api.listApprovers).toHaveBeenCalledWith("adjustment.approve", expect.anything());
+  expect(step.authorizers).toEqual([martha]);
+  await step.updateComplete;
+  expect(step.shadowRoot!.querySelector("[data-override-reason]")!.textContent!.trim()).toBe(
+    "Removing this makes Guest complaint discounts take €50.00, €20.00 over its limit.",
+  );
+  expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+
+  step.dispatchEvent(
+    new CustomEvent("override-confirm", {
+      detail: { personId: "p-m", pin: "7777" },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await flush(el, 6);
+
+  expect(vi.mocked(api.removeDiscount).mock.calls[1]![2]).toEqual({
+    expectedRevision: 0,
+    expectedEdit: expect.objectContaining({ billId: "wo-4" }),
+    submissionId: expect.any(String),
+    approver: { personId: "p-m", pin: "7777" },
+  });
+  expect(el.shadowRoot!.querySelector("[data-discount-approval]")).toBeNull();
+  expect(footRows(order.shadowRoot!)).toHaveLength(1);
+  expect(bar(el).message).toBe("10% removed");
 });

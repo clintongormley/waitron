@@ -31,6 +31,7 @@ import {
 import { printedLines, withoutRules } from "./testing/decode-ticket.js";
 import { systemClock } from "./till-backend.js";
 import { REASONS } from "./testing/adjustment-venue.js";
+import { discountRowsHeldOn } from "./testing/bill-discounts.js";
 import "./errors.js";
 
 // A comp on a bill that already holds money (bill payments design §6a, §8 tests 5, 11 and 23),
@@ -263,6 +264,64 @@ it("refuses a whole-bill discount that takes the bill below the money received, 
   expect({ lines: await linesOf(billId), revision: await revisionOf(billId) }).toEqual(before);
   expect(await recordedOn(billId)).toEqual([]);
   expect(fiscalRecordCount(venue, billId)).toBe(0);
+});
+
+it("refuses a further whole-bill discount that takes a bill holding 10% below the money received, writing nothing", async () => {
+  const billId = await tabWith(venue, "Red wine bottle", "Octopus", "Croquettes");
+  expect(
+    (await adjust(billId, 1, { lineId: null, action: "discount_percent", percentBp: 1000 })).status,
+  ).toBe(200);
+  await contribute(billId, "cash", "50.00");
+  const held = () => inTx(venue, (tx) => discountRowsHeldOn(tx, billId));
+  const before = {
+    lines: await linesOf(billId),
+    revision: await revisionOf(billId),
+    held: await held(),
+  };
+  const fiveOff = { lineId: null, action: "discount_amount", amount: "5.00" };
+  const [ten] = before.held;
+  const excess = [
+    409,
+    {
+      code: "bill.received_exceeds_total",
+      params: {
+        workingOrderId: billId,
+        excess: "1.00",
+        discounts: [
+          {
+            discountId: ten!.id,
+            on: { kind: "bill", targetName: null },
+            action: "discount_percent",
+            percentBp: 1000,
+            amount: null,
+          },
+        ],
+      },
+    },
+  ];
+
+  const previewed = await previewOf(billId, 1, fiveOff);
+  const refused = await adjust(billId, 1, fiveOff);
+
+  expect([previewed.status, previewed.json]).toEqual(excess);
+  expect([refused.status, refused.json]).toEqual(excess);
+  // The refused 5.00 does not name itself: the list is the held 10% alone.
+  expect(
+    (refused.json as { params: { discounts: { discountId: string }[] } }).params.discounts.map(
+      ({ discountId }) => discountId,
+    ),
+  ).toEqual([ten!.id]);
+  expect({
+    lines: await linesOf(billId),
+    revision: await revisionOf(billId),
+    held: await held(),
+  }).toEqual(before);
+  expect(before.held).toHaveLength(1);
+  const fourOff = await previewOf(billId, 1, { ...fiveOff, amount: "4.00" });
+  expect([fourOff.status, fourOff.json.billTotal]).toEqual([
+    200,
+    { before: "54.00", after: "50.00" },
+  ]);
 });
 
 describe("a discount that leaves a bill fully paid", () => {

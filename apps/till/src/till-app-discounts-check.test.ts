@@ -286,7 +286,11 @@ describe("answering the sheet", () => {
     expect(api.removeDiscount).toHaveBeenCalledExactlyOnceWith(
       "wo-4",
       "d-50",
-      { expectedRevision: 0, expectedEdit: expect.objectContaining({ billId: "wo-4" }) },
+      {
+        expectedRevision: 0,
+        expectedEdit: expect.objectContaining({ billId: "wo-4" }),
+        submissionId: expect.any(String),
+      },
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(sheet(el)).toBeNull();
@@ -460,6 +464,45 @@ describe("answering the sheet", () => {
         expect.anything(),
       );
       expect(sheet(el)).toBeNull();
+    });
+
+    it("says, before and at the PIN step, which held discount it takes past its limit and by how much", async () => {
+      const { api, el, comp } = await giveDifferent(tooBig, "d-eur");
+      Object.assign(api, {
+        listApprovers: vi.fn().mockResolvedValue([{ personId: "p-m", displayName: "Martha" }]),
+      });
+      vi.mocked(api.previewAdjustment).mockResolvedValue({
+        reduction: "1.00",
+        nominalValue: "120.00",
+        billTotal: { before: "60.00", after: "59.00" },
+        needsApproval: {
+          by: "limit",
+          permission: "adjustment.approve",
+          limit: { kind: "reason", amount: null, percentBp: null },
+        },
+        lines: [],
+        pastLimits: {
+          discounts: [{ discountId: "d-50", reasonId: "r-1", takes: "49.50", over: "19.50" }],
+        },
+      });
+      const words = "With this discount, Regular discounts take €49.50, €19.50 over its limit.";
+
+      emit(comp!, "adjust-preview", {
+        action: "discount_percent",
+        percentBp: 100,
+        reasonId: "r-1",
+        note: null,
+      });
+      await flush(el);
+      const shown = comp!.approvalWords;
+      emit(comp!, "adjust-confirm");
+      await flush(el, 6);
+      const step = el.shadowRoot!.querySelector<HTMLElement & { reason?: string }>(
+        "[data-adjust-approval]",
+      );
+
+      expect(shown).toBe(words);
+      expect(step?.reason).toBe(words);
     });
 
     it("on a dish", async () => {

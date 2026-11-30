@@ -226,6 +226,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/working-orders/:id/close-deferred          | order, inside the write | refuses POST .../close-deferred                  |
  * | GET  /api/working-orders/:id/deferred-closure           | order                  | refuses GET .../deferred-closure                     |
  * | POST /api/working-orders/:id/adjustments, /preview      | order                  | refuses POST .../adjustments, /preview               |
+ * | DELETE /api/working-orders/:id/discounts/:discountId    | order                  | refuses DELETE .../discounts/:discountId; "lets the Deli remove a discount on its own order" |
  * | GET  /api/invoices/lookup                               | list, by order zone    | "shows a Deli invoice to the Deli ...", "fills ... twenty Deli invoices ..." |
  * | POST /api/device/orders/:id/ready | order, against the device's pass zones | refuses the display's POST /api/device/orders/:id/<verb> |
  * | POST /api/device/parties/:id/groups/:gid/ready | party, against the device's pass zones | refuses the display's POST /api/device/parties/:id/groups/:gid/<verb> |
@@ -1406,6 +1407,13 @@ const ROUTES: readonly Row[] = [
     () => adjustment(),
     deliOrderZone,
   ],
+  [
+    "DELETE /api/working-orders/:id/discounts/:discountId",
+    "DELETE",
+    (x) => `/api/working-orders/${x.deliOrder}/discounts/${id}`,
+    () => ({ submissionId: randomUUID(), expectedRevision: 0, expectedEdit: null }),
+    deliOrderZone,
+  ],
 ];
 
 describe("a kitchen display", () => {
@@ -1666,6 +1674,29 @@ describe("a Restaurant profile on another department's zone", () => {
   it.each(ROUTES)("refuses %s", async (_name, method, path, body, zone) => {
     const answer = await send(restaurant, method, path(f), body?.(f));
     expect(answer).toEqual(notAllowed(zone(f)));
+  });
+
+  it("lets the Deli remove a discount on its own order, past the zone check the Restaurant fails", async () => {
+    const [order] = await inTx(v, (tx) =>
+      tx
+        .select({ revision: workingOrders.revision })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, f.deliOrder)),
+    );
+    const body = {
+      submissionId: randomUUID(),
+      expectedRevision: order!.revision,
+      expectedEdit: null,
+    };
+    const path = `/api/working-orders/${f.deliOrder}/discounts/${randomUUID()}`;
+
+    const refused = await send(restaurant, "DELETE", path, body);
+    const admitted = await send(deli, "DELETE", path, { ...body, submissionId: randomUUID() });
+
+    expect(refused).toEqual(notAllowed(f.deliCounter));
+    expect(admitted.body).toMatchObject({
+      error: { code: "management.request_invalid", params: { field: "discountId" } },
+    });
   });
 
   it("leaves the refused Deli party, table and order as they were", async () => {

@@ -173,7 +173,7 @@ function closeDay(billId: string) {
   );
 }
 
-/** A Counter order of one Tarta (18.00) in the pay-after-sending zone, placed unpaid. */
+/** A Counter order of one Tarta (18.00) in the prepay Counter zone, placed unpaid. */
 async function placedCounterOrder(): Promise<string> {
   const id = randomUUID();
   const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
@@ -253,7 +253,7 @@ describe("a placed order's figure takes its held discounts off (D23)", () => {
     expect(now.json).toMatchObject({ total: "16.20", outstanding: "16.20" });
   }
 
-  it("for a Counter order placed in a pay-after-sending zone", async () => {
+  it("for a prepay Counter order placed unpaid", async () => {
     const id = await placedCounterOrder();
     await tenPercentOn(id);
     expect(await statusOf(venue, id)).toBe("placed");

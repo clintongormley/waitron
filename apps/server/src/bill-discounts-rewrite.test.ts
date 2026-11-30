@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeAll, expect, it, vi } from "vitest";
 import {
+  activityLog,
   adjustments,
   billDiscounts,
   billPayments,
@@ -9,6 +10,7 @@ import {
   sales,
   workingOrderLines,
 } from "@waitron/db";
+import type { TrustedClock } from "@waitron/fiscal";
 import { readPersonAuthority } from "@waitron/identity";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -18,7 +20,8 @@ import {
   writeProductModifiers,
 } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import type { ExtraSelection } from "@waitron/shared";
+import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
+import { decimal, type ExtraSelection } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
@@ -366,6 +369,107 @@ it("removes a Burger's 2.00 off when the save changing it to a Half burger says 
   expect((await dishLineOf(billId)).id).not.toBe(dishId);
   expect(await heldOn(billId)).toEqual([]);
   expect(await takesOn(billId)).toBe(0);
+});
+
+/** Each `discount.removed` entry on `billId`. */
+const removedEntries = (billId: string) =>
+  inTx(venue, (tx) =>
+    tx
+      .select({ personId: activityLog.personId, data: activityLog.data })
+      .from(activityLog)
+      .where(and(eq(activityLog.kind, "discount.removed"), eq(activityLog.subjectId, billId))),
+  );
+
+it("records discount.removed when the save changing a Burger with 2.00 off says remove, and when it lowers it to 1.50, but not for keep", async () => {
+  const removed = await twoOffBurger();
+  const lowered = await twoOffBurger();
+  const kept = await twoOffBurger();
+
+  await saveAs(removed.billId, removed.dishId, burger.half, {
+    changedDishDiscounts: [{ discountId: removed.twoOff, choice: "remove" }],
+  });
+  await saveAs(lowered.billId, lowered.dishId, burger.half, {
+    changedDishDiscounts: [{ discountId: lowered.twoOff, choice: "edit", cents: 150 }],
+  });
+  await saveAs(kept.billId, kept.dishId, burger.half, {
+    changedDishDiscounts: [{ discountId: kept.twoOff, choice: "keep" }],
+  });
+
+  const entry = (discountId: string, left: string | null) => ({
+    personId: venue.staffId,
+    data: {
+      discountId,
+      on: { kind: "dish", targetName: "Smash burger (Large burger)" },
+      action: "discount_amount",
+      percentBp: null,
+      amount: "2.00",
+      left,
+      approvedBy: null,
+    },
+  });
+  expect(await removedEntries(removed.billId)).toEqual([entry(removed.twoOff, null)]);
+  expect(await removedEntries(lowered.billId)).toEqual([entry(lowered.twoOff, "1.50")]);
+  expect(await removedEntries(kept.billId)).toEqual([]);
+});
+
+it("stamps the discount.removed entry of a save that removes a changed Burger's 2.00 off with the trading clock's time", async () => {
+  const { billId, dishId, twoOff } = await twoOffBurger();
+  const instant = new Date("2026-10-12T09:00:00.000Z");
+  const clock: TrustedClock = {
+    now: () => ({
+      instant,
+      offsetMinutes: 0,
+      confident: true,
+      confidence: "anchored",
+      anchorAgeSeconds: 0,
+    }),
+    anchor: () => {
+      throw new Error("Unused anchor");
+    },
+    currentAnchor: () => null,
+  };
+
+  await updateHeldOrder(
+    { db: venue.db, admission: testTradingAdmission() },
+    venue.cfg,
+    billId,
+    {
+      ...(await inTx(venue, async (tx) => ({
+        expectedEdit: await readBillEditState(tx, billId),
+        revision: await readOrderRevision(tx, billId),
+      }))),
+      operatorId: venue.staffId,
+      lines: [
+        {
+          workingOrderLineId: dishId,
+          menuItemId: burger.offer,
+          variantId: burger.half,
+          quantity: "1",
+        },
+      ],
+      changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }],
+    },
+    undefined,
+    { clock, recorder: async () => {} },
+  );
+
+  const entries = await inTx(venue, (tx) =>
+    tx
+      .select({ at: activityLog.at })
+      .from(activityLog)
+      .where(and(eq(activityLog.kind, "discount.removed"), eq(activityLog.subjectId, billId))),
+  );
+  expect(entries).toEqual([{ at: instant }]);
+});
+
+it("records no discount.removed for an edit that keeps a changed Burger's 2.00 off at 2.00", async () => {
+  const { billId, dishId, twoOff } = await twoOffBurger();
+
+  await saveAs(billId, dishId, burger.half, {
+    changedDishDiscounts: [{ discountId: twoOff, choice: "edit", cents: 200 }],
+  });
+
+  expect(await removedEntries(billId)).toEqual([]);
 });
 
 it("takes 1.50 off the Half burger a Burger with 2.00 off is changed to when the save edits it to 1.50", async () => {
@@ -1587,4 +1691,79 @@ it("sends no held-discount read but the basket's own when a save changes extras 
   expect(none.filter((sql) => sql.startsWith(PRICES_READ))).toEqual([]);
   expect(discountReads(some).length).toBeGreaterThan(3);
   expect(some.filter((sql) => sql.startsWith(PRICES_READ)).length).toBeGreaterThan(0);
+});
+
+/** A Burger at 12.00 with 2.00 off it, and 50% off the whole bill under a reason allowing 6.00,
+ * which takes 5.00 of the 10.00 left. */
+async function twoOffBurgerAndHalfTheBill() {
+  const bill = await twoOffBurger();
+  const small = await inTx(venue, async (tx) => {
+    const [existing] = (await listAdjustmentReasons(tx)).filter(
+      ({ name }) => name === "Small complaint",
+    );
+    if (existing !== undefined) return existing.id;
+    return (
+      await createAdjustmentReason(tx, {
+        name: "Small complaint",
+        names: { en: "Small complaint" },
+        kind: "comp",
+        actions: ["discount_percent", "discount_amount"],
+        maxPercentBp: null,
+        maxAmount: decimal("6.00"),
+        noteRequired: false,
+      })
+    ).id;
+  });
+  const half = await inTx(venue, (tx) =>
+    holdDiscount(
+      tx,
+      { reasonId: { complaint: small }, staffId: venue.staffId },
+      { workingOrderId: bill.billId, percentBp: 5000, position: 2 },
+    ),
+  );
+  return { ...bill, half, small };
+}
+
+it("refuses staff's save adding a 2.00 side to a Burger whose 2.00 off it removes or lowers to 1.00, which would take the bill's 50% to 7.00 or 6.50, past its 6.00 limit, changing nothing, and takes their Keep", async () => {
+  const { billId, dishId, twoOff, half, small } = await twoOffBurgerAndHalfTheBill();
+  const heldBefore = await heldOn(billId);
+  const pastLimit = (takes: string, over: string) => ({
+    code: "adjustment.approval_required",
+    params: { approval: "limit", discounts: [{ discountId: half, reasonId: small, takes, over }] },
+  });
+
+  await expect(
+    saveAs(billId, dishId, burger.whole, {
+      extras: sides(),
+      changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }],
+    }),
+  ).rejects.toMatchObject(pastLimit("7.00", "1.00"));
+  await expect(
+    saveAs(billId, dishId, burger.whole, {
+      extras: sides(),
+      changedDishDiscounts: [{ discountId: twoOff, choice: "edit", cents: 100 }],
+    }),
+  ).rejects.toMatchObject(pastLimit("6.50", "0.50"));
+  expect(await heldOn(billId)).toEqual(heldBefore);
+  expect(await removedEntries(billId)).toEqual([]);
+
+  await saveAs(billId, dishId, burger.whole, {
+    extras: sides(),
+    changedDishDiscounts: [{ discountId: twoOff, choice: "keep" }],
+  });
+
+  expect(await takesOn(billId)).toBe(800);
+});
+
+it("takes a manager's save removing a changed Burger's 2.00 off though the bill's 50% then takes 7.00, past its 6.00 limit", async () => {
+  const { billId, dishId, twoOff, half } = await twoOffBurgerAndHalfTheBill();
+
+  await saveAs(billId, dishId, burger.whole, {
+    extras: sides(),
+    changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }],
+    operatorId: venue.managerId,
+  });
+
+  expect((await heldOn(billId)).map(({ id }) => id)).toEqual([half]);
+  expect(await takesOn(billId)).toBe(700);
 });

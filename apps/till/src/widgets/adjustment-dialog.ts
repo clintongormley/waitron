@@ -213,6 +213,8 @@ export class TillAdjustmentDialog extends LitElement {
   /** The server's answer to the last `adjust-preview`; set with {@link choice}, the dialog asks for
    * confirmation. */
   @property({ attribute: false }) preview: AdjustmentPreview | null = null;
+  /** Said in place of the approval the preview names, when the till has more to say. */
+  @property({ attribute: false }) approvalWords?: string;
   /** The choice the preview was asked for: what the confirm step shows and confirms. */
   @property({ attribute: false }) choice: AdjustmentChoice | null = null;
   /** The code of the last request's refusal. */
@@ -1160,7 +1162,7 @@ export class TillAdjustmentDialog extends LitElement {
         preview.needsApproval === null
           ? nothing
           : html`<p class="approval" data-needs-approval>
-              ${this.#approvalText(preview.needsApproval, reason)}
+              ${this.approvalWords ?? this.#approvalText(preview.needsApproval, reason)}
             </p>`
       }`;
     const actions = this.#stepActions(

@@ -8,7 +8,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { menuItems } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { SimulatorPaymentProvider } from "@waitron/payments";
-import { decimal } from "@waitron/shared";
+import { decimal, decimalToCents } from "@waitron/shared";
 import { readRows } from "./adjustment-rows.js";
 import { applyAdjustment, previewAdjustment, type CheckedApprover } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -18,9 +18,11 @@ import { buildReceiptDocument } from "./receipt-document.js";
 import { splitAfterPrint } from "./split-after-print.js";
 import { readSettledTicket } from "./till-sale.js";
 import { readOrderRevision } from "./working-order-context.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import { atReleasedPrices } from "./set-menu-dish-release.js";
 import type { TradingContext } from "./trading-context.js";
 import { approverPin, REASONS } from "./testing/adjustment-venue.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
 import { cancelLine, cancelReasonId, ensureOperator } from "./testing/cancel-line.js";
 import { FULL_INVOICE_DOCUMENT_FIXTURE } from "./testing/full-invoice-fixture.js";
@@ -161,18 +163,22 @@ interface How {
   lineIds?: string[];
   quantity?: string;
   maxAmount?: string;
+  maxPercentBp?: number;
   operatorId?: string;
   approver?: CheckedApprover;
   cfg?: TradingContext;
 }
 
 async function askFor(billId: string, lineId: string | null, action: Action, how: How) {
-  const { lineIds, quantity, maxAmount, operatorId } = how;
+  const { lineIds, quantity, maxAmount, maxPercentBp, operatorId } = how;
   return inTx(venue, async (tx) => {
     const reason = await createAdjustmentReason(tx, {
       ...REASONS.house,
       name: `House ${randomUUID()}`,
       maxAmount: maxAmount === undefined ? null : decimal(maxAmount),
+      ...(maxPercentBp === undefined
+        ? {}
+        : { maxPercentBp, actions: ["discount_percent", "discount_amount"] }),
     });
     return {
       orderId: billId,
@@ -559,6 +565,26 @@ it("measures a set-menu dish against its reason's limit at its a la carte price"
   expect(await total(tabId)).toBe(600);
 });
 
+it("counts a whole-bill €5.00 held on Soup, Soup and Hake on the Hake an amount takes out of its Daily: €5.69 off it under a 50% reason goes through and €5.70 and €6.00 ask, as the invoice leaves it at €8.00", async () => {
+  const { tabId } = await billOf(["Soup", "Soup", "Hake"]);
+  await adjust(tabId, null, off("5.00"));
+  const [hake] = await idsOf(tabId, "Hake");
+  const halfAnItem = { maxPercentBp: 5000, operatorId: WAITER };
+
+  expect((await preview(tabId, hake!, off("5.69"), halfAnItem)).needsApproval).toBeNull();
+  for (const amount of ["5.70", "6.00"]) {
+    expect((await preview(tabId, hake!, off(amount), halfAnItem)).needsApproval).toEqual({
+      by: "limit",
+      permission: "adjustment.approve",
+      limit: { kind: "reason", amount: null, percentBp: 5000 },
+    });
+  }
+
+  await adjust(tabId, hake!, off("5.69"), { maxPercentBp: 5000 });
+  await crystallised(venue, tabId);
+  expect((await shape(tabId)).find(({ what }) => what === "Hake")).toMatchObject({ price: 800 });
+});
+
 it("refuses a comp that takes the bill below what it has received", async () => {
   const { tabId } = await billOf(["Soup", "Hake"]);
   await cashContribution(venue, tabId, "10.00");
@@ -668,6 +694,7 @@ it("still takes nothing off a dish of a comped Daily", async () => {
 it("still takes nothing off a dish of a Daily on a bill discounted as a whole", async () => {
   const { tabId } = await billOf(["Soup", "Hake"]);
   await adjust(tabId, null, percent(1000));
+  await crystallised(venue, tabId);
   expect(await total(tabId)).toBe(1260);
   const [hake] = await idsOf(tabId, "Hake");
   await expectNoReduction(tabId, hake!);
@@ -698,13 +725,18 @@ it("still records a cancelled set-menu dish as the bill's whole drop (D24)", asy
 const money = (cents: number) => (cents / 100).toFixed(2);
 
 /** The preview answers the bill's total now and as applying the action leaves it, writing nothing. */
+/** The bill's shown total in cents: its lines less what its held discounts take off. */
+async function shownTotal(billId: string) {
+  return decimalToCents(await inTx(venue, (tx) => storedOrderTotal(tx, billId)));
+}
+
 async function expectPreviewAsApplied(
   billId: string,
   lineId: string | null,
   action: Action | { action: "cancel" },
   how: How = {},
 ) {
-  const before = await total(billId);
+  const before = await shownTotal(billId);
   const rowsBefore = await rows(billId);
   const ask = await askFor(billId, lineId, action as Action, how);
   if (action.action === "cancel") ask.reasonId = await inTx(venue, cancelReasonId);
@@ -724,8 +756,8 @@ async function expectPreviewAsApplied(
   } else {
     await adjust(billId, lineId, action, how);
   }
-  expect(billTotal).toEqual({ before: money(before), after: money(await total(billId)) });
-  return { before, after: await total(billId) };
+  expect(billTotal).toEqual({ before: money(before), after: money(await shownTotal(billId)) });
+  return { before, after: await shownTotal(billId) };
 }
 
 const theLast = (dish: SpecDish) => async (billId: string) => (await idsOf(billId, dish)).at(-1)!;

@@ -99,6 +99,12 @@ export interface AdjustmentPreview {
     percentBp: number | null;
     amount: string;
   };
+  /** The other held discounts it takes past their limits, as the box's refusal would name them:
+   * each reason once, by one of its discounts, and the bill's limit when passed. */
+  pastLimits?: {
+    discounts?: { discountId: string; reasonId: string; takes: string; over: string | null }[];
+    billLimit?: string;
+  };
 }
 /** A cash tender: the full amount the operator keyed in (the server computes the change). */
 export interface CashTender {
@@ -512,12 +518,19 @@ export class PaymentsApi extends KitchenApi {
       options.signal,
     );
   }
-  /** Takes a pending discount off the bill, with no PIN →
-   * `DELETE /api/working-orders/:orderId/discounts/:discountId`. */
+  /** Takes a pending discount off the bill →
+   * `DELETE /api/working-orders/:orderId/discounts/:discountId`. A resend keeps `submissionId`,
+   * so the box answers it as it answered the first. Refuses `adjustment.approval_required`, naming
+   * `discounts`, when it would take another discount past its limit and `approver` is absent. */
   removeDiscount(
     orderId: string,
     discountId: string,
-    observed: { expectedRevision: number; expectedEdit: BillEditExpected | null },
+    observed: {
+      expectedRevision: number;
+      expectedEdit: BillEditExpected | null;
+      submissionId: string;
+      approver?: { personId: string; pin: string };
+    },
     options: ReadOptions = {},
   ): Promise<{ revision: number; party: BillParty }> {
     return this.#request(

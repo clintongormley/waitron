@@ -5,9 +5,7 @@ import {
   adjustmentLines,
   approves,
   evaluateCancel,
-  evaluateComp,
   exactOnWholeBill,
-  floorAllowance,
   findAdjustmentReason,
   handOutRows,
   isPercentBp,
@@ -16,11 +14,9 @@ import {
   policySnapshotOf,
   portionExactness,
   readAdjustmentSettings,
-  readReasonStanding,
   recordAdjustment,
   spreadOverFiledGroups,
   spreadSubjects,
-  standingOff,
   takesAlone,
   withExactness,
   zeroedRows,
@@ -28,11 +24,8 @@ import {
   type AdjustmentReason,
   type AdjustmentSplit,
   type AdjustmentStage,
-  type AdjustmentVerdict,
-  type DishPrice,
   type Ending,
   type Approval,
-  type CompAction,
   type SpreadSubject,
 } from "@waitron/adjustments";
 import { staffPresentationName } from "@waitron/menu";
@@ -48,11 +41,11 @@ import {
 import {
   addDecimal,
   AppError,
+  type ErrorParams,
   centsToDecimal,
   compareDecimal,
   decimal,
   decimalToCents,
-  decimalToThousandths,
   MONEY_SCALE,
   subtractDecimal,
   sumDecimals,
@@ -77,7 +70,7 @@ import { runServiceCommand } from "./parties.js";
 import { requireOrderBillEditor, parseBillEditExpected } from "./bill-editing.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import type { TradingContext } from "./trading-context.js";
-import { reprice, type Carve, type Change, type LineReduction } from "./adjustment-reprice.js";
+import type { Carve, Change, LineReduction } from "./adjustment-reprice.js";
 import {
   partyAfterEdit,
   quantityOfLine,
@@ -88,6 +81,14 @@ import {
 } from "./working-order-removal.js";
 import { bumpRevision, refusePaymentInFlight } from "./working-order-edit-state.js";
 import { billTotalOf } from "./adjustment-bill-total.js";
+import { discountableRevision, giveBillDiscount } from "./bill-discounts-give.js";
+import {
+  refuseExceedingAmount,
+  workOutAsked,
+  type AskedDiscount,
+} from "./bill-discounts-standing.js";
+import { askedChanges, judgeComp } from "./adjustment-limits.js";
+import { replacementPastLimits, type RemovalPastLimits } from "./bill-discounts-remove-limits.js";
 import {
   endReplacedOnSetMenu,
   setMenuDishes,
@@ -96,9 +97,13 @@ import {
 } from "./set-menu-adjustment.js";
 import { discountsCancelledBy, endDiscountsCancelledBy } from "./set-menu-discount-ending.js";
 import { requireNoticedLineTaken, requireOpenNotice } from "./discount-notices.js";
-import { atReleasedPrices, regroupAdjusted, releaseDishes } from "./set-menu-dish-release.js";
 import {
-  assertTabOpen,
+  atReleasedPrices,
+  refuseAdjustedTotal,
+  writeDishAdjustment,
+} from "./set-menu-dish-release.js";
+import { withWriteUndone } from "./undone-write.js";
+import {
   readLockedLines,
   refuseOrderOverSimplifiedLimit,
   totalBeforeEdit,
@@ -132,6 +137,8 @@ export interface AdjustmentAsk {
   operatorId: string;
   /** The ended comp or discount, its notice open on this bill, that this one gives again. */
   reapplies?: string;
+  /** The held discount this one replaces, deleted as this one is given (plan A1621 D22). */
+  replacesDiscountId?: string;
 }
 
 export interface AdjustmentArgs extends AdjustmentAsk {
@@ -155,7 +162,8 @@ export type CheckedApprover = Override & { attempts: PinAttempts };
 
 /** What an adjustment would do, answered before it is confirmed (plan D4, D15). */
 export interface AdjustmentPreview {
-  /** What the bill actually loses, which can differ from what a discount asked for. */
+  /** What the action takes off, which can differ from what a discount asked for; on the whole
+   * bill, what the discount takes itself, where it stands among the held ones. */
   reduction: string;
   nominalValue: string;
   /** Whose PIN it needs, or null when the operator may apply it alone. */
@@ -171,6 +179,8 @@ export interface AdjustmentPreview {
   }[];
   /** The set menu's comp or discount the action replaces (D52); absent when there is none. */
   replaces?: Replaced;
+  /** The other held discounts it takes past their limits, as its refusal would name them. */
+  pastLimits?: RemovalPastLimits["named"];
 }
 
 export interface Plan {
@@ -200,11 +210,23 @@ export interface Plan {
   released: string[];
   /** On a row, the split one grouped line's second price would record (plan D33). */
   rowSplits: AdjustmentSplit[];
+  /** What the bill loses; on the whole bill, what the discount takes itself where the held
+   * discounts' working-out puts it, the one it replaces gone. */
   reduction: Decimal;
   nominal: Decimal;
+  /** What the subject cost before it: on the whole bill, its shown total without the discount it
+   * replaces. */
   before: Decimal;
+  /** A whole-bill discount as the held discounts' working-out gives it; null on a line. */
+  asked: AskedDiscount | null;
   stage: AdjustmentStage | null;
+  /** Covers `pastLimits` too: one PIN approves both. */
   approval: Approval | null;
+  /** The other held discounts a replacement takes past their limits, as a refusal names them. */
+  pastLimits: RemovalPastLimits["named"] | null;
+  /** Whether a dish's floor needed the request written and, with no `cfg`, was not judged, so
+   * `approval` may be missing one the transaction will require. */
+  floorUntried: boolean;
 }
 
 const ZERO = decimal("0");
@@ -378,21 +400,26 @@ export async function cancelRowMembers(
 }
 
 /**
- * Everything an adjustment decides before it writes, reading only: the refusals of the bill, the
+ * Everything an adjustment decides before it writes: the refusals of the bill, the
  * line, the amount and the reason's policy, and the rows it would change. A dish is
  * taken with its extras; part of one splits its extras in proportion, the part covered taking the
  * part of each. An extra is taken on its own, and only whole. `ending`'s adjustments are read as
- * ended (D59).
+ * ended (D59). It writes only to undo it: with `cfg`, a comp or discount on a dish, an extra or a
+ * set menu, under a percentage limit below 100% on a bill holding a discount, is written in a
+ * savepoint rolled back, for its reason's floor to count what the held discounts take off the
+ * lines it leaves (spec 7.2); with none, as outside a transaction, that floor is not judged and
+ * the plan says so (`floorUntried`).
  */
 export async function planAdjustment(
   tx: Transaction,
+  cfg: TradingContext | null,
   ask: AdjustmentAsk,
   venueLocale: string,
   ending?: Ending,
 ): Promise<Plan> {
   const { orderId } = ask;
   // An open bill, a table's or a counter order.
-  const revision = await assertTabOpen(tx, orderId);
+  const revision = await discountableRevision(tx, ask);
   if (revision !== ask.expectedRevision) {
     throw new AppError("working_order.out_of_date", { workingOrderId: orderId, revision });
   }
@@ -416,22 +443,26 @@ export async function planAdjustment(
   let reduction: Decimal;
   let nominal: Decimal;
   let before: Decimal;
+  let asked: AskedDiscount | null = null;
   if (ask.lineId === null) {
     if (ask.action === "cancel" || ask.action === "comp") throw invalid("lineId");
     if (ask.quantity !== undefined) throw invalid("quantity");
-    before = sumDecimals(rows.map((row) => lineGross(row, row.quantity)));
-    changes = await spreadOverFiledRows(
+    // Spread over the stored prices only for its refusals: what it takes is the working-out's.
+    await spreadOverFiledRows(
       tx,
       orderId,
       withExactness(
         rows.map((row) => ({ row, quantity: row.quantity, carved: false })),
         exactOnWholeBill(rows),
       ),
-      requestedDiscount(ask, before),
+      requestedDiscount(ask, sumDecimals(rows.map((row) => lineGross(row, row.quantity)))),
       rowSplits,
     );
-    reduction = sumDecimals(changes.map((change) => change.reduction));
     nominal = sumDecimals(rows.map((row) => listValue(row, row.quantity)));
+    asked = await workOutAsked(tx, ask);
+    changes = askedChanges(asked, rows);
+    before = asked.standing;
+    reduction = asked.takes;
   } else {
     line = rows.find((row) => row.id === ask.lineId) ?? null;
     if (line === null)
@@ -579,23 +610,47 @@ export async function planAdjustment(
   const stage = line === null ? null : stageOf(dishOf(line, view));
   const maxBillComp =
     ask.action === "cancel" ? null : (await readAdjustmentSettings(tx)).maxBillComp;
-  const verdict =
+  const written = writes ?? changes;
+  const releasedIds = written.flatMap(({ row }) => (released.has(row.id) ? [row.id] : []));
+  const { verdict, floorUntried } =
     ask.action === "cancel"
-      ? evaluateCancel(reason, { actorPermissions, note: ask.note, stage: stage! })
+      ? {
+          verdict: evaluateCancel(reason, { actorPermissions, note: ask.note, stage: stage! }),
+          floorUntried: false,
+        }
       : await judgeComp(tx, reason, {
           orderId,
           ended: ending?.adjustmentIds,
           action: ask.action,
           rows,
-          writes: writes ?? changes,
+          writes: written,
           carve,
           reduction,
           before,
           actorPermissions,
           maxBillComp,
           note: ask.note,
+          replaces: ask.replacesDiscountId,
+          asked,
+          afterWrite:
+            cfg === null || asked !== null
+              ? null
+              : (read) =>
+                  withWriteUndone(tx, async () => {
+                    // As `applyAdjustment` does before it plans; nothing is left to end when it has.
+                    await endReplacedOnSetMenu(tx, ask);
+                    const { partOf } = await writeDishAdjustment(tx, cfg, orderId, {
+                      released: releasedIds,
+                      carve,
+                      writes: written,
+                      stamped,
+                    });
+                    return read(partOf);
+                  }),
         });
   if (verdict.kind === "refused") throw new AppError(verdict.code, {});
+  if (asked !== null) refuseExceedingAmount(asked, ask);
+  const past = await replacementPastLimits(tx, ask);
   return {
     reason,
     reasonName: reasonNameIn(reason, actor.locale, venueLocale),
@@ -607,15 +662,18 @@ export async function planAdjustment(
     removedPortions,
     carve,
     changes,
-    writes: writes ?? changes,
+    writes: written,
     stamped,
-    released: (writes ?? changes).flatMap(({ row }) => (released.has(row.id) ? [row.id] : [])),
+    released: releasedIds,
     rowSplits,
     reduction,
     nominal,
     before,
+    asked,
     stage,
-    approval: verdict.kind === "needs_approval" ? verdict.approval : null,
+    approval: verdict.kind === "needs_approval" ? verdict.approval : (past?.approval ?? null),
+    pastLimits: past?.named ?? null,
+    floorUntried,
   };
 }
 
@@ -624,135 +682,13 @@ function dishOf(line: Row, rows: readonly Row[]): Row {
   return line.parentLineId === null ? line : rows.find((row) => row.id === line.parentLineId)!;
 }
 
-async function judgeComp(
-  tx: Transaction,
-  reason: AdjustmentReason,
-  ask: {
-    orderId: string;
-    /** Read as ended (D59). */
-    ended: readonly string[] | undefined;
-    action: CompAction;
-    /** Every line of the bill, as {@link readRows} reads it. */
-    rows: readonly Row[];
-    /** What this request writes, on the bill's own lines. */
-    writes: readonly Change[];
-    carve: Carve | null;
-    reduction: Decimal;
-    /** What the request's subject cost before it. */
-    before: Decimal;
-    actorPermissions: ReadonlySet<string>;
-    maxBillComp: Decimal | null;
-    note: string | null;
-  },
-): Promise<AdjustmentVerdict> {
-  const { orderId, rows } = ask;
-  const standingOnBill = standingOff(
-    await readReasonStanding(tx, {
-      workingOrderId: orderId,
-      reasonId: reason.id,
-      ended: ask.ended,
-    }),
-  );
-  const billComped = sumDecimals(
-    rows.map((row) => {
-      const off = subtractDecimal(listValue(row, row.quantity), lineGross(row, row.quantity));
-      return compareDecimal(off, ZERO) > 0 ? off : ZERO;
-    }),
-  );
-  return evaluateComp(reason, {
-    action: ask.action,
-    reduction: ask.reduction,
-    actorPermissions: ask.actorPermissions,
-    note: ask.note,
-    takesAll: compareDecimal(ask.reduction, ask.before) === 0,
-    standingOnBill,
-    dishes: dishPrices(ask.writes, rows, ask.carve),
-    billComped,
-    billLimit: { maxAmount: ask.maxBillComp },
-  });
-}
-
-/**
- * Each dish `writes` names, as the floor reads it (plan D36 readings 3 to 5): a dish without extras
- * once for each price its change leaves it at; a dish with extras once, its lines summed at the
- * quantity of it the request covers. A portion of a row the request takes nothing off is named too;
- * {@link standInRow} admits only portions of one price, so it is below its floor only when one the
- * request reduces is too.
- */
-function dishPrices(
-  writes: readonly Change[],
-  rows: readonly Row[],
-  carve: Carve | null,
-): DishPrice[] {
-  const byDish = new Map<string, Change[]>();
-  for (const change of writes) {
-    const dishId = change.row.parentLineId ?? change.row.id;
-    byDish.set(dishId, [...(byDish.get(dishId) ?? []), change]);
-  }
-  const quantityOf = (change: Change) =>
-    change.rows.reduce((sum, priced) => sum + decimalToThousandths(priced.quantity), 0);
-  const allowanceOf = (lines: { row: Row; quantity: number }[]) =>
-    floorAllowance(
-      lines.map(({ row, quantity }) => ({
-        quantity: thousandthsToDecimal(quantity),
-        priceQuantity: thousandthsToDecimal(row.priceQuantity),
-      })),
-    );
-  const dishes: DishPrice[] = [];
-  for (const [dishId, changed] of byDish) {
-    const dish = rows.find((row) => row.id === dishId)!;
-    const family = [dish, ...rows.filter((row) => row.parentLineId === dishId)];
-    const onDish = changed.find((change) => change.row.id === dishId);
-    if (family.length === 1) {
-      for (const priced of onDish!.rows) {
-        const quantity = decimalToThousandths(priced.quantity);
-        dishes.push({
-          list: listValue(dish, quantity),
-          after: lineGross(dish, quantity, decimalToCents(priced.unitGross)),
-          allowance: allowanceOf([{ row: dish, quantity }]),
-        });
-      }
-      continue;
-    }
-    // A dish at €0.00 keeps no change of its own here, though part of it was carved with its extras.
-    const covered =
-      onDish !== undefined
-        ? quantityOf(onDish)
-        : changed.some((change) => change.carved)
-          ? carve!.quantity
-          : dish.quantity;
-    const at = familyAt(family, covered);
-    const lines = family.map((row) => {
-      const change = changed.find((one) => one.row.id === row.id);
-      const quantity = change === undefined ? at.get(row.id)! : quantityOf(change);
-      const after =
-        change === undefined
-          ? lineGross(row, quantity)
-          : sumDecimals(
-              change.rows.map((priced) =>
-                lineGross(
-                  row,
-                  decimalToThousandths(priced.quantity),
-                  decimalToCents(priced.unitGross),
-                ),
-              ),
-            );
-      return { row, quantity, list: listValue(row, quantity), after };
-    });
-    dishes.push({
-      list: sumDecimals(lines.map(({ list }) => list)),
-      after: sumDecimals(lines.map(({ after }) => after)),
-      allowance: allowanceOf(lines),
-    });
-  }
-  return dishes;
-}
-
-/** What the adjustment would do, writing nothing: the same plan {@link applyAdjustment} writes, and
- * its refusals of a bill left below what it holds or raised past the simplified-invoice limit. */
+/** What the adjustment would do, leaving the bill as it was: the same plan {@link applyAdjustment}
+ * writes, and its refusals of a bill left below what it holds or raised past the simplified-invoice
+ * limit. To judge a dish's floor on a bill holding discounts it writes the adjustment and undoes it
+ * ({@link planAdjustment}). */
 export async function previewAdjustment(
   tx: Transaction,
-  cfg: Pick<TradingContext, "simplifiedInvoiceLimit">,
+  cfg: TradingContext,
   ask: AdjustmentAsk,
   venueLocale: string,
 ): Promise<AdjustmentPreview> {
@@ -760,8 +696,8 @@ export async function previewAdjustment(
   const replacing = await setMenuReplacement(tx, ask);
   const ending =
     replacing?.ending ??
-    (await discountsCancelledBy(tx, ask, () => planAdjustment(tx, ask, venueLocale)));
-  const plan = await planAdjustment(tx, ask, venueLocale, ending);
+    (await discountsCancelledBy(tx, ask, () => planAdjustment(tx, cfg, ask, venueLocale)));
+  const plan = await planAdjustment(tx, cfg, ask, venueLocale, ending);
   requireNoticedLineTaken(noticed, plan.writes);
   const regrouped =
     ask.action === "cancel"
@@ -793,13 +729,16 @@ export async function previewAdjustment(
           })),
         }));
   const reduction = addDecimal(plan.reduction, centsToDecimal(regrouped));
-  const billTotal = await billTotalOf(
-    tx,
-    ask.orderId,
-    plan,
-    ask.action === "cancel" ? reduction : null,
-    ending,
-  );
+  const billTotal =
+    plan.asked !== null
+      ? { before: plan.asked.now, after: plan.asked.after }
+      : await billTotalOf(
+          tx,
+          ask.orderId,
+          plan,
+          ask.action === "cancel" ? reduction : null,
+          ending,
+        );
   await assertBillInvariantAt(tx, ask.orderId, billTotal.after);
   if (ask.action !== "cancel") {
     await refuseOrderOverSimplifiedLimit(tx, cfg, ask.orderId, billTotal.before, billTotal.after);
@@ -811,17 +750,20 @@ export async function previewAdjustment(
     needsApproval: plan.approval === null ? null : wireApproval(plan.approval),
     lines,
     ...(replacing === null ? {} : { replaces: replacing.replaces }),
+    ...(plan.pastLimits === null ? {} : { pastLimits: plan.pastLimits }),
   };
 }
 
-/** The approver, verified by PIN, when the plan needs one (plan D6). */
-async function approvedBy(
+/** The approver, verified by PIN, when the plan needs one (plan D6); a refusal carries `named`. */
+export async function approvedBy(
   tx: Transaction,
   approval: Approval | null,
   approver: AdjustmentArgs["approver"],
+  named: Omit<ErrorParams["adjustment.approval_required"], "approval"> = {},
 ): Promise<string | null> {
   if (approval === null) return null;
-  const refused = () => new AppError("adjustment.approval_required", { approval: approval.by });
+  const refused = () =>
+    new AppError("adjustment.approval_required", { approval: approval.by, ...named });
   if (approver === undefined) throw refused();
   const { personId, pin, checked, attempts } = approver;
   const { authority } = await verifyThrottledCredential(tx, personId, pin, attempts, checked);
@@ -859,10 +801,13 @@ export async function applyAdjustment(
       const noticed = await requireOpenNotice(tx, args);
       const before = args.action === "cancel" ? null : await totalBeforeEdit(tx, cfg, args.orderId);
       await endReplacedOnSetMenu(tx, args);
-      await endDiscountsCancelledBy(tx, args, () => planAdjustment(tx, args, venueLocale));
-      const plan = await planAdjustment(tx, args, venueLocale);
+      await endDiscountsCancelledBy(tx, args, () => planAdjustment(tx, cfg, args, venueLocale));
+      const plan = await planAdjustment(tx, cfg, args, venueLocale);
       requireNoticedLineTaken(noticed, plan.writes);
-      const approved = await approvedBy(tx, plan.approval, approver);
+      const approved = await approvedBy(tx, plan.approval, approver, plan.pastLimits ?? {});
+      if (args.lineId === null) {
+        return giveBillDiscount(tx, args, plan, approved, attendance, complete);
+      }
       const activity =
         attendance === undefined
           ? undefined
@@ -893,19 +838,11 @@ export async function applyAdjustment(
           args.preparationStarted,
         );
       } else {
-        await releaseDishes(tx, plan.released);
-        const repriced = await reprice(
-          tx,
-          cfg,
-          args.orderId,
-          plan.carve,
-          plan.writes,
-          plan.stamped,
-        );
+        const repriced = await writeDishAdjustment(tx, cfg, args.orderId, plan);
         splits = [...repriced.splits, ...plan.rowSplits];
         taken = repriced.taken;
         await bumpRevision(tx, [args.orderId]);
-        await regroupAdjusted(tx, cfg, args.orderId, before);
+        await refuseAdjustedTotal(tx, cfg, args.orderId, before);
         await partyAfterEdit(tx, args.orderId, [], args.operatorId, activity);
       }
       const { line } = plan;

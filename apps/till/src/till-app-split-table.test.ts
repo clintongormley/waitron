@@ -11,6 +11,14 @@ import { formatMoney } from "@waitron/shared";
 import { partyBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import { panelBackButton, cleanupWidgets, quantityButton } from "./widgets/test-helpers.js";
+import {
+  heldMenu,
+  inSheet,
+  menuGone,
+  refused as refusedFor,
+  sentences,
+  sheet,
+} from "./till-app-discounts.test-helpers.js";
 import type { TillSplitPicker } from "./widgets/split-picker.js";
 import type { TillBillRefundDialog } from "./widgets/bill-refund-dialog.js";
 import {
@@ -2435,6 +2443,74 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
       await expect
         .poll(() => shownAboveRow(el, refusal(el)!) && onScreen(splitButton(el)))
         .toBe(true);
+    });
+
+    describe("refused because a discount no longer applies", () => {
+      const sheetHeading = (el: TillApp) => inSheet(el, "[data-check-heading]")[0]?.textContent;
+      const holding = () =>
+        vi
+          .fn()
+          .mockResolvedValue([
+            partyBill("wo-4", 1, "10.00", { discounts: [heldMenu] }),
+            partyBill("b2", 2, "20.00"),
+          ]);
+      async function splitRefused(over: Record<string, unknown> = {}) {
+        const el = await refusedOn("b2", refusedFor(menuGone), {
+          getPartyBills: holding(),
+          ...over,
+        });
+        await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+        await flush(el);
+        return el;
+      }
+
+      it("asks Check the discount, saying the table was not split, with the panel put away", async () => {
+        const el = await splitRefused();
+
+        expect(api.splitTable).toHaveBeenCalledOnce();
+        expect(sheetHeading(el)?.trim()).toBe("Not split: check the discount");
+        expect(inSheet(el, "[data-check-back]")[0]?.textContent?.trim()).toBe(
+          "Back to Split the table",
+        );
+        expect(sentences(el)).toEqual([
+          "The 50% off the Set lunch no longer applies: that set menu is no longer on the bill.",
+        ]);
+        expect(panelOpen(el)).toBe(false);
+        expect(banner(el)).toBeNull();
+      });
+
+      it("Back to Split the table brings the panel back with its ticks, and sends nothing", async () => {
+        const el = await splitRefused({ removeDiscount: vi.fn() });
+
+        inSheet(el, "[data-check-back]")[0]!.click();
+        await vi.waitFor(() => expect(sheet(el)).toBeNull());
+        await flush(el, 6);
+
+        expect(panelOpen(el)).toBe(true);
+        expect(tickBox(el, "b2").checked).toBe(true);
+        expect(api.removeDiscount).not.toHaveBeenCalled();
+        expect(api.splitTable).toHaveBeenCalledOnce();
+      });
+
+      it("Remove it brings the panel back, and Split again sends the split", async () => {
+        const el = await splitRefused({
+          removeDiscount: vi
+            .fn()
+            .mockResolvedValue({ revision: 1, party: { id: "v1", revision: 4 } }),
+        });
+        api.splitTable!.mockResolvedValue({ partyId: "v-split", billIds: ["b9"] });
+        api.getSplitSources!.mockResolvedValue({ ...answered(), partyRevision: 4 });
+
+        inSheet(el, "[data-check-remove]")[0]!.click();
+        await vi.waitFor(() => expect(sheet(el)).toBeNull());
+        await flush(el, 6);
+        expect(api.removeDiscount!.mock.calls[0]!.slice(0, 2)).toEqual(["wo-4", "d-50"]);
+        expect(panelOpen(el)).toBe(true);
+        await pressSplit(el);
+
+        expect(api.splitTable).toHaveBeenCalledTimes(2);
+        expect(api.splitTable!.mock.calls[1]![3]).toBe(4);
+      });
     });
 
     describe("what each row says and reads again", () => {

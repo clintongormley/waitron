@@ -3,9 +3,11 @@ import {
   placeLineDiscounts,
   readPendingDiscounts,
   setDiscountTotal,
+  type PendingDiscount,
 } from "@waitron/adjustments";
-import { billDiscounts, workingOrderLines, type Transaction } from "@waitron/db";
+import { billDiscounts, recordActivity, workingOrderLines, type Transaction } from "@waitron/db";
 import { holds, readPersonAuthority } from "@waitron/identity";
+import { staffPresentationName } from "@waitron/menu";
 import {
   AppError,
   centsToDecimal,
@@ -18,6 +20,8 @@ import { eq, inArray, or, type SQL } from "drizzle-orm";
 import { invalid, MONEY } from "./bill-allocation.js";
 import { perDishExtraPicks } from "./order-line-quantities.js";
 import "./errors.js";
+
+type DishName = { name: string; variantName: string | null };
 
 /** A save's answer for a held amount off a dish whose price it changes, naming the discount by its
  * first row; an edit's new total is in whole cents. */
@@ -177,7 +181,9 @@ function extrasByKey(rows: readonly ExtraRow[], dishOf: (extra: ExtraRow) => str
  * `authorization.not_permitted` for a remove or an edit by someone who may not give discounts,
  * then `adjustment.exceeds_amount` for an edit above that total. An extra's
  * discount follows to the fresh line's extra of the same list and product, or goes with the old
- * extra. An answer naming any other discount is ignored.
+ * extra. An answer naming any other discount is ignored. Answers the rows of each discount a remove
+ * or an edit lowered as a keep would have left them, for {@link refuseChangedDishRemovalsPastLimits}
+ * once the save is written.
  */
 export async function carryChangedDishDiscounts(
   tx: Transaction,
@@ -190,9 +196,11 @@ export async function carryChangedDishDiscounts(
     answers?: readonly ChangedDishDiscountAnswer[];
     /** Who saves: a Remove or an Edit needs them to hold `adjustment.apply` (spec §10). */
     operatorId: string | undefined;
+    /** The trading clock's time of the save, for its `discount.removed` entries. */
+    at?: string;
   },
-): Promise<void> {
-  const { swaps, extrasBefore, goneLineIds, answers = [], operatorId } = edit;
+): Promise<PendingDiscount[]> {
+  const { swaps, extrasBefore, goneLineIds, answers = [], operatorId, at } = edit;
   const toOf = new Map(swaps.map(({ fromId, toId }) => [fromId, toId]));
   const swapped = [...toOf.keys()];
   const extrasChanged = [...extrasBefore.keys()].filter((id) => !toOf.has(id));
@@ -204,7 +212,7 @@ export async function carryChangedDishDiscounts(
     );
   }
   if (extrasChanged.length > 0) on.push(inArray(workingOrderLines.id, extrasChanged));
-  if (on.length === 0) return;
+  if (on.length === 0) return [];
   const held = await tx
     .select({
       id: billDiscounts.id,
@@ -221,7 +229,7 @@ export async function carryChangedDishDiscounts(
     .from(billDiscounts)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, billDiscounts.lineId))
     .where(or(...on));
-  if (held.length === 0) return;
+  if (held.length === 0) return [];
   const ownAmount = (row: (typeof held)[number]) =>
     row.parentLineId === null && row.action === "discount_amount" && row.origin !== "bill_share";
   // One read for the fresh lines and the dishes holding an amount of their own: a stored dish's
@@ -233,6 +241,7 @@ export async function carryChangedDishDiscounts(
   const freshExtra = extrasByKey(lines, (extra) => extra.parentLineId!);
   const prices = dishPrices(lines);
   const moves: HeldDiscountMove[] = [];
+  const kept: PendingDiscount[] = [];
   /** Each asked discount's `given_together`, with the dishes it changes before and after. */
   const asked = new Map<
     string,
@@ -273,16 +282,26 @@ export async function carryChangedDishDiscounts(
   if (asked.size > 0) {
     const answerOf = new Map(answers.map((answer) => [answer.discountId, answer]));
     const rowsOf = new Map<string, { id: string; amount: number }[]>();
+    const pending = new Map<string, PendingDiscount>();
     for (const row of await readPendingDiscounts(tx, [orderId])) {
       if (!asked.has(row.givenTogether) || goneLineIds.has(row.lineId!)) continue;
       const rows = rowsOf.get(row.givenTogether) ?? [];
       rows.push({ id: row.id, amount: row.amount! });
       rowsOf.set(row.givenTogether, rows);
+      pending.set(row.id, row);
     }
+    const keptOf = (groupMoves: readonly HeldDiscountMove[], rows: readonly { id: string }[]) => {
+      const toOf = new Map(groupMoves.map(({ id, toId }) => [id, toId]));
+      for (const { id } of rows) {
+        const row = pending.get(id)!;
+        kept.push({ ...row, lineId: toOf.get(id) ?? row.lineId });
+      }
+    };
     const unanswered = [];
     let lowers = false;
     const removed: string[] = [];
     const edits: { rows: { id: string; amount: number }[]; cents: number }[] = [];
+    const gone: { discountId: string; from: DishName; total: number; left: number | null }[] = [];
     let tooMuch: AppError | undefined;
     for (const [givenTogether, { from, to, moves: groupMoves }] of asked) {
       const rows = rowsOf.get(givenTogether)!;
@@ -292,7 +311,9 @@ export async function carryChangedDishDiscounts(
         unanswered.push({ discountId: rows[0]!.id, amount: centsToDecimal(total), from, to });
       } else if (answer.choice === "remove") {
         lowers = true;
+        keptOf(groupMoves, rows);
         removed.push(...rows.map(({ id }) => id));
+        gone.push({ discountId: rows[0]!.id, from, total, left: null });
       } else {
         moves.push(...groupMoves);
         if (answer.choice === "keep") continue;
@@ -304,6 +325,10 @@ export async function carryChangedDishDiscounts(
           });
         }
         edits.push({ rows, cents: answer.cents });
+        if (answer.cents < total) {
+          keptOf(groupMoves, rows);
+          gone.push({ discountId: rows[0]!.id, from, total, left: answer.cents });
+        }
       }
     }
     if (unanswered.length > 0) {
@@ -321,8 +346,26 @@ export async function carryChangedDishDiscounts(
     if (tooMuch !== undefined) throw tooMuch;
     for (const { rows, cents } of edits) await setDiscountTotal(tx, rows, cents);
     await deletePendingDiscounts(tx, removed);
+    for (const { discountId, from, total, left } of gone) {
+      await recordActivity(tx, {
+        ...(at === undefined ? {} : { at: new Date(at) }),
+        kind: "discount.removed",
+        subjectId: orderId,
+        personId: operatorId!,
+        data: {
+          discountId,
+          on: { kind: "dish", targetName: staffPresentationName(from) },
+          action: "discount_amount",
+          percentBp: null,
+          amount: centsToDecimal(total),
+          left: left === null ? null : centsToDecimal(left),
+          approvedBy: null,
+        },
+      });
+    }
   }
   await moveHeldDiscounts(tx, moves);
+  return kept;
 }
 
 /** A held discount and the line it moves to. */

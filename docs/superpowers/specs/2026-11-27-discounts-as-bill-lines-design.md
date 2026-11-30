@@ -450,7 +450,7 @@ manager) approves one past a limit with a PIN; `adjustment.manage` (manager) edi
 - Adding or replacing: as today, `adjustment.apply` plus a PIN when the reason's or the bill's
   limit asks for one.
 - Removing (staff, or the check's Remove): `adjustment.apply`, no PIN; removing only raises what the
-  guest pays (**watcher's proposal**).
+  guest pays (**watcher's proposal**) (2026-11-30, the watcher: unless removing it would take another held discount past its reason's limit or the bill's; then it asks for an approver's PIN, as the comp window does, and says which discount and by how much; staff who can approve are not asked; A1621 7a fix round 4).
 - Each new till route is a profile action like any other: it gets refusing cases and inventory
   rows in `apps/server/src/till-api.profile-actions.test.ts` (CLAUDE.md §3).
 

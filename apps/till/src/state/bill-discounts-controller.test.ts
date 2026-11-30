@@ -1,6 +1,7 @@
+import type { AdjustmentPreview } from "../api/payments-api.js";
 import { describe, expect, it, vi } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
-import { setLocale, t } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { line } from "../../test/bill-pay-app.js";
@@ -24,7 +25,7 @@ const tenPercent: PendingDiscountView = {
 const edit = { billId: "wo-42", editorVersion: 1, draftId: null, draftRevision: null };
 
 function setUp(
-  over: Partial<DiscountRemoval> = {},
+  over: Omit<Partial<DiscountRemoval>, "api"> & { api?: Partial<DiscountRemoval["api"]> } = {},
   bill: { held?: PendingDiscountView[]; lines?: TabLine[] } = {},
 ) {
   setLocale("en");
@@ -34,14 +35,19 @@ function setUp(
     requestUpdate: vi.fn(),
     updateComplete: Promise.resolve(true),
   });
+  const { api, ...rest } = over;
   const removal: DiscountRemoval = {
-    api: { removeDiscount: vi.fn().mockResolvedValue({ revision: 3, party: null }) },
     orderId: "wo-42",
     revision: 2,
     expectedEdit: edit,
     current: () => true,
     reread: vi.fn().mockResolvedValue(undefined),
-    ...over,
+    ...rest,
+    api: {
+      removeDiscount: vi.fn().mockResolvedValue({ revision: 3, party: null }),
+      listApprovers: vi.fn().mockResolvedValue([]),
+      ...api,
+    },
   };
   const ports = {
     removal: vi.fn(() => removal),
@@ -72,7 +78,7 @@ describe("BillDiscountsController", () => {
     expect(removal.api.removeDiscount).toHaveBeenCalledWith(
       "wo-42",
       "d-10",
-      { expectedRevision: 2, expectedEdit: edit },
+      { expectedRevision: 2, expectedEdit: edit, submissionId: expect.any(String) },
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(order).toEqual(["reread", "removed"]);
@@ -385,7 +391,7 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
     expect(removal.api.removeDiscount).toHaveBeenLastCalledWith(
       "wo-42",
       "d-50",
-      { expectedRevision: 2, expectedEdit: edit },
+      { expectedRevision: 2, expectedEdit: edit, submissionId: expect.any(String) },
       expect.anything(),
     );
     expect(controller.check!.items.map((item) => item.discountId)).toEqual(["d-eur"]);
@@ -615,5 +621,448 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
 
     expect(controller.check).toBeNull();
     expect(ports.removed).not.toHaveBeenCalled();
+  });
+
+  describe("a Remove that would take another discount past its limit", () => {
+    const pastLimit = (over: string | null) =>
+      Object.assign(new Error("refused"), {
+        code: "adjustment.approval_required",
+        approval: "limit",
+        discounts: [{ discountId: "d-50", reasonId: "r-complaint", takes: "50.00", over }],
+      });
+    const martha = { personId: "p-m", displayName: "Martha" };
+    const complaint: PendingDiscountView = {
+      ...tenPercent,
+      id: "d-50",
+      percentBp: 5000,
+      takes: "5.00",
+      reasonName: "Guest complaint",
+    };
+
+    function refusedOnce(over: string | null = "20.00", held = [tenPercent, complaint]) {
+      return setUp(
+        {
+          api: {
+            removeDiscount: vi
+              .fn()
+              .mockRejectedValueOnce(pastLimit(over))
+              .mockResolvedValue({ revision: 3, party: null }),
+            listApprovers: vi.fn().mockResolvedValue([martha]),
+          },
+        },
+        { held },
+      );
+    }
+
+    it("asks someone who can approve discounts for their PIN, saying which discount would go over and by how much, then sends the Remove again with it", async () => {
+      const { removal, ports, controller } = refusedOnce();
+      const detail = { discountId: "d-10", removed: "10% removed", counter: false };
+
+      const done = controller.remove(detail);
+      await vi.waitFor(() => expect(controller.approval).not.toBeNull());
+
+      expect(removal.api.listApprovers).toHaveBeenCalledWith("adjustment.approve", {
+        signal: expect.any(AbortSignal),
+      });
+      expect(controller.approval).toEqual({
+        authorizers: [martha],
+        error: null,
+        prompt: "Removing this makes Guest complaint discounts take €50.00, €20.00 over its limit.",
+      });
+      expect(ports.refused).not.toHaveBeenCalled();
+      expect(ports.removed).not.toHaveBeenCalled();
+
+      await controller.approve({ personId: "p-m", pin: "7777" });
+
+      expect(await done).toBe(true);
+      const calls = vi.mocked(removal.api.removeDiscount).mock.calls;
+      expect(calls).toHaveLength(2);
+      expect(calls[1]![2]).toEqual({
+        expectedRevision: 2,
+        expectedEdit: edit,
+        submissionId: expect.any(String),
+        approver: { personId: "p-m", pin: "7777" },
+      });
+      expect(ports.removed).toHaveBeenCalledExactlyOnceWith("10% removed");
+      expect(controller.approval).toBeNull();
+    });
+
+    it("says so in the till's language, and without a figure when only a dish's floor is passed", async () => {
+      const { controller } = refusedOnce(null);
+
+      void controller.remove({ discountId: "d-10", removed: "10% removed", counter: false });
+      await vi.waitFor(() => expect(controller.approval).not.toBeNull());
+      const english = controller.approval!.prompt;
+      setLocale("es");
+      const spanish = controller.approval!.prompt;
+      setLocale("en");
+
+      expect(english).toBe("Removing this takes Guest complaint discounts past its limit.");
+      expect(spanish).not.toBe(english);
+      setLocale("es");
+      expect(spanish).toBe(fill(t("bill_discount.approval_past"), { reason: "Guest complaint" }));
+      setLocale("en");
+    });
+
+    it("names the bill's limit, in its own words, beside the reason's when both are passed, and alone when only it is", async () => {
+      const both = refusedOnce();
+      vi.mocked(both.removal.api.removeDiscount)
+        .mockReset()
+        .mockRejectedValueOnce(Object.assign(pastLimit("20.00"), { billLimit: "40.00" }));
+      void both.controller.remove({ discountId: "d-10", removed: "10% removed", counter: false });
+      await vi.waitFor(() => expect(both.controller.approval).not.toBeNull());
+
+      const billOnly = refusedOnce();
+      vi.mocked(billOnly.removal.api.removeDiscount)
+        .mockReset()
+        .mockRejectedValueOnce(
+          Object.assign(new Error("refused"), {
+            code: "adjustment.approval_required",
+            approval: "limit",
+            billLimit: "40.00",
+          }),
+        );
+      void billOnly.controller.remove({
+        discountId: "d-10",
+        removed: "10% removed",
+        counter: false,
+      });
+      await vi.waitFor(() => expect(billOnly.controller.approval).not.toBeNull());
+
+      expect(both.controller.approval!.prompt).toBe(
+        "Removing this makes Guest complaint discounts take €50.00, €20.00 over its limit. The bill's comp limit is €40.00. Ask the approver to enter their PIN.",
+      );
+      expect(billOnly.controller.approval!.prompt).toBe(
+        "The bill's comp limit is €40.00. Ask the approver to enter their PIN.",
+      );
+    });
+
+    it("words a Give a different discount's step for the discount given, from what its preview names", () => {
+      const { controller } = refusedOnce();
+
+      const preview = (pastLimits?: AdjustmentPreview["pastLimits"]): AdjustmentPreview => ({
+        reduction: "1.00",
+        nominalValue: "100.00",
+        needsApproval: null,
+        billTotal: { before: "5.00", after: "49.50" },
+        lines: [],
+        ...(pastLimits === undefined ? {} : { pastLimits }),
+      });
+      const past = { discountId: "d-50", reasonId: "r-complaint", takes: "49.50", over: "19.50" };
+
+      expect(controller.givingWords(preview({ discounts: [past] }), false)).toBe(
+        "With this discount, Guest complaint discounts take €49.50, €19.50 over its limit.",
+      );
+      expect(controller.givingWords(preview(), false)).toBeUndefined();
+    });
+
+    it("keeps the PIN step open when the approver's PIN is refused as one who may not approve, saying so", async () => {
+      const { removal, ports, controller } = refusedOnce();
+      vi.mocked(removal.api.removeDiscount).mockRejectedValueOnce(pastLimit("25.00"));
+
+      const done = controller.remove({
+        discountId: "d-10",
+        removed: "10% removed",
+        counter: false,
+      });
+      await vi.waitFor(() => expect(controller.approval).not.toBeNull());
+      await controller.approve({ personId: "p-m", pin: "7777" });
+
+      expect(controller.approval).toEqual({
+        authorizers: [martha],
+        error: { code: "authorization.not_permitted", personId: "p-m" },
+        prompt: "Removing this makes Guest complaint discounts take €50.00, €25.00 over its limit.",
+      });
+      expect(ports.refused).not.toHaveBeenCalled();
+      await controller.approve({ personId: "p-m", pin: "7777" });
+      expect(await done).toBe(true);
+    });
+
+    it("asks in general words for a discount the bill read again no longer shows", async () => {
+      const { controller } = refusedOnce("20.00", [tenPercent]);
+
+      void controller.remove({ discountId: "d-10", removed: "10% removed", counter: false });
+      await vi.waitFor(() => expect(controller.approval).not.toBeNull());
+
+      expect(controller.approval!.prompt).toBe(
+        "Someone who can approve this must enter their PIN.",
+      );
+    });
+
+    it("keeps the PIN step open naming a wrong PIN, and removes nothing when it is cancelled", async () => {
+      const { removal, ports, controller } = refusedOnce();
+      vi.mocked(removal.api.removeDiscount).mockRejectedValueOnce(
+        Object.assign(new Error("refused"), { code: "pin.invalid" }),
+      );
+
+      const done = controller.remove({ discountId: "d-10", removed: "10% removed", counter: true });
+      await vi.waitFor(() => expect(controller.approval).not.toBeNull());
+      await controller.approve({ personId: "p-m", pin: "0000" });
+
+      expect(controller.approval?.error).toEqual({ code: "pin.invalid", personId: "p-m" });
+      controller.cancelApproval();
+
+      expect(await done).toBe(false);
+      expect(controller.approval).toBeNull();
+      expect(ports.removed).not.toHaveBeenCalled();
+      expect(ports.refused).not.toHaveBeenCalled();
+    });
+
+    it("closes the PIN step, removing nothing, when the person signs out or leaves the bill", async () => {
+      const signedOut = refusedOnce();
+      const outDone = signedOut.controller.remove({
+        discountId: "d-10",
+        removed: "10% removed",
+        counter: false,
+      });
+      await vi.waitFor(() => expect(signedOut.controller.approval).not.toBeNull());
+      signedOut.controller.reset();
+      expect(await outDone).toBe(false);
+      expect(signedOut.controller.approval).toBeNull();
+
+      let onBill = true;
+      const left = refusedOnce();
+      left.removal.current = () => onBill;
+      const leftDone = left.controller.remove({
+        discountId: "d-10",
+        removed: "10% removed",
+        counter: false,
+      });
+      await vi.waitFor(() => expect(left.controller.approval).not.toBeNull());
+      onBill = false;
+      left.controller.hostUpdate();
+      expect(await leftDone).toBe(false);
+      expect(left.controller.approval).toBeNull();
+      expect(left.removal.api.removeDiscount).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends the PIN with the revision the refusal it shows was answered for, not the bill's newer one", async () => {
+      const { removal, ports, controller } = refusedOnce();
+      const done = controller.remove({
+        discountId: "d-10",
+        removed: "10% removed",
+        counter: false,
+      });
+      await vi.waitFor(() => expect(controller.approval?.prompt).toContain("€20.00 over"));
+      ports.removal.mockReturnValue({ ...removal, revision: 3 });
+
+      await controller.approve({ personId: "p-m", pin: "7777" });
+
+      expect(await done).toBe(true);
+      expect(vi.mocked(removal.api.removeDiscount).mock.calls[1]![2]).toMatchObject({
+        expectedRevision: 2,
+        approver: { personId: "p-m", pin: "7777" },
+      });
+    });
+
+    it("once the box says the bill moved under the PIN step, asks again without the PIN and shows the new figures before taking one", async () => {
+      const { removal, ports, controller } = refusedOnce();
+      vi.mocked(removal.api.removeDiscount)
+        .mockRejectedValueOnce(
+          Object.assign(new Error("refused"), { code: "working_order.out_of_date", revision: 3 }),
+        )
+        .mockRejectedValueOnce(pastLimit("32.50"));
+      const done = controller.remove({
+        discountId: "d-10",
+        removed: "10% removed",
+        counter: false,
+      });
+      await vi.waitFor(() => expect(controller.approval).not.toBeNull());
+      ports.removal.mockReturnValue({ ...removal, revision: 3 });
+      let settled = false;
+      void done.then(() => (settled = true));
+
+      await controller.approve({ personId: "p-m", pin: "7777" });
+
+      const calls = vi.mocked(removal.api.removeDiscount).mock.calls;
+      expect(calls).toHaveLength(3);
+      expect(calls[1]![2]).toMatchObject({ expectedRevision: 2, approver: { personId: "p-m" } });
+      expect(calls[2]![2]).toEqual({
+        expectedRevision: 3,
+        expectedEdit: edit,
+        submissionId: expect.any(String),
+      });
+      expect(controller.approval).toEqual({
+        authorizers: [martha],
+        error: null,
+        prompt: `${t("bill_discount.approval_changed")} Removing this makes Guest complaint discounts take €50.00, €32.50 over its limit.`,
+      });
+      expect(settled).toBe(false);
+      expect(ports.refused).not.toHaveBeenCalled();
+
+      await controller.approve({ personId: "p-m", pin: "7777" });
+
+      expect(await done).toBe(true);
+      expect(calls).toHaveLength(4);
+      expect(calls[3]![2]).toMatchObject({ expectedRevision: 3, approver: { personId: "p-m" } });
+      expect(ports.removed).toHaveBeenCalledExactlyOnceWith("10% removed");
+    });
+
+    it("keeps one Remove out from the first tap until its PIN step settles, so another tap meanwhile sends nothing", async () => {
+      const { removal, controller } = refusedOnce();
+      let list!: (people: (typeof martha)[]) => void;
+      vi.mocked(removal.api.listApprovers).mockReturnValue(new Promise((done) => (list = done)));
+      const first = controller.remove({
+        discountId: "d-10",
+        removed: "10% removed",
+        counter: false,
+      });
+      await vi.waitFor(() => expect(removal.api.listApprovers).toHaveBeenCalledOnce());
+
+      expect(controller.removing).toBe("d-10");
+      expect(await controller.remove({ discountId: "d-50", removed: "50%", counter: false })).toBe(
+        false,
+      );
+      list([martha]);
+      await vi.waitFor(() => expect(controller.approval).not.toBeNull());
+      expect(controller.removing).toBe("d-10");
+      expect(await controller.remove({ discountId: "d-50", removed: "50%", counter: false })).toBe(
+        false,
+      );
+      await controller.approve({ personId: "p-m", pin: "7777" });
+
+      expect(await first).toBe(true);
+      expect(controller.removing).toBeNull();
+      const calls = vi.mocked(removal.api.removeDiscount).mock.calls;
+      expect(calls.map((call) => call[1])).toEqual(["d-10", "d-10"]);
+    });
+
+    it("a PIN step dismissed after its PIN was sent takes the box's answer: removed when the box removed it, cancelled when it refused the PIN", async () => {
+      const removed = refusedOnce();
+      let answer!: (said: { revision: number; party: null }) => void;
+      vi.mocked(removed.removal.api.removeDiscount).mockReturnValueOnce(
+        new Promise((done) => (answer = done)),
+      );
+      const done = removed.controller.remove({
+        discountId: "d-10",
+        removed: "10% removed",
+        counter: false,
+      });
+      await vi.waitFor(() => expect(removed.controller.approval).not.toBeNull());
+      const sending = removed.controller.approve({ personId: "p-m", pin: "7777" });
+      await vi.waitFor(() => expect(removed.removal.api.removeDiscount).toHaveBeenCalledTimes(2));
+      removed.controller.cancelApproval();
+      expect(removed.controller.approval).toBeNull();
+      expect(removed.controller.removing).toBe("d-10");
+      answer({ revision: 3, party: null });
+      await sending;
+
+      expect(await done).toBe(true);
+      expect(removed.ports.removed).toHaveBeenCalledExactlyOnceWith("10% removed");
+
+      const wrong = refusedOnce();
+      let refuse!: (error: unknown) => void;
+      vi.mocked(wrong.removal.api.removeDiscount).mockReturnValueOnce(
+        new Promise((_, fail) => (refuse = fail)),
+      );
+      const wrongDone = wrong.controller.remove({
+        discountId: "d-10",
+        removed: "10% removed",
+        counter: false,
+      });
+      await vi.waitFor(() => expect(wrong.controller.approval).not.toBeNull());
+      const wrongSending = wrong.controller.approve({ personId: "p-m", pin: "0000" });
+      await vi.waitFor(() => expect(wrong.removal.api.removeDiscount).toHaveBeenCalledTimes(2));
+      wrong.controller.cancelApproval();
+      refuse(Object.assign(new Error("refused"), { code: "pin.invalid" }));
+      await wrongSending;
+
+      expect(await wrongDone).toBe(false);
+      expect(wrong.controller.approval).toBeNull();
+      expect(wrong.ports.refused).not.toHaveBeenCalled();
+      expect(wrong.controller.removing).toBeNull();
+    });
+
+    it("once the box says the bill moved under the PIN step and the bill read again no longer holds the discount, sends nothing more and says nothing", async () => {
+      const { removal, ports, controller } = refusedOnce();
+      vi.mocked(removal.api.removeDiscount)
+        .mockRejectedValueOnce(
+          Object.assign(new Error("refused"), { code: "working_order.out_of_date", revision: 3 }),
+        )
+        .mockRejectedValueOnce(
+          Object.assign(new Error("refused"), { code: "management.request_invalid" }),
+        );
+      const done = controller.remove({
+        discountId: "d-10",
+        removed: "10% removed",
+        counter: false,
+      });
+      await vi.waitFor(() => expect(controller.approval).not.toBeNull());
+      ports.held.mockReturnValue([complaint]);
+
+      await controller.approve({ personId: "p-m", pin: "7777" });
+
+      expect(await done).toBe(false);
+      expect(removal.api.removeDiscount).toHaveBeenCalledTimes(2);
+      expect(ports.refused).not.toHaveBeenCalled();
+      expect(ports.removed).not.toHaveBeenCalled();
+      expect(controller.approval).toBeNull();
+      expect(controller.removing).toBeNull();
+    });
+
+    it("a Remove from the sheet whose PIN step finds the discount gone from the bill read again takes it off the sheet, closing it when none is left", async () => {
+      const outOfDate = () =>
+        Object.assign(new Error("refused"), { code: "working_order.out_of_date", revision: 3 });
+      const { removal, ports, controller, host } = refusedOnce("20.00", [complaint, heldTooBig]);
+      vi.mocked(removal.api.removeDiscount).mockRejectedValueOnce(outOfDate());
+      const closed = vi.fn();
+      void controller.ask(refusal(menuGone, tooBig), { counter: false, closed });
+      const removeOnSheet = async (discountId: string, held: PendingDiscountView[]) => {
+        host.dispatchEvent(new CustomEvent("discount-check-remove", { detail: { discountId } }));
+        await vi.waitFor(() => expect(controller.approval).not.toBeNull());
+        ports.held.mockReturnValue(held);
+        await controller.approve({ personId: "p-m", pin: "7777" });
+        await vi.waitFor(() => expect(controller.removing).toBeNull());
+      };
+
+      await removeOnSheet("d-50", [heldTooBig]);
+
+      expect(controller.check!.items.map((item) => item.discountId)).toEqual(["d-eur"]);
+      expect(controller.check!.refused).toBeUndefined();
+      expect(closed).not.toHaveBeenCalled();
+
+      vi.mocked(removal.api.removeDiscount)
+        .mockRejectedValueOnce(pastLimit("20.00"))
+        .mockRejectedValueOnce(outOfDate());
+      await removeOnSheet("d-eur", []);
+
+      expect(controller.check).toBeNull();
+      expect(closed).toHaveBeenCalledOnce();
+      expect(removal.api.removeDiscount).toHaveBeenCalledTimes(4);
+      expect(ports.refused).not.toHaveBeenCalled();
+      expect(ports.removed).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [Object.assign(new Error("refused"), { code: "working_order.out_of_date" }), null],
+      [new TypeError("Failed to fetch"), "adjust.unconfirmed"],
+    ])(
+      "a PIN step dismissed after its PIN was sent settles quietly when the bill moved, and still says a lost answer was not confirmed (%o)",
+      async (failure, said) => {
+        const { removal, ports, controller } = refusedOnce();
+        let fail!: (error: unknown) => void;
+        vi.mocked(removal.api.removeDiscount).mockReturnValueOnce(
+          new Promise((_, refuse) => (fail = refuse)),
+        );
+        const done = controller.remove({
+          discountId: "d-10",
+          removed: "10% removed",
+          counter: false,
+        });
+        await vi.waitFor(() => expect(controller.approval).not.toBeNull());
+        const sending = controller.approve({ personId: "p-m", pin: "7777" });
+        await vi.waitFor(() => expect(removal.api.removeDiscount).toHaveBeenCalledTimes(2));
+        controller.cancelApproval();
+        fail(failure);
+        await sending;
+
+        expect(await done).toBe(false);
+        expect(removal.api.removeDiscount).toHaveBeenCalledTimes(2);
+        if (said === null) expect(ports.refused).not.toHaveBeenCalled();
+        else expect(ports.refused).toHaveBeenCalledExactlyOnceWith(said);
+        expect(controller.approval).toBeNull();
+        expect(controller.removing).toBeNull();
+      },
+    );
   });
 });

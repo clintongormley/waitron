@@ -33,6 +33,19 @@ export function targetOf(row: PendingDiscount): PendingBillDiscount["target"] {
   return { kind: "bill" };
 }
 
+/** Held row `row` as `workOutBillDiscounts` takes it. */
+export function discountInputOf(row: PendingDiscount): PendingBillDiscount {
+  return {
+    id: row.id,
+    target: targetOf(row),
+    action: row.action,
+    percentBp: row.percentBp,
+    amount: row.amount,
+    origin: row.origin,
+    position: row.position,
+  };
+}
+
 /** What `projectPortionSale` compares of a line, but its price, its quantity and its dish, with the
  * list price a discount would stamp (`list ?? price`), so the group is the same before and after
  * any discount. */
@@ -65,15 +78,7 @@ export async function gatherHeldBills(
       bills.set(row.billId, bill);
     }
     bill.held.set(row.id, row);
-    bill.input.discounts.push({
-      id: row.id,
-      target: targetOf(row),
-      action: row.action,
-      percentBp: row.percentBp,
-      amount: row.amount,
-      origin: row.origin,
-      position: row.position,
-    });
+    bill.input.discounts.push(discountInputOf(row));
   }
   if (bills.size === 0) return bills;
   const rows = project(await readDiscountRows(tx, [...bills.keys()]));

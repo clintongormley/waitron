@@ -3,27 +3,31 @@ import type { PendingDiscountView } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import { isNetworkFailure } from "../api/client.js";
 import type { BillEditExpected } from "../api/order-types.js";
-import type { BillParty } from "../api/payments-api.js";
+import type { AdjustmentPreview, BillParty } from "../api/payments-api.js";
+import type { StaffMember } from "../api/device-session-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { CounterError } from "./counter-error.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { AdjustDetail } from "../screens/till-table-order-screen.js";
 import { NO_DISCOUNTS, type RemoveDiscountDetail } from "../widgets/bill-discount-row.js";
 import type { DiscountCheckDetail, DiscountCheckView } from "../widgets/discounts-check-dialog.js";
+import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import { billGross, lineAdjustTarget } from "./adjust-target.js";
 import {
   checkWording,
   checkWords,
   discountsOf,
+  money,
   type CheckWording,
   type NoLongerApplies,
 } from "./discount-check-words.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
+import { APPROVER_REFUSALS } from "./late-send.js";
 
 /** The bill a Remove acts on, as the screen showing it held it when Remove was pressed. */
 export interface DiscountRemoval {
-  api: Pick<TillApi, "removeDiscount">;
+  api: Pick<TillApi, "removeDiscount" | "listApprovers">;
   orderId: string;
   revision: number;
   expectedEdit: BillEditExpected | null;
@@ -58,6 +62,8 @@ export interface BillDiscountsPorts {
   openComp(detail: AdjustDetail): void;
   /** False while the comp window cannot open on that bill; absent, it can. */
   canReplace?(counter: boolean): boolean;
+  /** True while the counter's order is placed and waiting for payment. */
+  placed?(counter: boolean): boolean;
 }
 
 /** What the request the box refused gives the sheet. */
@@ -88,6 +94,92 @@ type RemoveRefusal = "adjust.unconfirmed" | { code: string };
 const saidOf = (error: RemoveRefusal) =>
   typeof error === "string" ? t(error) : codeMessage(error.code);
 
+const refusalOf = (error: unknown): RemoveRefusal => {
+  const code = (error as { code?: string } | undefined)?.code;
+  return code === undefined && isNetworkFailure(error)
+    ? "adjust.unconfirmed"
+    : { code: code ?? "server.internal" };
+};
+
+/** A reason whose held discounts a change would take past its limits, as the box names it. */
+interface PastLimit {
+  discountId: string;
+  takes: string;
+  over: string | null;
+}
+
+/** What the box says a change would take past its limits: reasons, and the bill's limit. */
+interface PastLimits {
+  discounts?: PastLimit[];
+  billLimit?: string;
+}
+
+/** What `named`, a refusal or a preview's `pastLimits`, says a change takes past its limits;
+ * null when it names nothing. */
+function pastLimitsOf(named: unknown): PastLimits | null {
+  const { discounts, billLimit } = (named ?? {}) as { discounts?: unknown; billLimit?: unknown };
+  const listed = Array.isArray(discounts) && discounts.length > 0;
+  if (!listed && typeof billLimit !== "string") return null;
+  return {
+    ...(listed ? { discounts: discounts as PastLimit[] } : {}),
+    ...(typeof billLimit === "string" ? { billLimit } : {}),
+  };
+}
+
+const refusedPastLimits = (error: unknown) =>
+  (error as { code?: unknown } | null | undefined)?.code === "adjustment.approval_required"
+    ? pastLimitsOf(error)
+    : null;
+
+/** What a PIN step says of `past`, each reason named as `held`, the bill read again, shows one of
+ * its discounts; one the bill no longer shows gets the general sentence. `giving`: the change is a
+ * discount given, not one removed. */
+function pastLimitWords(
+  past: PastLimits,
+  held: readonly PendingDiscountView[],
+  giving: boolean,
+): string {
+  const [over, beyond] = giving
+    ? (["bill_discount.giving_over", "bill_discount.giving_past"] as const)
+    : (["bill_discount.approval_over", "bill_discount.approval_past"] as const);
+  const reasons = (past.discounts ?? []).map(({ discountId, takes, over: by }) => {
+    const reason = held.find(({ id }) => id === discountId)?.reasonName;
+    if (reason === undefined) return t("adjust.approval_any");
+    return by === null
+      ? fill(t(beyond), { reason })
+      : fill(t(over), { reason, takes: money(takes), over: money(by) });
+  });
+  const bill =
+    past.billLimit === undefined
+      ? []
+      : [fill(t("adjust.approval_bill_limit"), { limit: money(past.billLimit) })];
+  return [...reasons, ...bill].join(" ");
+}
+
+/** The PIN step a Remove waits on: who may approve, a wrong PIN's refusal and what it says. */
+export interface RemoveApprovalView {
+  authorizers: StaffMember[];
+  error: ApproverRefusal | null;
+  prompt: string;
+}
+
+interface Asking {
+  counter: boolean;
+  discountId: string;
+  /** The bill as sent with the refusal `past` came from; a PIN approves only that revision. */
+  removal: DiscountRemoval;
+  past: PastLimits;
+  /** The bill moved under an earlier PIN, so `past` was asked for again. */
+  changed: boolean;
+  authorizers: StaffMember[];
+  error: ApproverRefusal | null;
+  /** A PIN is out; until its answer, closing the step only hides it. */
+  sending: boolean;
+  dismissed: boolean;
+  refused: (error: RemoveRefusal) => void;
+  settle: (removed: boolean) => void;
+}
+
 /** The refusal the sheet asks about. */
 export const NO_LONGER_APPLIES = "adjustment.no_longer_applies";
 
@@ -100,6 +192,7 @@ export class BillDiscountsController implements ReactiveController {
   #check: Check | null = null;
   #refused: { discountId: string; error: RemoveRefusal } | null = null;
   #view: { inputs: readonly unknown[]; view: DiscountCheckView } | null = null;
+  #asking: Asking | null = null;
 
   constructor(host: ReactiveControllerHost & EventTarget, ports: BillDiscountsPorts) {
     this.#host = host;
@@ -126,9 +219,18 @@ export class BillDiscountsController implements ReactiveController {
     if (check === null) return null;
     const held = this.#ports.held(check.counter);
     const withoutReplace = this.#ports.canReplace?.(check.counter) === false;
-    const inputs = [check, held, this.#removing, this.#refused, withoutReplace, currentLocale()];
+    const placed = withoutReplace && this.#ports.placed?.(check.counter) === true;
+    const inputs = [
+      check,
+      held,
+      this.#removing,
+      this.#refused,
+      withoutReplace,
+      placed,
+      currentLocale(),
+    ];
     if (this.#view?.inputs.every((input, at) => input === inputs[at])) return this.#view.view;
-    const view = this.#checkView(check, held, withoutReplace);
+    const view = this.#checkView(check, held, withoutReplace, placed);
     this.#view = { inputs, view };
     return view;
   }
@@ -137,6 +239,7 @@ export class BillDiscountsController implements ReactiveController {
     check: Check,
     held: readonly PendingDiscountView[],
     withoutReplace: boolean,
+    placed: boolean,
   ): DiscountCheckView {
     const wording = check.wording ?? checkWording("check");
     const refused = this.#refused;
@@ -145,6 +248,7 @@ export class BillDiscountsController implements ReactiveController {
       back: wording.back,
       removing: this.#removing,
       ...(withoutReplace ? { withoutReplace: true as const } : {}),
+      ...(placed ? { removeOnly: t("discount_check.placed_remove_only") } : {}),
       ...(refused === null
         ? {}
         : {
@@ -190,13 +294,17 @@ export class BillDiscountsController implements ReactiveController {
     return this.#check !== null;
   }
 
-  /** Once the person has left the bill the sheet asks about, it closes as at a sign-out. */
+  /** Once the person has left the bill the sheet or the PIN step asks about, it closes as at a
+   * sign-out. */
   hostUpdate(): void {
-    if (this.#check?.current?.() === false) this.reset();
+    if (this.#check?.current?.() === false || this.#asking?.removal.current() === false)
+      this.reset();
   }
 
-  /** Closes the sheet without running its request's `closed`, as when the person signs out. */
+  /** Closes the sheet without running its request's `closed`, and the PIN step removing nothing,
+   * as when the person signs out. */
   reset(): void {
+    if (this.#asking !== null) this.#settle(false);
     this.#check = null;
     this.#refused = null;
     this.#host.requestUpdate();
@@ -213,8 +321,12 @@ export class BillDiscountsController implements ReactiveController {
     if (check === null || asked === undefined) return;
     const { removed } = checkWords(asked, null);
     const refused = (error: RemoveRefusal) => this.#refusedOnSheet(discountId, error);
-    if (!(await this.#send({ discountId, removed, counter: check.counter }, refused))) return;
-    if (this.#drop(discountId)) this.#ports.removed(removed);
+    if (await this.#send({ discountId, removed, counter: check.counter }, refused)) {
+      if (this.#drop(discountId)) this.#ports.removed(removed);
+      return;
+    }
+    const gone = !this.#ports.held(check.counter).some(({ id }) => id === discountId);
+    if (gone && check.current?.() !== false) this.#drop(discountId);
   }
 
   /** The sheet keeps the discounts the bill read again still holds, and says why beside the one
@@ -301,17 +413,166 @@ export class BillDiscountsController implements ReactiveController {
     return removed;
   }
 
+  /** One Remove at a time: `removing` stays set from the tap through its PIN step's answer. */
   async #send(
     { discountId, counter }: RemoveDiscountDetail,
     refused: (error: RemoveRefusal) => void = (error) => this.#ports.refused(error),
   ): Promise<boolean> {
     if (this.#removing !== null) return false;
-    const removal = this.#ports.removal(counter);
-    if (removal === null) return false;
+    const shown = this.#ports.removal(counter);
+    if (shown === null) return false;
+    const removal = { ...shown };
     this.#setRemoving(discountId);
+    try {
+      const sent = await this.#attempt(removal, discountId);
+      if (typeof sent === "boolean") return sent;
+      const past = refusedPastLimits(sent.error);
+      if (past === null) {
+        refused(refusalOf(sent.error));
+        return false;
+      }
+      const limit = limited(TABLE_REQUEST_LIMIT_MS);
+      let authorizers: StaffMember[];
+      try {
+        authorizers = await removal.api.listApprovers("adjustment.approve", {
+          signal: limit.signal,
+        });
+      } catch (error) {
+        if (removal.current()) refused(refusalOf(error));
+        return false;
+      } finally {
+        limit.done();
+      }
+      if (!removal.current()) return false;
+      return await new Promise<boolean>((settle) => {
+        this.#asking = {
+          counter,
+          discountId,
+          removal,
+          past,
+          changed: false,
+          authorizers,
+          error: null,
+          sending: false,
+          dismissed: false,
+          refused,
+          settle,
+        };
+        this.#host.requestUpdate();
+      });
+    } finally {
+      this.#setRemoving(null);
+    }
+  }
+
+  /** The PIN step a refused Remove waits on, or null while none does. */
+  get approval(): RemoveApprovalView | null {
+    const asking = this.#asking;
+    if (asking === null || asking.dismissed) return null;
+    const { authorizers, error, past, counter, changed } = asking;
+    const words = pastLimitWords(past, this.#ports.held(counter), false);
+    const prompt = changed ? `${t("bill_discount.approval_changed")} ${words}` : words;
+    return { authorizers, error, prompt };
+  }
+
+  /** What the comp window says of the held discounts `preview` says the discount takes past their
+   * limits; undefined when it names none. */
+  givingWords(preview: AdjustmentPreview | null, counter: boolean): string | undefined {
+    const past = pastLimitsOf(preview?.pastLimits);
+    return past === null ? undefined : pastLimitWords(past, this.#ports.held(counter), true);
+  }
+
+  /** Sends the waiting Remove again with `approver`'s PIN, for the bill as the step shows it; a
+   * wrong PIN keeps the step open. Once the box says that bill moved, the Remove is asked again
+   * without the PIN, and a new refusal's figures stay on the step for a PIN of their own. */
+  async approve(approver: { personId: string; pin: string }): Promise<void> {
+    const asking = this.#asking;
+    if (asking === null || asking.sending || asking.dismissed) return;
+    asking.sending = true;
+    try {
+      await this.#approve(asking, approver);
+    } finally {
+      asking.sending = false;
+      this.#host.requestUpdate();
+    }
+  }
+
+  async #approve(asking: Asking, approver: { personId: string; pin: string }): Promise<void> {
+    const sent = await this.#attempt(asking.removal, asking.discountId, approver);
+    if (this.#asking !== asking) return;
+    if (typeof sent === "boolean") return this.#settle(sent);
+    const code = (sent.error as { code?: unknown } | undefined)?.code;
+    if (code === "working_order.out_of_date") {
+      return asking.dismissed ? this.#settle(false) : this.#askAgain(asking);
+    }
+    const past = refusedPastLimits(sent.error);
+    if ((typeof code === "string" && APPROVER_REFUSALS.has(code)) || past !== null) {
+      if (asking.dismissed) return this.#settle(false);
+      if (past !== null) asking.past = past;
+      asking.error = approverRefusal(
+        past === null ? sent.error : { code: "authorization.not_permitted" },
+        approver.personId,
+      );
+      this.#host.requestUpdate();
+      return;
+    }
+    this.#settle(false);
+    asking.refused(refusalOf(sent.error));
+  }
+
+  async #askAgain(asking: Asking): Promise<void> {
+    const held = this.#ports.held(asking.counter);
+    if (!held.some(({ id }) => id === asking.discountId)) return this.#settle(false);
+    const shown = this.#ports.removal(asking.counter);
+    if (shown === null) return this.#settle(false);
+    const removal = { ...shown };
+    const sent = await this.#attempt(removal, asking.discountId);
+    if (this.#asking !== asking) return;
+    if (typeof sent === "boolean") return this.#settle(sent);
+    const past = refusedPastLimits(sent.error);
+    if (past === null || asking.dismissed) {
+      this.#settle(false);
+      if (past === null) asking.refused(refusalOf(sent.error));
+      return;
+    }
+    Object.assign(asking, { removal, past, changed: true, error: null });
+    this.#host.requestUpdate();
+  }
+
+  /** Closes the PIN step. Before its PIN is sent that removes nothing; after, the box's answer
+   * decides. */
+  cancelApproval(): void {
+    const asking = this.#asking;
+    if (asking?.sending === true) {
+      asking.dismissed = true;
+      this.#host.requestUpdate();
+      return;
+    }
+    this.#settle(false);
+  }
+
+  #settle(removed: boolean): void {
+    const asking = this.#asking;
+    this.#asking = null;
+    this.#host.requestUpdate();
+    asking?.settle(removed);
+  }
+
+  /** True once the box removed it and the bill was read again while still on it; false once the
+   * person left the bill; otherwise what the box refused, the bill read again. */
+  async #attempt(
+    removal: DiscountRemoval,
+    discountId: string,
+    approver?: { personId: string; pin: string },
+  ): Promise<boolean | { error: unknown }> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
-      const observed = { expectedRevision: removal.revision, expectedEdit: removal.expectedEdit };
+      const observed = {
+        expectedRevision: removal.revision,
+        expectedEdit: removal.expectedEdit,
+        submissionId: crypto.randomUUID(),
+        ...(approver === undefined ? {} : { approver }),
+      };
       const answer = await this.#ports.send(
         (signal) => removal.api.removeDiscount(removal.orderId, discountId, observed, { signal }),
         limit.signal,
@@ -325,16 +586,9 @@ export class BillDiscountsController implements ReactiveController {
       if (!removal.current()) return false;
       await removal.reread();
       if (!removal.current()) return false;
-      const code = (error as { code?: string } | undefined)?.code;
-      refused(
-        code === undefined && isNetworkFailure(error)
-          ? "adjust.unconfirmed"
-          : { code: code ?? "server.internal" },
-      );
-      return false;
+      return { error };
     } finally {
       limit.done();
-      this.#setRemoving(null);
     }
   }
 

@@ -16,7 +16,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { AdjustmentAction } from "@waitron/adjustments";
-import { decimal, decimalToCents, sumDecimals, workingOrderId } from "@waitron/shared";
+import { decimal, decimalToCents, workingOrderId } from "@waitron/shared";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { recordSale } from "@waitron/core";
 import { prepareIssueClock } from "@waitron/fiscal";
@@ -39,7 +39,8 @@ import {
 import { readSettledTicket } from "./till-sale.js";
 import { paySavedBillInCash } from "./testing/bill-payment-fixture.js";
 import { openTillSession } from "./testing/session-device.js";
-import { readStoredOrder } from "./stored-order-lines.js";
+import { readStoredOrder, storedOrderTotal } from "./stored-order-lines.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { ReceiptAdjustment } from "./till-sale.js";
 import { closeZeroBill } from "./bill-payments.js";
@@ -168,7 +169,6 @@ async function invoiceOf(billId: string) {
       },
     });
     return await inTx(venue, async (tx) => {
-      const stored = await readStoredOrder(tx, billId);
       const [payment] = await tx
         .insert(billPayments)
         .values({
@@ -177,7 +177,7 @@ async function invoiceOf(billId: string) {
           fingerprint: `receipt-f1-family-${billId}`,
           kind: "contribution",
           method: "card",
-          applied: decimalToCents(sumDecimals(stored.gross.lines.map((line) => line.lineGross))),
+          applied: decimalToCents(await storedOrderTotal(tx, billId)),
           state: "pending",
           requestedBy: venue.supervisorId,
           source: venue.cfg.origin.source,
@@ -533,6 +533,7 @@ describe("receiptLines", () => {
   it("lists a discount on the whole bill apart from every line", async () => {
     const billId = await bill([{ name: "Bottle" }, { name: "Bread" }]);
     await adjust(billId, { action: "discount_percent", percentBp: 1000 });
+    await crystallised(venue, billId);
 
     const receipt = await receiptOf(billId);
 
@@ -546,6 +547,7 @@ describe("receiptLines", () => {
     const billId = await bill([{ name: "Burger" }, { name: "Bottle" }]);
     await adjust(billId, { ...(await todayLine(venue, billId, 1)), action: "comp" });
     await adjust(billId, { action: "discount_amount", amount: "5.00" });
+    await crystallised(venue, billId);
 
     const receipt = await receiptOf(billId);
 
@@ -566,6 +568,7 @@ describe("receiptLines", () => {
       amount: "3.00",
     });
     await adjust(billId, { action: "discount_percent", percentBp: 1000 });
+    await crystallised(venue, billId);
     await adjust(billId, {
       ...(await todayLine(venue, billId, 1)),
       action: "cancel",

@@ -26,7 +26,7 @@ import {
   type ErrorParams,
 } from "@waitron/shared";
 import { listValue, readRows, stageOf, type Row } from "./adjustment-rows.js";
-import { reprice, type Change } from "./adjustment-reprice.js";
+import { reprice, type Change, type Repriced } from "./adjustment-reprice.js";
 import {
   givenTogether,
   readHeldBillDiscounts,
@@ -34,6 +34,9 @@ import {
   type HeldBill,
 } from "./bill-discounts-read.js";
 import type { TradingContext } from "./trading-context.js";
+import { readPortionBindings } from "./order-portions.js";
+import { withPlacedOrderOpenForDiscounts } from "./sent-order-open.js";
+import { readLockedLines } from "./stored-order-lines.js";
 import { bumpRevision } from "./working-order-edit-state.js";
 import "./errors.js";
 
@@ -85,6 +88,17 @@ export function namedAsHeld(
   return named(
     bill,
     group.map((row) => bill.held.get(row.id)!),
+  );
+}
+
+/** Each discount held on `bill`, `worked` its worked-out discounts, as a refusal names the till
+ * row it is: by the id of its first row, in the order its rows are worked out. */
+export function namedHeld(bill: HeldBill, worked: WorkedBill): Omit<NotHolding, "why">[] {
+  return givenTogether(bill, worked.discounts).map((group) =>
+    named(
+      bill,
+      group.map((row) => bill.held.get(row.id)!),
+    ),
   );
 }
 
@@ -217,6 +231,30 @@ interface Written {
   fell: number;
 }
 
+/** The ids of each group of bound portions among `covered` that the bill files as one line, in
+ * portion order. */
+async function boundGroups(tx: Transaction, billId: string, covered: Row[]): Promise<string[][]> {
+  const bindings = await readPortionBindings(
+    tx,
+    covered.map(({ id }) => id),
+  );
+  if (bindings.size === 0) return [];
+  return (await readLockedLines(tx, billId))
+    .map(({ identity }) => identity.lineIds ?? [identity.id])
+    .filter((ids) => ids.length > 1 && ids.every((id) => bindings.has(id)))
+    .map((ids) => [...ids].sort((a, b) => bindings.get(a)!.ordinal - bindings.get(b)!.ordinal));
+}
+
+/** For each group of `bound` portions a whole-bill discount left at two prices, the split one
+ * grouped line would record (plan D33): from its first portion to its first at the lower price. */
+function twoPriceSplits(bound: string[][], parts: Parts): AdjustmentSplit[] {
+  return bound.flatMap((ids) => {
+    const units = ids.map((id) => parts.rowOf.get(id)!.unit);
+    const lower = Math.min(...units);
+    return units[0] === lower ? [] : [{ from: ids[0]!, to: ids[units.indexOf(lower)]! }];
+  });
+}
+
 /** Writes `worked`'s figures into the parts it moved, leaving `parts` as the bill now stands. */
 async function writeWorked(
   tx: Transaction,
@@ -227,10 +265,11 @@ async function writeWorked(
   worked: WorkedBillDiscount,
 ): Promise<Written> {
   const covered = coveredRows(discount, parts).map((row) => ({ ...row }));
+  const bound = discount.target.kind === "bill" ? await boundGroups(tx, billId, covered) : [];
   const changed = partChanges(worked, parts);
   // Split parts numbered in the order the working-out numbered them.
   changed.sort((a, b) => (a.split?.lineNo ?? 0) - (b.split?.lineNo ?? 0));
-  const { splits, taken, lineNoOf } =
+  const { splits, taken, lineNoOf }: Pick<Repriced, "splits" | "taken" | "lineNoOf"> =
     changed.length === 0
       ? { splits: [], taken: [], lineNoOf: new Map<string, number>() }
       : await reprice(
@@ -259,6 +298,7 @@ async function writeWorked(
     }
     Object.assign(row, { quantity: priced.quantity, unit: priced.unit, lineTotal: priced.total });
   }
+  splits.push(...twoPriceSplits(bound, parts));
   const own = taken.map((one) => ({ ...one, reduction: decimalToCents(one.reduction) }));
   const lines = fitted(own, worked.takes, () => ({
     lineId: changed[0]!.change.row.id,
@@ -376,51 +416,53 @@ export async function crystalliseBillDiscounts(
   const { input } = bill;
   const standing = notHolding(bill, worked.discounts);
   if (options.asked) refuseStanding(billId, standing);
-  const discountOf = new Map(input.discounts.map((discount) => [discount.id, discount]));
-  // Before any price changes, so a split made while writing copies no pending row to its part.
-  await deletePendingDiscounts(tx, [...discountOf.keys()]);
-  const rows = await readRows(tx, billId);
-  const lineOf = new Map(rows.map((row) => [row.id, row]));
-  const parts: Parts = {
-    rowOf: new Map(rows.map((row) => [row.id, { ...row }])),
-    partsOf: new Map(rows.map(({ id }) => [id, [id]])),
-  };
-  // Recorded before the next discount writes, so a split it makes carries the record's lines.
-  let open: Given | null = null;
-  for (const one of worked.discounts) {
-    const discount = discountOf.get(one.id)!;
-    const held = bill.held.get(one.id)!;
-    if (one.holds !== "set_menu_gone") {
-      const line = discount.target.kind === "bill" ? null : lineOf.get(discount.target.lineId!)!;
-      if (open !== null && open.held.givenTogether !== held.givenTogether) {
-        await recordGiven(tx, billId, open);
-        open = null;
-      }
-      const written = await writeWorked(tx, cfg, billId, parts, discount, one);
-      if (open !== null) {
-        open.written.push(written);
-        open.quantity += line?.quantity ?? 0;
-      } else {
-        const dish = line?.parentLineId == null ? line : lineOf.get(line.parentLineId)!;
-        open = { held, line, dish, quantity: line?.quantity ?? 0, written: [written] };
+  await withPlacedOrderOpenForDiscounts(tx, billId, async () => {
+    const discountOf = new Map(input.discounts.map((discount) => [discount.id, discount]));
+    // Before any price changes, so a split made while writing copies no pending row to its part.
+    await deletePendingDiscounts(tx, [...discountOf.keys()]);
+    const rows = await readRows(tx, billId);
+    const lineOf = new Map(rows.map((row) => [row.id, row]));
+    const parts: Parts = {
+      rowOf: new Map(rows.map((row) => [row.id, { ...row }])),
+      partsOf: new Map(rows.map(({ id }) => [id, [id]])),
+    };
+    // Recorded before the next discount writes, so a split it makes carries the record's lines.
+    let open: Given | null = null;
+    for (const one of worked.discounts) {
+      const discount = discountOf.get(one.id)!;
+      const held = bill.held.get(one.id)!;
+      if (one.holds !== "set_menu_gone") {
+        const line = discount.target.kind === "bill" ? null : lineOf.get(discount.target.lineId!)!;
+        if (open !== null && open.held.givenTogether !== held.givenTogether) {
+          await recordGiven(tx, billId, open);
+          open = null;
+        }
+        const written = await writeWorked(tx, cfg, billId, parts, discount, one);
+        if (open !== null) {
+          open.written.push(written);
+          open.quantity += line?.quantity ?? 0;
+        } else {
+          const dish = line?.parentLineId == null ? line : lineOf.get(line.parentLineId)!;
+          open = { held, line, dish, quantity: line?.quantity ?? 0, written: [written] };
+        }
       }
     }
-  }
-  if (open !== null) await recordGiven(tx, billId, open);
-  for (const { entry, held, takes } of standing) {
-    await recordActivity(tx, {
-      kind: "discount.written_as_it_stood",
-      subjectId: billId,
-      personId: held.requestedBy,
-      data: {
-        ...entry,
-        takes: centsToDecimal(takes),
-        reasonId: held.reasonId,
-        reasonName: held.reasonName,
-        requestedBy: held.requestedBy,
-        approvedBy: held.approvedBy,
-      },
-    });
-  }
-  await bumpRevision(tx, [billId]);
+    if (open !== null) await recordGiven(tx, billId, open);
+    for (const { entry, held, takes } of standing) {
+      await recordActivity(tx, {
+        kind: "discount.written_as_it_stood",
+        subjectId: billId,
+        personId: held.requestedBy,
+        data: {
+          ...entry,
+          takes: centsToDecimal(takes),
+          reasonId: held.reasonId,
+          reasonName: held.reasonName,
+          requestedBy: held.requestedBy,
+          approvedBy: held.approvedBy,
+        },
+      });
+    }
+    await bumpRevision(tx, [billId]);
+  });
 }

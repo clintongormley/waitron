@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   adjustmentEndings,
@@ -19,6 +19,7 @@ import { splitAfterPrint } from "./split-after-print.js";
 import { readSettledTicket } from "./till-sale.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { REASONS } from "./testing/adjustment-venue.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { FULL_INVOICE_DOCUMENT_FIXTURE } from "./testing/full-invoice-fixture.js";
 import { inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
 import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
@@ -143,15 +144,24 @@ async function previewThenApply(billId: string, lineId: string | null, terms: Te
   );
   expect({ rows: await specRows(spec, billId), endings: await endings() }).toEqual(before);
   const { adjustmentIds } = await apply(ask);
-  const [record] = await venue.db
+  // A whole-bill discount is held on the bill; its record is written with the invoice's lines.
+  if (lineId === null) await crystallised(venue, billId);
+  const records = await venue.db
     .select({
+      id: adjustments.id,
       before: adjustments.beforeAmount,
       after: adjustments.afterAmount,
       reduction: adjustments.reduction,
     })
     .from(adjustments)
-    .where(eq(adjustments.id, adjustmentIds[0]!));
-  return { preview, record: record!, id: adjustmentIds[0]! };
+    .where(
+      lineId === null
+        ? and(eq(adjustments.workingOrderId, billId), isNull(adjustments.lineId))
+        : eq(adjustments.id, adjustmentIds[0]!),
+    );
+  expect(records).toHaveLength(1);
+  const { id, ...figures } = records[0]!;
+  return { preview, record: figures, id };
 }
 
 describe("a comp or discount on a Soup and Sirloin Daily (19.00) covers the Sirloin's 5.00", () => {

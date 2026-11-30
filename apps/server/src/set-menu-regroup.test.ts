@@ -34,6 +34,7 @@ import { readOrderRevision } from "./working-order-context.js";
 import { parkOrder } from "./working-order-open.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { REASONS } from "./testing/adjustment-venue.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { cancelItemForTest, ensureOperator } from "./testing/cancel-line.js";
 import {
   inTx,
@@ -683,6 +684,7 @@ it("leaves the dishes a whole-bill discount reduced as they are, with their list
   await send(bill, "Soup", "Hake");
   await ungroup(bill.tabId);
   await adjust(bill.tabId, null, { action: "discount_percent", percentBp: 1000 });
+  await crystallised(venue, bill.tabId);
   await inTx(venue, (tx) =>
     tx
       .update(workingOrderLines)

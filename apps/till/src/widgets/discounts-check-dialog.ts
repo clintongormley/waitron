@@ -6,7 +6,10 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import { t } from "../i18n/t.js";
+import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import type { CheckWords } from "../state/discount-check-words.js";
+import "./supervisor-override-dialog.js";
+import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
 import { trackDialog } from "./track-dialog.js";
 
 export interface DiscountCheckItem {
@@ -25,6 +28,8 @@ export interface DiscountCheckView {
   removing: string | null;
   /** Give a different discount is not offered: the comp window cannot open on this bill. */
   withoutReplace?: true;
+  /** Why only Remove it is offered, and what to do instead, said once under the discounts. */
+  removeOnly?: string;
   /** Why the box refused the last Remove, said beside that discount. */
   refused?: { discountId: string; said: string };
 }
@@ -41,6 +46,28 @@ export function discountsCheck(view: DiscountCheckView | null) {
   return view === null
     ? nothing
     : html`<till-discounts-check-dialog .view=${view}></till-discounts-check-dialog>`;
+}
+
+/** The PIN step a refused Remove waits on; nothing while none does. */
+export function discountApproval(
+  discounts: Pick<BillDiscountsController, "approval" | "approve" | "cancelApproval">,
+) {
+  const approval = discounts.approval;
+  if (approval === null) return nothing;
+  return html`<till-supervisor-override-dialog
+    data-discount-approval
+    .authorizers=${approval.authorizers}
+    .error=${approval.error}
+    .reason=${approval.prompt}
+    @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) => {
+      event.stopPropagation();
+      void discounts.approve(event.detail);
+    }}
+    @override-cancel=${(event: Event) => {
+      event.stopPropagation();
+      discounts.cancelApproval();
+    }}
+  ></till-supervisor-override-dialog>`;
 }
 
 /**
@@ -118,6 +145,10 @@ export class TillDiscountsCheckDialog extends LitElement {
         margin: 0;
         color: var(--wt-color-danger);
       }
+      .remove-only {
+        margin: var(--wt-space-4) 0 0;
+        color: var(--wt-color-text-muted);
+      }
       .block wt-button {
         --wt-tap-min: var(--check-action-height);
         --wt-action-font-size: var(--wt-font-size-lg);
@@ -178,7 +209,7 @@ export class TillDiscountsCheckDialog extends LitElement {
   }
 
   override render() {
-    const { heading, back, items, removing, withoutReplace, refused } = this.view;
+    const { heading, back, items, removing, withoutReplace, removeOnly, refused } = this.view;
     const many = items.length > 1;
     return html`<wt-dialog
       ${trackDialog()}
@@ -232,6 +263,7 @@ export class TillDiscountsCheckDialog extends LitElement {
                 }
               </div>`,
           )}
+          ${removeOnly === undefined ? nothing : html`<p class="remove-only" data-check-remove-only>${removeOnly}</p>`}
           <wt-button data-check-back variant="ghost" @click=${() => this.#close("cancel")}
             >${back}</wt-button
           >

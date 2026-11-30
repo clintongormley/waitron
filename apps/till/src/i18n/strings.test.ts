@@ -399,6 +399,16 @@ describe("clock-stopped payment guidance", () => {
   });
 });
 
+it("says on a sent Counter order why only Remove it is offered, naming no payment step, in both languages", () => {
+  expect([
+    en["discount_check.placed_remove_only"],
+    es["discount_check.placed_remove_only"],
+  ]).toEqual([
+    "A different discount cannot be given once the order is sent. Remove it, then try again.",
+    "Con el pedido ya enviado no se puede dar otro descuento. Quítalo y vuelve a intentarlo.",
+  ]);
+});
+
 it("says a receipt has no printer on this device, and what to do, in both languages", () => {
   expect([en["document.no_receipt_printer"], es["document.no_receipt_printer"]]).toEqual([
     "This device has no receipt printer switched on. Choose one in Equipment, then try again.",

@@ -56,11 +56,22 @@ async function setPrice(
     .where(eq(workingOrderLines.id, lineId));
 }
 
+/** What {@link reprice} wrote. */
+export interface Repriced {
+  /** Each row it split off, with the row it came from, a carved dish before its extras. */
+  splits: AdjustmentSplit[];
+  /** The line number of each row it split off, by its id. */
+  lineNoOf: Map<string, number>;
+  /** What each change took off each line it lowered. */
+  taken: LineReduction[];
+  /** The line the part of row `rowId` priced at `unit` cents is on: the part `carve` covers is
+   * on the row split off for it, a second price on the row split off in turn. */
+  partOf: (rowId: string, unit: number) => string;
+}
+
 /**
  * Writes the plan's new prices, first splitting the part `carve` covers off its dish, with its
- * extras, when a change is to that part; answers each row it split off, with the row it came from,
- * a carved dish before its extras, and the line number of each by its id, and what each change
- * took off each line it lowered.
+ * extras, when a change is to that part.
  */
 export async function reprice(
   tx: Transaction,
@@ -69,7 +80,7 @@ export async function reprice(
   carve: Carve | null,
   changes: readonly Change[],
   stamped: readonly string[],
-): Promise<{ splits: AdjustmentSplit[]; lineNoOf: Map<string, number>; taken: LineReduction[] }> {
+): Promise<Repriced> {
   const touched = [...new Set([...changes.map(({ row }) => row.id), ...stamped])];
   // Before any split, so a split row copies the price its line had (plan D21).
   await tx
@@ -131,6 +142,14 @@ export async function reprice(
     splits,
     lineNoOf,
     taken: taken.filter(({ reduction }) => compareDecimal(reduction, ZERO) !== 0),
+    partOf: (rowId, unit) => {
+      const subject = subjects.find(({ change }) => change.row.id === rowId);
+      const id = subject?.id ?? carved.get(rowId)?.id ?? rowId;
+      const lower = subject?.change.rows[1];
+      return lower !== undefined && decimalToCents(lower.unitGross) === unit
+        ? seconds.get(id)!.id
+        : id;
+    },
   };
 }
 

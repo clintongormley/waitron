@@ -21,6 +21,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { estimatedCost, listFreeItems, type FreeItem } from "./free-items.js";
 import { cancelItem } from "./line-cancel.js";
 import { mergeBills, splitBill, transferItems } from "./testing/bill-action-fixture.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { paySavedBillInCash } from "./testing/bill-payment-fixture.js";
 import { cancelReasonId, ensureOperator, observedCancelItem } from "./testing/cancel-line.js";
 import {
@@ -98,6 +99,12 @@ async function adjust(billId: string, ask: Ask) {
       venue.venueLocale,
     );
   });
+}
+
+/** Gives the whole-bill `ask` on `billId` and writes it into the lines, as the invoice will. */
+async function adjustWritten(billId: string, ask: Ask) {
+  await adjust(billId, ask);
+  await crystallised(venue, billId);
 }
 
 /** Cancels all of line `lineNo`, its charge removed or kept. */
@@ -374,7 +381,7 @@ describe("the free list", () => {
 
   it("lists a discount of the whole bill to zero under the bill's department", async () => {
     const { billId } = await bill([{ name: "Burger" }, { name: "Salad" }]);
-    await adjust(billId, { action: "discount_percent", percentBp: 10000 });
+    await adjustWritten(billId, { action: "discount_percent", percentBp: 10000 });
     expect(await freeOn(billId)).toEqual([
       row({
         item: null,
@@ -388,10 +395,10 @@ describe("the free list", () => {
 
   it("lists, for a whole bill given free, only the dishes still on it, and nothing once none is", async () => {
     const some = await bill([{ name: "Burger" }, { name: "Salad" }]);
-    await adjust(some.billId, { action: "discount_percent", percentBp: 10000 });
+    await adjustWritten(some.billId, { action: "discount_percent", percentBp: 10000 });
     await cancel(some.billId, 2, "remove_charge");
     const none = await bill([{ name: "Burger" }, { name: "Salad" }]);
-    await adjust(none.billId, { action: "discount_percent", percentBp: 10000 });
+    await adjustWritten(none.billId, { action: "discount_percent", percentBp: 10000 });
     await cancel(none.billId, 2, "remove_charge");
     await cancel(none.billId, 1, "remove_charge");
     expect(await rowsOf(venue, none.billId)).toEqual([]);
@@ -458,7 +465,7 @@ describe("the free list", () => {
         expectedPartyRevision: await partyRevision(tx, partyId),
       }),
     );
-    await adjust(billId, { action: "discount_percent", percentBp: 10000 });
+    await adjustWritten(billId, { action: "discount_percent", percentBp: 10000 });
     await inTx(venue, async (tx) =>
       transferItems(tx, venue.cfg, billId, other.billId, [{ lineNo: 1 }], {
         operatorId: venue.staffId,
@@ -500,7 +507,7 @@ describe("the free list", () => {
         .set({ departmentId: terrace.id })
         .where(eq(workingOrders.id, other.billId)),
     );
-    await adjust(billId, { action: "discount_percent", percentBp: 10000 });
+    await adjustWritten(billId, { action: "discount_percent", percentBp: 10000 });
     await inTx(venue, async (tx) =>
       transferItems(tx, venue.cfg, billId, other.billId, [{ lineNo: 1 }], {
         operatorId: venue.staffId,
@@ -539,7 +546,7 @@ describe("the free list", () => {
         expectedPartyRevision: await party(tx),
       }),
     );
-    await adjust(billId, { action: "discount_percent", percentBp: 10000 });
+    await adjustWritten(billId, { action: "discount_percent", percentBp: 10000 });
     await inTx(venue, async (tx) =>
       mergeBills(tx, venue.cfg, other.billId, billId, {
         operatorId: venue.staffId,
@@ -639,7 +646,7 @@ describe("the estimated cost", () => {
     const whole = await bill([{ name: "Bread" }, { name: "Salad" }], { dining: "takeaway" });
     await reprice(whole.billId, 1, 1100);
     await reprice(whole.billId, 2, 1210);
-    await adjust(whole.billId, { action: "discount_percent", percentBp: 10000 });
+    await adjustWritten(whole.billId, { action: "discount_percent", percentBp: 10000 });
     expect(await freeOn(dish.billId)).toEqual([
       row({
         item: "Bread",
@@ -690,7 +697,7 @@ describe("the estimated cost", () => {
     await reprice(billId, 1, 1100);
     await reprice(billId, 2, 1210);
     await adjust(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
-    await adjust(billId, { action: "discount_percent", percentBp: 10000 });
+    await adjustWritten(billId, { action: "discount_percent", percentBp: 10000 });
     expect(await freeOn(billId)).toEqual([
       row({
         item: "Bread",
@@ -776,7 +783,7 @@ describe("the estimated cost", () => {
         .set({ zoneId: null, departmentId: null, serviceMode: null })
         .where(eq(workingOrders.id, none.billId)),
     );
-    await adjust(none.billId, { action: "discount_percent", percentBp: 10000 });
+    await adjustWritten(none.billId, { action: "discount_percent", percentBp: 10000 });
     expect(await freeOn(none.billId)).toEqual([
       row({
         item: null,

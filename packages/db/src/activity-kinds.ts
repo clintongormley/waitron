@@ -141,6 +141,42 @@ export interface ActivityKindData {
     readonly to: string;
     readonly rows: number;
   };
+  /** A discount given on an open bill and held on it until its invoice: what it was given on, its
+   * value as given, what it took off then, its reason and people, by id, and the held discount
+   * it replaced, if any. */
+  readonly "discount.given": {
+    readonly discountId: string;
+    readonly on: {
+      readonly kind: "dish" | "extra" | "set_menu" | "bill";
+      readonly targetName: string | null;
+    };
+    readonly action: "comp" | "discount_percent" | "discount_amount";
+    readonly percentBp: number | null;
+    readonly amount: string | null;
+    readonly takes: string;
+    readonly reasonId: string;
+    readonly reasonName: string;
+    readonly requestedBy: string;
+    readonly approvedBy: string | null;
+    readonly replaces: string | null;
+  };
+  /** A held discount taken off its bill before the invoice, by its Remove or by the answer to a
+   * changed dish's question: the till row's first row's id, what it was given on, its value as
+   * held, and `left`, the amount still held when it was only lowered (null when it went).
+   * `approvedBy`, by id, is whoever's PIN let the removal take another held discount past its
+   * limit; null when no PIN was asked for. */
+  readonly "discount.removed": {
+    readonly discountId: string;
+    readonly on: {
+      readonly kind: "dish" | "extra" | "set_menu" | "bill";
+      readonly targetName: string | null;
+    };
+    readonly action: "comp" | "discount_percent" | "discount_amount";
+    readonly percentBp: number | null;
+    readonly amount: string | null;
+    readonly left: string | null;
+    readonly approvedBy: string | null;
+  };
   /** A held discount an invoice wrote although it no longer held as given, and what it took:
    * what it was given on, its value as given, and its reason and people, by id. */
   readonly "discount.written_as_it_stood": {
@@ -221,6 +257,8 @@ export const ACTIVITY_KINDS = {
   "tax_office.month_requested": { subject: "report" },
   "bill.overpaid_kept_as_tip": { subject: "working_order" },
   "order.custom_item_added": { subject: "working_order" },
+  "discount.given": { subject: "working_order" },
+  "discount.removed": { subject: "working_order" },
   "discount.written_as_it_stood": { subject: "working_order" },
 } as const satisfies Record<ActivityKind, ActivityKindRule>;
 export type ActivitySubjectKind = (typeof ACTIVITY_KINDS)[ActivityKind]["subject"];

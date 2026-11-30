@@ -560,6 +560,25 @@ describe("till-adjustment-dialog: before confirming", () => {
     expect(confirmButton(el).textContent!.trim()).toBe("Ask for approval");
   });
 
+  it("says the till's own approval words, when it gives them, in place of the reason's", async () => {
+    const { el } = await atConfirm(
+      {
+        approvalWords: "With this discount, Regular discounts take €49.50, €19.50 over its limit.",
+        preview: preview({
+          needsApproval: {
+            by: "limit",
+            permission: "adjustment.approve",
+            limit: { kind: "reason", amount: "30.00", percentBp: null },
+          },
+        }),
+      },
+      (el) => chooseReason(el, "Complaint"),
+    );
+    expect(text(root(el).querySelector("[data-needs-approval]")!)).toBe(
+      "With this discount, Regular discounts take €49.50, €19.50 over its limit.",
+    );
+  });
+
   it("names the reason's approvers in Spanish", async () => {
     setLocale("es");
     const { el } = await atConfirm(
