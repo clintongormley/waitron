@@ -29,6 +29,7 @@ import {
 } from "./parties.js";
 import { billOwes } from "./party-close.js";
 import { enqueueOriginalReceipt, printerLookup } from "./receipt-print.js";
+import { usedInvoiceDelivery, usedReceiptLookup } from "./staged-invoice-printer.js";
 import { readIssuedSales } from "./sale-due.js";
 import { readSettledTicket, refuseBillPaymentInFlight, settleIssuedOrder } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -114,8 +115,12 @@ export async function endMeal(
       if (!billOwes(bill))
         throw new AppError("bill.nothing_outstanding", { workingOrderId: req.billId });
       await refuseBillPaymentInFlight(tx, req.billId, bill.status);
-      const printers = printerLookup(tx, cfg.origin);
-      const paper = needsPaper(bill);
+      const used =
+        bill.invoiceType === "F1" && bill.delivery !== null
+          ? await usedInvoiceDelivery(tx, bill.delivery, cfg.origin.deviceId)
+          : null;
+      const paper = used === null || used.medium === "receipt";
+      const printers = usedReceiptLookup(tx, cfg, used, printerLookup(tx, cfg.origin));
       if (paper) assertProfileAction(device, "print-receipt", "receipt");
       if (paper && (await printers("receipt")) === undefined)
         throw new AppError("meal_end.no_printer", { workingOrderId: req.billId });
@@ -149,8 +154,8 @@ export async function endMeal(
         operatorId,
         deps.admission,
       );
-      if (!paper)
-        await assertDeliveryQueued(tx, req.billId, bill.delivery!.medium as "a4" | "email", saleId);
+      if (used !== null && used.medium !== "receipt")
+        await assertDeliveryQueued(tx, req.billId, used.medium, saleId);
       if (bill.status === "open")
         await markOrderPlaced(tx, deps.clock, cfg, req.billId, operatorId, deps.attendance);
       if (decimalToCents(total) === 0) {
@@ -223,14 +228,6 @@ async function readFamilyBill(tx: Transaction, partyId: string, billId: string) 
     )
     .groupBy(workingOrders.id);
   return bill;
-}
-
-/** A full invoice staged for A4 or email has its delivery reserved by `issueUnpaidInvoice`. */
-function needsPaper(
-  bill: Pick<NonNullable<Awaited<ReturnType<typeof readFamilyBill>>>, "invoiceType" | "delivery">,
-): boolean {
-  const medium = bill.delivery?.medium;
-  return bill.invoiceType !== "F1" || (medium !== "a4" && medium !== "email");
 }
 
 /** A dish of one bill left to serve; `released` says whether the kitchen has it. */

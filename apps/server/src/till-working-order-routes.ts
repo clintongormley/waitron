@@ -381,6 +381,7 @@ export function mountTillWorkingOrderRoutes(
           transport,
         );
         return {
+          deviceId: origin.deviceId,
           printers,
           emailAvailable,
           emailNeedsReceiptContact: transport && !emailAvailable,

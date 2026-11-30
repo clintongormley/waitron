@@ -1049,7 +1049,7 @@ describe("merge bills", () => {
 
     expect(await invoiceOf(v, main)).toEqual({
       ...invoiceTo(ACME),
-      delivery: { medium: "receipt" },
+      delivery: { medium: "receipt", deviceId: v.cfg.origin.deviceId },
       language: "en-GB",
     });
     expect((await linesOf(v, main)).map((l) => l.name)).toEqual(["Burger", "Red wine bottle"]);
@@ -1087,7 +1087,7 @@ describe("merge bills", () => {
 
     expect(await invoiceOf(v, main)).toEqual({
       ...invoiceTo(ACME),
-      delivery: { medium: "receipt" },
+      delivery: { medium: "receipt", deviceId: v.cfg.origin.deviceId },
       language: "en-GB",
     });
     expect((await billRow(v, second)).status).toBe("abandoned");

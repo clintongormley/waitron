@@ -47,9 +47,10 @@ export const workingOrderStatus = enumType([
   "abandoned",
 ]);
 
+/** `deviceId`: the device that saved a printed choice, which only that device's issuing uses. */
 export type StagedInvoiceDelivery =
-  | { medium: "receipt" }
-  | { medium: "a4"; pagePrinterId: string; personId: string }
+  | { medium: "receipt"; deviceId?: string }
+  | { medium: "a4"; pagePrinterId: string; personId: string; deviceId?: string }
   | { medium: "email"; recipient: string; personId: string };
 
 /**

@@ -2215,14 +2215,17 @@ describe("the invoice at full payment (design §8 test 8)", () => {
     const [after] = await inTx((tx) =>
       tx.select().from(workingOrders).where(eq(workingOrders.id, billId)),
     );
-    expect(after!.invoiceDelivery).toEqual({ medium: "receipt" });
+    expect(after!.invoiceDelivery).toEqual({ medium: "receipt", deviceId: venue.deviceId });
     const read = await venue.app.request(`/api/parties/${after!.partyId}/bills`, {
       headers: { cookie: venue.cookie },
     });
     expect(read.status).toBe(200);
     expect(await read.json()).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ workingOrderId: billId, invoiceDelivery: { medium: "receipt" } }),
+        expect.objectContaining({
+          workingOrderId: billId,
+          invoiceDelivery: { medium: "receipt", deviceId: venue.deviceId },
+        }),
       ]),
     );
   });
@@ -2309,6 +2312,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
           medium: "a4",
           pagePrinterId,
           personId: venue.staffId,
+          deviceId: venue.deviceId,
         });
       } else {
         expect(response).toEqual({
@@ -2340,9 +2344,21 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       suite.db.run(sql`update devices set invoice_printer_id = null where id = ${venue.deviceId}`);
     });
 
-    /** The options for a bill; by default one the till has not saved yet. */
-    function options(query = `orderId=${randomUUID()}`, cookie?: string) {
-      return request("GET", `/api/invoice-delivery-options?${query}`, undefined, cookie);
+    /** The options for a bill; by default one the till has not saved yet. An answer names the
+     * asking device, which is checked here and left out of what is returned. */
+    async function options(query = `orderId=${randomUUID()}`, cookie?: string) {
+      const answer = await request(
+        "GET",
+        `/api/invoice-delivery-options?${query}`,
+        undefined,
+        cookie,
+      );
+      if (answer.status !== 200) return answer;
+      const { deviceId, ...json } = answer.json;
+      expect(deviceId).toBe(
+        cookie === venue.handheldCookie ? venue.handheldDeviceId : venue.deviceId,
+      );
+      return { ...answer, json };
     }
     const noEmail = { emailAvailable: false, emailNeedsReceiptContact: false };
 
@@ -2706,6 +2722,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         medium: "a4",
         pagePrinterId: invoices,
         personId: venue.staffId,
+        deviceId: venue.deviceId,
       });
       const read = await request("GET", `/api/parties/${saved!.partyId}/bills`);
       expect(read.status).toBe(200);
@@ -2713,6 +2730,7 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       expect(bills.find((row) => row.workingOrderId === billId)?.invoiceDelivery).toEqual({
         medium: "a4",
         pagePrinterId: invoices,
+        deviceId: venue.deviceId,
       });
     });
   });

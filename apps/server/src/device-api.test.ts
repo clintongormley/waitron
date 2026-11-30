@@ -2850,6 +2850,15 @@ describe("GET /api/device/me + station", () => {
     expect(receipt).toMatchObject({ selection: "item", chosenId: printerId, choices: [] });
   });
 
+  it("GET /api/device/equipment names the asking device", async () => {
+    const venue = await setupVenue(suite.db);
+    const app = mountApp(venue.cfg);
+    const { deviceId, jar } = await enrolHandheld(app, venue);
+    const equipment = await send(app, "GET", "/api/device/equipment", { cookie: jar });
+    expect(equipment.status).toBe(200);
+    expect(((await equipment.json()) as { deviceId: string }).deviceId).toBe(deviceId);
+  });
+
   it("GET /api/device/station-screen 401s an enrolled handheld — it runs no station screen", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);

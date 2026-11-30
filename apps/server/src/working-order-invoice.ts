@@ -180,6 +180,7 @@ export async function setOrderInvoiceChoice(
       context: deliveryContext,
       printers: async () =>
         cfg.origin === undefined ? [] : readInvoicePrinterChoices(tx, cfg.origin),
+      deviceId: cfg.origin?.deviceId,
     });
     const revision = order.revision + 1;
     await tx

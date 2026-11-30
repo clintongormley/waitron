@@ -17,6 +17,7 @@ import {
   taxpayer,
   unpaidDepartures,
   withTransaction,
+  workingOrders,
 } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -1128,6 +1129,41 @@ describe("printOwedTickets", () => {
         .from(invoiceDeliveries)
         .where(eq(invoiceDeliveries.printJobId, job!.id)),
     ).toEqual([{ medium: "receipt", designation: "original", status: "queued", personId: null }]);
+  });
+
+  it("prints a full invoice saved on another device on the paying device's receipt invoice printer", async () => {
+    const { venue, cfg, deviceId, operatorId } = await till();
+    await suite.db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+    const bar = await withTransaction(suite.db, async (tx) => {
+      const { id } = await createPrinter(tx, {
+        name: "Bar",
+        transport: "network_tcp",
+        host: `bar-${randomUUID()}.test`,
+      });
+      await tx.update(devices).set({ invoicePrinterId: id }).where(eq(devices.id, deviceId));
+      return id;
+    });
+    const orderId = await tabWith(venue, "Croquettes");
+    await setOrderInvoiceChoice(venue.db, venue.backend, venue.cfg, orderId, {
+      revision: (await billRow(venue, orderId)).revision,
+      invoiceType: "F1",
+      recipient: ACME,
+      operatorId,
+      expectedEdit: await withTransaction(suite.db, (tx) => readBillEditState(tx, orderId)),
+    });
+    const elsewhere = await seedDevice(suite.db);
+    await suite.db
+      .update(workingOrders)
+      .set({ invoiceDelivery: { medium: "receipt", deviceId: elsewhere.deviceId } })
+      .where(eq(workingOrders.id, orderId));
+    expect((await cashPayment(venue, venue.cookie, orderId, "10.00")).status).toBe(200);
+    const [sale] = await suite.db.select().from(sales).where(eq(sales.workingOrderId, orderId));
+    expect((await pass(cfg, after({ issuedAt: Date.parse(sale!.issuedAt) }, 11))).queued).toEqual([
+      sale!.id,
+    ]);
+    expect(await shape(sale!.id)).toEqual([
+      { printerId: bar, receiptCopy: false, status: "queued" },
+    ]);
   });
 
   it("prints the same bytes as the close request", async () => {

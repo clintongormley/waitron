@@ -15,6 +15,7 @@ import { nodeId as brandNodeId } from "@waitron/shared";
 import { departments } from "@waitron/venue-service";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { checkedInvoiceChoiceDelivery } from "./invoice-choice-delivery.js";
+import { usedInvoiceDelivery } from "./staged-invoice-printer.js";
 import type { InvoicePrinterChoice } from "./document-printer-offers.js";
 
 const suite = useVenueDb({
@@ -248,5 +249,43 @@ describe("invoice-choice A4 staging", () => {
       code: "invoice_delivery.printer_invalid",
       params: {},
     });
+  });
+
+  it.each([
+    ["a device", "dddddddd-0000-4000-8000-000000000001"],
+    ["no device", null],
+  ] as const)("stores the id of the device that saves a printed choice: %s", async (_name, id) => {
+    const f = await fixture();
+    const saving = id === null ? {} : { deviceId: id };
+    const check = (delivery: unknown) =>
+      withTransaction(suite.db, (tx) =>
+        checkedInvoiceChoiceDelivery(tx, {
+          delivery,
+          invoiceType: "F1",
+          context,
+          source: { kind: "order", orderId: f.orderId },
+          printers: async () => [office],
+          deviceId: id,
+        }),
+      );
+    expect(await check({ medium: "a4", pagePrinterId: office.id })).toEqual({
+      medium: "a4",
+      pagePrinterId: office.id,
+      personId: "operator",
+      ...saving,
+    });
+    expect(await check({ medium: "receipt" })).toEqual({ medium: "receipt", ...saving });
+  });
+
+  it("keeps the saved choice for a sale no device issued", async () => {
+    const saved = {
+      medium: "a4" as const,
+      pagePrinterId: office.id,
+      personId: "operator",
+      deviceId: randomUUID(),
+    };
+    expect(await withTransaction(suite.db, (tx) => usedInvoiceDelivery(tx, saved, null))).toEqual(
+      saved,
+    );
   });
 });

@@ -70,15 +70,20 @@ function object(value: unknown, field: string): Record<string, unknown> {
 function parseDelivery(value: unknown): BillInvoiceDelivery | null {
   if (value === null) return null;
   const delivery = object(value, "delivery");
+  const saving =
+    delivery.deviceId === undefined
+      ? {}
+      : { deviceId: uuidField(delivery.deviceId, "delivery.deviceId") };
   if (delivery.medium === "receipt") {
-    onlyFields(delivery, ["medium"], "delivery.");
-    return { medium: "receipt" };
+    onlyFields(delivery, ["medium", "deviceId"], "delivery.");
+    return { medium: "receipt", ...saving };
   }
   if (delivery.medium === "a4") {
-    onlyFields(delivery, ["medium", "pagePrinterId"], "delivery.");
+    onlyFields(delivery, ["medium", "pagePrinterId", "deviceId"], "delivery.");
     return {
       medium: "a4",
       pagePrinterId: uuidField(delivery.pagePrinterId, "delivery.pagePrinterId"),
+      ...saving,
     };
   }
   if (delivery.medium === "email") {

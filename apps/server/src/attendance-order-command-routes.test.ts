@@ -164,7 +164,7 @@ describe("accepted till order command attendance", () => {
         ["invoice-choice", "receipt-language", "dining"].includes(action) ? 1 : 0,
       ]);
       if (action === "invoice-choice")
-        expect(order!.invoiceDelivery).toEqual({ medium: "receipt" });
+        expect(order!.invoiceDelivery).toEqual({ medium: "receipt", deviceId: v.deviceId });
       if (action === "receipt-language") expect(order!.receiptLocale).toBe("es-ES");
       if (action === "dining") expect(order!.dining).toBe("takeaway");
     },

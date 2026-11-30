@@ -1,7 +1,7 @@
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { readBillTenderLines } from "./receipt-payments.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
-import { seedPerson, seriesWithNextNumber } from "@waitron/db/testing/seed.js";
+import { seedDevice, seedPerson, seriesWithNextNumber } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { abandonHeldOrder } from "./testing/order-writer-fixture.js";
 import { updateHeldOrder, setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
@@ -61,6 +61,7 @@ import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/te
 import { planVenue } from "@waitron/provisioning";
 import {
   decimal,
+  deviceOrigin,
   workingOrderId as brandWorkingOrderId,
   nodeId as brandNodeId,
   saleId as brandSaleId,
@@ -2650,7 +2651,10 @@ describe("the invoice at full payment", () => {
     const [saved] = await inTx((tx) =>
       tx.select().from(workingOrders).where(eq(workingOrders.id, billId)),
     );
-    expect(saved!.invoiceDelivery).toEqual({ medium: "receipt" });
+    expect(saved!.invoiceDelivery).toEqual({
+      medium: "receipt",
+      deviceId: venue.cfg.origin.deviceId,
+    });
   });
 
   it.each(["active", "disabled", "missing"] as const)(
@@ -2691,6 +2695,7 @@ describe("the invoice at full payment", () => {
           medium: "a4",
           pagePrinterId,
           personId: OPERATOR,
+          deviceId: venue.cfg.origin.deviceId,
         });
       } else {
         await expect(
@@ -2993,9 +2998,111 @@ describe("the invoice at full payment", () => {
         medium: "a4",
         pagePrinterId: office,
         personId: OPERATOR,
+        deviceId: venue.cfg.origin.deviceId,
       });
     });
   });
+
+  it.each([
+    ["a4", "office", { a4: "office" }],
+    ["a4", "bar", { receipt: "bar" }],
+    ["a4", null, { receipt: "payer" }],
+    ["receipt", "office", { a4: "office" }],
+  ] as const)(
+    "prints a full invoice saved as %s on the till on the paying device's invoice printer (%s)",
+    async (saved, payerInvoice, expected) => {
+      const billId = await tabWith("Beer");
+      const ids = {
+        office: randomUUID(),
+        backOffice: randomUUID(),
+        bar: "",
+        payer: "",
+      };
+      const payer = await inTx(async (tx) => {
+        await insertA4Printer(tx, { id: ids.office, name: "Office", host: ids.office });
+        await insertA4Printer(tx, {
+          id: ids.backOffice,
+          name: "Back office",
+          host: ids.backOffice,
+        });
+        await tillInvoicePrinter(tx, ids.backOffice);
+        for (const name of ["bar", "payer"] as const) {
+          const made = await createPrinter(tx, {
+            name,
+            transport: "cloud_poll",
+            pollId: `poll-${randomUUID()}`,
+          });
+          ids[name] = made.id;
+        }
+        const { deviceId } = await seedDevice(tx);
+        await tx
+          .update(devices)
+          .set({
+            receiptPrinterId: ids.payer,
+            invoicePrinterId: payerInvoice === null ? null : ids[payerInvoice],
+          })
+          .where(eq(devices.id, deviceId));
+        return { ...venue.cfg, origin: deviceOrigin(deviceId) };
+      });
+      expect(
+        await setOrderInvoiceChoice(
+          suite.db,
+          backend,
+          venue.cfg,
+          billId,
+          {
+            revision: 0,
+            invoiceType: "F1",
+            recipient: {
+              taxId: "B12345674",
+              legalName: "Cliente SL",
+              address: "2 Main Street, 28013 Madrid, Madrid",
+              countryCode: "ES",
+            },
+            delivery:
+              saved === "a4"
+                ? { medium: "a4", pagePrinterId: ids.backOffice }
+                : { medium: "receipt" },
+          },
+          { personId: OPERATOR, emailAvailable: false },
+        ),
+      ).toBe(1);
+      const paymentId = await insertPayment(billId, {
+        applied: 300,
+        deviceId: payer.origin.deviceId,
+      });
+      await inTx((tx) =>
+        completeBillPayment(
+          tx,
+          { ...fiscal(), admission: testTradingAdmission() },
+          payer,
+          paymentId,
+          new Date(),
+        ),
+      );
+      if ("receipt" in expected)
+        await printSaleReceipt({ db: suite.db, backend }, payer, billId, "original");
+      const [sale] = await inTx((tx) =>
+        tx.select().from(sales).where(eq(sales.workingOrderId, billId)),
+      );
+      expect(sale!.deviceId).toBe(payer.origin.deviceId);
+      const a4 = await inTx((tx) =>
+        tx
+          .select({ printerId: invoiceDeliveries.printerId })
+          .from(invoiceDeliveries)
+          .where(and(eq(invoiceDeliveries.saleId, sale!.id), eq(invoiceDeliveries.medium, "a4"))),
+      );
+      const jobs = await inTx((tx) =>
+        tx
+          .select({ printerId: printJobs.printerId })
+          .from(printJobs)
+          .where(eq(printJobs.saleId, sale!.id)),
+      );
+      const printerId = "a4" in expected ? ids[expected.a4] : ids[expected.receipt];
+      expect(a4).toEqual("a4" in expected ? [{ printerId }] : []);
+      expect(jobs).toEqual([{ printerId }]);
+    },
+  );
 
   it("files a saved full-invoice choice through the full series when its bill is paid", async () => {
     const billId = await tabWith("Beer");

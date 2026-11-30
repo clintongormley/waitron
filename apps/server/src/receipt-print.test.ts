@@ -3237,7 +3237,7 @@ describe("automatic F1 receipt delivery enrollment", () => {
             invoiceDelivery:
               medium === "email"
                 ? { medium, recipient: "customer@example.test", personId }
-                : { medium, pagePrinterId, personId },
+                : { medium, pagePrinterId, personId, deviceId: cfg.origin.deviceId },
           })
           .where(eq(workingOrders.id, orderId));
       });
@@ -3402,6 +3402,7 @@ describe("automatic F1 receipt delivery enrollment", () => {
         sql`update working_orders set invoice_delivery = ${JSON.stringify({
           medium: "a4",
           pagePrinterId: randomUUID(),
+          deviceId: cfg.origin.deviceId,
         })} where id = ${orderId}`,
       ),
     );

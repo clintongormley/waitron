@@ -1,12 +1,12 @@
 import "./errors.js";
-import { eq } from "drizzle-orm";
-import { sales, workingOrders, type StagedInvoiceDelivery, type Transaction } from "@waitron/db";
+import type { StagedInvoiceDelivery, Transaction } from "@waitron/db";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import {
   resolveInvoiceEmailContact,
   type InvoiceEmailContactSource,
 } from "./invoice-email-contact.js";
 import { optionalDocument } from "./optional-document.js";
+import { usedSaleInvoiceDelivery } from "./staged-invoice-printer.js";
 import type { InvoicePrinterChoice } from "./document-printer-offers.js";
 import { AppError, isValidEmail } from "@waitron/shared";
 
@@ -32,12 +32,14 @@ export async function checkedInvoiceChoiceDelivery(
     context: InvoiceChoiceDeliveryContext | undefined;
     /** The A4 printers the staging device may choose (`readInvoicePrinterChoices`); empty, or absent, when no device stages the choice, so A4 is refused. */
     printers?: () => Promise<readonly InvoicePrinterChoice[]>;
+    deviceId?: string | null;
   },
 ): Promise<StagedInvoiceDelivery | null> {
   const delivery = input.delivery;
   if (delivery === undefined) return null;
   if (!object(delivery)) invalid("delivery");
-  if (delivery.medium === "receipt") return { medium: "receipt" };
+  const saving = typeof input.deviceId === "string" ? { deviceId: input.deviceId } : {};
+  if (delivery.medium === "receipt") return { medium: "receipt", ...saving };
   if (delivery.medium !== "email" && delivery.medium !== "a4") invalid("delivery.medium");
   if (input.invoiceType !== "F1") invalid("delivery.medium");
   if (delivery.medium === "a4") {
@@ -47,7 +49,12 @@ export async function checkedInvoiceChoiceDelivery(
       throw new AppError("invoice_delivery.printer_invalid", {});
     }
     if (input.context === undefined) invalid("personId");
-    return { medium: "a4", pagePrinterId: printer.id, personId: input.context.personId };
+    return {
+      medium: "a4",
+      pagePrinterId: printer.id,
+      personId: input.context.personId,
+      ...saving,
+    };
   }
   if (typeof delivery.recipient !== "string" || !isValidEmail(delivery.recipient)) {
     invalid("delivery.recipient");
@@ -70,28 +77,19 @@ export async function reserveStagedInvoiceDelivery(
   saleId: string,
 ): Promise<boolean | undefined> {
   return optionalDocument(tx, "reserveStagedInvoiceDelivery", saleId, async () => {
-    const [sale] = await tx
-      .select({
-        recipient: sales.counterpartyTaxId,
-        personId: sales.operatorId,
-        delivery: workingOrders.invoiceDelivery,
-      })
-      .from(sales)
-      .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
-      .where(eq(sales.id, saleId));
-    const delivery = sale?.delivery;
-    if (sale?.recipient == null || delivery == null || delivery.medium === "receipt") return false;
-    const personId = sale.personId ?? delivery.personId ?? null;
+    const staged = await usedSaleInvoiceDelivery(tx, saleId);
+    if (staged === null || staged.used.medium === "receipt") return false;
+    const { used } = staged;
+    const personId = staged.operatorId ?? used.personId ?? null;
     if (personId === null) invalid("operatorId");
+    const requestKey = `issuance:${saleId}`;
     // A destination accepted with the draft may be disabled after the card was captured.
     await reserveInvoiceDelivery(
       tx,
       saleId,
-      {
-        ...delivery,
-        requestKey: `issuance:${saleId}`,
-        personId,
-      },
+      used.medium === "a4"
+        ? { medium: "a4", pagePrinterId: used.pagePrinterId, requestKey, personId }
+        : { medium: "email", recipient: used.recipient, requestKey, personId },
       { allowInactivePagePrinter: true },
     );
     return true;
