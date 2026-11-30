@@ -6696,7 +6696,7 @@ export const es: Record<StringKey, string> = {
   "venue_details.current_clock": "Ahora",
   "venue_details.proposed_clock": "Después de guardar",
   "venue_details.local_time": "Fecha y hora local",
-  "venue_details.business_day": "Día de negocio",
+  "venue_details.business_day": "Día de trabajo",
   "venue_details.transitions": "Próximos cambios de hora (en 400 días)",
   "venue_details.clock_change": "Cambio de hora",
   "venue_details.resolved_cutover": "El día de trabajo empieza",
@@ -6712,7 +6712,7 @@ export const es: Record<StringKey, string> = {
   "venue_details.preview_loading": "Cargando la vista previa del reloj…",
   "venue_details.retry_preview": "Reintentar la vista previa del reloj",
   "venue_details.clock_warning":
-    "Los horarios de apertura, las fechas especiales, las reservas y los cambios de día conservan sus horas y fechas. Los informes anteriores y las horas de trabajo registradas no cambian. La próxima copia de seguridad conserva su hora. Las siguientes copias y los correos de cuenta siguen la nueva hora.",
+    "Los horarios de apertura, las fechas especiales, las reservas y las excepciones por día conservan sus horas y fechas. Los informes anteriores y las horas de trabajo registradas no cambian. La próxima copia de seguridad conserva su hora. Las siguientes copias y los correos de cuenta siguen la nueva hora.",
   "venue_details.geography_context":
     "Esta ubicación no se puede cambiar aquí. Otro contexto fiscal o lingüístico requiere una configuración aparte o reiniciar el local.",
   "venue_details.sales": "Bloqueado: el local tiene ventas registradas.",

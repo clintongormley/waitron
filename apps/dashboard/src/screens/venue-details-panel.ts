@@ -769,7 +769,8 @@ export class VenueDetailsPanel extends LitElement {
       </div>`;
     }
     const warningKey = FIELD_WARNINGS[field];
-    const warning = warningKey && warnings[field] !== undefined ? t(warningKey) : "";
+    const warning =
+      warningKey && value.trim() && warnings[field] !== undefined ? t(warningKey) : "";
     return html`<div class="field">
       ${
         field === "province"
@@ -864,8 +865,8 @@ export class VenueDetailsPanel extends LitElement {
     const saveAction = saveActionState(this.#scope);
     const patch = this.#patch();
     const invalid = Object.keys(this.#problems(patch)).length > 0;
-    const showWarnings = !invalid && Object.keys(this.errors).length === 0;
-    const review = !invalid && this.#reviewRequired(patch);
+    const showWarnings = Object.keys(this.errors).length === 0;
+    const needsAcknowledgement = !invalid && this.#needsAcknowledgement(patch);
     const identityChanged =
       (field: TaxpayerField) => (event: CustomEvent<VenueIdentityChanged>) => {
         if (generation === this.#generation) {
@@ -967,17 +968,17 @@ export class VenueDetailsPanel extends LitElement {
                       >
                         ${this.#fields(showWarnings ? patch : {})}
                         ${
-                          review
+                          showWarnings && this.#reviewRequired(patch)
                             ? html`<div class="warnings" data-test="warnings">
-                                ${showWarnings ? html`<strong>${t("venue_details.review")}</strong>` : nothing}
-                                ${showWarnings && patch.province !== undefined ? html`<p>${t("venue_details.geography_context")}</p>` : nothing}
-                                ${showWarnings && this.#clockChanges(patch) ? html`<p>${t("venue_details.clock_warning")}</p>` : nothing}
+                                <strong>${t("venue_details.review")}</strong>
+                                ${patch.province !== undefined ? html`<p>${t("venue_details.geography_context")}</p>` : nothing}
+                                ${this.#clockChanges(patch) ? html`<p>${t("venue_details.clock_warning")}</p>` : nothing}
                                 ${this.#renderClockPreview()}
                                 ${
                                   this.acknowledged !== JSON.stringify(patch)
                                     ? html`<wt-button
                                         data-test="acknowledge"
-                                        ?disabled=${this.submitting || !this.#previewReady()}
+                                        ?disabled=${this.submitting || invalid || !this.#previewReady()}
                                         @click=${() => void this.#acknowledge(patch, current)}
                                         >${t("venue_details.acknowledge")}</wt-button
                                       >`
@@ -1009,7 +1010,7 @@ export class VenueDetailsPanel extends LitElement {
                             ?disabled=${
                               saveAction.unchanged ||
                               this.submitting ||
-                              (review && this.#needsAcknowledgement(patch)) ||
+                              needsAcknowledgement ||
                               (this.#feedback.attempted && invalid)
                             }
                             @click=${() => {

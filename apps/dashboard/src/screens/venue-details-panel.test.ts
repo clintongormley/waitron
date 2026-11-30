@@ -532,6 +532,14 @@ it("hides the field warnings and address notice while another field is invalid",
     "Review public holidays in Calendar after changing the city.",
   );
   expect(q(el, "[data-test=address-notice]")).not.toBeNull();
+  change(el, "postalCode", "4");
+  await flush(el);
+  expect(field(el, "postalCode").error).toBe("");
+  expect(field(el, "city").nextElementSibling?.textContent?.trim()).toBe(
+    "Review public holidays in Calendar after changing the city.",
+  );
+  expect(q(el, "[data-test=address-notice]")).not.toBeNull();
+  change(el, "postalCode", "28001");
   change(el, "addressLine1", " ");
   change(el, "timeZone", "Atlantic/Canary");
   await flush(el);
@@ -548,11 +556,40 @@ it("hides the field warnings and address notice while another field is invalid",
   expect(q(el, "[data-test=acknowledge]")).not.toBeNull();
 });
 
+it("shows the clock warning and acknowledgement together after correcting a server field refusal", async () => {
+  setLocale("en-GB");
+  const { api } = rig();
+  vi.mocked(api.patchVenueDetails).mockRejectedValueOnce({
+    code: "venue.detail_invalid",
+    params: { field: "postalCode", reason: "postcode" },
+  });
+  const el = await editing(api);
+  change(el, "postalCode", "28002");
+  await flush(el);
+  await click(el, "[data-test=save]");
+  expect(field(el, "postalCode").error).toBe("Check the postcode for this address.");
+  expect(save(el).disabled).toBe(false);
+
+  change(el, "timeZone", "Atlantic/Canary");
+  await flush(el);
+  expect(q(el, "[data-test=warnings]")).toBeNull();
+  expect(save(el).disabled).toBe(true);
+
+  change(el, "postalCode", "28003");
+  await flush(el);
+  expect(field(el, "postalCode").error).toBe("");
+  expect(q(el, "[data-test=warnings]")?.textContent).toContain("Past reports");
+  expect(q(el, "[data-test=acknowledge]")).not.toBeNull();
+  expect(save(el).disabled).toBe(true);
+  await click(el, "[data-test=acknowledge]");
+  expect(save(el).disabled).toBe(false);
+});
+
 it.each([
   ["en-GB", "Opening hours, special dates, bookings and day overrides keep their times and dates."],
   [
     "es",
-    "Los horarios de apertura, las fechas especiales, las reservas y los cambios de día conservan sus horas y fechas.",
+    "Los horarios de apertura, las fechas especiales, las reservas y las excepciones por día conservan sus horas y fechas.",
   ],
 ])("names opening hours and special dates in the clock warning (%s)", async (locale, sentence) => {
   setLocale(locale);
