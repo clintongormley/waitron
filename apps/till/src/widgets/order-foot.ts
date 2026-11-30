@@ -8,7 +8,8 @@ export interface OrderFoot {
   readonly menu: boolean;
   /** The amount Pay shows unless `payAmountPending`, as a decimal string; `null` draws no Pay. */
   readonly payAmount: string | null;
-  /** Draws Pay's word without its amount, keeping the amount's room so Send does not move. */
+  /** Draws Pay's word without its amount, keeping the amount's room; Send stays put while the box's
+   * figure has as many digits as the till's. */
   readonly payAmountPending?: boolean;
   readonly payDisabled?: boolean;
   /** The dishes Send will send; with none it reads "Send", quiet and disabled; `null` draws no

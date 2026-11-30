@@ -97,7 +97,8 @@ export interface BillSwitcherOptions {
    * dishes' prices. */
   shownOwes?: string | null;
   /** While `shownOwes` is `null`, the till's own figure for the bill on screen, drawn unseen so the
-   * drop-down keeps the width it will have once Pay shows its amount. */
+   * drop-down keeps room for the amount Pay will show; the room matches while the two figures have
+   * as many digits. */
   heldOwes?: string;
   /** + New bill is out, so it is drawn quiet and a tap on it does nothing. */
   newBillBusy: boolean;
@@ -423,6 +424,10 @@ export const billControlStyles = css`
     color: var(--wt-color-text-muted);
     font-weight: var(--wt-font-weight-normal);
     white-space: nowrap;
+  }
+  .bill-switcher-amount,
+  .bill-switcher-amount-held {
+    font-variant-numeric: tabular-nums;
   }
   .bill-switcher-amount-held {
     visibility: hidden;

@@ -289,12 +289,12 @@ it("shows no figure in Pay, the switcher, the ⋮ heading or Still to pay while 
   expect(stillToPay()).toBe("€53.20");
 });
 
-it("keeps the switcher at its width while the box's quote is out, so ⋮ beside it does not move, its held figure hidden from sight and from screen readers", async () => {
+it("keeps the switcher at its width while the box's quote is out, though the box's figure differs from the till's, so ⋮ beside it does not move, its held figure hidden from sight and from screen readers", async () => {
   let answer!: () => void;
   const answered = new Promise<void>((resolve) => {
     answer = resolve;
   });
-  const { el, getDraftPreview } = await screenWithNewBeer([tenPercent], "40.50", "43.50", {
+  const { el, getDraftPreview } = await screenWithNewBeer([tenPercent], "40.50", "43.20", {
     answered,
   });
   const root = el.shadowRoot!;
@@ -318,7 +318,7 @@ it("keeps the switcher at its width while the box's quote is out, so ⋮ beside 
     answer();
   }
 
-  await vi.waitFor(() => expect(switcherAmount(el)).toBe("€43.50"), { timeout: 2000 });
+  await vi.waitFor(() => expect(switcherAmount(el)).toBe("€43.20"), { timeout: 2000 });
   expect(root.querySelector("[data-bill-switcher] .bill-switcher-amount-held")).toBeNull();
   expect([switcher.offsetWidth, actions.getBoundingClientRect().x]).toEqual(pending);
 });
