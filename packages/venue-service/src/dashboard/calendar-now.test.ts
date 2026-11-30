@@ -35,7 +35,7 @@ class NowTestView extends LitElement {
     this.now.follow(
       this.api,
       this.model,
-      this.visible ? month.month : "",
+      this.visible ? this.read.month : "",
       this.visible ? this.read : undefined,
     );
     return this.now.render(this.model, this.department, this.stationsOnly);
@@ -120,6 +120,38 @@ describe("Calendar Now", () => {
       { month: "2026-11", passive: true },
       { month: "2026-12", passive: true },
     ]);
+  });
+
+  it("keeps the overnight period through both occurrences of a repeated hour", async () => {
+    const { view } = mount("2026-10-25T00:30:00Z", (mounted) => {
+      const day = month.days.find((entry) => entry.date === "2026-12-02")!;
+      mounted.department = "bar";
+      mounted.read = {
+        ...month,
+        month: "2026-10",
+        days: [
+          {
+            ...day,
+            date: "2026-10-24",
+            departments: [
+              {
+                departmentId: "bar",
+                zones: [],
+                ranges: [{ periodId: "allday", startsAt: "10:00", endsAt: "03:00" }],
+              },
+            ],
+          },
+        ],
+      };
+    });
+    await view.updateComplete;
+    expect(services(view)).toBe("Bar: All day until 03:00");
+    vi.setSystemTime(new Date("2026-10-25T01:30:00Z"));
+    view.requestUpdate();
+    await view.updateComplete;
+    expect(line(view)?.querySelector("strong")?.textContent).toBe("Now, Sun 02:30");
+    expect(services(view)).toBe("Bar: All day until 03:00");
+    expect(view.now.mark).toEqual({ date: "2026-10-24", minute: 1230 });
   });
 
   it("shows the clock alone for a station filter", async () => {

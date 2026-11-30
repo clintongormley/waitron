@@ -259,7 +259,11 @@ describe("Opening hours week", () => {
           }
         : d,
     );
-    const el = await mount({ model, departmentId: "bar" });
+    const el = await mount({
+      model,
+      departmentId: "bar",
+      mark: { date: "2026-12-03", minute: 240 },
+    });
     const long = track(el, "2026-12-02", "bar");
     const longBlock = long.querySelector<HTMLElement>(".block")!.getBoundingClientRect();
     expect(Math.abs(longBlock.right - long.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
@@ -271,6 +275,10 @@ describe("Opening hours week", () => {
     expect(
       Math.abs(block.getBoundingClientRect().left - centre(ten.getBoundingClientRect())),
     ).toBeLessThanOrEqual(2);
+
+    const mark = block.closest(".lane")!.querySelector("[data-test=now-mark]")!;
+    expect(mark.getBoundingClientRect().left).toBeCloseTo(block.getBoundingClientRect().left, 0);
+    expect(long.closest(".lane")!.querySelector("[data-test=now-mark]")).toBeNull();
 
     const ruler = root(el).querySelector<HTMLElement>(".ruler .scale")!.getBoundingClientRect();
     const last = labels.at(-1)!.getBoundingClientRect();

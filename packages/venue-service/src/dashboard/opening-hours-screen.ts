@@ -1644,7 +1644,6 @@ export class OpeningHoursScreen extends LitElement {
           this.writeChanges({
             view: "month",
             month: event.detail.month,
-            date: null,
             to: null,
             dates: null,
           });
@@ -1681,7 +1680,7 @@ export class OpeningHoursScreen extends LitElement {
         @week-today=${this.jumpToToday}
         @week-change=${(event: CustomEvent<{ date: string }>) => {
           event.stopPropagation();
-          this.writeChanges({ view: "week", week: event.detail.date, date: null });
+          this.writeChanges({ view: "week", week: event.detail.date });
         }}
         @week-department-change=${this.departmentChanged}
         @week-station-change=${this.stationChanged}
@@ -1717,7 +1716,6 @@ export class OpeningHoursScreen extends LitElement {
                         dashboard: "opening-hours",
                         view: "year",
                         year: String(event.detail.year).padStart(4, "0"),
-                        date: null,
                         month: null,
                       }),
                     ).then(() => this.followUrl());

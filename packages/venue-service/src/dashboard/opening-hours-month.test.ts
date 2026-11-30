@@ -271,7 +271,7 @@ describe("Opening hours month", () => {
   });
 
   it("draws opening spans per department, placed from changeover to changeover", async () => {
-    const el = await mount();
+    const el = await mount(monthModel(), { mark: { date: "2026-12-07", minute: 420 } });
     const tracks = [...cell(el, "2026-12-07").querySelectorAll<HTMLElement>(".track")];
     expect(tracks.map((track) => track.dataset.row)).toEqual(["rest", "bar"]);
     const segments = [...tracks[0]!.querySelectorAll<HTMLElement>(".segment")];
@@ -284,6 +284,19 @@ describe("Opening hours month", () => {
     expect(bar.title).toBe("10:00–02:00");
     expect(percent(bar.style.left)).toBeCloseTo((4 / 24) * 100, 3);
     expect(percent(bar.style.width)).toBeCloseTo((16 / 24) * 100, 3);
+
+    const mark = tracks[0]!.parentElement!.querySelector("[data-test=now-mark]")!;
+    expect(mark.getBoundingClientRect().left).toBeCloseTo(
+      segments[1]!.getBoundingClientRect().left,
+      0,
+    );
+    expect(cell(el, "2026-12-08").querySelector("[data-test=now-mark]")).toBeNull();
+    el.mark = { date: "2026-12-07", minute: 1480 };
+    await el.updateComplete;
+    expect(mark.getBoundingClientRect().left).toBeCloseTo(
+      tracks[0]!.getBoundingClientRect().right,
+      0,
+    );
   });
 
   it("places each date's ranges from that date's own changeover, a longer day running past 24 hours", async () => {

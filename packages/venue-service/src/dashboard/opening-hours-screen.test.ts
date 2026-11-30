@@ -2011,13 +2011,21 @@ describe("Month view", () => {
         `[data-month="${month}"] [data-test=month-name]`,
       ) ?? null;
 
-    it("remembers a picked day after changing department and reloading", async () => {
+    it("remembers a picked day after changing months, changing department and reloading", async () => {
       const { el, view } = await monthMount("/opening-hours/view/month/month/2026-12");
       const month = await shown(view);
       await userEvent.click(dateButton(month, "2026-12-17"));
       await expect.poll(() => boxOpen(el)).toBe(true);
       await userEvent.keyboard("{Escape}");
       await expect.poll(() => boxOpen(el)).toBe(false);
+      await userEvent.click(
+        month.shadowRoot!.querySelector<HTMLElement>("[data-test=next-month]")!,
+      );
+      await shown(view, "2027-01");
+      await userEvent.click(
+        month.shadowRoot!.querySelector<HTMLElement>("[data-test=previous-month]")!,
+      );
+      await shown(view, "2026-12");
       month
         .shadowRoot!.querySelector("wt-combobox")!
         .dispatchEvent(

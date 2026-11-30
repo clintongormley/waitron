@@ -1347,15 +1347,13 @@ it.each([
     if (view === "year") expect(paths.filter((path) => path.includes("/stations"))).toEqual([]);
     await expect.poll(() => el.shadowRoot!.querySelector(`opening-hours-${view}`)).not.toBeNull();
     const calendar = el.shadowRoot!.querySelector(`opening-hours-${view}`)!;
-    const anchor = document.createElement("button");
-    el.append(anchor);
-    calendar.dispatchEvent(
-      new CustomEvent("calendar-day-open", {
-        bubbles: true,
-        composed: true,
-        detail: { date: "2026-12-09", returnTo: () => anchor },
-      }),
-    );
+    await calendar.updateComplete;
+    const date = "2026-12-09";
+    const button =
+      view === "week"
+        ? dayName(el, date)
+        : calendar.shadowRoot!.querySelector<HTMLElement>(`td[data-date="${date}"] button`)!;
+    await userEvent.click(button);
     await expect
       .poll(() => dayBox(el)?.rows.map((row) => row.name))
       .toEqual(["Restaurant", "Terrace", "Bar", "Prep stations", "Default", "Grill"]);
