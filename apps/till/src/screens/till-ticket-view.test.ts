@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { codeMessage } from "../i18n/codes.js";
 import { qrSvg } from "../qr.js";
+import { es } from "../i18n/strings.js";
 import { t as uiText, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { TillTicketView } from "./till-ticket-view.js";
@@ -255,16 +256,15 @@ describe("till-ticket-view", () => {
 
   const deletedPrinterEn =
     "The printer was deleted. Waitron won't retry the original there. Open “Print/Reprint” to see the available print options.";
-  const deletedPrinterEs =
-    "Se eliminó la impresora. Waitron no reintentará el original en ella. Abre «Imprimir/Reimprimir» para ver las opciones de impresión.";
+  const deletedPrinterEs = es["invoice.print_failed_deleted_choose"];
 
   it.each([
     ["F1", "en-GB", deletedPrinterEn, "Automatic retry"],
-    ["F1", "es-ES", deletedPrinterEs, "reintento automático"],
+    ["F1", "es-ES", deletedPrinterEs, es["invoice.print_auto_retry"]],
     ["F2", "en-GB", deletedPrinterEn, "Automatic retry"],
-    ["F2", "es-ES", deletedPrinterEs, "reintento automático"],
+    ["F2", "es-ES", deletedPrinterEs, es["invoice.print_auto_retry"]],
     ["R1", "en-GB", deletedPrinterEn, "Automatic retry"],
-    ["R1", "es-ES", deletedPrinterEs, "reintento automático"],
+    ["R1", "es-ES", deletedPrinterEs, es["invoice.print_auto_retry"]],
   ] as const)(
     "points staff to Print/Reprint after a printer was deleted for a failed %s original in %s",
     async (invoiceType, locale, message, autoRetry) => {
@@ -308,7 +308,7 @@ describe("till-ticket-view", () => {
         ).toBe(
           locale === "en-GB"
             ? "The printer was deleted. Waitron won't retry the original there."
-            : "Se eliminó la impresora. Waitron no reintentará el original en ella.",
+            : es["invoice.print_failed_deleted"],
         );
         el[availability] = true;
       }

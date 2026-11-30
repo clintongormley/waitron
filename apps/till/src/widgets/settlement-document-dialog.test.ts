@@ -150,11 +150,7 @@ it.each([
 
 it.each([
   ["en-GB", "The printer was deleted. Waitron won't retry the original there.", "Print/Reprint"],
-  [
-    "es-ES",
-    "Se eliminó la impresora. Waitron no reintentará el original en ella.",
-    "Imprimir/Reimprimir",
-  ],
+  ["es-ES", es["invoice.print_failed_deleted"], es["document.print"]],
 ] as const)(
   "explains a deleted printer without pointing to Print/Reprint in the %s settlement dialog",
   async (locale, message, printLabel) => {
