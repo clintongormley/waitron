@@ -5,17 +5,20 @@ this device's profile lists for invoices, by name, under two headings, "A4 print
 printers". The device's own invoice printer is at the top, with a second line "This phone's invoice
 printer" ("This till's…" on a till); the device's own receipt printer is always in the list, so an
 invoice can always go on receipt paper, as today. Closed, the field reads "Office (A4)" or
-"Terrace (receipt)" ("Barra (ticket)" in Spanish). The choice is for that bill only. The invoice,
-its number and what is filed do not change; only where the paper comes out can.
+"Terrace (receipt)" ("Barra (ticket)" in Spanish). The choice is for that bill only, and it is used
+when the device it was chosen on takes the payment; when another till or phone takes it, the invoice
+prints on that device's own invoice printer, which its Pay screen names and lets staff change (the
+owner, 13:25; see "The owner's answer to question 1"). The invoice, its number and what is filed do
+not change; only where the paper comes out can.
 
-Two pieces of work, each cut in two so that every PR is near the lane's three hours (question 6):
+Two pieces of work, each cut in two so that every PR is near the lane's three hours (question 6),
+plus one PR the owner's answer to question 1 added:
 - **(a) A4 printers by name, and the shared list.** (a1) server, (a2) till.
+- **(b0) The full invoice follows the paying device** (server and two small till reads).
 - **(b) Receipt printers chosen by name.** (b1) server, (b2) till.
 
-**One owner question decides part of (b)** (question 1): what the device's own receipt printer's row
-means when another device takes the payment, and where a device whose invoice printer is a receipt
-printer starts. Parts marked **[Q1]** below depend on the answer. (a1), (a2) and the rest of (b) do
-not.
+Question 1 was answered by the owner at 13:25. The parts once marked **[Q1]** are rewritten in "The
+owner's answer to question 1, and what changes", and in (b1) and (b2) below.
 
 Sources: the owner's request of 30 November, 09:45 ("We should show all of the invoice capable
 printers available on the profile"; lane O `questions.md:535`), the mock-ups
@@ -60,7 +63,8 @@ reproduced by the second read on `dec2bb5ced`.
    and the proposal at `questions.md:537-542`, also in the mock-up `README.md`. Also the spec's
    Status line (spec lines 3-12) and the watcher's clearance of the order plan (order plan line 17).
    This plan: cleared by the watcher on 2026-11-30 at 11:03 (lane O `questions.md:578`) for (a1),
-   (a2) and every part of (b1) and (b2) not marked **[Q1]**; question 1 is with the owner. This
+   (a2) and every part of (b1) and (b2) not marked **[Q1]**; question 1 went to the owner (answered
+   13:25, below). This
    revision makes the two changes that clearance asked for (the line budget in "Files near their
    size limit" and the test lists).
 
@@ -179,8 +183,9 @@ reproduced by the second read on `dec2bb5ced`.
 - **When the original prints:** a staged A4 is not checked again, as today, which the owner kept
   ("today's behaviour"). A staged receipt printer is checked against the device that prints it,
   because the owner's rule names "taken off the profile's list", and the printing device is the only
-  one whose profile the box has at that moment: the choice stores no staging device. The two kinds
-  therefore differ after staging (question 4).
+  one whose profile the box has at that moment. The two kinds therefore differ after staging
+  (question 4). Once (b0) is in, a saved printer is used only when the device that saved it prints
+  the invoice, so the printing device checked is the device that saved it.
 
 ## Files near their size limit
 
@@ -189,7 +194,9 @@ a file not listed may have 1,000 lines (`:10`). Counts are `wc -l` at `8a2624bb2
 never raised for O6: what does not fit goes in a new file.
 
 - **`apps/till/src/till-app.ts`: 25,206 lines, limit 25,250** (`product-file-size-limits.json:38`),
-  so 44 lines of room. O6 adds at most 7 lines there, all wiring:
+  so 44 lines of room. **Superseded 2026-11-30 afternoon:** `main` at `79c418ce52` holds 25,248
+  (`wc -l`), 2 lines of room, and (a2) adds 1 (`git diff --numstat e578c57ff9 b10955fc36`), so (b0)
+  and (b2) add none; see "Size limits, again" under the owner's answer. The budget as first written:
   - **(a2), at most 1:** `handheld: this.handheldMode,` in what `#renderInvoiceDetails` passes to
     `renderInvoiceDetails` (`till-app.ts:20948-20954`; `handheldMode` is `:2260`). The list, its
     order, headings and words go in `widgets/invoice-details-screen.ts` (381 lines) and
@@ -213,11 +220,10 @@ never raised for O6: what does not fit goes in a new file.
   `apps/till/src/widgets/invoice-fallback-note.ts`, shared with the ticket view.
 - **`apps/till/src/screens/till-ticket-view.ts`: 1,065 lines, limit 1,250** (`:35`). (b2) adds the
   call to the shared sentence, a few lines.
-- **`apps/server/src/receipt-print.ts`: 870 lines, no listed limit, so 1,000.** (b1) brings
-  `receiptPrinterLookup` (8 lines, `corrective-delivery.ts:476-483`), `stagedReceiptPrinters` and the
-  two names in `readOriginalReceiptPrints`: about 50 lines, estimated, to about 920. If the build
-  goes past 980, `stagedReceiptPrinters` and the lookup go in a new
-  `apps/server/src/staged-receipt-printer.ts` instead.
+- **`apps/server/src/receipt-print.ts`: 878 lines at `79c418ce52`, no listed limit, so 1,000.**
+  `receiptPrinterLookup` and the staged printer's lookup now go in (b0)'s new
+  `apps/server/src/staged-invoice-printer.ts`, not here; (b1) adds only the two names in
+  `readOriginalReceiptPrints`, about 20 lines, to about 900.
 - **`apps/server/src/parties.ts`: 917 lines, no listed limit.** (b1) adds one mapped field, about 2
   lines.
 - Every other product file the plan changes, besides `invoice-details-fields.ts` (837, named
@@ -326,6 +332,204 @@ receipt heading holds today's "Receipt printer" until (b2).
 in 3); about 230 test lines, of which about 80 are the fixture line, in 21 test files plus the
 server's options test bodies. About 3 hours.
 
+## The owner's answer to question 1 (2026-11-30 13:25), and what changes
+
+**His words**, relayed by the watcher (lane O `questions.md:601`), after he saw picture 1 and the
+question as A "Terrace means Terrace", B "the receipt printer where it is paid", C "an unnamed
+Receipt printer row": "it should follow where it is paid (ie the default invoice printer for the
+device on which it is paid), but allow the user to choose another printer, just like you can do
+with receipts today". The watcher: neither A nor C; rework the [Q1] parts, check whether (a2)'s list
+still makes sense, and send the revised parts for clearance before building them. The same words
+answer the question's second half: a device whose invoice printer is a receipt printer starts on
+it, because it is that device's default invoice printer.
+
+### 1. How the person paying chooses another receipt printer today
+
+There is no receipt printer per bill today. Receipt paper prints on the receipt printer of the
+device that takes the payment or presses Print the bill (`printerLookup(tx, cfg.origin)`,
+`till-sale.ts:348`; the owed print `:312`; `meal-end.ts:117`). The person paying changes it in two
+places, and **both change that device's receipt printer from then on, not the bill's**:
+
+- **Pay's device button** (spec §7.3). Its sheet has a Receipt printer dropdown
+  (`widgets/device-sheet.ts:45-49`); a pick leaves the sheet as `pay-equipment-pick`
+  (`widgets/pay-device-sheet.ts:66`), and the app saves it as the device's equipment
+  (`#onPayEquipmentPick`, `till-app.ts:12016-12027`, ending in `setDeviceEquipment`, `:10831`,
+  `PUT /api/device/equipment`). **Run:** in `apps/till`,
+  `pnpm exec vitest run src/till-app-handheld-pay.test.ts -t "printer pick|earlier pick's refusal is not shown"`:
+  4 passed. Two picks of Receipt printer on Pay's sheet make two `setDeviceEquipment` calls
+  (`till-app-handheld-pay.test.ts:2455-2477`; a pick that did not go through the device's equipment
+  would make none, and the count would fail), and a refused pick is shown under that field
+  (`:2371-2384`).
+- **After payment**, Print → Receipt opens a printer dropdown (`screens/till-ticket-view.ts:456-540`)
+  whose change goes the same way (`till-app.ts:9778-9812`). The same dropdown changes the device's
+  invoice printer when an invoice is printed again (role `invoice`, `till-ticket-view.ts:509`).
+
+The invoice's twin of the first is already planned: spec §7.3's sheet lists "receipt printer, or the
+invoice printer when a full invoice is printed". That is the O5 plan's O5c
+(`2026-11-28-o-o5-invoice-details.md:170-176`), queued after O6, landed by the owner, and using O6's
+list and order (question 3).
+
+### 2. A printer chosen on one device when another device pays
+
+**Today the bill's printer wins, whoever pays.** Issuing reserves the A4 original on the printer
+saved with the bill and never looks at the paying device (`reserveStagedInvoiceDelivery`,
+`invoice-choice-delivery.ts:68-98`). **Run:** a throwaway case in `apps/server/src/bill-payments.test.ts`
+(not committed; the file was restored with `git checkout`), on `main` at `79c418ce52`, which holds
+(a1): the test's till saved Back office, then a second device whose own invoice printer is Office
+recorded and completed the payment. The sale's device was the second device, and the one A4 job
+went to **Back office**; under the owner's rule it would have gone to Office. Receipt paper already
+follows the payer, but through its receipt printer, not its invoice printer
+(`resolvePrinterAndReceipt`, `receipt-print.ts:344`).
+
+**The design: a printer chosen on the full invoice screen is used when the device it was chosen on
+takes the payment.** The box records, with the choice, which device saved it. When a device issues
+the invoice (takes the payment, presses Print the bill, or prints the owed original ten minutes
+later; in each case the sale's device, `sales.device_id`, `packages/db/src/schema/sales.ts:79`;
+shown for a payment by the run above, read, not run, for the other two):
+
+- **the device that saved the choice:** the saved printer, exactly as built and as planned (a
+  saved A4 is not checked again; receipt paper on its receipt printer, by name after (b1));
+- **any other device: its own invoice printer** (its own choice, else its profile's default, A4 or
+  receipt, `resolveInvoicePrinter`, `receipt-print.ts:173-183`, which answers only a switched-on
+  printer). An A4 one gets the A4 original, as a saved A4 does; a receipt one gets receipt paper. With
+  none switched on, receipt paper on its receipt printer, as today;
+- **a choice with no device recorded** (none is written once (b0) is in; older bills, before
+  go-live, may be reset) is used on whichever device issues it, as today;
+- **email** names no printer and does not change.
+
+**How the person paying chooses another printer** ("allow the user to choose another printer"):
+Pay's line already names the printer before any money is taken ("Full invoice · Garcia Lopez SL ·
+Printed on Office", spec §7.2), and its Change opens the full invoice screen
+(`widgets/pay-invoice-line.ts:107-110`, `pay-choose-invoice`, built in O5b). A printer chosen there
+is saved under the paying device, so it is used. O5c then adds the device button's Invoice printer
+dropdown, the exact twin of receipts: it changes the device's invoice printer from then on and, as
+the O5 plan already says, the bill's choice too. Neither is new work invented here: Change exists,
+O5c is queued.
+
+**What the full invoice screen's Printer field means afterwards:** where the invoice prints **when
+this device takes the payment**. On a phone that is the usual case: the waiter fills in the invoice
+and charges the card on the same phone. When the guest pays elsewhere, that device's Pay line names
+its own printer. The screen keeps the approved list, order and words, and gains no sentence. Opened
+on a device that did not save the choice, it starts on that device's starting choice rather than
+on the other device's printer, so it shows what will happen.
+
+**A consequence to state, not a question:** a printer the waiter chose on the phone is not used
+when the counter takes the payment; the counter's Pay line names the counter's printer, and the
+counter can change it. That is the owner's rule as he worded it.
+
+**(a1)** landed (#4759, `79c418ce52`) and does not change: it accepts any A4 printer the saving
+device's profile lists, which is still right for the device that saves.
+
+**(a2)** (#4770, `b10955fc36`) lands as built: its rows, words and starting choice stay true. Until
+(b0) lands, a printer saved on a phone still prints there whoever pays, which is what `main` did
+before O6 for the phone's own A4 printer, and the paying device's Pay line names that printer
+(`state/pay-invoice-choice.ts:38-39`; "Printed on A4" when that device's equipment read does not
+list it, as today), so nothing on screen is false in between.
+
+### PR (b0): the full invoice follows the paying device
+
+Its own PR, after (a2) and before (b1): (b1) is about 2¼ hours on its own, and this changes where
+invoices print for every venue with more than one device, so it gets its own review.
+
+**What staff can do once it lands:** a full invoice paid at the counter prints on the counter's
+invoice printer, whatever the phone that filled it in had chosen, and the counter's Pay line says
+so before taking the money; Change there lets the counter choose another. Paid on the phone that
+filled it in, it prints where the phone chose.
+
+**Server.**
+- `StagedInvoiceDelivery` (`packages/db/src/schema/orders.ts:49-52`): the `a4` and `receipt`
+  variants gain an optional `deviceId`. Not a schema change, for the reason (b1) gives (JSON text, no
+  CHECK or trigger reading inside it).
+- `checkedInvoiceChoiceDelivery` stamps the saving device's id from the request's origin, which
+  `setOrderInvoiceChoice` passes (`working-order-invoice.ts:176-183`); the till never sends it.
+- New `apps/server/src/staged-invoice-printer.ts`: one function that turns the saved choice and the
+  issuing device into the choice used (the rules above), and the receipt-role lookup built on it.
+  `receiptPrinterLookup` moves here from `corrective-delivery.ts:472` and is shared.
+- Issuing reads the sale's device and uses that function: `reserveStagedInvoiceDelivery`
+  (`invoice-choice-delivery.ts:68-98`, which today skips any receipt choice at `:83`, so a choice
+  saved elsewhere as receipt paper, paid on a device whose invoice printer is A4, now gets the A4
+  original); Print the bill's paper-or-not decision and its check that the A4 original was queued
+  (`meal-end.ts:183-203`, `:229-234`); and the receipt lookups at `till-sale.ts:312`, `:348` and
+  `meal-end.ts:117`.
+- `billInvoiceDelivery` (`parties.ts:62-72`) passes `deviceId` to the till. The held copy's parser
+  (`deferred-close-api.ts:70-90`) accepts it, and the comparison leaves it out on both sides (the
+  held copy through `normalisedDelivery`, `deferred-close.ts:442-448`; the stored one where it is
+  mapped, `:503`), as `personId` is never compared, so a held copy made on a till before its save is
+  not refused for lacking it.
+- The device's equipment read (`GET /api/device/equipment`, `device-api.ts:364`) and the options
+  read (`till-working-order-routes.ts:386`) each add the asking device's own `deviceId`, so the till
+  can tell "saved here" from "saved elsewhere" without `till-app.ts` passing anything.
+
+**Till.**
+- `state/pay-invoice-choice.ts:32-42`: a choice saved on another device is named by the paying
+  device's invoice printer (or, with none, its receipt printer); a choice saved here, or not yet
+  saved, as today. Its facts already carry the equipment (`till-app.ts:11279`), so no line there.
+- `widgets/invoice-details-screen.ts`: a choice saved on another device opens on this device's
+  starting choice, and is not offered as "Saved choice: A4" when the options read fails.
+- Types: `api/invoice-delivery-api.ts` (the choice's and the options' `deviceId`),
+  `api/device-session-api.ts:222-228` (`DeviceEquipment.deviceId`).
+- Guides `apps/server/src/guide/en/table-service.md` and `es/table-service.md`, beside (a2)'s
+  Printer paragraph, one sentence each: when another till or phone takes the payment, the invoice
+  prints on that device's invoice printer, which its Pay screen names and Change can alter. It
+  changes what staff do (CLAUDE.md §3): whoever takes the payment checks Pay's line.
+
+**Tests, written first.**
+- `bill-payments.test.ts`, one case, four rows, a bill saved on the test's till and paid on a second
+  device: saved Back office, payer's invoice printer Office (A4) → the A4 original on Office (fails on
+  `main`: on Back office, the run above); the payer's invoice printer a receipt printer, Bar → receipt
+  paper on Bar and no A4 delivery (fails: Back office); the payer has no invoice printer → receipt
+  paper on its receipt printer (fails: Back office); saved as receipt paper, payer's invoice printer
+  Office → the A4 original on Office (fails: receipt paper, `invoice-choice-delivery.ts:83`). The
+  saving device paying is (a1)'s existing case, kept.
+- `meal-end.test.ts`: Print the bill pressed on the second device, the bill saved on a Back office
+  since switched off → prints on the second device's Office. Kept because its answer differs: today
+  it refuses `meal_end.delivery_unavailable` (`meal-end.ts:183-203`).
+- `owed-receipts.test.ts`, one row: the payer's invoice printer is Bar (receipt) → the owed original
+  is queued on Bar. The only check on the owed print's own call site (`till-sale.ts:312`). Fails on
+  `main`: on the payer's receipt printer.
+- `invoice-choice-delivery.test.ts`: the saving device's id is stored; with no device, none.
+  `deferred-close-api.test.ts`: a held copy carrying `deviceId` is accepted and matches. The two
+  reads answer the asking device's id (`bill-payments-api.test.ts` and the equipment read's suite).
+- Till: `pay-invoice-choice.test.ts`, saved elsewhere names this device's printer, all three kinds;
+  `invoice-details-screen.test.ts`, saved elsewhere opens on the starting choice, and is not kept as
+  "Saved choice: A4" when the read fails. Both fail on `main`: they name and open on the saved printer.
+
+**Size, estimated:** about 90 server product lines in 12 files (about 45 in the new file, 8 of them
+moved), about 20 till product lines in 4 files, 4 guide lines in 2; about 190 server test lines in 7
+files and 50 till test lines in 2. About 3 hours. Files near a limit: none grows past one;
+`till-app.ts` gains no line, `parties.ts` goes from 917 to about 920, `device-api.ts` from 934 to
+about 936, `receipt-print.ts` is untouched.
+
+### 3. (b1) and (b2), rewritten
+
+The parts once marked [Q1] are rewritten in place in (b1) and (b2) below:
+- **(b1)** stores the device's own receipt printer by its id like any other, since a saved printer
+  is now used only on the device that saved it, where its own receipt printer is where the paper
+  comes out. The lookup's move and its three call sites are (b0)'s, so (b1) is about 95 product lines
+  in 9 files and 200 test lines in 6 files, about 2¼ hours. The "taken off the list" check at
+  printing is against the device that saved it, as it is the one printing.
+- **(b2)** sends the own receipt printer's id and keeps the drawn words "This phone's receipt
+  printer", now true. It starts on the own invoice printer of either kind, else the own receipt
+  printer, as the owner said. A saved receipt printer reopens on itself only when this device saved
+  it. Size unchanged: about 85 product and doc lines in 11 files, 170 test lines in 4 files, about 2
+  hours.
+
+**Size limits, again** (`wc -l` on `main` at `79c418ce52`):
+- `apps/till/src/till-app.ts`: 25,248 of 25,250. (a2) adds 1 (25,249). (b0) adds none. (b2) adds
+  none: the three lines that hand Print the bill's answer on (`:20160`, `:20164`, `:20167`) change
+  in place, and `till-app.ts:200`'s named import from `state/meal-end-refusals.ts` (86 characters)
+  becomes a namespace import, as `payInvoice.` already is (`:11274`), so the new helper costs no
+  line. The 6 lines first budgeted for (b2) no longer fit. Each till PR checks `wc -l` again on its
+  rebased head; if another lane has taken the last line, the PR moves code out of `till-app.ts` into
+  a new file before adding anything, and never raises the limit.
+- `apps/till/src/screens/till-table-order-screen.ts`: 7,465 of 7,500; (b2) adds at most 3.
+
+### 4. Questions left
+
+- **For the owner: none.** His answer settles both halves of question 1.
+- **For the watcher:** clear (b0), and the rewritten parts of (b1) and (b2), before they are built.
+  (a2) needs nothing further from this answer.
+
 ## PR (b1): the server keeps, prints on and falls back from a chosen receipt printer
 
 **Stored choice.** `StagedInvoiceDelivery`'s receipt variant gains an optional `printerId`
@@ -343,19 +547,18 @@ no venue is reset.
   invoice role does not follow holding (`device-equipment.ts:34-39`, `document-printer-offers.ts:234`).
 - `checkedInvoiceChoiceDelivery` accepts `{ medium: "receipt", printerId }` when that id is a
   receipt printer in the staging device's list; anything else is `printer_invalid`; with no device,
-  a receipt choice with an id is refused. **[Q1]** Under option A the device's own receipt printer
-  is stored by its id like any other; under option B or C it is stored as `{ medium: "receipt" }`,
-  with no id.
+  a receipt choice with an id is refused. The device's own receipt printer is stored by its id like
+  any other (question 1, answered: the saved printer is used only on the device that saved it, so
+  its own receipt printer is where the paper comes out); (b0) already records that device with it.
 - `deferred-close-api.ts:73-76` accepts `printerId` (a UUID); `deferred-close.ts:444` keeps it, in
   lower case; `billInvoiceDelivery` maps it explicitly.
-- `receipt-print.ts`: `receiptPrinterLookup` moves here from `corrective-delivery.ts:476-483` and is
-  shared. A new `stagedReceiptPrinters(tx, cfg, workingOrderId, base)` answers, for the receipt
-  role, the bill's chosen receipt printer when it is active, not deleted and in the printing
-  device's list; otherwise it returns `base` unchanged, the printing device's own lookup with its
-  own `whileSwitchedOff`. It replaces the device lookup at `till-sale.ts:310-313` (the owed print),
-  `till-sale.ts:348-349` (the print after payment) and `meal-end.ts:117` (Print the bill, its
-  no-printer check at `:120` and its print at `:168`). Corrective invoices keep their own path,
-  through the shared lookup.
+- `staged-invoice-printer.ts` (new in (b0), which already moved `receiptPrinterLookup` there and put
+  its lookup at the three call sites): when the device that saved the choice prints it, its receipt
+  role now answers the bill's chosen receipt printer when it is active, not deleted and in that
+  device's list; otherwise the device's own receipt lookup, with its own `whileSwitchedOff`, as
+  (b0) left it. The three call sites are `till-sale.ts:312` (the owed print), `till-sale.ts:348`
+  (the print after payment) and `meal-end.ts:117` (Print the bill, its no-printer check at `:120`
+  and its print at `:168`). Corrective invoices keep their own path, through the shared lookup.
 - **The owed print and a switched-off chosen printer:** it falls back to the sale's device's own
   receipt printer, queued even if that one is switched off, as today's owed print is, so the invoice
   prints there when it is back. A switched-off chosen printer counts as gone, as the owner's rule
@@ -374,14 +577,14 @@ no venue is reset.
   bill's answer (`meal-end.ts:173`) carries the same pair when it fell back (question 5).
 
 On its own (b1) leaves `main` working and unchanged for staff: the till never sends an id yet, so
-`stagedReceiptPrinters` always returns the device's own printer. The till's API readers do not
+the receipt role answers what (b0) left it. The till's API readers do not
 refuse unknown answer fields (the second read: `git grep "onlyFields|z.object|strict()" --
 apps/till/src/api`, nothing).
 
 **Tests, written first.**
 - `invoice-choice-delivery.test.ts`: a listed receipt printer is stored with its id; an unlisted
-  one and an A4's id sent as receipt are refused; **[Q1]** the own receipt printer is stored with or
-  without its id. Fails on `main`: the id is dropped (`invoice-choice-delivery.ts:40`).
+  one and an A4's id sent as receipt are refused; the own receipt printer is stored with its id.
+  Fails on `main`: the id is dropped (`invoice-choice-delivery.ts:40`).
 - Options read (`bill-payments-api.test.ts`): listed receipt printers by name; none to a device
   whose profile may not print receipts, its A4s still there; a belt printer another device holds
   still offered; a receipt invoice printer the profile does not list still offered and marked.
@@ -389,7 +592,7 @@ apps/till/src/api`, nothing).
 - `bill-payments.test.ts`, end to end: a phone whose own receipt printer is Terrace stages Bar and
   pays: the original's job is on Bar. Fails on `main`: on Terrace (`till-sale.ts:348-349`).
 - **The three ways a chosen printer goes, tested here and only here:** the same file, one case with
-  three rows, Bar switched off, Bar deleted, and Bar taken off the paying device's profile list
+  three rows, Bar switched off, Bar deleted, and Bar taken off the phone's profile list (the phone saved it and pays)
   (question 4): the job is on Terrace and the status read names Terrace and Bar. Fails on `main`:
   no names in the status.
 - The same file: the original on Bar fails, and a retry from the staging phone resends it on Bar.
@@ -405,7 +608,7 @@ apps/till/src/api`, nothing).
     (today's owed print always queues there); it pins that the fallback keeps today's owed
     behaviour.
   - Not repeated here: Bar deleted and Bar taken off the list. They reach the same fallback through
-    the same `stagedReceiptPrinters` check as the `bill-payments.test.ts` rows.
+    the same staged-printer check as the `bill-payments.test.ts` rows.
 - `meal-end.test.ts`, one case: Bar switched off, Print the bill prints on the pressing device's
   printer, and its answer names Bar and Terrace. Kept because its answer differs: the names come
   back in Print the bill's own answer (`meal-end.ts:173`), not in the status read the
@@ -416,7 +619,8 @@ apps/till/src/api`, nothing).
 - `deferred-close-api.test.ts`: a held receipt choice with a printer id is accepted and matches the
   staged one. Fails on `main`: `delivery.printerId` refused (`deferred-close-api.ts:74`).
 
-**Size, estimated:** about 115 product lines in 9 files, 200 test lines in 6 files. About 2½ hours.
+**Size, estimated:** about 95 product lines in 9 files (the lookup's move and its three call sites
+went to (b0)), 200 test lines in 6 files. About 2¼ hours.
 
 ## PR (b2): the till lists receipt printers by name
 
@@ -425,27 +629,30 @@ apps/till/src/api`, nothing).
 - `invoice-details-screen.ts`: under "Receipt printers", the device's own invoice printer first
   when it is a receipt printer (second line "This phone's invoice printer"), then the device's own
   receipt printer ("This phone's receipt printer"), then the others by name, each closed as
-  "{name} (receipt)"; choosing one sends its id. **[Q1]** Under option A the own receipt printer's
-  row sends its id; under B it sends none and its words say it prints where the bill is paid; under
-  C it keeps today's "Receipt printer". **[Q1]** The starting choice: the own invoice printer, of
-  either kind (owner's rule), or, if the owner keeps today's, the own receipt printer when the
-  invoice printer is a receipt printer. With no own receipt printer in the answer (none switched
-  on, or a profile that may not print receipts), the heading holds today's "Receipt printer" row.
+  "{name} (receipt)"; choosing one sends its id, the own receipt printer's row included, and keeps
+  the drawn words, which are now true: the printer applies when this device takes the payment
+  (question 1, answered). The starting choice: the own invoice printer, of either kind, else the
+  own receipt printer (the owner's "the default invoice printer for the device", 13:25). With no own
+  receipt printer in the answer (none switched on, or a profile that may not print receipts), the
+  heading holds today's "Receipt printer" row.
 - **The send block shows whenever there is a choice:** besides today's conditions, when the list
   holds more than one printer row, so a receipt-only profile without email shows picture 2's list.
   With only the device's own receipt printer and no email it stays hidden, as today.
 - **A saved receipt printer the screen cannot confirm**, because the options read failed, gets a
   "Saved choice: receipt printer" row and is sent back unchanged, as a saved A4 is (`#savedUnoffered`,
-  `invoice-details-screen.ts:121-128`). A saved receipt printer this device is not offered, read
-  successfully, opens on the starting choice, as an A4 does.
-- `state/pay-invoice-choice.ts:32-42`: Pay's line names the chosen receipt printer, or the paying
-  device's own when this device is not offered it, since that is where it will print.
+  `invoice-details-screen.ts:121-128`), when this device saved it. A saved receipt printer this
+  device is not offered, read successfully, or one another device saved ((b0)'s rule), opens on the
+  starting choice, as an A4 does.
+- `state/pay-invoice-choice.ts:32-42`: Pay's line names the chosen receipt printer when this device
+  saved it, or the paying device's own receipt printer when this device is not offered it, since
+  that is where it will print; a choice another device saved is named by (b0)'s rule.
 - `till-ticket-view.ts`, under the original's status (`:873`), only when it fell back: "Bar was not
   available, so the invoice went to Terrace." Nothing is added when it printed where chosen. Print
   the bill's answer on the bill (`#mealEndOutcome`, `till-table-order-screen.ts:5449-5455`, handed
   on by `till-app.ts:20124-20127`) shows the same sentence when it fell back. Both take it from the
-  new `widgets/invoice-fallback-note.ts`; the lines each file gains are in "Files near their size
-  limit" (at most 6 in `till-app.ts`).
+  new `widgets/invoice-fallback-note.ts`. `till-app.ts` gains no line: the three lines that hand
+  the answer on change in place, and the import of `state/meal-end-refusals.ts` (`till-app.ts:200`)
+  becomes one namespace import, as `payInvoice.` is used (`:11274`) — see "Size limits, again".
 
 **Tests, written first.**
 - `invoice-details-screen.test.ts`: the full receipt heading in the approved order; a receipt
@@ -459,7 +666,8 @@ apps/till/src/api`, nothing).
 
 **Words, guides, pictures.** "Saved choice: receipt printer" / "Opción guardada: impresora de
 tickets"; "{chosen} was not available, so the invoice went to {printer}." / "{chosen} no estaba
-disponible, así que la factura se envió a {printer}."; and, **[Q1]**, the own receipt row's words.
+disponible, así que la factura se envió a {printer}."; and "This phone's receipt printer" /
+"La impresora de tickets de este móvil" ("This till's…" / "…de esta caja").
 Guides en and es: the (a2) paragraph now says receipt printers are listed by name too. Pictures:
 the full list on a phone and a till, light and dark, Spanish, beside the mock-up's 1, 2 and 3; the
 screen after payment with the fallback sentence.
@@ -474,43 +682,17 @@ The owner, for every PR (order plan, point 3: invoice printing PRs in O6 are own
 none is fiscal; the watcher confirmed this at 11:03 (the item's money rule, since these change
 where an invoice is issued). Each PR: full review with two Codex run-it reviews (the till-to-server
 request and answer shapes change); lane P's "ready for the owner"; the owner's visual OK for (a2) and (b2).
+(b0) takes the same: it changes where an invoice prints when another device pays, and its one
+visible change, Pay's line naming the paying device's printer, gets a picture for the owner's OK.
 
 ## Questions
 
-1. **For the OWNER, still open (the watcher put both halves on the owner's desk, 2026-11-30 11:03,
-   lane O `questions.md:578`): what does the phone's own receipt printer mean when another device
-   takes the payment?**
-
-   Example: a waiter fills in a full invoice on a phone whose own receipt printer is **Terrace**,
-   and leaves Printer on "Terrace — This phone's receipt printer", as it starts. The guest then pays
-   at the **counter till**, whose receipt printer is **Bar**. Today the list says only "Receipt
-   printer", and the invoice comes out at the counter, at Bar.
-
-   - **A. "Terrace" means Terrace (recommended).** The phone saves Terrace by name, like any other
-     printer in the list. The invoice comes out on the terrace, with the guest at the counter,
-     unless the till may not print there, in which case it comes out at Bar and the screen after
-     payment says so. Before taking the money, the till's Pay screen reads "Printed on Terrace", so
-     the person at the counter can change it to Bar. Cost: none beyond the plan; every name in the
-     list then means that printer.
-   - **B. "Terrace" means "the receipt printer where the bill is paid".** Saved as today, so the
-     invoice comes out at Bar. The row then needs words that say so, such as "Receipt printer where
-     it's paid", which is not what you saw drawn; with the drawn words, the phone said Terrace and
-     nothing told the waiter it went to Bar. Cost: about the same; two rows under one heading mean
-     different things.
-   - **C. Keep today's "Receipt printer" for the device's own row**, and list only the other receipt
-     printers by name. Honest and cheapest, but it is not the picture you approved.
-
-   Whichever you choose, every PR before the last keeps today's "Receipt printer" row, so nothing is shown
-   by name until the last PR; the cut does not change. (Showing names sooner, under A, would need
-   the server part of receipt printers built first; the plan does not recommend it.)
-
-   **And one more case your rule changes.** A device whose own invoice printer is set to a receipt
-   printer, say **Bar**, while its receipt printer is **Terrace**: today, an invoice on receipt
-   paper prints at Terrace; the invoice printer is used only when an invoice is printed again
-   later. Your rule ("start on the device's own invoice printer, whichever kind") starts it on
-   **Bar**, so those invoices move to Bar unless staff change it. The mock-up's note said this
-   matched today; for this case it does not. Recommended: follow your rule, since a manager chose
-   Bar for this device's invoices. The alternative is to list Bar but start on Terrace, as today.
+1. **For the OWNER: what the phone's own receipt printer means when another device takes the
+   payment, and where a device whose invoice printer is a receipt printer starts.** Asked at 11:03
+   (lane O `questions.md:578`) as A "Terrace means Terrace", B "the receipt printer where it is
+   paid", C "keep an unnamed Receipt printer row", with A recommended. **Answered by the owner,
+   13:25: neither A nor C; the invoice follows the device that takes the payment, which may choose
+   another printer.** See "The owner's answer to question 1 (2026-11-30 13:25), and what changes".
 2. **Printing again later on another printer.** After the sale, the till offers only its own
    invoice printer (`till-sale-receipt-routes.ts:192-199`, `transaction-receipt-api.ts:336-339`) and
    takes the first printer offered (`screens/ticket-delivery.ts:81-83`), so an invoice sent to Back
@@ -527,6 +709,8 @@ request and answer shapes change); lane P's "ready for the owner"; the owner's v
    the screen after payment says so. This differs from A4, which, as today and as the owner kept, is
    never checked again after staging; making A4 follow the same rule would change today's A4
    behaviour, which the owner chose to keep. **Watcher, 11:03: as proposed.**
+   After (b0), a saved printer is used only by the device that saved it, so the printing device
+   and the saving device are the same.
 5. **For the watcher, perhaps the owner: Print the bill with a chosen receipt printer gone.**
    Recommended: print on the pressing device's receipt printer and say so on the bill, as the owner
    chose for payment ("the guest is waiting at the table, so paper should come out somewhere").
