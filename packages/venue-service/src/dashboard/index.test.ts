@@ -6,7 +6,7 @@ import type { VenueOperationsScreen } from "./venue-operations-screen.js";
 import type { PrepStationsScreen } from "./prep-stations-screen.js";
 import type { OpeningHoursScreen } from "./opening-hours-screen.js";
 import type { PeriodsList } from "./periods-list.js";
-import { withBar } from "../testing/season-painter-fixture.js";
+import { painterModel, withBar } from "../testing/season-painter-fixture.js";
 
 const containers: HTMLElement[] = [];
 const originalUrl = location.href;
@@ -329,13 +329,7 @@ it("registers Floor plans in Operations, configured with venue.configure and rea
 });
 
 it("the Periods page is read-only for a viewer and editable for a manager", async () => {
-  const model = {
-    dayCutover: "06:00",
-    clockRevision: 0,
-    menus: [],
-    seasons: [],
-    departments: [{ id: "d1", name: "Restaurant", active: true, periods: [] }],
-  };
+  const model = painterModel();
   const fetchImpl = vi.fn((path: string) =>
     Promise.resolve({
       ok: true,
