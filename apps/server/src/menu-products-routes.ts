@@ -30,10 +30,6 @@ import {
   isProductOrdering,
   type ProductAllergens,
   type DietOverride,
-  stringToBasisPoints,
-  basisPointsToDecimal,
-  compareDecimal,
-  decimal,
   normaliseUuid,
 } from "@waitron/shared";
 import type { Hono } from "hono";
@@ -46,6 +42,8 @@ import {
   isPlainObject,
   idList,
   requireUuidParam,
+  stringField,
+  wellFormedRate,
   refuseInvalidPrice,
   refuseRetiredFields,
 } from "./menu-request-fields.js";
@@ -98,25 +96,6 @@ function productIdList(body: unknown): string[] {
   return ids;
 }
 
-function stringField(body: unknown, field: string): string {
-  const value = isPlainObject(body) ? body[field] : undefined;
-  if (typeof value !== "string") throw new AppError("management.request_invalid", { field });
-  return value;
-}
-
-/** A rate the request names for comparing with a stored one: refused unless it is a decimal that
- * whole basis points hold exactly, so "4" and "4.00" pass and "4.004" does not. */
-function wellFormedRate(value: string, field: string): string {
-  let exact: boolean;
-  try {
-    exact = compareDecimal(basisPointsToDecimal(stringToBasisPoints(value)), decimal(value)) === 0;
-  } catch {
-    exact = false;
-  }
-  if (!exact) throw new AppError("management.request_invalid", { field });
-  return value;
-}
-
 /** The rate the editor listed on that day, or null for none; only a one-product request names it. */
 function seenField(body: unknown, ids: readonly string[]): string | null | undefined {
   const seen = isPlainObject(body) ? body.seen : undefined;
@@ -155,8 +134,9 @@ export function mountMenuProductAvailabilityRoutes(
       const session = requireManagementSession(c);
       const body = await readJsonBody<unknown>(c);
       const ids = productIdList(body);
-      const rate = stringField(body, "rate");
-      const from = stringField(body, "from");
+      const fields = isPlainObject(body) ? body : {};
+      const rate = stringField(fields.rate, "rate");
+      const from = stringField(fields.from, "from");
       const seen = seenField(body, ids);
       const answer = await gated(c, session, async (tx) => {
         const today = await takeawayVatDay(tx, deps, deps.clock.now().instant);

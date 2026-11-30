@@ -4,6 +4,10 @@ import {
   isUuid,
   normaliseUuid,
   AppError,
+  basisPointsToDecimal,
+  compareDecimal,
+  decimal,
+  stringToBasisPoints,
   type SectionInput,
   type MemberRef,
 } from "@waitron/shared";
@@ -62,6 +66,22 @@ export function idList(value: unknown, field: string, kind: string): string[] {
 /** A position or index, shape only: the section writes refuse a negative or fractional one. */
 export function numberField(value: unknown, field: string): number {
   if (typeof value !== "number") throw new AppError("management.request_invalid", { field });
+  return value;
+}
+export function stringField(value: unknown, field: string): string {
+  if (typeof value !== "string") throw new AppError("management.request_invalid", { field });
+  return value;
+}
+/** A rate the request names for comparing with a stored one: refused unless it is a decimal that
+ * whole basis points hold exactly, so "4" and "4.00" pass and "4.004" does not. */
+export function wellFormedRate(value: string, field: string): string {
+  let exact: boolean;
+  try {
+    exact = compareDecimal(basisPointsToDecimal(stringToBasisPoints(value)), decimal(value)) === 0;
+  } catch {
+    exact = false;
+  }
+  if (!exact) throw new AppError("management.request_invalid", { field });
   return value;
 }
 /**
