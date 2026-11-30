@@ -40,6 +40,10 @@ export class AlertsScreen extends LitElement {
     css`
       :host {
         display: block;
+        container-type: inline-size;
+        --alerts-side-columns-width: calc(
+          4 * var(--wt-tap-min) + 3 * var(--wt-space-6) + var(--wt-space-2)
+        );
       }
       .title {
         margin: 0 0 var(--wt-space-4);
@@ -48,18 +52,16 @@ export class AlertsScreen extends LitElement {
       /* Leave room for the area label beside the pinned actions. */
       wt-data-table::part(alert-message) {
         display: block;
-        max-width: min(60ch, calc(100dvw - 4 * var(--wt-tap-min) - 3 * var(--wt-space-6)));
+        max-width: min(60ch, calc(100cqi - var(--alerts-side-columns-width)));
       }
       wt-data-table::part(alert-actions) {
         display: flex;
         gap: var(--wt-space-2);
       }
-      @media (max-width: 768px) {
-        wt-data-table::part(alert-area) {
-          display: block;
-          max-inline-size: 10ch;
-          overflow-wrap: anywhere;
-        }
+      wt-data-table::part(alert-area) {
+        display: block;
+        max-inline-size: max(10ch, calc(100cqi - 60ch - var(--alerts-side-columns-width)));
+        overflow-wrap: anywhere;
       }
     `,
   ];

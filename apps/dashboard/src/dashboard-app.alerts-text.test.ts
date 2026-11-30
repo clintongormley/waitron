@@ -44,10 +44,14 @@ const clock: AlertView = {
 };
 
 const initialUrl = location.href;
+const sidebarKey = "waitron-dashboard-sidebar-folded";
+const initialSidebar = localStorage.getItem(sidebarKey);
 let before = { width: 0, height: 0 };
 afterEach(async () => {
   cleanupWidgets();
   history.replaceState(null, "", initialUrl);
+  if (initialSidebar === null) localStorage.removeItem(sidebarKey);
+  else localStorage.setItem(sidebarKey, initialSidebar);
   setLocale("es-ES");
   await page.viewport(before.width, before.height);
 });
@@ -73,10 +77,13 @@ it.each([
   ["es-ES", 390],
   ["es-ES", 540],
   ["es-ES", 700],
+  ["es-ES", 900],
+  ["es-ES", 1024],
 ] as const)(
   "shows the whole alert and its area without panning (%s, %d px)",
   async (locale, width) => {
     history.replaceState(null, "", "/alerts");
+    localStorage.setItem(sidebarKey, "false");
     const alerts: AlertView[] = [station, refusals];
     for (const area of ["backup", "drawers", "card_reader", "invoice_delivery"] as const)
       alerts.push({ ...refusals, key: `incident:${area}`, area });
@@ -88,6 +95,10 @@ it.each([
     await expect
       .poll(() => tableIn()?.shadowRoot?.querySelectorAll("tbody tr").length)
       .toBe(alerts.length);
+    if (width >= 900)
+      expect(
+        el.shadowRoot!.querySelector("[data-test=nav-toggle]")!.getAttribute("aria-expanded"),
+      ).toBe("true");
     const table = tableIn()!;
     await document.fonts.ready;
     const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
