@@ -7679,6 +7679,8 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
     [{ productIds: [productId], rate: "4.00", from: later, seen: 4 }, "seen"],
     [{ productIds: [productId, other], rate: "4.00", from: later, seen: null }, "seen"],
     [{ productIds: [productId, other], rate: "4.00", from: later, seen: "4.00" }, "seen"],
+    [{ productIds: [productId], rate: "4.00", from: later, seen: "abc" }, "seen"],
+    [{ productIds: [productId], rate: "4.00", from: later, seen: "" }, "seen"],
   ])("refuses a malformed schedule body %j", async (body, field) => {
     const response = await send(mountOn(), "PUT", schedulePath, { body });
     expect(response.status).toBe(400);
@@ -7687,6 +7689,25 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
     });
   });
 
+  it.each(["abc", ""])(
+    "refuses a malformed seen rate %j on a day holding a change, and writes nothing",
+    async (seen) => {
+      const app = mountOn();
+      const id = await createNamedProductVia(app, `Malformed seen ${crypto.randomUUID()}`);
+      const body = { productIds: [id], rate: "4.00", from: later };
+      expect((await send(app, "PUT", schedulePath, { body })).status).toBe(204);
+      const rows = await rowsOf(id);
+      const refused = await send(app, "PUT", schedulePath, {
+        body: { ...body, rate: "21.00", seen },
+      });
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toEqual({
+        error: { code: "management.request_invalid", params: { field: "seen" } },
+      });
+      expect(await rowsOf(id)).toEqual(rows);
+    },
+  );
+
   it("refuses a removal without the rate it saw, or with a malformed product id", async () => {
     const app = mountOn();
     const noRate = await send(app, "DELETE", removePath(productId, later));
@@ -7694,6 +7715,25 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
     expect(await noRate.json()).toEqual({
       error: { code: "management.request_invalid", params: { field: "rate" } },
     });
+    const id = await createNamedProductVia(app, `Malformed rate ${crypto.randomUUID()}`);
+    expect(
+      (
+        await send(app, "PUT", schedulePath, {
+          body: { productIds: [id], rate: "4.00", from: later },
+        })
+      ).status,
+    ).toBe(204);
+    const rows = await rowsOf(id);
+    for (const rate of ["abc", ""]) {
+      for (const target of [id, productId]) {
+        const refused = await send(app, "DELETE", removePath(target, later, rate));
+        expect(refused.status).toBe(400);
+        expect(await refused.json()).toEqual({
+          error: { code: "management.request_invalid", params: { field: "rate" } },
+        });
+      }
+    }
+    expect(await rowsOf(id)).toEqual(rows);
     const malformed = await send(app, "DELETE", removePath("not-a-uuid", later, "4.00"));
     expect(malformed.status).toBe(400);
     expect(await malformed.json()).toEqual({

@@ -10,6 +10,10 @@ describe("maskPath", () => {
       "/management-api/products/:id/editor",
     ],
     ["/management-api/products/menus/editor", "/management-api/products/:id/editor"],
+    [
+      "/management-api/products/2f1c8e2a-0000-4000-8000-000000000000/takeaway-vat-changes/2026-04-01?rate=4.00",
+      "/management-api/products/:id/takeaway-vat-changes/:id",
+    ],
     ["/api/unknown/guest-name", "/api/:id/:id"],
     ["/api/sales", "/api/:id"],
     ["/private/guest-name", "/:id/:id"],
@@ -33,6 +37,7 @@ describe("maskPath", () => {
     "/management-api/venue-languages",
     "/management-api/session/me/profile",
     "/management-api/products/availability",
+    "/management-api/products/takeaway-vat",
     "/legal/about",
   ])("names the fixed dashboard request %s without its query", (path) => {
     expect(maskPath(path + "?email=private@example.test#note")).toBe(path);

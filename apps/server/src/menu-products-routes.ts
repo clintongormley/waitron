@@ -29,6 +29,7 @@ import {
   isProductOrdering,
   type ProductAllergens,
   type DietOverride,
+  stringToBasisPoints,
 } from "@waitron/shared";
 import type { Hono } from "hono";
 import type { GatedWork } from "./content-translations-api.js";
@@ -94,13 +95,23 @@ function stringField(body: unknown, field: string): string {
   return value;
 }
 
+/** A rate the request names for comparing with a stored one, refused here when it is not a rate. */
+function wellFormedRate(value: string, field: string): string {
+  try {
+    stringToBasisPoints(value);
+  } catch {
+    throw new AppError("management.request_invalid", { field });
+  }
+  return value;
+}
+
 /** The rate the editor listed on that day, or null for none; only a one-product request names it. */
 function seenField(body: unknown, ids: readonly string[]): string | null | undefined {
   const seen = isPlainObject(body) ? body.seen : undefined;
   if (seen === undefined) return undefined;
   if ((seen !== null && typeof seen !== "string") || ids.length !== 1)
     throw new AppError("management.request_invalid", { field: "seen" });
-  return seen;
+  return seen === null ? null : wellFormedRate(seen, "seen");
 }
 
 export function mountMenuProductAvailabilityRoutes(
@@ -149,8 +160,9 @@ export function mountMenuProductAvailabilityRoutes(
     run(c, log, async () => {
       const session = requireManagementSession(c);
       const productId = requireUuidParam(c.req.param("id"), "ProductId");
-      const rate = c.req.query("rate");
-      if (rate === undefined) throw new AppError("management.request_invalid", { field: "rate" });
+      const query = c.req.query("rate");
+      if (query === undefined) throw new AppError("management.request_invalid", { field: "rate" });
+      const rate = wellFormedRate(query, "rate");
       const answer = await gated(c, session, async (tx) => {
         const at = deps.clock.now().instant;
         const today = await takeawayVatDay(tx, deps, at);
