@@ -376,6 +376,37 @@ it("Add set for Restaurant starts from its default set", async () => {
   ]);
 });
 
+it("keeps the Add set draft while a live refresh makes the department unavailable", async () => {
+  let model = casaMarina();
+  const { screen, root, writes } = await mountScreen({ page: () => model });
+  section(root, "Restaurant").querySelector<HTMLElement>("[data-test=add-set]")!.click();
+  await screen.updateComplete;
+  const dialog = dialogOf(screen)!.shadowRoot!;
+  await fill(screen, "name", "Brunch");
+  model = casaMarina();
+  model.departments[0]!.zones = [];
+  screen.api.rereadFloorPlanSets();
+  await expect
+    .poll(() => section(root, "Restaurant").querySelector("[data-test=add-set]"))
+    .toBeNull();
+  expect(dialog.querySelector("wt-input")!.value).toBe("Brunch");
+  expect(dialog.querySelector("wt-modal")!.heading).toBe("Add a set to Restaurant");
+  expect(dialog.querySelector("wt-form-actions")!.error).toContain("no table-service zones");
+  expect(
+    dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=save-set]")!.disabled,
+  ).toBe(true);
+  await saveDialog(screen);
+  expect(writes).toEqual([]);
+  model = casaMarina();
+  screen.api.rereadFloorPlanSets();
+  await expect.poll(() => dialog.querySelector("wt-form-actions")!.error).toBe("");
+  await saveDialog(screen);
+  await expect.poll(() => dialogOf(screen)).toBeNull();
+  expect(writes.map(({ body }) => body)).toEqual([
+    { departmentId: "restaurant", name: "Brunch", fromSetId: "standard" },
+  ]);
+});
+
 it("Rename… and Copy… send the set's routes", async () => {
   const { screen, root, writes } = await mountScreen({ write: () => ({ setId: "new" }) });
   menuItems(root, "dinner")[0]!.click();
@@ -452,6 +483,7 @@ const defaultDialog = (root: ShadowRoot) =>
 
 it("asks before moving followers and saves once on confirmation", async () => {
   let model = casaMarina();
+  let readFails = false;
   model.departments[0]!.sets[0]!.usedBy.unshift(
     { id: "bar-period", name: "Bar", colour: "blue", followsDefault: true },
     { id: "breakfast", name: "Breakfast", colour: "blue", followsDefault: false },
@@ -464,9 +496,13 @@ it("asks before moving followers and saves once on confirmation", async () => {
       sets[1]!.usedBy.push(...sets[0]!.usedBy.filter((period) => period.followsDefault));
       sets[0]!.usedBy = sets[0]!.usedBy.filter((period) => !period.followsDefault);
       model = structuredClone(model);
+      readFails = true;
       return undefined;
     },
-    page: () => model,
+    page: () => {
+      if (readFails) throw new Error("offline after saving");
+      return model;
+    },
   });
   askDefault(root);
   expect(writes).toEqual([]);
@@ -488,8 +524,11 @@ it("asks before moving followers and saves once on confirmation", async () => {
     { path: `${FLOOR_PLAN_SETS}/dinner/make-default`, method: "POST", body: undefined },
   ]);
   await expect.poll(() => paths.length).toBe(2);
-  await expect.poll(() => text(setHeading(root, "dinner"))).toBe("Dinner Default");
+  await expect.element(page.getByRole("button", { name: "Try now" })).toBeVisible();
   expect(defaultDialog(root)).toBeNull();
+  readFails = false;
+  await userEvent.click(page.getByRole("button", { name: "Try now" }));
+  await expect.poll(() => text(setHeading(root, "dinner"))).toBe("Dinner Default");
   expect(text(setHeading(root, "standard"))).toBe("Standard");
 });
 

@@ -61,6 +61,7 @@ export class FloorPlanSetDialog extends LitElement {
   @property({ type: Boolean }) busy = false;
   @property() mode: FloorPlanSetMode = "add";
   @property({ attribute: false }) department?: Department;
+  @property() unavailable = "";
   /** The set a Rename or a Copy is of. */
   @property({ attribute: false }) set?: { id: string; name: string };
   @property({ attribute: false }) refusal?: Refusal;
@@ -172,10 +173,16 @@ export class FloorPlanSetDialog extends LitElement {
     this.scope?.changed();
   }
   private save() {
-    if (!this.open || !this.isConnected || this.busy || saveActionState(this.scope).unchanged)
+    if (
+      !this.open ||
+      !this.isConnected ||
+      this.busy ||
+      this.unavailable ||
+      saveActionState(this.scope).unchanged
+    )
       return;
     const adding = this.mode === "add";
-    if (adding && (!this.department || !this.input.name)) return;
+    if (adding && !this.department) return;
     this.feedback.press();
     this.refusal = undefined;
     if (Object.keys(this.ownErrors).length) {
@@ -226,7 +233,7 @@ export class FloorPlanSetDialog extends LitElement {
     const s = saveActionState(this.scope);
     const adding = this.mode === "add";
     const copyHint = t("floor_plans.start_from_hint");
-    const waitingForName = adding && (!this.department || !this.input.name);
+    const waiting = Boolean(this.unavailable) || (adding && (!this.department || !this.input.name));
     const marked = this.shownFields.some((field) => this.error(field));
     const bottom =
       this.refusal && this.refusalField() === undefined
@@ -296,7 +303,7 @@ export class FloorPlanSetDialog extends LitElement {
         </div>
         <wt-form-actions
           slot="footer"
-          .error=${bottomMessage(bottom, marked ? t("menu.fix_fields") : "")}
+          .error=${this.unavailable || bottomMessage(bottom, marked ? t("menu.fix_fields") : "")}
         >
           <wt-button
             slot="cancel"
@@ -310,8 +317,8 @@ export class FloorPlanSetDialog extends LitElement {
           >
           <wt-button
             data-test="save-set"
-            variant=${waitingForName ? "secondary" : s.variant}
-            ?disabled=${waitingForName || s.unchanged || this.busy || (this.feedback.attempted && Object.keys(this.ownErrors).length > 0)}
+            variant=${waiting ? "secondary" : s.variant}
+            ?disabled=${waiting || s.unchanged || this.busy || (this.feedback.attempted && Object.keys(this.ownErrors).length > 0)}
             ?loading=${this.busy}
             @click=${() => {
               if (current()) this.save();

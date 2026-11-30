@@ -364,7 +364,7 @@ export class FloorPlansScreen extends LitElement {
   @state() private editing?: {
     mode: FloorPlanSetMode;
     set?: { id: string; name: string };
-    departmentId: string;
+    department: Department;
   };
   @state() private narrow?: boolean;
   private sizeObserver?: ResizeObserver;
@@ -563,7 +563,7 @@ export class FloorPlansScreen extends LitElement {
                 size="sm"
                 icon="menu-add"
                 data-test="add-set"
-                @click=${() => this.edit("add", department.id)}
+                @click=${() => this.edit("add", department)}
                 >${t("floor_plans.add_set")}</wt-button
               >`
             : nothing
@@ -608,13 +608,13 @@ export class FloorPlansScreen extends LitElement {
       <wt-button
         icon="menu-rename"
         data-test="rename-set"
-        @click=${() => this.edit("rename", department.id, set)}
+        @click=${() => this.edit("rename", department, set)}
         >${t("floor_plans.rename")}</wt-button
       >
       <wt-button
         icon="menu-copy"
         data-test="copy-set"
-        @click=${() => this.edit("copy", department.id, set)}
+        @click=${() => this.edit("copy", department, set)}
         >${t("floor_plans.copy")}</wt-button
       >
       ${
@@ -794,7 +794,7 @@ export class FloorPlansScreen extends LitElement {
     );
   }
 
-  private edit(mode: FloorPlanSetMode, departmentId: string, set?: { id: string; name: string }) {
+  private edit(mode: FloorPlanSetMode, department: Department, set?: { id: string; name: string }) {
     if (
       this.readOnly ||
       !this.model ||
@@ -805,7 +805,7 @@ export class FloorPlansScreen extends LitElement {
     )
       return;
     this.actionError = "";
-    this.editing = { mode, set, departmentId };
+    this.editing = { mode, set, department };
   }
 
   private async save(event: CustomEvent<FloorPlanSetSave>) {
@@ -839,10 +839,12 @@ export class FloorPlansScreen extends LitElement {
   private renderDialog() {
     const editing = this.editing;
     if (!editing || !this.model) return nothing;
-    const department = this.model.departments.find(
-      ({ id, zones }) =>
-        id === editing.departmentId && (editing.mode !== "add" || zones.length > 0),
-    );
+    const department = this.model.departments.find(({ id }) => id === editing.department.id);
+    const unavailable = !department
+      ? t("venue.department_not_found")
+      : editing.mode === "add" && department.zones.length === 0
+        ? format("floor_plans.no_zones", { department: department.name })
+        : "";
     return keyed(
       editing,
       html`<dashboard-floor-plan-set-dialog
@@ -850,7 +852,8 @@ export class FloorPlansScreen extends LitElement {
         .busy=${this.busy}
         .mode=${editing.mode}
         .set=${editing.set}
-        .department=${department}
+        .department=${department ?? editing.department}
+        .unavailable=${unavailable}
         @floor-plan-set-save=${(event: CustomEvent<FloorPlanSetSave>) => void this.save(event)}
         @floor-plan-set-close=${(event: Event) => {
           event.stopPropagation();
