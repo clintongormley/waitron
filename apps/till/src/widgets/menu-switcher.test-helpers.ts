@@ -22,8 +22,13 @@ export function menuBoxRows(switcher: TillMenuSwitcher): HTMLElement[] {
   return [...switcher.shadowRoot!.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
 }
 
+/** The box's panel, the popover holding Now, Next and the menu rows. */
+export function menuBoxPanel(switcher: TillMenuSwitcher): HTMLElement {
+  return menuBox(switcher).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+}
+
 export function menuBoxIsOpen(switcher: TillMenuSwitcher): boolean {
-  return menuBox(switcher).shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
+  return menuBoxPanel(switcher).matches(":popover-open");
 }
 
 /** Taps the box and waits for its panel to open. */

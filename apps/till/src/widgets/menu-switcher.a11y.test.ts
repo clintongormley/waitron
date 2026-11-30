@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, describe, it } from "vitest";
 import type { MenuState } from "../api/client.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import "./menu-switcher.js";
 import type { TillMenuSwitcher } from "./menu-switcher.js";
+import { openMenuBox } from "./menu-switcher.test-helpers.js";
 
 const lunch = {
   id: "cat-food",
@@ -40,15 +40,6 @@ const closed: MenuState["service"] = {
 
 afterEach(cleanupWidgets);
 
-async function openBox(el: TillMenuSwitcher): Promise<void> {
-  const dropdown = el.shadowRoot!.querySelector("wt-row-actions")!;
-  await dropdown.updateComplete;
-  await userEvent.click(dropdown.shadowRoot!.querySelector("button")!);
-  await vi.waitFor(() =>
-    expect(dropdown.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
-  );
-}
-
 describe.each(["light", "dark"] as const)("till-menu-switcher a11y (%s theme)", (theme) => {
   it("the closed box and its panel open with one menu have no violations", async () => {
     const { el, host } = await mountWidget<TillMenuSwitcher>(
@@ -57,7 +48,7 @@ describe.each(["light", "dark"] as const)("till-menu-switcher a11y (%s theme)", 
       theme,
     );
     await expectNoA11yViolations(host);
-    await openBox(el);
+    await openMenuBox(el);
     await expectNoA11yViolations(host);
   });
 
@@ -67,7 +58,7 @@ describe.each(["light", "dark"] as const)("till-menu-switcher a11y (%s theme)", 
       { menus: [lunch, staff], selectedId: "cat-food", service: running },
       theme,
     );
-    await openBox(el);
+    await openMenuBox(el);
     await expectNoA11yViolations(host);
   });
 
@@ -78,7 +69,7 @@ describe.each(["light", "dark"] as const)("till-menu-switcher a11y (%s theme)", 
       theme,
     );
     await expectNoA11yViolations(host);
-    await openBox(el);
+    await openMenuBox(el);
     await expectNoA11yViolations(host);
   });
 });

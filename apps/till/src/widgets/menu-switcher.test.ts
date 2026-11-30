@@ -5,6 +5,15 @@ import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillMenuSwitcher } from "./menu-switcher.js";
+import {
+  menuBox,
+  menuBoxIsOpen,
+  menuBoxName,
+  menuBoxPanel,
+  menuBoxRows,
+  menuBoxTrigger,
+  openMenuBox,
+} from "./menu-switcher.test-helpers.js";
 
 const twoMenus = [
   {
@@ -53,30 +62,8 @@ const closedService: MenuState["service"] = {
   keepOpen: null,
 };
 
-function dropdown(el: TillMenuSwitcher) {
-  return el.shadowRoot!.querySelector("wt-row-actions")!;
-}
-
-function trigger(el: TillMenuSwitcher): HTMLButtonElement {
-  return dropdown(el).shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
-}
-
-function popup(el: TillMenuSwitcher): HTMLElement {
-  return dropdown(el).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-}
-
-function rows(el: TillMenuSwitcher): HTMLElement[] {
-  return [...el.shadowRoot!.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
-}
-
 function text(node: Element | null | undefined): string {
   return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
-}
-
-async function open(el: TillMenuSwitcher): Promise<void> {
-  await dropdown(el).updateComplete;
-  await userEvent.click(trigger(el));
-  await vi.waitFor(() => expect(popup(el).matches(":popover-open")).toBe(true));
 }
 
 const previous = currentLocale();
@@ -97,14 +84,14 @@ describe("till-menu-switcher", () => {
       selectedId: "cat-bar",
       service: barService,
     });
-    await dropdown(el).updateComplete;
-    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe("Bar menu");
+    await menuBox(el).updateComplete;
+    expect(menuBoxName(el)).toBe("Bar menu");
     expect(text(el.shadowRoot!.querySelector('[slot="trigger"]'))).toBe("Bar menu");
-    expect(trigger(el).getAttribute("aria-label")).toBe("Menu: Bar menu");
-    expect(dropdown(el).hasAttribute("opens-below")).toBe(true);
-    expect(dropdown(el).hasAttribute("stays-below")).toBe(true);
-    expect(dropdown(el).hasAttribute("starts-at-top")).toBe(true);
-    expect(dropdown(el).hasAttribute("fit-trigger")).toBe(true);
+    expect(menuBoxTrigger(el).getAttribute("aria-label")).toBe("Menu: Bar menu");
+    expect(menuBox(el).hasAttribute("opens-below")).toBe(true);
+    expect(menuBox(el).hasAttribute("stays-below")).toBe(true);
+    expect(menuBox(el).hasAttribute("starts-at-top")).toBe(true);
+    expect(menuBox(el).hasAttribute("fit-trigger")).toBe(true);
     const chevron = el.shadowRoot!.querySelector<HTMLElement>(".dropdown-box-chevron")!;
     expect(chevron.getAttribute("name")).toBe("dropdown-chevron");
     expect(chevron.shadowRoot!.querySelector("svg path")).not.toBeNull();
@@ -116,7 +103,7 @@ describe("till-menu-switcher", () => {
       selectedId: "cat-bar",
       service: barService,
     });
-    await dropdown(el).updateComplete;
+    await menuBox(el).updateComplete;
     const chevron = el.shadowRoot!.querySelector<HTMLElement>('[slot="trigger"] wt-icon')!;
     const square = chevron.getBoundingClientRect();
     expect([square.width, square.height]).toEqual([20, 20]);
@@ -131,7 +118,7 @@ describe("till-menu-switcher", () => {
       selectedId: "",
       service: barService,
     });
-    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe("Menu");
+    expect(menuBoxName(el)).toBe("Menu");
   });
 
   it("opens one menu to Now and Next above its row, with no For line", async () => {
@@ -141,7 +128,7 @@ describe("till-menu-switcher", () => {
       selectedId: "cat-bar",
       service: barService,
     });
-    await open(el);
+    await openMenuBox(el);
     const period = el.shadowRoot!.querySelector("dl")!;
     expect(
       [...period.querySelectorAll("dt")].map((term) => [
@@ -153,10 +140,10 @@ describe("till-menu-switcher", () => {
       ["Now", "Bar until 13:00", "Bar"],
       ["Next", "Lunch 13:00 to 16:30", "Lunch"],
     ]);
-    expect(rows(el).map(text)).toEqual(["Bar menu"]);
+    expect(menuBoxRows(el).map(text)).toEqual(["Bar menu"]);
     expect(el.shadowRoot!.querySelector("[data-menu-audience]")).toBeNull();
     expect(
-      period.compareDocumentPosition(rows(el)[0]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      period.compareDocumentPosition(menuBoxRows(el)[0]!) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
@@ -166,8 +153,8 @@ describe("till-menu-switcher", () => {
       selectedId: "cat-lunch",
       service: barService,
     });
-    await open(el);
-    for (const row of rows(el)) {
+    await openMenuBox(el);
+    for (const row of menuBoxRows(el)) {
       const edge = row.getBoundingClientRect().left;
       const tick = row.querySelector<HTMLElement>("[data-row-check]")!;
       const square = tick.getBoundingClientRect();
@@ -184,14 +171,14 @@ describe("till-menu-switcher", () => {
       selectedId: "cat-bar",
       service: barService,
     });
-    await open(el);
+    await openMenuBox(el);
     const [now, next] = [...el.shadowRoot!.querySelectorAll("dd")].map((value) =>
       value.getBoundingClientRect(),
     );
     // The frame's 15 px text at its 1.35 line height (20.25), and 6 between the rows.
     expect(now!.height).toBeCloseTo(20.25, 1);
     expect(next!.top - now!.top).toBeCloseTo(26.25, 0);
-    expect(popup(el).getBoundingClientRect().height).toBeCloseTo(131, 0);
+    expect(menuBoxPanel(el).getBoundingClientRect().height).toBeCloseTo(131, 0);
   });
 
   it("lists only menus on now, guests first, each with its For line, and ticks the chosen one", async () => {
@@ -204,9 +191,9 @@ describe("till-menu-switcher", () => {
       selectedId: "cat-lunch",
       service: barService,
     });
-    await open(el);
+    await openMenuBox(el);
     expect(
-      rows(el).map((row) => [
+      menuBoxRows(el).map((row) => [
         text(row.querySelector("[data-menu-row-name]")),
         text(row.querySelector("[data-menu-audience]")),
         row.getAttribute("aria-checked"),
@@ -215,7 +202,7 @@ describe("till-menu-switcher", () => {
       ["Lunch menu", "For guests", "true"],
       ["Staff meals", "For staff", "false"],
     ]);
-    const [ticked, other] = rows(el);
+    const [ticked, other] = menuBoxRows(el);
     expect(getComputedStyle(ticked!).backgroundColor).not.toBe(
       getComputedStyle(other!).backgroundColor,
     );
@@ -230,14 +217,14 @@ describe("till-menu-switcher", () => {
       selectedId: "cat-staff",
       service: barService,
     });
-    await open(el);
+    await openMenuBox(el);
     const menu = el.shadowRoot!.querySelector('[role="menu"]')!;
     const period = el.shadowRoot!.querySelector("dl")!;
     expect(menu.getAttribute("aria-label")).toBe("Menu");
     expect(period.id).not.toBe("");
     expect(menu.getAttribute("aria-describedby")).toBe(period.id);
     expect(el.shadowRoot!.activeElement).toBe(
-      rows(el).find((row) => row.getAttribute("aria-checked") === "true"),
+      menuBoxRows(el).find((row) => row.getAttribute("aria-checked") === "true"),
     );
     expect(text(el.shadowRoot!.activeElement)).toContain("Staff meals");
   });
@@ -251,13 +238,13 @@ describe("till-menu-switcher", () => {
       selectedId: "",
       service: closedService,
     });
-    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe("No menu on");
-    expect(trigger(el).getAttribute("aria-label")).toBe("Menu: No menu on");
-    await open(el);
+    expect(menuBoxName(el)).toBe("No menu on");
+    expect(menuBoxTrigger(el).getAttribute("aria-label")).toBe("Menu: No menu on");
+    await openMenuBox(el);
     const period = el.shadowRoot!.querySelector("dl")!;
     expect(text(period)).toBe("Now Closed no period on Next Dinner 20:00 to 23:30");
     expect(el.shadowRoot!.querySelector('[role="menu"]')).toBeNull();
-    expect(rows(el)).toHaveLength(0);
+    expect(menuBoxRows(el)).toHaveLength(0);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(period));
   });
 
@@ -268,9 +255,9 @@ describe("till-menu-switcher", () => {
       selectedId: "cat-bar",
       service: closedService,
     });
-    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe("No menu on");
-    await open(el);
-    expect(rows(el)).toHaveLength(0);
+    expect(menuBoxName(el)).toBe("No menu on");
+    await openMenuBox(el);
+    expect(menuBoxRows(el)).toHaveLength(0);
   });
 
   it("sends menu-selected for another row and closes, and only closes on the ticked row", async () => {
@@ -284,22 +271,22 @@ describe("till-menu-switcher", () => {
       events.push(event as CustomEvent<{ id: string }>);
     });
 
-    await open(el);
-    await userEvent.click(rows(el)[0]!);
-    await vi.waitFor(() => expect(popup(el).matches(":popover-open")).toBe(false));
+    await openMenuBox(el);
+    await userEvent.click(menuBoxRows(el)[0]!);
+    await vi.waitFor(() => expect(menuBoxIsOpen(el)).toBe(false));
     expect(events).toHaveLength(0);
 
-    await open(el);
+    await openMenuBox(el);
     await userEvent.keyboard("{ArrowDown}{Enter}");
-    await vi.waitFor(() => expect(popup(el).matches(":popover-open")).toBe(false));
+    await vi.waitFor(() => expect(menuBoxIsOpen(el)).toBe(false));
     expect(events.map(({ detail }) => detail)).toEqual([{ id: "cat-staff" }]);
     expect(events[0]!.bubbles).toBe(true);
     expect(events[0]!.composed).toBe(true);
-    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe("Lunch menu");
+    expect(menuBoxName(el)).toBe("Lunch menu");
 
     el.selectedId = "cat-staff";
     await el.updateComplete;
-    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe("Staff meals");
+    expect(menuBoxName(el)).toBe("Staff meals");
   });
 
   it("sends its own open event and keeps the shared one inside", async () => {
@@ -314,12 +301,12 @@ describe("till-menu-switcher", () => {
       own.push((event as CustomEvent<{ open: boolean }>).detail.open),
     );
     host.addEventListener("wt-row-actions-toggle", shared);
-    await open(el);
+    await openMenuBox(el);
     await vi.waitFor(() => expect(own).toEqual([true]));
-    expect(dropdown(el).hasAttribute("data-open")).toBe(true);
+    expect(menuBox(el).hasAttribute("data-open")).toBe(true);
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(own).toEqual([true, false]));
-    expect(dropdown(el).hasAttribute("data-open")).toBe(false);
+    expect(menuBox(el).hasAttribute("data-open")).toBe(false);
     expect(shared).not.toHaveBeenCalled();
   });
 
@@ -340,9 +327,9 @@ describe("till-menu-switcher", () => {
     inner.append(el);
     await el.updateComplete;
     expect(inner.scrollHeight).toBe(inner.clientHeight);
-    await open(el);
+    await openMenuBox(el);
     outer.scrollTop = 20;
-    await vi.waitFor(() => expect(popup(el).matches(":popover-open")).toBe(false));
+    await vi.waitFor(() => expect(menuBoxIsOpen(el)).toBe(false));
   });
 
   it("uses the Spanish catalogue's words", async () => {
@@ -352,8 +339,10 @@ describe("till-menu-switcher", () => {
       selectedId: "cat-lunch",
       service: barService,
     });
-    expect(trigger(el).getAttribute("aria-label")).toBe(`${es["menu.switcher"]}: Lunch menu`);
-    await open(el);
+    expect(menuBoxTrigger(el).getAttribute("aria-label")).toBe(
+      `${es["menu.switcher"]}: Lunch menu`,
+    );
+    await openMenuBox(el);
     expect(text(el.shadowRoot!.querySelector("dl"))).toBe(
       [
         es["menu.period_now"],
@@ -367,16 +356,16 @@ describe("till-menu-switcher", () => {
     expect(el.shadowRoot!.querySelector('[role="menu"]')!.getAttribute("aria-label")).toBe(
       es["menu.switcher"],
     );
-    expect(rows(el).map((row) => text(row.querySelector("[data-menu-audience]")))).toEqual([
+    expect(menuBoxRows(el).map((row) => text(row.querySelector("[data-menu-audience]")))).toEqual([
       es["menu.for_guests"],
       es["menu.for_staff"],
     ]);
     el.selectedId = "";
     await el.updateComplete;
-    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe(es["menu.switcher"]);
+    expect(menuBoxName(el)).toBe(es["menu.switcher"]);
     el.service = closedService;
     await el.updateComplete;
-    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe(es["menu.none_on"]);
+    expect(menuBoxName(el)).toBe(es["menu.none_on"]);
     for (const key of [
       "menu.switcher",
       "menu.none_on",
@@ -399,6 +388,6 @@ describe("till-menu-switcher", () => {
     });
     setLocale("es-ES");
     await el.updateComplete;
-    expect(text(el.shadowRoot!.querySelector("[data-menu-box-name]"))).toBe(es["menu.switcher"]);
+    expect(menuBoxName(el)).toBe(es["menu.switcher"]);
   });
 });
