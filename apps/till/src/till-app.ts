@@ -538,17 +538,14 @@ import { describePartyChange, partyOf, tableLabels } from "./state/party-change.
 import {
   barBillToOpen,
   barTables,
+  localBill,
+  NO_BAR_TABLES,
   type BarLocal,
   type BarTable,
   type HeldBill,
-} from "./state/bar-tables.js";
-import {
-  localBill,
-  NO_BAR_TABLES,
-  seatedTables,
   type ReleasedBill,
-  type TablesRead,
-} from "./state/floor-table-opening.js";
+} from "./state/bar-tables.js";
+import { seatedTables, type TablesRead } from "./state/floor-table-opening.js";
 import {
   carryRevisions,
   nextFloorMoment,
@@ -12365,7 +12362,8 @@ export class TillApp extends LitElement {
       };
   }
 
-  /** The Floor's opening bill is checked in {@link #followBillsRead}. */
+  /** A free table seats a party with the guest count given; a seated one resumes its party on the
+   * bill the floor names, checked against the party's bills ({@link #followBillsRead}). */
   async #onOpenTable(event: Event): Promise<void> {
     const detail = (event as CustomEvent<OpenTableDetail>).detail;
     const seatingDraft =
