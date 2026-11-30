@@ -1833,6 +1833,51 @@ describe("WorkingOrderStore.splitLine (Split quantity)", () => {
     expect(rows(s)).toEqual(["wine ×200"]);
   });
 
+  describe("a portion leaving its unfolded row", () => {
+    const split = () => {
+      const s = new WorkingOrderStore();
+      s.addMerging(burger, "3");
+      s.splitLine(0);
+      return s;
+    };
+    const later = { kind: "new", slot: 1 } as const;
+
+    it.each([
+      ["moving", (s: WorkingOrderStore) => s.setLinePlaces([0], later)],
+      ["removing", (s: WorkingOrderStore) => s.removeLine(0)],
+    ])("keeps the other two folded after %s one portion of three", (_, leave) => {
+      const s = split();
+      const [, second, third] = s.lines;
+      leave(s);
+      expect(s.splitFamily(second!)).toEqual([second, third]);
+      expect(s.splitFamily(third!)).toEqual([second, third]);
+      s.foldSplitFamily(second!);
+      expect(second!.quantity).toBe("2");
+      expect(s.lines).not.toContain(third);
+    });
+
+    it.each([
+      ["moving", (s: WorkingOrderStore) => s.setLinePlaces([0, 1], later)],
+      ["removing", (s: WorkingOrderStore) => (s.removeLine(1), s.removeLine(0))],
+    ])("dissolves the fold after %s two portions of three", (_, leave) => {
+      const s = split();
+      const [first, second, third] = s.lines;
+      leave(s);
+      expect([first, second, third].map((line) => s.splitFamily(line!))).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ]);
+    });
+
+    it("keeps the family when every portion moves together", () => {
+      const s = split();
+      const family = [...s.lines];
+      s.setLinePlaces([0, 1, 2], later);
+      expect(s.splitFamily(family[0]!)).toEqual(family);
+    });
+  });
+
   it("takes no split while the order is being sent", () => {
     const s = new WorkingOrderStore();
     s.addMerging(burger, "2");
