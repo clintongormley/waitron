@@ -111,7 +111,6 @@ the handover bundles.
 
 - [Series and module-preparation gaps at handover](backlog/replication-cloud.md#bundle-series-and-module-preparation-gaps-at-handover)
 - [Finish the clock work: a check at every start and every change](backlog/box.md#bundle-finish-the-clock-work-a-check-at-every-start-and-every-change)
-- [Query plans and indexes, measured on a year of data](backlog/architecture.md#bundle-query-plans-and-indexes-measured-on-a-year-of-data)
 - [The spare's wait loop: back-off, reasons, stop signals](backlog/replication-cloud.md#bundle-the-spares-wait-loop-back-off-reasons-stop-signals).
 - [Remaining setup and failover gaps](backlog/replication-cloud.md#bundle-remaining-setup-and-failover-gaps)
 - [Everything needing a third box or a Cloud peer](backlog/replication-cloud.md#bundle-everything-needing-a-third-box-or-a-cloud-peer)
@@ -1477,12 +1476,11 @@ _Formerly parts of B9 and Track C._ Open work:
 
 _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._ Detail: [backlog/architecture.md](backlog/architecture.md).
 
-- **Query plans and indexes, measured on a year of data** (bundle of 2, 1 important, size M). Find a bill, table warnings and the time the staff download holds the write lock. [Detail](backlog/architecture.md#bundle-query-plans-and-indexes-measured-on-a-year-of-data) [Counter and kitchen replay](superpowers/plans/2026-11-30-a1691-unticketed-bills.md#one-year-replay)
-
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
   The audit found no missed removals. A1323 and A586 own the two conditional removals.
-  Open work is the A1306 history rewrite and a physical power-cut test for the till before go-live.
+  The remaining checks cover a physical power cut, read timings on a physical box and the
+  staff download with cold storage. The A1306 history rewrite needs its own window.
   [Detail](backlog/architecture.md#a1308-rationalise-the-tables-background-jobs-environment-variables-and-files)
 
 - **`drawer_opens`: decide the remaining UPDATE/DELETE restriction (A805 follow-up).**

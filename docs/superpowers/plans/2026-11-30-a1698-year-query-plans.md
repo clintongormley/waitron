@@ -46,5 +46,10 @@ holds the database write lock for less time while preparing the same files.
    plan's base. Record timing receipts and any `Sale-path read changed:` line in the PR.
 
 Budget about 40 handwritten product lines and 60 test lines, plus generated schema and docs.
-Physical-box and cold-storage timings are outside this slice, with their backlog disposition
-for the watcher to settle. The slice reuses the existing download flow and tables.
+Physical-box and cold-storage timings stay under A1308 closeout, as the watcher cleared at
+12:05 CET on 30 November. The slice reuses the existing download flow and tables.
+
+At 12:52 CET the watcher cleared landing the default-page and staff-download improvements if
+one text-search trial still missed 10 ms. On the same year fixture, the existing indexed query
+took 22.02 ms and the explicit table-result trial took 24.29 ms. The trial left the 91 ranked
+matches and their scores equal. The branch keeps the indexed query.
