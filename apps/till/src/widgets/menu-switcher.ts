@@ -165,7 +165,7 @@ export class TillMenuSwitcher extends LitElement {
     super.disconnectedCallback();
   }
 
-  /** The menu head is not pinned, so a scroll would leave the box behind its panel. */
+  /** The panel does not follow the box when something around it scrolls. */
   readonly #closeOnScroll = (event: Event): void => {
     const raised = this.#raised;
     if (raised?.scroller === event.currentTarget && raised.scroller.scrollTop === raised.top) {
