@@ -1,3 +1,4 @@
+import type { AdjustmentPreview } from "../api/payments-api.js";
 import { describe, expect, it, vi } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
 import { fill, setLocale, t } from "../i18n/t.js";
@@ -666,7 +667,7 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       expect(controller.approval).toEqual({
         authorizers: [martha],
         error: null,
-        prompt: "Removing this makes Guest complaint take €50.00, €20.00 over its limit.",
+        prompt: "Removing this makes Guest complaint discounts take €50.00, €20.00 over its limit.",
       });
       expect(ports.refused).not.toHaveBeenCalled();
       expect(ports.removed).not.toHaveBeenCalled();
@@ -696,11 +697,85 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       const spanish = controller.approval!.prompt;
       setLocale("en");
 
-      expect(english).toBe("Removing this takes Guest complaint past its limit.");
+      expect(english).toBe("Removing this takes Guest complaint discounts past its limit.");
       expect(spanish).not.toBe(english);
       setLocale("es");
       expect(spanish).toBe(fill(t("bill_discount.approval_past"), { reason: "Guest complaint" }));
       setLocale("en");
+    });
+
+    it("names the bill's limit, in its own words, beside the reason's when both are passed, and alone when only it is", async () => {
+      const both = refusedOnce();
+      vi.mocked(both.removal.api.removeDiscount)
+        .mockReset()
+        .mockRejectedValueOnce(Object.assign(pastLimit("20.00"), { billLimit: "40.00" }));
+      void both.controller.remove({ discountId: "d-10", removed: "10% removed", counter: false });
+      await vi.waitFor(() => expect(both.controller.approval).not.toBeNull());
+
+      const billOnly = refusedOnce();
+      vi.mocked(billOnly.removal.api.removeDiscount)
+        .mockReset()
+        .mockRejectedValueOnce(
+          Object.assign(new Error("refused"), {
+            code: "adjustment.approval_required",
+            approval: "limit",
+            billLimit: "40.00",
+          }),
+        );
+      void billOnly.controller.remove({
+        discountId: "d-10",
+        removed: "10% removed",
+        counter: false,
+      });
+      await vi.waitFor(() => expect(billOnly.controller.approval).not.toBeNull());
+
+      expect(both.controller.approval!.prompt).toBe(
+        "Removing this makes Guest complaint discounts take €50.00, €20.00 over its limit. The bill's comp limit is €40.00. Ask the approver to enter their PIN.",
+      );
+      expect(billOnly.controller.approval!.prompt).toBe(
+        "The bill's comp limit is €40.00. Ask the approver to enter their PIN.",
+      );
+    });
+
+    it("words a Give a different discount's step for the discount given, from what its preview names", () => {
+      const { controller } = refusedOnce();
+
+      const preview = (pastLimits?: AdjustmentPreview["pastLimits"]): AdjustmentPreview => ({
+        reduction: "1.00",
+        nominalValue: "100.00",
+        needsApproval: null,
+        billTotal: { before: "5.00", after: "49.50" },
+        lines: [],
+        ...(pastLimits === undefined ? {} : { pastLimits }),
+      });
+      const past = { discountId: "d-50", reasonId: "r-complaint", takes: "49.50", over: "19.50" };
+
+      expect(controller.givingWords(preview({ discounts: [past] }), false)).toBe(
+        "With this discount, Guest complaint discounts take €49.50, €19.50 over its limit.",
+      );
+      expect(controller.givingWords(preview(), false)).toBeUndefined();
+    });
+
+    it("keeps the PIN step open when the approver's PIN is refused as one who may not approve, saying so", async () => {
+      const { removal, ports, controller } = refusedOnce();
+      vi.mocked(removal.api.removeDiscount).mockRejectedValueOnce(pastLimit("25.00"));
+
+      const done = controller.remove({
+        discountId: "d-10",
+        removed: "10% removed",
+        counter: false,
+      });
+      await vi.waitFor(() => expect(controller.approval).not.toBeNull());
+      await controller.approve({ personId: "p-m", pin: "7777" });
+
+      expect(controller.approval).toEqual({
+        authorizers: [martha],
+        error: { code: "authorization.not_permitted", personId: "p-m" },
+        prompt: "Removing this makes Guest complaint discounts take €50.00, €25.00 over its limit.",
+      });
+      expect(ports.refused).not.toHaveBeenCalled();
+      await controller.approve({ personId: "p-m", pin: "7777" });
+      expect(await done).toBe(true);
     });
 
     it("asks in general words for a discount the bill read again no longer shows", async () => {

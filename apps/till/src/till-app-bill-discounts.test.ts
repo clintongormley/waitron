@@ -272,7 +272,7 @@ it("a Remove that would take another discount past its limit asks for an approve
   expect(step.authorizers).toEqual([martha]);
   await step.updateComplete;
   expect(step.shadowRoot!.querySelector("[data-override-reason]")!.textContent!.trim()).toBe(
-    "Removing this makes Guest complaint take €50.00, €20.00 over its limit.",
+    "Removing this makes Guest complaint discounts take €50.00, €20.00 over its limit.",
   );
   expect(el.shadowRoot!.querySelector(".error")).toBeNull();
 

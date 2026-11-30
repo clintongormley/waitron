@@ -24,7 +24,8 @@ import {
 } from "./bill-discounts-read.js";
 import { storedOrderFigures } from "./stored-order-lines.js";
 
-const ASKED = "asked";
+/** The id a discount asked for stands under while it is worked out among the held ones. */
+export const ASKED = "asked";
 
 /** Where a new discount is worked out among `held`: where the rows it replaces, `gone`, stood
  * (Give a different discount changes that discount, not the order), else after every other. */
@@ -66,25 +67,49 @@ export function withoutRows(bill: HeldBill, gone: ReadonlySet<string>): HeldBill
   };
 }
 
-/** The discounts held on `orderId` as they will stand once `ask` is given: the one it replaces
- * gone. An empty bill when it holds none. With the position the given discount takes. */
-async function heldStanding(
-  tx: Transaction,
-  orderId: string,
-  replaces: string | undefined,
-): Promise<{ bill: HeldBill; position: number }> {
+/** The discounts held on `orderId`; an empty bill when it holds none. */
+async function heldOn(tx: Transaction, orderId: string): Promise<HeldBill> {
   const bill = (await gatherHeldBills(tx, [orderId])).get(orderId);
-  if (bill !== undefined) return withoutReplaced(bill, replaces);
+  if (bill !== undefined) return bill;
   return {
-    bill: {
-      input: {
-        lines: (await readBillDiscountLines(tx, [orderId])).get(orderId) ?? [],
-        discounts: [],
-      },
-      held: new Map(),
-      names: new Map(),
+    input: {
+      lines: (await readBillDiscountLines(tx, [orderId])).get(orderId) ?? [],
+      discounts: [],
     },
-    position: 1,
+    held: new Map(),
+    names: new Map(),
+  };
+}
+
+/** `bill` holding the whole-bill discount `ask` asks, under the id {@link ASKED}, in place of the
+ * one it replaces. */
+export function withAsked(bill: HeldBill, ask: AdjustmentAsk): HeldBill {
+  const { bill: standing, position } = withoutReplaced(bill, ask.replacesDiscountId);
+  const amount = ask.action === "discount_amount" ? decimalToCents(ask.amount!) : null;
+  const asked = {
+    givenTogether: ASKED,
+    action: ask.action,
+    amount,
+    reasonId: ask.reasonId,
+  } as PendingDiscount;
+  return {
+    ...standing,
+    held: new Map([...standing.held, [ASKED, asked]]),
+    input: {
+      ...standing.input,
+      discounts: [
+        ...standing.input.discounts,
+        {
+          id: ASKED,
+          target: { kind: "bill" },
+          action: ask.action as "discount_percent" | "discount_amount",
+          percentBp: ask.action === "discount_percent" ? ask.percentBp! : null,
+          amount,
+          origin: "given",
+          position,
+        },
+      ],
+    },
   };
 }
 
@@ -133,7 +158,7 @@ export async function readHeldTakes(
   reasonId: string,
   replaces: string | undefined,
 ): Promise<HeldTakes> {
-  const { bill } = await heldStanding(tx, orderId, replaces);
+  const { bill } = withoutReplaced(await heldOn(tx, orderId), replaces);
   if (bill.input.discounts.length === 0) {
     return { all: 0, reason: 0, offLine: () => centsToDecimal(0) };
   }
@@ -203,23 +228,7 @@ function linesMovedBy(bill: HeldBill, worked: WorkedBill, mine: WorkedBillDiscou
 export async function workOutAsked(tx: Transaction, ask: AdjustmentAsk): Promise<AskedDiscount> {
   const { total: now, discounts } = await storedOrderFigures(tx, ask.orderId);
   const lines = decimalToCents(now) + (discounts?.worked.takes ?? 0);
-  const { bill, position } = await heldStanding(tx, ask.orderId, ask.replacesDiscountId);
-  const amount = ask.action === "discount_amount" ? decimalToCents(ask.amount!) : null;
-  bill.input.discounts.push({
-    id: ASKED,
-    target: { kind: "bill" },
-    action: ask.action as "discount_percent" | "discount_amount",
-    percentBp: ask.action === "discount_percent" ? ask.percentBp! : null,
-    amount,
-    origin: "given",
-    position,
-  });
-  bill.held.set(ASKED, {
-    givenTogether: ASKED,
-    action: ask.action,
-    amount,
-    reasonId: ask.reasonId,
-  } as PendingDiscount);
+  const bill = withAsked(await heldOn(tx, ask.orderId), ask);
   return heldAsAsked(bill, ASKED, lines, now);
 }
 

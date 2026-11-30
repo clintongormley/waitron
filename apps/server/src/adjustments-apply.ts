@@ -84,6 +84,7 @@ import { billTotalOf } from "./adjustment-bill-total.js";
 import { discountableRevision, giveBillDiscount } from "./bill-discounts-give.js";
 import { wholeBillTotals, workOutAsked, type AskedDiscount } from "./bill-discounts-standing.js";
 import { askedChanges, judgeComp } from "./adjustment-limits.js";
+import { replacementPastLimits, type RemovalPastLimits } from "./bill-discounts-remove-limits.js";
 import {
   endReplacedOnSetMenu,
   setMenuDishes,
@@ -169,6 +170,8 @@ export interface AdjustmentPreview {
   }[];
   /** The set menu's comp or discount the action replaces (D52); absent when there is none. */
   replaces?: Replaced;
+  /** The other held discounts it takes past their limits, as its refusal would name them. */
+  pastLimits?: RemovalPastLimits["named"];
 }
 
 export interface Plan {
@@ -208,7 +211,10 @@ export interface Plan {
   /** A whole-bill discount as the held discounts' working-out gives it; null on a line. */
   asked: AskedDiscount | null;
   stage: AdjustmentStage | null;
+  /** Covers `pastLimits` too: one PIN approves both. */
   approval: Approval | null;
+  /** The other held discounts a replacement takes past their limits, as a refusal names them. */
+  pastLimits: RemovalPastLimits["named"] | null;
 }
 
 const ZERO = decimal("0");
@@ -606,6 +612,7 @@ export async function planAdjustment(
           asked,
         });
   if (verdict.kind === "refused") throw new AppError(verdict.code, {});
+  const past = await replacementPastLimits(tx, ask);
   return {
     reason,
     reasonName: reasonNameIn(reason, actor.locale, venueLocale),
@@ -626,7 +633,8 @@ export async function planAdjustment(
     before,
     asked,
     stage,
-    approval: verdict.kind === "needs_approval" ? verdict.approval : null,
+    approval: verdict.kind === "needs_approval" ? verdict.approval : (past?.approval ?? null),
+    pastLimits: past?.named ?? null,
   };
 }
 
@@ -701,6 +709,7 @@ export async function previewAdjustment(
     needsApproval: plan.approval === null ? null : wireApproval(plan.approval),
     lines,
     ...(replacing === null ? {} : { replaces: replacing.replaces }),
+    ...(plan.pastLimits === null ? {} : { pastLimits: plan.pastLimits }),
   };
 }
 
@@ -754,7 +763,7 @@ export async function applyAdjustment(
       await endDiscountsCancelledBy(tx, args, () => planAdjustment(tx, args, venueLocale));
       const plan = await planAdjustment(tx, args, venueLocale);
       requireNoticedLineTaken(noticed, plan.writes);
-      const approved = await approvedBy(tx, plan.approval, approver);
+      const approved = await approvedBy(tx, plan.approval, approver, plan.pastLimits ?? {});
       if (args.lineId === null) {
         return giveBillDiscount(tx, args, plan, approved, attendance, complete);
       }

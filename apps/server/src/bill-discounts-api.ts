@@ -155,10 +155,7 @@ async function removeHeld(
     changed: gone,
     operatorId: personId,
   });
-  const approved =
-    past === null
-      ? null
-      : await approvedBy(tx, past.approval, approver, { discounts: past.discounts });
+  const approved = past === null ? null : await approvedBy(tx, past.approval, approver, past.named);
   await deletePendingDiscounts(tx, [...gone]);
   await tx
     .update(workingOrders)

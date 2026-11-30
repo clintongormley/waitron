@@ -1,10 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { deleteAdjustmentReason } from "@waitron/adjustments";
+import {
+  deleteAdjustmentReason,
+  readAdjustmentSettings,
+  saveAdjustmentSettings,
+} from "@waitron/adjustments";
 import { activityLog, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { decimal } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { discountRowsHeldOn } from "./testing/bill-discounts.js";
@@ -100,6 +105,207 @@ async function houseThenComplaint(complaint: Record<string, unknown> = { percent
     complaint: rows.find(({ reasonId }) => reasonId === venue.reasonId.complaint)!,
   };
 }
+
+describe("Remove reports each reason once, and which limit it passes", () => {
+  const setLimit = (maxBillComp: string | null) =>
+    inTx(venue, async (tx) =>
+      saveAdjustmentSettings(
+        tx,
+        { maxBillComp: maxBillComp === null ? null : decimal(maxBillComp) },
+        { expectedRevision: (await readAdjustmentSettings(tx)).revision, personId: null },
+      ),
+    );
+
+  it("names Guest complaint once with its two discounts' 44.00 total, 14.00 over its 30.00 limit", async () => {
+    const { billId, house, complaint } = await houseThenComplaint({ percentBp: 2000 });
+    await give(billId, {
+      reasonId: venue.reasonId.complaint,
+      action: "discount_percent",
+      percentBp: 3000,
+    });
+    expect(await shown(billId)).toBe("5.60");
+
+    const refused = await remove(billId, house.id, await observed(billId));
+
+    expect(refused.status, JSON.stringify(refused.json)).toBe(403);
+    expect((refused.json as { params: unknown }).params).toEqual({
+      approval: "limit",
+      discounts: [
+        {
+          discountId: complaint.id,
+          reasonId: venue.reasonId.complaint,
+          takes: "44.00",
+          over: "14.00",
+        },
+      ],
+    });
+  });
+
+  it("says the bill's 40.00 limit is passed beside Guest complaint's own", async () => {
+    await setLimit("100.00");
+    try {
+      const { billId, house, complaint } = await houseThenComplaint();
+      await setLimit("40.00");
+
+      const refused = await remove(billId, house.id, await observed(billId));
+
+      expect((refused.json as { params: unknown }).params).toEqual({
+        approval: "limit",
+        discounts: [
+          {
+            discountId: complaint.id,
+            reasonId: venue.reasonId.complaint,
+            takes: "50.00",
+            over: "20.00",
+          },
+        ],
+        billLimit: "40.00",
+      });
+    } finally {
+      await setLimit(null);
+    }
+  });
+
+  it("says only the bill's 40.00 limit is passed when the discount that grows is under House, which has none", async () => {
+    await setLimit("100.00");
+    try {
+      const { billId } = await houseThenComplaint({
+        reasonId: venue.reasonId.house,
+        percentBp: 5000,
+      });
+      const house = (await held(billId)).find(({ percentBp }) => percentBp === 9000)!;
+      await setLimit("40.00");
+
+      const refused = await remove(billId, house.id, await observed(billId));
+
+      expect(refused.status, JSON.stringify(refused.json)).toBe(403);
+      expect((refused.json as { params: unknown }).params).toEqual({
+        approval: "limit",
+        billLimit: "40.00",
+      });
+    } finally {
+      await setLimit(null);
+    }
+  });
+});
+
+describe("Give a different discount asks for approval when it takes another held discount past its limit", () => {
+  const replace = async (
+    billId: string,
+    replaced: string,
+    body: Record<string, unknown> = {},
+    cookie = venue.cookie.staff,
+  ) =>
+    send(venue.app, cookie, "POST", `/api/working-orders/${billId}/adjustments`, {
+      lineId: null,
+      note: null,
+      reasonId: venue.reasonId.house,
+      action: "discount_percent",
+      percentBp: 100,
+      replacesDiscountId: replaced,
+      ...(await observed(billId)),
+      ...body,
+    });
+
+  const COMPLAINT_PAST = () => ({
+    approval: "limit",
+    discounts: [
+      {
+        discountId: expect.any(String),
+        reasonId: venue.reasonId.complaint,
+        takes: "49.50",
+        over: "19.50",
+      },
+    ],
+  });
+
+  it("refuses staff's House 1% in place of House 90%, which would leave Guest complaint's 50% taking 49.50, 19.50 over its 30.00 limit, changing nothing", async () => {
+    const { billId, house, complaint } = await houseThenComplaint();
+    const revision = await revisionOf(billId);
+
+    const refused = await replace(billId, house.id);
+
+    expect(refused.status, JSON.stringify(refused.json)).toBe(403);
+    expect((refused.json as { params: unknown }).params).toEqual({
+      ...COMPLAINT_PAST(),
+      discounts: [{ ...COMPLAINT_PAST().discounts[0], discountId: complaint.id }],
+    });
+    expect((await held(billId)).map(({ id }) => id).sort()).toEqual(
+      [house.id, complaint.id].sort(),
+    );
+    expect(await shown(billId)).toBe("5.00");
+    expect(await revisionOf(billId)).toBe(revision);
+  });
+
+  it("previews it as needing an approver's PIN, naming Guest complaint", async () => {
+    const { billId, house, complaint } = await houseThenComplaint();
+    const { expectedRevision, expectedEdit } = await observed(billId);
+
+    const preview = await send(
+      venue.app,
+      venue.cookie.staff,
+      "POST",
+      `/api/working-orders/${billId}/adjustments/preview`,
+      {
+        lineId: null,
+        note: null,
+        reasonId: venue.reasonId.house,
+        action: "discount_percent",
+        percentBp: 100,
+        replacesDiscountId: house.id,
+        expectedRevision,
+        expectedEdit,
+      },
+    );
+
+    expect(preview.status, JSON.stringify(preview.json)).toBe(200);
+    expect(preview.json).toMatchObject({
+      needsApproval: { by: "limit", permission: "adjustment.approve" },
+      pastLimits: {
+        discounts: [{ ...COMPLAINT_PAST().discounts[0], discountId: complaint.id }],
+      },
+    });
+  });
+
+  it("gives House 1% in its place with a manager's PIN, recording the manager as approver", async () => {
+    const { billId, house, complaint } = await houseThenComplaint();
+
+    const given = await replace(billId, house.id, {
+      approver: { personId: venue.managerId, pin: PINS.manager },
+    });
+
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    const rows = await held(billId);
+    expect(rows.map(({ id }) => id)).toContain(complaint.id);
+    expect(rows.map(({ id }) => id)).not.toContain(house.id);
+    const added = rows.find(({ id }) => id !== complaint.id)!;
+    expect(added).toMatchObject({ percentBp: 100, approvedBy: venue.managerId });
+    expect(await shown(billId)).toBe("49.50");
+  });
+
+  it("lets a manager, who can approve discounts, give it with no PIN, recording no approver", async () => {
+    const { billId, house, complaint } = await houseThenComplaint();
+
+    const given = await replace(billId, house.id, {}, venue.cookie.manager);
+
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    const added = (await held(billId)).find(({ id }) => id !== complaint.id)!;
+    expect(added).toMatchObject({ percentBp: 100, approvedBy: null });
+    expect(await shown(billId)).toBe("49.50");
+  });
+
+  it("gives it with no PIN when Guest complaint holds 2.00 off, which stays within its limit", async () => {
+    const { billId, house } = await houseThenComplaint({
+      action: "discount_amount",
+      amount: "2.00",
+    });
+
+    const given = await replace(billId, house.id);
+
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    expect(await shown(billId)).toBe("97.00");
+  });
+});
 
 describe("Remove asks for approval when another held discount would pass its reason's limit", () => {
   it("refuses staff's Remove of House 90% that would leave Guest complaint's 50% taking 50.00, 20.00 over its 30.00 limit, changing nothing", async () => {

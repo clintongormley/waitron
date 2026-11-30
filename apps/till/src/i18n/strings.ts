@@ -1696,8 +1696,11 @@ export const en = {
   "bill_discount.dish_named": "The {dish}'s discount",
   "bill_discount.removed": "{name} removed",
   "bill_discount.approval_over":
-    "Removing this makes {reason} take {takes}, {over} over its limit.",
-  "bill_discount.approval_past": "Removing this takes {reason} past its limit.",
+    "Removing this makes {reason} discounts take {takes}, {over} over its limit.",
+  "bill_discount.approval_past": "Removing this takes {reason} discounts past its limit.",
+  "bill_discount.giving_over":
+    "With this discount, {reason} discounts take {takes}, {over} over its limit.",
+  "bill_discount.giving_past": "With this discount, {reason} discounts go past its limit.",
   "discount_check.heading": "Check the discount",
   "discount_check.heading_many": "Check {n} discounts",
   "discount_check.remove": "Remove it",
@@ -4547,8 +4550,11 @@ export const es: Record<StringKey, string> = {
   "bill_discount.dish_named": "El descuento de {dish}",
   "bill_discount.removed": "Quitado: {name}",
   "bill_discount.approval_over":
-    "Si lo quitas, «{reason}» descuenta {takes}, {over} más de su límite.",
-  "bill_discount.approval_past": "Si lo quitas, «{reason}» pasa de su límite.",
+    "Si lo quitas, los descuentos «{reason}» suman {takes}, {over} más de su límite.",
+  "bill_discount.approval_past": "Si lo quitas, los descuentos «{reason}» pasan de su límite.",
+  "bill_discount.giving_over":
+    "Con este descuento, los descuentos «{reason}» suman {takes}, {over} más de su límite.",
+  "bill_discount.giving_past": "Con este descuento, los descuentos «{reason}» pasan de su límite.",
   "discount_check.heading": "Revisa el descuento",
   "discount_check.heading_many": "Revisa {n} descuentos",
   "discount_check.remove": "Quitarlo",

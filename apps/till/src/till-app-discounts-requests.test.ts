@@ -13,6 +13,9 @@ import {
   mountApp,
   openTable,
   resetAllergyFixture,
+  shell,
+  signIn,
+  table,
   tableOrder,
 } from "../test/allergy-app-fixture.js";
 import {
@@ -233,5 +236,94 @@ describe("keeping an overpayment as tip on a table's bill, refused because a dis
 
     expect(api.removeDiscount).not.toHaveBeenCalled();
     expect(api.keepOverpaidAsTip).toHaveBeenCalledOnce();
+  });
+});
+
+describe("moving a held Counter order to a table, refused because a discount no longer applies", () => {
+  const free = table("t9", "9", null);
+  const waiting = {
+    zoneId: "zc",
+    kitchenNote: { scope: { workingOrderId: "wo-4" }, note: null, revision: 0, ownerRevision: 2 },
+    id: "wo-4",
+    orderNumber: 4,
+    label: null,
+    revision: 2,
+    expectedEdit: null,
+    total: "5.00",
+    discounts: [heldMenu],
+    lines: [
+      {
+        workingOrderLineId: "l-beer",
+        menuItemId: "offer-beer",
+        productId: "product-offer-beer",
+        quantity: "1.000",
+      },
+    ],
+  };
+
+  async function move(over: Record<string, unknown>) {
+    const { el } = await mountApp({
+      retrieveWorkingOrder: vi.fn().mockResolvedValue(waiting),
+      getTablesState: vi.fn().mockResolvedValue([free]),
+      getFindBill: vi.fn().mockResolvedValue({
+        workingOrderId: "wo-4",
+        partyId: null,
+        edit: {
+          billId: "wo-4",
+          editorId: null,
+          editorName: null,
+          editorVersion: 1,
+          draftId: null,
+          draftRevision: null,
+        },
+      }),
+      previewBillMoveAllergy: vi.fn().mockResolvedValue({
+        billId: "wo-4",
+        tableId: "t9",
+        partyId: null,
+        snapshot: null,
+        dishes: [],
+      }),
+      ...over,
+    });
+    await flush(el);
+    await signIn(el);
+    emit(shell(el), "screen-select", { screen: "counter" });
+    await flush(el);
+    const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+    emit(counter, "retrieve-order", { id: "wo-4" });
+    await flush(el, 6);
+    emit(counter, "move-held-order", { orderId: "wo-4", tableId: "t9", seated: null });
+    await flush(el, 6);
+    const asked = el.shadowRoot!.querySelector("till-party-allergy-dialog");
+    if (asked !== null) {
+      await asked.updateComplete;
+      await userEvent.click(asked.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
+      await flush(el, 6);
+    }
+    return el;
+  }
+
+  it("asks Check the discount, saying the order was not moved, not the code's words", async () => {
+    const el = await move({ moveBill: vi.fn().mockRejectedValue(refused(menuGone)) });
+
+    expect(api.moveBill).toHaveBeenCalledOnce();
+    expect(heading(el)).toBe("Not moved: check the discount");
+    expect(sentences(el)).toEqual([menuGoneSaid]);
+    expect(banner(el)?.textContent ?? "").not.toContain(
+      codeMessage("adjustment.no_longer_applies"),
+    );
+  });
+
+  it("Remove it takes the discount off that order", async () => {
+    const el = await move({
+      moveBill: vi.fn().mockRejectedValue(refused(menuGone)),
+      removeDiscount: vi.fn().mockResolvedValue({ revision: 3, party: null }),
+    });
+
+    await removeOnSheet(el);
+
+    expect(api.removeDiscount).toHaveBeenCalledOnce();
+    expect(api.removeDiscount!.mock.calls[0]!.slice(0, 2)).toEqual(["wo-4", "d-50"]);
   });
 });

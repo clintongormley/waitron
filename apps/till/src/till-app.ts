@@ -10949,7 +10949,9 @@ export class TillApp extends LitElement {
     if (open === null) return nothing;
     const panel = this.#wholeBillComp();
     const order = panel ? this.renderRoot.querySelector("till-table-order-screen") : null;
+    const past = this.#billDiscounts.givingWords(open.preview, open.surface === "counter");
     return html`<till-adjustment-dialog
+        .approvalWords=${past}
         .kind=${open.kind}
         .target=${open.target}
         .reasons=${open.reasons}
@@ -10969,6 +10971,7 @@ export class TillApp extends LitElement {
           ? nothing
           : html`<till-supervisor-override-dialog
               data-adjust-approval
+              .reason=${past}
               .authorizers=${this.adjustApprovers}
               .error=${this.adjustApproverError}
               @override-confirm=${(event: Event) => void this.#onAdjustApproverConfirm(event)}
@@ -17661,6 +17664,8 @@ export class TillApp extends LitElement {
         await this.#onMoveHeldOrder(event, held, true, asked);
         return;
       }
+      const moving = { counter: true, wording: checkWording("move_bill") };
+      if (await this.#billDiscounts.ask(error, moving)) return;
       if (code === "draft.out_of_date" || code === "draft.taken_over") this.errorKey = { code };
       else await this.#onTableRefusal(error, live, seatingError);
       if (live()) await this.#refreshAfterWrite("held", "refresh.held");

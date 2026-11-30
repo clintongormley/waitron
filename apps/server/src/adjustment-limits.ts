@@ -6,7 +6,6 @@ import {
   standingOff,
   type AdjustmentReason,
   type AdjustmentVerdict,
-  type Approval,
   type CompAction,
   type CompRequest,
   type DishPrice,
@@ -118,21 +117,12 @@ export async function compRequestOf(
   };
 }
 
-/** How far `req` goes past the limit `approval` names: the bill's, or its reason's amount; null
- * when only a dish's floor is passed, which no one figure measures. */
-export function overLimit(
-  reason: AdjustmentReason,
-  req: CompRequest,
-  approval: Extract<Approval, { by: "limit" }>,
-): Decimal | null {
-  const past = (used: Decimal, limit: Decimal | null) => {
-    if (limit === null) return null;
-    const over = subtractDecimal(addDecimal(used, req.reduction), limit);
-    return compareDecimal(over, ZERO) > 0 ? over : null;
-  };
-  return approval.limit.kind === "bill"
-    ? past(req.billComped, req.billLimit.maxAmount)
-    : past(req.standingOnBill, reason.maxAmount);
+/** How far `req` takes its reason's discounts past the reason's amount; null when it does not,
+ * as when only a dish's floor is passed, which no one figure measures. */
+export function overReasonAmount(reason: AdjustmentReason, req: CompRequest): Decimal | null {
+  if (reason.maxAmount === null) return null;
+  const over = subtractDecimal(addDecimal(req.standingOnBill, req.reduction), reason.maxAmount);
+  return compareDecimal(over, ZERO) > 0 ? over : null;
 }
 
 /**

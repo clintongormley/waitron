@@ -3,7 +3,7 @@ import type { PendingDiscountView } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import { isNetworkFailure } from "../api/client.js";
 import type { BillEditExpected } from "../api/order-types.js";
-import type { BillParty } from "../api/payments-api.js";
+import type { AdjustmentPreview, BillParty } from "../api/payments-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -101,37 +101,60 @@ const refusalOf = (error: unknown): RemoveRefusal => {
     : { code: code ?? "server.internal" };
 };
 
-/** A discount a Remove would take past its limit, as the box's refusal names it. */
+/** A reason whose held discounts a change would take past its limits, as the box names it. */
 interface PastLimit {
   discountId: string;
   takes: string;
   over: string | null;
 }
 
-/** The discounts a refusal says the Remove would take past their limits; null for any other. */
-function pastLimitsOf(error: unknown): PastLimit[] | null {
-  if ((error as { code?: unknown } | null | undefined)?.code !== "adjustment.approval_required")
-    return null;
-  const listed = (error as { discounts?: unknown }).discounts;
-  return Array.isArray(listed) && listed.length > 0 ? (listed as PastLimit[]) : null;
+/** What the box says a change would take past its limits: reasons, and the bill's limit. */
+interface PastLimits {
+  discounts?: PastLimit[];
+  billLimit?: string;
 }
 
-/** What the PIN step says of `past`, each named by its reason as `held`, the bill read again,
- * shows it; one the bill no longer shows gets the general sentence. */
-const pastLimitWords = (past: readonly PastLimit[], held: readonly PendingDiscountView[]) =>
-  past
-    .map(({ discountId, takes, over }) => {
-      const reason = held.find(({ id }) => id === discountId)?.reasonName;
-      if (reason === undefined) return t("adjust.approval_any");
-      return over === null
-        ? fill(t("bill_discount.approval_past"), { reason })
-        : fill(t("bill_discount.approval_over"), {
-            reason,
-            takes: money(takes),
-            over: money(over),
-          });
-    })
-    .join(" ");
+/** What `named`, a refusal or a preview's `pastLimits`, says a change takes past its limits;
+ * null when it names nothing. */
+function pastLimitsOf(named: unknown): PastLimits | null {
+  const { discounts, billLimit } = (named ?? {}) as { discounts?: unknown; billLimit?: unknown };
+  const listed = Array.isArray(discounts) && discounts.length > 0;
+  if (!listed && typeof billLimit !== "string") return null;
+  return {
+    ...(listed ? { discounts: discounts as PastLimit[] } : {}),
+    ...(typeof billLimit === "string" ? { billLimit } : {}),
+  };
+}
+
+const refusedPastLimits = (error: unknown) =>
+  (error as { code?: unknown } | null | undefined)?.code === "adjustment.approval_required"
+    ? pastLimitsOf(error)
+    : null;
+
+/** What a PIN step says of `past`, each reason named as `held`, the bill read again, shows one of
+ * its discounts; one the bill no longer shows gets the general sentence. `giving`: the change is a
+ * discount given, not one removed. */
+function pastLimitWords(
+  past: PastLimits,
+  held: readonly PendingDiscountView[],
+  giving: boolean,
+): string {
+  const [over, beyond] = giving
+    ? (["bill_discount.giving_over", "bill_discount.giving_past"] as const)
+    : (["bill_discount.approval_over", "bill_discount.approval_past"] as const);
+  const reasons = (past.discounts ?? []).map(({ discountId, takes, over: by }) => {
+    const reason = held.find(({ id }) => id === discountId)?.reasonName;
+    if (reason === undefined) return t("adjust.approval_any");
+    return by === null
+      ? fill(t(beyond), { reason })
+      : fill(t(over), { reason, takes: money(takes), over: money(by) });
+  });
+  const bill =
+    past.billLimit === undefined
+      ? []
+      : [fill(t("adjust.approval_bill_limit"), { limit: money(past.billLimit) })];
+  return [...reasons, ...bill].join(" ");
+}
 
 /** The PIN step a Remove waits on: who may approve, a wrong PIN's refusal and what it says. */
 export interface RemoveApprovalView {
@@ -143,7 +166,7 @@ export interface RemoveApprovalView {
 interface Asking {
   counter: boolean;
   discountId: string;
-  past: PastLimit[];
+  past: PastLimits;
   authorizers: StaffMember[];
   error: ApproverRefusal | null;
   refused: (error: RemoveRefusal) => void;
@@ -389,7 +412,7 @@ export class BillDiscountsController implements ReactiveController {
     if (removal === null) return false;
     const sent = await this.#attempt(removal, discountId);
     if (typeof sent === "boolean") return sent;
-    const past = pastLimitsOf(sent.error);
+    const past = refusedPastLimits(sent.error);
     if (past === null) {
       refused(refusalOf(sent.error));
       return false;
@@ -426,7 +449,14 @@ export class BillDiscountsController implements ReactiveController {
     const asking = this.#asking;
     if (asking === null) return null;
     const { authorizers, error, past, counter } = asking;
-    return { authorizers, error, prompt: pastLimitWords(past, this.#ports.held(counter)) };
+    return { authorizers, error, prompt: pastLimitWords(past, this.#ports.held(counter), false) };
+  }
+
+  /** What the comp window says of the held discounts `preview` says the discount takes past their
+   * limits; undefined when it names none. */
+  givingWords(preview: AdjustmentPreview | null, counter: boolean): string | undefined {
+    const past = pastLimitsOf(preview?.pastLimits);
+    return past === null ? undefined : pastLimitWords(past, this.#ports.held(counter), true);
   }
 
   /** Sends the waiting Remove again with `approver`'s PIN; a wrong PIN keeps the step open. */
@@ -439,8 +469,16 @@ export class BillDiscountsController implements ReactiveController {
     if (this.#asking !== asking) return;
     if (typeof sent === "boolean") return this.#settle(sent);
     const code = (sent.error as { code?: unknown } | undefined)?.code;
-    if (typeof code === "string" && APPROVER_REFUSALS.has(code)) {
-      this.#asking = { ...asking, error: approverRefusal(sent.error, approver.personId) };
+    const past = refusedPastLimits(sent.error);
+    if ((typeof code === "string" && APPROVER_REFUSALS.has(code)) || past !== null) {
+      this.#asking = {
+        ...asking,
+        ...(past === null ? {} : { past }),
+        error: approverRefusal(
+          past === null ? sent.error : { code: "authorization.not_permitted" },
+          approver.personId,
+        ),
+      };
       this.#host.requestUpdate();
       return;
     }

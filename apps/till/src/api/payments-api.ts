@@ -99,6 +99,12 @@ export interface AdjustmentPreview {
     percentBp: number | null;
     amount: string;
   };
+  /** The other held discounts it takes past their limits, as the box's refusal would name them:
+   * each reason once, by one of its discounts, and the bill's limit when passed. */
+  pastLimits?: {
+    discounts?: { discountId: string; reasonId: string; takes: string; over: string | null }[];
+    billLimit?: string;
+  };
 }
 /** A cash tender: the full amount the operator keyed in (the server computes the change). */
 export interface CashTender {
