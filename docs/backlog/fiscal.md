@@ -880,50 +880,16 @@ Not established: how AEAT answers a certificate that is only expired (the one te
 too, and its company is closed), a company seal at either address, where a seal keeps the tax ID
 (owner: no seal is needed), and a Windows export.
 
-## VAT rates per product, eaten in or taken away (was: VAT at line add, M7v, A68)
+## Takeaway set menus and drinks without food: waiting for the adviser
 
-**Design approved by the owner 2026-11-21:** [2026-11-21-vat-rates-design.md](../superpowers/specs/2026-11-21-vat-rates-design.md). The owner changed the model that day: one dine-in rate for everything eaten or drunk on the premises, supplied by Waitron with dates; a dated takeaway rate per product; no labels; set menus with no VAT of their own, and none taken away when its products' takeaway rates differ. On 24 November the owner replaced that refusal: taken away, a set menu's price is divided between its dishes in proportion to their à la carte prices, each part at its dish's takeaway rate. The history below is kept for the earlier decisions it records.
-
-The owner's brainstorm of 16 November 2026, paused for the adviser: VAT classes go; each product
-keeps a dated history of two rates, one for eating in and one for taking away, chosen from the
-rates AEAT accepts (0, 2, 4, 5, 7.5, 10 and 21), and a change can be scheduled ahead; an invoice
-takes each product's rates on the day its meal ends, and a deposit keeps the rate of the day it
-was paid. The owner's answers of 18 November (owner, 2026-11-18, questions 4 and 5 of
-the [19 November sheet](../compliance/2026-11-19-adviser-meeting.md)); the adviser is still to confirm the details:
-
-- the two dated rates, taken on the day the meal ends: "correct". This also settles asesor Q26
-  (the rate on the day of issue).
-- A drink rung up at the counter as drunk on the premises stays at 10% when the customer carries
-  it out, and staff may ring it up that way when the customer says nothing: "yes".
-- A set menu carries its own eat-in and takeaway rates and can include dishes at any rate.
-  Surcharges and paid extras sold as part of it use the menu's rate
-  ([A1515](menu.md#a1515-set-menus), watcher, 18 November at 20:28). _Replaced 2026-11-21 and
-  2026-11-24: set menus have no VAT of their own, and taken away their price is divided (above)._
-- **Waiting:** drinks served in the restaurant without food may take 21%, certainly once the
-  kitchen has stopped serving; unsettled, and the adviser will come back on it.
-
-A rate found wrong later goes on the [report for the accountant](#a-report-for-the-accountant-wrong-vat-rates).
-Each product has its own dated takeaway rate, picked as a percentage, everything eaten here files
-at the one dine-in rate, and no product screen offers an eat-in VAT class (piece A,
-[plan](../superpowers/plans/2026-11-22-vat-rates-a.md)). Taken away, a set menu's price is
-divided between its dishes, when their rates differ, in proportion to the à la carte prices stored on their lines, each part
-at its dish's takeaway rate, and a takeaway set menu is no longer refused because its dishes' rates differ (owner,
-24 November; piece B's first pull request, [plan](../superpowers/plans/2026-11-24-vat-rates-b.md)).
-The adviser is asked to confirm it ([question 4](../compliance/2026-11-19-adviser-meeting.md)).
-An edit to a product's takeaway rate is dated from the venue's day it is made, on the box's clock,
-so a meal whose day is before the edit's day keeps its rate and a meal on the edit's day takes the
-new one (the plan's D1); a save that would write a rate is refused while the box waits for its time
-(D14), and a stale editor draft is refused rather than overwriting a dated rate (D2) (piece C's
-first pull request, [plan](../superpowers/plans/2026-11-28-vat-rates-c.md)). A manager can schedule
-a product's takeaway rate to change from a later day, see each scheduled change under the field, and
-remove one, from the product editor (piece C's second pull request). Left:
-
-- **Piece C**: changing many products' takeaway rates at once, from the product list (PR C3).
-
-From M7v, owner rulings
-at landing (2026-09-27): invoice-first issues at placing, so it takes the placing day's rate; a
-box holding order lines is reset rather than given data-migration code; and every invoice path
-reads its one clock after the order's lines.
+Two of the [VAT rates design](../superpowers/specs/2026-11-21-vat-rates-design.md#open-with-the-adviser)'s
+points wait for the tax adviser (question 4 of the
+[19 November sheet](../compliance/2026-11-19-adviser-meeting.md)). Taken away, a set menu's price is
+divided between its dishes, when their takeaway rates differ, in proportion to their à la carte
+prices (owner, 24 November); he is asked to confirm it. On 18 November he said drinks served in the
+restaurant without food may take 21%, certainly once the kitchen has stopped serving; until he says
+which rule he relies on, every drink served on the premises is at the one dine-in rate (owner,
+21 November). Either answer can change the rate a ticket is filed at.
 
 ## Offer 2%, 5% and 7.5% taken away once modelo 303 can report them
 
@@ -978,7 +944,7 @@ each case goes on a report for the accountant, who decides what to file.
 - **A VAT rate set too high** (question 5): "we just produce a correction report which goes to
   the accountant", who decides whether to ask for the earlier return to be corrected.
 - A wrong rate is corrected on the product from the day of the edit; meals of earlier days keep the rate they had
-  ([VAT rates per product](#vat-rates-per-product-eaten-in-or-taken-away-was-vat-at-line-add-m7v-a68)).
+  ([VAT rates piece C](../superpowers/plans/2026-11-28-vat-rates-c.md), its D1).
 
 ## "No tax (0%)" is an open fiscal question, and it must be answered before the first live filing
 

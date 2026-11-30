@@ -230,6 +230,8 @@ rate a ticket is filed at, so the owner lands them.
   its dishes (owner, 24 November)._
 - **C. Scheduled changes and changing many products at once.** The "Change from" field and the
   product list's "Change takeaway VAT". Needs A.
+  _2026-12-01: built in [VAT rates piece C](../plans/2026-11-28-vat-rates-c.md): PRs C1 (#4645),
+  C2 (#4742) and C3 (branch `feat/vat-rates-c3`)._
 
 A, then B and C side by side. Set menus piece 4 drops its Task 3 and can be built before or after
 B. Its other tasks do not depend on VAT.

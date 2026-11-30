@@ -27,7 +27,9 @@ junto al precio controla la disponibilidad. En un teléfono, sal de **Selecciona
 ver el precio y el interruptor.
 
 Para cambiar varios productos a la vez, activa **Seleccionar**, marca los productos y elige
-**Marcar como disponible** o **Marcar como no disponible**. El recuento de la selección indica
+**Marcar como disponible** o **Marcar como no disponible**. Si tu región grava de otra forma la
+comida para llevar, **Cambiar el IVA para llevar** da a los productos seleccionados un mismo tipo
+para llevar: elige el tipo y el día en que empieza. El recuento de la selección indica
 cuántos elementos marcados ocultan la búsqueda o los filtros. En **Árbol**, marca una categoría
 para incluir todos sus productos y los de sus subcategorías, incluso si la búsqueda o los filtros
 los ocultan. Después de marcar una categoría como disponible o no disponible, un aviso indica a

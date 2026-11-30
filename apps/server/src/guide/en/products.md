@@ -25,7 +25,9 @@ the product name for its category. The switch beside the price controls availabi
 exit **Select** to see the price and switch again.
 
 To change several products together, turn on **Select**, tick the products and choose
-**Mark available** or **Mark unavailable**. The selected count says how many ticks search
+**Mark available** or **Mark unavailable**. Where your region taxes takeaway food differently,
+**Change takeaway VAT** gives the selected products one takeaway rate: choose a rate and the day it
+starts. The selected count says how many ticks search
 or filters hide. In **Tree**, tick a category to include all its products and those in its
 subcategories, even when search or filters hide them. After marking a category, a notice
 shows how many products the action applied to. In Tree, the heading checkbox ticks the visible matching rows.
