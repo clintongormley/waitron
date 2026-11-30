@@ -114,6 +114,8 @@ export class TillCustomItemDialog extends LitElement {
   @property({ attribute: false }) rates: readonly string[] = [];
   /** Why the parent refused the last Add, shown above the buttons until a field changes. */
   @property() refusal = "";
+  /** Whether the order can be switched to eaten here, named when there is no takeaway rate. */
+  @property({ type: Boolean, attribute: "eat-here-switch" }) eatHereSwitch = false;
 
   @state() private draft: Draft = { ...EMPTY };
   @state() private attempted = false;
@@ -158,12 +160,14 @@ export class TillCustomItemDialog extends LitElement {
     return this.takeaway && this.rates.includes(this.draft.rate) ? this.draft.rate : "";
   }
 
-  #ready(): boolean {
-    return (
-      collapse(this.draft.name) !== "" &&
-      priceGiven(this.draft.price) &&
-      (!this.takeaway || this.#rateValue() !== "")
-    );
+  /** A station the list no longer holds reads as Nowhere, as the field shows it. */
+  #makeAtValue(): string {
+    return this.stations.some(({ id }) => id === this.draft.makeAt) ? this.draft.makeAt : NOWHERE;
+  }
+
+  /** A takeaway order with no rate to choose, which no entry in this window can fix. */
+  #noRates(): boolean {
+    return this.takeaway && this.rates.length === 0;
   }
 
   #nameError(): string {
@@ -178,6 +182,10 @@ export class TillCustomItemDialog extends LitElement {
     return PRICE.test(priceText(this.draft.price)) && priceGiven(this.draft.price)
       ? ""
       : t("custom_item.price_invalid");
+  }
+
+  #rateError(): string {
+    return this.takeaway && this.#rateValue() === "" ? t("custom_item.rate_required") : "";
   }
 
   #change(patch: Partial<Draft>): void {
@@ -197,10 +205,10 @@ export class TillCustomItemDialog extends LitElement {
   }
 
   async #add(): Promise<void> {
-    if (!this.isConnected || !this.active || !this.#ready()) return;
+    if (!this.isConnected || !this.active || this.#noRates()) return;
     if (saveActionState(this.#scope).unchanged) return;
     this.attempted = true;
-    if (this.#nameError() !== "" || this.#priceError() !== "") {
+    if (this.#nameError() !== "" || this.#priceError() !== "" || this.#rateError() !== "") {
       await this.updateComplete;
       await focusFirstInvalid(this.shadowRoot!);
       return;
@@ -210,7 +218,7 @@ export class TillCustomItemDialog extends LitElement {
       name: collapse(this.draft.name),
       unitPriceGross: priceText(this.draft.price),
       takeawayRateBp: this.takeaway ? stringToBasisPoints(rate) : null,
-      makeAt: this.draft.makeAt === NOWHERE ? null : this.draft.makeAt,
+      makeAt: this.#makeAtValue() === NOWHERE ? null : this.#makeAtValue(),
     };
     // A listener that refuses the item cancels the event, and the draft stays unsaved.
     const taken = this.dispatchEvent(
@@ -238,8 +246,8 @@ export class TillCustomItemDialog extends LitElement {
     this.dispatchEvent(new CustomEvent("custom-item-cancel", { bubbles: true, composed: true }));
   }
 
-  #rateField() {
-    if (!this.takeaway) return nothing;
+  #rateField(error: string) {
+    if (!this.takeaway || this.#noRates()) return nothing;
     return html`<wt-combobox
       name="takeawayRate"
       label=${t("custom_item.rate")}
@@ -248,6 +256,7 @@ export class TillCustomItemDialog extends LitElement {
       required
       .options=${takeawayRateOptions(this.rates)}
       .value=${this.#rateValue()}
+      .error=${error}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
         this.#change({ rate: event.detail.value });
@@ -258,9 +267,19 @@ export class TillCustomItemDialog extends LitElement {
   override render() {
     const nameError = this.attempted ? this.#nameError() : "";
     const priceError = this.attempted ? this.#priceError() : "";
-    const marked = nameError !== "" || priceError !== "";
+    const rateError = this.attempted ? this.#rateError() : "";
+    const marked = nameError !== "" || priceError !== "" || rateError !== "";
+    const noRates = this.#noRates();
     const { unchanged } = saveActionState(this.#scope);
-    const canAdd = this.#ready() && !marked && !unchanged;
+    const footer = noRates
+      ? t(
+          this.eatHereSwitch
+            ? "custom_item.no_takeaway_rates_eat_here"
+            : "custom_item.no_takeaway_rates",
+        )
+      : marked
+        ? t("form.fix_fields")
+        : this.refusal;
     const pressAdd = () => pressIfEnabled(this.renderRoot.querySelector("[data-custom-add]"));
     return html`<wt-dialog
       ${trackDialog()}
@@ -292,15 +311,13 @@ export class TillCustomItemDialog extends LitElement {
               { value: NOWHERE, fixed: true, label: t("custom_item.nowhere") },
               ...this.stations.map(({ id, name }) => ({ value: id, label: name })),
             ]}
-            .value=${
-              this.stations.some(({ id }) => id === this.draft.makeAt) ? this.draft.makeAt : NOWHERE
-            }
+            .value=${this.#makeAtValue()}
             @wt-change=${(event: CustomEvent<{ value: string }>) => {
               event.stopPropagation();
               this.#change({ makeAt: event.detail.value });
             }}
           ></wt-combobox>
-          ${this.#rateField()}
+          ${this.#rateField(rateError)}
         </div>
         <div class="pad-wrap" tabindex="-1" role="group" aria-label=${t("custom_item.price")}>
           <wt-price-input
@@ -329,7 +346,7 @@ export class TillCustomItemDialog extends LitElement {
           ></till-numeric-pad>
         </div>
       </div>
-      <wt-form-actions slot="footer" .error=${marked ? t("form.fix_fields") : this.refusal}>
+      <wt-form-actions slot="footer" .error=${footer}>
         <wt-button
           slot="cancel"
           data-custom-cancel
@@ -340,8 +357,8 @@ export class TillCustomItemDialog extends LitElement {
         </wt-button>
         <wt-button
           data-custom-add
-          variant=${this.#ready() && !unchanged ? "primary" : "secondary"}
-          ?disabled=${!canAdd}
+          variant=${unchanged || noRates ? "secondary" : "primary"}
+          ?disabled=${unchanged || noRates || marked}
           @click=${() => void this.#add()}
         >
           ${t("action.add")}

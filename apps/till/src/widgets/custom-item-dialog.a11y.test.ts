@@ -9,14 +9,14 @@ afterEach(() => {
   setLocale("en");
 });
 
-const STATIONS = [{ id: "11111111-1111-4111-8111-111111111111", name: "Cocina" }];
+const STATIONS = [{ id: "11111111-1111-4111-8111-111111111111", name: "Kitchen" }];
 const RATES = ["0.00", "4.00", "10.00", "21.00"];
 
-async function mount(theme: "light" | "dark", takeaway: boolean) {
+async function mount(theme: "light" | "dark", takeaway: boolean, rates = RATES) {
   setLocale("es-ES");
   const mounted = await mountWidget<TillCustomItemDialog>(
     "till-custom-item-dialog",
-    { stations: STATIONS, rates: RATES, takeaway },
+    { stations: STATIONS, rates, takeaway },
     theme,
   );
   await mounted.el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
@@ -44,13 +44,13 @@ describe.each(["light", "dark"] as const)("till-custom-item-dialog a11y (%s them
 
   it("has no violations once filled in", async () => {
     const { el, host } = await mount(theme, false);
-    await fill(el, "Tarta de queso");
+    await fill(el, "Cheesecake");
     await expectNoA11yViolations(host);
   });
 
   it("has no violations on a takeaway order with a rate chosen", async () => {
     const { el, host } = await mount(theme, true);
-    await fill(el, "Tarta de queso");
+    await fill(el, "Cheesecake");
     el.shadowRoot!.querySelector('wt-combobox[name="takeawayRate"]')!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "10.00" }, bubbles: true, composed: true }),
     );
@@ -63,6 +63,22 @@ describe.each(["light", "dark"] as const)("till-custom-item-dialog a11y (%s them
     await fill(el, "x".repeat(61));
     el.shadowRoot!.querySelector<HTMLElement>("[data-custom-add]")!.click();
     await el.updateComplete;
+    await expectNoA11yViolations(host);
+  });
+
+  it("has no violations with every empty field of a takeaway order marked", async () => {
+    const { el, host } = await mount(theme, true);
+    el.shadowRoot!.querySelector("till-numeric-pad")!
+      .shadowRoot!.querySelector<HTMLElement>('[data-key="0"]')!
+      .click();
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLElement>("[data-custom-add]")!.click();
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+  });
+
+  it("has no violations on a takeaway order with no takeaway rates", async () => {
+    const { host } = await mount(theme, true, []);
     await expectNoA11yViolations(host);
   });
 });

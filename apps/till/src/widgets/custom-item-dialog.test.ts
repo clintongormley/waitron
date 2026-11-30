@@ -132,25 +132,51 @@ describe("till-custom-item-dialog fields", () => {
 });
 
 describe("till-custom-item-dialog Add", () => {
-  it("stays disabled until a name and a price above zero are given", async () => {
-    const { el } = await mountDialog();
+  it("is quiet until something is typed, then marks each field left empty when pressed", async () => {
+    const { el, added } = await mountDialog({ takeaway: true });
     expect(addButton(el).disabled).toBe(true);
+    expect(addButton(el).variant).toBe("secondary");
     await typeName(el, "Cake");
-    expect(addButton(el).disabled).toBe(true);
-    await pressPad(el, "0");
-    expect(addButton(el).disabled).toBe(true);
-    await pressPad(el, ".5");
     expect(addButton(el).disabled).toBe(false);
     expect(addButton(el).variant).toBe("primary");
-    await typeName(el, "   ");
+    addButton(el).click();
+    await el.updateComplete;
+    expect(added).toEqual([]);
+    expect(nameField(el).error).toBe("");
+    expect(priceField(el).error).toBe(t("custom_item.price_invalid"));
+    expect(rateField(el)!.error).toBe(t("custom_item.rate_required"));
+    expect(bottom(el)).toBe(t("form.fix_fields"));
     expect(addButton(el).disabled).toBe(true);
+    await pressPad(el, "0");
+    expect(priceField(el).error).toBe(t("custom_item.price_invalid"));
+    await pressPad(el, ".5");
+    expect(priceField(el).error).toBe("");
+    expect(addButton(el).disabled).toBe(true);
+    await choose(rateField(el)!, "10.00", el);
+    expect(rateField(el)!.error).toBe("");
+    expect(bottom(el)).toBe("");
+    expect(addButton(el).disabled).toBe(false);
+    await typeName(el, "   ");
+    expect(nameField(el).error).toBe(t("custom_item.name_required"));
+    expect(bottom(el)).toBe(t("form.fix_fields"));
+    expect(addButton(el).disabled).toBe(true);
+    expect(added).toEqual([]);
   });
 
-  it("on a takeaway order also waits for a rate", async () => {
+  it("a press with no name marks the name and moves to it", async () => {
+    const { el, added } = await mountDialog();
+    await pressPad(el, "5");
+    addButton(el).click();
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(nameField(el));
+    expect(added).toEqual([]);
+    expect(nameField(el).error).toBe(t("custom_item.name_required"));
+    expect(priceField(el).error).toBe("");
+  });
+
+  it("on a takeaway order sends the chosen rate", async () => {
     const { el, added } = await mountDialog({ takeaway: true });
     await typeName(el, "Cake");
     await pressPad(el, "12");
-    expect(addButton(el).disabled).toBe(true);
     await choose(rateField(el)!, rateField(el)!.options[1]!.value, el);
     expect(addButton(el).disabled).toBe(false);
     addButton(el).click();
@@ -183,6 +209,51 @@ describe("till-custom-item-dialog Add", () => {
     expect(added).toEqual([
       { name: "Cake", unitPriceGross: "3", takeawayRateBp: null, makeAt: null },
     ]);
+  });
+});
+
+describe("till-custom-item-dialog stations that go", () => {
+  it("a chosen station the list no longer holds shows Nowhere, and Add sends nowhere", async () => {
+    const { el, added } = await mountDialog();
+    await typeName(el, "Cake");
+    await pressPad(el, "5");
+    await choose(sendTo(el), STATIONS[1]!.id, el);
+    el.stations = [STATIONS[0]!];
+    await el.updateComplete;
+    expect(sendTo(el).value).toBe(sendTo(el).options[0]!.value);
+    addButton(el).click();
+    expect(added).toEqual([
+      { name: "Cake", unitPriceGross: "5", takeawayRateBp: null, makeAt: null },
+    ]);
+  });
+});
+
+describe("till-custom-item-dialog with no takeaway rates", () => {
+  const cancelButton = (el: TillCustomItemDialog) =>
+    el.shadowRoot!.querySelector<WtButton>("[data-custom-cancel]")!;
+
+  it("says at once that a takeaway order cannot take the item, and leaves only Cancel", async () => {
+    const { el, added } = await mountDialog({ takeaway: true, rates: [] });
+    expect(rateField(el)).toBeNull();
+    expect(bottom(el)).toBe(t("custom_item.no_takeaway_rates"));
+    await typeName(el, "Cake");
+    await pressPad(el, "5");
+    expect(addButton(el).disabled).toBe(true);
+    expect(addButton(el).variant).toBe("secondary");
+    await userEvent.keyboard("{Enter}");
+    expect(added).toEqual([]);
+    expect(bottom(el)).toBe(t("custom_item.no_takeaway_rates"));
+    expect(cancelButton(el).disabled).toBe(false);
+  });
+
+  it("names the switch to Eat here when the order can make it", async () => {
+    const { el } = await mountDialog({ takeaway: true, rates: [], eatHereSwitch: true });
+    expect(bottom(el)).toBe(t("custom_item.no_takeaway_rates_eat_here"));
+  });
+
+  it("says nothing of it on an order eaten here", async () => {
+    const { el } = await mountDialog({ takeaway: false, rates: [], eatHereSwitch: true });
+    expect(bottom(el)).toBe("");
   });
 });
 
@@ -324,32 +395,45 @@ describe("till-custom-item-dialog keyboard", () => {
   it("a price typed into its own field, then Enter, adds", async () => {
     setLocale("es");
     const { el, added } = await mountDialog();
-    await userEvent.keyboard("Tarta{Enter}");
+    await userEvent.keyboard("Cake{Enter}");
     priceField(el).focus();
     await userEvent.keyboard("7,25{Enter}");
     expect(added).toEqual([
-      { name: "Tarta", unitPriceGross: "7.25", takeawayRateBp: null, makeAt: null },
+      { name: "Cake", unitPriceGross: "7.25", takeawayRateBp: null, makeAt: null },
     ]);
   });
 
   it("a chosen rate the start read no longer lists counts as none", async () => {
-    const { el } = await mountDialog({ takeaway: true });
+    const { el, added } = await mountDialog({ takeaway: true });
     await typeName(el, "Cake");
     await pressPad(el, "5");
     await choose(rateField(el)!, "21.00", el);
-    expect(addButton(el).disabled).toBe(false);
     el.rates = ["0.00", "10.00"];
     await el.updateComplete;
     expect(rateField(el)!.value).toBe("");
-    expect(addButton(el).disabled).toBe(true);
+    addButton(el).click();
+    await el.updateComplete;
+    expect(added).toEqual([]);
+    expect(rateField(el)!.error).toBe(t("custom_item.rate_required"));
+  });
+
+  it("Enter on the pad presses Add, which marks a missing rate and adds nothing", async () => {
+    const { el, added } = await mountDialog({ takeaway: true });
+    await userEvent.keyboard("Cake{Enter}12{Enter}");
+    await el.updateComplete;
+    expect(added).toEqual([]);
+    expect(priceField(el).value).toBe("12");
+    expect(rateField(el)!.error).toBe(t("custom_item.rate_required"));
   });
 
   it("Enter on the pad does nothing while Add is disabled", async () => {
     const { el, added } = await mountDialog({ takeaway: true });
     await userEvent.keyboard("Cake{Enter}12{Enter}");
     await el.updateComplete;
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(addButton(el).disabled).toBe(true);
     expect(added).toEqual([]);
-    expect(priceField(el).value).toBe("12");
   });
 });
 
