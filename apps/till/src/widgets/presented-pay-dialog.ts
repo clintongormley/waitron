@@ -39,7 +39,6 @@ import {
 } from "./card-waiting.js";
 import type { PayNotice } from "./pay-equipment.js";
 import type { RetainedTender } from "./tender-pay.js";
-import { guestsStepper, guestsStepperStyles, guestsText, parseGuestCount } from "./guest-count.js";
 import { trackDialog } from "./track-dialog.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -54,16 +53,14 @@ import {
 } from "../state/pay-equipment.js";
 
 type Method = "card" | "cash" | "manual";
-type Field = "tendered" | "externalRef" | "guests";
+type Field = "tendered" | "externalRef";
 
-/** `presented-pay`'s detail; `guestCount` is absent unless the venue asks for it, null for none. */
 export type PresentedPayDetail =
-  | { method: "card"; readerId?: string; guestCount?: number | null }
-  | { method: "cash"; tendered: string; guestCount?: number | null }
+  | { method: "card"; readerId?: string }
+  | { method: "cash"; tendered: string }
   | ({
       method: "manual";
       externalRef?: string;
-      guestCount?: number | null;
     } & OutsideCardDetails);
 
 /** What the waiter has typed: the cash handed over and the operation number. */
@@ -89,7 +86,6 @@ export class TillPresentedPayDialog extends LitElement {
     baseStyles,
     choiceRowStyles,
     outsideCardStyles,
-    guestsStepperStyles,
     payNoticeStyles,
     css`
       .body {
@@ -155,9 +151,6 @@ export class TillPresentedPayDialog extends LitElement {
   @property({ type: Boolean }) takesManualCard = false;
   /** The profile takes a card on a reader the till drives. */
   @property({ type: Boolean }) takesReaderCard = false;
-  @property({ type: Boolean }) asksGuests = false;
-  /** The count the guests field starts on; null starts it empty. */
-  @property({ attribute: false }) receiptGuests: number | null = null;
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
   @property({ attribute: false }) equipmentSaving: { role: EquipmentRole; id: string } | null =
     null;
@@ -186,8 +179,6 @@ export class TillPresentedPayDialog extends LitElement {
   @state() private externalRef = "";
   @state() private outside: OutsideCardDetails = {};
   @state() private attempted = false;
-  /** The waiter's own guests value; undefined follows {@link receiptGuests}. */
-  @state() private guestsEntry?: string;
   /** The refusal still shown: it goes when the field it names changes, or at the next request. */
   @state() private shownRefusal: PayRefusal | null = null;
   @state() private rowOpen = false;
@@ -260,7 +251,6 @@ export class TillPresentedPayDialog extends LitElement {
       this.externalRef = "";
       this.outside = {};
       this.attempted = false;
-      this.guestsEntry = undefined;
       this.rowOpen = false;
       this.#rowWanted = false;
     }
@@ -302,10 +292,6 @@ export class TillPresentedPayDialog extends LitElement {
     return formatMoney(amount, currentLocale());
   }
 
-  #guestsText(): string {
-    return guestsText(this.guestsEntry, this.receiptGuests);
-  }
-
   #ownErrors(): Map<Field, string> {
     const errors = new Map<Field, string>();
     if (this.method === "cash") {
@@ -318,8 +304,6 @@ export class TillPresentedPayDialog extends LitElement {
       )
         errors.set("tendered", t("bill_pay.tendered_short"));
     }
-    if (this.asksGuests && parseGuestCount(this.#guestsText()) === undefined)
-      errors.set("guests", t("seat.guest_count_invalid"));
     return errors;
   }
 
@@ -328,7 +312,6 @@ export class TillPresentedPayDialog extends LitElement {
     const named = this.shownRefusal?.field;
     if (named === "tendered" && this.method === "cash") return "tendered";
     if (named === "externalRef" && this.method === "manual") return "externalRef";
-    if (named === "guestCount" && this.asksGuests) return "guests";
     return null;
   }
 
@@ -382,9 +365,6 @@ export class TillPresentedPayDialog extends LitElement {
       await focusFirstInvalid(this.shadowRoot!);
       return;
     }
-    const guests = this.asksGuests
-      ? { guestCount: parseGuestCount(this.#guestsText())?.guestCount ?? null }
-      : {};
     const ref = this.externalRef.trim();
     const reader =
       this.method === "card" ? readyPayReader(this.equipment, this.fixedReader)! : null;
@@ -394,15 +374,13 @@ export class TillPresentedPayDialog extends LitElement {
         ? {
             method: "card",
             ...(reader.id === undefined ? {} : { readerId: reader.id }),
-            ...guests,
           }
         : this.method === "cash"
-          ? { method: "cash", tendered: typedAmount(this.tendered)!, ...guests }
+          ? { method: "cash", tendered: typedAmount(this.tendered)! }
           : {
               method: "manual",
               ...(ref === "" ? {} : { externalRef: ref }),
               ...outsideCardValues(this.outside, this.sumUpConnected),
-              ...guests,
             };
     this.#emit("presented-pay", detail);
   }
@@ -462,7 +440,6 @@ export class TillPresentedPayDialog extends LitElement {
           : html`<p class="whole" data-presented-pay-whole>${t("presented_pay.whole_only")}</p>`
       }
       ${this.#deferred()} ${this.#methodFields(errors)}
-      ${this.asksGuests ? this.#guests(errors.get("guests")) : nothing}
       ${this.#methods().length === 0 ? payNotice(this.notice) : nothing}`;
     const actions = html`<wt-form-actions slot="footer" .error=${this.#bottomMessage(errors)}
       >${recoveryLink(this.shownRefusal)}
@@ -518,7 +495,7 @@ export class TillPresentedPayDialog extends LitElement {
 
   /** The payment sent with no answer, as it was sent; nothing in it can change. */
   #locked(confirmation: RetainedTender): SheetView {
-    const { tender, outstanding, guestCount } = confirmation;
+    const { tender, outstanding } = confirmation;
     const body = html`<dl class="balance" data-presented-pay-balance>
         <dt>${t("presented_pay.balance")}</dt>
         <dd>${this.#money(outstanding)}</dd>
@@ -552,16 +529,6 @@ export class TillPresentedPayDialog extends LitElement {
             ></wt-input>`
       }
       ${outsideCardSummary(tender.method === "card" ? tender : {})}
-      ${
-        guestCount === undefined
-          ? nothing
-          : guestsStepper({
-              text: guestCount === null ? "" : String(guestCount),
-              disabled: true,
-              error: "",
-              onChange: (event) => event.stopPropagation(),
-            })
-      }
       ${this.busy ? nothing : html`<p role="status">${t("sale.unconfirmed")}</p>`}
       ${payNotice(this.notice)}`;
     const actions = html`<wt-form-actions
@@ -696,20 +663,6 @@ export class TillPresentedPayDialog extends LitElement {
           (this.rowOpen = event.detail.open)}
         @pay-equipment-qr=${() => (this.scanning = true)}
       ></till-pay-equipment>`;
-  }
-
-  /** No draft scope tracks this field (A663 Part 3b plan). */
-  #guests(error: string | undefined): TemplateResult {
-    return guestsStepper({
-      text: this.#guestsText(),
-      disabled: this.busy,
-      error: error ?? "",
-      onChange: (event) => {
-        event.stopPropagation();
-        this.guestsEntry = (event as CustomEvent<{ value: string }>).detail.value;
-        this.#changed("guests");
-      },
-    });
   }
 }
 

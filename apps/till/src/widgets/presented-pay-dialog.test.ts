@@ -283,16 +283,6 @@ describe("till-presented-pay-dialog: the row's QR", () => {
   afterEach(() => vi.restoreAllMocks());
 
   const scanner = (el: TillPresentedPayDialog) => root(el).querySelector("till-equipment-scanner");
-  const stepper = (el: TillPresentedPayDialog) =>
-    root(el).querySelector<HTMLElement & { value: string }>('wt-number-stepper[name="guests"]');
-
-  async function typeGuests(el: TillPresentedPayDialog, value: string): Promise<void> {
-    const input = stepper(el)!.shadowRoot!.querySelector("input")!;
-    input.value = value;
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-    await el.updateComplete;
-  }
 
   async function pressQr(el: TillPresentedPayDialog): Promise<void> {
     await row(el)!.updateComplete;
@@ -302,7 +292,7 @@ describe("till-presented-pay-dialog: the row's QR", () => {
 
   async function scanning(over: Partial<TillPresentedPayDialog> = {}) {
     vi.spyOn(navigator.mediaDevices, "getUserMedia").mockReturnValue(new Promise(() => {}));
-    const el = await mount({ canScan: true, asksGuests: true, receiptGuests: 4, ...over });
+    const el = await mount({ canScan: true, ...over });
     return el;
   }
 
@@ -319,11 +309,10 @@ describe("till-presented-pay-dialog: the row's QR", () => {
     expect(methods(el)).toEqual([]);
   });
 
-  it("Back brings back the method, the cash handed over and the guests", async () => {
+  it("Back brings back the method and the cash handed over", async () => {
     const el = await scanning();
     await pick(el, "cash");
     await type(el, "tendered", "70");
-    await typeGuests(el, "6");
     await pressQr(el);
 
     root(el).querySelector<HTMLElement>("[data-pay-scan-back]")!.click();
@@ -334,7 +323,6 @@ describe("till-presented-pay-dialog: the row's QR", () => {
       "cash",
     );
     expect(field(el, "tendered")!.value).toBe("70");
-    expect(stepper(el)!.value).toBe("6");
   });
 
   it("Back keeps another machine's operation number", async () => {
@@ -499,57 +487,6 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
   });
 });
 
-describe("till-presented-pay-dialog: the receipt's guests", () => {
-  const stepper = (el: TillPresentedPayDialog) =>
-    root(el).querySelector<HTMLElement & { value: string; error: string }>(
-      'wt-number-stepper[name="guests"]',
-    );
-
-  async function typeGuests(el: TillPresentedPayDialog, value: string): Promise<void> {
-    const input = stepper(el)!.shadowRoot!.querySelector("input")!;
-    input.value = value;
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-    await el.updateComplete;
-  }
-
-  it("asks nothing when the venue does not", async () => {
-    const el = await mount();
-    expect(stepper(el)).toBeNull();
-  });
-
-  it("shows the guests field starting on the seated count, and its value travels", async () => {
-    const el = await mount({ asksGuests: true, receiptGuests: 4 });
-    const paid = capture<PresentedPayDetail>(el, "presented-pay");
-
-    expect(stepper(el)!.value).toBe("4");
-    await take(el);
-    await typeGuests(el, "6");
-    await pick(el, "manual");
-    await take(el);
-    await typeGuests(el, "");
-    await pick(el, "cash");
-    await type(el, "tendered", "70");
-    await take(el);
-    expect(paid).toEqual([
-      { method: "card", readerId: "r2", guestCount: 4 },
-      { method: "manual", guestCount: 6, externalProvider: "other" },
-      { method: "cash", tendered: "70", guestCount: null },
-    ]);
-  });
-
-  it("an invalid count is marked and nothing is asked", async () => {
-    const el = await mount({ asksGuests: true });
-    const paid = capture(el, "presented-pay");
-    await typeGuests(el, "abc");
-    await take(el);
-
-    expect(paid).toEqual([]);
-    expect(stepper(el)!.error).toBe(t("seat.guest_count_invalid"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
-  });
-});
-
 describe("till-presented-pay-dialog: refusals, busy and closing", () => {
   it("a refusal that names no shown field shows above the action, and never disables it", async () => {
     const el = await mount({ refusal: { code: "order.payment_in_flight" } });
@@ -568,18 +505,6 @@ describe("till-presented-pay-dialog: refusals, busy and closing", () => {
     await type(el, "tendered", "70");
     expect(field(el, "tendered")!.error).toBe("");
     expect(actions(el).error).toBe("");
-  });
-
-  it("a refusal naming the guests shows under the guests field", async () => {
-    const el = await mount({
-      asksGuests: true,
-      refusal: { code: "management.request_invalid", field: "guestCount" },
-    });
-    expect(
-      root(el).querySelector<HTMLElement & { error: string }>('wt-number-stepper[name="guests"]')!
-        .error,
-    ).toBe(codeMessage("management.request_invalid"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
   });
 
   it("a refusal naming the operation number shows under it on Other card machine", async () => {
@@ -742,7 +667,6 @@ describe("till-presented-pay-dialog: locked on a payment with no answer", () => 
   const manual = {
     tender: { method: "card" as const, amount: "62.40", externalRef: "operation-17" },
     outstanding: "62.40",
-    guestCount: 4,
   };
   const resend = (el: TillPresentedPayDialog) =>
     root(el).querySelector<HTMLElement & { disabled: boolean; loading: boolean }>(
@@ -751,10 +675,6 @@ describe("till-presented-pay-dialog: locked on a payment with no answer", () => 
   const radios = (el: TillPresentedPayDialog) => [
     ...root(el).querySelectorAll<HTMLInputElement>('input[name="method"]'),
   ];
-  const stepper = (el: TillPresentedPayDialog) =>
-    root(el).querySelector<HTMLElement & { value: string; disabled: boolean }>(
-      'wt-number-stepper[name="guests"]',
-    );
 
   it("shows the cash payment sent: its method alone, fixed, the bill, the cash and the change", async () => {
     const el = await mount({ confirmation: cash, amount: "62.40" });
@@ -766,11 +686,10 @@ describe("till-presented-pay-dialog: locked on a payment with no answer", () => 
     expect(text(root(el).querySelector("[data-presented-pay-change]"))).toBe(money("7.60"));
     expect(field(el, "tendered")).toBeNull();
     expect(field(el, "externalRef")).toBeNull();
-    expect(stepper(el)).toBeNull();
   });
 
-  it("shows another machine's operation number and the guests, both disabled", async () => {
-    const el = await mount({ confirmation: manual, asksGuests: true, receiptGuests: 9 });
+  it("shows another machine's operation number, disabled", async () => {
+    const el = await mount({ confirmation: manual });
 
     expect(radios(el).map((radio) => [radio.value, radio.checked])).toEqual([["manual", true]]);
     const ref = root(el).querySelector<HTMLElement & { value: string; disabled: boolean }>(
@@ -778,8 +697,6 @@ describe("till-presented-pay-dialog: locked on a payment with no answer", () => 
     )!;
     expect(ref.value).toBe("operation-17");
     expect(ref.disabled).toBe(true);
-    expect(stepper(el)!.value).toBe("4");
-    expect(stepper(el)!.disabled).toBe(true);
     expect(root(el).querySelector("[data-presented-pay-tendered]")).toBeNull();
   });
 
@@ -949,8 +866,6 @@ describe("till-presented-pay-dialog: the buttons stay in view at the sheet's foo
   });
 
   const tall = () => ({
-    asksGuests: true,
-    receiptGuests: 4,
     readerReason: t("bill_pay.reader_not_held_unknown"),
     readerHint: t("bill_pay.reader_not_held"),
     notice: { message: t("bill_pay.reader_not_held"), tone: "info" as const },
@@ -998,7 +913,6 @@ describe("till-presented-pay-dialog: the buttons stay in view at the sheet's foo
       confirmation: {
         tender: { method: "card", amount: "62.40", externalRef: "A-1" },
         outstanding: "62.40",
-        guestCount: 4,
       },
     });
 

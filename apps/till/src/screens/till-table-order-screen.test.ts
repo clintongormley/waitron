@@ -719,7 +719,6 @@ describe("till-table-order-screen", () => {
       paymentConfirmation: {
         tender: { method: "cash", amount: "10.00" },
         outstanding: "3.00",
-        guestCount: 1,
       },
     });
     let payTab: CustomEvent | undefined;

@@ -1144,7 +1144,6 @@ it.each(["send-lines", "pay-tab", "bill-pay"])(
         undefined,
         undefined,
         undefined,
-        undefined,
         { billId: "bill-table", editorVersion: 0, draftId: null, draftRevision: null },
         "eat_in",
         null,

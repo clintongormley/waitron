@@ -639,15 +639,17 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
       const tender = el.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay");
       expect(tender).not.toBeNull();
       expect(el.shadowRoot!.querySelector("[data-pay-sheet]")).toBeNull();
+      expect(tender!.shadowRoot!.querySelector('[name="guests"]')).toBeNull();
       tender!.shadowRoot!.querySelector<HTMLElement>(handheld ? ".pay-card" : ".pay")!.click();
       await tender!.updateComplete;
       tender!.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
 
       expect(requested).toEqual([
         handheld
-          ? { method: "card", amount: "0.00", guestCount: 3, externalProvider: "other" }
-          : { method: "cash", amount: "0", guestCount: 3 },
+          ? { method: "card", amount: "0.00", externalProvider: "other" }
+          : { method: "cash", amount: "0" },
       ]);
+      expect(requested[0]).not.toHaveProperty("guestCount");
     } finally {
       await page.viewport(...viewport);
     }

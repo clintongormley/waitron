@@ -16,8 +16,6 @@ export const helpEn = {
     "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill and choose the receipt; if it is not there, open Refund on the receipt again on this till.",
   "help.counter.park":
     "Saves this order without taking payment and clears the basket for the next customer. The name is optional. Go back to Counter and tap the parked order to pick it up again.",
-  "help.counter.guests":
-    "Leave it empty for no guests line. With a number, the receipt shows the guests and what each person pays.",
   "help.floor.tables_map":
     "Tap a free table to seat guests, or a table in use to go back to its order. Hold a table and let go to see its details; hold and drag to move it for today. If Take the order appears, tap Snooze 5 min in Details to come back later.",
   "help.floor.tables_map_view":
@@ -77,8 +75,6 @@ export const helpEs: Record<HelpKey, string> = {
     "Devuelve dinero a un cliente: por un plato, por cortesía o lo pagado de más. Si la cierras antes de que vuelva todo el dinero, toca la franja de devoluciones de arriba en Buscar cuenta y elige el ticket; si no está, vuelve a abrir Devolución en el ticket en esta caja.",
   "help.counter.park":
     "Guarda este pedido sin cobrarlo y vacía la cesta para el siguiente cliente. El nombre es opcional. Vuelve a Mostrador y toca el pedido aparcado para recuperarlo.",
-  "help.counter.guests":
-    "Déjalo vacío para que no salga la línea de comensales. Con un número, el ticket muestra los comensales y lo que paga cada persona.",
   "help.floor.tables_map":
     "Toca una mesa libre para sentar a los clientes, o una ocupada para volver a su pedido. Mantén pulsada una mesa y suéltala para ver sus detalles; mantenla y arrástrala para moverla hoy. Si aparece Tomar nota, toca Posponer 5 min en los detalles para volver más tarde.",
   "help.floor.tables_map_view":

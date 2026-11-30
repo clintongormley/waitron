@@ -260,7 +260,6 @@ export class TillApi extends FindBillApi {
       | undefined,
     receiptLanguage: string | undefined,
     kitchenNote: string | null | undefined,
-    guestCount: number | null | undefined,
     expectedEdit: BillEditExpected | null,
     dining: Dining,
     shownInvoice: ShownInvoice,
@@ -288,7 +287,6 @@ export class TillApi extends FindBillApi {
         expectedEdit,
         dining,
         receiptLanguage,
-        guestCount,
         shownInvoice,
       },
       basket,
@@ -297,7 +295,7 @@ export class TillApi extends FindBillApi {
 
   async closeZeroBillOnReader(
     id: string,
-    bill: Pick<WholeBillTender, "expectedEdit" | "dining" | "guestCount" | "shownInvoice">,
+    bill: Pick<WholeBillTender, "expectedEdit" | "dining" | "shownInvoice">,
   ): Promise<TillSaleResult> {
     const result = await this.#payWholeBill(
       id,
@@ -335,7 +333,6 @@ export class TillApi extends FindBillApi {
       readerId?: string;
       receiptLanguage?: string;
       kitchenNote?: string | null;
-      guestCount?: number | null;
       lateSend?: LateSend;
       closedZoneId?: string;
       edit?: CounterPaymentEdit;
@@ -453,14 +450,12 @@ export class TillApi extends FindBillApi {
     id: string,
     tender: Tender,
     receiptLanguage: string | undefined,
-    guestCount: number | null | undefined,
     expectedEdit: BillEditExpected | null,
     shownInvoice: ShownInvoice,
   ): Promise<TillSaleResult> {
     return this.#collectWholeBill(id, "placed", tender, {
       expectedEdit,
       receiptLanguage,
-      guestCount,
       shownInvoice,
     });
   }
@@ -469,10 +464,7 @@ export class TillApi extends FindBillApi {
     id: string,
     status: "open" | "placed",
     tender: Tender,
-    bill: Pick<
-      WholeBillTender,
-      "expectedEdit" | "receiptLanguage" | "guestCount" | "dining" | "shownInvoice"
-    >,
+    bill: Pick<WholeBillTender, "expectedEdit" | "receiptLanguage" | "dining" | "shownInvoice">,
     basket?: CounterPaymentBasket,
   ): Promise<TillSaleResult> {
     const { amount, ...details } = tender;

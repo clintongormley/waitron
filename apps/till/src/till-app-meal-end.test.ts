@@ -384,7 +384,7 @@ describe("till-app: Print the bill", () => {
   it("sends nothing while the bill's whole payment has no answer, even when asked directly", async () => {
     const recordSale = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     const { el, endMeal } = await openBill({ recordSale });
-    emit(tableOrder(el), "pay-tab", { method: "cash", amount: "120.00", guestCount: 4 });
+    emit(tableOrder(el), "pay-tab", { method: "cash", amount: "120.00" });
     await flush(el, 6);
     expect(recordSale).toHaveBeenCalledOnce();
 

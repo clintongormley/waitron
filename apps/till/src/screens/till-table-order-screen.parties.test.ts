@@ -669,7 +669,6 @@ describe("till-table-order-screen: Print the bill beside Finish table's refusal"
       paymentConfirmation: {
         tender: { method: "cash", amount: "30.00" },
         outstanding: "30.00",
-        guestCount: 2,
       },
     });
 

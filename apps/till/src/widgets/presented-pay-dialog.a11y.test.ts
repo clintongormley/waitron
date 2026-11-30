@@ -115,10 +115,8 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations on Other card machine with the guests field and a refusal above the action", async () => {
+  it("has no violations on Other card machine with a refusal above the action", async () => {
     const { el, host } = await mount({
-      asksGuests: true,
-      receiptGuests: 4,
       refusal: { code: "order.payment_in_flight" },
     });
     await pressed(el, 'input[name="method"][value="manual"]');
@@ -150,13 +148,11 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations locked on another machine with the guests and a refusal", async () => {
+  it("has no violations locked on another machine with a refusal", async () => {
     const { host } = await mount({
-      asksGuests: true,
       confirmation: {
         tender: { method: "card", amount: "62.40", externalRef: "operation-17" },
         outstanding: "62.40",
-        guestCount: 4,
       },
       refusal: { code: "order.payment_in_flight" },
     });
@@ -241,11 +237,9 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     try {
       expect(window.innerWidth).toBe(width);
       const { el } = await mount({
-        asksGuests: true,
         confirmation: {
           tender: { method: "cash", amount: "70.00" },
           outstanding: "62.40",
-          guestCount: 4,
         },
       });
       const panel = el
@@ -285,7 +279,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
   it("has no violations scanning a sticker in place of the form", async () => {
     const stop = blankCamera();
     try {
-      const { host, el } = await mount({ canScan: true, asksGuests: true, receiptGuests: 4 });
+      const { host, el } = await mount({ canScan: true });
       await pressQr(el);
       await expectNoA11yViolations(host);
     } finally {
@@ -299,7 +293,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     const stop = blankCamera();
     try {
       expect(window.innerWidth).toBe(width);
-      const { el } = await mount({ canScan: true, asksGuests: true, receiptGuests: 4 });
+      const { el } = await mount({ canScan: true });
       await pressQr(el);
       const scanner = el.shadowRoot!.querySelector<HTMLElement>("till-equipment-scanner")!;
       await expect
@@ -453,8 +447,6 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
   });
 
   const tall = (): Partial<TillPresentedPayDialog> => ({
-    asksGuests: true,
-    receiptGuests: 4,
     readerReason: t("bill_pay.reader_not_held_unknown"),
     readerHint: t("bill_pay.reader_not_held"),
     refusal: { code: "order.payment_in_flight" },
@@ -462,7 +454,12 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
 
   const footViews: Record<
     string,
-    { setup: () => Promise<{ el: TillPresentedPayDialog }>; button: string | null }
+    {
+      setup: () => Promise<{ el: TillPresentedPayDialog }>;
+      button: string | null;
+      /** A view built from tall() is shown on a short screen, so its body has to scroll. */
+      tall?: true;
+    }
   > = {
     "form-reader-unknown": {
       setup: async () => {
@@ -476,6 +473,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
         return mounted;
       },
       button: "[data-presented-pay-take]",
+      tall: true,
     },
     locked: {
       setup: () =>
@@ -485,10 +483,10 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
           confirmation: {
             tender: { method: "card", amount: "62.40", externalRef: "A-1" },
             outstanding: "62.40",
-            guestCount: 4,
           },
         }),
       button: "[data-presented-pay-resend]",
+      tall: true,
     },
     "card-waiting": {
       setup: async () => {
@@ -503,7 +501,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     },
     scan: {
       setup: async () => {
-        const mounted = await mount({ asksGuests: true, receiptGuests: 4 });
+        const mounted = await mount();
         await pressQr(mounted.el);
         return mounted;
       },
@@ -515,7 +513,8 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     "looks right with the buttons at the sheet's foot: %s at 390 px",
     async (view) => {
       const viewport = { width: window.innerWidth, height: window.innerHeight };
-      await page.viewport(390, 900);
+      const tallView = footViews[view]!.tall === true;
+      await page.viewport(390, tallView ? 600 : 900);
       const stop = blankCamera();
       try {
         expect(window.innerWidth).toBe(390);
@@ -536,6 +535,8 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
         const shown =
           selector === null ? null : el.shadowRoot!.querySelector<HTMLElement>(selector)!;
         const button = shown?.getBoundingClientRect();
+        const bodyScrolls = body.scrollHeight > body.clientHeight;
+        const buttonInFooter = shown?.closest("wt-form-actions")?.assignedSlot?.name === "footer";
         const shot = `__screenshots__/look/a796-26f-presented-${view}-${theme}-390`;
         await page.screenshot({
           element: panel,
@@ -545,17 +546,23 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
           `src/widgets/${shot}.json`,
           JSON.stringify({
             innerWidth: window.innerWidth,
+            innerHeight: window.innerHeight,
             panelWidth: box.width,
             panelTop: box.top,
             panelBottom: box.bottom,
-            bodyScrolls: body.scrollHeight > body.clientHeight,
-            buttonInFooter: shown?.closest("wt-form-actions")?.assignedSlot?.name === "footer",
+            bodyScrolls,
+            buttonInFooter,
             buttonTop: button?.top ?? null,
             buttonBottom: button?.bottom ?? null,
             footerMessages: dialog.shadowRoot!.querySelectorAll(".footer > .form-message").length,
             background,
           }),
         );
+        if (tallView) {
+          expect(bodyScrolls).toBe(true);
+          expect(buttonInFooter).toBe(true);
+          expect(button!.bottom).toBeLessThanOrEqual(box.bottom);
+        }
       } finally {
         stop();
         await page.viewport(viewport.width, viewport.height);

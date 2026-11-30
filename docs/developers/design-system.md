@@ -1013,12 +1013,12 @@ closes an open sheet, and `badge` when the receipt cannot print now. Other Pay v
 device still use the folded row, `till-pay-equipment`.
 
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default. Use `layout="row"`
-for buttons that sit side by side, such as the order buttons and Paid's foot on a phone held
-sideways; a row wraps a button that does not fit onto another line unless
+for buttons that sit side by side, such as the order buttons and Pay's and Paid's feet on a phone
+held sideways; a row wraps a button that does not fit onto another line unless
 `--wt-foot-actions-wrap` is `nowrap`. A ghost button in the `link` slot goes below the main actions. Set
 `--wt-foot-padding-bottom` when the surrounding screen supplies its own bottom inset.
-Use the `footer` part to remove the top border when the buttons share the sheet's surface. Paid on
-a phone held sideways also uses it to put the link in a column beside the actions; that rule
+Use the `footer` part to remove the top border when the buttons share the sheet's surface. Pay and
+Paid on a phone held sideways also use it to put the link in a column beside the actions; that rule
 assumes the foot holds only the actions and the link.
 Use `wt-choice-tile` for an individual option that can be picked. Supply `label`, optional `hint` and
 `selected`. Put a second line, such as an extra's allergen marks, in the `detail` slot: it sits
@@ -3180,9 +3180,7 @@ width), `till-app.help-mode.test.ts` (off on lock) and `till-shell.menu-help.tes
 badges).
 
 The till's screens carry badges too, each built by `helpBadge` (`apps/till/src/widgets/help-badge.ts`)
-with its text from `apps/till/src/i18n/help-strings.ts`. Counter: Park, the Guests field, and the
-Parked orders and Waiting orders headings (the Waiting heading, and so its badge, is not drawn while
-the list is empty). Counter and Order: the dishes' search field, whose box links to the Products
+with its text from `apps/till/src/i18n/help-strings.ts`. Counter: Park. Counter and Order: the dishes' search field, whose box links to the Products
 guide. Floor: the tables toolbar (its text follows the map or list view and whether today's floor
 may be changed), whose box links to the Table service guide's Take the order section; the layout
 banner; the Needs moving window when it offers Leave it here; and, on a handheld, the Ready bar,
@@ -3193,7 +3191,7 @@ room on their trailing side for half the badge, whether help is on or off, so a 
 the window and turning help on moves nothing; the layout banner is only as wide as its words and
 Update layout, so while they fit on one line its badge hangs on that button's corner. On a till wider than a phone, Counter's
 dishes and order lists scroll in a box that keeps half the badge's target clear at its top, so the
-search field's and the list headings' badges are whole
+search field's badge is whole
 (`till-counter-screen.help-clip.test.ts`, `till-floor-screen.help-place.test.ts`). Tests: the `*.help.test.ts` file beside each of
 `till-counter-screen.ts`, `till-floor-screen.ts` and `till-table-order-screen.ts` (Counter and Floor
 keep their axe cases in a `*.help.a11y.test.ts` beside it), and `menu-browser.help.test.ts`.
@@ -7704,7 +7702,10 @@ action while sending. The server queues one original for the payment. Use Print 
 Table bills open a full-screen Pay panel from the foot. To pay leads with the amount, with the bill
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are
 stacked choices with a hint each and a help-mode badge linked to the payment guide. Charge and
-Cash are large actions. Other card machine is a text action. Below the stacked choices, Pay offers
+Cash are large actions. Other card machine is a text action. On a phone held sideways, Charge and
+Cash sit side by side with Other card machine in a narrower column beside them, leaving more room
+above the foot for the stacked choices. Each choice's name keeps to one line; its hint wraps first,
+then moves under the name. Below the stacked choices, Pay offers
 Full invoice instead, or shows the saved full invoice's line (`till-pay-invoice-line`). Items shows
 "These items get a receipt of their own" in its place until every item is picked, which pays the
 whole bill and shows the bill's line as Whole bill does. The bill's
@@ -7759,8 +7760,7 @@ Other card machine opens its own fields before confirmation. A presented bill us
 payment confirmation, with Pay in parts offered when it still has a balance and no issued invoice.
 Counter, retained whole-payment confirmations and zero-total completion use their existing windows.
 
-Whole bill asks the server for one share of the current balance. The checked amount is used for
-the guest-count prompt when a receipt needs one.
+Whole bill asks the server for one share of the current balance.
 Items groups matching whole portions with the bill screen's grouping key and a count control;
 the request carries the selected members' line ids (`ItemPick.lineId`), and Pay for items moves
 them to a bill of their own; on a printed bill the server first reopens it, crediting its receipt,

@@ -1570,7 +1570,6 @@ describe("till-app table ordering: refused and failed table actions", () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       { billId: "wo-7", editorVersion: 0, draftId: null, draftRevision: null },
       "eat_in",
       null,
@@ -3316,7 +3315,7 @@ describe("till-app table ordering: paying the tab", () => {
   });
 });
 
-describe("till-app table ordering: the guests the receipt prints", () => {
+describe("till-app table ordering: what Pay sends", () => {
   type Stepper = HTMLElement & { value: string; updateComplete: Promise<unknown> };
   const tableWith = (guestCount: number, billCount: number): TableState => ({
     ...openTable,
@@ -3347,12 +3346,18 @@ describe("till-app table ordering: the guests the receipt prints", () => {
     )!;
   const guests = (el: TillApp) => pay(el).shadowRoot!.querySelector<Stepper>('[name="guests"]');
 
-  async function openTableWith(table: TableState, bills: PartyBill[] = []) {
+  async function openTableWith(
+    table: TableState,
+    bills: PartyBill[] = [],
+    formFactor: FormFactor = tillFormFactor,
+  ) {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
         ...till,
+        formFactor,
         capabilities: ["print-receipt", "take-cash"] as CapabilityFlag[],
       }),
+      getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "h1", formFactor }),
       getTablesState: vi.fn().mockResolvedValue([table]),
       getPartyBills: vi.fn().mockResolvedValue(bills),
       collectOrder: vi.fn().mockResolvedValue(saleResult),
@@ -3386,13 +3391,6 @@ describe("till-app table ordering: the guests the receipt prints", () => {
     return el;
   }
 
-  async function stepUp(el: TillApp): Promise<void> {
-    const stepper = guests(el)!;
-    await stepper.updateComplete;
-    stepper.shadowRoot!.querySelector<HTMLElement>('button[data-step="1"]')!.click();
-    await flush(el);
-  }
-
   async function payCash(el: TillApp): Promise<void> {
     const panel = pay(el);
     if (panel.localName === "till-bill-pay-dialog")
@@ -3412,36 +3410,44 @@ describe("till-app table ordering: the guests the receipt prints", () => {
     await flush(el);
   }
 
-  it("a table of 4 on one open bill shows 4, and a cash payment changed to 5 sends 5 beside a bare tender", async () => {
-    const el = await openTableWith(tableWith(4, 1), [bill()]);
-    expect(guests(el)!.value).toBe("4");
-    await stepUp(el);
+  it.each([
+    ["phone", phoneFormFactor],
+    ["till", tillFormFactor],
+  ])(
+    "a table of 4 on one open bill, on a %s, draws no guests field at Pay and sends no guests beside a bare tender",
+    async (_device, formFactor) => {
+      const el = await openTableWith(tableWith(4, 1), [bill()], formFactor);
+      expect(pay(el).localName).toBe("till-bill-pay-dialog");
+      const dialog = pay(el) as HTMLElementTagNameMap["till-bill-pay-dialog"];
+      expect(dialog.handheld).toBe(formFactor !== "till");
+      expect(guests(el)).toBeNull();
 
-    await payCash(el);
+      await payCash(el);
 
-    expect(api.recordSale).not.toHaveBeenCalled();
-    expect(api.takeBillPayment).toHaveBeenCalledExactlyOnceWith(
-      "wo-7",
-      {
-        kind: "share",
-        shareOf: 1,
-        method: "cash",
-        tendered: "5",
-        applied: "3.00",
-        tip: "0.00",
-        guestCount: 5,
-        submissionId: expect.any(String),
-        expectedEdit: { billId: "wo-7", editorVersion: 0, draftId: null, draftRevision: null },
-        shownInvoice: null,
-      },
-      { signal: expect.any(AbortSignal) },
-    );
-  });
+      expect(api.recordSale).not.toHaveBeenCalled();
+      expect(api.takeBillPayment).toHaveBeenCalledExactlyOnceWith(
+        "wo-7",
+        {
+          kind: "share",
+          shareOf: 1,
+          method: "cash",
+          tendered: "5",
+          applied: "3.00",
+          tip: "0.00",
+          submissionId: expect.any(String),
+          expectedEdit: { billId: "wo-7", editorVersion: 0, draftId: null, draftRevision: null },
+          shownInvoice: null,
+        },
+        { signal: expect.any(AbortSignal) },
+      );
+      expect(vi.mocked(api.takeBillPayment).mock.calls[0]![1]).not.toHaveProperty("guestCount");
+    },
+  );
 
-  it("a placed bill of a table of 4 is collected with the count changed to 5 beside a bare tender", async () => {
+  it("a placed bill of a table of 4 draws no guests field at Pay and is collected with no guests beside a bare tender", async () => {
     const el = await openTableWith(tableWith(4, 1), [bill({ status: "placed" })]);
-    expect(guests(el)!.value).toBe("4");
-    await stepUp(el);
+    expect(pay(el).localName).toBe("till-presented-pay-dialog");
+    expect(guests(el)).toBeNull();
 
     await payCash(el);
 
@@ -3449,37 +3455,9 @@ describe("till-app table ordering: the guests the receipt prints", () => {
     const call = vi.mocked(api.collectOrder).mock.calls[0]!;
     expect(call[0]).toBe("wo-7");
     expect(call[1]).toStrictEqual({ method: "cash", amount: "5" });
-    expect(call[3]).toBe(5);
   });
 
-  it("a party with two bills shows the field empty and sends no guests line", async () => {
-    const el = await openTableWith(tableWith(4, 2), [
-      bill(),
-      bill({ workingOrderId: "wo-9", billNumber: 2, label: "B" }),
-    ]);
-    expect(guests(el)!.value).toBe("");
-
-    await payCash(el);
-
-    expect(api.takeBillPayment).toHaveBeenCalledExactlyOnceWith(
-      "wo-7",
-      {
-        kind: "share",
-        shareOf: 1,
-        method: "cash",
-        tendered: "5",
-        applied: "3.00",
-        tip: "0.00",
-        guestCount: null,
-        submissionId: expect.any(String),
-        expectedEdit: { billId: "wo-7", editorVersion: 0, draftId: null, draftRevision: null },
-        shownInvoice: null,
-      },
-      { signal: expect.any(AbortSignal) },
-    );
-  });
-
-  it("a bill with a full invoice shows no field and sends no guests", async () => {
+  it("a bill with a full invoice sends its shown invoice with the payment", async () => {
     const el = await openTableWith(tableWith(4, 1), [
       bill({
         invoiceType: "F1",
@@ -3491,7 +3469,6 @@ describe("till-app table ordering: the guests the receipt prints", () => {
         },
       }),
     ]);
-    expect(guests(el)).toBeNull();
 
     await payCash(el);
 

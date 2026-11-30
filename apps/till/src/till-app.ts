@@ -958,7 +958,6 @@ interface WholePayment {
   outstanding: string;
   bill: BillLookupRow | null;
   tender: Tender;
-  guestCount?: number | null;
   expectedEdit: BillEditExpected | null;
   closeZeroOnReader?: true;
   shownInvoice: ShownInvoice;
@@ -6451,7 +6450,7 @@ export class TillApp extends LitElement {
     this.sendingTender = (event as CustomEvent<ConfirmPaymentDetail>).detail.method;
     this.#counterSends++;
     const session = this.#operatorSession;
-    const { guestCount, ...tender } = (event as CustomEvent<ConfirmPaymentDetail>).detail;
+    const tender = (event as CustomEvent<ConfirmPaymentDetail>).detail;
     // The store's stable working-order id is the pay-idempotency key: a re-tap after a lost response
     // replays against the same row rather than filing a second record.
     const id = this.#store.id;
@@ -6486,7 +6485,6 @@ export class TillApp extends LitElement {
         invoice,
         language,
         this.#store.kitchenNote ?? undefined,
-        guestCount,
         this.#counterExpectedEdit(id),
         this.#store.dining,
         this.#shownInvoiceOf(id),
@@ -6708,7 +6706,6 @@ export class TillApp extends LitElement {
               ...(placed ? {} : choice?.invoice),
               ...(language === undefined ? {} : { receiptLanguage: language }),
               ...(detail.tip ? { tip: detail.tip } : {}),
-              ...(detail.guestCount === undefined ? {} : { guestCount: detail.guestCount }),
               ...(detail.simulationOutcome === undefined
                 ? {}
                 : { simulationOutcome: detail.simulationOutcome }),
@@ -7924,7 +7921,7 @@ export class TillApp extends LitElement {
     this.submitting = true;
     this.#counterSends++;
     const session = this.#operatorSession;
-    const { guestCount, ...tender } = (event as CustomEvent<ConfirmPaymentDetail>).detail;
+    const tender = (event as CustomEvent<ConfirmPaymentDetail>).detail;
     this.sendingTender = tender.method;
     const id = this.#store.id;
     this.errorKey = undefined;
@@ -7932,7 +7929,7 @@ export class TillApp extends LitElement {
     try {
       const language = this.#chosenReceiptLanguage(id);
       const shown = this.#shownInvoiceOf(id);
-      const result = await this.api.collectOrder(id, tender, language, guestCount, null, shown);
+      const result = await this.api.collectOrder(id, tender, language, null, shown);
       this.#saleSendEnded(id);
       if (session !== this.#operatorSession) return;
       this.result = result;
@@ -8504,7 +8501,6 @@ export class TillApp extends LitElement {
       return api.closeZeroBillOnReader(billId, {
         expectedEdit: payment.expectedEdit,
         dining: payment.dining ?? this.#tableBillDining(billId),
-        guestCount: payment.guestCount,
         shownInvoice: payment.shownInvoice,
       });
     if (!payment.presented)
@@ -8516,7 +8512,6 @@ export class TillApp extends LitElement {
         undefined,
         undefined,
         undefined,
-        payment.guestCount,
         payment.expectedEdit,
         payment.dining ?? this.#tableBillDining(billId),
         payment.shownInvoice,
@@ -8525,7 +8520,6 @@ export class TillApp extends LitElement {
       billId,
       payment.tender,
       undefined,
-      payment.guestCount,
       payment.expectedEdit,
       payment.shownInvoice,
     );
@@ -10989,7 +10983,6 @@ export class TillApp extends LitElement {
     const counterZone = open.counterPayPanel
       ? this.profileServiceZones.find((zone) => zone.id === this.counterServiceZoneId)?.name
       : undefined;
-    const pending = this.#unansweredPayments.get(open.billId);
     const send = this.#paymentsOut.get(open.billId);
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
     const reason = this.#payReaderReason();
@@ -11028,8 +11021,7 @@ export class TillApp extends LitElement {
         .credited=${billNoticeText(open.credited)}
         .cardReader=${this.#cardReader()}
         .takesCash=${this.#takesCash()}
-        .asksGuests=${this.#billPayingAsksGuests(open)}
-        .receiptGuests=${pending?.unconfirmed === true ? (pending.request.guestCount ?? null) : open.surface === "table" ? defaultReceiptGuestCount(this.orderParty) : null}
+        .receiptGuests=${open.surface === "table" ? defaultReceiptGuestCount(this.orderParty) : null}
         .handheld=${this.handheldMode}
         .notice=${this.nfcNotice}
         .nfcPermission=${this.nfcPermission}
@@ -11826,8 +11818,6 @@ export class TillApp extends LitElement {
       .takesCash=${this.#takesCash()}
       .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
       .takesReaderCard=${this.capabilities.includes("integrated-card-payment")}
-      .asksGuests=${bill.invoiceType !== "F1"}
-      .receiptGuests=${defaultReceiptGuestCount(this.orderParty)}
       .equipment=${this.deviceEquipment}
       .canScan=${canFilm()}
       .notice=${this.nfcNotice}
@@ -11905,12 +11895,6 @@ export class TillApp extends LitElement {
 
   #fixedPayReader(): FixedReader | null {
     return this.cardProvider === "simulator" ? { name: t("card.instant_simulator") } : null;
-  }
-
-  #billPayingAsksGuests(open: BillPaying): boolean {
-    return open.surface === "table"
-      ? this.partyBills.find((bill) => bill.workingOrderId === open.billId)?.invoiceType !== "F1"
-      : !open.counterPayPanel && this.invoiceChoice?.orderId !== open.billId;
   }
 
   /** The refund dialog and, over it, its approver's PIN prompt, whose events stop here so the
@@ -21155,7 +21139,7 @@ export class TillApp extends LitElement {
     }
     this.submitting = true;
     this.sendingTender = detail.method;
-    const { guestCount, ...tender } = detail;
+    const tender = detail;
     const presented = bill?.status === "placed";
     this.errorKey = undefined;
     let paidMeanwhile = false;
@@ -21191,7 +21175,6 @@ export class TillApp extends LitElement {
           presented,
           dining: this.#tableBillDining(id),
           tender,
-          guestCount,
           expectedEdit,
           ...(closeZeroOnReader ? { closeZeroOnReader: true as const } : {}),
           shownInvoice: this.#shownInvoiceOf(id),
@@ -21331,18 +21314,17 @@ export class TillApp extends LitElement {
     this.presentedPaying = { ...open, refusal: null };
     this.#paymentsStarted++;
     if (detail.method === "card") {
-      await this.#payPresentedOnReader(open.id, bill, detail.readerId, detail.guestCount);
+      await this.#payPresentedOnReader(open.id, bill, detail.readerId);
       return;
     }
     const tender: ConfirmPaymentDetail =
       detail.method === "cash"
-        ? { method: "cash", amount: detail.tendered, guestCount: detail.guestCount }
+        ? { method: "cash", amount: detail.tendered }
         : {
             method: "card",
             amount: bill.outstanding,
             ...(detail.externalRef === undefined ? {} : { externalRef: detail.externalRef }),
             ...outsideCardValues(detail),
-            guestCount: detail.guestCount,
           };
     const paid = await this.#payWholeTab(tender, (error, earlierUnanswered) => {
       if (this.#presentedNow(open.id) === null) return false;
@@ -21370,18 +21352,15 @@ export class TillApp extends LitElement {
     if (held === undefined || this.#presentedHeld(open)) return;
     this.presentedPaying = { ...open, refusal: null };
     const manualCard = held.tender.method === "card";
-    const paid = await this.#payWholeTab(
-      { ...held.tender, guestCount: held.guestCount },
-      (error, earlierUnanswered) => {
-        if (this.#presentedNow(open.id) === null) return false;
-        if (!isNetworkFailure(error) && !unknownAfterRefusalBeforeRoute(error, earlierUnanswered))
-          this.#showPresentedRefusal(
-            open.id,
-            this.#counterRefusal(wholeTabErrorOf(error, { manualCard })),
-          );
-        return true;
-      },
-    );
+    const paid = await this.#payWholeTab(held.tender, (error, earlierUnanswered) => {
+      if (this.#presentedNow(open.id) === null) return false;
+      if (!isNetworkFailure(error) && !unknownAfterRefusalBeforeRoute(error, earlierUnanswered))
+        this.#showPresentedRefusal(
+          open.id,
+          this.#counterRefusal(wholeTabErrorOf(error, { manualCard })),
+        );
+      return true;
+    });
     if (paid) this.#closePresented(open.id);
   }
 
@@ -21389,7 +21368,6 @@ export class TillApp extends LitElement {
     id: number,
     bill: PartyBill,
     readerId: string | undefined,
-    guestCount: number | null | undefined,
   ): Promise<void> {
     if (this.submitting) return;
     this.submitting = true;
@@ -21424,7 +21402,6 @@ export class TillApp extends LitElement {
               dining: this.#tableBillDining(billId),
               shownInvoice: this.#shownInvoiceOf(billId),
               ...(readerId === undefined ? {} : { readerId }),
-              ...(guestCount === undefined ? {} : { guestCount }),
             },
             () => !left() && this.#presentedNow(id) !== null,
             id,
@@ -22732,14 +22709,6 @@ export class TillApp extends LitElement {
         refusal: { code: refusal.code },
         busy: false,
       };
-    } else if (refusal.code === "management.request_invalid" && refusal.field === "guestCount") {
-      const opening = now.quote?.request.asked === asked;
-      this.billPaying = {
-        ...now,
-        ...(opening ? { asked: null, preview: null } : {}),
-        refusal,
-        busy: false,
-      };
     } else {
       this.billPaying = {
         ...now,
@@ -23614,8 +23583,6 @@ export class TillApp extends LitElement {
         .receiptLanguages=${this.receiptLanguages}
         .fullInvoices=${this.fullInvoices}
         .receiptLanguage=${this.#receiptLanguageShown(this.#store.id)}
-        .asksGuests=${this.invoiceChoice?.orderId !== this.#store.id}
-        .receiptGuests=${null}
         .storedLines=${this.#basketStoredLines()}
         .nutritionLines=${this.counterLines}
         .stationMoveLines=${this.capabilities.includes("take-orders") ? this.counterLines : null}

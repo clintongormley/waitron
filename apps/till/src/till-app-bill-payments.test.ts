@@ -178,17 +178,6 @@ const anaGarcia: [string, string][] = [
   ["province", "Madrid"],
 ];
 
-async function typeGuests(el: TillApp, value: string): Promise<void> {
-  const stepper = inDialog(el, '[name="guests"]') as unknown as HTMLElement & {
-    updateComplete: Promise<unknown>;
-  };
-  await stepper.updateComplete;
-  const input = stepper.shadowRoot!.querySelector("input")!;
-  input.value = value;
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  await flush(el);
-}
-
 beforeEach(() => {
   setLocale("en");
   resetBillPayDrafts();
@@ -1105,7 +1094,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       expect(invoiceScreen(el)).toBeNull();
     });
 
-    it("saves a full invoice, then goes back to a simplified one that asks for the guests at Pay", async () => {
+    it("saves a full invoice, then goes back to a simplified one", async () => {
       const setOrderInvoiceChoice = vi.fn();
       const { el, order, open } = await openSimplifiedBill(setOrderInvoiceChoice, async () => ({
         revision: 7 + setOrderInvoiceChoice.mock.calls.length,
@@ -1132,8 +1121,6 @@ describe("till-app: the three ways to pay part of a bill", () => {
         },
       ]);
       expect(order.shadowRoot!.querySelector("[data-invoice-choice]")).toBeNull();
-      await openDialog(el, "rest");
-      expect(dialog(el)!.asksGuests).toBe(true);
     });
   });
 
@@ -1876,7 +1863,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
         getFindBill: vi.fn().mockResolvedValue(selected),
       });
       const order = await openTable(el);
-      emit(order, "pay-tab", { method: "cash", amount: "150.00", guestCount: 4 });
+      emit(order, "pay-tab", { method: "cash", amount: "150.00" });
       await flush(el);
       expect(send).toHaveBeenCalledOnce();
       const original = structuredClone(send.mock.calls[0]);
@@ -1973,7 +1960,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
         "wo-4",
         { method: "card", amount: "120.00", externalRef: "original" },
         undefined,
-        undefined,
         { billId: "wo-4", editorVersion: 7, draftId: null, draftRevision: null },
         null,
       ]);
@@ -1984,7 +1970,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
       await flush(el);
       emit(floor(el), "open-table", { tableId: "t4", seated: true });
       await flush(el);
-      emit(tableOrder(el), "pay-tab", { method: "cash", amount: "40.00", guestCount: 9 });
+      emit(tableOrder(el), "pay-tab", { method: "cash", amount: "40.00" });
       await flush(el);
       expect(send.mock.calls).toEqual([original, original]);
       expect(api.recordSale).not.toHaveBeenCalled();
@@ -2000,7 +1986,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     const send = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     const { el } = await mountApp({ recordSale: send });
     const order = await openTable(el);
-    emit(order, "pay-tab", { method: "cash", amount: "120.00", guestCount: 4 });
+    emit(order, "pay-tab", { method: "cash", amount: "120.00" });
     await flush(el);
     const reads = vi.mocked(api.getBillBalance).mock.calls.length;
     emit(order, "bill-pay", { way: "contribution", lines: [], amount: "30.00" });
@@ -2031,7 +2017,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
         tableOrder(el),
         event,
         event === "pay-tab"
-          ? { method: "cash", amount: "120.00", guestCount: 4 }
+          ? { method: "cash", amount: "120.00" }
           : {
               workingOrderId: "wo-4",
               tender: { method: "cash", amount: "120.00" },
@@ -2062,7 +2048,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
         method: "card",
         amount: "120.00",
         externalRef: "original",
-        guestCount: 4,
       });
       await flush(el);
       const original = structuredClone(send.mock.calls[0]);
@@ -2077,7 +2062,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
       await flush(el);
       emit(floor(el), "open-table", { tableId: "t4", seated: true });
       await flush(el);
-      emit(tableOrder(el), "pay-tab", { method: "cash", amount: "150.00", guestCount: 9 });
+      emit(tableOrder(el), "pay-tab", { method: "cash", amount: "150.00" });
       await flush(el);
       expect(send.mock.calls).toEqual([original, original]);
       expect(
@@ -2114,7 +2099,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
       await flush(el);
     };
     await signIn("p2", "Luis");
-    emit(tableOrder(el), "pay-tab", { method: "cash", amount: "140.00", guestCount: 7 });
+    emit(tableOrder(el), "pay-tab", { method: "cash", amount: "140.00" });
     await flush(el);
     expect(recordSale).not.toHaveBeenCalled();
     const before = structuredClone(sent());
@@ -2170,19 +2155,18 @@ describe("till-app: a bill payment's refusals and retries", () => {
         ...(status === "open" ? { recordSale: send } : { collectOrder: send }),
       });
       const order = await openTable(el);
-      emit(order, "pay-tab", { method: "cash", amount: "120.00", guestCount: 4 });
+      emit(order, "pay-tab", { method: "cash", amount: "120.00" });
       await flush(el);
       const original = structuredClone(send.mock.calls[0]);
-      emit(tableOrder(el), "pay-tab", { method: "cash", amount: "130.00", guestCount: 9 });
+      emit(tableOrder(el), "pay-tab", { method: "cash", amount: "130.00" });
       await flush(el);
       expect(send.mock.calls[1]).toEqual(original);
-      emit(tableOrder(el), "pay-tab", { method: "cash", amount: "140.00", guestCount: 6 });
+      emit(tableOrder(el), "pay-tab", { method: "cash", amount: "140.00" });
       await flush(el);
       expect(send.mock.calls[2]![1]).toEqual({
         method: "cash",
         amount: "140.00",
       });
-      expect(send.mock.calls[2]![status === "open" ? 7 : 3]).toBe(6);
       expect(
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-ticket-view"]>(
           "till-settlement-document-dialog",
@@ -2190,30 +2174,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
       ).not.toBeNull();
     },
   );
-
-  it("locks the receipt guest field while reconciling the original final payment", async () => {
-    const { el } = await mountApp({
-      previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "30.00")),
-      takeBillPayment: vi.fn(async () => {
-        vi.mocked(api.getTablesState).mockResolvedValue([heldTable({ guestCount: 9 })]);
-        throw new TypeError("Failed to fetch");
-      }),
-    });
-    await openTable(el);
-    await openDialog(el, "contribution");
-    await type(el, "amount", "120");
-    await type(el, "tendered", "150");
-    await press(el, "[data-pay-continue]");
-    const guests = inDialog(el, '[name="guests"]')!;
-    expect(guests.shadowRoot!.querySelector("input")!.disabled).toBe(false);
-    await press(el, "[data-pay-confirm]");
-    await expect
-      .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
-      .toBe(t("bill_pay.unconfirmed"));
-    expect(guests.shadowRoot!.querySelector("input")!.disabled).toBe(true);
-    await expect.poll(() => guests.shadowRoot!.querySelector("input")!.value).toBe("4");
-    expect(sent()[0]).toHaveProperty("guestCount", 4);
-  });
 
   it("keeps the original confirmation visible when Edit is pressed on an unknown payment", async () => {
     const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
@@ -2293,9 +2253,9 @@ describe("till-app: a bill payment's refusals and retries", () => {
       recordSale,
     });
     const order = await openTable(el);
-    emit(order, "pay-tab", { method: "cash", amount: "120.00", guestCount: 4 });
+    emit(order, "pay-tab", { method: "cash", amount: "120.00" });
     await flush(el);
-    expect(recordSale.mock.calls[0]![9]).toBe("takeaway");
+    expect(recordSale.mock.calls[0]![8]).toBe("takeaway");
   });
 
   it("pays a table bill the bills read does not list as the zone starts a new order (A1522)", async () => {
@@ -2314,9 +2274,9 @@ describe("till-app: a bill payment's refusals and retries", () => {
     const order = await openTable(el);
     getPartyBills.mockResolvedValue([]);
     (el as unknown as { partyBills: unknown[] }).partyBills = [];
-    emit(order, "pay-tab", { method: "cash", amount: "120.00", guestCount: 4 });
+    emit(order, "pay-tab", { method: "cash", amount: "120.00" });
     await flush(el);
-    expect(recordSale.mock.calls[0]![9]).toBe("takeaway");
+    expect(recordSale.mock.calls[0]![8]).toBe("takeaway");
   });
 
   it.each(["open", "placed"] as const)(
@@ -2332,7 +2292,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
         ...(status === "open" ? { recordSale: send } : { collectOrder: send }),
       });
       const order = await openTable(el);
-      emit(order, "pay-tab", { method: "cash", amount: "120.00", guestCount: 4 });
+      emit(order, "pay-tab", { method: "cash", amount: "120.00" });
       await flush(el);
       expect(send).toHaveBeenCalledOnce();
       const original = structuredClone(send.mock.calls[0]);
@@ -2347,19 +2307,18 @@ describe("till-app: a bill payment's refusals and retries", () => {
               undefined,
               undefined,
               undefined,
-              4,
               expectedEdit,
               "eat_in",
               null,
             ]
-          : ["wo-4", { method: "cash", amount: "120.00" }, undefined, 4, expectedEdit, null],
+          : ["wo-4", { method: "cash", amount: "120.00" }, undefined, expectedEdit, null],
       );
 
       const priorEdit = drafts.edit;
       drafts.edit = (billId) => ({ ...priorEdit(billId), editorVersion: 2 });
       window.dispatchEvent(new Event("focus"));
       await flush(el);
-      emit(tableOrder(el), "pay-tab", { method: "cash", amount: "130.00", guestCount: 9 });
+      emit(tableOrder(el), "pay-tab", { method: "cash", amount: "130.00" });
       await flush(el);
 
       expect(send.mock.calls[1]).toEqual(original);
@@ -2368,7 +2327,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
           "till-settlement-document-dialog",
         ),
       ).toBeNull();
-      emit(tableOrder(el), "pay-tab", { method: "cash", amount: "140.00", guestCount: 6 });
+      emit(tableOrder(el), "pay-tab", { method: "cash", amount: "140.00" });
       await flush(el);
       expect(send.mock.calls[2]).toEqual(original);
       expect(
@@ -2402,7 +2361,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
           ? { method, amount: "150" }
           : { method, amount: "120.00", externalRef: "operation-17" };
       await showBillFooter(tableOrder(el));
-      emit(tableOrder(el), "pay-tab", { ...tender, guestCount: 4 });
+      emit(tableOrder(el), "pay-tab", { ...tender });
       await expect.poll(() => send.mock.calls.length, { timeout: 10_000 }).toBe(1);
       await flush(el);
       const original = structuredClone(send.mock.calls[0]);
@@ -2417,12 +2376,11 @@ describe("till-app: a bill payment's refusals and retries", () => {
               undefined,
               undefined,
               undefined,
-              4,
               expectedEdit,
               "eat_in",
               null,
             ]
-          : ["wo-4", tender, undefined, 4, expectedEdit, null],
+          : ["wo-4", tender, undefined, expectedEdit, null],
       );
       const confirmation = () => tableOrder(el).shadowRoot!.querySelector("till-tender-pay")!;
       await expect
@@ -2433,13 +2391,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
       expect(confirmation().shadowRoot!.querySelector(".pay-card")).toBeNull();
       expect(confirmation().shadowRoot!.querySelector(".cancel")).toBeNull();
       expect(confirmation().shadowRoot!.querySelector("till-numeric-pad")).toBeNull();
-      const guests =
-        confirmation().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
-          '[name="guests"]',
-        )!;
-      await guests.updateComplete;
-      expect(guests.shadowRoot!.querySelector("input")!.value).toBe("4");
-      expect(guests.shadowRoot!.querySelector("input")!.disabled).toBe(true);
       if (method === "cash") {
         expect(text(confirmation().shadowRoot!.querySelector(".tendered"))).toBe(money("150.00"));
         expect(text(confirmation().shadowRoot!.querySelector(".change .amount"))).toBe(
@@ -2482,13 +2433,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
         .poll(() => confirmation()?.shadowRoot?.querySelector(".confirm") ?? null)
         .not.toBeNull();
       expect(text(confirmation().shadowRoot!.querySelector(".total"))).toBe(money("120.00"));
-      const retainedGuests =
-        confirmation().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
-          '[name="guests"]',
-        )!;
-      await retainedGuests.updateComplete;
-      expect(retainedGuests.shadowRoot!.querySelector("input")!.value).toBe("4");
-      expect(retainedGuests.shadowRoot!.querySelector("input")!.disabled).toBe(true);
       expect(text(confirmation().shadowRoot!.querySelector('[role="status"]'))).toBe(
         t("sale.unconfirmed"),
       );
@@ -2526,7 +2470,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
         method === "cash"
           ? { method, amount: "150.00" }
           : { method, amount: "120.00", externalRef: "operation-17" };
-      emit(order, "pay-tab", { ...tender, guestCount: 4 });
+      emit(order, "pay-tab", { ...tender });
       await flush(el);
       expect(send).toHaveBeenCalledOnce();
       await showBillFooter(order);
@@ -2534,13 +2478,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
       const confirm = recovery.shadowRoot!.querySelector(".confirm");
       expect(confirm).not.toBeNull();
       expect(text(recovery.shadowRoot!.querySelector(".total"))).toBe(money("120.00"));
-      const guests =
-        recovery.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
-          '[name="guests"]',
-        )!;
-      await guests.updateComplete;
-      expect(guests.shadowRoot!.querySelector("input")!.value).toBe("4");
-      expect(guests.shadowRoot!.querySelector("input")!.disabled).toBe(true);
       await userEvent.click(confirm!);
       await flush(el);
       expect(send.mock.calls).toEqual([
@@ -2552,7 +2489,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
           undefined,
           undefined,
           undefined,
-          4,
           { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
           "eat_in",
           null,
@@ -2565,7 +2501,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
           undefined,
           undefined,
           undefined,
-          4,
           { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
           "eat_in",
           null,
@@ -2612,14 +2547,13 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await type(el, "amount", "40");
     await type(el, "tendered", "50");
     await press(el, "[data-pay-continue]");
-    emit(dialog(el)!, "bill-pay-confirm", { guestCount: 4 });
+    emit(dialog(el)!, "bill-pay-confirm", {});
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
     const original = structuredClone(sent()[0]);
     expect(original).toMatchObject({
       expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
-      guestCount: 4,
     });
 
     const priorEdit = drafts.edit;
@@ -2627,7 +2561,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     window.dispatchEvent(new Event("focus"));
     await flush(el);
     takeBillPayment.mockResolvedValueOnce(takenOf({}, {}));
-    emit(dialog(el)!, "bill-pay-confirm", { guestCount: 9 });
+    emit(dialog(el)!, "bill-pay-confirm", {});
     await flush(el);
 
     expect(sent().at(-1)).toEqual(original);
@@ -2926,7 +2860,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
         tableOrder(el),
         event,
         event === "pay-tab"
-          ? { method: "cash", amount: "120.00", guestCount: 4 }
+          ? { method: "cash", amount: "120.00" }
           : {
               workingOrderId: "wo-4",
               tender: { method: "cash", amount: "120.00" },
@@ -2964,7 +2898,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
         tableOrder(el),
         event,
         event === "pay-tab"
-          ? { method: "cash", amount: "120.00", guestCount: 4 }
+          ? { method: "cash", amount: "120.00" }
           : {
               workingOrderId: "wo-4",
               tender: { method: "cash", amount: "120.00" },
@@ -3037,7 +2971,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
     expect(paymentStart(el)).not.toBeNull();
     emit(dialog(el)!, "bill-pay-close");
     await flush(el);
-    emit(tableOrder(el), "pay-tab", { method: "cash", amount: "120.00", guestCount: 4 });
+    emit(tableOrder(el), "pay-tab", { method: "cash", amount: "120.00" });
     await flush(el);
     expect(el.shadowRoot!.textContent).not.toContain(t("bill_pay.sending"));
     expect(api.recordSale).toHaveBeenCalledOnce();
@@ -3701,7 +3635,7 @@ describe("till-app: a balance read that shows the held payment (A796 default 7)"
     await flush(el);
 
     expect(dialog(el)).toBeNull();
-    emit(tableOrder(el), "pay-tab", { method: "cash", amount: "120.00", guestCount: 4 });
+    emit(tableOrder(el), "pay-tab", { method: "cash", amount: "120.00" });
     await flush(el);
     expect(api.recordSale).toHaveBeenCalledOnce();
   });
@@ -5660,29 +5594,6 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(dialog(el)).not.toBeNull();
   });
 
-  it("sends no guests line when paying the rest from Find bill with the guests field untouched", async () => {
-    const takeBillPayment = vi
-      .fn()
-      .mockResolvedValue(
-        takenOf(
-          { applied: "70.00", tendered: "70.00" },
-          { workingOrderId: "wo-1", received: "120.00", outstanding: "0.00", status: "settled" },
-          invoiceOf("120.00"),
-        ),
-      );
-    const el = await foundCounterBill({ takeBillPayment });
-    await type(el, "amount", "70");
-    await type(el, "tendered", "70");
-    await press(el, "[data-pay-continue]");
-    const field = inDialog(el, '[name="guests"]') as unknown as { value: string } | null;
-    expect(field?.value).toBe("");
-
-    await press(el, "[data-pay-confirm]");
-
-    expect(sent()).toHaveLength(1);
-    expect(sent()[0]).toHaveProperty("guestCount", null);
-  });
-
   it("lets a Counter order go and reads the held list again when the payment it got no answer for settled it but its receipt cannot be read", async () => {
     let settled = false;
     const getBillBalance = vi.fn(async () =>
@@ -5730,7 +5641,7 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(vi.mocked(api.listWorkingOrders).mock.calls.length).toBeGreaterThan(listReads);
   });
 
-  it("retries the same Counter payment from Find bill after the guests count changed", async () => {
+  it("retries the same Counter payment from Find bill, drawing no guests field and sending no guests", async () => {
     const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     const el = await foundCounterBill({ takeBillPayment });
     await type(el, "amount", "70");
@@ -5741,7 +5652,7 @@ describe("till-app: a partly paid order at the counter", () => {
       .toBe(t("bill_pay.unconfirmed"));
     const first = takeBillPayment.mock.calls.length;
 
-    await typeGuests(el, "3");
+    expect(inDialog(el, '[name="guests"]')).toBeNull();
     takeBillPayment.mockResolvedValueOnce(
       takenOf(
         { applied: "70.00", tendered: "70.00" },
@@ -5753,16 +5664,11 @@ describe("till-app: a partly paid order at the counter", () => {
 
     await expect.poll(() => takeBillPayment.mock.calls.length).toBe(first + 1);
     expect(new Set(sent().map((request) => request.submissionId)).size).toBe(1);
-    expect(
-      sent()
-        .slice(0, first)
-        .map((request) => request.guestCount),
-    ).toEqual(Array(first).fill(null));
-    expect(sent()[first]).toHaveProperty("guestCount", null);
+    for (const request of sent()) expect(request).not.toHaveProperty("guestCount");
     expect(sent()[first]).toEqual(sent()[0]);
   });
 
-  it("asks no guests and sends no guestCount key on a counter order with a full invoice chosen", async () => {
+  it("saves a counter order's full invoice choice and sends one payment", async () => {
     const takeBillPayment = vi
       .fn()
       .mockResolvedValue(
@@ -5795,7 +5701,6 @@ describe("till-app: a partly paid order at the counter", () => {
     await flush(el);
     await type(el, "tendered", "70");
     await press(el, "[data-pay-continue]");
-    expect(inDialog(el, '[name="guests"]')).toBeNull();
 
     await press(el, "[data-pay-confirm]");
 
@@ -5807,8 +5712,8 @@ describe("till-app: a partly paid order at the counter", () => {
       }),
     );
     expect(sent()).toHaveLength(1);
-    expect(sent()[0]).not.toHaveProperty("guestCount");
   });
+
   it("keeps a retrieved table bill's editing observation when paying it at the Counter", async () => {
     const el = await retrieved({});
     const expectedEdit = { billId: "wo-1", editorVersion: 7, draftId: null, draftRevision: null };
@@ -5829,8 +5734,8 @@ describe("till-app: a partly paid order at the counter", () => {
   });
 });
 
-describe("till-app: the guests the receipt of a bill paid in parts prints", () => {
-  function twoContributions(bill: Partial<PartyBill> = {}) {
+describe("till-app: paying a bill in parts", () => {
+  function twoContributions() {
     let latest = balanceOf();
     const answers = [
       takenOf({ applied: "50.00", tendered: "50.00" }, { received: "50.00", outstanding: "70.00" }),
@@ -5856,7 +5761,6 @@ describe("till-app: the guests the receipt of a bill paid in parts prints", () =
       getBillBalance: vi.fn(async () => latest),
       getPartyBills: vi.fn(async () => [
         billOf({
-          ...bill,
           outstanding: latest.outstanding,
           hasPayments: latest.received !== "0.00",
         }),
@@ -5873,133 +5777,8 @@ describe("till-app: the guests the receipt of a bill paid in parts prints", () =
   const guestsField = (el: TillApp) =>
     inDialog(el, '[name="guests"]') as unknown as { value: string } | null;
 
-  it("sends no guests on the contribution that leaves some owing, and the party's 4 on the one that pays the rest", async () => {
+  it("the contribution that completes the bill draws no guests field and sends no guestCount key", async () => {
     const { el } = await mountApp(twoContributions());
-    await openTable(el);
-    await openDialog(el, "contribution");
-
-    await contribute(el, "50");
-    expect(guestsField(el)).toBeNull();
-    await press(el, "[data-pay-confirm]");
-    await choosePayWay(el, "contribution");
-    await contribute(el, "70");
-    expect(guestsField(el)!.value).toBe("4");
-    await press(el, "[data-pay-confirm]");
-
-    expect(sent()).toHaveLength(2);
-    expect(sent()[0]).not.toHaveProperty("guestCount");
-    expect(sent()[1]).toHaveProperty("guestCount", 4);
-  });
-
-  it("sends the count the waiter changed it to on the one that pays the rest", async () => {
-    const { el } = await mountApp(twoContributions());
-    await openTable(el);
-    await openDialog(el, "contribution");
-
-    await contribute(el, "50");
-    await press(el, "[data-pay-confirm]");
-    await choosePayWay(el, "contribution");
-    await contribute(el, "70");
-    await typeGuests(el, "6");
-    await press(el, "[data-pay-confirm]");
-
-    expect(sent()[0]).not.toHaveProperty("guestCount");
-    expect(sent()[1]).toHaveProperty("guestCount", 6);
-  });
-
-  it("keeps the confirmation when the server refuses the count, marks the field until it changes, and takes the corrected count", async () => {
-    const takeBillPayment = vi
-      .fn()
-      .mockRejectedValueOnce({
-        code: "management.request_invalid",
-        status: 400,
-        field: "guestCount",
-      })
-      .mockResolvedValueOnce(
-        takenOf(
-          { applied: "120.00", tendered: "120.00" },
-          { received: "120.00", outstanding: "0.00", status: "settled" },
-          invoiceOf("120.00"),
-        ),
-      );
-    const { el } = await mountApp({
-      previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
-      takeBillPayment,
-    });
-    await openTable(el);
-    await openDialog(el, "contribution");
-    await contribute(el, "120");
-    await typeGuests(el, "6");
-    await press(el, "[data-pay-confirm]");
-
-    expect(takeBillPayment).toHaveBeenCalledOnce();
-    expect(inDialog(el, "[data-pay-applied] dd")).not.toBeNull();
-    expect(guestsField(el)!.value).toBe("6");
-    expect(inDialog(el, '[name="guests"]')!.error).toBe(codeMessage("management.request_invalid"));
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("form.fix_fields"));
-    expect(inDialog(el, "[data-pay-confirm]")!.disabled).toBe(false);
-
-    await typeGuests(el, "5");
-    expect(inDialog(el, '[name="guests"]')!.error).toBe("");
-    expect(inDialog(el, "wt-form-actions")!.error).toBe("");
-
-    await press(el, "[data-pay-confirm]");
-    expect(sent()).toHaveLength(2);
-    expect(sent()[0]).toHaveProperty("guestCount", 6);
-    expect(sent()[1]).toHaveProperty("guestCount", 5);
-    expect(sent()[1]!.submissionId).toBe(sent()[0]!.submissionId);
-  });
-
-  it("reads the balance again after the count is refused, keeping the confirmation for the server to check", async () => {
-    let paidElsewhere = false;
-    const takeBillPayment = vi.fn(async () => {
-      paidElsewhere = true;
-      throw { code: "management.request_invalid", status: 400, field: "guestCount" };
-    });
-    const getBillBalance = vi.fn(async () =>
-      balanceOf(paidElsewhere ? { received: "20.00", outstanding: "100.00" } : {}),
-    );
-    const { el } = await mountApp({
-      previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
-      takeBillPayment,
-      getBillBalance,
-    });
-    await openTable(el);
-    await openDialog(el, "contribution");
-    await contribute(el, "120");
-    await press(el, "[data-pay-confirm]");
-
-    expect(shownBalance(el)).toEqual(balanceShows("120.00", "20.00", "100.00"));
-    expect(text(inDialog(el, "[data-pay-applied] dd"))).toBe(money("120.00"));
-    expect(guestsField(el)).toBeNull();
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(codeMessage("management.request_invalid"));
-    expect(inDialog(el, "[data-pay-confirm]")!.disabled).toBe(false);
-  });
-
-  it("starts the field empty on a split bill and sends null", async () => {
-    const { el } = await mountApp({
-      ...twoContributions(),
-      getTablesState: vi.fn().mockResolvedValue([heldTable({ billCount: 2 })]),
-    });
-    await openTable(el);
-    await openDialog(el, "contribution");
-
-    await contribute(el, "50");
-    await press(el, "[data-pay-confirm]");
-    await choosePayWay(el, "contribution");
-    await contribute(el, "70");
-    expect(guestsField(el)!.value).toBe("");
-    await press(el, "[data-pay-confirm]");
-
-    expect(sent()[0]).not.toHaveProperty("guestCount");
-    expect(sent()[1]).toHaveProperty("guestCount", null);
-  });
-
-  it("asks no guests and sends no guestCount key on a bill with a full invoice chosen", async () => {
-    const { el } = await mountApp({
-      ...fullInvoicesOn(),
-      ...twoContributions({ invoiceType: "F1" }),
-    });
     await openTable(el);
     await openDialog(el, "contribution");
 
@@ -7530,13 +7309,6 @@ describe("till-app: a bill payment on the card reader", () => {
       expect(sent()[0]).not.toHaveProperty("entry");
     });
 
-    it("keeps the guests the confirm carries beside the reader", async () => {
-      const el = await handheldConfirming(vi.fn().mockResolvedValue(received()), "card");
-      await confirm(el, { readerId: readers[1]!.id, guestCount: 4 });
-
-      expect(sent()[0]).toMatchObject({ readerId: readers[1]!.id, guestCount: 4 });
-    });
-
     it.each([
       ["names another reader", { readerId: readers[0]!.id }],
       ["names no reader", undefined],
@@ -7634,30 +7406,6 @@ describe("till-app: a bill payment on the card reader", () => {
         await takenAsANewPayment(el, takeBillPayment);
       },
     );
-
-    it("a resend under the same id with only the guest count corrected, refused reader.not_held, says the server could not check it", async () => {
-      const takeBillPayment = vi
-        .fn()
-        .mockRejectedValueOnce({
-          code: "management.request_invalid",
-          status: 400,
-          field: "guestCount",
-        })
-        .mockRejectedValueOnce({ code: "reader.not_held", status: 409 });
-      const el = await takeOnReader(takeBillPayment, {
-        getBillBalance: vi.fn(async () => balanceOf({ total: "40.00", outstanding: "40.00" })),
-      });
-      expect(inDialog(el, '[name="guests"]')!.error).toBe(
-        codeMessage("management.request_invalid"),
-      );
-
-      await typeGuests(el, "5");
-      await takeBillPaymentFromDialog(el);
-      expect(sent()).toHaveLength(2);
-      expect(sent()[1]!.submissionId).toBe(sent()[0]!.submissionId);
-      expect(sent()[1]).toHaveProperty("guestCount", 5);
-      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.not_checked"));
-    });
 
     it("a locked resend refused reader.not_held says the server could not check it", async () => {
       const { el, takeBillPayment } = await lockedConfirmation();
@@ -8019,7 +7767,6 @@ describe("till-app: giving back a bill payment", () => {
         applied: "0.00",
         tip: "0.00",
         dining: "eat_in",
-        guestCount: 4,
         expectedEdit: expect.any(Object),
         submissionId: expect.any(String),
         shownInvoice: null,

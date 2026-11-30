@@ -89,7 +89,6 @@ it.each(["30.00", "24.00"])(
       expect(text(inDialog(el, "[data-quiet-pay-card]"))).toBe(`Charge ${money(amount)}`),
     );
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money(amount));
-    expect(inDialog(el, 'wt-number-stepper[name="guests"]')).not.toBeNull();
     expect(dialog(el)!.balance!.outstanding).toBe("27.00");
     expect(takeBillPayment).not.toHaveBeenCalled();
     await takeBillPaymentFromDialog(el);

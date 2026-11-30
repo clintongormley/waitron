@@ -91,7 +91,7 @@ describe("the counter's way of selling (A1522)", () => {
   }
 
   const payCash = async (el: TillApp, counter: TillCounterScreen) => {
-    emit(counter, "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+    emit(counter, "confirm-payment", { method: "cash", amount: "20" });
     await flush(el);
   };
 
@@ -121,7 +121,7 @@ describe("the counter's way of selling (A1522)", () => {
     expect(api.switchDining).not.toHaveBeenCalled();
     expect(counter().store.dining).toBe("takeaway");
     await payCash(el, counter());
-    expect(vi.mocked(api.recordSale).mock.calls[0]![9]).toBe("takeaway");
+    expect(vi.mocked(api.recordSale).mock.calls[0]![8]).toBe("takeaway");
   });
 
   it("Take away on a saved order switches it on the server and shows the way it now sells", async () => {

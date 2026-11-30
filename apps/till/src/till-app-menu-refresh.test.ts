@@ -508,7 +508,7 @@ describe("a department's way of selling on a running till (A1522)", () => {
     expect(counter(el).store.dining).toBe("takeaway");
     add(el, "Lemonade");
     await pay(el);
-    expect(api.recordSale.mock.calls[0]![9]).toBe("takeaway");
+    expect(api.recordSale.mock.calls[0]![8]).toBe("takeaway");
   });
 
   it("a poll answering a region without takeaway VAT starts the next draft eaten here", async () => {

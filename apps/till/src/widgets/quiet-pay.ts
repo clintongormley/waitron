@@ -32,7 +32,6 @@ export const quietPayStyles = css`
     padding: var(--wt-space-3);
   }
 
-  .quiet-pay-controls > .guests,
   .quiet-pay-controls > [data-pay-way] + :is([data-pay-lines], wt-input[name="amount"]) {
     margin-block-start: calc(var(--wt-space-4) + var(--wt-space-1));
   }
@@ -44,6 +43,20 @@ export const quietPayStyles = css`
   .quiet-pay-ways {
     display: grid;
     gap: var(--wt-space-2);
+  }
+
+  /* The way's name keeps one line: its hint wraps first, then moves under it. */
+  .quiet-pay-ways wt-choice-tile::part(button) {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .quiet-pay-ways wt-choice-tile::part(label) {
+    white-space: nowrap;
+  }
+
+  .quiet-pay-ways wt-choice-tile::part(hint) {
+    flex: 1000 1 min-content;
   }
 
   .quiet-pay-content > wt-share-list {
@@ -77,6 +90,23 @@ export const quietPayStyles = css`
     .quiet-pay-content:has(> wt-share-list) > .quiet-pay-controls {
       grid-column: 2;
       grid-row: 2;
+    }
+
+    /* Charge and Cash share a row with the link beside them, and the foot's bottom padding
+       matches its top, or the foot hides the last way to pay. */
+    .quiet-pay-footer wt-foot-button-bar::part(footer) {
+      grid-auto-flow: column;
+      grid-template-columns: minmax(0, 2fr);
+      grid-auto-columns: minmax(0, 1fr);
+      align-items: center;
+    }
+
+    .quiet-pay-footer wt-foot-button-bar {
+      --wt-foot-padding-bottom: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+    }
+
+    .quiet-pay-footer wt-foot-button-bar wt-button {
+      flex: 1 1 0;
     }
   }
 
@@ -176,9 +206,10 @@ interface QuietTenderAction {
 export function quietTenderActions(
   amount: string,
   busy: boolean,
+  row: boolean,
   { card, cash, manual }: Partial<Record<"card" | "cash" | "manual", QuietTenderAction>>,
 ): TemplateResult {
-  return html`<wt-foot-button-bar
+  return html`<wt-foot-button-bar layout=${row ? "row" : nothing}
     >${
       card === undefined
         ? nothing
