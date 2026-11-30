@@ -107,7 +107,6 @@ export async function recordReissue(
     {
       ...common,
       seriesId: input.receiptSeriesId,
-      creditsSaleId: receiptId,
       total: negateDecimal(standing.total),
       vatBreakdown: standing.vatBreakdown.map((group) => ({
         rate: group.rate,
@@ -116,8 +115,7 @@ export async function recordReissue(
       })),
       lines: standing.lines.map(negatedLine),
     },
-    (fileTx, sale, ...filing) =>
-      backend.recordCredit!(fileTx, sale, { creditedSaleId: standing.standsAs, ...filing[0] }),
+    { creditsSaleId: receiptId, creditedSaleId: standing.standsAs },
   );
 
   const invoice = await recordSale(tx, backend, {
