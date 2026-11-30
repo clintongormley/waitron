@@ -304,3 +304,91 @@ test("a scrolling box's top border is not room the field scrolls into", async ()
     box.getBoundingClientRect().top + 20 - 1,
   );
 });
+
+/** A 600 px panel whose body holds a filler, `above` (200 px, then a 40 px gap), `next` (`nextHeight` px,
+ * then an 8 px gap) and the field. `nextHeight` is given how far above the field's host the body's top
+ * edge lands when the field scrolls just enough for its list. */
+async function belowTwoFields(nextHeight: (edgeAboveHost: number) => number) {
+  const panel = await mount(`<wt-full-screen-panel>
+      <div slot="header" style="height: ${HEADER}px"></div>
+      <div style="height: 300px"></div>
+      <div class="above" style="height: 200px; margin-bottom: 40px"></div>
+      <div class="next" style="height: 100px; margin-bottom: 8px"></div>
+      <wt-combobox label="Printer" search="never" open-below></wt-combobox>
+      <div style="height: 40px"></div>
+      <div slot="footer" style="height: ${FOOTER}px"></div>
+    </wt-full-screen-panel>`);
+  host.style.cssText = `position: fixed; inset: 0 auto auto 0; width: 360px; height: 600px`;
+  await (panel as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  const el = panel.querySelector<WtCombobox>("wt-combobox")!;
+  el.options = options(5);
+  await el.updateComplete;
+  const body = panel.shadowRoot!.querySelector<HTMLElement>(".body")!;
+  const { trigger, popup } = parts(el);
+  await open(trigger);
+  const listHeight = popup.getBoundingClientRect().height;
+  await userEvent.keyboard("{Escape}");
+  body.scrollTop = 0;
+  const panelBox = body.getBoundingClientRect();
+  const field = trigger.getBoundingClientRect();
+  const edgeAboveHost =
+    panelBox.bottom - 8 - listHeight - field.bottom + el.getBoundingClientRect().top - panelBox.top;
+  const next = panel.querySelector<HTMLElement>(".next")!;
+  next.style.height = `${nextHeight(edgeAboveHost)}px`;
+  const plainScroll = trigger.getBoundingClientRect().bottom + listHeight + 8 - panelBox.bottom;
+  await open(trigger);
+  return { el, body, next, trigger, popup, plainScroll, edgeAboveHost };
+}
+
+test("a scroll that would stop with the panel's top edge through a field above scrolls on to the gap below it", async () => {
+  // The edge would land 20 px below the top of the field just above.
+  const { el, body, next, trigger, popup, plainScroll, edgeAboveHost } = await belowTwoFields(
+    (edge) => edge - 8 + 20,
+  );
+  const top = body.getBoundingClientRect().top;
+  expect(body.scrollTop).toBeCloseTo(plainScroll + edgeAboveHost - 8, 0);
+  expect(next.getBoundingClientRect().bottom).toBeCloseTo(top, 0);
+  expect(el.getBoundingClientRect().top).toBeCloseTo(top + 8, 0);
+  const list = popup.getBoundingClientRect();
+  expect(list.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+  expect(list.bottom).toBeLessThanOrEqual(body.getBoundingClientRect().bottom - 8);
+});
+
+test("a field above left with one pixel showing under the panel's top edge counts as cut", async () => {
+  const { body, next, plainScroll, edgeAboveHost } = await belowTwoFields((edge) => edge - 8 + 1);
+  expect(body.scrollTop).toBeCloseTo(plainScroll + edgeAboveHost - 8, 0);
+  expect(next.getBoundingClientRect().bottom).toBeCloseTo(body.getBoundingClientRect().top, 0);
+});
+
+test("a scroll that already stops with the panel's top edge in a gap between fields is unchanged", async () => {
+  // The edge lands 20 px into the 40 px gap under the field above `next`.
+  const { body, plainScroll } = await belowTwoFields((edge) => edge - 8 - 20);
+  expect(body.scrollTop).toBeCloseTo(plainScroll, 0);
+});
+
+test("a field beside the open one, cut by the panel's top edge down past the open field, scrolls the open field no higher than the panel's top", async () => {
+  const panel = await mount(`<wt-full-screen-panel>
+      <div slot="header" style="height: ${HEADER}px"></div>
+      <div style="height: 300px"></div>
+      <div style="display: flex; align-items: flex-start">
+        <div style="height: 900px; margin-top: -300px; width: 100px; flex: none"></div>
+        <wt-combobox label="Printer" search="never" open-below style="flex: 1"></wt-combobox>
+      </div>
+      <div style="height: 40px"></div>
+      <div slot="footer" style="height: ${FOOTER}px"></div>
+    </wt-full-screen-panel>`);
+  host.style.cssText = `position: fixed; inset: 0 auto auto 0; width: 360px; height: 600px`;
+  await (panel as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  const el = panel.querySelector<WtCombobox>("wt-combobox")!;
+  el.options = options(5);
+  await el.updateComplete;
+  const body = panel.shadowRoot!.querySelector<HTMLElement>(".body")!;
+  const { trigger, popup } = parts(el);
+  await open(trigger);
+  expect(body.scrollTop).toBeGreaterThan(0);
+  expect(el.getBoundingClientRect().top).toBeCloseTo(body.getBoundingClientRect().top, 0);
+  const field = trigger.getBoundingClientRect();
+  const list = popup.getBoundingClientRect();
+  expect(list.top).toBeCloseTo(field.bottom, 0);
+  expect(list.bottom).toBeLessThanOrEqual(body.getBoundingClientRect().bottom - 8);
+});

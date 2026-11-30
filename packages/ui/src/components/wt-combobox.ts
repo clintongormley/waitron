@@ -87,6 +87,28 @@ function isPrintable(event: KeyboardEvent): boolean {
   return event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
 }
 
+/** The box of the innermost element laid out before `start` inside `box` that a line at viewport `y`
+ * passes through, even with only a sliver below it. Only preceding siblings are candidates, level by
+ * level up to `box`, so `start`'s own containers never count as cut. */
+function cutAbove(start: Element, box: HTMLElement, y: number): DOMRect | null {
+  let node = start;
+  while (node !== box) {
+    for (
+      let sibling = node.previousElementSibling;
+      sibling;
+      sibling = sibling.previousElementSibling
+    ) {
+      if (sibling.assignedSlot !== node.assignedSlot) continue;
+      const rect = sibling.getBoundingClientRect();
+      if (rect.top < y && rect.bottom > y) return rect;
+    }
+    // `box` came from the same walk (`scrollingBox`), so the walk reaches it before running out.
+    const parent = (node.assignedSlot ?? node.parentNode)!;
+    node = parent instanceof ShadowRoot ? parent.host : (parent as Element);
+  }
+  return null;
+}
+
 @customElement("wt-combobox")
 export class WtCombobox extends LitElement {
   static override shadowRootOptions = delegatesFocusShadowRootOptions;
@@ -926,15 +948,22 @@ export class WtCombobox extends LitElement {
   }
 
   /** Scrolls the field up inside its scrolling box until a list `height` tall fits below it, never
-   * past the box's top, and returns the height left below the field. A margin on the host gives the
+   * past the box's top, and on past any field above that the box's top edge would cut, never past the
+   * host's top; returns the height left below the field. A margin on the host gives the
    * box room to scroll when the field sits near the end of its content. */
   private makeRoomBelow(height: number): number {
     const box = this.scrollingBox();
     const top = box ? box.getBoundingClientRect().top + box.clientTop : 0;
     const bottom = Math.min(innerHeight, box ? top + box.clientHeight : innerHeight);
     const field = this.trigger.getBoundingClientRect();
-    const scroll = Math.min(field.bottom + height + 8 - bottom, field.top - top);
+    let scroll = Math.min(field.bottom + height + 8 - bottom, field.top - top);
     if (box && scroll > 0) {
+      const cut = cutAbove(this, box, top + scroll);
+      if (cut)
+        scroll = Math.max(
+          scroll,
+          Math.min(cut.bottom - top, this.getBoundingClientRect().top - top),
+        );
       const room = () => box.scrollHeight - box.clientHeight - box.scrollTop;
       if (scroll > room()) {
         // Margin first fills any empty space below the content, which is less than the box is
