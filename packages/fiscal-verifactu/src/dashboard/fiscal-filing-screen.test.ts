@@ -1304,6 +1304,8 @@ describe("putting a case right", () => {
 
 const FUTURE = "Fecha superior a la actual";
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Noon in UTC, far from midnight in this browser's zone. */
+const PINNED = "2026-11-20T12:00:00.000Z";
 
 /** This device's calendar day, `YYYY-MM-DD`, `offset` days from now. */
 function deviceDay(offset = 0): string {
@@ -1359,6 +1361,9 @@ const bottomMessage = (details: HTMLElement) =>
   (details.querySelector("wt-form-actions") as HTMLElement & { error: string }).error;
 
 describe("replacing a simplified invoice AEAT refused for a future date", () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date(PINNED) }));
+  afterEach(() => vi.useRealTimers());
+
   it("says on the page, while there are cases, that such an invoice can be put right", async () => {
     const { screen } = await mount(vi.fn(async () => overview()));
     expect(text(screen, "[data-test=cases] [data-test=future-date-fix]")).toBe(
@@ -1672,6 +1677,9 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
 });
 
 describe("replacing a full invoice AEAT refused for a future date, with full-invoice replacement on", () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date(PINNED) }));
+  afterEach(() => vi.useRealTimers());
+
   function fullInvoiceCase(): FilingCaseView {
     const found = futureCase("2026-11-03");
     return { ...found, record: { ...found.record, tipoFactura: "F1" } };
