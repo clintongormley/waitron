@@ -207,6 +207,7 @@ the change (plan PR 8 Decision 1).
   tickets and kitchen screen" beneath it. "Print a slip when sent dishes move table" offers
   "Venue setting: Print" or "Venue setting: Don't print", "Print", and "Don't print". Spanish matches.
   **2026-10-23 (A756 PR 6):** the choice is the station's own: Print or Don't print.
+  **2026-11-30 (owner):** it is a switch, on when the station prints the slip.
 - Configuration bundles use version 4. Older exports must be exported again from a compatible
   source; there is no conversion of station-order settings. **2026-10-19:** A757 slice 2 moved the
   export to version 5. **2026-10-21:** A841 slice 2 moved it to version 6. **2026-10-23:** A756 PR 5 moved it to version 7. **2026-10-24:** A756 PR 8 moved it to version 8. **2026-10-26:** A980 S1a2 moved it to version 9. **2026-11-02:** A1301 S17 moved it to version 10. **2026-11-10:** A1308 4a-i moved it to version 13. **2026-11-10:** A1308 4a-ii moved it to version 15.
