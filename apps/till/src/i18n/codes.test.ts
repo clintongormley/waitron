@@ -1928,18 +1928,18 @@ it.each([
   ],
   [
     "advance",
-    `This receipt is for a payment on account. ${NOT_YET.en}`,
-    `Este ticket es de un pago a cuenta. ${NOT_YET.es}`,
+    `This receipt is for a payment on account. ${NOT_YET.en} Give the customer the receipt as it is.`,
+    `Este ticket es de un pago a cuenta. ${NOT_YET.es} Entrega al cliente el ticket tal como está.`,
   ],
   [
     "takes_off_advance",
-    `This receipt takes off a payment on account. ${NOT_YET.en}`,
-    `Este ticket descuenta un pago a cuenta. ${NOT_YET.es}`,
+    `This receipt takes off a payment on account. ${NOT_YET.en} Give the customer the receipt as it is.`,
+    `Este ticket descuenta un pago a cuenta. ${NOT_YET.es} Entrega al cliente el ticket tal como está.`,
   ],
   [
     "unpaid",
-    `This receipt is not fully paid, or its payment was deferred. ${NOT_YET.en}`,
-    `Este ticket no está pagado del todo, o su pago se aplazó. ${NOT_YET.es}`,
+    `This receipt is not fully paid, or its payment was deferred. ${NOT_YET.en} Give the customer the receipt as it is.`,
+    `Este ticket no está pagado del todo, o su pago se aplazó. ${NOT_YET.es} Entrega al cliente el ticket tal como está.`,
   ],
 ] as const)("words sale.reissue_not_admitted for %s in English and Spanish", (reason, en, es) => {
   const params = { saleId: "s1", reason };

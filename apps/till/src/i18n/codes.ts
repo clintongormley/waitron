@@ -1224,16 +1224,16 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
     es: "Una devolución con tarjeta de este ticket aún espera a la compañía de la tarjeta. Inténtalo de nuevo cuando termine.",
   },
   advance: {
-    en: `This receipt is for a payment on account. ${NOT_YET.en}`,
-    es: `Este ticket es de un pago a cuenta. ${NOT_YET.es}`,
+    en: `This receipt is for a payment on account. ${NOT_YET.en} ${AS_IT_IS.en}`,
+    es: `Este ticket es de un pago a cuenta. ${NOT_YET.es} ${AS_IT_IS.es}`,
   },
   takes_off_advance: {
-    en: `This receipt takes off a payment on account. ${NOT_YET.en}`,
-    es: `Este ticket descuenta un pago a cuenta. ${NOT_YET.es}`,
+    en: `This receipt takes off a payment on account. ${NOT_YET.en} ${AS_IT_IS.en}`,
+    es: `Este ticket descuenta un pago a cuenta. ${NOT_YET.es} ${AS_IT_IS.es}`,
   },
   unpaid: {
-    en: `This receipt is not fully paid, or its payment was deferred. ${NOT_YET.en}`,
-    es: `Este ticket no está pagado del todo, o su pago se aplazó. ${NOT_YET.es}`,
+    en: `This receipt is not fully paid, or its payment was deferred. ${NOT_YET.en} ${AS_IT_IS.en}`,
+    es: `Este ticket no está pagado del todo, o su pago se aplazó. ${NOT_YET.es} ${AS_IT_IS.es}`,
   },
 };
 
