@@ -69,7 +69,7 @@ describe.each(["light", "dark"] as const)("till-adjustment-dialog a11y (%s theme
       theme,
     );
 
-  it("has no violations when the Comp window opens", async () => {
+  it("has no violations when the Discount window opens", async () => {
     const { host } = await mount({});
     await expectNoA11yViolations(host);
   });

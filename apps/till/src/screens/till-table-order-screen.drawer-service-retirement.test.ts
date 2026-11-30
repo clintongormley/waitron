@@ -102,7 +102,7 @@ it.each([null, "fired-group"])(
 );
 
 it.each(["fired", "served"] as const)(
-  "offers one Comp window from Sent instead of duplicate %s adjustments in the table menu",
+  "offers one Discount window from Sent instead of duplicate %s adjustments in the table menu",
   async (kind) => {
     const line = {
       ...storedDish,

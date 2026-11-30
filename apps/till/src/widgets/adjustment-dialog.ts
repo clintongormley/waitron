@@ -48,10 +48,10 @@ export interface AdjustTarget {
   /** What the action can take off: the dish with its extras, the extra, or the whole bill. */
   total: string;
   /** One unit's price, with its share of any extras, when the dish is several whole units the
-   * action may take part of (a cancel one or all, the Comp window a count); null when only the
+   * action may take part of (a cancel one or all, the Discount window a count); null when only the
    * whole of it can be adjusted (a weighed dish, or an extra). */
   unitTotal: string | null;
-  /** The count the Comp window starts at, below `quantity`; absent, the whole dish. */
+  /** The count the Discount window starts at, below `quantity`; absent, the whole dish. */
   startCount?: string;
   extras?: AdjustTarget[];
   started?: boolean;
@@ -205,7 +205,7 @@ export class TillAdjustmentDialog extends LitElement {
     `,
   ];
 
-  /** `comp` opens the Comp window on a dish or extra; `discount` comps the whole bill; `cancel`
+  /** `comp` opens the Discount window on a dish or extra; `discount` comps the whole bill; `cancel`
    * cancels a dish or extra. */
   @property() kind: AdjustKind = "comp";
   @property({ attribute: false }) target: AdjustTarget | null = null;
@@ -404,7 +404,7 @@ export class TillAdjustmentDialog extends LitElement {
     return this.#target()?.unitTotal != null;
   }
 
-  /** The most a discount can take: the Comp window's chosen count of the dish, or all the action
+  /** The most a discount can take: the Discount window's chosen count of the dish, or all the action
    * covers. */
   #covered(): string {
     const target = this.#target()!;

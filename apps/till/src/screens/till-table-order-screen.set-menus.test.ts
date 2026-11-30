@@ -341,7 +341,7 @@ it("comps one saved set-menu row from Bill", async () => {
   ]);
 });
 
-it("shows the Menu row without Comp when the bill can no longer be adjusted", async () => {
+it("shows the Menu row without Discount… when the bill can no longer be adjusted", async () => {
   const { rows } = await savedMenuRows("placed");
   expect(rows.shadowRoot!.querySelector("details[data-bill-menu]")).not.toBeNull();
   expect(rows.shadowRoot!.querySelector("[data-comp-menu]")).toBeNull();

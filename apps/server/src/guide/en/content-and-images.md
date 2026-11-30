@@ -66,7 +66,7 @@ when either field is blank in that language, counting it once when both are blan
 Use **Show**, **Kind** and **Search names** to find the names you want. Choose **Set menu** for
 the wording on a set menu, **Course** for a course name, **Image** for the Image library or **Reason**
 for Cancellations and discounts. To edit courses, you need **Change venue settings**. To edit
-reasons, you need **Manage comps**. Find unnamed images by their file names
+reasons, you need **Manage discounts**. Find unnamed images by their file names
 and enter a name in the main language. The editor shows your main-language names beside the
 language you chose. Turn on **Show every language** to work on
 several languages together, and use **Jump to language** to bring another one into view.

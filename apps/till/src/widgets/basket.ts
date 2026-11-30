@@ -1058,7 +1058,7 @@ export class TillBasket extends LitElement {
       ?.find((row) => row.productId === extra.productId && row.listId === extra.listId);
   }
 
-  /** Cancel on a dish the kitchen has, and Comp on every dish, which covers its extras. */
+  /** Cancel on a dish the kitchen has, and Discount… on every dish, which covers its extras. */
   #lineActions(
     line: OrderLine,
     index: number,

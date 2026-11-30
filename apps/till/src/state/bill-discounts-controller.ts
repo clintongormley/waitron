@@ -64,7 +64,7 @@ export interface BillDiscountsPorts {
   held(counter: boolean): readonly PendingDiscountView[];
   /** That bill's lines, as last read. */
   lines(counter: boolean): readonly TabLine[];
-  /** Opens the comp window as its own Comp or Discount would. */
+  /** Opens the comp window as its own Discount… would. */
   openComp(detail: AdjustDetail): void;
   /** False while the comp window cannot open on that bill; absent, it can. */
   canReplace?(counter: boolean): boolean;
