@@ -31,6 +31,8 @@ import {
   storedServed,
 } from "./till-table-order-screen.sent-fallback.test-helpers.js";
 import { current, row } from "./till-table-order-screen.current-orders.test-helpers.js";
+import { bill as setMenuState } from "../../test/set-menu-widgets.js";
+import { partyBill } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(async () => {
@@ -1220,5 +1222,46 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
     await drawn(el);
     expect(pane(el).scrollHeight).toBeGreaterThan(pane(el).clientHeight);
     expect(pane(el).scrollTop).toBe(0);
+  });
+
+  /* On a menu with set menus the Courses / Bill switch leaves the top of the order when a dish is
+     added and comes back with the New order's price, about 0.55 s later on the demo stack: after
+     a short reveal has ended, and below the order's lead, which scroll anchoring then holds in
+     place. Here the bill gaining and losing its set menus stands in for the price coming and
+     going. */
+  it("at 1280 × 800, on a table with only sent dishes, a dish added as the Courses / Bill switch comes back after the reveal is shown whole above the dock", async () => {
+    const plain = partyBill("wo-4", 1, "47.00");
+    const priced = partyBill("wo-4", 1, "47.00", { setMenus: setMenuState });
+    const fresh = dishesOf(2);
+    const { el } = await inWideShell(1280, 800, {
+      ...order(6, 0),
+      products: fresh,
+      menus: menuOf(fresh),
+      bills: [plain],
+      draftStore: new DraftStore(),
+    });
+    await drawn(el);
+    await scrollSettled(pane(el));
+    const views = () => root(el).querySelector("[data-draft-pane] > .set-menu-views");
+    for (const dish of fresh) {
+      el.bills = [plain];
+      await tap(el, dish.name);
+      await drawn(el);
+      await scrollSettled(pane(el));
+      expect(views()).toBeNull();
+      el.bills = [priced];
+      await drawn(el);
+      expect(views()?.checkVisibility()).toBe(true);
+      await scrollSettled(pane(el));
+      const added = [...root(el).querySelectorAll<TillBasket>("till-basket")]
+        .flatMap((basket) => [...basket.shadowRoot!.querySelectorAll('[part~="entry"]')])
+        .find((entry) => entry.textContent!.includes(dish.name))!
+        .getBoundingClientRect();
+      expect(added.top).toBeGreaterThanOrEqual(pane(el).getBoundingClientRect().top - 0.5);
+      expect(dock(el).getBoundingClientRect().top - added.bottom).toBeCloseTo(
+        token(el, "--wt-space-2"),
+        0,
+      );
+    }
   });
 });

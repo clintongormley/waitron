@@ -77,3 +77,31 @@ it("stops waiting for the scroll's end after 1.5 s", async () => {
   await frames(10);
   expect(area.scrollTop).toBe(0);
 });
+
+/* Scroll anchoring is off here as it is in effect in the order when the anchor it picks sits above
+   what grows: nothing then moves the row back. */
+it("reveals the row again when what is above it grows after its scroll has ended", async () => {
+  const { area, row } = rows();
+  area.style.overflowAnchor = "none";
+  const end = ended(area);
+  revealAddedRow(row, () => true);
+  await end;
+  await frames(3);
+  area.firstElementChild!.setAttribute("style", "height: 110px");
+  await expect
+    .poll(() => area.getBoundingClientRect().bottom - row.getBoundingClientRect().bottom)
+    .toBeCloseTo(0, 0);
+});
+
+it("leaves a scroll other code makes after the reveal while nothing above the row changes", async () => {
+  const { area, row } = rows();
+  const shown = ended(area);
+  revealAddedRow(row, () => true);
+  await shown;
+  await frames(3);
+  const end = ended(area);
+  area.scrollTop = 0;
+  await end;
+  await frames(10);
+  expect(area.scrollTop).toBe(0);
+});
