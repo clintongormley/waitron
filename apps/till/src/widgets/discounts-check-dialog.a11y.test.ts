@@ -45,6 +45,15 @@ const states: [string, () => DiscountCheckView][] = [
     }),
   ],
   [
+    "Remove it only, on a placed order",
+    () => ({
+      ...base,
+      items: [item(tooBig)],
+      withoutReplace: true,
+      removeOnly: "A different discount cannot be given once the order is placed.",
+    }),
+  ],
+  [
     "a Remove in flight",
     () => ({ ...base, items: [item(menuGone), item(tooBig)], removing: "d-50" }),
   ],

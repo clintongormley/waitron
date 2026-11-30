@@ -2246,6 +2246,7 @@ export class TillApp extends LitElement {
       !counter ||
       adjustableListing(this.#store, this.#basketStoredLines(), this.#counterOrderInFlight()) !==
         null,
+    placed: (counter) => counter && this.stage === "collect",
   });
   readonly #counterDiscounts = billDiscountsViews();
 
@@ -14937,11 +14938,12 @@ export class TillApp extends LitElement {
     this.groupCommandBusy = true;
     sync.store.busyAction = "cancel";
     this.errorKey = undefined;
+    let refused: unknown;
     try {
       const outcome = await sync.runCommand(async (state, options) => {
         await this.#loadTabLines();
         if (!live() || state.draftId === null) throw { code: "draft.not_found" };
-        return this.api.discardDraft(
+        const sent = this.api.discardDraft(
           sync.partyId,
           state.draftId,
           {
@@ -14952,6 +14954,9 @@ export class TillApp extends LitElement {
           },
           options,
         );
+        // The sync hands back only the code; the sheet needs the refusal's discounts.
+        sent.catch((error: unknown) => (refused = error));
+        return sent;
       });
       if (!live()) return;
       if (typeof outcome === "object" && "applied" in outcome) {
@@ -14963,7 +14968,17 @@ export class TillApp extends LitElement {
         if (!outcome.reloaded) this.errorKey = "table.draft_read_failed";
       } else if (outcome === "unsaved") {
         if (!this.#billDiscounts.asking) this.errorKey ??= "table.draft_save_failed";
-      } else this.errorKey = outcome === "failed" ? "table.error" : draftRefusalError(outcome);
+      } else if (outcome === "failed") this.errorKey = "table.error";
+      else {
+        const reread = () => this.#loadLinesAndBills();
+        const checking = this.#billDiscounts.ask(refused, {
+          counter: false,
+          wording: checkWording("discard"),
+          reread,
+        });
+        if (checking) return void (await checking);
+        this.errorKey = draftRefusalError(outcome);
+      }
       await this.#loadTabLines();
     } finally {
       delete sync.store.busyAction;
@@ -17235,6 +17250,12 @@ export class TillApp extends LitElement {
           (error as { code?: string } | undefined)?.code === "station.no_replacement"
         )
           continue;
+        const checking = this.#billDiscounts.ask(error, {
+          counter: false,
+          wording: checkWording("move_bill"),
+          reread: () => this.#loadLinesAndBills(),
+        });
+        if (checking) return void (await checking);
         if (!this.#offerBillEditConflicts(error, asked.source, asked))
           await this.#onRelocationRefusal(error, live);
         return;
@@ -18311,6 +18332,16 @@ export class TillApp extends LitElement {
       await this.#loadPartyBills();
       if (here()) await this.#readSplitSources(partyId);
     };
+    const checking = this.#billDiscounts.ask(error, {
+      counter: false,
+      wording: checkWording("split"),
+      reread: rereadBills,
+      closed: () => here() && this.#saySplitRefused(sent),
+    });
+    if (checking) {
+      await checking;
+      return false;
+    }
     if (code === "tab.not_open" || code === "tab.line_not_found") {
       const bill = this.partyBills.find((each) => each.workingOrderId === refused?.tabId);
       await rereadBills();
@@ -21683,7 +21714,12 @@ export class TillApp extends LitElement {
         signal: limit.signal,
       });
     } catch (error) {
-      if (!this.#hasLeftOrder(billId, visit)) await this.#onTableRefusal(error);
+      const tip = checkWording("tip");
+      if (
+        !this.#hasLeftOrder(billId, visit) &&
+        !this.#billDiscounts.ask(error, { counter: false, wording: tip })
+      )
+        await this.#onTableRefusal(error);
     } finally {
       limit.done();
       this.overpaidBusy = false;
@@ -21704,7 +21740,11 @@ export class TillApp extends LitElement {
         signal: limit.signal,
       });
     } catch (error) {
-      if (!this.#hasLeftCounterOrder(id, session))
+      const tip = checkWording("tip");
+      if (
+        !this.#hasLeftCounterOrder(id, session) &&
+        !this.#billDiscounts.ask(error, { counter: true, wording: tip })
+      )
         this.errorKey = counterError(error, "sale.error");
     } finally {
       limit.done();

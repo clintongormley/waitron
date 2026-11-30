@@ -25,6 +25,8 @@ export interface DiscountCheckView {
   removing: string | null;
   /** Give a different discount is not offered: the comp window cannot open on this bill. */
   withoutReplace?: true;
+  /** Why only Remove it is offered, and what to do instead, said once under the discounts. */
+  removeOnly?: string;
   /** Why the box refused the last Remove, said beside that discount. */
   refused?: { discountId: string; said: string };
 }
@@ -118,6 +120,10 @@ export class TillDiscountsCheckDialog extends LitElement {
         margin: 0;
         color: var(--wt-color-danger);
       }
+      .remove-only {
+        margin: var(--wt-space-4) 0 0;
+        color: var(--wt-color-text-muted);
+      }
       .block wt-button {
         --wt-tap-min: var(--check-action-height);
         --wt-action-font-size: var(--wt-font-size-lg);
@@ -178,7 +184,7 @@ export class TillDiscountsCheckDialog extends LitElement {
   }
 
   override render() {
-    const { heading, back, items, removing, withoutReplace, refused } = this.view;
+    const { heading, back, items, removing, withoutReplace, removeOnly, refused } = this.view;
     const many = items.length > 1;
     return html`<wt-dialog
       ${trackDialog()}
@@ -232,6 +238,7 @@ export class TillDiscountsCheckDialog extends LitElement {
                 }
               </div>`,
           )}
+          ${removeOnly === undefined ? nothing : html`<p class="remove-only" data-check-remove-only>${removeOnly}</p>`}
           <wt-button data-check-back variant="ghost" @click=${() => this.#close("cancel")}
             >${back}</wt-button
           >

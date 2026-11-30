@@ -125,13 +125,23 @@ const HEADINGS = {
   cancel: ["discount_check.not_cancelled", "discount_check.not_cancelled_many"],
   give: ["discount_check.not_given", "discount_check.not_given_many"],
   change: ["discount_check.not_changed", "discount_check.not_changed_many"],
+  split: ["discount_check.not_split", "discount_check.not_split_many"],
+  discard: ["discount_check.not_discarded", "discount_check.not_discarded_many"],
+  move_bill: ["discount_check.not_moved", "discount_check.not_moved_many"],
+  tip: ["discount_check.tip_not_kept", "discount_check.tip_not_kept_many"],
 } as const satisfies Record<string, readonly [StringKey, StringKey]>;
+
+/** Back's words where it returns to the request's own panel; Back to the bill elsewhere. */
+const BACKS: Partial<Record<keyof typeof HEADINGS, StringKey>> = {
+  move: "discount_check.back_move",
+  split: "discount_check.back_split",
+};
 
 export function checkWording(request: keyof typeof HEADINGS): CheckWording {
   const [one, many] = HEADINGS[request];
   return {
     heading: (count) => (count === 1 ? t(one) : fill(t(many), { n: String(count) })),
-    back: t(request === "move" ? "discount_check.back_move" : "discount_check.back"),
+    back: t(BACKS[request] ?? "discount_check.back"),
   };
 }
 

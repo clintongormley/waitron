@@ -62,6 +62,8 @@ export interface BillDiscountsPorts {
   openComp(detail: AdjustDetail): void;
   /** False while the comp window cannot open on that bill; absent, it can. */
   canReplace?(counter: boolean): boolean;
+  /** True while the counter's order is placed and waiting for payment. */
+  placed?(counter: boolean): boolean;
 }
 
 /** What the request the box refused gives the sheet. */
@@ -189,9 +191,18 @@ export class BillDiscountsController implements ReactiveController {
     if (check === null) return null;
     const held = this.#ports.held(check.counter);
     const withoutReplace = this.#ports.canReplace?.(check.counter) === false;
-    const inputs = [check, held, this.#removing, this.#refused, withoutReplace, currentLocale()];
+    const placed = withoutReplace && this.#ports.placed?.(check.counter) === true;
+    const inputs = [
+      check,
+      held,
+      this.#removing,
+      this.#refused,
+      withoutReplace,
+      placed,
+      currentLocale(),
+    ];
     if (this.#view?.inputs.every((input, at) => input === inputs[at])) return this.#view.view;
-    const view = this.#checkView(check, held, withoutReplace);
+    const view = this.#checkView(check, held, withoutReplace, placed);
     this.#view = { inputs, view };
     return view;
   }
@@ -200,6 +211,7 @@ export class BillDiscountsController implements ReactiveController {
     check: Check,
     held: readonly PendingDiscountView[],
     withoutReplace: boolean,
+    placed: boolean,
   ): DiscountCheckView {
     const wording = check.wording ?? checkWording("check");
     const refused = this.#refused;
@@ -208,6 +220,7 @@ export class BillDiscountsController implements ReactiveController {
       back: wording.back,
       removing: this.#removing,
       ...(withoutReplace ? { withoutReplace: true as const } : {}),
+      ...(placed ? { removeOnly: t("discount_check.placed_remove_only") } : {}),
       ...(refused === null
         ? {}
         : {

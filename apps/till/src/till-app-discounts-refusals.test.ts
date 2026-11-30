@@ -487,7 +487,17 @@ it("a comp refused because a discount no longer applies: Not given, the comp win
   expect(comp()).toBeNull();
 });
 
-it("dt-d: on a placed Counter order waiting for payment, Pay refused opens the sheet with Remove it only: the comp window cannot open there", async () => {
+const tenCut = {
+  discountId: "d-10",
+  why: "cut_down",
+  on: { kind: "bill", targetName: null },
+  action: "discount_percent",
+  percentBp: 1000,
+  amount: null,
+};
+
+/** A placed Counter order holding 10% off, at the counter's collect stage. */
+async function placedCounter(over: Record<string, unknown> = {}) {
   const heldTen: PendingDiscountView = {
     ...heldMenu,
     id: "d-10",
@@ -539,17 +549,9 @@ it("dt-d: on a placed Counter order waiting for payment, Pay refused opens the s
       .mockResolvedValue(
         balanceOf({ workingOrderId: "wo-42", total: "10.80", outstanding: "10.80" }),
       ),
-    previewBillPayment: vi.fn().mockRejectedValue(
-      refused({
-        discountId: "d-10",
-        why: "cut_down",
-        on: { kind: "bill", targetName: null },
-        action: "discount_percent",
-        percentBp: 1000,
-        amount: null,
-      }),
-    ),
+    previewBillPayment: vi.fn().mockRejectedValue(refused(tenCut)),
     listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+    ...over,
   });
   const { el } = await mountWidget<TillApp>("till-app", { api: stub });
   await flush(el);
@@ -559,6 +561,13 @@ it("dt-d: on a placed Counter order waiting for payment, Pay refused opens the s
   emit(counter, "pay-waiting-order", { id: "wo-42" });
   await flush(el, 6);
   expect(counter.stage).toBe("collect");
+  return { el, stub, counter };
+}
+
+const tenCutSaid = "The 10% off the bill is more than its dishes cost (€1.20).";
+
+it("dt-d: on a placed Counter order waiting for payment, Pay refused opens the sheet with Remove it only: the comp window cannot open there", async () => {
+  const { el, counter } = await placedCounter();
   const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
   tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
@@ -568,4 +577,78 @@ it("dt-d: on a placed Counter order waiting for payment, Pay refused opens the s
   expect(sentences(el)).toEqual(["The 10% off the bill is more than its dishes cost (€1.20)."]);
   expect(inSheet(el, "[data-check-remove]")).toHaveLength(1);
   expect(inSheet(el, "[data-check-replace]"), "a comp window that cannot open here").toEqual([]);
+});
+
+it("on a placed Counter order the sheet says in one line why only Remove it is offered and what to do", async () => {
+  const { el, counter } = await placedCounter();
+  const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
+  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+  await flush(el);
+
+  expect(inSheet(el, "[data-check-remove-only]").map((node) => node.textContent?.trim())).toEqual([
+    t("discount_check.placed_remove_only"),
+  ]);
+});
+
+it("a table's sheet, where Give a different discount is offered, has no such line", async () => {
+  const stub = api({ endMeal: vi.fn().mockRejectedValue(refused(menuGone)) });
+  const { el } = await mountWidget<TillApp>("till-app", { api: stub });
+  await openTable(el, ["payment.take"]);
+  emit(tableOrder(el), "end-meal", { workingOrderId: "wo-4" });
+  await flush(el, 6);
+
+  expect(inSheet(el, "[data-check-replace]")).toHaveLength(1);
+  expect(inSheet(el, "[data-check-remove-only]")).toEqual([]);
+});
+
+describe("the Counter's Keep as tip, refused because a discount no longer applies", () => {
+  const removed = { revision: 3, party: null };
+  const tipRefused = () => ({ ...refused(tenCut), workingOrderId: "wo-42" });
+  const kept = () => balanceOf({ workingOrderId: "wo-42", total: "10.80", outstanding: "0.00" });
+  async function keep(over: Record<string, unknown>) {
+    const placed = await placedCounter(over);
+    emit(placed.counter, "counter-keep-as-tip", { overpaid: "1.20" });
+    await flush(placed.el, 6);
+    return placed;
+  }
+
+  it("asks Check the discount, saying the tip was not kept, not the sale's general words", async () => {
+    const { el, stub } = await keep({
+      keepOverpaidAsTip: vi.fn().mockRejectedValue(tipRefused()),
+    });
+
+    expect(stub.keepOverpaidAsTip).toHaveBeenCalledOnce();
+    expect(heading(el)).toBe("Tip not kept: check the discount");
+    expect(sentences(el)).toEqual([tenCutSaid]);
+    expect(banner(el)?.textContent ?? "").not.toContain(t("sale.error"));
+  });
+
+  it("Remove it, then Keep as tip again, sends it; Back sends nothing", async () => {
+    const keepOverpaidAsTip = vi
+      .fn()
+      .mockRejectedValueOnce(tipRefused())
+      .mockRejectedValueOnce(tipRefused())
+      .mockResolvedValue(kept());
+    const { el, stub, counter } = await keep({
+      keepOverpaidAsTip,
+      removeDiscount: vi.fn().mockResolvedValue(removed),
+    });
+
+    inSheet(el, "[data-check-back]")[0]!.click();
+    await vi.waitFor(() => expect(sheet(el)).toBeNull());
+    expect(stub.removeDiscount).not.toHaveBeenCalled();
+
+    emit(counter, "counter-keep-as-tip", { overpaid: "1.20" });
+    await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+    inSheet(el, "[data-check-remove]")[0]!.click();
+    await flush(el, 6);
+    expect(vi.mocked(stub.removeDiscount).mock.calls[0]!.slice(0, 2)).toEqual(["wo-42", "d-10"]);
+    expect(sheet(el)).toBeNull();
+    emit(counter, "counter-keep-as-tip", { overpaid: "1.20" });
+    await flush(el, 6);
+
+    expect(keepOverpaidAsTip).toHaveBeenCalledTimes(3);
+  });
 });
