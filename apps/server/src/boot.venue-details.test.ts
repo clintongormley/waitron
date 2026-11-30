@@ -233,7 +233,7 @@ describe("a running venue's account email clock", () => {
   it.each(["invitation", "password_reset", "profile"] as const)(
     "formats %s email with the committed zone without restarting",
     async (path) => {
-      vi.useFakeTimers({ toFake: ["Date"] });
+      // No fake timers: under them each missed poll moves this pinned Date on by its interval.
       vi.setSystemTime(new Date("2026-10-06T12:00:00.000Z"));
       const { request, send, close } = await startEmailBox(path, 3);
       try {

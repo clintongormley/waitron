@@ -4771,15 +4771,27 @@ pair admits the waiting work; both name and note cases then pass. No schema chan
 
 ## Poll real I/O without advancing a frozen Date
 
-Use `expect.poll` for real HTTP or socket reads while only `Date` is faked. In the
-A987 account-mail check on 8 November 2026, `boot.venue-details.test.ts` read an archive
-deadline 50 milliseconds after its pinned instant. A separate 120-millisecond real
-read under `vi.waitFor` advanced the fake Date by 150 milliseconds; the same read
-under `expect.poll` kept the pinned instant. The fixture now polls its health,
-mailbox and clock preview with `expect.poll`, retaining the exact deadline and
-email-time assertions. Run `pnpm --filter @waitron/server exec vitest run
-src/boot.venue-details.test.ts`. This reproduces the clock-advance mechanism; the
-failed run did not retain which earlier read first crossed a polling interval.
+A test that needs `Date` pinned while it waits on real I/O, and asserts an exact time the code reads
+from `Date`, pins it with `vi.setSystemTime` alone and installs no fake timers. Under
+`vi.useFakeTimers`, even `toFake: ["Date"]`, Vitest 4.1.12 moves the pinned instant
+(`dist/chunks/test.DNmyFkvJ.js`): `vi.waitFor` calls `vi.advanceTimersByTime(interval)` at every
+check, the first included, and on each tick while an async check is still pending (about line
+3380; `vi.waitUntil` about 3428); `expect.poll` calls it after each failed attempt, before
+retrying (about line 3797). The interval defaults to 50 ms. Without fake timers `setSystemTime`
+swaps in a fixed mock `Date` (about line 3316) and `vi.isFakeTimers()` is false, so neither wait
+moves it; `vi.useRealTimers()` puts the real `Date` back.
+
+Cost: CI run 46523194930 (job 142217971675, server shard 9) read
+`apps/server/src/boot.venue-details.test.ts`'s archive deadline as `2026-10-07T12:00:00.050Z`
+against `2026-10-07T12:00:00.000Z`. The backup scheduler reads the wall clock for that deadline
+when the first scheduled copy settles; which of the file's polls missed and moved `Date` in that
+run, the log does not show. Reproduced on 1 December 2026 by holding the start of each copy in
+`createBackupSchedule` for real time (not kept), running
+`pnpm --filter @waitron/server exec vitest run src/boot.venue-details.test.ts --reporter=default`:
+with `vi.useFakeTimers({ toFake: ["Date"] })` the three account-email clock cases failed, reading `.200Z`
+and `.250Z` under a 300 ms hold and `.650Z` under 800 ms; with that line removed and the same
+polls, all 7 cases passed under both holds. The 8 November version of this section said
+`expect.poll` kept the pinned instant, which holds only while every attempt passes first time.
 
 ## pnpm test drops a name filter without a bare double dash
 
