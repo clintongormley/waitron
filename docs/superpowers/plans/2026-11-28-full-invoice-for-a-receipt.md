@@ -891,7 +891,7 @@ transaction routes are), test `full-invoice-reissue-api.test.ts`.
 
 **Interfaces:** `POST /api/transactions/:saleId/full-invoice/preview` → `{ number, total, lines,
 operationDay }` or a refusal; `POST /api/transactions/:saleId/full-invoice` with `{ recipient,
-delivery, requestKey }` → `{ invoiceSaleId, invoiceNumber, creditSaleId, creditNumber, delivery }`.
+delivery }` → `{ invoiceSaleId, invoiceNumber, creditSaleId, creditNumber, delivery }`.
 Both: `requireSession(…, { action: "take-orders" })`, `gateZones` over the receipt's orders
 (`saleScopeInZones`), `refuseUntilRecordable`. The write, in one `withTransaction`:
 `requireEconomicWrite`, `prepareIssueClock`, `checkedInvoiceRecipient` (`invoice-selection.ts:48`),
@@ -900,15 +900,17 @@ receipt, `recordReissue`; then the delivery inside `optionalDocument` (`optional
 `delivery` is what `checkedInvoiceChoiceDelivery` accepts (`invoice-choice-delivery.ts:26-65`), with
 `invoiceType: "F1"`; receipt paper enqueues FF/12 then FS/140 at the device's receipt printer; A4 or
 email reserves FF/12 through `reserveInvoiceDelivery` with `requestKey` `reissue:<invoiceSaleId>`,
-and A4 also prints FS/140 at the device's receipt printer (N6). A repeat of one `requestKey` answers
-the first result. Status map: `sale.reissue_not_admitted` and `fiscal.credit_not_admitted` 409, `sale.not_found` 404,
+and A4 also prints FS/140 at the device's receipt printer (N6). A second press on the same receipt is refused
+`sale.reissue_not_admitted` (reason `already_reissued`) and writes nothing (as built, 30 November:
+what is stored cannot tell a till's own lost answer from another till's press, so the write takes no
+request key). Status map: `sale.reissue_not_admitted` and `fiscal.credit_not_admitted` 409, `sale.not_found` 404,
 `invoice.recipient_invalid` 400, `fiscal.taxpayer_domicile_missing` 409.
 
 - [ ] **Step 1: Failing tests:** one per refusal reason (asserting the code and reason); no
   `take-orders` refused; outside the zones refused; the clock not confirmed refused before any read;
   a success writes the pair and queues both records (a route-to-XML case through the real
-  regime); a failed delivery still answers success with `delivery: null`; a repeated `requestKey`
-  writes nothing more.
+  regime); a failed delivery still answers success with `delivery: null`; a second press is
+  refused `already_reissued` and writes nothing more.
 - [ ] **Steps 2–5:** run, implement, rerun, commit.
 
 ### Task 5.2: till wording and the adviser's question
@@ -976,7 +978,9 @@ without its save, or today's `TillInvoiceRecipientDialog`; Print (one printer dr
 Tests: the request bodies written literally in a new `apps/till/src/full-invoice-reissue-requests.test.ts`
 (a later change to them goes to the owner); the answer "Full invoice FF/12 for Acme SL is printing on
 Office" / "… has been emailed to …" (D9 of CORRECT-FULL-INVOICE's wording rule for "is being
-emailed"); a refused write keeps the typed details; Back asks before losing them (`draftScopeFor`).
+emailed"); a refused write keeps the typed details; a write refused `already_reissued` (the
+answer to an earlier press was lost, or another till made it first) re-reads the receipt and shows the
+full invoice its `reissue` block names, not an error; Back asks before losing them (`draftScopeFor`).
 
 - [ ] Steps: failing tests, implement, rerun, commit.
 
