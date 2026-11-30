@@ -1388,7 +1388,8 @@ two (`apps/till/src/widgets/floor-bar.ts`); since the dock ends at the window's 
 and `apps/till/src/till-app-order-dock-messages.test.ts`, weaker than the paragraph: the screen
 cases use a stand-in for the shell's scroll area; the app cases lay the page out as `index.html`
 does, and check the messages at 390 × 844, 844 × 390, 800 × 1280, 1024 × 768 and 1280 × 800, and the
-dock's edges at four of those sizes; the "on a phone held upright" cases check the foot's one row at
+dock's edges at four of those sizes, beside the menu with the draft bar's buttons ending where the
+column's content does; the "on a phone held upright" cases check the foot's one row at
 390 × 844 with Pay at 59.00 and three dishes to send, that Pay's word and amount stand 8 px apart,
 and that Move to…, Remove and Fire share one row at the normal button size, in English and Spanish
 in `PHONE_FONT`, and in Spanish with the buttons' letters spaced 0.15 em wider; the "on a handheld turned sideways" cases

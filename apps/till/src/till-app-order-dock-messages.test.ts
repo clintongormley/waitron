@@ -493,6 +493,21 @@ describe("the order's dock reaches the window's edges", () => {
             .getBoundingClientRect();
           expect(Math.abs(box.left - pane.left)).toBeLessThanOrEqual(1);
           expect(Math.abs(pane.right - innerWidth)).toBeLessThanOrEqual(1);
+          // The draft bar's buttons end where the column's own content does.
+          const contentEnd = (selector: string) => {
+            const node = order.shadowRoot!.querySelector<HTMLElement>(selector)!;
+            return (
+              node.getBoundingClientRect().right - parseFloat(getComputedStyle(node).paddingRight)
+            );
+          };
+          const columnEnd = contentEnd("[data-draft-pane]");
+          expect(Math.abs(contentEnd(".draft-bar") - columnEnd), "bar's end").toBeLessThanOrEqual(
+            0.5,
+          );
+          const fire = order
+            .shadowRoot!.querySelector('[data-draft-action="fire-selected"]')!
+            .getBoundingClientRect();
+          expect(fire.right, "Fire's end").toBeLessThanOrEqual(columnEnd + 0.5);
           // The column's surface runs on into the dock, with no band of the page between.
           expect(pane.bottom, `column's foot, scrolled to ${top}`).toBeGreaterThanOrEqual(
             box.top - 0.5,

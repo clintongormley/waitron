@@ -132,7 +132,7 @@ export const orderLayoutStyles = css`
   }
 
   .order-dock.beside .draft-bar {
-    padding-inline: var(--wt-space-4);
+    padding-inline: var(--wt-space-4) var(--order-end-reach);
     background: var(--wt-color-surface);
   }
 
