@@ -37,6 +37,7 @@ import {
   pickerCancel,
   resetPage,
   servedMenus,
+  tokenColour,
 } from "../widgets/test-helpers.js";
 import {
   draftRow,
@@ -1092,6 +1093,7 @@ describe("till-table-order-screen", () => {
       .element(page.elementLocator(row), { timeout: 2000 })
       .toHaveAccessibleName(/Note for the kitchen: Extra hot/);
     expect(note?.textContent?.trim()).toBe("Note for the kitchen: Extra hot");
+    expect(getComputedStyle(note!).color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text"));
     expect(note!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       extras.getBoundingClientRect().bottom,
     );
@@ -2407,6 +2409,9 @@ describe("till-table-order-screen", () => {
           const readyText = t("table.row_ready_ago").replace("{n}", "3");
           expect(words(details)).toBe(ready ? `Lemon · ${readyText}` : "Lemon");
           expect(note?.textContent?.trim()).toBe(`${t("line.note.kitchen")}: On the side`);
+          expect(getComputedStyle(note!).color).toBe(
+            tokenColour(panel.shadowRoot!, "--wt-color-text-muted"),
+          );
           expect(note!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
             details.getBoundingClientRect().bottom,
           );
