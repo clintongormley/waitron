@@ -146,6 +146,29 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
     expect(screen.shadowRoot!.querySelector("[data-test=calendar-switch]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
+  test("shows the focus ring when tabbing to Select days", async () => {
+    setLocale("en");
+    history.replaceState(null, "", "/opening-hours/view/year");
+    const wrapper = await mountThemed("<div></div>", theme);
+    const screen = document.createElement("dashboard-opening-hours-screen") as OpeningHoursScreen;
+    screen.api = new OpeningHoursApi(request("ready"));
+    wrapper.appendChild(screen);
+    await expect
+      .poll(() => screen.shadowRoot!.querySelector("opening-hours-year")?.model)
+      .toBeDefined();
+    const year = screen.shadowRoot!.querySelector("opening-hours-year")!;
+    await year.updateComplete;
+    const today = year.shadowRoot!.querySelector<HTMLElement>("[data-test=year-today]")!;
+    const toggle = screen.shadowRoot!.querySelector("[data-test=select-days]")!;
+    today.focus();
+    await userEvent.tab();
+    expect(screen.shadowRoot!.activeElement).toBe(toggle);
+    const style = getComputedStyle(toggle);
+    expect(style.outlineStyle).toBe("solid");
+    expect(style.outlineWidth).toBe("2px");
+    expect(style.outlineOffset).toBe("2px");
+    expect(style.outlineColor).toBe(theme === "light" ? "rgb(0, 115, 146)" : "rgb(113, 207, 235)");
+  });
   test.each([
     ["the Year's head", "/opening-hours/view/year", "opening-hours-year", false],
     [
