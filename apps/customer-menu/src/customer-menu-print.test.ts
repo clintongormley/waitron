@@ -720,7 +720,7 @@ function dishNames(container: Element) {
 }
 
 it.each([
-  { name: "moves the last dish with the key when they fit together", repeats: 21, mainMoves: true },
+  { name: "moves the last dish with the key when they fit together", repeats: 23, mainMoves: true },
   {
     name: "leaves the last dish in place when it cannot fit with the key",
     repeats: 28,
