@@ -50,6 +50,19 @@ under the made-up name "Renamed Customer SL"; the same tax number under its regi
 against its tax number, and these cases do not show whether an R4 or R1 "S" that corrects a name
 to the registered one is accepted. PR 4 and PR 7, which B1, B3 and B4 gate, wait for the watcher.
 
+**Part B rerun with a misspelt name (AEAT's test service, 2026-11-30 08:07–08:28 UTC, run
+[46378840924](https://github.com/waitron-io/verifactu/actions/runs/46378840924) on verifactu `main`
+`58a5c9d`, mode `full-invoice-changes`, exit 0; the owner's choice (a) of 29 Nov 23:27, built as
+verifactu#162).** B1, B3 and B4 now send their F1 to customer A's tax number under the registered name
+with two neighbouring letters swapped, and the closing "S" under the registered name. All 22 records
+were `Correcto` and each lookup answered `ConDatos`: the three misspelt F1s, B4's R1 "S" still under
+the misspelt name, B1's R4 "S", B3's R1 "S" and B4's R4 "S" naming B4's restatement, each under the
+registered name, and part A, B2 and B5 as before. So AEAT accepted a recipient name a typing slip
+away from the registered one, where it refused the made-up "Renamed Customer SL" (1239, run
+46304877213), and accepted an "S" that carries the registered name in place of the misspelt one. How
+far a name may differ before AEAT refuses it is not shown. Log: lane L
+`ci-logs/a1643-partb-2/live.log`.
+
 **Words.** A *receipt* is a simplified invoice (AEAT's F2). A *full invoice* names the customer (F1).
 A *corrective* is a new invoice correcting an earlier one: R1 for art. 80 causes (money back,
 discounts, a sale undone), R4 for "the rest", R5 for any receipt's. *By differences* ("I") carries
