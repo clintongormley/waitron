@@ -311,6 +311,12 @@ describe("Opening hours year", () => {
     );
   });
 
+  it("leaves today unmarked while the venue clock cannot be read", async () => {
+    const el = await mount(yearModel({ today: null, currentBusinessDay: null }));
+    expect(root(el).querySelector(".today-line")).toBeNull();
+    expect(root(el).querySelector('[aria-current="date"]')).toBeNull();
+  });
+
   it("lines up six week rows and names each special day and holiday in date order", async () => {
     const el = await mount();
     el.style.width = "1400px";
@@ -360,6 +366,45 @@ describe("Opening hours year", () => {
     const marks = root(el).querySelector('[data-month="2027-05"] [data-test="month-marks"]');
     expect(text(marks)).toBe(`12 May Town fair · Dining · ${label}`);
     expect(cell(el, fair.date).hasAttribute("data-closed")).toBe(false);
+  });
+
+  it.each([
+    ["15:00", "12 May Town fair · closes 15:00"],
+    ["17:00", "12 May Town fair · Dining · closes 15:00, Bar · closes 17:00"],
+  ])("summarizes the closing times when the bar closes at %s", async (barClosesAt, expected) => {
+    const model = yearModel();
+    const fair = model.days.find(({ date }) => date === "2027-05-12")!;
+    fair.specialDay = {
+      ...fair.specialDay!,
+      closing: [
+        { department: "Dining", endsAt: "15:00" },
+        { department: "Bar", endsAt: barClosesAt },
+      ],
+      partialDepartmentClosing: false,
+    };
+    const el = await mount(model);
+    const marks = root(el).querySelector('[data-month="2027-05"] [data-test="month-marks"]');
+    expect(text(marks)).toBe(expected);
+  });
+
+  it("puts a special day's closing time beside the matching holiday on a date with two holidays", async () => {
+    const model = yearModel();
+    const fair = model.days.find(({ date }) => date === "2027-05-12")!;
+    fair.holidays = [
+      holiday(fair.date, "National holiday"),
+      { ...holiday(fair.date, "Town fair"), id: "local-fair", scope: "local" },
+    ];
+    fair.specialDay = {
+      ...fair.specialDay!,
+      closing: [{ department: "Dining", endsAt: "15:00" }],
+      partialDepartmentClosing: true,
+    };
+    const el = await mount(model);
+    const marks = root(el).querySelectorAll('[data-month="2027-05"] [data-test="month-marks"] li');
+    expect([...marks].map(text)).toEqual([
+      "12 May National holiday",
+      "12 May Town fair · Dining · closes 15:00",
+    ]);
   });
 
   it("draws the holiday flag with the holiday number, and retains the solid special-day border", async () => {

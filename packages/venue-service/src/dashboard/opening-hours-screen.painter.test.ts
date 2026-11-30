@@ -434,6 +434,40 @@ describe("links into the painter", () => {
     },
   );
 
+  it("closes a season removed by another dashboard, refreshes Calendar and shows what happened", async () => {
+    let stored = withBar();
+    const el = await mount("/opening-hours/view/year/year/2027", () => stored);
+    vi.spyOn(el.api, "readSeasonDeleteImpact").mockResolvedValue({ departments: [] });
+    const save = vi.spyOn(el.api, "saveSeasons").mockImplementation(async () => {
+      stored = { ...stored, seasons: stored.seasons.filter(({ id }) => id !== "spring") };
+      throw { code: "season.not_found" };
+    });
+    const seasonChips = await chips(el);
+    const menu = seasonChips.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      "[data-season=spring] wt-row-actions",
+    )!;
+    await menu.updateComplete;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await userEvent.click(menu.querySelector<HTMLElement>("[data-test=season-delete]")!);
+
+    const panel = el.shadowRoot!.querySelector("season-delete-dialog")!;
+    const confirm = panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-test=confirm-delete]",
+    )!;
+    await expect.poll(() => confirm.disabled).toBe(false);
+    await userEvent.click(confirm);
+
+    await expect.poll(() => el.shadowRoot!.querySelector("season-delete-dialog")).toBeNull();
+    expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toBe(
+      "This season no longer exists.",
+    );
+    expect(save).toHaveBeenCalledExactlyOnceWith({ save: [], delete: ["spring"] }, 4);
+    await expect
+      .poll(() => seasonChips.shadowRoot!.querySelector("[data-season=spring]"))
+      .toBeNull();
+    expect(seasonChips.shadowRoot!.querySelector("[data-season=winter]")).not.toBeNull();
+  });
+
   it("Set hours opens that season's week over the Year, and closing returns to that year", async () => {
     const el = await mount("/opening-hours/view/year/year/2027");
     const seasonChips = await chips(el);
