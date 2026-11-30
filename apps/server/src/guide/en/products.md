@@ -47,8 +47,8 @@ Everything eaten or drunk here is charged at one rate, shown in the product edit
 nothing to set.
 
 Where your region taxes takeaway food differently, **VAT when taken away** holds the rate this
-product is charged when it is taken away. Pick it from the list. A new product starts at **New
-products start at (VAT when taken away)**, on the **Defaults** card of the **Venue** tab.
+product is charged when it is taken away. Pick it from the list. Set the rate for new products under **Venue settings → Venue → New products**. Choose **Edit**
+and set **VAT when taken away**.
 A variant can keep its product's rate. A rate picked from the list applies from today, to orders
 already open as well; meals of earlier days keep the rate they had. To change the rate from a later
 day, choose **Change from…**; the change shows below the rate until it starts. You do not need to

@@ -222,9 +222,13 @@ elige una y revisa la dirección rellenada antes de guardar. También puedes int
 dirección a mano. Cuando las sugerencias están activadas, Waitron Cloud envía a Google Maps el
 texto que busca y la sugerencia que elijas, si eliges alguna.
 
+## Configurar los datos del negocio para las facturas {#business-details}
+
+Abre **Ajustes del local → Negocio**. Para actualizar la razón social, elige **Cambiar** junto a
+**Razón social** después de inscribir la nueva razón social en la Agencia Tributaria.
+
 Cada factura completa muestra el domicilio fiscal de tu negocio. Si es incorrecto o está
-incompleto, corrígelo en **Ajustes del local → Negocio**: elige **Cambiar domicilio
-fiscal** en la tarjeta **Negocio**. Si usas **Igual que la dirección del local**, corrige antes la dirección del
+incompleto, elige **Cambiar** junto a **Domicilio fiscal del negocio**. Si usas **Igual que la dirección del local**, corrige antes la dirección del
 local. Las facturas que se emitan después
 muestran el nuevo domicilio; las ya emitidas conservan el que tenían al emitirse.
 
@@ -233,9 +237,8 @@ Si aparecen sugerencias, elige una, revisa la dirección y guárdala. Cuando las
 activadas, Waitron Cloud envía a Google Maps el texto que busca y la sugerencia que elijas, si
 eliges alguna.
 
-Para las cuentas cerradas como [pago aplazado](table-service.md#deferred-payment), indica tu cuenta bancaria con
-**Cambiar cuenta bancaria** en la misma tarjeta **Negocio**: introduce el **IBAN** y, si quieres,
-el banco. Si [añades tu propio servidor de correo](email.md#set-up), Waitron envía un correo a cada
+Para las cuentas cerradas como [pago aplazado](table-service.md#deferred-payment), elige **Cambiar** junto a
+**Cuenta bancaria** en la misma tarjeta. Introduce el **IBAN** y, si quieres, el banco. Si [añades tu propio servidor de correo](email.md#set-up), Waitron envía un correo a cada
 administrador con correo electrónico por cada cambio; si
 recibes uno por un cambio que nadie de tu personal ha hecho, revisa la cuenta enseguida.
 

@@ -293,6 +293,7 @@ describe("dashboard-aeat-certificate-card", () => {
     );
     expect(card.shadowRoot!.querySelector("dl")).toBeNull();
     expect(button(card)).toBeNull();
+    expect(card.shadowRoot!.querySelector("[data-test=certificate-diagnose]")).toBeNull();
   });
 
   it('shows "Installed: not recorded" with Replace certificate when the vault has one but no row', async () => {

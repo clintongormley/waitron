@@ -306,7 +306,9 @@ export class VenueDefaultsPanel extends LitElement {
             <wt-button data-test="retry" variant="secondary" @click=${() => void this.#load()}
               >${t("venue_settings.retry")}</wt-button
             >`
-        : nothing
+        : !model
+          ? html`<p role="status">${t("venue_settings.loading")}</p>`
+          : nothing
     }
     ${
       model?.takeawayVat
@@ -322,13 +324,14 @@ export class VenueDefaultsPanel extends LitElement {
                   >`,
             body: editing
               ? this.#form(model)
-              : settingsRows([
-                  {
-                    label: t("menu_settings.default_takeaway_vat"),
-                    value: vatRateText(model.defaultTakeawayVatRate),
-                    dataTest: "saved-defaultTakeawayVatRate",
-                  },
-                ]),
+              : html`${settingsRows([
+                    {
+                      label: t("menu_settings.default_takeaway_vat"),
+                      value: vatRateText(model.defaultTakeawayVatRate),
+                      dataTest: "saved-defaultTakeawayVatRate",
+                    },
+                  ])}
+                  <p class="settings-note">${t("venue_settings.takeaway_vat_note")}</p>`,
           })
         : nothing
     }`;

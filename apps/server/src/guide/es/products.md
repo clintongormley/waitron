@@ -50,9 +50,8 @@ del producto («Para comer aquí: 10 % (toda la comida y bebida)»). Waitron lo 
 cambia la ley; no hay nada que configurar.
 
 Si tu región grava de otra forma la comida para llevar, **IVA para llevar** guarda el tipo con el
-que se cobra este producto cuando se lo llevan. Elígelo de la lista. Un producto nuevo empieza con
-**Los productos nuevos empiezan con (IVA para llevar)**, en la tarjeta **Valores
-predeterminados** de la pestaña **Local**. Una variante puede conservar el tipo de su
+que se cobra este producto cuando se lo llevan. Elígelo de la lista. Para fijar el tipo de los productos nuevos, abre **Ajustes del local → Local →
+Productos nuevos**. Elige **Editar** y ajusta **IVA para llevar**. Una variante puede conservar el tipo de su
 producto. Un tipo elegido de la lista se aplica desde hoy, también a los pedidos ya abiertos; las
 comidas de días anteriores conservan el tipo que tenían. Para cambiar el tipo a partir de un día
 posterior, elige **Cambiar desde…**; el cambio se muestra bajo el tipo hasta que empieza. No hace

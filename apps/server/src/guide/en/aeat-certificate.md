@@ -61,26 +61,26 @@ connection alone does not establish why the request failed.
 
 ## Choose what you inspect {#diagnosis-source}
 
-Choose **Installed certificate** to inspect the material currently stored on this box, or
+Choose **Installed certificate** to inspect the certificate file stored on this box, or
 **Selected replacement, not installed** for the file and passphrase you choose here.
-Confirm the selected source, then select **Read again**. This checks the selected material locally
+Select **Use this certificate**, then select **Read again**. This checks the chosen certificate file locally
 without a network query. It does not substitute the installed certificate for a replacement file.
 
 The **Saved installation record** describes a past installation. Its type and installation time
-are not verified current facts until the panel says that the current material matches that record.
+are not verified current facts until the panel says that the certificate file matches that record.
 After a successful local inspection, you can see the configured environment, destination label and
-current material type.
+certificate file type.
 
 ## Sign in at the action {#diagnosis-authority}
 
 If you can read the card but cannot manage the system, use **Sign in with permission to manage the
 system**, or **Stop**. Sign-in can change the dashboard account. After any account or permission
-change, choose your file and enter its passphrase again, confirm the source and select **Read again**.
+change, choose your file and enter its passphrase again, select **Use this certificate** and **Read again**.
 Sign-in does not resume a check or Save for you.
 
 ## Read the result within its limits {#diagnosis-results}
 
-After local inspection succeeds, **Run check** sends one read-only query using that material.
+After local inspection succeeds, **Run check** sends one read-only query using that certificate file.
 It files no invoice and installs nothing. **Check again** is another explicit attempt; the panel
 does not retry automatically. A completed query describes that attempt, not a promise that a later
 filing will succeed. [Box status explains the waiting records](box-status.md#retry-now).
@@ -91,7 +91,7 @@ different observations. If the browser loses the answer, the result is unavailab
 cause has been established. You can select **Read again** for a new local inspection or **Stop**.
 
 If the installed certificate changed meanwhile, select **Stop and reload saved card**. This closes
-diagnosis and makes an ordinary signed-in card read. Reopen diagnosis, confirm the source and
+diagnosis and makes an ordinary signed-in card read. Reopen diagnosis, select **Use this certificate** and
 inspect again before running another check. **Read again** cannot reuse the old revision.
 
 ## Stop, copy or choose a replacement {#diagnosis-stop}

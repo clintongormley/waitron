@@ -379,7 +379,9 @@ export class VenuePrivacyPanel extends LitElement {
             <wt-button data-test="retry" variant="secondary" @click=${() => void this.#load()}
               >${t("venue_settings.retry")}</wt-button
             >`
-        : nothing
+        : !model
+          ? html`<p role="status">${t("venue_settings.loading")}</p>`
+          : nothing
     }
     ${
       model

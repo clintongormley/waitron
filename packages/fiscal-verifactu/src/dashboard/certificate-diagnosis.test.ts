@@ -5,6 +5,7 @@ import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashbo
 import { VERIFACTU_DASHBOARD } from "./index.js";
 import { AeatCertificateClient } from "./client.js";
 import { AeatCertificateDiagnosis } from "./certificate-diagnosis.js";
+import { rememberDiagnosisReturn } from "./certificate-diagnosis-state.js";
 import { evidence, held, permission, savedCard } from "../../test/diagnosis-browser-fixtures.js";
 import type {
   CertificateDiagnosisRequest,
@@ -197,6 +198,24 @@ it("the actual contribution exposes diagnosis on the reader card without invokin
   const panel = card.shadowRoot!.querySelector("dashboard-aeat-certificate-diagnosis")!;
   expect(panel.permissionContinuation).toBe(auth.hook);
   expect(request).toHaveBeenCalledTimes(1);
+});
+it("does not reopen Diagnose after sign-in when the returning box does not file", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  hosts.push(host);
+  const request = vi.fn(async () => ({ ...savedCard, filing: false }));
+  const auth = permission();
+  rememberDiagnosisReturn(auth.hook, "installed");
+  const handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
+    request: request as DashboardRequest,
+    permissionContinuation: auth.hook,
+  });
+  render(handle.render(false), host);
+  const card = host.querySelector("dashboard-aeat-certificate-card")!;
+  await vi.waitFor(() =>
+    expect(card.shadowRoot?.querySelector("[data-state=loaded]")).not.toBeNull(),
+  );
+  expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-diagnosis")).toBeNull();
 });
 it("Stop aborts pending transport and detach ignores its late settlement", async () => {
   const wait = held<CertificateDiagnosisResult>();

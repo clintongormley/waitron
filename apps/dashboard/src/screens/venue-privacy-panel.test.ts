@@ -520,6 +520,18 @@ function withBackground(stored: VenuePrivacy = STORED) {
   return { ...r, background };
 }
 
+it("announces the initial read and removes the status when the saved values arrive", async () => {
+  setLocale("en-GB");
+  const r = rig();
+  const pending = deferred<VenuePrivacy>();
+  r.api.getVenuePrivacy.mockReturnValueOnce(pending.promise);
+  const { el } = await mountWidget<Panel>("dashboard-venue-privacy-panel", { api: r.api });
+  expect(text(q(el, '[role="status"]'))).toBe("Loading…");
+  pending.resolve(STORED);
+  await expect.poll(() => q(el, "[data-test=saved-privacyEmail]")).not.toBeNull();
+  expect(q(el, '[role="status"]')).toBeNull();
+});
+
 it("shows a read failure with Retry, and Retry recovers", async () => {
   const r = rig(STORED);
   r.api.getVenuePrivacy.mockRejectedValueOnce({ code: "server.unavailable" });

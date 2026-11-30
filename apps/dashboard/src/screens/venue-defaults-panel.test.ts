@@ -98,8 +98,20 @@ it("a draft open when the card turns read-only shows the stored defaults, with n
   expect(q(el, "wt-combobox")).toBeNull();
   expect(q(el, "[data-test=edit]")).toBeNull();
   expect(q(el, "section.settings-card")!.hasAttribute("data-editing")).toBe(false);
-  expect(rows(el)).toEqual(["New products start at (VAT when taken away): 10%"]);
+  expect(rows(el)).toEqual(["VAT when taken away: 10%"]);
   expect(api.putVenueDefaults).not.toHaveBeenCalled();
+});
+
+it("announces the initial read and removes the status when the saved values arrive", async () => {
+  setLocale("en-GB");
+  const r = rig();
+  const pending = deferred<VenueDefaults>();
+  r.api.getVenueDefaults.mockReturnValueOnce(pending.promise);
+  const { el } = await mountWidget<Panel>("dashboard-venue-defaults-panel", { api: r.api });
+  expect(text(q(el, '[role="status"]'))).toBe("Loading…");
+  pending.resolve(TAKEAWAY);
+  await expect.poll(() => q(el, "[data-test=saved-defaultTakeawayVatRate]")).not.toBeNull();
+  expect(q(el, '[role="status"]')).toBeNull();
 });
 
 it("shows a read failure with Retry, and Retry recovers", async () => {
@@ -135,15 +147,17 @@ async function pick(el: Panel, name: string, value: string) {
 }
 
 it.each([
-  ["en-GB", "New products start at (VAT when taken away): 10%"],
-  ["es", "Los productos nuevos empiezan con (IVA para llevar): 10 %"],
+  ["en-GB", "VAT when taken away: 10%", "New products", "Each new product starts with this rate."],
+  ["es", "IVA para llevar: 10 %", "Productos nuevos", "Cada producto nuevo empieza con este tipo."],
 ])(
   "shows the takeaway rate new products start at where the region charges takeaway VAT (%s)",
-  async (locale, row) => {
+  async (locale, row, heading, note) => {
     setLocale(locale);
     const el = await mount(rig(TAKEAWAY).api);
     expect(rows(el)).toEqual([row]);
     const card = q(el, "section.settings-card")!;
+    expect(text(card.querySelector("h2"))).toBe(heading);
+    expect(card.textContent).toContain(note);
     expect(card.getAttribute("aria-labelledby")).toBe(card.querySelector("h2")!.id);
     expect(q(el, "[data-test=saved-defaultProductVatClass]")).toBeNull();
     expect(text(q(el, "[data-test=saved-defaultTakeawayVatRate]"))).toBe(row.split(": ")[1]);
@@ -168,7 +182,7 @@ it("Edit offers the pickable takeaway rates as percentages, required and without
   const el = await mount(rig({ ...TAKEAWAY, vatRates: ["0.00", "4.00", "7.50", "10.00"] }).api);
   await edit(el);
   const away = combo(el, "defaultTakeawayVatRate")!;
-  expect(away.label).toBe("New products start at (VAT when taken away)");
+  expect(away.label).toBe("VAT when taken away");
   expect(away.required).toBe(true);
   expect(away.search).toBe("never");
   expect(away.value).toBe("10.00");

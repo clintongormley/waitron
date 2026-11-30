@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-notice.js";
 import {
   codeMessage,
@@ -15,6 +16,7 @@ import { day, time } from "./dates.js";
 import "./certificate-dialog.js";
 import "./certificate-diagnosis.js";
 import { consumeDiagnosisReturn } from "./certificate-diagnosis-state.js";
+import { guideHref } from "./help-guide.js";
 
 type Installed = NonNullable<CertificateCardView["installed"]>;
 
@@ -84,10 +86,14 @@ export class AeatCertificateCard extends LitElement {
         justify-content: space-between;
         gap: var(--wt-space-2) var(--wt-space-3);
       }
+      .heading,
       .actions {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
+      }
+      .heading {
+        align-items: center;
       }
       h2 {
         margin: 0;
@@ -315,11 +321,20 @@ export class AeatCertificateCard extends LitElement {
     const state = this.loadError !== "" ? "failed" : card === undefined ? "loading" : "loaded";
     return html`<section aria-labelledby="aeat-certificate-title" data-state=${state}>
       <header>
-        <h2 id="aeat-certificate-title">${t("aeat_certificate.title")}</h2>
+        <div class="heading">
+          <h2 id="aeat-certificate-title">${t("aeat_certificate.title")}</h2>
+          <wt-help-tooltip
+            mode="help-mode"
+            aria-label=${t("aeat_certificate.help_label")}
+            guide-href=${guideHref("aeat-certificate")}
+            guide-label=${t("aeat_certificate.help_label")}
+            >${t("aeat_certificate.help")}</wt-help-tooltip
+          >
+        </div>
         ${
-          state === "loaded"
+          state === "loaded" && card?.filing
             ? html`<div class="actions">
-                ${this.#action(card!)}<wt-button
+                ${this.#action(card)}<wt-button
                   data-test="certificate-diagnose"
                   variant="secondary"
                   @click=${() => {
@@ -367,7 +382,7 @@ export class AeatCertificateCard extends LitElement {
             ></dashboard-aeat-certificate-dialog>`
       }
       ${
-        this.diagnosing && card
+        this.diagnosing && card?.filing
           ? html`<dashboard-aeat-certificate-diagnosis
               .client=${this.client}
               .savedCard=${card}
