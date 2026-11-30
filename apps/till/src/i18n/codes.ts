@@ -1128,10 +1128,6 @@ const DEFERRED_INELIGIBLE: Record<string, { en: string; es: string }> = {
     en: "The old main box already invoiced a card payment for this bill{invoice} before it returned its records here. Check that invoice in Find a bill before you charge this bill.",
     es: "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta{invoice} antes de devolver aquí sus registros. Revisa esa factura en Buscar cuenta antes de cobrar esta cuenta.",
   },
-  copied_from_old_box: {
-    en: "This bill can't be closed as a deferred payment: it came to this box in the copy an emergency switch or a restore started from, so it may have been changed or charged after that copy was made. Ask the guests whether they have paid. If they have not, take payment with Pay.",
-    es: "Esta cuenta no se puede cerrar como pago aplazado: llegó a este servidor en la copia con la que empezó un traspaso de emergencia o una restauración, así que puede haberse modificado o cobrado después de hacerse esa copia. Pregunta a los clientes si ya han pagado. Si no, cóbrala con Cobrar.",
-  },
   prior_tender: DEFERRED_TAKEN,
   final_without_deferral: DEFERRED_TAKEN,
   void: DEFERRED_TAKEN,

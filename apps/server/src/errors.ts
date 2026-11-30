@@ -817,9 +817,7 @@ declare module "@waitron/shared" {
             | "prior_tender"
             | "correction"
             | "void"
-            | "final_without_deferral"
-            /** Another box opened it, and an emergency switch or a restore left it for staff. */
-            | "copied_from_old_box";
+            | "final_without_deferral";
         }
       | {
           workingOrderId: string;
@@ -914,6 +912,9 @@ declare module "@waitron/shared" {
     /** An answer to "Has this table paid?" for a bill that carries no copy mark, or is no longer open
      * or placed. */
     "copied_bill.not_marked": { workingOrderId: string };
+    /** A bill copied from the old box takes no payment and issues, credits or reopens no invoice
+     * until staff answer whether its table paid there. */
+    "copied_bill.unanswered": { workingOrderId: string };
     /**
      * The bill would come to less than its payments on account with their own receipts.
      * `advances` is what the receipts credit, and `excess` is the shortfall.

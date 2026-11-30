@@ -1,3 +1,4 @@
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { endingRestores, type Ending } from "@waitron/adjustments";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -455,6 +456,7 @@ async function itemsMove(
   holdSourceInvoice: boolean,
   read?: BillRead,
 ): Promise<{ sourceId: string; move: () => Promise<{ billId: string }> }> {
+  await refuseUnansweredCopiedBill(tx, sent.fromBillId);
   const source = await reopenIfPrinted(tx, deps, cfg, sent, operator, device, read);
   return {
     sourceId: source.fromBillId,

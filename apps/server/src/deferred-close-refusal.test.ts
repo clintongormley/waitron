@@ -481,16 +481,21 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
     expect(error.params).toEqual({ workingOrderId: billId });
   });
 
-  it("a bill another box opened that an emergency switch left for staff, open, placed or issued, serving the same bills after a planned handover and this box's own bill a restore left", async () => {
-    for (const state of ["open", "placed", "issued"] as const) {
-      const billId = await anotherBoxBill(state, { leftForStaff: true });
-
+  it("a bill an emergency switch or a restore left for staff, open, placed or issued, whichever box opened it, serving the same bills after a planned handover", async () => {
+    const own = await t.counterOrder("placed");
+    await inTx(t.venue, (tx) =>
+      tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, own)),
+    );
+    const marked = [own];
+    for (const state of ["open", "placed", "issued"] as const)
+      marked.push(await anotherBoxBill(state, { leftForStaff: true }));
+    for (const billId of marked) {
       const error = await refusedWithNothingWritten(async () =>
         t.close(await counterRequest(billId)),
       );
 
-      expect(error.code).toBe("deferred_close.ineligible");
-      expect(error.params).toEqual({ workingOrderId: billId, reason: "copied_from_old_box" });
+      expect(error.code).toBe("copied_bill.unanswered");
+      expect(error.params).toEqual({ workingOrderId: billId });
     }
 
     for (const state of ["open", "placed", "issued"] as const) {
@@ -498,15 +503,6 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
       const closed = await t.close(await counterRequest(billId));
       expect(closed).toMatchObject({ workingOrderId: billId, total: "18.00" });
     }
-
-    const own = await t.counterOrder("placed");
-    await inTx(t.venue, (tx) =>
-      tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, own)),
-    );
-    expect(await t.close(await counterRequest(own))).toMatchObject({
-      workingOrderId: own,
-      total: "18.00",
-    });
   });
 
   it("a bill an old box sold before it returned its records, open or placed, whose invoice Find a bill lists, serving a bill whose card advance a sale of its own records", async () => {
@@ -538,6 +534,10 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
 
   it("a bill an old box sold that has since taken a part payment here", async () => {
     const billId = await soldByReturningBox("open");
+    // As a normal answer leaves it, which a payment on a copied bill now waits for.
+    await inTx(t.venue, (tx) =>
+      tx.update(workingOrders).set({ beforeRestore: false }).where(eq(workingOrders.id, billId)),
+    );
     expect((await payPart({ tabId: billId }, "5.00")).status).toBe(200);
 
     const error = await refusedWithNothingWritten(async () =>

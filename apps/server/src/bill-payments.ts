@@ -143,16 +143,20 @@ interface PayableBill {
 }
 
 async function requirePayableBill(tx: Transaction, workingOrderId: string): Promise<PayableBill> {
-  const [order] = await tx
+  const [row] = await tx
     .select({
       status: workingOrders.status,
       dining: workingOrders.dining,
       revision: workingOrders.revision,
       receiptLocale: workingOrders.receiptLocale,
+      beforeRestore: workingOrders.beforeRestore,
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
-  if (order === undefined) throw new AppError("working_order.not_found", { workingOrderId });
+  if (row === undefined) throw new AppError("working_order.not_found", { workingOrderId });
+  const { beforeRestore, ...order } = row;
+  if (beforeRestore && (order.status === "open" || order.status === "placed"))
+    throw new AppError("copied_bill.unanswered", { workingOrderId });
   if (order.status === "open") return { ...order, status: "open" };
   if (order.status === "placed") {
     if (!(await hasInvoice(tx, workingOrderId))) return { ...order, status: "placed" };

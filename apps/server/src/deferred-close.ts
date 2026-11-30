@@ -143,7 +143,7 @@ export async function closeBillDeferredTx(
       reason: "sold_by_old_box",
       ...sold,
     });
-  if (order.nodeId !== cfg.nodeId && order.beforeRestore) throw ineligible("copied_from_old_box");
+  if (order.beforeRestore) throw new AppError("copied_bill.unanswered", { workingOrderId: billId });
   if ((await billsHoldingMoney(tx, [billId], { besidesAdvances: true })).has(billId))
     throw ineligible("prior_payment");
   await refuseRefundInProgress(tx, [billId]);

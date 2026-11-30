@@ -1,3 +1,4 @@
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
@@ -92,6 +93,7 @@ export async function recordUnpaidDeparture(
   if (bill === undefined || !billOwes(bill))
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
   await refuseChangedInvoice(tx, req.billId, req.shownInvoice);
+  await refuseUnansweredCopiedBill(tx, req.billId);
   await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "open");
   const expectedEdits = parseBillEditExpecteds(req.expectedEdits);
   await requireBillEditors(

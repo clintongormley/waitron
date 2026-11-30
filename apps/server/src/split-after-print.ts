@@ -1,3 +1,4 @@
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { eq, inArray, sql } from "drizzle-orm";
 import {
   newId,
@@ -95,6 +96,7 @@ export async function refuseReopen(
   stopUnserved = false,
 ): Promise<{ partyId: string; invoice: IssuedInvoice; unserved: UnservedBillDish[] }> {
   const placed = await lockPlacedOrder(tx, deps, cfg, id, read);
+  await refuseUnansweredCopiedBill(tx, id);
   const refused = await refuseSplitBill(tx, id, placed.partyId, placed.invoice);
   await refuseSplitMoney(tx, id);
   return { ...refused, unserved: await refuseUnservedDishes(tx, id, stopUnserved) };
