@@ -140,6 +140,16 @@ describe("the bill's foot", () => {
     expect(rows.map((row) => row.discount.id)).toEqual(["d-eur"]);
   });
 
+  it("labels a whole-bill discount's share on a dish the surface does not draw as under a dish, naming the dish, and a dish's own discount by its value", async () => {
+    const own: PendingDiscountView = { ...burgerShare, id: "d-own", origin: "given" };
+    const rows = await drawn(discountFoot(view([burgerShare, own]), [], new Set()));
+
+    expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
+      "Discount · Burger",
+      "Discount €1.20 · Burger",
+    ]);
+  });
+
   it("draws nothing, not even its heading, for a bill with no discount on the bill", async () => {
     const rows = await drawn(discountFoot(view([burgerShare])));
 

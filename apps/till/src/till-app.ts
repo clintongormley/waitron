@@ -1951,7 +1951,8 @@ export class TillApp extends LitElement {
     ];
     const current = () =>
       !this.#hasLeftCounterOrder(id, session) && visit === this.#store.loadGeneration;
-    return this.#changedDish.ask(error, { request, resend, current });
+    const held = () => this.#discountsOn(id, true);
+    return this.#changedDish.ask(error, { request, resend, current, held });
   }
 
   /** The pending discounts on `billId` as last read: the counter's order, or one of the party's bills. */
@@ -16605,7 +16606,8 @@ export class TillApp extends LitElement {
     const code = (outcome.error as { code?: string } | undefined)?.code;
     const resend = () => this.#onChangeLine(event, lateSend, closedZoneId);
     const current = () => identity() && !left();
-    if (this.#changedDish.ask(outcome.error, { request: "change", resend, current })) return;
+    const held = () => this.#discountsOn(orderId, false);
+    if (this.#changedDish.ask(outcome.error, { request: "change", resend, current, held })) return;
     if (
       !left() &&
       (await this.#recoverSettlingEdit(

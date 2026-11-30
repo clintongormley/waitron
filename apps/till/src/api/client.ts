@@ -79,6 +79,21 @@ export interface SessionPerson {
   personId: string;
 }
 
+/** `answers` as a value equal for the same answers in any order and with keys in any order. */
+function answersKey(answers: readonly ChangedDishAnswer[] | undefined): string | undefined {
+  if (answers === undefined) return undefined;
+  const byDiscount = [...answers].sort((a, b) =>
+    a.discountId < b.discountId ? -1 : a.discountId > b.discountId ? 1 : 0,
+  );
+  return JSON.stringify(
+    byDiscount.map((answer) => [
+      answer.discountId,
+      answer.choice,
+      answer.choice === "edit" ? answer.amount : null,
+    ]),
+  );
+}
+
 /** A plain (non-array, non-null) object — the only parsed body shape an error envelope can be read from. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -536,7 +551,7 @@ export class TillApi extends FindBillApi {
     // As in the server's fingerprint, the approval does not make two payments different.
     delete basketFields.customItemApproval;
     const menuIds = JSON.stringify(lateSend?.menuIds);
-    const answers = JSON.stringify(changedDishDiscounts);
+    const answers = answersKey(changedDishDiscounts);
     const key = JSON.stringify([
       status,
       tender.method,
@@ -610,8 +625,7 @@ export class TillApi extends FindBillApi {
       person,
       key,
       menuIds,
-      answers:
-        "basket" in request ? JSON.stringify(request.basket.changedDishDiscounts) : undefined,
+      answers: "basket" in request ? answersKey(request.basket.changedDishDiscounts) : undefined,
       request,
     };
     options.onSubmission?.(request.submissionId);

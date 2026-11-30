@@ -7,9 +7,16 @@ import {
   staffPresentationName,
 } from "@waitron/shared";
 import { parseDecimalInput } from "@waitron/ui";
+import type { PendingDiscountView } from "@waitron/shared";
 import type { ChangedDishAnswer } from "../api/order-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { checkWording, discountNames, discountValueText, money } from "./discount-check-words.js";
+import {
+  pastLimitWords,
+  refusedPastLimits,
+  type PastLimits,
+  type PastLimitWording,
+} from "./past-limit-words.js";
 
 /** The refusal of a save that changes the price of a dish holding a fixed amount off of its own. */
 export const AMOUNT_ON_CHANGED_DISH = "adjustment.amount_on_changed_dish";
@@ -70,6 +77,8 @@ export interface ChangedDishRequest {
   resend: () => unknown;
   /** False once the person has left the bill the request was about. */
   current: () => boolean;
+  /** That bill's pending discounts, as last read. */
+  held: () => readonly PendingDiscountView[];
 }
 
 interface Draft {
@@ -79,17 +88,23 @@ interface Draft {
   refused: string | null;
 }
 
+/** Why the box refused the answers as a whole: not permitted, or past the limits it names, read
+ * against the bill's pending discounts as they were then. */
+type Refusal =
+  { permitted: false } | { past: PastLimits | null; held: readonly PendingDiscountView[] };
+
 interface Asked extends ChangedDishRequest {
   discounts: readonly ChangedDish[];
   drafts: Map<string, Draft>;
-  refusal: keyof typeof REFUSALS | null;
+  refusal: Refusal | null;
 }
 
-/** What the sheet says when the box refuses the answers as a whole. */
-const REFUSALS = {
-  "authorization.not_permitted": "discount_check.not_permitted",
-  "adjustment.approval_required": "discount_check.past_limit",
-} as const;
+const PAST_WORDING: PastLimitWording = {
+  over: "discount_check.past_over",
+  past: "discount_check.past_reason",
+  unknown: "discount_check.past_limit",
+  billLimit: "discount_check.past_bill_limit",
+};
 
 const TYPED_AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
 
@@ -139,6 +154,16 @@ export function changedDishWords(changed: ChangedDish) {
       remove: fill(t("discount_check.remove_whole_named"), { name: the }),
     },
   };
+}
+
+function refusalWords(refusal: Refusal): string {
+  const why =
+    "permitted" in refusal
+      ? t("discount_check.not_permitted")
+      : refusal.past === null
+        ? t("discount_check.past_limit")
+        : pastLimitWords(refusal.past, refusal.held, PAST_WORDING);
+  return `${why} ${t("discount_check.keep_or_back")}`;
 }
 
 /** A typed new total as the box takes it, or null while it is not one above zero and no more
@@ -200,8 +225,13 @@ export class ChangedDishQuestion implements ReactiveController {
     }
     if (carried === null) return false;
     const code = (error as { code?: unknown } | null | undefined)?.code;
-    if (code === "authorization.not_permitted" || code === "adjustment.approval_required") {
-      this.#open({ ...carried, ...request, refusal: code });
+    if (code === "authorization.not_permitted") {
+      this.#open({ ...carried, ...request, refusal: { permitted: false } });
+      return true;
+    }
+    if (code === "adjustment.approval_required") {
+      const refusal = { past: refusedPastLimits(error), held: request.held() };
+      this.#open({ ...carried, ...request, refusal });
       return true;
     }
     if (code === "adjustment.exceeds_amount") {
@@ -280,7 +310,7 @@ export class ChangedDishQuestion implements ReactiveController {
       items,
       confirm: !single || items[0]!.choice === "edit",
       ready: this.#answersOf(asked) !== null,
-      refusal: asked.refusal === null ? null : t(REFUSALS[asked.refusal]),
+      refusal: asked.refusal === null ? null : refusalWords(asked.refusal),
     };
     this.#view = { asked, locale, view };
     return view;

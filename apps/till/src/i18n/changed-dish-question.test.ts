@@ -42,6 +42,7 @@ describe("the question about an amount off a dish whose price changed, in Spanis
       request: "change",
       resend: vi.fn(),
       current: () => true,
+      held: () => [],
     });
 
     const view = question.view!;

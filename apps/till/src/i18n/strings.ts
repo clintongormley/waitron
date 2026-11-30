@@ -1791,10 +1791,15 @@ export const en = {
   "discount_check.new_amount": "New amount off",
   "discount_check.new_amount_invalid": "Enter an amount above zero and no more than {amount}",
   "discount_check.confirm": "Confirm",
-  "discount_check.not_permitted":
-    "You may not change or remove discounts. Keep it to carry on, or go back.",
+  "discount_check.not_permitted": "You may not change or remove discounts.",
   "discount_check.past_limit":
-    "Removing or changing it takes the bill's discounts past their limit. Keep it to carry on, or go back.",
+    "Removing or changing it takes the bill's discounts past their limit.",
+  "discount_check.past_over":
+    "Removing or changing it makes {reason} discounts take {takes}, {over} over its limit.",
+  "discount_check.past_reason": "Removing or changing it takes {reason} discounts past its limit.",
+  "discount_check.past_bill_limit":
+    "Removing or changing it takes the bill's discounts past their {limit} limit.",
+  "discount_check.keep_or_back": "Keep it to carry on, or go back.",
   "cancel_below_paid.paid": "Cancelling this leaves the bill below the {amount} already paid.",
   "cancel_below_paid.unknown": "Cancelling this leaves the bill below what has already been paid.",
   "cancel_below_paid.remove_percent": "Remove the {value} off",
@@ -4734,10 +4739,16 @@ export const es: Record<StringKey, string> = {
   "discount_check.new_amount": "Nuevo importe de descuento",
   "discount_check.new_amount_invalid": "Introduce un importe mayor que cero y de hasta {amount}",
   "discount_check.confirm": "Confirmar",
-  "discount_check.not_permitted":
-    "No puedes cambiar ni quitar descuentos. Mantenlo para seguir o vuelve atrás.",
+  "discount_check.not_permitted": "No puedes cambiar ni quitar descuentos.",
   "discount_check.past_limit":
-    "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite. Mantenlo para seguir o vuelve atrás.",
+    "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite.",
+  "discount_check.past_over":
+    "Si lo quitas o lo cambias, los descuentos «{reason}» suman {takes}, {over} más de su límite.",
+  "discount_check.past_reason":
+    "Si lo quitas o lo cambias, los descuentos «{reason}» pasan de su límite.",
+  "discount_check.past_bill_limit":
+    "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite de {limit}.",
+  "discount_check.keep_or_back": "Mantenlo para seguir o vuelve atrás.",
   "cancel_below_paid.paid":
     "Si cancelas esto, la cuenta queda por debajo de los {amount} ya pagados.",
   "cancel_below_paid.unknown": "Si cancelas esto, la cuenta queda por debajo de lo ya pagado.",

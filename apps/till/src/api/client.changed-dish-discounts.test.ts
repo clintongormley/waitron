@@ -117,6 +117,49 @@ describe("TillApi: answers about an amount off a dish whose price changed", () =
     expect(again).toEqual(answered);
   });
 
+  it("a counter payment whose answered send got no answer is repeated by a send carrying the same answers in another order", async () => {
+    const ticket = { invoiceNumber: "A/1", tender: { method: "cash", change: "0.00" } };
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(refusal())
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(Response.json({ outcome: "received", invoice: ticket }));
+    const api = new TillApi("", fetch);
+    const reordered: ChangedDishAnswer[] = [
+      { amount: "1.50", choice: "edit", discountId: "d-edit" },
+      { choice: "keep", discountId: "d-keep" },
+    ];
+
+    await expect(cashPay(api)).rejects.toMatchObject({ code: "adjustment.amount_on_changed_dish" });
+    await expect(cashPay(api, answers)).rejects.toBeInstanceOf(TypeError);
+    await expect(cashPay(api, reordered)).resolves.toEqual(ticket);
+
+    const [, answered, again] = bodies(fetch);
+    expect(again).toEqual(answered);
+  });
+
+  it("a counter payment whose answered send got no answer is not repeated by a send with a different answer", async () => {
+    const ticket = { invoiceNumber: "A/1", tender: { method: "cash", change: "0.00" } };
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(refusal())
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(Response.json({ outcome: "received", invoice: ticket }));
+    const api = new TillApi("", fetch);
+    const changed: ChangedDishAnswer[] = [
+      { discountId: "d-edit", choice: "remove" },
+      { discountId: "d-keep", choice: "keep" },
+    ];
+
+    await expect(cashPay(api)).rejects.toMatchObject({ code: "adjustment.amount_on_changed_dish" });
+    await expect(cashPay(api, answers)).rejects.toBeInstanceOf(TypeError);
+    await expect(cashPay(api, changed)).resolves.toEqual(ticket);
+
+    const [, answered, fresh] = bodies(fetch);
+    expect(fresh.basket.changedDishDiscounts).toEqual(changed);
+    expect(fresh.submissionId).not.toBe(answered.submissionId);
+  });
+
   it("a counter payment whose answered send was refused is not repeated by a send without the answers", async () => {
     const fetch = vi
       .fn()

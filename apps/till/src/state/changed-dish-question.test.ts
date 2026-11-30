@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { PendingDiscountView } from "@waitron/shared";
 import { setLocale } from "../i18n/t.js";
 import { ChangedDishQuestion, type ChangedDish } from "./changed-dish-question.js";
 
@@ -13,6 +14,17 @@ const soup: ChangedDish = {
   amount: "3.00",
   from: { name: "Soup", variantName: null },
   to: { name: "Soup", variantName: null },
+};
+const smallTreat: PendingDiscountView = {
+  id: "d-half",
+  target: { kind: "bill" },
+  action: "discount_percent",
+  percentBp: 5000,
+  amount: null,
+  takes: "7.00",
+  holds: "yes",
+  origin: "given",
+  reasonName: "Small treat",
 };
 const refusal = (...discounts: ChangedDish[]) => ({
   code: "adjustment.amount_on_changed_dish",
@@ -36,11 +48,14 @@ function setUp(locale: "en" | "es" = "en") {
     request: kind,
     resend,
     current: () => current,
+    held: () => [smallTreat],
   });
   const fire = (type: string, detail?: unknown) =>
     host.dispatchEvent(new CustomEvent(type, { detail }));
   return { host, question, sent, resend, request, fire, leave: () => (current = false) };
 }
+
+afterEach(() => setLocale("en"));
 
 describe("the question about an amount off a dish whose price changed", () => {
   it("asks with the dish before and after, and says what was not done", () => {
@@ -179,18 +194,55 @@ describe("the question about an amount off a dish whose price changed", () => {
     expect(sent.at(-1)).toEqual([{ discountId: "d-burger", choice: "keep" }]);
   });
 
+  const pastReason = (over: string | null) => ({
+    discounts: [{ discountId: "d-half", reasonId: "r-small", takes: "7.00", over }],
+  });
   it.each([
     [
       "en",
+      "a reason's limit",
+      pastReason("1.00"),
+      "Removing or changing it makes Small treat discounts take €7.00, €1.00 over its limit. Keep it to carry on, or go back.",
+    ],
+    [
+      "es",
+      "a reason's limit",
+      pastReason("1.00"),
+      "Si lo quitas o lo cambias, los descuentos «Small treat» suman 7,00\u00a0€, 1,00\u00a0€ más de su límite. Mantenlo para seguir o vuelve atrás.",
+    ],
+    [
+      "en",
+      "a reason's limit by no stated amount",
+      pastReason(null),
+      "Removing or changing it takes Small treat discounts past its limit. Keep it to carry on, or go back.",
+    ],
+    [
+      "en",
+      "the bill's limit",
+      { billLimit: "6.00" },
+      "Removing or changing it takes the bill's discounts past their €6.00 limit. Keep it to carry on, or go back.",
+    ],
+    [
+      "es",
+      "the bill's limit",
+      { billLimit: "6.00" },
+      "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite de 6,00\u00a0€. Mantenlo para seguir o vuelve atrás.",
+    ],
+    [
+      "en",
+      "a limit it does not name",
+      {},
       "Removing or changing it takes the bill's discounts past their limit. Keep it to carry on, or go back.",
     ],
     [
       "es",
+      "a limit it does not name",
+      {},
       "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite. Mantenlo para seguir o vuelve atrás.",
     ],
   ] as const)(
-    "asks again, keeping the answers, when the box says they take discounts past their limit (%s)",
-    (locale, words) => {
+    "asks again, keeping the answers, when the box says they take discounts past %s (%s)",
+    (locale, _, past, words) => {
       const { question, request, sent, fire } = setUp(locale);
       question.ask(refusal(burger, soup), request());
       fire("changed-dish-choose", { discountId: "d-burger", choice: "remove" });
@@ -199,7 +251,10 @@ describe("the question about an amount off a dish whose price changed", () => {
       fire("changed-dish-confirm");
 
       expect(
-        question.ask({ code: "adjustment.approval_required", approval: "limit" }, request()),
+        question.ask(
+          { code: "adjustment.approval_required", approval: "limit", ...past },
+          request(),
+        ),
       ).toBe(true);
       const view = question.view!;
       expect(view.refusal).toBe(words);

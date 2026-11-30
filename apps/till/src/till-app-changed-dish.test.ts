@@ -23,6 +23,7 @@ beforeEach(() => {
   resetBillPayDrafts();
 });
 afterEach(cleanupWidgets);
+afterEach(() => setLocale("en"));
 
 const changed = {
   code: "adjustment.amount_on_changed_dish",
@@ -71,6 +72,18 @@ const held: HeldOrder = {
     },
   ],
 };
+
+const smallTreat = {
+  id: "d-half",
+  target: { kind: "bill" },
+  action: "discount_percent",
+  percentBp: 5000,
+  amount: null,
+  takes: "7.00",
+  holds: "yes",
+  origin: "given",
+  reasonName: "Small treat",
+} as const;
 
 const sheet = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillChangedDishDialog>("till-changed-dish-dialog");
@@ -222,12 +235,31 @@ describe("the counter's save, refused because it changes the price of a dish hol
   it.each([
     [
       "another discount's reason",
+      "en",
       { discounts: [{ discountId: "d-half", reasonId: "r-small", takes: "7.00", over: "1.00" }] },
+      "Removing or changing it makes Small treat discounts take €7.00, €1.00 over its limit. Keep it to carry on, or go back.",
     ],
-    ["the bill", { billLimit: "6.00" }],
-  ])(
-    "keeps asking, saying why, when the box refuses Remove as taking %s past its limit, and saves Keep",
-    async (_, past) => {
+    [
+      "another discount's reason",
+      "es",
+      { discounts: [{ discountId: "d-half", reasonId: "r-small", takes: "7.00", over: "1.00" }] },
+      "Si lo quitas o lo cambias, los descuentos «Small treat» suman 7,00\u00a0€, 1,00\u00a0€ más de su límite. Mantenlo para seguir o vuelve atrás.",
+    ],
+    [
+      "the bill",
+      "en",
+      { billLimit: "6.00" },
+      "Removing or changing it takes the bill's discounts past their €6.00 limit. Keep it to carry on, or go back.",
+    ],
+    [
+      "the bill",
+      "es",
+      { billLimit: "6.00" },
+      "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite de 6,00\u00a0€. Mantenlo para seguir o vuelve atrás.",
+    ],
+  ] as const)(
+    "keeps asking, saying why, when the box refuses Remove as taking %s past its limit, and saves Keep (%s)",
+    async (_, locale, past, words) => {
       const updateWorkingOrder = vi
         .fn()
         .mockRejectedValueOnce(changed)
@@ -238,15 +270,21 @@ describe("the counter's save, refused because it changes the price of a dish hol
           ...past,
         })
         .mockResolvedValue({ revision: 5 });
-      const el = await editedCounter({ updateWorkingOrder });
+      const el = await editedCounter({
+        updateWorkingOrder,
+        retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...held, discounts: [smallTreat] }),
+      });
+      setLocale(locale);
       save(el);
       await flush(el, 6);
       await choose(el, "remove");
 
-      expect(shown(el)).toEqual({ heading: "Not saved: check the discount", sentences: [said] });
       expect(inSheet(el, "[data-check-refusal]").map((node) => node.textContent!.trim())).toEqual([
-        "Removing or changing it takes the bill's discounts past their limit. Keep it to carry on, or go back.",
+        words,
       ]);
+      setLocale("en");
+      await flush(el);
+      expect(shown(el)).toEqual({ heading: "Not saved: check the discount", sentences: [said] });
       await choose(el, "keep");
 
       expect(answersSent(updateWorkingOrder)).toEqual([

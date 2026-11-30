@@ -61,13 +61,15 @@ export function billDiscountsViews(): (
 }
 
 /** The row's label: "10%", "Discount €10.00", "Free", or that and " · <set menu>" or
- * " · <dish>". */
+ * " · <dish>"; a whole-bill discount's share on a dish is "Discount", as under the dish. */
 function discountLabel(discount: PendingDiscountView, nameOf: BillDiscountsView["nameOf"]): string {
-  const value = discountValueText(discount);
   if (discount.target.kind === "line") {
+    const value =
+      discount.origin === "bill_share" ? t("bill_discount.on_dish") : discountValueText(discount);
     const dish = nameOf(discount.target.lineId);
     return dish === undefined ? value : `${value} · ${dish}`;
   }
+  const value = discountValueText(discount);
   if (discount.target.kind !== "set_menu") return value;
   const lineId = discount.target.lineId;
   const menu = (lineId === null ? undefined : nameOf(lineId)) ?? t("bill_discount.set_menu");
