@@ -83,6 +83,16 @@ describe("fireGroupNames", () => {
     expect(names(lines).map((group) => group.name)).toEqual(["Starters", "Mains · 1", "Mains · 2"]);
   });
 
+  it("skips a number whose heading another heading already reads", () => {
+    const tillCourses = [...courses, { ...courses[1]!, id: "mains-one", name: "Mains · 1" }];
+    const lines = [line("mains", later(1)), line("mains", later(2)), line("mains-one", later(3))];
+    expect(names(lines, [], tillCourses).map((group) => group.name)).toEqual([
+      "Mains · 2",
+      "Mains · 3",
+      "Mains · 1",
+    ]);
+  });
+
   it("keeps a join's label after its course, with the joined group's table, held", () => {
     const held = [{ id: "g-7", displayNumber: 7, numberPartyLabel: "Table 4" }];
     expect(names([line("mains", { kind: "join", groupId: "g-7" })], held)).toEqual([

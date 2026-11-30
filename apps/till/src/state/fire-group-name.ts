@@ -48,14 +48,21 @@ export function fireGroupNames(
   });
   const totals = new Map<string, number>();
   for (const base of bases) totals.set(base, (totals.get(base) ?? 0) + 1);
-  const seen = new Map<string, number>();
+  const taken = new Set(bases);
+  const counted = new Map<string, number>();
   return groups.map((group, index) => {
     const base = bases[index]!;
-    const place = (seen.get(base) ?? 0) + 1;
-    seen.set(base, place);
+    let name = base;
+    if (totals.get(base)! > 1) {
+      let place = counted.get(base) ?? 0;
+      do name = `${base} · ${++place}`;
+      while (taken.has(name));
+      counted.set(base, place);
+      taken.add(name);
+    }
     const now = group.kind === "fire";
     return {
-      name: totals.get(base)! > 1 ? `${base} · ${place}` : base,
+      name,
       mark: now ? "now" : "held",
       markLabel: t(now ? "table.group_sends_now" : "table.group_held_later"),
     };
