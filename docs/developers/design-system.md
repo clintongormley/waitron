@@ -7998,8 +7998,8 @@ addresses return to the list after loading; a period removed from live data clos
 The Calendar painters retain their period pop-ups pending the owner’s answer to the watcher’s
 2026-11-15 A1545 question. Their pencils, New period and Add-and-paint retain the painted draft.
 
-The compact delete dialog (`period-delete-dialog.ts`) asks “Delete {name}?” It shows the
-current season's standard-week hours when the period has them, names the seasons, counts repeating
+The compact delete dialog (`period-delete-dialog.ts`) asks “Delete {name}?” It shows the period's
+standard-week hours for the season shown in the list, names the seasons, counts repeating
 or still-to-come special days and lists the prep-station routing targets that are removed.
 If another period can take over, the manager first chooses between transferring the hours and
 closing them. The two radio choices open clear. Delete stays disabled until the manager chooses
@@ -8011,6 +8011,7 @@ A failed re-read keeps the last impact and preserves a valid choice. After a cha
 Delete stays disabled while the dialog reads the impact again. The dialog sends the revision from
 the latest displayed impact. If the read fails, offer Try again. The refusal returns when the read
 succeeds and stays until Delete is pressed again.
+Keep the confirmation choice in the dialog without a draft scope.
 Cases: the `periods-list*.test.ts`, `period-dialog*.test.ts` and `period-delete-dialog*.test.ts`
 files.
 

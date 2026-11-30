@@ -2046,7 +2046,7 @@ const es: Record<keyof typeof en, string> = {
   "period.delete_only_period": "{name} es el único periodo de {department}.",
   "period.delete_only_closes": "Si lo eliminas, {department} cierra todos los días del año",
   "period.delete_only_where": ", {where}.",
-  "period.delete_only_hint": "Para que {department} siga abierto, añade otro periodo primero.",
+  "period.delete_only_hint": "Para no cerrar {department}, añade antes otro periodo.",
   "period.delete_only_action": "Cerrar {department} y eliminar {name}",
   "period.delete_routing": "Se quita su asignación a estaciones de preparación ({targets}).",
   "period.delete_routing_either":

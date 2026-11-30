@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { createLabelComparator } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -67,14 +68,37 @@ export class PeriodDeleteDialog extends LitElement {
       }
       .choice label {
         display: flex;
-        align-items: baseline;
+        align-items: center;
         gap: var(--wt-space-2);
         cursor: pointer;
         font-weight: var(--wt-font-weight-bold);
       }
       input[type="radio"] {
-        accent-color: var(--wt-color-primary);
+        appearance: none;
+        box-sizing: border-box;
+        flex: none;
+        inline-size: 20px;
+        block-size: 20px;
         margin: 0;
+        border: 2px solid var(--wt-color-text-muted);
+        border-radius: var(--wt-radius-full);
+        cursor: inherit;
+      }
+      input[type="radio"]:checked {
+        border: 6px solid var(--wt-color-primary);
+        background: var(--wt-color-surface);
+      }
+      input[type="radio"]:focus-visible {
+        outline: var(--wt-focus-ring);
+        outline-offset: var(--wt-focus-offset);
+      }
+      @media (forced-colors: active) {
+        input[type="radio"],
+        input[type="radio"]:checked {
+          appearance: auto;
+          border: revert;
+          background: revert;
+        }
       }
       .status {
         display: flex;
@@ -158,7 +182,8 @@ export class PeriodDeleteDialog extends LitElement {
   }
   private summary(impact: PeriodDeleteImpact, name: string) {
     const { department, season, seasonCount, hours } = this.schedule;
-    const list = new Intl.ListFormat(formatLocale());
+    const language = formatLocale();
+    const list = new Intl.ListFormat(language);
     const seasons =
       impact.seasons.length === 4 && seasonCount === 4
         ? t("period.delete_all_seasons")
@@ -174,7 +199,7 @@ export class PeriodDeleteDialog extends LitElement {
         )
       : "";
     const where = list.format([seasons, specialDays].filter(Boolean));
-    const targets = [...impact.routing.stations];
+    const targets = [...impact.routing.stations].sort(createLabelComparator(language));
     if (impact.routing.noPreparation) targets.push(t("prep.no_preparation"));
     const values = { name, department, where };
     const summary = !hasHours(impact)
@@ -288,7 +313,7 @@ export class PeriodDeleteDialog extends LitElement {
           <p class="hint" id="close-hours-hint">${t("period.delete_closed_hint")}</p>
         </div>
       </fieldset>
-      ${hint ? html`<p class="hint">${hint}</p>` : nothing}`;
+      ${hint ? html`<p class="hint" id="delete-choice-hint">${hint}</p>` : nothing}`;
   }
   override render(): unknown {
     if (!this.open || !this.period) return nothing;
@@ -346,6 +371,8 @@ export class PeriodDeleteDialog extends LitElement {
         <wt-button
           data-test="confirm-delete"
           variant=${impact && !hint ? "danger" : "secondary"}
+          aria-describedby=${hint ? "delete-choice-hint" : nothing}
+          .ariaDescription=${hint || null}
           ?disabled=${disabled}
           ?loading=${this.busy}
           @click=${() => {

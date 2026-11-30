@@ -255,7 +255,7 @@ it("shows the routing targets from the impact, keeps them current, and deletes o
   expect(heading(dialog)).toBe("Delete Lunch?");
   await impactShown(dialog);
   expect(body(dialog)).toContain(
-    "Its prep-station routing (Kitchen, Bar and No preparation) is removed.",
+    "Its prep-station routing (Bar, Kitchen and No preparation) is removed.",
   );
 
   routing = { stations: ["Pass"], noPreparation: false };

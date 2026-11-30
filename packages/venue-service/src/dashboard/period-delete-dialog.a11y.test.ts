@@ -84,7 +84,11 @@ describe.each(["light", "dark"] as const)("Period delete dialog (%s)", (theme) =
       expect(el.shadowRoot!.querySelector("[role=status] wt-spinner")).not.toBeNull();
     if (state === "read-failed")
       expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).not.toBeNull();
-    if (state === "painted") expect(picker).not.toBeNull();
+    if (state === "painted") {
+      expect(picker).not.toBeNull();
+      const radios = Array.from(el.shadowRoot!.querySelectorAll("input[type=radio]"));
+      expect(radios.map((radio) => radio.getBoundingClientRect().width)).toEqual([20, 20]);
+    }
     if (state === "routing" || state === "nowhere" || state === "only-period")
       expect(picker).toBeNull();
     await expectNoA11yViolations(host);

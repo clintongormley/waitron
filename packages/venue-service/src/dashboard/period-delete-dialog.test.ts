@@ -107,7 +107,7 @@ it("names a single season and special day, and condenses a week with more than t
   expect(body(el)).toContain("Lunch is open in Winter and on 1 special day.");
   expect(body(el)).toContain("Winter: Varies by day");
   expect(body(el)).not.toContain("12:00");
-  expect(body(el)).toContain("Kitchen, Bar and No preparation");
+  expect(body(el)).toContain("Bar, Kitchen and No preparation");
 });
 
 it("warns that deleting the only painted period closes the department every day", async () => {
@@ -120,6 +120,12 @@ it("warns that deleting the only painted period closes the department every day"
   expect(confirm(el).textContent!.trim()).toBe("Close Restaurant and delete Lunch");
   expect(confirm(el).disabled).toBe(false);
   expect(picker(el)).toBeNull();
+});
+
+it("avoids a gendered adjective in the Spanish only-period hint", async () => {
+  setLocale("es");
+  const el = await mount(impactOf({ seasons: ["Winter"], replacements: [] }));
+  expect(body(el)).not.toContain(VENUE_SERVICE_STRINGS.es["special.open"].toLowerCase());
 });
 
 it("a period painted nowhere and named nowhere says only that no hours change", async () => {
@@ -169,6 +175,25 @@ it("requires an explicit choice and sends the chosen replacement or closure", as
     { periodId: "p1", replacementPeriodId: "p2" },
     { periodId: "p1", replacementPeriodId: null },
   ]);
+});
+
+it("gives the disabled Delete button a description for both incomplete choices", async () => {
+  const el = await mount(impactOf({ seasons: ["Winter"] }));
+  const button = confirm(el);
+  const hint = () => el.shadowRoot!.getElementById(button.getAttribute("aria-describedby") ?? "");
+  await button.updateComplete;
+  expect(hint()?.textContent).toBe("Choose what happens to the hours to enable Delete.");
+  await expect
+    .element(button.shadowRoot!.querySelector("button")!)
+    .toHaveAccessibleDescription("Choose what happens to the hours to enable Delete.");
+  el.shadowRoot!.querySelector<HTMLInputElement>("#transfer-hours")!.click();
+  await el.updateComplete;
+  expect(hint()?.textContent).toBe("Choose a replacement period to enable Delete.");
+  await expect
+    .element(button.shadowRoot!.querySelector("button")!)
+    .toHaveAccessibleDescription("Choose a replacement period to enable Delete.");
+  await choose(el, "p2");
+  expect(button.hasAttribute("aria-describedby")).toBe(false);
 });
 
 it("the Replace-with choice resets when another period is shown", async () => {
@@ -329,14 +354,16 @@ it("Spanish: the delete heading, routing and replacement picker", async () => {
   const el = await mount(
     impactOf({
       seasons: ["Summer", "Winter"],
-      routing: { stations: ["Bar"], noPreparation: true },
+      routing: { stations: ["Bar", "Zumos", "Áreas"], noPreparation: true },
     }),
   );
   expect(heading(el)).toBe("¿Eliminar Lunch?");
   expect(confirm(el).textContent!.trim()).toBe("Eliminar Lunch");
   const text = body(el);
   expect(text).toContain("Lunch abre en Summer y Winter.");
-  expect(text).toContain(`(Bar y ${VENUE_SERVICE_STRINGS.es["prep.no_preparation"]})`);
+  expect(text).toContain(
+    `(Áreas, Bar, Zumos y ${VENUE_SERVICE_STRINGS.es["prep.no_preparation"]})`,
+  );
   expect(picker(el)!.label).toBe(VENUE_SERVICE_STRINGS.es["period.replace_with"]);
   expect(picker(el)!.placeholder).toBe(VENUE_SERVICE_STRINGS.es["period.replace_pick"]);
   el.impact = impactOf();
