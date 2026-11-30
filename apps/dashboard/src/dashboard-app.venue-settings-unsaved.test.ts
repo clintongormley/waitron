@@ -1369,16 +1369,16 @@ it("uses the newly saved Venue address in Business while the live stream is down
 });
 
 it("shows an accepted Venue address while its follow-up read is still waiting", async () => {
-  let reads = 0;
+  let saved = false;
   const { app } = await mount("/venue-settings/view/venue", "en-GB", "light", {
     getVenueDetails: async () => {
-      if (++reads <= 2) return venueDetailsFixture();
+      if (!saved) return venueDetailsFixture();
       return new Promise<never>(() => {});
     },
-    patchVenueDetails: async ({ changes }) => ({
-      changed: true,
-      model: venueDetailsFixture(changes),
-    }),
+    patchVenueDetails: async ({ changes }) => {
+      saved = true;
+      return { changed: true, model: venueDetailsFixture(changes) };
+    },
   });
   const { panel } = await draftVenueDetails(app);
   panel.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
