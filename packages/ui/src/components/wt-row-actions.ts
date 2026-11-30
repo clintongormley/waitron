@@ -275,6 +275,9 @@ export class WtRowActions extends LitElement {
   /** Opens the popup under the trigger and scrolls what does not fit, rather than moving it up over
    * the trigger, where a second tap would land on an action. */
   @property({ type: Boolean, attribute: "opens-below" }) opensBelow = false;
+  /** With too little room under the trigger for two actions, opens there all the same, capped to the
+   * room and scrolling, rather than above it. */
+  @property({ type: Boolean, attribute: "stays-below" }) staysBelow = false;
   /** Opens the popup at its top, focusing a menu's checked choice without scrolling to it, for a
    * popup whose top says what its choices are for. */
   @property({ type: Boolean, attribute: "starts-at-top" }) startsAtTop = false;
@@ -426,7 +429,8 @@ export class WtRowActions extends LitElement {
       border;
     const room = Math.max(0, innerHeight - anchor.bottom - 8);
     let cap = room;
-    let below = this.opensBelow;
+    const opensBelow = this.opensBelow || this.staysBelow;
+    let below = opensBelow;
     if (below && height > room) {
       const rows = this.rows();
       const contentTop =
@@ -441,14 +445,14 @@ export class WtRowActions extends LitElement {
             return box.top + box.height / 2 - contentTop;
           })
           .filter((middle) => middle <= room - border);
-        below = middles.length >= 2;
+        below = this.staysBelow || middles.length >= 2;
         // A half-visible next row signals that more actions can be scrolled into view.
-        if (below) cap = Math.max(...middles) + border;
+        if (middles.length > 0) cap = Math.max(...middles) + border;
       }
     }
     const placement = popupPlacement(anchor, height, innerHeight, below ? "below" : "above");
     const scrollTop = this.popup.scrollTop;
-    this.popup.style.maxHeight = this.opensBelow
+    this.popup.style.maxHeight = opensBelow
       ? `${below ? cap : placement.maxHeight}px`
       : height > placement.maxHeight
         ? `${placement.maxHeight}px`

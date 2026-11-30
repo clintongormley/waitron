@@ -1545,7 +1545,7 @@ describe("fit-trigger and --wt-row-actions-offset", () => {
   });
 });
 
-describe("starts-at-top", () => {
+describe("starts-at-top and stays-below", () => {
   const choices = Array.from(
     { length: 6 },
     (_, index) =>
@@ -1583,6 +1583,25 @@ describe("starts-at-top", () => {
         await userEvent.keyboard("{ArrowUp}");
         const moved = checked.previousElementSibling!.getBoundingClientRect();
         expect(moved.bottom).toBeLessThanOrEqual(popup.getBoundingClientRect().bottom + 0.5);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    },
+  );
+
+  it.each([false, true])(
+    "with too little room for two choices under it, opens above only without stays-below (stays-below=%s)",
+    async (staysBelow) => {
+      await page.viewport(600, 400);
+      try {
+        const { trigger, popup } = await headedMenu(staysBelow ? "stays-below" : "", "300px");
+        await userEvent.click(trigger);
+        const box = trigger.getBoundingClientRect();
+        const seen = popup.getBoundingClientRect();
+        if (staysBelow) {
+          expect(seen.top).toBeCloseTo(box.bottom, 0);
+          expect(seen.bottom).toBeLessThanOrEqual(innerHeight - 8 + 0.5);
+        } else expect(seen.bottom).toBeLessThanOrEqual(box.top + 0.5);
       } finally {
         await page.viewport(1280, 900);
       }

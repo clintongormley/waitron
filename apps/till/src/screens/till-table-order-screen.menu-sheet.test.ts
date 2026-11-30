@@ -1499,6 +1499,46 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     expect(staff.getAttribute("aria-checked")).toBe("true");
     expect(switcher.shadowRoot!.activeElement).toBe(staff);
   });
+  /** Lets a scroll's event, which comes with the next frame, arrive. */
+  const nextFrame = () => new Promise((done) => requestAnimationFrame(() => done(null)));
+
+  it("on a phone on its side, a box too low for Now, Next and two menus scrolls up and opens its panel under it", async () => {
+    const { el, switcher, scroller } = await onItsSide();
+    scroller.style.paddingBlockEnd = `${innerHeight}px`;
+    const start = menuBox(switcher).getBoundingClientRect();
+    expect(innerHeight - start.bottom).toBeLessThan(100);
+    await openMenuBox(switcher);
+    await nextFrame();
+    await nextFrame();
+    expect(menuBoxIsOpen(switcher)).toBe(true);
+    const box = menuBox(switcher).getBoundingClientRect();
+    expect(box.top).toBeLessThan(start.top);
+    expect(box.top).toBeCloseTo(
+      scroller.getBoundingClientRect().top + token(el, "--wt-space-2"),
+      0,
+    );
+    const panel = panelOf(el);
+    const seen = panel.getBoundingClientRect();
+    expect(seen.top).toBeCloseTo(box.bottom + token(el, "--wt-space-2"), 1);
+    expect(panel.scrollTop).toBe(0);
+    const [period, first, second] = partsOf(switcher);
+    for (const part of [period!, first!, second!]) expectInView(part, seen);
+  });
+
+  it("on a phone on its side, a box the sheet cannot scroll up still opens its panel under it, inside the window", async () => {
+    const { el, switcher, scroller } = await onItsSide();
+    scroller.style.overflowY = "hidden";
+    const start = menuBox(switcher).getBoundingClientRect();
+    await openMenuBox(switcher);
+    await nextFrame();
+    const box = menuBox(switcher).getBoundingClientRect();
+    expect(box.top).toBeCloseTo(start.top, 1);
+    const seen = panelOf(el).getBoundingClientRect();
+    expect(seen.top).toBeCloseTo(box.bottom + token(el, "--wt-space-2"), 1);
+    expect(seen.bottom).toBeLessThanOrEqual(innerHeight - 8 + 0.5);
+    expect(menuBoxIsOpen(switcher)).toBe(true);
+  });
+
   it("side by side there is no cover when the box opens", async () => {
     await page.viewport(1024, 768);
     const { el } = await inShell();

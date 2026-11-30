@@ -102,6 +102,8 @@ describe("till-menu-switcher", () => {
     expect(text(el.shadowRoot!.querySelector('[slot="trigger"]'))).toBe("Bar menu");
     expect(trigger(el).getAttribute("aria-label")).toBe("Menu: Bar menu");
     expect(dropdown(el).hasAttribute("opens-below")).toBe(true);
+    expect(dropdown(el).hasAttribute("stays-below")).toBe(true);
+    expect(dropdown(el).hasAttribute("starts-at-top")).toBe(true);
     expect(dropdown(el).hasAttribute("fit-trigger")).toBe(true);
     const chevron = el.shadowRoot!.querySelector<HTMLElement>(".dropdown-box-chevron")!;
     expect(chevron.getAttribute("name")).toBe("dropdown-chevron");

@@ -152,6 +152,8 @@ export class TillMenuSwitcher extends LitElement {
   @state() private open = false;
 
   #scrollers: EventTarget[] = [];
+  // Where opening scrolled a box to, so that scroll's own event does not close the panel.
+  #raised: { scroller: HTMLElement; top: number } | null = null;
 
   /** Places the open panel again under the box, for a screen that has moved the box. */
   reposition(): void {
@@ -164,11 +166,43 @@ export class TillMenuSwitcher extends LitElement {
   }
 
   /** The menu head is not pinned, so a scroll would leave the box behind its panel. */
-  readonly #closeOnScroll = (): void => {
+  readonly #closeOnScroll = (event: Event): void => {
+    const raised = this.#raised;
+    if (raised?.scroller === event.currentTarget && raised.scroller.scrollTop === raised.top) {
+      this.#raised = null;
+      return;
+    }
     this.renderRoot.querySelector<WtRowActions>("wt-row-actions")?.hide();
   };
 
+  /** The panel opens only downwards (spec decision 2): where under the box there is no room for
+   * Now, Next and two menus, scroll the nearest box that can so this box nears its top. */
+  #raiseForRoom(): void {
+    const box = this.renderRoot.querySelector<WtRowActions>("wt-row-actions")!;
+    const panel = this.renderRoot.querySelector<HTMLElement>(".menu-panel")!;
+    const rows = panel.querySelectorAll('[role="menuitemradio"]');
+    const wanted =
+      (rows[Math.min(1, rows.length - 1)] ?? panel).getBoundingClientRect().bottom -
+      panel.getBoundingClientRect().top;
+    const gap = parseFloat(getComputedStyle(box).getPropertyValue("--wt-row-actions-offset")) || 0;
+    const { top, bottom } = box.getBoundingClientRect();
+    // wt-row-actions stops the panel 8 above the window's foot.
+    if (innerHeight - bottom - gap - 8 >= wanted) return;
+    const scroller = scrollAncestors(this).find(
+      (node): node is HTMLElement =>
+        node instanceof HTMLElement &&
+        /(auto|scroll)/.test(getComputedStyle(node).overflowY) &&
+        node.scrollHeight > node.clientHeight,
+    );
+    if (scroller === undefined) return;
+    const before = scroller.scrollTop;
+    const edge = scroller.getBoundingClientRect().top + scroller.clientTop;
+    scroller.scrollBy({ top: top - edge - gap, behavior: "instant" });
+    if (scroller.scrollTop !== before) this.#raised = { scroller, top: scroller.scrollTop };
+  }
+
   #watchScroll(open: boolean): void {
+    this.#raised = null;
     for (const target of this.#scrollers) target.removeEventListener("scroll", this.#closeOnScroll);
     this.#scrollers = open ? scrollAncestors(this) : [];
     for (const target of this.#scrollers) target.addEventListener("scroll", this.#closeOnScroll);
@@ -178,6 +212,7 @@ export class TillMenuSwitcher extends LitElement {
     event.stopPropagation();
     this.open = event.detail.open;
     this.#watchScroll(this.open);
+    if (this.open) this.#raiseForRoom();
     if (this.open && this.renderRoot.querySelector('[role="menu"]') === null)
       this.renderRoot.querySelector<HTMLElement>(`#${PERIOD_ID}`)?.focus();
     this.dispatchEvent(
@@ -211,6 +246,7 @@ export class TillMenuSwitcher extends LitElement {
     return html`<wt-row-actions
       class="menu-box dropdown-box"
       opens-below
+      stays-below
       starts-at-top
       fit-trigger
       ?data-open=${this.open}
