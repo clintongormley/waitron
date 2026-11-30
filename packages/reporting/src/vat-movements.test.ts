@@ -7,6 +7,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { SaleId } from "@waitron/shared";
 import {
   at,
+  seedBeerAndChipsReceipt,
   seedSale,
   seedVenueWithSeries,
   seedVoid,
@@ -549,5 +550,34 @@ describe("vatMovements", () => {
       "SEARCH s USING INDEX sales_supply_day_idx (supply_day>? AND supply_day<?)",
     );
     expect(details).not.toContain("SEARCH s USING INDEX sales_issued_idx (issued_at>?)");
+  });
+});
+
+describe("vatMovements — a receipt made a full invoice in the next quarter", () => {
+  it("dates the credit and the full invoice on the receipt's day, made on the swap's", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, "2026-09-30");
+    const { creditId, invoiceId } = await receipt.swap("2026-10-02");
+    const late = {
+      kind: "issued_late",
+      madeDay: "2026-10-02",
+      belongsDay: "2026-09-30",
+      correctedSaleId: null,
+      rate: "10.00",
+    };
+    const Q3: LiquidationPeriod = { kind: "quarter", quarter: 3 };
+    expect(await movements(Q3)).toEqual([
+      {
+        kind: "invoice",
+        madeDay: "2026-09-30",
+        belongsDay: "2026-09-30",
+        saleId: receipt.receiptId,
+        correctedSaleId: null,
+        rate: "10.00",
+        base: "8.18",
+        tax: "0.82",
+      },
+      { ...late, saleId: creditId, base: "-8.18", tax: "-0.82" },
+      { ...late, saleId: invoiceId, base: "8.18", tax: "0.82" },
+    ]);
   });
 });
