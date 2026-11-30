@@ -42,7 +42,7 @@ Si una estación recibe pedidos después de que termine un periodo, su fila mues
 
 ## Selecciona varios días {#select-days}
 
-Elige **Seleccionar días** en Año, Mes o Semana. Marca las fechas una a una o arrastra para marcar un tramo. En el móvil, mantén pulsado antes de arrastrar en Año o Mes. En Semana, desliza el día para pasar al siguiente. La selección se mantiene al cambiar de vista, mes o año.
+Elige **Seleccionar días** en Año, Mes o Semana. Marca las fechas una a una o arrastra para marcar un tramo. En el móvil, mantén pulsado antes de arrastrar en Año o Mes. En Semana en el móvil, desliza el día para pasar al siguiente. La selección se mantiene al cambiar de vista, mes o año.
 
 Elige **Crear un día especial** para abrir un solo editor con la selección. **Borrar selección** quita todas las marcas para que puedas empezar de nuevo. Pulsa **Listo** o vuelve a pulsar **Seleccionando días** para salir y descartar la selección.
 

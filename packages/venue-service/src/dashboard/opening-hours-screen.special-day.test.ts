@@ -156,6 +156,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-12-14T12:00:00Z"));
 });
 afterEach(() => commands.parkPointer());
+afterEach(() => commands.parkTouch());
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -526,6 +527,7 @@ describe("Select days", () => {
     await userEvent.click(toggle(el));
     await choose(el, "year", "2026-12-14");
     expect(action(el, "selection-bar")?.textContent).toContain("1 day selected");
+    expect(tick(el, "year", "2026-12-14")?.closest("label")?.title).toBe("Christmas dinners");
     await userEvent.click(action(el, "open-selection")!);
     const painter = await shownPainter(el);
     expect(location.pathname).toContain("/special-day/special-day/sd1");
@@ -545,6 +547,28 @@ describe("Select days", () => {
     ]);
     expect(action(el, "selection-bar")).toBeNull();
     expect(tick(el, "year", "2026-12-14")?.checked).toBe(false);
+  });
+
+  it("a failed lookup of one offscreen date offers a retry and disappears when Done clears it", async () => {
+    const { el, months } = await mount("/opening-hours/view/year", false, ["2027-01"]);
+    await userEvent.click(toggle(el));
+    const year = el.shadowRoot!.querySelector("opening-hours-year")!;
+    const step = (which: string) =>
+      userEvent.click(year.shadowRoot!.querySelector<HTMLElement>(`[data-test="${which}-year"]`)!);
+    await step("next");
+    await choose(el, "year", "2027-01-05");
+    await step("previous");
+    await expect.poll(() => year.model?.year).toBe(2026);
+
+    await userEvent.click(action(el, "open-selection")!);
+    await expect
+      .poll(() => action(el, "special-read-error")?.textContent)
+      .toBe("Could not check the selected date. Try again.");
+    await userEvent.click(action(el, "open-selection")!);
+    await expect.poll(() => months.filter((month) => month === "2027-01")).toHaveLength(2);
+    expect(painterOf(el)).toBeNull();
+    await userEvent.click(action(el, "done-selection")!);
+    expect(action(el, "special-read-error")).toBeNull();
   });
 
   it("Clear stays in selection mode and Done and the toolbar toggle discard the ticks", async () => {

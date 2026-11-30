@@ -148,12 +148,8 @@ export class OpeningHoursApi {
     );
   }
   readMonth(month: string): Promise<OpeningHoursMonth> {
-    return this.request<OpeningHoursMonth>(
-      `${BASE}/opening-hours/month?${new URLSearchParams({ month })}`,
-      "GET",
-      undefined,
-      { passive: true },
-    );
+    const path = `${BASE}/opening-hours/month?${new URLSearchParams({ month })}`;
+    return this.request<OpeningHoursMonth>(path, "GET", undefined, { passive: true });
   }
   /** `month` is `YYYY-MM`; on the year's dependencies and the zones a department serves. */
   watchMonth(

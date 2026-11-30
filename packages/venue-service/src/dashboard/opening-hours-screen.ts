@@ -230,7 +230,7 @@ export class OpeningHoursScreen extends LitElement {
   @state() private readError = "";
   @state() private seasonDialog?: SeasonDialog;
   @state() private seasonActionError = "";
-  @state() private specialReadError = "";
+  @state() private failedSelection?: readonly LocalDate[];
   private detach?: () => void;
   private generation = {};
   /** Set while the address is the season painter's; the view underneath stays as it was. */
@@ -373,7 +373,6 @@ export class OpeningHoursScreen extends LitElement {
     this.painter = undefined;
     this.special = undefined;
     this.baseHref = href;
-    if (shown !== this.view) this.specialReadError = "";
     this.view = shown;
     this.departmentId = named.departmentId;
     this.stationId = this.url.read("station") ?? "";
@@ -1069,7 +1068,7 @@ export class OpeningHoursScreen extends LitElement {
   /** Opens the special-day painter over the current view; `holidays` are the ones the view sent. */
   private async openSpecialPainter(address: SpecialAddress, holidays: readonly HolidayFact[] = []) {
     if (!this.isConnected || this.readOnly || this.overlaid()) return;
-    this.specialReadError = "";
+    this.failedSelection = undefined;
     this.sentHolidays = address.date ? { date: address.date, holidays } : undefined;
     await this.writeAddress(this.withCalendarOrigin(this.specialUrl(address)));
     this.markPushedPainter(false);
@@ -1312,7 +1311,7 @@ export class OpeningHoursScreen extends LitElement {
       const address = { specialDayId: id, date: null, dates: id ? undefined : dates };
       if (current()) await this.openSpecialPainter(address);
     } catch {
-      if (current()) this.specialReadError = t("opening.load_error");
+      if (current()) this.failedSelection = dates;
     }
   };
   private openDays(event: CustomEvent<CalendarDaysOpen>) {
@@ -1722,9 +1721,8 @@ export class OpeningHoursScreen extends LitElement {
                 ? this.month()
                 : nothing
     }
-    ${this.readOnly || this.moduleView ? nothing : this.selection.bar(this.openTicks)}
+    ${this.readOnly || this.moduleView ? nothing : this.selection.bar(this.openTicks, this.failedSelection)}
     ${this.dayBoxTemplate()}
-    ${this.specialReadError ? html`<p role="alert" data-test="special-read-error">${this.specialReadError}</p>` : nothing}
     ${this.seasonActionError ? html`<p role="alert">${this.seasonActionError}</p>` : nothing}
     ${this.seasonPainter()} ${this.specialPainter()}
     ${seasonDialogTemplate(this.seasonDialog, this.model, this.api, this.closeSeasonDialog)}`;

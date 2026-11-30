@@ -99,16 +99,12 @@ export interface CalendarTicks {
 }
 
 export class CalendarSelectMode {
-  #ticks?: CalendarTicks;
+  ticks?: CalendarTicks;
 
   constructor(private readonly host: LitElement) {}
 
-  get ticks() {
-    return this.#ticks;
-  }
-
   #set(dates?: readonly LocalDate[]) {
-    this.#ticks = dates && { dates, change: this.#change, add: this.#add };
+    this.ticks = dates && { dates, change: this.#change, add: this.#add };
     this.host.requestUpdate();
   }
 
@@ -148,12 +144,13 @@ export class CalendarSelectMode {
       : nothing;
   }
 
-  bar(open: (dates: readonly LocalDate[]) => void) {
+  bar(open: (dates: readonly LocalDate[]) => void, failure?: readonly LocalDate[]) {
     const ticks = this.ticks;
     if (!ticks) return nothing;
     const focus = () => this.host.renderRoot.querySelector<HTMLElement>(".select-days")?.focus();
     return calendarSelection({
       dates: ticks.dates,
+      failed: failure === ticks.dates,
       clear: () => {
         this.clear();
         focus();
@@ -197,6 +194,7 @@ export function calendarDateControl(
   return html`<label
     class=${week ? "calendar-tick week-tick" : "calendar-tick day"}
     data-date=${date}
+    title=${title || nothing}
     aria-current=${today ? "date" : nothing}
   >
     ${body}
@@ -229,8 +227,9 @@ export function calendarSelection(options: {
   clear: () => void;
   open: () => void;
   done?: () => void;
+  failed?: boolean;
 }) {
-  const { dates, clear, open, done } = options;
+  const { dates, clear, open, done, failed } = options;
   if (dates.length < (done ? 1 : 2)) return nothing;
   const tooMany = Boolean(done) && dates.length > HOURS_RANGE_MAX_DAYS;
   const count =
@@ -261,6 +260,7 @@ export function calendarSelection(options: {
       >${done ? html`<strong>${count}</strong>` : count} ·
       ${tooMany ? format("calendar.selection_limit", { limit: String(HOURS_RANGE_MAX_DAYS) }) : summary}</span
     >
+    ${failed ? html`<span role="alert" data-test="special-read-error">${t("calendar.selection_read_error")}</span>` : nothing}
     <wt-button variant="secondary" data-test="clear-selection" @click=${clear}
       >${t("calendar.clear_selection")}</wt-button
     >

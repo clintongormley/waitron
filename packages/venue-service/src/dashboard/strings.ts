@@ -17,6 +17,7 @@ const en = {
   "calendar.selection_hint":
     "Click days to tick them, or drag across several. The ticks stay while you move between Year, Month and Week.",
   "calendar.selection_done": "Done",
+  "calendar.selection_read_error": "Could not check the selected date. Try again.",
   "calendar.selection_limit": "Choose {limit} dates or fewer to make one special day.",
   "calendar.clear_selection": "Clear",
   "venue.delete_zone_heading": "Delete zone",
@@ -1084,6 +1085,8 @@ const es: Record<keyof typeof en, string> = {
   "calendar.selection_hint":
     "Marca días con un clic o arrastra para marcar varios. La selección se mantiene al cambiar entre Año, Mes y Semana.",
   "calendar.selection_done": "Listo",
+  "calendar.selection_read_error":
+    "No se pudo comprobar la fecha seleccionada. Vuelve a intentarlo.",
   "calendar.selection_limit": "Elige como máximo {limit} fechas para crear un día especial.",
   "calendar.clear_selection": "Borrar selección",
   "venue.delete_item_tables_one": "Elimina 1 mesa.",
