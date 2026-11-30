@@ -90,7 +90,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.menu.dishes":
     "Toca un plato para añadirlo. Mantenlo pulsado, o pulsa Mayús+F10 sobre él, para ver antes sus alérgenos y etiquetas de dieta. Una búsqueda también muestra coincidencias en las otras cartas de las que puedes pedir.",
   "help.order.send":
-    "Marchar envía a la estación las líneas marcadas que pueden salir, para hacerlas ya, como un grupo. Enviar, abajo, envía todas las líneas que pueden salir: las de un orden de plato que sale ya se hacen enseguida, y las de uno en espera llegan a la estación en espera hasta que se marcha.",
+    "Marchar envía a la estación las líneas marcadas que pueden salir, para hacerlas ya, como un grupo. Enviar, abajo, envía todas las líneas que pueden salir: las de un orden del plato que sale ya se hacen enseguida, y las de uno en espera llegan a la estación en espera hasta que se marcha.",
   "help.more.profile":
     "Cambia este dispositivo a otro perfil para el que está aprobado. Antes, aparca o vacía el pedido en curso.",
   "help.more.settings":
