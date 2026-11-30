@@ -1,6 +1,7 @@
 import { css, html, nothing, type ReactiveControllerHost, type TemplateResult } from "lit";
 import type { InheritedValues } from "@waitron/shared";
-import { dateTimeFormat } from "@waitron/dashboard-kit";
+import { formatCalendarDay } from "@waitron/dashboard-kit";
+import type { SummaryField } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import type { DashboardApi } from "../api/client.js";
@@ -26,7 +27,10 @@ export interface VatFieldContext {
   error: string;
   help(part: string, key: StringKey, guide?: GuideLink): TemplateResult;
   change(rate: string | null): void;
-  schedule?: { controller: TakeawayVatSchedule; view: ScheduleView };
+  schedule: TakeawayVatSchedule;
+  /** The menu-settings answer's `takeawayVatToday`; null while the venue's day is unknown. */
+  today: string | null;
+  productName: string;
 }
 
 /** On a variant the empty choice is its product's rate (`readTakeawayVatSchedules`,
@@ -69,9 +73,7 @@ export function renderTax(field: VatFieldContext) {
         </p>`
       : nothing
   }${
-    field.takeawayVat
-      ? html`${renderTakeawayTax(field)}${field.schedule?.controller.render(field.schedule.view) ?? nothing}`
-      : nothing
+    field.takeawayVat ? html`${renderTakeawayTax(field)}${field.schedule.render(field)}` : nothing
   }`;
 }
 
@@ -79,14 +81,7 @@ interface ScheduleHost extends ReactiveControllerHost {
   readonly api?: DashboardApi;
 }
 
-/** What the editor hands the scheduled-changes area on each render. */
-export interface ScheduleView {
-  disabled: boolean;
-  rates: readonly string[];
-  /** The menu-settings answer's `takeawayVatToday`; null while the venue's day is unknown. */
-  today: string | null;
-  productName: string;
-}
+type ScheduleView = Pick<VatFieldContext, "disabled" | "vatRates" | "today" | "productName">;
 
 const dayAfter = (day: string) => {
   const next = new Date(`${day}T00:00:00Z`);
@@ -94,10 +89,33 @@ const dayAfter = (day: string) => {
   return next.toISOString().slice(0, 10);
 };
 
-const shownDay = (day: string) =>
-  dateTimeFormat(currentLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(
-    new Date(`${day}T00:00:00Z`),
-  );
+const changeWords = (change: { from: string; rate: string }) =>
+  fill("editor.takeaway_vat_change", {
+    rate: vatRateText(change.rate),
+    day: formatCalendarDay(change.from, currentLocale()),
+  });
+
+/** Details' closed line: today's rate, then the next change. A variant with no rate of its own
+ * folds its product's, as its open field offers it; an own rate no longer offered folds nothing,
+ * since saving refuses it. */
+export function takeawayVatSummary(
+  field: Pick<
+    VatFieldContext,
+    "takeawayVat" | "inherited" | "takeawayVatRate" | "vatRates" | "schedule"
+  >,
+): SummaryField[] {
+  if (!field.takeawayVat) return [];
+  const label = t("editor.takeaway_vat");
+  const ownRate = field.takeawayVatRate;
+  if (ownRate === null) {
+    const parentRate = field.inherited?.takeawayVatRate;
+    return parentRate ? [{ label, value: vatRateText(parentRate), placeholder: true }] : [];
+  }
+  if (!field.vatRates.includes(ownRate)) return [];
+  const next = field.schedule.nextChange;
+  const value = vatRateText(ownRate);
+  return [{ label, value: next ? `${value} · ${changeWords(next)}` : value }];
+}
 
 /** A product's takeaway VAT changes on later days, each saved at once and never part of the
  * editor's draft (plan D8). `applied` hands every answer back so the editor can move its field. */
@@ -110,6 +128,14 @@ export class TakeawayVatSchedule {
   #refusal: unknown = null;
   /** Worded at each render, so it follows a language change. */
   #message: (() => string) | null = null;
+
+  get dialogOpen(): boolean {
+    return this.#dialogOpen;
+  }
+
+  get nextChange(): { from: string; rate: string } | undefined {
+    return this.#rates?.takeawayVatChanges[0];
+  }
 
   constructor(
     private readonly host: ScheduleHost,
@@ -145,14 +171,18 @@ export class TakeawayVatSchedule {
 
   /** Words under the list; a gone refusal means the list is stale, so it is read again. */
   async #refusedUnderList(error: unknown, current: () => boolean): Promise<void> {
-    this.#message = () => codeMessage(codeOf(error), currentLocale(), paramsOf(error));
+    const refused = () => codeMessage(codeOf(error), currentLocale(), paramsOf(error));
+    this.#message = refused;
     if (codeOf(error) !== "product.takeaway_vat_change_gone") return;
+    let after: StringKey;
     try {
       const read = await this.host.api!.getProductEditor(this.#productId!);
       if (current()) this.#take(read);
+      after = "editor.takeaway_vat_changes_shown_again";
     } catch {
-      // The refusal's words already stand; a failed read leaves the list as it was shown.
+      after = "editor.takeaway_vat_changes_stale";
     }
+    if (current()) this.#message = () => `${refused()} ${t(after)}`;
   }
 
   async #run(
@@ -197,29 +227,20 @@ export class TakeawayVatSchedule {
     const sent = event.detail;
     const dialog = event.currentTarget as TakeawayVatChangeDialog;
     const seen = this.#rates?.takeawayVatChanges.find(({ from }) => from === sent.from);
-    let written = false;
     // Set at once, not at the editor's next render, so a second press in the dialog sends nothing.
     dialog.busy = true;
-    // The schedule route answers nothing, so the editor's read gives the rates it now holds.
-    const read = await this.#run(
+    const saved = await this.#run(
       async (error, current) => {
-        if (written) {
-          // A load failure, not a failed save: the change is stored and the dialog closes.
-          this.#message = () => t("editor.takeaway_vat_changes_reload_failed");
-        } else if (codeOf(error) === "product.takeaway_vat_change_gone") {
+        if (codeOf(error) === "product.takeaway_vat_change_gone") {
           // The day's change is shown in the list, outside the dialog, before anyone chooses again.
           this.#dialogOpen = false;
           await this.#refusedUnderList(error, current);
         } else this.#refusal = error;
       },
-      async (api, id) => {
-        await api.scheduleTakeawayVatRate([id], sent.rate, sent.from, seen?.rate ?? null);
-        written = true;
-        return api.getProductEditor(id);
-      },
+      (api, id) => api.scheduleTakeawayVatRate([id], sent.rate, sent.from, seen?.rate ?? null),
     );
     dialog.busy = this.#busy;
-    if (read || written) dialog.closeSaved(sent);
+    if (saved) dialog.closeSaved(sent);
   }
 
   render(view: ScheduleView) {
@@ -231,10 +252,7 @@ export class TakeawayVatSchedule {
         rates.takeawayVatChanges.length
           ? html`<ul>
               ${rates.takeawayVatChanges.map((change) => {
-                const words = fill("editor.takeaway_vat_change", {
-                  rate: vatRateText(change.rate),
-                  day: shownDay(change.from),
-                });
+                const words = changeWords(change);
                 return html`<li data-test="takeaway-vat-change">
                   <span data-test="takeaway-vat-change-text">${words}</span>
                   <wt-button
@@ -275,11 +293,11 @@ export class TakeawayVatSchedule {
         .open=${this.#dialogOpen}
         .busy=${this.#busy}
         .productName=${view.productName}
-        .rates=${view.rates}
+        .rates=${view.vatRates}
         .earliest=${view.today === null ? null : dayAfter(view.today)}
         .refusal=${this.#refusal}
-        @save=${(event: CustomEvent<TakeawayVatChange>) => void this.#schedule(event)}
-        @close=${(event: Event) => {
+        @takeaway-vat-save=${(event: CustomEvent<TakeawayVatChange>) => void this.#schedule(event)}
+        @takeaway-vat-close=${(event: Event) => {
           event.stopPropagation();
           this.#dialogOpen = false;
           this.#refusal = null;

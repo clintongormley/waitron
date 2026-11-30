@@ -4,7 +4,12 @@ import { userEvent } from "vitest/browser";
 import { LeaveController, type WtDialog, type WtUnsavedChanges } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, dialogClosed, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  dialogClosed,
+  mountWidget,
+  reattachAfterDetachedUpdate,
+} from "./test-helpers.js";
 import type { TakeawayVatChangeDialog } from "./takeaway-vat-change-dialog.js";
 import "./takeaway-vat-change-dialog.js";
 
@@ -17,7 +22,7 @@ class TakeawayVatLeaveApp extends LitElement {
         productName="Paella"
         .rates=${["10", "21"]}
         .earliest=${"2027-01-01"}
-        @close=${this.closed}
+        @takeaway-vat-close=${this.closed}
       ></dashboard-takeaway-vat-change-dialog>
       ${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
   }
@@ -102,5 +107,24 @@ it("closes without asking once the host says the sent change is saved", async ()
   await closed;
   await expect.poll(() => app.closed.mock.calls.length).toBe(1);
   expect(app.shadowRoot!.querySelector<WtUnsavedChanges>("wt-unsaved-changes")!.open).toBe(false);
+  expect(app.leave.coordinator.isDirty()).toBe(false);
+});
+
+it("taken off the page and put back, it closes and tells its host, dropping the draft and any leave question", async () => {
+  const { app, form, rate } = await fixture();
+  await chooseOption(rate, "21");
+  await form.updateComplete;
+  expect(app.leave.coordinator.isDirty()).toBe(true);
+  await reattachAfterDetachedUpdate(form);
+  expect(form.open).toBe(false);
+  expect(app.closed).toHaveBeenCalledOnce();
+  expect(app.leave.coordinator.isDirty()).toBe(false);
+  form.open = true;
+  await form.updateComplete;
+  expect(
+    form.shadowRoot!.querySelector<HTMLElement & { value: string }>(
+      "wt-combobox[name=takeawayVatRate]",
+    )!.value,
+  ).toBe("");
   expect(app.leave.coordinator.isDirty()).toBe(false);
 });

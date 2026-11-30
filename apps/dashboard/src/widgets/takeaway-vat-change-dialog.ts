@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { dateTimeFormat } from "@waitron/dashboard-kit";
+import { formatCalendarDay } from "@waitron/dashboard-kit";
+import { isCalendarDate } from "@waitron/shared";
 import {
   baseStyles,
   bottomMessage,
@@ -23,7 +24,7 @@ import { vatRateText } from "../i18n/domain.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 
-/** What `save` carries; the host sends it and hands any refusal back through `refusal`. */
+/** What `takeaway-vat-save` carries; the host sends it and hands any refusal back through `refusal`. */
 export interface TakeawayVatChange {
   readonly rate: string;
   readonly from: string;
@@ -41,11 +42,6 @@ const REFUSAL_FIELDS: Readonly<Record<string, Field>> = {
 };
 
 const ALL_CLEARED: ReadonlySet<Field | "bottom"> = new Set(["rate", "from", "bottom"]);
-
-const calendarDay = (value: string) =>
-  /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
-  !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
-  new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 
 @customElement("dashboard-takeaway-vat-change-dialog")
 export class TakeawayVatChangeDialog extends LitElement {
@@ -85,7 +81,7 @@ export class TakeawayVatChangeDialog extends LitElement {
   @property({ attribute: false }) earliest: string | null = null;
   @property() note = "";
   /** The error the host's request was refused with; null clears it. The host sets `busy` in its
-   * `save` listener, before the request, so a second press sends nothing. */
+   * `takeaway-vat-save` listener, before the request, so a second press sends nothing. */
   @property({ attribute: false }) refusal: unknown = null;
 
   @state() private draft: TakeawayVatChange = { rate: "", from: "" };
@@ -97,9 +93,18 @@ export class TakeawayVatChangeDialog extends LitElement {
   #leave?: LeaveCoordinator;
   readonly #feedback = new FormFeedback(this);
 
+  /** Put back, it would draw a fresh draft under a dialog still marked open, so it closes. */
   override disconnectedCallback(): void {
     this.#release();
+    if (this.open) {
+      this.open = false;
+      this.#closed();
+    }
     super.disconnectedCallback();
+  }
+
+  #closed(): void {
+    this.dispatchEvent(new CustomEvent("takeaway-vat-close", { bubbles: true, composed: true }));
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -154,9 +159,7 @@ export class TakeawayVatChangeDialog extends LitElement {
   #fromWords(): string {
     if (!this.earliest) return t("takeaway_vat_change.day_required");
     return fill("takeaway_vat_change.too_early", {
-      day: dateTimeFormat(currentLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(
-        new Date(`${this.earliest}T00:00:00Z`),
-      ),
+      day: formatCalendarDay(this.earliest, currentLocale()),
     });
   }
 
@@ -174,7 +177,7 @@ export class TakeawayVatChangeDialog extends LitElement {
   #ownErrors(): Partial<Record<Field, string>> {
     const errors: Partial<Record<Field, string>> = {};
     if (!this.rates.includes(this.draft.rate)) errors.rate = t("takeaway_vat_change.rate_required");
-    if (!calendarDay(this.draft.from)) errors.from = t("takeaway_vat_change.day_required");
+    if (!isCalendarDate(this.draft.from)) errors.from = t("takeaway_vat_change.day_required");
     else if (this.earliest && this.draft.from < this.earliest) errors.from = this.#fromWords();
     return errors;
   }
@@ -227,7 +230,7 @@ export class TakeawayVatChangeDialog extends LitElement {
     }
     this.refusalCleared = ALL_CLEARED;
     this.dispatchEvent(
-      new CustomEvent<TakeawayVatChange>("save", {
+      new CustomEvent<TakeawayVatChange>("takeaway-vat-save", {
         detail: { ...this.draft },
         bubbles: true,
         composed: true,
@@ -270,7 +273,7 @@ export class TakeawayVatChangeDialog extends LitElement {
         event.stopPropagation();
         this.#release();
         this.open = false;
-        this.dispatchEvent(new CustomEvent("close", { bubbles: true, composed: true }));
+        this.#closed();
       }}
     >
       ${
@@ -323,7 +326,7 @@ export class TakeawayVatChangeDialog extends LitElement {
         >
         <wt-button
           data-test="takeaway-vat-save"
-          variant=${disabled ? "secondary" : action.variant}
+          variant=${action.variant}
           ?loading=${this.busy}
           ?disabled=${disabled}
           @click=${() => this.#save()}

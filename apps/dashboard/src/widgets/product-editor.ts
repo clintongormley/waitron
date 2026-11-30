@@ -93,8 +93,13 @@ import type { ProductChildKind } from "../state/product-child-create.js";
 import { fill, t, currentLocale } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { guideHref, type GuideLink } from "../help-guide.js";
-import { allergenWords, vatRateText } from "../i18n/domain.js";
-import { renderTax, TakeawayVatSchedule, takeawayVatScheduleStyles } from "./product-editor-vat.js";
+import { allergenWords } from "../i18n/domain.js";
+import {
+  renderTax,
+  TakeawayVatSchedule,
+  takeawayVatScheduleStyles,
+  takeawayVatSummary,
+} from "./product-editor-vat.js";
 
 const SUMMARY_SEPARATOR = " · ";
 
@@ -623,7 +628,7 @@ export class ProductEditor extends LitElement {
     return this.busy || this.windowOpen;
   }
   private get windowOpen() {
-    return this.childOpen || this.imageOpen || this.variantOpen;
+    return this.childOpen || this.imageOpen || this.variantOpen || this.#vatSchedule.dialogOpen;
   }
   private error(name: string) {
     return this.#errorsNow[name] ?? "";
@@ -1365,7 +1370,13 @@ export class ProductEditor extends LitElement {
       this.kitchenSummary(),
       this.descriptorsSummary(),
       this.nutritionSummary(),
-      this.takeawayVatSummary(),
+      takeawayVatSummary({
+        takeawayVat: this.takeawayVat,
+        inherited: this.inherited,
+        takeawayVatRate: this.draft.takeawayVatRate,
+        vatRates: this.vatRates,
+        schedule: this.#vatSchedule,
+      }),
       this.orderingSummary(),
     ]
       .filter((fields) => fields.length > 0)
@@ -1405,15 +1416,9 @@ export class ProductEditor extends LitElement {
                     error: this.error("takeaway-tax"),
                     help: (part, key, guide) => this.help(part, key, guide),
                     change: (rate) => this.change("takeawayVatRate", rate),
-                    schedule: {
-                      controller: this.#vatSchedule,
-                      view: {
-                        disabled: this.suspended,
-                        rates: this.vatRates,
-                        today: this.takeawayVatToday,
-                        productName: this.value?.name ?? "",
-                      },
-                    },
+                    schedule: this.#vatSchedule,
+                    today: this.takeawayVatToday,
+                    productName: this.value?.name ?? "",
                   })}
                 </fieldset>`
               : nothing
@@ -1519,19 +1524,6 @@ export class ProductEditor extends LitElement {
 
   private get hasActiveVariant(): boolean {
     return this.draft.variants.some((variant) => variant.active);
-  }
-
-  /** A variant with no rate of its own folds its product's, as its open field offers it; an own
-   * rate no longer offered folds nothing, since saving refuses it. */
-  private takeawayVatSummary(): SummaryField[] {
-    if (!this.takeawayVat) return [];
-    const label = t("editor.takeaway_vat");
-    const ownRate = this.draft.takeawayVatRate;
-    if (ownRate === null) {
-      const parentRate = this.inherited?.takeawayVatRate;
-      return parentRate ? [{ label, value: vatRateText(parentRate), placeholder: true }] : [];
-    }
-    return this.vatRates.includes(ownRate) ? [{ label, value: vatRateText(ownRate) }] : [];
   }
 
   private renderPrice() {

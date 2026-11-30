@@ -2998,8 +2998,9 @@ export const en = {
   "editor.takeaway_vat_change_remove": "Remove {change}",
   "editor.takeaway_vat_remove": "Remove",
   "editor.takeaway_vat_change_from": "Change from…",
-  "editor.takeaway_vat_changes_reload_failed":
-    "Saved. The scheduled changes could not be loaded again; open the product again to see them.",
+  "editor.takeaway_vat_changes_shown_again": "The product's rates are shown again.",
+  "editor.takeaway_vat_changes_stale":
+    "The rates shown may be out of date; open the product again to load them.",
   "takeaway_vat_change.heading": "Change takeaway VAT",
   "takeaway_vat_change.rate": "Rate",
   "takeaway_vat_change.from": "From",
@@ -3010,7 +3011,7 @@ export const en = {
   "takeaway_vat_change.day_required": "Choose a day.",
   "takeaway_vat_change.rate_required": "Choose a rate.",
   "takeaway_vat_change.day_unknown":
-    "The venue's date is not known, so no change can be scheduled. Reload the dashboard to confirm the venue's time zone.",
+    "The venue's date is not known, so no change can be scheduled. Check the time zone in Venue details.",
   "editor.rate_percent": "{rate}%",
   "editor.variant_name_required": "Enter a variant name.",
   "editor.variants": "Variants",
@@ -8196,8 +8197,9 @@ export const es: Record<StringKey, string> = {
   "editor.takeaway_vat_change_remove": "Quitar {change}",
   "editor.takeaway_vat_remove": "Quitar",
   "editor.takeaway_vat_change_from": "Cambiar desde…",
-  "editor.takeaway_vat_changes_reload_failed":
-    "Guardado. No se han podido volver a cargar los cambios programados; vuelve a abrir el producto para verlos.",
+  "editor.takeaway_vat_changes_shown_again": "Se vuelven a mostrar los tipos de IVA del producto.",
+  "editor.takeaway_vat_changes_stale":
+    "Puede que los tipos de IVA mostrados no estén al día; vuelve a abrir el producto para cargarlos.",
   "takeaway_vat_change.heading": "Cambiar el IVA para llevar",
   "takeaway_vat_change.rate": "Tipo de IVA",
   "takeaway_vat_change.from": "Desde",
@@ -8208,7 +8210,7 @@ export const es: Record<StringKey, string> = {
   "takeaway_vat_change.day_required": "Elige un día.",
   "takeaway_vat_change.rate_required": "Elige un tipo de IVA.",
   "takeaway_vat_change.day_unknown":
-    "No se sabe la fecha del local, así que no se puede programar ningún cambio. Vuelve a cargar el panel para confirmar la zona horaria del local.",
+    "No se sabe la fecha del local, así que no se puede programar ningún cambio. Revisa la zona horaria en Datos del local.",
   "editor.rate_percent": "{rate} %",
   "editor.variant_name_required": "Introduce un nombre de variante.",
   "editor.variants": "Variantes",

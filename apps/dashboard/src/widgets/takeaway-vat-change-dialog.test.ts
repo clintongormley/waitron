@@ -27,7 +27,7 @@ async function fixture(props: Partial<TakeawayVatChangeDialog> = {}) {
     },
   );
   const saved = vi.fn();
-  el.addEventListener("save", (event) => saved((event as CustomEvent).detail));
+  el.addEventListener("takeaway-vat-save", (event) => saved((event as CustomEvent).detail));
   await el.updateComplete;
   const root = el.shadowRoot!;
   return {
@@ -79,6 +79,7 @@ it("says nothing about errors until Save is pressed, then marks each failing fie
   expect(rate().error).toBe("Choose a rate.");
   expect(bottom()).toBe(FIX);
   expect(save().disabled).toBe(true);
+  expect(save().variant).toBe("primary");
   await chooseOption(rate(), "21");
   await el.updateComplete;
   expect(rate().error).toBe("");
@@ -121,7 +122,7 @@ it("gives a partial date typed in the real date field the words for a missing da
 
 it("sends one save with the rate and the day, and sends nothing while its host is busy", async () => {
   const { el, rate, from, save, saved } = await fixture();
-  el.addEventListener("save", () => {
+  el.addEventListener("takeaway-vat-save", () => {
     el.busy = true;
   });
   await chooseOption(rate(), "10");
@@ -131,6 +132,8 @@ it("sends one save with the rate and the day, and sends nothing while its host i
   expect(saved.mock.calls).toEqual([[{ rate: "10", from: "2027-03-01" }]]);
   await el.updateComplete;
   expect(save().loading).toBe(true);
+  expect(save().disabled).toBe(true);
+  expect(save().variant).toBe("primary");
   expect(rate().disabled).toBe(true);
   expect(from().disabled).toBe(true);
   el.busy = false;
@@ -150,7 +153,7 @@ it("refuses to save while the venue's day is unknown, rather than taking the bro
   save().click();
   expect(saved).not.toHaveBeenCalled();
   expect(bottom()).toBe(
-    "The venue's date is not known, so no change can be scheduled. Reload the dashboard to confirm the venue's time zone.",
+    "The venue's date is not known, so no change can be scheduled. Check the time zone in Venue details.",
   );
 });
 
@@ -270,7 +273,7 @@ it("words a From refusal as a missing day when there is no earliest day", async 
 it.each([
   [
     { code: "product.takeaway_vat_change_gone", params: { reason: "changed" } },
-    "Someone else changed or removed the change for that day meanwhile. The product's rates are shown again.",
+    "Someone else changed the takeaway VAT for that day meanwhile.",
   ],
   [
     { code: "product.takeaway_vat_change_gone", params: { reason: "started" } },

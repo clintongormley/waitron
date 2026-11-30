@@ -10,7 +10,12 @@ import {
   type WtTextarea,
 } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
-import { cleanupWidgets, closeReportsDelivered, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  closeReportsDelivered,
+  mountWidget,
+  reattachAfterDetachedUpdate,
+} from "./test-helpers.js";
 import {
   mediaTestReference,
   useMediaPresentations,
@@ -7288,11 +7293,16 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     params: { productId: "coffee", from: "2999-01-01", reason: "changed" },
   };
   const goneWords =
-    "Someone else changed or removed the change for that day meanwhile. The product's rates are shown again.";
+    "Someone else changed the takeaway VAT for that day meanwhile. The product's rates are shown again.";
+  const answer = (changes: { from: string; rate: string }[]) => ({
+    takeawayVatRate: "10.00",
+    takeawayVatRateWas: "10.00",
+    takeawayVatChanges: changes,
+  });
   function fakeApi(overrides: Record<string, unknown> = {}) {
     return {
       imageLibraryRequest: vi.fn().mockResolvedValue({}),
-      scheduleTakeawayVatRate: vi.fn().mockResolvedValue(undefined),
+      scheduleTakeawayVatRate: vi.fn().mockResolvedValue(answer([later])),
       removeTakeawayVatChange: vi.fn(),
       getProductEditor: vi.fn(),
       ...overrides,
@@ -7351,12 +7361,14 @@ describe("the takeaway VAT changes scheduled for later days", () => {
       );
     await dialog.updateComplete;
     const closed = new Promise((resolve) =>
-      dialog.addEventListener("close", resolve, { once: true }),
+      dialog.addEventListener("takeaway-vat-close", resolve, { once: true }),
     );
     dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=takeaway-vat-save]")!.click();
     await settled(el);
     return { dialog, closed };
   }
+  const takeawaySummary = (el: ProductEditor) =>
+    summaryOf(el, "details").filter(({ label }) => label === t("editor.takeaway_vat"));
   const dialogBottom = (el: ProductEditor) =>
     changeDialog(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
       "wt-form-actions",
@@ -7451,12 +7463,11 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     expect(changeDialog(el).earliest).toBeNull();
   });
 
-  it("sends seen: null for a day the list shows empty, saves through the route and lists the new change with Save quiet", async () => {
+  it("sends seen: null for a day the list shows empty, saves through the route and lists the changes it answers with Save quiet", async () => {
     const api = fakeApi({
-      getProductEditor: vi.fn().mockResolvedValue({
-        ...scheduled([{ from: "2998-03-01", rate: "4.00" }, later]),
-        takeawayVatRate: "10.00",
-      }),
+      scheduleTakeawayVatRate: vi
+        .fn()
+        .mockResolvedValue(answer([{ from: "2998-03-01", rate: "4.00" }, later])),
     });
     const { el } = await mountScheduled(scheduled(), api);
     const { dialog, closed } = await scheduleIn(el, "4.00", "2998-03-01");
@@ -7466,7 +7477,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
       "2998-03-01",
       null,
     );
-    expect(api.getProductEditor).toHaveBeenCalledExactlyOnceWith("coffee");
+    expect(api.getProductEditor).not.toHaveBeenCalled();
     await closed;
     expect(dialog.open).toBe(false);
     expect(listed(el)).toEqual(["4% from 1 Mar 2998", "21% from 1 Jan 2999"]);
@@ -7476,9 +7487,9 @@ describe("the takeaway VAT changes scheduled for later days", () => {
 
   it("sends the listed rate as seen for a day the list shows", async () => {
     const api = fakeApi({
-      getProductEditor: vi.fn().mockResolvedValue({
-        ...scheduled([{ from: "2999-01-01", rate: "4.00" }]),
-      }),
+      scheduleTakeawayVatRate: vi
+        .fn()
+        .mockResolvedValue(answer([{ from: "2999-01-01", rate: "4.00" }])),
     });
     const { el } = await mountScheduled(scheduled(), api);
     await scheduleIn(el, "4.00", "2999-01-01");
@@ -7507,6 +7518,28 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     expect(api.scheduleTakeawayVatRate).toHaveBeenCalledOnce();
   });
 
+  it("says the rates shown may be out of date when reading them again after a gone refusal fails", async () => {
+    const api = fakeApi({
+      scheduleTakeawayVatRate: vi.fn().mockRejectedValue(gone),
+      getProductEditor: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    });
+    const { el } = await mountScheduled(scheduled([]), api);
+    const { dialog } = await scheduleIn(el, "4.00", "2999-01-01");
+    expect(dialog.open).toBe(false);
+    expect(api.getProductEditor).toHaveBeenCalledExactlyOnceWith("coffee");
+    expect(listMessage(el)).toBe(
+      "Someone else changed the takeaway VAT for that day meanwhile. The rates shown may be out of date; open the product again to load them.",
+    );
+    expect(listMessage(el)).not.toContain("shown again");
+    expect(listed(el)).toEqual([]);
+    setLocale("es-ES");
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(listMessage(el)).toBe(
+      `Otra persona ha cambiado el IVA para llevar de ese día mientras tanto. ${es["editor.takeaway_vat_changes_stale"]}`,
+    );
+  });
+
   it("keeps a waiting clock's refusal in the dialog, with no second read", async () => {
     const api = fakeApi({
       scheduleTakeawayVatRate: vi.fn().mockRejectedValue({ code: "clock.unconfirmed", params: {} }),
@@ -7522,12 +7555,14 @@ describe("the takeaway VAT changes scheduled for later days", () => {
   });
 
   it("marks the dialog busy as soon as it saves, so a second press sends nothing", async () => {
-    let answer!: () => void;
+    let release!: () => void;
     const api = fakeApi({
       scheduleTakeawayVatRate: vi.fn(
-        () => new Promise<undefined>((resolve) => (answer = () => resolve(undefined))),
+        () =>
+          new Promise<ReturnType<typeof answer>>(
+            (resolve) => (release = () => resolve(answer([later]))),
+          ),
       ),
-      getProductEditor: vi.fn().mockResolvedValue({ ...scheduled() }),
     });
     const { el } = await mountScheduled(scheduled([]), api);
     changeFrom(el)!.click();
@@ -7547,7 +7582,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     dialogSave.click();
     expect(dialog.busy).toBe(true);
     dialogSave.click();
-    answer();
+    release();
     await settled(el);
     expect(api.scheduleTakeawayVatRate).toHaveBeenCalledOnce();
   });
@@ -7557,8 +7592,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
       scheduleTakeawayVatRate: vi
         .fn()
         .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-        .mockResolvedValueOnce(undefined),
-      getProductEditor: vi.fn().mockResolvedValue({ ...scheduled() }),
+        .mockResolvedValueOnce(answer([later])),
     });
     const { el } = await mountScheduled(scheduled([]), api);
     const { dialog, closed } = await scheduleIn(el, "21.00", "2999-01-01");
@@ -7577,23 +7611,73 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     expect(listed(el)).toEqual(["21% from 1 Jan 2999"]);
   });
 
-  it("closes the dialog once the change is saved, and says so under the list when reading the rates again fails", async () => {
+  it("closes the dialog as soon as the write answers, and holds the editor's Save and actions while it is open", async () => {
+    let release!: () => void;
     const api = fakeApi({
-      getProductEditor: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      scheduleTakeawayVatRate: vi.fn(
+        () =>
+          new Promise<ReturnType<typeof answer>>(
+            (resolve) => (release = () => resolve(answer([later]))),
+          ),
+      ),
     });
     const { el } = await mountScheduled(scheduled([]), api);
-    const { dialog, closed } = await scheduleIn(el, "21.00", "2999-01-01");
-    await closed;
-    expect(api.scheduleTakeawayVatRate).toHaveBeenCalledOnce();
-    expect(dialog.open).toBe(false);
-    expect(listMessage(el)).toBe(
-      "Saved. The scheduled changes could not be loaded again; open the product again to see them.",
-    );
-    expect(changeFrom(el)!.hasAttribute("disabled")).toBe(false);
-    setLocale("es-ES");
-    el.requestUpdate();
+    await edit(el);
+    expect(saveButton(el).hasAttribute("disabled")).toBe(false);
+    changeFrom(el)!.click();
     await el.updateComplete;
-    expect(listMessage(el)).toBe(es["editor.takeaway_vat_changes_reload_failed"]);
+    const dialog = changeDialog(el);
+    await dialog.updateComplete;
+    expect(dialog.open).toBe(true);
+    expect(saveButton(el).hasAttribute("disabled")).toBe(true);
+    await chooseOption(
+      dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+        "wt-combobox[name=takeawayVatRate]",
+      )!,
+      "21.00",
+    );
+    await dialog.updateComplete;
+    const closed = new Promise((resolve) =>
+      dialog.addEventListener("takeaway-vat-close", resolve, { once: true }),
+    );
+    dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=takeaway-vat-save]")!.click();
+    await settled(el);
+    expect(dialog.open).toBe(true);
+    release();
+    await closed;
+    await settled(el);
+    expect(dialog.open).toBe(false);
+    expect(api.getProductEditor).not.toHaveBeenCalled();
+    expect(listed(el)).toEqual(["21% from 1 Jan 2999"]);
+    expect(saveButton(el).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("closes Change from… when the editor is taken off the page, and opens it again once put back", async () => {
+    const { el } = await mountScheduled();
+    await edit(el);
+    changeFrom(el)!.click();
+    await el.updateComplete;
+    expect(changeDialog(el).open).toBe(true);
+    await reattachAfterDetachedUpdate(el);
+    await settled(el);
+    expect(changeDialog(el).open).toBe(false);
+    expect(saveButton(el).hasAttribute("disabled")).toBe(false);
+    changeFrom(el)!.click();
+    await el.updateComplete;
+    expect(changeDialog(el).open).toBe(true);
+  });
+
+  it("names the next scheduled change on Details' closed line, after today's rate", async () => {
+    const { el } = await mountScheduled(scheduled([later, { from: "2999-06-01", rate: "4.00" }]));
+    expect(takeawaySummary(el)).toEqual([
+      { label: "VAT when taken away", value: "10% · 21% from 1 Jan 2999" },
+    ]);
+    const api = fakeApi({ removeTakeawayVatChange: vi.fn().mockResolvedValue(answer([])) });
+    cleanupWidgets();
+    const { el: none } = await mountScheduled(scheduled(), api);
+    removeButton(none)!.click();
+    await settled(none);
+    expect(takeawaySummary(none)).toEqual([{ label: "VAT when taken away", value: "10%" }]);
   });
 
   it("never sends the changes it read in the product's save body", async () => {
@@ -7648,7 +7732,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     await el.updateComplete;
     expect(submit).not.toHaveBeenCalled();
     const closed = new Promise((resolve) =>
-      dialog.addEventListener("close", resolve, { once: true }),
+      dialog.addEventListener("takeaway-vat-close", resolve, { once: true }),
     );
     await userEvent.keyboard("{Escape}");
     await closed;
