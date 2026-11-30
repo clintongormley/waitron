@@ -1,0 +1,119 @@
+import { eq, sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { Database } from "../client.js";
+import { checkFailed, triggerRaised } from "../constraint-target.js";
+import { CORE_MIGRATIONS } from "../migrations.js";
+import { captureError } from "../testing/errors.js";
+import { seedPerson, seedWorkingOrder } from "../testing/seed.js";
+import { useVenueDb } from "../testing/venue-db.js";
+import { copiedBillAnswers } from "./copied-bill-answers.js";
+import { workingOrders } from "./orders.js";
+
+const PERSON = "cccccccc-0000-4000-8000-000000000002";
+const AT = "2026-11-30T12:00:00.000Z";
+const REFUSED = "working order cannot make that transition";
+
+describe("copied_bill_answers and clearing a printed bill's mark", () => {
+  const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+  let db: Database;
+  let billId: string;
+
+  beforeEach(async () => {
+    db = suite.db;
+    await seedPerson(db, { id: PERSON, displayName: "Manager" });
+    const bill = await seedWorkingOrder(db, {
+      status: "placed",
+      beforeRestore: true,
+      label: "T4",
+      openedAt: AT,
+    });
+    billId = bill.id;
+  });
+
+  function answer(values: Partial<typeof copiedBillAnswers.$inferInsert> = {}) {
+    return db.insert(copiedBillAnswers).values({
+      workingOrderId: billId,
+      answer: "normal",
+      personId: PERSON,
+      answeredAt: AT,
+      ...values,
+    });
+  }
+
+  function clearMark() {
+    return db
+      .update(workingOrders)
+      .set({ beforeRestore: false })
+      .where(eq(workingOrders.id, billId));
+  }
+
+  async function mark(): Promise<boolean> {
+    const [row] = await db
+      .select({ beforeRestore: workingOrders.beforeRestore })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId));
+    return row!.beforeRestore;
+  }
+
+  it("a printed bill's mark clears once a normal answer is stored", async () => {
+    await answer();
+    await clearMark();
+    expect(await mark()).toBe(false);
+  });
+
+  it("a printed bill's mark does not clear without the answer", async () => {
+    const error = await captureError(() => clearMark());
+    expect(triggerRaised(error, REFUSED)).toBe(true);
+    expect(await mark()).toBe(true);
+  });
+
+  it("a paid-on-old-box answer does not clear a printed bill's mark", async () => {
+    await answer({ answer: "paid_on_old_box", oldInvoiceNumber: "T1-1" });
+    const error = await captureError(() => clearMark());
+    expect(triggerRaised(error, REFUSED)).toBe(true);
+    expect(await mark()).toBe(true);
+  });
+
+  it("the clear changes nothing else", async () => {
+    await answer();
+    const withLabel = await captureError(() =>
+      db
+        .update(workingOrders)
+        .set({ beforeRestore: false, label: "T5" })
+        .where(eq(workingOrders.id, billId)),
+    );
+    expect(triggerRaised(withLabel, REFUSED)).toBe(true);
+    const withRevision = await captureError(() =>
+      db
+        .update(workingOrders)
+        .set({ beforeRestore: false, revision: sql`${workingOrders.revision} + 1` })
+        .where(eq(workingOrders.id, billId)),
+    );
+    expect(triggerRaised(withRevision, REFUSED)).toBe(true);
+    expect(await mark()).toBe(true);
+  });
+
+  it("an answer is never changed or deleted", async () => {
+    await answer();
+    const raised = "copied_bill_answers is append-only";
+    const update = await captureError(() =>
+      db.run(
+        sql`update copied_bill_answers set answer = 'paid_on_old_box' where working_order_id = ${billId}`,
+      ),
+    );
+    expect(triggerRaised(update, raised)).toBe(true);
+    const remove = await captureError(() =>
+      db.run(sql`delete from copied_bill_answers where working_order_id = ${billId}`),
+    );
+    expect(triggerRaised(remove, raised)).toBe(true);
+    expect(await db.select().from(copiedBillAnswers)).toEqual([
+      expect.objectContaining({ workingOrderId: billId, answer: "normal" }),
+    ]);
+  });
+
+  it("a normal answer carries no invoice", async () => {
+    const error = await captureError(() => answer({ oldInvoiceNumber: "T1-1" }));
+    expect(checkFailed(error, "copied_bill_answers_old_invoice_ck")).toBe(true);
+    expect(await db.select().from(copiedBillAnswers)).toEqual([]);
+  });
+});
