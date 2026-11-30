@@ -13,6 +13,7 @@ import type { Context } from "hono";
 import type { AdoptHooks } from "./adopt.js";
 import type { JoinedBox, BoxJoinAttempt } from "./box-join-attempt.js";
 import type { createCloudRecoveryClient } from "./cloud-recovery.js";
+import type { WriteDiskMasterKey } from "./disk-master-key.js";
 import type { DriveHost } from "./drive-backup-files.js";
 import type { ProvisionRequest } from "./provision.js";
 import type { RecoveryBackupPreview } from "./recovery-backup-preview.js";
@@ -54,6 +55,7 @@ export interface BucketRestoreInput extends BucketRestorePreviewInput {
  */
 export interface SetupDeps {
   installationOrigin?: "usb";
+  writeDiskMasterKey?: WriteDiskMasterKey;
   cloudSignIn?: SetupCloudSignIn;
   environment: DeploymentEnvironment;
   sendEmailTest?: typeof sendSmtpTestMessage;

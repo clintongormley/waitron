@@ -402,6 +402,12 @@ export type WifiJoin = {
   hidden: boolean;
 };
 export type NameTag = { name: string; live: boolean } | null;
+export type DiskMasterSlot = {
+  boxId: string;
+  masterKeyId: string;
+  diskKey: string;
+  retire: boolean;
+};
 export type TagOutcome = "written" | "removed" | "unchanged";
 export type NetworkScanRefusal = ProtocolRefusal | "busy" | "no_wifi";
 export type NetworkJoinRefusal = ProtocolRefusal | "busy" | "no_wifi";
@@ -437,6 +443,9 @@ export interface BoxHostRequests {
   ): Promise<HostAnswer<{ start: StartScreen }, ProtocolRefusal>>;
   /** Always sent as the server: the only actor `tag.write` accepts. */
   tagWrite(tag: NameTag): Promise<HostAnswer<{ tag: TagOutcome }, TagWriteRefusal>>;
+  diskMasterSlot?(
+    slot: DiskMasterSlot,
+  ): Promise<HostAnswer<Record<never, never>, ProtocolRefusal | "busy">>;
   storageList(
     actor: HostActor,
   ): Promise<HostAnswer<{ drives: readonly StorageDrive[] }, StorageListRefusal>>;
@@ -505,6 +514,8 @@ export function boxHostRequests(
     screenRead: (actor) => request(socketPath, "screen.read", {}, actor, readMs),
     screenSet: (set, actor) => request(socketPath, "screen.set", set, actor, changeMs),
     tagWrite: (tag) => request(socketPath, "tag.write", { tag }, { source: "server" }, changeMs),
+    diskMasterSlot: (slot) =>
+      request(socketPath, "disk.master_slot", slot, { source: "server" }, changeMs),
     storageList: (actor) => request(socketPath, "storage.list", {}, actor, changeMs),
     storageRelease: (actor) => request(socketPath, "storage.release", {}, actor, changeMs),
   };

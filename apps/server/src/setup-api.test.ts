@@ -748,6 +748,25 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
     }
   });
 
+  it("keeps the setup key private when the installed disk refuses enrolment", async () => {
+    const app = new Hono();
+    const { deps, calls, requestRestart } = makeDeps({
+      installationOrigin: "usb",
+      writeDiskMasterKey: async () => {
+        throw new AppError("box_host.failed", { reason: "host_failed" });
+      },
+    });
+    mountSetup(app, deps, noopLog);
+    const answer = await postProvision(app, prepareBody());
+    expect(answer.status).toBe(502);
+    expect(await answer.json()).toEqual({
+      error: { code: "box_host.failed", params: { reason: "host_failed" } },
+    });
+    expect(calls).not.toContain("saveMasterKey");
+    expect(calls).not.toContain("persistTrading");
+    expect(requestRestart).not.toHaveBeenCalled();
+  });
+
   it("refuses a blank Prepare password beside its field without a Cloud binding", async () => {
     const app = new Hono();
     mountSetup(app, makeDeps().deps, noopLog);

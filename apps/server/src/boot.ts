@@ -12,7 +12,6 @@ import { mountResetOrderApi } from "./reset-order-api.js";
 import { CLOUD_STAFF_CERT_FILE, SERVER_PEM_FILE, TAX_OFFICE_DOWNLOADS_DIR } from "@waitron/store";
 import {
   boxHostClient,
-  boxHostRequests,
   type BoxHostClient,
   type BoxHostRequests,
   type LastOfferedUpgrade,
@@ -475,7 +474,7 @@ import { adminShutdownDuties } from "./admin-shutdown-duties.js";
 import { clearShutdownMark, hasShutdownMark } from "./admin-shutdown-hold.js";
 import { mountBoxStatusApi } from "./box-status.js";
 import { mountBoxHealthApi } from "./box-health-api.js";
-import { createHostPlaces, mountBoxHostApi } from "./box-host-api.js";
+import { mountBoxHostApi } from "./box-host-api.js";
 import { collectBoxHealth } from "./box-health.js";
 import { sharedClockServiceReading, timeServiceReader } from "./clock-service-reading.js";
 import { CLOCK_WATCH_MS, createClockWatch, clockWatchJob } from "./clock-watch.js";
@@ -500,6 +499,7 @@ import { venueDiskFullMiddleware } from "./boot-failure.js";
 import { freeBytes, type Statfs } from "./free-bytes.js";
 import { createStaffNoticeLog, readStaffNoticesInTurns } from "./staff-notices.js";
 import { mountBoxRetireApi } from "./box-retire.js";
+import { localBoxHost } from "./disk-master-key.js";
 import { mountBackupRecoveryPackMakeApi } from "./backup-recovery-pack-api.js";
 import { loadRecoveryPackFonts } from "./invoice-font.js";
 import { withRecoveryLock } from "./recovery-lock.js";
@@ -1001,11 +1001,10 @@ async function bootServer(
   // alone: the personal-data mask runs in `createLogger`, before the split, so it applies to both.
   const log = createLogger(tee(stdoutSink, fileSink), now, () => verbosity.current());
   const hostClient = seams.boxHost ?? boxHostClient();
-  const localHostRequests = seams.boxHostRequests ?? boxHostRequests();
-  const hostPlaces = createHostPlaces();
+  const localHost = localBoxHost(config, seams.boxHostRequests);
   const drives: DriveHost = {
-    requests: localHostRequests,
-    places: hostPlaces,
+    requests: localHost.requests,
+    places: localHost.places,
     root: seams.drivesRoot,
   };
   const setupDrives = devDrivesHost(config.devMode, env, drives);
@@ -1481,6 +1480,7 @@ async function bootServer(
       app,
       {
         installationOrigin: config.installationOrigin,
+        writeDiskMasterKey: localHost.writeDiskMasterKey,
         advertisedOrigin: config.managementOrigin,
         environment: config.environment,
         firstSetup,
@@ -4129,7 +4129,7 @@ async function bootServer(
     },
     log,
   );
-  mountBoxHostApi(app, { db, host: localHostRequests, places: hostPlaces }, log);
+  mountBoxHostApi(app, { db, host: localHost.requests, places: localHost.places }, log);
 
   // Mounted on every node: `retireSelf`'s own guards refuse a serving node.
   mountBoxRetireApi(app, { appDb: db, node: store.node, ring, nodeId: tradingContext.nodeId }, log);
@@ -4281,6 +4281,7 @@ async function bootServer(
   mountBackupRecoveryPackMakeApi(
     app,
     {
+      writeDiskMasterKey: localHost.writeDiskMasterKey,
       cloud: cloudConnection
         ? {
             connection: cloudConnection,
@@ -4566,7 +4567,7 @@ async function bootServer(
     boxNameTagJob({
       db,
       log,
-      host: localHostRequests,
+      host: localHost.requests,
       live: () => config.onboardingIntent === "live",
       wake: () => jobRunner.wake("box.name_tag"),
     }),

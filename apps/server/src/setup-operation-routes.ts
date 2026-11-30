@@ -17,7 +17,13 @@ import {
   codeOf,
   readJsonBody,
 } from "@waitron/server-kit";
-import { isUnset, AppError, isAppError, FALLBACK_LOCALE } from "@waitron/shared";
+import {
+  isUnset,
+  AppError,
+  isAppError,
+  FALLBACK_LOCALE,
+  decodeMasterKeyCode,
+} from "@waitron/shared";
 import type { Hono, Context } from "hono";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
@@ -383,6 +389,12 @@ export function mountSetupOperationRoutes(
       if (!setupPhaseReached(operation, "publishing")) {
         const madeAt = new Date();
         const masterKey = makeNewMasterKey(madeAt.toISOString().slice(0, 10));
+        const diskMasterKey =
+          deps.writeDiskMasterKey === undefined
+            ? undefined
+            : decodeMasterKeyCode(masterKey.made.masterKey);
+        if (diskMasterKey !== undefined)
+          await deps.writeDiskMasterKey!(result.nodeId, diskMasterKey, false);
         const shown = { made: masterKey.made, madeAt: madeAt.toISOString() };
         const packLocale =
           resolveLoginLocale(
@@ -415,6 +427,12 @@ export function mountSetupOperationRoutes(
         // Last venue.db write: a failure before it leaves no master_keys row.
         madeMasterKey = await saveNewMasterKey(db, masterKey, madeAt, null, pack);
         await operation?.advance("publishing", { ...operation.data, cloudStaffEmailUnavailable });
+        if (diskMasterKey !== undefined)
+          await deps.writeDiskMasterKey!(result.nodeId, diskMasterKey, true).catch(
+            (error: unknown) => {
+              log("warn", "setup.disk_slot_retire_failed", { errorCode: codeOf(error) });
+            },
+          );
       }
 
       const publicResult = {

@@ -18,7 +18,7 @@ import { openManagementSession } from "@waitron/identity/test/fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ProvisionedNode } from "@waitron/module";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
-import { decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
+import { AppError, decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
 import { decryptBackupFile, readArtifactFileHeader } from "./artifact-cipher-file.js";
 import { mountBackupApi } from "./backup-api.js";
 import { loadBackupSettings, loadRecoveryKey } from "./backup-config.js";
@@ -106,6 +106,7 @@ function fixture(
     readBoxEnv?: () => Promise<Readonly<Record<string, string | undefined>>>;
     /** The key the running backups hold; unknown when absent. */
     backups?: () => { recoveryKey: string | undefined };
+    writeDiskMasterKey?: (boxId: string, key: Uint8Array, retire: boolean) => Promise<void>;
   } = {},
 ) {
   const steps: string[] = [];
@@ -115,6 +116,7 @@ function fixture(
     app,
     {
       waitingMasterKey,
+      writeDiskMasterKey: options.writeDiskMasterKey,
       db: suite.db,
       ring: PACK_RING,
       node,
@@ -180,6 +182,29 @@ const keyFile = async (stateDir: string) =>
   parseEnvFile(await readFile(join(stateDir, "backup.env"), "utf8"));
 
 describe("Make a new master key moves the backup key to N+1 of the new master key", () => {
+  it("keeps the previous master key current when the installed host refuses the slot", async () => {
+    const stateDir = await stateFolder();
+    const f = fixture(stateDir, {
+      writeDiskMasterKey: async () => {
+        throw new AppError("box_host.unavailable", {
+          reason: "unsupported",
+          detail: "unknown_request",
+        });
+      },
+    });
+    const made = await f.make(true);
+    expect(made.status).toBe(200);
+    const answer = await f.confirm(made);
+    expect(answer.status).toBe(409);
+    expect(await answer.json()).toMatchObject({ error: { code: "box_host.unavailable" } });
+    expect((await readCurrentMasterKey(suite.db))?.publicKey).toEqual(
+      new Uint8Array(sealingPublicKey(OLD_MASTER)),
+    );
+    expect((await keyFile(stateDir)).WAITRON_BACKUP_MASTER_KEY_ID).toBe(
+      masterKeyId(sealingPublicKey(OLD_MASTER)).toString("hex"),
+    );
+  });
+
   it("confirmation installs key N+1 for the master key printed in the pack", async () => {
     const stateDir = await stateFolder(3);
     const f = fixture(stateDir);
