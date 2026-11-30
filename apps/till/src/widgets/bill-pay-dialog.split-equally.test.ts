@@ -499,8 +499,8 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
     el.quoteContext = "table bill";
     await choose(el, "share");
-    await splitAmong(el, 3);
-    await quoted(el, quotes, "24.44");
+    await splitAmong(el, 5);
+    await quoted(el, quotes, "14.66");
     const body = () =>
       root(el)
         .querySelector("[data-quiet-pay]")!
@@ -511,25 +511,22 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
         .shadowRoot!.querySelector<HTMLElement>('li[aria-current="step"]')!;
     expect(body().scrollTop).toBe(0);
 
-    await chargeThenNext(
-      el,
-      quotes,
-      "24.44",
-      { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44")] },
-      { change: null, paymentId: "p1" },
-    );
-    await chargeThenNext(
-      el,
-      quotes,
-      "24.43",
-      {
-        received: "48.87",
-        outstanding: "24.43",
-        payments: [payment("p1", "24.44"), payment("p2", "24.43")],
-      },
-      { change: null, paymentId: "p2" },
-    );
-    expect(payTopBar(el).heading).toBe("Guest 3 of 3");
+    const paid: BillPaymentView[] = [];
+    for (const n of [1, 2, 3, 4]) {
+      paid.push({ ...payment(`p${n}`, "14.66"), shareOf: 5 });
+      await chargeThenNext(
+        el,
+        quotes,
+        "14.66",
+        {
+          received: (14.66 * n).toFixed(2),
+          outstanding: (73.3 - 14.66 * n).toFixed(2),
+          payments: [...paid],
+        },
+        { change: null, paymentId: `p${n}` },
+      );
+    }
+    expect(payTopBar(el).heading).toBe("Guest 5 of 5");
 
     await expect.poll(() => body().scrollTop).toBeGreaterThan(0);
     const row = paying().getBoundingClientRect();

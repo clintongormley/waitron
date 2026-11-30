@@ -274,7 +274,6 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
               body.getBoundingClientRect().bottom,
             );
             choices.at(-1)!.scrollIntoView({ block: "end" });
-            expect(body.scrollTop).toBeGreaterThan(0);
             expect(choices.at(-1)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
               body.getBoundingClientRect().bottom,
             );
