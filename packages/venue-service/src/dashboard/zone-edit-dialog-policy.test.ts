@@ -54,6 +54,10 @@ it("saves Pay before sending for an inheriting table zone and leaves counter zon
   )!;
   expect(control).not.toBeNull();
   await control.updateComplete;
+  const hint =
+    "Dishes go to the kitchen once the bill is paid. Use Finish table to free the seats.";
+  expect(control.shadowRoot!.querySelector("input")!).toHaveAccessibleDescription(hint);
+  expect(el.shadowRoot!.textContent).toContain(hint);
   const writes: unknown[] = [];
   el.api = settingsApi((async (_path, _method, body) => {
     writes.push(body);

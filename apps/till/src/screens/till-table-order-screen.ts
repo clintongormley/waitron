@@ -1177,6 +1177,13 @@ export class TillTableOrderScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
+      .draft-title[data-pay-first] {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        letter-spacing: var(--wt-letter-spacing-caps);
+        text-transform: uppercase;
+      }
+
       .other-draft {
         display: flex;
         flex-direction: column;
@@ -3243,7 +3250,14 @@ export class TillTableOrderScreen extends LitElement {
         <div class="set-menu-courses" ?hidden=${this.#showingSetMenuBill}>
           ${this.#sentOrders()}
           <div class="draft-head">
-            <h2 class="draft-title" id="draft-title" tabindex="-1">${t("table.draft_title")}</h2>
+            <h2
+              class="draft-title"
+              id="draft-title"
+              tabindex="-1"
+              ?data-pay-first=${this.tablePayFirst}
+            >
+              ${t(this.tablePayFirst ? "table.draft_not_sent" : "table.draft_title")}
+            </h2>
           </div>
           ${this.#roundControl(draft)} ${this.#otherDraftPanels(draft)}
           ${this.#retainedDraftPanel()}
@@ -3267,7 +3281,8 @@ export class TillTableOrderScreen extends LitElement {
   #orderDock(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     const pays = this.#footPays();
     if (draft === null && !pays) return nothing;
-    const barDue = draft !== null && !this.#showingSetMenuBill && draft.lineCount > 0;
+    const barDue =
+      draft !== null && !this.tablePayFirst && !this.#showingSetMenuBill && draft.lineCount > 0;
     const bar =
       barDue && (!this.wide || draft.lines.some((line) => this.#selected.has(line)))
         ? this.#draftBar(draft)
@@ -3304,11 +3319,17 @@ export class TillTableOrderScreen extends LitElement {
   /** `sendHelp` while the bar that carries Send's help is not drawn (side by side, nothing ticked). */
   #foot(store: WorkingOrderStore | null, pays: boolean, sendHelp: boolean): TemplateResult {
     const payAndSend = this.tablePayFirst && store !== null && store.lineCount > 0;
+    const selecting =
+      payAndSend &&
+      !this.#showingSetMenuBill &&
+      store.lines.some((line) => this.#selected.has(line));
     return renderOrderFoot({
       help: sendHelp ? this.#sendHelp() : undefined,
-      menu: store !== null && !this.wide,
+      menu: store !== null && !this.wide && !selecting,
+      extraAction: selecting ? this.#draftRemoveButton(store) : nothing,
       payAndSend,
-      payAmount: (payAndSend ? this.#payOffered() : pays) ? this.#payEstimate(store) : null,
+      payAmount:
+        !selecting && (payAndSend ? this.#payOffered() : pays) ? this.#payEstimate(store) : null,
       payAmountPending: this.#payQuoteOut(store),
       payDisabled:
         this.busy ||
@@ -4601,16 +4622,20 @@ export class TillTableOrderScreen extends LitElement {
           const { name, mark, markLabel } = names.get(group.key)!;
           return html`${group.kind === "fire" ? nothing : html`<div class="draft-drop-gap" data-draft-gap=${group.key} aria-hidden="true"></div>`}
             <section class="draft-group" data-draft-group=${group.key} aria-label=${name}>
-              <wt-course-heading
-                level="3"
-                mark=${mark}
-                mark-label=${markLabel}
-                data-draft-group-name
-                data-draft-drag-heading=${group.kind === "new" ? group.key : nothing}
-                @contextmenu=${group.kind === "new" ? preventTouchContextMenu : nothing}
-                ?data-draft-dragging=${this.draftDragging && this.#draftPress?.group?.key === group.key}
-                >${name}</wt-course-heading
-              >
+              ${
+                this.tablePayFirst
+                  ? nothing
+                  : html`<wt-course-heading
+                      level="3"
+                      mark=${mark}
+                      mark-label=${markLabel}
+                      data-draft-group-name
+                      data-draft-drag-heading=${group.kind === "new" ? group.key : nothing}
+                      @contextmenu=${group.kind === "new" ? preventTouchContextMenu : nothing}
+                      ?data-draft-dragging=${this.draftDragging && this.#draftPress?.group?.key === group.key}
+                      >${name}</wt-course-heading
+                    >`
+              }
               <div class="draft-group-rows">
                 ${repeat(
                   group.sections,
@@ -4885,23 +4910,19 @@ export class TillTableOrderScreen extends LitElement {
       !store.lines.some((line) => this.#selected.has(line) && this.#draftSendable(line));
     return html`<div class="draft-bar" ?inert=${store.sending}>
       <div class="draft-edits">
-        ${this.tablePayFirst ? nothing : this.#draftMoveButton(store)}${this.#draftRemoveButton(store)}
+        ${this.#draftMoveButton(store)}${this.#draftRemoveButton(store)}
       </div>
-      ${
-        this.tablePayFirst
-          ? nothing
-          : html`<div class="draft-actions help-anchor">
-              <wt-button
-                class="draft-action"
-                data-draft-action="fire-selected"
-                variant=${fireOff ? "secondary" : "primary"}
-                ?disabled=${fireOff}
-                @click=${() => this.#submitArrangement(store, true)}
-                >${t("table.group_fire")}</wt-button
-              >
-              ${this.#sendHelp()}
-            </div>`
-      }
+      <div class="draft-actions help-anchor">
+        <wt-button
+          class="draft-action"
+          data-draft-action="fire-selected"
+          variant=${fireOff ? "secondary" : "primary"}
+          ?disabled=${fireOff}
+          @click=${() => this.#submitArrangement(store, true)}
+          >${t("table.group_fire")}</wt-button
+        >
+        ${this.#sendHelp()}
+      </div>
     </div>`;
   }
 
@@ -4936,13 +4957,16 @@ export class TillTableOrderScreen extends LitElement {
   #draftRemoveButton(store: WorkingOrderStore): TemplateResult {
     const removable = () =>
       store.lines.filter((line) => this.#selected.has(line) && this.#canEditDraftLine(store, line));
-    const disabled = removable().length === 0;
+    const count = removable().length;
     return html`<wt-button
       data-draft-remove
-      variant=${disabled ? "secondary" : "primary"}
-      ?disabled=${disabled}
+      ?data-selected-bin=${this.tablePayFirst}
+      icon=${this.tablePayFirst ? "delete" : nothing}
+      aria-label=${this.tablePayFirst ? fill(t("table.remove_selected"), { n: String(count) }) : nothing}
+      variant=${this.tablePayFirst || count === 0 ? "secondary" : "primary"}
+      ?disabled=${count === 0}
       @click=${() => void this.#removeDraftLines(store, removable())}
-      >${t("action.remove")}</wt-button
+      >${this.tablePayFirst ? nothing : t("action.remove")}</wt-button
     >`;
   }
 

@@ -41,8 +41,20 @@ export const orderFootStyles = css`
   }
 
   .foot-bar .send,
+  .foot-bar [data-pay-and-send],
   [data-counter-order-foot]:not(:has([data-foot="send"])) [data-foot="pay"] {
     flex: 1 1 auto;
+  }
+
+  .foot-bar [data-selected-bin] {
+    inline-size: calc(var(--wt-tap-min) + var(--wt-space-2));
+    --wt-action-padding: 0;
+    --wt-action-border-color: var(--wt-color-danger);
+    --wt-action-text: var(--wt-color-danger);
+  }
+
+  .foot-bar [data-selected-bin]::part(button) {
+    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
   }
 
   .foot-bar [data-foot="menu"] {
@@ -129,9 +141,12 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
             data-foot="pay"
             data-pay-sheet
             ?data-counter-pay=${foot.counter}
-            variant=${(foot.payPrimary || foot.payAndSend) && (!payOff || foot.payLoading)
-              ? "primary"
-              : "secondary"}
+            ?data-pay-and-send=${foot.payAndSend}
+            variant=${
+              (foot.payPrimary || foot.payAndSend) && (!payOff || foot.payLoading)
+                ? "primary"
+                : "secondary"
+            }
             .loading=${foot.payLoading === true}
             .disabled=${busy || payOff}
             @click=${run(() => foot.onPay?.(), payOff)}

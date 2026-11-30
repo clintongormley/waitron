@@ -721,9 +721,11 @@ export class TillSentOrders extends LitElement {
   #title(section: SentSection): TemplateResult {
     const names = this.#courseNames(section);
     const { state, firedAt } = section.title;
-    const waiting =
-      this.tablePayFirst && section.group === null && section.rows.some(rowAwaitsPayment);
+    const waiting = this.#waitingForPayment(section);
     return html`${names === "" ? nothing : `${names}\u00a0· `}${waiting ? t("table.awaiting_payment") : sentStateWords(state, firedAt, this.#heldNow())}`;
+  }
+  #waitingForPayment(section: SentSection): boolean {
+    return this.tablePayFirst && section.group === null && section.rows.some(rowAwaitsPayment);
   }
   #heldActions(section: SentSection, expected: HeldOrder, fireInReminder: boolean): TemplateResult {
     const group = section.group!;
@@ -827,7 +829,7 @@ export class TillSentOrders extends LitElement {
             : html`<span class="section-title" data-section-title>${this.#title(section)}</span>`
         }
         ${held ? this.#heldActions(section, expected, fireInReminder) : nothing}
-        ${!held || released.length > 0 ? this.#serveAll(section, released) : nothing}
+        ${released.length > 0 || (!held && !this.#waitingForPayment(section)) ? this.#serveAll(section, released) : nothing}
       </wt-course-heading>
       <ul
         @pointercancel=${() => this.#releasePointer()}
@@ -895,7 +897,8 @@ export class TillSentOrders extends LitElement {
     },
   ): TemplateResult {
     const open = this.#open.is(this.#opening, row.id);
-    const state = open ? boxState(row, now, this.#heldNow()) : undefined;
+    const waiting = this.tablePayFirst && section.group === null && rowAwaitsPayment(row);
+    const state = open && !waiting ? boxState(row, now, this.#heldNow()) : undefined;
     const { lineId, lineNo } = row.lead.row;
     const line = linesById.get(lineId);
     return sentRow({
@@ -911,7 +914,7 @@ export class TillSentOrders extends LitElement {
       press: (event) => this.#pressLine(row, event),
       open: (event) => this.#clickRow(row, event, view.portion !== undefined),
       opened: open ? this.#openControls(row, opening, section.group?.id ?? null, state) : nothing,
-      stateInBox: state !== undefined,
+      hideState: waiting || state !== undefined,
       notPrinted: sentSliceNotPrinted(
         row.lead,
         this.#pressedModel?.unprintedLineIds ?? this.unprintedLineIds,

@@ -65,6 +65,11 @@ export class ZoneEditDialog extends LitElement {
         min-width: 0;
         max-inline-size: var(--wt-field-max-width);
       }
+      .hint {
+        margin: var(--wt-space-1) 0 0;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
     `,
   ];
   @property({ attribute: false }) api!: VenueServiceApi;
@@ -295,6 +300,7 @@ export class ZoneEditDialog extends LitElement {
     };
     const errors = { ...(this.feedback.attempted ? this.errors : {}), ...this.refused },
       action = saveActionState(this.scope);
+    const payFirstHint = t("venue.table_pay_first_hint");
     return keyed(
       zone.id,
       html`<wt-modal
@@ -354,19 +360,22 @@ export class ZoneEditDialog extends LitElement {
           ></dashboard-service-settings-fields>
           ${
             effectiveOrderStart(this.draft.orderStart, follows.orderStart) === "table"
-              ? html`<wt-switch
+              ? html`<div>
+                  <wt-switch
                     name="tablePayFirst"
                     label=${t("venue.table_pay_first")}
                     .checked=${this.draft.tablePayFirst === true}
                     ?disabled=${this.busy || this.refreshing}
-                    .description=${errors.tablePayFirst ?? ""}
+                    .description=${errors.tablePayFirst ? `${errors.tablePayFirst} ${payFirstHint}` : payFirstHint}
                     aria-invalid=${errors.tablePayFirst ? "true" : nothing}
                     @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
                       event.stopPropagation();
                       if (current()) this.changed("tablePayFirst", event.detail.checked);
                     }}
                   ></wt-switch>
-                  ${errors.tablePayFirst ? html`<p data-field-error="tablePayFirst">${errors.tablePayFirst}</p>` : nothing}`
+                  <p class="hint" aria-hidden="true">${payFirstHint}</p>
+                  ${errors.tablePayFirst ? html`<p data-field-error="tablePayFirst">${errors.tablePayFirst}</p>` : nothing}
+                </div>`
               : nothing
           }
           <wt-form-actions

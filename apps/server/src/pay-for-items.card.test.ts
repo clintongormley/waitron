@@ -7,7 +7,6 @@ import {
   billPayments,
   deviceProfiles,
   devices,
-  floorZones,
   invoiceCorrections,
   sales,
   workingOrderLines,
@@ -39,6 +38,7 @@ import {
   statusOf,
   tartaByReaderBody,
   type BillVenue,
+  withTablePayFirst,
 } from "./testing/bill-venue.js";
 import type { Logger } from "./logger.js";
 import { lineIdOf } from "./testing/adjustment-venue.js";
@@ -439,10 +439,6 @@ async function discardColleagueDraft(billId: string, draft: Draft) {
 describe("A1515 pay for items on the card reader", () => {
   it("releases only the paid dish from a pay-first table bill after the card is captured", async () => {
     const sourceId = await coffeeAndTarta();
-    const setPayFirst = (tablePayFirst: boolean) =>
-      inTx(venue, (tx) =>
-        tx.update(floorZones).set({ tablePayFirst }).where(eq(floorZones.id, venue.zoneId)),
-      );
     const stamps = (id: string) =>
       inTx(venue, (tx) =>
         tx
@@ -450,8 +446,7 @@ describe("A1515 pay for items on the card reader", () => {
           .from(workingOrderLines)
           .where(eq(workingOrderLines.workingOrderId, id)),
       );
-    await setPayFirst(true);
-    try {
+    await withTablePayFirst(venue, async () => {
       const { answer, release, newBill } = await heldTartaPayment(sourceId);
       try {
         expect(await stamps(newBill)).toEqual([{ sentAt: null }]);
@@ -464,9 +459,7 @@ describe("A1515 pay for items on the card reader", () => {
       });
       expect(await stamps(newBill)).toEqual([{ sentAt: expect.any(String) }]);
       expect(await stamps(sourceId)).toEqual([{ sentAt: null }]);
-    } finally {
-      await setPayFirst(false);
-    }
+    });
   });
 
   it("a captured card issues the new bill's ticket", async () => {

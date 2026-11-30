@@ -290,10 +290,26 @@ async function rawSettingsSnapshot() {
 }
 
 describe("whole service settings saves", () => {
-  it("keeps pay before sending on while a named table has a round waiting", async () => {
+  it("saves Pay before sending and refuses switching it off while a named table has a round waiting", async () => {
     const fx = await settingsFixture();
+    const setPayFirst = (tablePayFirst: boolean) =>
+      send(fx.app, "PUT", fx.zonePath, fx.managerCookie, {
+        orderStart: "table",
+        paidWhen: null,
+        collectionNumber: null,
+        tablePayFirst,
+      });
+    const readPolicy = async () => {
+      const { model } = await settingsSnapshot(fx);
+      return model.salePolicies.zones.find((row: { zoneId: string }) => row.zoneId === fx.zoneId);
+    };
+    expect(await readPolicy()).toMatchObject({ tablePayFirst: false });
+    expect((await setPayFirst(true)).status).toBe(204);
+    expect(await readPolicy()).toMatchObject({
+      tablePayFirst: true,
+      effective: { orderStart: "table", tablePayFirst: true },
+    });
     await withTransaction(db, async (tx) => {
-      await tx.update(floorZones).set({ tablePayFirst: true }).where(eq(floorZones.id, fx.zoneId));
       const [waiter] = await seedPersons(tx, {
         displayName: "Waiting table operator",
         role: "staff",
@@ -320,12 +336,7 @@ describe("whole service settings saves", () => {
       });
     });
     const before = await settingsSnapshot(fx);
-    const switched = await send(fx.app, "PUT", fx.zonePath, fx.managerCookie, {
-      orderStart: "table",
-      paidWhen: null,
-      collectionNumber: null,
-      tablePayFirst: false,
-    });
+    const switched = await setPayFirst(false);
     expect(switched.status).toBe(409);
     expect(await switched.json()).toMatchObject({
       error: {
@@ -334,26 +345,6 @@ describe("whole service settings saves", () => {
       },
     });
     expect(await settingsSnapshot(fx)).toEqual(before);
-  });
-
-  it("keeps a table zone's pay-before-send setting after a reload", async () => {
-    const fx = await settingsFixture();
-    const readPolicy = async () => {
-      const { model } = await settingsSnapshot(fx);
-      return model.salePolicies.zones.find((row: { zoneId: string }) => row.zoneId === fx.zoneId);
-    };
-    expect(await readPolicy()).toMatchObject({ tablePayFirst: false });
-    const response = await send(fx.app, "PUT", fx.zonePath, fx.managerCookie, {
-      orderStart: "table",
-      paidWhen: null,
-      collectionNumber: null,
-      tablePayFirst: true,
-    });
-    expect(response.status).toBe(204);
-    expect(await readPolicy()).toMatchObject({
-      tablePayFirst: true,
-      effective: { orderStart: "table", tablePayFirst: true },
-    });
   });
 
   it("answers with the stored department settings", async () => {

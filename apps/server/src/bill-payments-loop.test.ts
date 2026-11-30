@@ -10,12 +10,10 @@ import {
   refunds,
   billPayments,
   incidents,
-  floorZones,
   kitchenStations,
   parties,
   printJobs,
   sales,
-  ticketItems,
   workingOrderLines,
   workingOrders,
   type SingletonRole,
@@ -51,6 +49,7 @@ import {
   tabWith,
   tendersOfBill,
   type BillVenue,
+  withTablePayFirst,
 } from "./testing/bill-venue.js";
 import "./errors.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
@@ -179,49 +178,40 @@ async function mismatchedPending(billId: string, device?: { deviceId: string }):
 }
 
 describe("recovery after a crash (design §8 test 13)", () => {
-  it.each(["issued", "station closed", "issued, station closed", "allergy unanswered"])(
-    "settles a captured table round when %s",
-    async (scenario) => {
-      const issued = scenario.startsWith("issued");
-      const stationClosed = scenario.endsWith("station closed");
-      const { tabId, partyId } = await seatedWith(venue);
-      const [station] = await inTx(venue, async (tx) => {
-        await tx
-          .update(floorZones)
-          .set({ tablePayFirst: true })
-          .where(eq(floorZones.id, venue.zoneId));
-        const round = await priceTabRound(
-          tx,
-          venue.cfg,
-          tabId,
-          ["Seafood rice", "Steak"].map((name) => ({
+  it.each([
+    { issued: true, fault: undefined },
+    { issued: false, fault: "station" },
+    { issued: true, fault: "station" },
+    { issued: false, fault: "allergy" },
+  ])("settles a captured table round (issued=$issued, fault=$fault)", async ({ issued, fault }) => {
+    const stationClosed = fault === "station";
+    const { tabId, partyId } = await seatedWith(venue);
+    const setDefaultStationActive = (active: boolean) =>
+      inTx(venue, (tx) =>
+        tx.update(kitchenStations).set({ active }).where(eq(kitchenStations.isDefault, true)),
+      );
+    await withTablePayFirst(venue, async () => {
+      try {
+        await inTx(venue, async (tx) => {
+          const dishes = ["Seafood rice", "Steak"].map((name) => ({
             menuItemId: venue.offerFor(name),
             quantity: "1",
-          })),
-        );
-        await insertTabRound(tx, venue.cfg, round, round.rows);
-        if (stationClosed) {
-          const [grill] = await tx
-            .insert(kitchenStations)
-            .values({ name: `Grill ${scenario}` })
-            .returning();
-          await tx
-            .update(workingOrderLines)
-            .set({ makeAtStationId: grill!.id })
-            .where(
-              and(eq(workingOrderLines.workingOrderId, tabId), eq(workingOrderLines.lineNo, 2)),
-            );
-        }
-        return tx
-          .select({ id: kitchenStations.id })
-          .from(kitchenStations)
-          .where(eq(kitchenStations.isDefault, true));
-      });
-      const setStationActive = (active: boolean) =>
-        inTx(venue, (tx) =>
-          tx.update(kitchenStations).set({ active }).where(eq(kitchenStations.id, station!.id)),
-        );
-      try {
+          }));
+          const round = await priceTabRound(tx, venue.cfg, tabId, dishes);
+          await insertTabRound(tx, venue.cfg, round, round.rows);
+          if (stationClosed) {
+            const [grill] = await tx
+              .insert(kitchenStations)
+              .values({ name: `Grill for ${tabId}` })
+              .returning();
+            await tx
+              .update(workingOrderLines)
+              .set({ makeAtStationId: grill!.id })
+              .where(
+                and(eq(workingOrderLines.workingOrderId, tabId), eq(workingOrderLines.lineNo, 2)),
+              );
+          }
+        });
         if (issued)
           await printOrderForTest(
             {
@@ -235,8 +225,8 @@ describe("recovery after a crash (design §8 test 13)", () => {
             venue.operatorId,
           );
         const paymentId = await capturedPendingPayment(venue, tabId, 6000);
-        if (stationClosed) await setStationActive(false);
-        if (scenario === "allergy unanswered")
+        if (stationClosed) await setDefaultStationActive(false);
+        if (fault === "allergy")
           await inTx(venue, (tx) =>
             tx
               .update(parties)
@@ -248,54 +238,36 @@ describe("recovery after a crash (design §8 test 13)", () => {
               .where(eq(parties.id, partyId)),
           );
         const read = () =>
-          inTx(venue, (tx) =>
-            tx
-              .select({ stamp: workingOrderLines.sentAt, ticket: ticketItems.id })
-              .from(workingOrderLines)
-              .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
-              .where(eq(workingOrderLines.workingOrderId, tabId))
-              .orderBy(workingOrderLines.lineNo),
-          );
+          venue.db.all(sql`
+        select l.sent_at as stamp, t.id as ticket
+          from working_order_lines l left join ticket_items t on t.working_order_line_id = l.id
+          where l.working_order_id = ${tabId} order by l.line_no`);
         const unsent = { stamp: null, ticket: null };
         const sent = { stamp: expect.any(String), ticket: expect.any(String) };
-        expect(await read()).toEqual([unsent, unsent]);
+        expect(read()).toEqual([unsent, unsent]);
         expect(await settle()).toMatchObject({ received: 1 });
         expect(await settle()).toMatchObject({ received: 0 });
         expect(await stateOf(paymentId)).toBe("received");
         expect(await statusOf(venue, tabId)).toBe("settled");
         expect(fiscalRecordCount(venue, tabId)).toBe(1);
-        expect(await read()).toEqual([
-          issued && !stationClosed ? sent : unsent,
-          scenario === "allergy unanswered" ? unsent : sent,
+        expect(read()).toEqual([
+          fault === undefined ? sent : unsent,
+          fault === "allergy" ? unsent : sent,
         ]);
-        const missed = await inTx(venue, (tx) =>
-          tx
-            .select({ params: incidents.params })
-            .from(incidents)
-            .where(eq(incidents.code, "route.dish_not_sent")),
-        );
-        expect(missed.filter(({ params }) => params.workingOrderId === tabId)).toMatchObject(
-          issued && !stationClosed
-            ? []
-            : [
-                {
-                  params: stationClosed
-                    ? { dishes: "Seafood rice" }
-                    : { dishes: "Seafood rice, Steak", allergyUnanswered: true },
-                },
-              ],
+        const missed = venue.db.all<{ params: string }>(sql`
+        select params from incidents where code = 'route.dish_not_sent'
+          and json_extract(params, '$.workingOrderId') = ${tabId}`);
+        const expected = stationClosed
+          ? { dishes: "Seafood rice" }
+          : { dishes: "Seafood rice, Steak", allergyUnanswered: true };
+        expect(missed.map(({ params }) => JSON.parse(params))).toMatchObject(
+          fault === undefined ? [] : [expected],
         );
       } finally {
-        if (stationClosed) await setStationActive(true);
-        await inTx(venue, (tx) =>
-          tx
-            .update(floorZones)
-            .set({ tablePayFirst: false })
-            .where(eq(floorZones.id, venue.zoneId)),
-        );
+        if (stationClosed) await setDefaultStationActive(true);
       }
-    },
-  );
+    });
+  });
 
   it("finalises a card the provider captured, once, issuing the invoice it completes", async () => {
     const billId = await tabWith(venue, "Seafood rice");

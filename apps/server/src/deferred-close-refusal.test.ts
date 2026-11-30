@@ -5,7 +5,6 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import {
-  floorZones,
   invoiceSeries,
   saleSettlements,
   saleVoids,
@@ -32,9 +31,16 @@ import {
   setOrderInvoiceChoice,
   setOrderReceiptLanguage,
 } from "./testing/order-writer-fixture.js";
-import { inTx, seatedWith, send, tendersOfBill, type Answer } from "./testing/bill-venue.js";
+import {
+  cashPayment,
+  inTx,
+  seatedWith,
+  send,
+  tendersOfBill,
+  withTablePayFirst,
+  type Answer,
+} from "./testing/bill-venue.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { cashPayment } from "./testing/bill-venue.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { seedReturnedCardSale } from "./testing/returned-sale.js";
 import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
@@ -284,12 +290,7 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
   it("keeps a pay-first table round open when staff try to close it as Pay later", async () => {
     const { venue } = t;
     const { partyId, tabId } = await seatedWith(venue);
-    const setPayFirst = (tablePayFirst: boolean) =>
-      inTx(venue, (tx) =>
-        tx.update(floorZones).set({ tablePayFirst }).where(eq(floorZones.id, venue.zoneId)),
-      );
-    await setPayFirst(true);
-    try {
+    await withTablePayFirst(venue, async () => {
       await inTx(venue, async (tx) => {
         const round = await priceTabRound(tx, venue.cfg, tabId, [
           { menuItemId: venue.offerFor("Steak"), quantity: "1" },
@@ -299,9 +300,7 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
       const request = await t.requestFor(tabId, "25.00", partyId);
       const declined = await refusedWithNothingWritten(() => t.close(request));
       expect(declined.code).toBe("bill.pay_before_send");
-    } finally {
-      await setPayFirst(false);
-    }
+    });
   });
 
   it("a stopped disk, whether the route saw it or the state notes it", async () => {

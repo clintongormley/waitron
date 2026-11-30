@@ -33,7 +33,14 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createCourse, setProductCourse } from "./kitchen.js";
 import { createTable } from "./testing/live-table.js";
-import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
+import {
+  inTx,
+  provisionBillVenue,
+  send,
+  tabWith,
+  withTablePayFirst,
+  type BillVenue,
+} from "./testing/bill-venue.js";
 
 import "./errors.js";
 import { AppError, PERSON_HEADER } from "@waitron/shared";
@@ -1108,6 +1115,30 @@ describe("the line-editing routes act as the session's operator", () => {
     expect((await dishLines(party.tabId)).at(-1)).toMatchObject({
       name: "Octopus",
       creditedTo: venue.operatorId,
+    });
+  });
+
+  it("does not send new dishes added to an existing bill after its zone switches to pay first", async () => {
+    const party = await withGroups();
+    const before = await dishLines(party.tabId);
+    const kept = before.map((line) => ({
+      workingOrderLineId: line.id,
+      menuItemId: venue.offerFor(line.name),
+      quantity: "1",
+    }));
+    await withTablePayFirst(venue, async () => {
+      const saved = await call("PUT", `/api/working-orders/${party.tabId}`, {
+        dining: "eat_in",
+        lines: [...kept, dish("Octopus")],
+        revision: (await tabLines(party.tabId)).revision,
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)),
+      });
+      const octopusTickets = venue.db.all(sql`
+        select t.id from ticket_items t join working_order_lines l on t.working_order_line_id = l.id
+          where l.working_order_id = ${party.tabId} and l.name = 'Octopus'`);
+      expect.soft(octopusTickets).toEqual([]);
+      expect(saved).toMatchObject({ status: 409, json: { code: "bill.pay_before_send" } });
+      expect(await dishLines(party.tabId)).toEqual(before);
     });
   });
 

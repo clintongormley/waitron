@@ -121,12 +121,16 @@ describe("Current orders and Sent service", () => {
     const { el } = await mountSent({ tablePayFirst: true, currentOrders: snapshot });
     expect(text(sq(el, "[data-section-title]")!)).toContain("Waiting for payment");
     expect(text(sq(el, "[data-sent-panel] > h2")!)).toBe("Saved dishes");
-    expect(text(sq(el, '[data-sent-row="l-waiting"]')!)).toContain("Bravas");
+    const waitingSection = sq(el, "[data-section-title]")!.closest("section")!;
+    expect(text(waitingSection)).toContain("Bravas");
+    expect.soft(text(waitingSection)).not.toContain(t("table.group_held"));
+    expect.soft(waitingSection.querySelector("[data-serve-all]")).toBeNull();
 
     el.currentOrders = { ...snapshot, ungrouped: [row("l-waiting", "Bravas", "1.000")] };
     await el.updateComplete;
     await sentPanelFor(el);
     expect(text(sq(el, "[data-section-title]")!)).not.toContain("Waiting for payment");
+    expect(sq(el, "[data-serve-all]")).not.toBeNull();
     expect(text(sq(el, "[data-sent-panel] > h2")!)).toBe(t("table.sent_title"));
   });
 

@@ -93,19 +93,33 @@ async function submitted(el: TillTableOrderScreen, button: HTMLElement) {
 
 describe("the order foot's Send", () => {
   it("offers one Pay and send action for the whole draft in a pay-first table zone", async () => {
-    const draftStore = new DraftStore();
-    draftStore.appendLines([
-      { product: beer, quantity: "1" },
-      { product: flan, quantity: "1", place: { kind: "new", slot: 1 } },
-    ]);
-    const { el } = await mountFooter({ draftStore, tablePayFirst: true, takesPayment: true });
+    const { el } = await inWindow(
+      390,
+      844,
+      [
+        { product: beer, quantity: "1" },
+        { product: flan, quantity: "1", place: { kind: "new", slot: 1 } },
+      ],
+      { tablePayFirst: true, takesPayment: true, party: footerParty, bills: [footerBill] },
+    );
+    const root = el.shadowRoot!;
+    const pay = foot(el, "pay")!;
     expect(foot(el, "send")).toBeNull();
-    expect(el.shadowRoot!.querySelector('[data-draft-action="fire-selected"]')).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-draft-move]")).toBeNull();
-    const headings = [...el.shadowRoot!.querySelectorAll("[data-draft-group-name]")];
-    expect(headings.map((heading) => words(heading))).toEqual([
-      expect.stringContaining("New order"),
-    ]);
+    expect(root.querySelector('[data-draft-action="fire-selected"]')).toBeNull();
+    expect(root.querySelector("[data-draft-move]")).toBeNull();
+    expect.soft(words(root.querySelector("#draft-title")!)).toBe("New · Not sent");
+    expect.soft(root.querySelector("[data-draft-group-name]")).toBeNull();
+    expect.soft(root.querySelector("[data-draft-remove]")).toBeNull();
+    expect(foot(el, "menu")).not.toBeNull();
+    expect
+      .soft(dockOf(el).getBoundingClientRect().right - pay.getBoundingClientRect().right)
+      .toBeLessThan(20);
+    const check = root.querySelector<HTMLElement>('[data-draft-select="0"]')!;
+    await userEvent.click(check);
+    const remove = root.querySelector<HTMLElement>("[data-draft-remove]")!;
+    expect.soft(remove.getAttribute("aria-label")).toBe("Remove 1");
+    expect.soft(foot(el, "pay")).toBeNull();
+    await userEvent.click(check);
     expect(words(foot(el, "pay")!)).toContain("Pay and send");
     const round = (await submitted(el, foot(el, "pay")!))!;
     expect(round.detail).toMatchObject({

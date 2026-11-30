@@ -2043,6 +2043,8 @@ export const en = {
   "dining.label": "Eat here or take away",
   "dining.switch_failed": "Could not switch the order between eat here and take away, try again",
   "table.draft_title": "New order",
+  "table.draft_not_sent": "New · Not sent",
+  "table.remove_selected": "Remove {n}",
   "table.view_menu": "Menu",
   "table.view_order": "Order",
   "table.menu_foot_new": "{n} new · +{amount}",
@@ -5003,6 +5005,8 @@ export const es: Record<StringKey, string> = {
   "dining.switch_failed":
     "No se pudo cambiar el pedido entre para tomar aquí y para llevar, inténtalo de nuevo",
   "table.draft_title": "Nuevo pedido",
+  "table.draft_not_sent": "Nuevo · Sin enviar",
+  "table.remove_selected": "Quitar {n}",
   "table.view_menu": "Carta",
   "table.view_order": "Pedido",
   "table.menu_foot_new": "{n} nuevos · +{amount}",
