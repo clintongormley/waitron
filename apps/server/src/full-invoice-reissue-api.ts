@@ -1,0 +1,213 @@
+import type { Hono } from "hono";
+import { and, eq } from "drizzle-orm";
+import { previewReissue, recordReissue } from "@waitron/core";
+import {
+  invoiceDeliveries,
+  outgoingMail,
+  printJobs,
+  readLiveSeriesIdTx,
+  sales,
+  withTransaction,
+  type StagedInvoiceDelivery,
+  type Transaction,
+} from "@waitron/db";
+import { prepareIssueClock } from "@waitron/fiscal";
+import { createErrorBoundary, readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
+import { saleId as brandSaleId, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
+import { asObject } from "./bill-payments-api.js";
+import { resolveTransactionScope } from "./find-bill-transactions.js";
+import { checkedInvoiceChoiceDelivery } from "./invoice-choice-delivery.js";
+import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import {
+  invoiceDeliveryAttemptColumns,
+  invoiceDeliveryMailJoin,
+  rowAttempt,
+  type InvoiceDeliveryAttempt,
+} from "./invoice-delivery-status.js";
+import { checkedInvoiceRecipient } from "./invoice-selection.js";
+import type { Logger } from "./logger.js";
+import { optionalDocument } from "./optional-document.js";
+import {
+  deviceMayPrintReceipts,
+  enqueueOriginalReceipt,
+  resolveInvoicePrinter,
+} from "./receipt-print.js";
+import { requestCfg } from "./request-config.js";
+import { readSaleOperationDescription } from "./sale-operation-description.js";
+import { readInvoiceNumbers } from "./stored-order-lines.js";
+import { pathId } from "./tender-refund-api.js";
+import { STATUS } from "./till-api-errors.js";
+import type { TillApiDeps } from "./till-api-deps.js";
+import { assertRequestDevice, requireSession } from "./till-session.js";
+import { requireEconomicWrite } from "./trading-admission.js";
+import type { DeviceRequestConfig } from "./trading-context.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
+import { checkZones } from "./zone-access.js";
+import "./errors.js";
+
+export interface FullInvoiceReissueAnswer {
+  invoiceSaleId: string;
+  invoiceNumber: string;
+  creditSaleId: string;
+  creditNumber: string;
+  /** How the full invoice went; null when nothing was asked, or sending it failed. */
+  delivery: InvoiceDeliveryAttempt | null;
+}
+
+type Session = Awaited<ReturnType<typeof requireSession>>;
+
+/** Make it a full invoice: its preview, which writes nothing, and its write. */
+export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Logger): void {
+  const run = createErrorBoundary(
+    {
+      ...STATUS,
+      "sale.not_found": 404,
+      "sale.reissue_not_admitted": 409,
+      "fiscal.credit_not_admitted": 409,
+      "invoice.recipient_invalid": 400,
+      "fiscal.taxpayer_domicile_missing": 409,
+    },
+    "till.failed",
+  );
+
+  /** The clock first, so a box waiting for its time reads nothing; then the receipt's orders. */
+  async function admit(tx: Transaction, session: Session, id: SaleId): Promise<void> {
+    await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
+    const { workingOrderIds } = await resolveTransactionScope(tx, id);
+    await checkZones(
+      tx,
+      session,
+      workingOrderIds.map((orderId) => ({ orderId })),
+    );
+  }
+
+  app.post("/api/transactions/:saleId/full-invoice/preview", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
+      const result = await withTransaction(deps.db, async (tx) => {
+        await admit(tx, session, id);
+        const { standing } = await previewReissue(tx, deps.backend, id);
+        return {
+          number: standing.number,
+          total: standing.total,
+          lines: standing.lines,
+          operationDay: standing.operationDay,
+        };
+      });
+      return c.json(result);
+    }),
+  );
+
+  app.post("/api/transactions/:saleId/full-invoice", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      await assertRequestDevice(deps, c, session);
+      const cfg = requestCfg(deps.cfg, session);
+      const id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      requireBodyUuid(body.requestKey, "requestKey");
+      const result = await withTransaction(deps.db, async (tx) => {
+        await admit(tx, session, id);
+        await requireEconomicWrite(tx, cfg, deps.admission);
+        const clock = await prepareIssueClock(tx, cfg, deps.clock);
+        const { address, ...counterparty } = checkedInvoiceRecipient(deps.backend, body.recipient);
+        const delivery = await checkedInvoiceChoiceDelivery(tx, {
+          delivery: body.delivery,
+          invoiceType: "F1",
+          source: { kind: "sale", saleId: id },
+          context: {
+            personId: session.personId,
+            emailAvailable: (await deps.invoiceEmailAvailable?.(tx)) === true,
+          },
+          invoicePrinter: () => resolveInvoicePrinter(tx, cfg.origin),
+        });
+        const [receipt] = await tx
+          .select({ locale: sales.locale, invoiceLocales: sales.invoiceLocales })
+          .from(sales)
+          .where(eq(sales.id, id));
+        const { creditSaleId, invoiceSaleId } = await recordReissue(tx, deps.backend, {
+          origin: cfg.origin,
+          nodeId: cfg.nodeId,
+          receiptSaleId: id,
+          receiptSeriesId: brandSeriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "standard")),
+          fullSeriesId: brandSeriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "full")),
+          counterparty,
+          recipientAddress: address,
+          operatorId: session.personId,
+          clock,
+          // resolveTransactionScope refused a sale that does not exist.
+          locale: receipt!.locale,
+          invoiceLocales: receipt!.invoiceLocales,
+          operationDescription: await readSaleOperationDescription(tx, cfg, {
+            kind: "sale",
+            saleId: id,
+          }),
+        });
+        const sent = await deliver(tx, deps, cfg, session.personId, {
+          creditSaleId,
+          invoiceSaleId,
+          delivery,
+        });
+        const numbers = await readInvoiceNumbers(tx, [invoiceSaleId, creditSaleId]);
+        return {
+          invoiceSaleId,
+          invoiceNumber: numbers.get(invoiceSaleId)!,
+          creditSaleId,
+          creditNumber: numbers.get(creditSaleId)!,
+          delivery: sent,
+        } satisfies FullInvoiceReissueAnswer;
+      });
+      return c.json(result);
+    }),
+  );
+}
+
+/**
+ * Sends the full invoice the way chosen, under request key `reissue:<invoice sale id>`: on receipt
+ * paper, the full invoice then the credit at the device's receipt printer; on A4, the full invoice
+ * to the office printer and the credit at the device's receipt printer; by email, the full invoice
+ * only. Receipt paper prints only where the device's profile may print receipts. A failure omits
+ * every part of it, keeping the filing.
+ */
+async function deliver(
+  tx: Transaction,
+  deps: Pick<TillApiDeps, "backend">,
+  cfg: DeviceRequestConfig,
+  personId: string,
+  written: { creditSaleId: SaleId; invoiceSaleId: SaleId; delivery: StagedInvoiceDelivery | null },
+): Promise<InvoiceDeliveryAttempt | null> {
+  const { creditSaleId, invoiceSaleId, delivery } = written;
+  if (delivery === null) return null;
+  const requestKey = `reissue:${invoiceSaleId}`;
+  const printOriginal = async (saleId: SaleId, enrol?: { personId: string; requestKey: string }) =>
+    enqueueOriginalReceipt(
+      tx,
+      cfg,
+      await readTransactionReceipt(deps.backend, tx, cfg, saleId),
+      saleId,
+      enrol,
+    );
+  const sent = await optionalDocument(tx, "deliverReissue", invoiceSaleId, async () => {
+    const mayPrint = await deviceMayPrintReceipts(tx, cfg.origin.deviceId);
+    if (delivery.medium === "receipt") {
+      if (mayPrint) await printOriginal(invoiceSaleId, { personId, requestKey });
+    } else {
+      await reserveInvoiceDelivery(tx, invoiceSaleId, { ...delivery, personId, requestKey });
+    }
+    if (delivery.medium !== "email" && mayPrint) await printOriginal(creditSaleId);
+    const [row] = await tx
+      .select(invoiceDeliveryAttemptColumns)
+      .from(invoiceDeliveries)
+      .leftJoin(printJobs, eq(printJobs.id, invoiceDeliveries.printJobId))
+      .leftJoin(outgoingMail, invoiceDeliveryMailJoin)
+      .where(
+        and(
+          eq(invoiceDeliveries.saleId, invoiceSaleId),
+          eq(invoiceDeliveries.requestKey, requestKey),
+        ),
+      );
+    return row === undefined ? null : rowAttempt(row);
+  });
+  return sent ?? null;
+}
