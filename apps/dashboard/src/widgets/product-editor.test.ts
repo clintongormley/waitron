@@ -7587,6 +7587,36 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     );
   });
 
+  it("keeps a From refused for today in the dialog, under From, with the draft as sent", async () => {
+    const api = fakeApi({
+      scheduleTakeawayVatRate: vi
+        .fn()
+        .mockRejectedValue({ code: "product.invalid", params: { field: "takeawayVatFrom" } }),
+    });
+    const { el } = await mountScheduled(scheduled([]), api);
+    const { dialog } = await scheduleIn(el, "4.00", "2027-01-01");
+    expect(api.scheduleTakeawayVatRate).toHaveBeenCalledExactlyOnceWith(
+      "coffee",
+      "4.00",
+      "2027-01-01",
+      null,
+    );
+    expect(dialog.open).toBe(true);
+    expect(dialog.busy).toBe(false);
+    const from = dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      "wt-input[name=takeawayVatFrom]",
+    )!;
+    expect(from.error).toBe("Choose a later day.");
+    expect(from.value).toBe("2027-01-01");
+    expect(
+      dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+        "wt-combobox[name=takeawayVatRate]",
+      )!.value,
+    ).toBe("4.00");
+    expect(listMessage(el)).toBe("");
+    expect(api.getProductEditor).not.toHaveBeenCalled();
+  });
+
   it("keeps a waiting clock's refusal in the dialog, with no second read", async () => {
     const api = fakeApi({
       scheduleTakeawayVatRate: vi.fn().mockRejectedValue({ code: "clock.unconfirmed", params: {} }),
