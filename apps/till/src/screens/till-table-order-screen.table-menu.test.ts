@@ -1276,7 +1276,11 @@ describe("Table and bill actions", () => {
       await el.updateComplete;
       const naming = el.shadowRoot!.querySelector("till-bill-name-dialog")!;
       await naming.updateComplete;
+      const named = new Promise<void>((resolve) =>
+        naming.addEventListener("bill-name-cancel", () => resolve(), { once: true }),
+      );
       await clickEditorBack(naming);
+      await named;
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector("till-bill-name-dialog")).toBeNull();
       expect(focusOnMenu(el)).toBe(true);
