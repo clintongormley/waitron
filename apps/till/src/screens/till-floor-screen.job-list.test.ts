@@ -66,9 +66,11 @@ it("shows the incoming transfer on the phone Map and once after collection in Al
   const map = root.querySelector<HTMLElement>("[data-floor-map]")!;
   const row = job.element().closest("li")!;
   map.style.color = "var(--wt-color-table-seated)";
-  const transferColour = getComputedStyle(map).color;
-  expect(getComputedStyle(row).borderInlineStartColor).toBe(transferColour);
-  expect(getComputedStyle(row.querySelector(".floor-job-time")!).color).toBe(transferColour);
+  expect(getComputedStyle(row).borderInlineStartColor).toBe(getComputedStyle(map).color);
+  map.style.color = "var(--wt-color-text-muted)";
+  expect(getComputedStyle(row.querySelector(".floor-job-time")!).color).toBe(
+    getComputedStyle(map).color,
+  );
   expect(map.getBoundingClientRect().top - row.getBoundingClientRect().bottom).toBeCloseTo(12);
   expect(getComputedStyle(row).borderRadius).toBe(getComputedStyle(map).borderRadius);
   el.allZones = true;

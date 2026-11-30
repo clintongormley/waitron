@@ -489,6 +489,10 @@ export const floorJobListStyles = css`
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
+  [data-transfer-job] .floor-job-time {
+    color: var(--wt-color-text-muted);
+    margin-inline-start: 0;
+  }
   .floor-job-detail {
     display: block;
     color: var(--wt-color-text-muted);
