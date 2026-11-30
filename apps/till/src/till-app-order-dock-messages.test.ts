@@ -638,6 +638,32 @@ describe("the order's dock reaches the window's edges", () => {
     expect(orderBackIsReachable(order)).toBe(true);
   });
 
+  it("keeps a sent dish's name below Back when opening its long note", async () => {
+    await page.viewport(844, 390);
+    const current = sentRows(12);
+    current.groups[0]!.rows[0]!.note = "Please keep the dressing on the side. ".repeat(28);
+    const { el, host } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      readCurrentOrders: vi.fn(async () => current),
+    });
+    asPage(host, el);
+    const order = await openPartyTable(el);
+    await resized(order);
+    const header = order.shadowRoot!.querySelector("[data-order-top-bar]")!;
+    const scroller = order.assignedSlot!.parentElement!;
+    const row = orderRows(order).find((button) => button.textContent?.includes("dressing"))!;
+    const name = row.querySelector(".row-name")!;
+    scroller.scrollTop +=
+      name.getBoundingClientRect().top - header.getBoundingClientRect().bottom - 12;
+
+    await userEvent.click(name);
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    await scrollSettled(scroller);
+    expect(name.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      header.getBoundingClientRect().bottom - 0.5,
+    );
+  });
+
   it.each([
     [390, 844, "phone-portrait"],
     [844, 390, "phone-portrait"],
