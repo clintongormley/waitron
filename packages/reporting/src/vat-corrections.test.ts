@@ -420,7 +420,11 @@ describe("computeVatCorrections — a receipt made a full invoice in the next qu
       corrects: null,
     };
     const { rows, summary } = await corrections({ kind: "quarter", quarter: 4 });
-    expect(rows).toEqual([
+    // Both documents carry one instant, so the engine's order between them is the ids' random part.
+    const bySeries = [...rows].sort((a, b) =>
+      a.invoice.seriesCode < b.invoice.seriesCode ? -1 : 1,
+    );
+    expect(bySeries).toEqual([
       {
         ...made,
         invoice: { seriesCode: "A", number: 140, issueDate: "2026-10-02" },

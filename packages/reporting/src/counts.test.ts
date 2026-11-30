@@ -169,6 +169,29 @@ describe("computeCloseCounts", () => {
     expect(details.some((d) => d.startsWith("SCAN"))).toBe(false);
   });
 
+  it("finds the day's sales by id from the trading window, not through the credit index", async () => {
+    const plan = await withTransaction(suite.db, async (tx) => {
+      const statements: SQL[] = [];
+      const recording = new Proxy(tx, {
+        get: (target, key, receiver) =>
+          key === "execute"
+            ? (query: SQL) => {
+                statements.push(query);
+                return target.execute(query);
+              }
+            : Reflect.get(target, key, receiver),
+      }) as Transaction;
+      await computeCloseCounts(recording, input());
+      const issuedCount = statements.find((q) =>
+        new SQLiteSyncDialect().sqlToQuery(q).sql.includes("sales_issued_idx"),
+      );
+      return tx.execute<{ detail: string }>(sql`explain query plan ${issuedCount!}`);
+    });
+    const details = plan.rows.map((r) => r.detail);
+    expect(details[0]).toBe("SEARCH s USING INDEX sqlite_autoindex_sales_1 (id=?)");
+    expect(details.some((d) => d.includes("sales_one_credit_uq"))).toBe(false);
+  });
+
   it("returns zeros for an empty day", async () => {
     expect(await run()).toEqual({ sales: 0, corrections: 0, voids: 0 });
   });
@@ -190,5 +213,13 @@ describe("computeCloseCounts", () => {
       corrections: 1,
       voids: 0,
     });
+  });
+
+  it("leaves a receipt's credit and full invoice out when the swap is on the receipt's own day", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, "2026-08-04", {
+      refundBeerOn: "2026-08-04",
+    });
+    await receipt.swap("2026-08-04");
+    expect(await run()).toEqual({ sales: 1, corrections: 1, voids: 0 });
   });
 });

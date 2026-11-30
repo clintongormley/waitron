@@ -565,19 +565,24 @@ describe("vatMovements — a receipt made a full invoice in the next quarter", (
       rate: "10.00",
     };
     const Q3: LiquidationPeriod = { kind: "quarter", quarter: 3 };
-    expect(await movements(Q3)).toEqual([
-      {
-        kind: "invoice",
-        madeDay: "2026-09-30",
-        belongsDay: "2026-09-30",
-        saleId: receipt.receiptId,
-        correctedSaleId: null,
-        rate: "10.00",
-        base: "8.18",
-        tax: "0.82",
-      },
-      { ...late, saleId: creditId, base: "-8.18", tax: "-0.82" },
-      { ...late, saleId: invoiceId, base: "8.18", tax: "0.82" },
-    ]);
+    const [first, ...swap] = await movements(Q3);
+    expect(first).toEqual({
+      kind: "invoice",
+      madeDay: "2026-09-30",
+      belongsDay: "2026-09-30",
+      saleId: receipt.receiptId,
+      correctedSaleId: null,
+      rate: "10.00",
+      base: "8.18",
+      tax: "0.82",
+    });
+    // Both documents carry one instant, so the engine's order between them is the ids' random part.
+    expect(swap).toHaveLength(2);
+    expect(swap).toEqual(
+      expect.arrayContaining([
+        { ...late, saleId: creditId, base: "-8.18", tax: "-0.82" },
+        { ...late, saleId: invoiceId, base: "8.18", tax: "0.82" },
+      ]),
+    );
   });
 });
