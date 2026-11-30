@@ -464,3 +464,41 @@ test("the pointer over the action pauses the countdown until it leaves", async (
   vi.advanceTimersByTime(1);
   expect(el.open).toBe(false);
 });
+
+const bar = (attrs = "") =>
+  `<wt-toast variant="bar" open duration="0" message="Croquettes removed" ${attrs}><button slot="action">Undo</button></wt-toast>`;
+
+test("a bar shows its message as plain text in a polite region, its action, and no close button", async () => {
+  vi.useFakeTimers();
+  const el = (await mount(bar())) as WtToast;
+  const message = part(el, '[role="status"] .message')!;
+  expect(message.textContent).toBe("Croquettes removed");
+  expect(message.tagName).not.toBe("BUTTON");
+  expect(part(el, ".close")).toBeNull();
+  expect(part(el, '.toast slot[name="action"]')).not.toBeNull();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(el.open).toBe(true);
+});
+
+test("a bar paints its fill, text, shape and shadow from tokens", async () => {
+  const el = await mount(bar());
+  host.style.setProperty("--wt-color-text", "rgb(1, 2, 3)");
+  host.style.setProperty("--wt-color-surface", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-radius-md", "7px");
+  host.style.setProperty("--wt-shadow-2", "rgb(7, 8, 9) 0px 2px 3px 0px");
+  host.style.setProperty("--wt-toast-bar-height", "61px");
+  host.style.setProperty("--wt-toast-bar-font-size", "13px");
+  host.style.setProperty("--wt-tap-min", "47px");
+  host.style.setProperty("--wt-font-weight-bold", "800");
+  const toast = getComputedStyle(part(el, ".toast")!);
+  expect(toast.backgroundColor).toBe("rgb(1, 2, 3)");
+  expect(toast.color).toBe("rgb(4, 5, 6)");
+  expect(toast.borderTopLeftRadius).toBe("7px");
+  expect(toast.boxShadow).toBe("rgb(7, 8, 9) 0px 2px 3px 0px");
+  expect(toast.minHeight).toBe("61px");
+  expect(toast.fontSize).toBe("13px");
+  const action = getComputedStyle(el.querySelector("button")!);
+  expect(action.color).toBe("rgb(4, 5, 6)");
+  expect(action.fontWeight).toBe("800");
+  expect(action.minHeight).toBe("47px");
+});

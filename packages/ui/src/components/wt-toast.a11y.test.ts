@@ -38,3 +38,13 @@ describe.each(["light", "dark"] as const)("wt-toast a11y (%s theme)", (theme) =>
     expect(result.violations.map(({ id }) => id)).toContain("button-name");
   });
 });
+
+describe.each(["light", "dark"] as const)("wt-toast bar a11y (%s theme)", (theme) => {
+  test("an open bar with its action", async () => {
+    await mountThemed(
+      '<wt-toast variant="bar" open duration="0" message="Croquettes removed"><button slot="action">Undo</button></wt-toast>',
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  });
+});

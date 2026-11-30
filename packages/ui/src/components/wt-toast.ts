@@ -5,12 +5,14 @@ import { onModalChange, underModal } from "../modal-layer.js";
 import "./wt-icon.js";
 
 export type WtToastTone = "info" | "error";
+export type WtToastVariant = "notice" | "bar";
 
 /**
  * A brief notice. Both live regions are always in the document, so a screen reader announces the
  * message when it appears. Positioning belongs to the consumer. While the most recently opened
  * modal window is one it is not inside, an open toast waits unseen, and its countdown with it: that
- * window makes everything outside it impossible to press.
+ * window makes everything outside it impossible to press. A `bar` is a dark strip with its message as
+ * plain text and only its slotted action to press; its owner opens it with `duration=0` and closes it.
  */
 @customElement("wt-toast")
 export class WtToast extends LitElement {
@@ -56,12 +58,36 @@ export class WtToast extends LitElement {
         flex: none;
         align-self: center;
       }
+      :host([variant="bar"]) .toast {
+        align-items: center;
+        min-height: var(--wt-toast-bar-height);
+        padding: 0 var(--wt-space-1) 0 var(--wt-space-4);
+        border: 0;
+        border-radius: var(--wt-radius-md);
+        background: var(--wt-color-text);
+        color: var(--wt-color-surface);
+        font-size: var(--wt-toast-bar-font-size);
+      }
+      :host([variant="bar"]) .message {
+        padding: 0;
+      }
+      :host([variant="bar"]) ::slotted([slot="action"]) {
+        min-height: var(--wt-tap-min);
+        padding: 0 var(--wt-space-3);
+        border: 0;
+        background: transparent;
+        color: var(--wt-color-surface);
+        font: inherit;
+        font-weight: var(--wt-font-weight-bold);
+        cursor: pointer;
+      }
     `,
   ];
 
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ type: Boolean, reflect: true }) held = false;
   @property({ reflect: true }) tone: WtToastTone = "info";
+  @property({ reflect: true }) variant: WtToastVariant = "notice";
   @property() message = "";
   @property({ attribute: "close-label" }) closeLabel = "";
   @property({ type: Number }) duration = 8000;
@@ -159,6 +185,19 @@ export class WtToast extends LitElement {
     this.#close();
   }
 
+  #barContent() {
+    return html`<span class="message">${this.message}</span><slot name="action"></slot>`;
+  }
+
+  #noticeContent() {
+    const text = this.message;
+    return html`<button class="message" type="button" @click=${this.#onMessage}>${text}</button>
+      <slot name="action"></slot>
+      <button class="close" type="button" aria-label=${this.closeLabel} @click=${this.#onClose}>
+        <wt-icon name="close"></wt-icon>
+      </button>`;
+  }
+
   override render() {
     const shown = this.open && !this.held && !this.#underModal;
     const toast = shown
@@ -170,11 +209,7 @@ export class WtToast extends LitElement {
           @focusin=${this.#onFocusChange}
           @focusout=${this.#onFocusChange}
         >
-          <button class="message" type="button" @click=${this.#onMessage}>${this.message}</button>
-          <slot name="action"></slot>
-          <button class="close" type="button" aria-label=${this.closeLabel} @click=${this.#onClose}>
-            <wt-icon name="close"></wt-icon>
-          </button>
+          ${this.variant === "bar" ? this.#barContent() : this.#noticeContent()}
         </div>`
       : nothing;
     return html`<div role="status">${this.tone === "error" ? nothing : toast}</div>
