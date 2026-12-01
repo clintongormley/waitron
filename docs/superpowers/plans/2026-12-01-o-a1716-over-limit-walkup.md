@@ -1,5 +1,10 @@
 # A1716: an over-limit walk-up can be sold at the Counter (lane O)
 
+_2026-12-01, after the finish-branch review: the till no longer guesses which park opened the
+order; the box's park answer says `replayed`. The phone menu closes only when the refusal offers
+Full invoice, and the button scrolls itself into view. The code and the PR are the current
+account; this plan records what was planned._
+
 **For the reviewer:** check the two probes under "How I know"; that the park takes the customer
 in the same transaction that opens the order, so a refused choice writes nothing; and that nothing
 here changes a record, the chain or the series. Lines are `main` at `af00fb9efe`; the fresh read
