@@ -1,5 +1,5 @@
 import { expect, vi } from "vitest";
-import { commands } from "vitest/browser";
+import { cdp, commands } from "vitest/browser";
 import type { TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
@@ -133,6 +133,17 @@ export async function touchAt(spot: DOMRect, by = 0): Promise<void> {
   }
 }
 
+/** A real mouse wheel of `deltaY` at the middle of `spot`, a box in the window, no button held. */
+export async function wheelAt(spot: DOMRect, deltaY: number): Promise<void> {
+  const frame = window.frameElement!.getBoundingClientRect();
+  const scale = frame.width / window.innerWidth;
+  const x = frame.left + (spot.left + spot.width / 2) * scale;
+  const y = frame.top + (spot.top + spot.height / 2) * scale;
+  const session = cdp();
+  await session.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  await session.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY });
+}
+
 /** For each file that calls `touchAt`, after each test: see `parkTouch`. */
 export const parkTouch = () => commands.parkTouch();
 
@@ -151,21 +162,24 @@ const frames = () =>
   new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
 /**
- * With the menu box's panel open on `screen`, whose menu `scroller` scrolls at least `TRAVEL`
- * further down: a tap on the cover, its finger shifting `TAP_SHIFT`, closes the panel, scrolls
- * nothing and clicks nothing but the cover; a finger swiped up over it closes the panel and scrolls
- * `scroller` by the finger's travel. Then, the panel closed, the same swipe scrolls `scroller` and
- * the same tap clicks what lies under where the cover was, so neither gesture is one the page
- * ignores anyway.
+ * With the menu box's panel open on `screen`, whose `scroller` scrolls at least `TRAVEL` further
+ * down: a tap on `layer` (the cover unless given) at the middle of `spot` (`layer`'s box unless
+ * given), its finger shifting `TAP_SHIFT`, closes the panel, scrolls nothing and clicks nothing but
+ * `layer`; a finger swiped up there closes the panel and scrolls `scroller` by the finger's travel.
+ * Then, the panel closed, the same swipe scrolls `scroller` and the same tap clicks what lies under
+ * where `layer` was, so neither gesture is one the page ignores anyway.
  */
 export async function expectTouchOverCover(
   screen: HTMLElement & { updateComplete: Promise<unknown> },
   scroller: HTMLElement,
+  {
+    layer = menuCoverOf(screen)!,
+    spot = layer.getBoundingClientRect(),
+  }: { layer?: HTMLElement; spot?: DOMRect } = {},
 ): Promise<void> {
   const switcher = menuSwitcherOf(screen);
-  const cover = menuCoverOf(screen)!;
-  const spot = cover.getBoundingClientRect();
-  expect(hitAt(cover)).toBe(cover);
+  const hit = () => hitAtPoint(spot.left + spot.width / 2, spot.top + spot.height / 2);
+  expect(hit()).toBe(layer);
   expect(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop).toBeGreaterThan(
     TRAVEL,
   );
@@ -176,11 +190,11 @@ export async function expectTouchOverCover(
     await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
     await frames();
     expect(scroller.scrollTop).toBe(start);
-    expect(clicks.reached.filter((target) => target !== cover)).toEqual([]);
+    expect(clicks.reached.filter((target) => target !== layer)).toEqual([]);
 
     await openMenuBox(switcher);
     await screen.updateComplete;
-    expect(hitAt(cover)).toBe(cover);
+    expect(hit()).toBe(layer);
     clicks.reached.length = 0;
     await touchAt(spot, -TRAVEL);
     await vi.waitFor(() =>
@@ -189,11 +203,11 @@ export async function expectTouchOverCover(
         moved: TRAVEL,
       }),
     );
-    expect(clicks.reached.filter((target) => target !== cover)).toEqual([]);
+    expect(clicks.reached.filter((target) => target !== layer)).toEqual([]);
 
     scroller.scrollTop = start;
     await frames();
-    expect(isShown(cover)).toBe(false);
+    expect(isShown(layer)).toBe(false);
     await touchAt(spot, -TRAVEL);
     await vi.waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(start));
     await parkTouch();
@@ -201,7 +215,7 @@ export async function expectTouchOverCover(
     const tapped = clicks.reached.length;
     await touchAt(spot, TAP_SHIFT);
     await vi.waitFor(() => expect(clicks.reached.length).toBeGreaterThan(tapped));
-    expect(clicks.reached.at(-1)).not.toBe(cover);
+    expect(clicks.reached.at(-1)).not.toBe(layer);
   } finally {
     clicks.stop();
   }

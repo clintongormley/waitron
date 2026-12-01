@@ -26,14 +26,15 @@ export const menuCoverStyles = css`
     }
   }
 
+  /* MenuCover scrolls what lies under it. */
   .menu-clear {
     position: absolute;
     z-index: 2;
+    touch-action: none;
   }
 
   /* Over the window, so it takes a tap on the shell's header and notices. Drawn before .menu-clear,
-     so under it wherever .menu-clear reaches: a wheel turned over a table's order lands on
-     .menu-clear, inside the box the screen scrolls in, and scrolls it. */
+     so under it wherever .menu-clear reaches. */
   .menu-clear-outside {
     position: fixed;
     inset: 0;
@@ -64,8 +65,8 @@ export const menuClearLayer = html`<div
   <div class="menu-clear" data-menu-clear aria-hidden="true" hidden></div>`;
 
 /** Places `cover` from under `box` across `area`'s width: down to the foot of `area`, or, when
- * `area` carries `data-menu-cover-to-foot`, to the foot of what the window shows of the box `area`
- * scrolls in, whatever `area`'s own height. The cover must be shown. */
+ * `area` carries `data-menu-cover-to-foot`, to the foot of what the window shows of the nearest
+ * box around `area` that clips it, whatever `area`'s own height. The cover must be shown. */
 export function placeMenuCover(cover: HTMLElement, box: Element, area: Element): void {
   const foot = area.hasAttribute("data-menu-cover-to-foot")
     ? shownFoot(area)
@@ -163,27 +164,47 @@ export class MenuCover implements ReactiveController {
     this.#place();
   };
 
-  /** The cover lies over the menu, so a wheel turned on it closes the panel and scrolls the menu
-   * under the box (`menuScroller`). */
+  /** What a wheel or swipe landing on `layer` at `x`, `y` scrolls once it closes the panel: on the
+   * cover, the menu under the box (`menuScroller`); on the clear layer over the screen, the nearest
+   * box that scrolls under that point, such as a table's order; elsewhere, `null`, leaving the
+   * gesture alone. */
+  #scrollerFor(
+    layer: Element,
+    x: number,
+    y: number,
+    switcher: TillMenuSwitcher,
+  ): Element | undefined | null {
+    if (layer.matches("[data-menu-cover]")) return menuScroller(switcher);
+    if (!layer.matches("[data-menu-clear]")) return null;
+    const under = (this.#host.renderRoot as ShadowRoot)
+      .elementsFromPoint(x, y)
+      .find((node) => !node.matches(LAYERS));
+    return under && [under, ...scrollAncestors(under)].find(canScroll);
+  }
+
   readonly #wheel = (event: Event): void => {
     const switcher = this.#switcher;
-    if (switcher === null || !(event.target as Element).matches("[data-menu-cover]")) return;
-    const scroller = menuScroller(switcher);
+    if (switcher === null) return;
+    const { target, clientX, clientY, deltaY } = event as WheelEvent;
+    const scroller = this.#scrollerFor(target as Element, clientX, clientY, switcher);
+    if (scroller === null) return;
     switcher.close();
-    scroller?.scrollBy({ top: (event as WheelEvent).deltaY, behavior: "instant" });
+    scroller?.scrollBy({ top: deltaY, behavior: "instant" });
   };
 
-  /** Where the cover is marked `data-cover-scrolls-menu`, a finger or pen pressed on it that moves
-   * more than `TAP_SLOP` closes the panel and scrolls the menu under the box, following it. One
-   * that moves less is a tap, which closes the panel by itself. */
+  /** A finger or pen pressed on the clear layer, or on the cover where it is marked
+   * `data-cover-scrolls-menu`, that moves more than `TAP_SLOP` closes the panel and scrolls
+   * `#scrollerFor`'s box, following it. One that moves less is a tap, which closes the panel by
+   * itself. */
   readonly #touch = (event: Event): void => {
-    const { type, pointerId, pointerType, clientY, target } = event as PointerEvent;
+    const { type, pointerId, pointerType, clientX, clientY, target } = event as PointerEvent;
     const drag = this.#drag;
     if (type === "pointerdown") {
       const switcher = this.#switcher;
       if (switcher === null || pointerType === "mouse") return;
-      if (!(target as Element).matches("[data-menu-cover][data-cover-scrolls-menu]")) return;
-      const scroller = menuScroller(switcher);
+      if ((target as Element).matches("[data-menu-cover]:not([data-cover-scrolls-menu])")) return;
+      const scroller = this.#scrollerFor(target as Element, clientX, clientY, switcher);
+      if (scroller === null) return;
       this.#drag = { pointerId, from: clientY, y: clientY, moving: false, switcher, scroller };
       return;
     }
@@ -208,10 +229,7 @@ export class MenuCover implements ReactiveController {
     const switcher = this.#switcher;
     const area = switcher?.closest("[data-menu-area]:not([hidden])") ?? null;
     const clear = root.querySelector<HTMLElement>("[data-menu-clear]");
-    for (const layer of root.querySelectorAll<HTMLElement>(
-      "[data-menu-cover], [data-menu-clear], [data-menu-clear-outside]",
-    ))
-      layer.hidden = area === null;
+    for (const layer of root.querySelectorAll<HTMLElement>(LAYERS)) layer.hidden = area === null;
     // A swipe started on the cover is scrolled by the browser only in the boxes around the cover,
     // never in the menu area beside it.
     cover.toggleAttribute(
@@ -225,6 +243,7 @@ export class MenuCover implements ReactiveController {
   };
 }
 
+const LAYERS = "[data-menu-cover], [data-menu-clear], [data-menu-clear-outside]";
 const DRAG_EVENTS = ["pointerdown", "pointermove", "pointerup", "pointercancel"];
 /** How far a finger may move on the cover and still be a tap. */
 const TAP_SLOP = 10;

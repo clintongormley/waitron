@@ -16,6 +16,7 @@ import {
   expectCoverUnderBox,
   expectTouchOverCover,
   hitAt,
+  hitAtPoint,
   inTillShell,
   isShown,
   menuClearOf,
@@ -24,6 +25,7 @@ import {
   menuSwitcherOf,
   parkTouch,
   standInDrill,
+  wheelAt,
 } from "../widgets/menu-cover.test-helpers.js";
 import {
   menuBox,
@@ -621,6 +623,49 @@ describe("the Counter's menu cover", () => {
     await openMenuBox(menuSwitcherOf(el));
     await el.updateComplete;
     await expectTouchOverCover(el, body);
+  });
+
+  /** A basket longer than its cell, with the menu box's panel open, and a spot at the middle of
+   * the basket's cell. */
+  async function longBasketOpened() {
+    await pageAt(1280, 800);
+    const menu = longMenu();
+    const store = new WorkingOrderStore();
+    for (const product of menu.products.slice(0, 30)) store.addProduct(product, "1");
+    const { el, host } = await mount({ ...menu, store, service });
+    standInDrill(host);
+    await el.updateComplete;
+    const basket = el.shadowRoot!.querySelector<HTMLElement>(".basket-cell")!;
+    await vi.waitFor(() => expect(basket.scrollHeight).toBeGreaterThan(basket.clientHeight));
+    // The basket brings its last row into view by itself; let that finish, then go back to the top.
+    for (let still = 0, last = -1; still < 10; last = basket.scrollTop) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      still = basket.scrollTop === last ? still + 1 : 0;
+    }
+    basket.scrollTop = 0;
+    const switcher = menuSwitcherOf(el);
+    await openMenuBox(switcher);
+    await el.updateComplete;
+    const at = basket.getBoundingClientRect();
+    // Near the start edge: over a dish's name a swipe does not scroll the basket even with the
+    // panel closed.
+    const spot = new DOMRect(at.left + at.width / 10 - 10, at.top + at.height / 2 - 10, 20, 20);
+    expect(hitAtPoint(spot.x + 10, spot.y + 10)).toBe(menuClearOf(el));
+    return { el, basket, switcher, spot };
+  }
+
+  it("a wheel turned over the basket while the panel is open closes the panel and scrolls the basket", async () => {
+    const { el, basket, switcher, spot } = await longBasketOpened();
+    const before = basket.scrollTop;
+    await wheelAt(spot, 200);
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    await vi.waitFor(() => expect(isShown(menuClearOf(el))).toBe(false));
+    expect(basket.scrollTop).toBeGreaterThan(before);
+  });
+
+  it("a touch on the basket while the panel is open only closes the panel, and a swipe there scrolls the basket", async () => {
+    const { el, basket, spot } = await longBasketOpened();
+    await expectTouchOverCover(el, basket, { layer: menuClearOf(el)!, spot });
   });
 
   it("a wheel turned over the cover of a menu that fits closes the panel", async () => {
