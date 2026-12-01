@@ -1,6 +1,6 @@
 import { afterEach, expect, onTestFinished, test } from "vitest";
 import { cleanup, mount } from "./test-helpers.js";
-import { holdsTabbable, inInertTree, isTabbable, tabbables } from "./tabbable.js";
+import { drawnElements, holdsTabbable, inInertTree, isTabbable, tabbables } from "./tabbable.js";
 
 afterEach(cleanup);
 
@@ -66,6 +66,32 @@ test("tabbables lists a host's shadow root first and leaves out what it is told 
   ]);
   expect([...tabbables(root, new Set([shadow, root.querySelector("#skipped")!]))]).toEqual([
     root.querySelector("#light"),
+  ]);
+});
+
+test("drawnElements lists every element in the order tabbables visits, Tab stop or not, slotted content in its slot's place", async () => {
+  const root = await place(
+    '<div id="host"><p id="slotted">Slotted</p><p id="unslotted"></p></div>',
+  );
+  const host = root.querySelector("#host")!;
+  const shadow = host.attachShadow({ mode: "open" });
+  shadow.innerHTML = '<span id="before"></span><slot name="none"></slot><slot></slot>';
+  host.querySelector("#unslotted")!.slot = "elsewhere";
+  const [before, unnamed, slot] = shadow.children;
+  expect([...drawnElements(root, undefined, true)]).toEqual([
+    host,
+    before,
+    unnamed,
+    slot,
+    host.querySelector("#slotted"),
+  ]);
+  expect([...drawnElements(root)]).toEqual([
+    host,
+    before,
+    unnamed,
+    slot,
+    host.querySelector("#slotted"),
+    host.querySelector("#unslotted"),
   ]);
 });
 

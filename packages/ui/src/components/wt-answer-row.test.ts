@@ -1,0 +1,199 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { cleanup, host, mount } from "../test-helpers.js";
+import { mountThemed } from "../a11y-helpers.js";
+import type { WtAnswerRow } from "./wt-answer-row.js";
+import "./wt-answer-row.js";
+
+afterEach(cleanup);
+
+const button = (el: Element) => el.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
+const part = (el: Element, name: string) =>
+  el.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`);
+
+async function row(attributes: string) {
+  const el = (await mount(`<wt-answer-row ${attributes}></wt-answer-row>`)) as WtAnswerRow;
+  const clicks: Event[] = [];
+  el.addEventListener("click", (event) => clicks.push(event));
+  return { el, clicks };
+}
+
+describe("a whole-row button", () => {
+  it("is one button named by its label, description and amount, firing the native click", async () => {
+    const { el, clicks } = await row('label="Started" description="Charge it" amount="€7.80"');
+    const found = page.getByRole("button", { name: "Started Charge it €7.80", exact: true });
+    await expect.element(found).toBeVisible();
+    expect(el.shadowRoot!.querySelectorAll("button")).toHaveLength(1);
+    await userEvent.click(el);
+    expect(clicks).toHaveLength(1);
+    expect(clicks[0]!.composed).toBe(true);
+    el.focus();
+    expect(el.shadowRoot!.activeElement).toBe(button(el));
+    await userEvent.keyboard("{Enter}");
+    expect(clicks).toHaveLength(2);
+  });
+
+  it("puts the label over the description at the start, and the amount at the end across both lines", async () => {
+    const { el } = await row('label="Started" description="Charge it" amount="€7.80"');
+    const label = part(el, "label")!.getBoundingClientRect();
+    const description = part(el, "description")!.getBoundingClientRect();
+    const end = part(el, "end")!.getBoundingClientRect();
+    expect(description.top).toBeGreaterThanOrEqual(label.bottom);
+    expect(label.left).toBe(description.left);
+    expect(end.left).toBeGreaterThan(Math.max(label.right, description.right));
+    expect(end.top).toBeLessThan(description.top);
+    expect(end.bottom).toBeGreaterThan(label.bottom);
+    expect(Math.abs(end.right - (el.getBoundingClientRect().right - 20))).toBeLessThan(1);
+  });
+
+  it("draws no description, amount or mark it was not given", async () => {
+    const { el } = await row('label="Entry error"');
+    expect(part(el, "description")).toBeNull();
+    expect(part(el, "amount")).toBeNull();
+    expect(part(el, "mark")).toBeNull();
+    expect(part(el, "check")).toBeNull();
+    expect(el.getBoundingClientRect().height).toBe(60);
+  });
+
+  it("draws the mark as a pill at the end, read as part of the name", async () => {
+    const { el } = await row('label="Manager special" description="Anything" mark="Manager"');
+    expect(part(el, "mark")!.textContent!.trim()).toBe("Manager");
+    await expect
+      .element(page.getByRole("button", { name: "Manager special Anything Manager" }))
+      .toBeVisible();
+  });
+});
+
+describe("a long unbroken word", () => {
+  it("breaks the label and description and keeps the amount at the end, inside a 320px box", async () => {
+    const { el } = await row(
+      'label="Croquettesofibericohamwithhomemadebechamelandmore" description="Cookedwithgreatcarebythewholekitchenteam" amount="€15.60" current',
+    );
+    host.style.width = "320px";
+    const box = el.getBoundingClientRect();
+    expect(box.width).toBe(320);
+    for (const name of ["label", "description"])
+      expect(part(el, name)!.getBoundingClientRect().right, name).toBeLessThanOrEqual(
+        part(el, "amount")!.getBoundingClientRect().left,
+      );
+    expect(part(el, "amount")!.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
+    expect(part(el, "check")!.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
+    expect(button(el).scrollWidth).toBeLessThanOrEqual(button(el).clientWidth);
+  });
+});
+
+describe("current", () => {
+  it("marks the current answer with a tick at the end and aria-current, still taking a tap", async () => {
+    const { el, clicks } = await row('label="Kitchen" description="Making it now" current');
+    const check = part(el, "check")!;
+    expect([check.localName, check.getAttribute("name"), check.getAttribute("size")]).toEqual([
+      "wt-icon",
+      "check",
+      "lg",
+    ]);
+    expect(check.textContent).toBe("");
+    expect(check.getAttribute("aria-hidden")).toBe("true");
+    expect(button(el).getAttribute("aria-current")).toBe("true");
+    expect(button(el).hasAttribute("aria-pressed")).toBe(false);
+    await userEvent.click(el);
+    expect(clicks).toHaveLength(1);
+    el.current = false;
+    await el.updateComplete;
+    expect(part(el, "check")).toBeNull();
+    expect(button(el).hasAttribute("aria-current")).toBe(false);
+  });
+});
+
+describe("busy and disabled", () => {
+  it("while busy shows a spinner, marks the button aria-busy and lets no tap or key through", async () => {
+    const { el, clicks } = await row('label="Kitchen" amount="€7.80" busy');
+    expect(button(el).getAttribute("aria-busy")).toBe("true");
+    expect(part(el, "spinner")).not.toBeNull();
+    await userEvent.click(el);
+    button(el).focus();
+    await userEvent.keyboard("{Enter}");
+    el.click();
+    expect(clicks).toEqual([]);
+    el.busy = false;
+    await el.updateComplete;
+    expect(button(el).hasAttribute("aria-busy")).toBe(false);
+    expect(part(el, "spinner")).toBeNull();
+    await userEvent.click(el);
+    expect(clicks).toHaveLength(1);
+  });
+
+  it("disabled, is a disabled button that takes no tap", async () => {
+    const { el, clicks } = await row('label="Kitchen" disabled');
+    expect(button(el).disabled).toBe(true);
+    await userEvent.click(el, { force: true });
+    el.click();
+    expect(clicks).toEqual([]);
+  });
+});
+
+describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (theme) => {
+  it("draws the line above, the words, the amount, the mark and the tick from tokens", async () => {
+    const el = (await mountThemed(
+      '<wt-answer-row label="Started" description="Charge it" amount="€7.80" mark="Manager" current></wt-answer-row>',
+      theme,
+    )) as WtAnswerRow;
+    const probe = document.createElement("span");
+    host.append(probe);
+    const read = (token: string) => {
+      probe.style.color = `var(${token})`;
+      return getComputedStyle(probe).color;
+    };
+    const muted = read("--wt-color-text-muted");
+    const text = read("--wt-color-text");
+
+    host.style.setProperty("--wt-color-border", "rgb(1, 2, 3)");
+    host.style.setProperty("--wt-color-surface-sunken", "rgb(4, 5, 6)");
+    host.style.setProperty("--wt-menu-row-padding-start", "21px");
+    host.style.setProperty("--wt-menu-row-label-size", "17px");
+    host.style.setProperty("--wt-font-size-sm", "11px");
+
+    const row = getComputedStyle(button(el));
+    expect([row.borderTopStyle, row.borderTopWidth, row.borderTopColor]).toEqual([
+      "solid",
+      "1px",
+      "rgb(1, 2, 3)",
+    ]);
+    expect(row.borderBottomStyle).toBe("none");
+    expect([row.paddingTop, row.paddingLeft, row.paddingRight]).toEqual(["8px", "21px", "21px"]);
+    expect([row.display, row.gridTemplateColumns.split(" ").length]).toEqual(["grid", 2]);
+    expect([row.rowGap, row.columnGap, row.minHeight]).toEqual(["2px", "12px", "60px"]);
+    const label = getComputedStyle(part(el, "label")!);
+    expect([label.fontSize, label.fontWeight, label.color]).toEqual(["17px", "600", text]);
+    const description = getComputedStyle(part(el, "description")!);
+    expect([description.fontSize, description.color]).toEqual(["12.5px", muted]);
+    const amount = getComputedStyle(part(el, "amount")!);
+    expect([amount.fontSize, amount.fontVariantNumeric, amount.color]).toEqual([
+      "15px",
+      "tabular-nums",
+      text,
+    ]);
+    const mark = getComputedStyle(part(el, "mark")!);
+    expect([mark.backgroundColor, mark.color, mark.fontSize, mark.fontWeight]).toEqual([
+      "rgb(4, 5, 6)",
+      text,
+      "11px",
+      "600",
+    ]);
+    expect([mark.paddingTop, mark.paddingLeft, mark.borderTopLeftRadius]).toEqual([
+      "2px",
+      "8px",
+      "9999px",
+    ]);
+    host.style.setProperty("--wt-color-primary", "rgb(10, 11, 12)");
+    expect(getComputedStyle(part(el, "check")!).color).toBe("rgb(10, 11, 12)");
+  });
+
+  it("draws a danger answer's label in the danger colour", async () => {
+    const el = (await mountThemed(
+      '<wt-answer-row label="Cancel" tone="danger"></wt-answer-row>',
+      theme,
+    )) as WtAnswerRow;
+    host.style.setProperty("--wt-color-danger", "rgb(7, 8, 9)");
+    expect(getComputedStyle(part(el, "label")!).color).toBe("rgb(7, 8, 9)");
+  });
+});

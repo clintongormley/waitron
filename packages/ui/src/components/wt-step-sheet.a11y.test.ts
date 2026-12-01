@@ -1,0 +1,42 @@
+import { afterEach, describe, expect, test } from "vitest";
+import { cleanup, host } from "../test-helpers.js";
+import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
+import type { WtStepSheet } from "./wt-step-sheet.js";
+import "./wt-step-sheet.js";
+
+afterEach(cleanup);
+
+async function openThemed(attributes: string, theme: "light" | "dark") {
+  const el = (await mountThemed(
+    `<wt-step-sheet heading="Why?" ${attributes}><button>Entry error</button><button>Item not available</button></wt-step-sheet>`,
+    theme,
+  )) as WtStepSheet;
+  el.open = true;
+  await el.updateComplete;
+  return el;
+}
+
+describe.each(["light", "dark"] as const)("wt-step-sheet a11y (%s theme)", (theme) => {
+  test("open with Back", async () => {
+    await openThemed('back-label="Void 1 Croquettes"', theme);
+    await expectNoA11yViolations(host);
+  });
+
+  test("open with a message", async () => {
+    await openThemed('back-label="Void 1 Croquettes" message="The kitchen did not answer."', theme);
+    await expectNoA11yViolations(host);
+  });
+
+  test("busy", async () => {
+    await openThemed("busy", theme);
+    await expectNoA11yViolations(host);
+  });
+
+  test("closed again", async () => {
+    const el = await openThemed('back-label="Void 1 Croquettes"', theme);
+    el.open = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="layer"]')!.matches(":popover-open")).toBe(false);
+    await expectNoA11yViolations(host);
+  });
+});

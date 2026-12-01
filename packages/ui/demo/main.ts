@@ -44,6 +44,10 @@ import "../src/components/wt-choice-row.js";
 import "../src/components/wt-floor-plan-canvas.js";
 import "../src/components/wt-floor-map.js";
 import "../src/components/wt-sheet.js";
+import "../src/components/wt-step-sheet.js";
+import "../src/components/wt-dish-facts.js";
+import "../src/components/wt-answer-row.js";
+import "../src/components/wt-count-row.js";
 import "../src/components/wt-course-heading.js";
 import "../src/components/wt-selecting-header.js";
 import "../src/components/wt-toast.js";
@@ -224,6 +228,26 @@ const panel = (theme: "light" | "dark") => `
     <wt-sheet heading="Tables" style="margin-top: 16px">
       <p>Table 1 · Table 2 · Table 3</p>
     </wt-sheet>
+    <div class="row">
+      <wt-button variant="secondary" class="open-step-sheet">Step sheet</wt-button>
+      <wt-step-sheet heading="Why?" back-label="Cancel 1 Croquettes · started, don't charge">
+        <wt-menu-row action label="Entry error" chevron divider></wt-menu-row>
+        <wt-menu-row action label="Item not available" chevron></wt-menu-row>
+      </wt-step-sheet>
+    </div>
+    <div style="margin-top: 16px; max-width: 390px">
+      <wt-dish-facts caption="Sent 13:16 by Clinton · Kitchen" heading="2 Croquettes" price="€15.60">
+        Ham · <strong>Note:</strong> one without parsley<br />Fired 12 min ago · 0 of 2 served
+        <span slot="pills">Gluten</span><span slot="pills">Milk</span><span slot="pills">Egg</span>
+      </wt-dish-facts>
+      <wt-count-row label="How many" value="1" min="1" max="2"></wt-count-row>
+      <wt-answer-row label="Started" description="Charge it" amount="€7.80"></wt-answer-row>
+      <wt-answer-row label="Kitchen" description="Making it now" current></wt-answer-row>
+      <wt-answer-row label="Manager special" description="Anything" mark="Manager"></wt-answer-row>
+      <wt-answer-row label="Bar" description="Sending…" busy></wt-answer-row>
+      <wt-answer-row label="Terrace" disabled></wt-answer-row>
+      <wt-answer-row label="Not made" description="Don't charge" tone="danger"></wt-answer-row>
+    </div>
     <wt-course-heading mark="sent" mark-label="Sent" style="margin-top: 16px">
       Drinks · fired 12 min ago
     </wt-course-heading>
@@ -398,6 +422,10 @@ app.innerHTML = `<div class="panels">${panel("light")}${panel("dark")}</div>`;
 for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
   applyTokens(el);
   const plan = el.querySelector("wt-floor-plan-canvas")!;
+  const stepSheet = el.querySelector("wt-step-sheet")!;
+  el.querySelector(".open-step-sheet")!.addEventListener("click", () => (stepSheet.open = true));
+  stepSheet.addEventListener("wt-step-sheet-dismiss", () => (stepSheet.open = false));
+  stepSheet.addEventListener("wt-step-sheet-back", () => (stepSheet.open = false));
   plan.tables = [
     {
       key: "t1",
