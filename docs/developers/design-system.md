@@ -1592,7 +1592,7 @@ of what the window shows of the nearest box around the column that clips it
 (`data-menu-cover-to-foot`), whatever the column's own height: the Counter's column is only as tall
 as its tiles, inside a menu cell that scrolls, while a table's runs the screen's full height. Beside the order on a table, and on the Counter at till width, two clear
 layers sit under the cover, `[data-menu-clear]` over the
-screen and `[data-menu-clear-outside]` fixed over the window, so the first tap on Pay or on the shell's header or notices only closes the panel; a toast fixed
+screen and `[data-menu-clear-outside]` fixed over the window, so the first tap on Pay, on a table's top bar, on the shell's notices or on the Counter's shell header only closes the panel; a toast fixed
 over the page still takes its own tap. A wheel or a swipe over `[data-menu-clear]`, such as over a
 table's order or the Counter's basket, closes the panel and scrolls the nearest scrolling box under
 it, as the cover does the menu. Guards: `widgets/menu-switcher.test.ts`,
@@ -1605,7 +1605,7 @@ rather than the outlined `wt-input`'s page colour. Last added's label and name s
 44 px tap area, the name at `--wt-font-size-lg` bold, and the foot's bar pads 10 12 22 so Order
 spans it. Side by side, a table draws no Last added and no bar under the menu; the Counter keeps
 its Last added. Showing Order scrolls the New order's last row clear of the dock stuck at the foot, as far as the
-order's top can rise to the top. Side by side, the period
+order's top can rise to just under the top bar with Back. Side by side, the period
 line pads `--wt-space-3` above and below, its paragraph takes no block margins (so a wrapped line's
 rows stay `--wt-space-2` apart), and `--wt-space-2` more separates it from the menu box. A weighed dish's
 row sits just above its keypad, so the keypad's top falls between rows. On a phone too short for

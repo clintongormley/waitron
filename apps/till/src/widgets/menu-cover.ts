@@ -33,8 +33,8 @@ export const menuCoverStyles = css`
     touch-action: none;
   }
 
-  /* Over the window, so it takes a tap on the shell's header and notices. Drawn before .menu-clear,
-     so under it wherever .menu-clear reaches. */
+  /* Over the window, so it takes a tap outside the screen too. Drawn before .menu-clear, so under it
+     wherever .menu-clear reaches. */
   .menu-clear-outside {
     position: fixed;
     inset: 0;
@@ -53,9 +53,8 @@ export const menuCover = html`<div
   hidden
 ></div>`;
 
-/** Takes a tap on the screen outside the menu cover, or on the shell's header or its notices, while
- * the panel is open, so that tap only closes the panel; a toast fixed above it still takes its own
- * tap. */
+/** Takes a tap outside the menu cover, on the screen or around it, while the panel is open, so that
+ * tap only closes the panel; a toast fixed above it still takes its own tap. */
 export const menuClearLayer = html`<div
     class="menu-clear-outside"
     data-menu-clear-outside
