@@ -61,10 +61,11 @@ posterior, elige **Cambiar desde…**; el cambio se muestra bajo el tipo hasta q
 falta publicar la carta.
 
 Si un tipo estaba mal, elige **Cambiar desde…** (o **Cambiar el IVA para llevar** en la lista), el
-tipo correcto y el día anterior a hoy desde el que debía aplicarse. Las ventas desde hoy llevan el
-tipo correcto; los tiques ya emitidos se quedan como están y no se envía nada a la AEAT. Después de
-guardar, elige **Descargar el informe** y entrégalo a tu gestor; también está en el libro de
-correcciones de la pantalla [Modelo 303](invoices.md#vat-return).
+tipo correcto y el día ya pasado desde el que debía aplicarse. Las ventas desde hoy llevan el tipo
+correcto; los tiques ya emitidos se quedan como están y no se envía nada a la AEAT. Una corrección
+registrada no se puede cambiar después, así que revisa el tipo y el día antes de guardar. Si puedes exportar
+informes, elige **Descargar el informe** después de guardar y entrégalo a tu gestor; también está en
+el libro de correcciones de la pantalla [Modelo 303](invoices.md#vat-return).
 
 ## Decide cómo se vende un producto {#selling}
 

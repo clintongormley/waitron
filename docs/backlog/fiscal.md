@@ -1021,6 +1021,19 @@ the box adds by itself, and how the record reaches the tax office.
 
 ## Decisions and deliberate limits
 
+**A wrong VAT rate goes on a report for the accountant (owner, D6 and D12, 2026-11-16, after the
+adviser's answers 1.12 and 1.13, [Parts B6 and B13](../compliance/2026-11-15-adviser-answers.md);
+owner, 2026-11-18).** Moved here from the A1659 backlog entry, deleted once the
+[design](../superpowers/specs/2026-11-30-wrong-vat-rate-report-design.md) was built. The owner's answers
+to question 5 of the [19 November sheet](../compliance/2026-11-19-adviser-meeting.md): a rate set
+too low, "it should be per invoice line. but we should just produce a corrections report which goes
+to the accountant"; a rate set too high, "Again, we just produce a correction report which goes to
+the accountant", who decides what to file. The adviser is still to confirm the details. Customers'
+tickets stay as they are and nothing goes to AEAT: the law bars charging customers the difference
+(LIVA 89.Tres.1.º). The VAT owed is worked out per invoice line, treating the price charged as
+including the right rate, and the product's rate is corrected for sales from the day the correction
+is recorded.
+
 **No company seal: A853 withdrawn (owner, 2026-11-28).** "I'm abandoning seal certs, they are too
 expensive." A853 would have let the box make a seal's private key and the request for FNMT
 ([design](../superpowers/specs/2026-11-27-a853-seal-key-on-the-box-design.md),

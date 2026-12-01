@@ -1,7 +1,10 @@
 # A wrong takeaway VAT rate: the correction report for the accountant (A1659)
 
-Status: draft for the owner's approval (2026-11-30). Nothing is built from it until the owner
-approves it; a one-page plan follows.
+Status: approved by the owner, 2026-11-30 08:47 ("Approve, keep a record (Recommended)", relayed by
+the watcher in lane L's `questions.md`, "WATCHER 2026-11-30 08:47 — A1659 design"). Built by the
+[plan](../plans/2026-12-01-wrong-vat-rate-report.md), which settles "Left to the plan" below. As
+built (2026-12-01), the window's note is the house information banner, white rather than light blue
+(the watcher, 2026-12-01 12:34), until the owner looks at it.
 
 ## What the owner asked for
 
