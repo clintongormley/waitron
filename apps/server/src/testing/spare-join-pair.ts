@@ -2,7 +2,7 @@
 // both started in this process as `spare-join-scenario.ts` starts them. Litestream is never run:
 // no box has a bucket copy.
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect } from "vitest";
@@ -52,15 +52,17 @@ export interface JoinPair {
   /** M's contact address, as its chart gives it. */
   primaryUrl: string;
   /** Join, Yes, Check, Add as spare and the finish (`adoptFrom`), with S joining M at `primaryUrl`. */
-  adopt: (primaryUrl?: string) => Promise<{ status: number; body: unknown }>;
+  adopt: (
+    primaryUrl?: string,
+    options?: { restartAfterError?: boolean },
+  ) => Promise<{ status: number; body: unknown }>;
   /**
    * Blocks the named file during adopt (the final trading settings write by default),
    * then returns the Finish joining answer with S stopped.
    */
   stopJoin: (blockedFile?: string) => Promise<{ status: number; body: unknown }>;
   /**
-   * On S started after a stopped join: asks for the reset (trusting S through `via`), runs it as
-   * the next start through the entrypoint runs it, and starts S again.
+   * Requests the reset on S over HTTPS, stops S to run the staged reset, then starts S again.
    */
   resetStoppedJoin: (via: RequestInit) => Promise<void>;
 }
@@ -186,7 +188,7 @@ export class JoinPairs {
     const urlS = `https://127.0.0.1:${listenerS.port}`;
     const primaryUrl = ownContactUrl(boxM.origin, m.nodeId);
     expect(existsSync(join(dirsS.state, "trading.env"))).toBe(false);
-    const adopt = async (joinAt = primaryUrl) => {
+    const adopt: JoinPair["adopt"] = async (joinAt = primaryUrl, options) => {
       const store = adoptRetainedListeners([storeListener]);
       try {
         const answer = await adoptFrom(
@@ -195,9 +197,8 @@ export class JoinPairs {
           joinAt,
           (what, ms, probe) => waitUntil(what, ms, probe, undefined, WAIT_POLL_MS),
         );
-        // A fault after publication can still schedule the restart that binds this listener.
-        const trading = join(dirsS.state, "trading.env");
-        if (answer.status === 200 || (existsSync(trading) && (await stat(trading)).isFile()))
+        // A failure saving the completion record still schedules this restart.
+        if (answer.status === 200 || options?.restartAfterError === true)
           await boundedStart(
             store.bound.then(() => {}),
             `${name}: S's store listener`,

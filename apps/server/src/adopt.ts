@@ -227,6 +227,8 @@ export async function adoptFromPrimary(
       publicKey: bundle.primaryPublicKey,
     });
   });
+  // The setup record lets a reset discard the separate database and file writes until trading
+  // settings publish the mirror identity.
   // Unconditional, even `{}` or `null`, so a re-adopt overwrites.
   await deps.persistModuleConfig(moduleConfig);
   await deps.persistBackupSettings(bundle.backupSettings);

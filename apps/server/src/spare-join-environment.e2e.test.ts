@@ -125,7 +125,7 @@ describe("a joining box's environment", () => {
     async () => {
       const pair = await pairs.start("lost-completion", "production", undefined);
       completion.failIn.add(pair.dirsS.state);
-      const joined = await pair.adopt();
+      const joined = await pair.adopt(undefined, { restartAfterError: true });
       expect(joined).toEqual({ status: 500, body: { error: { code: "server.internal" } } });
       expect(completion.failIn.has(pair.dirsS.state)).toBe(false);
       expect((await tradingEnv(pair.dirsS)).WAITRON_ENV).toBe("production");
