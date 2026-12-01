@@ -63,6 +63,10 @@ export class TillDeviceChooser extends LitElement {
         border-radius: var(--wt-radius-md);
       }
 
+      li > wt-button {
+        flex-shrink: 0;
+      }
+
       .meta {
         color: var(--wt-color-text-muted);
       }
