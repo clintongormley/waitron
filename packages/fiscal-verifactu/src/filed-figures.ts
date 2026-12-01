@@ -45,7 +45,8 @@ export async function filedFiguresFor(
 
 /**
  * The figures the sale's newest alta version files, whatever AEAT has answered of it and of the
- * versions before it; undefined when it has none, or they are not a split this backend files.
+ * versions before it; undefined unless the sale has exactly one newest alta whose figures are a
+ * split this backend files.
  */
 export async function newestFiguresFor(
   tx: Transaction,

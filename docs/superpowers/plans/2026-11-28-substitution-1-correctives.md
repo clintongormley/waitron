@@ -552,7 +552,7 @@ false, reason: "not_simplified" }` (`:49-51`), the answer an "I" corrective alre
   - the named version refused by AEAT (submission `rechazado`) is still named, its figures used; one
     with a subsanación is named by its newest version (the query at `:590-600`) with that version's
     figures;
-  - `replaced` differing from the named version's newest filed figures (`filedFiguresFor`) refuses
+  - `replaced` differing from the named version's newest filed figures (`filedFiguresFor`; _as built, 2026-12-01: through `newestFiguresFor`, the newest version only_) refuses
     `fiscal.correction_unsupported` with `reason: "replaced_figures_differ"`, nothing appended;
   - admission of a restatement's sale answers `not_simplified`; of a Q37 replacement's, eligible as
     today; of an "I" corrective's, `not_simplified` as today (pinned unedited);
@@ -567,7 +567,7 @@ false, reason: "not_simplified" }` (`:49-51`), the answer an "I" corrective alre
 - [ ] **Step 3: implement.** In `recordCorrection`, read the target's record as today (type,
   `Destinatarios`) and the named version's (`rectifiesSaleId ?? correctsSaleId`) for
   `FacturasRectificadas`; with `restatement`, read the named version's newest figures through
-  `filedFiguresFor` and compare, then spread `restatementFields`; `FechaOperacion` through
+  `filedFiguresFor` (_as built, 2026-12-01: through `newestFiguresFor`, the newest version only_) and compare, then spread `restatementFields`; `FechaOperacion` through
   `fechaOperacionFor` (`backend.ts:136-144`). Register `replaced_figures_differ` beside Task 6a's
   reason. Remove the plain `Error` PR 1b throws at the top of `recordCorrection` for a correction
   carrying `restatement`, the contract comment's sentence saying it refuses one, and the two

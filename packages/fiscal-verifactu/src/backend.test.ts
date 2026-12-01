@@ -1814,7 +1814,7 @@ describe("recordCorrection — a restatement", () => {
     });
   }
 
-  // One rate on two lines: `filedFiguresFor` reads such a version as unreadable.
+  // One rate on two lines: `newestFiguresFor` answers undefined for such a version.
   const oneRateTwice = [detail("10.00", "4.09", "0.41"), detail("10.00", "4.09", "0.41")];
 
   it("refuses when the named version's figures are not a split it files, and records nothing", async () => {
