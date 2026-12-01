@@ -251,7 +251,7 @@ export class DraftDrag implements ReactiveController {
 
   /** Lights the course the row would join, or + New course, not where it cannot go. */
   #light(target: DropTarget | undefined): void {
-    this.#lift.over(target?.kind === "bin");
+    this.#lift.over(target?.kind === "bin" ? target.bin : undefined);
     const lit =
       target?.kind === "end"
         ? target.box

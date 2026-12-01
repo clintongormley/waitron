@@ -61,7 +61,7 @@ export class WtToast extends LitElement {
       :host([variant="bar"]) .toast {
         align-items: center;
         min-height: var(--wt-toast-bar-height);
-        padding: 0 var(--wt-space-1) 0 var(--wt-space-4);
+        padding: 0 calc(var(--wt-space-1) * 1.5) 0 var(--wt-space-4);
         border: 0;
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-text);

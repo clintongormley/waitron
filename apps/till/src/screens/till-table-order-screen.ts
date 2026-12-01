@@ -2038,7 +2038,7 @@ export class TillTableOrderScreen extends LitElement {
     groups: () => this.#draftDragGroups(),
     heldGroup: (id) => this.groups.some((group) => group.id === id && group.state === "held"),
     closeOpenRow: () => this.#openRow.close(),
-    remove: (store, lines) => void this.#removeDraftLines(store, lines),
+    remove: (store, lines) => void this.#removeDraftLines(store, lines, false),
   });
 
   #draftArrangementScope(): string {
@@ -4750,15 +4750,20 @@ export class TillTableOrderScreen extends LitElement {
     >`;
   }
 
-  /** The draft bar's Remove, and an opened row's bin. */
-  async #removeDraftLines(store: WorkingOrderStore, chosen: readonly OrderLine[]): Promise<void> {
+  /** The draft bar's Remove, an opened row's bin, and a drop on the Remove area, which leaves focus
+   * alone so a pointer drop draws no focus ring. */
+  async #removeDraftLines(
+    store: WorkingOrderStore,
+    chosen: readonly OrderLine[],
+    refocus = true,
+  ): Promise<void> {
     const lines = chosen.filter((line) => this.#canEditDraftLine(store, line));
     if (lines.length === 0) return;
     this.#undo.remove(store, lines);
     for (const line of lines) this.#selected.delete(line);
     this.requestUpdate();
     // The pressed Remove turns disabled, or the pressed bin leaves with its row, so focus goes to the order's heading.
-    await this.#focusDraftTitle();
+    if (refocus) await this.#focusDraftTitle();
   }
 
   readonly #undo = new DraftUndo(() => this.requestUpdate());

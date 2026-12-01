@@ -502,3 +502,12 @@ test("a bar paints its fill, text, shape and shadow from tokens", async () => {
   expect(action.fontWeight).toBe("800");
   expect(action.minHeight).toBe("47px");
 });
+
+test("a bar keeps its action one and a half small spaces from its end, and its message a large space from its start", async () => {
+  const el = await mount(bar());
+  host.style.setProperty("--wt-space-1", "10px");
+  host.style.setProperty("--wt-space-4", "21px");
+  const toast = getComputedStyle(part(el, ".toast")!);
+  expect(toast.paddingRight).toBe("15px");
+  expect(toast.paddingLeft).toBe("21px");
+});

@@ -536,3 +536,49 @@ it.each([
     expect(bar.querySelector("[data-undo]")!.textContent).toBe(undo);
   },
 );
+
+it("a drop on the Remove area leaves no focus ring on the order's heading", async () => {
+  const { el, draft } = await open();
+  await take(el, 0, point(q(el, '[data-draft-select="2"]')));
+  const bin = q(el, "[data-order-dock] till-drag-bin");
+  const at = point(bin);
+  pointer(window, "pointermove", at);
+  await release(el, at);
+  await el.updateComplete;
+  await new Promise((done) => requestAnimationFrame(done));
+  expect(draft.lines).toHaveLength(3);
+  const title = q(el, "#draft-title");
+  expect(el.shadowRoot!.activeElement).not.toBe(title);
+  expect(title.matches(":focus-visible")).toBe(false);
+});
+
+it("over the Remove area the lifted copy hangs whole just above it, and back over the list it hangs below the finger again", async () => {
+  await page.viewport(390, 844);
+  const { el } = await open("");
+  await showView(el, "order", { ifShown: true });
+  await baskets(el);
+  const away = point(q(el, '[data-draft-select="2"]'));
+  await take(el, 0, away);
+  const bin = q(el, "[data-order-dock] till-drag-bin");
+  const lift = q(el, "[data-draft-lift]");
+  const copy = () => lift.shadowRoot!.querySelector(".entry.draft-row")!.getBoundingClientRect();
+  const gap = Number.parseFloat(resolved(el, "width", "calc(var(--wt-space-1) * 2.5)"));
+  const below = Number.parseFloat(resolved(el, "width", "var(--wt-space-6)"));
+  const at = point(bin);
+  pointer(window, "pointermove", at);
+  expect(lift.hasAttribute("over")).toBe(true);
+  const box = bin.getBoundingClientRect();
+  expect(lift.getBoundingClientRect().bottom).toBeCloseTo(box.top - gap, 0);
+  expect(copy().bottom).toBeLessThanOrEqual(box.top);
+  expect(point(lift).x).toBeCloseTo(point(bin).x, 0);
+  expect(
+    getComputedStyle(lift.shadowRoot!.querySelector(".entry.draft-row")!).backgroundColor,
+  ).toBe(resolved(el, "background-color", "var(--wt-color-surface)"));
+  pointer(window, "pointermove", { x: at.x - 20, y: at.y + 4 });
+  expect(lift.getBoundingClientRect().bottom).toBeCloseTo(box.top - gap, 0);
+  pointer(window, "pointermove", away);
+  expect(lift.hasAttribute("over")).toBe(false);
+  expect(lift.getBoundingClientRect().top).toBeCloseTo(away.y + below, 0);
+  expect(point(lift).x).toBeCloseTo(away.x, 0);
+  pointer(window, "pointercancel", away);
+});
