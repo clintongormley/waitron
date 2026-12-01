@@ -606,6 +606,7 @@ export type { LegalAbout } from "./legal-about.js";
 
 export {
   publicGuestMenu,
+  findGuestDish,
   CUSTOMER_MENU_PHOTO_SIZES,
   isCustomerMenuAddress,
   CUSTOMER_MENU_FONT_FIELDS,

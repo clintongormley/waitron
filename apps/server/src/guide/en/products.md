@@ -483,6 +483,9 @@ or **Print** to put the code on a sign. To show the menu on your website, open *
 **Copy code** and paste it where you want the menu to appear. If **Online** shows a **Cloud services**
 link, follow it to check the setting named in the message.
 
+To share one dish, open it in the public menu and copy the address from your browser.
+Use your browser’s Back button or choose **Menu** to return to the dish list.
+
 When you switch a live menu off or change its address, replace the links and printed QR codes that
 used the old address.
 

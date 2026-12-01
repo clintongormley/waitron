@@ -20,6 +20,7 @@ export function mountCustomerMenu(doc: Document): void {
 
   const page = doc.createElement("customer-menu-page");
   page.standalone = true;
+  page.publicMenuPath = `/${encodeURIComponent(address)}/${encodeURIComponent(menu.language)}`;
   page.menu = menu;
   page.defaultLanguage = defaultLanguage;
   page.photos = photos;

@@ -204,6 +204,7 @@ export const customerMenuPageStyles = [
       font-family: inherit;
       color: inherit;
       text-align: start;
+      text-decoration: none;
       cursor: pointer;
     }
     .entry-tail {

@@ -4,6 +4,7 @@ import {
   ALLERGEN_CODES,
   DIETARY_LABELS,
   MEDIA_FILENAME,
+  findGuestDish,
   formatMoney,
   guestMenuWords,
   type CustomerMenuPhotoSize,
@@ -36,7 +37,7 @@ type PageMember = { member: GuestMember; sectionId?: string };
 type MenuEntry = Exclude<GuestMember, { kind: "section" }>;
 type OpenDetail = {
   member: MenuEntry;
-  button: HTMLElement;
+  button?: HTMLElement;
   top: number;
   left: number;
 };
@@ -276,6 +277,7 @@ export class CustomerMenuPage extends LitElement {
 
   @property({ attribute: false }) menu?: PublicGuestMenu;
   @property({ type: Boolean, reflect: true }) standalone = false;
+  @property({ attribute: false }) publicMenuPath?: string;
   @property({ attribute: false }) photoSource?: (
     image: string,
     use: "list" | "detail" | "logo",
@@ -289,6 +291,8 @@ export class CustomerMenuPage extends LitElement {
   @state() private diet = "";
   @state() private filtersOpen = false;
   @state() private detail?: OpenDetail;
+  #dishOpener?: { path: string; button: HTMLElement };
+  #scrollRestoration?: ScrollRestoration;
   #source?: Element | Document;
   #jumpedAt?: number;
   #resize = new ResizeObserver(() => this.#watchScroll());
@@ -297,9 +301,20 @@ export class CustomerMenuPage extends LitElement {
     super.connectedCallback();
     this.#resize.observe(this);
     if (this.parentElement) this.#resize.observe(this.parentElement);
+    if (this.publicMenuPath) {
+      this.#scrollRestoration = history.scrollRestoration;
+      history.scrollRestoration = "manual";
+      window.addEventListener("popstate", this.#syncLocation);
+      this.#syncLocation();
+    }
   }
 
   override disconnectedCallback(): void {
+    if (this.#scrollRestoration !== undefined) {
+      window.removeEventListener("popstate", this.#syncLocation);
+      history.scrollRestoration = this.#scrollRestoration;
+      this.#scrollRestoration = undefined;
+    }
     this.#resize.disconnect();
     this.#source?.removeEventListener("scroll", this.#markSection);
     this.#source = undefined;
@@ -373,29 +388,82 @@ export class CustomerMenuPage extends LitElement {
     this.#selectLink(strip, link);
   }
 
-  async #openDetail(member: MenuEntry, event: MouseEvent): Promise<void> {
+  #syncLocation = (): void => {
+    const path = location.pathname;
+    const prefix = `${this.publicMenuPath}/dish/`;
+    if (path.startsWith(prefix) && this.menu) {
+      const dishId = path.slice(prefix.length);
+      const dish = findGuestDish(this.menu.members, (item) => item.dishId === dishId);
+      if (dish) {
+        const button = this.#dishOpener?.path === path ? this.#dishOpener.button : undefined;
+        void this.#showDetail(dish, button?.getClientRects().length ? button : undefined);
+        return;
+      }
+      history.replaceState(null, "", this.publicMenuPath);
+      void this.#closeDetail();
+    } else if (this.detail) void this.#closeDetail(this.detail);
+  };
+
+  #openDetail(member: MenuEntry, event: MouseEvent, path: string | undefined): void {
+    const button = event.currentTarget as HTMLElement;
+    if (path) {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return;
+      event.preventDefault();
+      history.pushState({ customerMenuDish: path }, "", path);
+      this.#dishOpener = { path, button };
+    }
+    void this.#showDetail(member, button, event.detail === 0);
+  }
+
+  async #showDetail(member: MenuEntry, button?: HTMLElement, focusVisible = false): Promise<void> {
     const scroller = this.#scroller();
-    this.detail = {
+    const detail = {
       member,
-      button: event.currentTarget as HTMLElement,
+      button,
       top: scroller?.scrollTop ?? 0,
       left: scroller?.scrollLeft ?? 0,
     };
+    this.detail = detail;
+    if (this.publicMenuPath) this.ownerDocument.title = member.name;
     await this.updateComplete;
+    if (this.detail !== detail || !this.isConnected) return;
     const heading = this.renderRoot.querySelector<HTMLElement>(".detail .menu-title")!;
-    if (scroller) {
-      const edge = this.#source instanceof Document ? 0 : scroller.getBoundingClientRect().top;
-      scroller.scrollTop += heading.parentElement!.getBoundingClientRect().top - edge;
-      scroller.scrollLeft = 0;
+    const content = this.#scroller();
+    if (content) {
+      const edge = this.#source instanceof Document ? 0 : content.getBoundingClientRect().top;
+      content.scrollTop += heading.parentElement!.getBoundingClientRect().top - edge;
+      content.scrollLeft = 0;
     }
     // A pointer click on the already-focused button can leave its keyboard focus ring visible.
-    heading.focus({ preventScroll: true, focusVisible: event.detail === 0 });
+    heading.focus({ preventScroll: true, focusVisible });
   }
 
-  async #closeDetail({ button, top, left }: OpenDetail): Promise<void> {
+  #returnToMenu(detail: OpenDetail): void {
+    if (this.publicMenuPath && detail.member.kind === "product" && detail.member.dishId) {
+      if (history.state?.customerMenuDish === location.pathname) {
+        history.back();
+        return;
+      }
+      history.replaceState(null, "", this.publicMenuPath);
+    }
+    void this.#closeDetail(detail);
+  }
+
+  async #closeDetail(detail?: OpenDetail): Promise<void> {
     this.detail = undefined;
+    if (this.publicMenuPath && this.menu) this.ownerDocument.title = this.menu.name;
     await this.updateComplete;
-    this.#scroller()?.scrollTo(left, top);
+    if (this.detail || !this.isConnected) return;
+    const button = detail?.button;
+    if (!detail || !button?.getClientRects().length) {
+      this.#scroller()?.scrollTo(0, 0);
+      this.renderRoot
+        .querySelector<HTMLElement>("header .menu-title")
+        ?.focus({ preventScroll: true });
+      return;
+    }
+    this.#scroller()?.scrollTo(detail.left, detail.top);
     const box = button.getBoundingClientRect();
     const hit = this.shadowRoot!.elementFromPoint(
       box.left + box.width / 2,
@@ -411,12 +479,18 @@ export class CustomerMenuPage extends LitElement {
       context &&
       (member.dietary.length || Object.keys(member.allergens ?? {}).length);
     const finalWord = hasDeclarations ? member.name.match(/\S+$/) : null;
-    return html`<button
+    const path =
+      this.publicMenuPath && member.kind === "product" && member.dishId
+        ? `${this.publicMenuPath}/dish/${member.dishId}`
+        : undefined;
+    const tag = path ? literal`a` : literal`button`;
+    return staticHtml`<${tag}
       class="entry-name"
-      type="button"
+      href=${path ?? nothing}
+      type=${path ? nothing : "button"}
       aria-label=${finalWord ? member.name : nothing}
       aria-describedby=${finalWord && context ? context.declarationsId : nothing}
-      @click=${(event: MouseEvent) => void this.#openDetail(member, event)}
+      @click=${(event: MouseEvent) => this.#openDetail(member, event, path)}
     >
       ${
         finalWord && member.kind === "product" && context
@@ -426,7 +500,7 @@ export class CustomerMenuPage extends LitElement {
               >`
           : member.name
       }
-    </button>`;
+    </${tag}>`;
   }
 
   protected override updated(): void {
@@ -619,7 +693,7 @@ export class CustomerMenuPage extends LitElement {
                   icon="chevron-left"
                   lang=${words.language}
                   aria-label=${words.text.backToMenu!}
-                  @click=${() => void this.#closeDetail(detail)}
+                  @click=${() => this.#returnToMenu(detail)}
                   >${words.text.menu}</wt-button
                 >
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
@@ -632,7 +706,7 @@ export class CustomerMenuPage extends LitElement {
       <div ?hidden=${detail !== undefined}>
         <header>
           <div class="title-row">
-            ${staticHtml`<${titleTag} class="menu-title">${
+            ${staticHtml`<${titleTag} class="menu-title" tabindex=${this.publicMenuPath ? "-1" : nothing}>${
               logo
                 ? html`<img class="menu-logo" src=${logo} alt=${menu.name} fetchpriority="high" />`
                 : menu.name
