@@ -5,10 +5,8 @@ import { AppError, isCalendarDate } from "@waitron/shared";
 import { masterKeyName } from "@waitron/credentials";
 import {
   insertMasterKey,
-  insertRecoveryPack,
-  markRecoveryPackReceived,
   readCurrentMasterKey,
-  readRecoveryPack,
+  savePackRecord,
   withTransaction,
   type Database,
 } from "@waitron/db";
@@ -188,37 +186,30 @@ export function createFirstSetupNodeKeys(options: Options) {
           !isDeepStrictEqual(stage, await read(state))
         )
           uncertain();
-        // Pack 1 and the master key are written in one venue.db transaction, so a publication
-        // retry that finds pack 1 finds this stage's master key with it and writes nothing.
+        // The master key and pack 1's record are written in one venue.db transaction, so a
+        // publication retry that finds a master key finds this stage's pack with it and writes
+        // nothing.
         await withTransaction(db, async (tx) => {
-          if ((await readRecoveryPack(tx, stage.nodeId, 1)) !== null) {
-            if ((await readCurrentMasterKey(tx))?.name !== stage.masterKeyName) uncertain();
+          const current = await readCurrentMasterKey(tx);
+          if (current !== null) {
+            if (current.name !== stage.masterKeyName) uncertain();
             return;
           }
           const at = new Date();
-          const masterKeyNumber = await insertMasterKey(tx, {
+          await insertMasterKey(tx, {
             name: stage.masterKeyName,
             checkValue: stage.masterKeyCheckValue,
             publicKey: Buffer.from(stage.masterKeyPublicKey, "base64"),
             madeAt: at,
             madeBy: null,
           });
-          await insertRecoveryPack(tx, {
-            nodeId: stage.nodeId,
+          await savePackRecord(tx, {
             number: 1,
-            madeAt: at,
+            madeAt: at.toISOString(),
             madeBy: null,
-            parts: [
-              {
-                part: "master-key",
-                state: "included",
-                masterKeyNumber,
-                masterKeyName: stage.masterKeyName,
-              },
-            ],
+            cloudQr: false,
+            masterKeyPack: 1,
           });
-          // The first-hour step's Continue confirmed this pack reached the person.
-          await markRecoveryPackReceived(tx, stage.nodeId, 1, at);
         });
       });
     },

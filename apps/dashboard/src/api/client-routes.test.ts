@@ -2980,15 +2980,14 @@ describe("the recovery pack calls", () => {
     });
   });
 
-  it("reads the status passively, asks for passkey options and marks a pack received with an empty JSON body", async () => {
-    const status = { latest: null, upToDate: false, incomplete: false, unreceived: null };
+  it("reads the status passively and asks for passkey options", async () => {
+    const status = { latest: null, cloudMissing: false, keep: null };
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse(status))
       .mockResolvedValueOnce(
         jsonResponse({ challengeHandle: "h1", options: { challenge: "AQID" } }),
-      )
-      .mockResolvedValueOnce(emptyResponse());
+      );
     const api = new DashboardApi("", fetchImpl);
 
     expect(await api.getRecoveryPackStatus()).toEqual(status);
@@ -2996,19 +2995,14 @@ describe("the recovery pack calls", () => {
       challengeHandle: "h1",
       options: { challenge: "AQID" },
     });
-    await api.markRecoveryPackReceived(7);
 
     expect(callsOf(fetchImpl)).toEqual([
       ["/api/backup/recovery-pack", "GET", undefined],
       ["/management-api/session/me/fresh-sign-in/passkey-options", "POST", undefined],
-      ["/api/backup/recovery-pack/7/received", "POST", {}],
     ]);
     expect(
       fetchImpl.mock.calls.map(([, init]) => new Headers(init.headers).get("x-waitron-live")),
-    ).toEqual(["1", null, null]);
-    expect(new Headers(fetchImpl.mock.calls[2][1].headers).get("content-type")).toBe(
-      "application/json",
-    );
+    ).toEqual(["1", null]);
   });
 
   it("confirms a new master key's pack by sending back the key it showed", async () => {
@@ -3024,6 +3018,10 @@ describe("the recovery pack calls", () => {
         { masterKey: "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5" },
       ],
     ]);
+    expect(new Headers(fetchImpl.mock.calls[0][1].headers).get("content-type")).toBe(
+      "application/json",
+    );
+    expect(new Headers(fetchImpl.mock.calls[0][1].headers).get("x-waitron-live")).toBeNull();
   });
 
   it("drops a confirm's request when its signal aborts", async () => {

@@ -2,6 +2,8 @@ import { masterKeyMatches } from "@waitron/credentials";
 import {
   insertMasterKey,
   readCurrentMasterKey,
+  removePackRecord,
+  savePackRecord,
   withTransaction,
   type Database,
   type MasterKeyRecord,
@@ -9,6 +11,7 @@ import {
 } from "@waitron/db";
 import type { MadeMasterKey, NewMasterKey } from "@waitron/provisioning";
 import { AppError, decodeMasterKeyCode, isAppError } from "@waitron/shared";
+import type { SetupPack } from "./backup-recovery-pack-output.js";
 import "./errors.js";
 
 /**
@@ -51,13 +54,20 @@ async function insertNewMasterKey(
   });
 }
 
-/** {@link insertNewMasterKey} in a venue.db transaction of its own. */
+/** {@link insertNewMasterKey} in a venue.db transaction of its own, with the record of the pack
+ * that showed the key, when one was drawn; with none, no record is left, since any saved one
+ * names a pack that showed an earlier key. */
 export async function saveNewMasterKey(
   db: Database,
   key: NewMasterKey,
   madeAt: Date,
   madeBy: string | null,
+  pack?: Pick<SetupPack, "record" | "revision">,
 ): Promise<MadeMasterKey> {
-  await withTransaction(db, (tx) => insertNewMasterKey(tx, key, madeAt, madeBy));
+  await withTransaction(db, async (tx) => {
+    await insertNewMasterKey(tx, key, madeAt, madeBy);
+    if (pack === undefined) await removePackRecord(tx);
+    else await savePackRecord(tx, pack.record, pack.revision);
+  });
   return key.made;
 }

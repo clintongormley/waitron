@@ -1,8 +1,7 @@
 # Print a new recovery pack
 
 The recovery pack is one PDF holding what you need when the box fails. Its first page holds the
-master key, with its name and QR code. Until a later change removes it, the bucket copy's restore
-code follows on a page of its own when the box has a bucket copy. When emergency start in Cloud is
+master key, with its name and QR code. When emergency start in Cloud is
 available, the first page also holds a QR code for the venue's Cloud address. Printing another copy
 needs the current master key; if you have lost the recovery pack,
 [make a new master key](#make-a-new-master-key) instead. You need the system-management
@@ -19,9 +18,8 @@ permission and a secure (HTTPS) connection to that box.
    or until your session ends.
 4. Choose **Download PDF**, **Open to print**, or both. The box keeps no copy, so save or print the
    pack before you leave the page. Keep it locked away, off the box.
-5. Keep older packs for older backups. After **Make a new master key**, restoring a
-   backup made after that needs the new master key, and restoring an older backup still needs the
-   master key that was current when it was made. A new master key cannot authorise restoring an
+5. Keep older packs for older backups. After **Make a new master key**, restoring an older
+   backup may still need an earlier master key. A new master key cannot authorise restoring an
    older backup whose master key you have lost.
 
 For example, keep Monday's pack while you keep Monday's backup, even if you make a new master key
@@ -32,15 +30,16 @@ or stop and change nothing.
 
 ## Make a new master key
 
-Choose **Make a new master key** on the card. The dialog says until when to keep the old pack;
-choose **Make a new master key** and confirm it is you as above. It makes a new master key in a
+Choose **Make a new master key** on the card. The dialog asks you to keep the old pack, and every
+earlier pack, for as long as you keep any backup that might need one of those keys; it gives no date.
+Choose **Make a new master key** and confirm it is you as above. It makes a new master key in a
 new pack, but the box keeps the current master key until the pack has reached this browser: the
 browser then sends the new key back, and only then does the box take it.
 Once the box has taken it, the dialog shows the master key with its name: use **Download** or **Print**, then
 **Continue**. **Copy** copies the master key alone and does not count: the pack holds more than the key, so use
 **Download** or **Print** before **Continue**. It is shown only this once, so **Stop** and Escape do nothing while the box is making
 or taking it. The button is offered once the card has read the box's status.
-New backups then use a backup key from the new master key. If the card says backups still use a backup key from the old master key, choose **Change the backup key**.
+New backups then use a backup key from the new master key. If the dialog or the card says backups still use a backup key from the old master key, choose **Change the backup key**.
 
 If the dialog cannot finish, it says which of these happened:
 
@@ -57,7 +56,7 @@ fresh identity just to obtain another pack.
 
 ## Change the backup key
 
-Choose **Change the backup key** on the card and type the master key, or choose the recovery pack PDF. New backups then use the next backup key, which a box you removed can't read. A wrong master key changes nothing. Then choose **Print the recovery pack** and keep the new pack: restoring your bucket copy after the change needs it. Backup files from before and after the change open with your master key.
+Choose **Change the backup key** on the card and type the master key, or choose the recovery pack PDF. New backups then use the next backup key, which a box you removed can't read. A wrong master key changes nothing. Backup files from before and after the change open with your master key.
 
 ## Implementation references
 
@@ -66,7 +65,7 @@ and its dialogs [recovery-pack-dialog.ts](../../apps/dashboard/src/widgets/recov
 and [backup-key-dialog.ts](../../apps/dashboard/src/widgets/backup-key-dialog.ts).
 The server's [recovery pack routes](../../apps/server/src/backup-recovery-pack-api.ts) check
 `system.manage`, the secure connection and a fresh sign-in, check a typed master key before printing, make a new master key when asked
-and take it only when the browser sends it back with its pack's receipt, and keep a record of each pack and each master key's name and check value, never the
+and take it only when the browser sends it back with its pack's receipt, and keep a record of the venue's latest pack and each master key's name and check value, never the
 key itself or the pack's contents. [Route tests](../../apps/server/src/backup-recovery-pack-api.make.test.ts)
 and [confirm tests](../../apps/server/src/backup-recovery-pack-api.backup-key.test.ts) cover the request boundary; [dialog tests](../../apps/dashboard/src/widgets/recovery-pack-dialog.test.ts)
 and [card tests](../../apps/dashboard/src/screens/recovery-pack-card.test.ts) cover the actions.

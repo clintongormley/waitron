@@ -168,48 +168,17 @@ export function isInstant(value: string): boolean {
   const at = new Date(value);
   return !Number.isNaN(at.getTime()) && at.toISOString() === value;
 }
-type RecoveryPackPart = "bucket" | "archives" | "emergency" | "master-key";
-/** Each reason names only the parts the box can give it for. */
-export type RecoveryPackReason =
-  | { part: "bucket"; kind: "key_changed"; at: string }
-  | { part: "bucket"; kind: "settings_changed" }
-  | { part: "bucket"; kind: "set_up_after" }
-  | { part: "emergency"; kind: "set_up_after" }
-  | { part: "bucket"; kind: "removed" };
 /** `GET /api/backup/recovery-pack` — LOCAL copy of `apps/server/src/backup-recovery-pack-status.ts`'s
- * `PackStatus`. */
+ * `PackStatus`, with what the route adds. */
 export interface RecoveryPackStatus {
-  latest: null | {
-    number: number;
-    madeAt: string;
-    madeByName: string | null;
-    received: boolean;
-    parts: {
-      part: RecoveryPackPart;
-      state: "included" | "absent" | "failed" | "not-set-up";
-    }[];
-  };
-  upToDate: boolean;
-  incomplete: boolean;
-  unreceived: null | {
-    number: number;
-    madeAt: string;
-    offeredAtSetup?: true;
-    /** The pack showed the current master key; named even when a later pack was received. */
-    holdsCurrentMasterKey?: true;
-  };
-  reasons: RecoveryPackReason[];
-  keep: {
-    number: number;
-    madeAt: string;
-    until: string;
-    why: "backup_key";
-  }[];
+  latest: null | { number: number; madeAt: string; madeByName: string | null };
+  /** Cloud's emergency start is open and the last pack has no Waitron Cloud QR code. */
+  cloudMissing: boolean;
+  /** The pack with the master key before the current one. */
+  keep: null | { keyName: string };
   backupsUseOlderKey: boolean;
-  /** The venue's current master key, and this box's pack that showed it, if one did. */
+  /** The venue's current master key, and the pack that showed it, if one did. */
   masterKey: { name: string; pack: number | null } | null;
-  /** Until when a pack made before now is kept, were a new master key made now. */
-  keepOldPackUntil: string;
   /** The venue's time zone, which the pack's pages are dated in. */
   timeZone: string;
   /** A new master key was made and the box has not yet taken it. */
@@ -426,13 +395,13 @@ export class BackupApi extends CloudApi {
   /** A new master key's pack sends back the key it showed: the box takes the key only then. */
   markRecoveryPackReceived(
     packNumber: number,
-    masterKey?: string,
+    masterKey: string,
     signal?: AbortSignal,
-  ): Promise<void> {
-    return this.#request<void>(
+  ): Promise<{ backupKeyChanged: false } | undefined> {
+    return this.#request<{ backupKeyChanged: false } | undefined>(
       `/api/backup/recovery-pack/${packNumber}/received`,
       "POST",
-      masterKey === undefined ? {} : { masterKey },
+      { masterKey },
       signal === undefined ? undefined : { signal },
     );
   }

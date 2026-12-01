@@ -1,24 +1,21 @@
 import { isSecure } from "./encrypted-connection.js";
-import { inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import { masterKeyMatches, type KeyRing } from "@waitron/credentials";
 import {
   insertMasterKey,
-  insertRecoveryPack,
-  markRecoveryPackReceived,
-  nextMasterKeyNumber,
-  nextRecoveryPackNumber,
-  readRecoveryPack,
   readCurrentMasterKey,
-  readRecoveryPacks,
+  readMasterKeyName,
+  readPackRecord,
   readVenue,
+  savePackRecord,
   withTransaction,
   type Database,
   type Transaction,
 } from "@waitron/db";
 import { authorizeManager, requireFreshManagementSignIn, persons } from "@waitron/identity";
 import type { ProvisionedNode } from "@waitron/module";
-import { makeNewMasterKey, type NewMasterKey } from "@waitron/provisioning";
+import { makeNewMasterKey, type MadeMasterKey, type NewMasterKey } from "@waitron/provisioning";
 import type { PackLocale } from "@waitron/recovery-pack";
 import {
   createErrorBoundary,
@@ -36,12 +33,8 @@ import {
   heldBackupKeyNumber,
   type BackupKeyChangeDeps,
 } from "./backup-key-record.js";
-import {
-  drawRecoveryPack,
-  masterKeyHolders,
-  type PackMasterKey,
-} from "./backup-recovery-pack-output.js";
-import { keepOldPackUntil, namedMasterKeyPack, packStatus } from "./backup-recovery-pack-status.js";
+import { drawRecoveryPack, nextPackNumber } from "./backup-recovery-pack-output.js";
+import { packStatus } from "./backup-recovery-pack-status.js";
 import type { BackupRuntimeStatus } from "./backup-supervisor.js";
 import type { Turns } from "./backup-turns.js";
 import type { Logger } from "./logger.js";
@@ -68,7 +61,7 @@ export interface BackupRecoveryPackMakeDeps extends BackupKeyChangeDeps {
   waitingMasterKey: WaitingMasterKeyHolder;
   readBoxEnv: () => Promise<Readonly<Record<string, string | undefined>>>;
   /** What the backup supervisor holds now; the key never leaves the server. */
-  backups: () => Pick<BackupRuntimeStatus, "schedule" | "retention" | "recoveryKey">;
+  backups: () => Pick<BackupRuntimeStatus, "recoveryKey">;
   loadFonts: () => Promise<{ regular: Uint8Array; mono: Uint8Array }>;
   now: () => Date;
   reloadBackups: () => Promise<void>;
@@ -161,13 +154,9 @@ async function readCloudAddress(
 }
 
 /** The typed key, refused unless it is the venue's current master key, as the pack prints it. */
-async function printedMasterKey(tx: Transaction, typed: string): Promise<PackMasterKey> {
+async function printedMasterKey(tx: Transaction, typed: string): Promise<MadeMasterKey> {
   const { bytes, current } = await checkTypedMasterKey(tx, typed);
-  return {
-    masterKey: encodeMasterKeyCode(bytes),
-    masterKeyName: current.name,
-    number: current.number,
-  };
+  return { masterKey: encodeMasterKeyCode(bytes), masterKeyName: current.name };
 }
 
 type MakeInput = {
@@ -179,49 +168,43 @@ type MakeInput = {
   newMasterKey: NewMasterKey | undefined;
 };
 
-/** Builds, renders and records one pack inside the caller's venue transaction. A new master key it
- * shows is not saved here: it waits for the browser to confirm the pack arrived. */
+/** Builds and renders one pack inside the caller's venue transaction, and records a Print. A new
+ * master key's pack is recorded with the key, once the browser confirms the pack arrived. */
 async function makePack(
   tx: Transaction,
   deps: BackupRecoveryPackMakeDeps,
   input: MakeInput,
-): Promise<{
-  number: number;
-  madeAt: string;
-  pdf: Uint8Array<ArrayBuffer>;
-  parts: { part: string; state: string }[];
-}> {
+): Promise<{ number: number; madeAt: string; pdf: Uint8Array<ArrayBuffer>; cloudQr: boolean }> {
   const { request, madeAt, newMasterKey } = input;
-  const nodeId = deps.node.nodeId;
   await authorizeManager(tx, { managementSessionId: input.token, permission: "system.manage" });
   await requireFreshManagementSignIn(tx, input.token);
-  const masterKey: PackMasterKey =
-    newMasterKey === undefined
-      ? await printedMasterKey(tx, (request as { masterKey: string }).masterKey)
-      : { ...newMasterKey.made, number: await nextMasterKeyNumber(tx) };
+  const masterKey =
+    newMasterKey?.made ??
+    (await printedMasterKey(tx, (request as { masterKey: string }).masterKey));
   const venue = await readVenue(tx);
-  const number = await nextRecoveryPackNumber(tx, nodeId);
-  const { pdf, record } = await drawRecoveryPack(
+  const { number, record: previous, revision } = await nextPackNumber(tx);
+  const { pdf, cloudQr } = await drawRecoveryPack(
     {
       locale: request.locale,
       timeZone: venue.timeZone,
       loadFonts: deps.loadFonts,
       pack: { venueName: venue.name, madeAt, number },
     },
-    {
-      nodeId,
-      madeBy: input.personId,
-      cloudAddress: deps.cloud?.isPrimary() ? input.cloudAddress : null,
-      masterKey,
-    },
+    { cloudAddress: deps.cloud?.isPrimary() ? input.cloudAddress : null, masterKey },
   );
-  await insertRecoveryPack(tx, record);
-  return {
-    number,
-    madeAt,
-    pdf,
-    parts: record.parts.map(({ part, state }) => ({ part, state })),
-  };
+  if (newMasterKey === undefined)
+    await savePackRecord(
+      tx,
+      {
+        number,
+        madeAt,
+        madeBy: input.personId,
+        cloudQr,
+        masterKeyPack: previous?.masterKeyPack ?? number,
+      },
+      revision,
+    );
+  return { number, madeAt, pdf, cloudQr };
 }
 
 export function mountBackupRecoveryPackMakeApi(
@@ -287,6 +270,7 @@ export function mountBackupRecoveryPackMakeApi(
               checkValue: newMasterKey.checkValue,
               publicKey: newMasterKey.publicKey,
               madeAt: pack.madeAt,
+              cloudQr: pack.cloudQr,
               backupKeyNumber: nextKey.keyNumber,
             });
           }
@@ -296,7 +280,7 @@ export function mountBackupRecoveryPackMakeApi(
       log("info", "recovery.pack_made", {
         personId,
         number: made.number,
-        parts: made.parts,
+        cloudQr: made.cloudQr,
       });
       return c.body(made.pdf, 200, {
         "Content-Type": "application/pdf",
@@ -331,48 +315,29 @@ export function mountBackupRecoveryPackMakeApi(
           permission: "system.manage",
           touch: false,
         });
-        const records = await readRecoveryPacks(tx, nodeId);
-        const makers = [...new Set(records.flatMap((r) => (r.madeBy === null ? [] : [r.madeBy])))];
-        const names = new Map(
-          makers.length === 0
+        const record = await readPackRecord(tx);
+        const [maker] =
+          record === null || record.madeBy === null
             ? []
-            : (
-                await tx
-                  .select({ id: persons.id, name: persons.displayName })
-                  .from(persons)
-                  .where(inArray(persons.id, makers))
-              ).map((p) => [p.id, p.name] as const),
-        );
+            : await tx
+                .select({ name: persons.displayName })
+                .from(persons)
+                .where(eq(persons.id, record.madeBy));
         const loaded = deps.backups();
-        const now = deps.now();
         const currentMasterKey = await readCurrentMasterKey(tx);
-        const holders =
-          currentMasterKey === null ? [] : masterKeyHolders(currentMasterKey, records);
-        const status = packStatus({
-          records: records.map((r) => ({
-            ...r,
-            madeByName: r.madeBy === null ? null : (names.get(r.madeBy) ?? null),
-          })),
-          current: {
-            cloudOpen: deps.cloud?.isPrimary() === true && cloudAddress !== null,
-          },
+        const status = await packStatus({
+          record,
+          madeByName: maker?.name ?? null,
+          cloudOpen: deps.cloud?.isPrimary() === true && cloudAddress !== null,
           backupsUseOlderKey:
             loaded.recoveryKey !== undefined &&
             fileKey !== undefined &&
             loaded.recoveryKey !== fileKey,
-          masterKeyPacks: holders,
+          masterKey: currentMasterKey,
+          readKeyName: (number) => readMasterKeyName(tx, number),
         });
         return {
           ...status,
-          masterKey:
-            currentMasterKey === null
-              ? null
-              : { name: currentMasterKey.name, pack: namedMasterKeyPack(records, holders) },
-          keepOldPackUntil: keepOldPackUntil({
-            retention: loaded.retention,
-            schedule: loaded.schedule,
-            now,
-          }),
           timeZone: knownZone((await readVenue(tx)).timeZone),
           backupKey: backupKeyFacts(env, currentMasterKey?.publicKey ?? null),
           ...(holder.waiting === undefined ? {} : { newKeyWaiting: true }),
@@ -382,14 +347,15 @@ export function mountBackupRecoveryPackMakeApi(
     });
   });
 
-  /** Takes the waiting key as the venue's master key once the browser sends back the key its pack
-   * showed. A confirm repeated after its answer was lost answers again and writes nothing. */
+  /** Takes the waiting key as the venue's master key, and its pack as the venue's latest, once the
+   * browser sends back the key its pack showed, and answers whether backups now take its backup
+   * key. A confirm repeated after its answer was lost answers again and writes nothing. */
   async function confirmNewMasterKey(
     token: string,
     number: number,
     typed: string,
     signal: AbortSignal,
-  ): Promise<void> {
+  ): Promise<boolean> {
     let bytes: Uint8Array | null = null;
     try {
       bytes = decodeMasterKeyCode(typed);
@@ -398,25 +364,24 @@ export function mountBackupRecoveryPackMakeApi(
     }
     const waiting = holder.waiting;
     if (waiting === undefined || waiting.pack !== number) {
-      await withTransaction(deps.db, async (tx) => {
+      const current = await withTransaction(deps.db, async (tx) => {
         const { authorizedBy } = await authorizeManager(tx, {
           managementSessionId: token,
           permission: "system.manage",
         });
-        const pack = await readRecoveryPack(tx, nodeId, number);
+        const record = await readPackRecord(tx);
         const current = await readCurrentMasterKey(tx);
         if (
-          pack === null ||
-          pack.madeBy !== authorizedBy ||
-          pack.receivedAt === null ||
+          record?.masterKeyPack !== number ||
           current === null ||
-          current.madeAt.getTime() !== pack.madeAt.getTime() ||
+          current.madeBy !== authorizedBy ||
           bytes === null ||
           !masterKeyMatches(bytes, current.checkValue)
         )
           invalid("unknown_pack");
+        return current;
       });
-      return;
+      return backupsTake(current.publicKey);
     }
     if (bytes === null || !masterKeyMatches(bytes, waiting.checkValue)) invalid("unknown_pack");
     await withTransaction(deps.db, async (tx) => {
@@ -434,13 +399,20 @@ export function mountBackupRecoveryPackMakeApi(
         madeAt: new Date(waiting.madeAt),
         madeBy: waiting.personId,
       });
-      await markRecoveryPackReceived(tx, nodeId, number, deps.now());
+      await savePackRecord(tx, {
+        number,
+        madeAt: waiting.madeAt,
+        madeBy: waiting.personId,
+        cloudQr: waiting.cloudQr,
+        masterKeyPack: number,
+      });
     });
     holder.forget();
-    await takeBackupKey(waiting, bytes);
+    return takeBackupKey(waiting, bytes);
   }
 
-  async function takeBackupKey(waiting: WaitingMasterKey, masterKey: Uint8Array): Promise<void> {
+  async function takeBackupKey(waiting: WaitingMasterKey, masterKey: Uint8Array): Promise<boolean> {
+    let failed = false;
     try {
       await changeBackupKey(
         deps,
@@ -449,12 +421,28 @@ export function mountBackupRecoveryPackMakeApi(
       );
     } catch (error) {
       log("warn", "backup.key_change_after_master_key_failed", { errorCode: failure(error) });
+      failed = true;
     }
     // Also after a failure: the key file may have been replaced before a later step threw.
     try {
       await deps.reloadBackups();
     } catch (error) {
       log("warn", "backup.reload_after_write_failed", { errorCode: failure(error) });
+      failed = true;
+    }
+    return !failed || backupsTake(waiting.publicKey);
+  }
+
+  /** Whether `backup.env` holds a backup key of this master key and the running backups, which keep
+   * their old key when a reload is refused, hold the same one (the status's `backupsUseOlderKey`). */
+  async function backupsTake(masterPublicKey: Uint8Array): Promise<boolean> {
+    try {
+      const env = await deps.readBoxEnv();
+      if (backupKeyFacts(env, masterPublicKey)?.fromCurrentMasterKey !== true) return false;
+      const running = deps.backups().recoveryKey;
+      return running === undefined || running === loadRecoveryKey(env);
+    } catch {
+      return false;
     }
   }
 
@@ -472,30 +460,13 @@ export function mountBackupRecoveryPackMakeApi(
       const body = await readRawJsonBody<unknown>(c);
       const number = Number(c.req.param("number"));
       if (body === null || typeof body !== "object") invalid("shape");
-      const keys = Object.keys(body);
-      if (keys.length > 0) {
-        const typed = (body as { masterKey?: unknown }).masterKey;
-        if (keys.length > 1 || typeof typed !== "string") invalid("shape");
-        if (!Number.isSafeInteger(number)) invalid("unknown_pack");
-        await deps.turns(() => confirmNewMasterKey(token, number, typed, c.req.raw.signal));
-        return c.body(null, 204);
-      }
-      await withTransaction(deps.db, async (tx) => {
-        const { authorizedBy } = await authorizeManager(tx, {
-          managementSessionId: token,
-          permission: "system.manage",
-        });
-        const pack = Number.isSafeInteger(number)
-          ? await readRecoveryPack(tx, nodeId, number)
-          : null;
-        // Another person's pack answers as an unknown one: only the person who asked for a
-        // pack can have received it, and the answer does not say whether the number exists.
-        // A waiting master key's pack is received only with the key it showed.
-        if (pack === null || pack.madeBy !== authorizedBy || holder.waiting?.pack === number)
-          invalid("unknown_pack");
-        await markRecoveryPackReceived(tx, nodeId, number, deps.now());
-      });
-      return c.body(null, 204);
+      const typed = (body as { masterKey?: unknown }).masterKey;
+      if (Object.keys(body).length !== 1 || typeof typed !== "string") invalid("shape");
+      if (!Number.isSafeInteger(number)) invalid("unknown_pack");
+      const changed = await deps.turns(() =>
+        confirmNewMasterKey(token, number, typed, c.req.raw.signal),
+      );
+      return changed ? c.body(null, 204) : c.json({ backupKeyChanged: false });
     });
   });
 }

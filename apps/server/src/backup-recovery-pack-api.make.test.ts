@@ -22,18 +22,18 @@ import {
 } from "@waitron/credentials";
 import {
   CORE_CHANGE_SOURCES,
-  insertRecoveryPack,
   installChangeFeed,
   insertMasterKey,
-  markRecoveryPackReceived,
   masterKeys,
   readCurrentMasterKey,
-  readRecoveryPacks,
+  readPackRecord,
+  savePackRecord,
   removeChangeFeed,
   subscribeToChanges,
   withTransaction,
   withNodeTransaction,
 } from "@waitron/db";
+import { seedNode } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { beginOwnPasskeyCheck, persons, webauthnCredentials } from "@waitron/identity";
 import { verifyAuthenticationResponse } from "@simplewebauthn/server";
@@ -53,11 +53,8 @@ import {
   mountBackupRecoveryPackMakeApi,
   type BackupRecoveryPackMakeDeps,
 } from "./backup-recovery-pack-api.js";
-import { makeMasterKeyRecoveryPack } from "./backup-recovery-pack-output.js";
 import { createTurns, type Turns } from "./backup-turns.js";
-import { saveNewMasterKey } from "./master-key-record.js";
 import { mintMasterKey, WRONG_MASTER_KEY } from "./testing/master-key.js";
-import { makeNewMasterKey } from "@waitron/provisioning";
 import { WaitingMasterKeyHolder } from "./waiting-master-key.js";
 import { loadRecoveryPackFonts } from "./invoice-font.js";
 import { requestIdMiddleware } from "./request-id.js";
@@ -127,6 +124,7 @@ function fixture(
     loadFonts?: typeof loadRecoveryPackFonts;
     readBoxEnv?: () => Promise<Record<string, string | undefined>>;
     requestLog?: boolean;
+    node?: ProvisionedNode;
   } = {},
 ) {
   const local = new Hono();
@@ -153,15 +151,11 @@ function fixture(
       cloud: options.cloud,
       db: suite.db,
       ring: RING,
-      node,
+      node: options.node ?? node,
       turns: options.turns ?? createTurns(),
       waitingMasterKey: new WaitingMasterKeyHolder(),
       readBoxEnv: options.readBoxEnv ?? (async () => ({ ...boxEnv })),
-      backups: () => ({
-        schedule: ARCHIVES.schedule,
-        retention: ARCHIVES.retention,
-        recoveryKey: loadedKey,
-      }),
+      backups: () => ({ recoveryKey: loadedKey }),
       loadFonts: options.loadFonts ?? loadRecoveryPackFonts,
       now: options.now ?? (() => new Date("2026-10-30T09:00:00.000Z")),
       stateDir,
@@ -255,7 +249,7 @@ async function firstPageText(bytes: ArrayBuffer): Promise<string> {
 
 const codeOf = async (response: Response) =>
   ((await response.json()) as { error: { code: string; params?: unknown } }).error;
-const packs = () => readRecoveryPacks(suite.db, node.nodeId);
+const record = () => readPackRecord(suite.db);
 const storedMasterKeys = () => suite.db.select().from(masterKeys).orderBy(masterKeys.number);
 const shownMasterKey = (response: Response) => ({
   masterKey: response.headers.get("x-waitron-master-key"),
@@ -290,7 +284,7 @@ describe("the make route's refusals", () => {
     expect(read).not.toHaveBeenCalled();
     expect(response.status).toBe(status);
     expect((await codeOf(response)).code).toBe(code);
-    expect(await packs()).toEqual([]);
+    expect(await record()).toBeNull();
   });
 
   it("refuses a person without system.manage", async () => {
@@ -298,7 +292,7 @@ describe("the make route's refusals", () => {
     const response = await fixture().make(true, { token: supervisor.token });
     expect(response.status).toBe(403);
     expect((await codeOf(response)).code).toBe("authorization.not_permitted");
-    expect(await packs()).toEqual([]);
+    expect(await record()).toBeNull();
   });
 
   it.each([
@@ -317,7 +311,7 @@ describe("the make route's refusals", () => {
       code: "recovery.pack_invalid",
       params: { reason: "shape" },
     });
-    expect(await packs()).toEqual([]);
+    expect(await record()).toBeNull();
   });
 
   it("requires fresh proof, writing no record and keeping the key", async () => {
@@ -325,7 +319,7 @@ describe("the make route's refusals", () => {
     const response = await fixture().make(true);
     expect(response.status).toBe(400);
     expect((await codeOf(response)).code).toBe("management_session.proof_required");
-    expect(await packs()).toEqual([]);
+    expect(await record()).toBeNull();
     expect(await storedMasterKeys()).toEqual([]);
   });
 
@@ -348,7 +342,7 @@ describe("the make route's refusals", () => {
       const response = await fixture().make(true, extra);
       expect(response.status).toBe(status);
       expect((await codeOf(response)).code).toBe(code);
-      expect(await packs()).toEqual([]);
+      expect(await record()).toBeNull();
       expect(await storedMasterKeys()).toEqual([]);
     },
   );
@@ -370,7 +364,7 @@ describe("the make route's refusals", () => {
       expect((await codeOf(response)).code).toBe(
         who === "unknown" ? "management_session.required" : "person.suspended",
       );
-      expect(await packs()).toEqual([]);
+      expect(await record()).toBeNull();
       expect(await storedMasterKeys()).toEqual([]);
     },
   );
@@ -397,7 +391,7 @@ describe("the make route's refusals", () => {
     }).make(true);
     expect(response.status).toBe(403);
     expect((await codeOf(response)).code).toBe("authorization.not_permitted");
-    expect(await packs()).toEqual([]);
+    expect(await record()).toBeNull();
     expect(await storedMasterKeys()).toEqual([]);
   });
 });
@@ -424,18 +418,15 @@ describe("a made pack", () => {
     expect(JSON.stringify(file)).not.toContain(BUCKET.secretAccessKey);
     for (const key of ["serverKey", "serverKeyName", "serverKeyHeldBy", "archiveCode", "backupKey"])
       expect(file).not.toHaveProperty(key);
-    const [record] = await packs();
-    expect(record).toMatchObject({
+    const saved = await record();
+    expect(saved).toEqual({
       number: 1,
+      madeAt: "2026-10-30T09:00:00.000Z",
       madeBy: admin.personId,
-      receivedAt: null,
-      madeAt: new Date("2026-10-30T09:00:00.000Z"),
+      cloudQr: false,
+      masterKeyPack: 1,
     });
-    expect(record!.parts.map((p) => [p.part, p.state])).toEqual([
-      ["emergency", "absent"],
-      ["master-key", "included"],
-    ]);
-    const stored = JSON.stringify(record);
+    const stored = JSON.stringify(saved);
     for (const secret of [KEY, BUCKET.secretAccessKey, heldKey!])
       expect(stored).not.toContain(secret);
     expect((await print(f)).headers.get("x-waitron-recovery-pack")).toBe("2");
@@ -449,7 +440,7 @@ describe("a made pack", () => {
     madeBy: null,
   };
 
-  it("a refused master_keys save leaves the pack unreceived and the old master key current", async () => {
+  it("a refused master_keys save leaves the record as it was and the old master key current", async () => {
     await withTransaction(suite.db, (tx) => insertMasterKey(tx, oldMasterKey));
     const f = fixture();
     const made = await f.make(true);
@@ -466,7 +457,7 @@ describe("a made pack", () => {
     }
     expect(refused.status).toBe(500);
     expect(await refused.json()).toEqual({ error: { code: "server.internal" } });
-    expect(await packs()).toMatchObject([{ number: 1, receivedAt: null }]);
+    expect(await record()).toBeNull();
     expect(await storedMasterKeys()).toMatchObject([{ number: 1, name: oldMasterKey.name }]);
     const retried = await f.confirm(made);
     expect(retried.status).toBe(204);
@@ -480,33 +471,28 @@ describe("a made pack", () => {
         checkValue: masterKeyCheckValue(decodeMasterKeyCode(shown.masterKey!)),
       },
     ]);
-    expect(await packs()).toMatchObject([{ number: 1 }]);
+    expect(await record()).toMatchObject({ number: 1, masterKeyPack: 1 });
   });
 
-  it("a refused pack save writes no master key and keeps the old master key current", async () => {
-    await withTransaction(suite.db, (tx) => insertMasterKey(tx, oldMasterKey));
+  it("a refused record save answers no pack and keeps the master key current", async () => {
     suite.db.run(
-      sql`create trigger refuse_pack before insert on recovery_packs begin select raise(abort, 'refused'); end`,
+      sql`create trigger refuse_record before insert on settings when new.module = 'recovery_pack' begin select raise(abort, 'refused'); end`,
     );
     let refused: Response;
     try {
-      refused = await fixture().make(true);
+      refused = await print(fixture());
     } finally {
-      suite.db.run(sql`drop trigger refuse_pack`);
+      suite.db.run(sql`drop trigger refuse_record`);
     }
     expect(refused.status).toBe(500);
     expect(await refused.json()).toEqual({ error: { code: "server.internal" } });
-    expect(refused.headers.has("x-waitron-master-key")).toBe(false);
-    expect(await packs()).toEqual([]);
-    expect(await storedMasterKeys()).toEqual([
-      expect.objectContaining({ number: 1, name: oldMasterKey.name }),
-    ]);
-    expect(await withTransaction(suite.db, (tx) => readCurrentMasterKey(tx))).toMatchObject({
-      name: oldMasterKey.name,
-    });
+    expect(refused.headers.get("content-type")).not.toBe("application/pdf");
+    expect(await record()).toBeNull();
+    const current = await withTransaction(suite.db, (tx) => readCurrentMasterKey(tx));
+    expect(await storedMasterKeys()).toEqual([expect.objectContaining({ name: current!.name })]);
   });
 
-  it("Make a new master key writes its pack, its confirm the master_keys row, and neither anything in node.db", async () => {
+  it("Make a new master key writes nothing, its confirm the master_keys row and the record, and neither anything in node.db", async () => {
     const boxRows = () => suite.node.all(sql`select * from box`);
     const handoverEvents = () => suite.node.select().from(nodeHandoverEvents);
     const [boxBefore, eventsBefore] = [boxRows(), await handoverEvents()];
@@ -515,11 +501,13 @@ describe("a made pack", () => {
     expect(response.status).toBe(200);
     const shown = shownMasterKey(response);
     await response.arrayBuffer();
-    expect(await packs()).toMatchObject([{ number: 1, madeBy: admin.personId }]);
+    expect(await record()).toBeNull();
+    expect(await storedMasterKeys()).toEqual([]);
     expect((await f.confirm(response)).status).toBe(204);
     expect(await storedMasterKeys()).toMatchObject([
       { number: 1, name: shown.masterKeyName, madeBy: admin.personId },
     ]);
+    expect(await record()).toMatchObject({ number: 1, madeBy: admin.personId, masterKeyPack: 1 });
     expect(boxRows()).toEqual(boxBefore);
     expect(await handoverEvents()).toEqual(eventsBefore);
   });
@@ -536,8 +524,13 @@ describe("a made pack", () => {
         expect(file).not.toHaveProperty(key);
       const text = await pdfText(bytes);
       expect(text).not.toMatch(/server key|box key/i);
-      const [record] = await packs();
-      expect(record!.parts.map((p) => p.part)).toEqual(["emergency", "master-key"]);
+      expect(logs).toContainEqual([
+        "info",
+        "recovery.pack_made",
+        expect.objectContaining({
+          cloudQr: false,
+        }),
+      ]);
     },
   );
 
@@ -607,7 +600,7 @@ describe("a made pack", () => {
     );
   });
 
-  it("Print with the master key makes the next pack with the same key name, and the status names it", async () => {
+  it("Print with the master key makes the next pack with the same key name, and the record keeps the confirmed pack as the key's", async () => {
     let at = Date.parse("2026-10-30T09:00:00.000Z");
     const f = fixture({ now: () => new Date((at += 60_000)) });
     const firstResponse = await f.make(true);
@@ -629,11 +622,7 @@ describe("a made pack", () => {
       `Waitron recovery pack · Sala Master key · ${first.masterKeyName} ${first.masterKey} Master key`,
     );
     expect(await storedMasterKeys()).toMatchObject([{ number: 1, name: first.masterKeyName }]);
-    // The confirm marked pack 1 received, and a received pack is named over an unreceived Print.
-    expect((await f.received(2)).status).toBe(204);
-    expect(await (await f.status()).json()).toMatchObject({
-      masterKey: { name: first.masterKeyName, pack: 2 },
-    });
+    expect(await record()).toMatchObject({ number: 2, masterKeyPack: 1 });
   });
 
   it("a wrong key prints nothing, writes no row and names the key", async () => {
@@ -648,7 +637,7 @@ describe("a made pack", () => {
       code: "promotion.break_glass_invalid",
       params: { keyName: first.masterKeyName },
     });
-    expect(await packs()).toMatchObject([{ number: 1 }]);
+    expect(await record()).toMatchObject({ number: 1 });
     expect(await storedMasterKeys()).toHaveLength(1);
   });
 
@@ -665,7 +654,7 @@ describe("a made pack", () => {
         code: "promotion.break_glass_invalid",
         params: { keyName: first.masterKeyName },
       });
-      expect(await packs()).toMatchObject([{ number: 1 }]);
+      expect(await record()).toMatchObject({ number: 1 });
     },
   );
 
@@ -673,7 +662,7 @@ describe("a made pack", () => {
     const response = await fixture().make(WRONG_MASTER_KEY);
     expect(response.status).toBe(403);
     expect(await codeOf(response)).toEqual({ code: "promotion.break_glass_invalid", params: {} });
-    expect(await packs()).toEqual([]);
+    expect(await record()).toBeNull();
     expect(await storedMasterKeys()).toEqual([]);
   });
 
@@ -710,7 +699,7 @@ describe("a made pack", () => {
       await third;
     }
     expect((await Promise.all(held)).map((r) => r.status)).toEqual([200, 200]);
-    expect(await packs()).toHaveLength(2);
+    expect(await record()).toMatchObject({ number: 2 });
   });
 
   it("waits for a backup turn already running before it reads anything", async () => {
@@ -730,15 +719,15 @@ describe("a made pack", () => {
     const making = print(fixture({ turns, readBoxEnv }));
     await vi.waitFor(() => expect(handed).toBe(2), { timeout: 30_000 });
     expect(reads).toBe(0);
-    expect(await packs()).toEqual([]);
+    expect(await record()).toBeNull();
     release();
     await held;
     expect((await making).status).toBe(200);
     expect(reads).toBe(1);
-    expect(await packs()).toHaveLength(1);
+    expect(await record()).toMatchObject({ number: 1 });
   });
 
-  it("logs the made pack's parts, and the person, and no code, key, secret or error message in the log or headers", async () => {
+  it("logs the made pack's Cloud QR code, and the person, and no code, key, secret or error message in the log or headers", async () => {
     const f = fixture();
     const response = await f.make(true);
     const file = await readRecoveryPackPdf(new Uint8Array(await response.arrayBuffer()));
@@ -749,10 +738,7 @@ describe("a made pack", () => {
       {
         personId: admin.personId,
         number: 1,
-        parts: [
-          { part: "emergency", state: "absent" },
-          { part: "master-key", state: "included" },
-        ],
+        cloudQr: false,
       },
     ]);
     boxEnv = { ...boxEnv, WAITRON_BACKUP_RECOVERY_KEY: "short" };
@@ -764,10 +750,7 @@ describe("a made pack", () => {
       {
         personId: admin.personId,
         number: 2,
-        parts: [
-          { part: "emergency", state: "absent" },
-          { part: "master-key", state: "included" },
-        ],
+        cloudQr: false,
       },
     ]);
     const cloudFailing = await fixture({
@@ -781,7 +764,7 @@ describe("a made pack", () => {
       "recovery.pack_made",
       expect.objectContaining({
         number: 3,
-        parts: expect.arrayContaining([{ part: "emergency", state: "absent" }]),
+        cloudQr: false,
       }),
     ]);
     const seen = JSON.stringify([
@@ -803,11 +786,11 @@ describe("a made pack", () => {
       },
     }).make(true);
     expect(response.status).toBe(500);
-    expect(await packs()).toEqual([]);
+    expect(await record()).toBeNull();
     expect(await storedMasterKeys()).toEqual([]);
   });
 
-  it("makes two packs asked for at once one after the other, the later one's master key current", async () => {
+  it("makes two packs asked for at once one after the other, only one of their keys taken", async () => {
     let active = 0;
     let peak = 0;
     let entered = 0;
@@ -830,12 +813,13 @@ describe("a made pack", () => {
     const files = await Promise.all(
       replies.map(async (reply) => readRecoveryPackPdf(new Uint8Array(await reply.arrayBuffer()))),
     );
-    const later = files.find((file) => file.number === 2)!;
-    const laterReply = replies.find(
-      (reply) => reply.headers.get("x-waitron-recovery-pack") === "2",
-    )!;
-    expect((await f.confirm(laterReply)).status).toBe(204);
-    expect((await storedMasterKeys()).at(-1)!.name).toBe(later.masterKeyName);
+    // Neither is recorded until confirmed, so both reserve the same number.
+    expect(files.map((file) => file.number)).toEqual([1, 1]);
+    const answers: number[] = [];
+    for (const reply of replies) answers.push((await f.confirm(reply)).status);
+    expect([...answers].sort()).toEqual([204, 400]);
+    const taken = files[answers.indexOf(204)]!;
+    expect((await storedMasterKeys()).map((row) => row.name)).toEqual([taken.masterKeyName]);
   });
 
   it("logs no session token", async () => {
@@ -845,12 +829,14 @@ describe("a made pack", () => {
 });
 
 describe("the received route", () => {
+  /** A waiting new master key's pack, number 1, and the body that confirms it. */
   async function made() {
     const f = fixture();
-    await (await print(f)).arrayBuffer();
-    return f;
+    const response = await f.make(true);
+    await response.arrayBuffer();
+    return Object.assign(f, { key: { masterKey: response.headers.get("x-waitron-master-key") } });
   }
-  const receivedAt = async () => (await packs())[0]!.receivedAt;
+  const taken = async () => (await storedMasterKeys()).length > 0;
 
   it("the request log lines for a confirm, refused or taken, do not carry the key it sends", async () => {
     const f = fixture({ requestLog: true });
@@ -873,12 +859,30 @@ describe("the received route", () => {
     }
   });
 
-  it("marks the maker's own pack received", async () => {
+  it("refuses an empty body, for a printed pack and for a waiting key's pack alike", async () => {
+    const f = fixture();
+    await (await print(f)).arrayBuffer();
+    const printed = await record();
+    const waiting = await f.make(true);
+    await waiting.arrayBuffer();
+    for (const number of [1, 2]) {
+      const response = await f.received(number, {}, {});
+      expect(response.status).toBe(400);
+      expect(await codeOf(response)).toEqual({
+        code: "recovery.pack_invalid",
+        params: { reason: "shape" },
+      });
+    }
+    expect(await record()).toEqual(printed);
+    expect(await storedMasterKeys()).toHaveLength(1);
+  });
+
+  it("takes the maker's own waiting key, answering no-store", async () => {
     const f = await made();
-    const response = await f.received(1);
+    const response = await f.received(1, {}, f.key);
     expect(response.status).toBe(204);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await receivedAt()).toEqual(new Date("2026-10-30T09:00:00.000Z"));
+    expect(await taken()).toBe(true);
   });
 
   it.each([
@@ -890,41 +894,32 @@ describe("the received route", () => {
       "recovery.pack_origin_refused",
     ],
     ["no session", { token: null }, 401, "management_session.required"],
-  ] as const)("refuses %s, leaving it unreceived", async (_name, extra, status, code) => {
+  ] as const)("refuses %s, taking no key", async (_name, extra, status, code) => {
     const f = await made();
-    const response = await f.received(1, extra);
+    const response = await f.received(1, extra, f.key);
     expect(response.status).toBe(status);
     expect((await codeOf(response)).code).toBe(code);
-    expect(await receivedAt()).toBeNull();
+    expect(await taken()).toBe(false);
+    expect(await record()).toBeNull();
   });
 
   it("refuses a person without system.manage", async () => {
     const f = await made();
     const supervisor = await openManagementSession(suite.db, "supervisor");
-    const response = await f.received(1, { token: supervisor.token });
+    const response = await f.received(1, { token: supervisor.token }, f.key);
     expect(response.status).toBe(403);
     expect((await codeOf(response)).code).toBe("authorization.not_permitted");
-    expect(await receivedAt()).toBeNull();
+    expect(await taken()).toBe(false);
   });
 
-  it("answers another person's pack and an unknown number alike", async () => {
+  it("answers another person's confirm, an unknown number and a malformed one alike", async () => {
     const f = await made();
     const other = await openManagementSession(suite.db, "admin");
-    const elsewhere = { nodeId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", number: 5 };
-    await withTransaction(suite.db, (tx) =>
-      insertRecoveryPack(tx, {
-        ...elsewhere,
-        madeAt: new Date("2026-10-29T09:00:00.000Z"),
-        madeBy: admin.personId,
-        parts: [],
-      }),
-    );
     for (const [number, token] of [
       [1, other.token],
       [2, admin.token],
-      [elsewhere.number, admin.token],
     ] as const) {
-      const response = await f.received(number, { token });
+      const response = await f.received(number, { token }, f.key);
       expect(response.status).toBe(400);
       expect(await codeOf(response)).toEqual({
         code: "recovery.pack_invalid",
@@ -932,15 +927,13 @@ describe("the received route", () => {
       });
     }
     for (const number of ["abc", "1.5"]) {
-      const response = await f.post(`/api/backup/recovery-pack/${number}/received`, {});
+      const response = await f.post(`/api/backup/recovery-pack/${number}/received`, f.key);
       expect(await codeOf(response)).toEqual({
         code: "recovery.pack_invalid",
         params: { reason: "unknown_pack" },
       });
     }
-    expect(await receivedAt()).toBeNull();
-    const [theirs] = await readRecoveryPacks(suite.db, elsewhere.nodeId);
-    expect(theirs!.receivedAt).toBeNull();
+    expect(await taken()).toBe(false);
   });
 
   it("reads the body before it takes the venue's write turn, so a slow client holds up no sale", async () => {
@@ -950,7 +943,7 @@ describe("the received route", () => {
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         await gate;
-        controller.enqueue(new TextEncoder().encode("{}"));
+        controller.enqueue(new TextEncoder().encode(JSON.stringify(f.key)));
         controller.close();
       },
     });
@@ -964,7 +957,7 @@ describe("the received route", () => {
     release();
     expect(first).toBe("written");
     expect((await answer).status).toBe(204);
-    expect(await receivedAt()).not.toBeNull();
+    expect(await taken()).toBe(true);
   });
 
   it("refuses a person without system.manage before judging the body", async () => {
@@ -1004,10 +997,10 @@ describe("the received route", () => {
       expect(response.status).toBe(status);
       expect(pulled).toBe(0);
     }
-    expect(await receivedAt()).toBeNull();
+    expect(await taken()).toBe(false);
   });
 
-  it("refuses a body that is not empty", async () => {
+  it("refuses a body without the key", async () => {
     const f = await made();
     const response = await f.post("/api/backup/recovery-pack/1/received", { at: "now" });
     expect(response.status).toBe(400);
@@ -1015,19 +1008,19 @@ describe("the received route", () => {
       code: "recovery.pack_invalid",
       params: { reason: "shape" },
     });
-    expect(await receivedAt()).toBeNull();
+    expect(await taken()).toBe(false);
   });
 });
 
 describe("the live change", () => {
-  /** The `recovery_packs` changes the venue database's change feed delivers while `run` runs. */
+  /** The pack record's changes the venue database's change feed delivers while `run` runs. */
   async function packChanges(
     run: (seen: readonly ResourceIdentity[]) => Promise<void>,
   ): Promise<ResourceIdentity[]> {
     await installChangeFeed(suite.db, CORE_CHANGE_SOURCES);
     const heard: ResourceIdentity[] = [];
     const unsubscribe = subscribeToChanges((change) =>
-      heard.push(...change.resources.filter((r) => r.type === "recovery_packs")),
+      heard.push(...change.resources.filter((r) => r.type === "settings.recovery_pack")),
     );
     // The reset between cases does not remove the feed's triggers, so this case does.
     try {
@@ -1040,21 +1033,25 @@ describe("the live change", () => {
     }
   }
 
-  it("comes from the table after a pack is made and again after it is marked received", async () => {
+  it("comes from the record after a new key's confirm and after a Print, never after the make alone", async () => {
     const f = fixture();
     let afterMake: ResourceIdentity[] = [];
+    let afterConfirm: ResourceIdentity[] = [];
     const heard = await packChanges(async (seen) => {
       const made = await f.make(true);
       await made.arrayBuffer();
       afterMake = [...seen];
       expect((await f.confirm(made)).status).toBe(204);
+      afterConfirm = [...seen];
+      await (await f.make(made.headers.get("x-waitron-master-key")!)).arrayBuffer();
     });
-    expect(afterMake).toEqual([{ type: "recovery_packs" }]);
-    // An update is announced as the row before and the row after.
-    expect(heard).toEqual(Array.from({ length: 3 }, () => ({ type: "recovery_packs" })));
+    expect(afterMake).toEqual([]);
+    expect(afterConfirm).toEqual([{ type: "settings.recovery_pack" }]);
+    expect(heard.length).toBeGreaterThan(afterConfirm.length);
+    expect(new Set(heard.map((r) => r.type))).toEqual(new Set(["settings.recovery_pack"]));
   });
 
-  it("does not come for a refused make or a refused receipt", async () => {
+  it("does not come for a refused make or a refused confirm", async () => {
     const f = fixture();
     await (await f.make(true)).arrayBuffer();
     const heard = await packChanges(async () => {
@@ -1062,7 +1059,7 @@ describe("the live change", () => {
       expect((await f.post("/api/backup/recovery-pack/1/received", { at: "now" })).status).toBe(
         400,
       );
-      expect((await f.received(2)).status).toBe(400);
+      expect((await f.received(1, {}, {})).status).toBe(400);
     });
     expect(heard).toEqual([]);
   });
@@ -1070,11 +1067,10 @@ describe("the live change", () => {
 
 describe("the status route", () => {
   type Answer = {
-    latest: { number: number; madeByName: string | null; received: boolean } | null;
-    upToDate: boolean;
-    unreceived: { number: number } | null;
-    reasons: { part: string; kind: string }[];
-    keep: { number: number; why: string }[];
+    latest: { number: number; madeAt: string; madeByName: string | null } | null;
+    cloudMissing: boolean;
+    masterKey: { name: string; pack: number | null } | null;
+    keep: { keyName: string } | null;
     backupsUseOlderKey: boolean;
   };
   const read = async (f: ReturnType<typeof fixture>) => {
@@ -1107,57 +1103,35 @@ describe("the status route", () => {
     expect(await read(fixture())).toMatchObject({ timeZone: "UTC" });
   });
 
-  /** A row written before packs recorded the master key: it has no `master-key` entry. */
-  const olderPack = (number: number, madeAt: Date, receivedAt: Date | null = null) =>
-    withTransaction(suite.db, async (tx) => {
-      await insertRecoveryPack(tx, {
-        nodeId: node.nodeId,
-        number,
-        madeAt,
-        madeBy: null,
-        parts: [{ part: "archives", state: "not-set-up" }],
-      });
-      if (receivedAt !== null) await markRecoveryPackReceived(tx, node.nodeId, number, receivedAt);
-    });
-
-  it("names the current master key and the newest pack that showed it", async () => {
+  it("records the confirmed pack as the master key's, and a later Print keeps it", async () => {
     let at = Date.parse("2026-10-30T09:00:00.000Z");
     const f = fixture({ now: () => new Date((at += 60_000)) });
     expect(await read(f)).toMatchObject({ masterKey: null });
     const response = await f.make(true);
-    const name = decodeURIComponent(response.headers.get("x-waitron-master-key-name")!);
     await response.arrayBuffer();
     expect((await f.confirm(response)).status).toBe(204);
-    expect(await read(f)).toMatchObject({ masterKey: { name, pack: 1 } });
+    expect(await record()).toMatchObject({ number: 1, masterKeyPack: 1 });
     await (await f.make(shownMasterKey(response).masterKey!)).arrayBuffer();
-    expect((await f.received(2)).status).toBe(204);
-    expect(await read(f)).toMatchObject({ masterKey: { name, pack: 2 } });
+    expect(await record()).toMatchObject({ number: 2, masterKeyPack: 1 });
   });
 
-  it("names a Print made after the box's clock moved back as the pack holding the master key", async () => {
+  it("records a Print made after the box's clock moved back as the latest pack", async () => {
     let at = Date.parse("2026-10-30T14:00:00.000Z");
     const f = fixture({ now: () => new Date(at) });
     const response = await f.make(true);
-    const { masterKey, masterKeyName: name } = shownMasterKey(response);
+    const { masterKey } = shownMasterKey(response);
     await response.arrayBuffer();
     expect((await f.confirm(response)).status).toBe(204);
     at = Date.parse("2026-10-30T13:01:00.000Z");
     await (await f.make(masterKey!)).arrayBuffer();
-    expect((await f.received(2)).status).toBe(204);
-    expect((await packs()).map((p) => [p.madeAt.toISOString(), p.parts.at(-1)])).toEqual([
-      [
-        "2026-10-30T13:01:00.000Z",
-        { part: "master-key", state: "included", masterKeyNumber: 1, masterKeyName: name },
-      ],
-      [
-        "2026-10-30T14:00:00.000Z",
-        { part: "master-key", state: "included", masterKeyNumber: 1, masterKeyName: name },
-      ],
-    ]);
-    expect(await read(f)).toMatchObject({ masterKey: { name, pack: 2 } });
+    expect(await record()).toMatchObject({
+      number: 2,
+      madeAt: "2026-10-30T13:01:00.000Z",
+      masterKeyPack: 1,
+    });
   });
 
-  it("names no later pack whose entry names an earlier master key", async () => {
+  it("records the latest confirmed key's pack as the master key's", async () => {
     let at = Date.parse("2026-10-30T09:00:00.000Z");
     const f = fixture({ now: () => new Date((at += 60_000)) });
     const first = await f.make(true);
@@ -1168,113 +1142,11 @@ describe("the status route", () => {
     const { masterKeyName: name } = shownMasterKey(second);
     await second.arrayBuffer();
     expect((await f.confirm(second)).status).toBe(204);
-    expect((await packs()).map((p) => p.parts.at(-1))).toEqual([
-      { part: "master-key", state: "included", masterKeyNumber: 2, masterKeyName: name },
-      { part: "master-key", state: "included", masterKeyNumber: 1, masterKeyName: firstName },
-    ]);
-    await withTransaction(suite.db, (tx) =>
-      insertRecoveryPack(tx, {
-        nodeId: node.nodeId,
-        number: 3,
-        madeAt: new Date(at + 60_000),
-        madeBy: null,
-        parts: [
-          { part: "master-key", state: "included", masterKeyNumber: 1, masterKeyName: firstName },
-        ],
-      }),
-    );
-    expect(await read(f)).toMatchObject({ masterKey: { name, pack: 2 } });
+    expect(await storedMasterKeys()).toMatchObject([{ name: firstName }, { name }]);
+    expect(await record()).toMatchObject({ number: 2, masterKeyPack: 2 });
   });
 
-  it("names the received pack as holding the master key, and an unreceived reprint of it plainly", async () => {
-    let at = Date.parse("2026-10-30T09:00:00.000Z");
-    const f = fixture({ now: () => new Date((at += 60_000)) });
-    const response = await f.make(true);
-    const { masterKey, masterKeyName: name } = shownMasterKey(response);
-    await response.arrayBuffer();
-    expect((await f.confirm(response)).status).toBe(204);
-    await (await f.make(masterKey!)).arrayBuffer();
-    const answer = await read(f);
-    expect(answer).toMatchObject({ masterKey: { name, pack: 1 } });
-    expect(answer.unreceived).toEqual({ number: 2, madeAt: expect.any(String) });
-  });
-
-  it("setup's pack is still named before any Print", async () => {
-    const made = makeNewMasterKey("2026-10-30");
-    const madeAt = "2026-10-30T08:00:00.000Z";
-    // The setup route's order: the pack, then the key's row.
-    const pdf = await makeMasterKeyRecoveryPack(suite.db, node.nodeId, "en", () => {}, {
-      made: made.made,
-      madeAt,
-    });
-    await saveNewMasterKey(suite.db, made, new Date(madeAt), null);
-    expect(pdf).toEqual(expect.any(String));
-    expect((await packs())[0]!.parts).toContainEqual({
-      part: "master-key",
-      state: "included",
-      masterKeyNumber: 1,
-      masterKeyName: made.made.masterKeyName,
-    });
-    expect(await read(fixture())).toMatchObject({
-      masterKey: { name: made.made.masterKeyName, pack: 1 },
-    });
-  });
-
-  it("still names an older unconfirmed pack that showed the master key after a later one without it is received", async () => {
-    const { name } = await mintMasterKey(suite.db, { madeAt: KEY_MADE });
-    await olderPack(1, KEY_MADE);
-    await olderPack(2, new Date("2026-10-02T09:00:00.000Z"), new Date("2026-10-02T10:00:00.000Z"));
-    expect(await read(fixture())).toMatchObject({
-      latest: { number: 2, received: true },
-      unreceived: { number: 1, holdsCurrentMasterKey: true, offeredAtSetup: true },
-      masterKey: { name, pack: 1 },
-    });
-  });
-
-  it("names an older received pack that showed the master key past a later one without it, and adds no keep entry for it", async () => {
-    await mintMasterKey(suite.db, { madeAt: KEY_MADE });
-    await olderPack(1, KEY_MADE, KEY_MADE);
-    await olderPack(2, new Date("2026-10-02T09:00:00.000Z"), new Date("2026-10-02T10:00:00.000Z"));
-    expect(await read(fixture())).toMatchObject({
-      unreceived: null,
-      keep: [],
-      masterKey: { pack: 1 },
-    });
-  });
-
-  it("names no older pack for a master key when two were made at the instant the key was", async () => {
-    const { name } = await mintMasterKey(suite.db, { madeAt: KEY_MADE });
-    await olderPack(1, KEY_MADE);
-    await olderPack(2, KEY_MADE);
-    expect(await read(fixture())).toMatchObject({ masterKey: { name, pack: null } });
-  });
-
-  it("names a Print over an older pack made at the key's instant", async () => {
-    const { secret, name } = await mintMasterKey(suite.db, { madeAt: KEY_MADE });
-    await olderPack(1, KEY_MADE);
-    const f = fixture();
-    await (await f.make(secret)).arrayBuffer();
-    expect(await read(f)).toMatchObject({ masterKey: { name, pack: 2 } });
-  });
-
-  it("names no pack that showed an earlier master key", async () => {
-    const f = fixture({ now: () => new Date("2026-10-02T09:00:00.000Z") });
-    const made = await f.make(true);
-    await made.arrayBuffer();
-    expect((await f.confirm(made)).status).toBe(204);
-    await withTransaction(suite.db, (tx) =>
-      insertMasterKey(tx, {
-        name: "2026-10-03 · AAAA",
-        checkValue: "a".repeat(64),
-        publicKey: Buffer.alloc(44, 1),
-        madeAt: new Date("2026-10-03T09:00:00.000Z"),
-        madeBy: null,
-      }),
-    );
-    expect(await read(f)).toMatchObject({ masterKey: { name: "2026-10-03 · AAAA", pack: null } });
-  });
-
-  it("names no pack for a master key no pack on this box showed", async () => {
+  it("names no pack for a master key no pack showed", async () => {
     await withTransaction(suite.db, (tx) =>
       insertMasterKey(tx, {
         name: "2026-10-01 · AAAA",
@@ -1289,29 +1161,79 @@ describe("the status route", () => {
     });
   });
 
-  it("names the day the old pack is kept until if a new master key is made now", async () => {
-    // Daily archives keeping 7: the last one made before now is gone 8 days from now.
-    expect(await read(fixture())).toMatchObject({ keepOldPackUntil: "2026-11-07T09:00:00.000Z" });
+  it("after a new master key gives keep naming the earlier key, with no date, and still a year later", async () => {
+    let at = new Date("2026-10-30T09:00:00.000Z");
+    const f = fixture({ now: () => at });
+    await (await print(f)).arrayBuffer();
+    const earlier = (await readCurrentMasterKey(suite.db))!;
+    expect(earlier.number).toBe(1);
+    expect((await read(f)).keep).toBeNull();
+    at = new Date("2026-10-31T09:00:00.000Z");
+    const made = await f.make(true);
+    await made.arrayBuffer();
+    at = new Date("2026-10-31T17:45:00.000Z");
+    expect((await f.confirm(made)).status).toBe(204);
+    const current = (await readCurrentMasterKey(suite.db))!;
+    expect(current.madeAt.toISOString()).toBe("2026-10-31T09:00:00.000Z");
+    at = new Date("2026-11-01T09:00:00.000Z");
+    const answer = await read(f);
+    expect(answer).toMatchObject({
+      latest: { number: 2, madeAt: "2026-10-31T09:00:00.000Z" },
+      cloudMissing: false,
+      masterKey: { name: shownMasterKey(made).masterKeyName, pack: 2 },
+    });
+    expect(answer.keep).toEqual({ keyName: earlier.name });
+    expect(answer).not.toHaveProperty("keepOldPackUntil");
+    at = new Date("2027-11-01T09:00:00.000Z");
+    expect((await read(f)).keep).toEqual({ keyName: earlier.name });
+    await (await f.make(shownMasterKey(made).masterKey!)).arrayBuffer();
+    expect(await read(f)).toMatchObject({ latest: { number: 3 }, keep: { keyName: earlier.name } });
   });
 
-  it("says no pack has been made, then up to date once one is received, and still current when the backup key changes", async () => {
+  it("after a second and a third new master key names the key just before each", async () => {
+    let at = new Date("2026-10-30T09:00:00.000Z");
+    const f = fixture({ now: () => at });
+    const first = await f.make(true);
+    await first.arrayBuffer();
+    at = new Date("2026-10-30T10:00:00.000Z");
+    expect((await f.confirm(first)).status).toBe(204);
+    expect((await read(f)).keep).toBeNull();
+    at = new Date("2026-11-02T09:00:00.000Z");
+    const second = await f.make(true);
+    await second.arrayBuffer();
+    at = new Date("2026-11-02T11:30:00.000Z");
+    expect((await f.confirm(second)).status).toBe(204);
+    expect((await read(f)).keep).toEqual({ keyName: shownMasterKey(first).masterKeyName });
+    at = new Date("2026-11-03T09:00:00.000Z");
+    const third = await f.make(true);
+    await third.arrayBuffer();
+    at = new Date("2026-11-03T09:20:00.000Z");
+    expect((await f.confirm(third)).status).toBe(204);
+    expect((await read(f)).keep).toEqual({ keyName: shownMasterKey(second).masterKeyName });
+  });
+
+  it("says no pack has been made, then the Print with its maker, up to date when the backup key changes", async () => {
     const f = fixture();
-    expect(await read(f)).toMatchObject({ latest: null, upToDate: false });
+    expect(await read(f)).toMatchObject({ latest: null, cloudMissing: false });
     await (await print(f)).arrayBuffer();
+    expect(await record()).toMatchObject({ number: 1, madeBy: admin.personId });
+    const name = (
+      await suite.db
+        .select({ name: persons.displayName })
+        .from(persons)
+        .where(eq(persons.id, admin.personId))
+    )[0]!.name;
     expect(await read(f)).toMatchObject({
-      latest: { number: 1, received: false },
-      upToDate: false,
+      latest: { number: 1, madeAt: "2026-10-30T09:00:00.000Z", madeByName: name },
+      cloudMissing: false,
     });
-    await f.received(1);
-    const fresh = await read(f);
-    expect(fresh).toMatchObject({ upToDate: true, reasons: [], backupsUseOlderKey: false });
-    const [person] = await suite.db
-      .select({ name: persons.displayName })
-      .from(persons)
-      .where(eq(persons.id, admin.personId));
-    expect(fresh.latest!.madeByName).toBe(person!.name);
     boxEnv = { ...boxEnv, WAITRON_BACKUP_KEY_ROTATED_AT: "2026-10-29T08:00:00.000Z" };
-    expect(await read(f)).toMatchObject({ upToDate: true, reasons: [] });
+    expect(await read(f)).toMatchObject({
+      latest: { number: 1 },
+      cloudMissing: false,
+      masterKey: { pack: 1 },
+      backupsUseOlderKey: false,
+    });
   });
 
   it("says the box's backups still use the older key when the loaded key differs from the settings file's", async () => {
@@ -1329,24 +1251,30 @@ describe("the status route", () => {
     boxEnv = { ...boxEnv, WAITRON_BACKUP_RECOVERY_KEY: "short" };
     const f = fixture();
     expect((await print(f)).status).toBe(200);
-    expect((await f.received(1)).status).toBe(204);
-    const response = await f.status();
-    expect(response.status).toBe(200);
-    const answer = (await response.json()) as Answer & { incomplete: boolean };
-    expect(answer).toMatchObject({ incomplete: false, upToDate: true, backupsUseOlderKey: false });
-    for (const key of [KEY, "short"]) expect(JSON.stringify(answer)).not.toContain(key);
+    expect(await record()).toMatchObject({ number: 1 });
+    const answer = await read(f);
+    expect(answer).toMatchObject({
+      latest: { number: 1 },
+      cloudMissing: false,
+      masterKey: { pack: 1 },
+      backupsUseOlderKey: false,
+    });
+    for (const key of [KEY, "short"])
+      expect(JSON.stringify([answer, await record()])).not.toContain(key);
   });
 
-  it("does not count archives as changed when their record cannot be read", async () => {
+  it("stays up to date when the archives' record cannot be read", async () => {
     const f = fixture();
     await (await print(f)).arrayBuffer();
-    await f.received(1);
-    expect((await read(f)).upToDate).toBe(true);
     await withTransaction(suite.db, (tx) => storeArchivePart(tx, {}));
-    expect(await read(f)).toMatchObject({ upToDate: true, reasons: [] });
+    expect(await read(f)).toMatchObject({
+      latest: { number: 1 },
+      cloudMissing: false,
+      masterKey: { pack: 1 },
+    });
   });
 
-  it("keeps a pack up to date when the archive bucket changes, recording none of its credentials", async () => {
+  it("stays up to date when the archive bucket changes, recording none of its credentials", async () => {
     const destinations = (bucket: string): ArchiveSettings["destinations"] => [
       { kind: "s3", id: "bucket", bucket: { ...BUCKET, bucket } },
     ];
@@ -1360,9 +1288,7 @@ describe("the status route", () => {
     );
     const f = fixture();
     await (await print(f)).arrayBuffer();
-    await f.received(1);
-    expect((await read(f)).upToDate).toBe(true);
-    const stored = JSON.stringify(await packs());
+    const stored = JSON.stringify(await record());
     for (const value of [BUCKET.accessKeyId, BUCKET.secretAccessKey, KEY])
       expect(stored).not.toContain(value);
     await withTransaction(suite.db, (tx) =>
@@ -1373,20 +1299,28 @@ describe("the status route", () => {
         null,
       ),
     );
-    expect(await read(f)).toMatchObject({ upToDate: true, reasons: [] });
+    expect(await read(f)).toMatchObject({
+      latest: { number: 1 },
+      cloudMissing: false,
+      masterKey: { pack: 1 },
+    });
   });
 
-  it("answers for this node only", async () => {
-    await withTransaction(suite.db, (tx) =>
-      insertRecoveryPack(tx, {
-        nodeId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
-        number: 1,
-        madeAt: new Date("2026-10-29T09:00:00.000Z"),
-        madeBy: admin.personId,
-        parts: [],
-      }),
-    );
-    expect((await read(fixture())).latest).toBeNull();
+  it("a pack made on the main box shows on the box that took over", async () => {
+    await (await print(fixture())).arrayBuffer();
+    const other = { nodeId: await seedNode(suite.db) };
+    expect(other.nodeId).not.toBe(node.nodeId);
+    const name = (
+      await suite.db
+        .select({ name: persons.displayName })
+        .from(persons)
+        .where(eq(persons.id, admin.personId))
+    )[0]!.name;
+    expect(await read(fixture({ node: other }))).toMatchObject({
+      latest: { number: 1, madeAt: "2026-10-30T09:00:00.000Z", madeByName: name },
+      cloudMissing: false,
+      masterKey: { pack: 1 },
+    });
   });
 });
 
@@ -1439,11 +1373,8 @@ it.each(["en", "es"] as const)(
   "a pack made while connected has the Cloud QR code on its first page, reading back as the address (%s)",
   async (locale) => {
     const caption = PACK_WORDS[locale].cloudQr("rescue.venue.example");
-    const response = await fixture({ cloud: cloudPack() }).make(
-      true,
-      {},
-      { locale, newMasterKey: true },
-    );
+    const f = fixture({ cloud: cloudPack() });
+    const response = await f.make(true, {}, { locale, newMasterKey: true });
     expect(response.status).toBe(200);
     const bytes = await response.arrayBuffer();
     const { masterKey } = shownMasterKey(response);
@@ -1452,10 +1383,16 @@ it.each(["en", "es"] as const)(
     const text = await pdfText(bytes);
     expect(text).not.toMatch(/emergenc/i);
     expect(text).not.toContain(PACK_WORDS[locale].page(2, 2));
-    const [record] = await packs();
-    expect(record!.parts[0]).toEqual({ part: "emergency", state: "included" });
+    expect((await f.confirm(response)).status).toBe(204);
+    const saved = await record();
+    expect(saved).toMatchObject({ cloudQr: true });
+    expect(logs).toContainEqual([
+      "info",
+      "recovery.pack_made",
+      expect.objectContaining({ cloudQr: true }),
+    ]);
     for (const value of [
-      JSON.stringify(record),
+      JSON.stringify(saved),
       JSON.stringify(logs),
       JSON.stringify(await readRecoveryPackPdf(new Uint8Array(bytes))),
     ])
@@ -1468,12 +1405,14 @@ it("a pack made while not connected has the key and its QR code only", async () 
   const cloud = cloudPack(read);
   cloud.connection.status = async () => ({ state: "not_connected", code: "" });
   for (const deps of [{}, { cloud }]) {
-    const response = await fixture(deps).make(true);
+    const f = fixture(deps);
+    const response = await f.make(true);
     expect(response.status).toBe(200);
     const bytes = await response.arrayBuffer();
     expect(await firstPageCodes(bytes)).toEqual([shownMasterKey(response).masterKey, null]);
     expect(await firstPageText(bytes)).not.toContain("Waitron Cloud");
-    expect((await packs())[0]!.parts[0]).toEqual({ part: "emergency", state: "absent" });
+    expect((await f.confirm(response)).status).toBe(204);
+    expect(await record()).toMatchObject({ cloudQr: false });
   }
   expect(read).not.toHaveBeenCalled();
 });
@@ -1505,38 +1444,139 @@ it.each([
 ] as const)(
   "closed or stale Cloud prints no Cloud QR code, and says nothing of it (%s)",
   async (_name, read) => {
-    const response = await fixture({ cloud: cloudPack(read) }).make(true);
+    const f = fixture({ cloud: cloudPack(read) });
+    const response = await f.make(true);
     expect(response.status).toBe(200);
     const bytes = await response.arrayBuffer();
     expect(await firstPageCodes(bytes)).toEqual([shownMasterKey(response).masterKey, null]);
     const text = await pdfText(bytes);
     expect(text).not.toMatch(/Cloud|emergency|jane-doe/i);
     expect(text).not.toContain("Page 2 of 2");
-    expect((await packs())[0]!.parts.map((p) => [p.part, p.state])).toEqual([
-      ["emergency", "absent"],
-      ["master-key", "included"],
-    ]);
+    expect((await f.confirm(response)).status).toBe(204);
+    expect(await record()).toMatchObject({ cloudQr: false });
     expect(JSON.stringify(logs)).not.toContain("jane-doe");
   },
 );
 
 it("a secondary box prints no Cloud QR code and does not ask Cloud", async () => {
   const read = vi.fn(async () => display());
-  const response = await fixture({ cloud: cloudPack(read, () => false) }).make(true);
+  const f = fixture({ cloud: cloudPack(read, () => false) });
+  const response = await f.make(true);
   expect(await firstPageCodes(await response.arrayBuffer())).toEqual([
     shownMasterKey(response).masterKey,
     null,
   ]);
   expect(read).not.toHaveBeenCalled();
-  expect((await packs())[0]!.parts[0]).toEqual({ part: "emergency", state: "absent" });
+  expect((await f.confirm(response)).status).toBe(204);
+  expect(await record()).toMatchObject({ cloudQr: false });
 });
 
 it("prints the Cloud QR code for a person without node.manage, since the address is not secret", async () => {
   await setBuiltInRoleForTest(suite.db, admin.personId, "manager");
-  const response = await fixture({ cloud: cloudPack() }).make(true);
+  const f = fixture({ cloud: cloudPack() });
+  const response = await f.make(true);
   expect(response.status).toBe(200);
   expect((await firstPageCodes(await response.arrayBuffer()))[1]).toBe(CLOUD_ADDRESS);
-  expect((await packs())[0]!.parts[0]).toEqual({ part: "emergency", state: "included" });
+  expect((await f.confirm(response)).status).toBe(204);
+  expect(await record()).toMatchObject({ cloudQr: true });
+});
+
+describe("the venue's pack record", () => {
+  it("Print on a venue with a key and no record names its own pack as the master key's pack", async () => {
+    expect(await readPackRecord(suite.db)).toBeNull();
+    const response = await print(fixture());
+    const file = await readRecoveryPackPdf(new Uint8Array(await response.arrayBuffer()));
+    expect(await readPackRecord(suite.db)).toEqual({
+      number: file.number,
+      madeAt: "2026-10-30T09:00:00.000Z",
+      madeBy: admin.personId,
+      cloudQr: false,
+      masterKeyPack: file.number,
+    });
+    expect(file.number).toBe(1);
+  });
+
+  it("a later Print takes the record's next number and keeps the master key's pack", async () => {
+    await withTransaction(suite.db, (tx) =>
+      savePackRecord(tx, {
+        number: 4,
+        madeAt: "2026-10-20T09:00:00.000Z",
+        madeBy: null,
+        cloudQr: false,
+        masterKeyPack: 2,
+      }),
+    );
+    const response = await print(fixture({ cloud: cloudPack() }));
+    const file = await readRecoveryPackPdf(new Uint8Array(await response.arrayBuffer()));
+    expect(file.number).toBe(5);
+    expect(response.headers.get("x-waitron-recovery-pack")).toBe("5");
+    expect(await readPackRecord(suite.db)).toEqual({
+      number: 5,
+      madeAt: "2026-10-30T09:00:00.000Z",
+      madeBy: admin.personId,
+      cloudQr: true,
+      masterKeyPack: 2,
+    });
+  });
+
+  const earlier = {
+    number: 4,
+    madeAt: "2026-10-20T09:00:00.000Z",
+    madeBy: null,
+    cloudQr: false,
+    masterKeyPack: 2,
+  };
+
+  it("a new-key make that is never confirmed leaves the record as it was", async () => {
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, earlier));
+    const made = await fixture({ cloud: cloudPack() }).make(true);
+    expect(made.status).toBe(200);
+    expect(made.headers.get("x-waitron-recovery-pack")).toBe("5");
+    await made.arrayBuffer();
+    expect(await readPackRecord(suite.db)).toEqual(earlier);
+    expect(await storedMasterKeys()).toEqual([]);
+  });
+
+  it("the confirm writes the key and the record together, the record naming its own pack as the master key's", async () => {
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, earlier));
+    const f = fixture({ cloud: cloudPack() });
+    const made = await f.make(true);
+    await made.arrayBuffer();
+    expect((await f.confirm(made)).status).toBe(204);
+    expect(await storedMasterKeys()).toMatchObject([
+      { number: 1, name: shownMasterKey(made).masterKeyName, madeBy: admin.personId },
+    ]);
+    expect(await readPackRecord(suite.db)).toEqual({
+      number: 5,
+      madeAt: "2026-10-30T09:00:00.000Z",
+      madeBy: admin.personId,
+      cloudQr: true,
+      masterKeyPack: 5,
+    });
+  });
+
+  it("a refused record write leaves no key, and the waiting key's confirm still takes it after", async () => {
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, earlier));
+    const f = fixture();
+    const made = await f.make(true);
+    await made.arrayBuffer();
+    suite.db.run(
+      sql`create trigger refuse_record before update on settings when new.module = 'recovery_pack' begin select raise(abort, 'refused'); end`,
+    );
+    let refused: Response;
+    try {
+      refused = await f.confirm(made);
+    } finally {
+      suite.db.run(sql`drop trigger refuse_record`);
+    }
+    expect(refused.status).toBe(500);
+    expect(await refused.json()).toEqual({ error: { code: "server.internal" } });
+    expect(await storedMasterKeys()).toEqual([]);
+    expect(await readPackRecord(suite.db)).toEqual(earlier);
+    expect((await f.confirm(made)).status).toBe(204);
+    expect(await storedMasterKeys()).toHaveLength(1);
+    expect(await readPackRecord(suite.db)).toMatchObject({ number: 5, masterKeyPack: 5 });
+  });
 });
 
 it("waits for Cloud before the backup turn or either write lock, then rechecks that the box is primary", async () => {
@@ -1567,7 +1607,7 @@ it("waits for Cloud before the backup turn or either write lock, then rechecks t
   const response = await pending;
   expect(response.status).toBe(200);
   expect(await pdfText(await response.arrayBuffer())).not.toContain("Waitron Cloud");
-  expect((await packs())[0]!.parts[0]).toEqual({ part: "emergency", state: "absent" });
+  expect(await record()).toMatchObject({ cloudQr: false });
 });
 
 it.each(["maker permission", "cancelled"] as const)(
@@ -1585,41 +1625,54 @@ it.each(["maker permission", "cancelled"] as const)(
     expect(response.status).toBe(change === "cancelled" ? 500 : 403);
     if (change === "maker permission")
       expect((await codeOf(response)).code).toBe("authorization.not_permitted");
-    expect(await packs()).toEqual([]);
+    expect(await record()).toBeNull();
     expect(await storedMasterKeys()).toEqual([]);
   },
 );
 
-describe("the status's Cloud reason", () => {
-  async function madeWithout(f: ReturnType<typeof fixture>) {
-    await (await print(f)).arrayBuffer();
-    await f.received(1);
-  }
+/** The venue's record of a pack made at the fixture's time, with or without the Cloud QR code. */
+const savedPack = (cloudQr: boolean) =>
+  withTransaction(suite.db, (tx) =>
+    savePackRecord(tx, {
+      number: 1,
+      madeAt: "2026-10-30T09:00:00.000Z",
+      madeBy: admin.personId,
+      cloudQr,
+      masterKeyPack: 1,
+    }),
+  );
 
-  it("a pack without the Cloud QR code is out of date once Cloud is open", async () => {
+describe("the status's Cloud QR code", () => {
+  it("a pack made before Cloud opened reads out of date once it has", async () => {
     const cloud = cloudPack(async () =>
       display({ open: false, closedReason: "setting_off", address: null }),
     );
     const f = fixture({ cloud });
-    await madeWithout(f);
-    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, reasons: [] });
+    await (await print(f)).arrayBuffer();
+    expect(await record()).toMatchObject({ number: 1, cloudQr: false });
+    expect(await (await f.status()).json()).toMatchObject({
+      latest: { number: 1 },
+      cloudMissing: false,
+    });
     cloud.connection.emergency = async () => display();
     const value = await (await f.status()).json();
-    expect(value).toMatchObject({
-      upToDate: false,
-      reasons: [{ part: "emergency", kind: "set_up_after" }],
-    });
-    expect(value.latest.parts[0]).toEqual({ part: "emergency", state: "absent" });
+    expect(value).toMatchObject({ latest: { number: 1 }, cloudMissing: true });
     expect(JSON.stringify(value)).not.toContain("rescue.venue.example");
   });
 
   it("a pack with the Cloud QR code stays up to date, Cloud open or closed", async () => {
     const cloud = cloudPack();
     const f = fixture({ cloud });
-    await madeWithout(f);
-    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, reasons: [] });
+    await savedPack(true);
+    expect(await (await f.status()).json()).toMatchObject({
+      latest: { number: 1 },
+      cloudMissing: false,
+    });
     cloud.connection.emergency = async () => display({ open: false, closedReason: "setting_off" });
-    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, reasons: [] });
+    expect(await (await f.status()).json()).toMatchObject({
+      latest: { number: 1 },
+      cloudMissing: false,
+    });
   });
 
   it.each([
@@ -1635,9 +1688,12 @@ describe("the status's Cloud reason", () => {
       display({ open: false, closedReason: "setting_off", address: null }),
     );
     const f = fixture({ cloud });
-    await madeWithout(f);
+    await savedPack(false);
     cloud.connection.emergency = read;
-    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, reasons: [] });
+    expect(await (await f.status()).json()).toMatchObject({
+      latest: { number: 1 },
+      cloudMissing: false,
+    });
   });
 });
 
@@ -1671,8 +1727,7 @@ it("bounds a status read to eight seconds and then says nothing of Cloud", async
     display({ open: false, closedReason: "setting_off", address: null }),
   );
   const f = fixture({ cloud });
-  await (await print(f)).arrayBuffer();
-  await f.received(1);
+  await savedPack(false);
   const deadline = new AbortController();
   const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
   let rejectRead!: (error: unknown) => void;
@@ -1693,7 +1748,7 @@ it("bounds a status read to eight seconds and then says nothing of Cloud", async
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000)),
     ]);
     expect(response).not.toBeNull();
-    expect(await response!.json()).toMatchObject({ upToDate: true, reasons: [] });
+    expect(await response!.json()).toMatchObject({ latest: { number: 1 }, cloudMissing: false });
   } finally {
     rejectRead(new Error("test cleanup"));
     await pending;

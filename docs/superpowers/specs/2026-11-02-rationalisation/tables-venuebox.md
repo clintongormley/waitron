@@ -144,11 +144,14 @@ whose private half only the master key can calculate, owner, 2026-11-04); the ro
 
 Kept for now: `node_id`, `number` (unique together), `made_at`, `made_by`, `received_at`, `parts` JSON (an
 allow-list with no ids or secrets, `packages/db/src/recovery-packs.ts:28-49`). Product code reads the
-whole history back (`packStatus`, `apps/server/src/backup-recovery-pack-status.ts:221`). Rows: 1–3,
+whole history back (`packStatus`, `apps/server/src/backup-recovery-pack-status.ts:221`) (pointer,
+2026-12-01: nothing reads it since A1323 PR 9a). Rows: 1–3,
 plus one per pack remade.
 
-It goes with A1323's one master key, replaced by one saved date on `box` (owner, 2026-11-04). The trace
-of who reads it (read, not run):
+It goes with A1323's one master key, replaced by one saved date on `box` (owner, 2026-11-04).
+(_2026-12-01, the watcher, clearing A1323 PR 9's plan; not put to the owner:_ the record is a venue
+settings document, `recovery_pack`, rather than a date on `box`, because the value is venue-wide and
+`box` is one row per box.) The trace of who reads it (read, not run):
 
 - **`takenKeyNames` is no obstacle.** It only stops a new server key repeating a name an old pack
   recorded (`apps/server/src/break-glass.ts:32-44`), for the pack route
@@ -165,7 +168,8 @@ of who reads it (read, not run):
     details in the pack. Comparing the saved date with the backup settings document's `updated_at` would
     keep this, though any save of that document would then count.
   - First setup uses pack 1's row as its restart marker across the two database files
-    (`packages/provisioning/src/first-setup-node-key.ts:179-205`).
+    (`packages/provisioning/src/first-setup-node-key.ts:179-205`) (pointer, 2026-12-01: since PR 9a
+    the marker is a `master_keys` row).
   - The box remembers packs made but not confirmed, tells old packs to keep after a key change
     (`unreceivedOf`, `keepList`), and prints a pack number. A1323 keeps one key unless it is lost, so
     this may simply go.
@@ -559,7 +563,7 @@ carries no key, as nothing in `node.db` does (§1.18).
   `packages/db/src/venue.ts:88-93`; `readVenueClock` wraps it, `:118-120`), which day a sale belongs
   to (`packages/reporting/src/business-day.ts`), attendance (`packages/workforce/src/attendance-responses.ts:25`)
   (both through `readVenueClock`), setup's re-apply check (`packages/provisioning/src/venue-apply.ts:270-276`).
-- `recovery_packs` — `packStatus` (`apps/server/src/backup-recovery-pack-status.ts:221`), until A1323.
+- `recovery_packs` — `packStatus` (`apps/server/src/backup-recovery-pack-status.ts:221`), until A1323 (pointer, 2026-12-01: nothing reads it since A1323 PR 9a).
 - `reconciliation_runs` — `packages/scheduler/src/run.ts`.
 - `incidents` — `apps/server/src/alerts-api.ts`, `box-alert-email.ts`, `box-health.ts`.
 
@@ -579,7 +583,7 @@ carries no key, as nothing in `node.db` does (§1.18).
 | `membership_removals` | → `activity_log` (`membership.node_removed`) | audit rows nothing reads back |
 | `membership_clearances` | → `activity_log` (`membership.node_cleared`) | audit rows nothing reads back |
 | `node_sealed_state` | keep | `local`, rewritten by a timer; different protection from `nodes` |
-| `recovery_packs` | keep until A1323, then → one saved date on `box` | history read back by `packStatus`; §1.8 |
+| `recovery_packs` | keep until A1323, then → one saved date on `box` (pointer, 2026-12-01: a `recovery_pack` settings document instead, §1.8) | history read back by `packStatus`; §1.8 |
 | `location_business_day_settings` | → `settings.business_day` (its `revision`) | a lone revision counter; the settings row has one |
 | `location_day_cutover_changes` | rename to `day_cutover_changes` (absorbs `locations.day_cutover`) | typed history read by the venue clock |
 | `node_mirror_link` | merge into `box` as second-box columns (U5) | written only by adoption (`adopt.ts:179`, `:187`); A1018's start check reads both |
@@ -625,7 +629,7 @@ carries no key, as nothing in `node.db` does (§1.18).
 | compare-and-set on `node_membership.term` | kept, on `json_extract(document, '$.body.term')` |
 | append-only triggers on `membership_removals`, `membership_clearances` (`scripts/append-only-triggers.test.ts:51-52`) | `activity_log` is append-only |
 | `incidents`: `incidents_open_dedup` (partial unique), three indexes, `severity`/`code`/`source`/`source_device` CHECKs, FK `device_id` (restrict), FK `sale_id` | all kept |
-| `change_log` excluded from the change feed (`packages/db/src/classification.ts:286`) | kept; `node_sealed_state` and `recovery_packs` stay excluded too (pointer, 2026-11-17: `recovery_packs` became a change source so the Backups card can watch it; `fix/pack-card-live-reads`) |
+| `change_log` excluded from the change feed (`packages/db/src/classification.ts:286`) | kept; `node_sealed_state` and `recovery_packs` stay excluded too (pointer, 2026-11-17: `recovery_packs` became a change source so the Backups card can watch it; `fix/pack-card-live-reads`; pointer, 2026-12-01: since A1323 PR 9a the card watches `settings.recovery_pack`) |
 | `recovery_packs_node_number_uq`; the part allow-list in `insertRecoveryPack` | kept until A1323 removes the table |
 | `location_business_day_settings` revision CHECK (integer ≥ 0) and its FK | the `settings` row's `revision` (central definition) |
 | `location_day_cutover_changes` PK, date and time CHECKs | kept on `day_cutover_changes`, key without location |

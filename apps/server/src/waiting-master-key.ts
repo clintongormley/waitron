@@ -1,5 +1,6 @@
-/** A new master key shown on a pack whose arrival the browser has not yet confirmed. Kept in memory
- * only, so a restart forgets it and the box keeps its current master key. */
+/** A new master key shown on a pack whose arrival the browser has not yet confirmed; its confirm
+ * records that pack as the venue's latest. Kept in memory only, so a restart forgets it and the
+ * box keeps its current master key. */
 export interface WaitingMasterKey {
   readonly pack: number;
   readonly personId: string;
@@ -7,6 +8,8 @@ export interface WaitingMasterKey {
   readonly checkValue: string;
   readonly publicKey: Uint8Array;
   readonly madeAt: string;
+  /** Whether the pack printed Cloud's emergency-start QR code. */
+  readonly cloudQr: boolean;
   /** The backup key number the pack printed. */
   readonly backupKeyNumber: number;
 }

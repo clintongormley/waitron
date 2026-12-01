@@ -24,14 +24,10 @@ const KEY = encodeMasterKeyCode(new Uint8Array(16).fill(7));
 function status(number: number | null): RecoveryPackStatus {
   return {
     latest: null,
-    upToDate: false,
-    incomplete: false,
-    unreceived: null,
-    reasons: [],
-    keep: [],
+    cloudMissing: false,
+    keep: null,
     backupsUseOlderKey: false,
     masterKey: { name: "2026-11-23 · QZJV", pack: 1 },
-    keepOldPackUntil: "2026-12-23T12:00:00.000Z",
     timeZone: "Europe/Madrid",
     backupKey:
       number === null

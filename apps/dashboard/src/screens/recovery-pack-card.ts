@@ -12,10 +12,20 @@ import type { RecoveryPackDialog, RecoveryPackMade } from "../widgets/recovery-p
 import "../widgets/recovery-pack-dialog.js";
 import type { BackupKeyDialog } from "../widgets/backup-key-dialog.js";
 import "../widgets/backup-key-dialog.js";
-import { keepDate, packDate, withStrong } from "../widgets/recovery-pack-words.js";
+import { longDate, packDate } from "../widgets/recovery-pack-words.js";
 
 type Status = RecoveryPackStatus;
-type OfferedPack = { url: string; number: number; madeAt: string };
+type MadePack = { url: string; number: number; madeAt: string };
+
+/** Fills `key`, with the master key's name in an element that does not wrap: staff match it against the printed pack. */
+function withKeyName(
+  key: StringKey,
+  name: string,
+  values: Readonly<Record<string, string>> = {},
+): TemplateResult {
+  const [before, after = ""] = fill(key, values).split("{name}");
+  return html`${before}<span part="key-name">${name}</span>${after}`;
+}
 /**
  * The Backups screen's Recovery pack card: what the box knows of the last pack, and the button that
  * makes a new one.
@@ -49,6 +59,9 @@ export class RecoveryPackCard extends LitElement {
       }
       .line p {
         margin: 0;
+      }
+      [part="key-name"] {
+        white-space: nowrap;
       }
       .line p + p {
         margin-block-start: var(--wt-space-2);
@@ -124,7 +137,7 @@ export class RecoveryPackCard extends LitElement {
   @property({ type: Boolean }) openRequested = false;
   @state() private status: Status | null = null;
   @state() private failed = false;
-  @state() private made: OfferedPack | null = null;
+  @state() private made: MadePack | null = null;
   @query("dashboard-recovery-pack-dialog") private dialog!: RecoveryPackDialog | null;
   @query("dashboard-backup-key-dialog") private keyDialog!: BackupKeyDialog | null;
 
@@ -183,7 +196,7 @@ export class RecoveryPackCard extends LitElement {
 
   /** Reads the status again, after any read in flight; the Backups screen calls it after its writes. */
   reload(): void {
-    this.api.liveData.invalidate([{ type: "recovery_packs" }]);
+    this.api.liveData.invalidate([{ type: "settings.recovery_pack" }]);
   }
 
   #watch(): void {
@@ -223,30 +236,11 @@ export class RecoveryPackCard extends LitElement {
 
   #madeOne(made: RecoveryPackMade): void {
     if (!this.isConnected || !this.canManage) return;
-    if (this.made !== null && made.number < this.made.number) {
-      if (made.received) this.reload();
-      return;
+    if (this.made === null || made.number >= this.made.number) {
+      this.#dropMade();
+      this.made = { url: URL.createObjectURL(made.pdf), number: made.number, madeAt: made.madeAt };
     }
-    this.#dropMade();
-    const offer = { url: URL.createObjectURL(made.pdf), number: made.number, madeAt: made.madeAt };
-    this.made = offer;
-    if (!made.received) void this.#acknowledgeOffer(this.api, offer);
-    else if (!this.dialog?.isOpen) this.reload();
-  }
-
-  async #acknowledgeOffer(api: DashboardApi, offer: OfferedPack): Promise<void> {
-    // A receipt is evidence that the PDF's links reached the card.
-    await this.updateComplete;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      if (!this.isConnected || !this.canManage || this.api !== api || this.made !== offer) break;
-      try {
-        await api.markRecoveryPackReceived(offer.number);
-        break;
-      } catch {
-        // The next attempt checks that the same offer is still available.
-      }
-    }
-    if (this.isConnected && this.canManage && this.api === api) this.reload();
+    if (!this.dialog?.isOpen) this.reload();
   }
 
   #make(): void {
@@ -263,7 +257,6 @@ export class RecoveryPackCard extends LitElement {
     return this.status !== null && !this.failed && this.status.masterKey === null;
   }
 
-  /** Offered only once a status has loaded: the dialog's keep date comes from that status. */
   #makeMasterKey(): void {
     if (this.status === null || this.failed) return;
     this.dispatchEvent(new CustomEvent("recovery-pack-make", { bubbles: true, composed: true }));
@@ -358,45 +351,22 @@ export class RecoveryPackCard extends LitElement {
   }
 
   #line(status: Status): TemplateResult {
-    const date = (iso: string) => this.#date(iso);
     const latest = status.latest;
-    const holder = status.unreceived?.holdsCurrentMasterKey ? status.unreceived : null;
-    const offered = holder?.offeredAtSetup ? holder : null;
     const lines: (string | TemplateResult)[] = [];
     let warn = true;
-    const noMasterKey = status.masterKey === null;
     if (latest === null) {
       lines.push(t("recovery_pack.none"));
-    } else if (holder === null && !latest.received) {
-      lines.push(
-        fill(
-          noMasterKey ? "recovery_pack.not_received_no_master_key" : "recovery_pack.not_received",
-          { number: String(latest.number), date: date(latest.madeAt) },
-        ),
-      );
-    } else if (latest.received || offered?.number === latest.number) {
-      const pack = { number: String(latest.number), date: date(latest.madeAt) };
-      const cloud = status.reasons.some((reason) => reason.part === "emergency");
-      if (status.incomplete) {
-        const fixed = noMasterKey
-          ? "recovery_pack.make_new_master_key_once_fixed"
-          : "recovery_pack.make_new_once_fixed";
+    } else {
+      const pack = { number: String(latest.number), date: this.#date(latest.madeAt) };
+      if (status.cloudMissing) {
+        const next =
+          status.masterKey === null
+            ? "recovery_pack.make_new_master_key"
+            : "recovery_pack.make_new";
         lines.push(
-          html`<strong>${fill("recovery_pack.incomplete", pack)}</strong> ${[
-              ...(cloud ? [t("recovery_pack.reason.cloud_missing")] : []),
-              t(fixed),
-            ].join(" ")}`,
+          html`<strong>${fill("recovery_pack.out_of_date_cloud", pack)}</strong> ${t(next)}`,
         );
-      } else if ((latest.received && !status.upToDate) || cloud) {
-        lines.push(
-          html`<strong
-              >${fill(cloud ? "recovery_pack.out_of_date_cloud" : "recovery_pack.out_of_date", pack)}</strong
-            >
-            ${[
-              t(noMasterKey ? "recovery_pack.make_new_master_key" : "recovery_pack.make_new"),
-            ].join(" ")}`,
-        );
-      } else if (holder === null) {
+      } else {
         warn = false;
         lines.push(
           latest.madeByName === null
@@ -405,34 +375,21 @@ export class RecoveryPackCard extends LitElement {
         );
       }
     }
-    if (holder !== null && offered === null)
-      lines.push(
-        withStrong(
-          "recovery_pack.master_key_not_received",
-          { number: String(holder.number), date: date(holder.madeAt) },
-          "option",
-          t("recovery_pack.make_master_key"),
-        ),
-      );
-    if (offered !== null && lines.length === 0) warn = false;
     if (status.backupsUseOlderKey) lines.push(t("recovery_pack.older_key"));
     if (status.masterKey !== null && status.backupKey?.fromCurrentMasterKey === false) {
       warn = true;
       lines.push(t("recovery_pack.backup_key_old_master_key"));
     }
+    const keep = status.keep;
     return html`
+      <div class="line ${warn ? "warn" : ""}" data-test="pack-status">
+        ${lines.map((words) => html`<p>${words}</p>`)}
+      </div>
       ${
-        offered === null
+        keep === null
           ? nothing
-          : html`<div class="line" data-test="setup-pack-offered">
-              <p>${fill("recovery_pack.offered_at_setup", { date: date(offered.madeAt) })}</p>
-            </div>`
-      }
-      ${
-        lines.length === 0
-          ? nothing
-          : html`<div class="line ${warn ? "warn" : ""}" data-test="pack-status">
-              ${lines.map((words) => html`<p>${words}</p>`)}
+          : html`<div class="line warn" data-test="pack-keep">
+              <p>${withKeyName("recovery_pack.keep", keep.keyName)}</p>
             </div>`
       }
     `;
@@ -440,7 +397,7 @@ export class RecoveryPackCard extends LitElement {
 
   #rows(status: Status): TemplateResult {
     const latest = status.latest;
-    const row = (name: string, label: StringKey, value: string) =>
+    const row = (name: string, label: StringKey, value: string | TemplateResult) =>
       html`<div data-test="row-${name}">
         <dt>${t(label)}</dt>
         <dd>${value}</dd>
@@ -460,11 +417,11 @@ export class RecoveryPackCard extends LitElement {
       : fill("recovery_pack.last_value", { ...pack, name: latest.madeByName });
   }
 
-  #masterKey(status: Status): string {
+  #masterKey(status: Status): string | TemplateResult {
     const key = status.masterKey;
     if (key === null) return t("recovery_pack.master_key_none");
     if (key.pack === null) return key.name;
-    return fill("recovery_pack.master_key_in", { name: key.name, number: String(key.pack) });
+    return withKeyName("recovery_pack.master_key_in", key.name, { number: String(key.pack) });
   }
 
   #backupKey(status: Status): string {
@@ -475,7 +432,7 @@ export class RecoveryPackCard extends LitElement {
       ? fill("recovery_pack.backup_key_unchanged", words)
       : fill("recovery_pack.backup_key_changed", {
           ...words,
-          date: keepDate(key.changedAt, status.timeZone),
+          date: longDate(key.changedAt, status.timeZone),
         });
   }
 

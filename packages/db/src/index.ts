@@ -257,9 +257,9 @@ export type { RecoveryPackPartRecord, RecoveryPackRecord } from "./recovery-pack
 export * from "./schema/master-keys.js";
 export {
   insertMasterKey,
-  nextMasterKeyNumber,
   readCurrentMasterKey,
   readCurrentMasterKeyCheck,
+  readMasterKeyName,
   readMasterKeyPublicKeys,
 } from "./master-keys.js";
 export type { MasterKeyRecord } from "./master-keys.js";
@@ -520,6 +520,14 @@ export type {
 } from "./activity-log.js";
 
 export { VENUE_SETTINGS, BUSINESS_DAY_SETTINGS, FIRST_DAY_START } from "./venue-settings.js";
+export {
+  RECOVERY_PACK_SETTINGS,
+  readPackRecord,
+  readPackRecordForSave,
+  removePackRecord,
+  savePackRecord,
+} from "./recovery-pack-record.js";
+export type { PackRecord } from "./recovery-pack-record.js";
 export type { BankAccount, VenueSettings, BusinessDaySettings } from "./venue-settings.js";
 
 export { dayCutoverChanges } from "./schema/day-cutover-changes.js";

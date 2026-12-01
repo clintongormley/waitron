@@ -390,13 +390,8 @@ export function mountSetupOperationRoutes(
           ) === "es-ES"
             ? "es"
             : "en";
-        recoveryPackPdf = await makeMasterKeyRecoveryPack(
-          db,
-          result.nodeId,
-          packLocale,
-          log,
-          shown,
-        );
+        const pack = await makeMasterKeyRecoveryPack(db, packLocale, log, shown);
+        recoveryPackPdf = pack?.pdf;
         const trading: TradingConfig = {
           nodeId: result.nodeId,
           environment,
@@ -417,7 +412,7 @@ export function mountSetupOperationRoutes(
         await deps.clearConfiguration?.();
         await writeBackupKeyOne(stateDir, masterKey);
         // Last venue.db write: a failure before it leaves no master_keys row.
-        madeMasterKey = await saveNewMasterKey(db, masterKey, madeAt, null);
+        madeMasterKey = await saveNewMasterKey(db, masterKey, madeAt, null, pack);
         await operation?.advance("publishing", { ...operation.data, cloudStaffEmailUnavailable });
       }
 

@@ -136,7 +136,7 @@ date, node and master key. Check those details before continuing. Keep productio
 preproduction separate. If the manifest is damaged or incomplete, choose another complete backup.
 If the format is unsupported, install a Waitron version that supports it before trying again.
 
-A backup file or bucket copy opens with the master key that was current when it was made. Keep the earlier pack if it holds that key. For a Cloud copy, get approval in Waitron Cloud.
+Keep earlier packs: a backup file or bucket copy may need the master key from one of them. For a Cloud copy, get approval in Waitron Cloud.
 
 On a test box restored from Waitron Cloud, if **Cloud services** says the saved reconnection
 request cannot be read, choose **Get a fresh reconnection request**, then ask the Cloud owner to

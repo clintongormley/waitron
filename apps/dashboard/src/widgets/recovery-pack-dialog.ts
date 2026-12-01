@@ -24,17 +24,15 @@ import type { MadeRecoveryPack, RecoveryPackStatus } from "../api/backup-api.js"
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { keepDate, packDate } from "./recovery-pack-words.js";
 
 /** A copy of the pack with the current master key typed in, or a new master key and its pack. */
 export type RecoveryPackDialogKind = "pack" | "master-key";
 
-/** The detail of `recovery-pack-made`: the pack's PDF, and whether the box has it marked received. */
+/** The detail of `recovery-pack-made`: the pack's PDF. */
 export interface RecoveryPackMade {
   pdf: Blob;
   number: number;
   madeAt: string;
-  received: boolean;
 }
 
 /** A refusal envelope carries the status the box answered with; a lost answer has none. */
@@ -88,11 +86,10 @@ export class RecoveryPackDialog extends LitElement {
   @state() private step: Step = "form";
   /** A refusal's sentence that names no field, kept until the next press. */
   @state() private refusal = "";
-  /** The status read again after a lost answer; null when unreadable. */
-  @state() private reread: RecoveryPackStatus | null = null;
   @state() private lostMasterKey = false;
   @state() private shown: { key: string; name: string; url: string; number: number } | null = null;
   @state() private used = false;
+  @state() private backupKeyUnchanged = false;
   /** The master key typed for a copy, as printed; empty while the field holds no whole key. */
   @state() private key = "";
   /** The box's wrong-key refusal, shown on the field until the key changes; null names no key. */
@@ -117,7 +114,6 @@ export class RecoveryPackDialog extends LitElement {
 
   /**
    * Opens the dialog; `status` is the card's latest answer, which names the pack holding the key.
-   * A new master key needs one: its keep date is that answer's.
    */
   show(status: RecoveryPackStatus, kind?: RecoveryPackDialogKind): void;
   show(status: RecoveryPackStatus | null, kind?: "pack"): void;
@@ -131,7 +127,6 @@ export class RecoveryPackDialog extends LitElement {
     this.busy = false;
     this.step = "form";
     this.refusal = "";
-    this.reread = null;
     this.key = "";
     this.keyRefusal = null;
     const { coordinator, scope } = draftScopeFor<Draft>(this, {
@@ -169,11 +164,6 @@ export class RecoveryPackDialog extends LitElement {
     super.disconnectedCallback();
   }
 
-  /** The venue's zone, which the pack's pages are dated in; the browser's until a status names it. */
-  get #zone(): string | undefined {
-    return (this.reread ?? this.status)?.timeZone;
-  }
-
   /** A new master key that is being made or confirmed may yet become the box's key. */
   get #making(): boolean {
     return this.busy && this.kind === "master-key";
@@ -194,7 +184,6 @@ export class RecoveryPackDialog extends LitElement {
     this.busy = false;
     this.step = "form";
     this.refusal = "";
-    this.reread = null;
     this.key = "";
     this.keyRefusal = null;
     this.#unconfirmed = null;
@@ -212,6 +201,7 @@ export class RecoveryPackDialog extends LitElement {
     if (this.shown) URL.revokeObjectURL(this.shown.url);
     this.shown = null;
     this.used = false;
+    this.backupKeyUnchanged = false;
   }
 
   #dialog(): WtDialog | null {
@@ -253,7 +243,7 @@ export class RecoveryPackDialog extends LitElement {
               : codeMessage(code);
         return;
       }
-      this.reread = await this.#readStatus(api, generation);
+      await this.#readStatus(api, generation);
       if (generation !== this.#generation) return;
       this.lostMasterKey = newMasterKey;
       this.step = "lost";
@@ -267,18 +257,18 @@ export class RecoveryPackDialog extends LitElement {
       await this.#confirm(api, generation, this.#unconfirmed);
       return;
     }
-    if (!this.#handOver(api, made, false)) return;
+    if (!this.#handOver(api, made)) return;
     if (generation !== this.#generation) return;
     this.#dialog()?.closeAfter("security");
-    this.#close(false);
+    this.#close();
   }
 
   /** A change of API invalidates the result, even if Lit has yet to close the dialog. */
-  #handOver(api: this["api"], made: MadeRecoveryPack, received: boolean): boolean {
+  #handOver(api: this["api"], made: MadeRecoveryPack): boolean {
     if (api !== this.api) return false;
     this.dispatchEvent(
       new CustomEvent<RecoveryPackMade>("recovery-pack-made", {
-        detail: { pdf: made.pdf, number: made.number, madeAt: made.madeAt, received },
+        detail: { pdf: made.pdf, number: made.number, madeAt: made.madeAt },
         bubbles: true,
         composed: true,
       }),
@@ -295,12 +285,13 @@ export class RecoveryPackDialog extends LitElement {
     const confirming = new AbortController();
     this.#confirming = confirming;
     this.#scope?.changed();
-    let confirmed = await this.#markReceived(
+    const answer = await this.#markReceived(
       api,
       made.number,
       made.masterKey.key,
       confirming.signal,
     );
+    let confirmed = answer !== null;
     let after: RecoveryPackStatus | null = null;
     if (!confirmed) {
       if (generation !== this.#generation) return;
@@ -311,7 +302,7 @@ export class RecoveryPackDialog extends LitElement {
     }
     if (confirmed) {
       this.#unconfirmed = null;
-      this.#handOver(api, made, true);
+      this.#handOver(api, made);
     }
     if (generation !== this.#generation) return;
     this.#confirming = null;
@@ -327,6 +318,10 @@ export class RecoveryPackDialog extends LitElement {
       this.lostMasterKey = true;
       this.step = "not-kept";
     } else {
+      this.backupKeyUnchanged =
+        answer === null
+          ? after?.backupKey?.fromCurrentMasterKey === false || after?.backupsUseOlderKey === true
+          : answer?.backupKeyChanged === false;
       this.shown ??= {
         key: made.masterKey.key,
         name: made.masterKey.name,
@@ -353,16 +348,15 @@ export class RecoveryPackDialog extends LitElement {
     number: number,
     masterKey: string,
     signal: AbortSignal,
-  ): Promise<boolean> {
+  ): Promise<{ backupKeyChanged: false } | undefined | null> {
     for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
       try {
-        await api.markRecoveryPackReceived(number, masterKey, signal);
-        return true;
+        return await api.markRecoveryPackReceived(number, masterKey, signal);
       } catch {
         // Tried again once; then the caller decides.
       }
     }
-    return false;
+    return null;
   }
 
   /** Hands the card the status only while this dialog session is still open: the card re-reads on close. */
@@ -433,11 +427,7 @@ export class RecoveryPackDialog extends LitElement {
     return html`<div ?hidden=${this.step !== "form"}>
         ${
           this.kind === "master-key"
-            ? html`<p data-test="intro">
-                ${fill("master_key_dialog.text", {
-                  date: keepDate(this.status!.keepOldPackUntil, this.#zone),
-                })}
-              </p>`
+            ? html`<p data-test="intro">${t("master_key_dialog.text")}</p>`
             : html`<p data-test="intro">${t("recovery_pack_dialog.intro")}</p>
                 ${this.#keyField()}`
         }
@@ -497,6 +487,13 @@ export class RecoveryPackDialog extends LitElement {
   #shown(shown: { key: string; name: string; url: string; number: number }): TemplateResult {
     return html`<p data-test="shown-lead">${t("master_key_shown.lead")}</p>
       <p class="warning" data-test="shown-warning">${t("master_key_shown.warning")}</p>
+      ${
+        this.backupKeyUnchanged
+          ? html`<p class="warning" data-test="backup-key-unchanged" role="alert">
+              ${t("master_key_shown.backup_key_unchanged")}
+            </p>`
+          : nothing
+      }
       ${this.#keyBox(shown)}`;
   }
 
@@ -526,19 +523,8 @@ export class RecoveryPackDialog extends LitElement {
         <p>${t("recovery_pack_dialog.lost")}</p>
         <p>${t("recovery_pack_dialog.lost_choices")}</p>
       </div>`;
-    const unreceived = this.reread?.unreceived;
     return html`<div data-test="lost" role="alert" tabindex="-1">
-      <p>
-        ${t("recovery_pack_dialog.lost_new_key")}
-        ${
-          unreceived?.holdsCurrentMasterKey
-            ? fill("recovery_pack_dialog.lost_new_key_named", {
-                number: String(unreceived.number),
-                date: packDate(unreceived.madeAt, this.#zone),
-              })
-            : nothing
-        }
-      </p>
+      <p>${t("recovery_pack_dialog.lost_new_key")}</p>
       <p>${t("recovery_pack_dialog.lost_new_key_choices")}</p>
     </div>`;
   }

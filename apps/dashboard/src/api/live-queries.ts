@@ -454,10 +454,10 @@ export const QUERY_DEPENDENCIES = {
   listServers: ["node_membership", "nodes", "box_joins"],
   getBackupStatus: ["backup_status", "settings.backup"],
   getStreamSettings: ["backup_status", "settings.backup"],
-  // Its answer ages with time and reads the box's key files, the running backups' key and Cloud's
+  // Its answer reads the box's key files, the running backups' key and Cloud's
   // emergency state, none of which send an event, so its timer stays.
   getRecoveryPackStatus: [
-    "recovery_packs",
+    "settings.recovery_pack",
     "master_keys",
     "persons",
     "backup_status",

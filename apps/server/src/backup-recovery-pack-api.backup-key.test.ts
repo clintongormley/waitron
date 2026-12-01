@@ -11,7 +11,7 @@ import {
   packetMasterKeyId,
   sealingPublicKey,
 } from "@waitron/credentials";
-import { masterKeys, readCurrentMasterKey, readRecoveryPacks, withTransaction } from "@waitron/db";
+import { masterKeys, readCurrentMasterKey, readPackRecord, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { openManagementSession } from "@waitron/identity/test/fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -102,6 +102,9 @@ function fixture(
     now?: () => Date;
     turns?: Turns;
     sealedState?: SealedStateRefresher;
+    readBoxEnv?: () => Promise<Readonly<Record<string, string | undefined>>>;
+    /** The key the running backups hold; unknown when absent. */
+    backups?: () => { recoveryKey: string | undefined };
   } = {},
 ) {
   const steps: string[] = [];
@@ -115,12 +118,8 @@ function fixture(
       ring: PACK_RING,
       node,
       turns: options.turns ?? createTurns(),
-      readBoxEnv: () => loadBoxEnv({}, stateDir),
-      backups: () => ({
-        schedule: ARCHIVES.schedule,
-        retention: ARCHIVES.retention,
-        recoveryKey: undefined,
-      }),
+      readBoxEnv: options.readBoxEnv ?? (() => loadBoxEnv({}, stateDir)),
+      backups: options.backups ?? (() => ({ recoveryKey: undefined })),
       loadFonts: options.loadFonts ?? loadRecoveryPackFonts,
       now: options.now ?? (() => new Date(MADE_AT)),
       stateDir,
@@ -156,10 +155,7 @@ function fixture(
       const response = await requests.status();
       expect(response.status).toBe(200);
       return (await response.json()) as {
-        upToDate: boolean;
-        reasons: unknown[];
         backupKey: unknown;
-        unreceived: unknown;
         masterKey: unknown;
         newKeyWaiting?: boolean;
       };
@@ -258,15 +254,15 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     });
   });
 
-  it("a pack made with a new master key is up to date", async () => {
+  it("a pack made with a new master key is recorded as the key's pack", async () => {
     const stateDir = await stateFolder(3);
     const f = fixture(stateDir);
     const response = await f.make(true);
     const next = heldBackupKey(shownBytes(response), 4);
     await response.arrayBuffer();
     expect((await f.confirm(response)).status).toBe(204);
+    expect(await readPackRecord(suite.db)).toMatchObject({ number: 1, masterKeyPack: 1 });
     const status = await f.status();
-    expect(status).toMatchObject({ upToDate: true, reasons: [] });
     expect(status.backupKey).toEqual({
       number: 4,
       fingerprint: keyFingerprint(next.key),
@@ -275,7 +271,7 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     });
   });
 
-  it("a failed backup.env write after the confirm's commit still answers it, and the status says the backup key is not from the current master key", async () => {
+  it("a failed backup.env write after the confirm's commit answers that the backup key did not change, and the status says it is not from the current master key", async () => {
     const stateDir = await stateFolder(3);
     const before = await readFile(join(stateDir, "backup.env"), "utf8");
     const f = fixture(stateDir);
@@ -288,7 +284,8 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     await chmod(stateDir, 0o500);
     const confirmed = await f.confirm(response);
     await chmod(stateDir, 0o700);
-    expect(confirmed.status).toBe(204);
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toEqual({ backupKeyChanged: false });
     const current = await withTransaction(suite.db, (tx) => readCurrentMasterKey(tx));
     expect(Buffer.from(current!.publicKey)).toEqual(sealingPublicKey(shown));
     expect(await readFile(join(stateDir, "backup.env"), "utf8")).toBe(before);
@@ -303,6 +300,10 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
       changedAt: OLD_ROTATED_AT,
       fromCurrentMasterKey: false,
     });
+    // The same confirm again, as after a lost answer, still says so.
+    const again = await f.confirm(response);
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({ backupKeyChanged: false });
   });
 
   it("after a failed backup.env write, Change the backup key with the new master key writes the next backup key from the pack’s master key", async () => {
@@ -315,7 +316,7 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     await chmod(stateDir, 0o500);
     const confirmed = await f.confirm(response);
     await chmod(stateDir, 0o700);
-    expect(confirmed.status).toBe(204);
+    expect(confirmed.status).toBe(200);
     const printed = heldBackupKey(decodeMasterKeyCode(file.masterKey!), 4).key;
     expect((await keyFile(stateDir)).WAITRON_BACKUP_RECOVERY_KEY).toBe(
       heldBackupKey(OLD_MASTER, 3).key,
@@ -401,17 +402,16 @@ describe("a new master key whose pack never arrived", () => {
     expect(first.status).toBe(200);
     const firstName = decodeURIComponent(first.headers.get("x-waitron-master-key-name")!);
     await first.arrayBuffer();
-    const waiting = await f.status();
-    expect(waiting).toMatchObject({
-      unreceived: { number: 1 },
+    expect(await f.status()).toMatchObject({
       masterKey: { name: oldName, pack: null },
       newKeyWaiting: true,
     });
-    expect(waiting.unreceived).not.toHaveProperty("holdsCurrentMasterKey");
+    expect(await readPackRecord(suite.db)).toBeNull();
 
     const second = await f.make(true, {}, { locale: "en", newMasterKey: true });
     expect(second.status).toBe(200);
-    expect(second.headers.get("x-waitron-recovery-pack")).toBe("2");
+    // The first key was never confirmed, so its number is reserved again.
+    expect(second.headers.get("x-waitron-recovery-pack")).toBe("1");
     const secondBytes = shownBytes(second);
     const secondName = decodeURIComponent(second.headers.get("x-waitron-master-key-name")!);
     await second.arrayBuffer();
@@ -423,10 +423,8 @@ describe("a new master key whose pack never arrived", () => {
       WAITRON_BACKUP_RECOVERY_KEY: heldBackupKey(secondBytes, 4).key,
       WAITRON_BACKUP_KEY_NUMBER: "4",
     });
-    expect(await f.status()).toMatchObject({
-      unreceived: null,
-      masterKey: { name: secondName, pack: 2 },
-    });
+    expect(await f.status()).toMatchObject({ masterKey: { name: secondName, pack: 1 } });
+    expect(await readPackRecord(suite.db)).toMatchObject({ number: 1, masterKeyPack: 1 });
   });
 });
 
@@ -448,21 +446,25 @@ describe("the backup key is written only once the pack and its master key are sa
     expect(await readFile(join(stateDir, "backup.env"), "utf8")).toBe(before);
     expect(f.steps).toEqual([]);
     expect(await masterKeyRows()).toEqual(rowsBefore);
-    expect(await readRecoveryPacks(suite.db, node.nodeId)).toEqual([]);
+    expect(await readPackRecord(suite.db)).toBeNull();
   });
 
-  it("a failed backup reload after the key is written is logged as a failed reload", async () => {
+  it("a failed backup reload after the key is written is logged, and answers that backups still use the old backup key", async () => {
     const stateDir = await stateFolder(3);
     const f = fixture(stateDir, {
       reloadBackups: async () => {
         throw new Error("reload refused");
       },
+      // A refused reload leaves the running backups on the key they held.
+      backups: () => ({ recoveryKey: heldBackupKey(OLD_MASTER, 3).key }),
     });
     const response = await f.make(true);
     expect(response.status).toBe(200);
     const next = heldBackupKey(shownBytes(response), 4);
     await response.arrayBuffer();
-    expect((await f.confirm(response)).status).toBe(204);
+    const confirmed = await f.confirm(response);
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toEqual({ backupKeyChanged: false });
     expect((await keyFile(stateDir)).WAITRON_BACKUP_RECOVERY_KEY).toBe(next.key);
     const events = logs.filter(([level]) => level === "warn").map(([, event]) => event);
     expect(events).toEqual(["backup.reload_after_write_failed"]);
@@ -471,7 +473,14 @@ describe("the backup key is written only once the pack and its master key are sa
 
   it("reloads the backups when a step after the key file's write fails", async () => {
     const stateDir = await stateFolder(3);
-    const f = fixture(stateDir, { streamStartFails: true });
+    let running = heldBackupKey(OLD_MASTER, 3).key;
+    const f = fixture(stateDir, {
+      streamStartFails: true,
+      reloadBackups: async () => {
+        running = (await keyFile(stateDir)).WAITRON_BACKUP_RECOVERY_KEY!;
+      },
+      backups: () => ({ recoveryKey: running }),
+    });
     const response = await f.make(true);
     expect(response.status).toBe(200);
     const next = heldBackupKey(shownBytes(response), 4);
@@ -484,6 +493,31 @@ describe("the backup key is written only once the pack and its master key are sa
       "backup.key_change_after_master_key_failed",
       { errorCode: "unknown" },
     ]);
+  });
+
+  it("answers that the backup key did not change when backup.env cannot be read after a failed step", async () => {
+    const stateDir = await stateFolder(3);
+    let refuseRead = false;
+    const f = fixture(stateDir, {
+      streamStartFails: true,
+      readBoxEnv: async () => {
+        if (refuseRead) {
+          refuseRead = false;
+          throw new Error("backup.env unreadable");
+        }
+        return loadBoxEnv({}, stateDir);
+      },
+    });
+    const response = await f.make(true);
+    expect(response.status).toBe(200);
+    const next = heldBackupKey(shownBytes(response), 4);
+    await response.arrayBuffer();
+    refuseRead = true;
+    const confirmed = await f.confirm(response);
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toEqual({ backupKeyChanged: false });
+    expect(refuseRead).toBe(false);
+    expect((await keyFile(stateDir)).WAITRON_BACKUP_RECOVERY_KEY).toBe(next.key);
   });
 });
 
@@ -628,13 +662,12 @@ describe("this box's sealed row after a new master key", () => {
 
 describe("a new master key takes over only once its pack's arrival is confirmed", () => {
   const masterKeyRows = () => suite.db.select().from(masterKeys).orderBy(masterKeys.number);
-  const packs = () => readRecoveryPacks(suite.db, node.nodeId);
   /** What a refused or lost confirm must leave as it was. */
   async function snapshot(stateDir: string, f: { steps: string[] }) {
     return {
       backupEnv: await readFile(join(stateDir, "backup.env"), "utf8"),
       rows: await masterKeyRows(),
-      received: (await packs()).map((pack) => [pack.number, pack.receivedAt]),
+      record: await readPackRecord(suite.db),
       steps: [...f.steps],
     };
   }
@@ -682,8 +715,13 @@ describe("a new master key takes over only once its pack's arrival is confirmed"
       WAITRON_BACKUP_KEY_ROTATED_AT: madeAt,
     });
     expect(f.steps).toEqual(["stream stopped", "sealed", "stream started", "backups reloaded"]);
-    const [pack] = await packs();
-    expect(pack!.receivedAt!.getTime()).toBeGreaterThan(Date.parse(madeAt));
+    expect(await readPackRecord(suite.db)).toEqual({
+      number: 1,
+      madeAt,
+      madeBy: admin.personId,
+      cloudQr: false,
+      masterKeyPack: 1,
+    });
     expect((await f.status()).newKeyWaiting).toBeUndefined();
   });
 
@@ -732,17 +770,17 @@ describe("a new master key takes over only once its pack's arrival is confirmed"
     expect((await keyFile(stateDir)).WAITRON_BACKUP_RECOVERY_KEY).toBe(printed);
   }, 60_000);
 
-  it("a plain pack made while a key waits forgets it: the confirm is refused and the plain pack stays up to date", async () => {
+  it("a Print while a new key waits ends the wait, and that key's confirm is refused", async () => {
     const stateDir = await stateFolder(3);
     let at = Date.parse(MADE_AT);
     const f = fixture(stateDir, { now: () => new Date((at += 60_000)) });
     const made = await f.make(true);
     await made.arrayBuffer();
     const plain = await f.make(encodeMasterKeyCode(OLD_MASTER));
-    expect(plain.headers.get("x-waitron-recovery-pack")).toBe("2");
+    // The waiting key reserved number 1 without recording it, so the Print takes it too.
+    expect(plain.headers.get("x-waitron-recovery-pack")).toBe("1");
     const file = await readRecoveryPackPdf(new Uint8Array(await plain.arrayBuffer()));
     expect(file).toMatchObject({ bucketCode: null, masterKey: encodeMasterKeyCode(OLD_MASTER) });
-    expect((await f.received(2)).status).toBe(204);
     expect((await f.status()).newKeyWaiting).toBeUndefined();
     const before = await snapshot(stateDir, f);
 
@@ -752,13 +790,12 @@ describe("a new master key takes over only once its pack's arrival is confirmed"
       error: { code: "recovery.pack_invalid", params: { reason: "unknown_pack" } },
     });
     expect(await snapshot(stateDir, f)).toEqual(before);
-    expect(await f.status()).toMatchObject({ upToDate: true, reasons: [] });
+    expect(before.record).toMatchObject({ number: 1, madeBy: admin.personId, masterKeyPack: 1 });
   });
 
   it.each([
     ["a wrong master key", "wrong"],
     ["a code that is not a master key", "garbage"],
-    ["no master key", "none"],
     ["a key a later make replaced", "replaced"],
     ["a key the box forgot when it restarted", "restarted"],
   ] as const)("refuses %s, changing nothing", async (_name, kind) => {
@@ -771,12 +808,11 @@ describe("a new master key takes over only once its pack's arrival is confirmed"
     const masterKey = {
       wrong: encodeMasterKeyCode(makeMasterKey()),
       garbage: "not a master key",
-      none: undefined,
       replaced: made.headers.get("x-waitron-master-key")!,
       restarted: made.headers.get("x-waitron-master-key")!,
     }[kind];
     const confirmer = kind === "restarted" ? fixture(stateDir) : f;
-    const response = await confirmer.received(1, {}, masterKey === undefined ? {} : { masterKey });
+    const response = await confirmer.received(1, {}, { masterKey });
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
       error: { code: "recovery.pack_invalid", params: { reason: "unknown_pack" } },
@@ -824,7 +860,6 @@ describe("a new master key takes over only once its pack's arrival is confirmed"
     let at = Date.parse(MADE_AT);
     const f = fixture(stateDir, { now: () => new Date((at += 60_000)) });
     await (await f.make(encodeMasterKeyCode(OLD_MASTER))).arrayBuffer();
-    expect((await f.received(1)).status).toBe(204);
     const made = await f.make(true);
     await made.arrayBuffer();
     expect((await f.confirm(made)).status).toBe(204);
@@ -923,14 +958,27 @@ describe("a new master key takes over only once its pack's arrival is confirmed"
     expect(await snapshot(stateDir, f)).toEqual(after);
   });
 
-  it("a plain pack's empty confirm still marks it received, and a waiting key's pack refuses one", async () => {
+  it("a repeated confirm after a Print still answers 204; another person's is refused", async () => {
     const stateDir = await stateFolder(3);
-    const f = fixture(stateDir);
-    await (await f.make(encodeMasterKeyCode(OLD_MASTER))).arrayBuffer();
-    expect((await f.received(1)).status).toBe(204);
-    expect((await packs())[0]!.receivedAt).not.toBeNull();
-    await (await f.make(true)).arrayBuffer();
-    expect((await f.received(2)).status).toBe(400);
-    expect((await packs())[0]!.receivedAt).toBeNull();
+    let at = Date.parse(MADE_AT);
+    const f = fixture(stateDir, { now: () => new Date((at += 60_000)) });
+    const made = await f.make(true);
+    await made.arrayBuffer();
+    expect((await f.confirm(made)).status).toBe(204);
+    const shown = made.headers.get("x-waitron-master-key")!;
+    const printed = await f.make(shown);
+    expect(printed.headers.get("x-waitron-recovery-pack")).toBe("2");
+    await printed.arrayBuffer();
+    expect(await readPackRecord(suite.db)).toMatchObject({ number: 2, masterKeyPack: 1 });
+    const after = await snapshot(stateDir, f);
+
+    expect((await f.confirm(made)).status).toBe(204);
+    const other = await openManagementSession(suite.db, "admin");
+    const theirs = await f.confirm(made, { token: other.token });
+    expect(theirs.status).toBe(400);
+    expect(await theirs.json()).toEqual({
+      error: { code: "recovery.pack_invalid", params: { reason: "unknown_pack" } },
+    });
+    expect(await snapshot(stateDir, f)).toEqual(after);
   });
 });

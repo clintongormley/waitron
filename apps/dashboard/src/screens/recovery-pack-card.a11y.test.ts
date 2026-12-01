@@ -15,14 +15,10 @@ afterEach(() => {
 const MADE_AT = "2026-10-12T10:00:00.000Z";
 const BASE: RecoveryPackStatus = {
   latest: null,
-  upToDate: false,
-  incomplete: false,
-  unreceived: null,
-  reasons: [],
-  keep: [],
+  cloudMissing: false,
+  keep: null,
   backupsUseOlderKey: false,
   masterKey: null,
-  keepOldPackUntil: "2026-11-11T12:00:00.000Z",
   timeZone: "Europe/Madrid",
   backupKey: {
     number: 3,
@@ -35,42 +31,26 @@ const LATEST: NonNullable<RecoveryPackStatus["latest"]> = {
   number: 3,
   madeAt: MADE_AT,
   madeByName: "Marta Puig",
-  received: true,
-  parts: [
-    { part: "bucket", state: "included" },
-    { part: "archives", state: "included" },
-  ],
 };
 
 const STATES: Record<string, RecoveryPackStatus> = {
   none: BASE,
-  "up to date": { ...BASE, latest: LATEST, upToDate: true },
-  "out of date": {
-    ...BASE,
-    latest: LATEST,
-    reasons: [{ part: "bucket", kind: "key_changed", at: "2026-10-20T10:00:00.000Z" }],
-    keep: [{ number: 3, madeAt: MADE_AT, until: "2026-11-19T10:00:00.000Z", why: "backup_key" }],
-    backupsUseOlderKey: true,
-  },
+  "up to date": { ...BASE, latest: LATEST },
   "no Cloud QR code": {
     ...BASE,
     latest: LATEST,
-    reasons: [{ part: "emergency", kind: "set_up_after" }],
+    cloudMissing: true,
+    backupsUseOlderKey: true,
   },
-  incomplete: {
+  keep: {
     ...BASE,
-    latest: { ...LATEST, parts: [{ part: "archives", state: "failed" }] },
-    incomplete: true,
-  },
-  unreceived: {
-    ...BASE,
-    latest: { ...LATEST, number: 4, received: false },
-    unreceived: { number: 4, madeAt: MADE_AT },
+    latest: { ...LATEST, number: 4 },
+    masterKey: { name: "2026-11-23 · QZJV", pack: 4 },
+    keep: { keyName: "2026-10-02 · RW7M" },
   },
   "backup key from the old master key": {
     ...BASE,
     latest: LATEST,
-    upToDate: true,
     masterKey: { name: "2026-11-23 · QZJV", pack: 3 },
     backupKey: { ...BASE.backupKey!, changedAt: null, fromCurrentMasterKey: false },
   },
@@ -114,7 +94,6 @@ describe.each(["light", "dark"] as const)("recovery pack card accessibility (%s)
           pdf: new Blob(["%PDF"], { type: "application/pdf" }),
           number: 4,
           madeAt: MADE_AT,
-          received: true,
         },
         bubbles: true,
         composed: true,

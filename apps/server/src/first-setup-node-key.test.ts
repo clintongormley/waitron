@@ -6,7 +6,7 @@ import {
   CORE_MIGRATIONS,
   masterKeys,
   readCurrentMasterKey,
-  recoveryPacks,
+  readPackRecord,
   stampDeployment,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -164,6 +164,6 @@ it("a supplied committed marker cannot replace the exact retained checked state,
     code: "setup.attempt_uncertain",
   });
   expect(suite.node.all(sql`select * from box`)).toEqual([]);
-  expect(await suite.db.select().from(recoveryPacks)).toEqual([]);
+  expect(await readPackRecord(suite.db)).toBeNull();
   expect(await suite.db.select().from(masterKeys)).toEqual([]);
 });

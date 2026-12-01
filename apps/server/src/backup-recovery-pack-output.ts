@@ -1,12 +1,10 @@
 import {
-  insertRecoveryPack,
-  nextMasterKeyNumber,
-  nextRecoveryPackNumber,
+  readPackRecordForSave,
   readVenue,
   withTransaction,
   type Database,
-  type MasterKeyRecord,
-  type RecoveryPackRecord,
+  type PackRecord,
+  type Transaction,
 } from "@waitron/db";
 import type { MadeMasterKey } from "@waitron/provisioning";
 import { renderRecoveryPack, type PackLocale, type RenderPackInput } from "@waitron/recovery-pack";
@@ -14,30 +12,14 @@ import { isAppError } from "@waitron/shared";
 import { loadRecoveryPackFonts } from "./invoice-font.js";
 import type { Logger } from "./logger.js";
 
-/** The master key a pack shows, spelled as `encodeMasterKeyCode` spells it, and its row number. */
-export type PackMasterKey = { masterKey: string; masterKeyName: string; number: number };
-
-/**
- * The pack numbers among `packs` that showed the `current` master key, newest first: those whose
- * `master-key` entry names its row number and its name, and a pack written before packs had that entry when it
- * was made at the key's instant, since every site that made a key and a pack saved the key with its
- * pack's `madeAt`; when another such pack shares that instant neither is counted.
- */
-export function masterKeyHolders(
-  current: MasterKeyRecord,
-  packs: readonly RecoveryPackRecord[],
-): number[] {
-  const entryOf = (pack: RecoveryPackRecord) => pack.parts.find((p) => p.part === "master-key");
-  const shown = packs.filter((pack) => {
-    const entry = entryOf(pack);
-    return entry?.masterKeyNumber === current.number && entry.masterKeyName === current.name;
-  });
-  const at = current.madeAt.getTime();
-  const atInstant = packs.filter(
-    (pack) => entryOf(pack) === undefined && pack.madeAt.getTime() === at,
-  );
-  const holders = atInstant.length === 1 ? [...shown, atInstant[0]!] : shown;
-  return holders.map((pack) => pack.number).sort((a, b) => b - a);
+/** The next pack's number, one past the venue's record, and the revision a save of it names. A
+ * new-key make does not save it until its confirm, so a Print while that key waits can print the
+ * same number. */
+export async function nextPackNumber(
+  tx: Transaction,
+): Promise<{ number: number; record: PackRecord | null; revision: number }> {
+  const { record, revision } = await readPackRecordForSave(tx);
+  return { number: (record?.number ?? 0) + 1, record, revision };
 }
 
 /**
@@ -46,15 +28,10 @@ export function masterKeyHolders(
  */
 export async function drawRecoveryPack(
   input: Omit<RenderPackInput, "parts" | "file" | "cloudAddress">,
-  details: {
-    nodeId: string;
-    madeBy: string | null;
-    masterKey: PackMasterKey;
-    cloudAddress?: string | null;
-  },
-): Promise<{ pdf: Uint8Array<ArrayBuffer>; record: Omit<RecoveryPackRecord, "receivedAt"> }> {
+  details: { masterKey: MadeMasterKey; cloudAddress?: string | null },
+): Promise<{ pdf: Uint8Array<ArrayBuffer>; cloudQr: boolean }> {
   const { number, madeAt } = input.pack;
-  const { nodeId, madeBy, cloudAddress } = details;
+  const { cloudAddress } = details;
   const pdf = await renderRecoveryPack({
     ...input,
     ...(typeof cloudAddress === "string" ? { cloudAddress } : {}),
@@ -70,60 +47,31 @@ export async function drawRecoveryPack(
       masterKeyHeldBy: null,
     },
   });
-  return {
-    pdf,
-    record: {
-      nodeId,
-      number,
-      madeAt: new Date(madeAt),
-      madeBy,
-      parts: [
-        ...(cloudAddress === undefined
-          ? []
-          : [
-              {
-                part: "emergency" as const,
-                state: cloudAddress === null ? ("absent" as const) : ("included" as const),
-              },
-            ]),
-        {
-          part: "master-key",
-          state: "included",
-          masterKeyNumber: details.masterKey.number,
-          masterKeyName: details.masterKey.masterKeyName,
-        },
-      ],
-    },
-  };
+  return { pdf, cloudQr: typeof cloudAddress === "string" };
 }
 
+/** A drawn setup pack, and the record the master key's transaction saves under `revision`. */
+export type SetupPack = { pdf: string; record: PackRecord; revision: number };
+
 /**
- * The pack the provision route ends with: the master key's page alone. A drawing
- * failure is logged and answers no pack; the key is still shown on the screen.
+ * The pack the provision route ends with: the master key's page alone. A drawing failure is
+ * logged and answers no pack; the key is still shown on the screen.
  */
 export async function makeMasterKeyRecoveryPack(
   db: Database,
-  nodeId: string,
   locale: PackLocale,
   log: Logger,
   shown: { made: MadeMasterKey; madeAt: string },
-): Promise<string | undefined> {
+): Promise<SetupPack | undefined> {
   return withTransaction(db, async (tx) => {
     const { name: venueName, timeZone } = await readVenue(tx);
-    const number = await nextRecoveryPackNumber(tx, nodeId);
-    // The setup route writes the key's row after this pack, in a later transaction, so it takes
-    // this number.
-    const masterKeyNumber = await nextMasterKeyNumber(tx);
+    const { number, revision } = await nextPackNumber(tx);
     const { madeAt } = shown;
     let output: Awaited<ReturnType<typeof drawRecoveryPack>>;
     try {
       output = await drawRecoveryPack(
         { locale, timeZone, loadFonts: loadRecoveryPackFonts, pack: { venueName, madeAt, number } },
-        {
-          nodeId,
-          madeBy: null,
-          masterKey: { ...shown.made, number: masterKeyNumber },
-        },
+        { masterKey: shown.made },
       );
     } catch (error) {
       log("warn", "setup.recovery_pack_drawing_failed", {
@@ -131,7 +79,10 @@ export async function makeMasterKeyRecoveryPack(
       });
       return undefined;
     }
-    await insertRecoveryPack(tx, output.record);
-    return Buffer.from(output.pdf).toString("base64");
+    return {
+      pdf: Buffer.from(output.pdf).toString("base64"),
+      record: { number, madeAt, madeBy: null, cloudQr: output.cloudQr, masterKeyPack: number },
+      revision,
+    };
   });
 }

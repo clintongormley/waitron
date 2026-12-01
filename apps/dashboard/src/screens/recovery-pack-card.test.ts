@@ -19,7 +19,6 @@ afterEach(() => setLocale("en-GB"));
 
 /** 12 October in Madrid. */
 const MADE_AT = "2026-10-12T10:00:00.000Z";
-const FIRST_AT = "2026-09-02T10:00:00.000Z";
 
 const BACKUP_KEY: NonNullable<RecoveryPackStatus["backupKey"]> = {
   number: 3,
@@ -31,14 +30,10 @@ const BACKUP_KEY: NonNullable<RecoveryPackStatus["backupKey"]> = {
 function status(overrides: Partial<RecoveryPackStatus> = {}): RecoveryPackStatus {
   return {
     latest: null,
-    upToDate: false,
-    incomplete: false,
-    unreceived: null,
-    reasons: [],
-    keep: [],
+    cloudMissing: false,
+    keep: null,
     backupsUseOlderKey: false,
     masterKey: { name: "2026-09-02 · QZJV", pack: null },
-    keepOldPackUntil: "2026-11-11T12:00:00.000Z",
     timeZone: "Europe/Madrid",
     backupKey: BACKUP_KEY,
     ...overrides,
@@ -152,11 +147,6 @@ it.each([
   },
 );
 
-const PARTS: NonNullable<RecoveryPackStatus["latest"]>["parts"] = [
-  { part: "bucket", state: "included" },
-  { part: "archives", state: "included" },
-];
-
 function latest(
   overrides: Partial<NonNullable<RecoveryPackStatus["latest"]>> = {},
 ): NonNullable<RecoveryPackStatus["latest"]> {
@@ -164,8 +154,6 @@ function latest(
     number: 3,
     madeAt: MADE_AT,
     madeByName: "Marta Puig",
-    received: true,
-    parts: PARTS,
     ...overrides,
   };
 }
@@ -174,23 +162,13 @@ const STATES = {
   none: status(),
   "up to date": status({
     latest: latest(),
-    upToDate: true,
   }),
   "out of date": status({
     latest: latest(),
+    cloudMissing: true,
   }),
-  incomplete: status({
-    latest: latest({
-      parts: [
-        { part: "bucket", state: "included" },
-        { part: "archives", state: "failed" },
-      ],
-    }),
-    incomplete: true,
-  }),
-  unreceived: status({
-    latest: latest({ number: 4, received: false }),
-    unreceived: { number: 4, madeAt: MADE_AT },
+  "pack 4": status({
+    latest: latest({ number: 4 }),
   }),
 } satisfies Record<string, RecoveryPackStatus>;
 
@@ -229,7 +207,9 @@ function stubApi(at: RecoveryPackStatus = status()) {
     makeRecoveryPack: vi
       .fn<(body: unknown) => Promise<MadeRecoveryPack>>()
       .mockResolvedValue({ pdf: pdf(), number: 4, madeAt: MADE_AT }),
-    markRecoveryPackReceived: vi.fn<(n: number) => Promise<void>>().mockResolvedValue(undefined),
+    markRecoveryPackReceived: vi
+      .fn<(n: number, masterKey: string, signal?: AbortSignal) => Promise<void>>()
+      .mockResolvedValue(undefined),
     liveData: new LiveData(),
   };
 }
@@ -254,6 +234,12 @@ async function settle(el: RecoveryPackCard): Promise<void> {
 
 function words(node: Element | null | undefined): string {
   return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
+}
+
+/** The master key name inside `node`, and whether it can wrap: staff match it against the printed pack. */
+function keyNameIn(node: Element | null | undefined): { text: string; whiteSpace: string } | null {
+  const name = node?.querySelector<HTMLElement>("[part=key-name]");
+  return name ? { text: words(name), whiteSpace: getComputedStyle(name).whiteSpace } : null;
 }
 
 /** The status line's sentences, a paragraph each, as one string. */
@@ -333,9 +319,7 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
 
   it("says the last pack is up to date without a name when its maker is gone", async () => {
     setLocale(locale);
-    const el = await mount(
-      stubApi(status({ latest: latest({ madeByName: null }), upToDate: true })),
-    );
+    const el = await mount(stubApi(status({ latest: latest({ madeByName: null }) })));
     expect(line(el)).toBe(
       fill("recovery_pack.up_to_date_unnamed", { number: "3", date: day.made }),
     );
@@ -346,7 +330,7 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
     const el = await mount(stubApi(STATES["out of date"]));
     expect(line(el)).toBe(
       [
-        fill("recovery_pack.out_of_date", { number: "3", date: day.made }),
+        fill("recovery_pack.out_of_date_cloud", { number: "3", date: day.made }),
         t("recovery_pack.make_new"),
       ].join(" "),
     );
@@ -363,85 +347,12 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
     );
   });
 
-  it("says the last pack is incomplete", async () => {
-    setLocale(locale);
-    const el = await mount(stubApi(STATES.incomplete));
-    expect(line(el)).toBe(
-      `${fill("recovery_pack.incomplete", { number: "3", date: day.made })} ${t(
-        "recovery_pack.make_new_once_fixed",
-      )}`,
-    );
-  });
-
-  it("calmly points back to the pack offered at the end of setup", async () => {
-    setLocale(locale);
-    const unreceived = {
-      number: 1,
-      madeAt: MADE_AT,
-      offeredAtSetup: true as const,
-      holdsCurrentMasterKey: true as const,
-    };
-    const el = await mount(
-      stubApi(
-        status({
-          latest: latest({ number: 1, madeByName: null, received: false }),
-          unreceived,
-        }),
-      ),
-    );
-    const offered = el.shadowRoot!.querySelector("[data-test=setup-pack-offered]");
-    expect(offered?.classList.contains("warn")).toBe(false);
-    expect(offered?.textContent?.trim()).toBe(
-      locale === "en-GB"
-        ? "Offered as a PDF at the end of setup on 12 October. If you did not keep it, make a new master key."
-        : "Se ofreció como PDF al terminar la configuración el 12 de octubre. Si no lo guardaste, crea una clave maestra nueva.",
-    );
-    expect(line(el)).toBe("");
-  });
-
-  it("names a newest pack no browser confirmed receiving", async () => {
-    setLocale(locale);
-    const el = await mount(
-      stubApi(
-        status({
-          latest: latest({ number: 4, received: false }),
-          unreceived: { number: 4, madeAt: MADE_AT },
-        }),
-      ),
-    );
-    expect(line(el)).toBe(fill("recovery_pack.not_received", { number: "4", date: day.made }));
-  });
-
-  it("names an unconfirmed pack that shows the current master key in the master key's words, though a later pack was received", async () => {
+  it("names the pack that shows the current master key in the Master key row, with no keep line", async () => {
     setLocale(locale);
     const el = await mount(
       stubApi(
         status({
           latest: latest({ number: 4 }),
-          upToDate: true,
-          unreceived: { number: 3, madeAt: FIRST_AT, holdsCurrentMasterKey: true },
-          masterKey: { name: "2026-09-02 · QZJV", pack: 3 },
-        }),
-      ),
-    );
-    expect(line(el)).toBe(
-      locale === "en-GB"
-        ? "The current master key is on recovery pack 3, made on 2 September, but the box was never told that pack 3 arrived. If you do not have pack 3, choose Make a new master key."
-        : "La clave maestra actual está en el paquete de recuperación 3, hecho el 2 de septiembre, pero el servidor nunca recibió la confirmación de que el paquete 3 llegó. Si no tienes el paquete 3, elige Crear una clave maestra nueva.",
-    );
-    expect(el.shadowRoot!.querySelector("[data-test=pack-status] strong")?.textContent).toBe(
-      t("recovery_pack.make_master_key"),
-    );
-    expect(el.shadowRoot!.querySelector("[data-test=pack-status]")?.classList).toContain("warn");
-  });
-
-  it("names a received pack that shows the current master key in the Master key row, with no keep line", async () => {
-    setLocale(locale);
-    const el = await mount(
-      stubApi(
-        status({
-          latest: latest({ number: 4 }),
-          upToDate: true,
           masterKey: { name: "2026-09-02 · QZJV", pack: 3 },
         }),
       ),
@@ -449,6 +360,35 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
     expect(row(el, "master-key")).toBe(
       fill("recovery_pack.master_key_in", { name: "2026-09-02 · QZJV", number: "3" }),
     );
+    expect(keyNameIn(el.shadowRoot!.querySelector("[data-test=row-master-key] dd"))).toEqual({
+      text: "2026-09-02 · QZJV",
+      whiteSpace: "nowrap",
+    });
+    expect(line(el)).toBe(
+      fill("recovery_pack.up_to_date", { number: "4", date: day.made, name: "Marta Puig" }),
+    );
+    expect(el.shadowRoot!.querySelector("[data-test=pack-keep]")).toBeNull();
+  });
+
+  it("draws the keep line naming the earlier key, with no date", async () => {
+    setLocale(locale);
+    const el = await mount(
+      stubApi(
+        status({
+          latest: latest({ number: 4 }),
+          masterKey: { name: "2026-11-23 · QZJV", pack: 4 },
+          keep: { keyName: "2026-10-02 · RW7M" },
+        }),
+      ),
+    );
+    const keep = el.shadowRoot!.querySelector("[data-test=pack-keep]");
+    expect(words(keep)).toBe(
+      locale === "en-GB"
+        ? "Keep the pack with master key 2026-10-02 · RW7M, and every earlier pack, for as long as you keep any backup that might need one of those keys."
+        : "Guarda el paquete con la clave maestra 2026-10-02 · RW7M, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.",
+    );
+    expect(keep?.classList).toContain("warn");
+    expect(keyNameIn(keep)).toEqual({ text: "2026-10-02 · RW7M", whiteSpace: "nowrap" });
     expect(line(el)).toBe(
       fill("recovery_pack.up_to_date", { number: "4", date: day.made, name: "Marta Puig" }),
     );
@@ -465,96 +405,35 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
   });
 });
 
-describe("an unreceived pack", () => {
-  const unsafe = (el: RecoveryPackCard, number: string) =>
-    [
-      fill("recovery_pack.up_to_date", { number, date: "12 October", name: "Marta Puig" }),
-      fill("recovery_pack.up_to_date_unnamed", { number, date: "12 October" }),
-    ].filter((words) => line(el).includes(words));
-
-  it("is never called up to date, even if the status says so", async () => {
-    const el = await mount(
-      stubApi(
-        status({
-          latest: latest({ number: 4, received: false }),
-          upToDate: true,
-          unreceived: { number: 4, madeAt: MADE_AT },
-        }),
-      ),
-    );
-    expect(unsafe(el, "4")).toEqual([]);
-    expect(line(el)).toContain(
-      fill("recovery_pack.not_received", { number: "4", date: "12 October" }),
-    );
-  });
-
-  it("holding the master key makes a newer received pack's line no claim of up to date", async () => {
-    const el = await mount(
-      stubApi(
-        status({
-          latest: latest({ number: 4 }),
-          upToDate: true,
-          unreceived: { number: 3, madeAt: MADE_AT, holdsCurrentMasterKey: true },
-        }),
-      ),
-    );
-    expect(unsafe(el, "4")).toEqual([]);
-    expect(line(el)).toBe(
-      fill("recovery_pack.master_key_not_received", {
-        number: "3",
-        date: "12 October",
-        option: t("recovery_pack.make_master_key"),
-      }),
-    );
-  });
-});
-
-describe("an unreceived pack that shows the current master key", () => {
-  const holder = fill("recovery_pack.master_key_not_received", {
-    number: "4",
-    date: "12 October",
-    option: t("recovery_pack.make_master_key"),
-  });
-
-  it("is named in the master key's words, never as up to date, when it is the newest", async () => {
-    const el = await mount(
-      stubApi(
-        status({
-          latest: latest({ number: 4, received: false }),
-          upToDate: true,
-          unreceived: { number: 4, madeAt: MADE_AT, holdsCurrentMasterKey: true },
-        }),
-      ),
-    );
-    expect(line(el)).toBe(holder);
-  });
-
-  it("offered at the end of setup but no longer showing the current master key is named as any unreceived pack", async () => {
-    const el = await mount(
-      stubApi(
-        status({
-          latest: latest({ number: 1, madeByName: null, received: false }),
-          unreceived: { number: 1, madeAt: MADE_AT, offeredAtSetup: true },
-        }),
-      ),
-    );
-    expect(el.shadowRoot!.querySelector("[data-test=setup-pack-offered]")).toBeNull();
-    expect(line(el)).toBe(fill("recovery_pack.not_received", { number: "1", date: "12 October" }));
-  });
-});
-
 describe("dates", () => {
   it.each([
     ["Pacific/Kiritimati", "2026-10-12T11:30:00.000Z", "13 October"],
     ["Pacific/Pago_Pago", "2026-10-13T09:30:00.000Z", "12 October"],
   ])("are the venue's (%s), not the browser's", async (timeZone, madeAt, day) => {
-    const el = await mount(
-      stubApi(status({ timeZone, latest: latest({ madeAt }), upToDate: true })),
-    );
+    const el = await mount(stubApi(status({ timeZone, latest: latest({ madeAt }) })));
     expect(row(el, "last")).toBe(
       fill("recovery_pack.last_value", { number: "3", date: day, name: "Marta Puig" }),
     );
   });
+  it.each([
+    // 00:00 on 26 November at the venue; 25 November in any zone from UTC-11 to UTC+13.
+    ["Pacific/Kiritimati", "2026-11-25T10:00:00.000Z", "26 November 2026"],
+    // 23:30 on 24 November at the venue; 25 November in any zone from UTC to UTC+14.
+    ["Pacific/Pago_Pago", "2026-11-25T10:30:00.000Z", "24 November 2026"],
+  ])(
+    "of the Backup key row are the venue's (%s), not the browser's",
+    async (timeZone, changedAt, day) => {
+      setLocale("en-GB");
+      const backupKey = {
+        number: 3,
+        fingerprint: "4f9a21c0",
+        changedAt,
+        fromCurrentMasterKey: true,
+      };
+      const el = await mount(stubApi(status({ timeZone, backupKey })));
+      expect(row(el, "backup-key")).toBe(`Number 3, changed on ${day} · fingerprint 4f9a21c0`);
+    },
+  );
 });
 
 describe("reading the status", () => {
@@ -630,7 +509,7 @@ describe("reading the status", () => {
     slow.resolve(STATES.none);
     await settle(el);
     expect(line(el)).toContain(
-      fill("recovery_pack.out_of_date", { number: "3", date: "12 October" }),
+      fill("recovery_pack.out_of_date_cloud", { number: "3", date: "12 October" }),
     );
   });
 
@@ -638,7 +517,6 @@ describe("reading the status", () => {
     const api = stubApi(
       status({
         latest: latest(),
-        upToDate: true,
         masterKey: { name: "2026-10-02 · RW7M", pack: 3 },
       }),
     );
@@ -649,7 +527,6 @@ describe("reading the status", () => {
     api.getRecoveryPackStatus.mockResolvedValue(
       status({
         latest: latest(),
-        upToDate: true,
         masterKey: { name: "2026-11-23 · QZJV", pack: null },
       }),
     );
@@ -658,16 +535,14 @@ describe("reading the status", () => {
     expect(row(el, "master-key")).toBe("2026-11-23 · QZJV");
   });
 
-  it("shows a pack marked received elsewhere once the live feed says the packs changed", async () => {
-    const api = stubApi(STATES.unreceived);
+  it("a new pack refreshes the card without a reload", async () => {
+    const api = stubApi(STATES["up to date"]);
     const el = await mount(api);
-    expect(line(el)).toContain(
-      fill("recovery_pack.not_received", { number: "4", date: "12 October" }),
+    expect(line(el)).toBe(
+      fill("recovery_pack.up_to_date", { number: "3", date: "12 October", name: "Marta Puig" }),
     );
-    api.getRecoveryPackStatus.mockResolvedValue(
-      status({ latest: latest({ number: 4 }), upToDate: true }),
-    );
-    api.liveData.invalidate([{ type: "recovery_packs" }]);
+    api.getRecoveryPackStatus.mockResolvedValue(STATES["pack 4"]);
+    api.liveData.invalidate([{ type: "settings.recovery_pack" }]);
     await settle(el);
     expect(line(el)).toContain(
       fill("recovery_pack.up_to_date", { number: "4", date: "12 October", name: "Marta Puig" }),
@@ -691,11 +566,11 @@ describe("reading the status", () => {
       const el = await mount(api);
       const older = deferred<RecoveryPackStatus>();
       api.getRecoveryPackStatus.mockReturnValueOnce(older.promise);
-      api.liveData.invalidate([{ type: "recovery_packs" }]);
+      api.liveData.invalidate([{ type: "settings.recovery_pack" }]);
       await vi.waitFor(() => expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2));
       dialogOf(el).dispatchEvent(
         new CustomEvent("recovery-pack-status", {
-          detail: STATES.unreceived,
+          detail: STATES["pack 4"],
           bubbles: true,
           composed: true,
         }),
@@ -705,11 +580,11 @@ describe("reading the status", () => {
       await settle(el);
       expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).toBeNull();
       expect(line(el)).toBe(
-        fill("recovery_pack.not_received", { number: "4", date: "12 October" }),
+        fill("recovery_pack.up_to_date", { number: "4", date: "12 October", name: "Marta Puig" }),
       );
       // A read started after the dialog's status is shown.
       api.getRecoveryPackStatus.mockResolvedValue(STATES["up to date"]);
-      api.liveData.invalidate([{ type: "recovery_packs" }]);
+      api.liveData.invalidate([{ type: "settings.recovery_pack" }]);
       await settle(el);
       expect(line(el)).toContain(
         fill("recovery_pack.up_to_date", { number: "3", date: "12 October", name: "Marta Puig" }),
@@ -722,14 +597,16 @@ describe("reading the status", () => {
     const el = await mount(api);
     dialogOf(el).dispatchEvent(
       new CustomEvent("recovery-pack-status", {
-        detail: STATES.unreceived,
+        detail: STATES["pack 4"],
         bubbles: true,
         composed: true,
       }),
     );
     await settle(el);
     expect(api.getRecoveryPackStatus).toHaveBeenCalledOnce();
-    expect(line(el)).toBe(fill("recovery_pack.not_received", { number: "4", date: "12 October" }));
+    expect(line(el)).toBe(
+      fill("recovery_pack.up_to_date", { number: "4", date: "12 October", name: "Marta Puig" }),
+    );
   });
 });
 
@@ -804,7 +681,7 @@ describe("making a pack", () => {
   it("offers the made pack to download and print, then re-reads the status", async () => {
     const api = stubApi(STATES.none);
     const el = await mount(api);
-    api.getRecoveryPackStatus.mockResolvedValue(STATES.unreceived);
+    api.getRecoveryPackStatus.mockResolvedValue(STATES["pack 4"]);
     const { make } = await openDialog(el);
     make();
     await expect
@@ -820,8 +697,8 @@ describe("making a pack", () => {
     expect(print.textContent!.trim()).toBe(t("recovery_pack.print"));
     await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBeGreaterThan(1);
     await settle(el);
-    expect(line(el)).toContain(
-      fill("recovery_pack.not_received", { number: "4", date: "12 October" }),
+    expect(line(el)).toBe(
+      fill("recovery_pack.up_to_date", { number: "4", date: "12 October", name: "Marta Puig" }),
     );
   });
 
@@ -838,7 +715,7 @@ describe("making a pack", () => {
     const made = (number: number) =>
       dialogOf(el).dispatchEvent(
         new CustomEvent("recovery-pack-made", {
-          detail: { pdf: pdf(), number, received: true, madeAt: MADE_AT },
+          detail: { pdf: pdf(), number, madeAt: MADE_AT },
           bubbles: true,
           composed: true,
         }),
@@ -875,7 +752,7 @@ describe("making a pack", () => {
     const el = await mount(stubApi());
     dialogOf(el).dispatchEvent(
       new CustomEvent("recovery-pack-made", {
-        detail: { pdf: pdf(), number: 4, received: true, madeAt: MADE_AT },
+        detail: { pdf: pdf(), number: 4, madeAt: MADE_AT },
         bubbles: true,
         composed: true,
       }),
@@ -899,7 +776,7 @@ describe("making a pack", () => {
     make();
     await expect.poll(() => api.makeRecoveryPack.mock.calls.length).toBe(1);
     const reads = api.getRecoveryPackStatus.mock.calls.length;
-    api.getRecoveryPackStatus.mockResolvedValue(STATES.unreceived);
+    api.getRecoveryPackStatus.mockResolvedValue(STATES["pack 4"]);
     const closed = dialogClosed(wt);
     cancel();
     await closed;
@@ -907,8 +784,8 @@ describe("making a pack", () => {
     answer.resolve({ pdf: pdf(), number: 4, madeAt: MADE_AT });
     await settle(el);
     expect(el.shadowRoot!.querySelector("[data-test=download-pack]")).toBeNull();
-    expect(line(el)).toContain(
-      fill("recovery_pack.not_received", { number: "4", date: "12 October" }),
+    expect(line(el)).toBe(
+      fill("recovery_pack.up_to_date", { number: "4", date: "12 October", name: "Marta Puig" }),
     );
   });
 
@@ -972,8 +849,7 @@ describe("making a pack", () => {
       api.getRecoveryPackStatus.mockResolvedValue(
         status({
           timeZone,
-          latest: latest({ number: 4, madeAt, received: true }),
-          upToDate: true,
+          latest: latest({ number: 4, madeAt }),
         }),
       );
       const { make } = await openDialog(el);
@@ -1014,38 +890,27 @@ describe("making a pack", () => {
     );
   });
 
-  it.each([
-    ["the make's answer", "make"],
-    ["the mark-received answer", "mark"],
-  ] as const)(
-    "drops %s when the screen hands it another api while it is out",
-    async (_what, waitOn) => {
-      const api = stubApi(STATES.none);
-      const el = await mount(api);
-      const answer = deferred<MadeRecoveryPack>();
-      const marked = deferred<void>();
-      if (waitOn === "make") api.makeRecoveryPack.mockReturnValue(answer.promise);
-      else api.markRecoveryPackReceived.mockReturnValue(marked.promise);
-      const { wt, make } = await openDialog(el);
-      make();
-      if (waitOn === "make")
-        await expect.poll(() => api.makeRecoveryPack.mock.calls.length).toBe(1);
-      else await expect.poll(() => api.markRecoveryPackReceived.mock.calls.length).toBe(1);
-      const next = stubApi(STATES.none);
-      el.api = next as unknown as DashboardApi;
-      await settle(el);
-      answer.resolve({ pdf: pdf(), number: 4, madeAt: MADE_AT });
-      marked.resolve();
-      await settle(el);
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      await settle(el);
-      expect(el.shadowRoot!.querySelector("[data-test=download-pack]")).toBeNull();
-      expect(el.shadowRoot!.querySelector("[data-test=pack-ready]")).toBeNull();
-      expect(wt.open).toBe(false);
-      if (waitOn === "make") expect(api.markRecoveryPackReceived).not.toHaveBeenCalled();
-      expect(next.markRecoveryPackReceived).not.toHaveBeenCalled();
-    },
-  );
+  it("drops the make's answer when the screen hands it another api while it is out", async () => {
+    const api = stubApi(STATES.none);
+    const el = await mount(api);
+    const answer = deferred<MadeRecoveryPack>();
+    api.makeRecoveryPack.mockReturnValue(answer.promise);
+    const { wt, make } = await openDialog(el);
+    make();
+    await expect.poll(() => api.makeRecoveryPack.mock.calls.length).toBe(1);
+    const next = stubApi(STATES.none);
+    el.api = next as unknown as DashboardApi;
+    await settle(el);
+    answer.resolve({ pdf: pdf(), number: 4, madeAt: MADE_AT });
+    await settle(el);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await settle(el);
+    expect(el.shadowRoot!.querySelector("[data-test=download-pack]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=pack-ready]")).toBeNull();
+    expect(wt.open).toBe(false);
+    expect(api.markRecoveryPackReceived).not.toHaveBeenCalled();
+    expect(next.markRecoveryPackReceived).not.toHaveBeenCalled();
+  });
 
   it.each(["before", "after"] as const)(
     "keeps the new api's status when the old api's status read after a lost answer arrives %s the new api's own read",
@@ -1066,11 +931,11 @@ describe("making a pack", () => {
       el.api = next as unknown as DashboardApi;
       await settle(el);
       await expect.poll(() => next.getRecoveryPackStatus.mock.calls.length).toBe(1);
-      if (order === "before") oldRead.resolve(STATES.unreceived);
+      if (order === "before") oldRead.resolve(STATES["pack 4"]);
       else newRead.resolve(STATES["up to date"]);
       await settle(el);
       if (order === "before") newRead.resolve(STATES["up to date"]);
-      else oldRead.resolve(STATES.unreceived);
+      else oldRead.resolve(STATES["pack 4"]);
       await settle(el);
       expect(line(el)).toBe(
         fill("recovery_pack.up_to_date", { number: "3", date: "12 October", name: "Marta Puig" }),
@@ -1095,11 +960,11 @@ describe("making a pack", () => {
       await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBe(reads + 1);
       dialogOf(el).dismiss();
       await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBe(reads + 2);
-      if (order === "before") oldRead.resolve(STATES.unreceived);
+      if (order === "before") oldRead.resolve(STATES["pack 4"]);
       else newRead.resolve(STATES["up to date"]);
       await settle(el);
       if (order === "before") newRead.resolve(STATES["up to date"]);
-      else oldRead.resolve(STATES.unreceived);
+      else oldRead.resolve(STATES["pack 4"]);
       await settle(el);
       expect(line(el)).toBe(
         fill("recovery_pack.up_to_date", { number: "3", date: "12 October", name: "Marta Puig" }),
@@ -1107,110 +972,23 @@ describe("making a pack", () => {
     },
   );
 
-  describe("ordinary pack receipts", () => {
-    const download = (el: RecoveryPackCard) =>
-      el.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=download-pack]");
-
-    it.each([true, false])(
-      "offers both links before the receipt, with one retry (retry succeeds: %s)",
-      async (succeeds) => {
-        const api = stubApi(STATES.none);
-        const el = await mount(api);
-        const offered: Array<[string | undefined, string | undefined]> = [];
-        api.markRecoveryPackReceived.mockImplementation(async () => {
-          offered.push([
-            download(el)?.download,
-            el.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=print-pack]")?.href,
-          ]);
-          if (offered.length === 1 || !succeeds) throw new Error("Receipt request failed");
-          api.getRecoveryPackStatus.mockResolvedValue(STATES["up to date"]);
-        });
-        const { wt, make } = await openDialog(el);
-        const closed = dialogClosed(wt);
-        make();
-        await closed;
-        await settle(el);
-        expect(api.markRecoveryPackReceived.mock.calls).toEqual([[4], [4]]);
-        expect(offered).toEqual(
-          Array.from({ length: 2 }, () => ["waitron-recovery-pack-4.pdf", download(el)!.href]),
-        );
-        expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
-        expect(line(el).includes("Marta Puig")).toBe(succeeds);
-      },
-    );
-
-    it.each([
-      ["the card is removed", (el: RecoveryPackCard) => el.remove()],
-      [
-        "system.manage is taken away",
-        (el: RecoveryPackCard) => {
-          el.canManage = false;
-        },
-      ],
-    ] as const)("drops the links and skips a retry when %s", async (_what, change) => {
-      const api = stubApi(STATES.none);
-      const marked = deferred<void>();
-      api.markRecoveryPackReceived.mockReturnValue(marked.promise);
-      const el = await mount(api);
-      (await openDialog(el)).make();
-      await expect.poll(() => api.markRecoveryPackReceived.mock.calls.length).toBe(1);
-      const revoke = vi.spyOn(URL, "revokeObjectURL");
-      const offered = download(el)?.href;
-      expect(offered).toMatch(/^blob:/);
-      change(el);
-      await settle(el);
-      marked.reject(new Error("Receipt request failed"));
-      await settle(el);
-      expect(download(el)).toBeNull();
-      expect(revoke).toHaveBeenCalledWith(offered);
-      expect(api.markRecoveryPackReceived.mock.calls).toEqual([[4]]);
-    });
-
-    it("only acknowledges the newer pack when the older PDF never appeared", async () => {
-      const api = stubApi(STATES.none);
-      const el = await mount(api);
-      for (const number of [2, 1]) {
-        dialogOf(el).dispatchEvent(
-          new CustomEvent("recovery-pack-made", {
-            detail: { pdf: pdf(), number, received: false, madeAt: MADE_AT },
-            bubbles: true,
-            composed: true,
-          }),
-        );
-      }
-      await settle(el);
-      expect(download(el)?.download).toBe("waitron-recovery-pack-2.pdf");
-      expect(api.markRecoveryPackReceived.mock.calls).toEqual([[2]]);
-    });
-
-    it.each(["succeeds", "fails"] as const)(
-      "re-reads the status when an older offer's receipt %s without disturbing the current links",
-      async (receipt) => {
-        const api = stubApi(STATES.none);
-        api.makeRecoveryPack
-          .mockResolvedValueOnce({ pdf: pdf(), number: 1, madeAt: MADE_AT })
-          .mockResolvedValueOnce({ pdf: pdf(), number: 2, madeAt: MADE_AT });
-        const first = deferred<void>();
-        api.markRecoveryPackReceived.mockReturnValueOnce(first.promise);
-        const el = await mount(api);
-        const opening = await openDialog(el);
-        const closed = dialogClosed(opening.wt);
-        opening.make();
-        await closed;
-        expect(download(el)?.download).toBe("waitron-recovery-pack-1.pdf");
-        (await openDialog(el)).make();
-        await expect.poll(() => download(el)?.download).toBe("waitron-recovery-pack-2.pdf");
-        await settle(el);
-        await openDialog(el);
-        const reads = api.getRecoveryPackStatus.mock.calls.length;
-        if (receipt === "succeeds") first.resolve();
-        else first.reject(new Error("Receipt request failed"));
-        await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBeGreaterThan(reads);
-        expect(download(el)?.download).toBe("waitron-recovery-pack-2.pdf");
-        expect(words(el.shadowRoot!.querySelector("[data-test=pack-ready]"))).toContain("2");
-        expect(api.markRecoveryPackReceived.mock.calls).toEqual([[1], [2]]);
-      },
-    );
+  it("keeps the newer pack's links when an older pack arrives after it, and sends no receipt", async () => {
+    const api = stubApi(STATES.none);
+    const el = await mount(api);
+    for (const number of [2, 1]) {
+      dialogOf(el).dispatchEvent(
+        new CustomEvent("recovery-pack-made", {
+          detail: { pdf: pdf(), number, madeAt: MADE_AT },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    }
+    await settle(el);
+    expect(
+      el.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=download-pack]")?.download,
+    ).toBe("waitron-recovery-pack-2.pdf");
+    expect(api.markRecoveryPackReceived).not.toHaveBeenCalled();
   });
 
   it("tells the screen when Make is pressed", async () => {
@@ -1227,7 +1005,7 @@ describe("making a pack", () => {
     api.getRecoveryPackStatus.mockRejectedValue({ code: "connection.failed" });
     dialogOf(el).dispatchEvent(
       new CustomEvent("recovery-pack-made", {
-        detail: { pdf: pdf(), number: 4, received: true, madeAt: MADE_AT },
+        detail: { pdf: pdf(), number: 4, madeAt: MADE_AT },
         bubbles: true,
         composed: true,
       }),
@@ -1238,18 +1016,6 @@ describe("making a pack", () => {
       t("recovery_pack.load_failed"),
     );
   });
-});
-
-it("the Backup key row names the box's key, never what a pack holds", async () => {
-  const el = await mount(
-    stubApi(
-      status({
-        latest: latest({ parts: [{ part: "emergency", state: "included" }] }),
-        upToDate: true,
-      }),
-    ),
-  );
-  expect(row(el, "backup-key")).toBe(DAYS["en-GB"].backupKey);
 });
 
 it.each([
@@ -1295,16 +1061,14 @@ it.each([
     const old = { ...BACKUP_KEY, fromCurrentMasterKey: false };
     const master = { name: "2026-11-23 · QZJV", pack: 1 };
     const stale = await mount(
-      stubApi(status({ latest: latest(), upToDate: true, masterKey: master, backupKey: old })),
+      stubApi(status({ latest: latest(), masterKey: master, backupKey: old })),
     );
     expect(line(stale)).toContain(sentence);
     expect(stale.shadowRoot!.querySelector("[data-test=pack-status]")?.classList).toContain("warn");
-    const current = await mount(
-      stubApi(status({ latest: latest(), upToDate: true, masterKey: master })),
-    );
+    const current = await mount(stubApi(status({ latest: latest(), masterKey: master })));
     expect(line(current)).not.toContain(sentence);
     const noMaster = await mount(
-      stubApi(status({ latest: latest(), upToDate: true, masterKey: null, backupKey: old })),
+      stubApi(status({ latest: latest(), masterKey: null, backupKey: old })),
     );
     expect(line(noMaster)).not.toContain(sentence);
   },
@@ -1363,125 +1127,28 @@ it.each([
   "a pack without the Cloud QR code is out of date once Cloud is open, in the plan's words (%s)",
   async (locale, words) => {
     setLocale(locale);
-    const el = await mount(
-      stubApi(status({ latest: latest(), reasons: [{ part: "emergency", kind: "set_up_after" }] })),
-    );
+    const el = await mount(stubApi(status({ latest: latest(), cloudMissing: true })));
     expect(line(el)).toBe(words);
   },
 );
 
-const FAILED_PART = latest({
-  parts: [
-    { part: "bucket", state: "included" },
-    { part: "archives", state: "failed" },
-  ],
-});
-
 it.each([
   [
     "en-GB",
-    {
-      outOfDate: "Recovery pack 3, made on 12 October, is out of date. Make a new master key.",
-      incomplete:
-        "Recovery pack 3, made on 12 October, is incomplete: a page could not be drawn, and that page says why. Make a new master key once the cause is fixed.",
-      notReceived:
-        "Recovery pack 4, made on 12 October: the box was never told it arrived. If you do not have it, make a new master key.",
-    },
+    "Recovery pack 3, made on 12 October, is out of date: it has no Waitron Cloud QR code. Make a new master key.",
   ],
   [
     "es-ES",
-    {
-      outOfDate:
-        "El paquete de recuperación 3, hecho el 12 de octubre, está desactualizado. Crea una clave maestra nueva.",
-      incomplete:
-        "El paquete de recuperación 3, hecho el 12 de octubre, está incompleto: no se pudo dibujar una página, y esa página explica por qué. Crea una clave maestra nueva cuando se haya resuelto la causa.",
-      notReceived:
-        "El paquete de recuperación 4, hecho el 12 de octubre: el servidor nunca recibió la confirmación de que llegó. Si no lo tienes, crea una clave maestra nueva.",
-    },
+    "El paquete de recuperación 3, hecho el 12 de octubre, no está al día: no tiene el código QR de Waitron Cloud. Crea una clave maestra nueva.",
   ],
 ] as const)(
   "with no master key the status line sends the person to Make a new master key, the card's only button (%s)",
-  async (locale, sentences) => {
-    setLocale(locale);
-    const outOfDate = await mount(stubApi(status({ latest: latest(), masterKey: null })));
-    expect(line(outOfDate)).toBe(sentences.outOfDate);
-    const incomplete = await mount(
-      stubApi(status({ latest: FAILED_PART, incomplete: true, masterKey: null })),
-    );
-    expect(line(incomplete)).toBe(sentences.incomplete);
-    const notReceived = await mount(
-      stubApi(
-        status({
-          latest: latest({ number: 4, received: false }),
-          unreceived: { number: 4, madeAt: MADE_AT },
-          masterKey: null,
-        }),
-      ),
-    );
-    expect(line(notReceived)).toBe(sentences.notReceived);
-  },
-);
-
-it.each([
-  [
-    "en-GB",
-    {
-      incomplete:
-        "Recovery pack 3, made on 12 October, is incomplete: a page could not be drawn, and that page says why. Print the recovery pack once the cause is fixed.",
-      notReceived:
-        "Recovery pack 4, made on 12 October: the box was never told it arrived. If you do not have it, print the recovery pack.",
-    },
-  ],
-  [
-    "es-ES",
-    {
-      incomplete:
-        "El paquete de recuperación 3, hecho el 12 de octubre, está incompleto: no se pudo dibujar una página, y esa página explica por qué. Imprime el paquete de recuperación cuando se haya resuelto la causa.",
-      notReceived:
-        "El paquete de recuperación 4, hecho el 12 de octubre: el servidor nunca recibió la confirmación de que llegó. Si no lo tienes, imprime el paquete de recuperación.",
-    },
-  ],
-] as const)(
-  "with a master key the incomplete and unreceived lines name Print the recovery pack (%s)",
-  async (locale, sentences) => {
-    setLocale(locale);
-    const incomplete = await mount(stubApi(status({ latest: FAILED_PART, incomplete: true })));
-    expect(line(incomplete)).toBe(sentences.incomplete);
-    const notReceived = await mount(
-      stubApi(
-        status({
-          latest: latest({ number: 4, received: false }),
-          unreceived: { number: 4, madeAt: MADE_AT },
-        }),
-      ),
-    );
-    expect(line(notReceived)).toBe(sentences.notReceived);
-  },
-);
-
-it.each([
-  [
-    "en-GB",
-    "Recovery pack 3, made on 12 October, is incomplete: a page could not be drawn, and that page says why. The pack has no Waitron Cloud QR code. Print the recovery pack once the cause is fixed.",
-  ],
-  [
-    "es-ES",
-    "El paquete de recuperación 3, hecho el 12 de octubre, está incompleto: no se pudo dibujar una página, y esa página explica por qué. El paquete no tiene el código QR de Waitron Cloud. Imprime el paquete de recuperación cuando se haya resuelto la causa.",
-  ],
-] as const)(
-  "an incomplete pack's line lists the missing Cloud QR code (%s)",
   async (locale, sentence) => {
     setLocale(locale);
-    const el = await mount(
-      stubApi(
-        status({
-          latest: FAILED_PART,
-          incomplete: true,
-          reasons: [{ part: "emergency", kind: "set_up_after" }],
-        }),
-      ),
+    const outOfDate = await mount(
+      stubApi(status({ latest: latest(), cloudMissing: true, masterKey: null })),
     );
-    expect(line(el)).toBe(sentence);
+    expect(line(outOfDate)).toBe(sentence);
   },
 );
 
@@ -1585,12 +1252,10 @@ it("opens the linked maker after the initial status read fails", async () => {
 it.each([
   ...Object.entries(STATES),
   [
-    "the Cloud QR code printed",
+    "a keep line",
     status({
-      latest: latest({
-        parts: [...PARTS, { part: "emergency", state: "included" }],
-      }),
-      upToDate: true,
+      latest: latest({ number: 4 }),
+      keep: { keyName: "2026-10-02 · RW7M" },
     }),
   ],
 ] as [string, RecoveryPackStatus][])("draws no emergency code row (%s)", async (_state, at) => {

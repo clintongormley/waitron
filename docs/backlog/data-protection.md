@@ -79,7 +79,13 @@ by the answers):
     lists as not in the download yet: the actors in `sales`, `invoice_corrections`,
     `invoice_deliveries`, `invoice_pdf_downloads`, `unpaid_departures`, `deferred_closures`,
     `device_invoice_save_operations`, `document_delivery_requests` and `document_page_reprints`.
-    The guard also lists `recovery_packs.made_by`, a table A1323 removes, and `master_keys.made_by`.
+    The guard also lists `master_keys.made_by`, and `recovery_packs.made_by`, a table nothing
+    writes since A1323 PR 9a and PR 9b removes. The maker of the venue's last recovery pack is the
+    `madeBy` person id in the `recovery_pack` settings document, where the guard does not look. Its
+    save also sets `settings.updated_by`, for the last pack's maker only, and writes a
+    `settings.saved` activity row under the maker's id each time a pack is recorded; the staff download reads
+    both (`apps/server/src/personal-data-staff-actions.ts`). Nothing clears `madeBy` when a person goes, as nothing clears
+    `master_keys.made_by`.
   - **Other modules' actor columns**: fiscal operations, payment requests and resolutions, payment
     refund approvals, department transfer senders, handover activations
     (`handover_activations.person_id`, and `authorisedBy` inside its signed evidence), and the

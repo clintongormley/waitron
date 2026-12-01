@@ -12,7 +12,7 @@ import {
   withTransaction,
   stampDeployment,
   readCurrentMasterKey,
-  readRecoveryPacks,
+  readPackRecord,
 } from "@waitron/db";
 import { box } from "@waitron/node-db";
 import { createFirstSetupRuntime } from "./first-setup-runtime.js";
@@ -686,31 +686,30 @@ it("retains the caller's legacy key adapter for a module without the recovery-do
   expect((await f.runtime.store.read())!.status).toBe("complete");
 });
 
-it("publication records recovery pack 1, received, for the node it sets up", async () => {
+it("publication records recovery pack 1 as the venue's latest, showing the master key", async () => {
   const f = await publicationFixture();
-  const { masterKeyName } = await f.runtime.keys.readStage(f.owner);
   await f.publish(f.state, f.checked);
-  expect(await readRecoveryPacks(venue.db, f.checked.venue.nodeId)).toMatchObject([
-    {
-      number: 1,
-      madeBy: null,
-      receivedAt: expect.any(Date),
-      parts: [{ part: "master-key", state: "included", masterKeyNumber: 1, masterKeyName }],
-    },
-  ]);
+  const masterKey = await readCurrentMasterKey(venue.db);
+  expect(await readPackRecord(venue.db)).toEqual({
+    number: 1,
+    madeAt: masterKey!.madeAt.toISOString(),
+    madeBy: null,
+    cloudQr: false,
+    masterKeyPack: 1,
+  });
 });
 
 it("publication records the staged master key as the venue's first, made at pack 1", async () => {
   const f = await publicationFixture();
   const stage = await f.runtime.keys.readStage(f.owner);
   await f.publish(f.state, f.checked);
-  const [pack] = await readRecoveryPacks(venue.db, f.checked.venue.nodeId);
+  const record = await readPackRecord(venue.db);
   expect(await readCurrentMasterKey(venue.db)).toEqual({
     number: 1,
     name: stage.masterKeyName,
     checkValue: stage.masterKeyCheckValue,
     publicKey: new Uint8Array(Buffer.from(stage.masterKeyPublicKey, "base64")),
-    madeAt: pack!.madeAt,
+    madeAt: new Date(record!.madeAt),
     madeBy: null,
   });
 });
@@ -736,5 +735,5 @@ it("a module without the recovery-document seat records no recovery pack", async
     ),
   );
   expect((await f.runtime.store.read())!.status).toBe("complete");
-  expect(await readRecoveryPacks(venue.db, f.checked.venue.nodeId)).toEqual([]);
+  expect(await readPackRecord(venue.db)).toBeNull();
 });

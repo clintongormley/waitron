@@ -7,7 +7,7 @@ import { DashboardApi } from "../api/client.js";
 import type { MadeRecoveryPack, RecoveryPackStatus } from "../api/backup-api.js";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
 import { codeMessage } from "../i18n/codes.js";
-import { fill, setLocale, t } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "./test-helpers.js";
 import type {
@@ -17,26 +17,20 @@ import type {
 } from "./recovery-pack-dialog.js";
 import "./recovery-pack-dialog.js";
 
-const MADE_AT = "2026-10-12T12:00:00.000Z";
-
 function status(overrides: Partial<RecoveryPackStatus> = {}): RecoveryPackStatus {
   return {
     latest: null,
-    upToDate: false,
-    incomplete: false,
-    unreceived: null,
-    reasons: [],
-    keep: [],
+    cloudMissing: false,
+    keep: null,
     backupsUseOlderKey: false,
     masterKey: null,
-    keepOldPackUntil: "2026-11-11T12:00:00.000Z",
     timeZone: "Europe/Madrid",
     backupKey: null,
     ...overrides,
   };
 }
 
-/** The current master key was shown on pack 3, which a browser confirmed receiving. */
+/** The current master key was shown on pack 3. */
 const HELD = status({ masterKey: { name: "2026-10-12 · QZJV", pack: 3 } });
 
 /** A whole master key, as the pack prints it. */
@@ -54,7 +48,13 @@ function stubApi() {
       madeAt: "2026-10-30T09:00:00.000Z",
     }),
     markRecoveryPackReceived: vi
-      .fn<(n: number, masterKey?: string, signal?: AbortSignal) => Promise<void>>()
+      .fn<
+        (
+          n: number,
+          masterKey: string,
+          signal?: AbortSignal,
+        ) => Promise<{ backupKeyChanged: false } | undefined>
+      >()
       .mockResolvedValue(undefined),
     getRecoveryPackStatus: vi.fn<() => Promise<RecoveryPackStatus>>().mockResolvedValue(status()),
   };
@@ -264,25 +264,22 @@ describe("the form", () => {
     [
       "en-GB",
       "Make a new master key?",
-      "Do this only if the master key is lost, or someone who should not have it may have seen it. Backups made before now still need the old key. Keep the old pack until 23 December 2026. The new key is shown once, in a new recovery pack.",
+      "Do this only if the master key is lost, or someone who should not have it may have seen it. Backups made before now still need the old key. Keep the old pack, and every earlier pack, for as long as you keep any backup that might need one of those keys. The new key is shown once, in a new recovery pack.",
       "Make a new master key",
       "Stop",
     ],
     [
       "es-ES",
       "¿Crear una clave maestra nueva?",
-      "Hazlo solo si la clave maestra se ha perdido o si alguien que no debía ha podido verla. Las copias anteriores siguen necesitando la clave antigua. Guarda el paquete antiguo hasta el 23 de diciembre de 2026. La clave nueva se muestra una sola vez, en un paquete de recuperación nuevo.",
+      "Hazlo solo si la clave maestra se ha perdido o si alguien que no debía ha podido verla. Las copias anteriores siguen necesitando la clave antigua. Guarda el paquete antiguo, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves. La clave nueva se muestra una sola vez, en un paquete de recuperación nuevo.",
       "Crear una clave maestra nueva",
       "Parar",
     ],
   ] as const)(
-    "Make a new master key asks first, in %s, with the day to keep the old pack until",
+    "Make a new master key asks first, in %s, to keep the old packs with no end date",
     async (locale, heading, text, make, stop) => {
       setLocale(locale);
-      const { el, dialog, api } = await open({
-        at: status({ keepOldPackUntil: "2026-12-23T12:00:00.000Z" }),
-        kind: "master-key",
-      });
+      const { el, dialog, api } = await open({ at: status(), kind: "master-key" });
       expect(dialog.heading).toBe(heading);
       expect(words(el.shadowRoot!.querySelector("[data-test=intro]"))).toBe(text);
       expect(el.shadowRoot!.querySelector("[data-test=note]")).toBeNull();
@@ -292,22 +289,6 @@ describe("the form", () => {
       expect(button(el, "cancel-pack")!.slot).toBe("cancel");
       expect(el.shadowRoot!.querySelector("input")).toBeNull();
       expect(api.makeRecoveryPack).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    // 00:30 on 24 December at the venue; 23 December in any zone from UTC-11 to UTC+13.
-    ["Pacific/Kiritimati", "2026-12-23T10:30:00.000Z", "24 December 2026"],
-    // 23:30 on 23 December at the venue; 24 December in any zone from UTC to UTC+14.
-    ["Pacific/Pago_Pago", "2026-12-24T10:30:00.000Z", "23 December 2026"],
-  ])(
-    "dates the keep day in the venue's zone (%s), not the browser's",
-    async (timeZone, keepOldPackUntil, day) => {
-      setLocale("en-GB");
-      const { el } = await open({ at: status({ timeZone, keepOldPackUntil }), kind: "master-key" });
-      expect(words(el.shadowRoot!.querySelector("[data-test=intro]"))).toContain(
-        `Keep the old pack until ${day}.`,
-      );
     },
   );
 
@@ -374,13 +355,14 @@ describe("the new master key", () => {
       const root = el.shadowRoot!;
       expect(words(root.querySelector("[data-test=shown-lead]"))).toBe(lead);
       expect(words(root.querySelector("[data-test=shown-warning]"))).toBe(warning);
+      expect(root.querySelector("[data-test=backup-key-unchanged]")).toBeNull();
       expect(words(inBox(el, "master-key-name"))).toBe(name);
       expect(inBox(el, "master-key")!.textContent).toBe(KEY);
       expect(["download", "print", "copy"].map((b) => words(inBox(el, b)))).toEqual(labels);
       expect(button(el, "key-continue")).toBeNull();
       expect(button(el, "make-pack")).toBeNull();
       expect(seen).toHaveLength(1);
-      expect(seen[0]).toMatchObject({ number: 4, received: true });
+      expect(seen[0]).toMatchObject({ number: 4 });
     },
   );
 
@@ -539,7 +521,7 @@ describe("confirming the new master key", () => {
       madeAt: "2026-11-23T09:00:00.000Z",
       masterKey: { key: KEY, name: NAME },
     });
-    const confirm = deferred<void>();
+    const confirm = deferred<undefined>();
     api.markRecoveryPackReceived.mockReturnValue(confirm.promise);
     const { el } = await open({ api, kind: "master-key" });
     const seen = made(el);
@@ -548,10 +530,68 @@ describe("confirming the new master key", () => {
     expect(api.markRecoveryPackReceived).toHaveBeenCalledWith(4, KEY, expect.any(AbortSignal));
     await el.updateComplete;
     expect(seen).toEqual([]);
-    confirm.resolve();
+    confirm.resolve(undefined);
     await expect.poll(() => seen.length).toBe(1);
-    expect(seen[0]).toMatchObject({ number: 4, received: true });
+    expect(seen[0]).toMatchObject({ number: 4 });
     await expect.poll(() => inBox(el, "master-key")?.textContent).toBe(KEY);
+  });
+
+  it("when the box took the new master key but not its backup key, shows the key and says what to do", async () => {
+    const api = stubApi();
+    api.makeRecoveryPack.mockResolvedValue({
+      pdf: pdf(),
+      number: 4,
+      madeAt: "2026-11-23T09:00:00.000Z",
+      masterKey: { key: KEY, name: NAME },
+    });
+    api.markRecoveryPackReceived.mockResolvedValue({ backupKeyChanged: false });
+    const { el } = await open({ api, kind: "master-key" });
+    const seen = made(el);
+    button(el, "make-pack")!.click();
+    await expect.poll(() => inBox(el, "master-key")?.textContent).toBe(KEY);
+    expect(seen).toHaveLength(1);
+    expect(words(el.shadowRoot!.querySelector("[data-test=backup-key-unchanged]"))).toBe(
+      "The box took the new master key, but backups still use the old backup key. When you have finished here, choose Change the backup key on the Recovery pack card and type the new master key.",
+    );
+  });
+
+  it("after two failed confirms, a status naming the new key as current but an older backup key shows the key and says what to do", async () => {
+    const { el, seen } = await unconfirmed(
+      status({
+        masterKey: { name: NAME, pack: 4 },
+        backupKey: {
+          number: 3,
+          fingerprint: "4f9a21c0",
+          changedAt: null,
+          fromCurrentMasterKey: false,
+        },
+      }),
+      "shown-lead",
+      "es-ES",
+    );
+    expect(inBox(el, "master-key")!.textContent).toBe(KEY);
+    expect(seen).toHaveLength(1);
+    expect(words(el.shadowRoot!.querySelector("[data-test=backup-key-unchanged]"))).toBe(
+      "El servidor ya usa la clave maestra nueva, pero las copias siguen usando la clave de las copias anterior. Cuando termines aquí, elige Cambiar la clave de las copias en la tarjeta Paquete de recuperación y escribe la clave maestra nueva.",
+    );
+  });
+
+  it("after two failed confirms, a status whose running backups still use an older key says what to do", async () => {
+    const { el } = await unconfirmed(
+      status({
+        masterKey: { name: NAME, pack: 4 },
+        backupKey: {
+          number: 3,
+          fingerprint: "4f9a21c0",
+          changedAt: null,
+          fromCurrentMasterKey: true,
+        },
+        backupsUseOlderKey: true,
+      }),
+      "shown-lead",
+    );
+    expect(inBox(el, "master-key")!.textContent).toBe(KEY);
+    expect(el.shadowRoot!.querySelector("[data-test=backup-key-unchanged]")).not.toBeNull();
   });
 
   it("after two failed confirms, a status naming the new key as current shows it and hands the PDF over", async () => {
@@ -566,7 +606,7 @@ describe("confirming the new master key", () => {
     expect(api.getRecoveryPackStatus).toHaveBeenCalledOnce();
     expect(inBox(el, "master-key")!.textContent).toBe(KEY);
     expect(seen).toHaveLength(1);
-    expect(seen[0]).toMatchObject({ number: 4, received: true });
+    expect(seen[0]).toMatchObject({ number: 4 });
   });
 
   it.each([
@@ -713,7 +753,7 @@ describe("confirming the new master key", () => {
     await expect.poll(() => seen.length).toBe(1);
     expect(api.markRecoveryPackReceived).toHaveBeenCalledTimes(5);
     expect(api.markRecoveryPackReceived).toHaveBeenLastCalledWith(4, KEY, expect.any(AbortSignal));
-    expect(seen[0]).toMatchObject({ number: 4, received: true });
+    expect(seen[0]).toMatchObject({ number: 4 });
     await expect.poll(() => el.shadowRoot!.querySelector("[data-test=shown-lead]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=not-known]")).toBeNull();
     expect(inBox(el, "master-key")!.textContent).toBe(KEY);
@@ -721,7 +761,7 @@ describe("confirming the new master key", () => {
 });
 
 describe("a made pack", () => {
-  it("hands the ordinary PDF over unacknowledged and closes", async () => {
+  it("hands the ordinary PDF over and closes", async () => {
     const { el, api, dialog } = await open();
     const seen = made(el);
     const closeAfter = vi.spyOn(dialog, "closeAfter");
@@ -734,7 +774,6 @@ describe("a made pack", () => {
         pdf: expect.any(Blob),
         number: 4,
         madeAt: "2026-10-30T09:00:00.000Z",
-        received: false,
       },
     ]);
     expect(seen[0]!.pdf.type).toBe("application/pdf");
@@ -921,16 +960,8 @@ describe("a lost answer", () => {
     expect(el.shadowRoot!.querySelector("dashboard-fresh-sign-in")).toBeNull();
   });
 
-  it("names setup's pack and its date when the status names it unreceived, and hands the status on", async () => {
-    const after = status({
-      unreceived: {
-        number: 4,
-        madeAt: MADE_AT,
-        offeredAtSetup: true,
-        holdsCurrentMasterKey: true,
-      },
-      masterKey: { name: "2026-10-12 · QZJV", pack: 4 },
-    });
+  it("hands the status it read again on, and names no pack", async () => {
+    const after = status({ masterKey: { name: "2026-10-12 · QZJV", pack: 4 } });
     const statuses: RecoveryPackStatus[] = [];
     const listening = new AbortController();
     document.addEventListener(
@@ -941,92 +972,24 @@ describe("a lost answer", () => {
     const { el } = await lose({ masterKey: true, after });
     listening.abort();
     expect(statuses).toEqual([after]);
-    const lost = words(el.shadowRoot!.querySelector("[data-test=lost]"));
-    expect(lost).toContain(
-      "The current master key is on recovery pack 4, made on 12 October, which this box never saw arrive.",
+    expect(words(el.shadowRoot!.querySelector("[data-test=lost]"))).toBe(
+      `${t("recovery_pack_dialog.lost_new_key")} ${t("recovery_pack_dialog.lost_new_key_choices")}`,
     );
   });
 
   it.each([
     [
       "en-GB",
-      "The new master key did not reach this browser, so the box kept the current one. The current master key is on recovery pack 3, made on 12 October, which this box never saw arrive. Make a new master key tries again. Stop closes this window.",
+      "The new master key did not reach this browser, so the box kept the current one. Make a new master key tries again. Stop closes this window.",
     ],
     [
       "es-ES",
-      "La clave maestra nueva no llegó a este navegador, así que el servidor sigue con la actual. La clave maestra actual está en el paquete de recuperación 3, hecho el 12 de octubre, que este servidor nunca vio llegar. Crear una clave maestra nueva lo vuelve a intentar. Parar cierra esta ventana.",
+      "La clave maestra nueva no llegó a este navegador, así que el servidor sigue con la actual. Crear una clave maestra nueva lo vuelve a intentar. Parar cierra esta ventana.",
     ],
   ] as const)("says in %s that the box kept the current key", async (locale, text) => {
     setLocale(locale);
-    const { el } = await lose({
-      masterKey: true,
-      after: status({
-        unreceived: {
-          number: 3,
-          madeAt: MADE_AT,
-          offeredAtSetup: true,
-          holdsCurrentMasterKey: true,
-        },
-        masterKey: { name: "2026-10-12 · QZJV", pack: 3 },
-      }),
-    });
-    expect(words(el.shadowRoot!.querySelector("[data-test=lost]"))).toBe(text);
-  });
-
-  it("names a person's unreceived pack that holds the current master key, as it names setup's", async () => {
-    const { el } = await lose({
-      masterKey: true,
-      after: status({
-        unreceived: { number: 3, madeAt: MADE_AT, holdsCurrentMasterKey: true },
-        masterKey: { name: "2026-10-12 · QZJV", pack: 3 },
-      }),
-    });
-    expect(words(el.shadowRoot!.querySelector("[data-test=lost]"))).toBe(
-      `${t("recovery_pack_dialog.lost_new_key")} ${fill("recovery_pack_dialog.lost_new_key_named", { number: "3", date: "12 October" })} ${t("recovery_pack_dialog.lost_new_key_choices")}`,
-    );
-  });
-
-  it("names setup's older unreceived pack that shows the current master key, though a later pack was received", async () => {
-    const { el } = await lose({
-      masterKey: true,
-      after: status({
-        latest: {
-          number: 4,
-          madeAt: MADE_AT,
-          madeByName: null,
-          received: true,
-          parts: [],
-        },
-        unreceived: {
-          number: 3,
-          madeAt: MADE_AT,
-          offeredAtSetup: true,
-          holdsCurrentMasterKey: true,
-        },
-        masterKey: { name: "2026-10-12 · QZJV", pack: 3 },
-      }),
-    });
-    expect(words(el.shadowRoot!.querySelector("[data-test=lost]"))).toContain(
-      fill("recovery_pack_dialog.lost_new_key_named", { number: "3", date: "12 October" }),
-    );
-  });
-
-  it("names no pack when the status names none unreceived", async () => {
     const { el } = await lose({ masterKey: true, after: HELD });
-    const lost = words(el.shadowRoot!.querySelector("[data-test=lost]"));
-    expect(lost).not.toContain("recovery pack 3");
-    expect(lost).not.toContain("recovery pack 4");
-  });
-
-  it("names no pack when the unreceived pack did not show the current master key", async () => {
-    const { el } = await lose({
-      masterKey: true,
-      after: status({ ...HELD, unreceived: { number: 4, madeAt: MADE_AT } }),
-    });
-    const lost = words(el.shadowRoot!.querySelector("[data-test=lost]"));
-    expect(lost).toContain(t("recovery_pack_dialog.lost_new_key"));
-    expect(lost).not.toContain("recovery pack 3");
-    expect(lost).not.toContain("recovery pack 4");
+    expect(words(el.shadowRoot!.querySelector("[data-test=lost]"))).toBe(text);
   });
 
   it("offers Make a new master key again, through the shared sign-in gate", async () => {
@@ -1214,7 +1177,6 @@ describe("the words", () => {
     "recovery_pack_dialog.make",
     "recovery_pack_dialog.limited",
     "recovery_pack_dialog.lost_new_key",
-    "recovery_pack_dialog.lost_new_key_named",
     "recovery_pack_dialog.lost_new_key_choices",
     "recovery_pack_dialog.lost",
     "recovery_pack_dialog.lost_choices",
@@ -1236,6 +1198,7 @@ describe("the words", () => {
     "master_key_shown.copy_failed",
     "master_key_shown.print_failed",
     "master_key_shown.continue",
+    "master_key_shown.backup_key_unchanged",
   ] as const;
 
   it("has its own English and Spanish for every sentence", () => {
@@ -1244,19 +1207,5 @@ describe("the words", () => {
       expect(es[key], key).toBeTruthy();
       expect(es[key], key).not.toBe(en[key]);
     }
-  });
-
-  it("dates the keep day in Spanish on a Spanish screen", async () => {
-    setLocale("es-ES");
-    const { el } = await open({
-      at: status({ keepOldPackUntil: "2026-10-12T12:00:00.000Z" }),
-      kind: "master-key",
-    });
-    expect(words(el.shadowRoot!.querySelector("[data-test=intro]"))).toContain(
-      "12 de octubre de 2026",
-    );
-    expect(el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.heading).toBe(
-      es["master_key_dialog.heading"],
-    );
   });
 });
