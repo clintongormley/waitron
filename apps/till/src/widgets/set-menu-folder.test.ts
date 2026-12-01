@@ -177,7 +177,7 @@ it("shows a choice whose only variant the filter leaves is sold out as sold out"
     filters: { diets: [], exclude: { milk: "all" } },
   });
   expect(shownChoices(el)).toEqual([
-    ["Wine +€2.00 / +€3.00 · Sold out", true],
-    ["Cava +€2.00 / +€3.00", false],
+    ["Wine +€3.00 · Sold out", true],
+    ["Cava +€3.00", false],
   ]);
 });

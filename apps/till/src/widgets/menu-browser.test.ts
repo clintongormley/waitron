@@ -629,6 +629,62 @@ describe("set-menu folders", () => {
       await el.updateComplete;
       expect(greyed(entry(el, "results", "Lunch choices"))).toEqual([false, false, undefined]);
     });
+
+    it("prices a set-menu dish's picker from only the sizes the filter allows", async () => {
+      const base = special.offers[1]!;
+      const size = (id: string, price: string, allergens: TillProduct["allergens"]) => ({
+        ...base,
+        id,
+        name: id,
+        unitPrice: price,
+        allergens,
+        menuPrice: null,
+        pricingUnit: "each" as const,
+      });
+      const cava = {
+        ...base,
+        id: "cava",
+        name: "Cava",
+        countsAsCourseId: null,
+        variants: [size("cava-glass", "2.00", { milk: {} }), size("cava-bottle", "3.00", {})],
+        variantCountsAs: { "cava-glass": "main", "cava-bottle": "main" },
+      };
+      const { el } = await mount({
+        menu: lunch({ structure: { members: [specialMember] } }),
+        products: [coffee],
+        filters: { diets: [], exclude: { milk: "all" } },
+        setMenuCopies: [{ copy: { ...special, offers: [cava] }, versionId: "lunch" }],
+      });
+      await tap(el, entry(el, "structure", special.name));
+      const folder = root(el).querySelector("till-set-menu-folder")!;
+      await folder.updateComplete;
+      await userEvent.click(page.elementLocator(folder).getByRole("button", { name: /Cava/ }));
+      await el.updateComplete;
+      const picker = root(el).querySelector("till-modifier-picker")!;
+      await picker.updateComplete;
+      const topBar = picker.shadowRoot!.querySelector("wt-top-bar")!;
+      await topBar.updateComplete;
+      expect(topBar.shadowRoot!.querySelector(".subtitle")!.textContent!.trim()).toBe(
+        `+${formatMoney("3.00", currentLocale())}`,
+      );
+    });
+
+    it("adds nothing for a set-menu dish the filter rules out", async () => {
+      const { el, store } = await mountFiltered([specialMember], meatFree(special));
+      await tap(el, entry(el, "structure", special.name));
+      root(el)
+        .querySelector("till-set-menu-folder")!
+        .dispatchEvent(
+          new CustomEvent("pick-set-menu-dish", {
+            detail: { setMenuId: special.menuId, versionId: "lunch", offer: special.offers[0] },
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      await el.updateComplete;
+      expect(store.lines).toEqual([]);
+      expect(root(el).querySelector("till-modifier-picker")).toBeNull();
+    });
   });
 
   describe("a correction published while a set-menu dish is being added", () => {
@@ -660,7 +716,11 @@ describe("set-menu folders", () => {
         line.setMenuId === daily.menuId && line.menuVersionId === "lunch" ? offer : undefined,
       );
 
-    async function mountCorrectedFolder(offer = none, onBill = false) {
+    async function mountCorrectedFolder(
+      offer = none,
+      onBill = false,
+      filters: TillMenuBrowser["filters"] = { diets: [], exclude: {} },
+    ) {
       const copy = { ...daily, offers: [offer] };
       const withDaily = { ...setMenuBill, copies: [setMenuCopyOf(copy, "lunch")], dishes: [] };
       withDaily.setMenus = withDaily.setMenus.filter(({ copyId }) => copyId === daily.key);
@@ -669,6 +729,7 @@ describe("set-menu folders", () => {
         setMenuCopies: [{ copy, versionId: "lunch" }],
         setMenuBill: onBill ? withDaily : { ...withDaily, setMenus: [] },
         ownSetMenuOffer: corrected(offer),
+        filters,
       });
       const { el } = mounted;
       const tapDish = async () => {
@@ -687,6 +748,16 @@ describe("set-menu folders", () => {
       await tapDish();
       expect(store.lines).toHaveLength(1);
       expect(store.lines[0]!.product.allergens).toEqual({ milk: {} });
+    });
+
+    it("adds nothing when the bill's own copy declares an allergen the filter excludes", async () => {
+      const { el, store, tapDish } = await mountCorrectedFolder(none, false, {
+        diets: [],
+        exclude: { milk: "all" },
+      });
+      el.ownSetMenuOffer = corrected();
+      await tapDish();
+      expect(store.lines).toEqual([]);
     });
 
     it("adds a folder dish one at a time, under the folder's price", async () => {

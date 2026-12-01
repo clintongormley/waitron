@@ -6,7 +6,11 @@ import { formatMoney, type ServedSetMenuCopy, type ServedSetMenuOffer } from "@w
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
-import { setMenuCourseOffers, setMenuChoiceState } from "./set-menu-filter.js";
+import {
+  filteredSetMenuChoice,
+  setMenuChoiceState,
+  setMenuCourseOffers,
+} from "./set-menu-filter.js";
 import { setMenuCourseName, setMenuPrice } from "./set-menu-presentation.js";
 
 export interface PickSetMenuDishDetail {
@@ -74,9 +78,13 @@ export class TillSetMenuFolder extends LitElement {
 
   #dish(setMenuId: string, offer: ServedSetMenuOffer) {
     const hasVariants = Object.keys(offer.variantCountsAs).length > 0;
-    const state = setMenuChoiceState(setMenuId, this.versionId, offer, this.filters);
+    const choice = filteredSetMenuChoice(
+      { setMenuId, versionId: this.versionId, offer },
+      this.filters,
+    );
+    const state = setMenuChoiceState(choice);
     const prices = hasVariants
-      ? offer.variants.map((variant) => variant.unitPrice)
+      ? (choice?.variants ?? offer.variants).map((variant) => variant.unitPrice)
       : [offer.unitPrice];
     return html`<wt-button
       variant="secondary"

@@ -5,7 +5,9 @@ import {
   visibleProducts,
   type MenuFilters,
 } from "../menu-filter.js";
+import type { TillProduct } from "../api/menu-api.js";
 import type { OrderingCopy } from "../state/set-menus.js";
+import type { PickSetMenuDishDetail } from "./set-menu-folder.js";
 import { hasSomethingToSell, setMenuProduct } from "./product-pick.js";
 
 /** Each of the copy's lines with its portion dishes: a dish goes under the first line naming its
@@ -28,24 +30,27 @@ export function setMenuCourseOffers(copy: ServedSetMenuCopy): ServedSetMenuOffer
 
 export type SetMenuChoiceState = "pickable" | "sold_out" | "filtered_out";
 
-/** Judged as the dish the till adds when it is picked, as a dish tile judges it: the filter first,
- * then whether what the filter leaves can be sold. */
-export function setMenuChoiceState(
-  setMenuId: string,
-  versionId: string,
-  offer: ServedSetMenuOffer,
+/** The choice as the folder's copy declares it, with only the sizes the filter allows; undefined
+ * when the filter rules it out. */
+export function filteredSetMenuChoice(
+  pick: PickSetMenuDishDetail,
   filters: MenuFilters,
-): SetMenuChoiceState {
-  const [product] = visibleProducts([setMenuProduct({ setMenuId, versionId, offer })], "", filters);
-  if (product === undefined) return "filtered_out";
-  return hasSomethingToSell(product) ? "pickable" : "sold_out";
+): TillProduct | undefined {
+  return visibleProducts([setMenuProduct(pick)], "", filters)[0];
+}
+
+export function setMenuChoiceState(choice: TillProduct | undefined): SetMenuChoiceState {
+  if (choice === undefined) return "filtered_out";
+  return hasSomethingToSell(choice) ? "pickable" : "sold_out";
 }
 
 /** False when the filter leaves a line that had a choice to pick with none. */
 export function setMenuAllowed({ copy, versionId }: OrderingCopy, filters: MenuFilters): boolean {
   if (activeFilterCount(filters) === 0) return true;
   const pickable = (offer: ServedSetMenuOffer, under: MenuFilters) =>
-    setMenuChoiceState(copy.menuId, versionId, offer, under) === "pickable";
+    setMenuChoiceState(
+      filteredSetMenuChoice({ setMenuId: copy.menuId, versionId, offer }, under),
+    ) === "pickable";
   return setMenuCourseOffers(copy).every(
     (offers) =>
       !offers.some((offer) => pickable(offer, EMPTY_MENU_FILTERS)) ||

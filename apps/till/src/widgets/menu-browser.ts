@@ -2,7 +2,12 @@ import type { FirstReadView } from "../state/first-read.js";
 import { firstMenuRead, firstReadNoticeStyles } from "./first-read-notice.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
-import { orderableMenus, EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
+import {
+  orderableMenus,
+  EMPTY_MENU_FILTERS,
+  visibleProducts,
+  type MenuFilters,
+} from "../menu-filter.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -518,10 +523,15 @@ export class TillMenuBrowser extends LitElement {
   }
 
   #pickSetMenu(pick: PickSetMenuDishDetail, confirmed?: ModifierConfirmDetail): void {
-    const product = this.#withOwnDeclarations(
-      confirmed?.product ?? setMenuProduct(pick),
-      pick.setMenuId,
-    );
+    const product =
+      confirmed === undefined
+        ? visibleProducts(
+            [this.#withOwnDeclarations(setMenuProduct(pick), pick.setMenuId)],
+            "",
+            this.filters,
+          )[0]
+        : this.#withOwnDeclarations(confirmed.product, pick.setMenuId);
+    if (product === undefined) return;
     if (!hasSomethingToSell(product) || this.store.editsLocked) return;
     if (confirmed === undefined && needsModifierPicker(product)) {
       this.#pickerSetMenu = pick;
