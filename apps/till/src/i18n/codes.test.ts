@@ -210,6 +210,22 @@ it("degrades a knock overtaken by another knock or by Pair to the generic try-ag
   expect(codeMessage("device.join_stale", "es")).toBe("Algo salió mal, inténtalo de nuevo");
 });
 
+it.each([
+  [
+    "copied_bill.unanswered",
+    "This bill came from the copy this box started from. Answer “Has this table paid?” on it, then try again.",
+    "Esta cuenta viene de la copia con la que arrancó este servidor. Responde a «¿Ha pagado esta mesa?» en ella y vuelve a intentarlo.",
+  ],
+  [
+    "copied_bill.not_marked",
+    "This bill no longer needs that answer: another till has answered it, or it is closed. Go back to the bill.",
+    "Esta cuenta ya no necesita esa respuesta: otra caja la ha respondido o está cerrada. Vuelve a la cuenta.",
+  ],
+])("words %s for a bill copied from the old box in both languages", (code, english, spanish) => {
+  expect(codeMessage(code, "en")).toBe(english);
+  expect(codeMessage(code, "es")).toBe(spanish);
+});
+
 it("tells staff about a card payment and an unavailable item or variant in both languages", () => {
   expect(codeMessage("order.payment_in_flight", "en")).toBe(
     "A card payment for this order is in progress. Wait for it to finish before changing the order",

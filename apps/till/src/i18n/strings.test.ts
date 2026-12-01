@@ -452,6 +452,16 @@ describe("till texts say where a problem is put right", () => {
     ["bill_pay.card_pending", "under Check card payments", "en Comprobar pagos con tarjeta"],
     ["bill_pay.pending_where", "under Check card payments", "en Comprobar pagos con tarjeta"],
     ["bill_refund.pending", "under Check card payments", "en Comprobar pagos con tarjeta"],
+    [
+      "copied_bill.refused_payment_in_flight",
+      "under Check card payments",
+      "en Comprobar pagos con tarjeta",
+    ],
+    [
+      "copied_bill.refused_refund_in_progress",
+      "under Check card payments",
+      "en Comprobar pagos con tarjeta",
+    ],
     ["staff_notice.see_box_status", "Box status", "Estado del servidor"],
   ] as const)(
     "%s says where it is put right and sends nobody elsewhere",
