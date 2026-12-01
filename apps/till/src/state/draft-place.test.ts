@@ -22,6 +22,13 @@ const courses: TillCourse[] = [
   { id: "mains", name: "Mains", displayOrder: 2, fireNowZoneIds: [] },
   { id: "desserts", name: "Desserts", displayOrder: 3, fireNowZoneIds: [] },
 ];
+const anyTimeDrinks: TillCourse = {
+  id: "drinks",
+  name: "Drinks",
+  displayOrder: 0,
+  fireAnyTime: true,
+  fireNowZoneIds: ["dining"],
+};
 
 const context = (changes: Partial<PlaceContext> = {}): PlaceContext => ({
   courses,
@@ -163,23 +170,50 @@ describe("placeFor: new dishes", () => {
   });
 
   it.each(["drafted", "sent"])("fires Mains alongside %s any-time Drinks", (state) => {
-    const drinks: TillCourse = {
-      id: "drinks",
-      name: "Drinks",
-      displayOrder: 0,
-      fireAnyTime: true,
-      fireNowZoneIds: ["dining"],
-    };
     expect(
       placeFor(
         "mains",
         context({
-          courses: [drinks, ...courses],
-          placed: state === "drafted" ? [{ courseId: drinks.id, place: { kind: "fire" } }] : [],
-          sent: state === "sent" ? [row("drink", drinks.id)] : [],
+          courses: [anyTimeDrinks, ...courses],
+          placed:
+            state === "drafted" ? [{ courseId: anyTimeDrinks.id, place: { kind: "fire" } }] : [],
+          sent: state === "sent" ? [row("drink", anyTimeDrinks.id)] : [],
         }),
       ),
     ).toEqual({ place: { kind: "fire" } });
+  });
+
+  it("sends an any-time drink while the table's zone and earlier dishes are unknown", () => {
+    expect(
+      placeFor(
+        anyTimeDrinks.id,
+        context({ courses: [anyTimeDrinks, ...courses], zoneId: undefined, sent: null }),
+      ),
+    ).toEqual({ place: { kind: "fire" } });
+  });
+
+  it("keeps a hand-held Main held when it is carried with an any-time drink", () => {
+    const product: TillProduct = {
+      id: "mains",
+      name: "Main",
+      unitPrice: "2.00",
+      pricingUnit: "each",
+      category: null,
+      allergens: null,
+    };
+    const lines: OrderLine[] = [
+      {
+        product: { ...product, id: "water", name: "Water" },
+        courseId: anyTimeDrinks.id,
+        quantity: "1",
+        place: { kind: "fire" },
+      },
+      { product, courseId: "mains", quantity: "1", place: { kind: "new", slot: 1 } },
+    ];
+
+    placeDraftLines(context({ courses: [anyTimeDrinks, ...courses] }), new Map(), lines, lines);
+
+    expect(lines.map(({ place }) => place)).toEqual([{ kind: "fire" }, { kind: "new", slot: 1 }]);
   });
 
   it("fires Mains beside an unknown course and a course of equal rank", () => {

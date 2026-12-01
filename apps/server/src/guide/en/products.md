@@ -203,8 +203,8 @@ In the Products list, open **Customise** to show the **Course** column. If your 
 use **Course** in **Filters** to choose one or more of them or find products with **No course**.
 
 At a table in the Spanish demo, order sharing plates and mains together. When you tap **Send**,
-the sharing plates go to the kitchen and the mains wait for **Fire**. After you mark all earlier
-dishes served, tap **Fire** for the held mains. New mains can then go straight to the kitchen.
+the sharing plates go to the kitchen and the mains wait for **Fire**. Once you mark the
+sharing plates served, tap **Fire** for the held mains. New mains can then go straight to the kitchen.
 
 ## Add variants when one product has several sellable forms {#variants}
 
