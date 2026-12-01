@@ -62,17 +62,23 @@ function namesTheName(error: unknown): boolean {
 }
 
 const FIRE_NOW = "fire-now";
+const ANY_TIME = "any-time";
 const OFF = "off";
 const WARNING_MINUTES = [0, 5, 10, 15, 20, 30];
 
 function timingValue(course: Course): string {
-  return course.heldUntilFired ? String(course.warnMinutes ?? OFF) : FIRE_NOW;
+  if (course.heldUntilFired) return String(course.warnMinutes ?? OFF);
+  return course.fireAnyTime ? ANY_TIME : FIRE_NOW;
 }
 
 function timingPatch(value: string): CourseTimingPatch {
-  return value === FIRE_NOW
-    ? { heldUntilFired: false }
-    : { heldUntilFired: true, warnMinutes: value === OFF ? null : Number(value) };
+  if (value === FIRE_NOW || value === ANY_TIME)
+    return { heldUntilFired: false, fireAnyTime: value === ANY_TIME };
+  return {
+    heldUntilFired: true,
+    fireAnyTime: false,
+    warnMinutes: value === OFF ? null : Number(value),
+  };
 }
 
 function timingOptions(savedMinutes: number | null) {
@@ -82,6 +88,7 @@ function timingOptions(savedMinutes: number | null) {
       : WARNING_MINUTES;
   const group = t("courses.hold_group");
   return [
+    { value: ANY_TIME, label: t("courses.fire_any_time") },
     { value: FIRE_NOW, label: t("courses.fire_now") },
     ...minutes.map((n) => ({
       value: String(n),
@@ -812,7 +819,7 @@ export class CourseList extends LitElement {
                       ? html`<td class="timing-cell">
                             ${this.#timingSelect(
                               adding.name.trim() || t("kitchen.new_course"),
-                              adding.timing ?? FIRE_NOW,
+                              adding.timing ?? ANY_TIME,
                               null,
                               adding.saving,
                               (value) => {

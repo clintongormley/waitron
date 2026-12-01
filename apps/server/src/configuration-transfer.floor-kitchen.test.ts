@@ -105,6 +105,8 @@ it("leaves today's floor changes and station closure behind when importing", asy
       warnMinutes: null,
       customerNames: { en: "To share", es: "Para compartir" },
     });
+    const drinks = { name: "Drinks any time", fireAnyTime: true };
+    await tx.insert(kitchenCourses).values(drinks);
     const [destination] = await tx.select({ id: kitchenStations.id }).from(kitchenStations);
     await tx.insert(kitchenStations).values({
       name: "Grill closed today",
@@ -191,6 +193,8 @@ it("leaves today's floor changes and station closure behind when importing", asy
     ["customer_names", '{"en":" To share "}'],
     ["customer_names", '{"es":" "}'],
     ["held_until_fired", 2],
+    ["fire_any_time", 1],
+    ["fire_any_time", 2],
     ["warn_minutes", 1.5],
     ["warn_minutes", 121],
   ] as const) {
@@ -235,6 +239,9 @@ it("leaves today's floor changes and station closure behind when importing", asy
       warnMinutes: null,
       customerNames: { en: "To share", es: "Para compartir" },
     }),
+  );
+  expect(await target.db.select().from(kitchenCourses)).toContainEqual(
+    expect.objectContaining({ name: "Drinks any time", fireAnyTime: true, heldUntilFired: false }),
   );
   expect(bundle.tables).not.toHaveProperty("table_merges");
   expect(

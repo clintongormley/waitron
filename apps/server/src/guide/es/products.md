@@ -197,11 +197,14 @@ elegir el de los platos nuevos. Se guarda con el producto. En una mesa, organiza
 puedes cambiar su orden de plato.
 
 En **Orden de platos**, usa **Al pedirlo en mesa** para elegir cuándo se marcha ese orden de plato
-en todo el local. Elige **Marchar ya** para enviar ese orden de plato directamente a su estación.
-Elige una opción de **Dejar** para que espere a que pulses **Marchar** si quedan platos anteriores
-por servir. Antes de enviar, usa **Mover a…** si quieres que esos platos salgan juntos a cocina.
-Pulsa **Añadir orden de plato**, escribe el nombre y elige cuándo se marcha. Pulsa Intro en el nombre o sal de la
-fila para guardar. Abre el menú ⋮ de la fila para cambiar el nombre o eliminar ese orden de plato.
+en todo el local. Elige **Marchar ya, en cualquier momento** para bebidas y otros productos que
+deben salir directamente a su estación y nunca retrasar los platos en espera ni sus avisos. Elige
+**Marchar ya** para un orden de plato como Pica pica, que va directamente a cocina y debe servirse
+antes del siguiente en espera. Elige una opción de **Dejar** para esperar a que pulses **Marchar**
+si quedan órdenes de plato anteriores por servir. Antes de enviar, usa **Mover a…** si quieres que
+esos platos salgan juntos a cocina.
+Pulsa **Añadir orden de plato** y escribe el nombre. Empieza con **Marchar ya, en cualquier
+momento**. Pulsa Intro en el nombre o sal de la fila para guardar. Abre el menú ⋮ de la fila para cambiar el nombre o eliminar ese orden de plato.
 Elige **Nombres para el cliente** en el mismo menú para poner un nombre en cada idioma.
 Para publicar cambios en esos nombres, revisa y publica la carta que ofrece el menú.
 

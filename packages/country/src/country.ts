@@ -200,6 +200,7 @@ export interface CountryPack {
   readonly starterCourses?: readonly {
     readonly name: string;
     readonly heldUntilFired: boolean;
+    readonly fireAnyTime?: boolean;
     readonly starterKey?: string;
   }[];
   /** Whether this pack has enough validated fiscal behavior to create a venue in the setup wizard. */

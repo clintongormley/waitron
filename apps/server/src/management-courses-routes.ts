@@ -27,12 +27,16 @@ function requireCourseId(id: string): string {
 
 interface CourseTimingInput {
   heldUntilFired?: unknown;
+  fireAnyTime?: unknown;
   warnMinutes?: unknown;
 }
 
-function parseCourseTiming({ heldUntilFired, warnMinutes }: CourseTimingInput) {
+function parseCourseTiming({ heldUntilFired, fireAnyTime, warnMinutes }: CourseTimingInput) {
   if (heldUntilFired !== undefined && typeof heldUntilFired !== "boolean") {
     throw new AppError("management.request_invalid", { field: "heldUntilFired" });
+  }
+  if (fireAnyTime !== undefined && typeof fireAnyTime !== "boolean") {
+    throw new AppError("management.request_invalid", { field: "fireAnyTime" });
   }
   if (
     warnMinutes !== undefined &&
@@ -44,7 +48,7 @@ function parseCourseTiming({ heldUntilFired, warnMinutes }: CourseTimingInput) {
   ) {
     throw new AppError("management.request_invalid", { field: "warnMinutes" });
   }
-  return { heldUntilFired, warnMinutes };
+  return { heldUntilFired, fireAnyTime, warnMinutes };
 }
 
 export function mountManagementCourseRoutes(app: Hono, deps: ManagementApiDeps, log: Logger): void {
@@ -67,7 +71,12 @@ export function mountManagementCourseRoutes(app: Hono, deps: ManagementApiDeps, 
       const timing = parseCourseTiming(body);
       const { name } = body;
       const result = await withVenueAuth(deps, sessionId, (tx) =>
-        createCourse(tx, { name, displayOrder, ...timing }),
+        createCourse(tx, {
+          name,
+          displayOrder,
+          ...timing,
+          fireAnyTime: timing.fireAnyTime ?? timing.heldUntilFired === undefined,
+        }),
       );
       return c.json(result, 201);
     }),

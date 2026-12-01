@@ -70,12 +70,13 @@ export const VENUE_SERVICE_PROVISIONING: ModuleProvisioning = {
               area: venue.province,
             });
             await tx.insert(kitchenCourses).values(
-              courses.map(({ name, starterKey, heldUntilFired }, displayOrder) => ({
+              courses.map(({ name, starterKey, heldUntilFired, fireAnyTime }, displayOrder) => ({
                 name: starterName(STARTER_COURSE_NAMES, name, staffLanguage),
                 customerNames: starterNames(STARTER_COURSE_NAMES, name, languages),
                 starterKey: starterKey ?? null,
                 displayOrder,
                 heldUntilFired,
+                fireAnyTime,
               })),
             );
           }

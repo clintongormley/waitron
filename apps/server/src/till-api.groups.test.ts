@@ -153,10 +153,10 @@ interface SubmitAnswer {
 }
 
 /** A seated party holding a fired Small beer group and held Tarta and Croquettes groups, in that order. */
-async function withGroups() {
+async function withGroups(earlierCourseId?: string) {
   const party = await seated();
   const submitted = await submit(party.partyId, [
-    { lines: [dish("Small beer")], release: "fire" },
+    { lines: [{ ...dish("Small beer"), courseId: earlierCourseId }], release: "fire" },
     { lines: [dish("Tarta")], release: "hold" },
     { lines: [dish("Croquettes")], release: "hold" },
   ]);
@@ -1841,7 +1841,8 @@ describe("POST /api/parties/:id/groups/:gid/snooze and GET /api/parties/:id/curr
   });
 
   it("snoozes the group waiting by whole minutes, answering the party's revision, and Current orders shows the reminder once the work ahead is served", async () => {
-    const party = await withGroups();
+    const course = await inTx(venue, (tx) => createCourse(tx, { name: "First course" }));
+    const party = await withGroups(course.id);
     const revision = await revisionOf(party.partyId);
     const from = Date.now();
 

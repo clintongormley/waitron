@@ -162,6 +162,26 @@ describe("placeFor: new dishes", () => {
     ).toEqual({ place: { kind: "new", slot: 1 } });
   });
 
+  it.each(["drafted", "sent"])("fires Mains alongside %s any-time Drinks", (state) => {
+    const drinks = {
+      id: "drinks",
+      name: "Drinks",
+      displayOrder: 0,
+      fireAnyTime: true,
+      fireNowZoneIds: ["dining"],
+    };
+    expect(
+      placeFor(
+        "mains",
+        context({
+          courses: [drinks, ...courses],
+          placed: state === "drafted" ? [{ courseId: drinks.id, place: { kind: "fire" } }] : [],
+          sent: state === "sent" ? [row("drink", drinks.id)] : [],
+        }),
+      ),
+    ).toEqual({ place: { kind: "fire" } });
+  });
+
   it("fires Mains beside an unknown course and a course of equal rank", () => {
     expect(
       placeFor(

@@ -125,9 +125,16 @@ export function validateCoreConfiguration(
       if (row.active === 0 || row.active === false)
         throw new AppError("setup.request_invalid", { field: `${table}.active` });
   for (const row of tables.kitchen_courses ?? []) {
-    const { customer_names: names, held_until_fired: held, warn_minutes: warn } = row;
+    const {
+      customer_names: names,
+      held_until_fired: held,
+      fire_any_time: anyTime,
+      warn_minutes: warn,
+    } = row;
     if (held !== undefined && held !== 0 && held !== 1)
       throw new AppError("setup.request_invalid", { field: "kitchen_courses.held_until_fired" });
+    if ((anyTime !== undefined && anyTime !== 0 && anyTime !== 1) || (held === 1 && anyTime === 1))
+      throw new AppError("setup.request_invalid", { field: "kitchen_courses.fire_any_time" });
     if (
       warn !== undefined &&
       warn !== null &&

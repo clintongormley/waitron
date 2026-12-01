@@ -2676,9 +2676,13 @@ for (const locale of ["en", "es"] as const) {
         coursesNow.columns.findIndex((column) => column.name === "display_order") + 1,
         0,
         { name: "held_until_fired", type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
+        { name: "fire_any_time", type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
         { name: "warn_minutes", type: "INTEGER", notnull: 0, dflt_value: "10", pk: 0 },
       );
-      for (const row of Object.values(coursesNow.rows)) row.warn_minutes = 10;
+      for (const row of Object.values(coursesNow.rows)) {
+        row.fire_any_time = row.name === DRINKS_COURSE ? 1 : 0;
+        row.warn_minutes = 10;
+      }
       expected[phase] = madridWithDroppedColumns(expected[phase], {
         departments: ["release_reminder_minutes"],
       });

@@ -20,6 +20,7 @@ const COURSES: Course[] = [
     displayOrder: 0,
     active: true,
     heldUntilFired: false,
+    fireAnyTime: false,
     warnMinutes: 10,
     productCount: 0,
     inUse: false,
@@ -30,6 +31,7 @@ const COURSES: Course[] = [
     displayOrder: 1,
     active: true,
     heldUntilFired: true,
+    fireAnyTime: false,
     warnMinutes: 10,
     productCount: 3,
     inUse: true,
@@ -40,6 +42,7 @@ const COURSES: Course[] = [
     displayOrder: 5,
     active: true,
     heldUntilFired: false,
+    fireAnyTime: false,
     warnMinutes: 10,
     productCount: 0,
     inUse: false,
@@ -54,6 +57,7 @@ const DISABLED: Course[] = [
     displayOrder: 1,
     active: false,
     heldUntilFired: false,
+    fireAnyTime: false,
     warnMinutes: 10,
     productCount: 0,
     inUse: true,
@@ -64,6 +68,7 @@ const DISABLED: Course[] = [
     displayOrder: 3,
     active: false,
     heldUntilFired: false,
+    fireAnyTime: false,
     warnMinutes: 10,
     productCount: 0,
     inUse: false,
@@ -676,11 +681,33 @@ describe("adding", () => {
       name: "Digestives",
       displayOrder: 6,
       heldUntilFired: true,
+      fireAnyTime: false,
       warnMinutes: null,
     });
   });
 
-  it("shows a saved nonstandard delay and sends only the flag when switching to Fire now", async () => {
+  it("shows Fire now, any time for a new course and lets a manager choose it for Mains", async () => {
+    const api = stubApi();
+    const { el } = await mount(api);
+    el.showCourseSettings = true;
+    await openNew(el);
+    await typeName(el, "Digestives");
+    await expect
+      .element(page.getByRole("combobox", { name: /when ordered at a table.*digestives/i }))
+      .toHaveTextContent("Fire now, any time");
+    await press(el, "Enter");
+    await settle(el);
+
+    await page.getByRole("combobox", { name: /when ordered at a table.*mains/i }).click();
+    await page.getByRole("option", { name: "Fire now, any time" }).click();
+    await settle(el);
+    expect(api.updateCourse).toHaveBeenCalledExactlyOnceWith("c2", {
+      heldUntilFired: false,
+      fireAnyTime: true,
+    });
+  });
+
+  it("shows a saved nonstandard delay and preserves it when switching to Fire now", async () => {
     const previous = [window.innerWidth, window.innerHeight] as const;
     onTestFinished(() => page.viewport(...previous));
     await page.viewport(1440, 900);
@@ -700,14 +727,17 @@ describe("adding", () => {
     await trigger.click();
     const select = q(el, 'tr[data-course="c2"] wt-combobox')!;
     const listbox = select.shadowRoot!.querySelector('[role="listbox"]')!;
-    const lastOption = listbox.querySelectorAll('[role="option"]').item(8)!;
+    const lastOption = [...listbox.querySelectorAll('[role="option"]')].at(-1)!;
     expect(lastOption.textContent).toContain("no warning");
     expect(lastOption.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       listbox.getBoundingClientRect().bottom,
     );
-    await page.getByRole("option", { name: "Fire now" }).click();
+    await page.getByRole("option", { name: "Fire now", exact: true }).click();
     await settle(el);
-    expect(api.updateCourse).toHaveBeenCalledExactlyOnceWith("c2", { heldUntilFired: false });
+    expect(api.updateCourse).toHaveBeenCalledExactlyOnceWith("c2", {
+      heldUntilFired: false,
+      fireAnyTime: false,
+    });
   });
 
   it("creates on Enter after the last course shown, announces it, refreshes and returns focus to Add course", async () => {

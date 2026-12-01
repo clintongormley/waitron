@@ -366,6 +366,7 @@ describe.each(["light", "dark"] as const)("product-list a11y (%s theme)", (theme
             displayOrder: 1,
             active: true,
             heldUntilFired: false,
+            fireAnyTime: false,
             warnMinutes: 10,
             productCount: 0,
           },

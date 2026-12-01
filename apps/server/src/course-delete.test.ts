@@ -295,6 +295,7 @@ describe("permanent course deletion", () => {
           displayOrder: 0,
           active: true,
           heldUntilFired: false,
+          fireAnyTime: false,
           warnMinutes: 10,
           productCount: 0,
           fireNowZoneIds: initialCourses.find(({ heldUntilFired }) => !heldUntilFired)!

@@ -663,7 +663,8 @@ On **Order**, the bottom of the screen keeps **Menu**, **Pay** with the bill's a
 with the number of dishes it will send, such as **Send 5**. Each course heading in **New order**
 has a pill: **sends now** goes to the kitchen when you send, and **held · fire later** waits until
 you fire it. On any round, send sharing plates and mains together to start the sharing plates and
-hold the mains. After you mark all earlier dishes served, tap **Fire** for the held mains. New mains
+hold the mains. In the Spanish demo, Drinks go straight to their station and you can serve them
+at any point. Once you mark the sharing plates served, tap **Fire** for the held mains. New mains
 can then send now. To prepare the mains with the sharing plates in the first place, tick them,
 tap **Move to…** and choose the course that sends now.
 **+ New course** holds the ticked dishes in a new course. After you send

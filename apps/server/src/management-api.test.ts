@@ -2676,6 +2676,7 @@ describe("/management-api/courses + product course + fire-control (KDS-2 config)
       displayOrder: 3,
       active: true,
       heldUntilFired: false,
+      fireAnyTime: true,
       warnMinutes: 10,
       productCount: 0,
     });
@@ -2704,11 +2705,28 @@ describe("/management-api/courses + product course + fire-control (KDS-2 config)
     expect(await course()).toMatchObject({ heldUntilFired: false, warnMinutes: 17 });
   });
 
-  it("refuses non-boolean Hold and invalid warning minutes on create and edit", async () => {
+  it("refuses conflicting timing flags on create and on a partial edit", async () => {
+    const id = await createCourse(unique("Any time"));
+    const before = await listCourses();
+    for (const [url, method, timing] of [
+      ["/courses", "POST", { name: unique("Invalid"), heldUntilFired: true, fireAnyTime: true }],
+      [`/courses/${id}`, "PATCH", { heldUntilFired: true }],
+    ] as const) {
+      const response = await req(url, { method, body: JSON.stringify(timing) }, managerCookie);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: "management.request_invalid", params: { field: "fireAnyTime" } },
+      });
+    }
+    expect(await listCourses()).toEqual(before);
+  });
+
+  it("refuses non-boolean timing flags and invalid warning minutes on create and edit", async () => {
     const id = await createCourse(unique("Course"));
     const before = await listCourses();
     for (const [field, value] of [
       ["heldUntilFired", null],
+      ["fireAnyTime", null],
       ["warnMinutes", "10"],
       ["warnMinutes", -1],
       ["warnMinutes", 1.5],

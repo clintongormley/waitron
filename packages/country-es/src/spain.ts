@@ -427,7 +427,7 @@ export const SPAIN: CountryPack = {
   requiredContentLanguageNote: SPANISH.requiredContentLanguageNote!,
   moduleIds: ["workforce-es"],
   starterCourses: [
-    { name: "Drinks", heldUntilFired: false },
+    { name: "Drinks", heldUntilFired: false, fireAnyTime: true },
     { name: "Sharing plates", heldUntilFired: false },
     { name: "Starters", heldUntilFired: false },
     { name: "Mains", heldUntilFired: true, starterKey: "mains" },

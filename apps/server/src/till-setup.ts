@@ -15,7 +15,7 @@ import type { CapabilityFlag, NavigationScreen } from "@waitron/layouts";
 import { cardReaders, readPaymentsSettings, resolveDeviceReaderId } from "@waitron/payments";
 import type { DeviceBinding } from "./device-session.js";
 import { MODULES_SETTINGS } from "./modules.js";
-import { readCourseFireNowZones } from "./kitchen.js";
+import { courseForTill, readCourseFireNowZones } from "./kitchen.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { readVenueThemeSource, venueThemeAnswer } from "./venue-theme.js";
@@ -54,14 +54,12 @@ async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: Dev
       id: kitchenCourses.id,
       name: kitchenCourses.name,
       displayOrder: kitchenCourses.displayOrder,
+      fireAnyTime: kitchenCourses.fireAnyTime,
     })
     .from(kitchenCourses)
     .where(eq(kitchenCourses.active, true))
     .orderBy(kitchenCourses.displayOrder, kitchenCourses.name);
-  const courses = liveCourses.map((course) => ({
-    ...course,
-    fireNowZoneIds: zonesByCourse.get(course.id) ?? [],
-  }));
+  const courses = liveCourses.map((course) => courseForTill(course, zonesByCourse));
   let capabilities: CapabilityFlag[] = [];
   let inactivityTimeoutSeconds: number | null = null;
   let startingScreen: NavigationScreen | null = null;
