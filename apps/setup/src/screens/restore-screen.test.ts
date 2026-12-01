@@ -1289,6 +1289,8 @@ describe("Restore from backup's master key", () => {
   it.each([
     ["en-GB", "en"],
     ["es-ES", "es"],
+    ["ca-ES", "ca-ES"],
+    ["ca-ES-valencia", "ca-ES-valencia"],
   ] as const)(
     "a wrong master key at Review shows the key to use under the field in %s",
     async (locale, words) => {
@@ -1316,6 +1318,8 @@ describe("Restore from backup's master key", () => {
       copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
       const line = MASTER_KEY_FIELD_WORDS[words].wrongKey(KEY_NAME);
       await vi.waitFor(() => expect(keyField(el).error).toBe(line));
+      const { field } = await keyText(el);
+      expect(field.shadowRoot?.textContent).toContain(line);
       expect(line).toContain(KEY_NAME);
       // The field says which key to use, so Review backup adds no vaguer line of its own.
       const actions = copy.shadowRoot!.querySelector<

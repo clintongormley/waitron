@@ -78,7 +78,9 @@ describe("the master-key field's words", () => {
     ["ca-ES-valencia", "Este"],
   ] as const)("names the required key and pack in %s", (locale, article) => {
     const words = MASTER_KEY_FIELD_WORDS[locale];
-    expect(words.wrongKey("2026-11-23 · QZJV")).toContain("2026-11-23 · QZJV");
+    expect(words.wrongKey("2026-11-23 · QZJV")).toBe(
+      "La clau mestra és incorrecta. Fes servir la del 2026-11-23 · QZJV.",
+    );
     expect(words.elsewhere(2)).toContain("paquet de recuperació 2");
     expect(words.elsewhere(null)).toContain(`${article} paquet de recuperació`);
   });
