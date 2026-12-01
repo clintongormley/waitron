@@ -49,6 +49,7 @@ box**, and use the address shown there to find the spare on the main box’s **S
    completed line from `docs/backlog/replication-cloud.md`. Run `guide-content.test.ts` and
    `scripts/guide-links.test.ts`, sign off the product commit, then finish and land the branch.
 
-Expect about 65 product lines and 105 test and fixture lines, plus the two guide edits. Once Finish
-joining records its first write, a stopped join can reopen the reset flow. A fresh tab shows the
-address beside directions to Servers.
+Expect about 65 product lines and 105 test and fixture lines, plus the two guide edits. Setup follows
+the ordinary join flow between approval on the main box and the spare’s first saved step. Once
+Finish joining records that step, a stopped join can reopen the reset flow. In a fresh tab, the
+reset page shows the address beside directions to Servers.
