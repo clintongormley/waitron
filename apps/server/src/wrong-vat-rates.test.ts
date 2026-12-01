@@ -1538,6 +1538,35 @@ describe("readWrongVatRates, takeaway set menus", () => {
     expect(block.totals.priceCharged).toBe("2.28");
   });
 
+  it("leaves out a give-back row of the set menu filed at the right rate, keeping the one at the rate charged", async () => {
+    const { spec, lunch, rows } = await lunchSold("10.00");
+    const menu = rows.find((row) => row.setMenuRole === "set_menu")!;
+    const { correction } = await giveBackCash(spec.venue, brandSaleId(menu.saleId), "14.00", [
+      menu.id,
+    ]);
+    const given = await spec.venue.db
+      .select()
+      .from(saleLines)
+      .where(eq(saleLines.saleId, correction.correctiveSaleId!));
+    // Written straight to storage, beside the give-back's own row of the set menu.
+    await partyInTx(spec.venue, (tx) =>
+      tx.insert(saleLines).values({
+        ...given.find((row) => row.correctsLineId === menu.id)!,
+        id: randomUUID(),
+        lineNo: Math.max(...given.map((row) => row.lineNo)) + 1,
+        vatRate: 2100,
+      }),
+    );
+
+    const block = await correctedToTwentyOne(spec, lunch.lemonadeId);
+
+    expect(lemonadeLines(block)).toMatchObject([
+      { priceCharged: "2.28", corrects: null },
+      { quantity: "-1.000", rateCharged: "10.00", checkByHand: true },
+    ]);
+    expect(block.ratesCharged).toEqual(["10.00"]);
+  });
+
   it("lists a dish of a divided and of an undivided Lunch menu on one sale once each", async () => {
     const { spec, rows } = await lunchSold("10.00", { withWine: true });
     expect(rows.map((row) => [row.name, row.lineGross, row.setMenuPart, row.vatRate])).toEqual([

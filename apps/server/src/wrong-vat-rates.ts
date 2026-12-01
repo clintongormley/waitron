@@ -507,17 +507,18 @@ function sumFigures(lines: readonly WrongVatRateFigures[]): WrongVatRateFigures 
 }
 
 /**
- * The wrong takeaway VAT rate blocks of one recording, or of a period's sheet (D4), each listing the
- * takeaway lines of its product on ordinary invoices issued by its `recorded_at`, of a meal day from
- * its `starts_on` to its `recorded_on`, charged another rate, not voided by then and not owned by a
- * correction saved before it (D3: a lower `recording_seq`, never an earlier `recorded_at`), with
- * their sales' correctives' rows of the product issued by then, in issue order. A period's sheet lists so each correction recorded in the period, and under
- * each one recorded by the period's end, as `found`, what was issued after its recording by the
- * period's end (in the period, for one recorded before it): lines it owns, their correctives' rows,
- * and a minus row for each listed line of a sale voided then. Everything a sheet lists was issued by
- * the period's end, so a finished period's lines and figures never change; the names on a block
- * read as they are now. A dish of a set menu filed whole at one rate is listed at its share of that
- * set menu (D9). Reads only.
+ * The wrong takeaway VAT rate blocks of one recording, or of a period's sheet (D4), each listing
+ * the takeaway lines of its product on ordinary invoices issued by its `recorded_at`, of a meal day
+ * from its `starts_on` to its `recorded_on`, charged another rate, not voided by then and not owned
+ * by a correction saved before it (D3: a lower `recording_seq`, never an earlier `recorded_at`),
+ * with their sales' correctives' rows of the product, and of a set menu it was shared from, issued
+ * by then and charged another rate, in issue order. A period's sheet lists so each correction
+ * recorded in the period, and under each one recorded by the period's end, as `found`, what was
+ * issued after its recording by the period's end (in the period, for one recorded before it): lines
+ * it owns, their correctives' rows, and a minus row for each listed line of a sale voided then.
+ * Everything a sheet lists was issued by the period's end; the names on a block read as they are
+ * now. A dish of a set menu filed whole at one rate is listed at its share of that set menu (D9).
+ * Reads only.
  */
 export async function readWrongVatRates(
   tx: Transaction,
@@ -705,6 +706,7 @@ export async function readWrongVatRates(
     for (const [key, { saleId, setMenu }] of menusShared) {
       const root = roots.get(saleId)!;
       for (const row of correctivesOfSale.get(key) ?? []) {
+        if (row.vatRate === correction.rate) continue;
         entries.push({
           day: row.issueDay,
           issuedAt: row.issuedAt,
