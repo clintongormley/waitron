@@ -294,7 +294,7 @@ describe("askIfPaid", () => {
     expect(text(one("[data-copied-back]"))).toBe(spanish("action.back"));
   });
 
-  describe("closing like Back, by real pointer input", () => {
+  describe("closing like Back, by real pointer input (the gestures are tested once, in discounts-check-dialog.test.ts)", () => {
     const DIMMED = "till-copied-bill-dialog wt-dialog dialog > [part=body]";
     const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -308,39 +308,6 @@ describe("askIfPaid", () => {
       await settle();
       expect(settled, "a tap on the sheet").not.toHaveBeenCalled();
       await commands.mouseDrag([DIMMED]);
-      await expect(answer).resolves.toBeNull();
-    });
-
-    it("a press that starts on the sheet and lets go over the dimmed bill leaves it open", async () => {
-      await page.viewport(414, 1400);
-      const { answer } = await ask();
-      const settled = vi.fn();
-      void answer.then(settled);
-
-      await commands.mouseDrag(["till-copied-bill-dialog [data-copied-body]", DIMMED]);
-      await settle();
-      expect(settled).not.toHaveBeenCalled();
-    });
-
-    it("a swipe down from the heading answers nothing; a short one or one from the body does not", async () => {
-      const { answer } = await ask();
-      const settled = vi.fn();
-      void answer.then(settled);
-
-      await commands.touchGesture({
-        at: "till-copied-bill-dialog [data-copied-heading]",
-        moveBy: { x: 0, y: 20 },
-      });
-      await commands.touchGesture({
-        at: "till-copied-bill-dialog [data-copied-body]",
-        moveBy: { x: 0, y: 100 },
-      });
-      await settle();
-      expect(settled).not.toHaveBeenCalled();
-      await commands.touchGesture({
-        at: "till-copied-bill-dialog [data-copied-heading]",
-        moveBy: { x: 0, y: 100 },
-      });
       await expect(answer).resolves.toBeNull();
     });
   });

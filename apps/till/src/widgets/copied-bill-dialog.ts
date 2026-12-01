@@ -1,13 +1,10 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { baseStyles, submitOnEnter } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-dialog.js";
-import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
-import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import { submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
 import { t } from "../i18n/t.js";
-import { trackDialog } from "./track-dialog.js";
+import { BottomSheet } from "./bottom-sheet.js";
 
 export interface CopiedBill {
   label: string;
@@ -32,9 +29,6 @@ export interface CopiedBillReply {
 
 /** The answer route's `OLD_INVOICE_NUMBER_MAX` (apps/server/src/copied-bill-answer.ts). */
 const OLD_INVOICE_NUMBER_MAX = 60;
-
-/** How far a press from the top of the sheet must travel down before it closes the sheet. */
-const SWIPE_CLOSE_PX = 60;
 
 /**
  * Asks whether a bill from the copy this box started from was paid on the old box, over `host`.
@@ -71,48 +65,16 @@ export function askIfPaid(
 
 /** The "Has this table paid?" sheet, rising from the bottom over the bill it is about. */
 @customElement("till-copied-bill-dialog")
-export class TillCopiedBillDialog extends LitElement {
+export class TillCopiedBillDialog extends BottomSheet {
   static override styles = [
-    baseStyles,
+    ...BottomSheet.styles,
     css`
-      wt-dialog {
-        --wt-dialog-surface: transparent;
-      }
-      wt-dialog::part(body) {
-        display: grid;
-        grid-template-rows: minmax(0, 1fr);
-        place-items: end center;
-      }
-      wt-full-screen-panel {
-        inline-size: 100%;
-        block-size: auto;
-        max-block-size: 100%;
-        background: var(--wt-color-surface);
-        box-shadow: var(--wt-shadow-2);
-      }
-      @media (min-width: 800px) {
-        wt-full-screen-panel {
-          max-inline-size: var(--wt-dialog-max-width);
-        }
-      }
       section {
-        display: grid;
         gap: var(--wt-space-2);
-        padding: 0 var(--wt-space-4) var(--wt-space-5);
         --copied-action-height: calc(var(--wt-tap-min) + var(--wt-space-2));
-      }
-      /* The browser would take a drag here as a scroll and cancel the swipe down that closes. */
-      wt-full-screen-panel::part(handle),
-      .top {
-        touch-action: none;
-      }
-      .top {
-        padding-block-start: var(--wt-space-3);
       }
       h2 {
         margin: 0;
-        font-size: var(--wt-font-size-lg);
-        font-weight: var(--wt-font-weight-bold);
       }
       p {
         margin: 0 0 var(--wt-space-3);
@@ -167,43 +129,8 @@ export class TillCopiedBillDialog extends LitElement {
     );
   }
 
-  #press?: { pointerId: number; y: number; on: "dimmed" | "top" | "sheet" };
-
-  #close(reason: "cancel" | "backdrop"): void {
-    void this.renderRoot.querySelector<WtDialog>("wt-dialog")!.requestClose(reason);
-  }
-
-  #inSheet(event: Event): boolean {
-    return event.composedPath().includes(this.renderRoot.querySelector("wt-full-screen-panel")!);
-  }
-
-  #pressed(event: PointerEvent): void {
-    if (!event.isPrimary) {
-      this.#press = undefined;
-      return;
-    }
-    const path = event.composedPath();
-    const top = path.some((node) => node instanceof Element && node.matches("[part=handle], .top"));
-    this.#press = {
-      pointerId: event.pointerId,
-      y: event.clientY,
-      on: !this.#inSheet(event) ? "dimmed" : top ? "top" : "sheet",
-    };
-  }
-
-  #released(event: PointerEvent): void {
-    const press = this.#press;
-    if (press?.on !== "top" || press.pointerId !== event.pointerId) return;
-    this.#press = undefined;
-    if (event.clientY - press.y >= SWIPE_CLOSE_PX) this.#close("cancel");
-  }
-
-  // As in the Check the discount sheet: the dimmed bill above the sheet is inside the full-screen
-  // dialog, not its backdrop, so a tap there is caught here, and only when the press started there.
-  #clicked(event: MouseEvent): void {
-    const press = this.#press;
-    this.#press = undefined;
-    if (press?.on === "dimmed" && !this.#inSheet(event)) this.#close("backdrop");
+  protected sheetClosed(): void {
+    this.#answer(null);
   }
 
   async #toNumber(): Promise<void> {
@@ -243,7 +170,7 @@ export class TillCopiedBillDialog extends LitElement {
         @click=${() => void this.#toNumber()}
         >${t("copied_bill.paid")}</wt-button
       >
-      <wt-button data-copied-back variant="ghost" @click=${() => this.#close("cancel")}
+      <wt-button data-copied-back variant="ghost" @click=${() => this.closeSheet("cancel")}
         >${t("copied_bill.back")}</wt-button
       >`;
   }
@@ -289,32 +216,16 @@ export class TillCopiedBillDialog extends LitElement {
   override render() {
     const heading = t(this.step === "question" ? "copied_bill.heading" : "copied_bill.paid");
     const name = this.bill.label === "" ? heading : `${heading} — ${this.bill.label}`;
-    return html`<wt-dialog
-      ${trackDialog()}
-      open
-      full-screen
-      aria-label=${name}
-      @pointerdown=${(event: PointerEvent) => this.#pressed(event)}
-      @pointerup=${(event: PointerEvent) => this.#released(event)}
-      @pointercancel=${() => (this.#press = undefined)}
-      @click=${(event: MouseEvent) => this.#clicked(event)}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        this.#answer(null);
-      }}
-    >
-      <wt-full-screen-panel rising body-label=${name}>
-        <section>
-          <div class="top"><h2 data-copied-heading>${heading}</h2></div>
-          ${
-            this.bill.refusal === undefined
-              ? nothing
-              : html`<p class="refusal" role="alert">${this.bill.refusal}</p>`
-          }
-          ${this.step === "question" ? this.#question() : this.#numberStep()}
-        </section>
-      </wt-full-screen-panel>
-    </wt-dialog>`;
+    return this.frame(
+      name,
+      html`<h2 data-copied-heading>${heading}</h2>`,
+      html`${
+        this.bill.refusal === undefined
+          ? nothing
+          : html`<p class="refusal" role="alert">${this.bill.refusal}</p>`
+      }
+      ${this.step === "question" ? this.#question() : this.#numberStep()}`,
+    );
   }
 }
 
