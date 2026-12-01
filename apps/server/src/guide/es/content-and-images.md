@@ -53,7 +53,7 @@ Pulsa el número de nombres pendientes para traducirlos. Elige **Editar todo** p
 que ya tienen texto o para editar una variante regional. Puedes editar los nombres regionales de
 productos, variantes, opciones, extras, cartas, menús, secciones, carpetas incluidas, unidades,
 orden de platos, fotos y motivos de cancelación y descuento. Los recuentos y **Traducir todo**
-abarcan los idiomas principales.
+no incluyen las variantes regionales.
 
 Por ejemplo, con el español como idioma principal y el inglés al lado, puedes guardar **Pan de verano**
 en español y dejar el inglés vacío. Si seleccionas inglés en **Vista previa**, verás **Pan de verano**
@@ -125,7 +125,7 @@ en el idioma de la pantalla. Cambiar el idioma de la pantalla conserva el idioma
 En **Ajustes del local**, abre **Idiomas** y pulsa **Editar** para elegir el **Idioma del tique**.
 Puedes revisar y guardar esa elección junto con los demás cambios de idioma. La tarjeta muestra
 los idiomas que el personal puede elegir en la caja para una venta o una copia.
-Añade el valenciano como idioma para ofrecerlo en la caja junto con tu idioma
+Usa **Añadir idioma** para añadir el valenciano y ofrecerlo en la caja junto con tu idioma
 habitual del tique.
 
 El idioma del ticket elige sus encabezados. Los nombres de los platos, las unidades y las respuestas
@@ -263,3 +263,8 @@ El logotipo de un tema también mantiene en uso una fotografía, esté o no en u
 biblioteca muestra ese uso como **Logotipo del tema <tema>**, tanto si la fotografía es el logotipo
 del tema como si es su versión para pantallas oscuras, y su enlace abre **Apariencia**: edita ese
 tema, elige **Quitar** junto a la imagen y guarda.
+
+El logotipo de un estilo de carta para clientes también mantiene en uso una fotografía. La biblioteca
+muestra ese uso como **Logotipo del estilo de carta <estilo>**, y su enlace abre **Cartas**: abre una
+carta que use ese estilo, entra en **Carta para clientes**, elige **Cambiar…** en **Estilo**, pulsa
+**Quitar** junto al logotipo y luego **Guardar estilo**.

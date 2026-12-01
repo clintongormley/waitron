@@ -167,7 +167,7 @@ The unsaved product fields remain in place if the nested save fails or you cance
 ## Choose the course {#course}
 
 New venues in Spain start with **Drinks**, **Sharing plates**, **Starters**, **Mains**, **Desserts**
-and **Coffee**, in that order. Their names follow the starter language. Assign these courses to
+and **Coffee**, in that order. Their names follow the working language. Assign these courses to
 your products, or edit the list to suit your service.
 
 Use the **Course** field under **Prep station**, in **Details**, to choose the course for new dishes. It saves

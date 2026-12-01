@@ -53,8 +53,7 @@ y después el encabezado **Nombres para el cliente**, con todos los campos de id
 Puedes comparar y editar los nombres sin abrir una sección. Una lista de extras conserva sus
 nombres para el cliente en una sección plegada. Abre **Nombres para el cliente** para ver el valor
 que usa un campo vacío, marcado con una flecha, o para escribir un nombre. La línea cerrada muestra
-solo los nombres que has escrito. Consulta [idiomas de
-contenido](content-and-images.md).
+solo los nombres que has escrito. Consulta [idiomas](content-and-images.md).
 
 Cada lista tiene un interruptor **Activa**, y la columna **Estado** de la lista pone **Activa** o
 **Deshabilitada**. Una lista activa necesita algo con lo que responderla, así que el formulario no

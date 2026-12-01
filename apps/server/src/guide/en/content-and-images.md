@@ -46,8 +46,8 @@ Open **Translations** under **Products and menus**, or follow the link on the La
 Choose a missing count to work on names that need a translation. Choose **Edit all** to include
 names that already have text, or to edit a regional version. You can edit regional names for
 products, variants, options, extras, menus, set menus, sections, included folders, units, courses,
-photos and cancellation and discount reasons. Missing counts and **Translate all** cover the main
-languages.
+photos and cancellation and discount reasons. Missing counts and **Translate all** leave
+regional versions out.
 
 For example, with Spanish as the main language and English alongside, a product whose customer-facing name
 reads **Pan de verano** in Spanish can leave its English one empty while you prepare the translation.
@@ -117,7 +117,7 @@ names. Changing the wizard's screen language keeps your selected receipt languag
 In **Venue settings**, open **Languages** and choose **Edit** to set the **Receipt language**.
 You can review and save that choice with your other language changes.
 The card lists the languages staff can choose at the till for a sale or a copy.
-Add Valencian as a language to offer Valencian at the till alongside your usual receipt
+Use **Add language** to add Valencian and offer it at the till alongside your usual receipt
 language.
 
 The receipt's language chooses its headings. Dish names, units and option answers come from the
@@ -247,3 +247,8 @@ A theme's logo keeps a photograph in use too, whether or not the theme is in use
 that use as **Logo of theme <theme>**, whether the photograph is the theme's logo or its version
 for dark screens, and its link opens **Appearance**: edit that theme, choose **Remove** beside the
 picture, and save.
+
+A customer menu style's logo keeps a photograph in use too. The library lists that use as
+**Customer menu style <style> logo**, and its link opens **Menus**: open a menu that uses that
+style, go to **Customer menu**, choose **Change…** in **Style**, choose **Remove** beside the logo,
+then **Save style**.
