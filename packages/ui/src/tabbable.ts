@@ -33,16 +33,16 @@ export function isTabbable(node: Node): node is HTMLElement {
   );
 }
 
-/** The elements inside `root`, and inside the open shadow roots within it, that the Tab key can
- * stop on, in tree order and a host's shadow root first, leaving out `skip` and everything inside
- * it. */
-export function* tabbables(
+/** Every element inside `root`, and inside the open shadow roots within it, in tree order and a
+ * host's shadow root first, leaving out `skip` and everything inside it. With `followSlots`, a
+ * host's light children are reached only through the slots they are assigned to, in that place. */
+export function* drawnElements(
   root: Node,
   skip: Set<Node> = new Set(),
   followSlots = false,
-): Generator<HTMLElement> {
+): Generator<Element> {
   const shadow = root instanceof Element ? root.shadowRoot : null;
-  if (shadow && !skip.has(shadow)) yield* tabbables(shadow, skip, followSlots);
+  if (shadow && !skip.has(shadow)) yield* drawnElements(shadow, skip, followSlots);
   if (shadow && followSlots) return;
   const children =
     followSlots && root instanceof HTMLSlotElement
@@ -50,9 +50,19 @@ export function* tabbables(
       : root.childNodes;
   for (const child of children) {
     if (skip.has(child)) continue;
-    if (isTabbable(child)) yield child;
-    yield* tabbables(child, skip, followSlots);
+    if (child instanceof Element) yield child;
+    yield* drawnElements(child, skip, followSlots);
   }
+}
+
+/** The elements `drawnElements` lists that the Tab key can stop on, in the same order. */
+export function* tabbables(
+  root: Node,
+  skip: Set<Node> = new Set(),
+  followSlots = false,
+): Generator<HTMLElement> {
+  for (const element of drawnElements(root, skip, followSlots))
+    if (isTabbable(element)) yield element;
 }
 
 /** Whether any of `elements`, or anything inside them, can take a Tab stop. */

@@ -294,6 +294,38 @@ describe("keeping focus in the sheet", () => {
     expect(deepActive()).toBe(increase(el));
   });
 
+  it("lets Tab from a stepper's group box, which is not a Tab stop, go on to the stepper's own button", async () => {
+    const el = await openBetweenButtons(
+      'back-label="Void 1 Croquettes"',
+      '<wt-answer-row label="Entry error"></wt-answer-row><wt-count-row label="Portions" value="2" max="3"></wt-count-row>',
+    );
+    const stepper = el.querySelector("wt-count-row")!.shadowRoot!.querySelector("wt-stepper")!;
+    const group = stepper.shadowRoot!.querySelector('[role="group"]')!;
+    increase(el).focus();
+    await userEvent.keyboard("{Enter}");
+    await stepper.updateComplete;
+    expect(deepActive()).toBe(group);
+    await userEvent.keyboard("{Tab}");
+    expect(deepActive()).toBe(stepper.shadowRoot!.querySelector('button[data-step="-1"]'));
+  });
+
+  it("keeps Shift+Tab inside from a stepper's group box with nothing before it", async () => {
+    const el = await openBetweenButtons(
+      "",
+      '<wt-count-row label="Portions" value="2" max="3"></wt-count-row><wt-answer-row label="Entry error"></wt-answer-row>',
+    );
+    const stepper = el.querySelector("wt-count-row")!.shadowRoot!.querySelector("wt-stepper")!;
+    const decrease =
+      stepper.shadowRoot!.querySelector<HTMLButtonElement>('button[data-step="-1"]')!;
+    const group = stepper.shadowRoot!.querySelector<HTMLElement>('[role="group"]')!;
+    decrease.focus();
+    await userEvent.keyboard("{Enter}{Enter}");
+    await stepper.updateComplete;
+    expect(deepActive()).toBe(group);
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(deepActive()).toBe(rowButton(el.querySelector("wt-answer-row")!));
+  });
+
   it("keeps Shift+Tab inside when the sheet itself has focus", async () => {
     const el = await openBetweenButtons("", "<p>Nothing to choose</p>");
     expect(deepActive()).toBe(sheet(el));

@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
-import { tabbables } from "../tabbable.js";
+import { drawnElements, isTabbable, tabbables } from "../tabbable.js";
 import "./wt-icon.js";
 import {
   menuSheetForcedEdgeStyles,
@@ -165,15 +165,11 @@ export class WtStepSheet extends LitElement {
     const focusing = (this.#focusing = drawn(slottedElements(this.rows)).then(() => {
       if (focusing !== this.#focusing || !this.#isShown()) return;
       if (unlessInside && this.#holdsFocus()) return;
-      const first = this.#controls().find(
+      const first = [...tabbables(this.rows, undefined, true)].find(
         (control) => control.getAttribute("aria-disabled") !== "true",
       );
       (first ?? this.renderRoot.querySelector<HTMLElement>(".back") ?? this.sheet).focus();
     }));
-  }
-
-  #controls(root: HTMLElement = this.rows): HTMLElement[] {
-    return [...tabbables(root, undefined, true)];
   }
 
   #hide(): void {
@@ -211,15 +207,18 @@ export class WtStepSheet extends LitElement {
     this.#dismiss("escape");
   }
 
-  /** The dimmed page stays focusable behind a manual popover, so Tab past the last control comes
-   * back to the first, and Shift+Tab before the first goes to the last. */
+  /** The dimmed page stays focusable behind a manual popover, so Tab with no Tab stop after the
+   * focused element comes back to the first, and Shift+Tab with none before it goes to the last.
+   * The focused element need not be a Tab stop itself: a stepper focuses its group box. */
   #wrapTab(event: KeyboardEvent): void {
-    const controls = this.#controls(this.sheet);
     const from = event.composedPath()[0];
-    const edge = event.shiftKey ? controls[0] : controls.at(-1);
-    const wraps = controls.length === 0 || from === edge || (event.shiftKey && from === this.sheet);
-    if (!wraps) return;
+    const order = [...drawnElements(this.sheet, undefined, true)];
+    const at = from === this.sheet ? -1 : order.indexOf(from as Element);
+    if (at === -1 && from !== this.sheet) return;
+    const ahead = event.shiftKey ? order.slice(0, at === -1 ? 0 : at) : order.slice(at + 1);
+    if (ahead.some(isTabbable)) return;
     event.preventDefault();
+    const controls = order.filter(isTabbable);
     (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
   }
 
