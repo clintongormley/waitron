@@ -3,6 +3,7 @@ import type { DeviceZoneSelection } from "@waitron/venue-service";
 export function deviceZonesFixture(
   counters: readonly string[] = ["zone-counter"],
   tables: readonly string[] = [],
+  startingZoneFrom: DeviceZoneSelection["startingZoneFrom"] = "profile",
 ): DeviceZoneSelection {
   const zones: DeviceZoneSelection["zones"] = [
     ...counters.map((id) => ({
@@ -26,6 +27,7 @@ export function deviceZonesFixture(
     zones,
     selectedZoneIds: zones.map((zone) => zone.id),
     startingZoneId: zones[0]?.id ?? null,
+    startingZoneFrom: counters.length > 0 ? startingZoneFrom : null,
     adjusted: false,
     saved: false,
   };
@@ -61,6 +63,7 @@ export function deviceZonesFor(menu: {
     zones,
     selectedZoneIds: zones.map((zone) => zone.id),
     startingZoneId: menu.context.zoneId,
+    startingZoneFrom: "profile",
     adjusted: false,
     saved: false,
   };

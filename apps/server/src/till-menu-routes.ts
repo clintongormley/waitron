@@ -55,12 +55,10 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         const device = await currentZoneDevice(tx, session);
         const selection = await VENUE_SERVICE.readDeviceZoneSelection(tx, device.deviceId);
         const counters = selection.zones.filter(
-          (zone) =>
-            zone.serviceMode !== "table_tab" &&
-            (device.formFactor !== "till" || selection.selectedZoneIds.includes(zone.id)),
+          (zone) => zone.serviceMode !== "table_tab" && selection.selectedZoneIds.includes(zone.id),
         );
         let context: Awaited<ReturnType<typeof VENUE_SERVICE.resolveZoneContext>>;
-        if (device.formFactor === "till") {
+        if (device.formFactor !== "kds") {
           const zoneId =
             counters.find((zone) => zone.id === selection.startingZoneId)?.id ?? counters[0]?.id;
           if (zoneId === undefined)

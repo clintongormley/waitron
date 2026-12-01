@@ -12,6 +12,7 @@ const selection: DeviceZoneSelection = {
   snapshot: "scope",
   selectedZoneIds: ["bar", "room"],
   startingZoneId: "bar",
+  startingZoneFrom: "device",
   adjusted: false,
   saved: true,
   zones: [

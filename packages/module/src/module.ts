@@ -576,6 +576,7 @@ export interface DeviceZoneSelection {
   }[];
   selectedZoneIds: readonly string[];
   startingZoneId: string | null;
+  startingZoneFrom: "device" | "profile" | null;
   adjusted: boolean;
   saved: boolean;
 }

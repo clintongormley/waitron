@@ -142,7 +142,7 @@ export function deviceSettingIsOffered(
     case "invoicePrinterId":
       return profile?.formFactor !== SHARED_DISPLAY;
     case "madeHereStationIds":
-      return profile?.formFactor === "till";
+      return profile !== undefined && profile.formFactor !== SHARED_DISPLAY;
     default:
       return true;
   }
@@ -356,6 +356,9 @@ export class DevicesScreen extends LitElement {
         font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
       }
+      .edit-section > .hint {
+        margin: 0;
+      }
       .made-here {
         min-inline-size: 0;
         max-width: var(--wt-form-max-width);
@@ -439,7 +442,7 @@ export class DevicesScreen extends LitElement {
   @property({ attribute: false }) canManageReaders = true;
 
   @state() private devices: DeviceRow[] = [];
-  @state() private stations: Station[] = [];
+  @state() private stations: Station[] | undefined;
   @state() private deviceProfiles: DeviceProfile[] = [];
   @state() private printers: Printer[] = [];
   @state() private pagePrinters: PagePrinterRow[] = [];
@@ -641,17 +644,14 @@ export class DevicesScreen extends LitElement {
             ...(form.invoicePrinterId === (this.#editInvoiceId ?? "")
               ? {}
               : { invoicePrinterId: form.invoicePrinterId === "" ? null : form.invoicePrinterId }),
+            ...(this.stations === undefined
+              ? {}
+              : { madeHereStationIds: this.#madeHereToSend(this.stations) }),
           }),
-      ...(this.deviceProfiles.find((profile) => profile.id === form.profileId)?.formFactor ===
-      "till"
-        ? { madeHereStationIds: this.#madeHereToSend() }
-        : {}),
       ...this.#approvalsToSend(this.editing!),
     };
   }
 
-  /** Carries the drawer, invoice printer and approvals whether or not the request does: once they
-   * are saved, the request omits them. */
   #editSnapshot() {
     const drawer = this.editForm.cashDrawerPrinterId;
     const invoice = this.editForm.invoicePrinterId;
@@ -660,6 +660,10 @@ export class DevicesScreen extends LitElement {
       cashDrawerPrinterId: drawer === "" ? null : drawer,
       invoicePrinterId: invoice === "" ? null : invoice,
       approvedProfileIds: this.#approvedOf(this.editForm.approved),
+      // Station reads can change what Save may send without changing the person's draft.
+      madeHereStationIds: this.#sharedDisplay(this.editForm.profileId)
+        ? undefined
+        : this.editForm.madeHere,
     };
   }
 
@@ -677,11 +681,7 @@ export class DevicesScreen extends LitElement {
         a.invoicePrinterId === b.invoicePrinterId &&
         (a.approvedProfileIds ?? []).length === (b.approvedProfileIds ?? []).length &&
         (a.approvedProfileIds ?? []).every((id) => b.approvedProfileIds?.includes(id)) &&
-        (a.madeHereStationIds === undefined
-          ? b.madeHereStationIds === undefined
-          : b.madeHereStationIds !== undefined &&
-            a.madeHereStationIds.length === b.madeHereStationIds.length &&
-            a.madeHereStationIds.every((id) => b.madeHereStationIds!.includes(id))),
+        this.#sameMadeHere(a.madeHereStationIds, b.madeHereStationIds),
       restore: () => {},
     });
     this.#editLeave = coordinator;
@@ -1387,10 +1387,20 @@ export class DevicesScreen extends LitElement {
     ];
   }
 
-  #madeHereToSend(): string[] {
-    return this.stations
+  #madeHereToSend(stations: readonly Station[]): string[] {
+    return stations
       .filter((station) => station.active && this.editForm.madeHere.includes(station.id))
       .map((station) => station.id);
+  }
+
+  #sameMadeHere(saved: string[] | undefined, draft: string[] | undefined): boolean {
+    if (saved === undefined || draft === undefined) return saved === draft;
+    return (
+      this.stations?.every(
+        ({ id, active }) => !active || saved.includes(id) === draft.includes(id),
+      ) ??
+      (saved.length === draft.length && saved.every((id) => draft.includes(id)))
+    );
   }
 
   /** Another device's hold on a reader, or its payment in progress there, as a mark on its name. */
@@ -2135,7 +2145,7 @@ export class DevicesScreen extends LitElement {
               </section>`
         }
         ${
-          profile?.formFactor !== "till"
+          profile === undefined || kitchen || this.stations === undefined
             ? nothing
             : html`<section
                 class="edit-section"
@@ -2143,7 +2153,7 @@ export class DevicesScreen extends LitElement {
                 aria-labelledby="edit-station-heading"
               >
                 <h3 id="edit-station-heading">${t("devices.section.station")}</h3>
-                ${this.#renderMadeHere()}
+                ${this.#renderMadeHere(this.stations)}
               </section>`
         }
       </div>
@@ -2175,27 +2185,30 @@ export class DevicesScreen extends LitElement {
     </wt-modal>`;
   }
 
-  #renderMadeHere(): TemplateResult {
+  #renderMadeHere(stations: readonly Station[]): TemplateResult {
     const epoch = this.#editEpoch;
-    return html`<wt-combobox
-      data-test="edit-made-here"
-      show-empty-option
-      name="madeHereStationIds"
-      .label=${t("devices.made_here")}
-      .hint=${t("devices.made_here_hint")}
-      .value=${this.#madeHereToSend()[0] ?? ""}
-      .options=${[
-        { value: "", label: t("devices.nowhere") },
-        ...this.stations
-          .filter((station) => station.active)
-          .map((station) => ({ value: station.id, label: station.name })),
-      ]}
-      ?disabled=${this.editSaving}
-      @wt-change=${(e: CustomEvent<{ value: string }>) =>
-        this.isConnected &&
-        epoch === this.#editEpoch &&
-        this.#setEdit({ madeHere: e.detail.value === "" ? [] : [e.detail.value] })}
-    ></wt-combobox>`;
+    const value = this.#madeHereToSend(stations)[0] ?? "";
+    const hint = t("devices.made_here_hint");
+    return html`<p class="hint" data-test="made-here-hint" aria-hidden="true">${hint}</p>
+      <wt-combobox
+        data-test="edit-made-here"
+        show-empty-option
+        name="madeHereStationIds"
+        .label=${t("devices.made_here")}
+        .hint=${hint}
+        .value=${value}
+        .options=${[
+          { value: "", label: t("devices.nowhere") },
+          ...stations
+            .filter((station) => station.active)
+            .map((station) => ({ value: station.id, label: station.name })),
+        ]}
+        ?disabled=${this.editSaving}
+        @wt-change=${(e: CustomEvent<{ value: string }>) =>
+          this.isConnected &&
+          epoch === this.#editEpoch &&
+          this.#setEdit({ madeHere: e.detail.value === "" ? [] : [e.detail.value] })}
+      ></wt-combobox>`;
   }
 
   #renderApproved(error: string): TemplateResult | typeof nothing {

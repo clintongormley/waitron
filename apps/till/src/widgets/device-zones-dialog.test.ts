@@ -18,6 +18,7 @@ const selection: DeviceZoneSelection = {
   saved: true,
   selectedZoneIds: ["bar", "room"],
   startingZoneId: "bar",
+  startingZoneFrom: "device",
   zones: [
     {
       id: "bar",

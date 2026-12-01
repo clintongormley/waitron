@@ -2687,20 +2687,32 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     ]);
   });
 
-  it("sets the made-here stations, and the management GET lists them", async () => {
+  it("lists a made-here station retained when a till moves to a handheld profile", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);
     const { deviceId } = await enrolTill(app, venue);
     const bar = await withTransaction(suite.db, (tx) => createStation(tx, { name: "Bar" }));
+    const listedStations = async () => {
+      const get = await send(app, "GET", "/management-api/devices", {
+        cookie: venue.managerCookie,
+      });
+      expect(get.status).toBe(200);
+      const rows = (await get.json()) as { id: string; madeHereStationIds: string[] }[];
+      return rows.find((device) => device.id === deviceId)?.madeHereStationIds;
+    };
     const res = await edit(app, venue.managerCookie, deviceId, { madeHereStationIds: [bar.id] });
     expect(res.status).toBe(204);
-    const get = await send(app, "GET", "/management-api/devices", { cookie: venue.managerCookie });
-    expect(get.status).toBe(200);
-    expect(
-      ((await get.json()) as { id: string; madeHereStationIds: string[] }[]).find(
-        (d) => d.id === deviceId,
-      )?.madeHereStationIds,
-    ).toEqual([bar.id]);
+    expect(await listedStations()).toEqual([bar.id]);
+    const profileId = await seedProfile("phone-portrait");
+    const { madeHereStationIds, ...settings } = await storedBody(deviceId);
+    expect(madeHereStationIds).toEqual([bar.id]);
+    const switched = await send(app, "PATCH", `/management-api/devices/${deviceId}`, {
+      cookie: venue.managerCookie,
+      body: { ...settings, profileId },
+    });
+    expect(switched.status).toBe(204);
+    expect(await storedBody(deviceId)).toMatchObject({ profileId, madeHereStationIds: [bar.id] });
+    expect(await listedStations()).toEqual([bar.id]);
   });
 
   it("refuses a stored made-here station since switched off as station.not_found when the body sends it", async () => {

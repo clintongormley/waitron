@@ -1713,16 +1713,54 @@ describe("the Edit dialog", () => {
     expect(vi.mocked(api.updateDevice).mock.calls[0]![1].madeHereStationIds).toEqual([]);
   });
 
-  it("a handheld neither offers nor sends a station even when it holds one", async () => {
+  it("shows a handheld's retained station and saves a new choice", async () => {
     const api = editApi({
       listDevices: vi.fn().mockResolvedValue([{ ...till, deviceProfileId: "pb" }]),
     });
     const el = await openEdit(api);
-    expect(q(el, "[data-test=edit-made-here]")).toBeNull();
-    await rename(el, "Handheld");
+    const station = field(el, "edit-made-here");
+    expect(station?.value).toBe("s2");
+    const explanation = () => q(el, "[data-test=made-here-hint]");
+    expect(explanation()?.textContent?.trim()).toBe(t("devices.made_here_hint"));
+    expect(explanation()).toBeVisible();
+    await chooseOption(station, "");
+    expect(explanation()?.textContent?.trim()).toBe(t("devices.made_here_hint"));
+    expect(explanation()).toBeVisible();
+    expect(station.shadowRoot!.querySelector("[data-hint]")?.textContent).toBe(
+      t("devices.made_here_hint"),
+    );
+    await chooseOption(station, "s1");
+    expect(explanation()).toBeVisible();
     await save(el);
     await vi.waitFor(() => expect(api.updateDevice).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(api.updateDevice).mock.calls[0]![1]).not.toHaveProperty("madeHereStationIds");
+    expect(vi.mocked(api.updateDevice).mock.calls[0]![1].madeHereStationIds).toEqual(["s1"]);
+  });
+
+  it("keeps the assigned station when switching to a handheld profile with no station list", async () => {
+    const api = editApi({ listStations: vi.fn().mockRejectedValue({ code: "connection.failed" }) });
+    const el = await openEdit(api);
+    await chooseOption(field(el, "edit-profile"), "pb");
+    await save(el);
+
+    await vi.waitFor(() => expect(api.updateDevice).toHaveBeenCalledTimes(1));
+    const body = vi.mocked(api.updateDevice).mock.calls[0]![1];
+    expect(body.profileId).toBe("pb");
+    expect(body).not.toHaveProperty("madeHereStationIds");
+  });
+
+  it("shows a handheld's late station assignment without enabling Save", async () => {
+    let deliver!: (value: Station[]) => void;
+    const pending = new Promise<Station[]>((resolve) => (deliver = resolve));
+    const api = editApi({
+      listDevices: vi.fn().mockResolvedValue([{ ...till, deviceProfileId: "pb" }]),
+      listStations: vi.fn().mockReturnValue(pending),
+    });
+    const el = await openEdit(api);
+    await expectSaveQuiet(el);
+    deliver(stations);
+
+    await vi.waitFor(() => expect(field(el, "edit-made-here").value).toBe("s2"));
+    await expectSaveQuiet(el);
   });
 
   it("saves a kitchen screen whose stored made-here station was switched off after this screen read its stations", async () => {

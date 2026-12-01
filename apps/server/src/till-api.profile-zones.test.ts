@@ -125,7 +125,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/attendance/manager/approve-days | none: venue-wide manager record | same clock-only manager case |
  * Attendance allowed control: till-attendance-api.test.ts "serves own history to clock-only staff without service zones and keeps reads passive".
  * | GET/PUT /api/device/zones | current admitted session; PUT checks live profile/selection snapshot and subset | device-zones-api.test.ts: "refuses a foreign zone or profile...", "rechecks %s %s..."; allowed: "serves admitted staff..." |
- * | GET  /api/default-service-zone/offers                   | Till selection / handheld profile start | "starts Counter in a selected counter...", "keeps its profile..." |
+ * | GET  /api/default-service-zone/offers                   | device's selected counters | "starts Counter in a selected counter...", "opens its saved counter..." |
  * | GET  /api/service-zones/:zoneId/offers                  | path zone              | refuses GET /api/service-zones/:zoneId/offers        |
  * | GET  /api/menu-state?zoneId                             | query zone; or start   | refuses GET /api/menu-state?zoneId                   |
  * | GET  /api/invoice-delivery-options                      | query order; query zone, for a bill not saved yet only | refuses GET /api/invoice-delivery-options (order), (zone); a bill not saved yet: "reads the device's invoice printer for a bill not saved yet"; a saved bill ignores the zone: "reads a saved bill's invoice options whatever zone the till sends with it" |
@@ -2242,27 +2242,7 @@ describe("the invoice lookup", () => {
 });
 
 it.each(["phone-portrait", "tablet-landscape"] as const)(
-  "%s keeps its profile's table starting zone when it has no counter",
-  async (formFactor) => {
-    const profileId = await profile();
-    await inTx(v, async (tx) => {
-      await tx.update(deviceProfiles).set({ formFactor }).where(eq(deviceProfiles.id, profileId));
-      await setProfileServiceAccess(tx, profileId, {
-        departmentId: await departmentOf(tx, f.restTables),
-        allowedZoneIds: [f.restTables],
-        startingZoneId: f.restTables,
-      });
-    });
-    const cookie = await signIn(profileId);
-    const answer = await send(cookie, "GET", "/api/default-service-zone/offers");
-    expect(answer.status).toBe(200);
-    expect(answer.body.context).toMatchObject({ zoneId: f.restTables, serviceMode: "table_tab" });
-    expect(answer.body.zones).toEqual([]);
-  },
-);
-
-it.each(["phone-portrait", "tablet-landscape"] as const)(
-  "%s keeps its profile start instead of a stored Till display preference",
+  "%s cannot start a counter order with only a selected floor zone",
   async (formFactor) => {
     const profileId = await profile();
     await inTx(v, async (tx) => {
@@ -2279,14 +2259,41 @@ it.each(["phone-portrait", "tablet-landscape"] as const)(
       (
         await send(cookie, "PUT", "/api/device/zones", {
           ...current.body,
-          selectedZoneIds: [f.counter],
-          startingZoneId: f.counter,
+          selectedZoneIds: [f.restTables],
+          startingZoneId: f.restTables,
+        })
+      ).status,
+    ).toBe(200);
+    expect(await send(cookie, "GET", "/api/default-service-zone/offers")).toEqual({
+      status: 409,
+      body: { error: { code: "device_profile.no_service_zone", params: { profileId } } },
+    });
+  },
+);
+
+it.each(["phone-portrait", "tablet-landscape"] as const)(
+  "%s opens its saved counter and lists only selected counters",
+  async (formFactor) => {
+    const profileId = await profile();
+    await inTx(v, (tx) =>
+      tx.update(deviceProfiles).set({ formFactor }).where(eq(deviceProfiles.id, profileId)),
+    );
+    const cookie = await signIn(profileId);
+    const current = await send(cookie, "GET", "/api/device/zones");
+    expect(
+      (
+        await send(cookie, "PUT", "/api/device/zones", {
+          ...current.body,
+          selectedZoneIds: [f.restTables, f.counter, f.deliCounter],
+          startingZoneId: f.deliCounter,
         })
       ).status,
     ).toBe(200);
     const answer = await send(cookie, "GET", "/api/default-service-zone/offers");
     expect(answer.status).toBe(200);
-    expect(answer.body.context).toMatchObject({ zoneId: f.restTables, serviceMode: "table_tab" });
-    expect((answer.body.zones as { id: string }[]).map((zone) => zone.id)).toEqual([f.counter]);
+    expect(answer.body.context).toMatchObject({ zoneId: f.deliCounter });
+    expect(answer.body.offers).toContainEqual(expect.objectContaining({ id: f.deliItem }));
+    const zoneIds = (answer.body.zones as { id: string }[]).map((zone) => zone.id);
+    expect(new Set(zoneIds)).toEqual(new Set([f.counter, f.deliCounter]));
   },
 );

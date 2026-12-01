@@ -101,6 +101,7 @@ describe("device zone selection", () => {
       saved: true,
       selectedZoneIds: before.selectedZoneIds,
       startingZoneId: before.startingZoneId,
+      startingZoneFrom: "device",
     });
     expect(after.snapshot).not.toBe(before.snapshot);
     expect((await read(f)).saved).toBe(true);
@@ -138,12 +139,14 @@ describe("device zone selection", () => {
       ],
       selectedZoneIds: [f.dining, f.terrace],
       startingZoneId: f.dining,
+      startingZoneFrom: "profile",
       adjusted: false,
       saved: false,
     });
     expect(await save(f, [f.terrace], f.terrace)).toMatchObject({
       selectedZoneIds: [f.terrace],
       startingZoneId: f.terrace,
+      startingZoneFrom: "device",
       adjusted: false,
     });
     expect(await read(f, f.otherDeviceId)).toMatchObject({
@@ -198,6 +201,7 @@ describe("device zone selection", () => {
     expect(await read(f)).toMatchObject({
       selectedZoneIds: [f.dining],
       startingZoneId: f.dining,
+      startingZoneFrom: "profile",
       adjusted: true,
     });
     await run((tx) =>
@@ -242,10 +246,19 @@ describe("device zone selection", () => {
     const current = await read(f);
     expect(current.selectedZoneIds).toEqual([f.counter, f.dining, f.terrace]);
     expect(current.zones.map((z) => z.serviceMode)).toEqual(["prepay", "table_tab", "table_tab"]);
+    expect(current).toMatchObject({ startingZoneId: f.counter, startingZoneFrom: null });
     expect(await save(f, [f.counter, f.terrace], f.terrace)).toMatchObject({
       selectedZoneIds: [f.counter, f.terrace],
       startingZoneId: f.terrace,
     });
+  });
+
+  it("reports a fallback after the profile's starting zone is switched off", async () => {
+    const f = await fixture();
+    await run((tx) =>
+      tx.update(floorZones).set({ active: false }).where(eq(floorZones.id, f.dining)),
+    );
+    expect(await read(f)).toMatchObject({ startingZoneId: f.terrace, startingZoneFrom: null });
   });
 
   it.each(["profileId", "snapshot", "selectedZoneIds", "startingZoneId"] as const)(

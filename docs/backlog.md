@@ -620,10 +620,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   confirmation from the saved close.
 
 - **A1761. One kind of staff device, the POS device (owner, 1 December 2026).** Till, phone and
-  tablet profiles become one kind, "POS device" ("Dispositivo TPV"). Layout follows screen width;
-  any POS device serves floor or counter zones. Every POS device gets the live connection once a
-  20-connection test passes on the box at 192.168.10.10 (A1761-0, lane A). The starter "Handheld"
-  profile becomes "Waiter". [Design](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
+  tablet profiles still need to merge into "POS device" ("Dispositivo TPV"), with layout following
+  screen size and a live connection on each device. The live connection follows the box's
+  20-connection qualification (A1761-0). The starter "Handheld" profile becomes "Waiter".
+  [Design](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash refunds for card payments still need their
   own PIN permission. The till needs to show the extra on an issued bill and offer a manager a

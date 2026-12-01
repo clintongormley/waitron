@@ -2003,6 +2003,7 @@ export class TillApp extends LitElement {
         if (tab === "floor" || counter) void this.#refreshFloorZones();
         if (counter) void this.#pollFloor();
       }
+      if (this.#live === undefined && this.#handheld()) void this.#refreshMakeNow();
       const zones = Promise.all([
         this.#readLiveDeviceZones(signal),
         this.#readIdentity(signal),
@@ -3037,15 +3038,15 @@ export class TillApp extends LitElement {
   }
 
   #homeScreen(): BuiltInScreen | undefined {
-    return this.formFactor === undefined
-      ? undefined
-      : this.formFactor === "till"
-        ? (this.#deviceNavigation()?.home ?? undefined)
-        : homeScreenFor(this.formFactor);
+    if (this.formFactor === undefined) return undefined;
+    const navigation = this.#deviceNavigation();
+    if (this.formFactor === "kds" || (navigation === null && this.#handheld()))
+      return homeScreenFor(this.formFactor);
+    return navigation?.home ?? undefined;
   }
 
   #resolveScreen(requested: string | null): BuiltInScreen | undefined {
-    if (this.formFactor === undefined) return undefined;
+    if (this.formFactor === undefined || requested === null) return this.#homeScreen();
     const navigation = this.#deviceNavigation();
     if (this.#handheld()) {
       if (requested === "counter")
@@ -4783,8 +4784,8 @@ export class TillApp extends LitElement {
       const requestedZone = retainedZone ?? startingCounter;
       if (
         retainedZone === undefined &&
-        ((this.formFactor === "till" && !navigation?.counterZoneIds.length) ||
-          (handheld && navigation?.home === null))
+        navigation !== null &&
+        navigation.counterZoneIds.length === 0
       ) {
         this.#loadCounterOffers(emptyCounterOffers(false));
         if (handheld) this.profileServiceZones = [];
@@ -4881,8 +4882,7 @@ export class TillApp extends LitElement {
       this.#pendingNfc = undefined;
       if (code !== undefined) void this.#pickUpSticker(code);
     });
-    const firstTab = this.#homeScreen();
-    const landsOnFloor = firstTab === "floor";
+    const landsOnFloor = this.#homeScreen() === "floor";
     const requestedTab = handheld
       ? startingCounter !== undefined &&
         !offerLoadFailed &&

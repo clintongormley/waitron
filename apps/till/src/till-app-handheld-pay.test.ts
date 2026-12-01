@@ -152,6 +152,7 @@ function onPhone(overrides: Record<string, unknown> = {}, tillOver: Record<strin
       .fn()
       .mockResolvedValue({ deviceId: "d1", name: "Móvil", formFactor: "phone-portrait" }),
     getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(SECOND_READER)),
+    getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
     previewBillPayment: vi.fn().mockResolvedValue(wholeCard),
     takeBillPayment: vi
       .fn()
@@ -7594,7 +7595,9 @@ describe("till-app: Finish table refused from the ⋮ on a handheld opened from 
 });
 
 const onFloorWithCounter = () =>
-  onPhone({ getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["z1"], ["room"])) });
+  onPhone({
+    getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["z1"], ["room"], null)),
+  });
 
 describe("collecting a presented counter bill directly from Find a bill", () => {
   const presentedCounter = billRow({

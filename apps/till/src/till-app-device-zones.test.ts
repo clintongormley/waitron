@@ -69,12 +69,20 @@ const zones: DeviceZoneSelection["zones"] = [
     serviceMode: "table_tab",
   },
 ];
-const selection = (ids: string[], start: string | null, saved = true): DeviceZoneSelection => ({
+const selection = (
+  ids: string[],
+  start: string | null,
+  saved = true,
+  startingZoneFrom: DeviceZoneSelection["startingZoneFrom"] = start !== null && saved
+    ? "device"
+    : null,
+): DeviceZoneSelection => ({
   profileId: "profile",
   snapshot: "scope",
   zones,
   selectedZoneIds: ids,
   startingZoneId: start,
+  startingZoneFrom,
   adjusted: false,
   saved,
 });
@@ -1925,6 +1933,7 @@ describe("a handheld's zones", () => {
       );
       expect(await floorZoneIds(el)).toEqual(["room", "garden"]);
       expect(api.getDeviceZones).toHaveBeenCalledOnce();
+      expect(api.listDefaultZoneOffers).not.toHaveBeenCalled();
     },
   );
 
@@ -2222,7 +2231,27 @@ describe("a handheld's zones", () => {
     expect(location.pathname).not.toContain("/zone/bar");
   });
 
-  describe("an unsaved handheld opens as today; a saved one opens on its Opens first zone", () => {
+  it("opens a phone on the Counter named by its profile and loads that zone's offers", async () => {
+    const { el, api } = await mountHandheld(
+      selection(["bar", "room"], "bar", false, "profile"),
+      "phone-portrait",
+    );
+    expect(counter(el)?.selectedServiceZoneId).toBe("bar");
+    expect(counter(el)?.products.map((product) => product.productId)).toEqual(["coffee"]);
+    expect(api.listZoneOffers.mock.calls.map(([id]) => id)).toEqual(["bar"]);
+    shell(el).dispatchEvent(new CustomEvent("new-sale", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(shell(el).activeScreen).toBe("counter");
+    expect(counter(el)?.selectedServiceZoneId).toBe("bar");
+  });
+
+  it("opens an unrestricted till on Floor when it has both floor and counter zones", async () => {
+    const { el } = await mount(selection(["bar", "room", "garden"], "bar", false));
+    expect(await floorZoneIds(el)).toEqual(["room", "garden"]);
+    expect(counter(el)).toBeNull();
+  });
+
+  describe("a handheld's starting zone", () => {
     const all = ["bar", "shop", "room", "garden"];
     it.each(handhelds)("unsaved, no URL zone, opens on the first tab (%s)", async (formFactor) => {
       const { el } = await mountHandheld(selection(all, "garden", false), formFactor);
@@ -2555,6 +2584,17 @@ describe("a handheld's zones", () => {
         ),
       ).toContain(t("device_zones.read_failed"));
       expect(empty(el)).toBeNull();
+    });
+
+    it("returns to Floor after a sale when a handheld could not read its zone choice", async () => {
+      const { el } = await mountHandheld(selection(["garden"], "garden"), "phone-portrait", {
+        getDeviceZones: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      });
+      expect(await floorZoneIds(el)).toEqual(orderedFloorZones.map((zone) => zone.id));
+      shell(el).dispatchEvent(new CustomEvent("new-sale", { bubbles: true, composed: true }));
+      await el.updateComplete;
+      expect(shell(el).activeScreen).toBe("floor");
+      expect(floor(el)).not.toBeNull();
     });
 
     it("a till's no-zones section keeps the profile sentence, Settings and Retry", async () => {

@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import {
   AppError,
   createLabelComparator,
@@ -114,7 +114,7 @@ async function stationDeleteRules(tx: Transaction, id: string) {
     .where(
       and(
         sql`exists (select 1 from json_each(${devices.madeHereStationIds}) where value = ${id})`,
-        eq(deviceProfiles.formFactor, "till"),
+        ne(deviceProfiles.formFactor, "kds"),
       ),
     );
   const refusals: StationDeleteImpact["refusals"] = [];

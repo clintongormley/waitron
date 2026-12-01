@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { Context, MiddlewareHandler } from "hono";
 import {
@@ -243,7 +243,6 @@ export async function replayPrepayMadeHere(
     for (const id of row.result.value as string[]) cfg.madeHereSink.add(id);
 }
 
-/** Only a fixed till suppresses kitchen output for its own station. */
 export async function readMadeHereStations(
   tx: Transaction,
   deviceId: string | undefined,
@@ -253,11 +252,10 @@ export async function readMadeHereStations(
     .select({ stationIds: devices.madeHereStationIds })
     .from(devices)
     .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
-    .where(and(eq(devices.id, deviceId), eq(deviceProfiles.formFactor, "till")));
+    .where(and(eq(devices.id, deviceId), ne(deviceProfiles.formFactor, "kds")));
   return new Set(row?.stationIds);
 }
 
-/** The fixed tills' stations, in stable order. */
 export async function listMadeHereStations(tx: Transaction): Promise<Map<string, string[]>> {
   const rows = await tx
     .select({ deviceId: devices.id, stationIds: devices.madeHereStationIds })
@@ -265,7 +263,7 @@ export async function listMadeHereStations(tx: Transaction): Promise<Map<string,
     .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
     .where(
       and(
-        eq(deviceProfiles.formFactor, "till"),
+        ne(deviceProfiles.formFactor, "kds"),
         sql`json_array_length(${devices.madeHereStationIds}) > 0`,
       ),
     )
