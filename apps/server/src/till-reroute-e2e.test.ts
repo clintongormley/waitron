@@ -1,6 +1,7 @@
 import { seedModuleSettings } from "../test/module-settings.js";
 import { eq } from "drizzle-orm";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { loadKeyRing, nodeSigningPublicKey } from "@waitron/credentials";
 import { cp, mkdtemp, rm } from "node:fs/promises";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,6 +15,7 @@ import {
   openVenueDatabase,
   stampDeployment,
   taxpayer,
+  writeNodeMembership,
   type Database,
   type VenueDatabase,
 } from "@waitron/db";
@@ -30,6 +32,8 @@ import {
 import { serverFixture } from "./testing/server-fixture.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
+import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
+import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { retainHttpListener } from "./testing/retained-http-listener.js";
 import { adoptRetainedListeners } from "./testing/retained-http-adoption.mjs";
 import { fakeMdnsSocket } from "./testing/fake-mdns-socket.js";
@@ -53,7 +57,7 @@ vi.mock("@waitron/db", async (original) => {
   };
 });
 
-// This reroute fixture changes only the stored axes, through the mirror's server-side queue.
+// The promoted spare must hold a chart before its primary start can use the retained spare link.
 vi.mock("./handover-activation.js", async (original) => {
   const actual = await original<typeof import("./handover-activation.js")>();
   return {
@@ -63,6 +67,14 @@ vi.mock("./handover-activation.js", async (original) => {
       app.post("/api/node/handover/reroute/activate", async (c) => {
         const server = serverStores.find((s) => s.venue === deps.appDb);
         if (server === undefined) throw new Error("the promoted server's store was not captured");
+        const privateKey = await readNodeIdentityKey(server.node, loadKeyRing(KEY_ENV), NODE_B);
+        await writeNodeMembership(
+          deps.appDb,
+          signedMembershipDoc(1, {
+            signerNodeId: NODE_B,
+            keyPair: { privateKey, publicKey: nodeSigningPublicKey(privateKey) },
+          }),
+        );
         await setNodeMode({ venue: deps.appDb, node: server.node }, NODE_B, "primary", "promote");
         await setSingletonRole(
           { venue: deps.appDb, node: server.node },
@@ -300,6 +312,10 @@ beforeAll(async () => {
 
   await seedVenueWithNodesAndTill(a);
   await seedVenueWithNodesAndTill(b);
+  await establishNodeIdentity(
+    { ownerDb: b, node: storeB.node, ring: loadKeyRing(KEY_ENV) },
+    NODE_B,
+  );
 
   // B is the mirror: stamp it, flip mode='mirror' (co-sets singleton_role='secondary'), and seed the
   // node.db `box` mirror-link group a mirror boot requires. A gets no recorded role group, so it reads

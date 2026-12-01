@@ -10,7 +10,7 @@ import fixture from "./__fixtures__/node-probe.json";
 const BOX = "https://box.deli.test";
 const CLOUD = "https://cloud.deli.test";
 
-type Answer = "down" | typeof fixture.aPrimary;
+type Answer = "down" | typeof fixture.aPrimary | typeof fixture.bPrimary;
 
 /** Answers each origin from the CURRENT round's table; "down" rejects like a dead host. */
 function probeFetch(round: () => Record<string, Answer>): typeof fetch {

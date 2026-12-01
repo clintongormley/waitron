@@ -188,7 +188,6 @@ export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartChec
   );
 
   const fences = (chart: SignedMembershipDocument) => isFencedStanding(standingOf(chart, nodeId));
-  const heldTerm = held?.body.term ?? 0;
   // Newest first, and at one term a chart fencing this box first, so the chart saved is the newest
   // and, of two charts at that term, the one that stops this box.
   const verdicts = new Map<number, AcceptResult>();
@@ -200,15 +199,14 @@ export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartChec
     }))
     .filter(
       (c): c is typeof c & { chart: SignedMembershipDocument } =>
-        isMembershipDocument(c.chart) &&
-        (!c.fromTill || (c.chart.body.term >= heldTerm && fences(c.chart))),
+        isMembershipDocument(c.chart) && (!c.fromTill || fences(c.chart)),
     )
     .sort(
       (a, b) =>
         b.chart.body.term - a.chart.body.term || Number(fences(b.chart)) - Number(fences(a.chart)),
     );
   for (const { chart, index } of charted) verdicts.set(index, await deps.accept(chart));
-  let newest = heldTerm;
+  let newest = held?.body.term ?? 0;
   for (const v of verdicts.values())
     if (v.accepted) newest = Math.max(newest, v.document.body.term);
   // A chart older than the newest verified one is overtaken by it, so it cannot stop this box. At

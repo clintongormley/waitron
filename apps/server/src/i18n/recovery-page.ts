@@ -323,12 +323,12 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     "en-GB": {
       title: "This box has lost its list of boxes",
       action:
-        "Open Servers on the main box and sign in as an administrator to check this box’s entry. This box cannot confirm which box should sell, so it stops before taking sales or sending records to the tax agency. Use “Retry a normal boot” to check again. If the list is still missing, the box stops here again.",
+        "The missing list points to a fault in Waitron or this box’s storage. Keep taking sales on the main box if it is already serving the venue. You can check this box’s entry in Servers on the main box. Use “Retry a normal boot” to check the list again. This box stays out of sales and tax filing while the list is missing.",
     },
     "es-ES": {
       title: "Este servidor ha perdido su lista de servidores",
       action:
-        "Abre Servidores en el servidor principal e inicia sesión como administrador para comprobar la ficha de este servidor. Este servidor no puede confirmar qué servidor debe vender, así que se detiene antes de realizar ventas o enviar registros a Hacienda. Pulsa «Reintentar un arranque normal» para volver a comprobarlo. Si la lista sigue sin aparecer, el servidor se detendrá aquí de nuevo.",
+        "La falta de la lista indica un fallo en Waitron o en el almacenamiento de este servidor. Sigue cobrando en el servidor principal si ya está en servicio. Puedes comprobar la ficha de este servidor en Servidores, en el servidor principal. Pulsa «Reintentar un arranque normal» para volver a comprobar la lista. Mientras falte, este servidor no tramita ventas ni envía registros a Hacienda.",
     },
   },
   "node.state_missing": {

@@ -495,20 +495,23 @@ it.each([
     "en-GB",
     "This box has lost its list of boxes",
     "Retry a normal boot",
-    "Servers on the main box",
+    "Keep taking sales on the main box",
+    "points to a fault in Waitron or this box’s storage",
   ],
   [
     SPANISH,
     "Este servidor ha perdido su lista de servidores",
     "Reintentar un arranque normal",
-    "Servidores en el servidor principal",
+    "Sigue cobrando en el servidor principal",
+    "indica un fallo en Waitron o en el almacenamiento de este servidor",
   ],
 ] as const)(
   "explains missing membership and offers Retry in %s",
-  async (locale, title, retry, nextStep) => {
+  async (locale, title, retry, nextStep, fault) => {
     const page = await pageFor("node.membership_missing", undefined, locale);
     expect(page).toContain(title);
     expect(page).toContain(nextStep);
+    expect(page).toContain(fault);
     expect(page).toContain(`<button type="submit">${retry}</button>`);
     expect(page).not.toContain("/recovery-api/start-again");
   },
@@ -628,7 +631,7 @@ describe("curated operator text", () => {
   // generic line does not say what to change; `sif.allocation_invalid` because, though three of a
   // restore's clock refusals wait in `runEntry` (`CLOCK_WAIT_REASONS`), its other refusals reach the
   // page, and the generic line does not say what to do;
-  // `node.state_missing` because Retry refuses again while the record is missing;
+  // `node.state_missing` and `node.membership_missing` because Retry refuses again while the record is missing;
   // `node.emergency_copy_unactivated` because Retry refuses again until the copy is activated and
   // started under its own id.
   it("has an entry for every code classifyBootFailure produces and each persisted code listed here", () => {
@@ -659,6 +662,7 @@ describe("curated operator text", () => {
       "sif.producer_changed",
       "sif.allocation_invalid",
       "node.state_missing",
+      "node.membership_missing",
       "node.emergency_copy_unactivated",
     ];
     const missing = [...classified, ...persistedByRunEntry, ...fromBootByHand].filter(
