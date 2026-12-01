@@ -15,6 +15,7 @@ import {
   subscribeToChanges,
   withTransaction,
   withFoldedPersonChanges,
+  type Transaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -36,6 +37,8 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { ResourceChange } from "@waitron/shared";
 import type { Logger } from "./logger.js";
 import { LiveEvents, changeSubscriber, mountLiveApi } from "./live-api.js";
+import { mountManagementApi } from "./management-api.js";
+import { TOTP_KEY_RING } from "./testing/authenticator.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
@@ -397,11 +400,37 @@ it("writes a keepalive while another caller holds the write lock", async () => {
   }
 });
 
-// Installing change-feed triggers changes the suite's database; keep this case last.
-it("delivers a write made outside withTransaction on the next transaction the process runs", async () => {
+const nextTransactions = [
+  ["an empty transaction", () => undefined],
+  [
+    "a writing transaction",
+    async (tx: Transaction, zoneId: string) => {
+      const [table] = await tx
+        .insert(diningTables)
+        .values({ zoneId, label: "T10" })
+        .returning({ id: diningTables.id });
+      return table!.id;
+    },
+  ],
+] as const;
+
+// Installing change-feed triggers changes the suite's database; keep these cases last.
+it.each(nextTransactions)("delivers an outside change on %s", async (_, next) => {
   const { cookie, bus } = await fixture();
   const app = new Hono();
   mountLiveApi(app, { db: suite.db, bus, resourceTypes: ["dining_tables"] }, () => {});
+  mountManagementApi(
+    app,
+    {
+      db: suite.db,
+      cfg: { nodeId: "00000000-0000-0000-0000-000000000000" },
+      secureCookies: false,
+      rpId: "localhost",
+      origin: "http://localhost",
+      credentialKeyRing: TOTP_KEY_RING,
+    },
+    () => {},
+  );
   const { zone } = await withTransaction(suite.db, async (tx) => {
     await seedVenueSettings(tx, {
       name: "Before probe",
@@ -420,7 +449,10 @@ it("delivers a write made outside withTransaction on the next transaction the pr
   try {
     await reader.read();
     await suite.db.insert(menus).values({ name: "Unwatched change" });
-    await suite.db.insert(diningTables).values({ zoneId: zone!.id, label: "T9" });
+    const [table] = await suite.db
+      .insert(diningTables)
+      .values({ zoneId: zone.id, label: "T9" })
+      .returning({ id: diningTables.id });
     const waiting = await suite.db.execute<{ n: number }>(
       sql`select count(*) as n from change_log`,
     );
@@ -429,12 +461,21 @@ it("delivers a write made outside withTransaction on the next transaction the pr
     expect(new TextDecoder().decode((await reader.read()).value)).toBe(
       `event: keepalive\ndata: []\nid: ${bus.position}\n\n`,
     );
+    const roleList = await app.request("/management-api/access-roles", { headers: { cookie } });
+    expect(roleList.status).toBe(200);
     const stillWaiting = await suite.db.execute<{ n: number }>(
       sql`select count(*) as n from change_log`,
     );
     expect(stillWaiting.rows[0]!.n).toBe(2);
-    await withTransaction(suite.db, async () => {});
-    expect(new TextDecoder().decode((await reader.read()).value)).toContain("event: change");
+    const beforeWrite = bus.position;
+    const nextTableId = await withTransaction(suite.db, (tx) => next(tx, zone.id));
+    expect(bus.changedSince(beforeWrite, [{ type: "dining_tables" }])).toEqual([
+      { type: "dining_tables" },
+    ]);
+    const delivered = new TextDecoder().decode((await reader.read()).value);
+    expect(delivered).toContain("event: change");
+    expect(delivered).toContain(table!.id);
+    if (nextTableId !== undefined) expect(delivered).toContain(nextTableId);
   } finally {
     await reader.cancel();
     unsubscribe();

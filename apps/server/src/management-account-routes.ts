@@ -2,6 +2,7 @@ import type { KeyRing } from "@waitron/credentials";
 import { withTransaction } from "@waitron/db";
 import {
   readOwnProfile,
+  withPassiveManagementRead,
   listActiveStaff,
   checkManagerPassword,
   loginManager,
@@ -43,12 +44,11 @@ export function mountManagementAccountRoutes(
 ): void {
   app.get("/management-api/staff-roster", (c) =>
     run(c, log, async () => {
-      const roster = await withTransaction(deps.db, async (tx) => {
-        if (isRemoteStaffRequest(c))
-          await readOwnProfile(tx, { managementSessionId: requireManagementSession(c) });
-        return listActiveStaff(tx);
-      });
-      return c.json(roster);
+      if (isRemoteStaffRequest(c))
+        await withPassiveManagementRead(() =>
+          readOwnProfile(deps.db, { managementSessionId: requireManagementSession(c) }),
+        );
+      return c.json(await listActiveStaff(deps.db));
     }),
   );
 

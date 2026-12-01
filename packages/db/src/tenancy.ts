@@ -11,10 +11,8 @@ import { deliverChanges, drainChangeLog } from "./change-log.js";
  * it, and handed to listeners only AFTER the commit has returned, so nothing hears about a change
  * that may still be undone.
  *
- * The drain runs on every transaction because this function cannot know what the caller wrote. So a
- * read-only caller's drain is NOT always empty: a `delete` sees committed rows, so it takes — and
- * delivers — any row a writer outside this function left behind. That is the mechanism, not a leak:
- * the change it reports did commit, and whoever wrote it was never going to deliver it.
+ * The drain also takes committed rows left by writes outside this function. This lets the next call
+ * in the serving process deliver those changes even if its own body produced none.
  *
  * The transaction is the write lock. SQLite admits one writer per file, so `withWriteLock` is both
  * the serialisation and the `begin`/`commit` pair (`packages/store/src/write-queue.ts`).

@@ -48,6 +48,7 @@ import { createCourse } from "./kitchen.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { seedLegacySellingUnits } from "./testing/seed-units.js";
 import { retainHttpListener } from "./testing/retained-http-listener.js";
+import { readDuringWrite } from "./testing/read-during-write.js";
 import "./errors.js";
 import { systemClock } from "./till-backend.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
@@ -873,6 +874,22 @@ describe("content-language configuration", () => {
     const response = await send(app, "GET", "/api/content-languages", { cookie: null });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ defaultLanguage: "en", languages: ["en"] });
+  });
+
+  it("reads only committed public languages while a venue write is open", async () => {
+    const app = mountWithVenueDefaults("en-GB");
+    const read = () => send(app, "GET", "/api/content-languages", { cookie: null });
+    const response = await readDuringWrite(
+      suite.db,
+      (tx) =>
+        tx.execute(
+          sql`update settings set doc = json_set(doc, '$.contentLanguages', json('["es"]'), '$.defaultContentLanguage', 'es') where module = 'venue'`,
+        ),
+      read,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ defaultLanguage: "en", languages: ["en"] });
+    expect(await (await read()).json()).toEqual({ defaultLanguage: "es", languages: ["es"] });
   });
 
   it("requires a management session for language choices and has retired the old write route", async () => {

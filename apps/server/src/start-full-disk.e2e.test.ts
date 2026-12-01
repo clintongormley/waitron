@@ -85,6 +85,8 @@ import {
   readBoxEmailContext,
   readOpenEmailedIncidents,
 } from "./box-alert-email.js";
+import { mountBoxStatusApi } from "./box-status.js";
+import { createHealthState } from "./health.js";
 import { mountBoxHealthApi } from "./box-health-api.js";
 import { collectBoxHealth, type BoxHealth } from "./box-health.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
@@ -534,6 +536,25 @@ describe("the Box status read and free-space deletion on a real full disk", () =
       if (c.req.header("x-waitron-live") === "1") await withPassiveManagementRead(next);
       else await next();
     });
+    mountBoxStatusApi(
+      bootstrapApp,
+      {
+        db,
+        cfg: { nodeId },
+        environment: "preproduction",
+        health: createHealthState(now()),
+        now,
+        tlsCertPath: undefined,
+        readBackup: undefined,
+        readStream: () => ({ state: "off" }),
+        readMode: () => "primary",
+        readSingletonRole: () => "primary",
+        readTime: async () => ({ synced: true, source: "timedatectl", warn: false }),
+        readJobs: () => ({}),
+        readAwaitingFiscalCertificate: () => false,
+      },
+      () => {},
+    );
     mountThemesApi(bootstrapApp, { db }, () => {});
     mountMenuApi(
       bootstrapApp,
@@ -626,6 +647,7 @@ describe("the Box status read and free-space deletion on a real full disk", () =
   it.for([
     ["/api/theme", { css: "", logo: null }],
     ["/api/content-languages", { defaultLanguage: "en", languages: ["en"] }],
+    ["/api/box/status", { chain: { height: 0, lastAt: null }, mode: "primary" }],
     ["/management-api/locales", { venueName: "Test SL", venueDefault: "en-GB" }],
     ["/management-api/session/me", { venueName: "Test SL", modules: ["core"] }],
     ["/management-api/themes", { themes: [], inUse: null }],
@@ -644,6 +666,7 @@ describe("the Box status read and free-space deletion on a real full disk", () =
       expect(healthy.status).toBe(200);
       expect(await healthy.json()).toMatchObject(expected);
       if (path === "/management-api/themes") expect(lastSeen()).not.toBe(stamp);
+      if (path === "/api/box/status") expect(lastSeen()).toBe(stamp);
       stamp = seenAMinuteAgo();
       db.run(
         sql`insert into change_log (id, payload) values ('read-pending', '{"resources":[{"type":"persons","id":"pending"}]}')`,
