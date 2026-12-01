@@ -76,9 +76,16 @@ afterEach(async () => {
   await page.viewport(414, 896);
 });
 
-/** The screen where the till puts an opened table: the real shell's drill box, with a notice. */
-async function inShell(offered = products, height = 844, { settled = true } = {}) {
+/** The screen where the till puts an opened table: the real shell's drill box, with a notice.
+ * `holdRise` lengthens the sheet's rise so a test can catch it running whatever the setup took;
+ * the caller takes the rise with {@link heldRise}. */
+async function inShell(
+  offered = products,
+  height = 844,
+  { settled = true, holdRise = false } = {},
+) {
   const el = document.createElement("till-table-order-screen") as TillTableOrderScreen;
+  if (holdRise) el.style.setProperty("--wt-duration-move", "3600s");
   Object.assign(el, {
     products: offered,
     menus: menuOf(offered),
@@ -95,6 +102,17 @@ async function inShell(offered = products, height = 844, { settled = true } = {}
   if (settled && sheet(el) !== null) await risen(el);
   const drill = shell.shadowRoot!.querySelector<HTMLElement>(".drill")!;
   return { shell, el, drill, notice, host };
+}
+
+/** The sheet's rise, paused at its start; transitions started later get their own length back. */
+function heldRise(el: TillTableOrderScreen): Animation[] {
+  const rises = sheet(el)!.getAnimations();
+  for (const rise of rises) {
+    rise.pause();
+    rise.currentTime = 0;
+  }
+  el.style.removeProperty("--wt-duration-move");
+  return rises;
 }
 
 const sheet = (el: TillTableOrderScreen) =>
@@ -1396,11 +1414,9 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
   });
 
   it("moves the cover and the panel with the box when the sheet finishes rising after the panel opened", async () => {
-    const { el } = await inShell(products, 844, { settled: false });
-    const rises = sheet(el)!.getAnimations();
+    const { el } = await inShell(products, 844, { settled: false, holdRise: true });
+    const rises = heldRise(el);
     expect(rises).toHaveLength(1);
-    rises[0]!.pause();
-    rises[0]!.currentTime = 0;
     await openMenuBox(menuSwitcherOf(el));
     await el.updateComplete;
     const gaps = () => {
