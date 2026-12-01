@@ -79,7 +79,7 @@ it.each([
 });
 
 it.each([
-  ["8", "Enter", 8],
+  ["0008", "Enter", 8],
   ["9999", "button", 999],
 ])("seats a keypad count typed as %s using %s", async (digits, action, guests) => {
   const el = await mountDialog();
@@ -96,6 +96,19 @@ it.each([
   if (action === "Enter") await userEvent.keyboard("{Enter}");
   else await userEvent.click(seat(el));
   expect(seen).toEqual([{ guestCount: guests }]);
+});
+
+it("can name a party after entering its keypad count and seat it with Enter", async () => {
+  const el = await mountDialog();
+  const seen = details(el);
+  await userEvent.click(count(el, "more"));
+  expect(el.shadowRoot!.activeElement?.localName).toBe("output");
+  await userEvent.keyboard("12");
+  const input = field(el)?.shadowRoot?.querySelector("input");
+  expect(input?.checkVisibility()).toBe(true);
+  await userEvent.fill(input!, "Ana");
+  await userEvent.keyboard("{Enter}");
+  expect(seen).toEqual([{ guestCount: 12, name: "Ana" }]);
 });
 
 it.each(["Back", "Escape"])(

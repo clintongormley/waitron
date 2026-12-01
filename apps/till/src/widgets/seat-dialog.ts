@@ -31,7 +31,7 @@ export class TillSeatDialog extends LitElement {
     css`
       .fields {
         display: grid;
-        gap: var(--wt-space-4);
+        gap: calc(var(--wt-space-4) + var(--wt-space-1));
         inline-size: min(var(--wt-form-max-width), calc(100% - 2 * var(--wt-space-4)));
         margin: var(--wt-space-5) auto;
       }
@@ -45,10 +45,14 @@ export class TillSeatDialog extends LitElement {
       .caption {
         margin: 0 0 var(--wt-space-2);
         color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
+        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
         font-weight: var(--wt-font-weight-bold);
         letter-spacing: var(--wt-letter-spacing-caps);
         text-transform: uppercase;
+      }
+
+      #seat-guests {
+        margin-block-end: var(--wt-space-3);
       }
 
       .optional {
@@ -77,10 +81,10 @@ export class TillSeatDialog extends LitElement {
       }
 
       wt-choice-tile[data-count="more"]::part(button) {
-        font-size: var(--wt-font-size-md);
+        font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
       }
 
-      wt-choice-tile[data-picked]::part(button) {
+      wt-choice-tile[selected]::part(button) {
         background: var(--wt-color-primary);
         color: var(--wt-color-on-primary);
       }
@@ -96,6 +100,10 @@ export class TillSeatDialog extends LitElement {
       .form-message {
         inline-size: min(var(--wt-form-max-width), calc(100% - 2 * var(--wt-space-4)));
         margin-inline: auto;
+      }
+
+      wt-foot-button-bar {
+        --wt-foot-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
       }
 
       [data-seat-confirm] {
@@ -170,9 +178,7 @@ export class TillSeatDialog extends LitElement {
   async #openPad(): Promise<void> {
     this.#change({ pad: (this.draft.count ?? 0) > 7 ? String(this.draft.count) : "" });
     await this.updateComplete;
-    const pad = this.renderRoot.querySelector("till-numeric-pad");
-    await pad?.updateComplete;
-    pad?.shadowRoot?.querySelector("wt-button")?.focus();
+    this.renderRoot.querySelector("output")?.focus();
   }
 
   async #backFromPad(): Promise<void> {
@@ -187,7 +193,8 @@ export class TillSeatDialog extends LitElement {
 
   #padChange(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
-    if (event.detail.value.length <= 3) this.#change({ pad: event.detail.value });
+    const pad = event.detail.value.replace(/^0+(?=\d)/, "");
+    if (pad.length <= 3) this.#change({ pad });
   }
 
   #nameChange(event: CustomEvent<{ value: string }>): void {
@@ -202,7 +209,6 @@ export class TillSeatDialog extends LitElement {
     this.attempted = true;
     const name = this.draft.name.trim();
     if (name.length > PARTY_NAME_MAX) {
-      this.#change({ count: guestCount, pad: null });
       await focusFirstInvalid(this.shadowRoot!);
       return;
     }
@@ -272,7 +278,7 @@ export class TillSeatDialog extends LitElement {
           ${
             inPad
               ? html`
-                  <output class="pad-value" aria-label=${t("seat.question")}
+                  <output class="pad-value" tabindex="-1" aria-label=${t("seat.question")}
                     >${this.draft.pad || "0"}</output
                   >
                   <till-numeric-pad
@@ -291,40 +297,38 @@ export class TillSeatDialog extends LitElement {
                           html`<wt-choice-tile
                             data-count=${guestCount}
                             .label=${String(guestCount)}
-                            .selected=${count === guestCount}
-                            ?data-picked=${count === guestCount}
+                            ?selected=${count === guestCount}
                             @click=${() => this.#change({ count: guestCount })}
                           ></wt-choice-tile>`,
                       )}
                       <wt-choice-tile
                         data-count="more"
                         .label=${count !== null && count > 7 ? String(count) : "8 +"}
-                        .selected=${count !== null && count > 7}
-                        ?data-picked=${count !== null && count > 7}
+                        ?selected=${count !== null && count > 7}
                         @click=${this.#openPad}
                       ></wt-choice-tile>
                     </div>
                   </div>
-                  <div>
-                    <p class="caption" aria-hidden="true">
-                      ${t("table.name_label")} <span class="optional">${t("seat.optional")}</span>
-                    </p>
-                    <wt-input
-                      variant="outlined"
-                      name="partyName"
-                      autocomplete="off"
-                      .label=${`${t("table.name_label")} ${t("seat.optional")}`}
-                      .placeholder=${t("seat.name_placeholder")}
-                      .maxlength=${PARTY_NAME_MAX}
-                      .value=${live(this.draft.name)}
-                      .error=${error}
-                      @wt-change=${this.#nameChange}
-                      @keydown=${(event: KeyboardEvent) =>
-                        submitOnEnter(event, this.renderRoot.querySelector("[data-seat-confirm]"))}
-                    ></wt-input>
-                  </div>
                 `
           }
+          <div>
+            <p class="caption" aria-hidden="true">
+              ${t("table.name_label")} <span class="optional">${t("seat.optional")}</span>
+            </p>
+            <wt-input
+              variant="outlined"
+              name="partyName"
+              autocomplete="off"
+              .label=${`${t("table.name_label")} ${t("seat.optional")}`}
+              .placeholder=${t("seat.name_placeholder")}
+              .maxlength=${PARTY_NAME_MAX}
+              .value=${live(this.draft.name)}
+              .error=${error}
+              @wt-change=${this.#nameChange}
+              @keydown=${(event: KeyboardEvent) =>
+                submitOnEnter(event, this.renderRoot.querySelector("[data-seat-confirm]"))}
+            ></wt-input>
+          </div>
         </div>
         <div slot="footer">
           ${formMessage(error ? t("form.fix_fields") : "")}
