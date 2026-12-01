@@ -663,7 +663,8 @@ export async function closeInvoiceCorrection(
  * When `saleId` is an advance, issues the invoice of the bill its payment is on if that bill is
  * paid off: a payment taken while the advance's correction was open issued none, and its money
  * has already moved, so the invoice is issued as that payment's completion would have issued it
- * ({@link issueHeldBill}).
+ * ({@link issueHeldBill}). A bill copied from the old box that staff have not answered stays held
+ * until their answer issues it (`answerCopiedBill`).
  * Filing needs no such step: it raises what the bill owes by the money given back.
  */
 async function issueAdvanceBill(
