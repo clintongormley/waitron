@@ -291,7 +291,7 @@ export class CustomerMenuPage extends LitElement {
   @state() private diet = "";
   @state() private filtersOpen = false;
   @state() private detail?: OpenDetail;
-  #dishOpener?: { path: string; button: HTMLElement };
+  #dishOpener?: HTMLElement;
   #scrollRestoration?: ScrollRestoration;
   #source?: Element | Document;
   #jumpedAt?: number;
@@ -395,8 +395,8 @@ export class CustomerMenuPage extends LitElement {
       const dishId = path.slice(prefix.length);
       const dish = findGuestDish(this.menu.members, (item) => item.dishId === dishId);
       if (dish) {
-        const button = this.#dishOpener?.path === path ? this.#dishOpener.button : undefined;
-        void this.#showDetail(dish, button?.getClientRects().length ? button : undefined);
+        const opener = this.#dishOpener;
+        void this.#showDetail(dish, opener?.getAttribute("href") === path ? opener : undefined);
         return;
       }
       history.replaceState(null, "", this.publicMenuPath);
@@ -411,7 +411,7 @@ export class CustomerMenuPage extends LitElement {
         return;
       event.preventDefault();
       history.pushState({ customerMenuDish: path }, "", path);
-      this.#dishOpener = { path, button };
+      this.#dishOpener = button;
     }
     void this.#showDetail(member, button, event.detail === 0);
   }

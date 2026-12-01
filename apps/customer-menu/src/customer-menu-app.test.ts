@@ -154,7 +154,17 @@ it("shares a dish link and returns to the listing that opened it", async () => {
 
 it("returns to the list heading when Forward reopens a dish filtered out of the list", async () => {
   atPath("/lunch/en");
-  const main = openMenu("none", {}, { ...menu, members: [shareableDish] });
+  const main = openMenu(
+    "none",
+    {},
+    {
+      ...menu,
+      members: [
+        shareableDish,
+        { ...shareableDish, name: "House bread", dishId: "10000000-0000-4000-8000-000000000001" },
+      ],
+    },
+  );
   const shadow = main.firstElementChild!.shadowRoot!;
   const dish = page.getByRole("link", { name: "Roast pepper" });
   await dish.click();
