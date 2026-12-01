@@ -656,9 +656,9 @@ describe("the writers with no route of their own", () => {
     expect(error).toMatchObject({ code: "order.payment_in_flight" });
   });
 
-  it("saving a cheaper held order leaves the excess on the open bill", async () => {
+  it.each([false, true])("saving a cheaper held order (advance: %s)", async (ownReceipt) => {
     const billId = await tabWith("Steak", "Cake", "Beer");
-    await take(billId, cash("25.00"));
+    await take(billId, cash("25.00", { ownReceipt }));
     const lines = await inTx((tx) =>
       tx
         .select({ id: workingOrderLines.id, lineNo: workingOrderLines.lineNo })
@@ -678,14 +678,25 @@ describe("the writers with no route of their own", () => {
       quantity: "1",
     });
 
-    const saved = await updateHeldOrder(
-      { admission: testTradingAdmission(), db: suite.db },
-      venue.cfg,
-      billId,
-      { lines: [keep(2, "Cake"), keep(3, "Beer")], revision: order!.revision },
-    );
+    const save = () =>
+      updateHeldOrder({ admission: testTradingAdmission(), db: suite.db }, venue.cfg, billId, {
+        lines: [keep(2, "Cake"), keep(3, "Beer")],
+        revision: order!.revision,
+      });
 
-    expect(saved).toBe(order!.revision + 1);
+    if (ownReceipt) {
+      await expect(save()).rejects.toMatchObject({
+        code: "bill.below_advances",
+        params: { workingOrderId: billId, advances: "25.00", excess: "4.00" },
+      });
+      expect(await inTx((tx) => readBillBalance(tx, billId))).toMatchObject({
+        status: "open",
+        total: "46.00",
+        outstanding: "21.00",
+      });
+      return;
+    }
+    expect(await save()).toBe(order!.revision + 1);
     expect(await inTx((tx) => readBillBalance(tx, billId))).toMatchObject({
       status: "open",
       total: "21.00",

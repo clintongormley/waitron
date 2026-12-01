@@ -160,8 +160,6 @@ async function refuseUnservedDishes(
 ): Promise<UnservedBillDish[]> {
   const dishes = await unservedDishes(tx, id);
   if (dishes.length === 0) return dishes;
-  // Not offered on a bill holding a payment: stopping dishes could leave the reopened bill owing
-  // less than it has received. Nor on one handed over, whose dishes the customer took.
   const canStop =
     (await servedOrCharged(tx, id)).length > 0 &&
     !(await handedOver(tx, id)) &&

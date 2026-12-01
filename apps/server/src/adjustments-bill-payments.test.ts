@@ -228,6 +228,34 @@ describe("a reduction after contributions (design §8 test 11)", () => {
   });
 });
 
+it("refuses a dish comp in preview and apply when it would leave less than an advance", async () => {
+  const billId = await tabWith(venue, "Red wine bottle", "Octopus", "Croquettes");
+  expect(
+    await pay(billId, {
+      kind: "contribution",
+      amount: "50.00",
+      applied: "50.00",
+      method: "cash",
+      tendered: "50.00",
+      ownReceipt: true,
+    }),
+  ).toMatchObject({ status: 200 });
+  const before = { lines: await linesOf(billId), revision: await revisionOf(billId) };
+  const refused = {
+    status: 409,
+    json: {
+      code: "bill.below_advances",
+      params: { workingOrderId: billId, advances: "50.00", excess: "10.00" },
+    },
+  };
+
+  expect(await previewOf(billId, 2, { action: "comp" })).toEqual(refused);
+  expect(await adjust(billId, 2, { action: "comp" })).toEqual(refused);
+  expect({ lines: await linesOf(billId), revision: await revisionOf(billId) }).toEqual(before);
+  expect(await recordedOn(billId)).toEqual([]);
+  expect(fiscalRecordCount(venue, billId)).toBe(0);
+});
+
 it("adds a held percentage discount after a part payment without issuing an invoice", async () => {
   const billId = await tabWith(venue, "Red wine bottle", "Octopus", "Croquettes");
   await contribute(billId, "cash", "50.00");
