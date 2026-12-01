@@ -28,9 +28,9 @@ function zone(hasPlan: boolean): FloorZone {
   };
 }
 
-function today(): TableToday {
+function today(size = 2): TableToday {
   return {
-    placement: { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
+    placement: { x: 2, y: 3, width: size, height: size, shape: "round", rotation: 0 },
     seats: 4,
     fixed: false,
     takenOff: false,
@@ -434,9 +434,12 @@ describe("till-floor-screen: a table's order warning", () => {
   );
 
   it("keeps elapsed minutes fully visible inside the map table", async () => {
-    const el = await mount([seated({ today: today(), signals: [noOrderWarning(inMinutes(-5))] })], {
-      map: true,
-    });
+    const el = await mount(
+      [seated({ today: today(8), signals: [noOrderWarning(inMinutes(-5))] })],
+      {
+        map: true,
+      },
+    );
     const map = el.shadowRoot!.querySelector<WtFloorMap>("wt-floor-map")!;
     await expect.poll(() => map.shadowRoot!.querySelector('[part="time"]')).not.toBeNull();
     const time = map.shadowRoot!.querySelector<HTMLElement>('[part="time"]')!;

@@ -24,7 +24,13 @@ import {
 } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { floorMapStyles, floorZoneTabStyles } from "./floor-map-styles.js";
-import { floorPagingDirection, floorZoneDots, floorZonePagingStyles } from "./floor-zone-paging.js";
+import {
+  floorAcceptsPaging,
+  floorPagingDirection,
+  floorZoneDots,
+  floorZonePagingStyles,
+  swipeRoom,
+} from "./floor-zone-paging.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { edgeFadeStyles, markOverflow, oncePerFrame } from "../widgets/edge-fade.js";
 import type { FloorView, FloorViewChoices } from "../state/floor-view-memory.js";
@@ -1309,7 +1315,7 @@ export class TillFloorScreen extends LitElement {
 
   readonly #onPageKey = (event: KeyboardEvent): void => {
     const direction = floorPagingDirection(event);
-    if (direction && this.checkVisibility() && this.#pageZone(direction)) event.preventDefault();
+    if (direction && floorAcceptsPaging(this) && this.#pageZone(direction)) event.preventDefault();
   };
 
   #toggleView(current: FloorView): void {
@@ -2289,6 +2295,10 @@ export class TillFloorScreen extends LitElement {
       actions,
     );
   }
+  pagingDots() {
+    return floorZoneDots(this.#pagingRooms(), this.#zone?.activeKey);
+  }
+
   otherZoneLine(openCounter: FloorChooserActions["openCounter"]) {
     if (!this.#zone || this.#showAllZones) return nothing;
     const { tabs, marks, activeKey } = this.#zone;
@@ -2487,7 +2497,7 @@ export class TillFloorScreen extends LitElement {
                     })
                 : this.#plannedMap(onMap, unplaced, activeKey)
         }
-        ${floorZoneDots(this.#pagingRooms(), activeKey)} ${this.#seatDialog()}
+        ${this.useFloorFooter ? nothing : this.pagingDots()} ${this.#seatDialog()}
         ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")} ${this.#detailsSheet()}
         ${this.#seatsPrompt()} ${this.#splitJoined()} ${this.#renameWindow()} ${this.#joinWith()}
         ${this.useFloorFooter ? nothing : this.#readyBar()}
@@ -2503,6 +2513,14 @@ export class TillFloorScreen extends LitElement {
   ): TemplateResult {
     const rooms = this.#pagingRooms();
     const at = rooms.findIndex(({ key }) => key === activeKey);
+    const view = (key: string) => this.viewOverride.get(key) ?? this.viewMemory?.read(key);
+    const swipes =
+      at < 0
+        ? null
+        : {
+            previous: swipeRoom(rooms[at - 1], this.tables, view, this.#drawnAt),
+            next: swipeRoom(rooms[at + 1], this.tables, view, this.#drawnAt),
+          };
     return html`
       <div class="map">
         ${transferJobs(this.incomingTransfers, this.#drawnAt, activeKey)}
@@ -2514,10 +2532,10 @@ export class TillFloorScreen extends LitElement {
           .copy=${this.#floorMapCopy()}
           .reducedMotion=${this.reducedMotion}
           .canDrag=${this.canChangeToday}
-          .swipeZones=${at < 0 ? null : { previous: at > 0, next: at < rooms.length - 1 }}
+          .swipeZones=${swipes}
           @wt-floor-map-page=${(event: CustomEvent<{ direction: -1 | 1 }>) => {
             event.stopPropagation();
-            this.#pageZone(event.detail.direction);
+            if (this.#pageZone(event.detail.direction)) event.preventDefault();
           }}
           @wt-table-tap=${(event: Event) => this.#onCanvasOpen(event)}
           @wt-table-details=${(event: Event) => this.#onDetails(event)}

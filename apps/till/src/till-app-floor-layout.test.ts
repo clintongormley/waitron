@@ -144,10 +144,10 @@ it.each([
   }
 });
 
-it("can scroll from a transfer above the map to an unplaced table at short landscape height", async () => {
+it.each([280, 390])("can scroll to an unplaced table at %i px landscape height", async (height) => {
   const previous = { width: innerWidth, height: innerHeight };
   try {
-    await page.viewport(844, 280);
+    await page.viewport(844, height);
     const { floor } = await mount({
       listZones: vi.fn().mockResolvedValue([offered]),
       getTablesState: vi
@@ -162,7 +162,19 @@ it("can scroll from a transfer above the map to an unplaced table at short lands
     expect(tray.getBoundingClientRect().bottom).toBeGreaterThan(
       shell.getBoundingClientRect().bottom,
     );
-    await wheelAt(root.querySelector("[data-transfer-job]")!.getBoundingClientRect(), 700);
+    if (height === 390) {
+      const map = root.querySelector("wt-floor-map")!;
+      const bottom = shell.getBoundingClientRect().bottom;
+      shell.scrollTop += Math.max(0, map.getBoundingClientRect().bottom - bottom);
+      const area = map.getBoundingClientRect();
+      const before = shell.scrollTop;
+      const point = new DOMRect(area.left, Math.min(area.bottom, bottom) - 6, area.width, 2);
+      expect(point.top).toBeGreaterThan(area.top);
+      await wheelAt(point, 300, 2);
+      await vi.waitFor(() => expect(shell.scrollTop).toBeGreaterThan(before));
+    } else {
+      await wheelAt(root.querySelector("[data-transfer-job]")!.getBoundingClientRect(), 700);
+    }
     await vi.waitFor(() =>
       expect(tray.getBoundingClientRect().bottom).toBeLessThan(
         shell.getBoundingClientRect().bottom,

@@ -1,3 +1,4 @@
+import { floorZonePagingStyles } from "../screens/floor-zone-paging.js";
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { buildZoneTabs, type FloorCueIcon, type ZoneTab } from "@waitron/ui";
 import type { ResolvedKitchenScreen } from "../api/device-session-api.js";
@@ -76,7 +77,6 @@ export const floorScreenLayoutStyles = css`
   @media not all and ${unsafeCSS(PHONE_WIDTH)} {
     wt-floor-map::part(name) {
       text-wrap: wrap;
-      max-block-size: 100%;
     }
   }
   .screen[data-floor-footer] {
@@ -109,6 +109,7 @@ export const floorScreenLayoutStyles = css`
 `;
 
 export const floorBarStyles = css`
+  ${floorZonePagingStyles}
   .floor-controls {
     display: flex;
     flex-direction: column;
@@ -538,6 +539,7 @@ export function floorControls(
         : floor.otherZoneLine(openCounter)
     }
     ${shell.clockAvailable ? floorBreakStrip(shell.clockState, now, shell.clockBusy, () => emit("clock-action", { action: "break-end" })) : nothing}
+    ${floor?.pagingDots() ?? nothing}
     <footer data-floor-bar class="floor-bar">
       ${
         floor === undefined

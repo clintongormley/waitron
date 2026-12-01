@@ -1083,7 +1083,7 @@ its department. The outlined button shows the department's choice.
 ## Show a zone as a map or a list {#floor-view}
 
 Swipe across empty space on the fitted map to change rooms. The dots show where you are. You can
-also use Left and Right when a table or another control does not have focus. If a room opens in
+also use Left and Right when the focus is outside a table, text field or menu. If a room opens in
 **List**, use the zone chooser to continue by touch. Pinch out or use Ctrl and the wheel to zoom
 in. Double-tap empty space to see the whole room again.
 

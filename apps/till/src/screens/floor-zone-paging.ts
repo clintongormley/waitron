@@ -1,21 +1,26 @@
 import { css, html, nothing } from "lit";
 import { visuallyHiddenStyles, type ZoneTab } from "@waitron/ui";
+import type { TableState } from "../api/floor-api.js";
+import { mapTables } from "../state/floor-map.js";
+import type { FloorView } from "../state/floor-view-memory.js";
 
 export const floorZonePagingStyles = css`
   .floor-zone-dots {
     display: flex;
     justify-content: center;
     gap: var(--wt-space-2);
+    padding-block: var(--wt-space-1);
   }
   [data-zone-dot] {
     inline-size: var(--wt-space-2);
     block-size: var(--wt-space-2);
-    border: 1px solid var(--wt-color-text-muted);
+    background: var(--wt-color-field-line);
+    opacity: var(--wt-opacity-disabled);
     border-radius: var(--wt-radius-full);
   }
   [data-zone-dot][data-current] {
-    border-color: var(--wt-color-primary);
-    background: var(--wt-color-primary);
+    background: var(--wt-color-text);
+    opacity: 1;
   }
   .floor-zone-announcement {
     ${visuallyHiddenStyles}
@@ -54,4 +59,36 @@ export function floorPagingDirection(event: KeyboardEvent): -1 | 0 | 1 {
   )
     return 0;
   return event.key === "ArrowLeft" ? -1 : 1;
+}
+
+export function floorAcceptsPaging(host: HTMLElement): boolean {
+  if (!host.checkVisibility()) return false;
+  let node: Node | null = host;
+  while (node !== null) {
+    if (node instanceof HTMLElement && node.inert) return false;
+    node =
+      node instanceof ShadowRoot
+        ? node.host
+        : ((node instanceof Element ? node.assignedSlot : null) ?? node.parentNode);
+  }
+  return true;
+}
+
+export function swipeRoom(
+  room: ZoneTab | undefined,
+  tables: readonly TableState[],
+  view: (id: string) => FloorView | undefined,
+  drawnAt: number,
+) {
+  if (!room) return undefined;
+  return {
+    name: room.name,
+    tables:
+      view(room.key) === "list"
+        ? []
+        : mapTables(
+            tables.filter(({ zoneId }) => zoneId === room.key),
+            drawnAt,
+          ),
+  };
 }

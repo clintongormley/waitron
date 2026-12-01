@@ -182,4 +182,35 @@ export const floorMapStyles = css`
     transform: translate(-50%, -50%);
     pointer-events: none;
   }
+  [part="page-hint"] {
+    display: none;
+    position: absolute;
+    inset-block-start: 50%;
+    translate: 0 -50%;
+    color: var(--wt-color-field-line);
+    opacity: var(--wt-opacity-disabled);
+    pointer-events: none;
+  }
+  [data-page-previous] {
+    inset-inline-start: var(--wt-space-2);
+  }
+  [data-page-next] {
+    inset-inline-end: var(--wt-space-2);
+  }
+  [data-swipe-preview] {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    translate: 100%;
+    pointer-events: none;
+  }
+  [data-preview-previous] {
+    translate: -100%;
+  }
+  [data-swipe-preview] wt-floor-map {
+    inline-size: 100%;
+    block-size: 100%;
+    background: transparent;
+  }
 `;

@@ -3,6 +3,7 @@ import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, toggleFloorView } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
+import "../widgets/till-shell.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { FloorView, FloorViewChoices } from "../state/floor-view-memory.js";
 
@@ -119,6 +120,22 @@ describe("till-floor-screen: List or Map for each zone", () => {
     expect(el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim()).toBe("Terrace");
     expect(viewOf(el)).toBe("map");
     expect(viewMemory.remember).not.toHaveBeenCalled();
+  });
+
+  it("leaves the room alone when the till shell has covered Floor", async () => {
+    const { el: shell } = await mountWidget<HTMLElementTagNameMap["till-shell"]>("till-shell", {
+      activeScreen: "floor",
+    });
+    const el = await mount({ selectedZoneId: "z1" });
+    const drill = document.createElement("button");
+    drill.slot = "drill";
+    drill.textContent = "Find a bill";
+    shell.append(el, drill);
+    await vi.waitFor(() => expect(el.assignedSlot?.parentElement?.inert).toBe(true));
+    drill.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(viewOf(el)).toBe("map");
+    expect(el.shadowRoot!.querySelector("wt-floor-map")?.fitKey).toBe("z1");
   });
 
   it("opens each zone in the view this device remembered", async () => {

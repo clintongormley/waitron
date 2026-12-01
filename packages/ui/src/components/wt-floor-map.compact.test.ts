@@ -301,7 +301,7 @@ it("fits a landscape floor by its height and leaves room at its edges", async ()
   expect(hint(map)).toBeNull();
 });
 
-it("keeps a small floor at seating size on a large portrait screen", async () => {
+it("centres a sparse small-stool map under the fit cap", async () => {
   await page.viewport(820, 1180);
   const { map } = await compactMap(796, 1039, [
     table("B1", 17, 59),

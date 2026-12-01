@@ -136,15 +136,15 @@ export async function touchAt(spot: DOMRect, by = 0): Promise<void> {
   }
 }
 
-/** A real mouse wheel of `deltaY` at the middle of `spot`, a box in the window, no button held. */
-export async function wheelAt(spot: DOMRect, deltaY: number): Promise<void> {
+/** Real wheel input at the centre of `spot`, with no button held. */
+export async function wheelAt(spot: DOMRect, deltaY: number, deltaX = 0): Promise<void> {
   const frame = window.frameElement!.getBoundingClientRect();
   const scale = frame.width / window.innerWidth;
   const x = frame.left + (spot.left + spot.width / 2) * scale;
   const y = frame.top + (spot.top + spot.height / 2) * scale;
   const session = cdp();
   await session.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-  await session.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY });
+  await session.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX, deltaY });
 }
 
 /** For each file that calls `touchAt`, after each test: see `parkTouch`. */

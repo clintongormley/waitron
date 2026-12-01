@@ -1156,8 +1156,7 @@ departamento. El botón con borde indica la opción del departamento.
 ## Ver una zona como mapa o lista {#floor-view}
 
 Desliza el dedo por una zona vacía del mapa para cambiar de sala. Los puntos indican en qué sala
-estás. También puedes pulsar las flechas izquierda y derecha si el foco está fuera de las mesas
-y otros controles. Si una sala se abre en **Lista**, usa el selector de zonas para seguir con la
+estás. También puedes pulsar las flechas izquierda y derecha si el foco está fuera de una mesa, un campo de texto o un menú. Si una sala se abre en **Lista**, usa el selector de zonas para seguir con la
 pantalla táctil. Separa dos dedos o usa Ctrl y la rueda para acercar el mapa. Toca dos veces una
 zona vacía para volver a ver toda la sala.
 

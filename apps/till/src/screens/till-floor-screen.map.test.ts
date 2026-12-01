@@ -7,6 +7,7 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
+import "../widgets/till-shell.js";
 import type { FloorZone, TableParty, TableState, TableToday } from "../api/floor-api.js";
 
 function zone(over: Partial<FloorZone> = {}): FloorZone {
@@ -164,10 +165,21 @@ it("slides a fitted background with travel, pages in chooser order and stops at 
   swipePointer(background, "pointerdown", 160, 20);
   swipePointer(window, "pointermove", 80, 20);
   expect(background.getBoundingClientRect().left).toBeCloseTo(left - 80);
+  const preview = () =>
+    map.shadowRoot!.querySelector<WtFloorMap>("[data-swipe-preview] wt-floor-map");
+  await vi.waitFor(() => expect(preview()?.tableOpener("t2")).toBeTruthy());
+  expect(preview()!.closest("[inert]")).toBeTruthy();
+  expect(getComputedStyle(preview()!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   swipePointer(window, "pointerup", 80, 20);
   await el.updateComplete;
   expect(map.fitKey).toBe("z2");
   expect(mapOf(el)).toBe(map);
+  await map.updateComplete;
+  const entrance = map.shadowRoot!.querySelector(".map-content")!.getAnimations()[0]!;
+  expect((entrance.effect as KeyframeEffect).getKeyframes()[0]?.transform).toBe(
+    `translateX(${map.clientWidth - 80}px)`,
+  );
+  expect(preview()).toBeNull();
   expect(el.shadowRoot!.querySelectorAll("[data-zone-dot]")).toHaveLength(2);
   expect(
     el.shadowRoot!.querySelector("[data-zone-dot][data-current]")?.nextElementSibling,
@@ -176,6 +188,51 @@ it("slides a fitted background with travel, pages in chooser order and stops at 
   swipePointer(window, "pointermove", 80, 20);
   swipePointer(window, "pointerup", 80, 20);
   expect(map.fitKey).toBe("z2");
+});
+
+it("gives the phone map top space and fills both paging dots", async () => {
+  const previous = { width: innerWidth, height: innerHeight };
+  try {
+    await page.viewport(390, 844);
+    const { el: shell } = await mountWidget<HTMLElementTagNameMap["till-shell"]>("till-shell", {
+      activeScreen: "floor",
+    });
+    const el = await mount({
+      useFloorFooter: true,
+      selectedZoneId: "z1",
+      zones: [zone(), zone({ id: "z2", name: "Patio" })],
+      tables: [
+        planned("t1"),
+        planned("t2", {
+          zoneId: "z2",
+          signals: [{ kind: "bill_requested", requestedAt: "2026-10-10T12:00:00Z" }],
+        }),
+      ],
+    });
+    shell.append(el);
+    const controls = shell.shadowRoot!;
+    await vi.waitFor(() => expect(controls.querySelector("[data-floor-other-zone]")).toBeTruthy());
+    const strip = controls.querySelector("[data-floor-other-zone]")!.getBoundingClientRect();
+    const dots = (controls.querySelector(".floor-zone-dots") ??
+      el.shadowRoot!.querySelector(".floor-zone-dots"))!.getBoundingClientRect();
+    expect(dots.top).toBeGreaterThanOrEqual(strip.bottom);
+    const root = el.shadowRoot!;
+    const area = root.querySelector(".screen")!.getBoundingClientRect();
+    const map = mapOf(el).getBoundingClientRect();
+    expect(map.top - area.top).toBeCloseTo(map.left - area.left);
+    expect(map.top).toBeGreaterThan(area.top);
+    expect(map.bottom).toBeLessThanOrEqual(strip.top);
+    const [active, inactive] = controls.querySelectorAll<HTMLElement>("[data-zone-dot]");
+    active!.style.color = "var(--wt-color-text)";
+    expect(getComputedStyle(active!).backgroundColor).toBe(getComputedStyle(active!).color);
+    expect(getComputedStyle(inactive!).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    const hints = [...mapOf(el).shadowRoot!.querySelectorAll('[part="page-hint"]')];
+    expect(hints.map((hint) => hint.getAttribute("name"))).toEqual(["chevron-right"]);
+    expect(hints[0]!.checkVisibility()).toBe(true);
+    expect(hints[0]!.getAttribute("aria-hidden")).toBe("true");
+  } finally {
+    await page.viewport(previous.width, previous.height);
+  }
 });
 
 describe("till-floor-screen on the new map", () => {

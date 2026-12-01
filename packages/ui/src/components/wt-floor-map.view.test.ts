@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanup, mountInShadowRoot } from "../test-helpers.js";
+import { applyTokens } from "../tokens/index.js";
 import type { PlanPlacement } from "../floor-plan-geometry.js";
 import type { FloorMapDrop, FloorMapTable, FloorMapTap, WtFloorMap } from "./wt-floor-map.js";
 import "./wt-floor-map.js";
@@ -156,13 +157,76 @@ it("caps an eight-square table at 120 px and never zooms below fit", async () =>
   const fitted = { left: 240, top: 90, width: 120, height: 120 };
   expect(await boxOf(el, "seat")).toEqual(fitted);
   expect(wheel(el, 20, 20, { deltaY: 100 }).defaultPrevented).toBe(false);
-  expect(wheel(el, 20, 20, { deltaX: 100 }).defaultPrevented).toBe(true);
+  expect(wheel(el, 20, 20, { deltaX: 3, deltaY: 100 }).defaultPrevented).toBe(false);
+  expect(wheel(el, 20, 20, { deltaX: 100, deltaY: 3 }).defaultPrevented).toBe(true);
   wheel(el, 20, 20, { ctrlKey: true, deltaY: 100 });
   expect(await boxOf(el, "seat")).toEqual(fitted);
   wheel(el, 300, 150, { ctrlKey: true, deltaY: -300 });
   expect((await boxOf(el, "seat")).width).toBe(480);
   wheel(el, 20, 20, { ctrlKey: true, deltaY: 400 });
   expect(await boxOf(el, "seat")).toEqual(fitted);
+});
+
+it("refits when a growing frame overtakes the zoom and lets room swipes resume", async () => {
+  const el = await map([t1], true, "width: 100px; height: 100px");
+  applyTokens((el.getRootNode() as ShadowRoot).host as HTMLElement);
+  el.swipeZones = { next: { name: "Patio", tables: [t2] }, previous: undefined };
+  el.reducedMotion = true;
+  const page = vi.fn();
+  el.addEventListener("wt-floor-map-page", page);
+  wheel(el, 50, 50, { deltaY: -10, ctrlKey: true });
+  expect((await boxOf(el, "t1")).width).toBeLessThan(80);
+  el.style.width = "600px";
+  el.style.height = "300px";
+  await settled(el);
+  expect(await boxOf(el, "t1")).toEqual({ left: 240, top: 120, width: 120, height: 60 });
+  drag(el, [140, 25], [45, 25]);
+  expect(page).toHaveBeenCalledOnce();
+});
+
+it("pages from the background only at fit, with enough travel towards an offered room", async () => {
+  const el = await map([t1]);
+  applyTokens((el.getRootNode() as ShadowRoot).host as HTMLElement);
+  el.swipeZones = { next: { name: "Patio", tables: [t2] }, previous: undefined };
+  const pages = vi.fn();
+  el.addEventListener("wt-floor-map-page", (event) => {
+    pages(event);
+    event.preventDefault();
+  });
+  drag(el, [300, 150], [200, 150]);
+  expect(pages).not.toHaveBeenCalled();
+  drag(el, [140, 25], [120, 25]);
+  drag(el, [50, 25], [140, 25]);
+  expect(pages).not.toHaveBeenCalled();
+  down(el, 140, 25);
+  move(el, 45, 25);
+  pointer(window, "pointercancel", at(el, 45, 25), {});
+  expect(pages).not.toHaveBeenCalled();
+  wheel(el, 300, 150, { deltaY: -100, ctrlKey: true });
+  drag(el, [140, 25], [45, 25]);
+  expect(pages).not.toHaveBeenCalled();
+  wheel(el, 300, 150, { deltaY: 100, ctrlKey: true });
+  drag(el, [140, 25], [45, 25]);
+  expect(pages.mock.calls[0]?.[0].detail).toEqual({ direction: 1 });
+  expect(pages).toHaveBeenCalledOnce();
+  el.fitKey = "next-room";
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".map-content")!.getAnimations()).toHaveLength(1);
+});
+
+it("shows the name of a neighbour without a map and clears the preview after a short swipe", async () => {
+  const el = await map([t1]);
+  applyTokens((el.getRootNode() as ShadowRoot).host as HTMLElement);
+  el.swipeZones = { next: undefined, previous: { name: "Patio", tables: [] } };
+  down(el, 50, 25);
+  move(el, 70, 25);
+  await el.updateComplete;
+  const preview = () => el.shadowRoot!.querySelector("[data-swipe-preview]");
+  expect(preview()?.textContent?.trim()).toBe("Patio");
+  up(el, 70, 25);
+  const slide = el.shadowRoot!.querySelector(".map-content")!.getAnimations()[0]!;
+  await slide.finished;
+  await expect.poll(preview).toBeNull();
 });
 
 it("dragging empty space pans the map", async () => {

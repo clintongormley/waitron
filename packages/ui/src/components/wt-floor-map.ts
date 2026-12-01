@@ -86,6 +86,11 @@ export interface FloorMapDrop {
   targetId: string | null;
 }
 
+interface SwipeRoom {
+  name: string;
+  tables: FloorMapTable[];
+}
+
 interface View {
   scale: number;
   x: number;
@@ -291,9 +296,13 @@ export class WtFloorMap extends LitElement {
 
   #size: { width: number; height: number } | null = null;
 
-  @property({ attribute: false }) swipeZones: { previous: boolean; next: boolean } | null = null;
+  @property({ attribute: false }) swipeZones: {
+    previous: SwipeRoom | undefined;
+    next: SwipeRoom | undefined;
+  } | null = null;
 
   #swipeX = 0;
+  #swipePreview = 0;
   #enterFrom = 0;
   #slide?: Animation;
 
@@ -339,7 +348,9 @@ export class WtFloorMap extends LitElement {
   #observer = new ResizeObserver(([entry]) => {
     const size = entry!.contentBoxSize[0]!;
     this.#size = { width: size.inlineSize, height: size.blockSize };
-    if (!this.#touched) this.#needsFit = true;
+    const crop = this.#crop();
+    if (!this.#touched || (crop && this.#view!.scale <= this.#fitScale(crop, this.#size)))
+      this.#needsFit = true;
     this.requestUpdate();
   });
 
@@ -611,62 +622,97 @@ export class WtFloorMap extends LitElement {
 
   #swipeTravel({ target, travelX, travelY }: PanTravel): number {
     if (this.#touched || tableOf(target) || Math.abs(travelX) <= Math.abs(travelY)) return 0;
-    return (travelX < 0 ? this.swipeZones?.next : this.swipeZones?.previous) ? travelX : 0;
+    if (!(travelX < 0 ? this.swipeZones?.next : this.swipeZones?.previous)) return 0;
+    return Math.max(-this.clientWidth, Math.min(this.clientWidth, travelX));
   }
 
-  #moveSwipe(x: number): void {
+  #moveSwipe(x: number, preview = -Math.sign(x)): void {
+    if (preview !== this.#swipePreview) {
+      this.#swipePreview = preview;
+      this.requestUpdate();
+    }
     if (x === this.#swipeX) return;
     this.#swipeX = x;
     const content = this.renderRoot.querySelector<HTMLElement>(".map-content")!;
     content.style.transform = x === 0 ? "" : `translateX(${x}px)`;
   }
 
+  #renderSwipePreview(): TemplateResult | typeof nothing {
+    const direction = this.#swipePreview;
+    if (direction === 0) return nothing;
+    const room = direction < 0 ? this.swipeZones?.previous : this.swipeZones?.next;
+    if (!room) return nothing;
+    return html`<div
+      data-swipe-preview
+      ?data-preview-previous=${direction < 0}
+      inert
+      aria-hidden="true"
+    >
+      ${
+        room.tables.length === 0
+          ? html`<p>${room.name}</p>`
+          : html`<wt-floor-map
+              .tables=${room.tables}
+              .compact=${this.compact}
+              .reducedMotion=${true}
+              exportparts="name,name-probe,job"
+            ></wt-floor-map>`
+      }
+    </div>`;
+  }
+
   #still(): boolean {
     return this.reducedMotion ?? matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
-  #slideFrom(offset: string): void {
+  #slideFrom(offset: number): Animation | undefined {
     if (this.#still()) return;
     this.#slide?.cancel();
     this.#slide = this.renderRoot
       .querySelector(".map-content")
-      ?.animate([{ transform: `translateX(${offset})` }, { transform: "none" }], {
+      ?.animate([{ transform: `translateX(${offset}px)` }, { transform: "none" }], {
         duration: parseFloat(getComputedStyle(this).getPropertyValue("--wt-duration-move")) || 0,
         easing: "ease-out",
       });
+    return this.#slide;
   }
 
   readonly #onPanEnd = (travel: PanTravel): void => {
-    const preview = this.#swipeX;
-    this.#moveSwipe(0);
     const x = this.#swipeTravel(travel);
-    if (
-      x === 0 ||
-      Math.abs(x) <= parseFloat(getComputedStyle(this).getPropertyValue("--wt-tap-min"))
-    ) {
-      if (preview !== 0) this.#slideFrom(`${preview}px`);
-      return;
+    const minimum = parseFloat(getComputedStyle(this).getPropertyValue("--wt-tap-min"));
+    if (x !== 0 && Math.abs(x) > minimum) {
+      const direction = x < 0 ? 1 : -1;
+      const paged = !this.dispatchEvent(
+        new CustomEvent("wt-floor-map-page", {
+          detail: { direction },
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        }),
+      );
+      if (paged) {
+        this.#enterFrom = direction * this.clientWidth + this.#swipeX;
+        this.#moveSwipe(0);
+        return;
+      }
     }
-    const direction = x < 0 ? 1 : -1;
-    this.#enterFrom = direction;
-    this.dispatchEvent(
-      new CustomEvent("wt-floor-map-page", {
-        detail: { direction },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    const offset = this.#swipeX;
+    if (offset === 0) return;
+    this.#moveSwipe(0, this.#swipePreview);
+    const slide = this.#slideFrom(offset);
+    if (slide) slide.onfinish = () => this.#moveSwipe(0);
+    else this.#moveSwipe(0);
   };
 
   protected override updated(changed: Map<PropertyKey, unknown>): void {
     if (!changed.has("fitKey")) return;
     this.#moveSwipe(0);
-    if (this.#enterFrom !== 0) this.#slideFrom(`${this.#enterFrom * 100}%`);
+    if (this.#enterFrom !== 0) this.#slideFrom(this.#enterFrom);
     this.#enterFrom = 0;
   }
 
   readonly #onWheel = (e: WheelEvent): void => {
-    if (!e.ctrlKey && !this.#touched && e.deltaX === 0) return;
+    if (!e.ctrlKey && !this.#touched && Math.abs(e.deltaY) > Math.abs(e.deltaX)) return;
     e.preventDefault();
     const deltaX = wheelPx(e.deltaX, e.deltaMode, this.clientWidth);
     const deltaY = wheelPx(e.deltaY, e.deltaMode, this.clientHeight);
@@ -778,6 +824,7 @@ export class WtFloorMap extends LitElement {
   /** Never stopped: the till's idle logout listens for pointerdown at its host. */
   readonly #onPointerDown = (): void => {
     this.#slide?.cancel();
+    if (this.#swipeX === 0) this.#moveSwipe(0);
     this.#swallowContextMenu = false;
     this.#pinchBox = null;
   };
@@ -819,6 +866,20 @@ export class WtFloorMap extends LitElement {
     if (this.#needsFit) this.#fitView();
   }
 
+  #fitScale(crop: PlanRect, { width, height }: { width: number; height: number }): number {
+    const inset = this.compact ? compactFloor.inset(getComputedStyle(this)) : 0;
+    return Math.max(
+      0,
+      Math.min(
+        MAX_FIT_SCALE,
+        fitScale(crop, {
+          width: width - 2 * inset,
+          height: height - 2 * inset,
+        }),
+      ),
+    );
+  }
+
   #fitView(): void {
     if (this.#size === null) return;
     const crop = this.#crop();
@@ -829,17 +890,7 @@ export class WtFloorMap extends LitElement {
       return;
     }
     const { width, height } = this.#size;
-    const inset = this.compact ? compactFloor.inset(getComputedStyle(this)) : 0;
-    const scale = Math.max(
-      0,
-      Math.min(
-        MAX_FIT_SCALE,
-        fitScale(crop, {
-          width: width - 2 * inset,
-          height: height - 2 * inset,
-        }),
-      ),
-    );
+    const scale = this.#fitScale(crop, this.#size);
     this.#fit = { scale, x: crop.x + crop.width / 2, y: crop.y + crop.height / 2 };
     this.#view = {
       scale,
@@ -868,8 +919,11 @@ export class WtFloorMap extends LitElement {
         <div class="plan" role="group" aria-label=${{ ...DEFAULT_COPY, ...this.copy }.label}>
           ${view === null ? nothing : this.#renderGroups(view, still)}
         </div>
+        ${this.#renderSwipePreview()}
         ${overflows && this.copy.pan ? html`<span class="pan-hint" aria-hidden="true">${this.copy.pan}</span>` : nothing}
-      </div>`;
+      </div>
+      ${this.swipeZones?.previous ? html`<wt-icon part="page-hint" data-page-previous name="chevron-left" size="lg" aria-hidden="true"></wt-icon>` : nothing}
+      ${this.swipeZones?.next ? html`<wt-icon part="page-hint" data-page-next name="chevron-right" size="lg" aria-hidden="true"></wt-icon>` : nothing}`;
   }
 
   // Enlarging a tightly spaced row could route a tap to the neighbouring stool.
