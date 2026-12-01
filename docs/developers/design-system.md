@@ -1452,7 +1452,7 @@ the whole round passed to Pay.
 order column, 420 px wide, or 400 px when the window is upright (`--order-column-width`). The order
 column starts with the 56 px order bar, flush with the top edge. Back returns to Floor or, if the
 order opened from Counter, to Counter. The table name opens its menu, with guests and party name
-on the line below. The status pin sits at the bar’s trailing edge. The bill box fills its row up to ⋮.
+on the line below. The status pin is a 44 px icon button at the bar’s trailing edge. The bill box fills its row up to ⋮.
 A kitchen printing problem (`[data-print-problem]`) and a recorded allergy sit under the bill line,
 above a 1 px `--wt-color-border` divider. The allergy's words scroll in their own box past twice
 `--wt-tap-min`. Change stays beside them, so longer notes leave room for the rows and dock.

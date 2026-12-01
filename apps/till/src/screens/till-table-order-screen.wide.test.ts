@@ -770,6 +770,7 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
       expect(pin.bottom, "pin above the name's bottom").toBeGreaterThan(name.top);
       expect(pin.left).toBeGreaterThan(name.left);
       expect(pin.right).toBeLessThanOrEqual(bar.right);
+      expect(pin.width).toBeCloseTo(token(el, "--wt-tap-min"), 0);
       // The next line: the bill box from the line's start to 8 px before ⋮, ⋮ at its end.
       expect(chip.top).toBeGreaterThanOrEqual(Math.max(name.bottom, pin.bottom) - 0.5);
       expect(menu.top).toBeLessThan(chip.bottom);

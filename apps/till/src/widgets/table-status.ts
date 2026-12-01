@@ -59,6 +59,12 @@ export class TillTableStatus extends LitElement {
         cursor: pointer;
       }
 
+      :host([compact]) .status-pin {
+        inline-size: var(--wt-tap-min);
+        justify-content: center;
+        padding: 0;
+      }
+
       .swatch {
         width: var(--wt-space-3);
         height: var(--wt-space-3);
@@ -82,6 +88,7 @@ export class TillTableStatus extends LitElement {
     `,
   ];
 
+  @property({ type: Boolean }) compact = false;
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) party: TableParty | null = null;
 
@@ -146,8 +153,12 @@ export class TillTableStatus extends LitElement {
         aria-label=${t("table.status_pin").replace("{status}", () => text)}
         @click=${() => this.#setOpen(party.id)}
       >
-        <span class="swatch" data-fill=${fill} aria-hidden="true"></span>
-        <wt-icon name=${icon!} size="sm"></wt-icon> ${text}
+        ${
+          this.compact && icon !== null
+            ? nothing
+            : html`<span class="swatch" data-fill=${fill} aria-hidden="true"></span>`
+        }
+        <wt-icon name=${icon!} size="sm"></wt-icon> ${this.compact ? nothing : text}
       </button>
       <wt-toast
         class="flash-notice"

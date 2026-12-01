@@ -797,6 +797,13 @@ export class TillTableOrderScreen extends LitElement {
         display: contents;
       }
 
+      .screen:not(.columns) .screen-head {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: var(--wt-space-4);
+      }
+
       .screen {
         --screen-inline: var(--wt-space-4);
         display: flex;
@@ -817,7 +824,6 @@ export class TillTableOrderScreen extends LitElement {
       }
 
       .head-actions {
-        position: relative;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -6702,9 +6708,10 @@ export class TillTableOrderScreen extends LitElement {
     ></till-order-kitchen-note>`;
   }
 
-  #tableStatus(): TemplateResult {
+  #tableStatus(compact = false): TemplateResult {
     return html`<till-table-status
-      slot="action"
+      slot=${compact ? "action" : nothing}
+      ?compact=${compact}
       .tables=${this.tables}
       .party=${this.party}
     ></till-table-status>`;
@@ -6715,7 +6722,7 @@ export class TillTableOrderScreen extends LitElement {
     return tablePartyMenu({
       heading: this.tableHeading,
       inert,
-      status: columns ? this.#tableStatus() : nothing,
+      status: columns ? this.#tableStatus(true) : nothing,
       backLabel: t(this.backLabelKey),
       back: () => this.#back(),
       party,
