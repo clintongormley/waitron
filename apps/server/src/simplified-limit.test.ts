@@ -11,7 +11,7 @@ import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { devices, taxpayer } from "@waitron/db";
+import { devices, taxpayer, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loginWithPin } from "@waitron/identity";
 import { createPrinter } from "@waitron/printing";
@@ -885,6 +885,128 @@ describe("an edit that grows an order", () => {
     expect(storedLines(mainBill)).toEqual(["1:1000"]);
     expect(storedLines(secondBill)).toEqual(["1:1000"]);
     expect(written()).toEqual(before);
+  });
+});
+
+describe("parking a basket over the limit with a full-invoice customer", () => {
+  const customer = {
+    taxId: "B12345674",
+    legalName: "Cliente SL",
+    address: "2 Main Street, 28013 Madrid, Madrid",
+    countryCode: "ES",
+  };
+
+  function park(id: string, invoiceChoice: unknown) {
+    return send(limited, venue.cookie, "POST", "/api/working-orders", {
+      dining: "eat_in",
+      id,
+      lines: linesOf(counter, { Lote: 1, Céntimo: 1 }),
+      zoneId: counter.zoneId,
+      invoiceChoice,
+    });
+  }
+
+  async function storedChoice(id: string) {
+    const [row] = await venue.db
+      .select({
+        invoiceType: workingOrders.invoiceType,
+        recipientTaxId: workingOrders.recipientTaxId,
+        recipientLegalName: workingOrders.recipientLegalName,
+        recipientAddress: workingOrders.recipientAddress,
+        invoiceDelivery: workingOrders.invoiceDelivery,
+      })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, id));
+    return row;
+  }
+
+  it("opens the order with the customer and how the invoice is sent", async () => {
+    const id = randomUUID();
+    const answer = await park(id, {
+      invoiceType: "F1",
+      recipient: customer,
+      delivery: { medium: "receipt" },
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(orderRow(id)).toEqual({ status: "open", revision: 0 });
+    expect(storedLines(id)).toEqual(["1:1000", "2:1000"]);
+    expect(await storedChoice(id)).toEqual({
+      invoiceType: "F1",
+      recipientTaxId: customer.taxId,
+      recipientLegalName: customer.legalName,
+      recipientAddress: customer.address,
+      invoiceDelivery: { medium: "receipt", deviceId: venue.deviceId },
+    });
+  });
+
+  it.each([
+    [
+      "a simplified choice",
+      { invoiceType: "F2", recipient: null },
+      409,
+      { ...REFUSED, params: { total: "3000.01", limit: "3000.00" } },
+    ],
+    [
+      "a full invoice without a customer",
+      { invoiceType: "F1", recipient: null },
+      400,
+      { code: "invoice.recipient_invalid", params: { field: "taxId" } },
+    ],
+    [
+      "a customer without a tax id",
+      { invoiceType: "F1", recipient: { ...customer, taxId: " " } },
+      400,
+      { code: "invoice.recipient_invalid", params: { field: "taxId" } },
+    ],
+    [
+      "a printer this till cannot choose",
+      {
+        invoiceType: "F1",
+        recipient: customer,
+        delivery: { medium: "receipt", printerId: "8a3f4b52-6c1d-4e0f-9b7a-2d5e6f708192" },
+      },
+      409,
+      { code: "invoice_delivery.printer_invalid", params: {} },
+    ],
+    [
+      "email while the box cannot send it",
+      {
+        invoiceType: "F1",
+        recipient: customer,
+        delivery: { medium: "email", recipient: "cliente@example.test" },
+      },
+      409,
+      { code: "invoice_delivery.email_unavailable", params: {} },
+    ],
+    [
+      "a choice that is not an object",
+      "F1",
+      400,
+      { code: "management.request_invalid", params: { field: "invoiceChoice" } },
+    ],
+  ])("refuses %s and writes no order", async (_name, invoiceChoice, status, json) => {
+    const id = randomUUID();
+    const before = { ...written(), orders: count("working_orders") };
+    const answer = await park(id, invoiceChoice);
+    expect(answer).toEqual({ status, json });
+    expect(orderRow(id)).toBeUndefined();
+    expect({ ...written(), orders: count("working_orders") }).toEqual(before);
+  });
+
+  it("replays a re-sent park with the customer the first park saved", async () => {
+    const id = randomUUID();
+    const first = await park(id, { invoiceType: "F1", recipient: customer });
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const again = await park(id, {
+      invoiceType: "F1",
+      recipient: { ...customer, taxId: "A58818501", legalName: "Otro SA" },
+    });
+    expect(again).toEqual(first);
+    expect(await storedChoice(id)).toMatchObject({
+      invoiceType: "F1",
+      recipientTaxId: customer.taxId,
+      recipientLegalName: customer.legalName,
+    });
   });
 });
 

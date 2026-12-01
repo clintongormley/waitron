@@ -1,0 +1,51 @@
+import "./errors.js";
+import { eq } from "drizzle-orm";
+import { workingOrders, type Transaction } from "@waitron/db";
+import { AppError } from "@waitron/shared";
+import { readInvoicePrinterChoices } from "./document-printer-offers.js";
+import { checkedInvoiceChoiceDelivery } from "./invoice-choice-delivery.js";
+import type { OriginConfig } from "./trading-context.js";
+
+/** A park's invoice choice, shaped like the invoice-choice route's body. */
+export interface ParkInvoiceChoice {
+  invoiceType: unknown;
+  recipient: unknown;
+  delivery?: unknown;
+}
+
+export function parseParkInvoiceChoice(value: unknown): ParkInvoiceChoice | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new AppError("management.request_invalid", { field: "invoiceChoice" });
+  }
+  const { invoiceType, recipient, delivery } = value as Record<string, unknown>;
+  return { invoiceType, recipient, delivery };
+}
+
+/** Saves how the invoice of an order this transaction opened is sent, checked as the
+ * invoice-choice route checks it. The order's revision stays as the park left it. */
+export async function saveParkInvoiceDelivery(
+  tx: Transaction,
+  cfg: OriginConfig,
+  orderId: string,
+  choice: ParkInvoiceChoice,
+  person: { personId?: string; invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean> },
+): Promise<void> {
+  const delivery = choice.delivery;
+  if (delivery === undefined) return;
+  const email =
+    delivery !== null &&
+    typeof delivery === "object" &&
+    "medium" in delivery &&
+    delivery.medium === "email";
+  const emailAvailable = email && (await person.invoiceEmailAvailable?.(tx)) === true;
+  const invoiceDelivery = await checkedInvoiceChoiceDelivery(tx, {
+    delivery,
+    invoiceType: choice.invoiceType === "F1" ? "F1" : "F2",
+    source: { kind: "order", orderId },
+    context: person.personId === undefined ? undefined : { personId: person.personId, emailAvailable },
+    printers: () => readInvoicePrinterChoices(tx, cfg.origin),
+    deviceId: cfg.origin.deviceId,
+  });
+  await tx.update(workingOrders).set({ invoiceDelivery }).where(eq(workingOrders.id, orderId));
+}

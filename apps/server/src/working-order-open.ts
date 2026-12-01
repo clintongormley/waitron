@@ -38,6 +38,7 @@ import type { LateSendConfirmation } from "./late-send.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { expandPortionRows, portionIdentities } from "./order-portions.js";
 import { recordOrderedPeriods } from "./ordered-periods.js";
+import { type ParkInvoiceChoice, saveParkInvoiceDelivery } from "./park-invoice-choice.js";
 import { tableHeld } from "./parties.js";
 import type { RetainedCourseLine } from "./retained-course.js";
 import { SET_MENU_DRAFT_LINE, type SetMenuDraftLine } from "./set-menu-bill.js";
@@ -96,6 +97,8 @@ export interface ParkOrderRequest {
   lateSend?: LateSendConfirmation;
   zoneConfirmation?: ClosedZoneConfirmation;
   dining?: Dining;
+  /** Opens the order with this invoice choice, checked as the invoice-choice route checks it. */
+  invoiceChoice?: ParkInvoiceChoice & { recipientNameMaxLength: number | null };
 }
 
 export interface ParkOrderResult {
@@ -321,7 +324,7 @@ export async function createOpenOrder(
 }
 
 export async function parkOrder(
-  deps: WorkingOrderDeps,
+  deps: WorkingOrderDeps & { invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean> },
   cfg: OriginConfig,
   req: ParkOrderRequest,
   attendance?: OrderAttendance,
@@ -341,7 +344,14 @@ export async function parkOrder(
         zoneConfirmation: req.zoneConfirmation,
         dining: req.dining,
         customItemConfirmation: req.customItemConfirmation,
+        invoiceChoice: req.invoiceChoice,
       });
+      if (req.invoiceChoice !== undefined) {
+        await saveParkInvoiceDelivery(tx, cfg, req.id, req.invoiceChoice, {
+          personId: req.operatorId,
+          invoiceEmailAvailable: deps.invoiceEmailAvailable,
+        });
+      }
       await captureOrderEdit(tx, attendance, req.id, req.operatorId, 0, "park");
       const serviceMode = (await VENUE_SERVICE.findOrderContext(tx, req.id))?.serviceMode ?? null;
       return { id: req.id, orderNumber, serviceMode };
