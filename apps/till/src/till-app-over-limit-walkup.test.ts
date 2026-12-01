@@ -19,6 +19,7 @@ import {
   startCounterBasket,
 } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import type { TillApp } from "./till-app.js";
 import type { TillApi } from "./api/client.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -938,6 +939,87 @@ describe("a park pressed again after its answer was lost", () => {
     expect(totalOf([...box.orders.values()][0]!.lines)).toBe(10);
     expect(counter(el).store.lineCount).toBe(0);
     expect(counter(el).store.editsLocked).toBe(false);
+  });
+
+  /** Parks a Tea with its answer lost, then adds a Tea, so the next Hold reads the order. */
+  async function lostParkThenTea() {
+    const box = fakeBox();
+    const el = await mount(box);
+    await tap(el, small);
+    box.loseNextAnswer();
+    await press(el, "Hold");
+    await tap(el, small);
+    expect(counter(el).store.total).toBe("10.00");
+    return { box, el };
+  }
+
+  /** What a Hold whose read of the replayed order failed leaves: the refusal, the basket as it
+   * was and open to edits, and nothing saved. */
+  function expectRereadFailed(box: ReturnType<typeof fakeBox>, el: TillApp) {
+    expect(banner(el)!.textContent).toContain(t("held.reread_failed"));
+    expect(counter(el).store.editsLocked).toBe(false);
+    expect(counter(el).store.total).toBe("10.00");
+    expect(box.api.updateWorkingOrder).not.toHaveBeenCalled();
+    expect(totalOf([...box.orders.values()][0]!.lines)).toBe(5);
+  }
+
+  it("Hold whose read of the order the replay named fails says so and keeps the basket open to edits", async () => {
+    const { box, el } = await lostParkThenTea();
+    box.failReads(true);
+
+    await press(el, "Hold");
+
+    expect(box.api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
+    expectRereadFailed(box, el);
+  });
+
+  it("Hold whose read of the order the replay named never answers gives up at the time limit and says so", async () => {
+    const { box, el } = await lostParkThenTea();
+    box.api.retrieveWorkingOrder.mockImplementationOnce(
+      (_id: string, options?: { signal?: AbortSignal }) =>
+        new Promise((_resolve, reject) =>
+          options?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          ),
+        ),
+    );
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      emit(counter(el), "park-order", {});
+      for (let i = 0; i < 6; i++) await vi.advanceTimersByTimeAsync(0);
+      expect(box.api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS - 1);
+      expect(counter(el).store.editsLocked).toBe(true);
+      await vi.advanceTimersByTimeAsync(1);
+    } finally {
+      vi.useRealTimers();
+    }
+    await flush(el, 6);
+
+    expectRereadFailed(box, el);
+  });
+
+  it("Hold's read of the order the replay named leaves the basket open to edits once staff sign out", async () => {
+    const { box, el } = await lostParkThenTea();
+    const read = box.api.retrieveWorkingOrder.getMockImplementation()!;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    box.api.retrieveWorkingOrder.mockImplementationOnce(async (id: string) => {
+      await held;
+      return read(id);
+    });
+    emit(counter(el), "park-order", {});
+    await vi.waitFor(() => expect(box.api.retrieveWorkingOrder).toHaveBeenCalledTimes(1));
+    const { store } = counter(el);
+    expect(store.editsLocked).toBe(true);
+
+    emit(counter(el), "logout");
+    await flush(el);
+
+    expect(store.editsLocked).toBe(false);
+    release();
+    await flush(el, 6);
+    expect(box.api.updateWorkingOrder).not.toHaveBeenCalled();
   });
 
   /** Parks a Tea with the kitchen note `first`, the answer lost, then adds a Tea. */

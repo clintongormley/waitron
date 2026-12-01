@@ -7385,7 +7385,7 @@ export class TillApp extends LitElement {
   /** After a park the box answered as a replay of an earlier park that held another basket: saves
    * this basket over it as an update, unless another device changed the order since that park, when
    * it loads the order and says so, as the update's out-of-date refusal does. False when it did not
-   * save, said on screen. */
+   * save, said on screen unless the basket moved on. */
   async #saveOverReplay(
     id: string,
     lines: SaleLine[],
@@ -7398,6 +7398,7 @@ export class TillApp extends LitElement {
     const visit = this.#store.loadGeneration;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     const unlock = this.#store.lockEdits();
+    this.#endReloadLock = unlock;
     const order = await this.api
       .retrieveWorkingOrder(id, { signal: limit.signal })
       .catch(() => undefined);
