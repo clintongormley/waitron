@@ -180,6 +180,7 @@ export async function seedSale(
   db: Database | Transaction,
   node: SeededNode,
   invoiceNumber: number,
+  columns: Partial<typeof sales.$inferInsert> = {},
 ): Promise<SaleId> {
   const [row] = await db
     .insert(sales)
@@ -197,6 +198,7 @@ export async function seedSale(
       invoiceLocales: ["es"],
       fiscalBackend: "verifactu",
       fiscalState: "recorded",
+      ...columns,
     })
     .returning({ id: sales.id });
   if (row === undefined) throw new Error("seedSale inserted nothing");

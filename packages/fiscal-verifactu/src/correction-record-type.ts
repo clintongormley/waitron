@@ -3,13 +3,14 @@
  *
  * A full invoice (F1), or an R4 replacing one, takes an R1 and must name a customer; a simplified
  * invoice (F2), or an R5 replacing one, takes an R5 and must name none. Every other original is
- * refused: an F3 (D1 of the correct-full-invoice plan) and an earlier correction by differences.
+ * refused: an F3 (D1 of the correct-full-invoice plan), an earlier correction by differences, and a
+ * restatement, whose "S" record is not a replacement (`replacement`, its sale's `replaces_original`).
  */
 export function correctionRecordType(
-  original: { tipo_factura: unknown; tipo_rectificativa: unknown },
+  original: { tipo_factura: unknown; tipo_rectificativa: unknown; replacement: boolean },
   namesCustomer: boolean,
 ): "R1" | "R5" | undefined {
-  const replaced = original.tipo_rectificativa === "S";
+  const replaced = original.tipo_rectificativa === "S" && original.replacement;
   if (
     namesCustomer &&
     (original.tipo_factura === "F1" || (original.tipo_factura === "R4" && replaced))

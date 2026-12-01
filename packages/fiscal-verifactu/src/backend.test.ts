@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { StatementSync } from "node:sqlite";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
@@ -12,9 +13,14 @@ import {
   writeNodeMembership,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import type { Counterparty, SaleForFiscalRecord, TrustedClock } from "@waitron/fiscal";
+import type {
+  CorrectionRequest,
+  Counterparty,
+  SaleForFiscalRecord,
+  TrustedClock,
+} from "@waitron/fiscal";
 import { AppError, deviceOrigin, jobOrigin } from "@waitron/shared";
-import type { DeviceId, NodeId, SeriesId } from "@waitron/shared";
+import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import {
   MONEY_SCALE,
   decimal,
@@ -27,6 +33,7 @@ import {
 import { computeHuella, serializeEnvio, validate } from "@waitron/verifactu";
 import type { RegistroAlta } from "@waitron/verifactu";
 import { VerifactuBackend } from "./backend.js";
+import { appendToChain } from "./chain.js";
 import { decodeRegistroRow, fromRegistroRow } from "./registro-row.js";
 import { currentSif } from "./registro-sif.js";
 import { PRODUCER_PENDING, SOFTWARE_IDENTITY } from "./software-identity.js";
@@ -825,6 +832,8 @@ describe("recordCorrection — a replacement of a refused simplified invoice", (
         invoiceLocales: ["es-ES"],
         fiscalBackend: "verifactu",
         fiscalState: "recorded",
+        correctsSaleId: original,
+        replacesOriginal: true,
       });
       return backend.recordCorrection(tx, replacementSale(issuedAt, counterparty), {
         correctsSaleId: original,
@@ -1219,6 +1228,534 @@ describe("recordCorrection — a replacement of a refused simplified invoice", (
     });
     expect(JSON.stringify(row.destinatarios)).toContain("Cliente SL");
     expect(validate(fromRegistroRow(row) as RegistroAlta, { now: laterDay })).toEqual([]);
+  });
+});
+
+describe("recordCorrection — a restatement", () => {
+  const laterDay = new Date("2026-03-05T19:40:00+01:00");
+  const at = (rate: string, base: string, tax: string) => ({
+    rate: decimal(rate),
+    base: decimal(base),
+    tax: decimal(tax),
+  });
+  const figures = (total: string, ...vatBreakdown: ReturnType<typeof at>[]) => ({
+    total: decimal(total),
+    vatBreakdown,
+  });
+  const nine = figures("9.00", at("10.00", "8.18", "0.82"));
+  const six = figures("6.00", at("10.00", "5.45", "0.55"));
+  const three = figures("3.00", at("10.00", "2.72", "0.28"));
+  const lessThree = figures("-3.00", at("10.00", "-2.73", "-0.27"));
+  const customer: Counterparty = {
+    taxId: "B12345674",
+    legalName: "Cliente SL",
+    countryCode: "ES",
+  };
+  let invoiceNumber = 0;
+
+  beforeEach(() => {
+    invoiceNumber = 0;
+  });
+
+  /** A simplified invoice (F2) of 9.00, all at 10 %. */
+  async function ticketOfNine() {
+    const { saleId } = await sell({
+      origin: deviceOrigin(deviceId),
+      total: "9.00",
+      lines: [
+        {
+          lineNo: 1,
+          name: "Agua",
+          descriptions: { "es-ES": "Agua" },
+          quantity: "1",
+          unitPrice: "8.18",
+          vatRate: "10.00",
+          lineTotal: "8.18",
+        },
+      ],
+      settlement: {
+        kind: "immediate",
+        tenders: [
+          {
+            method: "cash",
+            amount: "9.00",
+            tipAmount: "0.00",
+            settledAt: new Date("2026-03-01T12:05:00.000Z"),
+          },
+        ],
+      },
+    });
+    return saleId;
+  }
+
+  /** Files a corrective carrying `change`, under the next corrective number, issued `issuedAt`. */
+  async function file(
+    correction: CorrectionRequest,
+    change: { total: ReturnType<typeof decimal>; vatBreakdown: ReturnType<typeof at>[] },
+    options: { issuedAt?: Date; counterparty?: Counterparty | null } = {},
+  ) {
+    const issuedAt = options.issuedAt ?? laterDay;
+    const saleId = brandSaleId(randomUUID());
+    const number = ++invoiceNumber;
+    await withTransaction(suite.db, async (tx) => {
+      await tx.insert(sales).values({
+        id: saleId,
+        source: "device",
+        deviceId,
+        nodeId,
+        seriesId,
+        invoiceNumber: 900 + number,
+        issuedAt: issuedAt.toISOString(),
+        issuedOffsetMinutes: 60,
+        total: 0,
+        vatBreakdown: [],
+        locale: "es-ES",
+        invoiceLocales: ["es-ES"],
+        fiscalBackend: "verifactu",
+        fiscalState: "recorded",
+      });
+      await backend.recordCorrection(
+        tx,
+        {
+          origin: deviceOrigin(deviceId),
+          nodeId,
+          saleId,
+          seriesId,
+          seriesCode: "R",
+          invoiceNumber: number,
+          issuedAt,
+          offsetMinutes: 60,
+          descriptionOfOperation: "Venta en establecimiento",
+          ...change,
+          counterparty: options.counterparty ?? null,
+        },
+        correction,
+      );
+    });
+    return saleId;
+  }
+
+  async function stored(saleId: SaleId) {
+    const { rows } = await suite.db.execute<Record<string, unknown>>(
+      sql`select * from verifactu_records where sale_id = ${saleId} order by secuencia`,
+    );
+    return rows.map((row) => decodeRegistroRow(row));
+  }
+
+  async function registroCount() {
+    const { rows } = await suite.db.execute<{ n: number }>(
+      sql`select count(*) as n from verifactu_records`,
+    );
+    return rows[0]!.n;
+  }
+
+  const detail = (rate: string, base: string, tax: string) => ({
+    ClaveRegimen: "01",
+    CalificacionOperacion: "S1",
+    TipoImpositivo: rate,
+    BaseImponibleOimporteNoSujeto: base,
+    CuotaRepercutida: tax,
+  });
+
+  /** The invoice reference a corrective names, as stored. */
+  function names(row: { id_emisor_factura: string; num_serie_factura: string }, date: string) {
+    return {
+      IDFacturaRectificada: [
+        {
+          IDEmisorFactura: row.id_emisor_factura,
+          NumSerieFactura: row.num_serie_factura,
+          FechaExpedicionFactura: date,
+        },
+      ],
+    };
+  }
+
+  it("files an R5 by substitution of a simplified invoice, with its restated figures and the replaced ones rectified", async () => {
+    const ticket = await ticketOfNine();
+    const [ticketRow] = await stored(ticket);
+
+    const restatement = await file(
+      {
+        correctsSaleId: ticket,
+        rectifiesSaleId: ticket,
+        operationDate: "2026-03-01",
+        restatement: { replaced: nine, restated: six },
+      },
+      lessThree,
+    );
+
+    const rows = await stored(restatement);
+    expect(rows).toHaveLength(1);
+    const row = rows[0]!;
+    expect({
+      tipoFactura: row.tipo_factura,
+      tipoRectificativa: row.tipo_rectificativa,
+      numSerieFactura: row.num_serie_factura,
+      facturasRectificadas: row.facturas_rectificadas,
+      importeRectificacion: row.importe_rectificacion,
+      desglose: row.desglose,
+      cuotaTotal: row.cuota_total,
+      importeTotal: row.importe_total,
+      fechaOperacion: row.fecha_operacion,
+      destinatarios: row.destinatarios,
+    }).toEqual({
+      tipoFactura: "R5",
+      tipoRectificativa: "S",
+      numSerieFactura: "R/1",
+      facturasRectificadas: names(ticketRow!, "01-03-2026"),
+      importeRectificacion: { BaseRectificada: "8.18", CuotaRectificada: "0.82" },
+      desglose: [detail("10.00", "5.45", "0.55")],
+      cuotaTotal: "0.55",
+      importeTotal: "6.00",
+      fechaOperacion: "2026-03-01",
+      destinatarios: null,
+    });
+    expect(validate(fromRegistroRow(row) as RegistroAlta, { now: laterDay })).toEqual([]);
+  });
+
+  it("names the restatement it restates again, and a correction by differences names the newest", async () => {
+    const ticket = await ticketOfNine();
+    const first = await file(
+      {
+        correctsSaleId: ticket,
+        rectifiesSaleId: ticket,
+        restatement: { replaced: nine, restated: six },
+      },
+      lessThree,
+    );
+    const [firstRow] = await stored(first);
+
+    const second = await file(
+      {
+        correctsSaleId: ticket,
+        rectifiesSaleId: first,
+        restatement: { replaced: six, restated: three },
+      },
+      lessThree,
+    );
+    const [secondRow] = await stored(second);
+    expect({
+      tipoFactura: secondRow!.tipo_factura,
+      tipoRectificativa: secondRow!.tipo_rectificativa,
+      facturasRectificadas: secondRow!.facturas_rectificadas,
+      importeRectificacion: secondRow!.importe_rectificacion,
+      importeTotal: secondRow!.importe_total,
+    }).toEqual({
+      tipoFactura: "R5",
+      tipoRectificativa: "S",
+      facturasRectificadas: names(firstRow!, "05-03-2026"),
+      importeRectificacion: { BaseRectificada: "5.45", CuotaRectificada: "0.55" },
+      importeTotal: "3.00",
+    });
+
+    const byDifferences = await file(
+      { correctsSaleId: ticket, rectifiesSaleId: second },
+      figures("-1.10", at("10.00", "-1.00", "-0.10")),
+    );
+    const [row] = await stored(byDifferences);
+    expect({
+      tipoFactura: row!.tipo_factura,
+      tipoRectificativa: row!.tipo_rectificativa,
+      facturasRectificadas: row!.facturas_rectificadas,
+      importeRectificacion: row!.importe_rectificacion,
+      importeTotal: row!.importe_total,
+    }).toEqual({
+      tipoFactura: "R5",
+      tipoRectificativa: "I",
+      facturasRectificadas: names(secondRow!, "05-03-2026"),
+      importeRectificacion: null,
+      importeTotal: "-1.10",
+    });
+    expect(validate(fromRegistroRow(row!) as RegistroAlta, { now: laterDay })).toEqual([]);
+  });
+
+  /** A full invoice (F1) of 12.10, all at 21 %, naming `customer`, issued on 1 March. */
+  async function fullInvoice() {
+    const original = brandSaleId(randomUUID());
+    await withTransaction(suite.db, async (tx) => {
+      await tx.insert(sales).values({
+        id: original,
+        source: "device",
+        deviceId,
+        nodeId,
+        seriesId,
+        invoiceNumber: 800,
+        issuedAt: "2026-03-01T12:05:00.000Z",
+        issuedOffsetMinutes: 60,
+        total: 0,
+        vatBreakdown: [],
+        locale: "es-ES",
+        invoiceLocales: ["es-ES"],
+        fiscalBackend: "verifactu",
+        fiscalState: "recorded",
+      });
+      await backend.recordSale(tx, {
+        origin: deviceOrigin(deviceId),
+        nodeId,
+        saleId: original,
+        seriesId,
+        seriesCode: "A",
+        invoiceNumber: 800,
+        issuedAt: new Date("2026-03-01T12:05:00.000Z"),
+        offsetMinutes: 60,
+        descriptionOfOperation: "Venta en establecimiento",
+        total: decimal("12.10"),
+        vatBreakdown: [at("21.00", "10.00", "2.10")],
+        counterparty: customer,
+      });
+    });
+    return original;
+  }
+
+  it("files an R1 by substitution of a full invoice, naming the customer it was filed with", async () => {
+    const original = await fullInvoice();
+    const [originalRow] = await stored(original);
+
+    const restatement = await file(
+      {
+        correctsSaleId: original,
+        rectifiesSaleId: original,
+        operationDate: "2026-03-01",
+        restatement: {
+          replaced: figures("12.10", at("21.00", "10.00", "2.10")),
+          restated: figures("6.05", at("21.00", "5.00", "1.05")),
+        },
+      },
+      figures("-6.05", at("21.00", "-5.00", "-1.05")),
+      { counterparty: { ...customer, legalName: "Otro Nombre SL" } },
+    );
+
+    const [row] = await stored(restatement);
+    expect({
+      tipoFactura: row!.tipo_factura,
+      tipoRectificativa: row!.tipo_rectificativa,
+      facturasRectificadas: row!.facturas_rectificadas,
+      importeRectificacion: row!.importe_rectificacion,
+      importeTotal: row!.importe_total,
+      fechaOperacion: row!.fecha_operacion,
+      destinatarios: row!.destinatarios,
+    }).toEqual({
+      tipoFactura: "R1",
+      tipoRectificativa: "S",
+      facturasRectificadas: names(originalRow!, "01-03-2026"),
+      importeRectificacion: { BaseRectificada: "10.00", CuotaRectificada: "2.10" },
+      importeTotal: "6.05",
+      fechaOperacion: "2026-03-01",
+      destinatarios: originalRow!.destinatarios,
+    });
+    expect(JSON.stringify(row!.destinatarios)).toContain("Cliente SL");
+    expect(validate(fromRegistroRow(row!) as RegistroAlta, { now: laterDay })).toEqual([]);
+  });
+
+  it("leaves the operation date out when it is the restatement's own issue date", async () => {
+    const ticket = await ticketOfNine();
+    const sameDay = new Date("2026-03-01T21:00:00+01:00");
+
+    const restatement = await file(
+      {
+        correctsSaleId: ticket,
+        rectifiesSaleId: ticket,
+        operationDate: "2026-03-01",
+        restatement: { replaced: nine, restated: six },
+      },
+      lessThree,
+      { issuedAt: sameDay },
+    );
+
+    const [row] = await stored(restatement);
+    expect(row!.tipo_rectificativa).toBe("S");
+    expect(row!.fecha_operacion).toBeNull();
+    expect(fromRegistroRow(row!)).not.toHaveProperty("FechaOperacion");
+  });
+
+  it("names a version AEAT refused, with its figures", async () => {
+    const ticket = await ticketOfNine();
+    await refusedByAeat(suite.db, ticket);
+    const [ticketRow] = await stored(ticket);
+
+    const restatement = await file(
+      {
+        correctsSaleId: ticket,
+        rectifiesSaleId: ticket,
+        restatement: { replaced: nine, restated: six },
+      },
+      lessThree,
+    );
+
+    const [row] = await stored(restatement);
+    expect(row!.facturas_rectificadas).toEqual(names(ticketRow!, "01-03-2026"));
+    expect(row!.importe_rectificacion).toEqual({
+      BaseRectificada: "8.18",
+      CuotaRectificada: "0.82",
+    });
+  });
+
+  it("names a fixed version by its newest version, with that version's figures", async () => {
+    const ticket = await ticketOfNine();
+    await refusedByAeat(suite.db, ticket);
+    const [ticketRow] = await stored(ticket);
+    // A fix filing other figures than the version it fixes, so the figures tell the two apart.
+    await withTransaction(suite.db, async (tx) => {
+      const previous = fromRegistroRow(ticketRow!) as RegistroAlta;
+      await appendToChain(tx, nodeId, {
+        tipo: "alta",
+        saleId: ticket,
+        origin: jobOrigin("operator_script"),
+        entorno: "production",
+        correctsRegistroId: ticketRow!.id,
+        input: {
+          IDEmisorFactura: previous.IDFactura.IDEmisorFactura,
+          NumSerieFactura: previous.IDFactura.NumSerieFactura,
+          FechaExpedicionFactura: new Date("2026-03-01T00:00:00+01:00"),
+          NombreRazonEmisor: previous.NombreRazonEmisor,
+          TipoFactura: "F2",
+          DescripcionOperacion: previous.DescripcionOperacion,
+          Desglose: [detail("21.00", "7.44", "1.56")],
+          CuotaTotal: "1.56",
+          ImporteTotal: "9.00",
+          Subsanacion: "S",
+          RechazoPrevio: "X",
+          SistemaInformatico: previous.SistemaInformatico,
+          generadoEn: new Date("2026-03-02T10:00:00+01:00"),
+          offsetMinutes: 60,
+        },
+      });
+    });
+    const fixedNine = figures("9.00", at("21.00", "7.44", "1.56"));
+    const before = await registroCount();
+
+    await expect(
+      file(
+        {
+          correctsSaleId: ticket,
+          rectifiesSaleId: ticket,
+          restatement: { replaced: nine, restated: six },
+        },
+        lessThree,
+      ),
+    ).rejects.toMatchObject({
+      code: "fiscal.correction_unsupported",
+      params: { saleId: ticket, tipoFactura: "F2", reason: "replaced_figures_differ" },
+    });
+    expect(await registroCount()).toBe(before);
+
+    const restatement = await file(
+      {
+        correctsSaleId: ticket,
+        rectifiesSaleId: ticket,
+        restatement: {
+          replaced: fixedNine,
+          restated: figures("6.00", at("21.00", "4.96", "1.04")),
+        },
+      },
+      figures("-3.00", at("21.00", "-2.48", "-0.52")),
+    );
+
+    const [row] = await stored(restatement);
+    expect(row!.facturas_rectificadas).toEqual(names(ticketRow!, "01-03-2026"));
+    expect(row!.importe_rectificacion).toEqual({
+      BaseRectificada: "7.44",
+      CuotaRectificada: "1.56",
+    });
+  });
+
+  it("refuses replaced figures that are not the named version's newest, and records nothing", async () => {
+    const ticket = await ticketOfNine();
+    const first = await file(
+      {
+        correctsSaleId: ticket,
+        rectifiesSaleId: ticket,
+        restatement: { replaced: nine, restated: six },
+      },
+      lessThree,
+    );
+    const before = await registroCount();
+
+    const refusal = await file(
+      {
+        correctsSaleId: ticket,
+        rectifiesSaleId: first,
+        restatement: { replaced: nine, restated: six },
+      },
+      figures("-3.00", at("10.00", "-2.73", "-0.27")),
+    ).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(AppError);
+    expect(refusal).toMatchObject({
+      code: "fiscal.correction_unsupported",
+      params: { saleId: ticket, tipoFactura: "F2", reason: "replaced_figures_differ" },
+    });
+    expect(await registroCount()).toBe(before);
+  });
+
+  it("refuses when the named version's figures are not a split it files, and records nothing", async () => {
+    const ticket = await ticketOfNine();
+    const [ticketRow] = await stored(ticket);
+    // One rate on two lines: `filedFiguresFor` reads such a version as unreadable.
+    await withTransaction(suite.db, async (tx) => {
+      const previous = fromRegistroRow(ticketRow!) as RegistroAlta;
+      await appendToChain(tx, nodeId, {
+        tipo: "alta",
+        saleId: ticket,
+        origin: jobOrigin("operator_script"),
+        entorno: "production",
+        correctsRegistroId: ticketRow!.id,
+        input: {
+          IDEmisorFactura: previous.IDFactura.IDEmisorFactura,
+          NumSerieFactura: previous.IDFactura.NumSerieFactura,
+          FechaExpedicionFactura: new Date("2026-03-01T00:00:00+01:00"),
+          NombreRazonEmisor: previous.NombreRazonEmisor,
+          TipoFactura: "F2",
+          DescripcionOperacion: previous.DescripcionOperacion,
+          Desglose: [detail("10.00", "4.09", "0.41"), detail("10.00", "4.09", "0.41")],
+          CuotaTotal: "0.82",
+          ImporteTotal: "9.00",
+          Subsanacion: "S",
+          RechazoPrevio: "N",
+          SistemaInformatico: previous.SistemaInformatico,
+          generadoEn: new Date("2026-03-02T10:00:00+01:00"),
+          offsetMinutes: 60,
+        },
+      });
+    });
+    const before = await registroCount();
+
+    await expect(
+      file(
+        {
+          correctsSaleId: ticket,
+          rectifiesSaleId: ticket,
+          restatement: {
+            replaced: figures("9.00", at("10.00", "8.18", "0.82")),
+            restated: six,
+          },
+        },
+        lessThree,
+      ),
+    ).rejects.toMatchObject({
+      code: "fiscal.correction_unsupported",
+      params: { saleId: ticket, tipoFactura: "F2", reason: "replaced_figures_differ" },
+    });
+    expect(await registroCount()).toBe(before);
+  });
+
+  it("refuses a named version it holds no record of", async () => {
+    const ticket = await ticketOfNine();
+    const unrecorded = brandSaleId("00000000-0000-4000-8000-000000000000");
+
+    await expect(
+      file(
+        {
+          correctsSaleId: ticket,
+          rectifiesSaleId: unrecorded,
+          restatement: { replaced: nine, restated: six },
+        },
+        lessThree,
+      ),
+    ).rejects.toMatchObject({
+      code: "fiscal.sale_not_recorded",
+      params: { saleId: unrecorded },
+    });
   });
 });
 

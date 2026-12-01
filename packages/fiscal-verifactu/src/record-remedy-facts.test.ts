@@ -855,6 +855,53 @@ describe("a fix never changes the invoice's amounts or what a line is", () => {
     });
   });
 
+  it("keeps a restatement's split and correction amounts on a fix of its description", async () => {
+    const saleId = await seedSale(suite.db, node, 4);
+    await withTransaction(suite.db, async (tx) => {
+      const pending = altaFor(node, saleId, 4, 4, "preproduction");
+      const restatement = await appendToChain(tx, node.nodeId, {
+        ...pending,
+        input: {
+          ...pending.input,
+          TipoFactura: "R5",
+          TipoRectificativa: "S",
+          FacturasRectificadas: [{ ...reference, FechaExpedicionFactura: new Date(NOW) }],
+          ImporteRectificacion: { BaseRectificada: "20.00", CuotaRectificada: "4.20" },
+          Desglose: [...twelveTen],
+          CuotaTotal: "2.10",
+          ImporteTotal: "12.10",
+        },
+      });
+      await tx
+        .insert(verifactuSubmissions)
+        .values({ registroId: restatement.id, estado: "rechazado", codigoError: "1161" });
+      const filingCase = await openFilingCase(tx, {
+        registroId: restatement.id,
+        cause: "fiscal.registro_rechazado",
+        evidence: { codigo: 1161, mensaje: null, csv: null },
+        now: NOW,
+      });
+      body = {
+        ...body,
+        caseRegistroId: filingCase.registroId,
+        registroId: restatement.id,
+        actionKey: "restatement",
+      };
+    });
+
+    const row = await storedFix(await send({ description: "Corrected restaurant service" }));
+
+    expect(row).toMatchObject({
+      tipoFactura: "R5",
+      tipoRectificativa: "S",
+      descripcionOperacion: "Corrected restaurant service",
+      desglose: twelveTen,
+      cuotaTotal: "2.10",
+      importeTotal: "12.10",
+      importeRectificacion: { BaseRectificada: "20.00", CuotaRectificada: "4.20" },
+    });
+  });
+
   it("refuses a correction-amount change after a saved decision, without a write", async () => {
     await targetRefusedCorrective();
     const facts = {

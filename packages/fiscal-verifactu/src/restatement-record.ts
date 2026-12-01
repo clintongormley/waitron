@@ -1,9 +1,40 @@
 import "./errors.js";
 import { restate, sameFigures } from "@waitron/core";
+import type { Transaction } from "@waitron/db";
 import type { FiledVersionFigures } from "@waitron/fiscal";
 import { AppError, decimalToBasisPoints, decimalToCents, sumDecimals } from "@waitron/shared";
+import type { SaleId } from "@waitron/shared";
 import type { AltaInput } from "@waitron/verifactu";
 import { toDetalleDesglose } from "./detalle-desglose.js";
+import { filedFiguresFor } from "./filed-figures.js";
+
+type RestatementFields = Pick<
+  AltaInput,
+  "TipoRectificativa" | "Desglose" | "CuotaTotal" | "ImporteTotal" | "ImporteRectificacion"
+>;
+
+/**
+ * `restatementFields`, once `replaced` is found to be the figures of the newest version of
+ * `namedSaleId` (`filedFiguresFor`), whatever AEAT has answered of it; otherwise refuses
+ * `fiscal.correction_unsupported` with `reason: "replaced_figures_differ"`, as it does when that
+ * sale's versions are unreadable.
+ */
+export async function restatementFor(
+  tx: Transaction,
+  namedSaleId: SaleId,
+  restatement: { replaced: FiledVersionFigures; restated: FiledVersionFigures },
+  change: FiledVersionFigures,
+  original: { saleId: string; tipoFactura: string },
+): Promise<RestatementFields> {
+  const filed = (await filedFiguresFor(tx, [namedSaleId])).get(namedSaleId);
+  if (filed?.readable !== true || !sameFigures(filed.newest, restatement.replaced)) {
+    throw new AppError("fiscal.correction_unsupported", {
+      ...original,
+      reason: "replaced_figures_differ",
+    });
+  }
+  return restatementFields(restatement, change, original);
+}
 
 /**
  * The record fields of a restatement, a corrective by substitution (AEAT's option 1): the restated
@@ -16,10 +47,7 @@ export function restatementFields(
   restatement: { replaced: FiledVersionFigures; restated: FiledVersionFigures },
   change: FiledVersionFigures,
   original: { saleId: string; tipoFactura: string },
-): Pick<
-  AltaInput,
-  "TipoRectificativa" | "Desglose" | "CuotaTotal" | "ImporteTotal" | "ImporteRectificacion"
-> {
+): RestatementFields {
   const { replaced, restated } = restatement;
   const rates = restated.vatBreakdown.map((line) => decimalToBasisPoints(line.rate));
   const valid =

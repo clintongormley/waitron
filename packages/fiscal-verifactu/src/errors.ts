@@ -319,8 +319,8 @@ declare module "@waitron/shared" {
     "fiscal.environment_unknown": { registroId: string; hostEnvironment: string };
 
     /**
-     * Thrown by `VerifactuBackend.recordCorrection` (./backend.ts) when a correction by differences
-     * has no record type under `correctionRecordType` (./correction-record-type.ts): an `F1`, or an
+     * Thrown by `VerifactuBackend.recordCorrection` (./backend.ts) when a correction by differences,
+     * or a restatement, has no record type under `correctionRecordType` (./correction-record-type.ts): an `F1`, or an
      * `R4` by replacement, is corrected only naming a customer, an `F2`, or an `R5` by replacement,
      * only naming none, and any other original never. Filing the wrong rectificativa is
      * unrepairable, so this refuses rather than mis-types it. Also thrown, with `replaces: true`, for a replacement
@@ -332,8 +332,10 @@ declare module "@waitron/shared" {
      * Waitron's reading. `tipoFactura` is the original's type. Thrown with `reason:
      * "restated_figures_invalid"` by `restatementFields` (./restatement-record.ts) for a
      * restatement whose restated figures are not the replaced ones plus the change, are not above
-     * zero, or hold a negative base or VAT; `reason: "replaced_figures_differ"` is for a
-     * restatement whose replaced figures are not those last filed.
+     * zero, or hold a negative base or VAT; with `reason: "replaced_figures_differ"` by
+     * `recordCorrection`, through `restatementFor` (./restatement-record.ts), when a restatement's
+     * `replaced` differs from the figures of the newest version of the invoice version it names,
+     * or those are unreadable.
      */
     "fiscal.correction_unsupported": {
       saleId: string;

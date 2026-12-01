@@ -55,12 +55,25 @@ async function file(
     estado?: Estado | null;
     tipo?: "F1" | "F2" | "R5";
     byReplacement?: true;
+    byRestatement?: true;
     sale?: SaleId;
     fixes?: { registroId: string; number: number };
   } = {},
 ): Promise<{ saleId: SaleId; registroId: string; number: number }> {
   const number = options.fixes?.number ?? ++invoice;
-  const saleId = options.sale ?? (await seedSale(suite.db, node, number));
+  const saleId =
+    options.sale ??
+    (await seedSale(
+      suite.db,
+      node,
+      number,
+      options.byReplacement
+        ? {
+            correctsSaleId: await seedSale(suite.db, node, 5000 + number),
+            replacesOriginal: true,
+          }
+        : {},
+    ));
   const registroId = await withTransaction(suite.db, async (tx) => {
     const pending = altaFor(node, saleId, number, ++second, "preproduction");
     const tipo = options.tipo ?? "F2";
@@ -81,7 +94,12 @@ async function file(
                 TipoRectificativa: "S",
                 ImporteRectificacion: { BaseRectificada: "0.00", CuotaRectificada: "0.00" },
               }
-            : { TipoRectificativa: "I" }
+            : options.byRestatement
+              ? {
+                  TipoRectificativa: "S",
+                  ImporteRectificacion: { BaseRectificada: "20.00", CuotaRectificada: "4.20" },
+                }
+              : { TipoRectificativa: "I" }
           : {}),
         ...(options.fixes === undefined ? {} : { Subsanacion: "S", RechazoPrevio: "X" }),
       },
@@ -409,6 +427,10 @@ describe("refusals write no record and use no invoice number", () => {
 
   it("a corrective by differences, an R5 'I'", async () => {
     await expectRefused((await file({ tipo: "R5" })).saleId, "not_simplified");
+  });
+
+  it("a restatement, an R5 'S' that replaces nothing", async () => {
+    await expectRefused((await file({ tipo: "R5", byRestatement: true })).saleId, "not_simplified");
   });
 
   it("two first versions for one sale", async () => {

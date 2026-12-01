@@ -565,6 +565,34 @@ it("refuses a corrective invoice for a refused record of a corrective, with core
   await expect(apply()).rejects.toMatchObject({ params: { reason: "not_simplified" } });
 });
 
+it("refuses a corrective invoice for a refused record of a restatement, before anything is written", async () => {
+  input.request.correction = { ...input.request.correction, byRestatement: true };
+  const restatement = await apply();
+  const [filed] = await suite.db
+    .select({ tipoRectificativa: verifactuRecords.tipoRectificativa })
+    .from(verifactuRecords)
+    .where(eq(verifactuRecords.id, restatement.registroId));
+  expect(filed?.tipoRectificativa).toBe("S");
+  const filingCase = await withTransaction(suite.db, async (tx) => {
+    await tx
+      .update(verifactuSubmissions)
+      .set({ estado: "aceptado_con_errores", codigoError: "2000" })
+      .where(eq(verifactuSubmissions.registroId, restatement.registroId));
+    return openFilingCase(tx, {
+      registroId: restatement.registroId,
+      cause: "fiscal.aceptado_con_errores",
+      evidence: { codigo: 2000, mensaje: null, csv: null },
+      now: NOW,
+    });
+  });
+  input.request.caseRegistroId = filingCase.registroId;
+  input.request.registroId = restatement.registroId;
+  input.request.actionKey = "corrective-of-restatement";
+  delete input.request.correction.byRestatement;
+  await refuses("sale.correction_not_admitted");
+  await expect(apply()).rejects.toMatchObject({ params: { reason: "not_simplified" } });
+});
+
 // Removing any admission below must turn a refusal into a write or a different domain refusal.
 it.each(["caseRegistroId", "registroId", "actionKey", "reason"] as const)(
   "refuses an empty %s",

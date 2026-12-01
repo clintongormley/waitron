@@ -12,6 +12,7 @@ import { validate } from "@waitron/verifactu";
 import type { RegistroAlta } from "@waitron/verifactu";
 import { VerifactuBackend } from "./backend.js";
 import { appendToChain } from "./chain.js";
+import { correctionRecordType } from "./correction-record-type.js";
 import { decodeRegistroRow, fromRegistroRow } from "./registro-row.js";
 import { seedTaxpayerWithSif } from "../test/fixtures.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
@@ -43,9 +44,10 @@ const handedCustomer: Counterparty = {
   countryCode: "ES",
 };
 
-type Original = { tipoFactura: string; tipoRectificativa?: "S" | "I" };
+/** An "S" original is a replacement unless `restatement` says it is a restatement. */
+type Original = { tipoFactura: string; tipoRectificativa?: "S" | "I"; restatement?: true };
 
-async function insertSale(id: SaleId, invoiceNumber: number, issuedAt: Date) {
+async function insertSale(id: SaleId, invoiceNumber: number, issuedAt: Date, replaces?: SaleId) {
   await suite.db.insert(sales).values({
     id,
     source: "device",
@@ -61,16 +63,22 @@ async function insertSale(id: SaleId, invoiceNumber: number, issuedAt: Date) {
     invoiceLocales: ["es-ES"],
     fiscalBackend: "verifactu",
     fiscalState: "recorded",
+    ...(replaces !== undefined && { correctsSaleId: replaces, replacesOriginal: true }),
   });
 }
 
 /** An original alta of the given type, built on a filed simplified invoice's own fields. */
-async function originalOf({ tipoFactura, tipoRectificativa }: Original) {
+async function originalOf({ tipoFactura, tipoRectificativa, restatement }: Original) {
   const { saleId: earlier } = await withTransaction(suite.db, (tx) =>
     recordSale(tx, backend, saleInput({ nodeId, seriesId, origin: deviceOrigin(deviceId) })),
   );
   const issuedAt = new Date("2026-03-02T10:00:00+01:00");
-  await insertSale(originalId, 700, issuedAt);
+  await insertSale(
+    originalId,
+    700,
+    issuedAt,
+    tipoRectificativa === "S" && restatement === undefined ? earlier : undefined,
+  );
   await withTransaction(suite.db, async (tx) => {
     const { rows } = await tx.execute<Record<string, unknown>>(
       sql`select * from verifactu_records where sale_id = ${earlier}`,
@@ -230,4 +238,49 @@ describe("recordCorrection — the record type a correction files", () => {
       expect(await registroCount()).toBe(before);
     },
   );
+});
+
+describe("recordCorrection — a restatement is not corrected as an invoice", () => {
+  it.each([
+    { tipoFactura: "R4", sale: "customer" },
+    { tipoFactura: "R5", sale: "none" },
+  ] as const)(
+    "refuses a correction of an $tipoFactura by substitution that replaces nothing, the sale naming $sale, and records nothing",
+    async ({ tipoFactura, sale }) => {
+      await originalOf({ tipoFactura, tipoRectificativa: "S", restatement: true });
+      const before = await registroCount();
+
+      await expect(correct(sale === "customer" ? handedCustomer : null)).rejects.toMatchObject({
+        code: "fiscal.correction_unsupported",
+        params: { saleId: originalId, tipoFactura },
+      });
+      expect(await filedCorrective()).toEqual([]);
+      expect(await registroCount()).toBe(before);
+    },
+  );
+});
+
+describe("correctionRecordType", () => {
+  it.each([
+    { tipo_factura: "R5", namesCustomer: false, files: "R5" },
+    { tipo_factura: "R4", namesCustomer: true, files: "R1" },
+  ] as const)(
+    "answers $files for an $tipo_factura by substitution only when it is a replacement",
+    ({ tipo_factura, namesCustomer, files }) => {
+      const original = { tipo_factura, tipo_rectificativa: "S" };
+      expect(correctionRecordType({ ...original, replacement: true }, namesCustomer)).toBe(files);
+      expect(correctionRecordType({ ...original, replacement: false }, namesCustomer)).toBe(
+        undefined,
+      );
+    },
+  );
+
+  it("answers nothing for a correction by differences, whatever its sale says", () => {
+    expect(
+      correctionRecordType(
+        { tipo_factura: "R5", tipo_rectificativa: "I", replacement: true },
+        false,
+      ),
+    ).toBe(undefined);
+  });
 });

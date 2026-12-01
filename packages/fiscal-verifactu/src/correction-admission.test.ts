@@ -79,6 +79,7 @@ async function file(
     estado?: Estado | null;
     tipo?: "F1" | "F2" | "F3" | "R4" | "R5";
     byReplacement?: true;
+    byRestatement?: true;
     on?: SeededNode;
     sale?: SaleId;
     fixes?: { registroId: string; number: number };
@@ -87,7 +88,19 @@ async function file(
 ): Promise<{ saleId: SaleId; registroId: string; number: number }> {
   const on = options.on ?? node;
   const number = options.fixes?.number ?? ++invoice;
-  const saleId = options.sale ?? (await seedSale(suite.db, on, number));
+  const saleId =
+    options.sale ??
+    (await seedSale(
+      suite.db,
+      on,
+      number,
+      options.byReplacement
+        ? {
+            correctsSaleId: await seedSale(suite.db, on, 1000 + number),
+            replacesOriginal: true,
+          }
+        : {},
+    ));
   const registroId = await withTransaction(suite.db, async (tx) => {
     const pending = altaFor(on, saleId, number, ++second, "preproduction");
     const tipo = options.tipo ?? "F2";
@@ -108,7 +121,12 @@ async function file(
                 TipoRectificativa: "S",
                 ImporteRectificacion: { BaseRectificada: "0.00", CuotaRectificada: "0.00" },
               }
-            : { TipoRectificativa: "I" }
+            : options.byRestatement
+              ? {
+                  TipoRectificativa: "S",
+                  ImporteRectificacion: { BaseRectificada: "20.00", CuotaRectificada: "4.20" },
+                }
+              : { TipoRectificativa: "I" }
           : {}),
         ...(options.fixes === undefined ? {} : { Subsanacion: "S", RechazoPrevio: "X" }),
         Desglose: (options.figures ?? AT_21).desglose,
@@ -434,6 +452,11 @@ describe("a fixed filing: both judge the newest version; the newest answered is 
 it("admits a replacement, an R5 by replacement, as it admits an F2", async () => {
   const { saleId, number } = await file({ tipo: "R5", byReplacement: true });
   expect(await admission(saleId)).toStrictEqual(eligible(number));
+});
+
+it("refuses a restatement, an R5 by substitution of an invoice it does not replace, as it refuses an R5 by differences", async () => {
+  const { saleId } = await file({ tipo: "R5", byRestatement: true });
+  expect(await admission(saleId)).toStrictEqual(refused("not_simplified"));
 });
 
 describe("refusals", () => {

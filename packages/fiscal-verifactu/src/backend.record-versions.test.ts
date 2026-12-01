@@ -163,7 +163,12 @@ it("a void retains the issued sale's origin after corrections from another origi
 /** The original's F2 and a corrective of it, an R5 written straight to the chain: by replacement
  * ("S", with the 0.00 rectified amounts AEAT takes for a refused original) or by differences. */
 async function correctiveOfOriginal(tipoRectificativa: "S" | "I"): Promise<SaleId> {
-  const correctiveId = await seedSale(suite.db, node, 3);
+  const correctiveId = await seedSale(
+    suite.db,
+    node,
+    3,
+    tipoRectificativa === "S" ? { correctsSaleId: originalSaleId, replacesOriginal: true } : {},
+  );
   await withTransaction(suite.db, async (tx) => {
     await appendToChain(tx, node.nodeId, altaFor(node, originalSaleId, 1, 1, "preproduction"));
     const pending = altaFor(node, correctiveId, 3, 2, "preproduction");

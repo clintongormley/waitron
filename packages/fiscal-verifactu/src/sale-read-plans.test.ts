@@ -94,6 +94,7 @@ describe("reads of a sale's filed alta", () => {
   it("finds the alta admission judges through the sale index", async () => {
     const plan = await planOf((tx) => backend().correctionAdmissionFor(tx, brandSaleId(newId())));
     expect(plan).toEqual([
+      "SEARCH sales USING INDEX sqlite_autoindex_sales_1 (id=?)",
       "SEARCH verifactu_records USING INDEX verifactu_records_sale_idx (sale_id=?)",
       "SEARCH verifactu_submissions USING INDEX sqlite_autoindex_verifactu_submissions_1 (registro_id=?) LEFT-JOIN",
     ]);

@@ -2,6 +2,7 @@ import { correctionAdmissionFor } from "./correction-admission.js";
 import { creditAdmissionFor, recordCredit } from "./credit-record.js";
 import { refuseMalformedOperationDate } from "./operation-date.js";
 import { correctionRecordType } from "./correction-record-type.js";
+import { restatementFor } from "./restatement-record.js";
 import { hasReturnedInvoices, returnedInvoices } from "./returned-invoices.js";
 import { filedFiguresFor } from "./filed-figures.js";
 import { readDeviceReceiptEvidence } from "./device-receipt-evidence.js";
@@ -115,8 +116,9 @@ type OriginalAlta = Pick<
 >;
 
 /**
- * The columns `recordCorrection` reads off the alta being corrected. An R1 or R4 names the
- * customer the original's stored `destinatarios` named.
+ * The columns `recordCorrection` reads off a sale's newest alta, and whether the sale replaces an
+ * invoice (`sales.replaces_original`). An R1 or R4 names the customer the original's stored
+ * `destinatarios` named.
  */
 type OriginalAltaForCorrection = Pick<
   RegistroRow,
@@ -127,7 +129,27 @@ type OriginalAltaForCorrection = Pick<
   | "tipo_factura"
   | "tipo_rectificativa"
   | "destinatarios"
->;
+> & { replacement: boolean };
+
+/** The sale's newest alta: the one no correction record (subsanación) of it fixes. */
+async function newestAltaFor(
+  tx: Transaction,
+  saleId: SaleId,
+): Promise<OriginalAltaForCorrection | undefined> {
+  const { rows } = await tx.execute<Record<string, unknown>>(sql`
+    select r.id, r.id_emisor_factura, r.num_serie_factura, r.fecha_expedicion_factura,
+      r.tipo_factura, r.tipo_rectificativa, r.destinatarios, s.replaces_original
+    from verifactu_records r
+    join sales s on s.id = r.sale_id
+    where r.sale_id = ${saleId} and r.tipo_registro = 'alta'
+      and not exists (
+        select 1 from verifactu_records fix where fix.corrects_registro_id = r.id
+      )
+    limit 1
+  `);
+  if (rows[0] === undefined) return undefined;
+  return { ...decodeRegistroRow(rows[0]), replacement: rows[0]["replaces_original"] === 1 };
+}
 
 /**
  * `day` (`YYYY-MM-DD`) as the instant `formatDate` renders as that calendar day at `offsetMinutes`,
@@ -567,27 +589,19 @@ export class VerifactuBackend implements FiscalBackend {
     sale: SaleForFiscalRecord,
     correction: CorrectionRequest,
   ): Promise<FiscalRecordRef> {
-    if (correction.restatement !== undefined) {
-      throw new Error("VerifactuBackend.recordCorrection: a restatement is not filed yet");
-    }
-    const { operationDate } = correction;
+    const { operationDate, restatement } = correction;
     refuseMalformedOperationDate(operationDate);
     const chart = await this.admitIssuance(tx, sale.nodeId);
-    const { rows } = await tx.execute<Record<string, unknown>>(sql`
-      select id, id_emisor_factura, num_serie_factura, fecha_expedicion_factura, tipo_factura,
-        tipo_rectificativa, destinatarios
-      from verifactu_records
-      where sale_id = ${correction.correctsSaleId} and tipo_registro = 'alta'
-        and not exists (
-          select 1 from verifactu_records replacement
-          where replacement.corrects_registro_id = verifactu_records.id
-        )
-      limit 1
-    `);
-    const original: OriginalAltaForCorrection | undefined =
-      rows[0] === undefined ? undefined : decodeRegistroRow(rows[0]);
+    // The type and the customer come from the invoice corrected; the record names `named`.
+    const original = await newestAltaFor(tx, correction.correctsSaleId);
     if (original === undefined) {
       throw new AppError("fiscal.sale_not_recorded", { saleId: correction.correctsSaleId });
+    }
+    const namedSaleId = correction.rectifiesSaleId ?? correction.correctsSaleId;
+    const named =
+      namedSaleId === correction.correctsSaleId ? original : await newestAltaFor(tx, namedSaleId);
+    if (named === undefined) {
+      throw new AppError("fiscal.sale_not_recorded", { saleId: namedSaleId });
     }
     // A full invoice's replacement names its customer and a simplified one's names none.
     const replacesFull = original.tipo_factura === "F1" && sale.counterparty !== null;
@@ -611,6 +625,16 @@ export class VerifactuBackend implements FiscalBackend {
         ...(correction.replaces === true ? { replaces: true as const } : {}),
       });
     }
+    const restated =
+      restatement === undefined
+        ? undefined
+        : await restatementFor(
+            tx,
+            namedSaleId,
+            restatement,
+            { total: sale.total, vatBreakdown: [...sale.vatBreakdown] },
+            { saleId: correction.correctsSaleId, tipoFactura: original.tipo_factura as string },
+          );
 
     const sif = await currentSif(tx, sale.nodeId);
     const taxpayer = await this.taxpayer(tx);
@@ -618,7 +642,7 @@ export class VerifactuBackend implements FiscalBackend {
     const desglose = sale.vatBreakdown.map(toDetalleDesglose);
     const cuotaTotal = sumDecimals(sale.vatBreakdown.map((line) => line.tax));
     const fechaOperacion =
-      replacesRefused && operationDate !== undefined
+      (replacesRefused || restated !== undefined) && operationDate !== undefined
         ? fechaOperacionFor(operationDate, sale.issuedAt, sale.offsetMinutes)
         : undefined;
 
@@ -632,12 +656,11 @@ export class VerifactuBackend implements FiscalBackend {
       TipoRectificativa: replacesRefused ? "S" : "I",
       FacturasRectificadas: [
         {
-          IDEmisorFactura: original.id_emisor_factura,
-          NumSerieFactura: original.num_serie_factura,
+          IDEmisorFactura: named.id_emisor_factura,
+          NumSerieFactura: named.num_serie_factura,
           // The same offset cancellation as `recordVoid`'s `FechaExpedicionFacturaAnulada`.
           FechaExpedicionFactura: new Date(
-            Date.parse(`${original.fecha_expedicion_factura}T00:00:00Z`) -
-              sale.offsetMinutes * 60_000,
+            Date.parse(`${named.fecha_expedicion_factura}T00:00:00Z`) - sale.offsetMinutes * 60_000,
           ),
         },
       ],
@@ -653,6 +676,7 @@ export class VerifactuBackend implements FiscalBackend {
       Desglose: desglose,
       CuotaTotal: cuotaTotal,
       ImporteTotal: sale.total,
+      ...restated,
       SistemaInformatico: this.buildSistemaInformatico(sif, {
         legalName: taxpayer.legalName,
         nif: sif.nif,

@@ -73,6 +73,7 @@ async function correct(
   total: string,
   lineTotals: string[],
   vatRate = "21.00",
+  seam: { byRestatement?: true } = {},
 ): Promise<SaleId> {
   const input: RecordCorrectionInput = {
     operationDescription: "Venta en establecimiento",
@@ -92,6 +93,7 @@ async function correct(
     })),
     authz: { sessionId: rectifySessionId },
     clock: steadyClock,
+    ...seam,
   };
   const { saleId } = await withTransaction(suite.db, (tx) => recordCorrection(tx, backend, input));
   return saleId;
@@ -179,6 +181,41 @@ describe("a correction is filed at the cent amounts its rows store", () => {
     // `expectFiledAsStored` checks the huella only against the record's own fields; only a pinned
     // literal catches a two-decimal correction filing different amounts.
     expect(s.huella).toBe("76247AD40A37467C3228CB701C0E7200F681134C217B628328E2441FAEEE19F2");
+    expectFiledAsStored(s);
+  });
+});
+
+describe("a restatement is filed at the restated figures its row stores", () => {
+  it("files a restatement at its row's restated total and split, and a later correction by differences at its own", async () => {
+    const original = await sell();
+    const restatement = await correct(original, "-1.00", ["-0.83"], "21.00", {
+      byRestatement: true,
+    });
+
+    const [row] = await suite.db
+      .select({
+        total: sales.total,
+        restatedTotal: sales.restatedTotal,
+        restatedVatBreakdown: sales.restatedVatBreakdown,
+      })
+      .from(sales)
+      .where(eq(sales.id, restatement));
+    const filed = await rawRegistro(restatement);
+    expect(row!.total).toBe(-100);
+    expect(filed.importe_total).toBe(centsToDecimal(row!.restatedTotal!));
+    expect(filed.importe_total).toBe("13.41");
+    expect(
+      filed.desglose?.map((d) => [
+        d.TipoImpositivo,
+        d.BaseImponibleOimporteNoSujeto,
+        d.CuotaRepercutida,
+      ]),
+    ).toEqual(row!.restatedVatBreakdown!.map((g) => [g.rate, g.base, g.tax]));
+    expect(filed.cuota_total).toBe("2.14");
+    expect(computeHuella(fromRegistroRow(filed))).toBe(filed.huella);
+
+    const s = await observe(await correct(original, "-1.00", ["-0.83"]));
+    expect(s.importeTotal).toBe("-1.00");
     expectFiledAsStored(s);
   });
 });
