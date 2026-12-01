@@ -100,8 +100,17 @@ export class ZoneOfferIndex {
     return this.live.map((offer) => menuOfferToTillProduct(offer, this.versions.get(offer.menuId)));
   }
 
+  #ordering?: { inputs: readonly unknown[]; copies: readonly OrderingCopy[] };
+
+  /** The same array while its inputs are unchanged: the menu browser re-indexes its menu, and
+   * re-judges every set menu against the filter, whenever it is handed a new one. */
   ordering(bill: Parameters<typeof orderingCopies>[0]): readonly OrderingCopy[] {
-    return orderingCopies(bill, this.setMenus, this.#sellingVersions);
+    const inputs = [bill?.setMenus, bill?.setMenuCopies, this.setMenus, this.#sellingVersions];
+    const last = this.#ordering;
+    if (last?.inputs.every((input, place) => input === inputs[place])) return last.copies;
+    const copies = orderingCopies(bill, this.setMenus, this.#sellingVersions);
+    this.#ordering = { inputs, copies };
+    return copies;
   }
 
   setMenuLookup(bill?: Parameters<typeof orderingCopies>[0]): SetMenuOfferLookup {
