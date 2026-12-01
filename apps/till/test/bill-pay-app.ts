@@ -479,8 +479,10 @@ export async function showBillFooter(order: TillTableOrderScreen): Promise<void>
 /** Chooses cash on Pay's Cash screen with its keypad, and waits for the box's read of it. */
 export async function typeCash(el: TillApp, value: string): Promise<void> {
   if (inDialog(el, "[data-cash-pay]") === null) await press(el, "[data-quiet-pay-cash]");
-  const pad = inDialog(el, "till-numeric-pad")!.shadowRoot!;
-  for (const key of value.replace(",", ".")) {
+  const numericPad = inDialog(el, "till-numeric-pad") as HTMLElement & { value: string };
+  const pad = numericPad.shadowRoot!;
+  const typed = [...numericPad.value].map(() => "backspace");
+  for (const key of [...typed, ...value.replace(",", ".")]) {
     pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
     await flush(el);
   }
@@ -493,6 +495,10 @@ export async function typeCash(el: TillApp, value: string): Promise<void> {
     )
     .toBe(true);
 }
+
+/** What the Cash screen says beside the cash chosen; empty when it says nothing. */
+export const cashError = (el: TillApp) =>
+  (inDialog(el, "[data-cash-error]")?.textContent ?? "").trim();
 
 export async function type(el: TillApp, name: string, value: string): Promise<void> {
   if (inDialog(el, `wt-input[name="${name}"]`) === null) {

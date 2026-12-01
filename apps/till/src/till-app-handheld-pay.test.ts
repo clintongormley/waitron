@@ -41,6 +41,7 @@ import { deviceZonesFixture } from "../test/device-zones.js";
 import type { BillRow } from "./api/find-bill-types.js";
 import { SUBMIT_RETRY_PAUSE_MS, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import {
+  cashError,
   balanceOf,
   BAR_PRINTER,
   bill120,
@@ -356,7 +357,7 @@ describe("till-app: paying a table from a handheld", () => {
       { signal: expect.any(AbortSignal) },
     );
     await userEvent.click(cashButton()!);
-    expect(inDialog(el, 'wt-input[name="tendered"]')).not.toBeNull();
+    expect(inDialog(el, "[data-cash-pay]")).not.toBeNull();
     expect(sent()).toEqual([]);
   });
 
@@ -392,7 +393,7 @@ describe("till-app: paying a table from a handheld", () => {
 
     await type(el, "tendered", "20");
     await press(el, "[data-pay-continue]");
-    expect(inDialog(el, 'wt-input[name="tendered"]')!.error).toBe(t("bill_pay.tendered_short"));
+    expect(cashError(el)).toBe(t("bill_pay.tendered_short"));
     await type(el, "tendered", "40");
     await press(el, "[data-pay-continue]");
     expect(sent()).toEqual([]);

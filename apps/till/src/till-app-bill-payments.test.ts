@@ -19,6 +19,7 @@ import {
 import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
 import type { TillFindBillDialog } from "./widgets/find-bill-dialog.js";
 import {
+  cashError,
   discardUnsavedLeave,
   heldTable,
   billOf,
@@ -1325,13 +1326,13 @@ describe("till-app: the three ways to pay part of a bill", () => {
 
     expect(
       vi.mocked(api.previewItemPayment).mock.calls.filter(([, ask]) => ask.method === "cash"),
-    ).toEqual([
-      [
+    ).toEqual(
+      ["the Cash screen's read", "Continue"].map(() => [
         "wo-4",
         { picks: [{ lineId: "line-1" }], method: "cash", tendered: "50" },
         { signal: expect.any(AbortSignal) },
-      ],
-    ]);
+      ]),
+    );
     expect(itemsSent()).toEqual([
       {
         expectedEdits: [{ billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null }],
@@ -1355,7 +1356,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         )
         .map(([billId, ask]) => [billId, ask]),
     ).toEqual([
-      [
+      ...["the Cash screen's read", "Continue"].map(() => [
         "wo-4",
         {
           expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
@@ -1364,7 +1365,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
           method: "cash",
           tendered: "25",
         },
-      ],
+      ]),
       [
         "wo-4",
         {
@@ -1441,6 +1442,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     const previewTender = vi
       .fn<TillApi["previewBillPayment"]>()
       .mockResolvedValueOnce(cash("40.00", "10.00"))
+      .mockResolvedValueOnce(cash("40.00", "10.00"))
       .mockResolvedValueOnce(cash("40.00", "0.00", "10.00"));
     const takeBillPayment = vi
       .fn()
@@ -1469,7 +1471,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     expect(text(inDialog(el, "[data-pay-tip] dd"))).toBe(money("10.00"));
     await press(el, "[data-pay-confirm]");
 
-    expect(previewTender.mock.calls[1]![1]).toEqual({
+    expect(previewTender.mock.calls[2]![1]).toEqual({
       expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
       kind: "contribution",
       amount: "40",
@@ -1763,11 +1765,12 @@ describe("till-app: a device that does not take cash", () => {
 describe("till-app: a bill payment's refusals and retries", () => {
   it("an unanswered preview lets Continue be pressed again once it reaches its time limit", async () => {
     let previews = 0;
-    // The first preview answers only its abort; with no signal it never answers.
+    // Continue's preview, after the Cash screen's read, answers only its abort; with no signal it
+    // never answers.
     const previewTender = vi.fn(
       (_billId: string, _ask: BillPaymentAsk, options?: { signal?: AbortSignal }) =>
         new Promise<AllocationPreview>((resolve, reject) => {
-          if (previews++ === 0) {
+          if (previews++ === 1) {
             options?.signal?.addEventListener("abort", () =>
               reject(new DOMException("aborted", "AbortError")),
             );
@@ -1805,7 +1808,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
 
     await press(el, "[data-pay-continue]");
     await flush(el);
-    expect(previewTender).toHaveBeenCalledTimes(2);
+    expect(previewTender).toHaveBeenCalledTimes(3);
     expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
   });
 
@@ -2194,7 +2197,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     expect(inDialog(el, "wt-form-actions")?.error).toBe(t("bill_pay.unconfirmed"));
     expect(
       vi.mocked(api.previewBillPayment).mock.calls.filter(([, ask]) => ask.tendered === "50"),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     takeBillPayment.mockResolvedValueOnce(takenOf({}, {}));
     await press(el, "[data-pay-confirm]");
     expect(sent().at(-1)).toEqual(sent()[0]);
@@ -3833,7 +3836,7 @@ describe("till-app: the bill's balance is read once for each answer", () => {
     await press(el, "[data-pay-continue]");
     await flush(el);
 
-    expect(inDialog(el, 'wt-input[name="tendered"]')!.error).toBe(t("bill_pay.tendered_short"));
+    expect(cashError(el)).toBe(t("bill_pay.tendered_short"));
     expect(readCounts()).toEqual(before);
   });
 
@@ -3876,7 +3879,7 @@ describe("till-app: the bill payment dialog's own steps", () => {
     await press(el, "[data-pay-continue]");
     expect(
       vi.mocked(api.previewBillPayment).mock.calls.filter(([, ask]) => ask.tendered === "50"),
-    ).toHaveLength(2);
+    ).toHaveLength(3);
     expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
   });
 
@@ -3995,7 +3998,7 @@ describe("till-app: the bill payment dialog's own steps", () => {
     await type(el, "tendered", "30");
     await press(el, "[data-pay-continue]");
 
-    expect(inDialog(el, 'wt-input[name="tendered"]')!.error).toBe(t("bill_pay.tendered_short"));
+    expect(cashError(el)).toBe(t("bill_pay.tendered_short"));
   });
 });
 
