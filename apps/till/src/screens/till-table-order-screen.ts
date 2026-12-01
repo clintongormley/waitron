@@ -39,7 +39,6 @@ import type { PartyAllergyRead } from "@waitron/module";
 import { allergyGuestWho, allergyMark, allergyMarkStyles } from "../widgets/party-allergy-mark.js";
 import { allergenLabel } from "../i18n/allergen-names.js";
 import { DraftStore, type RetainedDraftCandidate } from "../state/draft-sync.js";
-import { groupNumberText } from "../widgets/group-name.js";
 import { asServedAllergens, asServedDiet } from "../state/as-served.js";
 import { nutritionIcons, nutritionIconStyles } from "../widgets/nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
@@ -136,8 +135,9 @@ import {
 } from "../widgets/draft-portions.js";
 import { OpenDraftRow, draftSlotStyles } from "../widgets/draft-row-open.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
-import { DraftDrag, placeInGap } from "./draft-drag.js";
+import { DraftDrag } from "./draft-drag.js";
 import { DraftSelecting, selectingHeaderStyles } from "./draft-selecting.js";
+import { DraftMove } from "./draft-move.js";
 import { renderSelectionFoot } from "../widgets/selection-foot.js";
 import { OrderSelection } from "../state/order-selection.js";
 import "@waitron/ui/src/components/wt-selecting-header.js";
@@ -248,7 +248,6 @@ import { heldGroupIds } from "../state/held-groups.js";
 import type { DraftGroup } from "../state/draft-groups.js";
 import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
 import { segmentedOptionStyles } from "../widgets/segmented-control-styles.js";
-import type { Place } from "../state/draft-place.js";
 import { draftCourseHeading, draftNames } from "./draft-course-heading.js";
 import {
   draftLayout,
@@ -463,14 +462,6 @@ export type SplitRefusal = {
  * nothing on screen has said the refusal and the app says it on its banner. */
 export interface SplitRefusalDeclinedDetail {
   refusal: SplitRefusal;
-}
-
-interface DraftMoveOpening {
-  scope: string;
-  groups: string;
-  api: TillApi | undefined;
-  epoch: number;
-  selected: readonly OrderLine[];
 }
 
 function sameActionDraft(a: ActionDraft, b: ActionDraft): boolean {
@@ -1837,8 +1828,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#selecting.end();
     this.#kept.clear();
     this.#routingRows = new WeakMap();
-    this.draftMoveStore = null;
-    this.#draftMoveOpening = undefined;
+    this.#move.close();
     if (store === null) {
       this.#watchedDraft = { store, stop: () => {} };
       return;
@@ -1850,13 +1840,9 @@ export class TillTableOrderScreen extends LitElement {
         this.#draftEpoch++;
         this.#drag.end();
         this.#cancelAutomaticRouting();
-        if (store.sending) {
-          this.draftMoveStore = null;
-          this.#draftMoveOpening = undefined;
-        }
+        if (store.sending) this.#move.close();
         if (store.editsLocked) {
-          this.draftMoveStore = null;
-          this.#draftMoveOpening = undefined;
+          this.#move.close();
           this.#selecting.end();
         }
         this.#noteDraftStart(store);
@@ -1935,8 +1921,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#stopOrderRead = undefined;
     this.#stopCoveredReturns?.();
     this.removeEventListener("weighing-change", this.#onWeighing);
-    this.draftMoveStore = null;
-    this.#draftMoveOpening = undefined;
+    this.#move.close();
     super.disconnectedCallback();
     this.#serveScope?.dispose();
     this.#serveScope = undefined;
@@ -2031,6 +2016,24 @@ export class TillTableOrderScreen extends LitElement {
     },
     this.#selected,
   );
+  readonly #move = new DraftMove(
+    this,
+    {
+      canDrag: (store) => this.#canDragDraft(store),
+      scope: () => this.#draftArrangementScope(),
+      groups: () => this.#draftDragGroups(),
+      api: () => this.api,
+      epoch: () => this.#draftEpoch,
+      layout: (store) => this.#draftLayout(store),
+      names: (store, layout) => draftNames(store, layout, this.groups),
+      heldGroupIds: () => this.#heldGroupIds,
+      heldInOrder: () => this.#heldInOrder,
+      endSelecting: () => {
+        if (this.#selecting.active) this.#selecting.end();
+      },
+    },
+    this.#selected,
+  );
 
   /** Selecting ends when its rows can no longer be chosen from: a lock, the Menu view on a phone,
    * the set-menu Bill view, or the ticked dishes gone. */
@@ -2090,8 +2093,6 @@ export class TillTableOrderScreen extends LitElement {
     OrderLine,
     { row: DeadEndAnswer["deadEnds"][number]; stations: DeadEndAnswer["stations"] }
   >();
-  @state() private draftMoveStore: WorkingOrderStore | null = null;
-  #draftMoveOpening?: DraftMoveOpening;
   /** Saved ids survive rebuilds; a local line keeps its object key until its id is assigned. */
   #kept = new Map<OrderLine | string, string>();
   #keptScope?: string;
@@ -2256,17 +2257,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#endSelectingIfShut();
     this.#refreshKept();
     if (this.#drag.press !== undefined && !this.#drag.current()) this.#drag.end();
-    const move = this.#draftMoveOpening;
-    if (
-      move !== undefined &&
-      (move.scope !== this.#draftArrangementScope() ||
-        move.groups !== this.#draftDragGroups() ||
-        move.api !== this.api ||
-        move.epoch !== this.#draftEpoch)
-    ) {
-      this.draftMoveStore = null;
-      this.#draftMoveOpening = undefined;
-    }
+    this.#move.closeIfStale();
     if (this.takeOverSent !== null && this.takeOversAnswered !== this.takeOverSent) {
       this.#takeOverAnswered = this.takeOverPending ?? undefined;
       if (this.#takeOverAnswered?.billId !== undefined)
@@ -3101,7 +3092,7 @@ export class TillTableOrderScreen extends LitElement {
         this.#selecting.end();
         void this.#removeDraftLines(store, lines);
       },
-      onMove: () => this.#openDraftMove(store),
+      onMove: () => this.#move.open(store),
       onSend: () => {
         if (this.#submitArrangement(store, true)) this.#selectionSent = true;
       },
@@ -4347,7 +4338,7 @@ export class TillTableOrderScreen extends LitElement {
                 ></till-basket>`
               : this.#draftSections(draft),
           )}
-          ${this.#draftMoveDialog(draft)}
+          ${this.#move.dialog(draft)}
         </div>
       </div>`;
   }
@@ -4741,9 +4732,7 @@ export class TillTableOrderScreen extends LitElement {
       this.#draftActionsBusy(store) ||
       !store.lines.some((line) => this.#selected.has(line) && this.#draftSendable(line));
     return html`<div class="draft-bar" ?inert=${store.sending}>
-      <div class="draft-edits">
-        ${this.#draftMoveButton(store)}${this.#draftRemoveButton(store)}
-      </div>
+      <div class="draft-edits">${this.#move.button(store)}${this.#draftRemoveButton(store)}</div>
       <div class="draft-actions help-anchor">
         <wt-button
           class="draft-action"
@@ -4762,32 +4751,6 @@ export class TillTableOrderScreen extends LitElement {
     return helpBadge("help.order.send", t("table.draft_actions"), {
       guide: "kitchen-service.after-period",
     });
-  }
-
-  #draftMoveButton(store: WorkingOrderStore): TemplateResult {
-    const disabled =
-      !this.#canDragDraft(store) || !store.lines.some((line) => this.#selected.has(line));
-    return html`<wt-button
-      data-draft-move
-      variant=${disabled ? "secondary" : "primary"}
-      ?disabled=${disabled}
-      @click=${() => {
-        if (!disabled) this.#openDraftMove(store);
-      }}
-      >${t("table.move_selected")}</wt-button
-    >`;
-  }
-
-  #openDraftMove(store: WorkingOrderStore): void {
-    if (!this.#canDragDraft(store)) return;
-    this.#draftMoveOpening = {
-      scope: this.#draftArrangementScope(),
-      groups: this.#draftDragGroups(),
-      api: this.api,
-      epoch: this.#draftEpoch,
-      selected: store.lines.filter((line) => this.#selected.has(line)),
-    };
-    this.draftMoveStore = store;
   }
 
   #draftRemoveButton(store: WorkingOrderStore): TemplateResult {
@@ -4842,112 +4805,6 @@ export class TillTableOrderScreen extends LitElement {
   async #focusDraftTitle(): Promise<void> {
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>("#draft-title")?.focus();
-  }
-
-  #moveDraftSelection(
-    store: WorkingOrderStore,
-    target: Place | "new",
-    opening: DraftMoveOpening | undefined,
-  ): void {
-    if (
-      opening === undefined ||
-      opening !== this.#draftMoveOpening ||
-      !this.#canDragDraft(store) ||
-      store !== this.draftMoveStore ||
-      opening.scope !== this.#draftArrangementScope() ||
-      opening.groups !== this.#draftDragGroups() ||
-      opening.api !== this.api ||
-      opening.epoch !== this.#draftEpoch
-    )
-      return;
-    const indexes = [...this.#selectedIndexes(store.lines)];
-    if (
-      indexes.length === 0 ||
-      indexes.length !== opening.selected.length ||
-      indexes.some((index, at) => store.lines[index] !== opening.selected[at])
-    )
-      return;
-    if (target === "new") {
-      const layout = this.#draftLayout(store);
-      placeInGap(store, layout, layout.length, indexes);
-    } else {
-      if (target.kind === "join" && !this.#heldGroupIds?.has(target.groupId)) return;
-      if (
-        target.kind === "new" &&
-        !store.lines.some(
-          ({ place }) =>
-            place?.kind === "new" &&
-            place.slot === target.slot &&
-            place.afterGroupId === target.afterGroupId &&
-            place.beforeGroupId === target.beforeGroupId,
-        )
-      )
-        return;
-      store.setLinePlaces(indexes, target);
-    }
-    this.draftMoveStore = null;
-    this.#draftMoveOpening = undefined;
-    if (this.#selecting.active) this.#selecting.end();
-  }
-
-  #draftMoveDialog(store: WorkingOrderStore): TemplateResult {
-    const opening = this.#draftMoveOpening;
-    const layout = this.#draftLayout(store);
-    const names = draftNames(store, layout, this.groups);
-    const named = (key: string, fallback: string) => {
-      const name = names.get(key);
-      return name === undefined ? fallback : `${name.name} · ${name.markLabel}`;
-    };
-    const option = (key: string, label: string, place: Place | "new") =>
-      html`<wt-button
-        variant="secondary"
-        data-draft-move-to=${key}
-        @click=${() => this.#moveDraftSelection(store, place, opening)}
-        >${label}</wt-button
-      >`;
-    return html`<wt-dialog
-      ${trackDialog()}
-      data-draft-move-dialog
-      .heading=${t("table.move_line")}
-      .open=${this.draftMoveStore === store && !store.editsLocked && !store.sending}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        if (event.target === event.currentTarget) {
-          this.draftMoveStore = null;
-          this.#draftMoveOpening = undefined;
-        }
-      }}
-    >
-      <div class="action-options">
-        ${option("fire", named("fire", t("table.destination_fire_now")), { kind: "fire" })}
-        ${layout
-          .filter((group) => group.kind === "new")
-          .map((group) => {
-            const place = store.lines[group.sections[0]!.indexes[0]!]!.place!;
-            return option(group.key, named(group.key, ""), place);
-          })}
-        ${this.#heldInOrder.map((group) =>
-          option(
-            `join:${group.id}`,
-            named(
-              `join:${group.id}`,
-              t("table.draft_joins_group").replace("{n}", groupNumberText(group)),
-            ),
-            { kind: "join", groupId: group.id },
-          ),
-        )}
-        ${option("new", `+ ${t("table.new_course")}`, "new")}
-      </div>
-      <wt-button
-        slot="footer"
-        variant="secondary"
-        @click=${() => {
-          this.draftMoveStore = null;
-          this.#draftMoveOpening = undefined;
-        }}
-        >${t("action.back")}</wt-button
-      >
-    </wt-dialog>`;
   }
 
   #chargeable(): boolean {
