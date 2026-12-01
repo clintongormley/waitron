@@ -30,7 +30,7 @@ full-width outlined button. Use v1 for the sheet and i2 for Finish.
   as for Collected. The switch reflects the saved state. Watcher decision, 1 December at 02:05.
 - **File limits.** The 5d.1 base leaves 58 lines in `till-app.ts`. Put the Floor-specific bill action
   state with Collected in `state/floor-job-actions.ts` and share the existing request from the app.
-  Move the Floor details template out of `till-floor-screen.ts` as described above.
+  The driver kept the existing payment check in place during review fixes. The app stayed within its cap.
 
 Back from the editors leads to Order and its table name. Keep Floor’s
 existing Join and Split, which act on the live layout. A party at two unjoined tables can still

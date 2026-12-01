@@ -221,6 +221,7 @@ it.each([undefined, "party.not_open", "party.out_of_date"])(
         expect.soft(control.element()).toBeChecked();
         const move = page.getByRole("button", { name: "Move to another table" });
         expect.soft(move.element()).toBeDisabled();
+        expect.soft(page.getByRole("button", { name: "Finish table" }).element()).toBeDisabled();
         const switchHost = (control.element().getRootNode() as ShadowRoot).host;
         switchHost.closest<HTMLElement>(".bill-request-row")!.click();
         expect(requestBill).toHaveBeenCalledOnce();
