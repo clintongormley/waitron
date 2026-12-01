@@ -59,6 +59,7 @@ export async function repairDiskRoot(
   boxId: string,
   code: string,
 ): Promise<void> {
+  if (write === undefined) return;
   const bytes = decodeMasterKeyCode(code);
   try {
     const id = diskKeyId(bytes);
@@ -73,7 +74,7 @@ export async function repairDiskRoot(
       expected.fill(0);
       if (matches) return;
     }
-    await write?.(boxId, bytes, false, id);
+    await write(boxId, bytes, false, id);
     await saveDiskRoot(stateDir, bytes);
   } finally {
     bytes.fill(0);

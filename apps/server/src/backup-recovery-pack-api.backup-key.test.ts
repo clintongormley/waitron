@@ -299,7 +299,7 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     expect(writeDiskMasterKey).toHaveBeenCalledTimes(2);
   });
 
-  it("Print with the master key leaves the backup key as it is", async () => {
+  it("Print on a box without disk-slot support leaves the backup key as it is", async () => {
     const stateDir = await stateFolder(3);
     const before = await readFile(join(stateDir, "backup.env"), "utf8");
     const f = fixture(stateDir);
@@ -308,6 +308,7 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     const file = await readRecoveryPackPdf(new Uint8Array(await response.arrayBuffer()));
     expect(file).toMatchObject({ bucketCode: null, masterKey: encodeMasterKeyCode(OLD_MASTER) });
     expect(await readFile(join(stateDir, "backup.env"), "utf8")).toBe(before);
+    await expect(readdir(join(stateDir, "disk-root"))).rejects.toMatchObject({ code: "ENOENT" });
     expect(f.steps).toEqual([]);
   });
 
