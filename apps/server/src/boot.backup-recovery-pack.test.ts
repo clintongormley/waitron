@@ -141,7 +141,7 @@ async function seedVenueWithBackupSettings(): Promise<void> {
   });
 }
 
-it("makes a pack over the real TLS listener, drawn with the production font, that the readers accept, and a key rotation leaves its record", async () => {
+it("makes a pack over the real TLS listener, drawn with the production font, that the readers accept, and its status stays up to date across a key rotation", async () => {
   await seedVenueWithBackupSettings();
   const master = await mintMasterKey(suite.db);
   const { token } = await openManagementSession(suite.db, "admin");
@@ -200,10 +200,16 @@ it("makes a pack over the real TLS listener, drawn with the production font, tha
           headers: { cookie },
         });
         expect(response.status).toBe(200);
+        return (await response.json()) as unknown;
       };
-      await status();
-      const printed = await readPackRecord(suite.db);
-      expect(printed).toMatchObject({ number: file.number, cloudQr: false });
+      expect(await readPackRecord(suite.db)).toMatchObject({ number: file.number, cloudQr: false });
+      const fresh = {
+        latest: { number: file.number },
+        upToDate: true,
+        cloudMissing: false,
+        masterKey: { name: master.name, pack: file.number },
+      };
+      expect(await status()).toMatchObject(fresh);
 
       const beforeRotate = turnsUsed.handed.length;
       const rotated = await fetch(at("/api/backup/rotate"), {
@@ -216,8 +222,7 @@ it("makes a pack over the real TLS listener, drawn with the production font, tha
       // The make waited in the same queue as the backup API's key change.
       expect(makeQueue).toHaveLength(1);
       expect(turnsUsed.handed.slice(beforeRotate)).toEqual(makeQueue);
-      await status();
-      expect(await readPackRecord(suite.db)).toEqual(printed);
+      expect(await status()).toMatchObject(fresh);
       const log = await readFile(join(scratch, "logs", "waitron.log"), "utf8");
       expect(log).toContain('"event":"recovery.pack_made"');
       for (const secret of [KEY, BUCKET.secretAccessKey]) expect(log).not.toContain(secret);

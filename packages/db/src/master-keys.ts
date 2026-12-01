@@ -1,4 +1,4 @@
-import { asc, desc, max } from "drizzle-orm";
+import { asc, desc, eq, max } from "drizzle-orm";
 import type { BackupQuery } from "@waitron/store";
 import type { Database, Transaction } from "./client.js";
 import { masterKeys } from "./schema/master-keys.js";
@@ -33,6 +33,14 @@ export async function readCurrentMasterKey(
   db: Database | Transaction,
 ): Promise<MasterKeyRecord | null> {
   const [row] = await db.select().from(masterKeys).orderBy(desc(masterKeys.number)).limit(1);
+  return row ?? null;
+}
+
+export async function readMasterKey(
+  db: Database | Transaction,
+  number: number,
+): Promise<MasterKeyRecord | null> {
+  const [row] = await db.select().from(masterKeys).where(eq(masterKeys.number, number)).limit(1);
   return row ?? null;
 }
 

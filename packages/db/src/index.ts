@@ -260,6 +260,7 @@ export {
   nextMasterKeyNumber,
   readCurrentMasterKey,
   readCurrentMasterKeyCheck,
+  readMasterKey,
   readMasterKeyPublicKeys,
 } from "./master-keys.js";
 export type { MasterKeyRecord } from "./master-keys.js";

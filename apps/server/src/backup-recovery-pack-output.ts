@@ -5,9 +5,7 @@ import {
   savePackRecord,
   withTransaction,
   type Database,
-  type MasterKeyRecord,
   type PackRecord,
-  type RecoveryPackRecord,
   type Transaction,
 } from "@waitron/db";
 import type { MadeMasterKey } from "@waitron/provisioning";
@@ -18,29 +16,6 @@ import type { Logger } from "./logger.js";
 
 /** The master key a pack shows, spelled as `encodeMasterKeyCode` spells it, and its row number. */
 export type PackMasterKey = { masterKey: string; masterKeyName: string; number: number };
-
-/**
- * The pack numbers among `packs` that showed the `current` master key, newest first: those whose
- * `master-key` entry names its row number and its name, and a pack written before packs had that entry when it
- * was made at the key's instant, since every site that made a key and a pack saved the key with its
- * pack's `madeAt`; when another such pack shares that instant neither is counted.
- */
-export function masterKeyHolders(
-  current: MasterKeyRecord,
-  packs: readonly RecoveryPackRecord[],
-): number[] {
-  const entryOf = (pack: RecoveryPackRecord) => pack.parts.find((p) => p.part === "master-key");
-  const shown = packs.filter((pack) => {
-    const entry = entryOf(pack);
-    return entry?.masterKeyNumber === current.number && entry.masterKeyName === current.name;
-  });
-  const at = current.madeAt.getTime();
-  const atInstant = packs.filter(
-    (pack) => entryOf(pack) === undefined && pack.madeAt.getTime() === at,
-  );
-  const holders = atInstant.length === 1 ? [...shown, atInstant[0]!] : shown;
-  return holders.map((pack) => pack.number).sort((a, b) => b - a);
-}
 
 /** The next pack's number, one past the venue's record. A new-key make only reserves it, so a
  * Print while that key waits can print the same number. */

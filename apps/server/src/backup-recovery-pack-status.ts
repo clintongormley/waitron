@@ -1,55 +1,31 @@
-import type { RecoveryPackPartRecord, RecoveryPackRecord } from "@waitron/db";
+import type { MasterKeyRecord, PackRecord } from "@waitron/db";
 import type { BackupSchedule } from "./backup-config.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 /** How long the bucket copy keeps what it sent under an older key. */
 const BUCKET_COPY_KEEP = 7 * DAY;
 
-export type StatusRecord = RecoveryPackRecord & { madeByName: string | null };
-
 export type PackStatusInput = {
-  /** This node's packs, newest first. */
-  records: StatusRecord[];
-  current: { cloudOpen?: boolean };
+  record: PackRecord | null;
+  madeByName: string | null;
+  cloudOpen: boolean;
   backupsUseOlderKey: boolean;
-  /** The packs in `records` that showed the current master key, newest first. */
-  masterKeyPacks: readonly number[];
+  masterKey: Pick<MasterKeyRecord, "number" | "name" | "madeAt"> | null;
+  /** The name of master key `masterKey.number - 1`, when there is one. */
+  earlierKeyName: string | null;
+  retention: { count: number; days: number } | undefined;
+  schedule: BackupSchedule | undefined;
+  now: Date;
 };
-
-type Reason = { part: "emergency"; kind: "set_up_after" };
 
 export type PackStatus = {
-  latest: null | {
-    number: number;
-    madeAt: string;
-    madeByName: string | null;
-    received: boolean;
-    parts: {
-      part: RecoveryPackPartRecord["part"];
-      state: RecoveryPackPartRecord["state"];
-    }[];
-  };
+  latest: null | { number: number; madeAt: string; madeByName: string | null };
   upToDate: boolean;
-  incomplete: boolean;
-  unreceived: null | {
-    number: number;
-    madeAt: string;
-    offeredAtSetup?: true;
-    holdsCurrentMasterKey?: true;
-  };
-  reasons: Reason[];
-  keep: [];
+  cloudMissing: boolean;
+  masterKey: null | { name: string; pack: number | null };
+  keep: null | { keyName: string; until: string };
   backupsUseOlderKey: boolean;
 };
-
-const partOf = (record: RecoveryPackRecord, part: RecoveryPackPartRecord["part"]) =>
-  record.parts.find((p) => p.part === part);
-
-function reasonsFor(record: RecoveryPackRecord, current: PackStatusInput["current"]): Reason[] {
-  return current.cloudOpen === true && partOf(record, "emergency")?.state !== "included"
-    ? [{ part: "emergency", kind: "set_up_after" }]
-    : [];
-}
 
 /** The longest wait between two backups the schedule asks for. */
 function interval(schedule: BackupSchedule): number {
@@ -85,61 +61,34 @@ export function keepOldPackUntil(input: {
   return new Date(until).toISOString();
 }
 
-const holdersIn = (records: readonly RecoveryPackRecord[], numbers: readonly number[]) =>
-  records.filter((r) => numbers.includes(r.number));
-
-/** The pack to name as holding the current master key: the newest received one, else the newest. */
-export function namedMasterKeyPack(
-  records: readonly RecoveryPackRecord[],
-  masterKeyPacks: readonly number[],
-): number | null {
-  const holders = holdersIn(records, masterKeyPacks);
-  return (holders.find((r) => r.receivedAt !== null) ?? holders[0])?.number ?? null;
-}
-
-/**
- * The box keeps no copy of the key restore asks for, so while no pack showing the current master
- * key was confirmed received, a later pack, received or not, never hides the newest that showed it.
- */
-function unreceivedOf(input: PackStatusInput): PackStatus["unreceived"] {
-  const view = (record: RecoveryPackRecord, holdsCurrentMasterKey: boolean) => ({
-    number: record.number,
-    madeAt: record.madeAt.toISOString(),
-    ...(record.madeBy === null ? { offeredAtSetup: true as const } : {}),
-    ...(holdsCurrentMasterKey ? { holdsCurrentMasterKey: true as const } : {}),
+/** The pack with the earlier master key is kept until the archives made under it should be gone,
+ * counted from when the current key was made. */
+function keepOf(input: PackStatusInput): PackStatus["keep"] {
+  if (input.masterKey === null || input.masterKey.number <= 1 || input.earlierKeyName === null)
+    return null;
+  const until = keepOldPackUntil({
+    retention: input.retention,
+    schedule: input.schedule,
+    now: input.masterKey.madeAt,
   });
-  const holders = holdersIn(input.records, input.masterKeyPacks);
-  const holder = holders[0];
-  if (holder !== undefined && holders.every((r) => r.receivedAt === null))
-    return view(holder, true);
-  const newest = input.records[0];
-  return newest !== undefined && newest.receivedAt === null ? view(newest, false) : null;
+  return input.now.getTime() < Date.parse(until) ? { keyName: input.earlierKeyName, until } : null;
 }
 
 export function packStatus(input: PackStatusInput): PackStatus {
-  const latest = input.records[0];
-  const reasons = latest === undefined ? [] : reasonsFor(latest, input.current);
-  // A failed `emergency` entry is the retired emergency page's; while Cloud is open, `reasonsFor`
-  // already says the pack lacks the Cloud QR code.
-  const incomplete =
-    latest?.parts.some((p) => p.state === "failed" && p.part !== "emergency") ?? false;
+  const { record } = input;
+  const cloudMissing = input.cloudOpen && record !== null && !record.cloudQr;
   return {
     latest:
-      latest === undefined
+      record === null
         ? null
-        : {
-            number: latest.number,
-            madeAt: latest.madeAt.toISOString(),
-            madeByName: latest.madeByName,
-            received: latest.receivedAt !== null,
-            parts: latest.parts.map(({ part, state }) => ({ part, state })),
-          },
-    upToDate:
-      latest !== undefined && latest.receivedAt !== null && !incomplete && reasons.length === 0,
-    incomplete,
-    unreceived: unreceivedOf(input),
-    reasons,
-    keep: [],
+        : { number: record.number, madeAt: record.madeAt, madeByName: input.madeByName },
+    upToDate: record !== null && !cloudMissing,
+    cloudMissing,
+    masterKey:
+      input.masterKey === null
+        ? null
+        : { name: input.masterKey.name, pack: record?.masterKeyPack ?? null },
+    keep: keepOf(input),
     backupsUseOlderKey: input.backupsUseOlderKey,
   };
 }

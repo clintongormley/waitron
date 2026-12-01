@@ -22,10 +22,8 @@ import {
 } from "@waitron/credentials";
 import {
   CORE_CHANGE_SOURCES,
-  insertRecoveryPack,
   installChangeFeed,
   insertMasterKey,
-  markRecoveryPackReceived,
   masterKeys,
   readCurrentMasterKey,
   readPackRecord,
@@ -35,6 +33,7 @@ import {
   withTransaction,
   withNodeTransaction,
 } from "@waitron/db";
+import { seedNode } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { beginOwnPasskeyCheck, persons, webauthnCredentials } from "@waitron/identity";
 import { verifyAuthenticationResponse } from "@simplewebauthn/server";
@@ -125,6 +124,7 @@ function fixture(
     loadFonts?: typeof loadRecoveryPackFonts;
     readBoxEnv?: () => Promise<Record<string, string | undefined>>;
     requestLog?: boolean;
+    node?: ProvisionedNode;
   } = {},
 ) {
   const local = new Hono();
@@ -151,7 +151,7 @@ function fixture(
       cloud: options.cloud,
       db: suite.db,
       ring: RING,
-      node,
+      node: options.node ?? node,
       turns: options.turns ?? createTurns(),
       waitingMasterKey: new WaitingMasterKeyHolder(),
       readBoxEnv: options.readBoxEnv ?? (async () => ({ ...boxEnv })),
@@ -1080,11 +1080,12 @@ describe("the live change", () => {
 
 describe("the status route", () => {
   type Answer = {
-    latest: { number: number; madeByName: string | null; received: boolean } | null;
+    latest: { number: number; madeAt: string; madeByName: string | null } | null;
     upToDate: boolean;
-    unreceived: { number: number } | null;
-    reasons: { part: string; kind: string }[];
-    keep: { number: number; why: string }[];
+    cloudMissing: boolean;
+    masterKey: { name: string; pack: number | null } | null;
+    keep: { keyName: string; until: string } | null;
+    keepOldPackUntil: string;
     backupsUseOlderKey: boolean;
   };
   const read = async (f: ReturnType<typeof fixture>) => {
@@ -1116,19 +1117,6 @@ describe("the status route", () => {
     );
     expect(await read(fixture())).toMatchObject({ timeZone: "UTC" });
   });
-
-  /** A row written before packs recorded the master key: it has no `master-key` entry. */
-  const olderPack = (number: number, madeAt: Date, receivedAt: Date | null = null) =>
-    withTransaction(suite.db, async (tx) => {
-      await insertRecoveryPack(tx, {
-        nodeId: node.nodeId,
-        number,
-        madeAt,
-        madeBy: null,
-        parts: [{ part: "archives", state: "not-set-up" }],
-      });
-      if (receivedAt !== null) await markRecoveryPackReceived(tx, node.nodeId, number, receivedAt);
-    });
 
   it("records the confirmed pack as the master key's, and a later Print keeps it", async () => {
     let at = Date.parse("2026-10-30T09:00:00.000Z");
@@ -1173,53 +1161,7 @@ describe("the status route", () => {
     expect(await record()).toMatchObject({ number: 2, masterKeyPack: 2 });
   });
 
-  it("still names an older unconfirmed pack that showed the master key after a later one without it is received", async () => {
-    const { name } = await mintMasterKey(suite.db, { madeAt: KEY_MADE });
-    await olderPack(1, KEY_MADE);
-    await olderPack(2, new Date("2026-10-02T09:00:00.000Z"), new Date("2026-10-02T10:00:00.000Z"));
-    expect(await read(fixture())).toMatchObject({
-      latest: { number: 2, received: true },
-      unreceived: { number: 1, holdsCurrentMasterKey: true, offeredAtSetup: true },
-      masterKey: { name, pack: 1 },
-    });
-  });
-
-  it("names an older received pack that showed the master key past a later one without it, and adds no keep entry for it", async () => {
-    await mintMasterKey(suite.db, { madeAt: KEY_MADE });
-    await olderPack(1, KEY_MADE, KEY_MADE);
-    await olderPack(2, new Date("2026-10-02T09:00:00.000Z"), new Date("2026-10-02T10:00:00.000Z"));
-    expect(await read(fixture())).toMatchObject({
-      unreceived: null,
-      keep: [],
-      masterKey: { pack: 1 },
-    });
-  });
-
-  it("names no older pack for a master key when two were made at the instant the key was", async () => {
-    const { name } = await mintMasterKey(suite.db, { madeAt: KEY_MADE });
-    await olderPack(1, KEY_MADE);
-    await olderPack(2, KEY_MADE);
-    expect(await read(fixture())).toMatchObject({ masterKey: { name, pack: null } });
-  });
-
-  it("names no pack that showed an earlier master key", async () => {
-    const f = fixture({ now: () => new Date("2026-10-02T09:00:00.000Z") });
-    const made = await f.make(true);
-    await made.arrayBuffer();
-    expect((await f.confirm(made)).status).toBe(204);
-    await withTransaction(suite.db, (tx) =>
-      insertMasterKey(tx, {
-        name: "2026-10-03 · AAAA",
-        checkValue: "a".repeat(64),
-        publicKey: Buffer.alloc(44, 1),
-        madeAt: new Date("2026-10-03T09:00:00.000Z"),
-        madeBy: null,
-      }),
-    );
-    expect(await read(f)).toMatchObject({ masterKey: { name: "2026-10-03 · AAAA", pack: null } });
-  });
-
-  it("names no pack for a master key no pack on this box showed", async () => {
+  it("names no pack for a master key no pack showed", async () => {
     await withTransaction(suite.db, (tx) =>
       insertMasterKey(tx, {
         name: "2026-10-01 · AAAA",
@@ -1239,15 +1181,48 @@ describe("the status route", () => {
     expect(await read(fixture())).toMatchObject({ keepOldPackUntil: "2026-11-07T09:00:00.000Z" });
   });
 
-  it("says no pack has been made, then records the Print with its maker, unchanged when the backup key changes", async () => {
+  it("after a new master key gives keep naming the earlier key, until the date worked out from the new key's made_at", async () => {
+    let at = new Date("2026-10-30T09:00:00.000Z");
+    const f = fixture({ now: () => at });
+    await (await print(f)).arrayBuffer();
+    const earlier = (await readCurrentMasterKey(suite.db))!;
+    expect(earlier.number).toBe(1);
+    expect((await read(f)).keep).toBeNull();
+    const made = await f.make(true);
+    await made.arrayBuffer();
+    expect((await f.confirm(made)).status).toBe(204);
+    at = new Date("2026-10-31T09:00:00.000Z");
+    // Daily archives keeping 7: those made with the earlier key are gone 8 days after the change.
+    expect(await read(f)).toMatchObject({
+      latest: { number: 2 },
+      masterKey: { name: shownMasterKey(made).masterKeyName, pack: 2 },
+      keep: { keyName: earlier.name, until: "2026-11-07T09:00:00.000Z" },
+      keepOldPackUntil: "2026-11-08T09:00:00.000Z",
+    });
+    at = new Date("2026-11-07T09:00:00.000Z");
+    expect((await read(f)).keep).toBeNull();
+  });
+
+  it("says no pack has been made, then the Print with its maker, up to date when the backup key changes", async () => {
     const f = fixture();
     expect(await read(f)).toMatchObject({ latest: null, upToDate: false });
     await (await print(f)).arrayBuffer();
-    const printed = await record();
-    expect(printed).toMatchObject({ number: 1, madeBy: admin.personId });
+    expect(await record()).toMatchObject({ number: 1, madeBy: admin.personId });
+    const name = (
+      await suite.db
+        .select({ name: persons.displayName })
+        .from(persons)
+        .where(eq(persons.id, admin.personId))
+    )[0]!.name;
+    expect(await read(f)).toMatchObject({
+      latest: { number: 1, madeAt: "2026-10-30T09:00:00.000Z", madeByName: name },
+      upToDate: true,
+    });
     boxEnv = { ...boxEnv, WAITRON_BACKUP_KEY_ROTATED_AT: "2026-10-29T08:00:00.000Z" };
-    expect((await read(f)).backupsUseOlderKey).toBe(false);
-    expect(await record()).toEqual(printed);
+    expect(await read(f)).toMatchObject({
+      ...{ latest: { number: 1 }, upToDate: true, cloudMissing: false, masterKey: { pack: 1 } },
+      backupsUseOlderKey: false,
+    });
   });
 
   it("says the box's backups still use the older key when the loaded key differs from the settings file's", async () => {
@@ -1267,21 +1242,27 @@ describe("the status route", () => {
     expect((await print(f)).status).toBe(200);
     expect(await record()).toMatchObject({ number: 1 });
     const answer = await read(f);
-    expect(answer.backupsUseOlderKey).toBe(false);
+    expect(answer).toMatchObject({
+      ...{ latest: { number: 1 }, upToDate: true, cloudMissing: false, masterKey: { pack: 1 } },
+      backupsUseOlderKey: false,
+    });
     for (const key of [KEY, "short"])
       expect(JSON.stringify([answer, await record()])).not.toContain(key);
   });
 
-  it("keeps the record when the archives' record cannot be read", async () => {
+  it("stays up to date when the archives' record cannot be read", async () => {
     const f = fixture();
     await (await print(f)).arrayBuffer();
-    const printed = await record();
     await withTransaction(suite.db, (tx) => storeArchivePart(tx, {}));
-    await read(f);
-    expect(await record()).toEqual(printed);
+    expect(await read(f)).toMatchObject({
+      latest: { number: 1 },
+      upToDate: true,
+      cloudMissing: false,
+      masterKey: { pack: 1 },
+    });
   });
 
-  it("keeps the record when the archive bucket changes, recording none of its credentials", async () => {
+  it("stays up to date when the archive bucket changes, recording none of its credentials", async () => {
     const destinations = (bucket: string): ArchiveSettings["destinations"] => [
       { kind: "s3", id: "bucket", bucket: { ...BUCKET, bucket } },
     ];
@@ -1295,8 +1276,7 @@ describe("the status route", () => {
     );
     const f = fixture();
     await (await print(f)).arrayBuffer();
-    const printed = await record();
-    const stored = JSON.stringify(printed);
+    const stored = JSON.stringify(await record());
     for (const value of [BUCKET.accessKeyId, BUCKET.secretAccessKey, KEY])
       expect(stored).not.toContain(value);
     await withTransaction(suite.db, (tx) =>
@@ -1307,20 +1287,23 @@ describe("the status route", () => {
         null,
       ),
     );
-    expect(await record()).toEqual(printed);
+    expect(await read(f)).toMatchObject({
+      latest: { number: 1 },
+      upToDate: true,
+      cloudMissing: false,
+      masterKey: { pack: 1 },
+    });
   });
 
-  it("answers for this node only", async () => {
-    await withTransaction(suite.db, (tx) =>
-      insertRecoveryPack(tx, {
-        nodeId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
-        number: 1,
-        madeAt: new Date("2026-10-29T09:00:00.000Z"),
-        madeBy: admin.personId,
-        parts: [],
-      }),
-    );
-    expect((await read(fixture())).latest).toBeNull();
+  it("a pack made on the main box shows on the box that took over", async () => {
+    await (await print(fixture())).arrayBuffer();
+    const other = { nodeId: await seedNode(suite.db) };
+    expect(other.nodeId).not.toBe(node.nodeId);
+    expect(await read(fixture({ node: other }))).toMatchObject({
+      latest: { number: 1, madeAt: "2026-10-30T09:00:00.000Z", madeByName: expect.any(String) },
+      upToDate: true,
+      masterKey: { pack: 1 },
+    });
   });
 });
 
@@ -1625,46 +1608,40 @@ it.each(["maker permission", "cancelled"] as const)(
   },
 );
 
-/** A received pack row as Print wrote them before the record, for the status reader that still
- * reads rows. */
-const receivedPackRow = (emergency: "absent" | "included") =>
-  withTransaction(suite.db, async (tx) => {
-    const madeAt = new Date("2026-10-30T09:00:00.000Z");
-    await insertRecoveryPack(tx, {
-      nodeId: node.nodeId,
+/** The venue's record of a pack made at the fixture's time, with or without the Cloud QR code. */
+const savedPack = (cloudQr: boolean) =>
+  withTransaction(suite.db, (tx) =>
+    savePackRecord(tx, {
       number: 1,
-      madeAt,
+      madeAt: "2026-10-30T09:00:00.000Z",
       madeBy: admin.personId,
-      parts: [{ part: "emergency", state: emergency }],
-    });
-    await markRecoveryPackReceived(tx, node.nodeId, 1, madeAt);
-  });
+      cloudQr,
+      masterKeyPack: 1,
+    }),
+  );
 
-describe("the status's Cloud reason", () => {
-  it("a pack without the Cloud QR code is out of date once Cloud is open", async () => {
+describe("the status's Cloud QR code", () => {
+  it("a pack made before Cloud opened reads out of date once it has", async () => {
     const cloud = cloudPack(async () =>
       display({ open: false, closedReason: "setting_off", address: null }),
     );
     const f = fixture({ cloud });
-    await receivedPackRow("absent");
-    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, reasons: [] });
+    await (await print(f)).arrayBuffer();
+    expect(await record()).toMatchObject({ number: 1, cloudQr: false });
+    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, cloudMissing: false });
     cloud.connection.emergency = async () => display();
     const value = await (await f.status()).json();
-    expect(value).toMatchObject({
-      upToDate: false,
-      reasons: [{ part: "emergency", kind: "set_up_after" }],
-    });
-    expect(value.latest.parts[0]).toEqual({ part: "emergency", state: "absent" });
+    expect(value).toMatchObject({ latest: { number: 1 }, upToDate: false, cloudMissing: true });
     expect(JSON.stringify(value)).not.toContain("rescue.venue.example");
   });
 
   it("a pack with the Cloud QR code stays up to date, Cloud open or closed", async () => {
     const cloud = cloudPack();
     const f = fixture({ cloud });
-    await receivedPackRow("included");
-    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, reasons: [] });
+    await savedPack(true);
+    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, cloudMissing: false });
     cloud.connection.emergency = async () => display({ open: false, closedReason: "setting_off" });
-    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, reasons: [] });
+    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, cloudMissing: false });
   });
 
   it.each([
@@ -1680,9 +1657,9 @@ describe("the status's Cloud reason", () => {
       display({ open: false, closedReason: "setting_off", address: null }),
     );
     const f = fixture({ cloud });
-    await receivedPackRow("absent");
+    await savedPack(false);
     cloud.connection.emergency = read;
-    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, reasons: [] });
+    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, cloudMissing: false });
   });
 });
 
@@ -1716,7 +1693,7 @@ it("bounds a status read to eight seconds and then says nothing of Cloud", async
     display({ open: false, closedReason: "setting_off", address: null }),
   );
   const f = fixture({ cloud });
-  await receivedPackRow("absent");
+  await savedPack(false);
   const deadline = new AbortController();
   const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
   let rejectRead!: (error: unknown) => void;
@@ -1737,7 +1714,7 @@ it("bounds a status read to eight seconds and then says nothing of Cloud", async
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000)),
     ]);
     expect(response).not.toBeNull();
-    expect(await response!.json()).toMatchObject({ upToDate: true, reasons: [] });
+    expect(await response!.json()).toMatchObject({ upToDate: true, cloudMissing: false });
   } finally {
     rejectRead(new Error("test cleanup"));
     await pending;

@@ -7,6 +7,7 @@ import {
   nextMasterKeyNumber,
   readCurrentMasterKey,
   readCurrentMasterKeyCheck,
+  readMasterKey,
   readMasterKeyPublicKeys,
 } from "./master-keys.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
@@ -50,6 +51,18 @@ describe("master keys", () => {
     const person = await seedPerson(suite.db);
     expect(await insert(key(1, person))).toBe(1);
     expect(await readCurrentMasterKey(suite.db)).toEqual({ number: 1, ...key(1, person) });
+  });
+
+  it("reads a key by its number, or none for a number no key has", async () => {
+    await insert(key(1));
+    await insert(key(2));
+    await insert(key(3));
+    expect(await readMasterKey(suite.db, 2)).toEqual({ number: 2, ...key(2) });
+    expect(await withTransaction(suite.db, (tx) => readMasterKey(tx, 1))).toEqual({
+      number: 1,
+      ...key(1),
+    });
+    expect(await readMasterKey(suite.db, 4)).toBeNull();
   });
 
   it("reads the highest-numbered key as the current one", async () => {

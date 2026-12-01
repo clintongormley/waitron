@@ -11,6 +11,7 @@ import {
   defineSettingsDocument,
   installChangeFeed,
   saveSettings,
+  savePackRecord,
   subscribeToChanges,
   withTransaction,
 } from "@waitron/db";
@@ -22,7 +23,7 @@ import { LiveEvents, changeSubscriber, mountLiveApi } from "./live-api.js";
 import { liveResourceTypesForModules } from "./live-resources.js";
 
 import { BACKUP_SETTINGS } from "./backup-settings-document.js";
-import { MODULES_SETTINGS } from "./modules.js";
+import { ALL_MODULES, MODULES_SETTINGS } from "./modules.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -39,7 +40,11 @@ const document = (module: string) =>
         ? { ok: true as const, doc: { note: doc.note } }
         : { ok: false as const, field: "note" },
   });
-async function fixture() {
+async function fixture(
+  resourceTypes = liveResourceTypesForModules([
+    { changes: CORE_CHANGE_SOURCES, settings: [document("venue"), document("menu")] },
+  ]),
+) {
   await seedTaxpayer(suite.db);
   const session = await withTransaction(suite.db, async (tx) => {
     const [person] = await seedPersons(tx, { displayName: "Manager", role: "manager" });
@@ -52,9 +57,7 @@ async function fixture() {
     {
       db: suite.db,
       bus,
-      resourceTypes: liveResourceTypesForModules([
-        { changes: CORE_CHANGE_SOURCES, settings: [document("venue"), document("menu")] },
-      ]),
+      resourceTypes,
     },
     () => {},
   );
@@ -139,6 +142,33 @@ it("a save to one module's document wakes only that module's subscribers", async
     bus.close();
   }
 }, 20_000);
+
+it("a saved pack reaches a subscriber of settings.recovery_pack", async () => {
+  const { app, bus, cookie } = await fixture(liveResourceTypesForModules(ALL_MODULES));
+  const unsubscribe = subscribeToChanges(changeSubscriber(bus, () => {}));
+  const response = await app.request(path("settings.recovery_pack"), { headers: { cookie } });
+  expect(response.status).toBe(200);
+  const reader = response.body!.getReader();
+  try {
+    expect(await readWithin(reader)).toContain("event: ready");
+    await withTransaction(suite.db, (tx) =>
+      savePackRecord(tx, {
+        number: 1,
+        madeAt: "2026-10-30T09:00:00.000Z",
+        madeBy: null,
+        cloudQr: false,
+        masterKeyPack: 1,
+      }),
+    );
+    expect(await readWithin(reader)).toBe(
+      `event: change\ndata: [{"type":"settings.recovery_pack"}]\nid: ${bus.position}\n\n`,
+    );
+  } finally {
+    await reader.cancel();
+    unsubscribe();
+    bus.close();
+  }
+});
 
 it("refuses a subscription to the bare settings type", async () => {
   const { app, bus, cookie } = await fixture();

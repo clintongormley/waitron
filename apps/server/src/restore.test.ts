@@ -35,6 +35,8 @@ import {
   settings,
   stampDeployment,
   openVenueDatabase,
+  readPackRecord,
+  savePackRecord,
   taxpayer,
   withTransaction,
   nextInvoiceNumberOf,
@@ -1830,6 +1832,41 @@ describe("backup settings and the database module list round-trip", () => {
         ["bookings", false],
         ["fiscal-none", false],
       ]);
+    } finally {
+      await restored.close();
+    }
+  });
+
+  it("a restored venue shows the backup's pack record", async () => {
+    const pack = {
+      number: 3,
+      madeAt: "2026-10-30T09:00:00.000Z",
+      madeBy: null,
+      cloudQr: true,
+      masterKeyPack: 2,
+    };
+    const source = join(stagingDir, "archive-venue");
+    await seedModuleSettings(source, {});
+    const archived = await openVenueDatabase(source);
+    try {
+      await withTransaction(archived.venue, (tx) => savePackRecord(tx, pack));
+    } finally {
+      await archived.close();
+    }
+    const bytes = await readFile(join(source, "venue.db"));
+    await seedModuleSettings(venueDir, {});
+    await restoreFromArtifact(
+      makeRestoreDeps({
+        skipSecrets: true,
+        artifact: buildArtifact(
+          FULL_ENTRIES.map((entry) => (entry.name === "db.dump" ? { ...entry, bytes } : entry)),
+        ),
+        migrate: applyMigrations,
+      }),
+    );
+    const restored = await openVenueDatabase(venueDir);
+    try {
+      expect(await readPackRecord(restored.venue)).toEqual(pack);
     } finally {
       await restored.close();
     }

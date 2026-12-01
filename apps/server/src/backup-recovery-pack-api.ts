@@ -1,13 +1,13 @@
 import { isSecure } from "./encrypted-connection.js";
-import { inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import { masterKeyMatches, type KeyRing } from "@waitron/credentials";
 import {
   insertMasterKey,
   nextMasterKeyNumber,
   readCurrentMasterKey,
+  readMasterKey,
   readPackRecord,
-  readRecoveryPacks,
   readVenue,
   withTransaction,
   type Database,
@@ -35,12 +35,11 @@ import {
 } from "./backup-key-record.js";
 import {
   drawRecoveryPack,
-  masterKeyHolders,
   nextPackNumber,
   saveLatestPack,
   type PackMasterKey,
 } from "./backup-recovery-pack-output.js";
-import { keepOldPackUntil, namedMasterKeyPack, packStatus } from "./backup-recovery-pack-status.js";
+import { keepOldPackUntil, packStatus } from "./backup-recovery-pack-status.js";
 import type { BackupRuntimeStatus } from "./backup-supervisor.js";
 import type { Turns } from "./backup-turns.js";
 import type { Logger } from "./logger.js";
@@ -326,43 +325,37 @@ export function mountBackupRecoveryPackMakeApi(
           permission: "system.manage",
           touch: false,
         });
-        const records = await readRecoveryPacks(tx, nodeId);
-        const makers = [...new Set(records.flatMap((r) => (r.madeBy === null ? [] : [r.madeBy])))];
-        const names = new Map(
-          makers.length === 0
+        const record = await readPackRecord(tx);
+        const [maker] =
+          record === null || record.madeBy === null
             ? []
-            : (
-                await tx
-                  .select({ id: persons.id, name: persons.displayName })
-                  .from(persons)
-                  .where(inArray(persons.id, makers))
-              ).map((p) => [p.id, p.name] as const),
-        );
+            : await tx
+                .select({ name: persons.displayName })
+                .from(persons)
+                .where(eq(persons.id, record.madeBy));
         const loaded = deps.backups();
         const now = deps.now();
         const currentMasterKey = await readCurrentMasterKey(tx);
-        const holders =
-          currentMasterKey === null ? [] : masterKeyHolders(currentMasterKey, records);
+        const earlierKey =
+          currentMasterKey === null || currentMasterKey.number <= 1
+            ? null
+            : await readMasterKey(tx, currentMasterKey.number - 1);
         const status = packStatus({
-          records: records.map((r) => ({
-            ...r,
-            madeByName: r.madeBy === null ? null : (names.get(r.madeBy) ?? null),
-          })),
-          current: {
-            cloudOpen: deps.cloud?.isPrimary() === true && cloudAddress !== null,
-          },
+          record,
+          madeByName: maker?.name ?? null,
+          cloudOpen: deps.cloud?.isPrimary() === true && cloudAddress !== null,
           backupsUseOlderKey:
             loaded.recoveryKey !== undefined &&
             fileKey !== undefined &&
             loaded.recoveryKey !== fileKey,
-          masterKeyPacks: holders,
+          masterKey: currentMasterKey,
+          earlierKeyName: earlierKey?.name ?? null,
+          retention: loaded.retention,
+          schedule: loaded.schedule,
+          now,
         });
         return {
           ...status,
-          masterKey:
-            currentMasterKey === null
-              ? null
-              : { name: currentMasterKey.name, pack: namedMasterKeyPack(records, holders) },
           keepOldPackUntil: keepOldPackUntil({
             retention: loaded.retention,
             schedule: loaded.schedule,

@@ -392,7 +392,6 @@ it("refuses a re-run finding another master key, writing nothing", async () => {
     code: "setup.attempt_uncertain",
   });
   expect(await readPackRecord(database.db)).toBeNull();
-  expect(await readPackRecord(database.db)).toBeNull();
   expect(await storedMasterKeys()).toEqual(masterKeys);
   expect(await storedKeys()).toEqual([]);
 });
