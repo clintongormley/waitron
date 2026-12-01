@@ -195,41 +195,18 @@ controls remain open; no provider work is authorised.
 
 ## Setup replay, incomplete adoption and membership trust
 
-From source reading, a completed provision or adopt replay returns the recorded success without scheduling
-another restart and leaves the setup latch set. `setup-api.test.ts` checks the adoption replay
-and the successful-adoption latch separately; neither closes the restart gap. After a refused
-resend of a half-finished adopt, the identity reserved on the primary and the local leftovers
-remain unmeasured. The reset page still needs a way to identify this box in the primary's list.
-From source reading, removal treats a `serving-secondary` entry with no `nodes` row as a standby
-that never finished joining (A61, #708; `membership-removal.ts`).
+- **Find the spare in Servers after an interrupted join.** Keep the address sent to the main box
+  through the interruption and show it on the reset page. Test that the address identifies the row
+  after a reload (`setup-app.test.ts` checks the Servers link today).
 
-The following remain source-reading findings unless a test is named.
+**Still open after A63 (#712):**
 
-**Still open after A63 (#712):** (i) a removed trust anchor can vouch for a non-anchor machine
-unless the receiver's held chart supplies that machine's verifiable endorsement (see
-`resolveSignerKey`); (ii) boot reconciliation's peer fetch sends no credential, while
-`GET /management-api/membership` requires one, so that fetch cannot obtain a real box's chart
-from this route. The HTTPS and boot tests supply a peer fixture; they do not qualify this
-credential-free production path. (iii) A cleared machine is refused promotion by its own held
-chart only once that chart contains the clearing. (iv) The primary's join and mint paths refuse
-removed ids and full charts; the credential-free fetch in (ii) does not deliver those changes.
-(v) A receiver with an older chart may accept a removed machine until it learns of the removal.
-(vi) A removal or full-chart refusal of a join is shown to the manager who chooses Check or Add as
-spare on the main box (`refuseJoinBeforeApproving`, `apps/server/src/mirror-bundle-api.ts`);
-the request stays waiting and the new box is not told why. (vii) Removing a live standby as though it never
-finished joining could leave its later charts refused as `signer_removed`, logged without an
-alert. That removal/promotion sequence on started boxes remains unmeasured.
-
-Incomplete-adoption reset takes no proof: it is refused only for a box that joined elsewhere or
-holds no unfinished join (`/setup-api/reset-incomplete-adopt`, `apps/server/src/setup-operation-routes.ts`).
-Whether a failure after `trading.env` was written leaves this reset reachable remains
-unmeasured. Also unmeasured: `operation.complete()` failing after the restart was scheduled can
-release the setup latch while that restart is pending.
-
-Remaining wording: the no-profile explanation in `apps/server/src/till-api.bootstrap.test.ts`, and the
-history tags in `device-session.test.ts` and `setup-api.test.ts`. From source reading,
-`cookieDomainFor` lowercases the request host but not the configured venue domain; whether the
-configuration normalizes that domain remains unchecked.
+- **(i) and (v) Membership trust.** Qualify trust after a recorded removal and while the receiver's
+  chart is stale. The open question comes from `packages/membership/src/endorsement.ts` and source reading.
+- **(ii)** [Boot membership fetch](#boot-membership-fetch).
+- **(vi) Join refusal on the spare.** Decide what the spare should see and when. `box-join-api.test.ts`
+  checks the spare's waiting answer while approval is pending.
+- **(vii)** Removal followed by promotion on started boxes remains unmeasured.
 
 ## Adoption transaction boundaries and remaining fixture wording
 
@@ -241,10 +218,10 @@ assembly. Remaining test wording: “C2b Task 9” in `mirror-bundle-fetch`, “
 
 ## Boot membership fetch
 
-The credential-free fetch remains item (ii) of **Still open after A63** above. Boot re-reads the
-saved chart after reconciliation, so ignoring the helper's `superseded` return does not by itself
-mean the persisted fence is ignored. The helper and boot fixture tests exercise those separate
-steps; the authenticated production fetch remains unqualified.
+`boot.start-check.test.ts` checks that the signed peer check saves a newer chart. A non-mirror box
+with a mirror link also makes a credential-free chart request, which the management route refuses
+in `management-api.membership.test.ts`. Before retiring that call, check startup when the link
+names a box the signed check does not select.
 
 ## Fiscal-certificate distribution
 
@@ -555,8 +532,8 @@ Slice 3.
 
 ## Bundle: Remaining setup and failover gaps
 
-- **Setup replay, incomplete adoption and membership trust.** Replay restart, reset reachability,
-  removal and stale-trust qualification remain open.
+- **Setup replay, incomplete adoption and membership trust.** Identify the spare's Servers row,
+  decide what it sees when approval is refused and qualify removal and membership trust.
   [Detail](replication-cloud.md#setup-replay-incomplete-adoption-and-membership-trust)
 - **Adoption transaction boundaries and remaining fixture wording.** Partial-write qualification,
   the optional WireGuard field and named wording notes remain.

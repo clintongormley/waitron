@@ -426,7 +426,13 @@ export function mountSetupOperationRoutes(
         ...labelContactUrl(deps.advertisedOrigin, result.nodeId),
         ...(cloudStaffEmailUnavailable && { cloudStaffEmailUnavailable: true }),
       };
-      await operation?.complete(publicResult);
+      try {
+        await operation?.complete(publicResult);
+      } catch (error) {
+        if (madeMasterKey === undefined) throw error;
+        // Trading and the key are already saved. Only this reply can give the owner the key.
+        log("warn", "setup.provision_completion_write_failed", { errorCode: codeOf(error) });
+      }
       if (madeMasterKey === undefined) return c.json(publicResult);
       c.header("Cache-Control", "no-store");
       return c.json({

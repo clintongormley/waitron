@@ -1,6 +1,7 @@
 import { useSetupStateDir } from "./testing/setup-state-dir.js";
 import { makeAuthority as makeCertificateAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -519,7 +520,20 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
       },
       log,
     );
-    return (payload: unknown, { secure = true, origin = "https://box.test", headers = {} } = {}) =>
+    return (
+      payload: unknown,
+      {
+        secure = true,
+        origin = "https://box.test",
+        headers = {},
+        outgoing,
+      }: {
+        secure?: boolean;
+        origin?: string;
+        headers?: Record<string, string>;
+        outgoing?: ServerResponse;
+      } = {},
+    ) =>
       app.request(
         `${secure ? "https" : "http"}://box.test/setup-api/provision`,
         {
@@ -527,7 +541,7 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
           headers: { "content-type": "application/json", origin, ...headers },
           body: JSON.stringify(payload),
         },
-        { incoming: { socket: secure ? secureSocket : undefined } },
+        { incoming: { socket: secure ? secureSocket : undefined }, outgoing },
       );
   }
 
@@ -863,7 +877,7 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
     });
   });
 
-  it("keeps the published key when the operation completion write fails", async () => {
+  it("returns the saved master key and restarts after the reply when the final record write fails", async () => {
     const request = body("prepare");
     const store = createSetupOperationStore(stateDir);
     const requestRestart = vi.fn();
@@ -886,14 +900,25 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
         },
       },
     });
-    const refused = await post(request);
-    expect(refused.status).toBe(500);
-    expect(await refused.json()).not.toHaveProperty("masterKey");
+    const outgoing = new ServerResponse(new IncomingMessage(secureSocket));
+    const response = await post(request, { outgoing });
+    expect((await store.read())?.phase).toBe("publishing");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const { masterKey, masterKeyName, recoveryPackPdf, ...result } = await response.json();
+    expect(result).toEqual({ provisioned: true, restarting: true });
+    expect(await readRecoveryPackPdf(Buffer.from(recoveryPackPdf, "base64"))).toMatchObject({
+      masterKey,
+      masterKeyName,
+    });
+    const keys = await storedMasterKeys();
+    expect(keys).toMatchObject([
+      { name: masterKeyName, checkValue: masterKeyCheckValue(decodeMasterKeyCode(masterKey)) },
+    ]);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
     expect(requestRestart).not.toHaveBeenCalled();
-    expect((await store.read())?.phase).toBe("publishing");
-    const keys = await storedMasterKeys();
-    expect(keys).toHaveLength(1);
+    outgoing.emit("finish");
+    expect(requestRestart).toHaveBeenCalledOnce();
 
     const retried = await realApp(PREPRODUCTION_BOX)(request);
     expect(retried.status).toBe(200);
