@@ -2,9 +2,12 @@ import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js"
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { TLSSocket } from "node:tls";
 import { eq, sql } from "drizzle-orm";
+import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadKeyRing, nodeSigningPublicKey, type KeyRing } from "@waitron/credentials";
 import {
@@ -271,6 +274,8 @@ async function joinedPair({ recordSpare = true } = {}) {
   const mainVenueDir = venueDirOf(mainBox.db);
   const versitygw = fakeVersitygw();
 
+  const restartSpare = vi.fn();
+  let spareApp: Hono;
   /** The spare's real start over its files: `pending-adoption.json` makes it the latch start. */
   const startSpare = async ({
     restarting = false,
@@ -297,13 +302,36 @@ async function joinedPair({ recordSpare = true } = {}) {
           WAITRON_SPARE_STORE_PORT: String(storePort),
         },
         undefined,
-        { spareCopy: { membershipIntervalMs } },
+        {
+          spareCopy: { membershipIntervalMs },
+          restart: restartSpare,
+          observeApp: (app) => {
+            spareApp = app;
+          },
+        },
       ),
     );
     running.push(server);
     if (!restarting) expect(await spareStatus()).toEqual({ adoption: "pending", copy: "waiting" });
     return server;
   };
+
+  async function startAgain(choice: string, origin: string | null = spareUrl, secure = true) {
+    const socket = secure ? new TLSSocket(new Socket()) : new Socket();
+    try {
+      return await spareApp.request(
+        new URL("/join-ended/start-again", spareUrl),
+        {
+          method: "POST",
+          body: new URLSearchParams({ choice }),
+          headers: origin === null ? {} : { Origin: origin },
+        },
+        { incoming: { socket } },
+      );
+    } finally {
+      socket.destroy();
+    }
+  }
 
   const spareRequest = async (path: string) => {
     // The main box reaches the spare's box name at loopback, under the venue authority, and keeps
@@ -399,6 +427,8 @@ async function joinedPair({ recordSpare = true } = {}) {
     closeBox,
     spareStatus,
     spareRequest,
+    startAgain,
+    restartSpare,
     mainUrl,
     managerCookie: `${MANAGEMENT_COOKIE}=${session.token}`,
   };
@@ -496,7 +526,21 @@ describe("a main box whose spare is still joining (D19)", () => {
       "<p>Someone chose &quot;Remove from venue&quot; on the main box before the first copy of the restaurant&#39;s data arrived. This box has stopped waiting and will not become the spare.</p>",
     );
     expect(page.text).toContain("<p>Open the Servers page on the main box.</p>");
-    expect(page.text).not.toContain("<a ");
+    expect(page.text).toContain('<a href="/join-ended/start-again">Start again</a>');
+    const confirm = await pair.spareRequest("/join-ended/start-again");
+    expect(confirm.status).toBe(200);
+    expect(confirm.text).toContain('<a href="/">Stop</a>');
+    expect((await pair.startAgain("")).status).toBe(400);
+    expect((await pair.startAgain("move", null)).status).toBe(403);
+    expect((await pair.startAgain("move", "https://another.example")).status).toBe(403);
+    expect((await pair.startAgain("move", undefined, false)).status).toBe(403);
+    expect(pair.restartSpare).not.toHaveBeenCalled();
+    expect((await pair.startAgain("move")).status).toBe(200);
+    expect(pair.restartSpare).toHaveBeenCalledOnce();
+    expect(JSON.parse(await readFile(join(spareState, "reset-request.json"), "utf8"))).toEqual({
+      version: 2,
+      removedSpareId: pair.spareId,
+    });
   }, 120_000);
 
   it("a main box restarted while its spare is still joining starts without waiting", async () => {

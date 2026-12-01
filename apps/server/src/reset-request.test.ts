@@ -22,11 +22,13 @@ import {
   readDeploymentEnvironment,
   stampDeployment,
   taxpayer,
+  withNodeTransaction,
+  writeNodeMembership,
 } from "@waitron/db";
-import { readMirrorLink, setNodeMode, writeMirrorLink } from "@waitron/node-db";
+import { pinPrimaryKeyTx, readMirrorLink, setNodeMode, writeMirrorLink } from "@waitron/node-db";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError } from "@waitron/shared";
-import { loadKeyRing } from "@waitron/credentials";
+import { loadKeyRing, writePairLinkTx } from "@waitron/credentials";
 import { endorseKey, generateNodeKeyPair } from "@waitron/membership";
 import { adoptFromPrimary } from "./adopt.js";
 import type { JoinedBox } from "./box-join-attempt.js";
@@ -50,6 +52,7 @@ import { MAIN_AUTHORITY } from "./testing/main-authority.js";
 import { runEntry } from "./node-entry.js";
 import { FRESH } from "./recovery-state.js";
 import { PAIR_BUNDLE_FIELDS } from "./testing/pair-bundle.js";
+import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 
 vi.mock("./modules.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./modules.js")>();
@@ -133,7 +136,10 @@ const migrate = (venueDir: string) =>
  * A box whose adopt wrote its rows and files and then stopped, as `adoptFromPrimary` leaves it.
  * `joined`: the adopt got as far as its marker, so the main box's ring and authority may be here.
  */
-async function halfAdoptedBox(joined = false): Promise<{
+async function halfAdoptedBox(
+  joined = false,
+  environment: "preproduction" | "production" = "preproduction",
+): Promise<{
   stateDir: string;
   venueDir: string;
   operationId: string;
@@ -145,7 +151,7 @@ async function halfAdoptedBox(joined = false): Promise<{
   await migrate(venueDir);
   const store = await openVenueDatabase(venueDir);
   try {
-    await stampDeployment(store.venue, "preproduction");
+    await stampDeployment(store.venue, environment);
     await setNodeMode({ venue: store.venue, node: store.node }, NODE_ID, "mirror", "adopt");
     await writeMirrorLink(store.node, NODE_ID, {
       originUrl: "https://relay.example",
@@ -863,6 +869,97 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
     });
     return { served, reset };
   }
+
+  describe("a reset requested by a removed joining spare", () => {
+    async function removedSpare({ removed = true, venue = false, stagedCopy = false } = {}) {
+      const box = await halfAdoptedBox(true, "production");
+      const ring = loadKeyRing({
+        WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
+        WAITRON_CREDENTIALS_KEY_VERSION: "1",
+      });
+      const store = await openVenueDatabase(box.venueDir);
+      try {
+        expect(await readDeploymentEnvironment(store.venue)).toBe("production");
+        await withNodeTransaction(store.node, async (tx) => {
+          await pinPrimaryKeyTx(tx, NODE_ID, {
+            primaryNodeId: PRIMARY_NODE_ID,
+            publicKey: PRIMARY_KEYS.publicKey,
+          });
+          await writePairLinkTx(tx, ring, NODE_ID, {
+            ...BUNDLE.store,
+            role: "serves",
+            state: "awaiting_copy",
+            peerNodeId: PRIMARY_NODE_ID,
+            peerPublicKey: PRIMARY_KEYS.publicKey,
+            storeUrl: "https://spare.example:7443",
+          });
+        });
+        await writeNodeMembership(
+          store.venue,
+          signedMembershipDoc(3, {
+            signerNodeId: PRIMARY_NODE_ID,
+            keyPair: PRIMARY_KEYS,
+            ...(removed ? { revoked: [NODE_ID] } : {}),
+          }),
+        );
+        if (venue) await seedVenueSettings(store.venue, { name: "Restaurant" });
+      } finally {
+        await store.close();
+      }
+      if (stagedCopy) {
+        await mkdir(join(box.stateDir, "pair-copy"));
+        await writeFile(join(box.stateDir, "pair-copy", "venue.db"), "Staged copy");
+      }
+      await writeFile(
+        join(box.stateDir, PENDING_ADOPTION_FILE),
+        JSON.stringify({
+          standby: { nodeId: NODE_ID },
+          originNodeId: PRIMARY_NODE_ID,
+        }),
+      );
+      await writeTradingEnv(box.stateDir, { nodeId: NODE_ID, environment: "production" });
+      await writeFile(
+        join(box.stateDir, "reset-request.json"),
+        JSON.stringify({
+          version: 2,
+          removedSpareId: NODE_ID,
+        }),
+      );
+      return box;
+    }
+
+    it("sets the production join files aside and starts setup on the next boot", async () => {
+      const box = await removedSpare();
+      const { served, reset } = await start(box);
+      expect(served).toEqual([]);
+      expect(reset).toHaveBeenCalledOnce();
+      expect(existsSync(join(box.stateDir, "trading.env"))).toBe(false);
+      expect(existsSync(join(box.stateDir, PENDING_ADOPTION_FILE))).toBe(false);
+      expect(existsSync(join(box.stateDir, "reset-request.json"))).toBe(false);
+      expect(existsSync(join(box.venueDir, "venue.db"))).toBe(false);
+      const folder = join(box.stateDir, "records", "set-aside");
+      const [moved] = await readdir(folder);
+      expect(await readFile(join(folder, moved!, "state", "trading.env"), "utf8")).toContain(
+        "WAITRON_ENV=production",
+      );
+    });
+
+    it.each([
+      ["the chart does not record removal", { removed: false }],
+      ["a venue exists", { venue: true }],
+      ["a copy is staged", { stagedCopy: true }],
+    ])("leaves the join files in place when %s", async (_label, options) => {
+      const box = await removedSpare(options);
+      const before = await snapshot(box.stateDir);
+      await start(box);
+      expect(await snapshot(box.stateDir)).toEqual(before);
+      expect(existsSync(join(box.stateDir, "reset-request.json"))).toBe(false);
+      if ("stagedCopy" in options)
+        expect(await readFile(join(box.stateDir, "pair-copy", "venue.db"), "utf8")).toBe(
+          "Staged copy",
+        );
+    });
+  });
 
   it("finishes the reset instead of asking for connection repair", async () => {
     const box = await cutShortInTls();

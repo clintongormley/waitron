@@ -69,7 +69,7 @@ import { createStartClockWaiting, type StartClockWaiting } from "./start-clock-w
 import { boxHostClient } from "./box-host-client.js";
 import { createSetupClockSet, type SetupClockSet } from "./setup-clock-set.js";
 import { timeServiceReader } from "./clock-service-reading.js";
-import { runStagedReset, stagedResetEmptiesTls } from "./reset-request.js";
+import { runRemovedSpareReset, runStagedReset, stagedResetEmptiesTls } from "./reset-request.js";
 import { clearReplacedDatabases } from "./restore-file-placement.js";
 import { clearRestoreSecretFiles } from "./restore-secrets.js";
 import { loadCloudOrigin } from "./cloud-client.js";
@@ -258,7 +258,9 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
   let environmentMoveError: AppError | undefined;
   if (!wiping)
     try {
-      const resumed = await resumeEnvironmentRecovery(deps);
+      let resumed = await resumeEnvironmentRecovery(deps);
+      if (resumed === null && (await runRemovedSpareReset(deps)))
+        resumed = await resumeEnvironmentRecovery(deps);
       if (resumed !== null)
         deps = {
           ...deps,

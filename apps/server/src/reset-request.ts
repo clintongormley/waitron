@@ -1,13 +1,23 @@
 import { SETUP_OPERATION_FILE } from "@waitron/store";
 import { RESET_REQUEST_FILE, TRADING_ENV_FILE } from "@waitron/store";
-import { assertVenueFirstSetupAllowed } from "@waitron/provisioning";
+import { assertVenueFirstSetupAllowed, beginEnvironmentMove } from "@waitron/provisioning";
 import { existsSync } from "node:fs";
 import { lstat, readFile, readdir, rm, rmdir } from "node:fs/promises";
 import { join } from "node:path";
-import { lockVenueDatabase, openVenueDatabase, type VenueLock } from "@waitron/db";
+import {
+  lockVenueDatabase,
+  openVenueDatabase,
+  readNodeMembership,
+  type Database,
+  type NodeDatabase,
+  type VenueLock,
+} from "@waitron/db";
+import { readPinnedPrimaryKey } from "@waitron/node-db";
 import { hasOperationalVenue, readTaxpayerIdentities } from "@waitron/provisioning";
 import {
   BACKUP_ENV_FILE,
+  NODE_FILE,
+  PAIR_COPY_DIR,
   SECRETS_ENV_FILE,
   TLS_DIR,
   TLS_REPAIR_FLOW_DIR,
@@ -15,11 +25,12 @@ import {
   VENUE_FILE,
 } from "@waitron/store";
 import { wipeVenueDatabases } from "./db-wipe.js";
-import { PENDING_ADOPTION_FILE } from "./finish-adoption.js";
+import { PENDING_ADOPTION_FILE, readPendingAdoption } from "./finish-adoption.js";
 import { failedAtFolderSync, writeFileDurable } from "./fs-atomic.js";
 import { joinedAnotherBox } from "./box-tls-install.js";
 import type { Logger } from "./logger.js";
 import { createSetupOperationStore, isUnfinishedAdopt } from "./setup-operation.js";
+import { copyNeededLink, signedJoinRemoval } from "./spare-copy.js";
 
 const MARKER = RESET_REQUEST_FILE;
 
@@ -32,27 +43,107 @@ export interface StagedResetDeps {
 
 /** Stage the reset of the adopt `operationId`, for the next start to carry out. */
 export async function stageResetRequest(stateDir: string, operationId: string): Promise<void> {
+  await writeResetMarker(stateDir, { version: 1, operationId });
+}
+
+export async function stageRemovedSpareReset(
+  stateDir: string,
+  removedSpareId: string,
+): Promise<void> {
+  await writeResetMarker(stateDir, { version: 2, removedSpareId });
+}
+
+async function writeResetMarker(stateDir: string, request: object): Promise<void> {
   try {
-    await writeFileDurable(
-      join(stateDir, MARKER),
-      JSON.stringify({ version: 1, operationId }),
-      0o600,
-    );
+    await writeFileDurable(join(stateDir, MARKER), JSON.stringify(request), 0o600);
   } catch (error) {
     if (failedAtFolderSync(error)) await rm(join(stateDir, MARKER), { force: true });
     throw error;
   }
 }
 
-function stagedOperationId(raw: string): string | null {
+export async function canResetRemovedSpare(
+  stateDir: string,
+  db: Database,
+  node: NodeDatabase,
+  nodeId: string,
+): Promise<boolean> {
+  const pending = await readPendingAdoption(stateDir);
+  if (pending?.standby?.nodeId !== nodeId) return false;
+  if ((await copyNeededLink({ db, node, nodeId })) === undefined) return false;
+  const pin = await readPinnedPrimaryKey(node, nodeId);
+  return (
+    pin !== null &&
+    pin.primaryNodeId === pending.originNodeId &&
+    signedJoinRemoval(await readNodeMembership(db), pin, nodeId) &&
+    (await lstat(join(stateDir, PAIR_COPY_DIR)).then(
+      () => false,
+      (err: NodeJS.ErrnoException) => err.code === "ENOENT",
+    )) &&
+    (await readTaxpayerIdentities(db)).length === 0 &&
+    !(await hasOperationalVenue(db))
+  );
+}
+
+/** A reset is carried out before setup reads the files, with no store open during the Move. */
+export async function runRemovedSpareReset(deps: StagedResetDeps): Promise<boolean> {
+  const marker = join(deps.stateDir, MARKER);
+  if (parseResetMarker(await readResetMarker(deps.stateDir))?.version !== 2) return false;
+  const hold = await lockVenueDatabase(deps.venueDir);
   try {
-    const marker = JSON.parse(raw) as { version?: unknown; operationId?: unknown };
-    return marker.version === 1 && typeof marker.operationId === "string"
-      ? marker.operationId
-      : null;
+    const request = parseResetMarker(await readResetMarker(deps.stateDir));
+    if (request?.version !== 2 || typeof request.removedSpareId !== "string") return false;
+    await assertVenueFirstSetupAllowed(deps.venueDir, deps.stateDir);
+    let allowed = false;
+    if ([VENUE_FILE, NODE_FILE].every((file) => existsSync(join(deps.venueDir, file)))) {
+      const store = await openVenueDatabase(deps.venueDir);
+      try {
+        allowed = await canResetRemovedSpare(
+          deps.stateDir,
+          store.venue,
+          store.node,
+          request.removedSpareId,
+        );
+      } finally {
+        await store.close();
+      }
+    }
+    if (!allowed) {
+      await rm(marker, { force: true });
+      deps.log("warn", "setup.reset_discarded", { reason: "removed_spare_changed" });
+      return false;
+    }
+    await beginEnvironmentMove(deps);
+    return true;
+  } finally {
+    hold.release();
+  }
+}
+
+function parseResetMarker(
+  raw: string | null,
+): { version?: unknown; operationId?: unknown; removedSpareId?: unknown } | null {
+  try {
+    return raw === null ? null : JSON.parse(raw);
   } catch {
     return null;
   }
+}
+
+async function readResetMarker(stateDir: string): Promise<string | null> {
+  try {
+    return await readFile(join(stateDir, MARKER), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+function stagedOperationId(raw: string): string | null {
+  const marker = parseResetMarker(raw);
+  return marker?.version === 1 && typeof marker.operationId === "string"
+    ? marker.operationId
+    : null;
 }
 
 async function recordMatches(stateDir: string, operationId: string): Promise<boolean> {
@@ -144,13 +235,8 @@ export async function runStagedReset(
   lock: (venueDir: string) => Promise<VenueLock> = lockVenueDatabase,
 ): Promise<boolean> {
   const markerPath = join(deps.stateDir, MARKER);
-  let raw: string;
-  try {
-    raw = await readFile(markerPath, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
-    throw error;
-  }
+  const raw = await readResetMarker(deps.stateDir);
+  if (raw === null) return false;
   const hold = await lock(deps.venueDir);
   try {
     await assertVenueFirstSetupAllowed(deps.venueDir, deps.stateDir);

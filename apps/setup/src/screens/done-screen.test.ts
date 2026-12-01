@@ -1910,6 +1910,8 @@ describe("the joining page", () => {
     expect(link.textContent).toBe("Open the Servers page on the main box.");
     expect(link.href).toBe(SERVERS);
     expect(stateText(el, "join")).toBe("Ended");
+    const startAgain = q(el, 'a[href="/join-ended/start-again"]');
+    expect(startAgain?.textContent?.trim()).toBe("Start again");
     const lastPoll = nodeCalls();
     await new Promise((resolve) => setTimeout(resolve, 25));
     expect(nodeCalls()).toBe(lastPoll);

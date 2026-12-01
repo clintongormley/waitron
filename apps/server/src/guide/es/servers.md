@@ -66,7 +66,8 @@ copia por la red del local y se reinicia como servidor de reserva. Su página te
 
 Si el servidor nuevo dice **El servidor principal ha retirado este servidor**, abre **Sistema →
 Servidores** en el servidor principal e inicia sesión. Si su fila todavía dice **Retirado**, elige
-**Quitar de la lista**.
+**Quitar de la lista**. En el servidor nuevo, elige **Empezar de nuevo** y después **Apartar archivos
+y reiniciar**. Vuelve a abrir la configuración de ese servidor para pedir un código nuevo.
 
 En el servidor principal, abre **Sistema → Servidores** y busca las filas **Servidor principal** y **Servidor de reserva**. En la fila de reserva, comprueba su retraso en segundos y la **Última copia recibida**.
 Deja ambos servidores encendidos. Si la copia lleva más de un minuto de retraso o sigue apareciendo **Actualización desconocida**,
