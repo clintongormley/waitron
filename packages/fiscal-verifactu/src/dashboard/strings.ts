@@ -314,7 +314,7 @@ const en = {
     "The tax agency refused full invoice {invoice}, made from receipt {receipt}. Waitron cannot put it right; your tax adviser decides what to issue.",
   "fiscal_filing.refused.signed_out": "You are signed out. Sign in again, then send again.",
   "fiscal_filing.refused.admin":
-    "Only an administrator can put this right. Sign in as one with the button below.",
+    "Only an administrator can fix this. Sign in as one with the button below.",
   "fiscal_filing.refused.fresh_sign_in":
     "Waitron needs you to sign in again before sending this. Send again to be asked.",
   "fiscal_filing.refused.clock_unconfirmed":
