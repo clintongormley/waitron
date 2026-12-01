@@ -1288,8 +1288,13 @@ taken off already is refused; a give-back of the advance after the swap files an
 
 ### PR 7 as expanded (2026-12-01, lane A; supersedes Task 7.1's file list where they differ)
 
-Status: **for approval.** Revised the same night after one fresh-context review (eleven findings,
-all taken). Nobody has cleared this section yet; the owner lands PR 7. Base `main` `45495c0392`;
+Status: **CLEARED by the watcher, 1 Dec 23:11** (lane A's `questions.md`, "TILL-REDESIGN-FISCAL PR
+7: plan CLEARED"), with P7-1 to P7-7 as written and four changes, applied below: PR 7 is split into
+**PR 7a** (Task 7.1 alone, landed first) and **PR 7b** (Tasks 7.2–7.4, built after 7a lands, so an
+advance is never filed with the wrong words); Task 7.1 defines "the sale's latest record"; each PR is
+re-estimated; the fresh-context read's eleven findings, all taken, are saved at
+`~/waitron-campaign/full-invoice-7-plan-read.md`. The owner lands 7a and 7b; each takes the full
+review wave with two Codex angles. Base `main` `45495c0392`;
 every line number below is that commit's and was read, not run. The reader trace behind it read
 every product file that
 `rg -n "deductsSaleId|deducts_sale_id|advanceRole|advance_role|advanceSaleId|advance_sale_id|billAdvances|payment_on_account" packages apps -g '!*.test.ts'`
@@ -1351,7 +1356,9 @@ refused:** a receipt that took an advance off (PR 8) and one still unpaid (PR 9)
   abandoned invoice and its whole credit carry a deduction line naming FS/12, and P7-2's mapping
   would make their reprints say FF/13, which they did not say when issued. With P7-1 every sale
   that deducts a reissued advance was issued after the swap, so the mapping is always right. The
-  refusal is its own reason, `advance_taken_off`, worded for both cases (Task 7.1).
+  refusal is its own reason, `advance_taken_off`, worded for both cases (Task 7.2). It is keyed on
+  our own sale lines, not on an answer from AEAT. Its wording says what happened and what staff can
+  do instead (CLAUDE.md §3: a refusal names a self-service next step).
 - **P7-2. Paper names FF/13** by its number and its issue date. Not its R4 "S" replacement, if
   FF/13 was refused: today's paper does not follow an advance's own replacement either
   (`receipt-adjustments.ts:132` joins `deducts_sale_id` straight to the sale).
@@ -1380,21 +1387,37 @@ refused:** a receipt that took an advance off (PR 8) and one still unpaid (PR 9)
   today's read where the seat has none (`fiscal-none`). A filed record cannot be edited, so this is
   fixed before advances are admitted.
 
+#### PR 7a (FISCAL; Task 7.1 alone; about +60 product lines, +200 test lines)
+
+Every swap made today (PR 6, any receipt) re-reads the department's CURRENT description
+(`full-invoice-reissue-api.ts:141`), not the one the receipt was filed with, so 7a also fixes
+ordinary receipts' swaps after a department's wording changes. It lands before 7b.
+
 **Task 7.1 (one implementer): the filed description (P7-7).**
 - `packages/fiscal/src/backend.ts` (beside `creditAdmissionFor?`, `:508`): optional
   `filedOperationDescription?(tx, saleId): Promise<string | undefined>`, the description of the
-  sale's latest record. `packages/fiscal-verifactu`: read `verifactu_records.descripcion_operacion`
-  by `verifactu_records_sale_idx`, latest record. `fiscal-none` leaves it out. The fake backend
+  sale's latest record: **the newest alta row for that sale, by insertion order (`rowid`), a
+  description fix (subsanación) included, never an anulación**; `undefined` when the sale has no alta
+  row. `packages/fiscal-verifactu`: a new read of `verifactu_records.descripcion_operacion` through
+  `verifactu_records_sale_idx`. `filedReceiptFor` (`fiscal-verifactu/src/backend.ts:461`) reads the
+  original alta only, so it is not reused. `fiscal-none` leaves the method out. The fake backend
   (`packages/fiscal/src/testing/`) gains it only if a test needs it.
 - `apps/server/src/full-invoice-reissue-api.ts:141`: the seat's answer for the receipt (its
-  replacement's, where `correctionTargetFor` stands it as one), else today's read.
+  replacement's, where `correctionTargetFor` stands it as one), else today's read. Once the seat
+  answers, `readSaleOperationDescription` does not run, so its refusals (`sale.department_missing`,
+  `department.operation_description_required`) cannot stop a swap whose receipt was already filed.
 - Tests, failing first: the verifactu read answers the filed description, and the latest one after
   a 1100 description fix; in `full-invoice-reissue-api.test.ts`, a receipt filed under one
   department description, then the description changed, is made a full invoice: the credit's and
   FF/13's records carry the receipt's.
 - Run: those suites, `scripts/module-seams.test.ts`, golden huella and `inmutabilidad` unedited.
 
-**Task 7.2 (one implementer, after 7.1): admit the advance (P7-1).**
+#### PR 7b (FISCAL; Tasks 7.2–7.4, after 7a lands; about +150 product lines, +450 test lines, +20 doc lines)
+
+Re-estimated (watcher, 23:11): the server's part alone runs over about seven files, the accountant
+workbook's two cells in `partPaymentsAmong`, `linkPaymentsOnAccount` and `:606-614` among them.
+
+**Task 7.2 (one implementer, after PR 7a lands): admit the advance (P7-1).**
 - `packages/core/src/record-reissue.ts:277-282`: today line 282 refuses `takes_off_advance` for
   **any** advance role, `payment_on_account` included. Make it test for a `deduction` line
   explicitly (PR 8's case). Replace line 281's refusal with: refuse `advance_taken_off` when a
@@ -1468,10 +1491,10 @@ version printing the advance's date, or FF/13's date of operation (the receipt's
   docs/backlog.md docs/backlog/` found none), so the backlog does not change.
 - Run the suite, golden huella, `inmutabilidad`.
 
-**Size, estimated:** about +110 product lines (fiscal seat and verifactu read ~20, core ~15, server
-~70, till ~4), +450 test lines, +20 doc lines; no schema change, no migration. Review: FISCAL, the
-full wave with two Codex angles; the owner lands it. The seat read is a cross-package contract
-change.
+**Size, re-estimated per PR (watcher, 23:11):** PR 7a about +60 product lines and +200 test lines;
+PR 7b about +150 product lines (core ~15, server ~130, till ~4), +450 test lines and +20 doc lines.
+No schema change, no migration. Review: FISCAL, the full wave with two Codex angles, for each; the
+owner lands each. The seat read is a cross-package contract change.
 
 **Alternatives.** Map the paper only for sales issued after the credit instead of P7-1's stricter
 refusal: it admits the reopened-bill case at the cost of an issue-time comparison in every
