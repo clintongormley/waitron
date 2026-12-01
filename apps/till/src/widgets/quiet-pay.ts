@@ -217,7 +217,15 @@ export function quietTenderActions(
   amount: string,
   busy: boolean,
   row: boolean,
-  { card, cash, manual }: Partial<Record<"card" | "cash" | "manual", QuietTenderAction>>,
+  {
+    card,
+    cash,
+    manual,
+  }: {
+    card?: QuietTenderAction & { retry: boolean };
+    cash?: QuietTenderAction;
+    manual?: QuietTenderAction;
+  },
 ): TemplateResult {
   const cardIcon = busy ? nothing : html`<wt-icon name="pay-card"></wt-icon>`;
   const manualButton =
@@ -244,7 +252,7 @@ export function quietTenderActions(
             .loading=${busy}
             .disabled=${busy || card.disabled === true}
             @click=${card.run}
-            >${cardIcon}${fill(t("bill_pay.charge_on_reader"), { amount })}</wt-button
+            >${cardIcon}${card.retry ? t("bill_pay.retry") : fill(t("bill_pay.charge_on_reader"), { amount })}</wt-button
           >`
     }
     ${manual?.primary ? manualButton : nothing}

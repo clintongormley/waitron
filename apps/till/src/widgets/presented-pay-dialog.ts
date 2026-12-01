@@ -30,9 +30,8 @@ import {
   type SheetView,
 } from "./pay-equipment.js";
 import {
+  cardWaitingStyles,
   cardWaitingView,
-  readerStopControl,
-  readerStopPending,
   sentCard,
   type ReaderStopControl,
   type SentCard,
@@ -87,6 +86,7 @@ export class TillPresentedPayDialog extends LitElement {
     choiceRowStyles,
     outsideCardStyles,
     payNoticeStyles,
+    cardWaitingStyles,
     css`
       .body {
         display: flex;
@@ -149,6 +149,7 @@ export class TillPresentedPayDialog extends LitElement {
   /** The bill's whole amount. */
   @property() amount = "";
   @property() tableName = "";
+  @property() billName = "";
   @property({ type: Boolean }) takesCash = false;
   @property({ type: Boolean }) takesManualCard = false;
   /** The profile takes a card on a reader the till drives. */
@@ -388,35 +389,49 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   override render() {
-    const view = this.#view();
+    const waiting = this.#cardWaiting();
+    const view = waiting === null ? this.#view() : null;
     return html`<wt-dialog
       ${trackDialog()}
       .panelInset=${this.panelInset}
       .open=${this.open}
+      .fullScreen=${waiting !== null}
+      .ariaLabel=${waiting === null ? "" : t("action.pay")}
       .heading=${
-        this.tableName === ""
-          ? t("action.pay")
-          : t("bill_pay.title_table").replace("{table}", () => this.tableName)
+        waiting !== null
+          ? ""
+          : this.tableName === ""
+            ? t("action.pay")
+            : t("bill_pay.title_table").replace("{table}", () => this.tableName)
       }
       .dismissible=${!this.busy}
       .beforeClose=${this.#entry ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => this.#close(event)}
     >
-      <div class="body">${view.body}</div>
-      ${view.actions}
+      ${
+        view === null
+          ? waiting
+          : html`<div class="body">${view.body}</div>
+              ${view.actions}`
+      }
     </wt-dialog>`;
   }
 
   #view(): SheetView {
     if (this.confirmation !== undefined) return this.#locked(this.confirmation);
     if (this.scanning) return payScanView(this, () => (this.scanning = false), this.notice);
-    if (this.busy && this.#sent !== null)
-      return {
-        body: html`${cardWaitingView(this.#sent, this.notice, !readerStopPending(this.readerStop?.status))}
-        ${readerStopControl(this.readerStop)}`,
-        actions: nothing,
-      };
     return this.#form();
+  }
+
+  #cardWaiting(): TemplateResult | null {
+    if (!this.busy || this.#sent === null || this.confirmation !== undefined || this.scanning)
+      return null;
+    return cardWaitingView(this.#sent, {
+      heading: t("bill_pay.way_whole"),
+      subtitle: this.billName,
+      notice: this.notice,
+      stop: this.readerStop,
+    });
   }
 
   #form(): SheetView {
@@ -465,11 +480,9 @@ export class TillPresentedPayDialog extends LitElement {
         ${
           reader === null
             ? t("bill_pay.take")
-            : readerButtonLabel(
-                reader.name,
-                this.#money(this.amount),
-                this.shownRefusal?.code === "declined",
-              )
+            : this.shownRefusal?.code === "declined"
+              ? t("bill_pay.retry")
+              : readerButtonLabel(reader.name, this.#money(this.amount), false)
         }
       </wt-button>
     </wt-form-actions>`;

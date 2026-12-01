@@ -63,11 +63,13 @@ import {
   type SheetView,
 } from "./pay-equipment.js";
 import {
+  cardWaitingStyles,
   cardWaitingView,
   readerStopControl,
   readerStopPending,
   sentCard,
   type BillReaderStopStatus,
+  type ReaderStopControl,
   type SentCard,
 } from "./card-waiting.js";
 import type { PayNotice } from "./pay-equipment.js";
@@ -232,6 +234,7 @@ export class TillBillPayDialog extends LitElement {
     outsideCardStyles,
     helpAnchorStyles,
     payNoticeStyles,
+    cardWaitingStyles,
     billPayDialogStyles,
     dockedPayPanelStyles,
     sharePaidStyles,
@@ -1106,15 +1109,15 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override render() {
-    const split = this.#splitScreen() ?? this.#paidScreen();
-    const opening = this.#opening || split !== null;
+    const panel = this.#splitScreen() ?? this.#paidScreen() ?? this.#cardWaiting();
+    const opening = this.#opening || panel !== null;
     const view = opening
       ? undefined
       : this.showsRefundAcknowledgment
         ? { body: html`<slot name="refund-acknowledgment"></slot>`, actions: nothing }
         : this.scanning
           ? payScanView(this, () => (this.scanning = false), this.handheld ? this.notice : null)
-          : (this.#cardWaiting() ?? this.#body());
+          : this.#body();
     return html`<wt-dialog
       ${trackDialog()}
       .panelInset=${this.panelInset}
@@ -1128,15 +1131,14 @@ export class TillBillPayDialog extends LitElement {
       @wt-close=${(event: Event) => this.#close(event)}
     >
       ${
-        split !== null
-          ? split
-          : view === undefined
-            ? this.#quietPay()
-            : html` <div class="body">
-                  ${this.credited === null ? nothing : html`<p class="credited" role="status" data-pay-credited>${this.credited}</p>`}
-                  ${view.body} ${this.#readerStopControl()}
-                </div>
-                ${view.actions}`
+        panel ??
+        (view === undefined
+          ? this.#quietPay()
+          : html` <div class="body">
+                ${this.credited === null ? nothing : html`<p class="credited" role="status" data-pay-credited>${this.credited}</p>`}
+                ${view.body} ${readerStopControl(this.#stopControl())}
+              </div>
+              ${view.actions}`)
       }
     </wt-dialog>`;
   }
@@ -1282,6 +1284,7 @@ export class TillBillPayDialog extends LitElement {
               card: !card
                 ? undefined
                 : {
+                    retry: this.#shownRefusal?.code === "declined",
                     disabled:
                       checked == null ||
                       receiptIncomplete ||
@@ -1419,16 +1422,14 @@ export class TillBillPayDialog extends LitElement {
     this.#changedDraft();
   }
 
-  #readerStopControl(): TemplateResult | typeof nothing {
-    return readerStopControl(
-      this.readerStop === null
-        ? undefined
-        : {
-            status: this.readerStop,
-            refusal: this.readerStopRefusal ?? undefined,
-            request: () => this.dispatchEvent(new CustomEvent("bill-pay-stop")),
-          },
-    );
+  #stopControl(): ReaderStopControl | undefined {
+    return this.readerStop === null
+      ? undefined
+      : {
+          status: this.readerStop,
+          refusal: this.readerStopRefusal ?? undefined,
+          request: () => this.dispatchEvent(new CustomEvent("bill-pay-stop")),
+        };
   }
 
   #heading(): string {
@@ -1438,13 +1439,15 @@ export class TillBillPayDialog extends LitElement {
       : t("bill_pay.title_table").replace("{table}", () => this.tableName);
   }
 
-  /** On a handheld, while a card it sent is at the reader, the sheet is this panel alone. */
-  #cardWaiting(): SheetView | null {
-    if (!this.handheld || !this.busy || this.confirmationLocked || this.#sent === null) return null;
-    return {
-      body: cardWaitingView(this.#sent, this.notice, !readerStopPending(this.readerStop)),
-      actions: nothing,
-    };
+  #cardWaiting(): TemplateResult | null {
+    if (!this.busy || this.confirmationLocked || this.#sent === null) return null;
+    const guest = this.chosenWay === "share" ? shareTitle(this.#run, Number(this.people)) : "";
+    return cardWaitingView(this.#sent, {
+      heading: t(`bill_pay.way_${this.chosenWay}`),
+      subtitle: [this.billName, guest].filter(Boolean).join(" · "),
+      notice: this.notice,
+      stop: this.#stopControl(),
+    });
   }
 
   #body(): SheetView {

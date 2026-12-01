@@ -695,19 +695,29 @@ describe("a presented bill on a handheld", () => {
       const stop = () => inPresented(el, "[data-pay-cancel-reader]");
       try {
         await expect.poll(stop).not.toBeNull();
-        await userEvent.click(stop()!.shadowRoot!.querySelector("button")!);
+        const button = stop()!.shadowRoot!.querySelector("button")!;
+        const status = inPresented(el, "[data-pay-stop-status]")!;
+        expect(status.textContent).toBe("");
+        if (stopOutcome === "sending") {
+          expect(button.getBoundingClientRect().height).toBe(44);
+          button.focus();
+          await userEvent.keyboard("{Enter}");
+        } else {
+          await userEvent.click(button);
+        }
         await expect
           .poll(() => cancel.mock.calls[0]?.slice(0, 2))
           .toEqual(["wo-4", "table-submission"]);
-        if (stopOutcome === "sending") expect(stop()).toHaveProperty("disabled", true);
-        else
-          await expect
-            .poll(() => text(inPresented(el, "[data-pay-stop-status]")))
-            .toContain(
-              stopOutcome === "requested"
-                ? t("bill_pay.stop_requested")
-                : codeMessage("reader.not_held"),
-            );
+        await expect
+          .poll(() => text(inPresented(el, "[data-pay-stop-status]")))
+          .toContain(
+            stopOutcome === "refused"
+              ? codeMessage("reader.not_held")
+              : t("bill_pay.stop_requested"),
+          );
+        expect(stop()).toBeNull();
+        expect(inPresented(el, "[data-pay-stop-status]")).toBe(status);
+        expect(presented(el)!.shadowRoot!.activeElement).toBe(status);
         expect(presented(el)!.busy).toBe(true);
       } finally {
         resolve(outcome === "captured" ? { outcome, ticket: ticket() } : { outcome });

@@ -3,6 +3,9 @@ import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import { payNotice, type PayNotice } from "./pay-equipment.js";
@@ -57,20 +60,100 @@ export function sentCard(reader: { name: string }, amount: string): SentCard {
   return { readerName: reader.name, amount, at: Date.now() };
 }
 
-/** What a pay sheet shows in place of its body while `sent` is at the reader: the panel, and
- * under it a tap's notice, which has nowhere else to show while the sheet is open. */
+export const cardWaitingStyles = css`
+  .reader-waiting::part(body) {
+    display: grid;
+  }
+
+  .reader-waiting-content {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    min-block-size: 100%;
+    padding-block: var(--wt-space-4);
+    padding-inline: calc(var(--wt-space-5) + var(--wt-space-1));
+    gap: var(--wt-space-3);
+  }
+
+  .reader-waiting-stop {
+    display: grid;
+    place-items: center;
+    min-block-size: var(--wt-tap-min);
+    margin-block-start: var(--wt-space-3);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-md);
+    text-align: center;
+  }
+
+  .reader-waiting-stop p {
+    margin: 0;
+  }
+
+  .reader-waiting-stop > * {
+    grid-area: 1 / 1;
+  }
+
+  .reader-waiting-stop wt-button::part(button) {
+    font-weight: var(--wt-font-weight-bold);
+  }
+`;
+
+function waitingStop(stop: ReaderStopControl): TemplateResult {
+  const { status, refusal, request } = stop;
+  const message =
+    refusal !== undefined
+      ? refusalText(refusal, { billPayment: true })
+      : status === "ready"
+        ? ""
+        : status === "unavailable"
+          ? t("bill_pay.stop_unavailable_at_reader")
+          : t(`bill_pay.stop_${status === "sending" ? "requested" : status}`);
+  return html`<div class="reader-waiting-stop">
+    ${
+      status === "ready"
+        ? html`<wt-button
+            data-pay-cancel-reader
+            variant="link"
+            @click=${(event: Event) => {
+              const button = event.currentTarget as HTMLElement;
+              button.parentElement!.querySelector<HTMLElement>("[data-pay-stop-status]")!.focus();
+              request();
+            }}
+            >${t("bill_pay.cancel_reader")}</wt-button
+          >`
+        : nothing
+    }
+    <p role="status" tabindex="-1" data-pay-stop-status>${message}</p>
+  </div>`;
+}
+
 export function cardWaitingView(
   sent: SentCard,
-  notice: PayNotice | null,
-  promptForCard = true,
+  {
+    heading,
+    subtitle,
+    notice,
+    stop,
+  }: {
+    heading: string;
+    subtitle: string;
+    notice: PayNotice | null;
+    stop?: ReaderStopControl;
+  },
 ): TemplateResult {
-  return html`<till-card-waiting
-      .amount=${formatMoney(sent.amount, currentLocale())}
-      .reader=${sent.readerName}
-      .since=${sent.at}
-      .promptForCard=${promptForCard}
-    ></till-card-waiting
-    >${payNotice(notice)}`;
+  return html`<wt-full-screen-panel class="reader-waiting" body-label=${heading}>
+    <wt-top-bar slot="header" .heading=${heading} .subtitle=${subtitle}></wt-top-bar>
+    <div class="reader-waiting-content">
+      <till-card-waiting
+        .amount=${formatMoney(sent.amount, currentLocale())}
+        .reader=${sent.readerName}
+        .since=${sent.at}
+        .promptForCard=${stop === undefined || stop.status === "ready"}
+      ></till-card-waiting>
+      ${stop === undefined ? nothing : waitingStop(stop)} ${payNotice(notice)}
+    </div>
+  </wt-full-screen-panel>`;
 }
 
 /** `m:ss` for a count of whole seconds. */
@@ -79,9 +162,7 @@ function elapsed(seconds: number): string {
 }
 
 /**
- * What a handheld's pay sheet shows while a card is at the reader: the card, `amount` on `reader`,
- * and how long it has waited since `since`. Its clock redraws only this element, every second
- * while it is in the page.
+ * The amount and reader come from the charge. The elapsed clock updates only this element.
  */
 @customElement("till-card-waiting")
 export class TillCardWaiting extends LitElement {
@@ -92,35 +173,68 @@ export class TillCardWaiting extends LitElement {
         display: block;
       }
 
+      .panel,
+      [role="status"] {
+        display: grid;
+        justify-items: center;
+        gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+      }
+
       .panel {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: var(--wt-space-2);
-        padding: var(--wt-space-5) var(--wt-space-3);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface-sunken);
         text-align: center;
         overflow-wrap: anywhere;
+        max-inline-size: var(--wt-till-form-column-width);
+      }
+
+      .indicator {
+        display: grid;
+        place-items: center;
+      }
+
+      .indicator > * {
+        grid-area: 1 / 1;
       }
 
       wt-spinner {
-        width: var(--wt-space-6);
-        height: var(--wt-space-6);
+        inline-size: var(--wt-card-waiting-ring-size);
+        block-size: var(--wt-card-waiting-ring-size);
         color: var(--wt-color-primary);
+        --wt-spinner-edge-width: var(--wt-space-1);
+        --wt-spinner-track: var(--wt-color-surface-sunken);
       }
 
-      .lead {
+      wt-icon {
+        inline-size: var(--wt-font-size-xl);
+        block-size: var(--wt-font-size-xl);
+      }
+
+      .lead,
+      .reader {
         font-size: var(--wt-font-size-xl);
         font-weight: var(--wt-font-weight-bold);
       }
 
-      .on {
-        font-size: var(--wt-font-size-lg);
+      .amount {
+        font-size: var(--wt-card-waiting-amount-size);
+        font-weight: var(--wt-font-weight-bold);
+        font-variant-numeric: tabular-nums;
       }
 
-      .on b {
-        font-weight: var(--wt-font-weight-bold);
+      .time,
+      .note {
+        color: var(--wt-color-text-muted);
+      }
+
+      .time {
+        font-size: var(--wt-card-waiting-time-size);
+      }
+
+      .note {
+        font-size: var(--wt-card-waiting-note-size);
+      }
+
+      p {
+        margin: 0;
       }
     `,
   ];
@@ -146,33 +260,26 @@ export class TillCardWaiting extends LitElement {
     super.disconnectedCallback();
   }
 
-  #on(): TemplateResult[] {
-    return t("bill_pay.waiting_on")
-      .split(/(\{amount\}|\{reader\})/)
-      .map((part) =>
-        part === "{amount}"
-          ? html`<b>${this.amount}</b>`
-          : part === "{reader}"
-            ? html`<b>${this.reader}</b>`
-            : html`${part}`,
-      );
-  }
-
   override render() {
     const seconds = Math.max(0, Math.floor((Date.now() - this.since) / 1000));
     return html`<div class="panel" data-pay-waiting>
-      <wt-spinner decorative></wt-spinner>
+      <div class="indicator" aria-hidden="true">
+        <wt-spinner decorative></wt-spinner>
+        <wt-icon name="pay-card"></wt-icon>
+      </div>
       <div role="status">
         ${
           this.promptForCard
-            ? html`<p class="lead" data-pay-collecting>${t("card.collecting")}</p>`
+            ? html`<p class="lead" data-pay-collecting>${t("bill_pay.waiting_prompt")}</p>`
             : nothing
         }
-        <p class="on" data-pay-waiting-on>${this.#on()}</p>
+        <p class="amount" data-pay-waiting-amount>${this.amount}</p>
+        <p class="reader" data-pay-waiting-reader>${this.reader}</p>
       </div>
-      <p data-pay-waiting-since>
+      <p class="time" data-pay-waiting-since>
         ${t("bill_pay.waiting_since").replace("{time}", () => elapsed(seconds))}
       </p>
+      <p class="note">${t("bill_pay.waiting_note")}</p>
     </div>`;
   }
 }

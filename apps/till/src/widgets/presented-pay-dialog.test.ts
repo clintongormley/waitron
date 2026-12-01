@@ -767,12 +767,6 @@ describe("till-presented-pay-dialog: the card at the table (A796)", () => {
   const waiting = (el: TillPresentedPayDialog) => root(el).querySelector("till-card-waiting");
   const inWaiting = (el: TillPresentedPayDialog, selector: string) =>
     text(waiting(el)?.shadowRoot?.querySelector(selector) ?? null);
-  const waitingOn = (reader: string) =>
-    t("bill_pay.waiting_on")
-      .replace("{amount}", () => money("62.40"))
-      .replace("{reader}", () => reader)
-      .replace(/\s+/g, " ");
-
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -791,15 +785,17 @@ describe("till-presented-pay-dialog: the card at the table (A796)", () => {
   it("shows the same panel while the card is at the reader, naming the reader it was sent to", async () => {
     const { el } = await sent();
 
-    expect(inWaiting(el, "[data-pay-collecting]")).toBe(t("card.collecting"));
-    expect(inWaiting(el, "[data-pay-waiting-on]")).toBe(waitingOn("Lector 2"));
+    expect(inWaiting(el, "[data-pay-collecting]")).toBe(es["bill_pay.waiting_prompt"]);
+    expect(inWaiting(el, "[data-pay-waiting-amount]")).toBe(money("62.40"));
+    expect(root(el).querySelector("wt-dialog")!.fullScreen).toBe(true);
+    expect(inWaiting(el, "[data-pay-waiting-reader]")).toBe("Lector 2");
     expect(root(el).querySelector("wt-button")).toBeNull();
 
     el.equipment = equipmentWith(THIRD_READER);
     await el.updateComplete;
     await vi.advanceTimersByTimeAsync(12_000);
     await waiting(el)!.updateComplete;
-    expect(inWaiting(el, "[data-pay-waiting-on]")).toBe(waitingOn("Lector 2"));
+    expect(inWaiting(el, "[data-pay-waiting-reader]")).toBe("Lector 2");
     expect(inWaiting(el, "[data-pay-waiting-since]")).toBe(
       t("bill_pay.waiting_since").replace("{time}", "0:12"),
     );
@@ -818,7 +814,7 @@ describe("till-presented-pay-dialog: the card at the table (A796)", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("after a decline, retries on the phone's reader now, as Try again on Lector 3", async () => {
+  it("after a decline, offers Try again and retries on the phone's reader now", async () => {
     const { el, paid } = await sent();
     el.equipment = equipmentWith(THIRD_READER);
     el.busy = false;
@@ -826,9 +822,7 @@ describe("till-presented-pay-dialog: the card at the table (A796)", () => {
     await el.updateComplete;
 
     expect(actions(el).error).toBe(t("bill_pay.card_declined"));
-    expect(text(charge(el))).toBe(
-      t("bill_pay.retry_on_reader").replace("{reader}", () => "Lector 3"),
-    );
+    expect(text(charge(el))).toBe(es["bill_pay.retry"]);
     await take(el);
     expect(paid).toEqual([
       { method: "card", readerId: "r2" },

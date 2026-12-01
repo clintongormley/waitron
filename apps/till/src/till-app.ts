@@ -11686,6 +11686,7 @@ export class TillApp extends LitElement {
       .open=${true}
       .amount=${bill.outstanding}
       .tableName=${this.#activeTableTitle()}
+      .billName=${billLabel(bill)}
       .takesCash=${this.#takesCash()}
       .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
       .takesReaderCard=${this.capabilities.includes("integrated-card-payment")}

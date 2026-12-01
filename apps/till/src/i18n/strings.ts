@@ -2547,8 +2547,11 @@ export const en = {
   "bill_pay.take": "Take payment",
   "bill_pay.take_on_reader": "Take {amount} on {reader}",
   "bill_pay.charge_on_reader": "Charge {amount}",
-  "bill_pay.waiting_on": "{amount} on {reader}",
+  "bill_pay.waiting_prompt": "Tap or insert the card",
+  "bill_pay.waiting_note":
+    "The reader is in charge now. This screen moves on by itself when the card is accepted or declined.",
   "bill_pay.waiting_since": "Waiting for {time}",
+  "bill_pay.retry": "Try again",
   "bill_pay.retry_on_reader": "Try again on {reader}",
   "presented_pay.balance": "Bill presented",
   "presented_pay.parts": "Pay in parts",
@@ -2621,6 +2624,8 @@ export const en = {
   "bill_pay.cancel_reader": "Cancel payment",
   "bill_pay.stop_requested": "Stop requested. Checking the payment…",
   "bill_pay.stop_unavailable": "The reader is not ready to cancel. Check the reader and try again.",
+  "bill_pay.stop_unavailable_at_reader":
+    "The reader is not ready to cancel. You can try cancelling on the reader.",
   "bill_pay.stop_refused": "Could not stop the reader. You can try cancelling on the reader.",
   "bill_pay.stop_unknown":
     "The reader may still be waiting. Check it while the till checks the payment.",
@@ -5541,8 +5546,11 @@ export const es: Record<StringKey, string> = {
   "bill_pay.take": "Cobrar",
   "bill_pay.take_on_reader": "Cobrar {amount} en {reader}",
   "bill_pay.charge_on_reader": "Cobrar {amount}",
-  "bill_pay.waiting_on": "{amount} en {reader}",
+  "bill_pay.waiting_prompt": "Acerca o inserta la tarjeta",
+  "bill_pay.waiting_note":
+    "El lector de tarjetas está procesando el cobro. Esta pantalla avanza sola cuando se acepta o se rechaza la tarjeta.",
   "bill_pay.waiting_since": "Esperando desde hace {time}",
+  "bill_pay.retry": "Reintentar",
   "bill_pay.retry_on_reader": "Reintentar en {reader}",
   "presented_pay.balance": "Cuenta presentada",
   "presented_pay.parts": "Cobrar por partes",
@@ -5615,6 +5623,8 @@ export const es: Record<StringKey, string> = {
   "bill_pay.stop_requested": "Cancelación solicitada. Comprobando el cobro…",
   "bill_pay.stop_unavailable":
     "El lector aún no permite cancelar. Compruébalo y vuelve a intentarlo.",
+  "bill_pay.stop_unavailable_at_reader":
+    "El lector de tarjetas aún no permite cancelar. Puedes intentar cancelar en el lector de tarjetas.",
   "bill_pay.stop_refused": "No se pudo detener el lector. Puedes intentar cancelar en el lector.",
   "bill_pay.stop_unknown":
     "El lector puede seguir esperando. Revísalo mientras la caja comprueba el cobro.",

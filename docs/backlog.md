@@ -571,6 +571,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   open with Back above the list of choices.
   Table Pay uses the
   [shared panels and payment controls](developers/design-system.md#full-screen-panels-and-payment-controls).
+  After Charge, Table and Counter Pay and Pay for a presented bill show the sent amount, reader
+  and elapsed time. The waiting screen gives way to the payment result.
   The Floor zone chooser opens selected Counter zones on tills and handhelds, and opens the
   device's kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
   **New order**. A handheld keeps the shared zone chooser and urgent cue on Counter.
