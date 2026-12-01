@@ -74,6 +74,9 @@ describe("till-held-orders", () => {
     await menu.updateComplete;
     el.focusMove("wo-2");
     expect(el.shadowRoot!.activeElement).toBe(menu);
+    expect(menu.shadowRoot!.activeElement).toBe(
+      menu.shadowRoot!.querySelector('button[part="trigger"]'),
+    );
   });
 
   describe("the numbers an order's dishes were sent to the kitchen under", () => {
