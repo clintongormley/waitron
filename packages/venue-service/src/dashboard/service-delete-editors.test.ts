@@ -129,6 +129,7 @@ function hoursFixture(): OpeningHoursModel {
       id,
       name: id,
       active: true,
+      runningPeriodId: null,
       zones: [{ id: `z${index + 1}`, name: `Zone ${index + 1}`, seasonWeeks: [] }],
       periods: [
         {

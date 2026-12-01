@@ -95,7 +95,7 @@ Select a block to change its role or headcount. Drag its top or bottom edge to c
 
 Open **Periods** under **Venue setup**, beside **Calendar**. Choose a row to edit it, or **Add period** to create one. Use the row’s **⋯** menu to edit or delete it.
 
-The hours column shows the standard week for the current season. Choose a season or special day in **Open in** to check its timetable.
+The hours column shows the standard week for the current season. Choose a season or special day in **Open in** to check its timetable. **Now** marks the period each department is serving.
 
 When you delete a period, check the seasons and special days that use it. To keep those hours, choose another period. Its menus and last orders take over. To close those hours, choose the option that names your department, such as **Close Restaurant at those times**. This also closes the hours on special days. If it is the department’s only period, add another period first to keep the department open.
 

@@ -60,6 +60,68 @@ async function table(props: Partial<WtDataTable<Row>> = {}): Promise<WtDataTable
   return el;
 }
 
+test("repeats the shown columns within one tree table under each named row", async () => {
+  const el = await table({
+    rows: [...rows, { id: "tea", parent: "drinks", name: "Tea", status: "active" }],
+    columns: [
+      nameColumn,
+      { key: "status", label: "Status", cell: (row) => row.status, choosable: "shown" },
+      { key: "detail", label: "Details", cell: () => "Details", choosable: "shown" },
+      { key: "actions", label: "Actions", cell: () => "Edit", pinned: "end" },
+    ],
+    rowParent: (row) => row.parent,
+    rowRepeatsHeadings: (row: Row) => row.parent === null,
+  });
+  const root = el.shadowRoot!;
+  expect(root.querySelectorAll("table")).toHaveLength(1);
+  expect(root.querySelector("thead")).toBeNull();
+  const body = [...root.querySelectorAll<HTMLTableRowElement>("tbody tr")];
+  expect(body.map((row) => row.dataset.rowKey ?? "headings")).toEqual([
+    "food",
+    "headings",
+    "eggs",
+    "drinks",
+    "headings",
+    "tea",
+  ]);
+  const headings = [body[1]!, body[4]!];
+  for (const row of headings) {
+    expect([...row.cells].map((cell) => cell.textContent!.trim())).toEqual([
+      "Name",
+      "Status",
+      "Details",
+      "Actions",
+    ]);
+    expect(row.lastElementChild?.getAttribute("data-pinned")).toBe("end");
+  }
+  const widths = (row: HTMLTableRowElement) => [...row.cells].map((cell) => box(cell).width);
+  expect(widths(headings[0]!)).toEqual(widths(body[2]!));
+  expect(widths(headings[1]!)).toEqual(widths(body[5]!));
+  const firstHeading = headings[0]!;
+  const background = getComputedStyle(firstHeading).backgroundColor;
+  await userEvent.hover(firstHeading);
+  expect(getComputedStyle(firstHeading).backgroundColor).toBe(background);
+
+  expect(root.querySelectorAll(".columns-trigger")).toHaveLength(1);
+  const chooser = root.querySelector(".columns-trigger")!;
+  await userEvent.click(chooser);
+  root.querySelector<HTMLInputElement>('[data-column="status"]')!.click();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => chooser.getAttribute("aria-expanded")).toBe("false");
+  await el.updateComplete;
+  expect([...firstHeading.cells].map((cell) => cell.textContent!.trim())).toEqual([
+    "Name",
+    "Details",
+    "Actions",
+  ]);
+  expect(widths(firstHeading)).toEqual(widths(body[2]!));
+  expect(widths(headings[1]!)).toEqual(widths(body[5]!));
+  el.rowRepeatsHeadings = undefined;
+  await el.updateComplete;
+  expect(root.querySelectorAll("thead th")).toHaveLength(3);
+  expect(root.querySelector("tbody th")).toBeNull();
+});
+
 function box(element: Element): DOMRect {
   return element.getBoundingClientRect();
 }

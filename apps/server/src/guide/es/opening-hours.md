@@ -95,7 +95,7 @@ Pulsa un bloque para cambiar su rol o el número de personas. Arrastra su borde 
 
 Abre **Periodos** en **Configuración del local**, junto a **Calendario**. Elige una fila para editarla, o **Añadir periodo** para crear uno. Usa el menú **⋯** de la fila para editarlo o eliminarlo.
 
-La columna de horario muestra la semana estándar de la temporada actual. Elige una temporada o un día especial en **Abierto en** para consultar su horario.
+La columna de horario muestra la semana estándar de la temporada actual. Elige una temporada o un día especial en **Abierto en** para consultar su horario. **Ahora** indica el periodo en curso en cada departamento.
 
 Cuando elimines un periodo, revisa las temporadas y los días especiales que lo usan. Para mantener ese horario, elige otro periodo. Se aplicarán sus cartas y sus últimos pedidos. Para cerrar en ese horario, elige la opción que nombra tu departamento, como **Cerrar Restaurante en ese horario**. El cierre también se aplica a los días especiales. Si es el único periodo del departamento, añade otro primero para mantenerlo abierto.
 

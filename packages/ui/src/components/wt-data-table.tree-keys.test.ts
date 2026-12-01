@@ -84,6 +84,22 @@ test("Down and Up move between the rows shown, skipping a closed branch's rows",
   expect(focusedRow(el)).toBe("desserts");
 });
 
+test("Up and Down skip the column heading row between a branch and its first child", async () => {
+  const el = await tree({
+    columns: [{ key: "name", label: "Name", cell: (row) => row.name }],
+    sortKey: undefined,
+    rowRepeatsHeadings: (row: Row) => row.id === "menu",
+  });
+  expect(shownRow(el, "menu").nextElementSibling?.querySelector("th")?.textContent?.trim()).toBe(
+    "Name",
+  );
+  toggle(el, "menu").focus();
+  await userEvent.keyboard("{ArrowDown}");
+  expect(focusedRow(el)).toBe("coffee");
+  await userEvent.keyboard("{ArrowUp}");
+  expect(focusedRow(el)).toBe("menu");
+});
+
 test("Right opens a closed branch then steps into it; Left closes an open one then steps out", async () => {
   const el = await tree({ initiallyCollapsed: true });
   toggle(el, "menu").focus();

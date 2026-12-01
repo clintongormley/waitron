@@ -46,7 +46,15 @@ function model(periods: Period[] = [lunch()]): OpeningHoursModel {
     seasons: [{ id: "winter", name: "Winter", startsOn: "12-01", colour: "blue" }],
     currentSeasonId: "winter",
     departments: [
-      { id: "restaurant", name: "Restaurant", active: true, zones: [], periods, seasonWeeks: [] },
+      {
+        id: "restaurant",
+        name: "Restaurant",
+        active: true,
+        runningPeriodId: null,
+        zones: [],
+        periods,
+        seasonWeeks: [],
+      },
     ],
   };
 }

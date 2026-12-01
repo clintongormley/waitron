@@ -58,6 +58,7 @@ function model(empty: boolean): OpeningHoursModel {
             id: "restaurant",
             name: "Restaurant",
             active: true,
+            runningPeriodId: "p1",
             zones: [],
             periods: [
               period("p1", "Breakfast", "amber", "breakfast"),
@@ -70,6 +71,7 @@ function model(empty: boolean): OpeningHoursModel {
             id: "bar",
             name: "Bar",
             active: true,
+            runningPeriodId: null,
             zones: [],
             periods: [period("p3", "All day", "purple", "bar")],
             seasonWeeks: [],

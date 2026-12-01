@@ -1,6 +1,6 @@
 import { html } from "lit";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { commands, page, userEvent } from "vitest/browser";
+import { cdp, commands, page, userEvent } from "vitest/browser";
 import { chooseOption, chooseOptions, cleanup, host } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
@@ -71,6 +71,84 @@ describe.each(["light", "dark"] as const)("server-paged table a11y (%s)", (theme
     await expectNoA11yViolations(host);
   });
 });
+
+test.each(["light", "dark"] as const)(
+  "repeated treegrid headings are exposed in order (%s)",
+  async (theme) => {
+    type GroupedRow = { name: string; parent: string | null };
+    const el = (await mountThemed(
+      '<wt-data-table aria-label="Service"></wt-data-table>',
+      theme,
+    )) as WtDataTable<GroupedRow>;
+    el.columns = [
+      { key: "name", label: "Period", cell: (row) => row.name },
+      { key: "hours", label: "Hours", cell: (row) => (row.parent ? "12:00–15:00" : "") },
+    ];
+    el.rows = [
+      { name: "Restaurant", parent: null },
+      { name: "Lunch", parent: "Restaurant" },
+      { name: "Deli", parent: null },
+      { name: "Open", parent: "Deli" },
+    ];
+    el.rowKey = (row) => row.name;
+    el.rowParent = (row) => row.parent;
+    el.rowCollapsible = () => false;
+    el.rowSpansUnpinnedColumns = (row) => row.parent === null;
+    el.rowRepeatsHeadings = (row) => row.parent === null;
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+
+    const session = cdp();
+    const frames = (await session.send("Page.getFrameTree" as never)) as {
+      frameTree: { childFrames: { frame: { id: string } }[] };
+    };
+    const { nodes } = (await session.send(
+      "Accessibility.getFullAXTree" as never,
+      { frameId: frames.frameTree.childFrames[0]!.frame.id } as never,
+    )) as {
+      nodes: {
+        nodeId: string;
+        childIds?: string[];
+        role?: { value: string };
+        name?: { value: string };
+        properties?: { name: string; value: { value: unknown } }[];
+      }[];
+    };
+    expect(nodes.filter((node) => node.role?.value === "treegrid")).toHaveLength(1);
+    const byId = new Map(nodes.map((node) => [node.nodeId, node]));
+    const rows = nodes.filter((node) => node.role?.value === "row");
+    expect(
+      rows.map((row) =>
+        row.childIds?.map((id) => {
+          const cell = byId.get(id);
+          return [cell?.role?.value, cell?.name?.value];
+        }),
+      ),
+    ).toEqual([
+      [["gridcell", "Restaurant"]],
+      [
+        ["columnheader", "Period"],
+        ["columnheader", "Hours"],
+      ],
+      [
+        ["gridcell", "Lunch"],
+        ["gridcell", "12:00–15:00"],
+      ],
+      [["gridcell", "Deli"]],
+      [
+        ["columnheader", "Period"],
+        ["columnheader", "Hours"],
+      ],
+      [
+        ["gridcell", "Open"],
+        ["gridcell", "12:00–15:00"],
+      ],
+    ]);
+    expect(
+      rows.map((row) => row.properties?.find((property) => property.name === "level")?.value.value),
+    ).toEqual([1, undefined, 2, 1, undefined, 2]);
+  },
+);
 
 type Row = { id: string; name: string; status: string };
 

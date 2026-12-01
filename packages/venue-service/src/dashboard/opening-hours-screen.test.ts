@@ -64,6 +64,7 @@ function model(): OpeningHoursModel {
         id: "restaurant",
         name: "Restaurant",
         active: true,
+        runningPeriodId: null,
         zones: [],
         periods: [
           {
@@ -81,6 +82,7 @@ function model(): OpeningHoursModel {
         id: "deli",
         name: "Deli",
         active: false,
+        runningPeriodId: null,
         zones: [],
         periods: [],
         seasonWeeks: [],
@@ -268,6 +270,7 @@ function pickerModel(): OpeningHoursModel {
         id: "bar",
         name: "Bar",
         active: true,
+        runningPeriodId: null,
         zones: [],
         periods: [],
         seasonWeeks: [],

@@ -27,7 +27,12 @@ import {
   rememberCellPress,
 } from "./wt-data-table-cell-controls.js";
 
-import { tableHeadingStyles } from "./wt-data-table-heading.js";
+import {
+  columnGroups,
+  headingLabel,
+  tableHeadingStyles,
+  withHeadingHelp,
+} from "./wt-data-table-heading.js";
 import { tableMessage, tableMessageStyles } from "./wt-data-table-message.js";
 import { FilterExpansion, visibleTree } from "./wt-data-table-filter-expansion.js";
 import { revealFocusedTableControl } from "./wt-data-table-focus.js";
@@ -287,7 +292,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         border-bottom: 0;
       }
 
-      tbody tr:hover {
+      tbody tr:hover:where(:not([data-repeated-headings])) {
         background: var(--wt-color-surface-raised);
       }
 
@@ -832,6 +837,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
    * heading row's band for one. */
   @property({ attribute: false }) rowCellParts?: (row: Row) => string;
   /** Tree rows with only a heading and pinned controls can use the empty columns for their heading. */
+  /** Follow each matching tree row with static column headings in place of the top header. */
+  @property({ attribute: false }) rowRepeatsHeadings?: (row: Row) => boolean;
   @property({ attribute: false }) rowSpansUnpinnedColumns?: (
     row: Row,
     columns: readonly DataTableColumn<Row>[],
@@ -1193,15 +1200,23 @@ export class WtDataTable<Row = unknown> extends LitElement {
     const toggle = row.querySelector<HTMLButtonElement>(
       ".tree-toggle, .row-activate[aria-expanded]",
     );
+    const adjacent = (
+      from: Element,
+      direction: "nextElementSibling" | "previousElementSibling",
+    ) => {
+      const sibling = from[direction];
+      return sibling?.hasAttribute("data-repeated-headings") ? sibling[direction] : sibling;
+    };
     let target: Element | null = null;
-    if (event.key === "ArrowDown") target = row.nextElementSibling;
-    else if (event.key === "ArrowUp") target = row.previousElementSibling;
+    if (event.key === "ArrowDown") target = adjacent(row, "nextElementSibling");
+    else if (event.key === "ArrowUp") target = adjacent(row, "previousElementSibling");
     else if (toggle && open === (event.key === "ArrowRight" ? "false" : "true")) toggle.click();
-    else if (event.key === "ArrowRight") target = open === "true" ? row.nextElementSibling : null;
+    else if (event.key === "ArrowRight")
+      target = open === "true" ? adjacent(row, "nextElementSibling") : null;
     else {
-      target = row.previousElementSibling;
+      target = adjacent(row, "previousElementSibling");
       while (target && Number(target.getAttribute("aria-level")) >= level)
-        target = target.previousElementSibling;
+        target = adjacent(target, "previousElementSibling");
     }
     event.preventDefault();
     if (!(target instanceof HTMLTableRowElement)) return;
@@ -2610,143 +2625,107 @@ export class WtDataTable<Row = unknown> extends LitElement {
    * `role="treegrid"` complete — axe wants every level named once the table's own role is
    * overridden.
    */
-  #renderHead(visibleKeys: string[], shown: readonly DataTableColumn<Row>[]) {
+  #renderHead(visibleKeys: string[], shown: readonly DataTableColumn<Row>[], repeated = false) {
     const { allSelected, someSelected } = this.#selectionState(visibleKeys);
-    const groups: { label: string; span: number }[] = [];
-    for (const column of shown) {
-      const previous = groups.at(-1);
-      if (column.group && previous?.label === column.group) previous.span += 1;
-      else groups.push({ label: column.group ?? "", span: 1 });
-    }
-    const hasGroups = groups.some((group) => group.label !== "");
-    return html`
-      <thead role="rowgroup" part="table-head">
+    const row = html`
+      <tr role="row" ?data-repeated-headings=${repeated}>
         ${
-          hasGroups
-            ? html`<tr role="row" class="column-groups">
-                ${this.selectable || this.rowControls ? html`<td aria-hidden="true"></td>` : nothing}
-                ${groups.map((group) =>
-                  group.label
-                    ? html`<th role="columnheader" scope="colgroup" colspan=${group.span}>
-                        ${group.label}
-                      </th>`
-                    : html`<td aria-hidden="true" colspan=${group.span}></td>`,
-                )}
-              </tr>`
-            : nothing
-        }
-        <tr role="row">
-          ${
-            this.selectable || this.rowControls
-              ? html`<th
-                  scope="col"
-                  role="columnheader"
-                  class="select"
-                  ?data-selection-cell=${this.selectable}
-                  @pointerdown=${this.selectable ? rememberCellPress : nothing}
-                  @click=${this.selectable ? forwardCellClick : nothing}
-                  aria-label=${this.rowControls ? this.rowControlsLabel : nothing}
-                >
-                  ${this.rowControls ? html`<span class="visually-hidden">${this.rowControlsLabel}</span>` : nothing}
-                  ${
-                    this.selectable
-                      ? html`<span class="row-controls" part="row-controls"
-                          ><input
-                            type="checkbox"
-                            data-test="select-all"
-                            aria-label=${this.selectAllLabel}
-                            ?disabled=${this.rowSelectAll !== undefined && visibleKeys.length === 0}
-                            .checked=${allSelected}
-                            .indeterminate=${someSelected && !allSelected}
-                            @change=${(event: Event) => {
-                              event.stopPropagation();
-                              this.#toggleAll(visibleKeys);
-                            }}
-                        /></span>`
-                      : nothing
-                  }
-                </th>`
-              : nothing
-          }
-          ${shown.map(
-            (column, index) => html`
-              <th
-                role="columnheader"
+          this.selectable || this.rowControls
+            ? html`<th
                 scope="col"
-                part=${`column-${column.key}`}
-                data-align=${column.align ?? "start"}
-                data-pinned=${column.pinned ?? nothing}
-                data-actions=${column.key === "actions" ? "" : nothing}
-                @pointerdown=${column.sortValue === undefined ? nothing : rememberCellPress}
-                @click=${column.sortValue === undefined ? nothing : forwardCellClick}
-                data-filtered=${column.filter && this.#activeValues(column).length > 0 ? "" : nothing}
-                aria-label=${
-                  column.filter && this.#activeValues(column).length > 0
-                    ? `${column.label}: ${this.filteredColumnLabel}`
-                    : column.help
-                      ? column.label
-                      : nothing
-                }
-                aria-sort=${
-                  column.sortValue !== undefined && this.sortKey === column.key
-                    ? this.sortDirection
+                role="columnheader"
+                class="select"
+                ?data-selection-cell=${this.selectable}
+                @pointerdown=${this.selectable ? rememberCellPress : nothing}
+                @click=${this.selectable ? forwardCellClick : nothing}
+                aria-label=${this.rowControls ? this.rowControlsLabel : nothing}
+              >
+                ${this.rowControls ? html`<span class="visually-hidden">${this.rowControlsLabel}</span>` : nothing}
+                ${
+                  this.selectable
+                    ? html`<span class="row-controls" part="row-controls"
+                        ><input
+                          type="checkbox"
+                          data-test="select-all"
+                          aria-label=${this.selectAllLabel}
+                          ?disabled=${this.rowSelectAll !== undefined && visibleKeys.length === 0}
+                          .checked=${allSelected}
+                          .indeterminate=${someSelected && !allSelected}
+                          @change=${(event: Event) => {
+                            event.stopPropagation();
+                            this.#toggleAll(visibleKeys);
+                          }}
+                      /></span>`
                     : nothing
                 }
-              >
-                ${this.#treeHeading(
-                  index,
-                  this.#withHelp(
-                    column,
-                    column.sortValue === undefined
-                      ? column.key === "actions" && column.pinned === "end"
-                        ? html`<wt-icon name="kebab"></wt-icon
-                            ><span class="visually-hidden">${column.label}</span>`
-                        : this.#headingLabel(column)
-                      : html`<button
-                          class="sort"
-                          part=${`column-sort-${column.key}`}
-                          data-sort=${column.key}
-                          @click=${(event: Event) => {
-                            event.stopPropagation();
-                            this.#sort(column);
-                          }}
+              </th>`
+            : nothing
+        }
+        ${shown.map(
+          (column, index) => html`
+            <th
+              role="columnheader"
+              scope="col"
+              part=${`column-${column.key}`}
+              data-align=${column.align ?? "start"}
+              data-pinned=${column.pinned ?? nothing}
+              data-actions=${column.key === "actions" ? "" : nothing}
+              @pointerdown=${column.sortValue === undefined ? nothing : rememberCellPress}
+              @click=${column.sortValue === undefined ? nothing : forwardCellClick}
+              data-filtered=${column.filter && this.#activeValues(column).length > 0 ? "" : nothing}
+              aria-label=${
+                column.filter && this.#activeValues(column).length > 0
+                  ? `${column.label}: ${this.filteredColumnLabel}`
+                  : column.help
+                    ? column.label
+                    : nothing
+              }
+              aria-sort=${
+                column.sortValue !== undefined && this.sortKey === column.key
+                  ? this.sortDirection
+                  : nothing
+              }
+            >
+              ${this.#treeHeading(
+                index,
+                withHeadingHelp(
+                  column,
+                  column.sortValue === undefined
+                    ? column.key === "actions" && column.pinned === "end"
+                      ? html`<wt-icon name="kebab"></wt-icon
+                          ><span class="visually-hidden">${column.label}</span>`
+                      : headingLabel(column)
+                    : html`<button
+                        class="sort"
+                        part=${`column-sort-${column.key}`}
+                        data-sort=${column.key}
+                        @click=${(event: Event) => {
+                          event.stopPropagation();
+                          this.#sort(column);
+                        }}
+                      >
+                        ${headingLabel(column)}<span class="indicator" aria-hidden="true"
+                          >${
+                            this.sortKey === column.key
+                              ? this.sortDirection === "ascending"
+                                ? "▲"
+                                : "▼"
+                              : ""
+                          }</span
                         >
-                          ${this.#headingLabel(column)}<span class="indicator" aria-hidden="true"
-                            >${
-                              this.sortKey === column.key
-                                ? this.sortDirection === "ascending"
-                                  ? "▲"
-                                  : "▼"
-                                : ""
-                            }</span
-                          >
-                        </button>`,
-                  ),
-                )}
-              </th>
-            `,
-          )}
-        </tr>
-      </thead>
+                      </button>`,
+                ),
+              )}
+            </th>
+          `,
+        )}
+      </tr>
     `;
-  }
-
-  #headingLabel(column: DataTableColumn<Row>) {
-    return html`<span
-      part=${`column-heading-${column.key}`}
-      class=${column.hideHeadingLabel ? "visually-hidden" : nothing}
-      >${column.label}</span
-    >`;
-  }
-
-  #withHelp(column: DataTableColumn<Row>, content: unknown) {
-    return column.help
-      ? html`<span class="head-label"
-          >${content}<wt-help-tooltip mode="help-mode" aria-label=${column.help.label}
-            >${column.help.text}</wt-help-tooltip
-          ></span
-        >`
-      : content;
+    return repeated
+      ? row
+      : html`<thead role="rowgroup" part="table-head">
+          ${columnGroups(shown, this.selectable || this.rowControls !== undefined)} ${row}
+        </thead>`;
   }
 
   /** In a tree, the heading over the column that draws the tree, for a consumer to line up with
@@ -3316,7 +3295,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 </colgroup>`
               : nothing
           }
-          ${this.#renderHead(visibleKeys, shown)}
+          ${this.rowRepeatsHeadings ? nothing : this.#renderHead(visibleKeys, shown)}
           <tbody role="rowgroup" @keydown=${this.#treeKey}>
             ${repeat(
               entries,
@@ -3349,7 +3328,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                     : undefined;
                 const span = this.rowSpansUnpinnedColumns?.(row, unpinned) ? unpinned.length : 1;
                 const rowColumns = span > 1 ? spanningColumns : shown;
-                return html`<tr
+                const dataRow = html`<tr
                   data-row-key=${key}
                   role="row"
                   part="tree-row"
@@ -3440,6 +3419,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
                       </td>`,
                   )}
                 </tr>`;
+                return this.rowRepeatsHeadings?.(row)
+                  ? [dataRow, this.#renderHead(visibleKeys, shown, true)]
+                  : dataRow;
               },
             )}
           </tbody>

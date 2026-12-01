@@ -42,7 +42,12 @@ import "./period-delete-dialog.js";
 
 type Department = OpeningHoursModel["departments"][number];
 type Period = Department["periods"][number];
-type ListedPeriod = Period & { kind: "period"; departmentId: string; hours: PeriodHours[] };
+type ListedPeriod = Period & {
+  kind: "period";
+  departmentId: string;
+  hours: PeriodHours[];
+  running: boolean;
+};
 type DepartmentPeriods = { department: Department; periods: ListedPeriod[] };
 export type PeriodRow = ({ kind: "department" } & Department) | ListedPeriod;
 
@@ -337,12 +342,20 @@ export class PeriodsList extends LitElement {
     event.preventDefault();
     this.edit(row);
   }
+  private closedMark(department: Department) {
+    return this.model?.clockReadable && department.runningPeriodId === null
+      ? html`<span part="closed-now">${t("period.closed_now")}</span>`
+      : nothing;
+  }
+  private nowMark(row: ListedPeriod) {
+    return row.running ? html`<span part="now">${t("period.now")}</span>` : nothing;
+  }
   private phoneList(groups: { department: Department; periods: ListedPeriod[] }[]) {
     return html`<div class="phone-list">
       ${groups.map(
         ({ department, periods }) =>
           html`<section>
-            <h2>${department.name}</h2>
+            <h2>${department.name}${this.closedMark(department)}</h2>
             ${
               periods.length
                 ? html`<ul role="list">
@@ -350,6 +363,7 @@ export class PeriodsList extends LitElement {
                       (row) =>
                         html`<li
                           class="phone-period"
+                          ?data-running=${row.running}
                           @click=${this.readOnly ? nothing : (event: MouseEvent) => this.phoneEdit(event, row)}
                         >
                           <div class="phone-title">
@@ -361,6 +375,7 @@ export class PeriodsList extends LitElement {
                                     >${row.name}</a
                                   >`
                             }
+                            ${this.nowMark(row)}
                           </div>
                           ${this.readOnly ? nothing : this.actions(row)}
                           <div part="phone-hours">${this.hoursCell(row, true)}</div>
@@ -392,6 +407,7 @@ export class PeriodsList extends LitElement {
             kind: "period",
             departmentId: department.id,
             hours: periodHours(week, period.id),
+            running: model?.clockReadable === true && department.runningPeriodId === period.id,
           })),
         };
       });
@@ -405,10 +421,14 @@ export class PeriodsList extends LitElement {
         label: t("period.column.period"),
         cell: (row) => {
           if (row.kind === "department")
-            return row.periods.length
-              ? row.name
-              : html`${row.name}<span part="no-periods">${t("period.no_periods")}</span>`;
-          return html`${this.swatch(row)}<span part="name">${row.name}</span>`;
+            return html`${row.name}${this.closedMark(row)}${
+              row.periods.length
+                ? nothing
+                : html`<span part="no-periods">${t("period.no_periods")}</span>`
+            }`;
+          return html`${this.swatch(row)}<span part=${row.running ? "name running-name" : "name"}
+              >${row.name}</span
+            >${this.nowMark(row)}`;
         },
       },
       {
@@ -542,8 +562,14 @@ export class PeriodsList extends LitElement {
                     .rowParent=${(row: PeriodRow) => (row.kind === "period" ? `department:${row.departmentId}` : null)}
                     hide-tree-spacer
                     .rowCollapsible=${() => false}
+                    .rowRepeatsHeadings=${(row: PeriodRow) => row.kind === "department" && row.periods.length > 0}
                     .rowSpansUnpinnedColumns=${(row: PeriodRow) => row.kind === "department"}
-                    .rowCellParts=${(row: PeriodRow) => (row.kind === "department" ? "department-cell" : "")}
+                    .rowCellParts=${(row: PeriodRow) =>
+                      row.kind !== "department"
+                        ? ""
+                        : row.id === groups[0]?.department.id
+                          ? "department-cell first-department-cell"
+                          : "department-cell"}
                     .rowClick=${this.readOnly ? undefined : (row: PeriodRow) => this.edit(row)}
                     .rowClickLabel=${(row: PeriodRow) => format("painter.edit_period", { name: row.name })}
                     .rowActivation=${(row: PeriodRow) => (row.kind === "period" ? "click" : "none")}
