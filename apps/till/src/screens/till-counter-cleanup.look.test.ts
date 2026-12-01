@@ -380,7 +380,13 @@ for (const kind of ["counter", "table"] as const)
                     .shadowRoot!.querySelectorAll<HTMLElement>("[data-line-detail]"),
                 ].at(-1)!
               : strip.shadowRoot!.querySelector<HTMLElement>("[data-last-added-detail]")!;
-          await userEvent.click(lineDetail, { delay: 650 });
+          if (kind === "table" && strip === null) {
+            // On the table order a hold selects the row; a tap opens it in place, then Options.
+            await userEvent.click(lineDetail);
+            await userEvent.click(
+              screen.shadowRoot!.querySelector<HTMLElement>("[data-draft-open-options]")!,
+            );
+          } else await userEvent.click(lineDetail, { delay: 650 });
           if (screen instanceof TillCounterScreen && strip === null) {
             const basket = screen.shadowRoot!.querySelector("till-basket")!;
             await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-open-options]")!);
