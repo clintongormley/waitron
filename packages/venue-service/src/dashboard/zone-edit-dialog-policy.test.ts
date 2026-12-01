@@ -1,5 +1,6 @@
+import { clickServiceChoice } from "../testing/service-settings-fixture.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -108,18 +109,14 @@ it("shows the inherited row values, clears to null and saves the service setting
     collectionNumber: null,
   });
   await fields().updateComplete;
-  const combos = [...fields().shadowRoot!.querySelectorAll("wt-combobox")];
+  const combos = [...fields().shadowRoot!.querySelectorAll("wt-segmented-control")];
   expect(combos.map((c) => c.value)).toEqual(["", "", ""]);
-  expect(combos.map((c) => c.options[0]!.valueLabel)).toEqual([
-    "Table service",
-    "Paid before preparation",
-    "Don't print",
-  ]);
-  expect(combos.map((c) => c.options[0]!.label)).toEqual([
-    "Inherit: Table service",
-    "Inherit: Paid before preparation",
-    "Inherit: Don't print",
-  ]);
+  await Promise.all(combos.map((control) => control.updateComplete));
+  expect(
+    combos.map((control) =>
+      control.shadowRoot!.querySelector("[data-followed]")?.textContent?.trim(),
+    ),
+  ).toEqual(["Table service", "Paid before preparation", "Don't print"]);
   expect(button("save-editor").disabled).toBe(false);
   expect(button("save-editor").variant).toBe("primary");
   button("save-editor").click();
@@ -166,11 +163,12 @@ it("renders inherited Print from a refreshed department", async () => {
   el.model = structuredClone(el.model!);
   await el.updateComplete;
   await fields().updateComplete;
-  expect(
-    fields().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+  const control =
+    fields().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
       "[name=collectionNumber]",
-    )!.options[0],
-  ).toMatchObject({ inherited: true, valueLabel: "Print" });
+    )!;
+  await control.updateComplete;
+  expect(control.shadowRoot!.querySelector("[data-followed]")?.textContent?.trim()).toBe("Print");
   expect(fields().shadowRoot!.querySelector("[name=receiptPrintMode]")).toBeNull();
 });
 it("a deleted zone is absent and has no Enable action", async () => {
@@ -226,8 +224,10 @@ it("a refused setting focuses its native control", async () => {
     .poll(() => fields().errors.paidWhen)
     .toBe("This value was not accepted. Change it and save again.");
   const combo =
-    fields().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=paidWhen]")!;
-  await expect.poll(() => combo.shadowRoot!.activeElement?.tagName).toBe("BUTTON");
+    fields().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      "[name=paidWhen]",
+    )!;
+  await expect.poll(() => combo.shadowRoot!.activeElement?.ariaChecked).toBe("true");
 });
 it.each(["prepay", "ticket_then_pay", "table_tab"] as const)(
   "a department without a policy ignores retired %s and uses current default hints",
@@ -291,7 +291,9 @@ it.each([
     await expect.poll(() => fields().errors[refused]).toBe(message);
     await fields().updateComplete;
     await chooseOption(
-      fields().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(`[name=${other}]`)!,
+      fields().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+        `[name=${other}]`,
+      )!,
       value,
     );
     await el.updateComplete;
@@ -302,7 +304,7 @@ it.each([
     expect(button("save-editor").disabled).toBe(false);
     await fields().updateComplete;
     await chooseOption(
-      fields().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      fields().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
         `[name=${refused}]`,
       )!,
       corrected,
@@ -357,20 +359,11 @@ it.each([
       };
     };
     await fields().updateComplete;
-    const control = fields().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      `[name=${kind}]`,
-    )!;
+    const control = fields().shadowRoot!.querySelector<
+      HTMLElementTagNameMap["wt-segmented-control"]
+    >(`[name=${kind}]`)!;
     const pick = async (value: string) => {
-      await control.updateComplete;
-      await userEvent.click(
-        page.elementLocator(control.shadowRoot!.querySelector<HTMLElement>(".trigger")!),
-      );
-      await control.updateComplete;
-      const label = control.options.find((option) => option.value === value)!.label;
-      const option = [...control.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')].find(
-        (node) => node.textContent!.trim() === label,
-      )!;
-      await userEvent.click(page.elementLocator(option));
+      await clickServiceChoice(control, value);
       await el.updateComplete;
     };
     const quiet = { variant: "secondary", disabled: true, innerDisabled: true };
@@ -465,8 +458,8 @@ it.each([
       throw new Error("offline");
     }) as DashboardRequest);
     await fields().updateComplete;
-    const box = fields().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      `wt-combobox[name=${name}]`,
+    const box = fields().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      `wt-segmented-control[name=${name}]`,
     )!;
     await chooseOption(box, changed);
     await el.updateComplete;
@@ -494,7 +487,7 @@ it.each([
     await el.updateComplete;
     expect(box.value).toBe("");
     expect(box.options[0]).toMatchObject({ value: "", inherited: true });
-    expect(box.options[0]!.valueLabel).toBeTruthy();
+    expect(box.shadowRoot!.querySelector("[data-followed]")).not.toBeNull();
     expect(writes).toHaveLength(1);
     expect(button("save-editor").disabled).toBe(true);
     expect(button("save-editor").variant).toBe("secondary");

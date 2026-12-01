@@ -2,10 +2,12 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, disabledStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, uniqueId } from "../interactive.js";
+import "./wt-icon.js";
 
 export interface SegmentedOption {
   value: string;
   label: string;
+  inherited?: true;
 }
 
 @customElement("wt-segmented-control")
@@ -106,10 +108,46 @@ export class WtSegmentedControl extends LitElement {
       button:disabled {
         ${disabledStyles}
       }
+      button:where([data-followed]) {
+        outline: var(--wt-selected-ring);
+        outline-offset: calc(-1 * var(--wt-field-line-width-active));
+        color: var(--wt-color-primary-text);
+      }
+      button[aria-checked="true"]:has(+ button[data-followed]) {
+        border-inline-end-color: transparent;
+      }
+      button:focus-visible + button[data-followed] {
+        outline-offset: calc(-1 * var(--wt-space-2));
+      }
+      .inherit-label {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--wt-space-1);
+      }
+      .inherit-icon {
+        flex: none;
+        color: var(--wt-color-text-muted);
+      }
+      [aria-checked="true"] .inherit-icon {
+        color: inherit;
+      }
       button:focus-visible {
         position: relative;
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
+      }
+      @media (forced-colors: active) {
+        button[aria-checked="true"],
+        :host([variant="dark"]) button[aria-checked="true"] {
+          background: Highlight;
+          color: HighlightText;
+        }
+        button:focus-visible {
+          outline-color: Highlight;
+        }
+        button[data-followed]:not(:focus-visible) {
+          outline-color: ButtonText;
+        }
       }
     `,
   ];
@@ -123,11 +161,14 @@ export class WtSegmentedControl extends LitElement {
   /** `dark` fills the chosen option with the text colour instead of the brand colour. */
   @property({ reflect: true }) variant: "default" | "dark" = "default";
   @property({ attribute: false }) options: readonly SegmentedOption[] = [];
+  @property({ attribute: false }) inheritedValue?: string;
+  @property({ attribute: "inherited-suffix" }) inheritedSuffix = "";
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property() error = "";
   @property() hint = "";
   readonly #hintId = uniqueId("wt-segmented-hint");
   readonly #errorId = uniqueId("wt-segmented-error");
+  readonly #inheritedId = uniqueId("wt-segmented-inherited");
   /** A frame later: a change of size made inside a resize callback would be reported as a loop. */
   readonly #resized = new ResizeObserver(() => requestAnimationFrame(() => this.#fit()));
 
@@ -229,7 +270,16 @@ export class WtSegmentedControl extends LitElement {
 
   override render() {
     const selected = this.options.findIndex((option) => option.value === this.value);
-    const describedBy = [this.hint ? this.#hintId : "", this.error ? this.#errorId : ""]
+    const tabbable = selected < 0 ? 0 : selected;
+    const followed =
+      this.value === "" && this.options[selected]?.inherited
+        ? this.options.find((option) => option.value !== "" && option.value === this.inheritedValue)
+        : undefined;
+    const describedBy = [
+      this.hint ? this.#hintId : "",
+      this.error ? this.#errorId : "",
+      followed ? this.#inheritedId : "",
+    ]
       .filter(Boolean)
       .join(" ");
     return html`
@@ -247,7 +297,9 @@ export class WtSegmentedControl extends LitElement {
               type="button"
               role="radio"
               aria-checked=${option.value === this.value}
-              tabindex=${index === (selected < 0 ? 0 : selected) ? 0 : -1}
+              ?data-followed=${option === followed}
+              aria-invalid=${this.error && index === tabbable ? "true" : nothing}
+              tabindex=${index === tabbable ? 0 : -1}
               ?disabled=${this.disabled}
               @keydown=${(event: KeyboardEvent) => this.keydown(event, index)}
               @click=${(event: Event) => {
@@ -255,12 +307,31 @@ export class WtSegmentedControl extends LitElement {
                 this.choose(option.value, this.reselect);
               }}
             >
-              ${option.label}
+              ${
+                option.value === "" && option.inherited
+                  ? html`<span class="inherit-label"
+                      ><wt-icon
+                        class="inherit-icon"
+                        name="inherit"
+                        size="sm"
+                        aria-hidden="true"
+                      ></wt-icon
+                      >${option.label}</span
+                    >`
+                  : option.label
+              }
             </button>`,
         )}
       </div>
       ${this.hint ? html`<span id=${this.#hintId} class="hint">${this.hint}</span>` : nothing}
       ${this.error ? html`<span id=${this.#errorId} data-error>${this.error}</span>` : nothing}
+      ${
+        followed
+          ? html`<span id=${this.#inheritedId} hidden
+              >${followed.label}${this.inheritedSuffix ? `, ${this.inheritedSuffix}` : ""}</span
+            >`
+          : nothing
+      }
     `;
   }
 }

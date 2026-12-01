@@ -1043,6 +1043,9 @@ pickup. Draw the seats in **Floor plans**. On the till, choose the seating zone 
 when you serve seated guests, and the pickup zone from **Counter** when you hand over orders.
 Drag a zone by its handle in **Departments and zones** to change the order you see on the till.
 
+When editing a zone, choose **Inherit** for any service setting you want it to follow from
+its department. The outlined button shows the department's choice.
+
 ## Show a zone as a map or a list {#floor-view}
 
 Read the map for your next job. Collect ready dishes first. Look below a table's name for the job

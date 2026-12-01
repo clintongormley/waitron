@@ -39,7 +39,7 @@ it.each([1280, 390])("Save's right edge lines up with the last field's at %i px"
     expect(window.innerWidth).toBe(width);
     const { el } = await mountZoneEditor();
     const fields = await zoneFields(el);
-    const choices = fields.shadowRoot!.querySelectorAll("wt-combobox");
+    const choices = fields.shadowRoot!.querySelectorAll("wt-segmented-control");
     const last = choices[choices.length - 1]!;
     await last.updateComplete;
     await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
@@ -70,19 +70,15 @@ it("opens the selected zone with name and three service overrides, offering each
   expect(name.required).toBe(true);
   expect(name.value).toBe("Terrace");
   const fields = await zoneFields(el);
-  const choices = [...fields.shadowRoot!.querySelectorAll("wt-combobox")];
+  const choices = [...fields.shadowRoot!.querySelectorAll("wt-segmented-control")];
   expect(choices.map((f) => f.name)).toEqual(["orderStart", "paidWhen", "collectionNumber"]);
   expect(choices.map((f) => f.value)).toEqual(["counter", "", ""]);
-  expect(choices.map((f) => f.options[0])).toEqual([
-    { value: "", label: "Inherit: Table service", valueLabel: "Table service", inherited: true },
-    {
-      value: "",
-      label: "Inherit: Paid before preparation",
-      valueLabel: "Paid before preparation",
-      inherited: true,
-    },
-    { value: "", label: "Inherit: Don't print", valueLabel: "Don't print", inherited: true },
-  ]);
+  await Promise.all(choices.map((choice) => choice.updateComplete));
+  expect(
+    choices.map((choice) =>
+      choice.shadowRoot!.querySelector("[data-followed]")?.textContent?.trim(),
+    ),
+  ).toEqual([undefined, "Paid before preparation", "Don't print"]);
   expect(zoneSave(el).disabled).toBe(true);
   expect(zoneSave(el).variant).toBe("secondary");
   expect(writes).toEqual([]);
@@ -197,7 +193,9 @@ it("an explicit value equal to the department remains explicit and choosing inhe
   await el.updateComplete;
   const fields = await zoneFields(el);
   const paid =
-    fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=paidWhen]")!;
+    fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      "[name=paidWhen]",
+    )!;
   expect(paid.value).toBe("prepay");
   paid.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "" }, bubbles: true, composed: true }),

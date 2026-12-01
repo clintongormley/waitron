@@ -1,5 +1,6 @@
+import { clickServiceChoice } from "../testing/service-settings-fixture.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import { cleanup, mountInShadowRoot } from "@waitron/ui/src/test-helpers.js";
@@ -48,28 +49,20 @@ async function settle(el: ServiceSettingsFields) {
   await Promise.all(
     [
       ...el.shadowRoot!.querySelectorAll<HTMLElement & { updateComplete: Promise<unknown> }>(
-        "wt-combobox, wt-switch",
+        "wt-segmented-control, wt-switch",
       ),
     ].map((control) => control.updateComplete),
   );
 }
 function box(el: ServiceSettingsFields, field: keyof ServiceSettingsValue) {
-  const control = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-    `wt-combobox[name="${field}"]`,
+  const control = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+    `wt-segmented-control[name="${field}"]`,
   );
   expect(control, field).not.toBeNull();
   return control!;
 }
 async function choose(el: ServiceSettingsFields, field: keyof ServiceSettingsValue, value: string) {
-  const control = box(el, field);
-  await userEvent.click(control.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!);
-  await control.updateComplete;
-  const label = control.options.find((option) => option.value === value)!.label;
-  const option = [...control.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')].find(
-    (row) => row.textContent!.trim() === label,
-  );
-  expect(option, `${field}: ${value}`).toBeDefined();
-  await userEvent.click(option!);
+  await clickServiceChoice(box(el, field), value);
   await settle(el);
 }
 async function emitted(
@@ -101,10 +94,11 @@ it("draws the department's stored choices, with semantic names and no empty choi
     ["paidWhen", "Paid before preparation"],
   ] as const) {
     const control = box(el, field);
-    expect(control.shadowRoot!.querySelector(".value")!.textContent).toBe(text);
-    expect(control.shadowRoot!.querySelector("button")!.name).toBe(field);
+    expect(control.shadowRoot!.querySelector('[aria-checked="true"]')!.textContent!.trim()).toBe(
+      text,
+    );
+    expect(control.name).toBe(field);
     expect(control.options.map((option) => option.value)).not.toContain("");
-    expect(control.required).toBe(true);
   }
   const control = el.shadowRoot!.querySelector('wt-switch[name="collectionNumber"]')!;
   const input = control.shadowRoot!.querySelector("input")!;
@@ -135,7 +129,7 @@ it.each(["numbered", "none"] as const)(
   },
 );
 describe.each([
-  ["en", ["Table service", "Paid before preparation", "Print"], "Inherit: {value}"],
+  ["en", ["Table service", "Paid before preparation", "Print"], "Inherit"],
   [
     "es",
     [
@@ -143,25 +137,25 @@ describe.each([
       VENUE_SERVICE_STRINGS.es["venue.paid_before_preparation"],
       VENUE_SERVICE_STRINGS.es["venue.print"],
     ],
-    VENUE_SERVICE_STRINGS.es["inherit.value"],
+    VENUE_SERVICE_STRINGS.es["inherit.choice"],
   ],
 ] as const)("zone inheritance in %s", (locale, values, inheritLabel) => {
   it("offers the localized department value in an inheritance row and as a fixed choice", async () => {
     setLocale(locale);
     const el = await mount(inherited, department);
+    const suffix = locale === "en" ? "inherited" : VENUE_SERVICE_STRINGS.es["routing.inherited"];
+    const group = box(el, "orderStart").shadowRoot!.querySelector('[role="radiogroup"]')!;
+    await expect
+      .element(page.elementLocator(group))
+      .toHaveAccessibleDescription(`${values[0]}, ${suffix}`);
     for (const [index, field] of fields.entries()) {
       const control = box(el, field);
       expect(control.value).toBe("");
-      expect(control.required).toBe(false);
       expect(control.hint).toBe("");
-      expect(control.placeholder).toBe("");
-      expect(control.inheritedSuffix).toBe(
-        locale === "en" ? "inherited" : VENUE_SERVICE_STRINGS.es["routing.inherited"],
-      );
+      expect(control.inheritedSuffix).toBe(suffix);
       expect(control.options[0]).toEqual({
         value: "",
-        label: inheritLabel.replace("{value}", values[index]!),
-        valueLabel: values[index],
+        label: inheritLabel,
         inherited: true,
       });
       expect(control.options).toContainEqual({ value: department[field], label: values[index] });
@@ -183,7 +177,9 @@ describe.each([
             VENUE_SERVICE_STRINGS.es["venue.dont_print"],
           ];
     fields.forEach((field, index) =>
-      expect(box(el, field).options[0]).toMatchObject({ inherited: true, valueLabel: want[index] }),
+      expect(
+        box(el, field).options.find(({ value }) => value === box(el, field).inheritedValue)?.label,
+      ).toBe(want[index]),
     );
   });
 });
@@ -289,7 +285,7 @@ it.each([false, true])(
           el.errors[field],
         );
       } else
-        expect(control.shadowRoot!.querySelector(".error")!.textContent!.trim()).toBe(
+        expect(control.shadowRoot!.querySelector("[data-error]")!.textContent!.trim()).toBe(
           el.errors[field],
         );
     }
@@ -317,7 +313,9 @@ describe("how the department sells", () => {
       expect(dining.label).toBe(
         locale === "en" ? "How it sells" : VENUE_SERVICE_STRINGS.es["venue.dining"],
       );
-      expect(dining.required).toBe(true);
+      expect(dining.shadowRoot!.querySelector('[aria-checked="true"]')!.textContent!.trim()).toBe(
+        dining.options[0]!.label,
+      );
       expect(dining.options).toEqual(
         locale === "en"
           ? [
@@ -375,7 +373,7 @@ describe("how the department sells", () => {
     await settle(el);
     for (const field of ["dining", "diningStartsAs"] as const) {
       const control = box(el, field);
-      expect(control.shadowRoot!.querySelector(".error")!.textContent!.trim()).toBe(
+      expect(control.shadowRoot!.querySelector("[data-error]")!.textContent!.trim()).toBe(
         el.errors[field],
       );
       expect(control.shadowRoot!.querySelector("button")!.disabled).toBe(true);

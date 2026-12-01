@@ -1,10 +1,9 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-combobox.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import type { Dining, DiningPolicy } from "@waitron/shared";
-import { format } from "./hours-view.js";
 import { t } from "./strings.js";
 
 export interface ServiceSettingsValue {
@@ -63,25 +62,19 @@ export class ServiceSettingsFields extends LitElement {
     hint = "",
   ) {
     const following = this.follows !== undefined;
-    const valueLabel = following
-      ? (options.find((option) => option.value === this.follows![field])?.label ?? "")
-      : "";
-    return html`<wt-combobox
+    return html`<wt-segmented-control
       name=${field}
       label=${label}
-      search="never"
-      searchPlaceholder=${t("venue.combobox_search")}
-      noResultsLabel=${t("venue.combobox_no_results")}
-      .options=${following ? [{ value: "", label: format("inherit.value", { value: valueLabel }), valueLabel, inherited: true }, ...options] : options}
+      .options=${following ? [{ value: "", label: t("inherit.choice"), inherited: true }, ...options] : options}
       .value=${this.value[field] ?? ""}
-      inherited-suffix=${following ? t("routing.inherited") : ""}
+      .inheritedValue=${this.follows?.[field] ?? undefined}
+      inherited-suffix=${t("routing.inherited")}
       .hint=${hint}
       .error=${this.errors[field] ?? ""}
-      ?required=${!following}
       ?disabled=${this.disabled}
       @wt-change=${(event: CustomEvent<{ value: string }>) =>
         this.#change(event, field, (event.detail.value || null) as ServiceSettingsValue[K])}
-    ></wt-combobox>`;
+    ></wt-segmented-control>`;
   }
 
   #selling() {

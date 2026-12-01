@@ -1,3 +1,4 @@
+import { clickServiceChoice } from "../testing/service-settings-fixture.js";
 import { departmentSave, selectDepartmentTab } from "../testing/department-edit-fixture.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -76,20 +77,11 @@ async function pick(
   value: string,
 ) {
   await fields.updateComplete;
-  const combo = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-    `wt-combobox[name=${name}]`,
+  const combo = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+    `wt-segmented-control[name=${name}]`,
   );
   if (combo) {
-    await combo.updateComplete;
-    await userEvent.click(
-      page.elementLocator(combo.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!),
-    );
-    await combo.updateComplete;
-    const label = combo.options.find((option) => option.value === value)!.label;
-    const option = [...combo.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')].find(
-      (node) => node.textContent!.trim() === label,
-    )!;
-    await userEvent.click(page.elementLocator(option));
+    await clickServiceChoice(combo, value);
   } else {
     const control = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
       `[name=${name}]`,
@@ -146,10 +138,12 @@ it.each([
     let zones = await openZone();
     let fields = zones.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
     await fields.updateComplete;
-    let combo = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+    let combo = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
       `[name=${field}]`,
     )!;
-    expect(combo.options[0]!.label).toBe(`Inherit: ${changedLabel}`);
+    const ring = () => combo.shadowRoot!.querySelector("[data-followed]");
+    await combo.updateComplete;
+    expect(ring()?.textContent?.trim()).toBe(changedLabel);
     expect(combo.value).toBe("");
     expect(departmentSave(zones).disabled).toBe(true);
     await pick(fields, field, override);
@@ -171,12 +165,15 @@ it.each([
     zones = await openZone();
     fields = zones.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
     await fields.updateComplete;
-    combo = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+    combo = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
       `[name=${field}]`,
     )!;
     expect(combo.value).toBe(override);
     await combo.updateComplete;
-    expect(combo.shadowRoot!.querySelector("button")!.textContent).toContain(overrideLabel);
+    expect(combo.shadowRoot!.querySelector('[aria-checked="true"]')?.textContent?.trim()).toBe(
+      overrideLabel,
+    );
+    expect(ring()).toBeNull();
     await pick(fields, field, "");
     await zones.updateComplete;
     departmentSave(zones).click();
@@ -185,7 +182,7 @@ it.each([
     zones = await openZone();
     fields = zones.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
     await fields.updateComplete;
-    combo = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+    combo = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
       `[name=${field}]`,
     )!;
     expect(writes[2]).toEqual({
@@ -199,7 +196,8 @@ it.each([
       },
     });
     expect(combo.value).toBe("");
-    expect(combo.options[0]!.label).toBe(`Inherit: ${changedLabel}`);
+    await combo.updateComplete;
+    expect(ring()?.textContent?.trim()).toBe(changedLabel);
     expect(app.leave.coordinator.isDirty()).toBe(false);
     expect(writes).toHaveLength(3);
   },

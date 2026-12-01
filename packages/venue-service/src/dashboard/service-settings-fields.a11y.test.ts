@@ -56,7 +56,7 @@ describe.each(["light", "dark"] as const)("service fields accessibility (%s)", (
     await Promise.all(
       [
         ...el.shadowRoot!.querySelectorAll<HTMLElement & { updateComplete: Promise<unknown> }>(
-          "wt-combobox, wt-switch",
+          "wt-segmented-control, wt-switch",
         ),
       ].map((control) => control.updateComplete),
     );
