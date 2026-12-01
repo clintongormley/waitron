@@ -3,31 +3,42 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { jobOrigin } from "@waitron/shared";
 import { WorkforceBackend } from "@waitron/workforce";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { withTransaction } from "@waitron/db";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { deleteCredential, loadKeyRing } from "@waitron/credentials";
+import { invoiceDeliveries, taxpayer, withTransaction } from "@waitron/db";
+import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { startManagementSession } from "@waitron/identity";
 import { emptyDrainResult } from "@waitron/fiscal";
 import { remedyRequestBody } from "@waitron/fiscal-verifactu/test/remedy-request.js";
+import { refusedWithCaseOpen } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import {
   chainHeads,
   refuseSaleAsFutureDated,
 } from "@waitron/fiscal-verifactu/test/drain-fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { departments } from "@waitron/venue-service";
 import type { StartedServer } from "./boot.js";
 import type { BoxHostClient } from "./box-host-client.js";
 import type { clockCorrection } from "./clock-correction.js";
 import type { ClockWatch } from "./clock-watch.js";
 import type { StartClockState } from "./start-clock-check.js";
-import { copyMigrationsRoot, tradingBootEnv } from "./testing/boot-trading-fixture.js";
+import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import {
+  copyMigrationsRoot,
+  TRADING_BOOT_KEY_ENV,
+  tradingBootEnv,
+} from "./testing/boot-trading-fixture.js";
 import { provisionBillVenue, fiscalRecordCount, type BillVenue } from "./testing/bill-venue.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { freePorts } from "./testing/free-ports.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
+import { fullInvoice } from "./testing/full-invoice-give-back.js";
+import { saveSmtpForTest } from "./testing/saved-smtp.js";
 import { listener } from "./testing/ephemeral-listener.js";
 import { clockServiceAnswer, synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
@@ -602,5 +613,91 @@ describe("the start clock gate as boot wires it", () => {
     expect(confirmed.status, confirmed.body).toBe(400);
     expect(JSON.parse(confirmed.body)).toMatchObject({ error: { code: "fiscal.remedy_invalid" } });
     expect(fiscalRecordCount(venue)).toBe(records);
+  });
+});
+
+describe("Put this right as boot wires it", () => {
+  it("emails a full invoice's replacement the way the invoice went, on a box that can send invoice email", async () => {
+    await withTransaction(suite.db, async (tx) => {
+      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+      for (const department of await tx.select().from(departments))
+        await seedDepartmentReceipt(tx, department.id, {
+          operationDescription: "Restaurante",
+          email: "dining@example.test",
+        });
+      await saveSmtpForTest(tx, loadKeyRing(TRADING_BOOT_KEY_ENV), {
+        url: "smtp://127.0.0.1:1",
+        from: "dining@example.test",
+      });
+    });
+    onTestFinished(async () => {
+      await withTransaction(suite.db, (tx) =>
+        deleteCredential(tx, { personId: null, purpose: "email.smtp" }),
+      );
+    });
+    const { saleId } = await fullInvoice(venue, { cash: "37.00" });
+    const { record, cookie } = await withTransaction(suite.db, async (tx) => {
+      const delivered = await reserveInvoiceDelivery(tx, saleId, {
+        requestKey: randomUUID(),
+        personId: venue.adminId,
+        medium: "email",
+        recipient: "accounts@harbour.example",
+      });
+      await tx
+        .update(invoiceDeliveries)
+        .set({ status: "sent" })
+        .where(eq(invoiceDeliveries.id, delivered.id));
+      const { token } = await startManagementSession(tx, {
+        method: "password",
+        personId: venue.adminId,
+      });
+      await setFreshManagementSignIn(tx, token);
+      return {
+        record: await refusedWithCaseOpen(tx, saleId, new Date()),
+        cookie: `waitron_management_session=${token}`,
+      };
+    });
+
+    const answer = await serving(synchronisedBoxHost(), async () => {
+      const origin = `http://127.0.0.1:${httpPort()}`;
+      const response = await fetch(`${origin}/management-api/fiscal-records/remedy`, {
+        method: "POST",
+        headers: { origin, "content-type": "application/json", cookie },
+        body: JSON.stringify({
+          ...remedyRequestBody({
+            kind: "replacement-invoice",
+            caseRecordId: record.recordId,
+            recordId: record.recordId,
+            actionKey: randomUUID(),
+            reason: "AEAT refused the invoice for a future date",
+          }),
+          operationDate: record.issuedOn,
+        }),
+      });
+      return { status: response.status, body: await response.text() };
+    });
+
+    expect(answer.status, answer.body).toBe(200);
+    const { saleId: replacementId, sent } = JSON.parse(answer.body) as {
+      saleId: string;
+      sent: unknown;
+    };
+    expect(sent).toBe("email");
+    expect(
+      await suite.db
+        .select({
+          requestKey: invoiceDeliveries.requestKey,
+          medium: invoiceDeliveries.medium,
+          recipient: invoiceDeliveries.recipient,
+        })
+        .from(invoiceDeliveries)
+        .where(eq(invoiceDeliveries.saleId, replacementId)),
+    ).toEqual([
+      {
+        requestKey: `replacement:${replacementId}`,
+        medium: "email",
+        recipient: "accounts@harbour.example",
+      },
+    ]);
   });
 });
