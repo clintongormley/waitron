@@ -6770,15 +6770,9 @@ export class TillTableOrderScreen extends LitElement {
       commandBusy: this.groupCommandBusy,
       choose: (event, action) => this.#fromMenu(event, () => this.#chooseTableAction(action)),
       place: () => this.#placeOrderPanels(),
-      closed: (menu) => this.#tableMenuPin.closed(menu),
-      requestBill: (requested) => {
-        this.#tableMenuPin.clear();
-        this.#dispatch("request-bill", { requested });
-      },
-      finish: () => {
-        this.#tableMenuPin.clear();
-        this.#dispatch("finish-table", {});
-      },
+      pin: this.#tableMenuPin,
+      requestBill: (requested) => this.#dispatch("request-bill", { requested }),
+      finish: () => this.#dispatch("finish-table", {}),
     });
   }
 

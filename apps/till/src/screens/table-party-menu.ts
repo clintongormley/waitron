@@ -99,7 +99,7 @@ interface TablePartyMenuOptions {
   commandBusy: boolean;
   choose(event: Event, action: TablePartyAction): void;
   place(): void;
-  closed(menu: HTMLElement): void;
+  pin: TableMenuPin;
   requestBill(requested: boolean): void;
   finish(): void;
 }
@@ -134,7 +134,12 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
   const requestBill = (element: HTMLElement, checked: boolean) => {
     if (commandBusy) return;
     element.closest("wt-row-actions")?.hide({ restoreFocus: true });
+    options.pin.clear();
     options.requestBill(checked);
+  };
+  const finish = () => {
+    options.pin.clear();
+    options.finish();
   };
   const row = (action: TablePartyAction, key: StringKey, value: string | number | null = null) =>
     partyActionRow(action, key, value, options.choose, party !== null || action !== "join");
@@ -177,7 +182,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
         const menu = event.currentTarget as HTMLElement;
         menu.toggleAttribute("data-open", event.detail.open);
         if (!event.detail.open) {
-          options.closed(menu);
+          options.pin.closed(menu);
           return;
         }
         options.place();
@@ -202,7 +207,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
         ${row("move", "table.action_move_to_table")} ${row("join", "table.action_join")}
         ${hasSplit ? row("split-table", "table.action_split_table") : nothing}
       </div>
-      ${party === null ? nothing : finishTableButton(options.finish)}
+      ${party === null ? nothing : finishTableButton(finish)}
     </wt-row-actions>
     ${options.status}
   </wt-top-bar>`;
