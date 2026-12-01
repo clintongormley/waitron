@@ -10,6 +10,8 @@ export const servicePeriodStyles = css`
     align-items: center;
     gap: var(--wt-space-2);
     padding-block: var(--wt-space-3);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
   }
 
   /* Its margins would part the line's rows by more than the line's own space above the menu box
