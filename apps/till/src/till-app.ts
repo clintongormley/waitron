@@ -14901,9 +14901,6 @@ export class TillApp extends LitElement {
       () => this.isConnected && this.api === api && this.#operatorSession === session,
     );
 
-  /** Records or takes back the party's bill request, then reads the floor, which carries it. A
-   * request that got no answer is sent again under its submission id before the floor is read. Once
-   * the waiter has left the party ({@link #hasLeftParty}), the answer is neither read nor said. */
   async #onRequestBill(event: Event): Promise<void> {
     const { requested } = (event as CustomEvent<{ requested: boolean }>).detail;
     const party = this.orderParty;
