@@ -3,8 +3,8 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 Status: **cleared by the watcher** (lane B `questions.md`, "WATCHER 2026-11-30 16:53"); 2a built,
-see "As built" under PR 2a. Two pull requests, 2a then 2b; the owner
-lands both (they decide that no invoice is issued). 2a changes the database: **every venue resets**.
+see "As built" under PR 2a and PR 2b. Two pull requests, 2a then 2b; the owner
+lands both (the answers decide whether this box issues an invoice). 2a changes the database: **every venue resets**.
 
 **Goal:** Before staff take payment on a bill the box copied from before an emergency switch or a
 restore, the till asks "Has this table paid?". **Not paid: treat as a normal bill** clears the bill's
@@ -36,7 +36,8 @@ the owner's C1, C3, C4 and C5). Picture: frame 2 of
 - The owner's rule for anything else (14:21): "let's make the solution here to produce a report for
   the accountant". No code for cases not named here.
 - Fiscal: golden huella and `inmutabilidad` pass unedited; no sale, record or series is written by
-  either answer.
+  a Paid on the old box answer; a Not paid answer issues a bill already fully paid, whose invoice
+  the box held while it was marked (as built in 2b; put to the watcher 2026-12-01).
 - Schema: change `packages/db/src/schema` and `packages/db/triggers/core.sql`, then
   `pnpm --filter @waitron/server migration-baseline rebuild --set core` (CLAUDE.md §3).
 - Product text: EN and ES, concise; the box is "box" / "servidor"; refusals say what happened and
@@ -253,6 +254,23 @@ and `bumpPartyRevision` for a party bill, `withdrawPendingDepartmentTransfers`).
 
 Branch `feat/b-a1660-2b-ask-on-each-bill`, after 2a lands.
 
+**As built (2026-12-01), where it differs from the tasks below:**
+
+- Besides the actions Task 2b.1 names, the box refuses `copied_bill.unanswered` on a Counter
+  cancel (in `lockPlacedOrder`, which Reopen bill shares), on every unpaid invoice
+  (`issueUnpaidInvoice`), and on Merge, Move dishes and Split table when either bill is an
+  unanswered copy. Correct invoice and Give money back stay open on a copied bill: they credit a
+  sale as a refund does.
+- A fully paid marked bill's invoice is held: an edit that leaves it fully paid, or an advance
+  correction's close, issues nothing (`readyToIssue`). A card payment already under way still
+  issues it, and a declined split card does not. Not paid issues the held invoice, dated at the
+  answer; the till then shows the bill's receipt instead of Pay.
+- `answerCopiedBill` takes `deps` and `cfg: DeviceRequestConfig`. The sheet's `askIfPaid` takes a
+  `signal` and returns `{ answer, number }`; the sheet gives its own wording for the answer
+  route's refusals. The sheet's shell is shared with the discounts sheet as `BottomSheet`
+  (`apps/till/src/widgets/bottom-sheet.ts`). `OLD_INVOICE_NUMBER_MAX` is in `@waitron/shared`.
+- `till-app.ts`'s cap was lowered to 25,000 after code moved out of it.
+
 ### Task 2b.1: The box refuses money and invoices on a marked bill until it is answered
 
 **Files:**
@@ -318,7 +336,7 @@ translated in the same register as the sheet's neighbours in `strings.ts`.
 ### Task 2b.3: Ask before Pay, and on every refusal for an unanswered bill
 
 **Files:**
-- Create: `apps/till/src/till-app-copied-bill.ts` (the flow: ask, send the answer, refresh the
+- Create: `apps/till/src/state/copied-bill-question.ts` (the flow: ask, send the answer, refresh the
   bill, then carry on or stop)
 - Modify: `apps/till/src/till-app.ts`: one call at the top of `#openBillPaying` (line ~21911; not
   when `refunding`; not when the bill already has a payment shown as under way, which the box

@@ -268,7 +268,9 @@ verify the replacement, it can still sell and issue invoices under its old serie
 Open **Sales and tax → Fiscal filing** and look at
 [Possibly missing history](fiscal-filing.md#missing-history). Under **Identity changes without a
 handover**, the restore is listed with the last invoice the backup holds, if it holds any. The old
-box may have issued later invoices that the backup does not have.
+box may have issued later invoices that the backup does not have. On the till, a bill that was
+open in the backup asks [**Has this table paid?**](table-service.md#copied-bill) before staff take
+payment for it.
 
 Once the box is online, it checks AEAT's records. Invoices AEAT holds under the old series that this
 box did not issue then appear under **Invoices AEAT holds that this box did not issue**. Choose
