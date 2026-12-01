@@ -137,40 +137,54 @@ describe("with a full invoice set up", () => {
 describe("the receipt language", () => {
   const language = (el: TillPayInvoiceLine) =>
     el.shadowRoot!.querySelector<HTMLElement>("[data-pay-receipt-language]");
+  const words = (el: TillPayInvoiceLine) => language(el)!.innerText.replace(/\s+/g, " ").trim();
+  const change = (el: TillPayInvoiceLine) =>
+    language(el)!.querySelector<HTMLElement>("[data-change-receipt-language]")!;
 
   it("is absent while only one language is offered", async () => {
     const { el } = await mount(null);
     expect(language(el)).toBeNull();
+    el.invoice = office;
+    await el.updateComplete;
+    expect(language(el)).toBeNull();
   });
 
-  it("under Full invoice instead, names the language the receipt prints in, and asks for the choice", async () => {
+  it("directly under Full invoice instead, names the language the receipt prints in, and Change asks for the choice", async () => {
     const { el, link } = await mount(null, { receiptLanguage: "ca" });
     const asked = vi.fn();
+    const invoice = vi.fn();
     document.body.addEventListener("pay-choose-receipt-language", asked);
+    document.body.addEventListener("pay-choose-invoice", invoice);
 
-    expect(language(el)!.textContent!.trim()).toBe("Receipt in Catalan · Change");
-    expect(language(el)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      link!.getBoundingClientRect().bottom,
-    );
-    await userEvent.click(language(el)!);
+    expect(words(el)).toBe("Receipt in Catalan · Change");
+    expect(change(el).textContent!.trim()).toBe("Change");
+    expect(language(el)!.getBoundingClientRect().top).toBe(link!.getBoundingClientRect().bottom);
+    await userEvent.click(change(el));
 
     expect(asked).toHaveBeenCalledOnce();
+    expect(invoice).not.toHaveBeenCalled();
     document.body.removeEventListener("pay-choose-receipt-language", asked);
+    document.body.removeEventListener("pay-choose-invoice", invoice);
   });
 
   it("sits inside the saved invoice's box, as the invoice's language", async () => {
     const { el, line, receipt } = await mount(office, { receiptLanguage: "ca" });
+    const asked = vi.fn();
+    document.body.addEventListener("pay-choose-receipt-language", asked);
     expect(line!.contains(language(el))).toBe(true);
-    expect(language(el)!.textContent!.trim()).toBe("Invoice in Catalan · Change");
+    expect(words(el)).toBe("Invoice in Catalan · Change");
     expect(receipt!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       language(el)!.getBoundingClientRect().bottom,
     );
+    await userEvent.click(change(el));
+    expect(asked).toHaveBeenCalledOnce();
+    document.body.removeEventListener("pay-choose-receipt-language", asked);
   });
 
   it("shows alone where Full invoice is not offered", async () => {
     const { el, link } = await mount(null, { receiptLanguage: "ca", invoiceOffered: false });
     expect(link).toBeNull();
-    expect(language(el)).not.toBeNull();
+    expect(words(el)).toBe("Receipt in Catalan · Change");
   });
 
   it("says it in Spanish, the language's name in lower case", async () => {
@@ -178,27 +192,38 @@ describe("the receipt language", () => {
     const name = new Intl.DisplayNames("es", { type: "language" }).of("ca")!;
     expect(name).toBe(name.toLowerCase());
     const { el } = await mount(null, { receiptLanguage: "ca" });
-    expect(language(el)!.textContent!.trim()).toBe(
-      es["invoice.pay_receipt_language"].replace("{language}", name),
+    const change = es["invoice.pay_change"];
+    expect(words(el)).toBe(
+      `${es["invoice.pay_receipt_language"].replace("{language}", name)} · ${change}`,
     );
     el.invoice = office;
     await el.updateComplete;
-    expect(language(el)!.textContent!.trim()).toBe(
-      es["invoice.pay_invoice_language"].replace("{language}", name),
+    expect(words(el)).toBe(
+      `${es["invoice.pay_invoice_language"].replace("{language}", name)} · ${change}`,
     );
   });
 
-  it("is a primary-coloured link at least a tap high", async () => {
-    const { el, host } = await mount(office, { receiptLanguage: "ca" });
-    host.style.setProperty("--wt-color-primary-text", "rgb(13, 14, 15)");
-    const inner = getComputedStyle(language(el)!.shadowRoot!.querySelector("button")!);
-    expect(inner.color).toBe("rgb(13, 14, 15)");
-    const tap = document.createElement("div");
-    tap.style.height = "var(--wt-tap-min)";
-    host.appendChild(tap);
-    expect(language(el)!.getBoundingClientRect().height).toBeGreaterThanOrEqual(
-      tap.getBoundingClientRect().height,
-    );
+  it("is small muted words with only Change in the primary text colour, a tap high", async () => {
+    for (const invoice of [null, office]) {
+      const { el, host } = await mount(invoice, { receiptLanguage: "ca" });
+      host.style.setProperty("--wt-color-primary-text", "rgb(13, 14, 15)");
+      host.style.setProperty("--wt-color-text-muted", "rgb(10, 11, 12)");
+      host.style.setProperty("--wt-font-size-sm", "11px");
+      await el.updateComplete;
+      const text = getComputedStyle(language(el)!.querySelector("span")!);
+      expect(text.color).toBe("rgb(10, 11, 12)");
+      expect(text.fontSize).toBe("11px");
+      const inner = getComputedStyle(change(el).shadowRoot!.querySelector("button")!);
+      expect(inner.color).toBe("rgb(13, 14, 15)");
+      expect(inner.fontSize).toBe("11px");
+      const tap = document.createElement("div");
+      tap.style.height = "var(--wt-tap-min)";
+      host.appendChild(tap);
+      const tapMin = tap.getBoundingClientRect().height;
+      expect(tapMin).toBeGreaterThan(0);
+      expect(change(el).getBoundingClientRect().height).toBeGreaterThanOrEqual(tapMin);
+      cleanupWidgets();
+    }
   });
 });
 

@@ -4466,3 +4466,20 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
     },
   );
 });
+
+it("leaves the tiles' own gap under a refusal on Pay, and offers the list where the sheet is shut", async () => {
+  await page.viewport(390, 844);
+  const el = await mount({
+    quiet: true,
+    handheld: true,
+    way: "whole",
+    notice: { message: t("equipment.scan_not_available"), tone: "error", toList: true },
+  });
+  const notice = root(el).querySelector<HTMLElement>("[data-pay-notice]")!;
+  expect(text(notice.querySelector("[data-pay-notice-list]"))).toBe(t("equipment.show_list"));
+  const tiles = [...root(el).querySelectorAll<HTMLElement>(".quiet-pay-ways wt-choice-tile")];
+  const tileGap = tiles[1]!.getBoundingClientRect().top - tiles[0]!.getBoundingClientRect().bottom;
+  expect(tileGap).toBeGreaterThan(0);
+  const below = tiles[0]!.getBoundingClientRect().top - notice.getBoundingClientRect().bottom;
+  expect(below).toBe(tileGap);
+});

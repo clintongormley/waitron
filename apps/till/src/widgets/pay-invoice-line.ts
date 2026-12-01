@@ -97,10 +97,26 @@ export class TillPayInvoiceLine extends LitElement {
         gap: var(--wt-space-2);
       }
 
-      .line .link {
-        justify-self: start;
-        margin-block-start: 0;
-        --wt-button-padding-inline: 0;
+      .language {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--wt-space-1);
+        margin: 0;
+        min-block-size: var(--wt-tap-min);
+        font-size: var(--wt-font-size-sm);
+        color: var(--wt-color-text-muted);
+      }
+
+      .line .language {
+        justify-content: start;
+        margin-block: calc(var(--wt-space-1) / -2);
+      }
+
+      .language-change {
+        --wt-action-font-size: var(--wt-font-size-sm);
+        --wt-button-padding-inline: var(--wt-space-1);
+        --wt-action-border: 0 solid transparent;
       }
 
       .text {
@@ -143,13 +159,16 @@ export class TillPayInvoiceLine extends LitElement {
   #language(key: "invoice.pay_receipt_language" | "invoice.pay_invoice_language") {
     const language = this.receiptLanguage;
     if (language === null) return nothing;
-    return html`<wt-button
-      class="link"
-      data-pay-receipt-language
-      variant="ghost"
-      @click=${(event: Event) => this.#raise("pay-choose-receipt-language", event)}
-      >${fill(t(key), { language: receiptLanguageName(language) })}</wt-button
-    >`;
+    return html`<p class="language" data-pay-receipt-language>
+      <span>${fill(t(key), { language: receiptLanguageName(language) })} ·</span>
+      <wt-button
+        class="language-change"
+        data-change-receipt-language
+        variant="ghost"
+        @click=${(event: Event) => this.#raise("pay-choose-receipt-language", event)}
+        >${t("invoice.pay_change")}</wt-button
+      >
+    </p>`;
   }
 
   override render() {

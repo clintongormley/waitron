@@ -41,7 +41,9 @@ const chooser = (el: TillApp) => el.shadowRoot!.querySelector("till-reprint-lang
 
 async function chooseLanguage(el: TillApp, language: string): Promise<void> {
   await vi.waitFor(() => expect(languageLink(el)).not.toBeNull());
-  await userEvent.click(languageLink(el)!);
+  await userEvent.click(
+    languageLink(el)!.querySelector<HTMLElement>("[data-change-receipt-language]")!,
+  );
   await flush(el);
   expect(chooser(el), "Change opens the till's receipt-language choice").not.toBeNull();
   emit(chooser(el)!, "reprint-language-confirm", { language });
