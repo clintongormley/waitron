@@ -30,6 +30,7 @@ import {
   nodeId as brandNodeId,
   saleId as brandSaleId,
   seriesId as brandSeriesId,
+  sumDecimals,
 } from "@waitron/shared";
 import { computeHuella, serializeEnvio, validate } from "@waitron/verifactu";
 import type { RegistroAlta } from "@waitron/verifactu";
@@ -1784,18 +1785,20 @@ describe("recordCorrection — a restatement", () => {
     expect(await registroCount()).toBe(before);
   });
 
-  it("refuses when the named version's figures are not a split it files, and records nothing", async () => {
-    const ticket = await ticketOfNine();
-    const [ticketRow] = await stored(ticket);
-    // One rate on two lines: `filedFiguresFor` reads such a version as unreadable.
-    await withTransaction(suite.db, async (tx) => {
-      const previous = fromRegistroRow(ticketRow!) as RegistroAlta;
-      await appendToChain(tx, nodeId, {
+  /** Files a fix (subsanación) of the ticket version `fixes`, of 9.00 split as `desglose`. */
+  async function fixOf(
+    fixes: Awaited<ReturnType<typeof stored>>[number],
+    desglose: ReturnType<typeof detail>[],
+    generadoEn: Date,
+  ) {
+    return withTransaction(suite.db, async (tx) => {
+      const previous = fromRegistroRow(fixes) as RegistroAlta;
+      return appendToChain(tx, nodeId, {
         tipo: "alta",
-        saleId: ticket,
+        saleId: fixes.sale_id as SaleId,
         origin: jobOrigin("operator_script"),
         entorno: "production",
-        correctsRegistroId: ticketRow!.id,
+        correctsRegistroId: fixes.id,
         input: {
           IDEmisorFactura: previous.IDFactura.IDEmisorFactura,
           NumSerieFactura: previous.IDFactura.NumSerieFactura,
@@ -1803,17 +1806,26 @@ describe("recordCorrection — a restatement", () => {
           NombreRazonEmisor: previous.NombreRazonEmisor,
           TipoFactura: "F2",
           DescripcionOperacion: previous.DescripcionOperacion,
-          Desglose: [detail("10.00", "4.09", "0.41"), detail("10.00", "4.09", "0.41")],
-          CuotaTotal: "0.82",
+          Desglose: desglose,
+          CuotaTotal: sumDecimals(desglose.map((line) => decimal(line.CuotaRepercutida))),
           ImporteTotal: "9.00",
           Subsanacion: "S",
           RechazoPrevio: "N",
           SistemaInformatico: previous.SistemaInformatico,
-          generadoEn: new Date("2026-03-02T10:00:00+01:00"),
+          generadoEn,
           offsetMinutes: 60,
         },
       });
     });
+  }
+
+  // One rate on two lines: `filedFiguresFor` reads such a version as unreadable.
+  const oneRateTwice = [detail("10.00", "4.09", "0.41"), detail("10.00", "4.09", "0.41")];
+
+  it("refuses when the named version's figures are not a split it files, and records nothing", async () => {
+    const ticket = await ticketOfNine();
+    const [ticketRow] = await stored(ticket);
+    await fixOf(ticketRow!, oneRateTwice, new Date("2026-03-02T10:00:00+01:00"));
     const before = await registroCount();
 
     await expect(
@@ -1833,6 +1845,44 @@ describe("recordCorrection — a restatement", () => {
       params: { saleId: ticket, tipoFactura: "F2", reason: "filed_figures_unreadable" },
     });
     expect(await registroCount()).toBe(before);
+  });
+
+  it("files against a readable newest version whose accepted predecessor is unreadable", async () => {
+    const ticket = await ticketOfNine();
+    const [ticketRow] = await stored(ticket);
+    const unreadable = await fixOf(
+      ticketRow!,
+      oneRateTwice,
+      new Date("2026-03-02T10:00:00+01:00"),
+    );
+    await suite.db.insert(verifactuSubmissions).values({
+      registroId: unreadable.id,
+      estado: "aceptado",
+    });
+    const [, unreadableRow] = await stored(ticket);
+    await fixOf(
+      unreadableRow!,
+      [detail("21.00", "7.44", "1.56")],
+      new Date("2026-03-03T10:00:00+01:00"),
+    );
+
+    const restatement = await file(
+      {
+        correctsSaleId: ticket,
+        rectifiesSaleId: ticket,
+        restatement: {
+          replaced: figures("9.00", at("21.00", "7.44", "1.56")),
+          restated: figures("6.00", at("21.00", "4.96", "1.04")),
+        },
+      },
+      figures("-3.00", at("21.00", "-2.48", "-0.52")),
+    );
+
+    const [row] = await stored(restatement);
+    expect(row!.importe_rectificacion).toEqual({
+      BaseRectificada: "7.44",
+      CuotaRectificada: "1.56",
+    });
   });
 
   it.each([

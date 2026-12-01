@@ -37,6 +37,28 @@ export async function filedFiguresFor(
   saleIds: readonly SaleId[],
 ): Promise<ReadonlyMap<SaleId, FiledFigures>> {
   const answer = new Map<SaleId, FiledFigures>();
+  for (const [saleId, versions] of await versionsOf(tx, saleIds)) {
+    answer.set(saleId as SaleId, figuresOf(versions));
+  }
+  return answer;
+}
+
+/**
+ * The figures the sale's newest alta version files, whatever AEAT has answered of it and of the
+ * versions before it; undefined when it has none, or they are not a split this backend files.
+ */
+export async function newestFiguresFor(
+  tx: Transaction,
+  saleId: SaleId,
+): Promise<FiledVersionFigures | undefined> {
+  const newest = newestOf((await versionsOf(tx, [saleId])).get(saleId) ?? []);
+  return newest === undefined ? undefined : versionFigures(newest);
+}
+
+async function versionsOf(
+  tx: Transaction,
+  saleIds: readonly SaleId[],
+): Promise<Map<string, Version[]>> {
   // A sale named in two runs would bring its versions twice, which reads as two newest versions.
   const distinct = [...new Set(saleIds)];
   const bySale = new Map<string, Version[]>();
@@ -56,22 +78,25 @@ export async function filedFiguresFor(
       bySale.set(version.sale_id, [...(bySale.get(version.sale_id) ?? []), version]);
     }
   }
-  for (const [saleId, versions] of bySale) {
-    answer.set(saleId as SaleId, figuresOf(versions));
-  }
-  return answer;
+  return bySale;
+}
+
+/** The one version no other fixes, or undefined when there is not exactly one. */
+function newestOf(versions: readonly Version[]): Version | undefined {
+  const fixed = new Set(versions.map((version) => version.corrects_registro_id));
+  const latest = versions.filter((version) => !fixed.has(version.id));
+  return latest.length === 1 ? latest[0] : undefined;
 }
 
 function figuresOf(versions: readonly Version[]): FiledFigures {
-  const fixed = new Set(versions.map((version) => version.corrects_registro_id));
-  const latest = versions.filter((version) => !fixed.has(version.id));
-  if (latest.length !== 1) return { readable: false };
+  const latest = newestOf(versions);
+  if (latest === undefined) return { readable: false };
   const byId = new Map(versions.map((version) => [version.id, version]));
-  let answered: Version | undefined = latest[0];
+  let answered: Version | undefined = latest;
   while (answered !== undefined && !ANSWERED.has(answered.estado ?? "")) {
     answered = byId.get(answered.corrects_registro_id ?? "");
   }
-  const newest = versionFigures(latest[0]!);
+  const newest = versionFigures(latest);
   const newestAnswered = answered === undefined ? null : versionFigures(answered);
   if (newest === undefined || newestAnswered === undefined) return { readable: false };
   return { readable: true, newest, newestAnswered };

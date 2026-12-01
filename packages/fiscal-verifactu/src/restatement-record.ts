@@ -6,7 +6,7 @@ import { AppError, decimalToBasisPoints, decimalToCents, sumDecimals } from "@wa
 import type { SaleId } from "@waitron/shared";
 import type { AltaInput } from "@waitron/verifactu";
 import { toDetalleDesglose } from "./detalle-desglose.js";
-import { filedFiguresFor } from "./filed-figures.js";
+import { newestFiguresFor } from "./filed-figures.js";
 
 type RestatementFields = Pick<
   AltaInput,
@@ -26,21 +26,21 @@ export async function restatementFor(
   change: FiledVersionFigures,
   original: { saleId: string; tipoFactura: string },
 ): Promise<RestatementFields> {
-  const filed = (await filedFiguresFor(tx, [namedSaleId])).get(namedSaleId);
-  if (filed?.readable !== true) {
+  const filed = await newestFiguresFor(tx, namedSaleId);
+  if (filed === undefined) {
     throw new AppError("fiscal.correction_unsupported", {
       ...original,
       reason: "filed_figures_unreadable",
     });
   }
-  if (!ratesOnce(restatement.replaced) || !sameFigures(filed.newest, restatement.replaced)) {
+  if (!ratesOnce(restatement.replaced) || !sameFigures(filed, restatement.replaced)) {
     throw new AppError("fiscal.correction_unsupported", {
       ...original,
       reason: "replaced_figures_differ",
     });
   }
   return restatementFields(
-    { replaced: filed.newest, restated: restatement.restated },
+    { replaced: filed, restated: restatement.restated },
     change,
     original,
   );
