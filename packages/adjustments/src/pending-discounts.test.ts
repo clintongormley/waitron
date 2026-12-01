@@ -254,6 +254,7 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
       id,
       billId: order,
       lineId: null,
+      carvedFrom: null,
       setMenuLineId: null,
       setMenuId: null,
       setMenuName: null,

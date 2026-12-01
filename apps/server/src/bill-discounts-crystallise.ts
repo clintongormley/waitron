@@ -25,7 +25,7 @@ import {
   thousandthsToDecimal,
   type ErrorParams,
 } from "@waitron/shared";
-import { cohortFreeKey, listValue, readRows, stageOf, type Row } from "./adjustment-rows.js";
+import { listValue, readRows, stageOf, type Row } from "./adjustment-rows.js";
 import { reprice, type Change, type Repriced } from "./adjustment-reprice.js";
 import {
   givenTogether,
@@ -309,32 +309,13 @@ interface Given {
   split: AdjustmentSplit | null;
 }
 
-/**
- * The split a dish's discount given on part of a till row made when it was given: from the first
- * earlier line of the same dish, with the same note and course, that `given` does not cover, to
- * `given`'s line; null on any other discount, and where there is no such line. `rows` and `keyOf`
- * read the bill as it stood before its discounts were written. Recorded as the written discount
- * recorded it, it marks the two as one dish on a full invoice.
- */
-function splitGiven(
-  given: Given,
-  rows: readonly Row[],
-  keyOf: (lineId: string) => string,
-): AdjustmentSplit | null {
-  const { line } = given;
-  if (given.held.lineId === null || line === null || line.parentLineId !== null) return null;
-  const covered = new Set(given.written.flatMap(({ covered }) => covered.map(({ id }) => id)));
-  const key = keyOf(line.id);
-  const from = rows.find(
-    (row) =>
-      row.parentLineId === null &&
-      row.lineNo < line.lineNo &&
-      !covered.has(row.id) &&
-      row.note === line.note &&
-      row.courseId === line.courseId &&
-      keyOf(row.id) === key,
-  );
-  return from === undefined ? null : { from: from.id, to: line.id };
+/** The split a dish's discount given on part of a line made when it was given, from that line,
+ * still on this bill (`lineOf`), to `given`'s; null on any other discount. Recorded as the written
+ * discount recorded it, it marks the two as one dish on a full invoice. */
+function splitGiven(given: Given, lineOf: ReadonlyMap<string, Row>): AdjustmentSplit | null {
+  const from = given.held.carvedFrom;
+  if (from === null || given.line === null || !lineOf.has(from)) return null;
+  return { from, to: given.line.id };
 }
 
 /**
@@ -444,13 +425,8 @@ export async function crystalliseBillDiscounts(
     await deletePendingDiscounts(tx, [...discountOf.keys()]);
     const rows = await readRows(tx, billId);
     const lineOf = new Map(rows.map((row) => [row.id, row]));
-    const onDish = input.discounts.some(
-      ({ target }) => target.kind === "line" && lineOf.get(target.lineId!)?.parentLineId === null,
-    );
-    const groups = onDish ? await readLockedLines(tx, billId) : [];
-    const keyOf = (lineId: string) => cohortFreeKey(groups, lineId);
     const record = async (given: Given) =>
-      recordGiven(tx, billId, { ...given, split: splitGiven(given, rows, keyOf) });
+      recordGiven(tx, billId, { ...given, split: splitGiven(given, lineOf) });
     const parts: Parts = {
       rowOf: new Map(rows.map((row) => [row.id, { ...row }])),
       partsOf: new Map(rows.map(({ id }) => [id, [id]])),

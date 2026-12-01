@@ -933,6 +933,46 @@ describe("receiptLines", () => {
     expect(lines[1]).not.toHaveProperty("dishFamily");
   });
 
+  it("joins the burger a discount carved off three only to those three, not to a burger ordered on its own", async () => {
+    // Grouped, as an order stored before portions.
+    const { billId } = await billWith(
+      venue,
+      [{ name: "Burger" }, { name: "Burger", quantity: "3" }],
+      { shape: "grouped" },
+    );
+    await adjust(billId, {
+      ...(await todayLine(venue, billId, 2)),
+      action: "discount_percent",
+      percentBp: 1000,
+      quantity: "1",
+    });
+
+    const lines = await invoiceOf(billId);
+    expect(families(lines)).toEqual([
+      ["Beef burger", "1", undefined],
+      ["Beef burger", "2", 1],
+      ["Beef burger", "1", 1],
+    ]);
+    expect(lines[0]).not.toHaveProperty("dishFamily");
+  });
+
+  it("joins the burger a discount takes of a row of three only to that row, not to a burger ordered on its own", async () => {
+    const billId = await bill([{ name: "Burger" }, { name: "Burger", quantity: "3" }]);
+    await adjust(billId, {
+      ...(await todayLine(venue, billId, 2)),
+      action: "discount_percent",
+      percentBp: 1000,
+      quantity: "1",
+    });
+
+    const lines = await invoiceOf(billId);
+    expect(families(lines)).toEqual([
+      ["Beef burger", "1", undefined],
+      ["Beef burger", "2", 1],
+      ["Beef burger", "1", 1],
+    ]);
+  });
+
   it("marks a family the discount on the bill split, and not a dish only its own discount touched", async () => {
     const billId = await bill([{ name: "Burger" }, { name: "Croquettes", quantity: "3" }]);
     await adjust(billId, {

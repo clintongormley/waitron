@@ -51,7 +51,7 @@ import {
 } from "./bill-discounts-standing.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { bumpPartyRevision, partyOfOrder } from "./parties.js";
-import { setMenuRowOf, type Replaced } from "./set-menu-adjustment.js";
+import type { Replaced } from "./set-menu-adjustment.js";
 import { withPlacedOrderOpenForDiscounts } from "./sent-order-open.js";
 import { refuseAdjustedTotal, releaseDishes } from "./set-menu-dish-release.js";
 import { regroupBills, takesSetMenus } from "./set-menu-regroup.js";
@@ -83,31 +83,26 @@ export async function heldTargetOf(
 ): Promise<HeldTarget | null> {
   if (ask.lineId === null) return { kind: "bill" };
   if (ask.action === "cancel") return null;
-  const setMenu = await setMenuRowOf(tx, ask.orderId, ask.lineId);
-  if (setMenu?.setMenuId != null) {
-    return {
-      kind: "set_menu",
-      lineId: ask.lineId,
-      setMenuId: setMenu.setMenuId,
-      name: setMenu.name,
-    };
-  }
-  if (ask.action === "comp" || ask.reapplies !== undefined) return null;
-  const [dish] = await tx
+  const [line] = await tx
     .select({
       name: workingOrderLines.name,
       variantName: workingOrderLines.variantName,
       parentLineId: workingOrderLines.parentLineId,
       setMenuRole: workingOrderLines.setMenuRole,
+      setMenuId: workingOrderLines.setMenuId,
     })
     .from(workingOrderLines)
     .where(
       and(eq(workingOrderLines.id, ask.lineId), eq(workingOrderLines.workingOrderId, ask.orderId)),
     );
-  if (dish === undefined || dish.parentLineId !== null || dish.setMenuRole === "set_menu") {
+  if (line?.setMenuRole === "set_menu" && line.setMenuId !== null) {
+    return { kind: "set_menu", lineId: ask.lineId, setMenuId: line.setMenuId, name: line.name };
+  }
+  if (ask.action === "comp" || ask.reapplies !== undefined) return null;
+  if (line === undefined || line.parentLineId !== null || line.setMenuRole === "set_menu") {
     return null;
   }
-  return { kind: "line", lineId: ask.lineId, name: staffPresentationName(dish) };
+  return { kind: "line", lineId: ask.lineId, name: staffPresentationName(line) };
 }
 
 /** The held discount on a set menu that `ask` on `target` replaces, as a preview names it, with
@@ -201,22 +196,35 @@ async function deleteReplaced(
 /** What {@link giveHeldDiscount} reads of the plan it gives. */
 export type GivingPlan = Pick<
   Plan,
-  "reason" | "reasonName" | "maxBillComp" | "asked" | "released" | "portions" | "line" | "carve"
+  | "reason"
+  | "reasonName"
+  | "maxBillComp"
+  | "asked"
+  | "released"
+  | "portions"
+  | "line"
+  | "carve"
+  | "rowSplits"
 >;
 
 /** The lines a discount on a dish is held on, first written out of their set menus at their a la
  * carte prices where `plan` releases them: the dish, the portions `plan` takes of a till row, or
  * the part `plan` covers, split off with its extras; `carvedTo` names each line split off by the
- * line it came from. */
+ * line it came from, and `carvedFrom` the line of the dish its part came from: the one split, or
+ * the row's portion that `plan.rowSplits` joins to the first taken. */
 async function heldDishLines(
   tx: Transaction,
   cfg: TradingContext,
   orderId: string,
   plan: GivingPlan,
-): Promise<{ lineIds: string[]; carvedTo: Map<string, string> }> {
+): Promise<{ lineIds: string[]; carvedTo: Map<string, string>; carvedFrom?: string }> {
   await releaseDishes(tx, plan.released);
   if (plan.portions !== null) {
-    return { lineIds: plan.portions.map(({ id }) => id), carvedTo: new Map() };
+    const lineIds = plan.portions.map(({ id }) => id);
+    const split = plan.rowSplits.find(
+      ({ from, to }) => to === lineIds[0] && !lineIds.includes(from),
+    );
+    return { lineIds, carvedTo: new Map(), carvedFrom: split?.from };
   }
   const dishId = plan.line!.id;
   if (plan.carve === null) return { lineIds: [dishId], carvedTo: new Map() };
@@ -228,7 +236,7 @@ async function heldDishLines(
     { splitExtras: true },
   );
   const carvedTo = new Map([...carved].map(([from, { id }]) => [from, id]));
-  return { lineIds: [carvedTo.get(dishId)!], carvedTo };
+  return { lineIds: [carvedTo.get(dishId)!], carvedTo, carvedFrom: dishId };
 }
 
 /** Refuses `adjustment.exceeds_amount` an amount on a dish that the held discounts worked out
@@ -294,12 +302,12 @@ async function holdDiscount(
   const {
     lineIds: [lineId = null, ...portions],
     carvedTo,
-  } =
-    target.kind === "line"
-      ? await heldDishLines(tx, cfg, orderId, plan)
-      : { lineIds: [], carvedTo: new Map<string, string>() };
+    carvedFrom,
+  } = target.kind === "line"
+    ? await heldDishLines(tx, cfg, orderId, plan)
+    : { lineIds: [], carvedTo: new Map<string, string>() };
   const discountId = await insertPendingDiscount(tx, {
-    ...(lineId === null ? { workingOrderId: orderId } : { lineId }),
+    ...(lineId === null ? { workingOrderId: orderId } : { lineId, carvedFrom }),
     ...(target.kind === "set_menu"
       ? { setMenuLineId: target.lineId, setMenuId: target.setMenuId, setMenuName: target.name }
       : {}),
@@ -340,15 +348,17 @@ async function holdDiscount(
     refuseCutDown(args, cutDown, centsToDecimal(takes));
     await refuseAdjustedTotal(tx, cfg, orderId, opts.before);
   } else {
-    await refuseBelowAdvances(tx, orderId, async () => plan.asked!.after);
+    // The total the plan worked out came before any dish rejoined a set menu.
+    await refuseBelowAdvances(tx, orderId, () => shownWith(tx, orderId, worked));
   }
   return { discountId, replaced, ids, takes, bill: bill!, worked, carvedTo };
 }
 
-/** The bill's shown total once `given` is held, read on a bill with no sale. */
-async function shownWith(tx: Transaction, orderId: string, given: Held): Promise<Decimal> {
+/** The bill's shown total with its held discounts worked out as `worked`, read on a bill with no
+ * sale. */
+async function shownWith(tx: Transaction, orderId: string, worked: WorkedBill): Promise<Decimal> {
   const lines = (await priceStoredOrder(tx, orderId)).total;
-  return centsToDecimal(decimalToCents(lines) - given.worked.takes);
+  return centsToDecimal(decimalToCents(lines) - worked.takes);
 }
 
 /**
@@ -405,7 +415,7 @@ export async function heldDishFigures(
       .flatMap((one) => linesMovedBy(given.bill, given.worked, one));
     return {
       before,
-      after: await shownWith(tx, ask.orderId, given),
+      after: await shownWith(tx, ask.orderId, given.worked),
       takes: centsToDecimal(given.takes),
       lines: previewLines(plan.changes, moved, (id) => rowOf.get(from.get(id) ?? id)!),
       ...linesLeft(given.bill, given.worked),
@@ -490,7 +500,7 @@ export async function replacingDishTotal(
     });
     return {
       before,
-      after: await shownWith(tx, ask.orderId, given),
+      after: await shownWith(tx, ask.orderId, given.worked),
       takes: centsToDecimal(given.takes),
     };
   });

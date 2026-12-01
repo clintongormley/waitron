@@ -227,7 +227,9 @@ export async function readBillAdjustments(
         ),
       ),
     )
-    .orderBy(asc(adjustments.createdAt), asc(adjustments.id));
+    // Records written in one transaction can share a millisecond: a tie falls back to `rowid`, the
+    // order they were written in, which the receipt prints them in.
+    .orderBy(asc(adjustments.createdAt), sql`${adjustments}.rowid`);
   return rows.map(
     ({ quantity, lineQuantity, reduction, action, beforeAmount, afterAmount, ...row }) => {
       const full = isFullComp({ action, afterAmount: centsToDecimal(afterAmount) });

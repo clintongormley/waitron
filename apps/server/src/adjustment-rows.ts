@@ -164,12 +164,10 @@ function groupFields({ identity, locked }: StoredOrderLine): unknown {
 }
 
 /** The filed group holding dish line `lineId`, compared without its cohort: its fields and each of
- * its extras' fields and quantity per dish. `groups` are {@link readLockedLines}'s. */
-export function cohortFreeKey(groups: readonly StoredOrderLine[], lineId: string): string {
+ * its extras' fields and quantity per dish. */
+function cohortFreeKey(groups: readonly StoredOrderLine[], lineId: string): string {
   const at = groups.findIndex(
-    (group) =>
-      group.locked.parentLineNo == null &&
-      (group.identity.lineIds ?? [group.identity.id]).includes(lineId),
+    (group) => group.locked.parentLineNo == null && (group.identity.lineIds ?? []).includes(lineId),
   );
   const dish = groups[at]!;
   const extras = groups

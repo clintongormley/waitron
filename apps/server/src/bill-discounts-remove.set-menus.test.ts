@@ -11,6 +11,7 @@ import { workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { applyAdjustment, previewAdjustment, type AdjustmentAsk } from "./adjustments-apply.js";
+import { takeBillPayment } from "./bill-payments.js";
 import { removeHeldDiscount } from "./bill-discounts-api.js";
 import { readBillEditState } from "./bill-editing.js";
 import { REASONS } from "./testing/adjustment-venue.js";
@@ -22,6 +23,7 @@ import {
   sendSpecDraft,
   setupSetMenuSpecVenue,
   specDishOf,
+  specDeps,
   specRows,
   type SpecDish,
   type SpecExtra,
@@ -271,4 +273,52 @@ it("puts a Soup holding a share of another bill's discount in the Daily a Hake s
   await sendTo(bills.get(billId)!, ["Hake"]);
 
   expect(await soupsInSetMenus(billId)).toEqual([true]);
+});
+
+/** Files a cash advance of `amount` on `billId`. */
+async function fileAdvance(billId: string, amount: string) {
+  await takeBillPayment(
+    specDeps(spec),
+    venue.cfg,
+    billId,
+    {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount,
+      expectedEdit: await readBillEditState(venue.db, billId),
+      method: "cash",
+      tendered: amount,
+      applied: amount,
+      tip: "0.00",
+      ownReceipt: true,
+    },
+    venue.operator,
+  );
+}
+
+// The Daily that taking the Hake's own 10% off puts it back in costs less than the €15.00 advance.
+it("refuses replacing the Hake's own 10% when the regrouped bill would fall below a filed advance", async () => {
+  const billId = await billOf(["Soup", "Hake"]);
+  await give(billId, await lineOf(billId, "Hake"), tenPercent);
+  const [ten] = await held(billId);
+  await fileAdvance(billId, "15.00");
+
+  await expect(
+    give(billId, null, { ...tenPercent, replacesDiscountId: ten!.id }),
+  ).rejects.toMatchObject({ code: "bill.below_advances" });
+
+  expect(await shown(billId)).toBe("20.40");
+  expect(await held(billId)).toMatchObject([{ id: ten!.id }]);
+});
+
+it("refuses removing the Hake's own 10% when the regrouped bill would fall below a filed advance", async () => {
+  const billId = await billOf(["Soup", "Hake"]);
+  await give(billId, await lineOf(billId, "Hake"), tenPercent);
+  const [ten] = await held(billId);
+  await fileAdvance(billId, "15.00");
+
+  await expect(remove(billId, ten!.id)).rejects.toMatchObject({ code: "bill.below_advances" });
+
+  expect(await shown(billId)).toBe("20.40");
+  expect(await held(billId)).toMatchObject([{ id: ten!.id }]);
 });

@@ -1,6 +1,6 @@
 import { readBillBalance } from "./bill-balance.js";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { adjustments, persons, sales, workingOrderLines, workingOrders } from "@waitron/db";
@@ -233,7 +233,7 @@ async function recorded(billId: string) {
     })
     .from(adjustments)
     .where(eq(adjustments.workingOrderId, billId))
-    .orderBy(adjustments.createdAt, adjustments.id);
+    .orderBy(adjustments.createdAt, sql`${adjustments}.rowid`);
 }
 
 /** `action` is refused as taking nothing off, changing and recording nothing. */

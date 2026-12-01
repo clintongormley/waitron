@@ -63,7 +63,8 @@ async function ownDishDiscounts(
         sql`coalesce(${given.setMenuRole}, '') <> 'set_menu'`,
       ),
     )
-    .orderBy(asc(adjustments.createdAt), asc(adjustments.id), asc(dish.lineNo));
+    // A tie in one millisecond falls back to the order the records were written in.
+    .orderBy(asc(adjustments.createdAt), sql`${adjustments}.rowid`, asc(dish.lineNo));
   const byDish = new Map<
     string,
     { adjustmentId: string; dishId: string; dishName: string; lineIds: string[] }

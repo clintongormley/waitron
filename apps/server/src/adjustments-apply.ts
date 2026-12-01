@@ -587,6 +587,7 @@ export async function planAdjustment(
             portions,
             line,
             carve,
+            rowSplits,
             changes,
             rows: read,
           },

@@ -32,6 +32,9 @@ export const billDiscounts = table(
     id: id("id").primaryKey().$defaultFn(newId),
     workingOrderId: id("working_order_id"),
     lineId: id("line_id"),
+    // The line a dish's discount split its part off when given, which a full invoice files as the
+    // same dish.
+    carvedFrom: id("carved_from"),
     setMenuLineId: id("set_menu_line_id"),
     setMenuId: id("set_menu_id"),
     setMenuName: label("set_menu_name"),
@@ -66,6 +69,11 @@ export const billDiscounts = table(
       name: "bill_discounts_line_fk",
     }).onDelete("cascade"),
     foreignKey({
+      columns: [t.carvedFrom],
+      foreignColumns: [workingOrderLines.id],
+      name: "bill_discounts_carved_from_fk",
+    }).onDelete("set null"),
+    foreignKey({
       columns: [t.setMenuLineId],
       foreignColumns: [workingOrderLines.id],
       name: "bill_discounts_set_menu_line_fk",
@@ -92,6 +100,7 @@ export const billDiscounts = table(
     }).onDelete("restrict"),
     index("bill_discounts_working_order_idx").on(t.workingOrderId),
     index("bill_discounts_line_idx").on(t.lineId),
+    index("bill_discounts_carved_from_idx").on(t.carvedFrom),
     index("bill_discounts_set_menu_line_idx").on(t.setMenuLineId),
     index("bill_discounts_set_menu_idx").on(t.setMenuId),
     index("bill_discounts_shared_from_idx").on(t.sharedFrom),
@@ -113,6 +122,10 @@ export const billDiscounts = table(
           and ${t.setMenuLineId} is null and ${t.setMenuId} is null and ${t.setMenuName} is null)
         or (${t.lineId} is null and ${t.workingOrderId} is not null
           and ${t.setMenuId} is not null and ${t.setMenuName} is not null)`,
+    ),
+    check(
+      "bill_discounts_carved_from_ck",
+      sql`${t.carvedFrom} is null or (${t.lineId} is not null and ${t.carvedFrom} <> ${t.lineId})`,
     ),
     check(
       "bill_discounts_value_ck",

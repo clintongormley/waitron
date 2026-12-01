@@ -13,6 +13,7 @@ import { holds, readPersonAuthority, type PinThrottle } from "@waitron/identity"
 import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { approvedBy, type AdjustmentArgs } from "./adjustments-apply.js";
+import { refuseBelowAdvances } from "./bill-advances.js";
 import { invalid } from "./bill-allocation.js";
 import { namedAsHeld } from "./bill-discounts-crystallise.js";
 import { heldDiscountBillRevision } from "./bill-discounts-give.js";
@@ -40,6 +41,7 @@ import {
   requireRevision,
   requireTabParam,
 } from "./till-request-fields.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { captureOrderEdit, readOrderRevision } from "./working-order-context.js";
@@ -200,6 +202,8 @@ export async function removeHeldDiscount(
     await deletePendingDiscounts(tx, [...gone]);
     await regroupBills(tx, [orderId]);
   });
+  // A dish back in a set menu can leave the bill cheaper than with its discount.
+  await refuseBelowAdvances(tx, orderId, () => storedOrderTotal(tx, orderId));
   await tx
     .update(workingOrders)
     .set({ revision: sql`${workingOrders.revision} + 1` })

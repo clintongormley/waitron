@@ -79,7 +79,7 @@ async function ownStanding(
         eq(given.setMenuRole, "set_menu"),
       ),
     )
-    .orderBy(asc(adjustments.createdAt), asc(adjustments.id));
+    .orderBy(asc(adjustments.createdAt), sql`${adjustments}.rowid`);
 }
 
 /** The ids of the comps or discounts given on `setMenuLineIds` that still take something off them

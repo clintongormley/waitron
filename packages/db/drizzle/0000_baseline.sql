@@ -2597,6 +2597,7 @@ CREATE TABLE `bill_discounts` (
 	`id` text PRIMARY KEY NOT NULL,
 	`working_order_id` text,
 	`line_id` text,
+	`carved_from` text,
 	`set_menu_line_id` text,
 	`set_menu_id` text,
 	`set_menu_name` text,
@@ -2618,6 +2619,7 @@ CREATE TABLE `bill_discounts` (
 	`given_at` text NOT NULL,
 	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`line_id`) REFERENCES `working_order_lines`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`carved_from`) REFERENCES `working_order_lines`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`set_menu_line_id`) REFERENCES `working_order_lines`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`set_menu_id`) REFERENCES `menus`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`shared_from`) REFERENCES `bill_discounts`(`id`) ON UPDATE no action ON DELETE set null,
@@ -2633,6 +2635,7 @@ CREATE TABLE `bill_discounts` (
           and "bill_discounts"."set_menu_line_id" is null and "bill_discounts"."set_menu_id" is null and "bill_discounts"."set_menu_name" is null)
         or ("bill_discounts"."line_id" is null and "bill_discounts"."working_order_id" is not null
           and "bill_discounts"."set_menu_id" is not null and "bill_discounts"."set_menu_name" is not null)),
+	CONSTRAINT "bill_discounts_carved_from_ck" CHECK("bill_discounts"."carved_from" is null or ("bill_discounts"."line_id" is not null and "bill_discounts"."carved_from" <> "bill_discounts"."line_id")),
 	CONSTRAINT "bill_discounts_value_ck" CHECK(("bill_discounts"."action" = 'comp' and "bill_discounts"."percent_bp" is null and "bill_discounts"."amount" is null)
         or ("bill_discounts"."action" = 'discount_percent' and "bill_discounts"."amount" is null
           and typeof("bill_discounts"."percent_bp") = 'integer' and "bill_discounts"."percent_bp" between 1 and 10000)
@@ -2651,6 +2654,7 @@ CREATE TABLE `bill_discounts` (
 --> statement-breakpoint
 CREATE INDEX `bill_discounts_working_order_idx` ON `bill_discounts` (`working_order_id`);--> statement-breakpoint
 CREATE INDEX `bill_discounts_line_idx` ON `bill_discounts` (`line_id`);--> statement-breakpoint
+CREATE INDEX `bill_discounts_carved_from_idx` ON `bill_discounts` (`carved_from`);--> statement-breakpoint
 CREATE INDEX `bill_discounts_set_menu_line_idx` ON `bill_discounts` (`set_menu_line_id`);--> statement-breakpoint
 CREATE INDEX `bill_discounts_set_menu_idx` ON `bill_discounts` (`set_menu_id`);--> statement-breakpoint
 CREATE INDEX `bill_discounts_shared_from_idx` ON `bill_discounts` (`shared_from`);--> statement-breakpoint

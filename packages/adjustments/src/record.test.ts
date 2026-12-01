@@ -428,6 +428,18 @@ describe("readBillAdjustments", () => {
     ]);
   });
 
+  it("reads records written in one millisecond in the order they were written", async () => {
+    const order = await seedWorkingOrder(db);
+    const reason = await seedReason(db);
+    const written = [1000, 2000, 3000, 4000, 5000, 6000];
+    for (const bp of written) {
+      await recordAt("2026-09-30T12:00:00.000Z", percent(order, reason, randomUUID(), bp));
+    }
+
+    const read = await withTransaction(db, (tx) => readBillAdjustments(tx, order));
+    expect(read.map((row) => row.percentBp)).toEqual(written);
+  });
+
   it("gives an amount that left part of its subject the percentage it took of the price before it", async () => {
     const order = await seedWorkingOrder(db);
     const reason = await seedReason(db);
