@@ -1,7 +1,13 @@
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { QueryController, codeMessage, codeOf } from "@waitron/dashboard-kit";
+import {
+  QueryController,
+  codeMessage,
+  codeOf,
+  t as tableText,
+  tableNoMatches,
+} from "@waitron/dashboard-kit";
 import { compareNamedLabels, type DeleteImpact } from "@waitron/shared";
 import { rowActionTail, baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -9,7 +15,9 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { PERIOD_COLOUR_TOKENS } from "@waitron/venue-service/dashboard/period-colour-styles";
-import type { ListedStaffRole, StaffRole, StaffingApi } from "./client.js";
+import { areaKey } from "../slots.js";
+import type { StaffRolesList } from "../staffing-types.js";
+import type { ListedStaffRole, StaffingArea, StaffRole, StaffingApi } from "./client.js";
 import { staffRoleDeleteCopy } from "./staff-role-delete-copy.js";
 import { holderNames, t, tf } from "./strings.js";
 import "./staff-role-dialog.js";
@@ -18,6 +26,24 @@ import "./staff-role-dialog.js";
 export const HOLDER_NAMES_SHOWN = 5;
 
 const NO_STAFF_ROLES: readonly ListedStaffRole[] = [];
+
+function placeLabels(places: readonly StaffingArea[]) {
+  const names = new Map<string, number>();
+  for (const { name } of places) names.set(name, (names.get(name) ?? 0) + 1);
+  return places.map(({ area, name }) =>
+    (names.get(name) ?? 0) > 1 ? tf(`staffing.role.place_${area.kind}`, { name }) : name,
+  );
+}
+
+function worksInCell(role: ListedStaffRole) {
+  if (role.worksIn === null)
+    return html`<span part="everywhere">${t("staffing.role.everywhere")}</span>`;
+  if (role.places.length === 0) return t("staffing.role.no_places");
+  const names = placeLabels(role.places).slice(0, 3).join(", ");
+  return role.places.length <= 3
+    ? names
+    : tf("staffing.role.holders_more", { names, count: String(role.places.length - 3) });
+}
 
 const swatchColours = unsafeCSS(
   Object.entries(PERIOD_COLOUR_TOKENS)
@@ -72,6 +98,9 @@ export class StaffRolesScreen extends LitElement {
         align-items: baseline;
         gap: var(--wt-space-2);
       }
+      wt-data-table::part(everywhere) {
+        color: var(--wt-color-text-muted);
+      }
       wt-data-table::part(swatch) {
         align-self: center;
         flex: none;
@@ -86,7 +115,7 @@ export class StaffRolesScreen extends LitElement {
   @property({ attribute: false }) api!: StaffingApi;
   @property({ type: Boolean }) readOnly = false;
   @property({ type: Boolean }) canOpenAccessRoles = false;
-  @state() private staffRoles?: ListedStaffRole[];
+  @state() private list?: StaffRolesList;
   @state() private loadError?: string;
   /** A role that vanished during deletion is reported even after the list refreshes. */
   @state() private actionError?: string;
@@ -119,8 +148,8 @@ export class StaffRolesScreen extends LitElement {
 
   async #load(): Promise<void> {
     try {
-      await this.api.watchStaffRoles(this.#queries, (staffRoles) => {
-        this.staffRoles = [...staffRoles].sort(compareNamedLabels);
+      await this.api.watchStaffRoles(this.#queries, (list) => {
+        this.list = { ...list, staffRoles: [...list.staffRoles].sort(compareNamedLabels) };
         this.loadError = undefined;
       });
     } catch {
@@ -213,6 +242,11 @@ export class StaffRolesScreen extends LitElement {
     await this.#afterWrite();
   }
 
+  #openEdit(staffRole: StaffRole): void {
+    this.actionError = undefined;
+    this.editing = staffRole;
+  }
+
   #rowMenu(staffRole: StaffRole) {
     const item = (test: string, icon: string, label: string, run: () => void) =>
       html`<wt-button
@@ -223,15 +257,19 @@ export class StaffRolesScreen extends LitElement {
         >${label}</wt-button
       >`;
     return html`<wt-row-actions label=${tf("staffing.role.actions", { name: staffRole.name })}>
-      ${item("edit", "edit", t("staffing.role.edit_dialog"), () => {
-        this.actionError = undefined;
-        this.editing = staffRole;
-      })}
+      ${item("edit", "edit", t("staffing.role.edit_dialog"), () => this.#openEdit(staffRole))}
       ${rowActionTail(true, [item("delete", "delete", t("staffing.role.delete_dialog"), () => this.#openDelete(staffRole))])}
     </wt-row-actions>`;
   }
 
   #columns(): DataTableColumn<ListedStaffRole>[] {
+    const areas = this.list?.areas ?? [];
+    const labels = placeLabels(areas);
+    const options = areas.map(({ area }, index) => ({
+      value: areaKey(area),
+      label: labels[index]!,
+    }));
+    const allPlaces = options.map(({ value }) => value);
     const columns: DataTableColumn<ListedStaffRole>[] = [
       {
         key: "name",
@@ -243,7 +281,24 @@ export class StaffRolesScreen extends LitElement {
           >`,
       },
       {
+        key: "works-in",
+        label: t("staffing.role.works_in"),
+        choosable: "shown",
+        cell: worksInCell,
+        filter: {
+          label: t("staffing.role.works_in"),
+          allLabel: t("staffing.role.any_place"),
+          preserveOrder: true,
+          multiple: {
+            countLabel: (count) => tf("staffing.role.places_selected", { count: String(count) }),
+          },
+          value: (role) => role.worksIn?.map(areaKey) ?? allPlaces,
+          options,
+        },
+      },
+      {
         key: "people",
+        choosable: "shown",
         label: t("staffing.role.column.people"),
         cell: (staffRole) => holderNames(staffRole.holderNames, HOLDER_NAMES_SHOWN),
       },
@@ -291,7 +346,7 @@ export class StaffRolesScreen extends LitElement {
   }
 
   override render() {
-    const staffRoles = this.staffRoles;
+    const staffRoles = this.list?.staffRoles;
     return html`<div class="heading">
         <h1>${t("staffing.role.title")}</h1>
         ${
@@ -322,10 +377,30 @@ export class StaffRolesScreen extends LitElement {
       <wt-data-table
         data-test="staff-roles"
         wrap-to-fit
+        viewKey="waitron.staff-roles.table"
+        customiseColumnsLabel=${tableText("table.customise_columns")}
+        customiseLabel=${tableText("table.customise")}
+        restoreColumnsLabel=${tableText("table.restore_columns")}
+        doneLabel=${tableText("table.done")}
+        moveColumnLabel=${tableText("table.move_column")}
+        showColumnLabel=${tableText("table.show_column")}
+        hideColumnLabel=${tableText("table.hide_column")}
+        alwaysShownColumnLabel=${tableText("table.column_always_shown")}
+        lastShownColumnLabel=${tableText("table.column_last_shown")}
+        columnPositionLabel=${tableText("table.column_position")}
+        filtersLabel=${tableText("table.filters")}
+        filteredColumnLabel=${tableText("table.filtered_column")}
+        filtersClearAllLabel=${tableText("table.filters_clear_all")}
+        filtersCloseLabel=${tableText("table.filters_close")}
+        filterSearchPlaceholder=${t("staffing.role.search")}
+        filterNoResultsLabel=${t("staffing.role.no_results")}
+        noMatchesMessage=${tableNoMatches()}
         aria-label=${t("staffing.role.title")}
         .rows=${staffRoles ?? NO_STAFF_ROLES}
         .columns=${this.#columns()}
         .rowKey=${(staffRole: ListedStaffRole) => staffRole.id}
+        .rowClick=${this.readOnly ? undefined : (role: ListedStaffRole) => this.#openEdit(role)}
+        .rowClickLabel=${(role: ListedStaffRole) => tf("staffing.role.edit_named", { name: role.name })}
         .loading=${staffRoles === undefined && this.loadError === undefined}
         .loadingMessage=${t("staffing.role.loading")}
         .errorMessage=${staffRoles === undefined ? (this.loadError ?? "") : ""}

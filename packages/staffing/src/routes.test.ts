@@ -100,6 +100,13 @@ async function routed() {
   return { ...venue, ...cookies, app, call, send, create };
 }
 
+function venueAreas(r: Awaited<ReturnType<typeof routed>>) {
+  return [
+    { area: { kind: "department", id: r.departmentId }, name: "Dining room" },
+    { area: { kind: "station", id: r.stationId }, name: "Grill" },
+  ];
+}
+
 async function displayNameOf(personId: string): Promise<string> {
   const [row] = await suite.db
     .select({ displayName: persons.displayName })
@@ -141,13 +148,15 @@ describe("the staff-role routes", () => {
     try {
       await client.watchStaffRoles(queries, ordinary);
       await client.watchStaffRoles(queries, painter, "painter-staff-roles");
-      expect(ordinary).toHaveBeenCalledWith([
-        { ...role, holderIds: [r.ana], holderNames: [await displayNameOf(r.ana)] },
-      ]);
+      const named = {
+        staffRoles: [
+          { ...role, holderIds: [r.ana], holderNames: [await displayNameOf(r.ana)], places: [] },
+        ],
+        areas: venueAreas(r),
+      };
+      expect(ordinary).toHaveBeenCalledWith(named);
       expect(painter).toHaveBeenCalledWith([{ ...role, holderIds: [r.ana] }]);
-      await answers(await r.send("GET", "?holderNames=0", r.manager), 200, {
-        staffRoles: [{ ...role, holderIds: [r.ana], holderNames: [await displayNameOf(r.ana)] }],
-      });
+      await answers(await r.send("GET", "?holderNames=0", r.manager), 200, named);
     } finally {
       queries.hostDisconnected();
     }
@@ -210,7 +219,8 @@ describe("the staff-role routes", () => {
       holderIds: [],
     });
     await answers(await r.send("GET", "", r.supervisor), 200, {
-      staffRoles: [{ ...staffRole, holderNames: [] }],
+      staffRoles: [{ ...staffRole, holderNames: [], places: [] }],
+      areas: venueAreas(r),
     });
   });
 
@@ -236,14 +246,51 @@ describe("the staff-role routes", () => {
           colour: "red",
           holderIds: [r.ana, r.marc].sort(),
           holderNames: [await displayNameOf(r.ana), await displayNameOf(r.marc)],
+          places: [],
         },
       ],
+      areas: venueAreas(r),
     });
     await answers(await r.send("DELETE", `/${staffRole.id}`, r.manager), 200, {
       outcome: "deleted",
       removedFrom: 2,
     });
-    await answers(await r.send("GET", "", r.manager), 200, { staffRoles: [] });
+    await answers(await r.send("GET", "", r.manager), 200, {
+      staffRoles: [],
+      areas: venueAreas(r),
+    });
+  });
+
+  it.each(["POST", "PUT"] as const)("refuses an empty list of places on %s", async (method) => {
+    const r = await routed();
+    const path = method === "PUT" ? `/${(await r.create("Cook")).id}` : "";
+    await answers(
+      await r.send(method, path, r.manager, { name: "Cook", colour: "blue", worksIn: [] }),
+      400,
+      refusal("staff_role.places_required", {}),
+    );
+  });
+
+  it("lists named places in area order and offers a place with no restricted role", async () => {
+    const r = await routed();
+    const [bar] = await withTransaction(suite.db, (tx) =>
+      tx.insert(kitchenStations).values({ name: "Bar" }).returning({ id: kitchenStations.id }),
+    );
+    const department = { kind: "department", id: r.departmentId };
+    const station = { kind: "station", id: r.stationId };
+    const made = await r.send("POST", "", r.manager, {
+      name: "Cook",
+      colour: "blue",
+      worksIn: [station, department],
+    });
+    expect(made.status).toBe(201);
+    const role = await made.json();
+    const diningRoom = { area: department, name: "Dining room" };
+    const grill = { area: station, name: "Grill" };
+    await answers(await r.send("GET", "", r.supervisor), 200, {
+      staffRoles: [{ ...role, holderNames: [], places: [diningRoom, grill] }],
+      areas: [diningRoom, { area: { kind: "station", id: bar!.id }, name: "Bar" }, grill],
+    });
   });
 
   it("saves a restricted role through the route and validates the place references", async () => {
@@ -467,8 +514,10 @@ describe("the staff-role routes", () => {
           colour: "red",
           holderIds: [r.ana],
           holderNames: [await displayNameOf(r.ana)],
+          places: [],
         },
       ],
+      areas: venueAreas(r),
     });
   });
 });

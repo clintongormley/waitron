@@ -17,7 +17,7 @@ import {
 } from "@waitron/shared";
 import { CALENDAR_COLOURS } from "@waitron/venue-service/hours-types";
 import { shifts, staffingBlocks, staffingDays } from "@waitron/workforce";
-import type { CalendarColour, ListedStaffRole, StaffRole } from "./staffing-types.js";
+import type { CalendarColour, StaffRole, StaffRolesList } from "./staffing-types.js";
 import { areaOfRow, listStaffingAreas, staffRoleAreaColumns, staffRoleAreas } from "./paint.js";
 import { areaKey, roleWorksIn, type AreaRef } from "./slots.js";
 import "./errors.js";
@@ -130,8 +130,7 @@ export function listStaffRoles(tx: Transaction): Promise<StaffRole[]> {
   return readStaffRoles(tx, null);
 }
 
-/** The staff roles as `listStaffRoles` gives them, each with its holders' names. */
-export async function listStaffRolesWithHolderNames(tx: Transaction): Promise<ListedStaffRole[]> {
+export async function listStaffRolesWithHolderNames(tx: Transaction): Promise<StaffRolesList> {
   const rows = await namedStaffRoleRows(tx, isNull(staffRoles.hiddenAt));
   const holders = byStaffRole(
     await tx
@@ -144,15 +143,19 @@ export async function listStaffRolesWithHolderNames(tx: Transaction): Promise<Li
       .innerJoin(persons, eq(persons.id, personStaffRoles.personId))
       .orderBy(asc(personStaffRoles.personId)),
   );
+  const areas = await listStaffingAreas(tx);
   const compare = createLabelComparator();
-  return rows.map((staffRole) => {
+  const listed = rows.map((staffRole) => {
     const held = holders.get(staffRole.id) ?? [];
+    const selected = new Set(staffRole.worksIn?.map(areaKey));
     return {
       ...staffRole,
       holderIds: held.map((h) => h.personId),
       holderNames: held.map((h) => h.name).sort(compare),
+      places: areas.filter(({ area }) => selected.has(areaKey(area))),
     };
   });
+  return { staffRoles: listed, areas };
 }
 
 export async function profilesLeftEmptyBy(
@@ -192,6 +195,7 @@ async function staffRoleScope(
   role?: StaffRole,
 ) {
   if (worksIn === null) return { worksInDepartmentIds: null, worksInStationIds: null };
+  if (worksIn.length === 0) throw new AppError("staff_role.places_required", {});
   const areas = await listStaffingAreas(tx);
   const known = new Set(areas.map(({ area }) => areaKey(area)));
   if (worksIn.some((area) => !known.has(areaKey(area)))) throw invalid("worksIn");

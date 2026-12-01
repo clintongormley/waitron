@@ -33,6 +33,9 @@ afterEach(() => {
 function fakeApi(people: Promise<StaffPerson[]> = Promise.resolve([ana, gone, held, marc])) {
   return {
     listPeople: vi.fn(() => people),
+    listAreas: vi.fn(async () => [
+      { area: { kind: "department" as const, id: "dining" }, name: "Dining room" },
+    ]),
     createStaffRole: vi.fn(async (input: StaffRoleInput): Promise<StaffRole> => ({
       ...waiter,
       id: "role-new",
@@ -108,6 +111,57 @@ function closed() {
 }
 
 describe("staff-role dialog", () => {
+  it("requires a place on the first Save of a new restricted role", async () => {
+    const api = await mount();
+    await typeName("Host");
+    const mode = field("wt-segmented-control", "worksIn");
+    await userEvent.click(
+      mode.shadowRoot!.querySelectorAll<HTMLButtonElement>('button[role="radio"]')[1]!,
+    );
+    const places = field("wt-combobox", "places");
+    await vi.waitFor(() => expect(places.disabled).toBe(false));
+    expect(places.required).toBe(true);
+    expect(places.error).toBe("");
+    await press();
+    expect(places.error).toBe("Choose at least one place");
+    expect(await bottom()).toBe("Correct the highlighted fields to continue.");
+    expect(save().disabled).toBe(true);
+    expect(api.createStaffRole).not.toHaveBeenCalled();
+    const modal = el.shadowRoot!.querySelector("wt-modal")!;
+    const body = modal.shadowRoot!.querySelector(".body")!;
+    const footer = modal.shadowRoot!.querySelector(".footer")!;
+    const people = field("wt-combobox", "people");
+    expect(footer.getBoundingClientRect().top - people.getBoundingClientRect().bottom).toBeCloseTo(
+      Number.parseFloat(getComputedStyle(body).paddingBlockEnd),
+    );
+    await chooseOptions(places, ["department:dining"]);
+    expect(places.error).toBe("");
+    expect(save().disabled).toBe(false);
+  });
+
+  it("shows the error on opening a role with no places and clears it on Everywhere", async () => {
+    await mount({ ...waiter, worksIn: [] });
+    expect(field("wt-combobox", "places").error).toBe("Choose at least one place");
+    expect(await bottom()).toBe("Correct the highlighted fields to continue.");
+    expect(save().disabled).toBe(true);
+    const mode = field("wt-segmented-control", "worksIn");
+    await userEvent.click(
+      mode.shadowRoot!.querySelectorAll<HTMLButtonElement>('button[role="radio"]')[0]!,
+    );
+    expect(await bottom()).toBe("");
+    expect(save().disabled).toBe(false);
+  });
+
+  it("puts the server's empty-place refusal beside Places and allows a retry", async () => {
+    const api = await mount({ ...waiter, worksIn: [{ kind: "department", id: "dining" }] });
+    api.updateStaffRole.mockRejectedValueOnce({ code: "staff_role.places_required", params: {} });
+    await typeName("Host");
+    await press();
+    const places = field("wt-combobox", "places");
+    await vi.waitFor(() => expect(places.error).toBe("Choose at least one place"));
+    expect(await bottom()).toBe("Correct the highlighted fields to continue.");
+    expect(save().disabled).toBe(false);
+  });
   it("offers a required name, the calendar colours and the venue's people", async () => {
     await mount();
     expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Add staff role");

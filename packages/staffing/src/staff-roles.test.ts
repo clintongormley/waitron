@@ -305,10 +305,9 @@ describe("staff roles", () => {
         await createStaffRole(tx, { name, colour: "grey" }, { personId: null });
     });
     expect((await inTx(listStaffRoles)).map((role) => role.name)).toEqual(["cook", "Waiter"]);
-    expect((await inTx(listStaffRolesWithHolderNames)).map((role) => role.name)).toEqual([
-      "cook",
-      "Waiter",
-    ]);
+    expect((await inTx(listStaffRolesWithHolderNames)).staffRoles.map((role) => role.name)).toEqual(
+      ["cook", "Waiter"],
+    );
   });
 
   it("keeps a role available where it is painted until both season and special-day paint are cleared", async () => {
@@ -336,7 +335,14 @@ describe("staff roles", () => {
       ]);
       return { specialDayId: day!.id, dateId: date!.id };
     });
-    const input = { name: "Cook", colour: "blue" as const, worksIn: [] };
+    const worksIn = await inTx(async (tx) => {
+      const [prep] = await tx
+        .insert(kitchenStations)
+        .values({ name: "Cold prep" })
+        .returning({ id: kitchenStations.id });
+      return [{ kind: "station" as const, id: prep!.id }];
+    });
+    const input = { name: "Cook", colour: "blue" as const, worksIn };
     const narrow = () => inTx((tx) => updateStaffRole(tx, role.id, input, actor));
     await expect(narrow()).rejects.toMatchObject({
       code: "staff_role.areas_in_use",
@@ -360,7 +366,7 @@ describe("staff roles", () => {
     await inTx((tx) =>
       saveSpecialDayStaffing(tx, specialDayId, [{ area: station, dateId, blocks: null }]),
     );
-    await expect(narrow()).resolves.toMatchObject({ worksIn: [] });
+    await expect(narrow()).resolves.toMatchObject({ worksIn });
   });
 
   it("lists the venue's roles", async () => {
@@ -590,7 +596,7 @@ describe("staff roles", () => {
       { staffRoleId: role.id },
     ]);
     expect(await inTx(listStaffRoles)).toEqual([]);
-    expect(await inTx(listStaffRolesWithHolderNames)).toEqual([]);
+    expect((await inTx(listStaffRolesWithHolderNames)).staffRoles).toEqual([]);
     await expect(
       inTx((tx) =>
         setPersonStaffRoles(tx, {
@@ -655,7 +661,7 @@ describe("staff roles", () => {
       setStaffRoleHolders(tx, waiter.id, [twinA, ana, twinC, twinB], { personId: null }),
     );
 
-    const listed = await inTx((tx) => listStaffRolesWithHolderNames(tx));
+    const { staffRoles: listed } = await inTx(listStaffRolesWithHolderNames);
     const plain = await inTx((tx) => listStaffRoles(tx));
     const compare = createLabelComparator();
     const sousNames = ["Marc", "Álvaro", "ana"].sort(compare);
@@ -663,9 +669,9 @@ describe("staff roles", () => {
     expect(twinB < twinC && twinC < twinA).toBe(true);
     const waiterNames = ["ana", "pau", "Pau", "Pau"];
     expect(listed).toEqual([
-      { ...plain[0]!, holderNames: [] },
-      { ...plain[1]!, holderNames: sousNames },
-      { ...plain[2]!, holderNames: waiterNames },
+      { ...plain[0]!, holderNames: [], places: [] },
+      { ...plain[1]!, holderNames: sousNames, places: [] },
+      { ...plain[2]!, holderNames: waiterNames, places: [] },
     ]);
     expect(plain.map((r) => r.id)).toEqual([head.id, sous.id, waiter.id]);
   });

@@ -59,6 +59,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "staffing.invalid": 400,
   "staff_role.not_found": 404,
   "staff_role.name_taken": 409,
+  "staff_role.places_required": 400,
   "staff_role.areas_in_use": 409,
   "person.job_roles_changed": 409,
   "person.not_found": 404,
@@ -316,12 +317,12 @@ export const STAFFING_ROUTES: ModuleRoutes = {
     app.get(BASE, (c) =>
       run(c, log, async () => {
         const sessionId = requireManagementSession(c);
-        const staffRoles = await gatedBy(VIEW_VENUE, sessionId, (tx) =>
+        const list = await gatedBy(VIEW_VENUE, sessionId, async (tx) =>
           c.req.query("holderNames") === "false"
-            ? listStaffRoles(tx)
+            ? { staffRoles: await listStaffRoles(tx) }
             : listStaffRolesWithHolderNames(tx),
         );
-        return c.json({ staffRoles });
+        return c.json(list);
       }),
     );
 

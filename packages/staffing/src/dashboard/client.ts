@@ -14,6 +14,7 @@ import type {
   StaffingArea,
   StaffingMonth,
   StaffRole,
+  StaffRolesList,
 } from "../staffing-types.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 
@@ -58,33 +59,47 @@ export class StaffingApi {
 
   watchStaffRoles(
     queries: QueryController,
-    apply: (staffRoles: ListedStaffRole[]) => void | Promise<void>,
+    apply: (list: StaffRolesList) => void | Promise<void>,
     query?: "staff-roles",
   ): Promise<void>;
   watchStaffRoles(
     queries: QueryController,
-    apply: (staffRoles: StaffRole[]) => void | Promise<void>,
+    apply: (roles: StaffRole[]) => void | Promise<void>,
     query: "painter-staff-roles",
   ): Promise<void>;
   watchStaffRoles(
     queries: QueryController,
-    apply: (staffRoles: ListedStaffRole[]) => void | Promise<void>,
-    query: "staff-roles" | "painter-staff-roles" = "staff-roles",
+    ...[apply, query]:
+      | [apply: (list: StaffRolesList) => void | Promise<void>, query?: "staff-roles"]
+      | [apply: (roles: StaffRole[]) => void | Promise<void>, query: "painter-staff-roles"]
   ): Promise<void> {
+    const name = query ?? "staff-roles";
+    const subscription = {
+      key: `staffing:${name}`,
+      dependencies: QUERY_DEPENDENCIES[name].map((type) => ({ type })),
+    };
+    if (query === "painter-staff-roles")
+      return queries.watch(
+        "staff-roles",
+        {
+          ...subscription,
+          read: async () =>
+            (
+              await this.request<{ staffRoles: StaffRole[] }>(
+                `${BASE}?holderNames=false`,
+                "GET",
+                undefined,
+                { passive: true },
+              )
+            ).staffRoles,
+        },
+        apply,
+      );
     return queries.watch(
       "staff-roles",
       {
-        key: `staffing:${query}`,
-        dependencies: QUERY_DEPENDENCIES[query].map((type) => ({ type })),
-        read: async () =>
-          (
-            await this.request<{ staffRoles: ListedStaffRole[] }>(
-              query === "painter-staff-roles" ? `${BASE}?holderNames=false` : BASE,
-              "GET",
-              undefined,
-              { passive: true },
-            )
-          ).staffRoles,
+        ...subscription,
+        read: () => this.request<StaffRolesList>(BASE, "GET", undefined, { passive: true }),
       },
       apply,
     );
