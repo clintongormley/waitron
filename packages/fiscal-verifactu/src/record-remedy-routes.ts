@@ -41,7 +41,7 @@ const run = createErrorBoundary(REMEDY_REFUSALS, "fiscal-remedy.failed");
 
 export function mountRecordRemedies(
   app: Hono,
-  ctx: Pick<ModuleRouteContext, "db" | "recordGeneration">,
+  ctx: Pick<ModuleRouteContext, "db" | "recordGeneration" | "sendReplacement" | "replacementSent">,
   log: Logger,
   enabledRemedies: RemedyPolicy = ENABLED_REMEDIES,
 ): void {

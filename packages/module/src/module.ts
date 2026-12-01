@@ -26,6 +26,7 @@ import type {
 } from "@waitron/shared";
 import type { PartyAllergySnapshot, TicketAllergyCopy } from "./party-allergy.js";
 import type { BillIdentity } from "./bill-identity.js";
+import type { ReplacementDelivery } from "./replacement-delivery.js";
 import type { ModuleTimeRecordExport } from "./record-export.js";
 import type { ModulePersonalData } from "./personal-data.js";
 import semver from "semver";
@@ -105,7 +106,7 @@ export interface FloorPlanSets {
   zonesShowing(tx: Transaction, setId: string): Promise<string[]>;
 }
 
-export interface ModuleRouteContext {
+export interface ModuleRouteContext extends ReplacementDelivery {
   recordGeneration?: {
     nodeId: NodeId;
     environment: "production" | "preproduction";

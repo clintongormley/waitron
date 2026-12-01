@@ -1,4 +1,5 @@
 import "./errors.js";
+import { eq } from "drizzle-orm";
 import { recordReplacement } from "@waitron/core";
 import { readLiveSeriesIdTx, type Transaction } from "@waitron/db";
 import type { ModuleRouteContext } from "@waitron/module";
@@ -6,6 +7,7 @@ import { AppError, isCalendarDate, jobOrigin, localCalendarDate, seriesId } from
 import { applyCorrectiveInvoice } from "./record-remedy-corrective.js";
 import { FULL_INVOICE_REPLACEMENT, type RemedyPolicy } from "./record-remedy.js";
 import { only, requestCaseRegistroId, text } from "./record-remedy-request.js";
+import { verifactuRecords } from "./schema/verifactu-records.js";
 import { FISCAL_SLOT, makeVerifactuBackend } from "./slot.js";
 
 function operationDateInvalid(): never {
@@ -25,7 +27,7 @@ function operationDateOf(value: unknown): string {
  */
 export async function applyReplacementInvoiceRequest(
   tx: Transaction,
-  ctx: Pick<ModuleRouteContext, "db">,
+  ctx: Pick<ModuleRouteContext, "db" | "sendReplacement" | "replacementSent">,
   generation: NonNullable<ModuleRouteContext["recordGeneration"]>,
   token: string,
   enabledRemedies: RemedyPolicy,
@@ -47,7 +49,8 @@ export async function applyReplacementInvoiceRequest(
     clock: generation.clock,
     environment: generation.environment,
   });
-  return applyCorrectiveInvoice(tx, {
+  const sendReplacement = ctx.sendReplacement?.bind(ctx);
+  const result = await applyCorrectiveInvoice(tx, {
     managementSessionId: token,
     generation,
     enabledRemedies,
@@ -60,6 +63,11 @@ export async function applyReplacementInvoiceRequest(
         filingCase.codigoError === "1112" &&
         (target.tipoFactura === "F2" ||
           (target.tipoFactura === "F1" && enabledRemedies.has(FULL_INVOICE_REPLACEMENT))),
+      ...(sendReplacement !== undefined && {
+        async afterIssue(tx, { saleId, personId, target }) {
+          if (target.tipoFactura === "F1") await sendReplacement(tx, { saleId, personId });
+        },
+      }),
       async issue(tx, { correctsSaleId, target, clock }) {
         const now = clock.now();
         // The replacement's own issue day, from the reading that dates it.
@@ -94,4 +102,13 @@ export async function applyReplacementInvoiceRequest(
       },
     },
   });
+  const [issued] = await tx
+    .select({ tipoFactura: verifactuRecords.tipoFactura })
+    .from(verifactuRecords)
+    .where(eq(verifactuRecords.id, result.registroId));
+  const sent =
+    issued?.tipoFactura === "R4" && ctx.replacementSent !== undefined
+      ? await ctx.replacementSent(tx, result.saleId)
+      : null;
+  return { ...result, sent };
 }
