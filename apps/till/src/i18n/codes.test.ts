@@ -2010,12 +2010,3 @@ it("does not send staff to somebody else from a full invoice refusal", () => {
     );
   }
 });
-
-it("words a whole credit refused because the invoice changed since it was read, sending the person back to the bill", () => {
-  expect(codeMessage("sale.correction_not_whole", "en")).toBe(
-    "This invoice was corrected while you were working. Open the bill again to see what is left, then try again.",
-  );
-  expect(codeMessage("sale.correction_not_whole", "es")).toBe(
-    "Esta factura se ha rectificado mientras trabajabas. Vuelve a abrir la cuenta para ver lo que queda e inténtalo de nuevo.",
-  );
-});

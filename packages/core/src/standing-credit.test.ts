@@ -623,3 +623,82 @@ it("refuses a restated receipt whose latest version's figures are not what its c
     code: "sale.correction_history_unusable",
   });
 });
+
+it("refuses a whole credit of a receipt whose correction names no invoice line as a history it cannot read, writing nothing", async () => {
+  const { saleId } = await sell();
+  const uncorrected = await credit(saleId);
+  await withTransaction(suite.db, (tx) =>
+    recordCorrection(tx, backend, {
+      ...wholeCreditInput(saleId, uncorrected),
+      wholeInvoice: false,
+      total: "1.10",
+      lines: [
+        {
+          lineNo: 1,
+          name: "Bread",
+          descriptions: { "es-ES": "Bread" },
+          quantity: "1",
+          unitPrice: "1.00",
+          vatRate: "10.00",
+          lineTotal: "1.00",
+          lineGross: "1.10",
+        },
+      ],
+    }),
+  );
+  const before = await netOf(saleId);
+
+  expect(
+    await captureError(() => creditWhole(saleId, uncorrected, { total: "-10.10" })),
+  ).toMatchObject({ code: "sale.correction_history_unusable", params: {} });
+  expect(await netOf(saleId)).toEqual(before);
+});
+
+it("refuses a whole credit of a restated receipt whose figures disagree with its corrections as a history it cannot read, writing nothing", async () => {
+  const { saleId, ids } = await sell();
+  const uncorrected = await credit(saleId);
+  await restateBeer(saleId, ids[0]!, "7.00");
+  const before = await netOf(saleId);
+
+  expect(
+    await captureError(() => creditWhole(saleId, uncorrected, { total: "-6.00" })),
+  ).toMatchObject({ code: "sale.correction_history_unusable", params: {} });
+  expect(await netOf(saleId)).toEqual(before);
+});
+
+it("stores a corrected receipt's credit as standingCredit's lines when the caller's differ only in what they do not total", async () => {
+  const sold = await sell(
+    [
+      { ...beerAndChips()[0]!, lineNo: 1 },
+      {
+        lineNo: 2,
+        name: "Sauce",
+        descriptions: { "es-ES": "Sauce" },
+        quantity: "1",
+        unitPrice: "1.00",
+        vatRate: "10.00",
+        lineTotal: "1.00",
+        lineGross: "1.10",
+        parentLineNo: 1,
+      },
+    ],
+    "4.10",
+  );
+  await giveBack(seat, sold.saleId, "1.00", [sold.ids[0]!]);
+  const found = await credit(sold.saleId);
+  const [beer, sauce] = found.lines;
+  const lines: RecordSaleLine[] = [
+    { ...beer!, name: "Lager", advanceRole: "payment_on_account" },
+    { ...sauce!, name: "Gravy", parentLineNo: null },
+  ];
+
+  const { saleId: creditId } = await creditWhole(sold.saleId, found, { lines });
+
+  const stored = await rowsOf(creditId);
+  expect(stored.map((row) => [row.name, row.advanceRole])).toEqual([
+    [beer!.name, null],
+    [sauce!.name, null],
+  ]);
+  expect(stored[1]!.parentLineId).toBe(stored[0]!.id);
+  expectNetsToZero(await netOf(sold.saleId));
+});

@@ -101,9 +101,8 @@ export interface RecordCorrectionInput {
    * reverse the invoice line for line (`sale.correction_line_not_reversed`): each names, in
    * `correctsLineId`, a different invoice line, with that line's product, minus its quantity and
    * minus its line total, and every invoice line is named. An invoice that corrections already
-   * correct is credited at what it stands at instead: `total` and the lines must be
-   * `standingCredit`'s, whose breakdown is stored and filed, and not zero, or it is refused with
-   * `sale.correction_not_whole`, as it is when `standingCredit` cannot read what is left.
+   * correct is credited at what it stands at instead (`standingFor`): `standingCredit`'s breakdown
+   * is stored and filed, and its lines stored.
    */
   wholeInvoice?: boolean;
   /**
@@ -314,24 +313,29 @@ export async function recordCorrection(
     });
   }
 
+  const standing =
+    derived === undefined
+      ? await standingFor(tx, correctsSaleId, original, earlier, totalCents, input.lines)
+      : null;
+  const lines = standing?.lines ?? input.lines;
   // The stored `sales.vat_breakdown` and the filed breakdown are this one value.
   const vatBreakdown =
     derived ??
     wholeInvoiceBreakdown(
       correctsSaleId,
       original,
-      await standingFor(tx, correctsSaleId, original, earlier, totalCents, input.lines),
+      standing?.vatBreakdown ?? null,
       totalCents,
-      input.lines,
+      lines,
     );
   // A whole-invoice credit converts its lines before a number is allocated, so a line value the
   // converters refuse (overflow, or not a decimal) is refused with nothing written; the sale's id
   // is filled in once it exists.
   const wholeLineRows =
-    input.wholeInvoice === true ? saleLineRows("", input.lines, { corrective: true }) : undefined;
+    input.wholeInvoice === true ? saleLineRows("", lines, { corrective: true }) : undefined;
 
   const onInvoice =
-    wholeLineRows !== undefined || input.lines.some((line) => line.correctsLineId != null)
+    wholeLineRows !== undefined || lines.some((line) => line.correctsLineId != null)
       ? new Map(
           (
             await tx
@@ -350,7 +354,7 @@ export async function recordCorrection(
         )
       : undefined;
   if (onInvoice !== undefined) {
-    for (const line of input.lines) {
+    for (const line of lines) {
       if (line.correctsLineId != null && !onInvoice.has(line.correctsLineId)) {
         throw new AppError("sale.correction_line_not_on_invoice", {
           saleId: correctsSaleId,
@@ -593,10 +597,10 @@ function assertReversesLineForLine(
 }
 
 /**
- * What a whole credit of an invoice holding corrections must equal, `standingCredit`'s answer; null
- * for an invoice nothing corrects yet. Refused with `sale.correction_not_whole` unless the credit's
- * total, and then each of its lines, are that answer's, and that answer is not zero. A history
- * `standingCredit` cannot read refuses the same way: the credit cannot be shown to be whole.
+ * `standingCredit`'s answer for an invoice holding corrections, whose lines are stored in place of
+ * the caller's; null for an invoice nothing corrects yet. Refused with
+ * `sale.correction_not_whole` unless the credit's total is that answer's and not zero, and its
+ * lines match that answer's in the fields compared below.
  */
 async function standingFor(
   tx: Transaction,
@@ -605,7 +609,7 @@ async function standingFor(
   earlier: EarlierCorrections,
   totalCents: number,
   lines: readonly RecordSaleLine[],
-): Promise<VatBreakdownLine[] | null> {
+): Promise<StandingCredit | null> {
   const correctionCount = earlier.corrections.length;
   if (correctionCount === 0) return null;
   const notWhole = () =>
@@ -617,15 +621,7 @@ async function standingFor(
     });
   const standsAt = earlier.corrections.reduce((sum, row) => sum + row.total, original.total);
   if (totalCents !== -standsAt || standsAt === 0) throw notWhole();
-  let standing: StandingCredit;
-  try {
-    standing = await standingCredit(tx, saleId);
-  } catch (error) {
-    if (error instanceof AppError && error.code === "sale.correction_history_unusable") {
-      throw notWhole();
-    }
-    throw error;
-  }
+  const standing = await standingCredit(tx, saleId);
   const facts = (rows: readonly RecordSaleLine[]) =>
     saleLineRows("", rows, { corrective: true })
       .map((row) =>
@@ -642,7 +638,7 @@ async function standingFor(
       .sort()
       .join("\n");
   if (facts(lines) !== facts(standing.lines)) throw notWhole();
-  return standing.vatBreakdown;
+  return standing;
 }
 
 /**

@@ -558,8 +558,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Es más de lo que queda de este ticket después del dinero ya devuelto.",
   },
   "sale.correction_not_whole": {
-    en: "This invoice was corrected while you were working. Open the bill again to see what is left, then try again.",
-    es: "Esta factura se ha rectificado mientras trabajabas. Vuelve a abrir la cuenta para ver lo que queda e inténtalo de nuevo.",
+    en: "This invoice has already been corrected, so it cannot be credited in full",
+    es: "Esta factura ya se ha rectificado, así que no se puede abonar por completo",
   },
   "sale.correction_unsupported": {
     en: "The till cannot cancel or credit this invoice this way. If it has been paid, use Refund.",

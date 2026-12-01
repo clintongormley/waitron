@@ -2304,7 +2304,7 @@ describe("recordCorrection — a refund of the receipt before its replacement st
     expect(await countCorrectives(replacementId)).toBe(0);
   });
 
-  it("refuses a whole credit as not the first correction when the receipt's earlier ones net to nothing", async () => {
+  it("refuses a whole credit as a history it cannot read when the receipt's earlier ones net to nothing", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, receipt);
     const [receiptSteak] = await lineIdsOf(receiptId);
@@ -2327,8 +2327,8 @@ describe("recordCorrection — a refund of the receipt before its replacement st
     await expect(
       withTransaction(suite.db, (tx) => recordCorrection(tx, backend, whole)),
     ).rejects.toMatchObject({
-      code: "sale.correction_not_whole",
-      params: { saleId: replacementId, correctionCount: 2 },
+      code: "sale.correction_history_unusable",
+      params: {},
     });
     expect(await countCorrectives(replacementId)).toBe(0);
   });
