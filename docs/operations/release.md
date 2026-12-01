@@ -231,14 +231,15 @@ Start `release/1.2.1` at the current `origin/maintenance/1.x` tip. Run
 `pnpm release prepare 1.2.1 --base maintenance/1.x --place "<town>"`, and land the declaration
 pull request against `maintenance/1.x` after review and green CI. Keep that review and the
 pull request based on the maintenance branch. Switch to that branch, update it to the remote tip, and
-run `pnpm release tag 1.2.1`. Both commands require that the branch contain the latest stable
-release below the version you are preparing. Tag also requires a green push run for that exact
-tip. A maintenance release keeps the major version of its original release tag. You can cut a
-new minor from that line the same way.
+run `pnpm release tag 1.2.1`. Your branch must contain the latest stable release below the version
+you are preparing. For a prerelease with no lower stable release, your branch must contain the
+latest lower released version, which can be a prerelease. Tag also requires a green push run for
+that exact tip. A maintenance release keeps the major version of its original release tag. You can
+cut a new minor from that line the same way.
 
-Use the release command for every tag. Only the command verifies that the branch contains the
-latest lower stable release. The publish step checks the tagged commit's history so a later tag from a
-sibling branch leaves the original release eligible for a publish retry.
+Use the release command for every tag. It checks that your branch contains the required earlier
+release. The publish step checks the tagged commit's history so a later tag from a sibling branch
+leaves the original release eligible for a publish retry.
 
 Keep the branch and its original tag so GitHub can still publish the version if a job needs a
 retry. If you need to retry a release from earlier main, use its existing tag and run.

@@ -68,12 +68,16 @@ function protectedBranch(run, branch) {
 
 export function checkMaintenanceRelease(run, { head, branch, version, released, preparing }) {
   const { merged, fork } = releaseHistory(run, head, version, released);
-  const predecessor = released.findLast(
+  const stable = released.findLast(
     (tag) => isStableVersion(tag) && compareReleaseVersions(tag, version) < 0,
   );
+  const prereleaseFallback = stable === undefined && !isStableVersion(version);
+  const predecessor = prereleaseFallback
+    ? released.findLast((tag) => compareReleaseVersions(tag, version) < 0)
+    : stable;
   if (predecessor === undefined || !merged.includes(predecessor))
     throw new Error(
-      `${branch} must contain the latest lower stable release${predecessor ? ` v${predecessor}` : ""}`,
+      `${branch} must contain the latest lower ${prereleaseFallback ? "release" : "stable release"}${predecessor ? ` v${predecessor}` : ""}`,
     );
   if (fork === head && !preparing)
     throw new Error(`${branch} still points at a commit of main; use main to tag that commit`);
