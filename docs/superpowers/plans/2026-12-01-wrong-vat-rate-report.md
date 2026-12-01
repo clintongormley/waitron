@@ -190,6 +190,10 @@ full review path with two Codex angles; **the owner lands both.**
   dish's working line with no à la carte price): period, meal day, invoice, the set menu's name and its
   price, no worked-out VAT, and the row says the weights could not be read. Zero-price dish rows are never
   listed as lines on their own.
+- **D11. A correction is asked for explicitly (ruling while building, 2026-12-01).** The request carries
+  `correction: true`; without it a day before today is refused as before. With it, a day on or after today
+  is refused with the same day error. Why: D2 makes a correction permanent, and a page loaded before the
+  venue's midnight and saved after it would otherwise record yesterday as a correction by its date alone.
 - **D10. Stated limits.** A deleted product cannot be corrected (`required-product-rows.ts:51-58`); its
   variants are covered only through it. A correction saved with the wrong right rate stays (D2).
 
@@ -256,7 +260,7 @@ rate; one activity row per table row. Run
 Files: `apps/server/src/menu-products-routes.ts:132-149`, `packages/shared` (`ProductTakeawayVatRates` gains
 optional `recordingId`), `apps/server/src/menu-api.takeaway-vat-correction.test.ts` (new). One product:
 today's answer plus `recordingId`; many: 204, or 200 `{ recordingId }` when recorded. Failing tests: a past
-day answers 200 with a `recordingId` and the row names the signed-in person and the clock's instant; **a
+day with `correction: true` answers 200 with a `recordingId` and the row names the signed-in person and the clock's instant; **a
 takeaway meal of yesterday issued after today's correction keeps yesterday's rate** (model:
 `apps/server/src/takeaway-vat-rate-at-issue.test.ts:314`). Run
 `pnpm --filter @waitron/server exec vitest run src/menu-api.takeaway-vat-correction.test.ts src/takeaway-vat-rate-at-issue.test.ts`.
@@ -318,7 +322,7 @@ Files: `takeaway-vat-change-dialog.ts`, `product-editor-vat.ts`, `product-editor
 `product-list-action-feedback.ts`. See **The form**. The dialog draws the past-day note as **its own element,
 separate from `note`**. In the list, when the day is before today, C3's same-day sentence gives way to the
 past-day note, and the names of variants keeping their own rate stay. Failing tests: with today 29 Nov,
-choosing 15 Sep shows the note and Save sends it (**fails if the dialog still refuses a past day**); today is
+choosing 15 Sep shows the note and Save sends it with `correction: true` (D11) (**fails if the dialog still refuses a past day**); today is
 still refused in the editor; with a change already scheduled for 1 Jan the note reads "until 1 Jan 2027";
 after the answer, the line and **Download the report** appear and pressing it requests that `recordingId`;
 without `canExport` the line names the workbook and no button is drawn; in the list, a future day keeps C3's
