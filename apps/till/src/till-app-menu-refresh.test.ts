@@ -1806,6 +1806,9 @@ describe("a round at phone width", () => {
       const phone: FormFactor = "phone-portrait";
       api = stubApi({
         ...tableStubs(),
+        getDeviceZones: vi
+          .fn()
+          .mockResolvedValue(deviceZonesFixture(undefined, ["zone-dining"], null)),
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phone }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "h1",

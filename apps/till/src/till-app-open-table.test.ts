@@ -2046,6 +2046,7 @@ describe("A768 the order screen shows at once", () => {
   it("leaving the loading order tab for another tab abandons the open", async () => {
     const offers = deferred<ZoneOffers>();
     const { el } = await mountApp({
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
       getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
       listZoneOffers: vi.fn(() => offers.promise),
     });

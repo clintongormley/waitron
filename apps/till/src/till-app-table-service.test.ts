@@ -2387,6 +2387,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       let settle!: { reject: (reason: unknown) => void };
       let releaseOffers!: () => void;
       const { el } = await mountApp({
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor }),
         getDeviceIdentity: vi
           .fn()
@@ -2439,6 +2440,11 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       let settle!: { resolve: (value: unknown) => void; reject: (reason: unknown) => void };
       let releaseOffers: () => void = () => undefined;
       const { el } = await mountApp({
+        getDeviceZones: vi
+          .fn()
+          .mockResolvedValue(
+            deviceZonesFixture(undefined, ["z1"], formFactor === "till" ? "profile" : null),
+          ),
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor: formFactor }),
         getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "h1", formFactor: formFactor }),
         getTablesState: vi.fn().mockResolvedValue([openTable, otherTable]),
@@ -2744,6 +2750,11 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       let releaseOffers: () => void = () => undefined;
       let isSaved = false;
       const { el } = await mountApp({
+        getDeviceZones: vi
+          .fn()
+          .mockResolvedValue(
+            deviceZonesFixture(undefined, ["z1"], formFactor === "till" ? "profile" : null),
+          ),
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor: formFactor }),
         getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "h1", formFactor: formFactor }),
         getTablesState: vi.fn().mockResolvedValue([openTable, otherTable]),

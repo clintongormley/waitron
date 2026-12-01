@@ -1188,6 +1188,40 @@ describe("till-app session activity", () => {
     note: null,
   };
 
+  it("the handheld's ordinary refresh removes a cancelled Make now card", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const cancelled = { ...oldDrink, lineId: crypto.randomUUID(), name: "Hake" };
+      localStorage.setItem("waitron.makeNow.till-dev", JSON.stringify([cancelled]));
+      sessionStorage.setItem(DEV_DEVICE_STORAGE_KEY, "till-dev");
+      const read = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([cancelled.lineId]);
+      const getDeviceZones = vi
+        .fn()
+        .mockResolvedValue(deviceZonesFixture(undefined, ["look-zone"], null));
+      const { el } = await mountApp({
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({
+          deviceId: "till-dev",
+          name: "Phone",
+          formFactor: "phone-portrait",
+        }),
+        getDevDevices: vi.fn().mockResolvedValue({ devices: [] }),
+        getDeviceZones,
+        getMakeNowCancellations: read,
+      });
+      const cards = () => el.shadowRoot!.querySelector("till-make-now")!.shadowRoot!.textContent;
+      await toCounter(el);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(cards()).toContain("Hake");
+      vi.advanceTimersByTime(15_000);
+      await flush(el);
+      expect(getDeviceZones).toHaveBeenCalledTimes(2);
+      expect(cards()).not.toContain("Hake");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("clears only the fully voided Make now card", async () => {
     const voided = { ...oldDrink, lineId: crypto.randomUUID(), name: "Hake" };
     const kept = { ...oldDrink, lineId: crypto.randomUUID(), name: "Water" };

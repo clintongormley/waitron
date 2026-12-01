@@ -2003,6 +2003,7 @@ export class TillApp extends LitElement {
         if (tab === "floor" || counter) void this.#refreshFloorZones();
         if (counter) void this.#pollFloor();
       }
+      if (this.#live === undefined && this.#handheld()) void this.#refreshMakeNow();
       const zones = Promise.all([
         this.#readLiveDeviceZones(signal),
         this.#readIdentity(signal),
@@ -3037,9 +3038,11 @@ export class TillApp extends LitElement {
   }
 
   #homeScreen(): BuiltInScreen | undefined {
-    return this.formFactor === "kds"
-      ? homeScreenFor(this.formFactor)
-      : (this.#deviceNavigation()?.home ?? undefined);
+    if (this.formFactor === undefined) return undefined;
+    const navigation = this.#deviceNavigation();
+    if (this.formFactor === "kds" || (navigation === null && this.#handheld()))
+      return homeScreenFor(this.formFactor);
+    return navigation?.home ?? undefined;
   }
 
   #resolveScreen(requested: string | null): BuiltInScreen | undefined {
@@ -4879,8 +4882,7 @@ export class TillApp extends LitElement {
       this.#pendingNfc = undefined;
       if (code !== undefined) void this.#pickUpSticker(code);
     });
-    const firstTab = this.#homeScreen();
-    const landsOnFloor = firstTab === "floor";
+    const landsOnFloor = this.#homeScreen() === "floor";
     const requestedTab = handheld
       ? startingCounter !== undefined &&
         !offerLoadFailed &&

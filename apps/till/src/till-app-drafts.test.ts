@@ -4415,6 +4415,7 @@ describe("till-app: a table open that another overtakes", () => {
   it("gives no one the draft of a table opened by someone who has since signed out", async () => {
     let answerOffers!: () => void;
     const { el } = await mountApp({
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
       getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
       listZoneOffers: vi.fn(async () => {
         await new Promise<void>((resolve) => (answerOffers = resolve));
@@ -4522,6 +4523,7 @@ describe("till-app: a table open that the session outlives", () => {
   it("leaves the next person on no table when the open answers after a sign-out", async () => {
     let answerOffers!: () => void;
     const { el } = await mountApp({
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
       getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
       listZoneOffers: vi.fn(async () => {
         await new Promise<void>((resolve) => (answerOffers = resolve));

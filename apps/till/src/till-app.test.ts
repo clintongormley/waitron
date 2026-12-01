@@ -811,6 +811,8 @@ async function toTableOrder(el: TillApp, table: TableState): Promise<TillTableOr
 }
 
 let currentApi: TillApi;
+const unrestrictedDeviceZones = () =>
+  vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null));
 const fullInvoicesOn = () => ({
   getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
 });
@@ -2678,6 +2680,7 @@ describe("till-app", () => {
 
   it("boots a HANDHELD device into the phone shell (stays on lock) and lands on the floor after login", async () => {
     const { el } = await mountApp({
+      getDeviceZones: unrestrictedDeviceZones(),
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor }),
       getDeviceIdentity: vi
         .fn()
@@ -2714,6 +2717,7 @@ describe("till-app", () => {
     /** Boots a HANDHELD, logs the waiter in, and returns the app on the floor (the post-login face). */
     async function toHandheldFloor(capabilities = till.capabilities): Promise<TillApp> {
       const { el } = await mountApp({
+        getDeviceZones: unrestrictedDeviceZones(),
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor, capabilities }),
         getDeviceIdentity: vi
           .fn()
@@ -2809,6 +2813,7 @@ describe("till-app", () => {
     it("shows the shared menu order on a handheld", async () => {
       const { el } = await mountApp({
         ...displayedMenus(),
+        getDeviceZones: unrestrictedDeviceZones(),
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
         getDeviceIdentity: vi
           .fn()
@@ -3229,6 +3234,7 @@ describe("till-app", () => {
 
   describe("a navigation event that arrives on the lock screen", () => {
     const handheld = () => ({
+      getDeviceZones: unrestrictedDeviceZones(),
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor }),
       getDeviceIdentity: vi
         .fn()
@@ -6781,6 +6787,7 @@ describe("till-app", () => {
     const openDrawer = vi.fn().mockResolvedValue(undefined);
     const recordSale = vi.fn().mockResolvedValue(saleResult);
     const { el } = await mountApp({
+      getDeviceZones: unrestrictedDeviceZones(),
       getTill: vi.fn().mockResolvedValue({
         ...till,
         formFactor: phoneFormFactor,
@@ -11286,6 +11293,7 @@ describe("till-app", () => {
       it("a handheld reaches the table-order screen and can settle — canSettle true", async () => {
         const phoneFormFactor: FormFactor = "phone-portrait";
         const { el } = await mountApp({
+          getDeviceZones: unrestrictedDeviceZones(),
           getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor }),
           getDeviceIdentity: vi
             .fn()
@@ -15548,6 +15556,7 @@ describe("till-app", () => {
       history.replaceState(null, "", "/till/tabs/floor");
       history.pushState(null, "", "/till/tabs/order");
       const { el } = await mountApp({
+        getDeviceZones: unrestrictedDeviceZones(),
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor }),
         getDeviceIdentity: vi
           .fn()
@@ -15629,6 +15638,7 @@ describe("till-app", () => {
     it("a handheld renders the shell with Floor selected", async () => {
       const phoneFormFactor: FormFactor = "phone-portrait";
       const { el } = await mountApp({
+        getDeviceZones: unrestrictedDeviceZones(),
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor }),
         getDeviceIdentity: vi
           .fn()
@@ -15810,6 +15820,7 @@ describe("till-app", () => {
 
     async function toHandheldFloor(): Promise<TillApp> {
       const { el } = await mountApp({
+        getDeviceZones: unrestrictedDeviceZones(),
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor }),
         getDeviceIdentity: vi
           .fn()
@@ -15897,6 +15908,7 @@ describe("till-app", () => {
       let occupied = false;
       const getTablesState = vi.fn(async () => (occupied ? [occupiedT1] : [freeTable]));
       const { el } = await mountApp({
+        getDeviceZones: unrestrictedDeviceZones(),
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor }),
         getDeviceIdentity: vi
           .fn()
@@ -17901,6 +17913,7 @@ it.each(["station", "expo", "schedule"])(
   async (view) => {
     history.replaceState(null, "", `/till/tabs/floor/view/${view}`);
     const { el } = await mountApp({
+      getDeviceZones: unrestrictedDeviceZones(),
       getTill: vi.fn().mockResolvedValue({
         ...till,
         formFactor: phoneFormFactor,
@@ -17945,6 +17958,7 @@ describe("the device profile decides which screens a device offers", () => {
   ): Promise<TillApp> {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor, capabilities }),
+      ...(formFactor === "till" ? {} : { getDeviceZones: unrestrictedDeviceZones() }),
       getDeviceIdentity:
         device === "handheld"
           ? handheld(screenKind)
@@ -18169,6 +18183,7 @@ describe("the device profile decides which screens a device offers", () => {
       const sa = fakeSessionActivity();
       let resolve!: (value: TableState[]) => void;
       currentApi = stubApi({
+        getDeviceZones: unrestrictedDeviceZones(),
         getTill: vi
           .fn()
           .mockResolvedValue({ ...till, formFactor: phoneFormFactor, capabilities: [] }),

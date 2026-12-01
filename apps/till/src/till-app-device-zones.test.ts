@@ -2581,6 +2581,17 @@ describe("a handheld's zones", () => {
       expect(empty(el)).toBeNull();
     });
 
+    it("returns to Floor after a sale when a handheld could not read its zone choice", async () => {
+      const { el } = await mountHandheld(selection(["garden"], "garden"), "phone-portrait", {
+        getDeviceZones: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      });
+      expect(await floorZoneIds(el)).toEqual(orderedFloorZones.map((zone) => zone.id));
+      shell(el).dispatchEvent(new CustomEvent("new-sale", { bubbles: true, composed: true }));
+      await el.updateComplete;
+      expect(shell(el).activeScreen).toBe("floor");
+      expect(floor(el)).not.toBeNull();
+    });
+
     it("a till's no-zones section keeps the profile sentence, Settings and Retry", async () => {
       const { el } = await mount(noZones);
       expect(empty(el)?.querySelector("p")?.textContent).toBe(
