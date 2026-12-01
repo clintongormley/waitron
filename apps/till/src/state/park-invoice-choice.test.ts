@@ -92,6 +92,43 @@ describe("OverLimitChoice.park", () => {
     expect(parks.carried(choice)).toBe(false);
   });
 
+  it("says a replay is behind the basket when its lines differ from the park that may have opened the order", async () => {
+    const store = overLimitBasket();
+    const parks = new OverLimitChoice(store, () => ({
+      choice: undefined,
+      limit: null,
+      stored: undefined,
+    }));
+    const parkOrder = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue({ id: store.id, orderNumber: 1, replayed: true });
+    const api = { parkOrder } as unknown as TillApi;
+    const first = request(store);
+    const more = { ...first, lines: [{ menuItemId: "offer-tea", quantity: "1" }] };
+
+    await expect(parks.park(api, first)).rejects.toBeInstanceOf(TypeError);
+    expect((await parks.park(api, more)).behind).toBe(true);
+    expect((await parks.park(api, first)).behind).toBe(false);
+  });
+
+  it("says a replay is behind when no park it knows of may have opened the order, and a refused one did not", async () => {
+    const store = overLimitBasket();
+    const parks = new OverLimitChoice(store, () => ({
+      choice: undefined,
+      limit: null,
+      stored: undefined,
+    }));
+    const parkOrder = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "sale.total_exceeds_simplified_limit", status: 409 })
+      .mockResolvedValue({ id: store.id, orderNumber: 1, replayed: true });
+    const api = { parkOrder } as unknown as TillApi;
+
+    await expect(parks.park(api, request(store))).rejects.toMatchObject({ status: 409 });
+    expect((await parks.park(api, request(store))).behind).toBe(true);
+  });
+
   it("carries no choice, and marks none, at or below the limit", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(lunch, "1");

@@ -740,6 +740,72 @@ async function press(el: TillApp, action: Action): Promise<void> {
   await flush(el, 6);
 }
 
+describe("a park pressed again after its answer was lost", () => {
+  it.each(["Pay", "Hold", "Send"] as const)(
+    "%s saves the item added since, which the box's replay of the first park left out",
+    async (action) => {
+      const { box, placeOrder, api } = sendingBox();
+      const el = await mount(action === "Send" ? { api } : box);
+      await tap(el);
+      await press(el, "Hold");
+      await userEvent.click(bannerButton(el)!);
+      await useFullInvoice(el, await fillCustomer(el));
+      box.loseNextAnswer();
+      await press(el, action);
+      expect([...box.orders.values()][0]!.lines).toHaveLength(1);
+      await tap(el, small);
+      expect(counter(el).store.total).toBe("35.00");
+
+      await press(el, action);
+
+      const [order] = [...box.orders.values()];
+      expect(order!.lines).toHaveLength(2);
+      expect(totalOf(order!.lines)).toBe(35);
+      expect(order!.recipient).toMatchObject({ legalName: SPANISH_CUSTOMER.legalName });
+      if (action === "Pay") {
+        await vi.waitFor(() => expect(payDialog(el)).not.toBeNull());
+        expect(counter(el).store.total).toBe("35.00");
+      }
+      if (action !== "Pay") expect(banner(el)).toBeNull();
+      if (action === "Hold") expect(counter(el).store.lineCount).toBe(0);
+      if (action === "Send") expect(placeOrder).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("below the limit with no customer, Hold saves the item added since", async () => {
+    const box = fakeBox();
+    const el = await mount(box);
+    await tap(el, small);
+    box.loseNextAnswer();
+    await press(el, "Hold");
+    await tap(el, small);
+    expect(counter(el).store.total).toBe("10.00");
+
+    await press(el, "Hold");
+
+    expect(totalOf([...box.orders.values()][0]!.lines)).toBe(10);
+    expect(counter(el).store.lineCount).toBe(0);
+    expect(banner(el)).toBeNull();
+  });
+
+  it("Hold of an unchanged basket reads and updates nothing, and holds it", async () => {
+    const box = fakeBox();
+    const el = await mount(box);
+    await tap(el, small);
+    box.loseNextAnswer();
+    await press(el, "Hold");
+    expect(counter(el).store.lineCount).toBe(1);
+
+    await press(el, "Hold");
+
+    expect(box.api.parkOrder).toHaveBeenCalledTimes(2);
+    expect(box.api.retrieveWorkingOrder).not.toHaveBeenCalled();
+    expect(box.api.updateWorkingOrder).not.toHaveBeenCalled();
+    expect(counter(el).store.lineCount).toBe(0);
+    expect(banner(el)).toBeNull();
+  });
+});
+
 describe("a recalled simplified order over the limit", () => {
   const held = (): Stored => ({
     id: "wo-1",

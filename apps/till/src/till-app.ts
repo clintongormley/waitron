@@ -7384,6 +7384,32 @@ export class TillApp extends LitElement {
     return true;
   }
 
+  /** After a park the box answered as a replay of an earlier park that held another basket: saves
+   * this basket over it, as an update at the box's revision. False when it did not, said on screen. */
+  async #saveOverReplay(
+    id: string,
+    lines: SaleLine[],
+    rows: readonly OrderLine[],
+    label: string | undefined,
+    lateSend?: LateSend,
+    closedZoneId?: string,
+  ): Promise<boolean> {
+    const session = this.#operatorSession;
+    const visit = this.#store.loadGeneration;
+    const order = await this.api.retrieveWorkingOrder(id).catch(() => undefined);
+    if (session !== this.#operatorSession || visit !== this.#store.loadGeneration) return false;
+    if (order === undefined) {
+      this.errorKey = "held.reread_failed";
+      return false;
+    }
+    const note = this.#store.kitchenNote;
+    this.#store.acceptKitchenNote(order.kitchenNote);
+    this.#store.kitchenNote = note;
+    this.#store.markPersisted(true);
+    this.#store.markChoiceSaved(order.revision);
+    return this.#syncIfDirty(id, lines, rows, label, lateSend, closedZoneId);
+  }
+
   /** Saves the basket's edits to its stored order. `lines` are `rows` as `#currentSaleLines` sent
    * them, one per row; a row of several portions is saved as its members (plan D8). */
   async #syncIfDirty(
@@ -7657,7 +7683,10 @@ export class TillApp extends LitElement {
           });
           if (!current()) return;
           this.#setSavedCounterFlow(parked?.serviceMode);
-          if (!(await this.#adoptCreatedCounterNote(id, basketVisit, session, "park")))
+          if (parked.behind) {
+            if (!(await this.#saveOverReplay(id, lines, rows, label, lateSend, closedZoneId)))
+              return;
+          } else if (!(await this.#adoptCreatedCounterNote(id, basketVisit, session, "park")))
             return this.#holdUnreadCustomLine(id, session, basketVisit);
           this.#commitBasket(payload);
           if (!(await this.#readCustomLineIds(id, session))) return;
@@ -8688,7 +8717,7 @@ export class TillApp extends LitElement {
           this.#store.markChoiceSaved(saved.revision);
         }
       } else {
-        await this.#overLimit.park(this.api, {
+        const parked = await this.#overLimit.park(this.api, {
           id,
           lines,
           label,
@@ -8698,6 +8727,12 @@ export class TillApp extends LitElement {
           ...(closedZoneId === undefined ? {} : { closedZoneId }),
           ...this.#customItemApproval(),
         });
+        if (
+          parked.behind &&
+          (session !== this.#operatorSession ||
+            !(await this.#saveOverReplay(id, lines, basketLines, label, lateSend, closedZoneId)))
+        )
+          return;
       }
       if (session !== this.#operatorSession) return;
       try {
@@ -21458,9 +21493,10 @@ export class TillApp extends LitElement {
     this.sendingTender = "pay";
     try {
       if (!this.#store.persisted) {
-        await this.#overLimit.park(this.api, {
+        const lines = this.#currentSaleLines();
+        const parked = await this.#overLimit.park(this.api, {
           id,
-          lines: this.#currentSaleLines(),
+          lines,
           label: this.#store.label,
           dining: this.#store.dining,
           ...(this.#store.kitchenNote === null ? {} : { kitchenNote: this.#store.kitchenNote }),
@@ -21469,6 +21505,18 @@ export class TillApp extends LitElement {
           ...this.#customItemApproval(),
         });
         if (this.#hasLeftCounterOrder(id, session) || basketVisit !== this.#store.loadGeneration)
+          return;
+        if (
+          parked.behind &&
+          !(await this.#saveOverReplay(
+            id,
+            lines,
+            basketLines,
+            this.#store.label,
+            lateSend,
+            closedZoneId,
+          ))
+        )
           return;
         this.#store.markPersisted();
         await this.#saveUnsavedReceiptLanguage(id);

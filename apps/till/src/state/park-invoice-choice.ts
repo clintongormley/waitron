@@ -74,18 +74,38 @@ export class OverLimitChoice {
       : undefined;
   }
 
+  /** The order and basket of the first park that may have opened the order, refused by no answer. */
+  #opened?: { id: string; basket: string };
+
   /** Parks `request`, carrying the choice when the basket is over the limit. A replay holds what
-   * the earlier park carried, so the choice stays unsaved for the ordinary save to send. */
-  async park(api: TillApi, request: ParkRequest): ReturnType<TillApi["parkOrder"]> {
+   * the earlier park carried, so the choice stays unsaved for the ordinary save to send; `behind`
+   * when that earlier park may have held another basket, which the box kept. */
+  async park(
+    api: TillApi,
+    request: ParkRequest,
+  ): Promise<Awaited<ReturnType<TillApi["parkOrder"]>> & { behind: boolean }> {
     const carried = this.#unsaved(request.id);
-    const parked = await api.parkOrder(
-      carried === undefined ? request : { ...request, invoiceChoice: carried.invoice },
-    );
+    const basket = JSON.stringify([
+      request.lines,
+      request.label ?? null,
+      request.dining,
+      request.kitchenNote ?? null,
+    ]);
+    if (this.#opened?.id !== request.id) this.#opened = undefined;
+    let parked: Awaited<ReturnType<TillApi["parkOrder"]>>;
+    try {
+      parked = await api.parkOrder(
+        carried === undefined ? request : { ...request, invoiceChoice: carried.invoice },
+      );
+    } catch (error) {
+      if (!definitelyRefused(error)) this.#opened ??= { id: request.id, basket };
+      throw error;
+    }
     if (carried !== undefined && parked.replayed !== true) {
       carried.saved = true;
       this.#carried.add(carried);
     }
-    return parked;
+    return { ...parked, behind: parked.replayed === true && this.#opened?.basket !== basket };
   }
 
   /** Before an update takes a saved order over the limit, saves the choice with `save`; false when
