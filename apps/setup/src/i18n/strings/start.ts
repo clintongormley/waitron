@@ -118,6 +118,9 @@ export const startEn = {
     "This request was cancelled, so its code no longer counts and nothing was sent. Choose Start again for a new code.",
   "connect.ended.stopped":
     "The main box stopped partway through approving this box, so nothing was installed. On the main box's Servers page, choose Remove from venue in this box's row, then Clear from list. Then choose Start again here.",
+  "connect.ended.membership_full": "The main box's list of boxes is full.",
+  "connect.ended.membership_full_after_link":
+    " and sign in. Choose Remove from venue on a box you no longer use, then Clear from list. If a box is already removed, choose Clear from list on it. Then choose Start again here.",
   "connect.ended.unknown":
     "The main box ended this request, so its code no longer counts and nothing was sent. Choose Start again for a new code.",
   "connect.ended.code_taken": "The main box needs this box to ask again. Choose Start again.",
@@ -359,6 +362,9 @@ export const startEs: Record<keyof typeof startEn, string> = {
     "Esta solicitud se canceló, así que su código ya no vale y no se ha enviado nada. Elige Empezar de nuevo para obtener un código nuevo.",
   "connect.ended.stopped":
     "El servidor principal se detuvo a medias al aprobar este servidor, así que no se ha instalado nada. En la página Servidores del servidor principal, elige Retirar del local en la fila de este servidor y después Quitar de la lista. Luego elige Empezar de nuevo aquí.",
+  "connect.ended.membership_full": "La lista de servidores del servidor principal está llena.",
+  "connect.ended.membership_full_after_link":
+    " e inicia sesión. Elige Retirar del local en un servidor que ya no uses y después Quitar de la lista. Si ya hay un servidor retirado, elige Quitar de la lista en ese servidor. Luego elige Empezar de nuevo aquí.",
   "connect.ended.unknown":
     "El servidor principal terminó esta solicitud, así que su código ya no vale y no se ha enviado nada. Elige Empezar de nuevo para obtener un código nuevo.",
   "connect.ended.code_taken":

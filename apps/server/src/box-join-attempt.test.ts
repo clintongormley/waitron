@@ -333,21 +333,27 @@ describe("the new box's join attempt", () => {
     expect(paths()).toEqual(["hello", "reveal", "poll"]);
   });
 
-  it("ends the attempt on an ended answer whose reason it does not know", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const ending: typeof boxExchange = async (url, options) => {
-      const answer = await exchange(url, options);
-      if (!url.pathname.endsWith("/poll")) return answer;
-      return { status: 200, text: JSON.stringify({ state: "ended", reason: "elsewhere" }) };
-    };
-    const attempt = createBoxJoinAttempt(deps({ exchange: ending }));
-    await attempt.start(MAIN_URL);
+  it.each([
+    ["membership_full", { state: "ended", reason: "membership_full", primaryUrl: MAIN_URL }],
+    ["elsewhere", { state: "ended", reason: "unknown" }],
+  ])(
+    "retains the right state when the main box ends the request with %s",
+    async (reason, state) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const ending: typeof boxExchange = async (url, options) => {
+        const answer = await exchange(url, options);
+        if (!url.pathname.endsWith("/poll")) return answer;
+        return { status: 200, text: JSON.stringify({ state: "ended", reason }) };
+      };
+      const attempt = createBoxJoinAttempt(deps({ exchange: ending }));
+      await attempt.start(MAIN_URL);
 
-    await vi.advanceTimersByTimeAsync(2_000);
-    expect(attempt.current()).toEqual({ state: "ended", reason: "unknown" });
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(paths()).toEqual(["hello", "reveal", "poll"]);
-  });
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(attempt.current()).toEqual(state);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(paths()).toEqual(["hello", "reveal", "poll"]);
+    },
+  );
 
   it.each<[string, (requestId: string) => void]>([
     ["ended", (requestId) => void requests.dismiss(requestId)],

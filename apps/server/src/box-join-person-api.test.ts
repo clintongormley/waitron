@@ -18,6 +18,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loadKeyRing, type KeyRing } from "@waitron/credentials";
 import {
+  MAX_NODES,
   signDocumentBody,
   type MembershipDocumentBody,
   type NodeKeyPair,
@@ -41,6 +42,7 @@ import {
   standbyContract,
   withoutActivationMark,
 } from "./testing/allocated-contract.js";
+import { distinctBoxNodeId } from "./testing/distinct-box-name.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import {
@@ -424,6 +426,42 @@ describe("the main box's person routes for a joining box", () => {
     expect(await approve(listed.requestId, {})).toEqual(broken);
     expect(await poll(listed)).toEqual({ state: "waiting" });
   });
+
+  it.each(["Check", "Add as spare"])(
+    "tells the spare the chart is full after %s",
+    async (action) => {
+      const term = ((await readNodeMembership(db))?.body.term ?? -1) + 1;
+      await writeNodeMembership(
+        db,
+        signedMembershipDoc(term, {
+          signerNodeId: designated.nodeId,
+          keyPair: primaryKeyPair,
+          nodes: [
+            {
+              nodeId: designated.nodeId,
+              contactUrl: "https://box.deli.test",
+              standing: "serving-primary",
+            },
+            ...Array.from({ length: MAX_NODES - 1 }, (_, index) => ({
+              nodeId: distinctBoxNodeId(
+                [designated.nodeId],
+                `${(index + 1).toString(16).padStart(4, "0")}0000-0000-4000-8000-000000000001`,
+              ),
+              contactUrl: `https://standby-${index}.deli.test`,
+              standing: index === 0 ? ("evicted" as const) : ("serving-secondary" as const),
+            })),
+          ],
+        }),
+      );
+      const listed = await listedRequest("192.168.1.20");
+      const answer =
+        action === "Check" ? await check(listed.requestId) : await approve(listed.requestId, {});
+
+      expect(answer).toEqual(refusal(409, "mirror.membership_full", { limit: MAX_NODES }));
+      expect(await poll(listed)).toEqual({ state: "ended", reason: "membership_full" });
+      expect(requests.listed()).toEqual([]);
+    },
+  );
 
   it("keeps only the locked bundle, which the new box's key opens", async () => {
     const listed = await listedRequest("192.168.1.20");

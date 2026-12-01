@@ -54,6 +54,11 @@ En el servidor principal, abre **Sistema → Servidores** (el enlace abre esa p�
 en el servidor nuevo y **Añadir como reserva** en el servidor principal, en cualquier orden. Si los
 códigos no coinciden, elige **No**.
 
+Si la lista está llena, abre **Servidores** en el servidor principal e inicia sesión. Elige
+**Retirar del local** en un servidor que ya no uses y después **Quitar de la lista**. Si ya hay un
+servidor retirado, elige **Quitar de la lista** en ese servidor. Elige **Empezar de nuevo** en el
+servidor nuevo para obtener otro código.
+
 Deja abierta la página de unión del servidor nuevo. Después, el servidor nuevo recibe su primera
 copia por la red del local y se reinicia como servidor de reserva. Su página te pide imprimir su
 [código QR](servers.md#switch-label) y pegarlo en el servidor.

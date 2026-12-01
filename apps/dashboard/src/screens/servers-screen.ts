@@ -31,7 +31,11 @@ import type {
 const JOIN_POLL_MS = 5000;
 
 /** Refusals after which the request no longer exists, so it cannot be added. */
-const JOIN_ENDED = new Set(["mirror.join_not_found", "mirror.join_stopped_after_listing"]);
+const JOIN_ENDED = new Set([
+  "mirror.join_not_found",
+  "mirror.join_stopped_after_listing",
+  "mirror.membership_full",
+]);
 
 /** Codes whose shared words serve other screens too, so a join refusal words them here. */
 const JOIN_WORDS: Partial<Record<string, StringKey>> = {

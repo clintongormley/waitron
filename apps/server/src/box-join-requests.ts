@@ -28,6 +28,7 @@ export const JOIN_END_REASONS = [
   "code_taken",
   "invalid",
   "stopped",
+  "membership_full",
 ] as const;
 export type JoinEndReason = (typeof JOIN_END_REASONS)[number];
 
@@ -430,6 +431,13 @@ export function createBoxJoinRequests(options: BoxJoinRequestsOptions = {}) {
       end(r, "dismissed", steadyNow());
       freePlace(r.id);
       return { dismissed: true };
+    },
+
+    refuseFull(requestId: string, phase: "waiting" | "building"): boolean {
+      const r = held(requestId);
+      if (r?.phase !== phase) return false;
+      end(r, "membership_full", steadyNow());
+      return true;
     },
 
     approve: {

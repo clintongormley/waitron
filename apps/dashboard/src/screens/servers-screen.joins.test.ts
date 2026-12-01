@@ -736,7 +736,7 @@ const REFUSALS: [route: "check" | "approve", error: object, words: string][] = [
   [
     "check",
     { code: "mirror.membership_full", params: { limit: 8 } },
-    "This venue's list of boxes already holds 8 boxes, the most it can hold. Clear a removed box from the list on this page before adding another.",
+    "This venue's list of boxes is full (8 boxes). Choose Remove from venue on a box you no longer use, then Clear from list. If a box is already removed, choose Clear from list on it. Then choose Start again on the new box.",
   ],
   [
     "check",
@@ -770,6 +770,11 @@ const REFUSALS: [route: "check" | "approve", error: object, words: string][] = [
   ],
   [
     "approve",
+    { code: "mirror.membership_full", params: { limit: 8 } },
+    "This venue's list of boxes is full (8 boxes). Choose Remove from venue on a box you no longer use, then Clear from list. If a box is already removed, choose Clear from list on it. Then choose Start again on the new box.",
+  ],
+  [
+    "approve",
     { code: "mirror.join_stopped_after_listing" },
     "This join stopped while the new box's copy was being prepared, so nothing was sent, but this page now lists the new box. Choose Remove from venue in its row, then Clear from list, then choose Start again on the new box.",
   ],
@@ -800,8 +805,10 @@ describe("each refusal's words", () => {
       .replace("{standbyAt}", params.standbyAt ? formatRecentMinute(params.standbyAt) : "");
     expect(await message(el)).toBe(expected);
     const code = (error as { code: string }).code;
-    if (route === "check")
-      expect(find(el, "join-check-again") === null, code).toBe(code === "mirror.join_not_found");
+    if (route === "check") {
+      const ended = code === "mirror.join_not_found" || code === "mirror.membership_full";
+      expect(find(el, "join-check-again") === null, code).toBe(ended);
+    }
   });
 });
 

@@ -184,7 +184,7 @@ export type JoinState =
       confirmed: boolean;
     }
   | { state: "approved" }
-  | { state: "ended"; reason: string }
+  | { state: "ended"; reason: string; primaryUrl?: string }
   | { state: "failed"; error: string };
 
 export interface ResetOutcome {

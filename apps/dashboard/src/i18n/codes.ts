@@ -1750,8 +1750,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     es: "Otro servidor de este local tiene el mismo nombre corto que el nuevo. Elige No en el servidor nuevo y después Unirse otra vez; tomará otro nombre.",
   },
   "mirror.membership_full": {
-    en: "This venue's list of boxes already holds {limit} boxes, the most it can hold. Clear a removed box from the list on this page before adding another.",
-    es: "La lista de servidores de este local ya tiene {limit} servidores, el máximo que admite. Quita de la lista en esta página un servidor retirado antes de añadir otro.",
+    en: "This venue's list of boxes is full ({limit} boxes). Choose Remove from venue on a box you no longer use, then Clear from list. If a box is already removed, choose Clear from list on it. Then choose Start again on the new box.",
+    es: "La lista de servidores de este local está llena ({limit} servidores). Elige Retirar del local en un servidor que ya no uses y después Quitar de la lista. Si ya hay un servidor retirado, elige Quitar de la lista en ese servidor. Luego elige Empezar de nuevo en el servidor nuevo.",
   },
   "mirror.standby_removed": {
     en: "The new box asked under the name of a box removed from this venue. Choose No on the new box, then Join again; it picks a new name.",

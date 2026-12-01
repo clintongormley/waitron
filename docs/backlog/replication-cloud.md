@@ -205,9 +205,10 @@ controls remain open; no provider work is authorised.
   chart is stale. A box that starts without a saved chart has no signed peer to ask. A former spare
   removed while away can still start selling if its stale chart makes the peer optional and the peer
   refuses its signed question with `handover.peer_unknown`.
-- **(vi) Join refusal on the spare.** Decide what the spare should see and when. `box-join-api.test.ts`
-  checks the spare's waiting answer while approval is pending.
-- **(vii)** Removal followed by promotion on started boxes remains unmeasured.
+- **(vii) Removal and promotion before the main box records the spare.** Keep the spare's storage
+  unreachable from the main box, start the spare, remove it before the main box records its node
+  row, then let it post its chart and try promotion. Measure what both running boxes answer,
+  what they report to staff, and whether either can sell (A1731).
 
 ## Fiscal-certificate distribution
 

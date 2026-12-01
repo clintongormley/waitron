@@ -330,7 +330,7 @@ export class SetupConnectScreen extends LitElement {
       handle === undefined && (answer.state === "waiting" || answer.state === "approved")
         ? { state: "elsewhere" }
         : answer;
-    if (shown.state === "waiting") {
+    if (shown.state === "waiting" || (shown.state === "ended" && shown.primaryUrl !== undefined)) {
       this.primaryUrl = shown.primaryUrl;
       this.#baseline = { primaryUrl: shown.primaryUrl };
       this.#scope?.commit(this.#baseline);
@@ -532,21 +532,8 @@ export class SetupConnectScreen extends LitElement {
   #stateWords(): string | TemplateResult {
     const view = this.view;
     switch (view.state) {
-      case "waiting": {
-        const servers = serversPageOf(view.primaryUrl);
-        const open = t("connect.waiting.open_link");
-        return html`${
-          servers === undefined
-            ? open
-            : html`<a
-                data-test="servers-page"
-                href=${servers}
-                target="_blank"
-                rel="noopener noreferrer"
-                >${open}</a
-              >`
-        }${t("connect.waiting.open_after")}`;
-      }
+      case "waiting":
+        return html`${this.#serversLink(view.primaryUrl)}${t("connect.waiting.open_after")}`;
       case "approved":
         return this.finishing
           ? `${t("connect.approved")} ${t("connect.approved.finishing")}`
@@ -556,12 +543,26 @@ export class SetupConnectScreen extends LitElement {
       case "replaced":
         return t("connect.replaced");
       case "ended":
+        if (view.reason === "membership_full") {
+          return html`${t("connect.ended.membership_full")}
+          ${this.#serversLink(view.primaryUrl ?? "")}${t("connect.ended.membership_full_after_link")}`;
+        }
         return t(ENDED_WORDS[view.reason] ?? "connect.ended.unknown");
       case "failed":
         return t(FAILED_WORDS[view.error] ?? "connect.failed");
       default:
         return "";
     }
+  }
+
+  #serversLink(primaryUrl: string): TemplateResult | string {
+    const servers = serversPageOf(primaryUrl);
+    const open = t("connect.waiting.open_link");
+    return servers === undefined
+      ? open
+      : html`<a data-test="servers-page" href=${servers} target="_blank" rel="noopener noreferrer"
+          >${open}</a
+        >`;
   }
 
   #waiting(): TemplateResult | typeof nothing {

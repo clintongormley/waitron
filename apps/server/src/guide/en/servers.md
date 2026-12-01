@@ -50,6 +50,10 @@ On the main box, open **System → Servers** (the link opens it) and choose **Ch
 request. If both boxes show the same code, choose **Join** on the new box and **Add as spare** on the
 main box, in either order. If the codes differ, choose **No**.
 
+If the list is full, open **Servers** on the main box and sign in. Choose **Remove from venue** on a box
+you no longer use, then **Clear from list**. If a box is already removed, choose **Clear from list**
+on it. Choose **Start again** on the new box for a new code.
+
 Leave the new box's join page open. The new box then takes its first copy over the venue's network
 and restarts as the spare. Its page asks you to print its [QR code](servers.md#switch-label) and
 attach it to the box.
