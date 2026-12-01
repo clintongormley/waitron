@@ -6,7 +6,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { RecoveryPackStatus } from "../api/backup-api.js";
 import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "./test-helpers.js";
-import type { RecoveryPackDialog } from "./recovery-pack-dialog.js";
+import type { RecoveryPackDialog, RecoveryPackDialogKind } from "./recovery-pack-dialog.js";
 import "./recovery-pack-dialog.js";
 
 class RecoveryPackLeaveApp extends LitElement {
@@ -35,7 +35,7 @@ const STATUS: RecoveryPackStatus = {
   backupKey: null,
 };
 
-async function fixture(kind: "pack" | "master-key" = "master-key", confirmed = true) {
+async function fixture(kind: RecoveryPackDialogKind = "master-key", confirmed = true) {
   setLocale("en-GB");
   const makeRecoveryPack = vi.fn().mockResolvedValue({
     pdf: new Blob(["%PDF-1.7 pack"], { type: "application/pdf" }),
@@ -106,29 +106,38 @@ it.each(["pack", "master-key"] as const)(
   },
 );
 
-it("a typed master key asks before Escape, and Discard closes and forgets it", async () => {
-  const f = await fixture("pack");
-  const input = f.host
-    .shadowRoot!.querySelector("wt-master-key-input")!
-    .shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>("wt-input")!;
-  await input.updateComplete;
-  input.dispatchEvent(
-    new CustomEvent("wt-change", {
-      detail: { value: "88DP 74BA YPVB" },
-      bubbles: true,
-      composed: true,
-    }),
-  );
-  await expect.poll(() => f.app.leave.coordinator.isDirty()).toBe(true);
-  f.press("cancel-pack").focus();
-  await userEvent.keyboard("{Escape}");
-  await expect.poll(async () => (await question(f.app)).open).toBe(true);
-  expect(f.dialog.open).toBe(true);
-  const closed = dialogClosed(f.dialog);
-  await choose(f.app, "discard");
-  await closed;
-  expect(f.app.leave.coordinator.isDirty()).toBe(false);
-});
+it.each(["pack", "check"] as const)(
+  "a typed master key in %s asks before Escape and Discard forgets it",
+  async (kind) => {
+    const f = await fixture(kind);
+    const keyInput = () =>
+      f.host
+        .shadowRoot!.querySelector("wt-master-key-input")!
+        .shadowRoot!.querySelector("wt-input")!;
+    const input = keyInput();
+    await input.updateComplete;
+    input.dispatchEvent(
+      new CustomEvent("wt-change", {
+        detail: { value: "88DP 74BA YPVB" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await expect.poll(() => f.app.leave.coordinator.isDirty()).toBe(true);
+    f.press("cancel-pack").focus();
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(async () => (await question(f.app)).open).toBe(true);
+    expect(f.dialog.open).toBe(true);
+    const closed = dialogClosed(f.dialog);
+    await choose(f.app, "discard");
+    await closed;
+    expect(f.app.leave.coordinator.isDirty()).toBe(false);
+    f.host.show(STATUS, kind);
+    await f.host.updateComplete;
+    await f.host.shadowRoot!.querySelector("wt-master-key-input")!.updateComplete;
+    expect(keyInput().value).toBe("");
+  },
+);
 
 it("a shown master key not yet downloaded or printed asks before Escape", async () => {
   const f = await fixture();

@@ -91,6 +91,7 @@ const makeRun = createErrorBoundary(
     "backup.check_older_key": 403,
     "backup.check_secrets_unopenable": 422,
     "backup.staging_space_low": 507,
+    "restore.archive_resource_limit": 507,
     "backup.archive_invalid": 422,
     "backup.destination_cancelled": 409,
     "management.request_invalid": 400,

@@ -9,13 +9,8 @@ import {
   readNodeSigningKey,
   type KeyRing,
 } from "@waitron/credentials";
-import {
-  readCurrentMasterKey,
-  readMasterKeyPublicKeys,
-  withTransaction,
-  type Database,
-} from "@waitron/db";
-import { AppError, hasCode, isAppError } from "@waitron/shared";
+import { readMasterKeyPublicKeys, withTransaction, type Database } from "@waitron/db";
+import { AppError, diskFullIn, hasCode, isAppError } from "@waitron/shared";
 import { makeBackupReadScratch, requireBackupReadSpace } from "./admin-shutdown-backup.js";
 import { SEALED_RECOVERY_ENTRY } from "./archive-entries.js";
 import { SEALED_NAMES } from "./archive-recovery.js";
@@ -28,7 +23,6 @@ import { BACKUP_KEY_PREFIX, ownArchiveStamp } from "./backup-keys.js";
 import { parseEnvFile } from "./env-file.js";
 import { errnoOf } from "./errno.js";
 import "./errors.js";
-import type { Statfs } from "./free-bytes.js";
 import { openStagedCopy, validateArtifactFile, type ValidationFileDeps } from "./restore.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import type { StorageBackend, StoredObject } from "./storage-backend.js";
@@ -36,7 +30,7 @@ import type { StorageBackend, StoredObject } from "./storage-backend.js";
 export type BackupCheckConfig = Pick<
   ValidationFileDeps,
   "environment" | "migrationsRoot" | "modules"
-> & { statfs?: Statfs };
+>;
 
 type CheckInput = BackupCheckConfig & {
   stateDir: string;
@@ -61,11 +55,7 @@ async function openArchiveKey(artifactPath: string, input: CheckInput) {
     const keys = await readMasterKeyPublicKeys(input.db);
     if (keys.slice(0, -1).some((key) => masterKeyId(key).equals(header.masterKeyId)))
       throw new AppError("backup.check_older_key", { masterKeyReference: keyName });
-    const current = await readCurrentMasterKey(input.db);
-    throw new AppError(
-      "promotion.break_glass_invalid",
-      current === null ? {} : { keyName: current.name },
-    );
+    throw new AppError("promotion.break_glass_invalid", {});
   }
 }
 
@@ -128,11 +118,8 @@ export async function checkBackupMasterKey(
           }
         }
         if (!newest) throw new AppError("backup.check_no_archive", {});
-        await requireBackupReadSpace(
-          root,
-          START_FREE_SPACE_FLOOR + 2 * newest.object.size,
-          input.statfs,
-        );
+        // The encrypted file, plaintext and extracted dump can overlap.
+        await requireBackupReadSpace(root, START_FREE_SPACE_FLOOR + 3 * newest.object.size);
         const { backend, object } = newest;
         try {
           await call((request) => backend.getFile(object.key, artifactPath, request));
@@ -161,11 +148,14 @@ export async function checkBackupMasterKey(
       }
     }
   } catch (error) {
+    const errno = errnoOf(error);
+    if (errno === "ENOSPC" || diskFullIn(error)) throw error;
     if (isAppError(error)) {
       if (
         error.code.startsWith("backup.check_") ||
         hasCode(error, "promotion.break_glass_invalid") ||
         hasCode(error, "backup.staging_space_low") ||
+        hasCode(error, "restore.archive_resource_limit") ||
         hasCode(error, "backup.destination_cancelled")
       )
         throw error;
@@ -180,6 +170,12 @@ export async function checkBackupMasterKey(
       )
         throw unreadableSecrets();
     }
-    throw new AppError("backup.archive_invalid", { reason: "check_failed" });
+    throw new AppError(
+      "backup.archive_invalid",
+      { reason: "check_failed" },
+      {
+        reason: isAppError(error) ? error.code : (errno ?? "unknown"),
+      },
+    );
   }
 }

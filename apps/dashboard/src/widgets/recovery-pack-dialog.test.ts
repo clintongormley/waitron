@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import type { WtDialog, WtMasterKeyInput } from "@waitron/ui";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
@@ -42,6 +42,7 @@ function pdf(): Blob {
 
 function stubApi() {
   return {
+    checkBackup: vi.fn(),
     makeRecoveryPack: vi.fn<(body: unknown) => Promise<MadeRecoveryPack>>().mockResolvedValue({
       pdf: pdf(),
       number: 4,
@@ -123,6 +124,23 @@ function bottom(el: RecoveryPackDialog): string {
   return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
     .error;
 }
+
+it("closes the typed-key form after an unreadable backup and opens the new-key flow", async () => {
+  const { el, api } = await open({ kind: "check" });
+  api.checkBackup.mockRejectedValue({ code: "backup.check_secrets_unopenable" });
+  await type(el);
+  button(el, "make-pack")!.click();
+  await expect.poll(() => bottom(el)).toContain("The backup's secrets did not open.");
+  expect(field(el)!.getClientRects()).toHaveLength(0);
+  await page.getByRole("button", { name: "Make a new master key", exact: true }).click();
+  button(el, "make-pack")!.click();
+  await expect
+    .poll(() => api.makeRecoveryPack.mock.calls[0]?.[0])
+    .toEqual({
+      locale: "en",
+      newMasterKey: true,
+    });
+});
 
 function made(el: RecoveryPackDialog) {
   const seen: RecoveryPackMade[] = [];

@@ -26,7 +26,6 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 
-/** A copy of the pack with the current master key typed in, or a new master key and its pack. */
 export type RecoveryPackDialogKind = "pack" | "master-key" | "check";
 
 /** The detail of `recovery-pack-made`: the pack's PDF. */

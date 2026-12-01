@@ -2,10 +2,17 @@ import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TLSSocket } from "node:tls";
+import { gzipSync } from "node:zlib";
 import { Hono } from "hono";
-import { afterEach, beforeEach, expect, it } from "vitest";
-import { makeMasterKey } from "@waitron/credentials";
-import { activityLog, withTransaction } from "@waitron/db";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  deleteCredential,
+  isPurpose,
+  listCredentials,
+  makeMasterKey,
+  sealNodeSigningKeyTx,
+} from "@waitron/credentials";
+import { activityLog, withNodeTransaction, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { openManagementSession } from "@waitron/identity/test/fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -17,8 +24,9 @@ import { backupArchiveKey } from "./backup-keys.js";
 import { buildManifest } from "./backup-manifest.js";
 import { mountBackupRecoveryPackMakeApi } from "./backup-recovery-pack-api.js";
 import { createTurns } from "./backup-turns.js";
-import type { Statfs } from "./free-bytes.js";
+import * as freeSpace from "./free-bytes.js";
 import { ALL_MODULES } from "./modules.js";
+import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import { mintMasterKey, WRONG_MASTER_KEY } from "./testing/master-key.js";
 import { packSealedArchive, writeMasterKeyArchive } from "./testing/master-key-archive.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
@@ -61,11 +69,12 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const socket of sockets.splice(0)) socket.destroy();
   await rm(root, { force: true, recursive: true });
 });
 
-function fixture(statfs?: Statfs) {
+function fixture(now = checkedAt) {
   const app = new Hono();
   mountBackupRecoveryPackMakeApi(
     app,
@@ -80,12 +89,12 @@ function fixture(statfs?: Statfs) {
       loadFonts: async () => {
         throw new Error("no pack is printed");
       },
-      now: () => checkedAt,
+      now: () => now,
       stateDir: root,
       stream: { reload: async () => {} },
       sealedState: { refresh: async () => "sealed" },
       reloadBackups: async () => {},
-      backupCheck: { environment, migrationsRoot: null, modules: ALL_MODULES, statfs },
+      backupCheck: { environment, migrationsRoot: null, modules: ALL_MODULES },
     },
     () => {},
   );
@@ -130,7 +139,14 @@ async function archive(
       ? packArchive(entries.filter(({ name }) => name !== "secrets/secrets.env"))
       : packSealedArchive(entries, bytes);
   const object = backupArchiveKey(at, { nodeId: venue.node.nodeId });
-  await writeMasterKeyArchive(join(folder, object), payload, bytes, 1, key.name.slice(0, 10));
+  await writeMasterKeyArchive(
+    join(folder, object),
+    gzipSync(payload),
+    bytes,
+    1,
+    key.name.slice(0, 10),
+  );
+  return join(folder, object);
 }
 
 it("checks the newest archive even when the schedule is off and records it only after cleanup", async () => {
@@ -154,6 +170,13 @@ it("checks the newest archive even when the schedule is off and records it only 
     canCheckBackup: true,
     lastBackupCheck: { at: checkedAt.toISOString(), keyName: current.name },
   });
+  const second = fixture(new Date("2026-12-02T14:00:00.000Z"));
+  expect((await second.post(check, { masterKey: current.secret })).status).toBe(200);
+  expect(await (await second.status()).json()).toMatchObject({
+    lastBackupCheck: { at: "2026-12-02T14:00:00.000Z" },
+  });
+  const expired = fixture(new Date("2027-01-03T14:00:00.000Z"));
+  expect(await (await expired.status()).json()).toMatchObject({ lastBackupCheck: null });
 });
 
 it("names an older archive key and accepts it on the next attempt", async () => {
@@ -198,21 +221,46 @@ it.each(["missing", "wrong ring"] as const)(
   },
 );
 
+it("uses the box's saved signing key when the copied venue vault is empty", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    for (const { purpose } of await listCredentials(tx)) {
+      if (!isPurpose(purpose)) throw new Error(`Unknown fixture purpose: ${purpose}`);
+      await deleteCredential(tx, { purpose, personId: null });
+    }
+  });
+  await archive();
+  const refused = await fixture().post(check, { masterKey: current.secret });
+  expect(await errorOf(refused)).toMatchObject({ code: "backup.check_secrets_unopenable" });
+  await withNodeTransaction(suite.node, (tx) =>
+    sealNodeSigningKeyTx(tx, PACK_RING, venue.node.nodeId, "test signing key"),
+  );
+  await archive();
+  const accepted = await fixture().post(check, { masterKey: current.secret });
+  expect(await accepted.json()).toEqual({ archiveAt: captureTime.toISOString() });
+});
+
 it("names an empty archive folder", async () => {
   const response = await fixture().post(check, { masterKey: current.secret });
   expect(response.status).toBe(404);
   expect(await errorOf(response)).toMatchObject({ code: "backup.check_no_archive" });
 });
 
-it("refuses to fetch when there is too little scratch space", async () => {
-  await archive();
-  const response = await fixture(async () => ({ bavail: 0, frsize: 1 })).post(check, {
-    masterKey: current.secret,
-  });
-  expect(response.status).toBe(507);
-  expect(await errorOf(response)).toMatchObject({ code: "backup.staging_space_low" });
-  expect(await scratch()).toEqual([]);
-});
+it.each([
+  [2, "backup.staging_space_low"],
+  [3, "restore.archive_resource_limit"],
+])(
+  "preserves the disk-space refusal when there is initially room for %i copies",
+  async (copies, code) => {
+    const file = await archive();
+    vi.spyOn(freeSpace, "freeBytes")
+      .mockResolvedValueOnce(START_FREE_SPACE_FLOOR + copies * (await readFile(file)).length)
+      .mockResolvedValueOnce(START_FREE_SPACE_FLOOR);
+    const response = await fixture().post(check, { masterKey: current.secret });
+    expect(response.status).toBe(507);
+    expect(await errorOf(response)).toMatchObject({ code });
+    expect(await scratch()).toEqual([]);
+  },
+);
 
 it("requires HTTPS, same origin and permission before touching archive scratch", async () => {
   await archive();
