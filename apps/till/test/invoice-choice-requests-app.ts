@@ -133,9 +133,19 @@ function parkedWalkUp() {
       revision: 0,
       label: null,
       expectedEdit: null,
-      kitchenNote: { scope: { workingOrderId: orderId }, note: null, revision: 0, ownerRevision: 0 },
+      kitchenNote: {
+        scope: { workingOrderId: orderId },
+        note: null,
+        revision: 0,
+        ownerRevision: 0,
+      },
       lines: [
-        { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product: meal },
+        {
+          workingOrderLineId: "dish-1",
+          menuItemId: "offer-meal",
+          quantity: "1.000",
+          product: meal,
+        },
       ],
     })),
   };
@@ -245,7 +255,13 @@ export async function placedFullInvoiceAtNothing(
   overrides: Record<string, unknown> = {},
 ): Promise<{ el: TillApp; api: TillApi }> {
   const id = "wo-2";
-  const water = { ...meal, id: "water", menuItemId: "offer-water", name: "Water", unitPrice: "0.00" };
+  const water = {
+    ...meal,
+    id: "water",
+    menuItemId: "offer-water",
+    name: "Water",
+    unitPrice: "0.00",
+  };
   const { el, api } = await mount({
     ...READER_TILL,
     retrievePlacedOrder: vi.fn(async () => ({
@@ -266,7 +282,12 @@ export async function placedFullInvoiceAtNothing(
       },
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
       lines: [
-        { workingOrderLineId: "dish-1", menuItemId: "offer-water", quantity: "1.000", product: water },
+        {
+          workingOrderLineId: "dish-1",
+          menuItemId: "offer-water",
+          quantity: "1.000",
+          product: water,
+        },
       ],
     })),
     getTabLines: vi.fn().mockResolvedValue({
