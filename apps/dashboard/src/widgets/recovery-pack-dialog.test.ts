@@ -576,6 +576,24 @@ describe("confirming the new master key", () => {
     );
   });
 
+  it("after two failed confirms, a status whose running backups still use an older key says what to do", async () => {
+    const { el } = await unconfirmed(
+      status({
+        masterKey: { name: NAME, pack: 4 },
+        backupKey: {
+          number: 3,
+          fingerprint: "4f9a21c0",
+          changedAt: null,
+          fromCurrentMasterKey: true,
+        },
+        backupsUseOlderKey: true,
+      }),
+      "shown-lead",
+    );
+    expect(inBox(el, "master-key")!.textContent).toBe(KEY);
+    expect(el.shadowRoot!.querySelector("[data-test=backup-key-unchanged]")).not.toBeNull();
+  });
+
   it("after two failed confirms, a status naming the new key as current shows it and hands the PDF over", async () => {
     const { el, api, seen } = await unconfirmed(
       status({ masterKey: { name: NAME, pack: 4 } }),

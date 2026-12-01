@@ -320,7 +320,7 @@ export class RecoveryPackDialog extends LitElement {
     } else {
       this.backupKeyUnchanged =
         answer === null
-          ? after?.backupKey?.fromCurrentMasterKey === false
+          ? after?.backupKey?.fromCurrentMasterKey === false || after?.backupsUseOlderKey === true
           : answer?.backupKeyChanged === false;
       this.shown ??= {
         key: made.masterKey.key,
