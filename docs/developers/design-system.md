@@ -1052,11 +1052,20 @@ assumes the foot holds only the actions and the link.
 Use `wt-choice-tile` for an individual option that can be picked. Supply `label`, optional `hint` and
 `selected`. Put a second line, such as an extra's allergen marks, in the `detail` slot: it sits
 under the label in small muted text, inside the button and its name. `variant="pill"` draws a fully rounded tile with no check, filled in the text colour while selected; on a selected pill the detail line and the hint take the pill's own text colour. `check-position="start"` keeps a leading check column for ways to pay. The default check
-is at the end. Tiles expose their own pressed state and native click, so a group can allow one
+is at the end. `check-position="hidden"` draws no tick but keeps the pressed state, for a tile
+whose border and fill already show the choice; `check-position="none"` is for an immediate action and,
+on a tile that is not a pill, drops the pressed state too. Tiles expose their own pressed state and native click, so a group can allow one
 choice or several without changing the tile. `label-weight="medium"` draws the label in the medium
 weight until the tile is picked, then bold, and gives the label the room its bold name needs either
 way, so picking never moves it onto another line; the default is bold at every state. A picked
 tile's thicker border never makes it taller or shifts what it holds.
+
+The till's keypad, `till-numeric-pad`, takes `compact` for the look the till redesign's frames
+draw: keys 46px tall (`calc(var(--wt-tap-min) + var(--wt-space-1) / 2)`), 6px apart
+(`calc(var(--wt-space-2) - var(--wt-space-1) / 2)`), with figures `--wt-font-size-lg` in the
+regular weight. It is never wider than three of the frames' 118px keys and their gaps (366px), and
+sits centred in a wider column. A screen that wants that look sets `compact` rather than the
+keypad's custom properties.
 
 `wt-segmented-control` shows a short single-choice list as joined buttons. Give it `name`,
 `label`, `options` (`{ value, label }`), and `value`. Use `hide-label` in a labelled table column;
@@ -2982,8 +2991,9 @@ Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`
 
 The `inherit` arrow is built in. Importing `@waitron/ui` also registers the shared icons in
 `packages/ui/src/components/wt-icon.ts`: `MENU_ICONS`, `check`, `home`, `chevron-left`,
-`chevron-up`, `chevron-right`, `search`, `card`, `cash`, `undo`, `close`, `pencil`, `choice-check`, `dropdown-chevron`, `padlock`, `column-grip`, `menu-section` and `menu-filter`. Register other icons in the consuming app using
-`registerIcons`; a name an app registers again replaces the shared drawing there, as the
+`chevron-up`, `chevron-right`, `search`, `card`, `cash`, `undo`, `close`, `pencil`, `choice-check`, `dropdown-chevron`, `padlock`, `column-grip`, `menu-section`, `menu-filter` and `backspace`
+(a tag pointing left with an ×, which every till keypad draws on its backspace key). Register other
+icons in the consuming app using `registerIcons`; a name an app registers again replaces the shared drawing there, as the
 dashboard's `search`, `undo`, `close` and `pencil` do.
 
 ```ts

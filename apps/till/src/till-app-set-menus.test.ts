@@ -34,6 +34,7 @@ import {
   till,
   type,
 } from "../test/bill-pay-app.js";
+import { takeCash } from "../test/cash-pay.js";
 import type { TillApp } from "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
@@ -239,9 +240,7 @@ it.each(["fresh", "parked"])(
         { menuItemId: fromPark ? kept.menuItemId : offer.id, extras: [{ listId: extra.listId }] },
       ],
     });
-    await type(el, "tendered", tendered);
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered });
     expect(api.takeBillPayment).toHaveBeenCalledWith(
       id,
       expect.objectContaining({ kind: "share", shareOf: 1, method: "cash", tendered }),
@@ -562,9 +561,7 @@ it.each([
     });
     emit(counter(), "pay-waiting-order", { id });
     await pay();
-    await type(el, "tendered", "14");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "14" });
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
     const ticket = () => el.shadowRoot!.querySelector("till-settlement-document-dialog");
     await vi.waitFor(() => expect(ticket()).not.toBeNull());

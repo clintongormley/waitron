@@ -131,6 +131,18 @@ it.each([
       [13.5, 13.5],
     ],
   ],
+  [
+    "backspace",
+    "a tag pointing left with an × inside: its outline and the ×'s middle inked, the tag's inside empty",
+    [
+      [9.33, 8.67],
+      [13.6, 8],
+    ],
+    [
+      [7, 8],
+      [12, 5.5],
+    ],
+  ],
 ] as const)("draws %s as %s", async (name, _shape, inked, empty) => {
   const icon = await mount(`<wt-icon name="${name}"></wt-icon>`);
   const d = icon.shadowRoot!.querySelector("svg path")!.getAttribute("d")!;

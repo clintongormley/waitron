@@ -1300,7 +1300,7 @@ describe("till-table-order-screen: the weighing keypad's focus rings in the shee
         ..."789456123",
         ".Decimal point",
         "0",
-        "⌫Backspace",
+        "Backspace",
         "Add",
         "Cancel",
       ]);

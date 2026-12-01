@@ -1,4 +1,4 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, dispatchWtChange, decimalMark, visuallyHiddenStyles } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
@@ -41,12 +41,14 @@ export function nextPinValue(value: string, key: string): string {
   return value + key;
 }
 
-/** `label` is the accessible name for a key whose glyph is not its own (`.` and `⌫`). */
+/** `label` is the accessible name for a key whose glyph is not its own (`.` and backspace). */
 interface PadKey {
   key: string;
-  glyph: string;
+  glyph: string | TemplateResult;
   label?: string;
 }
+
+const BACKSPACE_GLYPH = html`<wt-icon name="backspace"></wt-icon>`;
 
 /**
  * Deliberately PRESENTATIONAL: it knows nothing of money, weight or PINs. Each key press emits
@@ -63,6 +65,20 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
         display: block;
       }
 
+      :host([compact]) {
+        --wt-action-weight: var(--wt-font-weight-normal);
+        --wt-till-keypad-row-height: calc(var(--wt-tap-min) + var(--wt-space-1) / 2);
+        --wt-till-keypad-font-size: var(--wt-font-size-lg);
+        --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
+        /* Frame ah 3's keys are 118 px wide; the pad never grows past three of them. */
+        --wt-till-keypad-key-width: calc(
+          2 * var(--wt-tap-min) + var(--wt-space-6) - var(--wt-space-1) / 2
+        );
+        max-inline-size: calc(3 * var(--wt-till-keypad-key-width) + 2 * var(--wt-till-keypad-gap));
+        inline-size: 100%;
+        margin-inline: auto;
+      }
+
       .pad {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -77,6 +93,15 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
       .key::part(button) {
         block-size: 100%;
         font-size: var(--wt-till-keypad-font-size, var(--wt-font-size-xl));
+      }
+
+      /* The icon's path spans 12 of its 16 units, so 8/7 of the figure size draws it 6/7 of the
+         figure size wide: the width of the ⌫ glyph it replaced. As a block it leaves no text line
+         around it, so the key centres the icon itself rather than a line it sits on the baseline of. */
+      [data-key="backspace"] wt-icon {
+        display: block;
+        width: calc(var(--wt-till-keypad-font-size, var(--wt-font-size-xl)) * 8 / 7);
+        height: calc(var(--wt-till-keypad-font-size, var(--wt-font-size-xl)) * 8 / 7);
       }
 
       [data-key="clear"]::part(button) {
@@ -98,6 +123,7 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
 
   @property() mode: "decimal" | "pin" = "decimal";
   @property({ type: Boolean }) ascending = false;
+  @property({ type: Boolean, reflect: true }) compact = false;
   @property({ type: Boolean }) disabled = false;
 
   #unregister?: () => void;
@@ -146,7 +172,7 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
         { key: "9", glyph: "9" },
         { key: "clear", glyph: t("pad.clear") },
         { key: "0", glyph: "0" },
-        { key: "backspace", glyph: "⌫", label: t("pad.backspace") },
+        { key: "backspace", glyph: BACKSPACE_GLYPH, label: t("pad.backspace") },
       ];
     }
     const digits = this.ascending ? "123456789" : "789456123";
@@ -154,7 +180,7 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
       ...Array.from(digits, (key) => ({ key, glyph: key })),
       { key: ".", glyph: decimalMark(currentLocale()), label: t("pad.decimal") },
       { key: "0", glyph: "0" },
-      { key: "backspace", glyph: "⌫", label: t("pad.backspace") },
+      { key: "backspace", glyph: BACKSPACE_GLYPH, label: t("pad.backspace") },
     ];
   }
 

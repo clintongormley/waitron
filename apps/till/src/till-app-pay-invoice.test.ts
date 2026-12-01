@@ -30,6 +30,7 @@ import {
   paymentOf,
   till,
 } from "../test/bill-pay-app.js";
+import { takeCash } from "../test/cash-pay.js";
 import {
   OFFICE,
   SPANISH_CUSTOMER,
@@ -251,9 +252,7 @@ describe("Pay's Full invoice instead on the Counter", () => {
       expect(vi.mocked(api.previewBillPayment).mock.calls.length).toBeGreaterThan(quotes),
     );
 
-    await type(el, "tendered", "30");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "30" });
     await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
     expect(vi.mocked(api.setOrderInvoiceChoice).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(api.takeBillPayment).mock.invocationCallOrder[0]!,
@@ -294,9 +293,7 @@ describe("Pay's Full invoice instead on the Counter", () => {
       recipient: null,
     });
 
-    await type(el, "tendered", "30");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "30" });
     await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
     expect(api.setOrderInvoiceChoice).toHaveBeenCalledTimes(2);
   });
@@ -368,9 +365,7 @@ describe("Pay's Full invoice instead at a table", () => {
     });
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     expect(payInvoiceLine(el)).toBeNull();
-    await type(el, "tendered", "120");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "120" });
     await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledOnce());
     expect(shownIn(takeBillPayment.mock.calls[0]!)).toEqual({ taxId: recipient.taxId });
   });
@@ -420,9 +415,7 @@ describe("Pay's Full invoice instead at a table", () => {
       recipient: null,
     });
 
-    await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "50" });
     await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledOnce());
   });
 
@@ -862,9 +855,7 @@ describe("Pay reads the bill again after an invoice save, busy until the read en
       await vi.waitFor(() => expect(payMessage(el)).toBe(t("bill_pay.invoice_unanswered")));
       await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false));
       expect(payInvoiceLine(el)!.invoice).toBeNull();
-      await type(el, "tendered", "30");
-      await press(el, "[data-pay-continue]");
-      await press(el, "[data-pay-confirm]");
+      await takeCash(el, { tendered: "30" });
       await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
       expect(shownIn(vi.mocked(api.takeBillPayment).mock.calls[0]!)).toBeNull();
     },
@@ -1132,9 +1123,7 @@ describe.each(["en", "es"] as const)(
         takeBillPayment: bills.refuse,
       });
       await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
-      await type(el, "tendered", "120");
-      await press(el, "[data-pay-continue]");
-      await press(el, "[data-pay-confirm]");
+      await takeCash(el, { tendered: "120" });
       await vi.waitFor(() => expect(bills.refuse).toHaveBeenCalledOnce());
       expect(shownIn(bills.refuse.mock.calls[0]!)).toEqual({ taxId: recipient.taxId });
       await expect.poll(() => payMessage(el)).toBe(words);
@@ -1407,9 +1396,7 @@ describe("A Counter full invoice another till turned back into a receipt", () =>
     await useFullInvoice(el, screen);
     await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
     const pay = async () => {
-      await type(el, "tendered", "30");
-      await press(el, "[data-pay-continue]");
-      await press(el, "[data-pay-confirm]");
+      await takeCash(el, { tendered: "30" });
     };
     await pay();
     await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledOnce());

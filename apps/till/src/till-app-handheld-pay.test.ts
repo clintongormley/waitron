@@ -90,6 +90,7 @@ import {
   paidScreen,
   paidAlerts,
 } from "../test/bill-pay-app.js";
+import { takeCash } from "../test/cash-pay.js";
 import {
   openPartyMenu,
   openTableMenu,
@@ -3301,9 +3302,7 @@ describe("till-app: the next guest on a handheld", () => {
         await choosePayMethod(el, "card");
         await takeBillPaymentFromDialog(el);
       } else {
-        await type(el, "tendered", "40");
-        await press(el, "[data-pay-continue]");
-        await press(el, "[data-pay-confirm]");
+        await takeCash(el, { tendered: "40" });
       }
       await vi.waitFor(() => expect(inDialog(el, "[data-pay-next]")).not.toBeNull());
 
@@ -3478,8 +3477,7 @@ describe("till-app: the next guest on a handheld", () => {
       await splitAmong(el, 3);
       const payCash = async () => {
         await choosePayMethod(el, "cash");
-        await type(el, "tendered", "40");
-        await takeBillPaymentFromDialog(el);
+        await takeCash(el, { tendered: "40" });
       };
       await payCash();
       await vi.waitFor(() => expect(paidScreen(el)?.label).toBe("Guest 1 paid"));
@@ -3816,8 +3814,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       });
       await press(el, "[data-pay-next]");
       await choosePayMethod(el, "cash");
-      await type(el, "tendered", "50");
-      await takeBillPaymentFromDialog(el);
+      await takeCash(el, { tendered: "50" });
       const change = t("paid.change").replace("{amount}", money("10.00"));
       await vi.waitFor(() => expect(paidScreen(el)?.extraLine).toBe(change));
       getBillBalance.mockResolvedValue(bothAt("received", paidCash));
@@ -5025,8 +5022,7 @@ describe("the document choice on a handheld", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "120");
-    await type(el, "tendered", "120");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "120" });
 
     await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
     expect(ticketView(el)).toBeNull();
@@ -6174,9 +6170,7 @@ describe("till-app: a phone's first payment picks up the one free reader (defaul
     await pressPaySheet(el, order);
     expect(opening).toHaveLength(1);
 
-    await type(el, "tendered", "120");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "120" });
     expect(takeBillPayment).toHaveBeenCalledOnce();
     opening[0]!(firstUse());
     await flush(el);

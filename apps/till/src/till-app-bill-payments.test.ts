@@ -70,6 +70,7 @@ import {
   splitAmong,
   pressPayDish,
 } from "../test/bill-pay-app.js";
+import { takeCash } from "../test/cash-pay.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
@@ -1214,8 +1215,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await openTable(el);
     await openDialog(el, "items");
     await pressPayDish(el, 1);
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     emit(el.shadowRoot!.querySelector("till-settlement-document-dialog")!, "settlement-close");
     await expect.poll(() => dirtyAtRead.length).toBeGreaterThan(0);
     expect(dirtyAtRead).toEqual([false]);
@@ -1294,8 +1294,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     expect(api.getBillBalance).toHaveBeenCalledWith("wo-4");
     expect(shownBalance(el)).toEqual(balanceShows("120.00", "0.00", "120.00"));
     await pressPayDish(el, 1);
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     // The items are paid on a bill of their own, whose receipt shows; the table's bill is read again.
     expect(dialog(el)).toBeNull();
     emit(el.shadowRoot!.querySelector("till-settlement-document-dialog")!, "settlement-close");
@@ -1304,14 +1303,12 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await openDialog(el, "contribution");
     expect(shownBalance(el)).toEqual(balanceShows("80.00", "0.00", "80.00"));
     await type(el, "amount", "20");
-    await type(el, "tendered", "25");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "25" });
     expect(shownBalance(el)).toEqual(balanceShows("80.00", "20.00", "60.00"));
 
     await choosePayWay(el, "share");
     await splitAmong(el, 3);
-    await type(el, "tendered", "20");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "20" });
     expect(paidScreen(el)!.subtitle).toBe(`Bill 1 · ${money("40.00")} left`);
     expect(dialog(el)!.balance).toMatchObject({
       total: "80.00",
@@ -2009,8 +2006,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
       await openTable(el);
       await openDialog(el, "contribution");
       await type(el, "amount", "40");
-      await type(el, "tendered", "50");
-      await takeBillPaymentFromDialog(el);
+      await takeCash(el, { tendered: "50" });
       await expect
         .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
         .toBe(t("bill_pay.unconfirmed"));
@@ -2082,8 +2078,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
@@ -2121,8 +2116,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
@@ -2183,8 +2177,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
@@ -2222,8 +2215,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     const contribute = async () => {
       await openDialog(el, "contribution");
       await type(el, "amount", "40");
-      await type(el, "tendered", "50");
-      await takeBillPaymentFromDialog(el);
+      await takeCash(el, { tendered: "50" });
     };
     await contribute();
     await expect
@@ -2518,8 +2510,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
 
     const expectedEdit = {
       billId: "wo-4",
@@ -2586,8 +2577,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
 
     expect(takeBillPayment).toHaveBeenCalledOnce();
     expect(text(inDialog(el, "[data-pay-applied] dd"))).toBe(money("30.00"));
@@ -2622,8 +2612,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await openTable(el);
     await openDialog(el, "items");
     await pressPayDish(el, 1);
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
 
     expect(inDialog(el, "wt-form-actions")!.error).toBe(
       `${t("form.fix_fields")} ${codeMessage("bill.received_exceeds_total")}`,
@@ -2639,8 +2628,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
 
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.disk_full"));
   });
@@ -2668,8 +2656,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await vi.waitFor(() => expect(getDeviceEquipment).toHaveBeenCalled());
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
 
     expect(inDialog(el, "wt-form-actions")!.error).toBe(
       t("sale.clock_unusable_check").replace("{date}", "01/01/2001"),
@@ -2686,8 +2673,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
 
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("take_payment.not_permitted"));
   });
@@ -2720,8 +2706,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
 
     await expect.poll(() => takeBillPayment.mock.calls.length, { timeout: 5_000 }).toBe(2);
     await expect.poll(() => text(inDialog(el, "[data-pay-taken]"))).not.toBe("");
@@ -2734,8 +2719,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
 
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
@@ -2755,8 +2739,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
   async function contribute(el: TillApp): Promise<void> {
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
   }
 
   async function reopen(el: TillApp): Promise<void> {
@@ -2817,8 +2800,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
 
     await choosePayWay(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
 
     expect(takeBillPayment).toHaveBeenCalledTimes(2);
     expect(sent()[1]!.submissionId).not.toBe(first);
@@ -2941,8 +2923,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
     await contribute(el);
     expect(dialog(el)!.busy).toBe(false);
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     expect(takeBillPayment).toHaveBeenCalledTimes(2);
 
     release();
@@ -3001,8 +2982,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
     expect(dialog(el)!.confirmationLocked).toBe(false);
     expect(paymentStart(el)).not.toBeNull();
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
 
     expect(takeBillPayment).toHaveBeenCalledTimes(2);
     expect(sent()[1]).toMatchObject({ expectedEdit: { billId: "wo-check" } });
@@ -3073,8 +3053,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
@@ -3168,8 +3147,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
@@ -3548,8 +3526,7 @@ describe("till-app: a balance read that shows the held payment (A796 default 7)"
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
@@ -3595,8 +3572,7 @@ describe("till-app: a balance read that shows the held payment (A796 default 7)"
         takenOf({ applied: "40.00", change: "10.00" }, { received: "80.00", outstanding: "40.00" }),
       );
       await type(el, "amount", "40");
-      await type(el, "tendered", "50");
-      await takeBillPaymentFromDialog(el);
+      await takeCash(el, { tendered: "50" });
       expect(sent().length).toBe(before + 1);
       expect(sent().at(-1)!.submissionId).not.toBe(original.submissionId);
     },
@@ -3716,8 +3692,7 @@ describe("till-app: a balance read that shows the held payment (A796 default 7)"
     );
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
@@ -3747,8 +3722,7 @@ describe("till-app: a balance read that shows the held payment (A796 default 7)"
     );
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
@@ -3802,8 +3776,7 @@ describe("till-app: the bill's balance is read once for each answer", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "20");
-    await type(el, "tendered", "20");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "20" });
     await expect.poll(() => readCounts().bills).toBeGreaterThan(atSend.bills);
     await flush(el);
     return { el, atSend };
@@ -3982,8 +3955,7 @@ describe("till-app: the bill payment dialog's own steps", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
 
     emit(tableOrder(el), "back-to-floor");
     await discardUnsavedLeave(el);
@@ -4063,8 +4035,7 @@ describe("till-app: a bill that already holds money", () => {
         ?.getAttribute("aria-pressed"),
     ).toBe("true");
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("70.00"));
-    await type(el, "tendered", "70");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "70" });
 
     expect(api.recordSale).not.toHaveBeenCalled();
     expect(api.collectOrder).not.toHaveBeenCalled();
@@ -4117,8 +4088,7 @@ describe("till-app: a bill that already holds money", () => {
       await openTable(el);
 
       await openDialog(el, "rest");
-      await type(el, "tendered", "80");
-      await takeBillPaymentFromDialog(el);
+      await takeCash(el, { tendered: "80" });
 
       expect(takeBillPayment).toHaveBeenCalledOnce();
       expect(api.collectOrder).not.toHaveBeenCalled();
@@ -4245,8 +4215,7 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
       expect(text(dialog(el)!.shadowRoot!.querySelector("[data-pay-items-reason]"))).toBe(
         t("bill_pay.items_barred_found"),
       );
-      await type(el, "tendered", "30");
-      await takeBillPaymentFromDialog(el);
+      await takeCash(el, { tendered: "30" });
 
       expect(takeBillPayment).toHaveBeenCalledOnce();
       expect(sent()[0]).toMatchObject({
@@ -4283,8 +4252,7 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
       takeBillPayment: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
       getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("30.00")),
     });
-    await type(el, "tendered", "25");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "25" });
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
@@ -5005,8 +4973,7 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(api.getBillBalance).toHaveBeenCalledWith("wo-1");
     expect(dialog(el)!.way).toBe("whole");
     expect(shownBalance(el)).toEqual(balanceShows("120.00", "50.00", "70.00"));
-    await type(el, "tendered", "70");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "70" });
 
     expect(takeBillPayment).toHaveBeenCalledWith("wo-1", expect.anything(), expect.anything());
     expect(api.recordSale).not.toHaveBeenCalled();
@@ -5659,8 +5626,7 @@ describe("till-app: a partly paid order at the counter", () => {
     const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     const el = await foundCounterBill({ takeBillPayment });
     await type(el, "amount", "70");
-    await type(el, "tendered", "70");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "70" });
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
@@ -5713,10 +5679,7 @@ describe("till-app: a partly paid order at the counter", () => {
     await flush(el);
     payRest(el)!.click();
     await flush(el);
-    await type(el, "tendered", "70");
-    await press(el, "[data-pay-continue]");
-
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "70" });
 
     expect(api.setOrderInvoiceChoice).toHaveBeenCalledWith(
       "wo-1",
@@ -5878,8 +5841,7 @@ describe("till-app: the owner's split after a contribution", () => {
     await openDialog(el, "items");
     await pressPayDish(el, 1);
     await pressPayDish(el, 2);
-    await type(el, "tendered", "30");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "30" });
 
     expect(takeBillPayment.mock.calls[0]![0]).toBe("wo-check");
     const ticket = el.shadowRoot!.querySelector<HTMLElement & { result: TillSaleResult }>(
@@ -6148,8 +6110,7 @@ describe("till-app: a bill payment on the card reader", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "40");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "40" });
     expect(dialog(el)!.confirmationLocked).toBe(true);
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unconfirmed"));
 
@@ -6341,8 +6302,7 @@ describe("till-app: a bill payment on the card reader", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "40");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "40" });
     expect(dialog(el)!.confirmationLocked).toBe(false);
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("sale.disk_full"));
     expect(paymentStart(el)).not.toBeNull();
@@ -6627,8 +6587,7 @@ describe("till-app: a bill payment on the card reader", () => {
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     expect(api.takeBillPayment).toHaveBeenCalledOnce();
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     try {
@@ -8891,8 +8850,7 @@ describe("till-app: a box update while a bill payment still waits for the server
     await openTable(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     expect(api.takeBillPayment).toHaveBeenCalledOnce();
 
     await signOutIdle(el, activity);

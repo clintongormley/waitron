@@ -18,7 +18,7 @@ describe.each(["light", "dark"] as const)("wt-choice-tile (%s)", (theme) => {
     );
     await expectNoA11yViolations(host);
   });
-  test.each(["start", "end", "none"])("%s check", async (position) => {
+  test.each(["start", "end", "none", "hidden"])("%s check", async (position) => {
     await mountThemed(
       `<div>
         <wt-choice-tile check-position="${position}" label="Whole bill" hint="€73.20" selected></wt-choice-tile>

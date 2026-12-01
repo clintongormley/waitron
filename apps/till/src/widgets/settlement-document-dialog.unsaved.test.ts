@@ -8,12 +8,11 @@ import {
   invoiceOf,
   openDialog,
   openTable,
-  press,
   resetBillPayDrafts,
   stubApi,
   takenOf,
-  type,
 } from "../../test/bill-pay-app.js";
+import { takeCash } from "../../test/cash-pay.js";
 
 const originalLocale = currentLocale();
 afterEach(() => {
@@ -42,9 +41,7 @@ it("a disconnected till discards the final choice instead of reopening it on rec
   const { el, host } = await mountWidget<TillApp>("till-app", { api });
   await openTable(el);
   await openDialog(el, "rest");
-  await type(el, "tendered", "120");
-  await press(el, "[data-pay-continue]");
-  await press(el, "[data-pay-confirm]");
+  await takeCash(el, { tendered: "120" });
   await flush(el);
   expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
 

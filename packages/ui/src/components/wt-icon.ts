@@ -137,6 +137,9 @@ registerIcons({
   // Material Symbols Outlined "edit", Copyright Google, Apache-2.0: the menus' menu-edit path.
   pencil: MENU_ICONS["menu-edit"]!,
   "column-grip": "M5 2h2v2H5z M9 2h2v2H9z M5 7h2v2H5z M9 7h2v2H9z M5 12h2v2H5z M9 12h2v2H9z",
+  // Material Symbols Outlined "backspace", Copyright Google, Apache-2.0, moved from its 960 grid to the 16 grid.
+  backspace:
+    "M6 12.67q-0.33 0-0.62-0.15T4.9 12.1L2 8l2.9-4.1q0.18-0.27 0.48-0.42t0.63-0.15h6.67q0.55 0 0.94 0.39T14 4.67v6.67q0 0.55-0.39 0.94T12.67 12.67H6Zm6.67-1.33v-6.67 6.67Zm-6.67 0h6.67v-6.67H6L3.63 8l2.37 3.33Zm1.6-0.67 1.73-1.73 1.73 1.73 0.93-0.93-1.73-1.73 1.73-1.73-0.93-0.93-1.73 1.73-1.73-1.73-0.93 0.93 1.73 1.73-1.73 1.73 0.93 0.93Z",
   // An outline: the outside clockwise, the inside the other way round, so the inside stays empty.
   "menu-section":
     "M1.4 5A1.93 1.93 0 0 1 3.33 3.07H6.25L7.58 4.4H12.67A1.93 1.93 0 0 1 14.6 6.33V11.33A1.93 1.93 0 0 1 12.67 13.27H3.33A1.93 1.93 0 0 1 1.4 11.33ZM2.6 5V11.33A0.73 0.73 0 0 0 3.33 12.07H12.67A0.73 0.73 0 0 0 13.4 11.33V6.33A0.73 0.73 0 0 0 12.67 5.6H7.09L5.75 4.27H3.33A0.73 0.73 0 0 0 2.6 5Z",

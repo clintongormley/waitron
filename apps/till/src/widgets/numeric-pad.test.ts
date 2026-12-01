@@ -116,6 +116,101 @@ describe("till-numeric-pad", () => {
     },
   );
 
+  const keyButton = (el: TillNumericPad, key: string) =>
+    el.shadowRoot!.querySelector(`[data-key="${key}"]`)!.shadowRoot!.querySelector("button")!;
+
+  it("draws the compact look: 46 px keys 6 px apart, 8 px corners, a line border, 18 px regular", async () => {
+    const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", { compact: true });
+    const seven = keyButton(el, "7").getBoundingClientRect();
+    const eight = keyButton(el, "8").getBoundingClientRect();
+    const four = keyButton(el, "4").getBoundingClientRect();
+    expect(seven.height).toBeCloseTo(46, 1);
+    expect(four.top - seven.bottom).toBeCloseTo(6, 1);
+    expect(eight.left - seven.right).toBeCloseTo(6, 1);
+    const style = getComputedStyle(keyButton(el, "7"));
+    expect([
+      style.fontSize,
+      style.fontWeight,
+      style.borderTopLeftRadius,
+      style.borderTopWidth,
+      style.borderTopStyle,
+    ]).toEqual(["18px", "400", "8px", "1px", "solid"]);
+    expect(keyOrder(el).slice(0, 3)).toEqual(["7", "8", "9"]);
+  });
+
+  // Frame ah 3's keypad: three 118 px keys 6 px apart, 366 px across.
+  it.each([
+    { parent: "a block", display: "block" },
+    { parent: "a flex column", display: "flex" },
+  ])(
+    "keeps the compact pad 366 px wide and centred in $parent 1024 px across",
+    async ({ display }) => {
+      await pageAt(1024, 768);
+      try {
+        const { el, host } = await mountWidget<TillNumericPad>("till-numeric-pad", {
+          compact: true,
+        });
+        host.style.cssText += `display: ${display}; flex-direction: column; inline-size: 1024px;`;
+        const box = el.getBoundingClientRect();
+        const room = host.getBoundingClientRect();
+        expect(box.width).toBeCloseTo(366, 1);
+        expect(box.left - room.left).toBeCloseTo(room.right - box.right, 1);
+        expect(keyButton(el, "7").getBoundingClientRect().width).toBeCloseTo(118, 1);
+      } finally {
+        await resetPage();
+      }
+    },
+  );
+
+  it("lets the compact pad narrow to a column under 366 px", async () => {
+    const { el, host } = await mountWidget<TillNumericPad>("till-numeric-pad", { compact: true });
+    host.style.inlineSize = "358px";
+    expect(el.getBoundingClientRect().width).toBeCloseTo(358, 1);
+  });
+
+  it("keeps today's 62–88 px rows and semibold 22 px figures without compact", async () => {
+    const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", {});
+    const height = keyButton(el, "7").getBoundingClientRect().height;
+    expect(height).toBeGreaterThanOrEqual(62);
+    expect(height).toBeLessThanOrEqual(88);
+    const style = getComputedStyle(keyButton(el, "7"));
+    expect([style.fontSize, style.fontWeight]).toEqual(["22px", "600"]);
+  });
+
+  it.each(["pin", "decimal"] as const)(
+    "draws the %s pad's backspace key as the backspace icon, keeping its spoken name",
+    async (mode) => {
+      const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", { mode });
+      const key = el.shadowRoot!.querySelector('[data-key="backspace"]')!;
+      expect(key.querySelector('wt-icon[name="backspace"]')).not.toBeNull();
+      expect(key.textContent).not.toContain("⌫");
+      await expect
+        .element(page.elementLocator(el).getByRole("button", { name: "Backspace", exact: true }))
+        .toBeInTheDocument();
+    },
+  );
+
+  // The icon's path spans 12 of its 16 units across, so its drawn width is three quarters of its
+  // box. The targets are the ⌫ text glyph it replaced: 15.5 px wide beside 18 px figures (frame
+  // ah 3), 19 px beside 22 px ones.
+  it.each([
+    { look: "compact", compact: true, drawnWidth: 15.5 },
+    { look: "full-size", compact: false, drawnWidth: 19 },
+  ])(
+    "sizes the $look backspace icon to the old glyph and centres it in the key",
+    async ({ compact, drawnWidth }) => {
+      const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", { compact });
+      const icon = el
+        .shadowRoot!.querySelector('[data-key="backspace"] wt-icon')!
+        .getBoundingClientRect();
+      const key = keyButton(el, "backspace").getBoundingClientRect();
+      expect(Math.abs((icon.width * 12) / 16 - drawnWidth)).toBeLessThanOrEqual(1);
+      expect(icon.height).toBeCloseTo(icon.width, 1);
+      expect(Math.abs(icon.left + icon.width / 2 - (key.left + key.width / 2))).toBeLessThan(0.5);
+      expect(Math.abs(icon.top + icon.height / 2 - (key.top + key.height / 2))).toBeLessThan(0.5);
+    },
+  );
+
   it("renders keys in phone-dialpad order (1-2-3 on top) in pin mode", async () => {
     const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", {
       value: "",

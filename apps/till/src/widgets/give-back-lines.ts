@@ -175,6 +175,7 @@ export function wayLines(
           ? t("give_back.way_not_here")
           : options.reasonText(way.reason);
       return html`<wt-choice-tile
+          check-position="hidden"
           data-way=${way.way}
           .label=${label}
           .hint=${fill(t("give_back.method_limit"), { amount: upTo })}
