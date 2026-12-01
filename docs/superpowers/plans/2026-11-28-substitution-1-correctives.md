@@ -517,7 +517,7 @@ above zero and no restated base or VAT is negative.
   it on an R1 "I", and a non-zero `ImporteRectificacion` round-trips.
 - [ ] **Step 2:** `pnpm --filter @waitron/fiscal-verifactu exec vitest run src/restatement-record.test.ts src/registro-row.roundtrip.test.ts` fails.
 - [ ] **Step 3:** implement; `ImporteRectificacion`'s two values are `sumDecimals` of the replaced bases
-  and of the replaced VAT. `operationDateRefused` allows any R1–R5 with "S". Register the `reason`
+  and of the replaced VAT. `operationDateRefused` allows any R1–R5 with "S" (_as built, 2026-12-01: R1, R4 and R5 "S" only; R2 and R3 "S" stay refused_). Register the `reason`
   values in `packages/fiscal-verifactu/src/errors.ts`.
 - [ ] **Step 4:** pass. **Step 5:** commit.
 
