@@ -52,7 +52,6 @@ export class WtAnswerRow extends LitElement {
       }
       [part~="label"],
       [part~="description"] {
-        min-width: 0;
         overflow-wrap: anywhere;
       }
       [part~="label"] {

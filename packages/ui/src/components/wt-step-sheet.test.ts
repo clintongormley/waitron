@@ -406,6 +406,23 @@ describe("keeping focus in the sheet", () => {
     expect(deepActive()).toBe(back(el));
   });
 
+  it("moves no focus when an older wait for drawing finishes after the rows changed", async () => {
+    const el = (await mount(
+      '<wt-step-sheet heading="Why?" back-label="Void"><test-slow-row></test-slow-row><button>Entry error</button></wt-step-sheet>',
+    )) as WtStepSheet;
+    const slow = el.querySelector<SlowRow>("test-slow-row")!;
+    el.open = true;
+    await nextTask();
+    slow.remove();
+    el.insertAdjacentHTML("beforeend", '<wt-answer-row label="Kitchen"></wt-answer-row>');
+    await nextTask();
+    await nextTask();
+    back(el)!.focus();
+    slow.release();
+    await nextTask();
+    expect(deepActive()).toBe(back(el));
+  });
+
   it("takes no focus after its page closes it while a row is still drawing", async () => {
     const opener = document.createElement("button");
     document.body.append(opener);

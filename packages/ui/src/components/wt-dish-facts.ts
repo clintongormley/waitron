@@ -33,7 +33,6 @@ export class WtDishFacts extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
       [part="title"] {
-        min-width: 0;
         overflow-wrap: anywhere;
       }
       [part="price"] {
