@@ -492,10 +492,11 @@ describe("a main box whose spare is still joining (D19)", () => {
     const page = await pair.spareRequest("/");
     expect(page.status).toBe(200);
     expect(page.text).toContain("<h1>The main box removed this box</h1>");
-    expect(page.text).toContain("This box has stopped waiting and will not become the spare.");
-    expect(page.text).toContain("Open the Servers page on the main box and sign in.");
+    expect(page.text).toContain(
+      "<p>Someone chose &quot;Remove from venue&quot; on the main box before the first copy of the restaurant&#39;s data arrived. This box has stopped waiting and will not become the spare.</p>",
+    );
+    expect(page.text).toContain("<p>Open the Servers page on the main box.</p>");
     expect(page.text).not.toContain("<a ");
-    expect(page.text).toContain("choose Clear from list. That frees a place in the list of boxes.");
   }, 120_000);
 
   it("a main box restarted while its spare is still joining starts without waiting", async () => {

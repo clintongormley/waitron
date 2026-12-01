@@ -138,8 +138,14 @@ export class SetupDoneScreen extends LitElement {
       .ended .mark {
         border-color: var(--wt-color-text);
       }
+      .ended .mark::before {
+        content: "";
+        inline-size: var(--wt-space-2);
+        border-block-start: 2px solid currentColor;
+      }
       .tasks .join-ended-help {
         color: var(--wt-color-text);
+        margin-block-start: var(--wt-space-3);
       }
       .clock dl {
         margin: 0 0 var(--wt-space-3);
@@ -731,8 +737,7 @@ export class SetupDoneScreen extends LitElement {
                 ${
                   ended
                     ? html`<p class="join-ended-help" data-test="join-ended-help">
-                        ${this.#serversLink(t("connect.waiting.open_link"))}
-                        ${t("done.joining.ended_help")}
+                        ${this.#serversLink(t("done.joining.ended_help"))}
                       </p>`
                     : nothing
                 }
@@ -784,7 +789,7 @@ export class SetupDoneScreen extends LitElement {
   ): TemplateResult {
     const done = state === "done";
     return html`<li data-test=${`task-${id}`} data-done=${done ? "true" : "false"} class=${state}>
-      <span class="mark" aria-hidden="true">${done ? "✓" : state === "ended" ? "−" : ""}</span>
+      <span class="mark" aria-hidden="true">${done ? "✓" : ""}</span>
       <div>
         <span class="task-label">${label}</span>
         <span class="task-state" data-test=${`task-${id}-state`}>${t(`done.task.${state}`)}</span>
