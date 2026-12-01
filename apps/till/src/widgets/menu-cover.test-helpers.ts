@@ -1,8 +1,10 @@
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
+import { commands } from "vitest/browser";
+import type { TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
 import type { TillMenuSwitcher } from "./menu-switcher.js";
-import { menuBox } from "./menu-switcher.test-helpers.js";
+import { menuBox, menuBoxIsOpen, openMenuBox } from "./menu-switcher.test-helpers.js";
 import { mountWidget } from "./test-helpers.js";
 
 /** A screen, or its shadow root. */
@@ -92,4 +94,115 @@ export async function inTillShell(
     (tab) => tab.textContent?.trim() === "Floor",
   );
   return { shell, host, notice, floorTab };
+}
+
+declare module "vitest/browser" {
+  interface BrowserCommands {
+    touchGesture: (gesture: TouchGesture) => Promise<void>;
+    parkTouch: () => Promise<void>;
+  }
+}
+
+/** One real finger, through Chromium's DevTools input: down at the middle of `spot`, a box in the
+ * window, moved `by` of this page's pixels down (up when negative) in steps, and lifted; `by` 0 is
+ * a tap. The runner may draw this page scaled, so the finger moves to a marker, not by a distance. */
+export async function touchAt(spot: DOMRect, by = 0): Promise<void> {
+  const x = spot.left + spot.width / 2;
+  const y = spot.top + spot.height / 2;
+  const markers = [y, y + by].map((top, n) => {
+    const marker = document.createElement("div");
+    marker.id = `menu-cover-touch-${n}`;
+    Object.assign(marker.style, {
+      position: "fixed",
+      left: `${x - 1}px`,
+      top: `${top - 1}px`,
+      width: "2px",
+      height: "2px",
+      pointerEvents: "none",
+    });
+    document.body.append(marker);
+    return marker;
+  });
+  try {
+    await commands.touchGesture({
+      at: `#${markers[0]!.id}`,
+      ...(by === 0 ? {} : { moveTo: `#${markers[1]!.id}` }),
+    });
+  } finally {
+    for (const marker of markers) marker.remove();
+  }
+}
+
+/** For each file that calls `touchAt`, after each test: see `parkTouch`. */
+export const parkTouch = () => commands.parkTouch();
+
+/** Records, until `stop`, the element each click reached first, through every shadow root. */
+export function watchClicks(): { reached: EventTarget[]; stop: () => void } {
+  const reached: EventTarget[] = [];
+  const record = (event: Event) => reached.push(event.composedPath()[0]!);
+  document.addEventListener("click", record, { capture: true });
+  return { reached, stop: () => document.removeEventListener("click", record, { capture: true }) };
+}
+
+const TRAVEL = 150;
+/** A tap's finger rarely lands and lifts at one point. */
+const TAP_SHIFT = -4;
+const frames = () =>
+  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+/**
+ * With the menu box's panel open on `screen`, whose menu `scroller` scrolls at least `TRAVEL`
+ * further down: a tap on the cover, its finger shifting `TAP_SHIFT`, closes the panel, scrolls
+ * nothing and clicks nothing but the cover; a finger swiped up over it closes the panel and scrolls
+ * `scroller` by the finger's travel. Then, the panel closed, the same swipe scrolls `scroller` and
+ * the same tap clicks what lies under where the cover was, so neither gesture is one the page
+ * ignores anyway.
+ */
+export async function expectTouchOverCover(
+  screen: HTMLElement & { updateComplete: Promise<unknown> },
+  scroller: HTMLElement,
+): Promise<void> {
+  const switcher = menuSwitcherOf(screen);
+  const cover = menuCoverOf(screen)!;
+  const spot = cover.getBoundingClientRect();
+  expect(hitAt(cover)).toBe(cover);
+  expect(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop).toBeGreaterThan(
+    TRAVEL,
+  );
+  const start = scroller.scrollTop;
+  const clicks = watchClicks();
+  try {
+    await touchAt(spot, TAP_SHIFT);
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    await frames();
+    expect(scroller.scrollTop).toBe(start);
+    expect(clicks.reached.filter((target) => target !== cover)).toEqual([]);
+
+    await openMenuBox(switcher);
+    await screen.updateComplete;
+    expect(hitAt(cover)).toBe(cover);
+    clicks.reached.length = 0;
+    await touchAt(spot, -TRAVEL);
+    await vi.waitFor(() =>
+      expect({ open: menuBoxIsOpen(switcher), moved: scroller.scrollTop - start }).toEqual({
+        open: false,
+        moved: TRAVEL,
+      }),
+    );
+    expect(clicks.reached.filter((target) => target !== cover)).toEqual([]);
+
+    scroller.scrollTop = start;
+    await frames();
+    expect(isShown(cover)).toBe(false);
+    await touchAt(spot, -TRAVEL);
+    await vi.waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(start));
+    await parkTouch();
+    await frames();
+    const tapped = clicks.reached.length;
+    await touchAt(spot, TAP_SHIFT);
+    await vi.waitFor(() => expect(clicks.reached.length).toBeGreaterThan(tapped));
+    expect(clicks.reached.at(-1)).not.toBe(cover);
+  } finally {
+    clicks.stop();
+  }
 }

@@ -17,6 +17,7 @@ import type { WtRowActions } from "@waitron/ui/src/components/wt-row-actions.js"
 import { menuBox, menuBoxIsOpen, openMenuBox } from "../widgets/menu-switcher.test-helpers.js";
 import {
   expectCoverUnderBox,
+  expectTouchOverCover,
   hitAt,
   inTillShell,
   isShown,
@@ -24,6 +25,7 @@ import {
   menuClearOutsideOf,
   menuCoverOf,
   menuSwitcherOf,
+  parkTouch,
   standInDrill,
 } from "../widgets/menu-cover.test-helpers.js";
 import "./till-table-order-screen.js";
@@ -32,6 +34,7 @@ import { beer, leaveMenuSheet, menuOf, resized } from "./till-table-order-screen
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 
 afterEach(async () => {
+  await parkTouch();
   cleanupWidgets();
   setLocale("en");
   await resetPage();
@@ -484,6 +487,11 @@ describe("the menu box's cover on a till", () => {
       spot.remove();
     }
     expect(host.scrollTop).toBeGreaterThan(before);
+  });
+
+  it("a touch on the cover closes the panel, and a swipe over it scrolls the screen too", async () => {
+    const { root, host } = await tallTillOpened();
+    await expectTouchOverCover(root.host as TillTableOrderScreen, host);
   });
 
   it("opening the bill box draws no menu cover", async () => {

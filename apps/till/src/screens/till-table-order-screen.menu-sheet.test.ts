@@ -32,12 +32,14 @@ import {
 } from "../widgets/menu-switcher.test-helpers.js";
 import {
   expectCoverUnderBox,
+  expectTouchOverCover,
   hitAt,
   hitAtPoint,
   inTillShell,
   isShown,
   menuCoverOf,
   menuSwitcherOf,
+  parkTouch,
 } from "../widgets/menu-cover.test-helpers.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import {
@@ -69,6 +71,7 @@ beforeEach(async () => {
   await page.viewport(390, 844);
 });
 afterEach(async () => {
+  await parkTouch();
   cleanupWidgets();
   await page.viewport(414, 896);
 });
@@ -1446,6 +1449,12 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     await showView(el, "order");
     await resized(el);
     expect(drill.scrollHeight).toBeGreaterThan(drill.clientHeight);
+  });
+
+  it("a touch on the cover closes the panel, and a swipe over it scrolls the sheet too", async () => {
+    const many = Array.from({ length: 40 }, (_, n) => dish(`dish-${n}`, `Dish ${n}`));
+    const { el } = await opened(many);
+    await expectTouchOverCover(el, menuSheetBody(el)!);
   });
 
   it("the panel closed, there is no cover", async () => {

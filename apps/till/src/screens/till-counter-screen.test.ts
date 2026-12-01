@@ -14,6 +14,7 @@ import {
 import { TillCounterScreen } from "./till-counter-screen.js";
 import {
   expectCoverUnderBox,
+  expectTouchOverCover,
   hitAt,
   inTillShell,
   isShown,
@@ -21,6 +22,7 @@ import {
   menuClearOutsideOf,
   menuCoverOf,
   menuSwitcherOf,
+  parkTouch,
   standInDrill,
 } from "../widgets/menu-cover.test-helpers.js";
 import {
@@ -440,7 +442,27 @@ describe("the Counter's menu cover", () => {
     return { el, switcher, button };
   }
 
-  afterEach(resetPage);
+  afterEach(async () => {
+    await parkTouch();
+    await resetPage();
+  });
+
+  /** Eighty dishes on the one menu, so the menu runs past what the screen shows of it. */
+  function longMenu() {
+    const tapas = Array.from({ length: 80 }, (_, n) => ({
+      ...coffee,
+      id: `tapa-${n}`,
+      menuItemId: `offer-tapa-${n}`,
+      name: `Tapa ${n}`,
+    }));
+    return {
+      products: tapas,
+      menus: servedMenus(
+        [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
+        tapas.map((tapa) => ({ id: tapa.menuItemId, menuId: "cat-default", productId: tapa.id })),
+      ),
+    };
+  }
 
   it("dims the menu column from 6 under the box to the foot of what the window shows of it, and nothing beside it", async () => {
     const { el, button } = await opened();
@@ -553,20 +575,7 @@ describe("the Counter's menu cover", () => {
 
   it("a wheel turned over the cover closes the panel and scrolls the menu", async () => {
     await pageAt(1280, 800);
-    const tapas = Array.from({ length: 80 }, (_, n) => ({
-      ...coffee,
-      id: `tapa-${n}`,
-      menuItemId: `offer-tapa-${n}`,
-      name: `Tapa ${n}`,
-    }));
-    const { el, host } = await mount({
-      products: tapas,
-      menus: servedMenus(
-        [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
-        tapas.map((tapa) => ({ id: tapa.menuItemId, menuId: "cat-default", productId: tapa.id })),
-      ),
-      service,
-    });
+    const { el, host } = await mount({ ...longMenu(), service });
     standInDrill(host);
     await el.updateComplete;
     const cell = el.shadowRoot!.querySelector<HTMLElement>(".menu-cell")!;
@@ -581,6 +590,37 @@ describe("the Counter's menu cover", () => {
     await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
     await vi.waitFor(() => expect(isShown(cover)).toBe(false));
     await vi.waitFor(() => expect(cell.scrollTop).toBeGreaterThan(before));
+  });
+
+  it("a touch on the cover closes the panel, and a swipe over it scrolls the menu column too", async () => {
+    await pageAt(1280, 800);
+    const { el, host } = await mount({ ...longMenu(), service });
+    standInDrill(host);
+    await el.updateComplete;
+    const cell = el.shadowRoot!.querySelector<HTMLElement>(".menu-cell")!;
+    await vi.waitFor(() => expect(cell.scrollHeight).toBeGreaterThan(cell.clientHeight));
+    await openMenuBox(menuSwitcherOf(el));
+    await el.updateComplete;
+    await expectTouchOverCover(el, cell);
+  });
+
+  it("at phone width, a touch on the cover closes the panel, and a swipe over it scrolls the sheet too", async () => {
+    await pageAt(390, 844);
+    const menu = longMenu();
+    const store = new WorkingOrderStore();
+    store.addProduct(menu.products[0]!, "1");
+    const { el } = await mount({ ...menu, store, takesCash: true, service });
+    const pay = tender(el);
+    await pay.updateComplete;
+    await userEvent.click(pay.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!);
+    await el.updateComplete;
+    const sheet = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet]")!;
+    await Promise.all(sheet.getAnimations().map((rise) => rise.finished));
+    const body = sheet.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    await vi.waitFor(() => expect(body.scrollHeight).toBeGreaterThan(body.clientHeight));
+    await openMenuBox(menuSwitcherOf(el));
+    await el.updateComplete;
+    await expectTouchOverCover(el, body);
   });
 
   it("a wheel turned over the cover of a menu that fits closes the panel", async () => {

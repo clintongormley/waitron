@@ -11,6 +11,9 @@ export const menuCoverStyles = css`
     margin-block-start: calc(var(--wt-space-1) * 1.5);
     background: var(--wt-color-veil);
     backdrop-filter: blur(var(--wt-blur-veil));
+    /* MenuCover scrolls the menu under it; the page's own scroll would move only what lies around
+       the cover. */
+    touch-action: none;
   }
 
   @media (prefers-reduced-transparency: reduce) {
@@ -115,6 +118,14 @@ function placeLayer(
 export class MenuCover implements ReactiveController {
   readonly #host: ReactiveElement;
   #switcher: TillMenuSwitcher | null = null;
+  #drag: {
+    pointerId: number;
+    from: number;
+    y: number;
+    moving: boolean;
+    switcher: TillMenuSwitcher;
+    scroller: Element | undefined;
+  } | null = null;
 
   constructor(host: ReactiveElement) {
     this.#host = host;
@@ -125,6 +136,7 @@ export class MenuCover implements ReactiveController {
     this.#host.addEventListener("menu-switcher-toggle", this.#toggle);
     this.#host.renderRoot.addEventListener("transitionend", this.#place);
     this.#host.renderRoot.addEventListener("wheel", this.#wheel, { passive: true });
+    for (const type of DRAG_EVENTS) this.#host.renderRoot.addEventListener(type, this.#touch);
     window.addEventListener("resize", this.#place);
   }
 
@@ -132,8 +144,10 @@ export class MenuCover implements ReactiveController {
     this.#host.removeEventListener("menu-switcher-toggle", this.#toggle);
     this.#host.renderRoot.removeEventListener("transitionend", this.#place);
     this.#host.renderRoot.removeEventListener("wheel", this.#wheel);
+    for (const type of DRAG_EVENTS) this.#host.renderRoot.removeEventListener(type, this.#touch);
     window.removeEventListener("resize", this.#place);
     this.#switcher = null;
+    this.#drag = null;
   }
 
   hostUpdated(): void {
@@ -146,24 +160,40 @@ export class MenuCover implements ReactiveController {
     this.#place();
   };
 
-  /** The cover lies over the menu, so a wheel turned on it closes the panel and scrolls the nearest
-   * scrolling box between the menu box and its menu area, or the `[data-menu-scroll]` box around
-   * that area where the screen marks one, if there is one. */
+  /** The cover lies over the menu, so a wheel turned on it closes the panel and scrolls the menu
+   * under the box (`menuScroller`). */
   readonly #wheel = (event: Event): void => {
     const switcher = this.#switcher;
     if (switcher === null || !(event.target as Element).matches("[data-menu-cover]")) return;
-    const area = switcher.closest("[data-menu-scroll]") ?? switcher.closest("[data-menu-area]");
-    const ancestors = scrollAncestors(switcher);
-    const scroller = ancestors
-      .slice(0, area === null ? 0 : ancestors.indexOf(area) + 1)
-      .find(
-        (node): node is Element =>
-          node instanceof Element &&
-          /(auto|scroll)/.test(getComputedStyle(node).overflowY) &&
-          node.scrollHeight > node.clientHeight,
-      );
+    const scroller = menuScroller(switcher);
     switcher.close();
     scroller?.scrollBy({ top: (event as WheelEvent).deltaY, behavior: "instant" });
+  };
+
+  /** A finger or pen pressed on the cover that moves more than `TAP_SLOP` closes the panel and
+   * scrolls, following it, the menu under the box, or, where that does not scroll, the nearest box
+   * around the cover that does. One that moves less is a tap, which closes the panel by itself. */
+  readonly #touch = (event: Event): void => {
+    const { type, pointerId, pointerType, clientY, target } = event as PointerEvent;
+    const drag = this.#drag;
+    if (type === "pointerdown") {
+      const switcher = this.#switcher;
+      if (switcher === null || pointerType === "mouse") return;
+      if (!(target as Element).matches("[data-menu-cover]")) return;
+      const scroller = menuScroller(switcher) ?? scrollAncestors(target as Element).find(canScroll);
+      this.#drag = { pointerId, from: clientY, y: clientY, moving: false, switcher, scroller };
+      return;
+    }
+    if (drag?.pointerId !== pointerId) return;
+    if (type !== "pointermove") {
+      this.#drag = null;
+      return;
+    }
+    if (!drag.moving && Math.abs(clientY - drag.from) <= TAP_SLOP) return;
+    if (!drag.moving) drag.switcher.close();
+    drag.moving = true;
+    drag.scroller?.scrollBy({ top: drag.y - clientY, behavior: "instant" });
+    drag.y = clientY;
   };
 
   readonly #place = (): void => {
@@ -184,4 +214,21 @@ export class MenuCover implements ReactiveController {
     if (clear !== null) placeLayer(clear, this.#host.getBoundingClientRect().top, this.#host);
     switcher!.reposition();
   };
+}
+
+const DRAG_EVENTS = ["pointerdown", "pointermove", "pointerup", "pointercancel"];
+/** How far a finger may move on the cover and still be a tap. */
+const TAP_SLOP = 10;
+
+const canScroll = (node: EventTarget): node is Element =>
+  node instanceof Element &&
+  /(auto|scroll)/.test(getComputedStyle(node).overflowY) &&
+  node.scrollHeight > node.clientHeight;
+
+/** The nearest scrolling box between `switcher` and its menu area, or the `[data-menu-scroll]` box
+ * around that area where the screen marks one, if there is one. */
+function menuScroller(switcher: TillMenuSwitcher): Element | undefined {
+  const area = switcher.closest("[data-menu-scroll]") ?? switcher.closest("[data-menu-area]");
+  const ancestors = scrollAncestors(switcher);
+  return ancestors.slice(0, area === null ? 0 : ancestors.indexOf(area) + 1).find(canScroll);
 }
