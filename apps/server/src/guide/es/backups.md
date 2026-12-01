@@ -6,7 +6,7 @@ Usa **Copias de seguridad** en el panel para elegir dónde guardas las copias y 
 
 Elige **Imprimir el paquete de recuperación**, escribe tu clave maestra, elige **Imprimir el paquete de recuperación** y completa la identificación que te pida. Usa **Descargar PDF** o **Abrir para imprimir** y guarda el paquete bajo llave, fuera del servidor.
 
-Si la clave maestra se ha perdido o alguien que no debía ha podido verla, elige **Crear una clave maestra nueva**. Descarga o imprime el paquete nuevo y elige **Continuar**. Guarda el paquete antiguo, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitarlo.
+Si la clave maestra se ha perdido o alguien que no debía ha podido verla, elige **Crear una clave maestra nueva**. Descarga o imprime el paquete nuevo y elige **Continuar**. Guarda el paquete antiguo, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.
 
 Revisa esta tarjeta después de abrir el arranque de emergencia en Cloud o de crear una clave maestra nueva. Sigue sus indicaciones para imprimir un paquete nuevo y conserva los paquetes anteriores que te pida conservar. Si pierdes un paquete o queda expuesto, sigue [Pérdidas habituales](data-protection.md#breach-losses). Para el arranque de emergencia, consulta [Consultar el arranque de emergencia en Cloud](servers.md#cloud-emergency).
 

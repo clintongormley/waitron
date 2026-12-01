@@ -31,8 +31,8 @@ or stop and change nothing.
 ## Make a new master key
 
 Choose **Make a new master key** on the card. The dialog asks you to keep the old pack, and every
-earlier pack, for as long as you keep any backup that might need it; it gives no date. Choose **Make a new
-master key** and confirm it is you as above. It makes a new master key in a
+earlier pack, for as long as you keep any backup that might need one of those keys; it gives no date.
+Choose **Make a new master key** and confirm it is you as above. It makes a new master key in a
 new pack, but the box keeps the current master key until the pack has reached this browser: the
 browser then sends the new key back, and only then does the box take it.
 Once the box has taken it, the dialog shows the master key with its name: use **Download** or **Print**, then

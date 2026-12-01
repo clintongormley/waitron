@@ -1862,7 +1862,7 @@ export const en = {
   "recovery_pack.make_master_key": "Make a new master key",
   "master_key_dialog.heading": "Make a new master key?",
   "master_key_dialog.text":
-    "Do this only if the master key is lost, or someone who should not have it may have seen it. Backups made before now still need the old key. Keep the old pack, and every earlier pack, for as long as you keep any backup that might need it. The new key is shown once, in a new recovery pack.",
+    "Do this only if the master key is lost, or someone who should not have it may have seen it. Backups made before now still need the old key. Keep the old pack, and every earlier pack, for as long as you keep any backup that might need one of those keys. The new key is shown once, in a new recovery pack.",
   "master_key_dialog.make": "Make a new master key",
   "master_key_dialog.stop": "Stop",
   "master_key_shown.heading": "Recovery pack",
@@ -7054,7 +7054,7 @@ export const es: Record<StringKey, string> = {
   "recovery_pack.make_master_key": "Crear una clave maestra nueva",
   "master_key_dialog.heading": "¿Crear una clave maestra nueva?",
   "master_key_dialog.text":
-    "Hazlo solo si la clave maestra se ha perdido o si alguien que no debía ha podido verla. Las copias anteriores siguen necesitando la clave antigua. Guarda el paquete antiguo, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitarla. La clave nueva se muestra una sola vez, en un paquete de recuperación nuevo.",
+    "Hazlo solo si la clave maestra se ha perdido o si alguien que no debía ha podido verla. Las copias anteriores siguen necesitando la clave antigua. Guarda el paquete antiguo, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves. La clave nueva se muestra una sola vez, en un paquete de recuperación nuevo.",
   "master_key_dialog.make": "Crear una clave maestra nueva",
   "master_key_dialog.stop": "Parar",
   "master_key_shown.heading": "Paquete de recuperación",
