@@ -16,9 +16,14 @@ export function invoiceDeliveryRefusalOf(error: unknown) {
   return typeof code !== "string" ? {} : typeof field === "string" ? { code, field } : { code };
 }
 
-/** The till's copy of `deliversAsFullInvoice` in `@waitron/orders-sales`: an F1 or an R1. */
+/** The till's copy of `deliversAsFullInvoice` in `@waitron/orders-sales`: an F1, R1 or R4. */
 export function deliversAsFullInvoice(result: Pick<TillSaleResult, "invoiceType"> | undefined) {
-  return result?.invoiceType === "F1" || result?.invoiceType === "R1";
+  return result?.invoiceType === "F1" || isCorrectiveFullInvoice(result);
+}
+
+/** A corrective invoice that names a customer: an R1, or an R4 replacing a full invoice. */
+export function isCorrectiveFullInvoice(result: Pick<TillSaleResult, "invoiceType"> | undefined) {
+  return result?.invoiceType === "R1" || result?.invoiceType === "R4";
 }
 
 export type TicketDeliveryTarget = { id: string; transaction: boolean };

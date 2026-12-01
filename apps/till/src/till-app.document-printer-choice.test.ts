@@ -735,30 +735,34 @@ it("a delivered orderless R1's handover is confirmed on the sale", async () => {
   expect(api.confirmTransactionReceiptHandover).toHaveBeenCalledExactlyOnceWith("sale-history");
 });
 
-it("an orderless R1 whose original never went out, with no invoice printer or email, prints it on the receipt printer by the reprint route in its own language", async () => {
-  const { el, api } = await correctiveOrderless({
-    getTill: vi.fn().mockResolvedValue({
-      ...till,
-      deviceId: "dev-1",
-      receiptLanguages: ["en-GB", "es-ES"],
-      capabilities: ["take-orders", "print-receipt"],
-    }),
-    getTransactionDeliveries: vi.fn().mockResolvedValue({
-      ...delivered,
-      originalCompleted: false,
-      current: { ...failedEmail, id: "receipt-1", medium: "receipt" },
-    }),
-    reprintTransaction: vi.fn().mockResolvedValue(undefined),
-  });
-  await press(el, "document-print-toggle");
-  await press(el, "document-receipt");
-  expect(part(el, "print-receipt").textContent!.trim()).toBe("Print on Bar");
-  const reads = vi.mocked(api.getTransactionDeliveries).mock.calls.length;
-  await press(el, "print-receipt");
-  expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history");
-  expect(api.printReceipt).not.toHaveBeenCalled();
-  expect(api.getTransactionDeliveries).toHaveBeenCalledTimes(reads + 1);
-});
+it.each(["R1", "R4"])(
+  "an orderless %s whose original never went out, with no invoice printer or email, prints it on the receipt printer by the reprint route in its own language",
+  async (invoiceType) => {
+    const { el, api } = await correctiveOrderless({
+      getTransactionReceipt: vi.fn().mockResolvedValue({ ...r1, invoiceType }),
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        deviceId: "dev-1",
+        receiptLanguages: ["en-GB", "es-ES"],
+        capabilities: ["take-orders", "print-receipt"],
+      }),
+      getTransactionDeliveries: vi.fn().mockResolvedValue({
+        ...delivered,
+        originalCompleted: false,
+        current: { ...failedEmail, id: "receipt-1", medium: "receipt" },
+      }),
+      reprintTransaction: vi.fn().mockResolvedValue(undefined),
+    });
+    await press(el, "document-print-toggle");
+    await press(el, "document-receipt");
+    expect(part(el, "print-receipt").textContent!.trim()).toBe("Print on Bar");
+    const reads = vi.mocked(api.getTransactionDeliveries).mock.calls.length;
+    await press(el, "print-receipt");
+    expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history");
+    expect(api.printReceipt).not.toHaveBeenCalled();
+    expect(api.getTransactionDeliveries).toHaveBeenCalledTimes(reads + 1);
+  },
+);
 
 it("an orderless R1 whose receipt printer is gone by the time its original is printed says no receipt printer can print the invoice", async () => {
   const { el, api } = await correctiveOrderless({

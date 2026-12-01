@@ -11,6 +11,7 @@ import { TillLiveConnection, TILL_LIVE_TYPES } from "./api/live-connection.js";
 import {
   DELIVERY_REREAD_MS,
   deliversAsFullInvoice,
+  isCorrectiveFullInvoice,
   emailTicketInvoice,
   invoiceDeliveryRefusalOf,
   invoicePrintDestination,
@@ -9696,7 +9697,7 @@ export class TillApp extends LitElement {
   async #onPrintReceipt(retry = false): Promise<void> {
     const target = this.#ticketDeliveryTarget();
     // The reprint route prints a corrective invoice's original while none has completed.
-    if (target?.transaction && !retry && this.result?.invoiceType === "R1")
+    if (target?.transaction && !retry && isCorrectiveFullInvoice(this.result))
       return this.#deliveryAction(target, () => this.api.reprintTransaction(target.id), {
         // The code's own text speaks of a copy; this press prints the original.
         refused: (refusal) =>
