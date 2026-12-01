@@ -155,8 +155,9 @@ interface SubmitAnswer {
 /** A seated party holding a fired Small beer group and held Tarta and Croquettes groups, in that order. */
 async function withGroups(earlierCourseId?: string) {
   const party = await seated();
+  const earlier = { ...dish("Small beer"), courseId: earlierCourseId };
   const submitted = await submit(party.partyId, [
-    { lines: [{ ...dish("Small beer"), courseId: earlierCourseId }], release: "fire" },
+    { lines: [earlier], release: "fire" },
     { lines: [dish("Tarta")], release: "hold" },
     { lines: [dish("Croquettes")], release: "hold" },
   ]);

@@ -163,7 +163,7 @@ describe("placeFor: new dishes", () => {
   });
 
   it.each(["drafted", "sent"])("fires Mains alongside %s any-time Drinks", (state) => {
-    const drinks = {
+    const drinks: TillCourse = {
       id: "drinks",
       name: "Drinks",
       displayOrder: 0,
