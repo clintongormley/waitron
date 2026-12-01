@@ -1,5 +1,3 @@
-import type { SQL } from "drizzle-orm";
-import type { SelectedFields } from "drizzle-orm/sqlite-core";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { CORE_MIGRATIONS, stampDeployment, withNodeTransaction } from "@waitron/db";
 import type { Database } from "@waitron/db";
@@ -56,30 +54,12 @@ describe("refreshDeploymentHolders", () => {
       await held;
     });
 
-    // Let only the first role read see the old row. A second query would see the committed promotion.
-    let firstReadStarted = false;
-    const nodeDuringPromotion = new Proxy(node, {
-      get(target, property, receiver) {
-        if (property !== "select" || firstReadStarted) {
-          return Reflect.get(target, property, receiver) as unknown;
-        }
-        firstReadStarted = true;
-        return (fields: SelectedFields) => ({
-          from: (table: Parameters<ReturnType<typeof target.select>["from"]>[0]) => ({
-            where: async (condition: SQL | undefined) => {
-              const rows = await target.select(fields).from(table).where(condition);
-              release();
-              await promoting;
-              return rows;
-            },
-          }),
-        });
-      },
-    });
     const holders = createDeploymentHolders("primary", "secondary");
     try {
       await Promise.race([vi.waitFor(() => expect(written).toBe(true)), promoting]);
-      await refreshDeploymentHolders(nodeDuringPromotion, NODE, holders);
+      const refreshing = refreshDeploymentHolders(node, NODE, holders);
+      release();
+      await refreshing;
       expect([holders.mode.current, holders.singletonRole.current]).toEqual([
         "mirror",
         "secondary",

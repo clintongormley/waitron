@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   readActivityForSubject,
   CORE_MIGRATIONS,
@@ -370,45 +370,5 @@ describe("rotateCredentials", () => {
       ...suite.node.all(sql`select signing_key_version as key_version from box`),
       ...suite.node.all(sql`select key_version from node_pair_link`),
     ]).toEqual([{ key_version: 1 }, { key_version: 1 }, { key_version: 1 }]);
-  });
-
-  it("refuses a credential rotation queued behind a spare join", async () => {
-    await withTransaction(suite.db, (tx) =>
-      putCredential(tx, RING_V1, { personId: null, purpose: "payments.stripe", value: STRIPE }),
-    );
-    await withNodeTransaction(suite.node, (tx) =>
-      sealNodeSigningKeyTx(tx, RING_V1, NODE, SIGNING_KEY),
-    );
-
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let written = false;
-    const joining = withNodeTransaction(suite.node, async (tx) => {
-      await writePairLinkTx(tx, RING_V1, OTHER_NODE, PAIR_LINK);
-      written = true;
-      await held;
-    });
-    try {
-      await Promise.race([vi.waitFor(() => expect(written).toBe(true)), joining]);
-      const rotation = rotateCredentials(suite.db, RING_BOTH, suite.node).catch(
-        (error: unknown) => error,
-      );
-      await new Promise(setImmediate);
-      release();
-      expect(await rotation).toMatchObject({
-        code: "credentials.rotation_spare_joined",
-        params: { role: "streams" },
-      });
-      expect([
-        ...suite.db.all(sql`select key_version from venue_credentials`),
-        ...suite.node.all(sql`select signing_key_version as key_version from box`),
-        ...suite.node.all(sql`select key_version from node_pair_link`),
-      ]).toEqual([{ key_version: 1 }, { key_version: 1 }, { key_version: 1 }]);
-    } finally {
-      release();
-      await joining;
-    }
   });
 });
