@@ -23,11 +23,15 @@ import { createPrinter, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { readUndeliveredInvoices } from "./alert-sources.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import { readInvoiceDocument } from "./invoice-document.js";
+import { resendInvoicePrintJob } from "./invoice-print.js";
+import { reprintJobOn } from "./print-job-reprint.js";
 import { deletePrinter } from "./printer-delete.js";
 import {
   enqueueOriginalReceipt,
   enqueueReceiptCopy,
   resolveReceiptPrinter,
+  saleReceiptLayout,
 } from "./receipt-print.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
@@ -183,6 +187,53 @@ async function tillReprint(saleId: string, body: { language?: string } = {}) {
 }
 
 describe("a corrective full invoice (R1) and a replacement (R4) are delivered as full invoices", () => {
+  it("lays out an R1's A4 document", async () => {
+    const r1 = await filedR1();
+    await expect(
+      inTx(venue, (tx) => readInvoiceDocument(venue.backend, tx, venue.cfg, r1)),
+    ).resolves.toMatchObject({ result: { invoiceType: "R1" } });
+  });
+
+  it("tracks an R1's resent original receipt as its delivery", async () => {
+    const r1 = await filedR1();
+    const jobId = await printedOriginal(r1);
+    await venue.db
+      .update(printJobs)
+      .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+      .where(eq(printJobs.id, jobId));
+    await inTx(venue, (tx) =>
+      resendInvoicePrintJob(tx, saleReceiptLayout(venue.backend, venue.cfg), jobId, venue.adminId),
+    );
+    expect(await deliveriesOf(r1)).toEqual([
+      UNSENT_WHEN_FILED,
+      { medium: "receipt", designation: "original", status: "queued" },
+    ]);
+  });
+
+  it("reprints a printed R1 as its duplicate delivery", async () => {
+    const r1 = await filedR1();
+    const jobId = await printedOriginal(r1);
+    await venue.db
+      .update(printJobs)
+      .set({ status: "done", deliveredAt: new Date().toISOString() })
+      .where(eq(printJobs.id, jobId));
+    await inTx(venue, (tx) =>
+      reprintJobOn(
+        tx,
+        saleReceiptLayout(venue.backend, venue.cfg),
+        jobId,
+        undefined,
+        venue.adminId,
+        new Date(),
+        { seen: () => true },
+      ),
+    );
+    expect(await deliveriesOf(r1)).toEqual([
+      UNSENT_WHEN_FILED,
+      { medium: "receipt", designation: "duplicate", status: "queued" },
+    ]);
+  });
+
   it("alerts an R1 and an R4 whose original receipt failed for good", async () => {
     const r1 = await filedR1();
     const r4 = await filedR4();

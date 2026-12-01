@@ -30,8 +30,8 @@ export function storedRecipientIdentifier(
 }
 
 /**
- * Whether a stored sale is delivered as a full invoice: it names a customer, so an F1, a
- * corrective of one (an R1) or its replacement (an R4).
+ * Whether a stored sale is delivered as a full invoice: it names a customer, so a full invoice, a
+ * corrective of one, or the replacement of one.
  */
 export function deliversAsFullInvoice(row: { counterpartyTaxId: string | null }): boolean {
   return row.counterpartyTaxId !== null;
