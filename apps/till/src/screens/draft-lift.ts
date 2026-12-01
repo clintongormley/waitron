@@ -13,7 +13,7 @@ const LIFT_STYLES = css`
   }
   .order-lines > .entry.draft-row {
     border-radius: var(--wt-radius-md);
-    outline: 2px solid var(--wt-color-primary);
+    outline: var(--wt-field-line-width-active) solid var(--wt-color-primary);
     outline-offset: 0;
     box-shadow: var(--wt-shadow-2);
     rotate: -1.5deg;
@@ -104,7 +104,7 @@ export const draftNewCourseStyles = css`
     box-sizing: border-box;
     min-height: calc(var(--wt-tap-min) + var(--wt-space-1));
     margin: calc(var(--wt-space-1) * 2.5) var(--wt-space-3);
-    border: 2px dashed var(--wt-color-border);
+    border: var(--wt-field-line-width-active) dashed var(--wt-color-border);
     border-radius: calc(var(--wt-radius-sm) * 2.5);
     color: var(--wt-color-primary-text);
     font-weight: var(--wt-font-weight-medium);

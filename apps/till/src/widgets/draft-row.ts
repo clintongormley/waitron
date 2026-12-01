@@ -284,8 +284,8 @@ export const draftRowStyles = css`
   :host .order-lines > .entry.draft-row[data-draft-dragging] {
     box-sizing: border-box;
     min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
-    margin: 2px calc(var(--wt-space-1) * 2.5);
-    border: 2px dashed var(--wt-color-border);
+    margin: calc(var(--wt-space-1) / 2) calc(var(--wt-space-1) * 2.5);
+    border: var(--wt-field-line-width-active) dashed var(--wt-color-border);
     border-radius: var(--wt-radius-md);
     background: transparent;
     box-shadow: none;
