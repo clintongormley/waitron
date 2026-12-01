@@ -87,6 +87,7 @@ export const CORRECTIONS_REPORT_WORDS = {
     wrongBasis:
       "Customers' tickets stay as they were and nothing was sent to AEAT. Each line is worked out treating the price charged as including the right rate.",
     wrongFound: "Found since it was recorded",
+    wrongNone: "No takeaway sales were charged another rate on these days",
     wrongQuarter: "Quarter",
     wrongMonth: "Month",
     wrongColumns: [
@@ -101,6 +102,7 @@ export const CORRECTIONS_REPORT_WORDS = {
       "VAT at right rate",
     ],
     wrongShort: "VAT short",
+    wrongNote: "Note",
     wrongOverpaid: "VAT overpaid",
     wrongLines: (count: number) => (count === 1 ? "1 line" : `${count} lines`),
     wrongShare: (menu: string) => `Share of ${menu}`,
@@ -174,7 +176,7 @@ export const CORRECTIONS_REPORT_WORDS = {
       "dic",
     ],
     wrongPercent: (rate: string) => `${rate.replace(".", ",")} %`,
-    wrongAnd: " y ",
+    wrongAnd: " y el ",
     wrongStory: (story: WrongVatStory) =>
       `${story.charged === null ? "Debía" : `Se cobró el ${story.charged}; debía`} ser el ${story.right} desde el ${story.startsOn}. Registrado el ${story.recordedOn} por ${story.recordedBy}; las ventas desde el ${story.salesFrom} llevan el ${story.right}.`,
     wrongDirection: {
@@ -185,6 +187,7 @@ export const CORRECTIONS_REPORT_WORDS = {
     wrongBasis:
       "Los tiques de los clientes quedan como estaban y no se envió nada a la AEAT. Cada línea se calcula tomando el precio cobrado como si incluyera el tipo correcto.",
     wrongFound: "Encontrado después de registrarlo",
+    wrongNone: "Ninguna venta para llevar se cobró a otro tipo en estos días",
     wrongQuarter: "Trimestre",
     wrongMonth: "Mes",
     wrongColumns: [
@@ -199,11 +202,12 @@ export const CORRECTIONS_REPORT_WORDS = {
       "IVA al tipo correcto",
     ],
     wrongShort: "IVA que falta",
+    wrongNote: "Nota",
     wrongOverpaid: "IVA pagado de más",
     wrongLines: (count: number) => (count === 1 ? "1 línea" : `${count} líneas`),
     wrongShare: (menu: string) => `Parte de ${menu}`,
     wrongCheckByHand: (menu: string) => `Revisar a mano: parte de ${menu}`,
-    wrongMenuPrice: (price: string) => ` (menú ${price})`,
+    wrongMenuPrice: (price: string) => ` (menú ${price.replace(".", ",")})`,
     wrongVoided: "Factura anulada",
   },
 } as const;

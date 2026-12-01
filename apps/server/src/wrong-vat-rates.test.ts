@@ -62,6 +62,8 @@ import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { parkOrder } from "./working-order-open.js";
 import { readWrongVatRates } from "./wrong-vat-rates.js";
+import { renderWrongVatRatesWorkbook } from "./corrections-report.js";
+import { worksheetText, worksheetRows } from "./testing/xlsx-rows.js";
 import {
   decimal,
   negateDecimal,
@@ -1783,6 +1785,56 @@ describe("readWrongVatRates, found since it was recorded", () => {
           difference: "-1.32",
         },
       },
+    ]);
+  });
+});
+
+describe("readWrongVatRates through the sheet", () => {
+  it("renders picture 2's sales, sold through the till, as the picture's rows and figures", async () => {
+    const s = await shop();
+    await sell(s, "2026-09-20T12:00:00.000Z", "takeaway", [{ productId: s.wine, quantity: "2" }]);
+    await sell(s, "2026-11-02T12:00:00.000Z", "takeaway", [{ productId: s.wine, quantity: "1" }]);
+    const iso = "2026-11-07T12:00:00.000Z";
+    await sell(s, iso, "takeaway", [{ productId: s.wine, quantity: "2" }]);
+    await sell(s, "2026-11-14T12:00:00.000Z", "takeaway", [{ productId: s.wine, quantity: "3" }]);
+    const sold = await soldAt(s, iso, s.wine);
+    await giveBack(s, "2026-11-20T12:00:00.000Z", sold.saleId, "8.00", sold.lineIds);
+    await sell(s, "2026-11-28T12:00:00.000Z", "takeaway", [{ productId: s.wine, quantity: "1" }]);
+    const recordingId = await correct(s, s.wine, 2100, RECORDED);
+
+    const rows = worksheetRows(
+      worksheetText(await renderWrongVatRatesWorkbook(await read(s.venue, recordingId), "en")),
+    );
+
+    expect(rows[0]).toEqual(["Wrong takeaway VAT rate — Bottle of house red"]);
+    expect(rows[1]![0]).toMatch(
+      /^Charged 10%; should have been 21% from 15 Sep 2026\. Recorded 29 Nov 2026 by .+; sales from 29 Nov take 21%\.$/,
+    );
+    expect(rows[2]![0]).toMatch(/^Rate too low: the VAT short is owed\. /);
+    expect(rows[3]![10]).toBe("VAT short");
+    // Picture 2's cells, with the invoice numbers this venue's series gives them; the refund shows the
+    // filed quantity, the line's whole -2.
+    expect(rows.slice(4)).toEqual([
+      ["2026-3T", "2026-09-20", "A/1", "", "2.000", "16.00", "10%", "1.45", "21%", "2.78", "1.33"],
+      ["2026-3T", "1 line", "", "", "", "16.00", "", "1.45", "", "2.78", "1.33"],
+      ["2026-4T", "2026-11-02", "A/2", "", "1.000", "8.00", "10%", "0.73", "21%", "1.39", "0.66"],
+      ["2026-4T", "2026-11-07", "A/3", "", "2.000", "16.00", "10%", "1.45", "21%", "2.78", "1.33"],
+      ["2026-4T", "2026-11-14", "A/4", "", "3.000", "24.00", "10%", "2.18", "21%", "4.17", "1.99"],
+      [
+        "2026-4T",
+        "2026-11-07",
+        "R/1",
+        "A/3",
+        "-2.000",
+        "-8.00",
+        "10%",
+        "-0.73",
+        "21%",
+        "-1.39",
+        "-0.66",
+      ],
+      ["2026-4T", "2026-11-28", "A/5", "", "1.000", "8.00", "10%", "0.73", "21%", "1.39", "0.66"],
+      ["2026-4T", "5 lines", "", "", "", "48.00", "", "4.36", "", "8.34", "3.98"],
     ]);
   });
 });

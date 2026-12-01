@@ -376,6 +376,7 @@ describe("the Wrong VAT rates sheet", () => {
         "Right rate",
         "VAT at right rate",
         "VAT short",
+        "Note",
       ],
       ...PICTURE_TABLE,
     ]);
@@ -402,9 +403,9 @@ describe("the Wrong VAT rates sheet", () => {
     expect(rows[0]).toEqual([words.wrongTitle("Bottle of house red")]);
     expect(rows[1]![0]).toContain("15 sep 2026");
     expect(rows[3]).toEqual(
-      [words.wrongQuarter, ...words.wrongColumns, words.wrongShort].map(xmlText),
+      [words.wrongQuarter, ...words.wrongColumns, words.wrongShort, words.wrongNote].map(xmlText),
     );
-    expect(rows[3]).toHaveLength(11);
+    expect(rows[3]).toHaveLength(12);
     expect(rows[4]!.slice(6, 9)).toEqual(["10 %", "1.45", "21 %"]);
     expect(rows[5]![1]).toBe(words.wrongLines(1));
     expect(rows[11]![1]).toBe(words.wrongLines(5));
@@ -571,6 +572,25 @@ describe("the Wrong VAT rates sheet", () => {
       "",
       "0.00",
       "0.00",
+    ]);
+  });
+});
+
+describe("a Wrong VAT rates block with no lines", () => {
+  it("says no takeaway sale was charged another rate, in place of the short or overpaid sentence and the table", async () => {
+    const empty: WrongVatRateBlock = {
+      ...PICTURE,
+      ratesCharged: [],
+      periods: [],
+      found: [],
+      totals: figures("0.00", "0.00", "0.00", "0.00"),
+    };
+    expect(worksheetRows((await wrongSheet([empty], "en")).sheet)).toEqual([
+      ["Wrong takeaway VAT rate — Bottle of house red"],
+      [
+        "Should have been 21% from 15 Sep 2026. Recorded 29 Nov 2026 by Ana Garcia; sales from 29 Nov take 21%.",
+      ],
+      ["No takeaway sales were charged another rate on these days"],
     ]);
   });
 });

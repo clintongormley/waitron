@@ -41,6 +41,7 @@ function wrongTable(
       periodHeading,
       ...words.wrongColumns,
       block.direction === "short" ? words.wrongShort : words.wrongOverpaid,
+      words.wrongNote,
     ],
   ];
   for (const { period, lines, totals } of periods) {
@@ -127,7 +128,11 @@ export function wrongVatRatesSheet(
           salesFrom: dayText(words, block.recordedOn, false),
         }),
       ],
-      [`${words.wrongDirection[block.direction]} ${words.wrongBasis}`],
+      [
+        block.periods.length === 0 && block.found.length === 0
+          ? words.wrongNone
+          : `${words.wrongDirection[block.direction]} ${words.wrongBasis}`,
+      ],
     );
     if (block.periods.length > 0)
       rows.push(...wrongTable(words, block, block.periods, periodHeading));
