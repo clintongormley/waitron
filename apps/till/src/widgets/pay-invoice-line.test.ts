@@ -181,6 +181,17 @@ describe("the receipt language", () => {
     document.body.removeEventListener("pay-choose-receipt-language", asked);
   });
 
+  it("names what its Change changes, apart from the customer's Change in the invoice box", async () => {
+    const named = (button: Element | null) =>
+      button!.shadowRoot!.querySelector("button")!.getAttribute("aria-label");
+    const { el, line } = await mount(office, { receiptLanguage: "ca" });
+    expect(named(change(el))).toBe("Change · Invoice in Catalan");
+    expect(named(line!.querySelector("[data-change-invoice]"))).toBeNull();
+    el.invoice = null;
+    await el.updateComplete;
+    expect(named(change(el))).toBe("Change · Receipt in Catalan");
+  });
+
   it("shows alone where Full invoice is not offered", async () => {
     const { el, link } = await mount(null, { receiptLanguage: "ca", invoiceOffered: false });
     expect(link).toBeNull();

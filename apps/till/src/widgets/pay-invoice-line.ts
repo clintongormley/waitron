@@ -159,12 +159,14 @@ export class TillPayInvoiceLine extends LitElement {
   #language(key: "invoice.pay_receipt_language" | "invoice.pay_invoice_language") {
     const language = this.receiptLanguage;
     if (language === null) return nothing;
+    const words = fill(t(key), { language: receiptLanguageName(language, false) });
     return html`<p class="language" data-pay-receipt-language>
-      <span>${fill(t(key), { language: receiptLanguageName(language) })} ·</span>
+      <span>${words} ·</span>
       <wt-button
         class="language-change"
         data-change-receipt-language
         variant="ghost"
+        aria-label=${`${t("invoice.pay_change")} · ${words}`}
         @click=${(event: Event) => this.#raise("pay-choose-receipt-language", event)}
         >${t("invoice.pay_change")}</wt-button
       >

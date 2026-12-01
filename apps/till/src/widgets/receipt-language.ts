@@ -26,7 +26,7 @@ export function receiptLanguageLabel(language: string): string {
 }
 
 /** The language's name in the screen's language; inside a sentence unless `standalone`. */
-export function receiptLanguageName(language: string, standalone = false): string {
+export function receiptLanguageName(language: string, standalone: boolean): string {
   return languageDisplayName(
     language,
     currentLocale(),
