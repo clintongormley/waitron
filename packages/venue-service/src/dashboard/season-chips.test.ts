@@ -52,6 +52,22 @@ async function mount(seasons: SeasonChip[] = four) {
 }
 const chips = () => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-season]")];
 
+it("keeps a 44-pixel target for the season menu, read-only week and Add season", async () => {
+  await mount();
+  const menu = chips()[0]!.querySelector("wt-row-actions")!;
+  await menu.updateComplete;
+  const checkTarget = (button: HTMLElement) => {
+    const { width, height } = button.getBoundingClientRect();
+    expect(width).toBeGreaterThanOrEqual(44);
+    expect(height).toBeGreaterThanOrEqual(44);
+  };
+  checkTarget(menu.shadowRoot!.querySelector("button")!);
+  checkTarget(el.shadowRoot!.querySelector<HTMLButtonElement>(".add")!);
+  el.readOnly = true;
+  await el.updateComplete;
+  checkTarget(chips()[0]!.querySelector("button")!);
+});
+
 it("labels each chip from the server's last day and tints it by its season's stored colour", async () => {
   const fifth: SeasonChip = {
     id: "x",

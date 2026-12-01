@@ -33,7 +33,8 @@ import type { CalendarDayOpen, MonthDepartment } from "./opening-hours-month.js"
 import type { ShowStation, StationShow } from "./station-show.js";
 import { fixedTitle, fixedTitleStyles } from "./fixed-title.js";
 import type { Placed } from "../zone-own-hours.js";
-import { closedHatch, periodColourStyles } from "./period-colour-styles.js";
+import { periodColourStyles } from "./period-colour-styles.js";
+import { calendarKey, calendarKeyStyles, zoneClosureHatch } from "./calendar-key.js";
 import { dayNameWords, dayNameWordStyles } from "./day-name-words.js";
 import { t, VENUE_SERVICE_STRINGS } from "./strings.js";
 import {
@@ -130,6 +131,7 @@ function dayTitleCandidates(): TemplateResult[] {
 export class OpeningHoursWeekView extends LitElement {
   static override styles = [
     calendarShowStyles,
+    calendarKeyStyles,
     baseStyles,
     calendarTickStyles,
     periodColourStyles,
@@ -321,9 +323,7 @@ export class OpeningHoursWeekView extends LitElement {
       .closure {
         position: absolute;
         inset-block: 0;
-        --closed-hatch-stripe: var(--wt-color-text-muted);
-        --closed-hatch-cycle: calc(var(--wt-space-1) * 1.5);
-        background: ${closedHatch};
+        ${zoneClosureHatch}
       }
       .text {
         overflow: hidden;
@@ -352,6 +352,9 @@ export class OpeningHoursWeekView extends LitElement {
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-surface);
+      }
+      :is(section, .card)[data-special] {
+        border-block-end: var(--wt-field-line-width-active) solid var(--wt-color-palette-purple);
       }
       .card .row {
         display: block;
@@ -511,7 +514,7 @@ export class OpeningHoursWeekView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${drawn ? this.#body(drawn, (body) => this.#week(body)) : nothing}`;
+      ${drawn ? html`${calendarKey("week")}${this.#body(drawn, (body) => this.#week(body))}` : nothing}`;
   }
 
   #todayButton() {
@@ -662,9 +665,11 @@ export class OpeningHoursWeekView extends LitElement {
             </div>`
           : nothing
       }
+      ${calendarKey("week")}
       <div
         class="card"
         data-test="day-card"
+        ?data-special=${day!.specialDay !== null}
         aria-current=${day!.date === this.civilToday ? "date" : nothing}
         @pointerdown=${(event: PointerEvent) => this.#swipe.start(event)}
       >
@@ -795,6 +800,7 @@ export class OpeningHoursWeekView extends LitElement {
     const on = this.selection ? this.#dayPicker.handlers : undefined;
     return html`<section
       data-date=${day.date}
+      ?data-special=${day.specialDay !== null}
       aria-current=${day.date === this.civilToday ? "date" : nothing}
     >
       <h3

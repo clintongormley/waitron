@@ -38,7 +38,7 @@ export class SeasonChips extends LitElement {
         align-items: center;
         min-inline-size: 0;
         max-inline-size: 100%;
-        min-block-size: var(--wt-space-6);
+        min-block-size: var(--wt-tap-min);
         padding: var(--wt-space-1) var(--wt-space-3);
         border: var(--wt-field-line-width) solid;
         border-radius: var(--wt-radius-full);
@@ -58,7 +58,8 @@ export class SeasonChips extends LitElement {
         align-items: center;
         gap: var(--wt-space-1);
         max-inline-size: 100%;
-        min-block-size: calc(var(--wt-space-6) - 2 * var(--wt-field-line-width));
+        min-inline-size: var(--wt-tap-min);
+        min-block-size: var(--wt-tap-min);
         padding: var(--wt-space-1) var(--wt-space-3);
         color: inherit;
         border-radius: var(--wt-radius-full);
@@ -76,6 +77,8 @@ export class SeasonChips extends LitElement {
         content: "▾" / "";
       }
       .read-week {
+        min-inline-size: var(--wt-tap-min);
+        min-block-size: var(--wt-tap-min);
         padding: 0;
         border: 0;
         background: transparent;
@@ -94,6 +97,7 @@ export class SeasonChips extends LitElement {
         outline-offset: var(--wt-field-line-width-active);
       }
       .add {
+        min-inline-size: var(--wt-tap-min);
         border-style: dashed;
         border-color: var(--wt-color-field-line);
         background: var(--wt-color-surface);

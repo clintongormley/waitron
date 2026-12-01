@@ -6,11 +6,15 @@ Open **Calendar** under **Venue setup**.
 
 Use **Year**, **Month** or **Week** to change the level of detail. Choose **Today** to return to the current date. The **Now** line shows which periods are running and when they end. In Month and Week, the mark on the bars shows the current time. Look below each month's dates in Year for holidays and special days.
 
-Month shows each department's periods in their own colours. Open a date to check each department's hours and find zones that open later or close earlier.
+Month shows each department's periods in their own colours. On a wide screen, read the department names on Monday and follow their bars across the week. Open a date to check each department's hours and find zones that open later or close earlier.
 
 For the period detail, choose **Open this week** in the pop-up. In Week, look under the department for zones with different hours. Stripes mark when the zone is closed while the department is open. Select the day's heading or a coloured bar to open its hours.
 
 To change the usual timetable, choose the season’s edit action, such as **Edit Autumn's standard week**. For an exception, choose **Make a special day** or edit the named special day.
+
+## Read the Calendar marks {#calendar-marks}
+
+Look for red to spot a public holiday, purple to spot a special day, and the Today outline to find the current date. In Year, each date's background shows its season. In Week, stripes on a zone's bar show when the zone is closed. Open a date to read its full name and hours.
 
 ## Resolve a clash with the business-day start {#business-day-start}
 

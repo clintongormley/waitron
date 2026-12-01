@@ -39,6 +39,7 @@ import { t, VENUE_SERVICE_STRINGS } from "./strings.js";
 import { stationIcon } from "./station-icon.js";
 import { calendarShowStyles, showPicker, type CalendarShow } from "./calendar-show.js";
 import { placedStationRanges, type ShowStation, type StationShow } from "./station-show.js";
+import { calendarKey, calendarKeyStyles } from "./calendar-key.js";
 
 type Day = OpeningHoursMonth["days"][number];
 
@@ -80,6 +81,7 @@ interface Row {
 export class OpeningHoursMonthView extends LitElement {
   static override styles = [
     calendarShowStyles,
+    calendarKeyStyles,
     calendarSelectionStyles,
     calendarTickStyles,
     baseStyles,
@@ -280,6 +282,39 @@ export class OpeningHoursMonthView extends LitElement {
         inset-block: 0;
         background: var(--period-fill);
       }
+      .day-names {
+        display: contents;
+      }
+      @container month (width >= 560px) {
+        .day-names {
+          display: flex;
+          gap: var(--wt-space-1);
+          min-block-size: 1lh;
+        }
+        .day-names .name {
+          display: block;
+          min-inline-size: 0;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+        }
+        .day-names .word {
+          display: inline;
+        }
+        td:not(:first-child) .row-name {
+          visibility: hidden;
+        }
+        .row-name {
+          block-size: 1lh;
+        }
+        tr:has(.empty-track) .track-wrap {
+          min-block-size: 1lh;
+        }
+        .named-track .empty-track {
+          height: 1lh;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+        }
+      }
       @container month (width < 560px) {
         .special-run[data-joins-next] {
           inset-inline-end: calc(-1 * var(--wt-space-1) / 2);
@@ -451,7 +486,7 @@ export class OpeningHoursMonthView extends LitElement {
         <span class="visually-hidden">${around.after}${more || unseen ? ", " : ""}</span>
         ${isToday ? html`<span class="today" data-test="today">${t("hours.today")}</span>` : nothing}
       </span>
-      ${nameLines}
+      <span class="day-names">${nameLines}</span>
       ${
         none && !day.closedAllDay
           ? html`<span class="no-orders" data-test="no-orders">${t("month.no_orders")}</span>`
@@ -556,7 +591,7 @@ export class OpeningHoursMonthView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${model ? this.#body(model, chosen, names) : nothing}
+      ${model ? html`${calendarKey("month")}${this.#body(model, chosen, names)}` : nothing}
       ${
         model && !this.readOnly && !this.selection && !this.station
           ? calendarSelection({

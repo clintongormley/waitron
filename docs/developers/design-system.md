@@ -8191,6 +8191,11 @@ files.
 
 ### Seasons on the Calendar
 
+Calendar Year keeps each date and month link at least `--wt-tap-min` on both axes. It fits up to
+four months in a row and drops columns as space runs out. The Year, Month and Week keys share
+the marks help badge and its guide link. Year uses a red holiday flag, while Month and Week use
+red text. Week also shows the same stripe pattern as its closed zone stretches.
+
 In Calendar Year, Month and Week, a manager's tinted season chip opens a `wt-row-actions` menu. Set hours
 opens that season's standard week. Edit name, colour and dates opens `seasons-window.ts` in a
 `wt-modal`. Add season opens the same window with a blank name and start date. The only season's

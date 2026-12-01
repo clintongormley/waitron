@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { stationShowModel } from "./station-show.js";
-import { commands } from "vitest/browser";
+import { commands, userEvent } from "vitest/browser";
+import { setHelpMode } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
@@ -9,6 +10,7 @@ import type { OpeningHoursMonthView } from "./opening-hours-month.js";
 import "./opening-hours-month.js";
 
 afterEach(() => {
+  setHelpMode(false);
   cleanup();
   setLocale("en");
 });
@@ -35,6 +37,22 @@ function contrastRatio(a: string, b: string): number {
 }
 
 describe.each(["light", "dark"] as const)("Opening hours month accessibility (%s)", (theme) => {
+  test("the Calendar marks help is accessible with its guide link open", async () => {
+    await mountThemed("<div></div>", theme);
+    const el = document.createElement("opening-hours-month");
+    Object.assign(el, { model: monthModel(), departments: DEPARTMENTS });
+    host.append(el);
+    await el.updateComplete;
+    setHelpMode(true);
+    const help = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-help-tooltip"]>(
+      ".calendar-key wt-help-tooltip",
+    )!;
+    await help.updateComplete;
+    await userEvent.click(help.shadowRoot!.querySelector("button")!);
+    expect(help.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+    await expectNoA11yViolations(host);
+  });
+
   // axe scores no contrast for a shape with no text; 1.4 is the floor --wt-color-track holds
   // against --wt-color-bg and --wt-color-surface (the "bar track" cases in
   // packages/ui-core/src/tokens/colors.test.ts).

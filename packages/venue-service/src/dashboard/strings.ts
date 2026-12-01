@@ -96,6 +96,11 @@ const en = {
   "venue.delete_refusal_department_profile_in_use_unnamed":
     "Move this department's profiles to another department first.",
   "calendar.special_day": "Special day",
+  "calendar.zone_closed": "Zone closed",
+  "calendar.key_label": "Calendar marks",
+  "calendar.key_guide": "Calendar guide",
+  "calendar.key_help":
+    "Holidays are red and special days have a purple mark. Choose a day to see its hours, or a season to set its standard week.",
   "calendar.area_required":
     "{year}: only official holidays for the whole province are shown until you choose the holiday area here.",
   "special.new": "Add special day",
@@ -1214,6 +1219,11 @@ const es: Record<keyof typeof en, string> = {
     "Se borra la zona predeterminada de Mostrador; ninguna zona restante la sustituye.",
   "venue.delete_default_empty": "Se borra el departamento predeterminado.",
   "calendar.special_day": "Día especial",
+  "calendar.zone_closed": "Zona cerrada",
+  "calendar.key_label": "Marcas del calendario",
+  "calendar.key_guide": "Guía del calendario",
+  "calendar.key_help":
+    "Los festivos van en rojo y los días especiales llevan una marca morada. Elige un día para consultar su horario o una temporada para configurar su semana habitual.",
   "calendar.area_required":
     "{year}: solo se muestran los festivos oficiales de toda la provincia hasta que elijas aquí la zona de festivos.",
   "special.new": "Añadir día especial",

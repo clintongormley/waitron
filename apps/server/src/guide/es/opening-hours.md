@@ -6,11 +6,15 @@ Abre **Calendario** en **Configuración del local**.
 
 Usa **Año**, **Mes** o **Semana** para cambiar el nivel de detalle. Elige **Hoy** para volver a la fecha actual. La línea **Ahora** indica qué periodos están en curso y cuándo terminan. En Mes y Semana, la marca en las barras indica la hora actual. En Año, consulta los festivos y los días especiales debajo de las fechas de cada mes.
 
-Mes muestra los periodos de cada departamento con su propio color. Abre una fecha para consultar el horario de cada departamento y ver qué zonas abren más tarde o cierran antes.
+Mes muestra los periodos de cada departamento con su propio color. En una pantalla ancha, lee los nombres de los departamentos el lunes y sigue sus barras a lo largo de la semana. Abre una fecha para consultar el horario de cada departamento y ver qué zonas abren más tarde o cierran antes.
 
 Para consultar el detalle por periodo, elige **Abrir esta semana** en la ventana del día. En Semana, busca debajo del departamento las zonas con un horario distinto. Las franjas marcan cuándo está cerrada la zona mientras el departamento sigue abierto. Pulsa el encabezado del día o una barra de color para consultar su horario.
 
 Para cambiar el horario habitual, elige la acción de la temporada, por ejemplo **Editar la semana estándar de Otoño**. Para una excepción, elige **Crear un día especial** o edita el día especial que aparece.
+
+## Lee las marcas del calendario {#calendar-marks}
+
+Busca el rojo para identificar un festivo, el morado para identificar un día especial y el borde de Hoy para encontrar la fecha actual. En Año, el fondo de la fecha indica su temporada. En Semana, las franjas en la barra de una zona indican cuándo está cerrada. Abre una fecha para leer su nombre completo y consultar su horario.
 
 ## Resuelve un conflicto con el inicio del día de trabajo {#business-day-start}
 

@@ -71,6 +71,45 @@ function resolved(el: HTMLElement, token: string): string {
 }
 
 describe("Opening hours week", () => {
+  it("shows the striped zone-closure sample alongside the date marks on desktop and phone", async () => {
+    const el = await mount({ departmentId: "rest" });
+    const stripes = getComputedStyle(
+      track(el, "2026-12-01", "terrace").querySelector(".closure")!,
+    ).backgroundImage;
+    for (const width of [1280, 390]) {
+      await page.viewport(width, 800);
+      await frames();
+      await el.updateComplete;
+      const key = testId(el, "calendar-key")!;
+      expect([...key.querySelectorAll("li")].map(text)).toEqual([
+        "Public holiday",
+        "Special day",
+        "Closed",
+        "Today",
+        "Zone closed",
+      ]);
+      const sample = key.querySelector(".sample.zone-closed")!;
+      expect(getComputedStyle(sample).backgroundImage).toBe(stripes);
+    }
+  });
+
+  it("keeps a purple Week mark when one date is both a holiday and a special day", async () => {
+    const date = "2026-12-25";
+    const el = await mount({ date });
+    const colour = () =>
+      getComputedStyle(testId(el, "calendar-key")!.querySelector(".sample.special")!)
+        .borderTopColor;
+    const check = (day: HTMLElement) => {
+      expect(getComputedStyle(day).borderBottomColor).toBe(colour());
+      expect(getComputedStyle(day).borderBottomStyle).toBe("solid");
+    };
+    expect(text(section(el, date).querySelector(".name.holiday"))).toBe("Christmas Day");
+    check(section(el, date));
+    await page.viewport(390, 800);
+    await frames();
+    await el.updateComplete;
+    check(testId(el, "day-card")!);
+  });
   it("draws the week holding its date, a day per section", async () => {
     const el = await mount();
     const names = [...root(el).querySelectorAll('[data-test="day-name"]')].map(text);

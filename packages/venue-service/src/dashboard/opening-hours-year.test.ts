@@ -319,7 +319,7 @@ describe("Opening hours year", () => {
 
   it("lines up six week rows and names each special day and holiday in date order", async () => {
     const el = await mount();
-    el.style.width = "1400px";
+    el.style.width = "1500px";
     applyTokens(el);
     const month = (key: string) => root(el).querySelector(`[data-month="2027-${key}"]`)!;
     expect(
@@ -351,6 +351,27 @@ describe("Opening hours year", () => {
     expect(getComputedStyle(specialMarker).width).toBe("9px");
     expect(getComputedStyle(specialMarker).borderRadius).toBe("1px");
     expect(dayButton(el, "2027-03-10").getAttribute("aria-label")).toContain("Today");
+  });
+
+  it("fits four months only when all their dates have 44-pixel targets", async () => {
+    const el = await mount();
+    applyTokens(el);
+    const cards = [...root(el).querySelectorAll<HTMLElement>(".months .month")];
+    for (const [width, count] of [
+      [1500, 4],
+      [1280, 3],
+      [390, 1],
+    ] as const) {
+      el.style.width = `${width}px`;
+      const top = cards[0]!.getBoundingClientRect().top;
+      expect(cards.filter((card) => card.getBoundingClientRect().top === top)).toHaveLength(count);
+      const target = dayButton(el, "2027-01-11").getBoundingClientRect();
+      expect(target.width).toBeGreaterThanOrEqual(44);
+      expect(target.height).toBeGreaterThanOrEqual(44);
+      expect(cards[0]!.getBoundingClientRect().right).toBeLessThanOrEqual(
+        el.getBoundingClientRect().right,
+      );
+    }
   });
 
   const partialClosures = { Closed: null, "closes 15:00": "15:00" };
@@ -761,6 +782,7 @@ describe("Opening hours year", () => {
     expect(getComputedStyle(name).color).toBe(token("--wt-color-primary-text"));
     expect(getComputedStyle(name, "::after").content).toBe('" ›" / ""');
     expect(text(name)).toBe("January");
+    expect(name.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   });
 
   it("says when the year's public holidays are not available yet, as the first line under the season chips", async () => {
