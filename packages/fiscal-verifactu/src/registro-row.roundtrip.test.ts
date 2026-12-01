@@ -154,6 +154,18 @@ describe("registro-row round-trip of the four AEAT rectificativa fields", () => 
     };
   }
 
+  it("round-trips an R1 restatement with its operation date and non-zero rectified amounts", async () => {
+    const built = buildAltaRecord(r1RestatementInput());
+    const row = await storeAndReadBack(built);
+
+    const rebuilt = fromRegistroRow(row);
+    expect(rebuilt).toEqual(built);
+    expect((rebuilt as RegistroAlta).ImporteRectificacion).toEqual(
+      expect.objectContaining({ BaseRectificada: "8.18", CuotaRectificada: "0.82" }),
+    );
+    expect(row.fecha_operacion).not.toBeNull();
+  });
+
   it("refuses an operation date on an R1 by differences", () => {
     const built = buildAltaRecord({
       ...r1RestatementInput(),

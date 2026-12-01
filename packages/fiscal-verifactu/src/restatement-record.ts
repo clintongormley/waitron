@@ -3,7 +3,7 @@ import { restate, sameFigures } from "@waitron/core";
 import type { FiledVersionFigures } from "@waitron/fiscal";
 import { AppError, decimalToBasisPoints, decimalToCents, sumDecimals } from "@waitron/shared";
 import type { AltaInput } from "@waitron/verifactu";
-import { toDetalleDesglose } from "./backend.js";
+import { toDetalleDesglose } from "./detalle-desglose.js";
 
 /**
  * The record fields of a restatement, a corrective by substitution (AEAT's option 1): the restated

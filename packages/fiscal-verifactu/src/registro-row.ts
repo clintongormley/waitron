@@ -139,13 +139,13 @@ export function toRegistroRow(
         "IdAcuerdoSistemaInformatico",
       ] as const)
     : (["RefExterna", "GeneradoPor", "Generador"] as const);
-  // An F1/F2, or a replacement corrective, files the sale's real day apart from its issue date.
+  // Only an F1, an F2, or an R1, R4 or R5 by substitution files the sale's real day apart from
+  // its issue date; Waitron files no R2 or R3.
   const operationDateRefused =
     isAlta(record) &&
     record.TipoFactura !== "F1" &&
     record.TipoFactura !== "F2" &&
-    ((record.TipoFactura !== "R4" && record.TipoFactura !== "R5") ||
-      record.TipoRectificativa !== "S");
+    (!["R1", "R4", "R5"].includes(record.TipoFactura) || record.TipoRectificativa !== "S");
   const fields = [
     ...unsupported,
     ...(operationDateRefused ? (["FechaOperacion"] as const) : []),

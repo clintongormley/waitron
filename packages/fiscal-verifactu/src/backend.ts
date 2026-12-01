@@ -5,6 +5,7 @@ import { correctionRecordType } from "./correction-record-type.js";
 import { hasReturnedInvoices, returnedInvoices } from "./returned-invoices.js";
 import { filedFiguresFor } from "./filed-figures.js";
 import { readDeviceReceiptEvidence } from "./device-receipt-evidence.js";
+import { toDetalleDesglose } from "./detalle-desglose.js";
 // Registers this package's own error codes on the shared registry.
 import "./errors.js";
 import { and, eq, sql } from "drizzle-orm";
@@ -46,7 +47,6 @@ import type {
   AltaInput,
   AnulacionInput,
   Destinatario,
-  DetalleDesgloseInput,
   Environment,
   RegistroAlta,
   SistemaInformatico,
@@ -141,23 +141,6 @@ export function fechaOperacionFor(
   if (toAeatDate(day) === formatDate(issuedAt, offsetMinutes)) return undefined;
   // The same offset cancellation as `recordVoid`'s `FechaExpedicionFacturaAnulada`.
   return new Date(Date.parse(`${day}T00:00:00Z`) - offsetMinutes * 60_000);
-}
-
-/**
- * One filed VAT line. "S1" is sujeta y no exenta, sin inversión del sujeto pasivo, the ordinary
- * domestic sale; a rectificativa por diferencias files the same shape with negative figures. No
- * exempt, reverse-charge or recargo de equivalencia line is filed today. `Impuesto` is omitted,
- * which AEAT reads as IVA, and IVA requires a regime: "01" is the general regime (AEAT
- * validation §3.1.3.15.6, enforced by `@waitron/verifactu` from 0.2.0). Not a huella input.
- */
-export function toDetalleDesglose(line: VatBreakdownLine): DetalleDesgloseInput {
-  return {
-    ClaveRegimen: "01",
-    CalificacionOperacion: "S1",
-    BaseImponibleOimporteNoSujeto: line.base,
-    TipoImpositivo: line.rate,
-    CuotaRepercutida: line.tax,
-  };
 }
 
 /**

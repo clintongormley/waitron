@@ -19,7 +19,7 @@ const IDS_PER_QUERY = 1000;
 
 const ANSWERED = new Set(["aceptado", "aceptado_con_errores"]);
 
-/** The keys `toDetalleDesglose` (./backend.ts) writes, and no other. */
+/** The keys `toDetalleDesglose` (./detalle-desglose.ts) writes, and no other. */
 const DETAIL_KEYS = new Set([
   "ClaveRegimen",
   "CalificacionOperacion",
