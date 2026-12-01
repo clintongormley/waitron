@@ -14939,7 +14939,7 @@ describe("till-app", () => {
           status: 409,
         }),
       ).toBe(
-        "El pedido pasaría de 3010,00 €, el límite de una factura simplificada. Elige Factura completa o quita artículos.",
+        "El pedido pasaría de 3010,00 €, el límite de una factura simplificada. Elige Factura completa para añadir los datos del cliente o quita artículos.",
       );
     });
 

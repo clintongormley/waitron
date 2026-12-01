@@ -2422,7 +2422,7 @@ export const en = {
   "bill.refund_excess_bill_gone":
     "{bill} has left this table or been paid, so there is nothing to refund here.",
   "sale.over_simplified_limit":
-    "This would take the order over {amount}, the limit for a simplified invoice. Choose Full invoice, or remove items.",
+    "This would take the order over {amount}, the limit for a simplified invoice. Choose Full invoice to add the customer's details, or remove items.",
   "sale.order_over_simplified_limit":
     "This order is over {amount}, the limit for a simplified invoice. Choose Full invoice to add the customer's details, or remove items.",
   "bill.take_rest": "Take the rest",
@@ -5418,7 +5418,7 @@ export const es: Record<StringKey, string> = {
   "bill.refund_excess_bill_gone":
     "{bill} ya no está en esta mesa o ya se ha pagado, así que aquí no hay nada que devolver.",
   "sale.over_simplified_limit":
-    "El pedido pasaría de {amount}, el límite de una factura simplificada. Elige Factura completa o quita artículos.",
+    "El pedido pasaría de {amount}, el límite de una factura simplificada. Elige Factura completa para añadir los datos del cliente o quita artículos.",
   "sale.order_over_simplified_limit":
     "Este pedido supera {amount}, el límite de una factura simplificada. Elige Factura completa para añadir los datos del cliente o quita artículos.",
   "bill.take_rest": "Cobrar el resto",
