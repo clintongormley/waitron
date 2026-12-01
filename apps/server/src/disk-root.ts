@@ -2,7 +2,7 @@ import { readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { diskRoot, masterKeyId, sealingPublicKey } from "@waitron/credentials";
 import { AppError } from "@waitron/shared";
-import { DISK_ROOT_DIR, RESTORE_DISK_ROOT_FILE } from "@waitron/store";
+import { DISK_ROOT_DIR, openBackupQuery, RESTORE_DISK_ROOT_FILE } from "@waitron/store";
 import { errnoOf } from "./errno.js";
 import { mkdirDurable, syncFolderHolding, writeFileDurable } from "./fs-atomic.js";
 import "./errors.js";
@@ -43,11 +43,39 @@ export function restoreDiskRoot(masterKey: Uint8Array): Buffer {
   }
 }
 
-export async function readStagedDiskRoot(stateDir: string): Promise<Buffer | undefined> {
-  return readFile(join(stateDir, RESTORE_DISK_ROOT_FILE)).catch((error: unknown) => {
+function matchesRestoreKey(staged: Buffer, keyId: string): boolean {
+  return staged.length === 40 && staged.subarray(0, 8).toString("hex") === keyId;
+}
+
+export async function readStagedDiskRoot(
+  stateDir: string,
+  databasePath: string,
+): Promise<Buffer | undefined> {
+  const staged = await readFile(join(stateDir, RESTORE_DISK_ROOT_FILE)).catch((error: unknown) => {
     if (errnoOf(error) !== "ENOENT") throw error;
     return undefined;
   });
+  if (staged === undefined) return undefined;
+  try {
+    const opened = await openBackupQuery(databasePath);
+    try {
+      for await (const row of opened.query.rows(
+        "select public_key from master_keys order by number desc limit 1",
+      )) {
+        if (
+          row.public_key instanceof Uint8Array &&
+          matchesRestoreKey(staged, masterKeyId(row.public_key).toString("hex"))
+        )
+          return staged;
+      }
+    } finally {
+      await opened.close();
+    }
+    throw new AppError("restore.flow_unreadable", {});
+  } catch (error) {
+    staged.fill(0);
+    throw error;
+  }
 }
 
 export async function publishRestoreDiskRoot(
@@ -56,7 +84,7 @@ export async function publishRestoreDiskRoot(
   staged: Buffer,
 ): Promise<void> {
   // The flow's key ID binds the staged root to the database being placed.
-  if (staged.length !== 40 || staged.subarray(0, 8).toString("hex") !== keyId)
+  if (keyId === undefined || !matchesRestoreKey(staged, keyId))
     throw new AppError("restore.flow_unreadable", {});
   await writeDiskRoot(stateDir, keyId, staged.subarray(8));
 }

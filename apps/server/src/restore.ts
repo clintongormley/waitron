@@ -574,7 +574,7 @@ export async function writeValidated(
     if (!deps.skipSecrets && deps.recordFirstStart === undefined) await access(deps.stateDir);
     if (!deps.skipSecrets)
       diskRoot = deps.useStagedDiskRoot
-        ? await readStagedDiskRoot(deps.stateDir)
+        ? await readStagedDiskRoot(deps.stateDir, admitted.databasePath)
         : await deps.enrolRestoreDiskKey?.(admitted);
     try {
       if (!deps.skipSecrets) await recordFirstStart(deps.rebuildSource ?? "archive");

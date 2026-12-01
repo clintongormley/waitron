@@ -257,6 +257,30 @@ it.each(["direct", "staged"] as const)(
   },
 );
 
+it("refuses an inconsistent staged disk root before changing the target installation", async () => {
+  const f = await fixture(regime(async () => ({ report: "restored" })));
+  const { stateDir } = f.deps;
+  const keyId = masterKeyId((await readCurrentMasterKey(suite.db))!.publicKey);
+  keyId[0] = keyId[0]! ^ 1;
+  const staged = join(stateDir, "flows/restore");
+  await mkdir(staged, { recursive: true });
+  await writeFile(join(staged, "disk-root"), Buffer.concat([keyId, Buffer.alloc(32, 1)]));
+  await writeFile(join(stateDir, "trading.env"), "previous installation");
+  const moving = vi.fn();
+  const retire = vi.fn(async () => {});
+  await expect(
+    writeValidated(f.validated, {
+      ...f.deps,
+      useStagedDiskRoot: true,
+      beforeDatabaseMove: moving,
+      retireRestoreDiskKey: retire,
+    }),
+  ).rejects.toMatchObject({ code: "restore.flow_unreadable" });
+  expect(moving).not.toHaveBeenCalled();
+  expect(retire).not.toHaveBeenCalled();
+  expect(await readFile(join(stateDir, "trading.env"), "utf8")).toBe("previous installation");
+});
+
 it("finishes restore when writing the disk root fails after database placement", async () => {
   const f = await fixture(regime(async () => ({ report: "restored" })));
   await writeFile(join(f.deps.stateDir, "disk-root"), "blocks the root folder");
