@@ -187,8 +187,9 @@ describe("till-floor-screen's details sheet", () => {
     const layout = sheet
       .shadowRoot!.querySelector('[data-today-action="join-with"]')!
       .getBoundingClientRect();
-    expect(layout.left).toBeCloseTo(first.left);
-    expect(layout.right).toBeCloseTo(first.right);
+    const open = sheet.shadowRoot!.querySelector(".table-menu-primary")!.getBoundingClientRect();
+    expect(layout.left).toBeCloseTo(open.left);
+    expect(layout.right).toBeCloseTo(open.right);
     expect(actions[1]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(first.bottom);
     el.canChangeToday = false;
     await el.updateComplete;

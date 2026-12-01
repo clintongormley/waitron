@@ -657,6 +657,7 @@ describe("till-table-details-sheet", () => {
         now,
       });
       expect(text(el, "[data-table-warning-band]")).toContain("Forgotten");
+      expect(find(el, "[data-warning-snooze]")).not.toBeNull();
       expect(text(el, '[data-chip="table-warning"]')).toBe("Take the order · 5 min");
     });
 
