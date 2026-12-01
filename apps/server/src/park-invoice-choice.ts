@@ -43,7 +43,8 @@ export async function saveParkInvoiceDelivery(
     delivery,
     invoiceType: choice.invoiceType === "F1" ? "F1" : "F2",
     source: { kind: "order", orderId },
-    context: person.personId === undefined ? undefined : { personId: person.personId, emailAvailable },
+    context:
+      person.personId === undefined ? undefined : { personId: person.personId, emailAvailable },
     printers: () => readInvoicePrinterChoices(tx, cfg.origin),
     deviceId: cfg.origin.deviceId,
   });
