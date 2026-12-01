@@ -45,6 +45,7 @@ import "../src/components/wt-floor-plan-canvas.js";
 import "../src/components/wt-floor-map.js";
 import "../src/components/wt-sheet.js";
 import "../src/components/wt-course-heading.js";
+import "../src/components/wt-selecting-header.js";
 import "../src/components/wt-toast.js";
 import "../src/components/wt-notice.js";
 import "../src/components/wt-banner.js";
@@ -230,6 +231,7 @@ const panel = (theme: "light" | "dark") => `
       Mains · held
       <wt-button slot="end" variant="secondary">Fire</wt-button>
     </wt-course-heading>
+    <wt-selecting-header open label="3 selected" cancel-label="Cancel" style="margin-top: 16px"></wt-selecting-header>
     <div class="row" style="margin-top:16px; flex-direction:column; align-items:stretch">
       <wt-disclosure heading="Kitchen" summary="No options">
         <wt-input label="Kitchen note"></wt-input>

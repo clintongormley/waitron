@@ -1,0 +1,170 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { cleanup, mount, mountInShadowRoot } from "../test-helpers.js";
+import { mountThemed } from "../a11y-helpers.js";
+import type { WtSelectingHeader } from "./wt-selecting-header.js";
+import "./wt-selecting-header.js";
+
+afterEach(cleanup);
+
+const region = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[role="status"]')!;
+const cancel = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>("wt-button");
+
+it("keeps an empty status region in the accessibility tree and takes no height while closed", async () => {
+  const el = await mount('<wt-selecting-header label="3 selected" cancel-label="Cancel">');
+  expect(region(el).textContent!.trim()).toBe("");
+  expect(getComputedStyle(region(el)).display).not.toBe("none");
+  expect(page.getByRole("status").query()).toBe(region(el));
+  expect(cancel(el)).toBeNull();
+  expect(el.getBoundingClientRect().height).toBe(0);
+});
+
+it("puts the label into the region that was already there when it opens, and draws the bar", async () => {
+  const el = (await mount(
+    '<wt-selecting-header label="1 selected" cancel-label="Cancel">',
+  )) as WtSelectingHeader;
+  const before = region(el);
+  el.open = true;
+  await el.updateComplete;
+  expect(region(el)).toBe(before);
+  expect(before.textContent!.trim()).toBe("1 selected");
+  expect(el.hasAttribute("open")).toBe(true);
+  expect(cancel(el)!.textContent!.trim()).toBe("Cancel");
+  expect(el.getBoundingClientRect().height).toBe(56);
+});
+
+describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (theme) => {
+  it("fills with the text colour and draws the title and Cancel in the surface colour", async () => {
+    const el = await mountThemed(
+      '<wt-selecting-header open label="3 selected" cancel-label="Cancel">',
+      theme,
+    );
+    const probe = document.createElement("span");
+    el.parentElement!.append(probe);
+    probe.style.color = "var(--wt-color-text)";
+    const text = getComputedStyle(probe).color;
+    probe.style.color = "var(--wt-color-surface)";
+    const surface = getComputedStyle(probe).color;
+    probe.style.fontSize = "var(--wt-font-size-lg)";
+    probe.style.fontWeight = "var(--wt-font-weight-bold)";
+    const { fontSize, fontWeight } = getComputedStyle(probe);
+    probe.style.height = "var(--wt-tap-min)";
+    const tapMin = getComputedStyle(probe).height;
+    expect(text).not.toBe(surface);
+
+    const bar = getComputedStyle(el);
+    expect(bar.backgroundColor).toBe(text);
+    expect(bar.color).toBe(surface);
+    expect(el.getBoundingClientRect().height).toBe(56);
+    const title = getComputedStyle(region(el));
+    expect(title.color).toBe(surface);
+    expect(title.fontSize).toBe(fontSize);
+    expect(title.fontWeight).toBe(fontWeight);
+    const button = getComputedStyle(cancel(el)!.shadowRoot!.querySelector("button")!);
+    expect(button.color).toBe(surface);
+    expect(button.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(button.borderTopStyle).toBe("solid");
+    expect(button.borderTopWidth).toBe("1px");
+    expect(button.borderTopColor).toBe(surface);
+    expect(button.height).toBe(tapMin);
+  });
+
+  it("draws Cancel's keyboard focus ring in the surface colour", async () => {
+    const el = await mountThemed(
+      '<wt-selecting-header open label="3 selected" cancel-label="Cancel">',
+      theme,
+    );
+    const probe = document.createElement("span");
+    el.parentElement!.append(probe);
+    probe.style.color = "var(--wt-color-surface)";
+    const surface = getComputedStyle(probe).color;
+    await userEvent.tab();
+    const inner = cancel(el)!.shadowRoot!.querySelector("button")!;
+    expect(inner.matches(":focus-visible")).toBe(true);
+    const ring = getComputedStyle(inner);
+    expect(ring.outlineStyle).toBe("solid");
+    expect(ring.outlineColor).toBe(surface);
+  });
+});
+
+describe("cancelling", () => {
+  async function mountOpen() {
+    const el = await mountInShadowRoot(
+      '<wt-selecting-header open label="3 selected" cancel-label="Cancel"></wt-selecting-header>',
+    );
+    const events: Event[] = [];
+    document.addEventListener("wt-selecting-cancel", (event) => events.push(event));
+    const outside: string[] = [];
+    el.parentNode!.addEventListener("click", () => outside.push("click"));
+    el.parentNode!.addEventListener("keydown", (event) =>
+      outside.push((event as KeyboardEvent).key),
+    );
+    return { el, events, outside };
+  }
+
+  it("sends one wt-selecting-cancel when Cancel is pressed, and stops the click", async () => {
+    const { el, events, outside } = await mountOpen();
+    await userEvent.click(cancel(el)!);
+    expect(events).toHaveLength(1);
+    const event = events[0] as CustomEvent;
+    expect(event.detail).toEqual({});
+    expect([event.bubbles, event.composed]).toEqual([true, true]);
+    expect(outside).toEqual([]);
+  });
+
+  it("sends one wt-selecting-cancel when Escape is pressed inside the header, and stops and claims the key", async () => {
+    const { el, events, outside } = await mountOpen();
+    const keys: KeyboardEvent[] = [];
+    document.addEventListener("keydown", (event) => keys.push(event), { capture: true });
+    cancel(el)!.focus();
+    await userEvent.keyboard("{Shift}");
+    await userEvent.keyboard("{Escape}");
+    expect(events).toHaveLength(1);
+    expect(outside).toEqual(["Shift"]);
+    expect(keys.map((key) => [key.key, key.defaultPrevented])).toEqual([
+      ["Shift", false],
+      ["Escape", true],
+    ]);
+  });
+
+  function escapeFrom(target: Element, init: KeyboardEventInit = {}): KeyboardEvent {
+    const event = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+      ...init,
+    });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  it("leaves Escape alone while closed", async () => {
+    const { el, events, outside } = await mountOpen();
+    (el as WtSelectingHeader).open = false;
+    await (el as WtSelectingHeader).updateComplete;
+    const event = escapeFrom(el);
+    expect(events).toEqual([]);
+    expect(outside).toEqual(["Escape"]);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it("leaves an Escape something inside already claimed", async () => {
+    const { el, events, outside } = await mountOpen();
+    cancel(el)!.addEventListener("keydown", (event) => event.preventDefault());
+    escapeFrom(cancel(el)!);
+    expect(events).toEqual([]);
+    expect(outside).toEqual(["Escape"]);
+  });
+
+  it.each([
+    ["isComposing", { isComposing: true }],
+    ["keyCode 229", { keyCode: 229 }],
+  ] as const)("leaves an input method's Escape alone (%s)", async (_how, init) => {
+    const { el, events, outside } = await mountOpen();
+    const event = escapeFrom(cancel(el)!, init);
+    expect(events).toEqual([]);
+    expect(outside).toEqual(["Escape"]);
+    expect(event.defaultPrevented).toBe(false);
+  });
+});
