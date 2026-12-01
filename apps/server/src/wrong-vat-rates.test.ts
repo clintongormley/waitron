@@ -46,7 +46,6 @@ import {
   groupSpecBillByHand,
   lunchBill,
   setupSetMenuSpecVenue,
-  specGrouping,
   specRows,
   specSaleLines,
   type SpecLunch,
@@ -61,6 +60,7 @@ import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { parkOrder } from "./working-order-open.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import { readWrongVatRates } from "./wrong-vat-rates.js";
 import { computeVatCorrections } from "@waitron/reporting";
 import { renderWrongVatRatesWorkbook } from "./corrections-report.js";
@@ -1255,8 +1255,8 @@ describe("readWrongVatRates, takeaway set menus", () => {
           : [];
     const bill = await lunchBill(spec, lunch, lunch.versionId, more);
     await beforePaying?.(spec, bill.tabId, lunch);
-    const { total } = await specGrouping(spec, bill.tabId);
-    await cashContribution(spec.venue, bill.tabId, (total / 100).toFixed(2));
+    const total = await partyInTx(spec.venue, (tx) => storedOrderTotal(tx, bill.tabId));
+    await cashContribution(spec.venue, bill.tabId, total);
     return { spec, lunch, bill, rows: await specSaleLines(spec, bill.tabId) };
   }
 
