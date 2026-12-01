@@ -3,7 +3,13 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { billAdvances, invoiceCorrections, sales, workingOrders } from "@waitron/db";
+import {
+  billAdvances,
+  invoiceCorrections,
+  sales,
+  withTransaction,
+  workingOrders,
+} from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { completeBillPayment } from "./bill-payment-settlement.js";
@@ -26,7 +32,11 @@ import {
   refusal,
   type DeferredCloseKit,
 } from "./testing/deferred-close-fixture.js";
+import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
+import { createTable } from "./testing/live-table.js";
+import { lineIdOf } from "./testing/adjustment-venue.js";
+import { observedTableActionBody } from "./testing/table-action-fixture.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { serve, split } from "./testing/split-after-print-fixture.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
@@ -341,6 +351,187 @@ describe("a marked bill refuses money and invoices until it is answered", () => 
       undefined,
     );
   });
+});
+
+describe("a marked bill's dishes stay on it until it is answered", () => {
+  async function post(path: string, body: Record<string, unknown>): Promise<Outcome> {
+    return send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      path,
+      await observedTableActionBody(
+        venue.db,
+        path,
+        await observedBillActionBody(venue.db, path, body),
+      ),
+    );
+  }
+
+  async function freshBill(partyId: string): Promise<string> {
+    const added = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/bills`, {
+      expectedPartyRevision: partyRevision(partyId),
+    });
+    expect(added.status, JSON.stringify(added.json)).toBe(200);
+    return added.json.billId as string;
+  }
+
+  async function freeTable(): Promise<string> {
+    const { id } = await withTransaction(venue.db, (tx) =>
+      createTable(tx, { label: `Mesa ${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
+    );
+    return id;
+  }
+
+  async function tarta(billId: string): Promise<string[]> {
+    return [await lineIdOf(venue, billId, 2)];
+  }
+
+  /** Each case: the marked bill, and the action that would carry its dishes off it or onto it. */
+  const moves: [string, () => Promise<{ marked: string; run: () => Promise<Outcome> }>][] = [
+    [
+      "merging it into another bill",
+      async () => {
+        const marked = await tab();
+        const { partyId } = await partyOf(marked);
+        const into = await freshBill(partyId);
+        return {
+          marked,
+          run: () =>
+            post(`/api/bills/${into}/merge`, {
+              fromBillId: marked,
+              expectedPartyRevision: partyRevision(partyId),
+            }),
+        };
+      },
+    ],
+    [
+      "merging another bill into it",
+      async () => {
+        const marked = await tab();
+        const { partyId } = await partyOf(marked);
+        const from = await freshBill(partyId);
+        return {
+          marked,
+          run: () =>
+            post(`/api/bills/${marked}/merge`, {
+              fromBillId: from,
+              expectedPartyRevision: partyRevision(partyId),
+            }),
+        };
+      },
+    ],
+    [
+      "moving its dish to a new bill",
+      async () => {
+        const marked = await tab();
+        const { partyId } = await partyOf(marked);
+        return {
+          marked,
+          run: async () =>
+            post(`/api/bills/${marked}/move-dishes`, {
+              toBillId: null,
+              lineIds: await tarta(marked),
+              expectedPartyRevision: partyRevision(partyId),
+            }),
+        };
+      },
+    ],
+    [
+      "moving its dish to another bill",
+      async () => {
+        const marked = await tab();
+        const { partyId } = await partyOf(marked);
+        const into = await freshBill(partyId);
+        return {
+          marked,
+          run: async () =>
+            post(`/api/bills/${marked}/move-dishes`, {
+              toBillId: into,
+              lineIds: await tarta(marked),
+              expectedPartyRevision: partyRevision(partyId),
+            }),
+        };
+      },
+    ],
+    [
+      "moving another bill's dish onto it",
+      async () => {
+        const marked = await tab(false);
+        const { partyId } = await partyOf(marked);
+        const from = await freshBill(partyId);
+        const moved = await post(`/api/bills/${marked}/move-dishes`, {
+          toBillId: from,
+          lineIds: await tarta(marked),
+          expectedPartyRevision: partyRevision(partyId),
+        });
+        expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+        await mark(marked);
+        return {
+          marked,
+          run: async () =>
+            post(`/api/bills/${from}/move-dishes`, {
+              toBillId: marked,
+              lineIds: [await lineIdOf(venue, from, 1)],
+              expectedPartyRevision: partyRevision(partyId),
+            }),
+        };
+      },
+    ],
+    [
+      "moving its dish to another table",
+      async () => {
+        const marked = await tab();
+        const { partyId } = await partyOf(marked);
+        const tableId = await freeTable();
+        return {
+          marked,
+          run: async () =>
+            post(`/api/bills/${marked}/move-dishes`, {
+              toTableId: tableId,
+              lineIds: await tarta(marked),
+              expectedPartyRevision: partyRevision(partyId),
+            }),
+        };
+      },
+    ],
+    [
+      "splitting the table with its dish",
+      async () => {
+        const marked = await tab();
+        const { partyId } = await partyOf(marked);
+        const tableId = await freeTable();
+        const joined = await post(`/api/parties/${partyId}/join`, {
+          tableId,
+          expectedPartyRevision: partyRevision(partyId),
+        });
+        expect(joined.status, JSON.stringify(joined.json)).toBe(200);
+        return {
+          marked,
+          run: async () =>
+            post(`/api/parties/${partyId}/split-table`, {
+              tableId,
+              selection: {
+                wholeBillIds: [],
+                loose: [{ billId: marked, lineIds: await tarta(marked) }],
+              },
+              expectedPartyRevision: partyRevision(partyId),
+            }),
+        };
+      },
+    ],
+  ];
+
+  for (const [name, arrange] of moves)
+    it(`${name} is refused copied_bill.unanswered with nothing written, and served after a normal answer`, async () => {
+      const { marked, run } = await arrange();
+
+      await refusedWithNothingWritten(marked, run);
+
+      await answerNormal(marked);
+      const served = await run();
+      expect([200, 204], JSON.stringify(served.json)).toContain(served.status);
+    });
 });
 
 describe("a marked bill paid off by an edit holds its invoice until it is answered", () => {

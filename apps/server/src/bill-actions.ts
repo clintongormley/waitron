@@ -14,6 +14,7 @@ import { readSplitOrderLabel } from "./receipt-order.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { requireBillEditors } from "./bill-editing.js";
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { setMenusHeldWhole, type DiscountMove } from "./bill-discounts-moves.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import {
@@ -166,7 +167,8 @@ export async function mergeBills(
 
 /**
  * {@link mergeBills} after its checks, for a caller that has made them itself: both bills are
- * open bills of one party, in one service mode, with no payment on the bill merged away.
+ * open bills of one party, in one service mode, with no payment on the bill merged away. Refuses
+ * a copied bill still awaiting staff's answer on either side.
  * `known.invoiceChoice` is the request's, checked here by {@link checkMergeInvoice}.
  */
 export async function mergeCheckedBills(
@@ -181,6 +183,7 @@ export async function mergeCheckedBills(
     invoiceChoice: unknown;
   },
 ): Promise<void> {
+  await refuseUnansweredCopiedBill(tx, fromBillId, intoBillId);
   const invoices = await checkMergeInvoice(tx, intoBillId, fromBillId, known.invoiceChoice);
   await requireBillEditors(tx, [fromBillId, intoBillId], known.operatorId, known.expectedEdits);
   // Before the lines move: their check of the simplified-invoice limit reads the kept invoice type.
@@ -446,7 +449,8 @@ export async function moveDishes(
 
 /**
  * {@link moveDishes} after its checks: the dishes cross, and both bills count one more write,
- * refused on a bill being paid. The caller checks what the source is left with and tells the kitchen.
+ * refused on a bill being paid or on a copied bill still awaiting staff's answer. The caller checks
+ * what the source is left with and tells the kitchen.
  */
 export async function moveCheckedDishes(
   tx: Transaction,
@@ -461,6 +465,7 @@ export async function moveCheckedDishes(
     discounts?: DiscountMove;
   },
 ): Promise<string[]> {
+  await refuseUnansweredCopiedBill(tx, fromBillId, toBillId);
   const { movedLineIds } = await carveOffLines(tx, cfg, fromBillId, toBillId, transfers, options);
   await bumpRevision(tx, [fromBillId, toBillId]);
   return movedLineIds;
