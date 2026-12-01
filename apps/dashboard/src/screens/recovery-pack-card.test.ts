@@ -236,6 +236,12 @@ function words(node: Element | null | undefined): string {
   return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
+/** The master key name inside `node`, and whether it can wrap: staff match it against the printed pack. */
+function keyNameIn(node: Element | null | undefined): { text: string; whiteSpace: string } | null {
+  const name = node?.querySelector<HTMLElement>("[part=key-name]");
+  return name ? { text: words(name), whiteSpace: getComputedStyle(name).whiteSpace } : null;
+}
+
 /** The status line's sentences, a paragraph each, as one string. */
 const line = (el: RecoveryPackCard) =>
   [...el.shadowRoot!.querySelectorAll("[data-test=pack-status] p")].map(words).join(" ");
@@ -354,6 +360,10 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
     expect(row(el, "master-key")).toBe(
       fill("recovery_pack.master_key_in", { name: "2026-09-02 · QZJV", number: "3" }),
     );
+    expect(keyNameIn(el.shadowRoot!.querySelector("[data-test=row-master-key] dd"))).toEqual({
+      text: "2026-09-02 · QZJV",
+      whiteSpace: "nowrap",
+    });
     expect(line(el)).toBe(
       fill("recovery_pack.up_to_date", { number: "4", date: day.made, name: "Marta Puig" }),
     );
@@ -378,6 +388,7 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
         : "Guarda el paquete con la clave maestra 2026-10-02 · RW7M, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.",
     );
     expect(keep?.classList).toContain("warn");
+    expect(keyNameIn(keep)).toEqual({ text: "2026-10-02 · RW7M", whiteSpace: "nowrap" });
     expect(line(el)).toBe(
       fill("recovery_pack.up_to_date", { number: "4", date: day.made, name: "Marta Puig" }),
     );

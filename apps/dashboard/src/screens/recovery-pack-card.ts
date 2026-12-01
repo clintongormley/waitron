@@ -16,6 +16,16 @@ import { longDate, packDate } from "../widgets/recovery-pack-words.js";
 
 type Status = RecoveryPackStatus;
 type MadePack = { url: string; number: number; madeAt: string };
+
+/** Fills `key`, with the master key's name in an element that does not wrap: staff match it against the printed pack. */
+function withKeyName(
+  key: StringKey,
+  name: string,
+  values: Readonly<Record<string, string>> = {},
+): TemplateResult {
+  const [before, after = ""] = fill(key, values).split("{name}");
+  return html`${before}<span part="key-name">${name}</span>${after}`;
+}
 /**
  * The Backups screen's Recovery pack card: what the box knows of the last pack, and the button that
  * makes a new one.
@@ -49,6 +59,9 @@ export class RecoveryPackCard extends LitElement {
       }
       .line p {
         margin: 0;
+      }
+      [part="key-name"] {
+        white-space: nowrap;
       }
       .line p + p {
         margin-block-start: var(--wt-space-2);
@@ -376,7 +389,7 @@ export class RecoveryPackCard extends LitElement {
         keep === null
           ? nothing
           : html`<div class="line warn" data-test="pack-keep">
-              <p>${fill("recovery_pack.keep", { name: keep.keyName })}</p>
+              <p>${withKeyName("recovery_pack.keep", keep.keyName)}</p>
             </div>`
       }
     `;
@@ -384,7 +397,7 @@ export class RecoveryPackCard extends LitElement {
 
   #rows(status: Status): TemplateResult {
     const latest = status.latest;
-    const row = (name: string, label: StringKey, value: string) =>
+    const row = (name: string, label: StringKey, value: string | TemplateResult) =>
       html`<div data-test="row-${name}">
         <dt>${t(label)}</dt>
         <dd>${value}</dd>
@@ -404,11 +417,11 @@ export class RecoveryPackCard extends LitElement {
       : fill("recovery_pack.last_value", { ...pack, name: latest.madeByName });
   }
 
-  #masterKey(status: Status): string {
+  #masterKey(status: Status): string | TemplateResult {
     const key = status.masterKey;
     if (key === null) return t("recovery_pack.master_key_none");
     if (key.pack === null) return key.name;
-    return fill("recovery_pack.master_key_in", { name: key.name, number: String(key.pack) });
+    return withKeyName("recovery_pack.master_key_in", key.name, { number: String(key.pack) });
   }
 
   #backupKey(status: Status): string {
