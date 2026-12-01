@@ -135,6 +135,18 @@ export class SetupDoneScreen extends LitElement {
         background: var(--wt-color-success);
         color: var(--wt-color-on-success);
       }
+      .ended .mark {
+        border-color: var(--wt-color-text);
+      }
+      .ended .mark::before {
+        content: "";
+        inline-size: var(--wt-space-2);
+        border-block-start: 2px solid currentColor;
+      }
+      .tasks .join-ended-help {
+        color: var(--wt-color-text);
+        margin-block-start: var(--wt-space-3);
+      }
       .clock dl {
         margin: 0 0 var(--wt-space-3);
       }
@@ -216,7 +228,7 @@ export class SetupDoneScreen extends LitElement {
   /** Never cleared, so the QR code task stays offered after a lost box answers as joining again. */
   @state() private revealed = false;
 
-  @state() private copyStage?: JoinCopyStage;
+  @state() private copyStage?: JoinCopyStage | "removed";
 
   /** The join request answered just before this screen shows, so its start counts as an answer. */
   #lastAnswerMs = Date.now();
@@ -298,6 +310,10 @@ export class SetupDoneScreen extends LitElement {
     if (!this.isConnected || this.joined) return;
     const answer = await this.#askJoin();
     if (!this.isConnected) return;
+    if (answer === "removed") {
+      this.copyStage = answer;
+      return;
+    }
     if (answer === "none") {
       if (Date.now() - this.#lastAnswerMs >= this.lostAfterMs) this.lost = true;
     } else {
@@ -321,7 +337,9 @@ export class SetupDoneScreen extends LitElement {
    * abandoned after `requestTimeoutMs`, so one that never settles cannot stop the polling. The
    * refusal is itself an answer, so a status read that fails is `stage_unread`, not `none`.
    */
-  async #askJoin(): Promise<"joined" | "answered" | "stage_unread" | "none" | JoinCopyStage> {
+  async #askJoin(): Promise<
+    "joined" | "answered" | "stage_unread" | "none" | "removed" | JoinCopyStage
+  > {
     const controller = new AbortController();
     this.#joinRequest = controller;
     let limit: ReturnType<typeof setTimeout> | undefined;
@@ -695,17 +713,35 @@ export class SetupDoneScreen extends LitElement {
   }
 
   #renderJoining(): TemplateResult {
-    const labelShown = this.revealed && this.contactUrl !== undefined;
+    const ended = this.copyStage === "removed";
+    const labelShown = !ended && this.revealed && this.contactUrl !== undefined;
     return html`
-      <h1>${t(this.joined ? "done.joined.heading" : "done.joining.heading")}</h1>
+      <h1>
+        ${t(
+          ended
+            ? "done.joining.ended_heading"
+            : this.joined
+              ? "done.joined.heading"
+              : "done.joining.heading",
+        )}
+      </h1>
       <ul class="tasks" data-test="joining-tasks">
         ${this.#task(
           "join",
-          this.joined ? "done" : "in_progress",
+          ended ? "ended" : this.joined ? "done" : "in_progress",
           t("done.task.join"),
           this.joined
             ? nothing
-            : html`<p data-test="joining-status" role="status">${this.#joiningStatus()}</p>`,
+            : html`
+                <p data-test="joining-status" role="status">${this.#joiningStatus()}</p>
+                ${
+                  ended
+                    ? html`<p class="join-ended-help" data-test="join-ended-help">
+                        ${this.#serversLink(t("done.joining.ended_help"))}
+                      </p>`
+                    : nothing
+                }
+              `,
         )}
         ${
           labelShown
@@ -723,6 +759,7 @@ export class SetupDoneScreen extends LitElement {
   }
 
   #joiningStatus(): TemplateResult | string {
+    if (this.copyStage === "removed") return t("done.joining.ended_status");
     if (this.lost) {
       return html`${t("done.joining.lost_before")} ${this.#serversLink()}
       ${t("done.joining.lost_after")}`;
@@ -733,20 +770,20 @@ export class SetupDoneScreen extends LitElement {
   }
 
   /** The link words alone when the main box's address is not known. */
-  #serversLink(): TemplateResult | string {
-    if (this.serversUrl === undefined) return t("done.joining.lost_link");
+  #serversLink(label = t("done.joining.lost_link")): TemplateResult | string {
+    if (this.serversUrl === undefined) return label;
     return html`<a
       data-test="lost-servers-link"
       href=${this.serversUrl}
       target="_blank"
       rel="noopener noreferrer"
-      >${t("done.joining.lost_link")}</a
+      >${label}</a
     >`;
   }
 
   #task(
     id: string,
-    state: "done" | "in_progress" | "to_do",
+    state: "done" | "in_progress" | "to_do" | "ended",
     label: string,
     detail: TemplateResult | typeof nothing,
   ): TemplateResult {

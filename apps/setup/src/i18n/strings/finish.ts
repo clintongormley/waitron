@@ -94,12 +94,16 @@ export const finishEn = {
   "done.joining.copy_restoring":
     "Joining. Copying the restaurant's data from the main box. The main box keeps selling.",
   "done.joining.copy_ready": "Joining. The copy is complete and this box is restarting.",
+  "done.joining.ended_heading": "The main box removed this box",
+  "done.joining.ended_status": `Someone chose "Remove from venue" on the main box before the first copy of the restaurant's data arrived. This box has stopped waiting and will not become the spare.`,
+  "done.joining.ended_help": "Open the Servers page on the main box.",
   "done.joining.lost_before":
     "This page can no longer reach this box. This usually happens after it restarts to join: it then uses the restaurant's own security certificate, which this browser has not accepted. To check, open the main box's",
   "done.joining.lost_link": "Servers page",
   "done.joining.lost_after": "and look at this box's row.",
   "done.task.done": "Done",
   "done.task.in_progress": "In progress",
+  "done.task.ended": "Ended",
   "done.task.to_do": "To do",
   "done.task.join": "Join the restaurant",
   "done.task.label": "Print the QR code for this box",
@@ -212,12 +216,17 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
     "Uniéndose. Copiando los datos del restaurante desde el servidor principal. El servidor principal sigue vendiendo.",
   "done.joining.copy_ready":
     "Uniéndose. La copia está completa y este servidor se está reiniciando.",
+  "done.joining.ended_heading": "El servidor principal ha retirado este servidor",
+  "done.joining.ended_status":
+    "Alguien eligió «Retirar del local» en el servidor principal antes de que llegara la primera copia de los datos del restaurante. Este servidor ha dejado de esperar y no será el servidor de reserva.",
+  "done.joining.ended_help": "Abre la página Servidores del servidor principal.",
   "done.joining.lost_before":
     "Esta página ya no puede comunicarse con este servidor. Suele pasar después de que se reinicie para unirse: entonces usa el certificado de seguridad propio del restaurante, que este navegador no ha aceptado. Para comprobarlo, abre la",
   "done.joining.lost_link": "página Servidores",
   "done.joining.lost_after": "del servidor principal y mira la fila de este servidor.",
   "done.task.done": "Hecho",
   "done.task.in_progress": "En curso",
+  "done.task.ended": "Terminado",
   "done.task.to_do": "Pendiente",
   "done.task.join": "Unirse al restaurante",
   "done.task.label": "Imprimir el código QR de este servidor",

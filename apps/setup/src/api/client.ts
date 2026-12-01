@@ -515,7 +515,7 @@ export class SetupApi {
    * Where the first copy has got to, from the status a box still joining answers
    * (`mountLatchBoxStatus`); `null` for any other successful answer; rejects on a refusal.
    */
-  async joinCopyStage(signal: AbortSignal): Promise<JoinCopyStage | null> {
+  async joinCopyStage(signal: AbortSignal): Promise<JoinCopyStage | "removed" | null> {
     const fetchImpl = this.#fetchImpl;
     const response = await fetchImpl(this.#baseUrl + "/api/box/status", {
       method: "GET",
@@ -525,7 +525,9 @@ export class SetupApi {
     });
     if (!response.ok) throw await apiError(response);
     const body: unknown = await response.json();
-    if (!isRecord(body) || body.adoption !== "pending") return null;
+    if (!isRecord(body)) return null;
+    if (body.adoption === "ended" && body.reason === "removed") return "removed";
+    if (body.adoption !== "pending") return null;
     return (JOIN_COPY_STAGES as readonly unknown[]).includes(body.copy)
       ? (body.copy as JoinCopyStage)
       : null;

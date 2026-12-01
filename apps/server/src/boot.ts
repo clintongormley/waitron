@@ -94,16 +94,23 @@ import {
 import {
   readHandoverRestriction,
   readMirrorLink,
+  readPinnedPrimaryKey,
   readNodeMode,
   readNodeModeRow,
   readPairLink,
   setSingletonRole,
 } from "@waitron/node-db";
-import { askPeerStatus, readVenueAuthority, type SilentReason } from "./boot-peer-check.js";
+import {
+  askPeerStatus,
+  readTillMembership,
+  readVenueAuthority,
+  type SilentReason,
+} from "./boot-peer-check.js";
 import { startSpareStore, type SpareStore } from "./spare-store.js";
 import {
   copyNeededLink,
   mountLatchBoxStatus,
+  signedJoinRemoval,
   takeFirstCopy,
   type FirstCopyStatus,
 } from "./spare-copy.js";
@@ -356,6 +363,7 @@ import {
   validateArchiveForStaging,
 } from "./restore-request.js";
 import { stageResetRequest } from "./reset-request.js";
+import { mountRemovedSparePage } from "./removed-spare-page.js";
 import { boundObjectStore } from "./bounded-store.js";
 import { RESTORE_STAGING_DIR } from "./restore-staging-dirs.js";
 import { assertOutsideScratchResolved, emptyScratch } from "./scratch.js";
@@ -850,7 +858,7 @@ export interface StartServerSeams {
   resetOnRestart?: true;
   previousStop?: PreviousStop;
   /** Awaited by the joining spare's first-copy job before each attempt. */
-  spareCopy?: { hold?: Promise<void> };
+  spareCopy?: { hold?: Promise<void>; membershipIntervalMs?: number };
   spareSettings?: { checkMs?: number; retryMs?: number };
   /** A spare's watch on its main box: how often it asks, how long until silent, and the ask. */
   mainSilence?: {
@@ -1771,7 +1779,7 @@ async function bootServer(
 
   // Joining start: while the adoption latch exists, each start tries to finish joining
   // (`runFinishAdoption`). In this mode boot serves `/health` and a minimal
-  // `/api/box/status`, and reads no deployment axes or membership.
+  // `/api/box/status`. The saved chart can end a spare’s join before its first copy.
   const ownHostname = boxHostnameFor(config.node.nodeId);
   const ownNameOnly: readonly string[] = [ownHostname];
   const ownAndVenueNames: readonly string[] = [ownHostname, BOX_HOSTNAME];
@@ -1835,7 +1843,10 @@ async function bootServer(
   const pendingAdoption = await readPendingAdoption(config.stateDir);
   if (pendingAdoption !== null) {
     spare = true;
-    let copyStatus: FirstCopyStatus | undefined;
+    const copyLink = await copyNeededLink({ db, node: store.node, nodeId: ownNodeId });
+    const pin = copyLink && (await readPinnedPrimaryKey(store.node, ownNodeId));
+    const removed = pin && signedJoinRemoval(await readNodeMembership(db), pin, ownNodeId);
+    let copyStatus: FirstCopyStatus | undefined = removed ? { copy: "removed" } : undefined;
     mountLatchBoxStatus(app, () => copyStatus);
     mountPeerStatusApi(
       app,
@@ -1858,10 +1869,14 @@ async function bootServer(
     );
     undoOnFailure.push(() => finishWorker.catch(() => {}));
     await checkLeaf();
-    const latchStore = await startServedStore();
+    const latchStore = removed ? undefined : await startServedStore();
     const copyAbort = new AbortController();
-    const copyLink =
-      latchStore && (await copyNeededLink({ db, node: store.node, nodeId: ownNodeId }));
+    const main = copyLink && (await readMirrorLink(store.node, ownNodeId));
+    if (main)
+      mountRemovedSparePage(app, {
+        removed: () => copyStatus?.copy === "removed",
+        mainOrigin: main.originUrl,
+      });
     const firstCopy =
       latchStore &&
       copyLink &&
@@ -1880,6 +1895,14 @@ async function bootServer(
         migrationsRoot: config.migrationsRoot,
         restart,
         report: (status) => (copyStatus = status),
+        membership: main
+          ? {
+              db,
+              intervalMs: seams.spareCopy?.membershipIntervalMs,
+              read: (signal) =>
+                readTillMembership(main.originUrl, main.boxCaPem, signal, boxLookup),
+            }
+          : undefined,
         ...(seams.spareCopy?.hold === undefined ? {} : { hold: seams.spareCopy.hold }),
       }).catch((error: unknown) => {
         if (!copyAbort.signal.aborted)

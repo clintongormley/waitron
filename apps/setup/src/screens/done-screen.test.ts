@@ -1888,6 +1888,48 @@ describe("the joining page", () => {
     },
   );
 
+  it("announces the main box ended the join and stops waiting", async () => {
+    let answer: unknown = { adoption: "pending", copy: "waiting" };
+    const { el, nodeCalls } = await mountJoining([notFound], { serversUrl: SERVERS }, () =>
+      Promise.resolve(json(answer)),
+    );
+    await vi.waitFor(() => expect(statusText(el)).toContain("Waiting for the main box"));
+    const liveStatus = status(el);
+    answer = { adoption: "ended", reason: "removed" };
+    await vi.waitFor(() =>
+      expect(statusText(el)).toBe(
+        `Someone chose "Remove from venue" on the main box before the first copy of the restaurant's data arrived. This box has stopped waiting and will not become the spare.`,
+      ),
+    );
+    expect(status(el)).toBe(liveStatus);
+    expect(liveStatus.getAttribute("role")).toBe("status");
+    expect(q(el, "h1")!.textContent!.trim()).toBe("The main box removed this box");
+    const help = q(el, "[data-test=join-ended-help]")!;
+    const link = help.querySelector("a")!;
+    expect(help.textContent?.trim()).toBe("Open the Servers page on the main box.");
+    expect(link.textContent).toBe("Open the Servers page on the main box.");
+    expect(link.href).toBe(SERVERS);
+    expect(stateText(el, "join")).toBe("Ended");
+    const lastPoll = nodeCalls();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(nodeCalls()).toBe(lastPoll);
+  });
+
+  it("gives the Servers instruction in Spanish without a known address", async () => {
+    setLocale("es-ES");
+    const { el } = await mountJoining([notFound], {}, () =>
+      Promise.resolve(json({ adoption: "ended", reason: "removed" })),
+    );
+    await vi.waitFor(() =>
+      expect(statusText(el)).toBe(
+        "Alguien eligió «Retirar del local» en el servidor principal antes de que llegara la primera copia de los datos del restaurante. Este servidor ha dejado de esperar y no será el servidor de reserva.",
+      ),
+    );
+    const help = q(el, "[data-test=join-ended-help]")!;
+    expect(help.textContent?.trim()).toBe("Abre la página Servidores del servidor principal.");
+    expect(help.querySelector("a")).toBeNull();
+  });
+
   it("drops the copy's stage once the box answers its role probe without being joined", async () => {
     let probe: () => Promise<Response> = notFound;
     const { el } = await mountJoining([() => probe()], {}, () =>
