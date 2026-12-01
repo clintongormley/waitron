@@ -54,7 +54,6 @@ import type { EndedMeal, MealEndUnservedDish } from "../api/floor-api.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
 import {
-  rowActionTail,
   ContentLanguageController,
   floorChipStyles,
   formatDecimalInput,
@@ -125,6 +124,14 @@ import { lineProductName, productName } from "../widgets/product-name.js";
 import { quantityText, servableDishes, serveListed, trimQuantity } from "../widgets/dish-format.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { lineNutrition } from "../widgets/line-nutrition.js";
+import {
+  sentByText,
+  sentChoices,
+  sentDishSheet,
+  sentPartStep,
+  sentSliceState,
+  servedOfText,
+} from "../widgets/sent-dish-sheet.js";
 import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "../state/order-line.js";
 import "../widgets/basket.js";
 import { draftGrip, draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";
@@ -268,7 +275,7 @@ import {
   sentSliceNotPrinted,
   sentRowPortionKey,
 } from "../state/portion-groups.js";
-import { formsOneSentRow } from "../state/sent-sections.js";
+import { type SentRow, formsOneSentRow } from "../state/sent-sections.js";
 import {
   pickGroups,
   pickRows,
@@ -1364,6 +1371,13 @@ export class TillTableOrderScreen extends LitElement {
     partyId: string | null;
     billId: string | undefined;
     visit: number;
+  } | null = null;
+  /** The pending row whose Dish details window is open, from Change… or a refused change. */
+  @state() private sentWindow: TillTableOrderScreen["sentLinePending"] = null;
+  /** The pending row whose sheet asks which part Cancel… or Discount… takes. */
+  @state() private sentPart: {
+    pending: NonNullable<TillTableOrderScreen["sentLinePending"]>;
+    action: "void" | "comp";
   } | null = null;
   /** What the open Sent window's fields last reported, for the row it was opened on. */
   @state() private sentChange: {
@@ -3180,6 +3194,11 @@ export class TillTableOrderScreen extends LitElement {
             return;
           this.#dispatch("reorder-groups", { heldGroupIds } satisfies ReorderGroupsDetail);
         }}
+        .sheetFor=${(row: SentRow, price: string) => this.#sentSheet(row, price)}
+        @sent-line-closed=${(event: Event) => {
+          event.stopPropagation();
+          if (this.sentWindow !== this.sentLinePending) this.sentLinePending = null;
+        }}
         @sent-line-info=${(event: CustomEvent<SentLineInfo>) => {
           event.stopPropagation();
           if (!this.isConnected || this.busy || this.groupCommandBusy) return;
@@ -3474,7 +3493,7 @@ export class TillTableOrderScreen extends LitElement {
     let shown = false;
     if (attempt !== undefined && this.sentLinePending === null) {
       const pending = { ...attempt.pending };
-      this.sentLinePending = pending;
+      this.sentLinePending = this.sentWindow = pending;
       shown = this.#sentLine() !== undefined;
       if (shown)
         this.sentChangeRefused = {
@@ -3653,54 +3672,88 @@ export class TillTableOrderScreen extends LitElement {
       });
   }
 
-  /** `comp` and `canVoid`: whether the menu offers Discount… and Cancel…, which the footer offers
-   * instead beside a refusal. */
-  #sentLineMore(
-    members: readonly SentSlice[] | undefined,
-    comp: boolean,
-    canVoid: boolean,
-  ): TemplateResult | typeof nothing {
-    const slice = members?.[0];
-    if (members === undefined || slice === undefined) return nothing;
-    const fire = members.every((member) => this.#canFireSent(member));
-    const station = members.every((member) => this.#canMoveSent(member));
-    const takeBack = this.#sentTakeBack(members);
-    const unserve =
-      takeBack !== undefined && takeBack.every((member) => this.#sentBillOpen(member.row));
-    const apart = this.#sentServedApart(members, takeBack);
-    const voidServed = apart !== undefined && this.#canVoidSent(apart[0]!);
-    const compServed = apart !== undefined && this.#sentCompTarget(apart) !== undefined;
-    if (!fire && !station && !unserve && !canVoid && !comp && !voidServed && !compServed)
-      return nothing;
+  #sentGroup(row: CurrentOrderRow): CurrentOrderGroup | undefined {
+    return this.currentOrders?.groups.find((group) =>
+      group.rows.some(
+        (member) => member.lineId === row.lineId && member.workingOrderId === row.workingOrderId,
+      ),
+    );
+  }
+
+  /** The open row's More sheet, while the sheet's pending dish is that row's; `price` as drawn. */
+  #sentSheet(row: SentRow, price: string): TemplateResult | typeof nothing {
     const pending = this.sentLinePending;
-    const disabled = this.busy || this.groupCommandBusy;
-    return html`<wt-row-actions label=${t("shell.more")}>
-      ${fire ? html`<wt-button icon="menu-fire" variant=${disabled ? "secondary" : "primary"} data-sent-line-fire ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "fire")}>${t("table.destination_fire_now")}</wt-button>` : nothing}
-      ${station ? html`<wt-button icon="menu-move" data-sent-line-station ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "station")}>${t("table.move_station")}</wt-button>` : nothing}
-      ${comp ? html`<wt-button icon="menu-discount" data-sent-line-comp ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "comp")}>${t("comp.title")}</wt-button>` : nothing}
-      ${compServed ? html`<wt-button icon="menu-discount" data-sent-line-comp-served ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "comp-served")}>${t("table.comp_served")}</wt-button>` : nothing}
-      ${unserve ? html`<wt-button icon="menu-undo" data-sent-line-unserve aria-label=${`${t("table.unserve")} · ${slice.row.name}`} ?disabled=${disabled} @click=${() => this.#serveFromSentLine(pending, true)}>${t("table.unserve")}</wt-button>` : nothing}
-      ${rowActionTail(fire || station || comp || compServed || unserve, [
-        canVoid
-          ? html`<wt-button
-              icon="menu-remove"
-              data-sent-line-void
-              ?disabled=${disabled}
-              @click=${() => this.#actOnSentLine(pending, "void")}
-              >${t("table.void_line")}</wt-button
-            >`
-          : nothing,
-        voidServed
-          ? html`<wt-button
-              icon="menu-remove"
-              data-sent-line-void-served
-              ?disabled=${disabled}
-              @click=${() => this.#actOnSentLine(pending, "void-served")}
-              >${t("table.void_served")}</wt-button
-            >`
-          : nothing,
-      ])}
-    </wt-row-actions>`;
+    const members = this.#sentLineMembers();
+    const slice = members?.[0];
+    const lead = slice?.row;
+    if (
+      pending === null ||
+      lead === undefined ||
+      !row.slices.some(
+        (each) =>
+          each.row.lineId === lead.lineId && each.row.workingOrderId === lead.workingOrderId,
+      )
+    )
+      return nothing;
+    const takeBack = this.#sentTakeBack(members);
+    const share = sentWindowShare(members!, takeBack);
+    const apart = this.#sentServedApart(members, takeBack);
+    const offers = {
+      fire: members!.every((member) => this.#canFireSent(member)),
+      unserve: takeBack !== undefined && takeBack.every((member) => this.#sentBillOpen(member.row)),
+      change: this.#sentChangeLines(members!) !== undefined,
+      station: members!.every((member) => this.#canMoveSent(member)),
+      comp: this.#sentCompTarget(members!) !== undefined,
+      compServed: apart !== undefined && this.#sentCompTarget(apart) !== undefined,
+      void: this.#canVoidSent(slice!),
+      voidServed: apart !== undefined && this.#canVoidSent(apart[0]!),
+    };
+    const part = this.sentPart?.pending === pending ? this.sentPart.action : undefined;
+    return sentDishSheet({
+      row: lead,
+      line: this.#sentBillLine(lead),
+      group: this.#sentGroup(lead),
+      station: this.stations.find((station) => station.id === lead.kitchen?.stationId)?.name,
+      quantity: share.quantity,
+      price,
+      state: sentSliceState(slice!, this.now),
+      served: slice!.kind === "fired" || partlyServed(share) ? servedOfText(share) : undefined,
+      allergy: allergyGuestWho(this.#allergy()?.snapshot ?? null, {
+        kind: "working",
+        id: lead.lineId,
+      }),
+      disabled: this.busy || this.groupCommandBusy,
+      choices: sentChoices(
+        offers,
+        (action) =>
+          action === "unserve"
+            ? this.#serveFromSentLine(pending, true)
+            : action === "change"
+              ? this.#openSentWindow(pending)
+              : this.#actOnSentLine(pending, action),
+        (action) => this.#askSentPart(pending, action),
+      ),
+      part:
+        part &&
+        sentPartStep(part, members!, apart!, (served) =>
+          this.#actOnSentLine(pending, served ? `${part}-served` : part),
+        ),
+    });
+  }
+
+  #openSentWindow(pending: NonNullable<typeof this.sentLinePending>): void {
+    if (pending !== this.sentLinePending || this.busy || this.groupCommandBusy) return;
+    this.sentWindow = pending;
+  }
+
+  #askSentPart(pending: NonNullable<typeof this.sentLinePending>, action: "void" | "comp"): void {
+    if (pending !== this.sentLinePending || this.busy || this.groupCommandBusy) return;
+    this.sentPart = { pending, action };
+    void this.updateComplete.then(async () => {
+      const panel = this.renderRoot.querySelector<LitElement>("till-sent-orders");
+      await panel?.updateComplete;
+      panel?.shadowRoot?.querySelector<HTMLElement>("[data-sent-part]")?.focus();
+    });
   }
 
   #sentBillLine(
@@ -3771,15 +3824,7 @@ export class TillTableOrderScreen extends LitElement {
     const shownQuantity =
       row === undefined ? "0" : multiplyDecimal(decimal(row.quantity), decimal(String(count)));
     const disabled = this.busy || this.groupCommandBusy;
-    const group =
-      row === undefined
-        ? undefined
-        : this.currentOrders?.groups.find((group) =>
-            group.rows.some(
-              (member) =>
-                member.lineId === row.lineId && member.workingOrderId === row.workingOrderId,
-            ),
-          );
+    const group = row === undefined ? undefined : this.#sentGroup(row);
     const servedInPart = share !== undefined && partlyServed(share);
     const station = this.stations.find((station) => station.id === row?.kitchen?.stationId);
     const changeLines =
@@ -3799,18 +3844,11 @@ export class TillTableOrderScreen extends LitElement {
     const refusedComp = refused !== undefined && compable;
     // More of a weighed dish is weighed on its own, so it goes in the New order.
     const weighed = changeLines !== undefined && (changeLines[0]!.unitPrecision ?? 0) > 0;
-    const status =
-      slice?.kind === "cancelled_charged"
-        ? t("table.cancelled_charged")
-        : slice?.kind === "held"
-          ? t("table.group_held")
-          : row === undefined
-            ? nothing
-            : this.#rowState(row);
+    const status = slice === undefined ? nothing : sentSliceState(slice, this.now);
     return html`<wt-dialog
       ${trackDialog()}
       data-sent-line-dialog
-      .open=${row !== undefined}
+      .open=${row !== undefined && this.sentWindow === pending}
       .heading=${t("table.sent_info")}
       .beforeClose=${seed === undefined ? undefined : this.#beforeSentLineClose}
       @wt-close=${(event: Event) => {
@@ -3881,8 +3919,8 @@ export class TillTableOrderScreen extends LitElement {
               <p data-sent-line-status>
                 ${station === undefined ? nothing : html`${station.name} · `}${status}
               </p>
-              ${group === undefined ? nothing : html`<p data-sent-line-origin>${this.#sentOf(group)}</p>`}
-              ${servedInPart ? html`<p data-sent-line-served>${this.#servedOf(share!)}</p>` : nothing}
+              ${group === undefined ? nothing : html`<p data-sent-line-origin><span class="group-sent" data-group-sent>${sentByText(group)}</span></p>`}
+              ${servedInPart ? html`<p data-sent-line-served>${servedOfText(share!)}</p>` : nothing}
               ${
                 priceMoves
                   ? nothing
@@ -3921,7 +3959,6 @@ export class TillTableOrderScreen extends LitElement {
         ${slice?.kind === "fired" && slice.row.released ? html`<wt-button data-sent-line-serve aria-label=${`${t("table.serve")} · ${slice.row.name}`} variant=${disabled ? "secondary" : "primary"} ?disabled=${disabled} @click=${() => this.#serveFromSentLine(pending, false)}>${t("table.serve")}</wt-button>` : nothing}
         ${refusedVoid ? html`<wt-button variant="secondary" data-sent-change-refused-void ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "void")}>${t("table.void_line")}</wt-button>` : nothing}
         ${refusedComp ? html`<wt-button variant="secondary" data-sent-change-refused-comp ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "comp")}>${t("comp.title")}</wt-button>` : nothing}
-        ${this.#sentLineMore(members, compable && !refusedComp, voidable && !refusedVoid)}
       </wt-form-actions>
     </wt-dialog>`;
   }
@@ -5149,42 +5186,6 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  #sentOf(group: CurrentOrderGroup): TemplateResult {
-    const time = clockTime(Date.parse(group.sentAt));
-    const [withName, unnamed] =
-      group.state === "held"
-        ? (["table.group_held_since", "table.group_held_since_unnamed"] as const)
-        : (["table.group_sent", "table.group_sent_unnamed"] as const);
-    const at = (key: StringKey) => t(key).replace("{time}", () => time);
-    return html`<span class="group-sent" data-group-sent
-      >${named(group.sentBy ?? "", at(withName), at(unnamed))}</span
-    >`;
-  }
-
-  /** What was recorded of a row, and nothing more: no kitchen item means no kitchen state. */
-  #rowState(row: CurrentOrderRow): string | TemplateResult | typeof nothing {
-    if (row.servedAt !== null) return t("table.row_served");
-    if (!row.released) return t("table.group_held");
-    if (row.firedAt === null && row.requestedAt !== null) return t("table.at_the_pass");
-    const kitchen = row.kitchen;
-    if (kitchen === null || kitchen.firedAt === null) return nothing;
-    if (kitchen.state === "ready") return t("table.group_ready");
-    if (kitchen.state === "preparing") return t("table.row_preparing");
-    return html`<till-fired-ago .firedAt=${kitchen.firedAt} .now=${this.now}></till-fired-ago>`;
-  }
-
-  #servedOf({
-    served,
-    quantity,
-  }: {
-    served: Decimal | string;
-    quantity: Decimal | string;
-  }): string {
-    return t("table.row_served_of")
-      .replace("{served}", quantityText(served))
-      .replace("{quantity}", quantityText(quantity));
-  }
-
   /** The most a press can mark served (what is left), or take back (what is served). */
   #mostToServe(row: CurrentOrderRow, undo: boolean): Decimal {
     const served = decimal(row.servedQuantity);
@@ -5388,7 +5389,7 @@ export class TillTableOrderScreen extends LitElement {
               </p>
               ${
                 partlyServed(pending.shown)
-                  ? html`<p class="serve-so-far">${this.#servedOf(pending.shown)}</p>`
+                  ? html`<p class="serve-so-far">${servedOfText(pending.shown)}</p>`
                   : nothing
               }
               <div class="split-stepper">

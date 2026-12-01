@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { WtRowActions } from "@waitron/ui";
+import type { WtAnswerRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
+import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
@@ -416,6 +417,7 @@ async function openPartServed(over: Partial<TillTableOrderScreen> = {}, served =
   expect(panel.shadowRoot!.querySelectorAll("[data-sent-row]")).toHaveLength(1);
   await openSentDetails(panel, `s-${served + 1}`);
   await el.updateComplete;
+  await panel.updateComplete;
   return el;
 }
 
@@ -678,4 +680,112 @@ it("A803 portion grouping: Discount… on a grouped row cancelled with its charg
     },
   ]);
   expect((events[0] as { target: object }).target).not.toHaveProperty("startCount");
+});
+
+/** In the sent rows, where the open row's More sheet is drawn. */
+const inSheet = (el: TillTableOrderScreen, selector: string) =>
+  el
+    .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
+    .shadowRoot!.querySelector<HTMLElement>(`li[data-open] [data-sent-more] ${selector}`);
+const sheetOpen = (el: TillTableOrderScreen) =>
+  el
+    .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
+    .shadowRoot!.querySelector<WtRowActions>("li[data-open] [data-sent-more]")!
+    .shadowRoot!.querySelector("[popover]")!
+    .matches(":popover-open");
+const parts = (el: TillTableOrderScreen) =>
+  [
+    ...el
+      .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
+      .shadowRoot!.querySelectorAll<WtAnswerRow>("li[data-open] [data-sent-part]"),
+  ].map((part) => [part.dataset.sentPart, part.label, part.tone]);
+
+it.each([
+  ["void", "served", "cancel-item", [{ lineId: "s-1" }]],
+  ["void", "unserved", "cancel-item", [{ lineId: "s-2", lineIds: ["s-2", "s-3"] }]],
+  [
+    "comp",
+    "served",
+    "adjust",
+    [{ kind: "comp", target: expect.objectContaining({ lineId: "s-1", quantity: "1" }) }],
+  ],
+  [
+    "comp",
+    "unserved",
+    "adjust",
+    [
+      {
+        kind: "comp",
+        target: expect.objectContaining({ lineIds: ["s-2", "s-3"], quantity: "2" }),
+      },
+    ],
+  ],
+] as const)(
+  "on a part-served row, %s… asks which part in the same sheet, and its %s part sends that part",
+  async (action, part, type, sent) => {
+    const el = await openPartServed();
+    const events = capture(el, type);
+    const choice = inSheet(el, `[data-sent-line-${action}]`)!;
+    expect(choice).not.toBeNull();
+    expect(inSheet(el, `[data-sent-line-${action}-served]`)).toBeNull();
+    await userEvent.click(choice);
+    await el.updateComplete;
+    await expect
+      .poll(() => parts(el))
+      .toEqual([
+        ["unserved", "2 not served yet", action === "void" ? "danger" : ""],
+        ["served", "1 served", action === "void" ? "danger" : ""],
+      ]);
+    expect(sheetOpen(el)).toBe(true);
+    expect(events).toEqual([]);
+    expect(inSheet(el, "[data-sent-action]")).toBeNull();
+    const first = inSheet(el, '[data-sent-part="unserved"]')!;
+    await expect.poll(() => first.matches(":focus-within")).toBe(true);
+    await userEvent.click(inSheet(el, `[data-sent-part="${part}"]`)!);
+    await el.updateComplete;
+    expect(events).toEqual(sent);
+    expect(sheetOpen(el)).toBe(false);
+  },
+);
+
+it("the which-part step says its counts in Spanish, one served portion in the singular", async () => {
+  setLocale("es");
+  const el = await openPartServed();
+  await userEvent.click(inSheet(el, "[data-sent-line-void]")!);
+  await expect
+    .poll(() => parts(el).map(([, label]) => label))
+    .toEqual([es["table.part_unserved"].replace("{n}", "2"), es["table.part_served_one"]]);
+  cleanupWidgets();
+
+  const two = await openPartServed({}, 2);
+  await userEvent.click(inSheet(two, "[data-sent-line-comp]")!);
+  await expect
+    .poll(() => parts(two).map(([, label]) => label))
+    .toEqual([
+      es["table.part_unserved"].replace("{n}", "1"),
+      es["table.part_served"].replace("{n}", "2"),
+    ]);
+});
+
+it("a part-served row whose served part may not be cancelled cancels the rest without asking", async () => {
+  const el = await openPartServed({ bills: [{ ...bill, status: "settled" }] });
+  const events = capture(el, "cancel-item");
+  await userEvent.click(inSheet(el, "[data-sent-line-void]")!);
+  await el.updateComplete;
+  expect(parts(el)).toEqual([]);
+  expect(events).toEqual([{ lineId: "s-2", lineIds: ["s-2", "s-3"] }]);
+});
+
+it("a retained which-part answer sends nothing once the sheet has closed", async () => {
+  const el = await openPartServed();
+  const events = capture(el, "cancel-item");
+  await userEvent.click(inSheet(el, "[data-sent-line-void]")!);
+  await expect.poll(() => parts(el)).toHaveLength(2);
+  const served = inSheet(el, '[data-sent-part="served"]')!;
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => sheetOpen(el)).toBe(false);
+  await new Promise((resolve) => setTimeout(resolve));
+  served.click();
+  await el.updateComplete;
+  expect(events).toEqual([]);
 });

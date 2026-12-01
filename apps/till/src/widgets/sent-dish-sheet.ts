@@ -1,0 +1,256 @@
+import { html, nothing, type TemplateResult } from "lit";
+import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
+import type { CurrentOrderGroup, CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
+import { allergenLabel } from "../i18n/allergen-names.js";
+import type { StringKey } from "../i18n/strings.js";
+import { clockTime, currentLocale, named, t } from "../i18n/t.js";
+import { nutritionDietLabels } from "../diet-labels.js";
+import type { SentSlice } from "../state/sent-panel.js";
+import { type SentWindowCount, sentWindowShare } from "../state/sent-window.js";
+import { quantityText } from "./dish-format.js";
+import { dietLabel } from "./nutrition-icons.js";
+import { optionAnswers } from "./option-snapshot.js";
+import { rowActionTail } from "@waitron/ui/src/components/wt-row-actions.js";
+import "@waitron/ui/src/components/wt-answer-row.js";
+import "@waitron/ui/src/components/wt-dish-facts.js";
+import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-menu-row.js";
+import "./fired-ago.js";
+
+/** "Sent {time} by {name}", or "Held since…" for a held group. */
+export function sentByText(group: CurrentOrderGroup): string {
+  const time = clockTime(Date.parse(group.sentAt));
+  const [withName, unnamed] =
+    group.state === "held"
+      ? (["table.group_held_since", "table.group_held_since_unnamed"] as const)
+      : (["table.group_sent", "table.group_sent_unnamed"] as const);
+  const at = (key: StringKey) => t(key).replace("{time}", () => time);
+  return named(group.sentBy ?? "", at(withName), at(unnamed));
+}
+
+export type SentSheetAction = "fire" | "unserve" | "change" | "comp" | "station" | "void";
+
+export interface SentSheetChoice {
+  action: SentSheetAction;
+  act: () => void;
+  /** The tap leads to another step of the same sheet rather than closing it. */
+  keepOpen?: boolean;
+}
+
+/** Which part of a partly served row Cancel… or Discount… takes. */
+export interface SentPartStep {
+  action: "void" | "comp";
+  unserved: string;
+  served: string;
+  pick: (served: boolean) => void;
+}
+
+export interface SentDishSheetView {
+  row: CurrentOrderRow;
+  /** The bill line of the row's dish, for its options. */
+  line: TabLine | undefined;
+  group: CurrentOrderGroup | undefined;
+  station: string | undefined;
+  quantity: string;
+  price: string;
+  state: TemplateResult | string | typeof nothing;
+  /** "n of m served", where it says something. */
+  served: string | undefined;
+  /** Who at the table is allergic to the dish. */
+  allergy: string | undefined;
+  disabled: boolean;
+  choices: readonly SentSheetChoice[];
+  part?: SentPartStep;
+}
+
+const CHOICES: Record<SentSheetAction, { icon: string; words: StringKey }> = {
+  fire: { icon: "menu-fire", words: "table.destination_fire_now" },
+  unserve: { icon: "menu-undo", words: "table.unserve" },
+  change: { icon: "menu-edit", words: "table.change_sent" },
+  comp: { icon: "menu-discount", words: "comp.title" },
+  station: { icon: "menu-move", words: "table.move_station" },
+  void: { icon: "menu-remove", words: "table.void_line" },
+};
+
+const ORDER: readonly SentSheetAction[] = ["fire", "unserve", "change", "comp", "station"];
+
+function facts(view: SentDishSheetView): TemplateResult {
+  const { row, line } = view;
+  const caption = [view.group && sentByText(view.group), view.station].filter(Boolean).join(" · ");
+  const picks = [
+    ...(line === undefined ? [] : optionAnswers(line.optionSnapshots, { reads: "staff" })),
+    ...row.extras.map((extra) =>
+      quantityText(extra.quantity) === "1"
+        ? extra.name
+        : `${extra.name} ×${quantityText(extra.quantity)}`,
+    ),
+  ].join(" · ");
+  const note =
+    row.note === null
+      ? nothing
+      : html`${picks ? " · " : ""}<strong>${t("line.note.kitchen")}:</strong> ${row.note}`;
+  const nutrition = row.nutrition;
+  const declared =
+    nutrition == null
+      ? row.sentAt === undefined
+        ? nothing
+        : html`<br />${t("allergens.sent_not_recorded")}`
+      : nutrition.allergens === null
+        ? html`<br />${t("product_info.not_reviewed")}`
+        : Object.keys(nutrition.allergens).length === 0
+          ? html`<br />${t("allergens.as_served_none")}`
+          : nothing;
+  const pills = [
+    ...Object.entries(nutrition?.allergens ?? {}).map(([code, value]) =>
+      allergenLabel(code, value, currentLocale()),
+    ),
+    ...nutritionDietLabels(undefined, nutrition?.dietaryDeclarations).map(dietLabel),
+  ];
+  return html`<wt-dish-facts
+    data-sent-facts
+    caption=${caption}
+    heading=${`${quantityText(view.quantity)} ${row.name}`}
+    price=${view.price}
+    >${picks}${note}${picks || row.note !== null ? html`<br />` : nothing}${view.state}${
+      view.state !== nothing && view.served !== undefined ? " · " : ""
+    }${view.served ?? nothing}${declared}${pills.map(
+      (pill) => html`<span slot="pills" data-sent-allergen>${pill}</span>`,
+    )}${
+      view.allergy === undefined
+        ? nothing
+        : html`<span slot="pills" data-allergy-tag>${view.allergy}</span>`
+    }</wt-dish-facts
+  >`;
+}
+
+function choice(view: SentDishSheetView, { action, act, keepOpen }: SentSheetChoice) {
+  const { icon, words } = CHOICES[action];
+  // `action` is one of CHOICES' keys, never outside text.
+  const marker = unsafeStatic(`data-sent-line-${action}`);
+  return staticHtml`<button
+    type="button"
+    data-row-choice
+    data-sent-action
+    ${marker}
+    data-tone=${action === "void" ? "danger" : nothing}
+    ?data-keep-open=${keepOpen === true}
+    aria-label=${action === "unserve" ? `${t(words)} · ${view.row.name}` : nothing}
+    ?disabled=${view.disabled}
+    @click=${act}
+  >
+    <wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>
+    <wt-menu-row label=${t(words)} ?chevron=${t(words).endsWith("…")}></wt-menu-row>
+  </button>`;
+}
+
+function parts(view: SentDishSheetView, part: SentPartStep): TemplateResult {
+  const tone = part.action === "void" ? "danger" : "";
+  return html`<wt-answer-row
+      data-sent-part="unserved"
+      label=${part.unserved}
+      tone=${tone}
+      ?disabled=${view.disabled}
+      @click=${() => part.pick(false)}
+    ></wt-answer-row
+    ><wt-answer-row
+      data-sent-part="served"
+      label=${part.served}
+      tone=${tone}
+      ?disabled=${view.disabled}
+      @click=${() => part.pick(true)}
+    ></wt-answer-row>`;
+}
+
+/** An opened sent row's More sheet: the dish's facts, then the actions the screen offers for it,
+ * Cancel… last after a divider; or, once Cancel… or Discount… on a partly served row is tapped,
+ * which part it takes. */
+export function sentDishSheet(view: SentDishSheetView): TemplateResult {
+  if (view.part !== undefined) return html`${facts(view)}${parts(view, view.part)}`;
+  const ordinary = ORDER.flatMap((action) =>
+    view.choices.filter((each) => each.action === action).map((each) => choice(view, each)),
+  );
+  const cancel = view.choices.find((each) => each.action === "void");
+  return html`${facts(view)}${ordinary}${rowActionTail(ordinary.length > 0, [
+    cancel === undefined ? nothing : choice(view, cancel),
+  ])}`;
+}
+
+/** What the sheet may offer for its dish; `*Served` takes the served part of a partly served row. */
+export interface SentOffers {
+  fire: boolean;
+  unserve: boolean;
+  change: boolean;
+  station: boolean;
+  comp: boolean;
+  compServed: boolean;
+  void: boolean;
+  voidServed: boolean;
+}
+
+export type SentLineAction = "fire" | "station" | "void" | "comp" | "void-served" | "comp-served";
+
+/** The sheet's choices for `offers`. Cancel… and Discount… go straight to their one part, or,
+ * where both parts are offered, ask which (`ask`). */
+export function sentChoices(
+  offers: SentOffers,
+  act: (action: SentLineAction | "unserve" | "change") => void,
+  ask: (action: "void" | "comp") => void,
+): SentSheetChoice[] {
+  const split = (action: "void" | "comp"): SentSheetChoice[] => {
+    const whole = offers[action];
+    const served = offers[action === "void" ? "voidServed" : "compServed"];
+    if (whole && served) return [{ action, act: () => ask(action), keepOpen: true }];
+    if (whole) return [{ action, act: () => act(action) }];
+    return served ? [{ action, act: () => act(`${action}-served`) }] : [];
+  };
+  const plain = (["fire", "unserve", "change", "station"] as const)
+    .filter((action) => offers[action])
+    .map((action) => ({ action, act: () => act(action) }));
+  return [...plain, ...split("comp"), ...split("void")];
+}
+
+/** What was recorded of a row, and nothing more: no kitchen item means no kitchen state. */
+function rowState(row: CurrentOrderRow, now: number | undefined) {
+  if (row.servedAt !== null) return t("table.row_served");
+  if (!row.released) return t("table.group_held");
+  if (row.firedAt === null && row.requestedAt !== null) return t("table.at_the_pass");
+  const kitchen = row.kitchen;
+  if (kitchen === null || kitchen.firedAt === null) return nothing;
+  if (kitchen.state === "ready") return t("table.group_ready");
+  if (kitchen.state === "preparing") return t("table.row_preparing");
+  return html`<till-fired-ago .firedAt=${kitchen.firedAt} .now=${now}></till-fired-ago>`;
+}
+
+/** A sent slice's state: cancelled with its charge kept, held, or its row's recorded state. */
+export function sentSliceState(
+  slice: SentSlice,
+  now: number | undefined,
+): string | TemplateResult | typeof nothing {
+  if (slice.kind === "cancelled_charged") return t("table.cancelled_charged");
+  if (slice.kind === "held") return t("table.group_held");
+  return rowState(slice.row, now);
+}
+
+/** "{served} of {quantity} served". */
+export function servedOfText({ served, quantity }: SentWindowCount): string {
+  return t("table.row_served_of")
+    .replace("{served}", quantityText(served))
+    .replace("{quantity}", quantityText(quantity));
+}
+
+/** The which-part step for `action`: `unserved` and `served` are the row's two parts. */
+export function sentPartStep(
+  action: "void" | "comp",
+  unserved: readonly SentSlice[],
+  served: readonly SentSlice[],
+  pick: (served: boolean) => void,
+): SentPartStep {
+  const count = (some: readonly SentSlice[]) => quantityText(sentWindowShare(some).quantity);
+  const done = count(served);
+  return {
+    action,
+    unserved: t("table.part_unserved").replace("{n}", count(unserved)),
+    served: done === "1" ? t("table.part_served_one") : t("table.part_served").replace("{n}", done),
+    pick,
+  };
+}

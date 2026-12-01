@@ -44,7 +44,7 @@ import {
   type SentServe,
   followRow,
   rowPortions,
-  sentOpenControls,
+  sentRowControls,
   sentRowDrawn,
 } from "./sent-row-open.js";
 import { sentPortions, unfolds } from "../state/sent-portions.js";
@@ -124,6 +124,11 @@ export class TillSentOrders extends LitElement {
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) tablePayFirst = false;
   @property({ attribute: false }) now?: number;
+  /** What an open row's More sheet holds, given the row and its drawn price. */
+  @property({ attribute: false }) sheetFor?: (
+    row: SentRow,
+    price: string,
+  ) => TemplateResult | typeof nothing;
   #opening = "";
   readonly #open = new OpenSentRow();
   /** The unfolded row, by its portions as it stood when unfolded, for the bill and party shown: a
@@ -901,6 +906,8 @@ export class TillSentOrders extends LitElement {
     const state = open && !waiting ? boxState(row, now, this.#heldNow()) : undefined;
     const { lineId, lineNo } = row.lead.row;
     const line = linesById.get(lineId);
+    const groupId = section.group?.id ?? null;
+    const drawn = open ? sentRowDrawn(row, this.lines) : "";
     return sentRow({
       row,
       heading: section.title.state,
@@ -913,41 +920,29 @@ export class TillSentOrders extends LitElement {
       marks: this.#marks(row.lead.row),
       press: (event) => this.#pressLine(row, event),
       open: (event) => this.#clickRow(row, event, view.portion !== undefined),
-      opened: open ? this.#openControls(row, opening, section.group?.id ?? null, state) : nothing,
+      opened: open
+        ? sentRowControls({
+            row,
+            state,
+            groupId,
+            drawn,
+            busy: this.busy,
+            presses: this.#servePresses,
+            serve: (serve, shown, event) =>
+              this.#serveRow(row, serve, drawn, groupId, shown, opening, event),
+            toggle: (open, event) => {
+              if (!open) this.#dispatch("sent-line-closed", null);
+              else if (this.#fromOpenRow(row, opening, event)) this.#info(row);
+            },
+            sheet: this.sheetFor?.(row, view.price) ?? nothing,
+          })
+        : nothing,
       hideState: waiting || state !== undefined,
       notPrinted: sentSliceNotPrinted(
         row.lead,
         this.#pressedModel?.unprintedLineIds ?? this.unprintedLineIds,
       ),
       ...view,
-    });
-  }
-  #openControls(
-    row: SentRow,
-    opening: string,
-    groupId: string | null,
-    state?: TemplateResult | string,
-  ): TemplateResult {
-    const drawn = sentRowDrawn(row, this.lines);
-    const shown = (serve: SentServe) => JSON.stringify([serve, drawn, groupId]);
-    return sentOpenControls({
-      row,
-      state,
-      busy: this.busy,
-      press: (serve, event) => {
-        if (event.button !== 0) return;
-        for (const [id, press] of this.#servePresses)
-          if (press.target === event.currentTarget) this.#servePresses.delete(id);
-        this.#servePresses.set(event.pointerId, {
-          target: event.currentTarget!,
-          shown: shown(serve),
-        });
-      },
-      serve: (serve, event) =>
-        this.#serveRow(row, serve, drawn, groupId, shown(serve), opening, event),
-      details: (event) => {
-        if (this.#fromOpenRow(row, opening, event)) this.#info(row);
-      },
     });
   }
   #reminder(section: SentSection, reminder: ReleaseReminder | null, now: number) {

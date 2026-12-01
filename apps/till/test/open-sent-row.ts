@@ -40,7 +40,8 @@ export async function openSentRow(
   return button.closest("li")!;
 }
 
-/** The open row's Dish details choice, after opening `lineId`'s row and its More menu sheet. */
+/** The open row's More trigger, after opening `lineId`'s row; its sheet holds the dish's details
+ * and actions. */
 export async function sentDetailsButton(
   panel: LitElement,
   lineId: string,
@@ -52,33 +53,27 @@ export async function sentDetailsButton(
   await more!.updateComplete;
   const trigger = more!.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
   expect(trigger.checkVisibility(), `More for ${lineId} is visible`).toBe(true);
-  // A scripted click on the real trigger: each pointer press costs these suites a frame wait, and
-  // the sheet's own pointer path is tested in sent-row-open.test.ts.
-  if (trigger.getAttribute("aria-expanded") !== "true") trigger.click();
-  await more!.updateComplete;
-  expect(trigger.getAttribute("aria-expanded"), `More for ${lineId} opened`).toBe("true");
-  const details = row.querySelector<HTMLButtonElement>("[data-sent-details]");
-  expect(details, `Dish details for ${lineId} is offered`).not.toBeNull();
-  expect(details!.checkVisibility(), `Dish details for ${lineId} is visible`).toBe(true);
-  return details!;
+  return trigger;
 }
 
-/** Opens `lineId`'s row and presses Dish details, which opens the dish window. */
+/** Opens `lineId`'s row and its More sheet, the dish's details and actions, and returns the sheet's
+ * `wt-row-actions`. */
 export async function openSentDetails(
   panel: LitElement,
   lineId: string,
   kind?: SentRowKind,
-): Promise<void> {
-  const details = await sentDetailsButton(panel, lineId, kind);
-  const more = details.closest<LitElement>("[data-sent-more]")!;
+): Promise<LitElement> {
+  const trigger = await sentDetailsButton(panel, lineId, kind);
+  const more = (trigger.getRootNode() as ShadowRoot).host as LitElement;
+  // A scripted click on the real trigger: each pointer press costs these suites a frame wait, and
+  // the sheet's own pointer path is tested in sent-row-open.test.ts.
+  if (trigger.getAttribute("aria-expanded") !== "true") trigger.click();
+  await more.updateComplete;
+  expect(trigger.getAttribute("aria-expanded"), `More for ${lineId} opened`).toBe("true");
   // Wait for the sheet's slide to end in one step; a pointer press would wait on it frame by frame.
   await Promise.all(more.shadowRoot!.getAnimations().map((animation) => animation.finished));
-  await userEvent.click(details);
   await panel.updateComplete;
-  expect(
-    more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"),
-    `More's sheet for ${lineId} closed`,
-  ).toBe(false);
+  return more;
 }
 
 /** The open row's Serve button of `serve`'s kind, after opening `lineId`'s row. */

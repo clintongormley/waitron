@@ -175,7 +175,10 @@ export interface SentOpenView {
   /** A pointer going down on a Serve button, before its click. */
   press: (serve: SentServe, event: PointerEvent) => void;
   serve: (serve: SentServe, event: Event) => void;
-  details: (event: Event) => void;
+  /** More's sheet opening or closing. */
+  toggle: (open: boolean, event: Event) => void;
+  /** What More's sheet holds: the dish's facts and actions. */
+  sheet: TemplateResult | typeof nothing;
   /** With nothing to serve, the row's state, said on the box's own line before More rather than
    * More taking the end of the dish's line. */
   state?: TemplateResult | string;
@@ -187,7 +190,7 @@ const serveWords = (serve: SentServe) =>
     : t("table.row_serve_n").replace("{n}", quantityText(serve.count));
 
 /** The opened row's line under its dish: its Serve buttons, or the state it is given, then More,
- * whose menu sheet holds Dish details. With neither, More alone sits at the end of the dish's own
+ * whose menu sheet holds the dish's facts and actions. With neither, More alone sits at the end of the dish's own
  * line. */
 export function sentOpenControls(view: SentOpenView): TemplateResult {
   const { row, state } = view;
@@ -219,26 +222,50 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
       bottom-sheet
       sheet-variant="menu"
       label=${t("table.sent_more").replace("{name}", name)}
-      sheet-heading=${`${quantityText(row.quantity)} ${name}`}
+      sheet-label=${`${quantityText(row.quantity)} ${name}`}
       ?disabled=${view.busy}
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
         (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
+        view.toggle(event.detail.open, event);
       }}
+      >${view.sheet}</wt-row-actions
     >
-      <div data-sheet-group>
-        <button
-          type="button"
-          data-row-choice
-          data-sent-details
-          ?disabled=${view.busy}
-          @click=${view.details}
-        >
-          <wt-icon name="menu-details" size="lg" aria-hidden="true"></wt-icon>
-          <wt-menu-row label=${t("table.sent_info")}></wt-menu-row>
-        </button>
-      </div>
-    </wt-row-actions>
   </div>`;
+}
+
+export interface SentRowControls {
+  row: SentRow;
+  state?: TemplateResult | string;
+  groupId: string | null;
+  /** {@link sentRowDrawn} of the row as drawn. */
+  drawn: string;
+  busy: boolean;
+  /** The Serve buttons pointers went down on, by pointer, with what each offered then. */
+  presses: Map<number, { target: EventTarget; shown: string }>;
+  serve: (serve: SentServe, shown: string, event: Event) => void;
+  toggle: (open: boolean, event: Event) => void;
+  sheet: TemplateResult | typeof nothing;
+}
+
+/** {@link sentOpenControls} for a list's open row, remembering which Serve each pointer went down
+ * on and what it offered then. */
+export function sentRowControls(controls: SentRowControls): TemplateResult {
+  const { row, state, groupId, drawn, busy, presses } = controls;
+  const shown = (serve: SentServe) => JSON.stringify([serve, drawn, groupId]);
+  return sentOpenControls({
+    row,
+    state,
+    busy,
+    press: (serve, event) => {
+      if (event.button !== 0) return;
+      for (const [id, press] of presses)
+        if (press.target === event.currentTarget) presses.delete(id);
+      presses.set(event.pointerId, { target: event.currentTarget!, shown: shown(serve) });
+    },
+    serve: (serve, event) => controls.serve(serve, shown(serve), event),
+    toggle: controls.toggle,
+    sheet: controls.sheet,
+  });
 }
 
 export const sentOpenStyles = css`
@@ -368,11 +395,22 @@ export const sentOpenStyles = css`
   }
   /* The menu row gives up its start padding to the icon in front of it, which the row choice
      holding them no longer pads. */
-  [data-sent-details] > wt-icon {
+  [data-sent-action] > wt-icon {
     margin-inline-start: var(--wt-menu-row-padding-start);
   }
-  [data-sent-details] > wt-menu-row {
+  [data-sent-action] > wt-menu-row {
     --wt-menu-row-padding-start: 0;
+  }
+  /* A line above each action, as above each answer row; the divider is Cancel…'s. */
+  [data-sent-action] {
+    border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
+  hr + [data-sent-action] {
+    border-block-start: 0;
+  }
+  [data-sent-action][data-tone="danger"],
+  [data-sent-action][data-tone="danger"] > wt-icon {
+    color: var(--wt-color-danger);
   }
   /* A sideways phone's or an upright till's box: Serve 12 in Spanish wraps unless the buttons
      start under the quantity and keep a narrower inline padding. */

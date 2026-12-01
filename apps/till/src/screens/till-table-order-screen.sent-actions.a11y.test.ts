@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtDialog, WtRowActions } from "@waitron/ui";
+import type { WtRowActions } from "@waitron/ui";
 import type { TabLine } from "../api/kitchen-api.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
@@ -68,26 +68,28 @@ describe.each(["en", "es"] as const)("Sent dish actions in %s", (locale) => {
       for (const kind of ["held", "served"] as const) {
         await openSentDetails(panel, kind === "held" ? "l-flan" : "l-croq");
         await el.updateComplete;
-        const dialog = el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
-        await dialog.updateComplete;
-        const more = dialog.querySelector<WtRowActions>("wt-row-actions")!;
+        await panel.updateComplete;
+        const more = panel.shadowRoot!.querySelector<WtRowActions>(
+          "li[data-open] [data-sent-more]",
+        )!;
         await more.updateComplete;
         const trigger = more.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
         expect(
           more.shadowRoot!.querySelector("wt-icon")!.shadowRoot!.querySelector("svg"),
         ).not.toBeNull();
-        await userEvent.click(trigger);
         const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
         expect(popup.matches(":popover-open")).toBe(true);
         expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         expect(popup.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
         expect(popup.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-        const actions = [...more.querySelectorAll<HTMLElement>("wt-button")];
-        expect(actions.map((action) => action.textContent!.trim())).toEqual(
+        const actions = [...more.querySelectorAll<HTMLElement>("[data-sent-action]")];
+        expect(
+          actions.map((action) => action.querySelector("wt-menu-row")!.getAttribute("label")),
+        ).toEqual(
           kind === "held"
             ? locale === "es"
-              ? ["Marchar ya", "Cambiar de estación…", "Descuento…", "Cancelar…"]
-              : ["Fire now", "Move to station…", "Discount…", "Cancel…"]
+              ? ["Marchar ya", "Descuento…", "Cambiar de estación…", "Cancelar…"]
+              : ["Fire now", "Discount…", "Move to station…", "Cancel…"]
             : locale === "es"
               ? ["Deshacer servido", "Cancelar…"]
               : ["Undo served", "Cancel…"],
@@ -100,9 +102,8 @@ describe.each(["en", "es"] as const)("Sent dish actions in %s", (locale) => {
         await page.screenshot({
           path: `__screenshots__/a773-sent-menu-${locale}-${theme}-${width}-${kind}.png`,
         });
-        await userEvent.click(trigger);
-        await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-close]")!);
-        await el.updateComplete;
+        await userEvent.keyboard("{Escape}");
+        await expect.poll(() => popup.matches(":popover-open")).toBe(false);
       }
     });
   });
