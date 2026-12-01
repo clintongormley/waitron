@@ -1363,7 +1363,7 @@ export class TillTableOrderScreen extends LitElement {
     billId: string | undefined;
     visit: number;
   } | null = null;
-  /** The pending row whose Dish details window is open, from Change… or a refused change. */
+  /** The pending row whose Change dish window is open, from Change… or a refused change. */
   @state() private sentWindow: TillTableOrderScreen["sentLinePending"] = null;
   /** The pending row whose sheet asks which part Cancel… or Discount… takes. */
   @state() private sentPart: {
