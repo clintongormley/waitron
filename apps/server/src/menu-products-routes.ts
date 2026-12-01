@@ -4,6 +4,7 @@ import {
   validateOptionalTranslations,
   listProducts,
   setProductAvailability,
+  correctTakeawayVatRate,
   scheduleTakeawayVatRates,
   removeTakeawayVatChange,
   saveProductEditor,
@@ -37,6 +38,7 @@ import type { GatedWork } from "./content-translations-api.js";
 import type { MenuApiDeps } from "./menu-api-deps.js";
 import { run, runBodyProduct, runBodyCategory, runCreateProduct } from "./menu-api-errors.js";
 import { localTimeOf } from "./menu-publication-time.js";
+import { optionalBool } from "./print-request-fields.js";
 import { takeawayVatDay } from "./takeaway-vat-day.js";
 import {
   isPlainObject,
@@ -105,14 +107,6 @@ function seenField(
   return seen === null ? null : wellFormedRate(seen, "seen");
 }
 
-function correctionField(body: Record<string, unknown>): boolean {
-  const { correction } = body;
-  if (correction === undefined) return false;
-  if (typeof correction !== "boolean")
-    throw new AppError("management.request_invalid", { field: "correction" });
-  return correction;
-}
-
 export function mountMenuProductAvailabilityRoutes(
   app: Hono,
   deps: Pick<MenuApiDeps, "clock" | "clockUnconfirmed">,
@@ -145,20 +139,25 @@ export function mountMenuProductAvailabilityRoutes(
       const rate = stringField(body.rate, "rate");
       const from = stringField(body.from, "from");
       const seen = seenField(body, ids);
-      const correction = correctionField(body);
+      const correction = optionalBool(body.correction, "correction") ?? false;
       const answer = await gated(c, session, async (tx, personId) => {
         const at = deps.clock.now().instant;
         const today = await takeawayVatDay(tx, deps, at);
-        const recordingId = await scheduleTakeawayVatRates(tx, ids, from, rate, {
+        if (!correction) {
+          await scheduleTakeawayVatRates(tx, ids, from, rate, {
+            today,
+            ...(seen === undefined ? {} : { seen }),
+          });
+          return ids.length === 1 ? readTakeawayVatRatesOf(tx, ids[0]!, today) : null;
+        }
+        const recordingId = await correctTakeawayVatRate(tx, ids, from, rate, {
           today,
           personId,
           at,
-          correction,
-          ...(seen === undefined ? {} : { seen }),
         });
-        if (ids.length > 1) return recordingId === null ? null : { recordingId };
-        const rates = await readTakeawayVatRatesOf(tx, ids[0]!, today);
-        return recordingId === null ? rates : { ...rates, recordingId };
+        return ids.length === 1
+          ? { ...(await readTakeawayVatRatesOf(tx, ids[0]!, today)), recordingId }
+          : { recordingId };
       });
       return answer === null ? c.body(null, 204) : c.json(answer);
     }),

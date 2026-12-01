@@ -29,8 +29,8 @@ import { blankComments } from "../packages/shared/src/source-comments.js";
  * 1. **It reads TEXT.** A write assembled from a variable table name, or reached through a helper
  *    that names the table somewhere this reader does not look, is invisible to it. So is any
  *    spelling the detector below does not list — it knows `insert into`, `delete from`, `truncate`,
- *    `update … set`, each optionally schema-qualified, and drizzle's three builder calls on a
- *    receiver whose name looks like a database handle. Comment boundaries use the shared
+ *    `update … set`, each optionally schema-qualified, drizzle's three builder calls on a
+ *    receiver whose name looks like a database handle, and `insertInChunks` (`@waitron/db`). Comment boundaries use the shared
  *    `blankComments` reader, including its documented guesses about regular expressions; the
  *    notes on `detector` name the write spellings it gives up.
  * 2. **It judges a FILE, not a call chain.** An allowed file is allowed outright, so a request path
@@ -99,7 +99,10 @@ function detector(table: string): string {
   const builder =
     String.raw`(?:${handle})(?:insert|update|delete)\s*\(\s*` +
     String.raw`(?:[A-Za-z_$][\w$]*\s*\.\s*){0,2}${object}\s*(?:as\s+[\w$]+\s*)?[,)]`;
-  return `${statement}|${builder}`;
+  const chunked =
+    String.raw`\binsertInChunks\s*\(\s*[\w$.]+\s*,\s*` +
+    String.raw`(?:[A-Za-z_$][\w$]*\s*\.\s*){0,2}${object}\s*(?:as\s+[\w$]+\s*)?[,)]`;
+  return `${statement}|${builder}|${chunked}`;
 }
 
 const TABLES = Object.keys(ALLOWED);
@@ -290,6 +293,15 @@ describe("the detector itself", () => {
     expect(writes("await tx.update(schema.mirrorConfig).set(row)", "mirror_config")).toBe(true);
     expect(writes("await tx.delete(deployment)", "deployment")).toBe(true);
     expect(writes("await tx.update (deployment).set(row)", "deployment")).toBe(true);
+  });
+
+  it("reports a write through insertInChunks, across lines and through a namespace", () => {
+    expect(writes("await insertInChunks(tx, taxpayer, rows);", "taxpayer")).toBe(true);
+    expect(
+      writes("await insertInChunks(\n  tx,\n  schema.taxpayer,\n  rows,\n);", "taxpayer"),
+    ).toBe(true);
+    expect(writes("await insertInChunks(tx, taxpayerNames, rows);", "taxpayer")).toBe(false);
+    expect(writes("await insertInChunks(tx, saleLines, taxpayer);", "taxpayer")).toBe(false);
   });
 
   it("says nothing about a read", () => {

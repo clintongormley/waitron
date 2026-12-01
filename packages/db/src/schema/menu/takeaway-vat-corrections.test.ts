@@ -36,14 +36,17 @@ interface Row {
   recordedOn?: string;
   recordedAt?: string;
   rate?: number;
+  recordingSeq?: number;
 }
 
 function insert(row: Row) {
   const id = randomUUID();
   return db.all<{ id: string }>(
     sql`insert into takeaway_vat_corrections
-          (id, recording_id, product_id, starts_on, rate, recorded_on, recorded_at, recorded_by)
-        values (${id}, ${randomUUID()}, ${row.productId}, ${row.startsOn ?? "2026-11-01"},
+          (id, recording_id, recording_seq, product_id, starts_on, rate, recorded_on, recorded_at,
+            recorded_by)
+        values (${id}, ${randomUUID()}, ${row.recordingSeq ?? 1}, ${row.productId},
+          ${row.startsOn ?? "2026-11-01"},
           ${row.rate ?? 2100}, ${row.recordedOn ?? "2026-12-01"},
           ${row.recordedAt ?? "2026-12-01T10:00:00.123Z"},
           ${row.recordedBy})
@@ -67,6 +70,16 @@ describe("takeaway_vat_corrections", () => {
       );
       expect(checkFailed(error, "takeaway_vat_corrections_starts_on_ck")).toBe(true);
     }
+  });
+
+  it("refuses a recording number below 1", async () => {
+    const productId = await product();
+    const recordedBy = await seedPerson(db);
+    for (const recordingSeq of [0, -1]) {
+      const error = await captureError(async () => insert({ productId, recordedBy, recordingSeq }));
+      expect(checkFailed(error, "takeaway_vat_corrections_recording_seq_ck")).toBe(true);
+    }
+    expect(insert({ productId, recordedBy, recordingSeq: 1 })).toHaveLength(1);
   });
 
   it("refuses a rate above 100% or below 0%", async () => {

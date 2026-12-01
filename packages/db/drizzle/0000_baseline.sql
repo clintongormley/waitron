@@ -2425,6 +2425,7 @@ CREATE UNIQUE INDEX `product_takeaway_vat_rates_product_first_key` ON `product_t
 CREATE TABLE `takeaway_vat_corrections` (
 	`id` text PRIMARY KEY NOT NULL,
 	`recording_id` text NOT NULL,
+	`recording_seq` integer NOT NULL,
 	`product_id` text NOT NULL,
 	`starts_on` text NOT NULL,
 	`rate` integer NOT NULL,
@@ -2433,6 +2434,7 @@ CREATE TABLE `takeaway_vat_corrections` (
 	`recorded_by` text NOT NULL,
 	FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`recorded_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "takeaway_vat_corrections_recording_seq_ck" CHECK("takeaway_vat_corrections"."recording_seq" > 0),
 	CONSTRAINT "takeaway_vat_corrections_rate_ck" CHECK("takeaway_vat_corrections"."rate" between 0 and 10000),
 	CONSTRAINT "takeaway_vat_corrections_starts_on_ck" CHECK("takeaway_vat_corrections"."starts_on" < "takeaway_vat_corrections"."recorded_on"),
 	CONSTRAINT "takeaway_vat_corrections_starts_on_day_ck" CHECK(length("takeaway_vat_corrections"."starts_on") = 10 and "takeaway_vat_corrections"."starts_on" glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
@@ -2442,7 +2444,8 @@ CREATE TABLE `takeaway_vat_corrections` (
 --> statement-breakpoint
 CREATE INDEX `takeaway_vat_corrections_recording_idx` ON `takeaway_vat_corrections` (`recording_id`);--> statement-breakpoint
 CREATE INDEX `takeaway_vat_corrections_recorded_on_idx` ON `takeaway_vat_corrections` (`recorded_on`);--> statement-breakpoint
-CREATE INDEX `takeaway_vat_corrections_product_recorded_at_idx` ON `takeaway_vat_corrections` (`product_id`,`recorded_at`);--> statement-breakpoint
+CREATE INDEX `takeaway_vat_corrections_recording_seq_idx` ON `takeaway_vat_corrections` (`recording_seq`);--> statement-breakpoint
+CREATE INDEX `takeaway_vat_corrections_product_recording_seq_idx` ON `takeaway_vat_corrections` (`product_id`,`recording_seq`);--> statement-breakpoint
 CREATE TABLE `adjustment_reasons` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,

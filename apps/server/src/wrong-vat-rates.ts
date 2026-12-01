@@ -1,4 +1,4 @@
-import { and, asc, eq, lt, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, lt, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   correctivesOf,
@@ -149,6 +149,7 @@ async function readCorrections(tx: Transaction, which: Which) {
     .select({
       id: takeawayVatCorrections.id,
       recordingId: takeawayVatCorrections.recordingId,
+      recordingSeq: takeawayVatCorrections.recordingSeq,
       productId: takeawayVatCorrections.productId,
       startsOn: takeawayVatCorrections.startsOn,
       rate: takeawayVatCorrections.rate,
@@ -164,8 +165,7 @@ async function readCorrections(tx: Transaction, which: Which) {
     .innerJoin(persons, eq(persons.id, takeawayVatCorrections.recordedBy))
     .where(where)
     .orderBy(
-      asc(takeawayVatCorrections.recordedAt),
-      asc(takeawayVatCorrections.recordingId),
+      asc(takeawayVatCorrections.recordingSeq),
       sql`coalesce(${parent.name}, ${products.name})`,
       sql`${parent.id} is not null`,
       asc(products.variantOrder),
@@ -438,25 +438,28 @@ async function invoiceNumbers(
 
 type Owner = Pick<
   typeof takeawayVatCorrections.$inferSelect,
-  "id" | "productId" | "startsOn" | "recordedOn" | "recordedAt" | "rate"
+  "productId" | "startsOn" | "recordedOn" | "recordingSeq" | "rate"
 >;
 
-/** Every correction of `productIds` recorded by `until`: who may own a line (D3). */
-function owners(tx: Transaction, productIds: readonly string[], until: string): Promise<Owner[]> {
+/** Every correction of `productIds` saved before recording `beforeSeq`: who may own a line (D3). */
+function owners(
+  tx: Transaction,
+  productIds: readonly string[],
+  beforeSeq: number,
+): Promise<Owner[]> {
   return tx
     .select({
-      id: takeawayVatCorrections.id,
       productId: takeawayVatCorrections.productId,
       startsOn: takeawayVatCorrections.startsOn,
       recordedOn: takeawayVatCorrections.recordedOn,
-      recordedAt: takeawayVatCorrections.recordedAt,
+      recordingSeq: takeawayVatCorrections.recordingSeq,
       rate: takeawayVatCorrections.rate,
     })
     .from(takeawayVatCorrections)
     .where(
       and(
         inIds(takeawayVatCorrections.productId, productIds),
-        lte(takeawayVatCorrections.recordedAt, until),
+        lt(takeawayVatCorrections.recordingSeq, beforeSeq),
       ),
     );
 }
@@ -465,9 +468,6 @@ function owners(tx: Transaction, productIds: readonly string[], until: string): 
  * recording instant. */
 const matches = (owner: Owner, ownDay: string, vatRate: number | null): boolean =>
   vatRate !== owner.rate && ownDay >= owner.startsOn && ownDay <= owner.recordedOn;
-
-const recordedBefore = (a: Owner, b: Owner): boolean =>
-  a.recordedAt < b.recordedAt || (a.recordedAt === b.recordedAt && a.id < b.id);
 
 /** The gross of each row whose `line_gross` is null, read as the receipt reads it. */
 async function missingGrosses(
@@ -529,9 +529,9 @@ function sumFigures(lines: readonly WrongVatRateFigures[]): WrongVatRateFigures 
 /**
  * The wrong takeaway VAT rate blocks of one recording, or of a period's sheet (D4), each listing the
  * takeaway lines of its product on ordinary invoices issued by its `recorded_at`, of a meal day from
- * its `starts_on` to its `recorded_on`, charged another rate, not voided by then and not owned by an
- * earlier-recorded correction (D3), with their sales' correctives' rows of the product issued by
- * then, in issue order. A period's sheet lists so each correction recorded in the period, and under
+ * its `starts_on` to its `recorded_on`, charged another rate, not voided by then and not owned by a
+ * correction saved before it (D3: a lower `recording_seq`, never an earlier `recorded_at`), with
+ * their sales' correctives' rows of the product issued by then, in issue order. A period's sheet lists so each correction recorded in the period, and under
  * each one recorded by the period's end, as `found`, what was issued after its recording by the
  * period's end (in the period, for one recorded before it): lines it owns, their correctives' rows,
  * and a minus row for each listed line of a sale voided then. Everything a sheet lists was issued by
@@ -584,7 +584,8 @@ export async function readWrongVatRates(
     ...new Set(correctives.map((row) => row.correctsId)),
   ]);
   const ownersOf = new Map<string, Owner[]>();
-  for (const owner of await owners(tx, productIds, until)) {
+  const lastSeq = corrections.reduce((most, row) => Math.max(most, row.recordingSeq), 0);
+  for (const owner of await owners(tx, productIds, lastSeq)) {
     const productOwners = ownersOf.get(owner.productId);
     if (productOwners === undefined) ownersOf.set(owner.productId, [owner]);
     else productOwners.push(owner);
@@ -608,9 +609,9 @@ export async function readWrongVatRates(
 
   return corrections.flatMap((correction) => {
     const rightRate = basisPointsToDecimal(correction.rate);
-    const earlier = ownersOf
-      .get(correction.productId)!
-      .filter((owner) => recordedBefore(owner, correction));
+    const earlier = (ownersOf.get(correction.productId) ?? []).filter(
+      (owner) => owner.recordingSeq < correction.recordingSeq,
+    );
     const figures = (priceCharged: Decimal, vatCharged: Decimal): WrongVatRateFigures => {
       const vatAtRightRate = subtractDecimal(priceCharged, baseFromGross(priceCharged, rightRate));
       return {

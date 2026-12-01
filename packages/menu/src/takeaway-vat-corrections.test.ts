@@ -17,7 +17,11 @@ import {
   seedVenueSettings,
 } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { readTakeawayVatSchedules, scheduleTakeawayVatRates } from "./takeaway-vat-rates.js";
+import {
+  correctTakeawayVatRate,
+  readTakeawayVatSchedules,
+  scheduleTakeawayVatRates,
+} from "./takeaway-vat-rates.js";
 import { rateOn } from "@waitron/shared";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -36,22 +40,21 @@ async function product(parentId: string | null = null): Promise<string> {
   return (await suite.db.insert(products).values(values).returning({ id: products.id }))[0]!.id;
 }
 
-function correct(
+function correct(ids: string[], from: string, rate: string, personId: string, tx?: Transaction) {
+  const write = (t: Transaction) =>
+    correctTakeawayVatRate(t, ids, from, rate, { today: TODAY, personId, at: AT });
+  return tx === undefined ? app(write) : write(tx);
+}
+
+function schedule(
   ids: string[],
   from: string,
   rate: string,
-  personId: string,
-  extra: { seen?: string | null; correction?: boolean } = {},
+  extra: { seen?: string | null } = {},
   tx?: Transaction,
 ) {
   const write = (t: Transaction) =>
-    scheduleTakeawayVatRates(t, ids, from, rate, {
-      today: TODAY,
-      personId,
-      at: AT,
-      correction: true,
-      ...extra,
-    });
+    scheduleTakeawayVatRates(t, ids, from, rate, { today: TODAY, ...extra });
   return tx === undefined ? app(write) : write(tx);
 }
 
@@ -90,7 +93,7 @@ async function corrections(db: Database | Transaction = suite.db) {
     .from(takeawayVatCorrections);
 }
 
-describe("scheduleTakeawayVatRates with a day before today", () => {
+describe("correctTakeawayVatRate", () => {
   it("writes the rate from today, so the days up to yesterday keep the rate they had", async () => {
     await spanishVenue();
     const id = await product();
@@ -154,6 +157,46 @@ describe("scheduleTakeawayVatRates with a day before today", () => {
     expect(await rowsOf(own)).toEqual([{ startsOn: null, rate: 1000 }]);
   });
 
+  it("numbers each recording one more than the last, every row of a recording sharing its number", async () => {
+    await spanishVenue();
+    const parent = await product();
+    await product(parent);
+    const other = await product();
+    const person = await seedPerson(suite.db);
+    await seedTakeawayVatRate(suite.db, [parent, other], { rate: 1000 });
+    const first = await correct([parent], "2026-09-15", "21.00", person);
+    const second = await correct([other], "2026-09-15", "21.00", person);
+    const third = await correct([parent, other], "2026-10-01", "4.00", person);
+    const numbered = await suite.db
+      .select({
+        recordingId: takeawayVatCorrections.recordingId,
+        seq: takeawayVatCorrections.recordingSeq,
+      })
+      .from(takeawayVatCorrections);
+    const seqsOf = (recordingId: string) =>
+      numbered.filter((row) => row.recordingId === recordingId).map((row) => row.seq);
+    expect([seqsOf(first), seqsOf(second), seqsOf(third)]).toEqual([[1, 1], [2], [3, 3, 3]]);
+  });
+
+  it("answers the same correction saved again on the same day with its recording, writing nothing more", async () => {
+    await spanishVenue();
+    const parent = await product();
+    await product(parent);
+    const other = await product();
+    const third = await product();
+    const person = await seedPerson(suite.db);
+    await seedTakeawayVatRate(suite.db, [parent, other, third], { rate: 1000 });
+    const first = await correct([parent], "2026-09-15", "21.00", person);
+    const before = await app((tx) => writtenIn(tx, parent));
+    expect(await correct([parent], "2026-09-15", "21.00", person)).toBe(first);
+    expect(await app((tx) => writtenIn(tx, parent))).toEqual(before);
+    const wider = await correct([parent, other], "2026-09-15", "21.00", person);
+    const another = await correct([other], "2026-09-15", "21.00", person);
+    const sameSize = await correct([third], "2026-09-15", "21.00", person);
+    expect(new Set([first, wider, another, sameSize]).size).toBe(4);
+    expect(await correct([other], "2026-09-15", "21.00", person)).toBe(another);
+  });
+
   it("writes one activity entry per recorded row, naming the person by id", async () => {
     await spanishVenue();
     const parent = await product();
@@ -188,22 +231,17 @@ describe("scheduleTakeawayVatRates with a day before today", () => {
     );
   });
 
-  it("does not compare seen with a past day, and still refuses a variant following its product", async () => {
+  it("refuses a variant following its product, as an ordinary schedule refuses a seen today", async () => {
     await spanishVenue();
     const parent = await product();
     const following = await product(parent);
     const person = await seedPerson(suite.db);
     await seedTakeawayVatRate(suite.db, parent, { rate: 1000 });
-    await expect(
-      correct([parent], "2026-09-15", "21.00", person, { seen: "4.00" }),
-    ).resolves.toEqual(expect.any(String));
     await expect(correct([following], "2026-09-15", "4.00", person)).rejects.toMatchObject({
       code: "product.invalid",
       params: { field: "productIds" },
     });
-    await expect(
-      correct([parent], TODAY, "4.00", person, { seen: null, correction: false }),
-    ).rejects.toMatchObject({
+    await expect(schedule([parent], TODAY, "4.00", { seen: null })).rejects.toMatchObject({
       code: "product.invalid",
       params: { field: "takeawayVatFrom" },
     });
@@ -212,12 +250,12 @@ describe("scheduleTakeawayVatRates with a day before today", () => {
   it("refuses a day before today that is not a correction, writing nothing", async () => {
     await spanishVenue();
     const id = await product();
-    const person = await seedPerson(suite.db);
     await seedTakeawayVatRate(suite.db, id, { rate: 1000 });
     const left = await app(async (tx) => {
-      await expect(
-        correct([id], "2026-11-28", "21.00", person, { correction: false }, tx),
-      ).rejects.toMatchObject({ code: "product.invalid", params: { field: "takeawayVatFrom" } });
+      await expect(schedule([id], "2026-11-28", "21.00", {}, tx)).rejects.toMatchObject({
+        code: "product.invalid",
+        params: { field: "takeawayVatFrom" },
+      });
       return writtenIn(tx, id);
     });
     expect(left).toEqual({
@@ -234,7 +272,7 @@ describe("scheduleTakeawayVatRates with a day before today", () => {
     await seedTakeawayVatRate(suite.db, id, { rate: 1000 });
     for (const from of [TODAY, "2026-12-05"]) {
       const left = await app(async (tx) => {
-        await expect(correct([id], from, "21.00", person, {}, tx)).rejects.toMatchObject({
+        await expect(correct([id], from, "21.00", person, tx)).rejects.toMatchObject({
           code: "product.invalid",
           params: { field: "takeawayVatFrom" },
         });
@@ -251,10 +289,9 @@ describe("scheduleTakeawayVatRates with a day before today", () => {
   it("records nothing for today or a later day that is not a correction", async () => {
     await spanishVenue();
     const id = await product();
-    const person = await seedPerson(suite.db);
     await seedTakeawayVatRate(suite.db, id, { rate: 1000 });
-    expect(await correct([id], TODAY, "21.00", person, { correction: false })).toBeNull();
-    expect(await correct([id], "2026-12-05", "4.00", person, { correction: false })).toBeNull();
+    await schedule([id], TODAY, "21.00");
+    await schedule([id], "2026-12-05", "4.00");
     expect(await corrections()).toEqual([]);
     expect(
       await suite.db

@@ -1,10 +1,10 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, max } from "drizzle-orm";
 import {
+  insertInChunks,
   newId,
   products,
   productTakeawayVatRates,
   recordActivities,
-  statementChunks,
   takeawayVatCorrections,
   type Transaction,
 } from "@waitron/db";
@@ -23,7 +23,11 @@ export interface TakeawayVatCorrection {
  * Records that `productIds` were at `rate` from `from`, a day before `today`, under one new
  * recording id, which it returns. Each product is recorded with every variant of it that has no rows
  * of its own, deleted or not, so a variant later given its own rate does not change what was
- * recorded. Writes no rate: the caller writes the rate from today.
+ * recorded. The recording's `recording_seq` is one more than any before it: the write transaction
+ * holds the database's write lock, so no other recording can take the same number. A recording of
+ * the same products, `from` and `rate` already saved on `today`, as a save sent again after its
+ * answer was lost makes, is answered with its id and nothing is written. Writes no rate: the caller
+ * writes the rate from today.
  */
 export async function recordTakeawayVatCorrection(
   tx: Transaction,
@@ -41,20 +45,29 @@ export async function recordTakeawayVatCorrection(
       ),
     );
   const covered = [...new Set([...productIds, ...followers.map((row) => row.id)])];
-  const recordingId = newId();
-  const recordedAt = at.toISOString();
   const basisPoints = stringToBasisPoints(rate);
-  const rows = covered.map((productId) => ({
-    recordingId,
-    productId,
-    startsOn: from,
-    rate: basisPoints,
-    recordedOn: today,
-    recordedAt,
-    recordedBy: personId,
-  }));
-  for (const chunk of statementChunks(takeawayVatCorrections, rows))
-    await tx.insert(takeawayVatCorrections).values(chunk);
+  const existing = await sameRecording(tx, covered, from, basisPoints, today);
+  if (existing !== undefined) return existing;
+  const recordingId = newId();
+  const [last] = await tx
+    .select({ seq: max(takeawayVatCorrections.recordingSeq) })
+    .from(takeawayVatCorrections);
+  const recordingSeq = (last?.seq ?? 0) + 1;
+  const recordedAt = at.toISOString();
+  await insertInChunks(
+    tx,
+    takeawayVatCorrections,
+    covered.map((productId) => ({
+      recordingId,
+      recordingSeq,
+      productId,
+      startsOn: from,
+      rate: basisPoints,
+      recordedOn: today,
+      recordedAt,
+      recordedBy: personId,
+    })),
+  );
   await recordActivities(
     tx,
     covered.map((productId) => ({
@@ -66,4 +79,35 @@ export async function recordTakeawayVatCorrection(
     })),
   );
   return recordingId;
+}
+
+/** The recording saved on `today` that covers exactly `covered` from `from` at `rate`, if any. */
+async function sameRecording(
+  tx: Transaction,
+  covered: readonly string[],
+  from: string,
+  rate: number,
+  today: string,
+): Promise<string | undefined> {
+  const rows = await tx
+    .select({
+      recordingId: takeawayVatCorrections.recordingId,
+      productId: takeawayVatCorrections.productId,
+    })
+    .from(takeawayVatCorrections)
+    .where(
+      and(
+        eq(takeawayVatCorrections.recordedOn, today),
+        eq(takeawayVatCorrections.startsOn, from),
+        eq(takeawayVatCorrections.rate, rate),
+      ),
+    );
+  const recordings = new Map<string, Set<string>>();
+  for (const { recordingId, productId } of rows)
+    recordings.set(recordingId, (recordings.get(recordingId) ?? new Set()).add(productId));
+  const wanted = new Set(covered);
+  for (const [recordingId, recorded] of recordings)
+    if (recorded.size === wanted.size && [...recorded].every((id) => wanted.has(id)))
+      return recordingId;
+  return undefined;
 }

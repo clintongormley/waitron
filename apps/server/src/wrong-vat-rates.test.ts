@@ -297,18 +297,30 @@ async function voidSale(s: Shop, saleId: string): Promise<void> {
   );
 }
 
+/** The `recording_seq` of a recording saved now, as `recordTakeawayVatCorrection` numbers one. */
+function nextSeq(tx: Transaction): number {
+  return tx.get<{ seq: number }>(
+    sql`select coalesce(max(recording_seq), 0) + 1 as seq from takeaway_vat_corrections`,
+  )!.seq;
+}
+
 /** A correction of `productId` to `rate` (basis points), recorded by the venue's admin. */
 async function correct(
   { venue }: Shop,
   productId: string,
   rate: number,
-  dated: { startsOn: string; recordedOn: string; recordedAt: string },
+  dated: { startsOn: string; recordedOn: string; recordedAt: string; id?: string },
 ): Promise<string> {
   const recordingId = randomUUID();
   await inTx(venue, (tx) =>
-    tx
-      .insert(takeawayVatCorrections)
-      .values({ recordingId, productId, rate, recordedBy: venue.adminId, ...dated }),
+    tx.insert(takeawayVatCorrections).values({
+      recordingId,
+      recordingSeq: nextSeq(tx),
+      productId,
+      rate,
+      recordedBy: venue.adminId,
+      ...dated,
+    }),
   );
   return recordingId;
 }
@@ -608,6 +620,7 @@ describe("readWrongVatRates, one recording", () => {
         [large, s.bun].map((productId, i) => ({
           id: `00000000-0000-0000-0000-00000000000${i + 1}`,
           recordingId,
+          recordingSeq: nextSeq(tx),
           productId,
           rate: 2100,
           recordedBy: s.venue.adminId,
@@ -959,6 +972,7 @@ describe("readWrongVatRates, correctives and voids", () => {
           [s.bun, 1000],
         ].map(([productId, rate]) => ({
           recordingId,
+          recordingSeq: nextSeq(tx),
           productId: productId as string,
           rate: rate as number,
           recordedBy: s.venue.adminId,
@@ -1078,6 +1092,7 @@ describe("readWrongVatRates, variants and overlaps", () => {
       tx.insert(takeawayVatCorrections).values(
         [s.bun, large].map((productId) => ({
           recordingId,
+          recordingSeq: nextSeq(tx),
           productId,
           rate: 2100,
           recordedBy: s.venue.adminId,
@@ -1141,6 +1156,40 @@ describe("readWrongVatRates, variants and overlaps", () => {
         ),
     ).toEqual([["2026-10-05"], ["2026-09-20", "2026-11-15"]]);
   });
+
+  it.each([
+    [
+      "in the same millisecond, the second's row id sorting first",
+      { ...RECORDED, id: "ffffffff-ffff-4fff-bfff-ffffffffffff" },
+      { ...RECORDED, id: "00000000-0000-4000-8000-000000000000" },
+    ],
+    [
+      "after the clock moved back five minutes",
+      RECORDED,
+      { ...RECORDED, recordedAt: "2026-11-29T09:55:00.000Z" },
+    ],
+  ])(
+    "keeps a line with the recording saved first when a second is saved %s",
+    async (_, firstDated, secondDated) => {
+      const s = await shop();
+      await sell(s, "2026-10-10T12:00:00.000Z", "takeaway", [{ productId: s.wine, quantity: "1" }]);
+      const first = await correct(s, s.wine, 2100, firstDated);
+      const total = async (recordingId: string) =>
+        (await read(s.venue, recordingId))[0]!.totals.priceCharged;
+      expect(await total(first)).toBe("8.00");
+
+      const second = await correct(s, s.wine, 400, secondDated);
+
+      expect([await total(first), await total(second)]).toEqual(["8.00", "0.00"]);
+      const quarter = await inTx(s.venue, (tx) =>
+        readWrongVatRates(tx, { year: 2026, period: { kind: "quarter", quarter: 4 } }),
+      );
+      expect(quarter.map((block) => [block.recordingId, block.totals.priceCharged])).toEqual([
+        [first, "8.00"],
+        [second, "0.00"],
+      ]);
+    },
+  );
 });
 
 describe("readWrongVatRates, takeaway set menus", () => {
@@ -1223,6 +1272,7 @@ describe("readWrongVatRates, takeaway set menus", () => {
     await partyInTx(spec.venue, (tx) =>
       tx.insert(takeawayVatCorrections).values({
         recordingId,
+        recordingSeq: nextSeq(tx),
         productId,
         rate,
         recordedBy: spec.venue.operator.personId,
@@ -1695,6 +1745,7 @@ describe("readWrongVatRates, found since it was recorded", () => {
         tx.insert(takeawayVatCorrections).values(
           Array.from({ length: to - from }, (_, at) => ({
             recordingId: randomUUID(),
+            recordingSeq: nextSeq(tx) + at,
             productId: s.wine,
             rate: 2100,
             recordedBy: s.venue.adminId,

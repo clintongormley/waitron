@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import {
+  activityLog,
   products,
   productTakeawayVatRates,
   readVenueClock,
@@ -56,11 +57,11 @@ async function onlyRate(venue: BillVenue, productId: string, rate: number): Prom
   });
 }
 
-async function schedule(venue: BillVenue, body: Record<string, unknown>) {
+async function schedule(venue: BillVenue, body: Record<string, unknown>, at = WED_1100) {
   const app = new Hono();
   mountMenuApi(
     app,
-    { db: venue.db, clock: clockAtIso(WED_1100), clockUnconfirmed: () => false },
+    { db: venue.db, clock: clockAtIso(at), clockUnconfirmed: () => false },
     () => {},
   );
   const session = await inTx(venue, (tx) =>
@@ -81,6 +82,12 @@ async function rowsOf(venue: BillVenue, productId: string) {
 
 const corrections = (venue: BillVenue) =>
   venue.db.select().from(takeawayVatCorrections).orderBy(takeawayVatCorrections.productId);
+
+const correctedActivity = (venue: BillVenue) =>
+  venue.db
+    .select({ subjectId: activityLog.subjectId, data: activityLog.data })
+    .from(activityLog)
+    .where(eq(activityLog.kind, "product.takeaway_vat_corrected"));
 
 describe("recording a wrong takeaway VAT rate through the route", () => {
   it("answers one product's rates from today with the recording id, the row naming the signed-in person and the clock's instant", async () => {
@@ -135,6 +142,78 @@ describe("recording a wrong takeaway VAT rate through the route", () => {
     const later = await schedule(venue, { productIds: ids, rate: "4.00", from: "2026-04-01" });
     expect(later.status).toBe(204);
     expect(await corrections(venue)).toHaveLength(2);
+  });
+
+  it("answers a save sent again after a lost answer with the recording it already made, writing no second one", async () => {
+    const venue = await provisionBillVenue(suite.db);
+    const ids = [await productNamed(venue, "Croquettes"), await productNamed(venue, "Octopus")];
+    const request = { productIds: ids, rate: "21.00", from: "2026-03-16", correction: true };
+
+    const first = await schedule(venue, request);
+    const rows = await corrections(venue);
+    const activity = await correctedActivity(venue);
+    const again = await schedule(venue, request);
+
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(again.json).toEqual(first.json);
+    expect(await corrections(venue)).toEqual(rows);
+    expect(rows).toHaveLength(2);
+    expect(await correctedActivity(venue)).toEqual(activity);
+    expect(activity).toHaveLength(2);
+  });
+
+  it.each([
+    ["another rate", { rate: "4.00" }, WED_1100],
+    ["another first day", { from: "2026-03-15" }, WED_1100],
+    ["another set of products", { products: ["Croquettes"] }, WED_1100],
+    ["the same request on the next day", {}, THU_1200],
+  ])("records a second correction for %s", async (_, change, at) => {
+    const venue = await provisionBillVenue(suite.db);
+    const named = async (names: readonly string[]) =>
+      Promise.all(names.map((name) => productNamed(venue, name)));
+    const { products: names, ...body } = { products: ["Croquettes", "Octopus"], ...change };
+    const first = await schedule(venue, {
+      productIds: await named(["Croquettes", "Octopus"]),
+      rate: "21.00",
+      from: "2026-03-16",
+      correction: true,
+    });
+    const second = await schedule(
+      venue,
+      {
+        productIds: await named(names),
+        rate: "21.00",
+        from: "2026-03-16",
+        correction: true,
+        ...body,
+      },
+      at,
+    );
+
+    expect([first.status, second.status]).toEqual([200, 200]);
+    const firstId = (first.json as { recordingId: string }).recordingId;
+    const secondId = (second.json as { recordingId: string }).recordingId;
+    expect(secondId).not.toBe(firstId);
+    const recorded = await corrections(venue);
+    expect(recorded.filter((row) => row.recordingId === secondId)).toHaveLength(names.length);
+    expect(recorded).toHaveLength(2 + names.length);
+  });
+
+  it("records a correction sent with the rate the editor showed, without comparing it", async () => {
+    const venue = await provisionBillVenue(suite.db);
+    const croquettes = await productNamed(venue, "Croquettes");
+    await onlyRate(venue, croquettes, 1000);
+
+    const answer = await schedule(venue, {
+      productIds: [croquettes],
+      rate: "21.00",
+      from: "2026-03-16",
+      seen: "4.00",
+      correction: true,
+    });
+
+    expect(answer.status).toBe(200);
+    expect(await corrections(venue)).toHaveLength(1);
   });
 
   it.each([

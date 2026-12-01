@@ -89,6 +89,7 @@ describe("corrections download", () => {
       });
       await tx.insert(takeawayVatCorrections).values({
         recordingId: RECORDING,
+        recordingSeq: 1,
         productId: wine.id,
         rate: 2100,
         startsOn: "2026-09-15",

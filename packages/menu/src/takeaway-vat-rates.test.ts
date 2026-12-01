@@ -19,6 +19,7 @@ import {
 } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  correctTakeawayVatRate,
   dineInVatRateAt,
   followParentTakeawayVatRate,
   readOwnTakeawayVatSchedules,
@@ -574,13 +575,7 @@ describe("scheduleTakeawayVatRates", () => {
     seen?: string | null,
     tx?: Transaction,
   ) => {
-    const recorder = {
-      today,
-      personId: "no-correction-recorded",
-      at: new Date(),
-      correction: false,
-    };
-    const options = seen === undefined ? recorder : { ...recorder, seen };
+    const options = seen === undefined ? { today } : { today, seen };
     return tx === undefined
       ? app((t) => scheduleTakeawayVatRates(t, ids, from, rate, options))
       : scheduleTakeawayVatRates(tx, ids, from, rate, options);
@@ -621,12 +616,7 @@ describe("scheduleTakeawayVatRates", () => {
       const remove = vi.spyOn(tx, "delete");
       const rateReads = countingReadsOf(tx, productTakeawayVatRates);
       const productReads = countingReadsOf(rateReads.tx, products);
-      await scheduleTakeawayVatRates(productReads.tx, ids, FAR_OFF, "21.00", {
-        today,
-        personId: "no-correction-recorded",
-        at: new Date(),
-        correction: false,
-      });
+      await scheduleTakeawayVatRates(productReads.tx, ids, FAR_OFF, "21.00", { today });
       return {
         productReads: productReads.reads(),
         rateReads: rateReads.reads(),
@@ -664,11 +654,10 @@ describe("scheduleTakeawayVatRates", () => {
       const remove = vi.spyOn(tx, "delete");
       const rateReads = countingReadsOf(tx, productTakeawayVatRates);
       const productReads = countingReadsOf(rateReads.tx, products);
-      await scheduleTakeawayVatRates(productReads.tx, ids, MONDAY, "21.00", {
+      await correctTakeawayVatRate(productReads.tx, ids, MONDAY, "21.00", {
         today,
         personId: person,
         at: new Date(),
-        correction: true,
       });
       return {
         productReads: productReads.reads(),

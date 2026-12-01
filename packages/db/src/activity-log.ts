@@ -33,16 +33,7 @@ export async function recordActivity<K extends ActivityKind>(
   entry: ActivityInput<K>,
 ): Promise<RecordedActivity> {
   const id = entry.id ?? newId();
-  const insert = tx.insert(activityLog).values({
-    id,
-    kind: entry.kind,
-    subjectKind: ACTIVITY_KINDS[entry.kind].subject,
-    subjectId: entry.subjectId,
-    personId: entry.personId,
-    deviceId: entry.deviceId ?? null,
-    data: entry.data,
-    at: entry.at ?? new Date(),
-  });
+  const insert = tx.insert(activityLog).values(activityRow(entry, id, new Date()));
   const write =
     entry.id === undefined ? insert : insert.onConflictDoNothing({ target: activityLog.id });
   const [row] = await write.returning({ id: activityLog.id, at: activityLog.at });
@@ -64,17 +55,25 @@ export async function recordActivities<K extends ActivityKind>(
   await insertInChunks(
     tx,
     activityLog,
-    entries.map((entry) => ({
-      id: newId(),
-      kind: entry.kind,
-      subjectKind: ACTIVITY_KINDS[entry.kind].subject,
-      subjectId: entry.subjectId,
-      personId: entry.personId,
-      deviceId: entry.deviceId ?? null,
-      data: entry.data,
-      at: entry.at ?? now,
-    })),
+    entries.map((entry) => activityRow(entry, newId(), now)),
   );
+}
+
+function activityRow<K extends ActivityKind>(
+  entry: Omit<ActivityInput<K>, "id">,
+  id: string,
+  now: Date,
+): typeof activityLog.$inferInsert {
+  return {
+    id,
+    kind: entry.kind,
+    subjectKind: ACTIVITY_KINDS[entry.kind].subject,
+    subjectId: entry.subjectId,
+    personId: entry.personId,
+    deviceId: entry.deviceId ?? null,
+    data: entry.data,
+    at: entry.at ?? now,
+  };
 }
 
 export async function pruneActivityLog(
