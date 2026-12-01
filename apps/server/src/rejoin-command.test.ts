@@ -20,7 +20,7 @@ import type { RejoinDeps, RejoinResult } from "./rejoin.js";
 import { runRejoin } from "./rejoin-command.js";
 import { completeRebuild } from "./rebuild-first-start.js";
 import { publishRestoreFlow } from "./restore-flow.js";
-import { seedFiscalRegistro } from "./testing/fiscal-fixtures.js";
+import { seedPreproductionFiscalRecord } from "./testing/fiscal-fixtures.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { BACKUP_ROOM_NOTE_FILE } from "@waitron/provisioning";
 import { REPLACED_RESET_FILE } from "@waitron/store";
@@ -396,9 +396,9 @@ describe("waitron-rejoin rejoin — default wiring", () => {
     try {
       await applyMigrations(venueDir, migrationOptionsFor(manifestSets(), null));
       const seeded = await openVenueDatabase(venueDir);
-      let record: Awaited<ReturnType<typeof seedFiscalRegistro>>;
+      let record: Awaited<ReturnType<typeof seedPreproductionFiscalRecord>>;
       try {
-        record = await seedFiscalRegistro(seeded.venue, { entorno: "preproduction" });
+        record = await seedPreproductionFiscalRecord(seeded.venue);
         await writeNodeMembership(
           seeded.venue,
           signedMembershipDoc(3, {
@@ -416,8 +416,8 @@ describe("waitron-rejoin rejoin — default wiring", () => {
       } finally {
         await seeded.close();
       }
-      const { registroId, nodeId } = record;
-      expect(await recordsIn(venueDir)).toEqual([{ id: registroId }]);
+      const { id, nodeId } = record;
+      expect(await recordsIn(venueDir)).toEqual([{ id }]);
       const trading = `WAITRON_NODE_ID=${nodeId}\n`;
       await writeFile(join(stateDir, "trading.env"), trading);
       await publishRestoreFlow(
@@ -441,7 +441,7 @@ describe("waitron-rejoin rejoin — default wiring", () => {
           expect.stringMatching(/Servers.*reset order|reset order.*Servers/),
           expect.stringMatching(/--accept-loss.*deletes.*records/),
         ],
-        records: [{ id: registroId }],
+        records: [{ id }],
       });
       expect(await readFile(join(stateDir, "trading.env"), "utf8")).toBe(trading);
       expect(await readFile(join(stateDir, RESTORE_RECORD), "utf8")).toContain("first-start");

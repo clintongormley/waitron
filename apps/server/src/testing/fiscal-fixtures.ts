@@ -275,3 +275,8 @@ export async function seedFiscalRegistro(
 
   return { ...ids, ...record };
 }
+
+export async function seedPreproductionFiscalRecord(db: Database, opts?: SeedParentsOptions) {
+  const record = await seedFiscalRegistro(db, { ...opts, entorno: "preproduction" });
+  return { id: record.registroId, nodeId: record.nodeId };
+}

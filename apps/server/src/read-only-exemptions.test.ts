@@ -45,7 +45,7 @@ import { verifactuRecords } from "@waitron/fiscal-verifactu";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { freePort } from "./testing/free-ports.js";
-import { seedFiscalRegistro } from "./testing/fiscal-fixtures.js";
+import { seedPreproductionFiscalRecord } from "./testing/fiscal-fixtures.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import { imageMigrationsDigest, readOfferSettings } from "./handover-manifest.js";
 import { advanceHandover, beginHandover, HANDOVER_EVENT } from "./handover-store.js";
@@ -672,10 +672,9 @@ it("a real fenced start can prove its existing session and retire, while wrong p
   const { dir, nodeId, store } = fencedProof;
   const seriesId = randomUUID();
   await store.venue.insert(invoiceSeries).values({ id: seriesId, nodeId, code: "A" });
-  const { registroId } = await seedFiscalRegistro(store.venue, {
+  const { id } = await seedPreproductionFiscalRecord(store.venue, {
     ids: { nodeId, seriesId },
     reuseExistingParents: true,
-    entorno: "preproduction",
   });
   const records = (db: Database) => db.select({ id: verifactuRecords.id }).from(verifactuRecords);
   const port = await freePort();
@@ -723,7 +722,7 @@ it("a real fenced start can prove its existing session and retire, while wrong p
     const retired = await send("/api/box/retire", {});
     expect(retired.status).toBe(200);
     expect(await retired.json()).toEqual({ evicted: true, term: 6 });
-    expect(await records(store.venue)).toEqual([{ id: registroId }]);
+    expect(await records(store.venue)).toEqual([{ id }]);
   } finally {
     await server.close();
   }
@@ -743,7 +742,7 @@ it("a real fenced start can prove its existing session and retire, while wrong p
         expect.stringContaining("rejoin.loss_not_accepted"),
         expect.stringMatching(/--accept-loss.*deletes.*records/),
       ],
-      records: [{ id: registroId }],
+      records: [{ id }],
     });
   } finally {
     await reopened.close();
