@@ -151,8 +151,7 @@ export class TillHeldOrders extends LitElement {
     const button = [...this.renderRoot.querySelectorAll<HTMLElement>(".move")].find(
       (candidate) => candidate.dataset.orderId === orderId,
     );
-    if (button?.matches("wt-row-actions")) button.focus();
-    else button?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.focus();
+    button?.shadowRoot?.querySelector<HTMLButtonElement>("button")?.focus();
   }
 
   chooseMoveTableAgain(orderId: string): void {
