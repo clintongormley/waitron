@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { SPARE_FOLLOW_DIR, VENUE_FILE } from "@waitron/store";
 import { join } from "node:path";
@@ -26,6 +26,7 @@ import {
   type Follower,
 } from "@waitron/stream";
 import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
+import * as transport from "./mirror-bundle-fetch.js";
 import { startSpareFollow } from "./spare-follow.js";
 const ring = loadKeyRing({
   WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
@@ -248,6 +249,89 @@ describe("spare following", () => {
     await withNodeTransaction(suite.node, (tx) => deletePairLinkTx(tx, main.nodeId));
     expect(await running.status()).toBeNull();
   });
+  it("retries sending the changed address when the spare still holds the old chart", async () => {
+    const deps = await setup("streams");
+    const old = (await readNodeMembership(suite.db))!;
+    const sign = (body: typeof old.body) => ({
+      ...old,
+      body,
+      signature: signDocumentBody(body, main.privateKey),
+    });
+    const moved = sign({
+      term: 2,
+      nodes: [{ ...old.body.nodes[0]!, contactUrl: "https://main:8443" }, old.body.nodes[1]!],
+    });
+    await writeNodeMembership(suite.db, moved);
+    const nextGeneration = generationName(2, main.nodeId, deps.now());
+    await mkdir(join(dir, "tls"));
+    await writeFile(join(dir, "tls", "ca.crt"), "venue authority");
+    const send = vi.spyOn(transport, "boxExchange");
+    onTestFinished(() => send.mockRestore());
+    let held = old;
+    let permitDelivery = false;
+    send.mockImplementation(async () => {
+      if (!permitDelivery) return { status: 503, text: "" };
+      held = moved;
+      return { status: 200, text: '{"accepted":true}' };
+    });
+    running = startSpareFollow({
+      ...deps,
+      mirror: false,
+      readStream: () => ({ state: "streaming", generation: nextGeneration }),
+      ask: async () => ({
+        heldMembership: held,
+        follow: held === moved ? { ...progress, generation: nextGeneration } : null,
+      }),
+    });
+    await vi.waitFor(() =>
+      expect(deps.log).toHaveBeenCalledWith("warn", "spare.chart_send_failed", expect.anything()),
+    );
+    expect(await running.status()).toMatchObject({ state: "unknown" });
+    permitDelivery = true;
+    await vi.waitFor(async () =>
+      expect(await running!.status()).toMatchObject({
+        state: "following",
+        generation: nextGeneration,
+      }),
+    );
+    expect(send.mock.calls.length).toBeGreaterThanOrEqual(2);
+    for (const [url, options] of send.mock.calls) {
+      expect(url.href).toBe("https://spare/api/node/membership");
+      expect(options.trust).toEqual({ ca: "venue authority", rejectUnauthorized: true });
+      expect(JSON.parse(options.body!)).toEqual({ document: moved });
+    }
+  });
+
+  it.each([1, 2])(
+    "keeps following without a chart POST when the spare holds term %i",
+    async (term) => {
+      const deps = await setup("streams");
+      const old = (await readNodeMembership(suite.db))!;
+      const body = {
+        term,
+        nodes: [{ ...old.body.nodes[0]!, contactUrl: "https://main:8443" }, old.body.nodes[1]!],
+      };
+      const heldMembership = { ...old, body, signature: signDocumentBody(body, main.privateKey) };
+      await mkdir(join(dir, "tls"));
+      await writeFile(join(dir, "tls", "ca.crt"), "venue authority");
+      const send = vi
+        .spyOn(transport, "boxExchange")
+        .mockResolvedValue({ status: 200, text: '{"accepted":true}' });
+      onTestFinished(() => send.mockRestore());
+      running = startSpareFollow({
+        ...deps,
+        mirror: false,
+        readStream: () => ({ state: "streaming", generation }),
+        ask: async () => ({ heldMembership, follow: progress }),
+      });
+      await vi.waitFor(async () =>
+        expect(await running!.status()).toMatchObject({ state: "following" }),
+      );
+      await running.stop();
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
   it("expires cached freshness while one signed ask remains pending", async () => {
     const deps = await setup("streams");
     let wall = new Date("2026-11-14T12:02:00.000Z");

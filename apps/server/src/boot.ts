@@ -116,6 +116,7 @@ import {
 import { placeFirstCopy } from "./spare-copy-placement.js";
 import { startStoreListener } from "./spare-pipe.js";
 import { startSpareFollow } from "./spare-follow.js";
+import { refreshPrimaryChartAddress } from "./chart-address.js";
 import { startSpareJoin } from "./spare-join.js";
 import { runSpareSettings } from "./spare-settings.js";
 import { finishPromotedRole } from "./promoted-role.js";
@@ -433,7 +434,11 @@ import { fiscalReconciliationJob } from "./fiscal-reconciliation.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { adoptFromPrimary, type AdoptDeps } from "./adopt.js";
-import { rememberCheckedAddressesIn, type BoxLookup } from "./mirror-bundle-fetch.js";
+import {
+  CheckedAddresses,
+  rememberCheckedAddressesIn,
+  type BoxLookup,
+} from "./mirror-bundle-fetch.js";
 import { establishNodeIdentity } from "./node-identity.js";
 import { seedTermZeroMembership } from "./membership-seed.js";
 import { writeTradingEnv, type TradingConfig } from "./trading-config.js";
@@ -2160,6 +2165,7 @@ async function bootServer(
   };
   let canCheckBucket = false;
   let carriedOnWithoutPeer = false;
+  let peerAgreedAtStart = false;
   // One read keeps a concurrent promotion from producing a torn `(mirror, primary)` pair.
   const initialAxes = await readNodeMode(store.node, config.node.nodeId);
   // A mirror files nothing, so it has nothing to ask its peers before it starts.
@@ -2193,6 +2199,7 @@ async function bootServer(
       carriedOnWithoutPeer = end.kind === "carried-on";
       outcome = end.kind === "checked" ? end.outcome : { result: "proceed", successorNodeId: null };
     }
+    peerAgreedAtStart = outcome.result === "proceed" && outcome.hasCountedPeer === true;
     if (outcome.result === "superseded" && outcome.successorNodeId !== null) {
       // The check saved any newer chart in venue.db first; the restriction goes to node.db after.
       const held = await readNodeMembership(db);
@@ -2295,6 +2302,16 @@ async function bootServer(
     if ((await held.ended).kind === "stopped") return held.server;
   }
 
+  const peerDeps = { db, node: store.node, ring, nodeId: node.nodeId };
+  if (acceptingSales && peerAgreedAtStart && !restoreFirstStart && firstStart.mayStream) {
+    await refreshPrimaryChartAddress({
+      ...peerDeps,
+      advertisedOrigin: config.managementOrigin,
+    }).catch((error: unknown) =>
+      log("warn", "membership.address_refresh_failed", { errorCode: codeOf(error) }),
+    );
+  }
+
   // Before the tills' notice sources, which read it. Closed on a node that is not primary at its
   // start: the watch looks only on the primary, so it would not close it there (plan decision 14).
   const clockStart = clockStartUp({ primaryAtStart: isSingletonPrimary });
@@ -2316,18 +2333,20 @@ async function bootServer(
   }
   await endMirrorViewer(db);
   let mainAskAuthority: Promise<string | undefined> | undefined;
+  const checkedMain = seams.boxLookup === undefined ? undefined : new CheckedAddresses();
   const askMainBox = async (mainId: string): Promise<MainAskResult> => {
     const held = await readNodeMembership(db);
     const main = held?.body.nodes.find((n) => n.nodeId === mainId);
     const own = held?.body.nodes.find((n) => n.nodeId === node.nodeId);
     const authority = await (mainAskAuthority ??= readVenueAuthority(config.stateDir));
-    const self = { db, node: store.node, ring, nodeId: node.nodeId };
     let reason: SilentReason = "not_established";
     const answer = await askPeerStatus({
-      sign: (body) => signAsThisBox(self, "query", body),
-      publicKeyOf: await peerKeyOf(self, held),
+      sign: (body) => signAsThisBox(peerDeps, "query", body),
+      publicKeyOf: await peerKeyOf(peerDeps, held),
       ownOrigin: own?.contactUrl || config.managementOrigin,
       authorityOf: () => authority,
+      lookup: seams.boxLookup,
+      checked: checkedMain,
       onSilent: (_id, why) => {
         reason = why;
       },
@@ -2930,7 +2949,6 @@ async function bootServer(
   );
   const readRecoveryKey = async (): Promise<string | undefined> =>
     loadRecoveryKey(await loadBoxEnv(base, config.stateDir));
-  const peerDeps = { db, node: store.node, ring, nodeId: tradingContext.nodeId };
   let readSendingStream = () => ({ state: "off" }) as import("@waitron/stream").StreamView;
   const spareFollow =
     isMirror || acceptingSales

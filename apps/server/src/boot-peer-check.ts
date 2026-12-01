@@ -33,6 +33,7 @@ import {
   CheckedAddressUnreached,
   hasCertificateRefusalCode,
   type BoxLookup,
+  type CheckedAddresses,
 } from "./mirror-bundle-fetch.js";
 import type { PeerOperationStatus, PeerQueryBody, PeerStatusBody } from "./peer-status-api.js";
 
@@ -311,6 +312,7 @@ export interface AskPeerStatusDeps {
   fetch?: typeof fetch;
   /** Resolves a peer's name for the box transport; unset, `lookupBoxName`. */
   lookup?: BoxLookup;
+  checked?: CheckedAddresses;
   onSilent?: (nodeId: string, reason: SilentReason) => void;
   nonce?: () => string;
   now?: () => number;
@@ -431,7 +433,9 @@ export async function readVenueAuthority(stateDir: string): Promise<string | und
 
 /** One signed exchange with another box, stopped at `timeoutMs`; a failure is thrown. */
 export async function postToBox(
-  deps: Pick<AskPeerStatusDeps, "fetch" | "authorityOf" | "lookup"> & { timeoutMs: number },
+  deps: Pick<AskPeerStatusDeps, "fetch" | "authorityOf" | "lookup" | "checked"> & {
+    timeoutMs: number;
+  },
   nodeId: string,
   url: string,
   body: string,
@@ -462,6 +466,7 @@ export async function postToBox(
         signal,
         body,
         lookup: deps.lookup,
+        checked: deps.checked,
         onConnected: () => {
           connected = true;
         },

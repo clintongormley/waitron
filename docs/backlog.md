@@ -1309,8 +1309,9 @@ Not in any track until the standalone primary is done.
   Qualify with a current-baseline year copy before go-live.
   [Detail](backlog/replication-cloud.md#a1188-someone-at-the-venue-can-start-the-venue-in-the-cloud-when-the-box-has-died-owner-2026-10-29)
 
-- **Remaining setup and failover gaps** (bundle of 4, size M). Membership trust still needs a decision
-  when an optional peer refuses and the returning box cannot read verified proof of removal.
+- **Remaining setup and failover gaps** (bundle of 4, size M). A1743 covers a spare that moves to a
+  new address. Membership trust still needs a decision when an optional peer refuses and the
+  returning box cannot read verified proof of removal.
   [Detail](backlog/replication-cloud.md#bundle-remaining-setup-and-failover-gaps)
 
 **The on-prem mirror.** Two local boxes with failover are built and checked on real boxes; this

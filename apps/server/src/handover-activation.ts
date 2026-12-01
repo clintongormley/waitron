@@ -39,7 +39,7 @@ import type { Logger } from "./logger.js";
 import { createPasswordThrottle, type PasswordThrottle } from "./password-throttle.js";
 import { CHART_MINT_REFUSALS } from "./membership-mint.js";
 import { assertHeldDocumentReadable, HELD_DOCUMENT_REFUSALS } from "./membership-trust.js";
-import { boxExchange } from "./mirror-bundle-fetch.js";
+import { postMembershipChart } from "./membership-post.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
 import type { createNodeOperationPreparation } from "./node-operation-preparation.js";
 import type { FenceAttestation, PromoteRunResult, PromotionOperationRunner } from "./promote.js";
@@ -223,9 +223,6 @@ export function mountHandoverActivationApi(
 
 const CHART_POST_LIMIT_MS = 30_000;
 
-// The route answers `{ accepted }` or one short error.
-const MAX_CHART_ANSWER_BYTES = 64 * 1024;
-
 export interface ChartPostDeps {
   db: Database;
   node: NodeDatabase;
@@ -257,24 +254,12 @@ async function sendChartToSource(deps: ChartPostDeps, stopping: AbortSignal): Pr
     deps.log("warn", "handover-activation.chart_no_address", { operationId, sourceNodeId });
     return;
   }
-  let answer: { status: number; text: string };
-  let accepted: unknown;
+  let answer: Awaited<ReturnType<typeof postMembershipChart>>;
   try {
-    answer = await boxExchange(
-      new URL(`${base}/api/node/membership`),
-      {
-        method: "POST",
-        trust: { ca: link.boxCaPem, rejectUnauthorized: true },
-        signal: AbortSignal.any([
-          stopping,
-          AbortSignal.timeout(deps.limitMs ?? CHART_POST_LIMIT_MS),
-        ]),
-        body: JSON.stringify({ document: chart }),
-      },
-      MAX_CHART_ANSWER_BYTES,
-    );
-    accepted =
-      answer.status === 200 && (JSON.parse(answer.text) as { accepted?: unknown }).accepted;
+    answer = await postMembershipChart(base, chart, {
+      ca: link.boxCaPem,
+      signal: AbortSignal.any([stopping, AbortSignal.timeout(deps.limitMs ?? CHART_POST_LIMIT_MS)]),
+    });
   } catch (error) {
     if (stopping.aborted) return;
     deps.log("warn", "handover-activation.chart_post_failed", {
@@ -287,7 +272,7 @@ async function sendChartToSource(deps: ChartPostDeps, stopping: AbortSignal): Pr
     });
     return;
   }
-  if (accepted) {
+  if (answer.accepted) {
     const primaryNodeId = servingPrimaryNodeId(chart);
     if (primaryNodeId === deps.nodeId) {
       deps.log("info", "handover-activation.chart_posted", { operationId, sourceNodeId });
