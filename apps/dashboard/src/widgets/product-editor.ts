@@ -425,6 +425,7 @@ export class ProductEditor extends LitElement {
   @property({ attribute: false }) courses: ProductRoutingChoice[] = [];
   @property({ attribute: false }) fieldErrors: Record<string, string> = {};
   @property({ attribute: false }) api?: DashboardApi;
+  @property({ attribute: false }) canExport = false;
   @state() private draft: ProductEditorDraft = emptyDraft();
   private readonly feedback = new FormFeedback(this);
   @property() initialField = "";

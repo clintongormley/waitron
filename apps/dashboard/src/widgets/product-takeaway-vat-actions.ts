@@ -1,4 +1,4 @@
-import { html } from "lit";
+import { html, nothing } from "lit";
 import type { ReactiveControllerHost } from "lit";
 import { formatCalendarDay } from "@waitron/dashboard-kit";
 import type { TakeawayVatChange } from "@waitron/shared";
@@ -7,18 +7,28 @@ import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { vatRateText } from "../i18n/domain.js";
 import { conjunctionList } from "../i18n/list.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { saveFile } from "../save-file.js";
 import type {
   ProductAvailabilityActions,
+  ProductBatchNotice,
   SelectedProducts,
 } from "./product-availability-actions.js";
-import type { TakeawayVatChangeDialog } from "./takeaway-vat-change-dialog.js";
+import type { TakeawayVatChangeDialog, TakeawayVatSave } from "./takeaway-vat-change-dialog.js";
 import "./takeaway-vat-change-dialog.js";
 
 type TakeawayVatHost = HTMLElement &
   ReactiveControllerHost & {
     api: DashboardApi;
     products: Product[];
+    /** Whether the person holds `report.export`, which offers a recorded correction's report. */
+    canExport: boolean;
   };
+
+interface Recorded {
+  recordingId: string;
+  downloading: boolean;
+  refusal: unknown;
+}
 
 function sameProducts(a: readonly string[], b: readonly string[]): boolean {
   const set = new Set(a);
@@ -38,6 +48,7 @@ export class ProductTakeawayVatActions {
   #busy = false;
   #refusal: unknown = null;
   #selectionChanged = false;
+  #recorded: Recorded | null = null;
 
   constructor(
     private readonly host: TakeawayVatHost,
@@ -47,7 +58,7 @@ export class ProductTakeawayVatActions {
   open(): void {
     const chosen = this.availability.selected();
     if (!chosen || this.#chosen) return;
-    this.availability.dismissBatchNotice();
+    this.availability.dismissBatchNotice(true);
     this.#chosen = chosen;
     this.#refusal = null;
     this.#selectionChanged = false;
@@ -60,10 +71,10 @@ export class ProductTakeawayVatActions {
       .filter(({ id }) => chosen.has(id))
       .flatMap(({ variants }) => variants.filter(({ ownTakeawayVatRate }) => ownTakeawayVatRate))
       .map(({ name }) => name);
-    const replaced = `${t("takeaway_vat_change.replaces_same_day")} ${t("takeaway_vat_change.later_days_kept")}`;
-    if (!keeping.length) return replaced;
+    const later = t("takeaway_vat_change.later_days_kept");
+    if (!keeping.length) return later;
     const names = conjunctionList(keeping);
-    return `${replaced} ${fill(
+    return `${later} ${fill(
       keeping.length === 1 ? "takeaway_vat_change.keeps_own_one" : "takeaway_vat_change.keeps_own",
       { names },
     )}`;
@@ -87,7 +98,73 @@ export class ProductTakeawayVatActions {
         });
   }
 
-  async #save(event: CustomEvent<TakeawayVatChange>): Promise<void> {
+  #recordedWords({ rate, from }: TakeawayVatChange, recorded: Recorded): string {
+    const words = fill("editor.takeaway_vat_recorded", {
+      rate: vatRateText(rate),
+      day: formatCalendarDay(from, currentLocale()),
+    });
+    const { refusal } = recorded;
+    return refusal === null
+      ? words
+      : `${words} ${codeMessage(codeOf(refusal), currentLocale(), paramsOf(refusal))}`;
+  }
+
+  async #record(ids: string[], sent: TakeawayVatChange): Promise<ProductBatchNotice> {
+    const { recordingId } = await this.host.api.correctTakeawayVatRates(ids, sent.rate, sent.from);
+    const recorded: Recorded = { recordingId, downloading: false, refusal: null };
+    this.#recorded = recorded;
+    return {
+      words: () => this.#recordedWords(sent, recorded),
+      // A refused download turns the notice into an alert, keeping its words and button.
+      get refused() {
+        return recorded.refusal !== null;
+      },
+      recordingId,
+    };
+  }
+
+  async #download(recorded: Recorded): Promise<void> {
+    if (recorded.downloading) return;
+    recorded.downloading = true;
+    recorded.refusal = null;
+    this.host.requestUpdate();
+    try {
+      const file = await this.host.api.downloadWrongVatRates(recorded.recordingId);
+      saveFile(file.blob, file.fileName ?? "wrong-vat-rates.xlsx");
+    } catch (error) {
+      recorded.refusal = error;
+    } finally {
+      recorded.downloading = false;
+      this.host.requestUpdate();
+    }
+  }
+
+  /** The notice's Download the report button, for a recorded correction and `report.export`. */
+  noticeAction(notice: ProductBatchNotice | null) {
+    const recorded = this.#recorded;
+    if (
+      !this.host.canExport ||
+      recorded === null ||
+      notice === null ||
+      !("recordingId" in notice) ||
+      notice.recordingId !== recorded.recordingId
+    )
+      return nothing;
+    return html`<wt-button
+      slot="action"
+      data-test="takeaway-vat-download-report"
+      variant="secondary"
+      size="sm"
+      ?loading=${recorded.downloading}
+      @click=${(event: Event) => {
+        event.stopPropagation();
+        void this.#download(recorded);
+      }}
+      >${t("editor.takeaway_vat_download_report")}</wt-button
+    >`;
+  }
+
+  async #save(event: CustomEvent<TakeawayVatSave>): Promise<void> {
     event.stopPropagation();
     const opened = this.#chosen;
     if (!opened || this.#busy) return;
@@ -120,13 +197,15 @@ export class ProductTakeawayVatActions {
     dialog.busy = this.#busy = true;
     this.host.requestUpdate();
     try {
-      await this.host.api.scheduleTakeawayVatRates(chosen.ids, sent.rate, sent.from);
+      let notice: ProductBatchNotice;
+      if (sent.correction) notice = await this.#record(chosen.ids, sent);
+      else {
+        await this.host.api.scheduleTakeawayVatRates(chosen.ids, sent.rate, sent.from);
+        notice = { words: () => this.#savedWords(chosen.ids.length, sent), refused: false };
+      }
       if (!this.host.isConnected) return;
       dialog.closeSaved(sent);
-      this.availability.notify(
-        { words: () => this.#savedWords(chosen.ids.length, sent), refused: false },
-        chosen.version,
-      );
+      this.availability.notify(notice, chosen.version);
       chosen.clear();
     } catch (error) {
       if (!this.host.isConnected) return;
@@ -156,10 +235,12 @@ export class ProductTakeawayVatActions {
       .count=${chosen?.ids.length ?? 0}
       .rates=${view.vatRates}
       .earliest=${view.today}
+      .today=${view.today}
+      .sameDayNote=${t("takeaway_vat_change.replaces_same_day")}
       .note=${chosen ? this.#note(chosen.ids) : ""}
       .refusal=${this.#refusal}
       .message=${this.#selectionChanged ? t("takeaway_vat_change.selection_changed") : ""}
-      @takeaway-vat-save=${(event: CustomEvent<TakeawayVatChange>) => void this.#save(event)}
+      @takeaway-vat-save=${(event: CustomEvent<TakeawayVatSave>) => void this.#save(event)}
       @takeaway-vat-close=${(event: Event) => {
         event.stopPropagation();
         this.#chosen = null;

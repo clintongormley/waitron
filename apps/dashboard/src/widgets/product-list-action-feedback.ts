@@ -81,7 +81,9 @@ export function productAvailabilityFeedback(refusal: ProductAvailabilityRefusal 
 export function productBatchNotice(
   notice: ProductBatchNotice | null,
   dismiss: (event: Event) => void,
+  action: unknown = nothing,
 ) {
+  const kept = notice !== null && "recordingId" in notice;
   const result = notice !== null && ("words" in notice ? !notice.refused : !("error" in notice));
   const message =
     notice === null
@@ -99,13 +101,37 @@ export function productBatchNotice(
     data-test="batch-availability-notice"
     popover="manual"
     tone=${result ? "info" : "error"}
-    .duration=${result ? 8000 : 0}
+    .duration=${result && !kept ? 8000 : 0}
     .held=${result}
     .open=${notice !== null}
     .message=${message}
     close-label=${t("action.close")}
     @wt-close=${dismiss}
-  ></wt-toast>`;
+    >${action}</wt-toast
+  >`;
+}
+
+const releasing = new WeakSet<Element>();
+
+/** Opens or closes the notice's popover. A notice is held while its popover opens, so its live
+ * region exists before its words arrive; one already showing is never held again, or a refusal
+ * turning back into a result would hide it and the button just pressed. */
+export function syncBatchNotice(notice: HTMLElementTagNameMap["wt-toast"] | null): void {
+  if (!notice?.isConnected || !notice.showPopover) return;
+  if (notice.open === notice.matches(":popover-open")) {
+    if (notice.open && notice.held && !releasing.has(notice)) notice.held = false;
+    return;
+  }
+  if (!notice.open) return notice.hidePopover();
+  notice.showPopover();
+  if (!notice.held) return;
+  releasing.add(notice);
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      releasing.delete(notice);
+      notice.held = false;
+    }),
+  );
 }
 
 export function clearProductSearch(clear: () => void, slot?: string) {

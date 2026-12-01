@@ -339,17 +339,6 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   §3.8, owner Q43 e).
   [Detail](backlog/fiscal.md#correcting-a-paid-invoice-what-a802-left-open)
 
-- **A report for the accountant: wrong VAT rates**
-  (owner, D6 and D12, 2026-11-16; owner, 2026-11-18, question 5 of the
-  [19 November sheet](compliance/2026-11-19-adviser-meeting.md); the adviser is still to confirm the details). A rate set too low or too high goes on a report the
-  accountant acts on; later corrections of earlier periods, and what was given free, are on the VAT
-  return screen's corrections workbook. Fiscal: the owner lands it. A1659 PR A records a wrong
-  takeaway rate from a past day (the takeaway rate route with `correction: true`) and builds the
-  **Wrong VAT rates** sheet: a download per recording and the corrections workbook's fourth sheet.
-  Left for PR B (after #4823): the product editor's and list's window to record one, the guides,
-  and deleting this entry. [Plan](superpowers/plans/2026-12-01-wrong-vat-rate-report.md).
-  [Detail](backlog/fiscal.md#a-report-for-the-accountant-wrong-vat-rates)
-
 - **Probe a replacement R5 "S", and an R4 "S", on AEAT's test service (go-live; watcher, 2026-11-14 18:22; the R4 "S", watcher, 2026-11-15 01:52).** Run
   before the first real R5 'S': a simplified invoice refused for a future date (`1112`), then a
   replacement R5 "S" naming it with rectified amounts 0.00 / 0.00, sent while the original's date is

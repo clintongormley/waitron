@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatCalendarDay } from "@waitron/dashboard-kit";
+import { formatCalendarDay, formatDayAndMonth } from "@waitron/dashboard-kit";
 import { isCalendarDate, type TakeawayVatChange } from "@waitron/shared";
 import {
   baseStyles,
@@ -14,6 +14,7 @@ import {
   type LeaveReason,
   type WtDialog,
 } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
@@ -25,6 +26,9 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 
 type Field = keyof TakeawayVatChange;
+
+/** A day before `today` is sent as a correction (plan D11). */
+export type TakeawayVatSave = TakeawayVatChange & { correction?: true };
 
 const REFUSAL_FIELDS: Readonly<Record<string, Field>> = {
   rate: "rate",
@@ -71,7 +75,14 @@ export class TakeawayVatChangeDialog extends LitElement {
   /** The first day the change may start, `YYYY-MM-DD` in the venue's calendar; null while the
    * venue's day is unknown, when the dialog saves nothing rather than take the browser's day. */
   @property({ attribute: false }) earliest: string | null = null;
+  /** The venue's day; a From before it records a correction. Null refuses every day before
+   * `earliest`. A day from `today` up to `earliest` is refused as today's. */
+  @property({ attribute: false }) today: string | null = null;
+  /** The first day a change already set starts after today, named in the past-day note. */
+  @property({ attribute: false }) until: string | null = null;
   @property() note = "";
+  /** Drawn before `note` unless the day is before today, when the past-day note replaces it. */
+  @property() sameDayNote = "";
   /** The error the host's request was refused with; null clears it. The host sets `busy` in its
    * `takeaway-vat-save` listener, before the request, so a second press sends nothing. */
   @property({ attribute: false }) refusal: unknown = null;
@@ -82,7 +93,14 @@ export class TakeawayVatChangeDialog extends LitElement {
   /** The parts of `refusal` no longer shown: the field it names once edited, the bottom message
    * once anything is edited, and both once the dialog closes. A new `refusal` shows again. */
   @state() private refusalCleared: ReadonlySet<Field | "bottom"> = new Set();
+  /** Set when the venue's day moved past a From that was not before today when chosen. */
+  @state() private dayMoved = false;
   #fromTouched = false;
+  /** A correction is sent only for a From that was before today when it was chosen, so a day
+   * change while the dialog is open never turns a change into a permanent correction (plan D11).
+   * A From chosen while the venue's day is unknown is judged when the day arrives. */
+  #chosenPast = false;
+  #judged = false;
   #scope?: DraftScope<TakeawayVatChange>;
   #leave?: LeaveCoordinator;
   readonly #feedback = new FormFeedback(this);
@@ -117,16 +135,33 @@ export class TakeawayVatChangeDialog extends LitElement {
         equal: (a, b) => a.rate === b.rate && a.from === b.from,
         restore: (draft) => {
           this.draft = { ...draft };
+          this.#chosenPast = false;
+          this.#judged = this.today !== null;
+          this.dayMoved = false;
           this.refusalCleared = ALL_CLEARED;
           this.#feedback.reset();
         },
       });
       this.#leave = coordinator;
       this.#scope = scope;
+      this.#judged = this.today !== null;
       scope.commit(initial);
     } else if (changed.has("earliest") && this.earliest && !this.#fromTouched) {
       this.#scope?.commit({ rate: "", from: this.earliest });
       this.draft = { ...this.draft, from: this.earliest };
+      this.#scope?.changed();
+    }
+    if (this.#scope && changed.has("today")) this.#todayChanged();
+  }
+
+  #todayChanged(): void {
+    if (this.today === null) return;
+    if (!this.#judged) {
+      this.#judged = true;
+      this.#chosenPast = this.#isPast();
+    } else if (this.#isPast() && !this.#chosenPast) {
+      this.draft = { ...this.draft, from: "" };
+      this.dayMoved = true;
       this.#scope?.changed();
     }
   }
@@ -142,6 +177,9 @@ export class TakeawayVatChangeDialog extends LitElement {
     this.#scope = undefined;
     this.#leave = undefined;
     this.#fromTouched = false;
+    this.#chosenPast = false;
+    this.#judged = false;
+    this.dayMoved = false;
     if (this.refusalCleared !== ALL_CLEARED) this.refusalCleared = ALL_CLEARED;
     this.#feedback.reset();
   }
@@ -157,9 +195,32 @@ export class TakeawayVatChangeDialog extends LitElement {
     });
   }
 
-  /** The server refusing a From this dialog accepted means the venue's day has moved past
-   * `earliest`, so naming `earliest` would name a day no later than the one refused. */
+  #isPast(): boolean {
+    const { from } = this.draft;
+    return this.today !== null && isCalendarDate(from) && from < this.today;
+  }
+
+  #pastNote(): string {
+    if (!this.#isPast() || !this.rates.includes(this.draft.rate)) return "";
+    const locale = currentLocale();
+    const words = {
+      day: formatCalendarDay(this.draft.from, locale),
+      rate: vatRateText(this.draft.rate),
+      since: formatDayAndMonth(this.draft.from, locale),
+    };
+    return this.until
+      ? fill("takeaway_vat_change.past_note_until", {
+          ...words,
+          until: formatCalendarDay(this.until, locale),
+        })
+      : fill("takeaway_vat_change.past_note", words);
+  }
+
   #fromRefusalWords(refusal: unknown): string {
+    if (this.#isPast())
+      return this.earliest !== null && this.today !== null && this.earliest <= this.today
+        ? t("takeaway_vat_change.no_longer_past")
+        : t("takeaway_vat_change.today_refused");
     return codeOf(refusal) === "product.invalid" &&
       this.earliest &&
       this.draft.from >= this.earliest
@@ -171,8 +232,15 @@ export class TakeawayVatChangeDialog extends LitElement {
   #ownErrors(): Partial<Record<Field, string>> {
     const errors: Partial<Record<Field, string>> = {};
     if (!this.rates.includes(this.draft.rate)) errors.rate = t("takeaway_vat_change.rate_required");
-    if (!isCalendarDate(this.draft.from)) errors.from = t("takeaway_vat_change.day_required");
-    else if (this.earliest && this.draft.from < this.earliest) errors.from = this.#fromWords();
+    if (!isCalendarDate(this.draft.from))
+      errors.from = t(
+        this.dayMoved ? "takeaway_vat_change.day_moved" : "takeaway_vat_change.day_required",
+      );
+    else if (!this.#isPast() && this.earliest && this.draft.from < this.earliest)
+      errors.from =
+        this.today !== null && this.draft.from >= this.today
+          ? t("takeaway_vat_change.today_refused")
+          : this.#fromWords();
     return errors;
   }
 
@@ -209,8 +277,13 @@ export class TakeawayVatChangeDialog extends LitElement {
   #change(event: CustomEvent<{ value: string }>, field: Field): void {
     event.stopPropagation();
     if (this.busy) return;
-    if (field === "from") this.#fromTouched = true;
     this.draft = { ...this.draft, [field]: event.detail.value };
+    if (field === "from") {
+      this.#fromTouched = true;
+      this.#judged = this.today !== null;
+      this.#chosenPast = this.#isPast();
+      this.dayMoved = false;
+    }
     this.refusalCleared = new Set([...this.refusalCleared, field, "bottom"]);
     this.#scope?.changed();
   }
@@ -224,8 +297,11 @@ export class TakeawayVatChangeDialog extends LitElement {
     }
     this.refusalCleared = ALL_CLEARED;
     this.dispatchEvent(
-      new CustomEvent<TakeawayVatChange>("takeaway-vat-save", {
-        detail: { ...this.draft },
+      new CustomEvent<TakeawayVatSave>("takeaway-vat-save", {
+        detail:
+          this.#isPast() && this.#chosenPast
+            ? { ...this.draft, correction: true }
+            : { ...this.draft },
         bubbles: true,
         composed: true,
       }),
@@ -247,7 +323,11 @@ export class TakeawayVatChangeDialog extends LitElement {
   override render() {
     const refusal = this.#refusalShown();
     const errors: Partial<Record<Field, string>> = {
-      ...(this.#feedback.attempted ? this.#ownErrors() : {}),
+      ...(this.#feedback.attempted
+        ? this.#ownErrors()
+        : this.dayMoved
+          ? { from: t("takeaway_vat_change.day_moved") }
+          : {}),
       ...(refusal?.field ? { [refusal.field]: refusal.words } : {}),
     };
     const bottom = bottomMessage(
@@ -257,6 +337,8 @@ export class TakeawayVatChangeDialog extends LitElement {
       Object.keys(errors).length ? t("form.fix_fields") : "",
     );
     const disabled = this.#disabled();
+    const pastNote = this.#pastNote();
+    const note = [this.#isPast() ? "" : this.sameDayNote, this.note].filter(Boolean).join(" ");
     const action = saveActionState(this.#scope);
     return html`<wt-dialog
       heading=${t("takeaway_vat_change.heading")}
@@ -307,7 +389,16 @@ export class TakeawayVatChangeDialog extends LitElement {
                 ?disabled=${this.busy}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change(event, "from")}
               ></wt-input>
-              ${this.note ? html`<p data-test="takeaway-vat-note">${this.note}</p>` : nothing}
+              ${note ? html`<p data-test="takeaway-vat-note">${note}</p>` : nothing}
+              ${
+                pastNote
+                  ? html`<wt-banner
+                      data-test="takeaway-vat-past-note"
+                      tone="info"
+                      .message=${pastNote}
+                    ></wt-banner>`
+                  : nothing
+              }
             </div>`
           : nothing
       }

@@ -219,6 +219,33 @@ export class CatalogApi extends MenuApi {
       seen,
     });
   }
+  /** Records that the product should have taken `rate` from `from`, a day before the venue's
+   * today, and puts it at `rate` from today; answers its rates and the recording's id. */
+  correctTakeawayVatRate(
+    id: string,
+    rate: string,
+    from: string,
+  ): Promise<ProductTakeawayVatRates & { recordingId: string }> {
+    return this.#request("/management-api/products/takeaway-vat", "PUT", {
+      productIds: [id],
+      rate,
+      from,
+      correction: true,
+    });
+  }
+  /** As `correctTakeawayVatRate`, for several products under one recording. */
+  correctTakeawayVatRates(
+    productIds: string[],
+    rate: string,
+    from: string,
+  ): Promise<{ recordingId: string }> {
+    return this.#request("/management-api/products/takeaway-vat", "PUT", {
+      productIds,
+      rate,
+      from,
+      correction: true,
+    });
+  }
   /** Sends no `seen`: a change already set on `from` is replaced. */
   async scheduleTakeawayVatRates(productIds: string[], rate: string, from: string): Promise<void> {
     await this.#request("/management-api/products/takeaway-vat", "PUT", {

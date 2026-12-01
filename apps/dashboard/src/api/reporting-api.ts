@@ -1,4 +1,4 @@
-import type { DashboardRequest } from "@waitron/dashboard-kit";
+import type { DashboardRequest, DownloadedFile } from "@waitron/dashboard-kit";
 import type { TimingBand } from "@waitron/shared";
 import { DevicesApi } from "./devices-api.js";
 
@@ -508,6 +508,15 @@ export class ReportingApi extends DevicesApi {
     return this.#request<Blob>(`/management-api/reports/corrections?${params}`, "GET", undefined, {
       as: "blob",
     });
+  }
+  downloadWrongVatRates(recordingId: string): Promise<DownloadedFile> {
+    const params = new URLSearchParams({ recording: recordingId });
+    return this.#request<DownloadedFile>(
+      `/management-api/reports/wrong-vat-rates?${params}`,
+      "GET",
+      undefined,
+      { as: "file" },
+    );
   }
   getHandoverWarning(): Promise<{ hasEmergencyHandover: boolean; hasReturnedInvoices: boolean }> {
     return this.#request<{ hasEmergencyHandover: boolean; hasReturnedInvoices: boolean }>(

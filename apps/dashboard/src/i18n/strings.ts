@@ -3005,6 +3005,9 @@ export const en = {
   "editor.takeaway_vat_change_remove": "Remove {change}",
   "editor.takeaway_vat_remove": "Remove",
   "editor.takeaway_vat_change_from": "Change from…",
+  "editor.takeaway_vat_recorded":
+    "Recorded: {rate} from {day}. The report for your accountant is also in the corrections workbook on the VAT return screen.",
+  "editor.takeaway_vat_download_report": "Download the report",
   "editor.takeaway_vat_changes_shown_again": "The product's rates are shown again.",
   "editor.takeaway_vat_changes_stale":
     "The rates shown may be out of date; open the product again to load them.",
@@ -3015,6 +3018,16 @@ export const en = {
   "takeaway_vat_change.count": "{count} products",
   "takeaway_vat_change.too_early": "Choose {day} or a later day.",
   "takeaway_vat_change.later_day": "Choose a later day.",
+  "takeaway_vat_change.today_refused":
+    "Today's rate is the one above. Choose an earlier or a later day.",
+  "takeaway_vat_change.no_longer_past":
+    "That day is no longer before today. Choose an earlier or a later day.",
+  "takeaway_vat_change.day_moved":
+    "Today's date changed while this window was open. Choose the day again.",
+  "takeaway_vat_change.past_note":
+    "{day} is before today. Sales from today take {rate}. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since {since} go on a report for your accountant.",
+  "takeaway_vat_change.past_note_until":
+    "{day} is before today. Sales from today take {rate} until {until}. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since {since} go on a report for your accountant.",
   "takeaway_vat_change.day_required": "Choose a day.",
   "takeaway_vat_change.rate_required": "Choose a rate.",
   "takeaway_vat_change.day_unknown":
@@ -8242,6 +8255,9 @@ export const es: Record<StringKey, string> = {
   "editor.takeaway_vat_change_remove": "Quitar {change}",
   "editor.takeaway_vat_remove": "Quitar",
   "editor.takeaway_vat_change_from": "Cambiar desde…",
+  "editor.takeaway_vat_recorded":
+    "Registrado: {rate} desde el {day}. El informe para tu gestor también está en el libro de correcciones de la pantalla Modelo 303 (IVA).",
+  "editor.takeaway_vat_download_report": "Descargar el informe",
   "editor.takeaway_vat_changes_shown_again": "Se vuelven a mostrar los tipos de IVA del producto.",
   "editor.takeaway_vat_changes_stale":
     "Puede que los tipos de IVA mostrados no estén al día; vuelve a abrir el producto para cargarlos.",
@@ -8252,6 +8268,16 @@ export const es: Record<StringKey, string> = {
   "takeaway_vat_change.count": "{count} productos",
   "takeaway_vat_change.too_early": "Elige el {day} o un día posterior.",
   "takeaway_vat_change.later_day": "Elige un día posterior.",
+  "takeaway_vat_change.today_refused":
+    "El tipo de hoy es el de arriba. Elige un día anterior o posterior.",
+  "takeaway_vat_change.no_longer_past":
+    "Ese día ya no es anterior a hoy. Elige un día anterior o posterior.",
+  "takeaway_vat_change.day_moved":
+    "La fecha de hoy cambió mientras la ventana estaba abierta. Vuelve a elegir el día.",
+  "takeaway_vat_change.past_note":
+    "El {day} es anterior a hoy. Las ventas desde hoy llevan el {rate}. Los tiques ya emitidos se quedan como están y no se envía nada a la AEAT: las ventas para llevar cobradas con otro tipo desde el {since} van a un informe para tu gestor.",
+  "takeaway_vat_change.past_note_until":
+    "El {day} es anterior a hoy. Las ventas desde hoy llevan el {rate} hasta el {until}. Los tiques ya emitidos se quedan como están y no se envía nada a la AEAT: las ventas para llevar cobradas con otro tipo desde el {since} van a un informe para tu gestor.",
   "takeaway_vat_change.day_required": "Elige un día.",
   "takeaway_vat_change.rate_required": "Elige un tipo de IVA.",
   "takeaway_vat_change.day_unknown":

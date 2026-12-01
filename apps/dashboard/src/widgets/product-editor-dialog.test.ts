@@ -11,8 +11,10 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 class DialogHost extends LitElement {
   api!: DashboardApi;
   choices!: ProductEditorChoices;
+  canExport = false;
   readonly dialog = new ProductEditorDialog(this, {
     api: () => this.api,
+    canExport: () => this.canExport,
     choices: () => this.choices,
     clearError() {},
     readError() {},
@@ -307,3 +309,14 @@ it("closes after a saved rate and, reopened, sends the rate it reads again", asy
     takeawayVatRateWas: "4.00",
   });
 });
+
+it.each([false, true])(
+  "hands the editor whether the person may download reports (%s)",
+  async (canExport) => {
+    const { el, editor } = await mountDialog(product, null);
+    el.canExport = canExport;
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(editor.canExport).toBe(canExport);
+  },
+);

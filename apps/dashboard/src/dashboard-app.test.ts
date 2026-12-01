@@ -2804,6 +2804,28 @@ describe("dashboard-app", () => {
   );
 
   it.each([
+    { screen: "products", permissions: ["menu.manage"], canExport: false },
+    { screen: "products", permissions: ["menu.manage", "report.export"], canExport: true },
+    { screen: "menus", permissions: ["menu.manage"], canExport: false },
+    { screen: "menus", permissions: ["menu.manage", "report.export"], canExport: true },
+  ])(
+    "tells the $screen screen whether the session may export reports ($permissions)",
+    async ({ screen, permissions, canExport }) => {
+      history.replaceState(null, "", `/${screen}`);
+      const api = stubApi({
+        listStaff: vi.fn().mockResolvedValue([]),
+        getMe: vi.fn().mockResolvedValue(venueViewer(permissions)),
+      });
+      const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+      await flush(el);
+      const host = el.shadowRoot!.querySelector(`dashboard-${screen}-screen`) as HTMLElement & {
+        canExport: boolean;
+      };
+      expect(host.canExport).toBe(canExport);
+    },
+  );
+
+  it.each([
     { permissions: ["report.view"], canManagePrinters: false },
     { permissions: ["report.view", "hardware.manage"], canManagePrinters: true },
   ])(

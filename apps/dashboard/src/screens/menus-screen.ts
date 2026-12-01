@@ -478,6 +478,8 @@ export class MenusScreen extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canEditProducts = false;
   @property({ attribute: false }) canOpenCloudServices = false;
+  /** Whether the person holds `report.export`. */
+  @property({ attribute: false }) canExport = false;
   @state() private menuSettings: MenuSettingsAnswer | null = null;
   @state() private contentLanguages: ContentLanguages | null = null;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
@@ -606,6 +608,7 @@ export class MenusScreen extends LitElement {
 
   readonly #productEditor = new MenuStructureProductEditor(this, {
     api: () => this.api,
+    canExport: () => this.canExport,
     products: () => this.products,
     categories: () => this.categories,
     settings: () => this.menuSettings,
