@@ -284,15 +284,11 @@ signed in, and it passed (the dated block in
 design's target. A second box is a choice for later venues (the owner's answer to question 4 of
 that design).
 
-- **Three limits 3b-3 ([#2761](https://github.com/clintongormley/waitron/pull/2761)) left in a
-  box's certificate check.** A box in the waiting start (waiting for its peers) or a restricted
-  start (handed over or superseded) serves its certificate before `ensureLeaf`
-  (`apps/server/src/box-secrets.ts`) checks it, so a certificate missing a new name or address is
-  served there until the next full start. A stop while a failed reissue is putting the old
-  certificate back can leave a certificate and key that do not belong together; the next start
-  reissues it, but the start's connection check may send the box to connection repair first. A
-  spare later promoted keeps `tls/joined.json`, so a plain reset of it also removes `tls/`, and its
-  devices must trust it again.
+- **A waiting or restricted box can serve a certificate issued before its address changed.**
+  If you open the carry-on page over HTTPS at the new IP address, the browser may warn that the
+  certificate does not cover it. The box waits to refresh its certificate because an answer from
+  a peer can still put it into restricted mode, which preserves its certificate files.
+  [Certificate checks at startup](../developers/conventions-data.md#a-box-that-joined-another-holds-that-venues-authority-as-its-own-and-both-resets-remove-it).
 - **Some old boxes still cannot return their last records through a checked reset.** A full fenced
   start receives no reset orders. Self-retirement keeps the old box's records on disk. Once the main
   box records the eviction, it refuses the old box's reset requests. Terminal rejoin requires and
