@@ -87,7 +87,7 @@ export class StaffRoleDialog extends LitElement {
       .form {
         display: grid;
         gap: var(--wt-space-4);
-        padding-block: var(--wt-space-3);
+        padding-block-start: var(--wt-space-3);
       }
     `,
   ];

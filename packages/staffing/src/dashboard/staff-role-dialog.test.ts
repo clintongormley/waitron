@@ -127,6 +127,13 @@ describe("staff-role dialog", () => {
     expect(await bottom()).toBe("Correct the highlighted fields to continue.");
     expect(save().disabled).toBe(true);
     expect(api.createStaffRole).not.toHaveBeenCalled();
+    const modal = el.shadowRoot!.querySelector("wt-modal")!;
+    const body = modal.shadowRoot!.querySelector(".body")!;
+    const footer = modal.shadowRoot!.querySelector(".footer")!;
+    const people = field("wt-combobox", "people");
+    expect(footer.getBoundingClientRect().top - people.getBoundingClientRect().bottom).toBeCloseTo(
+      Number.parseFloat(getComputedStyle(body).paddingBlockEnd),
+    );
     await chooseOptions(places, ["department:dining"]);
     expect(places.error).toBe("");
     expect(save().disabled).toBe(false);
