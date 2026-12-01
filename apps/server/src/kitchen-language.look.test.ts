@@ -36,7 +36,7 @@ describe("A964 paper layout", () => {
       async (layout) => {
         const w = kitchenTicketWords(language);
         const allergy = {
-          who: "Window guest with a long name",
+          who: "Alexandra Jones",
           allergens: { milk: {} },
           clashes: { milk: {} },
           note: "Separate pan and separate utensils, serve last",
@@ -55,7 +55,7 @@ describe("A964 paper layout", () => {
           note: "No salt and keep both portions together",
           group: 3,
           allergy,
-          ...(regional ? { afterPeriod: "Lunch" } : {}),
+          afterPeriod: "Lunch",
         };
         const head = {
           locale: language,
@@ -78,6 +78,19 @@ describe("A964 paper layout", () => {
             layout,
             TEST_TIME_ZONE,
           );
+        const noteChange = (after: string | null) =>
+          formatKitchenNoteChangeSlip(
+            {
+              locale: language,
+              stations: [{ stationName: "Grill", items: [item] }],
+              tableLabel: head.tableLabel,
+              orderNumber: head.orderNumber,
+              at: at.toISOString(),
+              orderNoteChange: { before: "Serve together before the train leaves", after },
+            },
+            layout,
+            TEST_TIME_ZONE,
+          );
         const fixtures = [
           { name: "regular-allergy", payload: ticket(), contains: ["Grill", "281", "Pass roast"] },
           {
@@ -87,8 +100,22 @@ describe("A964 paper layout", () => {
                 ...head,
                 scope: "stations",
                 stations: [
-                  { stationName: "Grill", items: [item] },
-                  { stationName: "Fryer", items: [{ qty: 1, name: "Pass chips", group: 4 }] },
+                  {
+                    stationName: "Grill",
+                    items: [{ ...item, allergy: { ...allergy, who: "AlexandraFernandezMorales" } }],
+                  },
+                  {
+                    stationName: "Fryer",
+                    items: [
+                      {
+                        qty: 1,
+                        name: "Pass chips",
+                        group: 4,
+                        afterPeriod: "AnniversaryCelebrationDinner",
+                        afterPeriodUnasked: true,
+                      },
+                    ],
+                  },
                 ],
                 alsoOnOrder: {
                   locale: language,
@@ -120,19 +147,13 @@ describe("A964 paper layout", () => {
           },
           {
             name: "note-removed",
-            payload: formatKitchenNoteChangeSlip(
-              {
-                locale: language,
-                stations: [{ stationName: "Grill", items: [item] }],
-                tableLabel: head.tableLabel,
-                orderNumber: head.orderNumber,
-                at: at.toISOString(),
-                orderNoteChange: { before: "Serve together before the train leaves", after: null },
-              },
-              layout,
-              TEST_TIME_ZONE,
-            ),
+            payload: noteChange(null),
             contains: [w.noteRemoved, w.noteRemovedBody, "Serve together"],
+          },
+          {
+            name: "note-changed",
+            payload: noteChange("Serve after the other table has eaten"),
+            contains: [w.noteChanged, "Serve after", "Serve together"],
           },
           {
             name: "moved",
@@ -183,7 +204,14 @@ describe("A964 paper layout", () => {
             if (fixture.name === "regular-allergy")
               expect(preview.text.split("\n")[0]).toMatch(/^!!! .+ !!!$/);
           }
-          for (const line of preview.text.split("\n"))
+          const lines = preview.text.split("\n");
+          expect
+            .soft(
+              lines.filter((line) => /^(?:!{1,3}|\*{1,3}|-{1,2})$/.test(line.trim())),
+              fixture.name,
+            )
+            .toEqual([]);
+          for (const line of lines)
             expect(line.length, fixture.name + ": " + line).toBeLessThanOrEqual(preview.columns);
           const normalized = preview.text.replace(/\s+/g, " ");
           for (const content of fixture.contains)
