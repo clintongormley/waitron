@@ -31,7 +31,6 @@ The source audit at `213d0ec3bc` covered 229 allocation expressions in 85 operat
 | `boot-peer-check.test.ts` | 1821 | Unused peer address; nothing holds it while the refusal is checked. |
 | `boot.invoice-delivery.test.ts` | 188 | The unused peer address is unreserved. |
 | `boot.mirror.test.ts` | 381, 948, 1150 | The staff address is intentionally unused and unreserved. Fake-gateway loopback arguments are configured data, not listening sockets. |
-| `boot.reconcile.test.ts` | 415, 461, 490 | Unused peer addresses remain unreserved. |
 | `boot.restore.test.ts` | 443 | Malformed-membership cases expect a refusal rather than a successful listener; their unused peer input remains unreserved. |
 | `boot.setup-routes.test.ts` | 480 | The extra unused peer is unreserved. |
 | `boot.test.ts` | 2745 | The unresolvable-host case keeps configured port input and expects ENOTFOUND. |

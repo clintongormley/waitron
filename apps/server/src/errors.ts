@@ -435,19 +435,6 @@ declare module "@waitron/shared" {
      * would leave neither box able to go forward.
      */
     "handover.accepted_copy_missing": Record<string, never>;
-    /**
-     * A node booting as primary found, by reconciling with the box its mirror link names, a higher-term membership
-     * document that fences it, so it boots read-only rather than sell beside the promoted primary
-     * (two nodes filing under one NIF — CLAUDE.md §5). Logged, never thrown: a fenced boot is a
-     * state, not a crash.
-     */
-    "node.membership_superseded_on_boot": Record<string, never>;
-    /**
-     * A booting box refused the chart the box its mirror link names returned because the chart failed its check
-     * (`failure` says which), so the chart was not adopted. Logged, never thrown, and no alert is
-     * raised.
-     */
-    "node.membership_refused_on_boot": { failure: VerifyFailure };
     /** `POST /api/node/enrol-self` not proven to come from this box: a non-loopback address, or the
      * remote staff entrance. Self-enrol is a
      * loopback-only trust gate: anything that can reach the box's loopback can already read its

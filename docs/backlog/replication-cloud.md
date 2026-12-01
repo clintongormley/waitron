@@ -202,8 +202,9 @@ controls remain open; no provider work is authorised.
 **Still open after A63 (#712):**
 
 - **(i) and (v) Membership trust.** Qualify trust after a recorded removal and while the receiver's
-  chart is stale. The open question comes from `packages/membership/src/endorsement.ts` and source reading.
-- **(ii)** [Boot membership fetch](#boot-membership-fetch).
+  chart is stale. A box that starts without a saved chart has no signed peer to ask. A former spare
+  removed while away can still start selling if its stale chart makes the peer optional and the peer
+  refuses its signed question with `handover.peer_unknown`.
 - **(vi) Join refusal on the spare.** Decide what the spare should see and when. `box-join-api.test.ts`
   checks the spare's waiting answer while approval is pending.
 - **(vii)** Removal followed by promotion on started boxes remains unmeasured.
@@ -215,13 +216,6 @@ transaction. A failure partway through those steps remains unqualified. The opti
 `MirrorBundle.wireguardPublicKey` still has no production supplier or consumer beyond bundle
 assembly. Remaining test wording: “C2b Task 9” in `mirror-bundle-fetch`, “swap S2” in
 `mirror-bundle`, and the historical-file wording in `recovery-state`.
-
-## Boot membership fetch
-
-`boot.start-check.test.ts` checks that the signed peer check saves a newer chart. A non-mirror box
-with a mirror link also makes a credential-free chart request, which the management route refuses
-in `management-api.membership.test.ts`. Before retiring that call, check startup when the link
-names a box the signed check does not select.
 
 ## Fiscal-certificate distribution
 
@@ -259,10 +253,10 @@ Cloud's production store still needs its own run.
 
 ## A restored box whose cloud peer does not answer during its first start signs the next term and removes the marker
 
-- A fencing document the peer serves later at that same term reads as not
-  newer, so the box is never fenced (reproduced with a temporary two-boot case in
-  `apps/server/src/boot.reconcile.test.ts`). Adoption now finishes and writes the mirror link.
-  Whether this two-start sequence affects two started boxes remains unmeasured.
+- The earlier two-boot probe used the unsigned chart request removed in A1725. The signed startup
+  check can report that a peer took over when a different, verified chart at the held term fences
+  the starting box and names another primary (`apps/server/src/start-peer-check.test.ts`). The full
+  restore-then-restart sequence on two running boxes remains unmeasured.
 
 ## The restored membership row's check (`assertRestoredMembershipValid`, #678) trusts the keys the restored copy holds
 
@@ -538,8 +532,6 @@ Slice 3.
 - **Adoption transaction boundaries and remaining fixture wording.** Partial-write qualification,
   the optional WireGuard field and named wording notes remain.
   [Detail](replication-cloud.md#adoption-transaction-boundaries-and-remaining-fixture-wording)
-- **Boot membership fetch.** The credential-free chart read remains.
-  [Detail](replication-cloud.md#boot-membership-fetch)
 - **Replication, membership & failover residuals.** The setup-wizard choice, carry-in qualification,
   retirement, re-admission, restore/promotion, certificates and payment qualification remain.
   [Detail](replication-cloud.md#replication-membership--failover--residuals-afterwards)
