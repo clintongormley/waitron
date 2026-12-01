@@ -183,7 +183,7 @@ export type ReceiptFacts = ReceiptFigures & {
     takeAway: boolean;
     duplicate: boolean;
   };
-  corrects?: DatedInvoice & { inFull: boolean };
+  corrects?: DatedInvoice & { inFull: boolean; rectificationAmount?: string };
   /** On a full invoice made from a receipt (`sale_reissues`), and on the credit cancelling that
    * receipt: what stood for the receipt when both were issued, its replacement if one was already
    * recorded, else the receipt. */
@@ -585,7 +585,13 @@ export function receiptFacts(input: ReceiptDocumentInput): ReceiptFacts {
     ...(corrects === undefined
       ? {}
       : {
-          corrects: { ...dated(corrects), inFull: corrects.inFull === true },
+          corrects: {
+            ...dated(corrects),
+            inFull: corrects.inFull === true,
+            ...(corrects.rectificationAmount === undefined
+              ? {}
+              : { rectificationAmount: corrects.rectificationAmount }),
+          },
         }),
     ...(replaces === undefined ? {} : { replaces: dated(replaces) }),
     ...(credits === undefined ? {} : { credits: dated(credits) }),

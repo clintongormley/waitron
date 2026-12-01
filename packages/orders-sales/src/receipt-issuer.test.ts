@@ -169,6 +169,8 @@ it("reads saved ticket and corrective types by sale id", async () => {
         issuedAt: "2026-10-16T23:30:00.000Z",
         issuedOffsetMinutes: 120,
         inFull: true,
+        rectificationAmount: "0.00",
+        replacement: true,
       },
       recipient: {
         taxId: "AB123456",
@@ -443,7 +445,7 @@ it("types an R1 and an R4 of a receipt's full invoice as correcting it, naming n
     });
     expect(await readInvoiceTyping(tx, r4!)).toEqual({
       invoiceType: "R4",
-      corrects: { ...fullInvoice, inFull: true },
+      corrects: { ...fullInvoice, inFull: true, rectificationAmount: "0.00", replacement: true },
       recipient: recipientOfCustomer,
     });
   });
@@ -535,5 +537,76 @@ it("types every kind of sale in SQL as readInvoiceTyping does, on the table or a
         .where(inArray(table.id, ids));
       expect(new Map(rows.map(({ id, kind }) => [id, kind]))).toEqual(typed);
     }
+  });
+});
+
+it("names the version a restatement replaces, in full with its change, and the latest version on a correction after it", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { ticket, refund } = await insertSales(tx);
+    const [receipt] = await tx
+      .insert(sales)
+      .values({ ...ticket, id: undefined, invoiceNumber: 7 })
+      .returning();
+    const corrective = {
+      ...refund,
+      id: undefined,
+      correctsSaleId: receipt!.id,
+      total: -300,
+      vatBreakdown: [{ rate: "21.00", base: "-2.48", tax: "-0.52" }],
+    };
+    const [first] = await tx
+      .insert(sales)
+      .values({
+        ...corrective,
+        invoiceNumber: 3,
+        restatesSaleId: receipt!.id,
+        restatedTotal: 700,
+        restatedVatBreakdown: [{ rate: "21.00", base: "5.79", tax: "1.21" }],
+        supplyDay: "2026-10-17",
+      })
+      .returning();
+    const [second] = await tx
+      .insert(sales)
+      .values({
+        ...corrective,
+        invoiceNumber: 4,
+        restatesSaleId: first!.id,
+        restatedTotal: 400,
+        restatedVatBreakdown: [{ rate: "21.00", base: "3.31", tax: "0.69" }],
+        supplyDay: "2026-10-17",
+      })
+      .returning();
+    const [byDifferences] = await tx
+      .insert(sales)
+      .values({ ...corrective, invoiceNumber: 5, total: -150 })
+      .returning();
+    const restatementOf = (invoiceNumber: string) => ({
+      invoiceType: "R5",
+      corrects: {
+        invoiceNumber,
+        issuedAt: "2026-10-18T09:00:00.000Z",
+        issuedOffsetMinutes: 60,
+        inFull: true,
+        rectificationAmount: "-3.00",
+      },
+      saleDay: "2026-10-17",
+    });
+    expect(await readInvoiceTyping(tx, first!)).toEqual({
+      ...restatementOf("T/7"),
+      corrects: {
+        ...restatementOf("T/7").corrects,
+        issuedAt: "2026-10-16T23:30:00.000Z",
+        issuedOffsetMinutes: 120,
+      },
+    });
+    expect(await readInvoiceTyping(tx, second!)).toEqual(restatementOf("R/3"));
+    expect(await readInvoiceTyping(tx, byDifferences!)).toEqual({
+      invoiceType: "R5",
+      corrects: {
+        invoiceNumber: "R/4",
+        issuedAt: "2026-10-18T09:00:00.000Z",
+        issuedOffsetMinutes: 60,
+      },
+    });
   });
 });
