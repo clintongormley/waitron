@@ -26,6 +26,7 @@ import {
   isZeroDecimal,
   MONEY_SCALE,
   negateDecimal,
+  shareByWeight,
   subtractDecimal,
   thousandthsToDecimal,
   toScale,
@@ -54,11 +55,29 @@ export interface WrongVatRateLine extends WrongVatRateFigures {
   /** Three places. */
   quantity: Decimal;
   rateCharged: Decimal;
+  /** On a dish of a set menu filed whole at one rate: that set menu, whose price is shared. */
+  setMenu?: { name: string; price: Decimal };
+}
+
+/**
+ * A dish of a set menu filed whole at one rate, whose share cannot be worked out because a weight of
+ * one of its dishes cannot be read.
+ */
+export interface WrongVatRateHandCheck extends Omit<
+  WrongVatRateLine,
+  keyof WrongVatRateFigures | "setMenu"
+> {
+  priceCharged: null;
+  vatCharged: null;
+  vatAtRightRate: null;
+  difference: null;
+  setMenu: { name: string; price: Decimal };
+  checkByHand: true;
 }
 
 export interface WrongVatRatePeriod {
   period: string;
-  lines: WrongVatRateLine[];
+  lines: (WrongVatRateLine | WrongVatRateHandCheck)[];
   totals: WrongVatRateFigures;
 }
 
@@ -147,6 +166,8 @@ interface SoldRow {
   vatRate: number;
   lineTotal: number;
   lineGross: number | null;
+  setMenuRole: string | null;
+  setMenuPart: number | null;
   voidedAt: string | null;
 }
 
@@ -167,7 +188,7 @@ function soldRows(
       ser.code as seriesCode, s.invoice_number as number,
       sl.id as lineId, sl.line_no as lineNo, sl.product_id as productId, sl.quantity as quantity,
       sl.vat_rate as vatRate, sl.line_total as lineTotal, sl.line_gross as lineGross,
-      v.voided_at as voidedAt
+      sl.set_menu_role as setMenuRole, sl.set_menu_part as setMenuPart, v.voided_at as voidedAt
     from sales s indexed by sales_issued_idx
     join invoice_series ser on ser.id = s.series_id
     join working_orders wo on wo.id = s.working_order_id
@@ -178,14 +199,109 @@ function soldRows(
       and not exists (select 1 from sale_reissues ri where ri.invoice_sale_id = s.id)
       and wo.dining = 'takeaway'
       and sl.advance_role is null
-      and (sl.line_gross is null or sl.line_gross <> 0)
+      and (sl.line_gross is null or sl.line_gross <> 0
+        or (sl.set_menu_role = 'dish' and sl.set_menu_part is null))
       and sl.product_id in (select value from json_each(${JSON.stringify([...new Set(productIds)])}))`);
+}
+
+/** A dish of an undivided set menu's share of that set menu, null when a weight cannot be read. */
+interface SetMenuShare {
+  name: string;
+  price: Decimal;
+  vatRate: number;
+  quantity: number;
+  share: Decimal | null;
+}
+
+interface MenuDishRow {
+  saleId: string;
+  menuRowId: string;
+  name: string;
+  gross: number | null;
+  vatRate: number;
+  dishRowId: string;
+  quantity: number;
+  weight: number | null;
+}
+
+/** Each set menu row of `saleIds` whose price was not divided, once for each filed dish it covers. */
+function menuDishRows(tx: Transaction, saleIds: readonly string[]): MenuDishRow[] {
+  if (saleIds.length === 0) return [];
+  return tx.all<MenuDishRow>(sql`
+    select ml.sale_id as saleId, ml.id as menuRowId, ml.name as name, ml.line_gross as gross,
+      ml.vat_rate as vatRate, dl.id as dishRowId, dish.quantity as quantity,
+      dish.a_la_carte_unit_price as weight
+    from sale_lines ml
+    join sale_line_dishes m on m.sale_line_id = ml.id
+    join sale_lines dl on dl.sale_id = ml.sale_id
+    join sale_line_dishes dd on dd.sale_line_id = dl.id
+    join working_order_lines dish on dish.id = dd.dish_line_id
+    where ml.sale_id in (select value from json_each(${JSON.stringify([...new Set(saleIds)])}))
+      and ml.set_menu_role = 'set_menu' and ml.set_menu_part is null
+      and dish.set_menu_line_id = m.dish_line_id and dish.set_menu_role = 'dish'
+      and dish.product_id is not null`);
+}
+
+/**
+ * Each dish row's share of each set menu of `rows`: the set menu's filed gross divided between its
+ * filed dishes by their a la carte prices, as `readLineVatRates` weighs them and `shareSetMenus`
+ * divides.
+ */
+function setMenuShares(
+  rows: readonly MenuDishRow[],
+  grosses: ReadonlyMap<string, Decimal>,
+): Map<string, SetMenuShare[]> {
+  const shares = new Map<string, SetMenuShare[]>();
+  const menus = new Map<string, MenuDishRow[]>();
+  for (const row of rows) {
+    const dishes = menus.get(row.menuRowId);
+    if (dishes === undefined) menus.set(row.menuRowId, [row]);
+    else dishes.push(row);
+  }
+  for (const [menuRowId, dishes] of menus) {
+    const { name, gross, vatRate } = dishes[0]!;
+    const price = gross === null ? grosses.get(menuRowId)! : centsToDecimal(gross);
+    const readable = dishes.every((dish) => dish.weight !== null);
+    const weighed = dishes.filter((dish) => dish.weight !== null && dish.weight > 0);
+    if (readable && weighed.length === 0) continue;
+    const parts = readable
+      ? shareByWeight(
+          price,
+          weighed.map((dish) => centsToDecimal(dish.weight!)),
+        )
+      : [];
+    const byDishRow = new Map<string, SetMenuShare>();
+    for (const dish of dishes) {
+      const at = weighed.indexOf(dish);
+      const part = at === -1 ? ZERO : parts[at]!;
+      const held = byDishRow.get(dish.dishRowId);
+      if (held === undefined) {
+        byDishRow.set(dish.dishRowId, {
+          name,
+          price,
+          vatRate,
+          quantity: dish.quantity,
+          share: readable ? part : null,
+        });
+      } else {
+        held.quantity += dish.quantity;
+        if (held.share !== null) held.share = addDecimal(held.share, part);
+      }
+    }
+    for (const [dishRowId, share] of byDishRow) {
+      const held = shares.get(dishRowId);
+      if (held === undefined) shares.set(dishRowId, [share]);
+      else held.push(share);
+    }
+  }
+  return shares;
 }
 
 interface CorrectiveRow {
   rootId: string;
   saleId: string;
   issuedAt: string;
+  issueDay: string;
   seriesCode: string;
   number: number;
   correctsId: string;
@@ -208,6 +324,7 @@ function correctiveRows(
   if (rootIds.length === 0) return [];
   return tx.all<CorrectiveRow>(sql`
     select s.id as rootId, c.id as saleId, c.issued_at as issuedAt,
+      ${stampDate(sql`c.issued_at`, sql`c.issued_offset_minutes`)} as issueDay,
       ser.code as seriesCode, c.invoice_number as number, c.corrects_sale_id as correctsId,
       sl.id as lineId, sl.line_no as lineNo, sl.product_id as productId, sl.quantity as quantity,
       sl.vat_rate as vatRate, sl.line_total as lineTotal, sl.line_gross as lineGross
@@ -261,9 +378,10 @@ function owners(tx: Transaction, productIds: readonly string[], until: string): 
     );
 }
 
-/** Whether `owner` matches `row` on all of its own conditions but its recording instant. */
-const matches = (owner: Owner, row: SoldRow): boolean =>
-  row.vatRate !== owner.rate && row.ownDay >= owner.startsOn && row.ownDay <= owner.recordedOn;
+/** Whether `owner` matches a line of `ownDay` charged `vatRate` on all of its own conditions but its
+ * recording instant. */
+const matches = (owner: Owner, ownDay: string, vatRate: number): boolean =>
+  vatRate !== owner.rate && ownDay >= owner.startsOn && ownDay <= owner.recordedOn;
 
 const recordedBefore = (a: Owner, b: Owner): boolean =>
   a.recordedAt < b.recordedAt || (a.recordedAt === b.recordedAt && a.id < b.id);
@@ -315,8 +433,9 @@ function sumFigures(lines: readonly WrongVatRateFigures[]): WrongVatRateFigures 
  * The wrong takeaway VAT rate blocks of one recording, or of every correction recorded in a period,
  * each listing the takeaway lines of its product on ordinary invoices issued by its `recorded_at`,
  * of a meal day from its `starts_on` to its `recorded_on`, charged another rate, not voided by then
- * and not owned by an earlier-recorded correction (D3), each sale followed by its correctives' rows
- * of the product issued by then. Reads only.
+ * and not owned by an earlier-recorded correction (D3), with their sales' correctives' rows of the
+ * product issued by then, in issue order. A dish of a set menu filed whole at one rate is listed at
+ * its share of that set menu (D9). Reads only.
  */
 export async function readWrongVatRates(
   tx: Transaction,
@@ -341,11 +460,20 @@ export async function readWrongVatRates(
     productIds,
     until,
   );
-  const grosses = await missingGrosses(tx, [
+  const menuDishes = menuDishRows(tx, [
     ...new Set(
-      [...sold, ...correctives].filter((row) => row.lineGross === null).map((row) => row.saleId),
+      sold
+        .filter((row) => row.setMenuRole === "dish" && row.setMenuPart === null)
+        .map((row) => row.saleId),
     ),
   ]);
+  const grosses = await missingGrosses(tx, [
+    ...new Set([
+      ...[...sold, ...correctives].filter((row) => row.lineGross === null).map((row) => row.saleId),
+      ...menuDishes.filter((row) => row.gross === null).map((row) => row.saleId),
+    ]),
+  ]);
+  const shares = setMenuShares(menuDishes, grosses);
   const corrected = await invoiceNumbers(tx, [
     ...new Set(correctives.map((row) => row.correctsId)),
   ]);
@@ -355,20 +483,6 @@ export async function readWrongVatRates(
     if (productOwners === undefined) ownersOf.set(owner.productId, [owner]);
     else productOwners.push(owner);
   }
-  sold.sort(
-    (a, b) =>
-      a.ownDay.localeCompare(b.ownDay) ||
-      a.seriesCode.localeCompare(b.seriesCode) ||
-      a.number - b.number ||
-      a.lineNo - b.lineNo,
-  );
-  correctives.sort(
-    (a, b) =>
-      a.issuedAt.localeCompare(b.issuedAt) ||
-      a.seriesCode.localeCompare(b.seriesCode) ||
-      a.number - b.number ||
-      a.lineNo - b.lineNo,
-  );
 
   const soldOf = new Map<string, SoldRow[]>();
   for (const row of sold) {
@@ -383,70 +497,119 @@ export async function readWrongVatRates(
     if (saleRows === undefined) correctivesOfSale.set(key, [row]);
     else saleRows.push(row);
   }
+  const filed = (row: SoldRow | CorrectiveRow): Decimal =>
+    row.lineGross === null ? grosses.get(row.lineId)! : centsToDecimal(row.lineGross);
 
   return corrections.map((correction) => {
     const rightRate = basisPointsToDecimal(correction.rate);
     const earlier = (ownersOf.get(correction.productId) ?? []).filter((owner) =>
       recordedBefore(owner, correction),
     );
-    const lineOf = (
+    const figures = (priceCharged: Decimal, vatCharged: Decimal): WrongVatRateFigures => {
+      const vatAtRightRate = subtractDecimal(priceCharged, baseFromGross(priceCharged, rightRate));
+      return {
+        priceCharged,
+        vatCharged,
+        vatAtRightRate,
+        difference: subtractDecimal(vatAtRightRate, vatCharged),
+      };
+    };
+    const about = (
       root: SoldRow,
       row: SoldRow | CorrectiveRow,
       corrects: WrongVatRateLine["corrects"],
-    ): WrongVatRateLine[] => {
-      const priceCharged =
-        row.lineGross === null ? grosses.get(row.lineId)! : centsToDecimal(row.lineGross);
-      if (isZeroDecimal(priceCharged)) return [];
-      const vatCharged = subtractDecimal(priceCharged, centsToDecimal(row.lineTotal));
-      const vatAtRightRate = subtractDecimal(priceCharged, baseFromGross(priceCharged, rightRate));
-      return [
-        {
-          period: periodLabel(root.ownDay, kind),
-          mealDay: root.ownDay,
-          invoice: { seriesCode: row.seriesCode, number: row.number },
-          corrects,
-          quantity: thousandthsToDecimal(row.quantity),
-          priceCharged,
-          rateCharged: basisPointsToDecimal(row.vatRate),
-          vatCharged,
-          vatAtRightRate,
-          difference: subtractDecimal(vatAtRightRate, vatCharged),
-        },
-      ];
-    };
-    const correctiveLines = (root: SoldRow): WrongVatRateLine[] =>
-      (correctivesOfSale.get(`${root.saleId} ${correction.productId}`) ?? []).flatMap((row) =>
-        row.vatRate === correction.rate || row.issuedAt > correction.recordedAt
-          ? []
-          : lineOf(root, row, corrected.get(row.correctsId)!),
-      );
-    const listed: WrongVatRateLine[] = [];
-    let previous: SoldRow | undefined;
+      quantity: number,
+      vatRate: number,
+    ) => ({
+      period: periodLabel(root.ownDay, kind),
+      mealDay: root.ownDay,
+      invoice: { seriesCode: row.seriesCode, number: row.number },
+      corrects,
+      quantity: thousandthsToDecimal(quantity),
+      rateCharged: basisPointsToDecimal(vatRate),
+    });
+    // Issue order: a sale's lines by its own day, a corrective's by the day it was issued.
+    const entries: {
+      day: string;
+      row: SoldRow | CorrectiveRow;
+      line: WrongVatRateLine | WrongVatRateHandCheck;
+    }[] = [];
+    const roots = new Map<string, SoldRow>();
     for (const row of soldOf.get(correction.productId) ?? []) {
       if (
-        row.vatRate === correction.rate ||
         row.ownDay < correction.startsOn ||
         row.ownDay > correction.recordedOn ||
         row.issuedAt > correction.recordedAt ||
-        (row.voidedAt !== null && row.voidedAt <= correction.recordedAt) ||
-        earlier.some((owner) => matches(owner, row))
+        (row.voidedAt !== null && row.voidedAt <= correction.recordedAt)
       ) {
         continue;
       }
-      const line = lineOf(row, row, null);
-      if (line.length === 0) continue;
-      if (previous !== undefined && previous.saleId !== row.saleId) {
-        listed.push(...correctiveLines(previous));
+      const owned = (vatRate: number) =>
+        vatRate !== correction.rate &&
+        !earlier.some((owner) => matches(owner, row.ownDay, vatRate));
+      const push = (line: WrongVatRateLine | WrongVatRateHandCheck) => {
+        entries.push({ day: row.ownDay, row, line });
+        roots.set(row.saleId, row);
+      };
+      const price = filed(row);
+      if (!isZeroDecimal(price) && owned(row.vatRate)) {
+        push({
+          ...about(row, row, null, row.quantity, row.vatRate),
+          ...figures(price, subtractDecimal(price, centsToDecimal(row.lineTotal))),
+        });
       }
-      listed.push(...line);
-      previous = row;
+      for (const share of shares.get(row.lineId) ?? []) {
+        if (!owned(share.vatRate)) continue;
+        const setMenu = { name: share.name, price: share.price };
+        const head = about(row, row, null, share.quantity, share.vatRate);
+        if (share.share === null) {
+          push({
+            ...head,
+            priceCharged: null,
+            vatCharged: null,
+            vatAtRightRate: null,
+            difference: null,
+            setMenu,
+            checkByHand: true,
+          });
+        } else if (!isZeroDecimal(share.share)) {
+          const base = baseFromGross(share.share, basisPointsToDecimal(share.vatRate));
+          push({ ...head, ...figures(share.share, subtractDecimal(share.share, base)), setMenu });
+        }
+      }
     }
-    if (previous !== undefined) listed.push(...correctiveLines(previous));
-    const overpaid = compareDecimal(sumFigures(listed).difference, ZERO) < 0;
+    for (const root of roots.values()) {
+      for (const row of correctivesOfSale.get(`${root.saleId} ${correction.productId}`) ?? []) {
+        const price = filed(row);
+        if (row.issuedAt > correction.recordedAt || isZeroDecimal(price)) continue;
+        entries.push({
+          day: row.issueDay,
+          row,
+          line: {
+            ...about(root, row, corrected.get(row.correctsId)!, row.quantity, row.vatRate),
+            ...figures(price, subtractDecimal(price, centsToDecimal(row.lineTotal))),
+          },
+        });
+      }
+    }
+    entries.sort(
+      (a, b) =>
+        a.day.localeCompare(b.day) ||
+        a.row.seriesCode.localeCompare(b.row.seriesCode) ||
+        a.row.number - b.row.number ||
+        a.row.saleId.localeCompare(b.row.saleId) ||
+        a.row.lineNo - b.row.lineNo,
+    );
+    const listed = entries.map((entry) => entry.line);
+    const figured = (line: WrongVatRateLine | WrongVatRateHandCheck): line is WrongVatRateLine =>
+      line.priceCharged !== null;
+    const overpaid = compareDecimal(sumFigures(listed.filter(figured)).difference, ZERO) < 0;
     const lines = overpaid
-      ? listed.map((line) => ({ ...line, difference: negateDecimal(line.difference) }))
+      ? listed.map((line) =>
+          figured(line) ? { ...line, difference: negateDecimal(line.difference) } : line,
+        )
       : listed;
-    const byPeriod = new Map<string, WrongVatRateLine[]>();
+    const byPeriod = new Map<string, (WrongVatRateLine | WrongVatRateHandCheck)[]>();
     for (const line of lines) {
       const periodLines = byPeriod.get(line.period);
       if (periodLines === undefined) byPeriod.set(line.period, [line]);
@@ -455,7 +618,7 @@ export async function readWrongVatRates(
     const periods = [...byPeriod].map(([period, periodLines]) => ({
       period,
       lines: periodLines,
-      totals: sumFigures(periodLines),
+      totals: sumFigures(periodLines.filter(figured)),
     }));
     return {
       correctionId: correction.id,
@@ -472,7 +635,7 @@ export async function readWrongVatRates(
         compareDecimal(a, b),
       ),
       periods,
-      totals: sumFigures(lines),
+      totals: sumFigures(lines.filter(figured)),
       direction: overpaid ? "overpaid" : "short",
     };
   });
