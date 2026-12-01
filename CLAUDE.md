@@ -513,8 +513,8 @@ Receipts moved on 2026-11-24 are in [conventions-ui](docs/developers/conventions
   literals and named calls.
   [Limits](docs/developers/conventions-data.md#only-one-file-sets-a-placed-order-back-to-open).
 - **`activity_log` is for people to read: no product decision reads it, though a screen may join
-  other tables to its entries for display** (owner, 2026-11-04). Write it through `recordActivity`,
-  declaring each kind in `packages/db/src/activity-kinds.ts`; `data` names people by id only.
+  other tables to its entries for display** (owner, 2026-11-04). Write it through `recordActivity`
+  (`recordActivities` for many entries), declaring each kind in `packages/db/src/activity-kinds.ts`; `data` names people by id only.
   Nothing guards the readers' callers. [Receipt](docs/developers/conventions-data.md#activity_log-is-for-people-to-read-and-one-function-writes-it).
 - **A module's configuration is one document in the shared `settings` table, declared with
   `defineSettingsDocument` and saved only through `saveSettings`; its shape changes on read, never

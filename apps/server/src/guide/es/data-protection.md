@@ -335,11 +335,14 @@ o lo autorizó.
 - Interesados: el personal.
 - Datos: quién cobró una venta, quién cambió un pedido, quién autorizó una anulación, quién pidió, autorizó o registró el
   resultado de una devolución, quién abrió el cajón de efectivo o lo autorizó, y cuándo; y quién
-  confirmó o puso la hora del servidor desde una caja, guardado en una tabla cuyas filas no pueden
-  modificarse ni borrarse.
+  confirmó o puso la hora del servidor desde una caja, y quién registró que el tipo de IVA para llevar
+  de un producto estaba mal, cada uno guardado en una tabla cuyas filas no pueden modificarse ni
+  borrarse.
 - Destinatarios: _cualquiera con quien los compartas_. **Descargar para tu gestor (XLSX)** en
   **Ventas y recaudación** incluye quién pidió y quién autorizó cada devolución completada
   del pago de un ticket sin que se emitiera un ticket rectificativo ni una factura rectificativa.
+  **Descargar correcciones (XLSX)** en **Modelo 303 (IVA)** nombra a quien registró cada tipo de IVA
+  erróneo.
 - Plazo de conservación: _fijar con tu asesor_. Waitron nunca cambia ni borra una venta registrada.
 - Seguridad: como en todas las entradas.
 
