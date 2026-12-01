@@ -1,3 +1,4 @@
+import { isUnansweredCopy } from "./copied-bill-mark.js";
 import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { createHash } from "node:crypto";
@@ -143,7 +144,8 @@ export async function closeBillDeferredTx(
       reason: "sold_by_old_box",
       ...sold,
     });
-  if (order.beforeRestore) throw new AppError("copied_bill.unanswered", { workingOrderId: billId });
+  if (isUnansweredCopy(order))
+    throw new AppError("copied_bill.unanswered", { workingOrderId: billId });
   if ((await billsHoldingMoney(tx, [billId], { besidesAdvances: true })).has(billId))
     throw ineligible("prior_payment");
   await refuseRefundInProgress(tx, [billId]);

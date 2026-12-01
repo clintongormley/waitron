@@ -580,7 +580,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         movableDishes: movable.get(row.id) ?? [],
         ...optional("formerNumbers", former.get(row.id)),
         ...(deferredIds.has(row.id) ? { closedDeferred: true as const } : {}),
-        ...(row.beforeRestore && placed ? { fromCopy: true as const } : {}),
+        ...(isUnansweredCopy(row) ? { fromCopy: true as const } : {}),
       });
     }
     return waiting;
