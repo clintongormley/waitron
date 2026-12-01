@@ -11,4 +11,15 @@ describe.each(["light", "dark"] as const)("drag bin a11y (%s theme)", (theme) =>
     expect(el.getAttribute("aria-hidden")).toBe("true");
     await expectNoA11yViolations(host);
   });
+
+  it("draws the bin icon in the danger colour, as the word", async () => {
+    const { el, host } = await mountWidget<TillDragBin>("till-drag-bin", {}, theme);
+    const probe = document.createElement("span");
+    probe.style.color = "var(--wt-color-danger)";
+    host.append(probe);
+    const danger = getComputedStyle(probe).color;
+    const icon = el.shadowRoot!.querySelector("wt-icon")!;
+    expect(getComputedStyle(icon).color).toBe(danger);
+    expect(getComputedStyle(el).color).toBe(danger);
+  });
 });
