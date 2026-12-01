@@ -1,5 +1,73 @@
 # A1716: an over-limit walk-up can be sold at the Counter (lane O)
 
+## Owner's change, 2026-12-01 09:32: the refusal comes at Pay
+
+Owner, as the watcher relayed it (not recorded where I can read it): "The refusal to come before
+paying rather than before adding an item". This replaces the empty-basket and phone bullets of
+"What staff see" and questions 1 and 3 at the end.
+
+**Should this exist?** Yes: staff build a walk-up basket over the limit like any other, and are
+stopped only when they pay. Simplest version: the Counter stops refusing at add time; Pay already
+asks. The branch today: 24 files, +1,716 −39, none generated (`git diff --stat a78bd505f3`).
+
+**What the till does now.** A throwaway browser test (deleted) unset the Counter store's limit to
+stand in for the change: 5 passed. The rest is read, not run, except where it says ran.
+- Only the Counter refuses at add time: `till-app.ts:10535` gives the limit to `#store` alone, and
+  `#passesLimit` (`working-order.ts:381`, called at `:644 :676 :704 :767 :816`) refuses any add,
+  quantity, extras or custom item past it, on any basket, until Full invoice is chosen. Table
+  drafts (`till-app.ts:12933`) never get it. Control: a €30 tap over €20 on an empty basket adds
+  nothing. Empty-only would get stuck: a basket past the limit refuses every increase
+  (`working-order.test.ts:2024`, ran: passed).
+- Pay already asks: `#askInvoiceRecipientForLargeBill` (`till-app.ts:6201`, since A231 #1256; called
+  at `:21667 :6302 :6530`) opens the customer form and parks nothing
+  (`till-app-counter-payment-window.test.ts:173`, ran: passed). Probe: the dish goes in; Pay opens
+  the form; Use full invoice returns to the Counter; Pay again parks once with the customer and
+  opens the Pay window. The same with a €5 item already in.
+- Send and Hold do not ask: each parked, the box refused, and the banner said "This would take the
+  order over €20.00, … Choose Full invoice, or remove items." with no button of its own.
+
+**The change.** (1) Stop giving the Counter store the limit (`till-app.ts:10535`) and delete the
+store code that becomes unreachable: `#limit`, `#fullInvoiceOrderId`, `allowFullInvoiceFor` and its
+calls (`till-app.ts:11268 :20961`), `#passesLimit` and its five calls, the over-limit
+`BasketRefusal`, and its branches in the refused handler (`till-app.ts:1850-1864`) and the custom
+item window (`till-counter-screen.ts:487-497`). The box stays the backstop
+(`working-order-open.ts:321`, `working-order-line-edits.ts:797`); no server change. (2) At Pay, the
+form opens as today; no new words. (3) Goes from this branch: the banner button
+(`counter-error-message.ts`), `fullInvoice` on `CounterError`, the phone-menu listener and
+`customItemFullInvoice` (`till-counter-screen.ts`), the custom item window's button,
+`overLimitText`'s key argument, `sale.over_simplified_limit_empty` (EN, ES), `overLimitError` and
+`withoutOverLimit`. Stays: the server park change, `OverLimitChoice` (the park carrying the customer,
+the save before a saved basket's update, the lost answers), their tests and the end-to-end case.
+
+**Tests.** Failing first, in `till-app-over-limit-walkup.test.ts`: (a) a €30 tap on an empty basket
+adds one line; Pay opens the form and parks nothing; Use full invoice, Pay: one park with the
+customer, Pay window open; (b) the same with a €5 item already in; (c) a custom item over the limit
+goes in; (d) if question 3 is yes, Hold over the limit opens the form and parks nothing. Rewritten
+to start from Pay's form: Back (nothing parked) and the two lost-answer cases. Deleted: the Spanish
+banner, both phone cases, "old words, no button", the custom item file's two new cases, and the
+`overLimitError`/`withoutOverLimit` cases. Earlier tests of the add-time refusal go with the code,
+or become "goes in, Pay asks": `working-order.test.ts` (the limit cases, `:780 :2337 :2346`),
+`working-order.line-details.test.ts:189`, `basket.test.ts:1143`, `basket.line-details.test.ts:400`,
+`draft-sync.test.ts:1682`, `till-app-boot-and-counter.test.ts:2331 :2347 :2363 :2414 :2480`,
+`till-app-counter-custom-item.test.ts:387`.
+
+**Size (estimate).** Till product about −150 lines against the branch (about +165 −70 against
+main); server unchanged; tests about −300. `till-app.ts` is 25,201 lines (`wc -l`, cap 25,250) and
+loses about 10. Pictures: the banner shots go; new ones show the dish in and Pay's form.
+
+**Questions for the watcher**
+1. At Pay, open the form straight away (recommended: Pay does this today, no new words, one tap
+   fewer) or first show a refusal with Full invoice, as in the pictures? That needs new words, since
+   "would take the order over" is wrong once it is over. EN "This order is over {amount}, the limit
+   for a simplified invoice. Choose Full invoice, or remove items." ES "Este pedido supera {amount},
+   el límite de una factura simplificada. Elige Factura completa o quita artículos." About +15 lines.
+2. After Use full invoice from Pay, go on into the Pay window (about +10 lines), or press Pay again
+   as today (recommended)?
+3. Send and Hold over the limit with no customer: ask as Pay does (recommended, one line each; the
+   till now lets staff build such a basket), or keep the box's refusal?
+4. Every Counter basket, not only an empty one (recommended; see above)? Tables: no change.
+
+
 _2026-12-01, after the finish-branch review: the till no longer guesses which park opened the
 order; the box's park answer says `replayed`. The phone menu closes only when the refusal offers
 Full invoice, and the button scrolls itself into view. The code and the PR are the current
