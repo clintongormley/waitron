@@ -3785,7 +3785,7 @@ export class TillTableOrderScreen extends LitElement {
       ${trackDialog()}
       data-sent-line-dialog
       .open=${row !== undefined && this.sentWindow === pending}
-      .heading=${t("table.sent_info")}
+      .heading=${t("table.change_dish")}
       .beforeClose=${seed === undefined ? undefined : this.#beforeSentLineClose}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
