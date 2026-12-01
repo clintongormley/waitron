@@ -269,7 +269,7 @@ jobs:
       #
       # The query takes one exact `--filter "<pkg>"` per attributed package, never `"...<pkg>"`:
       # a pull request tests the changed packages themselves, not their dependents (owner,
-      # 2026-11-08, A1461). The `typecheck` job still checks the whole workspace, and a dependent's
+      # 2026-11-08, A1461). Both typecheck jobs together still check the whole workspace, and a dependent's
       # behaviour break surfaces at the next full run.
       #
       # Ordinary main pushes leave package testing to PRs and full runs. Brand and packages scopes
@@ -953,9 +953,15 @@ jobs:
 
   # TypeScript project-wide type check. No Playwright/Chromium involved.
   typecheck:
+    # The disposable runner controller and watchdog match the workspace member by its exact name.
+    name: ${{ matrix.shard == 1 && 'typecheck' || 'typecheck (Server)' }}
     needs: changes
     if: (needs.changes.outputs.code == 'true')
-    runs-on: ${{ (github.run_attempt == 1 && 1 <= fromJSON(needs.changes.outputs.server_jobs || '{}')['typecheck'] || github.run_attempt != 1 && github.run_attempt == needs.changes.outputs.server_route_attempt && needs.changes.outputs.server_route == 'server') && vars.DISPOSABLE_TESTS_MODE == 'server' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.id == github.repository_id && github.event.pull_request.head.repo.full_name == github.repository)) && (vars.DISPOSABLE_TESTS_HEAD == '' || vars.DISPOSABLE_TESTS_HEAD == (github.event.pull_request.head.sha || github.sha)) && fromJSON(vars.DISPOSABLE_TESTS_HOSTED_ATTEMPTS || '{}')[github.run_id] != github.run_attempt && fromJSON(format('["self-hosted",{0}]', toJSON(format('{0}-{1}-{2}-{3}-typecheck-{4}', vars.DISPOSABLE_TESTS_LABEL_PREFIX || 'dt', github.repository_id, github.run_id, github.run_attempt, 1)))) || 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    runs-on: ${{ matrix.shard == 1 && (github.run_attempt == 1 && 1 <= fromJSON(needs.changes.outputs.server_jobs || '{}')['typecheck'] || github.run_attempt != 1 && github.run_attempt == needs.changes.outputs.server_route_attempt && needs.changes.outputs.server_route == 'server') && vars.DISPOSABLE_TESTS_MODE == 'server' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.id == github.repository_id && github.event.pull_request.head.repo.full_name == github.repository)) && (vars.DISPOSABLE_TESTS_HEAD == '' || vars.DISPOSABLE_TESTS_HEAD == (github.event.pull_request.head.sha || github.sha)) && fromJSON(vars.DISPOSABLE_TESTS_HOSTED_ATTEMPTS || '{}')[github.run_id] != github.run_attempt && fromJSON(format('["self-hosted",{0}]', toJSON(format('{0}-{1}-{2}-{3}-typecheck-{4}', vars.DISPOSABLE_TESTS_LABEL_PREFIX || 'dt', github.repository_id, github.run_id, github.run_attempt, 1)))) || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Leave time to report a hosted typecheck deadline
@@ -1016,8 +1022,9 @@ jobs:
       - name: Run pnpm typecheck
         env:
           GOMEMLIMIT: ${{ runner.environment == 'self-hosted' && '6GiB' || '8GiB' }}
+          TYPECHECK_FILTER: ${{ matrix.shard == 1 && '!@waitron/server' || '@waitron/server' }}
         run: |
-          compiler=(pnpm typecheck)
+          compiler=(pnpm -r --filter "$TYPECHECK_FILTER" --fail-if-no-match typecheck)
           if [ -n "${TYPECHECK_DEADLINE_AT:-}" ]; then
             group=$(awk -F: '$1 == 0 {print "/sys/fs/cgroup" $3; exit}' /proc/self/cgroup 2>/dev/null || true)
             model=$(awk -F': ' '/^model name/ {print $2; exit}' /proc/cpuinfo 2>/dev/null || true)

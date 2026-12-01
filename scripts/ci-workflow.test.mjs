@@ -248,6 +248,31 @@ describe("disposable family routing", () => {
     expect(() => watchFamilies(routingContext())).not.toThrow();
   });
 
+  it.each([
+    [1, "1", '{"typecheck":1}', ["self-hosted", "dt-42-1234-1-typecheck-1"]],
+    [1, "1", "{}", "ubuntu-latest"],
+    [2, "2", "{}", ["self-hosted", "dt-42-1234-2-typecheck-1"]],
+    [2, "1", '{"typecheck":1}', "ubuntu-latest"],
+  ])(
+    "routes only the workspace typecheck on attempt %i with planner %s and jobs %s",
+    (attempt, plannedAttempt, plannedJobs, placement) => {
+      const { body } = job("typecheck");
+      const context = routingContext();
+      context.github.run_attempt = attempt;
+      context.needs.changes.outputs.server_route_attempt = plannedAttempt;
+      context.needs.changes.outputs.server_jobs = plannedJobs;
+      const name = body.find((line) => /^ {4}name:/.test(line)) ?? "typecheck";
+      const routing = body.find((line) => /^ {4}runs-on:/.test(line));
+      expect(matrixShards(body)).toEqual(["1", "2"]);
+      expect(body).toContain("      fail-fast: false");
+      expect(expressionValue(name, context)).toBe("typecheck");
+      expect(expressionValue(routing, context)).toEqual(placement);
+      context.matrix.shard = 2;
+      expect(expressionValue(name, context)).toBe("typecheck (Server)");
+      expect(expressionValue(routing, context)).toBe("ubuntu-latest");
+    },
+  );
+
   it.each(DISPOSABLE_FAMILIES)("routes every %s shard independently of old type caps", (family) => {
     const entry = job(`test-${family}`);
     const routing = entry.body.find((line) => /^ {4}runs-on:/.test(line));
@@ -302,8 +327,10 @@ describe("disposable family routing", () => {
       context.needs.changes.outputs.server_route = "server";
       context.needs.changes.outputs.server_jobs = allServerJobs;
       const routing = body.find((line) => /^ {4}runs-on:/.test(line));
-      expect(row.count).toBe(matrixShards(body)?.length ?? 1);
-      expect(row.matrix).toBe(matrixShards(body) !== undefined);
+      // The watchdog matches the one disposable-capable typecheck member by its exact name.
+      const watchedShards = row.id === "typecheck" ? undefined : matrixShards(body);
+      expect(row.count).toBe(watchedShards?.length ?? 1);
+      expect(row.matrix).toBe(watchedShards !== undefined);
       expect(jobCondition(body, context), row.id).toBe(true);
       expect(expressionValue(routing, context), row.id).toEqual([
         "self-hosted",
@@ -3083,11 +3110,11 @@ describe("the `ci` aggregate's jobs API cross-check", () => {
     ONE_RUN_TEST_TIMEOUT_MS,
   );
 
-  it("matches only needed jobs that set no display `name:`, which the jobs API would report instead of the id", () => {
+  it("keeps needed jobs on their IDs except the typecheck names pinned by the routing guard", () => {
     const needs = needsOf(job("ci").body);
     expect(needs.length).toBeGreaterThan(0);
     const named = needs.filter((id) => job(id).body.some((line) => /^ {4}name:/.test(line)));
-    expect(named).toEqual([]);
+    expect(named).toEqual(["typecheck"]);
   });
 
   it("never masks a needed job's failure with job-level continue-on-error", () => {
@@ -3265,6 +3292,14 @@ describe("the `ci` aggregate's jobs API cross-check", () => {
     },
     TWO_RUNS_TEST_TIMEOUT_MS,
   );
+
+  it("fails the required check when the hosted Server typecheck fails", () => {
+    const { status, output } = runCrossCheck(needsFor("typecheck"), [
+      page([apiJob("typecheck", "success"), apiJob("typecheck (Server)", "failure")]),
+    ]);
+    expect(status, output).not.toBe(0);
+    expect(output).toContain("typecheck: success\ntypecheck (Server): failure");
+  });
 
   it(
     "fails at once on a job GitHub never gave a runner, though `needs` says it succeeded",
@@ -7168,15 +7203,26 @@ describe("scoped selection commands", () => {
     },
   );
 
-  it.each([false, true])("typechecks the whole workspace with hosted deadline=%s", (hosted) => {
+  it.each([
+    [1, false, "!@waitron/server"],
+    [1, true, "!@waitron/server"],
+    [2, true, "@waitron/server"],
+  ])("typechecks member %i with hosted deadline=%s", (shard, hosted, filter) => {
     const jobSteps = workflowSteps(job("typecheck").body.join("\n"));
     const steps = jobSteps.filter(({ command }) => /\btypecheck\b/.test(command));
     expect(jobSteps[0].if).toBe("runner.environment == 'github-hosted'");
     expect(steps).toHaveLength(1);
     expect(steps[0].if).toBeUndefined();
+    const context = routingContext();
+    context.matrix.shard = shard;
+    const filterExpression = steps[0].env.TYPECHECK_FILTER;
     const result = spawnSync("bash", ["-eo", "pipefail"], {
       encoding: "utf8",
       timeout: 3000,
+      env: {
+        ...process.env,
+        TYPECHECK_FILTER: filterExpression ? expressionValue(filterExpression, context) : "",
+      },
       input: [
         `pnpm() { printf 'pnpm <%s>\\n' "$*"; return 42; }`,
         `node() { printf 'wrapper <%s>\\n' "$*"; shift 3; "$@"; }`,
@@ -7190,9 +7236,10 @@ describe("scoped selection commands", () => {
     });
     expect(result.error).toBeUndefined();
     expect(result.status, result.stderr).toBe(42);
-    expect(result.stdout.match(/^pnpm <.*>$/gm)).toEqual(["pnpm <typecheck>"]);
+    const args = `-r --filter ${filter} --fail-if-no-match typecheck`;
+    expect(result.stdout.match(/^pnpm <.*>$/gm)).toEqual([`pnpm <${args}>`]);
     expect(result.stdout.match(/^wrapper .*$/gm) ?? []).toEqual(
-      hosted ? ["wrapper <scripts/run-with-deadline.mjs 255 -- pnpm typecheck>"] : [],
+      hosted ? [`wrapper <scripts/run-with-deadline.mjs 255 -- pnpm ${args}>`] : [],
     );
   });
 
