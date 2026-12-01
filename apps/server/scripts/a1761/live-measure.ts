@@ -8,10 +8,11 @@ import { sql } from "drizzle-orm";
 import { openVenueDatabase, withTransaction } from "@waitron/db";
 import { listDeviceProfiles } from "@waitron/layouts";
 import { nodeId as brandNodeId, PERSON_HEADER } from "@waitron/shared";
+import { codeOf } from "@waitron/server-kit";
 import { DEVICE_COOKIE } from "../../src/device-session.js";
 import { parseEnvFile } from "../../src/env-file.js";
 import { enrolDeviceForTest } from "../../src/testing/enrol.js";
-import { SESSION_COOKIE } from "../../src/till-session.js";
+import { checkDeviceStillProven, SESSION_COOKIE } from "../../src/till-session.js";
 import { ADMIN_PIN } from "../dev-setup.js";
 import { describeRuntime, runtime } from "../bench/runtime.js";
 
@@ -398,12 +399,115 @@ function buildReport(input: {
   return { json: { header, rows, overall, changesPerStream: input.changesPerStream }, markdown };
 }
 
+async function checks(envFile: string, cookiesFile: string, outDir: string): Promise<void> {
+  const rounds = seconds("LIVE_MEASURE_CHECK_ROUNDS", 200);
+  const pauseMs = seconds("LIVE_MEASURE_CHECK_PAUSE_MS", 50);
+  const limitMs = LIMITS.heartbeatMs;
+  const env = parseEnvFile(readFileSync(envFile, "utf8"));
+  const enrolled = JSON.parse(readFileSync(cookiesFile, "utf8")) as Enrolled;
+  const deviceIds = enrolled.streams.map(
+    (cookie) => cookie.slice(`${DEVICE_COOKIE}=`.length).split(".")[0]!,
+  );
+  const store = await openVenueDatabase(env.WAITRON_VENUE_DIR!);
+  try {
+    const db = store.venue;
+    const hashes = new Map<string, string | null>();
+    for (const id of deviceIds) {
+      const { rows } = await db.execute<{ token_hash: string | null }>(
+        sql`select token_hash from devices where id = ${id}`,
+      );
+      if (rows[0]?.token_hash == null) throw new Error(`device ${id} has no token hash`);
+      hashes.set(id, rows[0].token_hash);
+    }
+    const sums: number[] = [];
+    const each: number[] = [];
+    for (let r = 0; r < rounds; r++) {
+      let sum = 0;
+      for (const id of deviceIds) {
+        const started = performance.now();
+        await checkDeviceStillProven(db, id, hashes.get(id)!);
+        const ms = performance.now() - started;
+        sum += ms;
+        if (r > 0) each.push(ms);
+      }
+      sums.push(sum);
+      await sleep(pauseMs);
+    }
+    const wrongHash = "0".repeat(64);
+    const refusals = new Map<string, number>();
+    for (let i = 0; i < deviceIds.length; i++) {
+      try {
+        await checkDeviceStillProven(db, deviceIds[0]!, wrongHash);
+        refusals.set("none", (refusals.get("none") ?? 0) + 1);
+      } catch (error) {
+        refusals.set(codeOf(error), (refusals.get(codeOf(error)) ?? 0) + 1);
+      }
+    }
+    const warm = sums.slice(1);
+    const maxMs = warm.length === 0 ? NaN : Math.max(...warm);
+    const result = maxMs <= limitMs ? "PASS" : "FAIL";
+    const unauthorized = refusals.get("device.unauthorized") ?? 0;
+    const json = {
+      header: machine(),
+      devices: deviceIds.length,
+      rounds,
+      pauseMs,
+      coldRoundMs: round(sums[0]!, 3),
+      warmRounds: warm.length,
+      roundSumMs: {
+        max: round(maxMs, 3),
+        p95: round(percentile(warm, 0.95), 3),
+        p50: round(percentile(warm, 0.5), 3),
+      },
+      perCheckMedianMs: round(percentile(each, 0.5), 4),
+      limitMs,
+      result,
+      control: { calls: deviceIds.length, refusals: Object.fromEntries(refusals) },
+    };
+    const markdown = [
+      `# Session-check time, ${deviceIds.length} devices per round (A1761): ${result}`,
+      "",
+      `- Commit: ${json.header.commit}`,
+      `- Processor: ${json.header.cpu}; memory ${json.header.totalMemoryGb} GB (1 GB = 1e9 bytes)`,
+      `- Runtime: ${json.header.runtime}`,
+      `- ${rounds} rounds of checkDeviceStillProven over ${deviceIds.length} devices, each awaited in turn, ${pauseMs} ms between rounds; the server is not running`,
+      `- First round (cold): ${json.coldRoundMs} ms`,
+      `- Rounds 2–${rounds}: per-round sum max ${json.roundSumMs.max} / p95 ${json.roundSumMs.p95} / p50 ${json.roundSumMs.p50} ms; per-check median ${json.perCheckMedianMs} ms`,
+      `- Control: ${deviceIds.length} calls with a wrong token hash, ${unauthorized} refused with device.unauthorized (${JSON.stringify(json.control.refusals)})`,
+      "",
+      "| Measure | Value | Limit | Result |",
+      "| --- | --- | --- | --- |",
+      `| Summed session-check time, max round over rounds 2–${rounds} (ms) | ${json.roundSumMs.max} | ≤ ${limitMs} | ${result} |`,
+      "",
+      "A max round over the limit shows FAIL in the row and the first line.",
+      "",
+    ].join("\n");
+    writeFileSync(join(outDir, "checks-report.json"), JSON.stringify(json, null, 2));
+    writeFileSync(join(outDir, "checks-report.md"), markdown);
+    console.log(markdown);
+    if (unauthorized !== deviceIds.length)
+      throw new Error("control: the wrong token hash was not refused on every call");
+  } finally {
+    await store.close();
+  }
+}
+
+function machine() {
+  return {
+    commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+    cpu: `${cpus()[0]?.model ?? "unknown"} × ${cpus().length}`,
+    totalMemoryGb: round(totalmem() / 1e9),
+    runtime: describeRuntime(runtime()),
+  };
+}
+
 const [command, ...args] = process.argv.slice(2);
 if (command === "enrol" && args.length === 2) await enrol(args[0]!, args[1]!);
 else if (command === "run" && args.length === 3) await run(args[0]!, args[1]!, args[2]!);
+else if (command === "checks" && args.length === 3) await checks(args[0]!, args[1]!, args[2]!);
 else {
   console.error(
-    "usage: live-measure.ts enrol <dev env file> <cookies.json> | run <cookies.json> <probe file> <out dir>",
+    "usage: live-measure.ts enrol <dev env file> <cookies.json> | run <cookies.json> <probe file> <out dir> | checks <dev env file> <cookies.json> <out dir>",
   );
   process.exitCode = 2;
 }

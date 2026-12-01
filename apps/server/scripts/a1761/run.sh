@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Measures what open device live streams cost the box (A1761). Usage: run.sh <results folder>.
 # Durations: LIVE_MEASURE_WARMUP_S, _IDLE_S, _SALES_S, _SALE_EVERY_S, _SETTLE_S; LIVE_MEASURE_STREAMS.
+# LIVE_MEASURE_MODE=checks times only the session checks (LIVE_MEASURE_CHECK_ROUNDS, _CHECK_PAUSE_MS),
+# with the server never started.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -49,6 +51,12 @@ echo "== seeding a demo venue in $SCRATCH"
 "$TSX" scripts/dev-setup.ts >"$SCRATCH/seed.log" 2>&1 || { cat "$SCRATCH/seed.log"; exit 1; }
 echo "== enrolling devices"
 "$TSX" scripts/a1761/live-measure.ts enrol "$WAITRON_DEV_ENV_FILE" "$SCRATCH/cookies.json"
+
+if [ "${LIVE_MEASURE_MODE:-}" = "checks" ]; then
+  echo "== timing session checks"
+  "$TSX" scripts/a1761/live-measure.ts checks "$WAITRON_DEV_ENV_FILE" "$SCRATCH/cookies.json" "$RESULTS"
+  exit 0
+fi
 
 node scripts/copy-migrations.mjs >/dev/null
 export WAITRON_MIGRATIONS_DIR="$SERVER_DIR/dist/drizzle"
