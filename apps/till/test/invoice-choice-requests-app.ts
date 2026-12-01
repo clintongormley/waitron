@@ -1,4 +1,5 @@
 import { expect, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { mountWidget, startCounterBasket } from "../src/widgets/test-helpers.js";
 import type { TillApp } from "../src/till-app.js";
 import type { TillApi } from "../src/api/client.js";
@@ -120,12 +121,43 @@ export async function receiptInstead(el: TillApp, target: Form): Promise<void> {
 const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
 
+/** The box's answers to Pay saving the walk-up: parked as order 7, then read back holding the
+ * one Lunch. */
+function parkedWalkUp() {
+  return {
+    parkOrder: vi.fn(async (request: { id: string }) => ({ id: request.id, orderNumber: 7 })),
+    retrieveWorkingOrder: vi.fn(async (orderId: string) => ({
+      zoneId: null,
+      id: orderId,
+      orderNumber: 7,
+      revision: 0,
+      label: null,
+      expectedEdit: null,
+      kitchenNote: { scope: { workingOrderId: orderId }, note: null, revision: 0, ownerRevision: 0 },
+      lines: [
+        { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product: meal },
+      ],
+    })),
+  };
+}
+
+/** A till that takes cards on an integrated reader, so Card sends the payment at once. */
+export const READER_TILL = {
+  getTill: vi.fn().mockResolvedValue({
+    ...till,
+    fullInvoices: true,
+    cardProvider: "simulator",
+    capabilities: [...till.capabilities, "integrated-card-payment"],
+  }),
+};
+
 /** A walk-up Counter sale holding one Lunch, its Full invoice opened from Pay's panel. */
 export async function openCounterSaleInvoice(
   overrides: Record<string, unknown> = {},
 ): Promise<Opened & { id: string }> {
   const { el, api } = await mount({
     recordSale: vi.fn().mockResolvedValue(invoiceOf("30.00")),
+    ...parkedWalkUp(),
     ...overrides,
   });
   await flush(el);
@@ -141,11 +173,12 @@ export async function openCounterSaleInvoice(
   return { el, api, form: await opened(el), id: counter(el).store.id };
 }
 
-export async function tapCounterPay(el: TillApp): Promise<void> {
+/** A real tap on the Counter panel's control matching `selector`. */
+export async function tenderTap(el: TillApp, selector: string): Promise<void> {
   const tender = counter(el).shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
-  tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
-  await flush(el);
+  await userEvent.click(tender.shadowRoot!.querySelector<HTMLElement>(selector)!);
+  await tender.updateComplete;
 }
 
 /** A parked Counter order retrieved for paying after it is sent, its Full invoice opened. */

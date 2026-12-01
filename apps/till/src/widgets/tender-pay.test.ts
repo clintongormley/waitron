@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { formatMoney } from "@waitron/shared";
+import { decimal, formatMoney } from "@waitron/shared";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { blurAll, cleanupWidgets, mountWidget, textFieldsIn } from "./test-helpers.js";
@@ -426,6 +426,7 @@ describe("till-tender-pay", () => {
         store,
         paymentWindow,
         hasSetMenus: true,
+        billTotal: decimal("0.00"),
         fullInvoices: true,
       });
       const paid = vi.fn();
