@@ -137,8 +137,8 @@ export class WtChoiceTile extends LitElement {
   /** `medium` draws the label in the medium weight until the tile is picked, then bold, keeping
    * the bold name's room in both. */
   @property({ attribute: "label-weight", reflect: true }) labelWeight: "bold" | "medium" = "bold";
-  /** `none` is an immediate action with no pressed state; `hidden` keeps the pressed state and
-   * draws no tick. */
+  /** `none` is an immediate action, with no pressed state unless the tile is a pill; `hidden`
+   * keeps the pressed state and draws no tick. */
   @property({ attribute: "check-position", reflect: true }) checkPosition:
     "start" | "end" | "none" | "hidden" = "end";
 
