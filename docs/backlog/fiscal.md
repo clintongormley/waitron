@@ -311,7 +311,9 @@ F2/absent-domicile controls remain. Refund on an F1 files an R1 by differences (
 PR 2a), and a dish's money given back with Cancel and refund goes on that R1 too (PR 2b); cancelling a
 whole F1 and reopening one to split it are still refused. (2026-11-28, [design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md): the R1 becomes
 by substitution when it leaves the invoice above zero (D1), and cancelling or splitting a printed F1
-is to be built as an R4 by differences to zero (D4).)
+is to be built as an R4 by differences to zero (D4). Since A1643 PR 1a every corrective stores
+why it was issued (`sales.correction_reason`; on a full invoice an article 80 change files an R1 and
+any other error an R4), and core credits a full invoice to zero when its caller states that reason; no route does yet.)
 
 The owner approved the historical-export fixture's current artifact
 refusal, including its could-not-open operator advice; provenance, HTTP400/domain-error,
