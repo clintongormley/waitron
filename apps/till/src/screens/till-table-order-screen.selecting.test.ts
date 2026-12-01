@@ -219,6 +219,62 @@ it("ticking an unfolded dish's own row ticks each of its single rows", async () 
   expect(draft.lines).toHaveLength(4);
 });
 
+it("an unfolded dish's own row, where a hold starts selecting, opens no touch menu and selects no text, at rest or while selecting", async () => {
+  const { el } = await mount();
+  const draft = el.draftStore!;
+  draft.addProduct(flan, "1");
+  draft.addProduct(beer, "3");
+  await el.updateComplete;
+  await showView(el, "order", { ifShown: true });
+  q(el, '[data-split-draft-line="1"]').click();
+  await el.updateComplete;
+  await baskets(el);
+  const touchMenu = (target: HTMLElement) =>
+    !target.dispatchEvent(
+      new PointerEvent("contextmenu", {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        pointerType: "touch",
+      }),
+    );
+  for (const form of [".draft-family-header", ".draft-family-row"]) {
+    if (form === ".draft-family-row") await holdRow(el, 0);
+    const family = q(el, "[data-fold-draft-family]");
+    expect(family.matches(form)).toBe(true);
+    expect(touchMenu(family)).toBe(true);
+    const style = getComputedStyle(family);
+    expect([style.touchAction, style.userSelect]).toEqual(["none", "none"]);
+  }
+});
+
+it("during a group command, tapping an unfolded dish's own row changes no ticks, as its single rows' boxes do not", async () => {
+  const { el } = await mount();
+  const draft = el.draftStore!;
+  draft.addProduct(flan, "1");
+  draft.addProduct(beer, "3");
+  await el.updateComplete;
+  await showView(el, "order", { ifShown: true });
+  q(el, '[data-split-draft-line="1"]').click();
+  await el.updateComplete;
+  await baskets(el);
+  await holdRow(el, 1);
+  expect(ticked(el)).toEqual([1]);
+  const family = q(el, "[data-fold-draft-family]") as HTMLButtonElement;
+  // The click lands before the screen has drawn the command's greyed state.
+  el.groupCommandBusy = true;
+  family.click();
+  await el.updateComplete;
+  await baskets(el);
+  expect(ticked(el)).toEqual([1]);
+  expect(family.disabled).toBe(true);
+  expect((box(el, 2) as HTMLButtonElement).disabled).toBe(true);
+  family.click();
+  await el.updateComplete;
+  expect(ticked(el)).toEqual([1]);
+  expect(family.getAttribute("aria-checked")).toBe("false");
+});
+
 it("at 390×844 an unfolded dish's own row is a plain row while selecting: its box in the rows' column, then count, name and total", async () => {
   await page.viewport(390, 844);
   const { el } = await mount();

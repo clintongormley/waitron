@@ -1060,6 +1060,9 @@ export class TillTableOrderScreen extends LitElement {
         min-height: var(--wt-tap-min);
         text-align: start;
         overflow-wrap: anywhere;
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
       }
 
       .draft-bar {
@@ -4516,7 +4519,10 @@ export class TillTableOrderScreen extends LitElement {
         selecting
           ? {
               ticked: family.every((member) => this.#selected.has(member)),
-              toggle: () => this.#selecting.toggle(family),
+              disabled: this.#tickOff(store),
+              toggle: () => {
+                if (!this.#tickOff(store)) this.#selecting.toggle(family);
+              },
             }
           : undefined,
       )}
@@ -4530,10 +4536,9 @@ export class TillTableOrderScreen extends LitElement {
         aria-label=${draftSelectLabel(line, guest)}
         @contextmenu=${preventTouchContextMenu}
         aria-checked=${selected}
-        ?disabled=${store.editsLocked || store.sending || this.groupCommandBusy}
+        ?disabled=${this.#tickOff(store)}
         @click=${() => {
-          if (!store.editsLocked && !store.sending && !this.groupCommandBusy)
-            this.#toggleSelected(line);
+          if (!this.#tickOff(store)) this.#toggleSelected(line);
         }}
       >
         ${draftSelectBox(selected)}
@@ -4605,6 +4610,10 @@ export class TillTableOrderScreen extends LitElement {
         }}
       ></till-dead-ends-section>
     </div>`;
+  }
+
+  #tickOff(store: WorkingOrderStore): boolean {
+    return store.editsLocked || store.sending || this.groupCommandBusy;
   }
 
   #draftActionable(store: WorkingOrderStore): boolean {

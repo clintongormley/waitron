@@ -30,11 +30,6 @@ export class OrderSelection {
     this.#ticked.delete(line);
   }
 
-  toggle(line: OrderLine): void {
-    if (this.#ticked.has(line)) this.#ticked.delete(line);
-    else this.#ticked.add(line);
-  }
-
   clear(): void {
     this.#ticked.clear();
   }

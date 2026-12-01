@@ -1,7 +1,9 @@
 import { addDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
+import { preventTouchContextMenu } from "@waitron/ui";
 import { type TemplateResult, html, nothing } from "lit";
 import { currentLocale, t } from "../i18n/t.js";
 import { draftLinePrice } from "../state/draft-layout.js";
+import type { OrderSelection } from "../state/order-selection.js";
 import { takesExtras } from "../state/order-line.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { quantityText } from "./dish-format.js";
@@ -28,7 +30,7 @@ export function draftFamilyHeader(
   index: number,
   current: () => boolean,
   onFold: () => void,
-  selecting?: { ticked: boolean; toggle: () => void },
+  selecting?: { ticked: boolean; disabled: boolean; toggle: () => void },
 ): TemplateResult | typeof nothing {
   const family = store.splitFamily(line);
   if (family?.[0] !== line) return nothing;
@@ -44,7 +46,9 @@ export function draftFamilyHeader(
       data-draft-family=${index}
       role="checkbox"
       aria-checked=${selecting.ticked}
+      ?disabled=${selecting.disabled}
       @click=${selecting.toggle}
+      @contextmenu=${preventTouchContextMenu}
     >
       <span class="draft-family-tick">${draftSelectBox(selecting.ticked)}</span>
       <span class="row-qty">${count}</span>
@@ -65,6 +69,7 @@ export function draftFamilyHeader(
     @click=${() => {
       if (current()) onFold();
     }}
+    @contextmenu=${preventTouchContextMenu}
   >
     ${name}
     <span aria-hidden="true">⌃</span>
@@ -108,11 +113,7 @@ export function splitDraftLine(store: WorkingOrderStore, line: OrderLine): void 
 export function foldDraftFamily(
   store: WorkingOrderStore,
   line: OrderLine,
-  selection: {
-    has(line: OrderLine): boolean;
-    add(line: OrderLine): unknown;
-    delete(line: OrderLine): unknown;
-  },
+  selection: OrderSelection,
 ): boolean {
   if (store.sending || store.editsLocked) return false;
   const family = store.splitFamily(line);

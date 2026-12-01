@@ -24,7 +24,7 @@ describe("the ticked new dishes", () => {
     const lines = [bravas, burger, ham, untouched];
     const selection = new OrderSelection();
     selection.add(bravas);
-    selection.toggle(burger);
+    selection.add(burger);
     expect(selection.counts(lines, every, every)).toEqual({ selected: 3, remove: 3, send: 3 });
 
     selection.add(ham);
