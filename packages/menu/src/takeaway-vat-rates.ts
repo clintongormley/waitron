@@ -413,8 +413,19 @@ export async function readTakeawayVatSchedules(
   tx: Transaction,
   productIds: readonly string[],
 ): Promise<Map<string, readonly DatedRate[]>> {
+  return (await readTakeawayVatSchedulesWithOwn(tx, productIds)).schedules;
+}
+
+/** {@link readTakeawayVatSchedules}, with the named products that hold rows of their own. */
+export async function readTakeawayVatSchedulesWithOwn(
+  tx: Transaction,
+  productIds: readonly string[],
+): Promise<{
+  schedules: Map<string, readonly DatedRate[]>;
+  withOwnRows: Set<string>;
+}> {
   const schedules = new Map<string, readonly DatedRate[]>();
-  if (productIds.length === 0) return schedules;
+  if (productIds.length === 0) return { schedules, withOwnRows: new Set() };
   const rows = await tx
     .select({
       productId: products.id,
@@ -444,7 +455,7 @@ export async function readTakeawayVatSchedules(
   for (const productId of new Set(rows.map((row) => row.productId))) {
     schedules.set(productId, own.get(productId) ?? inherited.get(productId)!);
   }
-  return schedules;
+  return { schedules, withOwnRows: new Set(own.keys()) };
 }
 
 /** Each named product's OWN takeaway rates, oldest first; a product with no rows of its own (a

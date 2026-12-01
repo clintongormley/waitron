@@ -330,7 +330,7 @@ describe("a product's and a variant's takeaway VAT rate", () => {
     ]);
   });
 
-  it("reads whose rate is its own in one more query, however many variants are listed", async () => {
+  it("reads whose rate is its own in no extra query, however many variants are listed", async () => {
     await seedBusinessDay(fx.db);
     const reads = () =>
       withTransaction(fx.db, async (tx) => {
@@ -349,14 +349,14 @@ describe("a product's and a variant's takeaway VAT rate", () => {
       .values({ productId: plain.id, startsOn: "2000-01-01", rate: 400 });
     const withoutVariants = await reads();
     await threeVariants("First");
-    expect(await reads()).toBe(withoutVariants + 1);
+    expect(await reads()).toBe(withoutVariants);
     const second = await threeVariants("Second");
     await fx.db
       .insert(productTakeawayVatRates)
       .values(
         second.variants.map((variant) => ({ productId: variant.id, startsOn: null, rate: 2100 })),
       );
-    expect(await reads()).toBe(withoutVariants + 1);
+    expect(await reads()).toBe(withoutVariants);
   });
 
   const ownRows = (productId: string) =>

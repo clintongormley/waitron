@@ -39,8 +39,7 @@ import { readNewProductVatRates } from "./settings.js";
 import {
   checkPickableTakeawayVatRate,
   insertFirstTakeawayVatRate,
-  readOwnTakeawayVatSchedules,
-  readTakeawayVatSchedules,
+  readTakeawayVatSchedulesWithOwn,
   readVenueVatRates,
   takeawayVatRatesToday,
   venueDateAt,
@@ -1044,15 +1043,11 @@ export async function listProducts(tx: Transaction, at: Date): Promise<Product[]
     rows.map((row) => row.id),
   );
   const ids = [...rows.map((row) => row.id), ...variantRows.map((row) => row.id)];
-  const schedules = await readTakeawayVatSchedules(tx, ids);
+  const { schedules, withOwnRows } = await readTakeawayVatSchedulesWithOwn(tx, ids);
   // An empty list makes `takeawayVatRatesToday` refuse a product with no rows (plan D3).
   for (const id of ids) if (!schedules.has(id)) schedules.set(id, []);
   const rates = await takeawayVatRatesToday(schedules, () => venueDateAt(tx, at));
-  const ownSchedules = await readOwnTakeawayVatSchedules(
-    tx,
-    variantRows.map((row) => row.id),
-  );
-  const variantsByProduct = groupListedVariants(variantRows, rates, ownSchedules);
+  const variantsByProduct = groupListedVariants(variantRows, rates, withOwnRows);
   return rows.map((row) => ({
     ...toProduct(row, rates.get(row.id)!, variantsByProduct.get(row.id) ?? []),
     modifiers: modifiers.get(row.id) ?? [],
@@ -1087,11 +1082,11 @@ async function listedVariantRows(tx: Transaction, productIds: readonly string[])
 }
 
 /** {@link listedVariantRows} grouped by parent, each carrying its takeaway rate today from `rates`
- * and whether that rate is its own: whether `ownSchedules` holds rows for it. */
+ * and whether that rate is its own: whether `withOwnRows` names it. */
 function groupListedVariants(
   rows: Awaited<ReturnType<typeof listedVariantRows>>,
   rates: ReadonlyMap<string, string>,
-  ownSchedules: ReadonlyMap<string, unknown>,
+  withOwnRows: ReadonlySet<string>,
 ): Map<string, ListedVariant[]> {
   const grouped = new Map<string, ListedVariant[]>();
   for (const {
@@ -1109,7 +1104,7 @@ function groupListedVariants(
       ...row,
       unitPrice: priceOrNull(ownPrice),
       allergensInherited: ownAllergens === null,
-      ownTakeawayVatRate: ownSchedules.has(row.id),
+      ownTakeawayVatRate: withOwnRows.has(row.id),
       effective: {
         allergens,
         unitPrice: centsToDecimal(unitPrice),
