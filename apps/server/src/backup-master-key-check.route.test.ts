@@ -25,6 +25,7 @@ import { buildManifest } from "./backup-manifest.js";
 import { mountBackupRecoveryPackMakeApi } from "./backup-recovery-pack-api.js";
 import { createTurns } from "./backup-turns.js";
 import * as freeSpace from "./free-bytes.js";
+import { LocalFsBackend } from "./local-fs-backend.js";
 import { ALL_MODULES } from "./modules.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import { mintMasterKey, WRONG_MASTER_KEY } from "./testing/master-key.js";
@@ -230,6 +231,7 @@ it("uses the box's saved signing key when the copied venue vault is empty", asyn
   });
   await archive();
   const refused = await fixture().post(check, { masterKey: current.secret });
+  expect(refused.status).toBe(422);
   expect(await errorOf(refused)).toMatchObject({ code: "backup.check_secrets_unopenable" });
   await withNodeTransaction(suite.node, (tx) =>
     sealNodeSigningKeyTx(tx, PACK_RING, venue.node.nodeId, "test signing key"),
@@ -261,6 +263,17 @@ it.each([
     expect(await scratch()).toEqual([]);
   },
 );
+
+it("keeps the disk-space refusal when a scratch write runs out of room", async () => {
+  await archive();
+  vi.spyOn(LocalFsBackend.prototype, "getFile").mockRejectedValueOnce(
+    Object.assign(new Error("scratch write failed"), { code: "ENOSPC" }),
+  );
+  const response = await fixture().post(check, { masterKey: current.secret });
+  expect(response.status).toBe(507);
+  expect(await errorOf(response)).toMatchObject({ code: "restore.archive_resource_limit" });
+  expect(await scratch()).toEqual([]);
+});
 
 it("requires HTTPS, same origin and permission before touching archive scratch", async () => {
   await archive();

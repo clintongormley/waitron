@@ -149,7 +149,8 @@ export async function checkBackupMasterKey(
     }
   } catch (error) {
     const errno = errnoOf(error);
-    if (errno === "ENOSPC" || diskFullIn(error)) throw error;
+    if (errno === "ENOSPC" || diskFullIn(error))
+      throw new AppError("restore.archive_resource_limit", {});
     if (isAppError(error)) {
       if (
         error.code.startsWith("backup.check_") ||

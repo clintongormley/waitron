@@ -44,6 +44,7 @@ async function fixture(kind: RecoveryPackDialogKind = "master-key", confirmed = 
     masterKey: { key: "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5", name: "2026-11-23 · QZJV" },
   });
   const api = {
+    checkBackup: vi.fn(),
     makeRecoveryPack,
     markRecoveryPackReceived: confirmed
       ? vi.fn().mockResolvedValue(undefined)
@@ -63,7 +64,7 @@ async function fixture(kind: RecoveryPackDialogKind = "master-key", confirmed = 
       host
         .shadowRoot!.querySelector("wt-master-key-box")
         ?.shadowRoot!.querySelector<HTMLElement>(`wt-button[data-test=${test}]`))!;
-  return { app, host, dialog, press, makeRecoveryPack };
+  return { app, host, dialog, press, makeRecoveryPack, api };
 }
 
 /** Makes the new master key and waits for the dialog to show it. */
@@ -136,6 +137,7 @@ it.each(["pack", "check"] as const)(
     await f.host.updateComplete;
     await f.host.shadowRoot!.querySelector("wt-master-key-input")!.updateComplete;
     expect(keyInput().value).toBe("");
+    expect(f.api.checkBackup).not.toHaveBeenCalled();
   },
 );
 
