@@ -76,14 +76,14 @@ describe("events", () => {
     el.open = true;
     await el.updateComplete;
     const events: CustomEvent[] = [];
-    for (const type of ["wt-close", "wt-sheet-back"])
+    for (const type of ["wt-step-sheet-dismiss", "wt-step-sheet-back"])
       document.addEventListener(type, (event) => events.push(event as CustomEvent));
     const clicks: Event[] = [];
     el.parentNode!.addEventListener("click", (event) => clicks.push(event));
     return { el, events, clicks };
   }
 
-  it("draws Back as a real button with a chevron and the label, sending wt-sheet-back", async () => {
+  it("draws Back as a real button with a chevron and the label, sending wt-step-sheet-back", async () => {
     const { el, events, clicks } = await openInShadow('back-label="Void 1 Croquettes"');
     const button = back(el)!;
     expect(button.localName).toBe("button");
@@ -95,7 +95,7 @@ describe("events", () => {
       .element(page.getByRole("button", { name: "Void 1 Croquettes", exact: true }))
       .toBeVisible();
     await userEvent.click(button);
-    expect(events.map((event) => event.type)).toEqual(["wt-sheet-back"]);
+    expect(events.map((event) => event.type)).toEqual(["wt-step-sheet-back"]);
     expect(events[0]!.detail).toEqual({});
     expect([events[0]!.bubbles, events[0]!.composed]).toEqual([true, true]);
     expect(clicks).toEqual([]);
@@ -107,26 +107,26 @@ describe("events", () => {
     expect(back(el)).toBeNull();
   });
 
-  it("sends wt-close for Escape, claiming the key, and stays open until its page closes it", async () => {
+  it("sends wt-step-sheet-dismiss for Escape, claiming the key, and stays open until its page closes it", async () => {
     const { el, events } = await openInShadow();
     const keys: KeyboardEvent[] = [];
     document.addEventListener("keydown", (event) => keys.push(event));
     await userEvent.keyboard("{Escape}");
     expect(events.map((event) => [event.type, event.detail])).toEqual([
-      ["wt-close", { reason: "escape" }],
+      ["wt-step-sheet-dismiss", { reason: "escape" }],
     ]);
     expect([events[0]!.bubbles, events[0]!.composed]).toEqual([true, true]);
     expect(keys).toEqual([]);
     expect(layer(el).matches(":popover-open")).toBe(true);
   });
 
-  it("sends wt-close for a tap on the dimmed page, and nothing for a tap on the sheet", async () => {
+  it("sends wt-step-sheet-dismiss for a tap on the dimmed page, and nothing for a tap on the sheet", async () => {
     const { el, events } = await openInShadow();
     await userEvent.click(sheet(el), { position: { x: 40, y: 20 } });
     expect(events).toEqual([]);
     await userEvent.click(layer(el), { position: { x: 10, y: 10 } });
     expect(events.map((event) => [event.type, event.detail])).toEqual([
-      ["wt-close", { reason: "backdrop" }],
+      ["wt-step-sheet-dismiss", { reason: "backdrop" }],
     ]);
   });
 });

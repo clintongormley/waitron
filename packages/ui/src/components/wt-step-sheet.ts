@@ -15,10 +15,11 @@ import {
   sheetSurfaceStyles,
 } from "./menu-sheet-styles.js";
 
-export type WtStepSheetCloseReason = "escape" | "backdrop";
+export type WtStepSheetDismissReason = "escape" | "backdrop";
 
 /** A bottom sheet its page opens and closes through `open`; Escape and a tap on the dimmed page
- * only ask, through `wt-close`. */
+ * only ask, through `wt-step-sheet-dismiss`: unlike `wt-close`, it reports nothing closed, so a
+ * handler for an enclosing dialog's `wt-close` never takes it for its own. */
 @customElement("wt-step-sheet")
 export class WtStepSheet extends LitElement {
   static override styles = [
@@ -138,29 +139,29 @@ export class WtStepSheet extends LitElement {
     this.#opener = null;
   }
 
-  #close(reason: WtStepSheetCloseReason): void {
+  #dismiss(reason: WtStepSheetDismissReason): void {
     this.dispatchEvent(
-      new CustomEvent("wt-close", { detail: { reason }, bubbles: true, composed: true }),
+      new CustomEvent("wt-step-sheet-dismiss", { detail: { reason }, bubbles: true, composed: true }),
     );
   }
 
   private onLayerClick(event: MouseEvent): void {
     if (event.target !== this.layer) return;
     event.stopPropagation();
-    this.#close("backdrop");
+    this.#dismiss("backdrop");
   }
 
   private onKeydown(event: KeyboardEvent): void {
     if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
     event.preventDefault();
     event.stopPropagation();
-    this.#close("escape");
+    this.#dismiss("escape");
   }
 
   private onBack(event: MouseEvent): void {
     event.stopPropagation();
     this.dispatchEvent(
-      new CustomEvent("wt-sheet-back", { detail: {}, bubbles: true, composed: true }),
+      new CustomEvent("wt-step-sheet-back", { detail: {}, bubbles: true, composed: true }),
     );
   }
 

@@ -95,7 +95,7 @@ export type {
   FloorMapTap,
 } from "./components/wt-floor-map.js";
 export { WtSheet } from "./components/wt-sheet.js";
-export { WtStepSheet, type WtStepSheetCloseReason } from "./components/wt-step-sheet.js";
+export { WtStepSheet, type WtStepSheetDismissReason } from "./components/wt-step-sheet.js";
 export { WtDishFacts } from "./components/wt-dish-facts.js";
 export { WtAnswerRow } from "./components/wt-answer-row.js";
 export { WtCountRow } from "./components/wt-count-row.js";

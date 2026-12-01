@@ -424,8 +424,8 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
   const plan = el.querySelector("wt-floor-plan-canvas")!;
   const stepSheet = el.querySelector("wt-step-sheet")!;
   el.querySelector(".open-step-sheet")!.addEventListener("click", () => (stepSheet.open = true));
-  stepSheet.addEventListener("wt-close", () => (stepSheet.open = false));
-  stepSheet.addEventListener("wt-sheet-back", () => (stepSheet.open = false));
+  stepSheet.addEventListener("wt-step-sheet-dismiss", () => (stepSheet.open = false));
+  stepSheet.addEventListener("wt-step-sheet-back", () => (stepSheet.open = false));
   plan.tables = [
     {
       key: "t1",
