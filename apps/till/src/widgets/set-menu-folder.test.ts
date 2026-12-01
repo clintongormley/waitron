@@ -144,3 +144,40 @@ it("wraps a greyed choice on a phone as one sentence, its notice after the name"
     await page.viewport(1280, 900);
   }
 });
+
+it("shows a choice whose only variant the filter leaves is sold out as sold out", async () => {
+  const base = daily.offers[0]!;
+  const variant = (id: string, name: string, price: string, extra: object) => ({
+    ...base,
+    id,
+    name,
+    unitPrice: price,
+    menuPrice: null,
+    pricingUnit: "each" as const,
+    ...extra,
+  });
+  const wine = (name: string, milkFreeAvailable: boolean) => ({
+    ...base,
+    id: name,
+    name,
+    countsAsCourseId: null,
+    variants: [
+      variant(`${name}-glass`, "Glass", "2.00", {
+        allergens: { milk: {} },
+        available: !milkFreeAvailable,
+      }),
+      variant(`${name}-bottle`, "Bottle", "3.00", { allergens: {}, available: milkFreeAvailable }),
+    ],
+    variantCountsAs: { [`${name}-glass`]: "drink", [`${name}-bottle`]: "drink" },
+  });
+  const { el } = await mountWidget<TillSetMenuFolder>("till-set-menu-folder", {
+    copy: { ...daily, offers: [wine("Wine", false), wine("Cava", true)] },
+    versionId: "lunch",
+    courseNames: courses,
+    filters: { diets: [], exclude: { milk: "all" } },
+  });
+  expect(shownChoices(el)).toEqual([
+    ["Wine +€2.00 / +€3.00 · Sold out", true],
+    ["Cava +€2.00 / +€3.00", false],
+  ]);
+});

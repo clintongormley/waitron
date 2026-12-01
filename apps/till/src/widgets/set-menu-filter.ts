@@ -1,7 +1,12 @@
 import type { ServedSetMenuCopy, ServedSetMenuOffer } from "@waitron/shared";
-import { activeFilterCount, visibleProducts, type MenuFilters } from "../menu-filter.js";
+import {
+  activeFilterCount,
+  EMPTY_MENU_FILTERS,
+  visibleProducts,
+  type MenuFilters,
+} from "../menu-filter.js";
 import type { OrderingCopy } from "../state/set-menus.js";
-import { setMenuProduct } from "./product-pick.js";
+import { hasSomethingToSell, setMenuProduct } from "./product-pick.js";
 
 /** Each of the copy's lines with its portion dishes: a dish goes under the first line naming its
  * course or one of its variants' courses. A dish sold by measure is left out. */
@@ -21,24 +26,30 @@ export function setMenuCourseOffers(copy: ServedSetMenuCopy): ServedSetMenuOffer
   return groups;
 }
 
-/** Judged as the dish the till adds when it is picked, so the dish tiles' rules apply. */
-export function setMenuChoiceAllowed(
+export type SetMenuChoiceState = "pickable" | "sold_out" | "filtered_out";
+
+/** Judged as the dish the till adds when it is picked, as a dish tile judges it: the filter first,
+ * then whether what the filter leaves can be sold. */
+export function setMenuChoiceState(
   setMenuId: string,
   versionId: string,
   offer: ServedSetMenuOffer,
   filters: MenuFilters,
-): boolean {
-  const product = setMenuProduct({ setMenuId, versionId, offer });
-  return visibleProducts([product], "", filters).length > 0;
+): SetMenuChoiceState {
+  const [product] = visibleProducts([setMenuProduct({ setMenuId, versionId, offer })], "", filters);
+  if (product === undefined) return "filtered_out";
+  return hasSomethingToSell(product) ? "pickable" : "sold_out";
 }
 
-/** False when the filter leaves a line that had dishes with none. */
+/** False when the filter leaves a line that had a choice to pick with none. */
 export function setMenuAllowed({ copy, versionId }: OrderingCopy, filters: MenuFilters): boolean {
   if (activeFilterCount(filters) === 0) return true;
+  const pickable = (offer: ServedSetMenuOffer, under: MenuFilters) =>
+    setMenuChoiceState(copy.menuId, versionId, offer, under) === "pickable";
   return setMenuCourseOffers(copy).every(
     (offers) =>
-      offers.length === 0 ||
-      offers.some((offer) => setMenuChoiceAllowed(copy.menuId, versionId, offer, filters)),
+      !offers.some((offer) => pickable(offer, EMPTY_MENU_FILTERS)) ||
+      offers.some((offer) => pickable(offer, filters)),
   );
 }
 

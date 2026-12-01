@@ -565,6 +565,7 @@ export class TillMenuBrowser extends LitElement {
     const productNames = new Map(this.#searchable.get(index)!);
     const seen = new Set<string>();
     const seenSetMenus = new Set<string>();
+    const allowed = this.#allowedSetMenus(this.setMenuCopies, this.filters);
     const walk = (members: readonly DocumentMember[], path: SectionStep[]) => {
       const list = shownMembers(members, true);
       const paths = tilePaths(list, path);
@@ -587,7 +588,10 @@ export class TillMenuBrowser extends LitElement {
             customerNamed.push([result, this.#customerSearchName(product, customerName)]);
         } else if (member.kind === "set_menu") {
           const row = this.#setMenuCopy(member.menuId);
-          if (row === undefined || seenSetMenus.has(member.menuId)) return;
+          if (row === undefined) return;
+          populated = true;
+          enabled ||= allowed.includes(row);
+          if (seenSetMenus.has(member.menuId)) return;
           seenSetMenus.add(member.menuId);
           named.push([{ kind: "set_menu", row }, foldForSearch(row.copy.name)]);
         } else {

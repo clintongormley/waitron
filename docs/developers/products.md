@@ -790,8 +790,10 @@ hides the dishes it rejects. A section it leaves with nothing keeps its place, f
 openable, reading "Nothing matches the filter" (`unfilteredProducts`,
 `apps/till/src/widgets/menu-browser.ts`) — in the full menu, as a shortcut and inside an open
 section; if the filter empties the section that is open, the till says "Not found" and shows home.
-Inside a set menu, a choice the filter rejects is greyed with the same notice rather than hidden,
-and a set menu with a course left without a choice is faded and not openable (`setMenuAllowed`,
+Inside a set menu, a choice the filter rejects is greyed with the same notice rather than hidden;
+one it allows that cannot be sold, counting only the variants the filter leaves, shows Sold out,
+as its dish tile does. A set menu with a course where something could be picked without the filter
+and nothing can with it is faded and not openable (`setMenuAllowed`,
 `apps/till/src/widgets/set-menu-filter.ts`).
 A dish that cannot be sold now keeps its button, greyed, and a tap on it
 does nothing (`hasSomethingToSell`, `apps/till/src/widgets/product-pick.ts`), so the buttons around

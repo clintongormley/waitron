@@ -6,7 +6,7 @@ import { formatMoney, type ServedSetMenuCopy, type ServedSetMenuOffer } from "@w
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
-import { setMenuCourseOffers, setMenuChoiceAllowed } from "./set-menu-filter.js";
+import { setMenuCourseOffers, setMenuChoiceState } from "./set-menu-filter.js";
 import { setMenuCourseName, setMenuPrice } from "./set-menu-presentation.js";
 
 export interface PickSetMenuDishDetail {
@@ -74,15 +74,13 @@ export class TillSetMenuFolder extends LitElement {
 
   #dish(setMenuId: string, offer: ServedSetMenuOffer) {
     const hasVariants = Object.keys(offer.variantCountsAs).length > 0;
-    const available =
-      offer.available && (!hasVariants || offer.variants.some((variant) => variant.available));
-    const allowed = setMenuChoiceAllowed(setMenuId, this.versionId, offer, this.filters);
+    const state = setMenuChoiceState(setMenuId, this.versionId, offer, this.filters);
     const prices = hasVariants
       ? offer.variants.map((variant) => variant.unitPrice)
       : [offer.unitPrice];
     return html`<wt-button
       variant="secondary"
-      ?disabled=${this.busy || !available || !allowed}
+      ?disabled=${this.busy || state !== "pickable"}
       @click=${() =>
         this.dispatchEvent(
           new CustomEvent<PickSetMenuDishDetail>("pick-set-menu-dish", {
@@ -94,8 +92,8 @@ export class TillSetMenuFolder extends LitElement {
       ><span
         >${offer.name}
         ${[...new Set(prices)].map((price) => setMenuPrice(price, "set_menu.included")).join(" / ")}
-        ${available ? nothing : ` · ${t("menu.sold_out")}`}
-        ${allowed ? nothing : ` · ${t("menu.filtered_out")}`}</span
+        ${state === "sold_out" ? ` · ${t("menu.sold_out")}` : nothing}
+        ${state === "filtered_out" ? ` · ${t("menu.filtered_out")}` : nothing}</span
       >
     </wt-button>`;
   }

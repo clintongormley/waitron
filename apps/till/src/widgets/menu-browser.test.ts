@@ -586,6 +586,49 @@ describe("set-menu folders", () => {
         ["Sea bass Included", false],
       ]);
     });
+
+    it("greys a set menu whose course's only matching choice is sold out", async () => {
+      const allowed = meatFree(special);
+      const soldOutMatch = {
+        ...allowed,
+        offers: allowed.offers.map((offer) =>
+          offer.id === "sea-bass" ? { ...offer, available: false } : offer,
+        ),
+      };
+      const { el } = await mountFiltered([specialMember], soldOutMatch);
+      expect(greyed(entry(el, "structure", special.name))).toEqual([
+        true,
+        true,
+        "Nothing matches the filter",
+      ]);
+      el.filters = { diets: [], exclude: {} };
+      await el.updateComplete;
+      expect(greyed(entry(el, "structure", special.name))).toEqual([false, false, undefined]);
+    });
+
+    it("leaves a course with nothing to pick even unfiltered out of the filter's judgement", async () => {
+      const dailyMember = { kind: "set_menu", menuId: daily.menuId, name: daily.name } as const;
+      expect(daily.offers.filter((offer) => offer.countsAsCourseId === "drink")).toEqual([
+        expect.objectContaining({ name: "Water", available: false }),
+      ]);
+      const { el } = await mountFiltered([dailyMember], vegetarian(daily));
+      expect(greyed(entry(el, "structure", daily.name))).toEqual([false, false, undefined]);
+    });
+
+    it("finds a section holding only set menus by its name, greyed while the filter rules them out", async () => {
+      const { el } = await mountFiltered([
+        section("fixed-price", "Lunch choices", {}, [specialMember]),
+      ]);
+      await search(el, "Lunch choices");
+      expect(greyed(entry(el, "results", "Lunch choices"))).toEqual([
+        true,
+        true,
+        "Nothing matches the filter",
+      ]);
+      el.filters = { diets: [], exclude: {} };
+      await el.updateComplete;
+      expect(greyed(entry(el, "results", "Lunch choices"))).toEqual([false, false, undefined]);
+    });
   });
 
   describe("a correction published while a set-menu dish is being added", () => {
