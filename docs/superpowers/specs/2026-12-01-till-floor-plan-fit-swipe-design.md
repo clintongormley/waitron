@@ -146,6 +146,52 @@ two tables the choice really decides where the guests stay (`guestsMoveTo`,
 - The same window look as the seats question: about 400 px wide, full-size Cancel and Split; a
   bottom sheet on a phone.
 
+### 9. A key to the map's colours (owner)
+
+The owner: "we need a key on the floor plan to understand what all the colours mean". Nothing on
+screen explains them today. Agreed ("looks good", and "should we call them borders instead of
+marks?"):
+
+- A small **Key** button in the map's top corner, about 36 px tall with its 44 px tap area, opens a
+  sheet (a panel on a wide screen) headed **Key**.
+- **Colours**, each drawn as a small table in its real fill, from `FILL_OF` and `fillOf`
+  (`apps/till/src/state/floor-look.ts:72`, `:436`) and `packages/ui/src/floor-map-fills.ts`: Free;
+  Reserved; Seated, nothing needed (also a held course); Order not sent; Bill asked for; Food ready
+  to collect; Needs you, with the second line "Fire a course, an item ran out, check the table";
+  Forgotten (with its pulse, still under reduced motion).
+- **Borders**: Waiting (the warning ring), Overdue (the danger ring), both drawn inside the edge as
+  `packages/ui/src/floor-ring.ts` draws them; To clear or move (the dashed warning edge).
+- Every swatch reads the same tokens as the map, so the key cannot drift from it; a test pins the
+  key's list against the fills and outlines the map can draw.
+- English and Spanish words; the guide's floor section names the Key button.
+
+### 10. The table sheet, aligned (owner)
+
+The owner, on table 3's sheet: "the alignment here is a bit messy". In the owner's screenshot the
+table's swatch sits lower than its name, the warning and Snooze are drawn as one joined box, and
+the action rows' text, chevrons and divider do not line up with **Open the order**'s edges
+(`apps/till/src/widgets/table-details-sheet.ts`). Agreed:
+
+- The swatch's top lines up with the name's; the details line under the name as today.
+- A warning gets its own full-width band in the warning's light fill: its icon and words ("Check the
+  table · 34 min") with **Snooze 5 min** as a button at its end.
+- **Open the order** as today, full width.
+- The actions (`sheetActions`, `apps/till/src/state/floor-today.ts:363`) in one white group whose
+  edges match the button, rows as the menu sheets' (decision 4 of the menu spec), today's labels.
+
+### 11. The order screen says what the table needs (owner)
+
+The owner: "when i click into table 3 i don't see the warning anywhere". On the wide order screen
+the status is the compact pin: the icon alone, with no fill and no words
+(`apps/till/src/widgets/table-status.ts:157-161`, `#tableStatus(true)` in
+`apps/till/src/screens/till-table-order-screen.ts:6748`). Agreed:
+
+- While the table needs something (a kind that fills the map warning, danger, bill or ready), the
+  table sheet's band from decision 10 runs across the top of the order column, under the table's
+  name, with its Snooze where the table sheet offers one.
+- A calm table (seated, nothing needed; held) shows no band.
+- The phone's order screen gets the same band.
+
 ## Mock-ups
 
 Never committed. `~/waitron-campaign-shared/mockups/2026-12-01-floor-menu/`:
@@ -155,6 +201,9 @@ Never committed. `~/waitron-campaign-shared/mockups/2026-12-01-floor-menu/`:
   `#wide` table 5's label is drawn rotated, and in `#overview` the small maps are stretched to their
   cards; both are slips in the drawing, not decisions.
 - `join-seats.html`: `#wide`, `#phone`.
+- `key.html`: `#closed` (the Key button on the map), `#open` (the key).
+- `table-sheet.html`: `#sheet` (the table sheet; its row labels are placeholders, today's stay),
+  `#order` (the band on the order column).
 - `split.html`: `#two` (two tables, guests seated), `#three` (three tables, two ticked).
 
 ## Guides
@@ -176,4 +225,7 @@ handheld's header), and their Spanish twins.
 - Join: the target from overlap above a quarter; below it the table settles beside, never
   overlapping.
 - Seats: the new window in both layouts; the stepper's till look on every till screen with one.
+- Key: every fill and border the map can draw appears in the key, and nothing else.
+- Table sheet and order band: the band shows for a warning, danger, bill or ready table and not for
+  a calm one; Snooze works from both.
 - Split: two tables with and without guests; three tables with the last unticked one disabled.
