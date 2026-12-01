@@ -100,6 +100,17 @@ import {
 } from "../state/pay-equipment.js";
 import type { CardProvider } from "./tender-pay.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
+import {
+  cashPay,
+  cashPayStyles,
+  cashTipChoice,
+  changeAndTip,
+  tipAmountError,
+  withCashTip,
+  type Cash,
+  type CashPay,
+  type TipMode,
+} from "./cash-pay.js";
 
 export type { PayRefusal } from "./pay-refusal.js";
 
@@ -164,14 +175,6 @@ export interface RefundNotice {
 }
 
 type Field = "lines" | "amount" | "people" | "tendered" | "cardTip" | "tipAmount";
-type CashPay = Extract<PayMethod, { method: "cash" }>;
-type CashPreview = AllocationPreview & { change: string };
-/** A cash confirmation: the cash handed over, and the server's allocation of it. */
-interface Cash {
-  pay: CashPay;
-  preview: CashPreview;
-}
-type TipMode = "none" | "all" | "part";
 interface PaymentDraft {
   way: PayWay;
   picks: [number, number][];
@@ -238,6 +241,7 @@ export class TillBillPayDialog extends LitElement {
     billPayDialogStyles,
     dockedPayPanelStyles,
     sharePaidStyles,
+    cashPayStyles,
   ];
 
   @property({ attribute: false }) panelInset = 0;
@@ -337,6 +341,9 @@ export class TillBillPayDialog extends LitElement {
   @state() private people = "";
   @state() private method: Method = "cash";
   @state() private tendered = "";
+  @state() private cashTyped = false;
+  #cashDue: string | null = null;
+  #keyRead = false;
   @state() private cardTip = "";
   @state() private externalRef = "";
   @state() private outside: OutsideCardDetails = {};
@@ -737,6 +744,7 @@ export class TillBillPayDialog extends LitElement {
     this.typedAmountValue = "";
     this.people = "";
     this.tendered = "";
+    this.cashTyped = false;
     this.cardTip = "";
     this.externalRef = "";
     this.outside = {};
@@ -1040,10 +1048,18 @@ export class TillBillPayDialog extends LitElement {
     );
   }
 
+  get #cashScreen(): boolean {
+    return this.quietEntry && this.method === "cash";
+  }
+
   #quoteRequest(): TablePayQuoteRequest | null {
-    const errors = this.#ownErrors("card");
+    const method = this.#cashScreen ? "cash" : "card";
+    const errors = this.#ownErrors(method);
     const invalidTip = errors.delete("cardTip");
-    const card = !invalidTip && (this.handheld ? this.takesReaderCard : this.cardReader !== "none");
+    const card =
+      method === "card" &&
+      !invalidTip &&
+      (this.handheld ? this.takesReaderCard : this.cardReader !== "none");
     if (
       !this.quoteContext ||
       !this.#owing() ||
@@ -1052,7 +1068,7 @@ export class TillBillPayDialog extends LitElement {
       (this.chosenWay === "items" && this.itemsBarred !== null)
     )
       return null;
-    return { context: this.quoteContext, asked: this.#request("card"), card, cash: this.takesCash };
+    return { context: this.quoteContext, asked: this.#request(method), card, cash: this.takesCash };
   }
 
   #openingQuote(request = this.#quoteRequest()): TablePayQuote | null {
@@ -1079,7 +1095,7 @@ export class TillBillPayDialog extends LitElement {
     const picking = this.chosenWay === "items" && this.picks.size > 0;
     if (!picking || this.#lastItemsQuote?.request.context !== this.quoteContext)
       this.#lastItemsQuote = null;
-    if (this.busy || !this.#opening || this.quietEntry) return;
+    if (this.busy || !this.#opening || (this.quietEntry && !this.#cashScreen)) return;
     const request = this.#quoteRequest();
     const quote = this.#openingQuote(request);
     if (picking && quote !== null && (quote.preview !== null || quote.cash !== null))
@@ -1087,7 +1103,8 @@ export class TillBillPayDialog extends LitElement {
     const key = request === null ? "" : JSON.stringify(request);
     if (this.#quoteKey === key) return;
     clearTimeout(this.#quoteTimer);
-    const wait = this.#quoteKey === "" ? 0 : 150;
+    const wait = (this.#cashScreen ? this.#keyRead : this.#quoteKey !== "") ? 150 : 0;
+    this.#keyRead = false;
     this.#quoteKey = key;
     this.#quotedRequest = request;
     if (request !== null)
@@ -1147,6 +1164,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #quietPay(): TemplateResult {
+    if (this.#cashScreen) return this.#cashPay();
     const request = this.quietEntry ? null : this.#quoteRequest();
     const quote = this.#openingQuote(request);
     const checked = quote?.preview;
@@ -1420,9 +1438,56 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #quietMethod(method: "cash" | "manual"): void {
+    const quote = this.#openingQuote();
+    this.#cashDue = (quote?.preview ?? quote?.cash)?.applied ?? null;
     this.method = method;
     this.quietEntry = true;
     this.#changedDraft();
+  }
+
+  /** Every figure is the box's: before cash is chosen, what the card would pay without its tip. */
+  #cashPay(): TemplateResult {
+    const quote = this.#openingQuote();
+    const refusal = quote?.refusal ?? null;
+    const short =
+      refusal?.code === "management.request_invalid" &&
+      (refusal.field === "tendered" || refusal.field === "addedTip");
+    this.#cashDue = (quote?.preview ?? quote?.cash)?.applied ?? this.#cashDue;
+    const ready = quote?.preview != null && !this.#heldForEquipment(false);
+    const errors = this.#fieldErrors(new Map());
+    const error = short ? t("bill_pay.tendered_short") : (errors.get("tendered") ?? "");
+    const read = (value: string, typed: boolean) => {
+      if (!this.isConnected || !this.#active || this.busy) return;
+      this.tendered = value;
+      this.cashTyped = typed;
+      this.#keyRead = typed;
+      this.#changedDraft();
+      this.#changed("tendered");
+    };
+    return cashPay({
+      billName: this.billName,
+      due: this.#cashDue ?? this.#quietAmount(),
+      tendered: this.tendered,
+      typed: this.cashTyped,
+      change: quote?.preview?.change ?? null,
+      error,
+      bottom:
+        error ||
+        (refusal === null || short
+          ? this.#bottomMessage(errors)
+          : refusalText(refusal, { checkTime: this.checkTimeOffered, billPayment: true })),
+      recovery: recoveryLink(this.#shownRefusal),
+      notices: html`${this.credited === null ? nothing : html`<p class="credited" role="status" data-pay-credited>${this.credited}</p>`}
+      ${this.#captureWarning()} ${this.#refundNotice()} ${this.#notice()}`,
+      busy: this.busy,
+      ready,
+      back: () => (this.quietEntry = false),
+      choose: (amount) => read(amount, false),
+      type: (value) => read(value, true),
+      proceed: () => {
+        if (ready) void this.#continue();
+      },
+    });
   }
 
   #stopControl(): ReaderStopControl | undefined {
@@ -2150,35 +2215,15 @@ export class TillBillPayDialog extends LitElement {
     </fieldset>`;
   }
 
-  /** The change and tip together: what "all of the change" leaves as a tip. */
-  #changeAndTip(preview: CashPreview): Decimal {
-    return moneyPlus(preview.change, preview.tip);
-  }
-
   #tipErrors(cash: Cash): Map<Field, string> {
-    const errors = new Map<Field, string>();
-    const most = this.#changeAndTip(cash.preview);
-    const tip = typedAmount(this.tipAmount);
-    if (
-      tip === null ||
-      compareDecimal(decimal(tip), decimal("0")) <= 0 ||
-      compareDecimal(decimal(tip), most) > 0
-    )
-      errors.set(
-        "tipAmount",
-        t("bill_pay.tip_amount_invalid").replace("{amount}", () => this.#money(most)),
-      );
-    return errors;
+    const error = tipAmountError(this.tipAmount, cash);
+    return new Map(error === null ? [] : [["tipAmount", error]]);
   }
 
   /** Asks the server again with `addedTip` as the tip left from the change. */
   #askWithTip(asked: PayRequest, cash: CashPay, addedTip: string | undefined): void {
-    const pay: CashPay = { method: "cash", tendered: cash.tendered };
     this.#feedback.dismiss("refusal");
-    this.#emit("bill-pay-preview", {
-      ...asked,
-      pay: addedTip === undefined ? pay : { ...pay, addedTip },
-    } satisfies PayRequest);
+    this.#emit("bill-pay-preview", withCashTip(asked, cash, addedTip));
   }
 
   #pickTip(mode: TipMode, asked: PayRequest, cash: Cash): void {
@@ -2186,7 +2231,7 @@ export class TillBillPayDialog extends LitElement {
     this.tipMode = mode;
     this.tipAttempted = false;
     if (mode === "none") this.#askWithTip(asked, cash.pay, undefined);
-    if (mode === "all") this.#askWithTip(asked, cash.pay, this.#changeAndTip(cash.preview));
+    if (mode === "all") this.#askWithTip(asked, cash.pay, changeAndTip(cash.preview));
   }
 
   /** Takes the payment shown; with part of the change typed as a tip, first checks it and, when
@@ -2337,7 +2382,7 @@ export class TillBillPayDialog extends LitElement {
       ${
         this.tipsEnabled &&
         cash !== null &&
-        compareDecimal(this.#changeAndTip(cash.preview), decimal("0")) > 0
+        compareDecimal(changeAndTip(cash.preview), decimal("0")) > 0
           ? this.#tipChoice(asked, cash, errors.get("tipAmount"))
           : nothing
       }
@@ -2385,36 +2430,22 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #tipChoice(asked: PayRequest, cash: Cash, error: string | undefined): TemplateResult {
-    const options: { mode: TipMode; label: StringKey }[] = [
-      { mode: "none", label: "bill_pay.tip_none" },
-      { mode: "all", label: "bill_pay.tip_all" },
-      { mode: "part", label: "bill_pay.tip_part" },
-    ];
-    return html`<fieldset
-        class="choice"
-        data-leave-tip
-        ?disabled=${this.busy || this.confirmationLocked}
-      >
-        <legend>${t("bill_pay.leave_tip")}</legend>
-        <div class="options">
-          ${options.map(({ mode, label }) =>
-            this.#radio("leaveTip", mode, t(label), this.tipMode === mode, () =>
-              this.#pickTip(mode, asked, cash),
-            ),
-          )}
-        </div>
-      </fieldset>
-      ${
-        this.tipMode === "part"
-          ? this.#input(
-              "tipAmount",
-              t("bill_pay.tip_amount"),
-              this.tipAmount,
-              (value) => (this.tipAmount = value),
-              { required: true, error: error, submit: "[data-pay-confirm]" },
-            )
-          : nothing
-      }`;
+    return cashTipChoice({
+      mode: this.tipMode,
+      disabled: this.busy || this.confirmationLocked,
+      option: (mode, label) =>
+        this.#radio("leaveTip", mode, label, this.tipMode === mode, () =>
+          this.#pickTip(mode, asked, cash),
+        ),
+      amountField: () =>
+        this.#input(
+          "tipAmount",
+          t("bill_pay.tip_amount"),
+          this.tipAmount,
+          (value) => (this.tipAmount = value),
+          { required: true, error: error, submit: "[data-pay-confirm]" },
+        ),
+    });
   }
 }
 

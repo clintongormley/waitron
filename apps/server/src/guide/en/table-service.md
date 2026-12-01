@@ -1302,7 +1302,8 @@ answer before taking payment. **Yes** prints a separate receipt for that payment
 **No** lists it on the bill's final receipt.
 To see which table's receipt took a part payment off, open its receipt in **Find a bill**.
 
-**Cash and change.** Choose **Cash** and enter the actual **Cash handed over**. The confirmation
+**Cash and change.** Choose **Cash**, then tap what the guest handed over, **Exact** or a round
+amount, or type it on the keypad. Check **Change to give** and press **Continue**. The confirmation
 shows how much pays off the bill and the **Change to give**. If the venue takes tips, choose
 whether to return all the change, leave all of it as a tip, or leave an amount. Check the change
 again after choosing a tip, then press **Take payment** and give that change to the guest.

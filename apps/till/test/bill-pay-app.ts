@@ -476,9 +476,27 @@ export async function showBillFooter(order: TillTableOrderScreen): Promise<void>
   await showView(order, "order", { ifShown: true });
 }
 
+/** Chooses cash on Pay's Cash screen with its keypad, and waits for the box's read of it. */
+export async function typeCash(el: TillApp, value: string): Promise<void> {
+  if (inDialog(el, "[data-cash-pay]") === null) await press(el, "[data-quiet-pay-cash]");
+  const pad = inDialog(el, "till-numeric-pad")!.shadowRoot!;
+  for (const key of value.replace(",", ".")) {
+    pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+    await flush(el);
+  }
+  await expect
+    .poll(
+      () =>
+        inDialog(el, "[data-pay-continue]")?.disabled === false ||
+        inDialog(el, "[data-cash-error]") !== null ||
+        (inDialog(el, "[data-cash-pay] wt-form-actions")?.error ?? "") !== "",
+    )
+    .toBe(true);
+}
+
 export async function type(el: TillApp, name: string, value: string): Promise<void> {
   if (inDialog(el, `wt-input[name="${name}"]`) === null) {
-    if (name === "tendered") await press(el, "[data-quiet-pay-cash]");
+    if (name === "tendered") return typeCash(el, value);
     if (name === "cardTip") await press(el, "[data-quiet-pay-tip]");
     if (name === "externalRef") await press(el, "[data-quiet-pay-manual]");
   }

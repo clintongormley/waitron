@@ -192,3 +192,39 @@ it("asks only Cash's Items quote on a till whose card is keyed on its own machin
   ]);
   expect(quote).toMatchObject({ preview: null, cash: { applied: "8.00" }, refusal: null });
 });
+
+const cashFor90: TablePayQuoteRequest = {
+  context: "open",
+  asked: { choice: { kind: "whole" }, pay: { method: "cash", tendered: "90.00" } },
+  card: false,
+  cash: true,
+};
+
+it("asks Cash's quote with the cash handed over, and no card", async () => {
+  const api = new TillApi();
+  const answer = { ...allocated, applied: "80.52", change: "9.48", charged: null };
+  const read = vi.spyOn(api, "previewBillPayment").mockResolvedValue(answer);
+  const quote = await readTablePayQuote(api, billId, cashFor90, null, {}, "counter");
+
+  expect(read.mock.calls.map(([, ask]) => ask)).toEqual([
+    { kind: "share", shareOf: 1, method: "cash", tendered: "90.00", expectedEdit: null },
+  ]);
+  expect(quote).toMatchObject({ preview: answer, cash: answer, refusal: null });
+});
+
+it("reads the amount again without the cash when the box finds the cash short", async () => {
+  const api = new TillApi();
+  const grown = { ...allocated, applied: "95.00", charged: "95.00" };
+  const read = vi
+    .spyOn(api, "previewBillPayment")
+    .mockRejectedValueOnce({ code: "management.request_invalid", field: "tendered" })
+    .mockResolvedValue(grown);
+  const quote = await readTablePayQuote(api, billId, cashFor90, null, {}, "counter");
+
+  expect(read.mock.calls.map(([, ask]) => ask.method)).toEqual(["cash", "card"]);
+  expect(quote).toMatchObject({
+    preview: null,
+    cash: grown,
+    refusal: { code: "management.request_invalid", field: "tendered" },
+  });
+});

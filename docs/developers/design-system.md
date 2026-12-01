@@ -8006,7 +8006,20 @@ till whose share card is left at the reader ends the split and shows Pay's form;
 amount and Items keep their window or form.
 
 Pay shows the server's checked amount and any required receipt answers. Charge starts the reader
-for that amount. Cash opens the tender fields and takes payment when the change is confirmed.
+for that amount. Cash opens the Cash screen (`widgets/cash-pay.ts`, frame `ah` 3): a `wt-top-bar`
+"‹ Pay" over "Cash" and the bill's name; "To pay" in `wt-amount-block`; a typed-amount display,
+once a keypad key is pressed, with a 2 px primary border, 10 px corners and 40 px bold tabular
+figures; Exact and three round amounts as `check-position="hidden"` `wt-choice-tile`s two across
+(`state/cash-amounts.ts`: the next multiple above the amount of each euro note, then of €50); a
+lifted "Change to give" panel, 26 px bold change at the trailing edge; `till-numeric-pad`
+`ascending compact`; and Continue in `wt-foot-button-bar`. A key clears the chosen tile and a tile
+clears the typed amount. Every figure is the box's: the screen reads the payment with the cash
+chosen, at once after a tile and 150 ms after the last key, and shows its amount and change; until
+then the change reads a muted "–" and Continue is quiet and disabled. Before cash is chosen, To pay
+is the card figure without its tip. Cash the box finds short reads the amount again without it,
+and "That is less than this payment" shows under the field and as the bottom message. On a phone
+held sideways the figures sit left of the keypad. Continue opens the confirmation, which takes
+payment when the change is confirmed.
 Card and Other card machine open the same fields before confirmation. A presented bill uses its whole
 payment confirmation, with Pay in parts offered when it still has a balance and no issued invoice.
 Counter, retained whole-payment confirmations and zero-total completion use their existing windows.

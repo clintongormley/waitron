@@ -113,6 +113,23 @@ export async function readTablePayQuote(
     }
   };
   const { asked, card, cash } = request;
+  const withoutTender = (): PayDialog.PayRequest => ({
+    choice: asked.choice,
+    pay:
+      asked.choice.kind === "contribution"
+        ? { method: "cash", tendered: asked.choice.amount }
+        : { method: "card" },
+  });
+  const revisionsRead = surface === "table" ? revisions : {};
+  if (asked.pay.method === "cash") {
+    const tendered = await read(asked);
+    const field = tendered.refusal?.field;
+    const short =
+      tendered.refusal?.code === "management.request_invalid" &&
+      (field === "tendered" || field === "addedTip");
+    const due = short ? (await read(withoutTender())).preview : tendered.preview;
+    return { request, ...tendered, cash: due, revisions: revisionsRead };
+  }
   const checked = card ? await read(asked) : { preview: null, refusal: null };
   let cashPreview = cash ? checked.preview : null;
   let refusal = checked.refusal;
@@ -122,14 +139,7 @@ export async function readTablePayQuote(
     cash &&
     (!card || (readerItems && refusal !== null) || refusal?.code === "bill.tip_not_allowed")
   ) {
-    const choice = asked.choice;
-    const answer = await read({
-      choice,
-      pay:
-        choice.kind === "contribution"
-          ? { method: "cash", tendered: choice.amount }
-          : { method: "card" },
-    });
+    const answer = await read(withoutTender());
     cashPreview = answer.preview;
     if (readerItems && refusal !== null && answer.refusal === null)
       refusal = { ...refusal, cashTakes: true };
@@ -140,7 +150,7 @@ export async function readTablePayQuote(
     ...checked,
     cash: cashPreview,
     refusal,
-    revisions: surface === "table" ? revisions : {},
+    revisions: revisionsRead,
   };
 }
 

@@ -1,0 +1,263 @@
+import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
+import { compareDecimal, decimal, formatMoney, type Decimal } from "@waitron/shared";
+import { formatDecimalInput } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-amount-block.js";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-choice-tile.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
+import type { AllocationPreview } from "../api/payments-api.js";
+import { currentLocale, t } from "../i18n/t.js";
+import type { StringKey } from "../i18n/strings.js";
+import { moneyPlus, typedAmount, type PayMethod } from "../state/bill-payment.js";
+import { cashTyped, roundCashAmounts } from "../state/cash-amounts.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import "./numeric-pad.js";
+
+export type TipMode = "none" | "all" | "part";
+export type CashPay = Extract<PayMethod, { method: "cash" }>;
+export type CashPreview = AllocationPreview & { change: string };
+/** A cash confirmation: the cash handed over, and the server's allocation of it. */
+export interface Cash {
+  pay: CashPay;
+  preview: CashPreview;
+}
+
+const money = (amount: string) => formatMoney(amount, currentLocale());
+
+/** The change and tip together: what "all of the change" leaves as a tip. */
+export function changeAndTip(preview: CashPreview): Decimal {
+  return moneyPlus(preview.change, preview.tip);
+}
+
+/** Why a tip typed from the change cannot be left, or null when it can. */
+export function tipAmountError(amount: string, cash: Cash): string | null {
+  const most = changeAndTip(cash.preview);
+  const tip = typedAmount(amount);
+  return tip === null ||
+    compareDecimal(decimal(tip), decimal("0")) <= 0 ||
+    compareDecimal(decimal(tip), most) > 0
+    ? t("bill_pay.tip_amount_invalid").replace("{amount}", () => money(most))
+    : null;
+}
+
+/** The same cash asked for again with `addedTip` as the tip left from the change. */
+export function withCashTip<T extends { pay: PayMethod }>(
+  asked: T,
+  cash: CashPay,
+  addedTip: string | undefined,
+): T {
+  const pay: CashPay = { method: "cash", tendered: cash.tendered };
+  return { ...asked, pay: addedTip === undefined ? pay : { ...pay, addedTip } };
+}
+
+export function cashTipChoice({
+  mode,
+  disabled,
+  option,
+  amountField,
+}: {
+  mode: TipMode;
+  disabled: boolean;
+  option: (mode: TipMode, label: string) => TemplateResult;
+  amountField: () => TemplateResult;
+}): TemplateResult {
+  const options: { mode: TipMode; label: StringKey }[] = [
+    { mode: "none", label: "bill_pay.tip_none" },
+    { mode: "all", label: "bill_pay.tip_all" },
+    { mode: "part", label: "bill_pay.tip_part" },
+  ];
+  return html`<fieldset class="choice" data-leave-tip ?disabled=${disabled}>
+      <legend>${t("bill_pay.leave_tip")}</legend>
+      <div class="options">${options.map((each) => option(each.mode, t(each.label)))}</div>
+    </fieldset>
+    ${mode === "part" ? amountField() : nothing}`;
+}
+
+export const cashPayStyles = css`
+  .cash-pay-figures {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cash-typed {
+    display: block;
+    margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-4);
+    padding: var(--wt-space-2);
+    border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
+    border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
+    background: var(--wt-color-surface);
+    text-align: center;
+    font-size: calc(var(--wt-font-size-payment-amount) - var(--wt-space-1) / 2);
+    font-weight: var(--wt-font-weight-bold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cash-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wt-space-2);
+    padding: var(--wt-space-2) var(--wt-space-3);
+  }
+
+  .cash-tiles wt-choice-tile::part(label) {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cash-error {
+    margin: 0 var(--wt-space-3);
+    color: var(--wt-color-danger);
+    font-size: var(--wt-font-size-sm);
+  }
+
+  .cash-change {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3);
+    padding: var(--wt-space-3) var(--wt-space-4);
+    border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
+    background: var(--wt-color-surface-lifted);
+    font-size: var(--wt-text-control-font-size);
+  }
+
+  .cash-change strong {
+    font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1));
+    font-weight: var(--wt-font-weight-bold);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cash-change strong.unknown {
+    color: var(--wt-color-text-muted);
+  }
+
+  .cash-pay till-numeric-pad {
+    padding: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3);
+  }
+
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .cash-pay {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
+`;
+
+export interface CashScreen {
+  billName: string;
+  /** What this cash pays, as the box last gave it; null until it has. */
+  due: string | null;
+  /** The cash chosen: a tile's amount, or the keypad's entry. */
+  tendered: string;
+  /** The cash came from the keypad, so it shows in the typed field and no tile is chosen. */
+  typed: boolean;
+  /** The box's change for {@link tendered}; null until it has answered. */
+  change: string | null;
+  error: string;
+  bottom: string;
+  recovery: TemplateResult | typeof nothing;
+  /** What Pay says over any screen: a credited bill, a refund, a sticker's tap. */
+  notices: TemplateResult;
+  busy: boolean;
+  ready: boolean;
+  back: () => void;
+  choose: (amount: string) => void;
+  type: (value: string) => void;
+  proceed: () => void;
+}
+
+export function cashPay(screen: CashScreen): TemplateResult {
+  const title = t("tender.cash");
+  const whole = new Intl.NumberFormat(currentLocale(), {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  });
+  const tiles =
+    screen.due === null
+      ? []
+      : [
+          { amount: screen.due, label: t("bill_pay.cash_exact") },
+          ...roundCashAmounts(screen.due).map((amount) => ({
+            amount,
+            label: whole.format(Number(amount)),
+          })),
+        ];
+  const error =
+    screen.error === "" ? nothing : html`<p class="cash-error" data-cash-error>${screen.error}</p>`;
+  return html`<wt-full-screen-panel data-cash-pay .bodyLabel=${title}>
+    <wt-top-bar
+      slot="header"
+      .heading=${title}
+      .subtitle=${screen.billName}
+      .backLabel=${t("action.pay")}
+      .backDisabled=${screen.busy}
+      @wt-back=${screen.back}
+    ></wt-top-bar>
+    <div class="cash-pay">
+      <div class="cash-pay-figures">
+        <wt-amount-block>
+          <span slot="label">${t("bill_pay.quiet_amount")}</span>
+          <span data-quiet-pay-amount>${screen.due === null ? "" : money(screen.due)}</span>
+        </wt-amount-block>
+        ${
+          screen.typed
+            ? html`<output class="cash-typed" data-cash-typed aria-label=${t("bill_pay.tendered")}
+                  >${formatDecimalInput(screen.tendered, currentLocale())}</output
+                >${error}`
+            : nothing
+        }
+        <div class="cash-tiles" role="group" aria-label=${t("bill_pay.tendered")}>
+          ${tiles.map(
+            ({ amount, label }) =>
+              html`<wt-choice-tile
+                data-cash-tile
+                check-position="hidden"
+                .label=${label}
+                .selected=${!screen.typed && screen.tendered === amount}
+                .disabled=${screen.busy}
+                @click=${() => screen.choose(amount)}
+              ></wt-choice-tile>`,
+          )}
+        </div>
+        ${screen.typed ? nothing : error}
+        <div class="cash-change" data-cash-change>
+          <span>${t("bill_pay.change")}</span>
+          ${
+            screen.change === null
+              ? html`<strong class="unknown">–</strong>`
+              : html`<strong>${money(screen.change)}</strong>`
+          }
+        </div>
+        ${screen.notices}
+      </div>
+      <till-numeric-pad
+        ascending
+        compact
+        .value=${screen.typed ? screen.tendered : ""}
+        .disabled=${screen.busy}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          event.stopPropagation();
+          if (cashTyped(event.detail.value)) screen.type(event.detail.value);
+        }}
+      ></till-numeric-pad>
+    </div>
+    <div class="quiet-pay-footer" slot="footer">
+      <wt-form-actions .error=${screen.bottom}>${screen.recovery}</wt-form-actions>
+      <wt-foot-button-bar>
+        <wt-button
+          data-pay-continue
+          variant=${screen.ready || screen.busy ? "primary" : "secondary"}
+          .loading=${screen.busy}
+          .disabled=${!screen.ready || screen.busy}
+          @click=${screen.proceed}
+          >${t("bill_pay.continue")}</wt-button
+        >
+      </wt-foot-button-bar>
+    </div>
+  </wt-full-screen-panel>`;
+}

@@ -1,0 +1,303 @@
+import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { LitElement, html } from "lit";
+import { formatMoney } from "@waitron/shared";
+import { LeaveController } from "@waitron/ui";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
+import "./bill-pay-dialog.js";
+import type { TillBillPayDialog } from "./bill-pay-dialog.js";
+import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
+import type { AllocationPreview } from "../api/payments-api.js";
+
+class CashLeaveApp extends LitElement {
+  readonly leave = new LeaveController(this);
+  override render() {
+    return html`<till-bill-pay-dialog
+        quiet
+        .quoteContext=${"table bill"}
+        .billName=${"Bill 1"}
+        .tableName=${"Table 4"}
+        .way=${"whole"}
+        .cardReader=${"simulator"}
+        .balance=${{ workingOrderId: "wo-4", status: "open", total: "80.52", received: "0.00", reserved: "0.00", outstanding: "80.52", tips: "0.00", payments: [] }}
+      ></till-bill-pay-dialog
+      >${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
+  }
+}
+customElements.define("cash-leave-test-app", CashLeaveApp);
+
+beforeEach(() => setLocale("en"));
+afterEach(cleanupWidgets);
+
+const money = (amount: string) => formatMoney(amount, currentLocale());
+const text = (node: Element | null | undefined) =>
+  (node?.textContent ?? "").replace(/\s+/g, " ").trim();
+const root = (el: TillBillPayDialog) => el.shadowRoot!;
+const find = <T extends Element = HTMLElement>(el: TillBillPayDialog, selector: string) =>
+  root(el).querySelector<T>(selector);
+const foot = (el: TillBillPayDialog) =>
+  find<HTMLElement & { disabled: boolean }>(el, "[data-pay-continue]")!;
+const tile = (el: TillBillPayDialog, label: string) =>
+  [
+    ...root(el).querySelectorAll<HTMLElement & { selected: boolean; label: string }>(
+      "[data-cash-tile]",
+    ),
+  ].find((each) => each.label === label);
+const giveBack = (el: TillBillPayDialog) => text(find(el, "[data-cash-change]"));
+
+function cardFigure(applied: string, tip = "0.00"): AllocationPreview {
+  const charged = (Number(applied) + Number(tip)).toFixed(2);
+  return { kind: "allocated", applied, tip, charged, change: null };
+}
+const cashFigure = (applied: string, change: string): AllocationPreview => ({
+  kind: "allocated",
+  applied,
+  tip: "0.00",
+  charged: null,
+  change,
+});
+
+function reads(el: TillBillPayDialog): TablePayQuoteRequest[] {
+  const seen: TablePayQuoteRequest[] = [];
+  el.addEventListener("bill-pay-quote", (event) =>
+    seen.push((event as CustomEvent<TablePayQuoteRequest>).detail),
+  );
+  return seen;
+}
+
+async function answer(
+  el: TillBillPayDialog,
+  request: TablePayQuoteRequest,
+  answered: Partial<{ preview: AllocationPreview | null; cash: AllocationPreview | null }> & {
+    refusal?: TillBillPayDialog["refusal"];
+  },
+) {
+  el.checkedQuote = {
+    request,
+    preview: answered.preview ?? null,
+    cash: answered.cash ?? answered.preview ?? null,
+    refusal: answered.refusal ?? null,
+    revisions: {},
+  };
+  await el.updateComplete;
+}
+
+async function mount(over: Partial<TillBillPayDialog> = {}) {
+  const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
+    quiet: true,
+    quoteContext: "table bill",
+    billName: "Bill 1",
+    tableName: "Table 4",
+    way: "whole",
+    cardReader: "simulator",
+    balance: {
+      workingOrderId: "wo-4",
+      status: "open",
+      total: "80.52",
+      received: "0.00",
+      reserved: "0.00",
+      outstanding: "80.52",
+      tips: "0.00",
+      payments: [],
+    },
+    ...over,
+  });
+  return el;
+}
+
+/** Pay with the card's figure in, then Cash. */
+async function openCash(el: TillBillPayDialog, seen: TablePayQuoteRequest[], tip = "0.00") {
+  await expect.poll(() => seen.length).toBeGreaterThan(0);
+  const card = seen.at(-1)!;
+  await answer(el, card, { preview: cardFigure("80.52", tip) });
+  find(el, "[data-quiet-pay-cash]")!.click();
+  await el.updateComplete;
+}
+
+async function pressKeys(el: TillBillPayDialog, keys: string[]) {
+  const pad = find(el, "till-numeric-pad")!;
+  for (const key of keys) {
+    pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+    await el.updateComplete;
+  }
+}
+
+it("opens Cash from Pay at the bill's amount, with nothing chosen", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+
+  const bar = find<HTMLElement & { heading: string; subtitle: string; backLabel: string }>(
+    el,
+    "[data-cash-pay] wt-top-bar",
+  )!;
+  expect([bar.heading, bar.subtitle, bar.backLabel]).toEqual(["Cash", "Bill 1", "Pay"]);
+  expect(text(find(el, "[data-quiet-pay-amount]"))).toBe(money("80.52"));
+  expect(
+    [...root(el).querySelectorAll<HTMLElement & { label: string }>("[data-cash-tile]")].map(
+      (each) => each.label,
+    ),
+  ).toEqual([t("bill_pay.cash_exact"), "€85", "€90", "€100"]);
+  expect([...root(el).querySelectorAll("[data-cash-tile][selected]")]).toEqual([]);
+  expect(find(el, "[data-cash-typed]")).toBeNull();
+  expect(giveBack(el)).toBe(`${t("bill_pay.change")} –`);
+  expect(foot(el).disabled).toBe(true);
+  expect(text(foot(el))).toBe(t("bill_pay.continue"));
+});
+
+it("leaves a tip typed for the card on Pay out of Cash", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await expect.poll(() => seen.length).toBe(1);
+  find(el, "[data-quiet-pay-tip]")!.click();
+  await el.updateComplete;
+  const tip = find(el, 'wt-input[name="cardTip"]')!.shadowRoot!.querySelector("input")!;
+  tip.value = "5";
+  tip.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  await expect.poll(() => seen.length).toBe(2);
+  await openCash(el, seen, "5.00");
+  expect(text(find(el, "[data-quiet-pay-amount]"))).toBe(money("80.52"));
+});
+
+it("asks the box for cash with the amount chosen and shows its change", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  const before = seen.length;
+
+  tile(el, "€90")!.click();
+  await expect.poll(() => seen.length).toBe(before + 1);
+  const read = seen.at(-1)!;
+  expect(read.asked.pay).toEqual({ method: "cash", tendered: "90.00" });
+  expect(read.card).toBe(false);
+  expect(giveBack(el)).toBe(`${t("bill_pay.change")} –`);
+  expect(foot(el).disabled).toBe(true);
+  await answer(el, read, { preview: cashFigure("80.52", "9.48") });
+
+  expect(tile(el, "€90")!.selected).toBe(true);
+  expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("9.48")}`);
+  expect(foot(el).disabled).toBe(false);
+});
+
+it("types an amount in place of the chosen one and reads it once", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  tile(el, "€90")!.click();
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90.00" });
+  await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "9.48") });
+  const before = seen.length;
+
+  await pressKeys(el, ["1", "0", "0"]);
+  expect(text(find(el, "[data-cash-typed]"))).toBe("100");
+  expect(tile(el, "€90")!.selected).toBe(false);
+  await expect.poll(() => seen.length).toBe(before + 1);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(seen.length).toBe(before + 1);
+  expect(seen.at(-1)!.asked.pay).toEqual({ method: "cash", tendered: "100" });
+
+  tile(el, "€85")!.click();
+  await el.updateComplete;
+  expect(find(el, "[data-cash-typed]")).toBeNull();
+});
+
+it("says the cash is short beside it and above the foot, and keeps the foot disabled", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await pressKeys(el, ["5", "0"]);
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "50" });
+  await answer(el, seen.at(-1)!, {
+    cash: cardFigure("80.52"),
+    refusal: { code: "management.request_invalid", field: "tendered" },
+  });
+
+  expect(text(find(el, "[data-cash-error]"))).toBe(t("bill_pay.tendered_short"));
+  expect(find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error).toBe(
+    t("bill_pay.tendered_short"),
+  );
+  expect(foot(el).disabled).toBe(true);
+});
+
+it("shows the new amount to pay when the bill grew under the chosen cash", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  tile(el, "€90")!.click();
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90.00" });
+  await answer(el, seen.at(-1)!, {
+    cash: cardFigure("95.00"),
+    refusal: { code: "management.request_invalid", field: "tendered" },
+  });
+
+  expect(text(find(el, "[data-quiet-pay-amount]"))).toBe(money("95.00"));
+  expect(text(find(el, "[data-cash-error]"))).toBe(t("bill_pay.tendered_short"));
+  expect(foot(el).disabled).toBe(true);
+});
+
+it("goes back to Pay with the way to pay kept", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  find(el, '[data-quiet-pay-way="contribution"]')!.click();
+  await el.updateComplete;
+  const amount = find(el, 'wt-input[name="amount"]')!.shadowRoot!.querySelector("input")!;
+  amount.value = "40";
+  amount.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  await expect
+    .poll(() => seen.at(-1)?.asked.choice)
+    .toEqual({ kind: "contribution", amount: "40" });
+  find(el, "[data-quiet-pay-cash]")!.click();
+  await el.updateComplete;
+  expect(find(el, "[data-cash-pay]")).not.toBeNull();
+
+  find(el, "[data-cash-pay] wt-top-bar")!.dispatchEvent(
+    new CustomEvent("wt-back", { bubbles: true, composed: true }),
+  );
+  await el.updateComplete;
+  expect(find(el, "[data-cash-pay]")).toBeNull();
+  expect(
+    find<HTMLElement & { selected: boolean }>(el, '[data-quiet-pay-way="contribution"]')!.selected,
+  ).toBe(true);
+  expect(find<HTMLElement & { value: string }>(el, 'wt-input[name="amount"]')!.value).toBe("40");
+});
+
+it("counts a typed amount as unsaved", async () => {
+  const { el: app } = await mountWidget<CashLeaveApp>("cash-leave-test-app", {});
+  const el = app.shadowRoot!.querySelector("till-bill-pay-dialog")!;
+  await el.updateComplete;
+  const seen = reads(el);
+  await openCash(el, seen);
+  const unload = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(unload()).toBe(false);
+  await pressKeys(el, ["2"]);
+  expect(unload()).toBe(true);
+});
+
+it("types from a till's keyboard into the amount", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await userEvent.keyboard("12{Backspace}3.5");
+  await el.updateComplete;
+  expect(text(find(el, "[data-cash-typed]"))).toBe("13.5");
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "13.5" });
+});
+
+it("puts the keypad beside the figures on a phone on its side", async () => {
+  await page.viewport(844, 390);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  const box = (selector: string) => find(el, selector)!.getBoundingClientRect();
+  expect(box("till-numeric-pad").left).toBeGreaterThanOrEqual(box(".cash-change").right);
+  expect(box("till-numeric-pad").top).toBeLessThan(box(".cash-change").bottom);
+  expect(box("[data-cash-pay] .quiet-pay-footer").width).toBe(844);
+});
