@@ -9267,7 +9267,6 @@ export class TillApp extends LitElement {
   async #onReceiptLanguageChosen(event: CustomEvent<ReprintLanguageDetail>): Promise<void> {
     const asking = this.receiptLanguageAsking;
     this.receiptLanguageAsking = null;
-    // Pay on this bill takes no payment while its language is saved.
     const pay = this.billPaying;
     const holdsPay = pay !== null && !pay.busy && pay.billId === asking?.orderId;
     if (holdsPay) this.billPaying = { ...pay, busy: true };

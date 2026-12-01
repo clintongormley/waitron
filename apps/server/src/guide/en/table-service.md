@@ -1315,9 +1315,10 @@ again after choosing a tip, then press **Take payment** and give that change to 
 labels of the reader and printers you are using with the camera, one after another, or choose them
 from the lists, then press **Done**. While a full invoice is to be printed, **Invoice printer**
 stands where **Receipt printer** was: choosing a printer there, or scanning its label, sends this
-invoice to it, and a printer chosen from the list also becomes this device's invoice printer. On a handheld, on a bill already presented or on the
-confirmation, open **Reader and printer** and use **Change** or **QR**. If Pay says the equipment
-you scanned is not available to this device, choose **Show the list** and pick from it. Check the amount on
+invoice to it, and a printer chosen from the list also becomes this device's invoice printer. If Pay
+says the equipment you scanned is not available to this device, choose **Show the list** and pick
+from it. On a handheld, on a bill already presented or on the
+confirmation, open **Reader and printer** and use **Change** or **QR**. Check the amount on
 **Charge** before pressing it.
 To use a separate machine, follow [Use another card machine](table-service.md#outside-card).
 

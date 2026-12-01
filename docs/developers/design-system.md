@@ -7979,8 +7979,9 @@ offered. Cash is large and is filled when it is the only permitted tender. On a 
 the large actions sit side by side with space for the text action, leaving more room for the
 stacked choices. Each choice's name keeps to one line, and its hint wraps first, then moves under
 the name. Below the stacked choices, Pay offers
-Full invoice instead, or shows the saved full invoice's line (`till-pay-invoice-line`), each with
-the receipt language under it when more than one is offered. Items shows
+Full invoice instead, or shows the saved full invoice's line (`till-pay-invoice-line`), with the
+receipt language under the link, or as the saved invoice box's last line, when more than one is
+offered. Items shows
 "These items get a receipt of their own", with the receipt language under it, in its place until every item is picked, which pays the
 whole bill and shows the bill's line as Whole bill does. The bill's
 Full invoice button and its ⋮ menu still open the same screen. Back uses the payment draft's leave check.

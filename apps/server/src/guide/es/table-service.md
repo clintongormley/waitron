@@ -1404,10 +1404,10 @@ con la cámara las etiquetas de Waitron del lector y las impresoras que vas a us
 elígelos en las listas, y pulsa **Listo**. Si se va a imprimir una factura completa, **Impresora de
 facturas** ocupa el lugar de **Impresora de tickets**: elegir ahí una impresora, o escanear su
 etiqueta, envía esta factura a ella, y una impresora elegida en la lista pasa a ser también la
-impresora de facturas de este dispositivo. En un dispositivo de mano, en una cuenta ya presentada o
-en la confirmación, abre **Lector e impresora** y usa **Cambiar** o **QR**. Si Cobrar indica que el
-equipo que has escaneado no está disponible para este dispositivo, elige **Ver la lista** y selecciónalo
-en ella. Revisa el importe del
+impresora de facturas de este dispositivo. Si Cobrar indica que el equipo que has escaneado no está
+disponible para este dispositivo, elige **Ver la lista** y escoge otro en ella. En un dispositivo de
+mano, en una cuenta ya presentada o
+en la confirmación, abre **Lector e impresora** y usa **Cambiar** o **QR**. Revisa el importe del
 botón **Cobrar** antes de pulsarlo. Para usar otra máquina, sigue
 [Usar otro datáfono](table-service.md#outside-card).
 
