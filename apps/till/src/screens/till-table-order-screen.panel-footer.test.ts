@@ -337,19 +337,21 @@ describe("A803 no tab panel", () => {
         ".head-actions > :not(.head-bill-controls), .head-bill-controls > *, .order-lead > *",
       ),
     ];
-    // Side by side, Back to floor leads the order's rows and scrolls with them.
-    expect(q(el, "[data-draft-pane] [data-back]") !== null).toBe(el.wide);
+    const bar = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
+      "wt-top-bar[data-order-top-bar]",
+    )!;
+    expect(bar.backLabel).toBe(t("tab.floor"));
+    expect(q(el, "[data-draft-pane] [data-order-top-bar]")).toBeNull();
+    expect(bar.querySelector("till-table-status") !== null).toBe(el.wide);
     expect(
       head.map((node) =>
         node.hasAttribute("data-bill-switcher")
           ? "switcher"
           : node.hasAttribute("data-table-menu")
             ? "menu"
-            : node.hasAttribute("data-back")
-              ? "back"
-              : node.localName,
+            : node.localName,
       ),
-    ).toEqual(["till-table-status", "switcher", "menu", "back"]);
+    ).toEqual(el.wide ? ["switcher", "menu"] : ["till-table-status", "switcher", "menu"]);
     expect(head.map((node) => node.textContent!.replace(/\s+/g, " ").trim())).not.toContain("Tab");
     expect(q(el, ".drawer-handle, .badge, [data-drawer]")).toBeNull();
   });

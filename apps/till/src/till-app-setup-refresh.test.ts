@@ -704,7 +704,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       getTill: vi.fn().mockResolvedValue(info),
       getDeviceIdentity: vi.fn().mockResolvedValue(identity("pass")),
     });
-    await openTable(el);
+    await signIn(el);
     expect(shell(el).shadowRoot!.querySelector("wt-button.expo")).not.toBeNull();
     api.getTill.mockResolvedValue({ ...info, setupRevision: "s1" });
     api.getDeviceIdentity.mockResolvedValue(identity("station"));
@@ -871,7 +871,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       switchDeviceProfile: vi.fn().mockResolvedValue({ activeProfileId: "pr-bar" }),
       getTill: vi.fn().mockResolvedValueOnce(noCourses).mockResolvedValue(moved),
     });
-    await openTable(el);
+    await signIn(el);
     shell(el).shadowRoot!.querySelector<HTMLElement>("wt-button.profile")!.click();
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-profile-dialog")!, "profile-switch", {
@@ -920,7 +920,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       ...profileApi,
       getTill: vi.fn().mockResolvedValue(noCourses),
     });
-    await openTable(el);
+    await signIn(el);
     const stale = held<unknown>();
     api.getTill.mockImplementationOnce(() => stale.promise);
     api.menuState.mockImplementation(async () => state("v1", "lf-1", "s2"));
@@ -939,7 +939,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       ...profileApi,
       getTill: vi.fn().mockResolvedValue(noCourses),
     });
-    await openTable(el);
+    await signIn(el);
     const stale = held<unknown>();
     api.getTill.mockImplementationOnce(() => stale.promise);
     api.getTill.mockResolvedValue(switched);

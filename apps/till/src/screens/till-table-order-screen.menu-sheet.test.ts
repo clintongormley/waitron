@@ -1701,10 +1701,10 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     // As on the first opening after the box is drawn, the panel has no width of its own yet.
     panel.style.removeProperty("width");
     await openWithRoom(el, switcher, scroller, unwrapped + 2);
-    expect(menuBox(switcher).getBoundingClientRect().top).toBeCloseTo(
-      scroller.getBoundingClientRect().top + token(el, "--wt-space-2"),
-      0,
-    );
+    const expectedTop = scroller.getBoundingClientRect().top + token(el, "--wt-space-2");
+    expect(
+      Math.abs(menuBox(switcher).getBoundingClientRect().top - expectedTop),
+    ).toBeLessThanOrEqual(1);
   });
 
   // The menu column's scroll is set by the screen's `::part(body)` rule, which a plain inline

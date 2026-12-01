@@ -31,7 +31,7 @@ import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js"
 import { ServerRouter } from "./api/server-router.js";
 import { SessionActivity } from "./session-activity.js";
 import { TillApp } from "./till-app.js";
-import { showView } from "./screens/till-table-order-screen.test-helpers.js";
+import { orderBackButton, showView } from "./screens/till-table-order-screen.test-helpers.js";
 
 const locale = currentLocale();
 afterEach(() => {
@@ -1879,11 +1879,9 @@ describe("a handheld's zones", () => {
   }
   const floor = (el: TillApp) => el.shadowRoot!.querySelector("till-floor-screen")!;
   async function tapFloor(el: TillApp) {
-    await userEvent.click(
-      [...shell(el).shadowRoot!.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-        (tab) => tab.textContent!.trim() === "Floor",
-      )!,
-    );
+    const order = el.shadowRoot!.querySelector("till-table-order-screen")!;
+    await showView(order, "order", { ifShown: true });
+    await userEvent.click(orderBackButton(order));
     await vi.waitFor(() => expect(floor(el)).not.toBeNull());
   }
   async function floorZoneIds(el: TillApp) {
@@ -3093,17 +3091,8 @@ describe("a handheld's zones", () => {
       });
       await tick(el);
     }
-    async function backToFloor(el: TillApp, formFactor: string, shown = ["garden"]) {
-      if (formFactor === "till")
-        el.shadowRoot!.querySelector("till-table-order-screen")!.dispatchEvent(
-          new CustomEvent("back-to-floor", { bubbles: true, composed: true }),
-        );
-      else
-        await userEvent.click(
-          [...shell(el).shadowRoot!.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-            (tab) => tab.textContent!.trim() === "Floor",
-          )!,
-        );
+    async function backToFloor(el: TillApp, shown = ["garden"]) {
+      await tapFloor(el);
       await vi.waitFor(() => expect(floor(el)?.zones.map((zone) => zone.id)).toEqual(shown));
     }
     async function openRoomTable(
@@ -3157,7 +3146,7 @@ describe("a handheld's zones", () => {
         await el.updateComplete;
         if (formFactor === "till")
           expect(el.shadowRoot!.querySelector("till-table-order-screen")).toBeNull();
-        else await backToFloor(el, formFactor);
+        else await backToFloor(el);
         await vi.waitFor(() => expect(floor(el)?.zones.map((zone) => zone.id)).toEqual(["garden"]));
       },
     );
@@ -3198,7 +3187,7 @@ describe("a handheld's zones", () => {
         await screen.updateComplete;
         expect(screen.isConnected).toBe(true);
         expect(screen.orderingAllowed).toBe(false);
-        await backToFloor(el, formFactor);
+        await backToFloor(el);
       },
     );
 
@@ -3230,7 +3219,7 @@ describe("a handheld's zones", () => {
         await el.updateComplete;
         expect(drafts.submitDraft).not.toHaveBeenCalled();
         expect(savedLines(drafts)).toHaveLength(1);
-        await backToFloor(el, formFactor);
+        await backToFloor(el);
         expect(waiting(el)).toBeUndefined();
         expect(savedLines(drafts)).toHaveLength(1);
       },
@@ -3320,7 +3309,7 @@ describe("a handheld's zones", () => {
         });
         await tick(el);
         expect(waiting(el)).toBeUndefined();
-        await backToFloor(el, formFactor, ["garden"]);
+        await backToFloor(el);
         if (formFactor === "phone-portrait")
           expect(zoneChooser(el)?.querySelector('[data-floor-counter-zone="bar"]')).not.toBeNull();
       },
@@ -3981,11 +3970,7 @@ describe("a handheld's zones", () => {
         await notice.updateComplete;
         expect(notice.shadowRoot!.querySelector("button.close")).toBeNull();
 
-        await userEvent.click(
-          [...shell(el).shadowRoot!.querySelectorAll<HTMLElement>('[role="tab"]')].find(
-            (tab) => tab.textContent!.trim() === "Floor",
-          )!,
-        );
+        await tapFloor(el);
         await onReadyFloor(el);
         await vi.waitFor(() => expect(readyBar(el)).not.toBeNull());
         const more = shell(el).shadowRoot!.querySelector<
@@ -4084,11 +4069,6 @@ describe("a handheld's zones", () => {
         )!;
       await vi.waitFor(() => expect(toast().open).toBe(true));
       if (handheld) {
-        // The table's ready-dishes notice lies over the bar's Floor tab until closed.
-        const status = order()!.shadowRoot!.querySelector("till-table-status")!.shadowRoot!;
-        await userEvent.click(
-          status.querySelector("wt-toast")!.shadowRoot!.querySelector("button.close")!,
-        );
         await tapFloor(el);
       }
       await onReadyFloor(el);

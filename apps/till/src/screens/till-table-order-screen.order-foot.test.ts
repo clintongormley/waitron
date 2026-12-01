@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { decimal, formatMoney } from "@waitron/shared";
 import { footPayAmount } from "../state/foot-amounts.js";
 import { cleanupWidgets, loadPhoneFont, PHONE_FONT } from "../widgets/test-helpers.js";
@@ -11,7 +11,6 @@ import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import {
   beer,
   burger,
-  draftRow,
   draftRows,
   flan,
   menuOf,
@@ -434,8 +433,8 @@ describe("the dock stays at the window's bottom", () => {
 
   /** Taps row `index` in script, which, unlike a real tap, does not first scroll it into view, so
    * the screen's own reveal does the scrolling. */
-  const openedBox = async (el: TillTableOrderScreen, host: HTMLElement, index: number) => {
-    draftRow(el, index)!.click();
+  const openedBox = async (el: TillTableOrderScreen, host: HTMLElement, row: HTMLButtonElement) => {
+    row.click();
     await el.updateComplete;
     await drawn(el);
     await scrollSettled(host);
@@ -451,6 +450,7 @@ describe("the dock stays at the window's bottom", () => {
   ])(
     "at %i × %i an opened row scrolls clear of the dock, by the dock alone",
     async (width, height) => {
+      await page.viewport(width, height);
       const { el, host: area } = await inWindow(width, height, long);
       expect(el.wide).toBe(width >= 720);
       // Side by side the order scrolls in its own pane, whose bottom is the dock's top.
@@ -459,18 +459,17 @@ describe("the dock stays at the window's bottom", () => {
       await resized(el);
       const dockTop = () => dockOf(el).getBoundingClientRect().top;
       // The first row the dock covers, with rows below it, so the scroll is not stopped by the end.
-      const under = draftRows(el.shadowRoot!).findIndex(
-        (row) => row.getBoundingClientRect().bottom > dockTop(),
-      );
+      const rows = draftRows(el.shadowRoot!);
+      const under = rows.findIndex((row) => row.getBoundingClientRect().bottom > dockTop());
       expect(under).toBeGreaterThan(0);
-      expect(under).toBeLessThan(long.length - 3);
-      const box = await openedBox(el, host, under);
+      expect(under).toBeLessThan(rows.length - 3);
+      const box = await openedBox(el, host, rows[under]!);
       expect(host.scrollTop).toBeGreaterThan(0);
       expect(box.bottom).toBeLessThanOrEqual(dockTop());
       // The opened row keeps --wt-space-2 clear above the dock; counting the bar twice leaves more.
       expect(dockTop() - box.bottom).toBeLessThanOrEqual(12);
 
-      const last = await openedBox(el, host, long.length - 1);
+      const last = await openedBox(el, host, rows.at(-1)!);
       expect(last.top).toBeGreaterThanOrEqual(host.getBoundingClientRect().top);
       expect(last.bottom).toBeLessThanOrEqual(dockTop());
     },
@@ -478,7 +477,7 @@ describe("the dock stays at the window's bottom", () => {
 });
 
 describe("Order opens with its order clear of the dock", () => {
-  it("on a short phone, scrolls the order's top to the window's top when its first row would be under the dock", async () => {
+  it("on a short phone, scrolls the order below Back when its first row would be under the dock", async () => {
     const { el, host } = await mount({ products: dishes, menus: menuOf(dishes) });
     host.style.width = "390px";
     host.style.height = "340px";
@@ -490,9 +489,9 @@ describe("Order opens with its order clear of the dock", () => {
     await drawn(el);
     const pane = el.shadowRoot!.querySelector("[data-draft-pane]")!;
     const first = el.shadowRoot!.querySelector("#draft-title")!.getBoundingClientRect();
-    const area = host.getBoundingClientRect();
+    const header = el.shadowRoot!.querySelector("[data-order-top-bar]")!.getBoundingClientRect();
     expect(host.scrollTop).toBeGreaterThan(0);
-    expect(Math.abs(pane.getBoundingClientRect().top - area.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(pane.getBoundingClientRect().top - header.bottom)).toBeLessThanOrEqual(1);
     expect(first.bottom).toBeLessThanOrEqual(dockOf(el).getBoundingClientRect().top);
   });
 
@@ -502,7 +501,7 @@ describe("Order opens with its order clear of the dock", () => {
       const { el, host } = await mount({ products: dishes, menus: menuOf(dishes) });
       host.style.setProperty("--wt-font-family", PHONE_FONT);
       host.style.width = "390px";
-      host.style.height = "640px";
+      host.style.height = "530px";
       host.style.overflowY = "auto";
       await resized(el);
       await tap(el, dishes[0]!.name);
