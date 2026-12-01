@@ -119,8 +119,15 @@ describe("the order foot's Send", () => {
       .toBeLessThan(20);
     const check = root.querySelector<HTMLElement>('[data-draft-select="0"]')!;
     await userEvent.click(check);
+    expect(root.querySelectorAll("[data-draft-remove]")).toHaveLength(1);
+    expect(root.querySelector('[data-draft-action="fire-selected"]')).toBeNull();
     const remove = root.querySelector<HTMLElement>("[data-draft-remove]")!;
     expect.soft(remove.getAttribute("aria-label")).toBe("Remove 1");
+    await expect
+      .poll(() =>
+        remove.shadowRoot?.querySelector("wt-icon")?.shadowRoot?.querySelector("svg path"),
+      )
+      .toBeTruthy();
     expect.soft(foot(el, "pay")).toBeNull();
     await userEvent.click(check);
     expect(words(foot(el, "pay")!)).toContain("Pay and send");

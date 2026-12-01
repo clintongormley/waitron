@@ -4968,7 +4968,7 @@ export class TillTableOrderScreen extends LitElement {
     return html`<wt-button
       data-draft-remove
       ?data-selected-bin=${this.tablePayFirst}
-      icon=${this.tablePayFirst ? "delete" : nothing}
+      icon=${this.tablePayFirst ? "menu-delete" : nothing}
       aria-label=${this.tablePayFirst ? fill(t("table.remove_selected"), { n: String(count) }) : nothing}
       variant=${this.tablePayFirst || count === 0 ? "secondary" : "primary"}
       ?disabled=${count === 0}

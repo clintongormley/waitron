@@ -1359,11 +1359,10 @@ Fire group only, and the "newly added line" cases cover a line added after the b
 line revealed as the screen first draws.
 
 **The order foot (till redesign 9a).** At every width, on tills and handhelds alike, the order ends in
-one box, `[data-order-dock]`. In ordinary table service it holds the draft bar while the New order
-has a dish, or side by side only while a new row is ticked (never on
-the set-menu Bill view; at every width the bar is one row of normal-size buttons, 44 px tall, so
-the dock leaves the order its room),
-then the sentence a quiet Pay shows, then the foot
+one box, `[data-order-dock]`. In ordinary table service the draft bar shows while the New order has
+a dish, or side by side only while a new row is ticked. It is absent from the set-menu Bill view.
+It takes one row of 44 px buttons at every width, leaving room for the order. The dock ends with
+the sentence a quiet Pay shows and the foot
 (`renderOrderFoot`, `apps/till/src/widgets/order-foot.ts`, drawn in the screen's own shadow root as a
 `wt-foot-button-bar layout="row"`):
 **Menu** (outlined, an up chevron before the word; narrow only), **Pay** with the bill's amount
@@ -1432,8 +1431,9 @@ has brought the draft bar up, and a set-menu dish added at 844 × 390 in
 `apps/till/src/till-app-set-menus.test.ts`; each adds from a task of its own, as a tap does (at
 390 × 844 an empty table's row fits without the scroll).
 
-**Pay and send (till redesign 9e).** With new dishes in a pay-first zone, the foot shows **Pay and
-send**. It fills the order column side by side and the space beside **Menu** on a narrow screen.
+**Pay and send (till redesign 9e).** When the till offers payment for a new round in a pay-first
+zone, the foot shows **Pay and send**. It fills the order column side by side and the space beside
+**Menu** on a narrow screen.
 Ticking a new dish replaces those buttons with a bin for the ticked dishes. The order has no draft
 bar. The pay-first case in `till-table-order-screen.order-foot.test.ts` checks the narrow foot and
 the whole round passed to Pay.
