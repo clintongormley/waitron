@@ -393,6 +393,16 @@ describe("maintenance release CLI", () => {
     [`git tag --points-at ${HEAD_SHA} --list v*`]: "v1.2.0-alpha.2\n",
   };
 
+  const sibling = "8b30997c7562581b658a9f64239c333ecc3a7843";
+  const missingLatestPrerelease = {
+    ...prereleaseAnswers,
+    "git ls-remote --tags origin refs/tags/v*": `${OTHER_SHA}\trefs/tags/v1.2.0-alpha.1\n${sibling}\trefs/tags/v1.2.0-alpha.2\n`,
+    [`git merge-base --all ${HEAD_SHA} origin/main`]: `${OTHER_SHA}\n`,
+    [`git tag --merged ${HEAD_SHA} --list v*`]: "v1.2.0-alpha.1\n",
+    [`git tag --points-at ${OTHER_SHA} --list v*`]: "v1.2.0-alpha.1\n",
+    [`git tag --points-at ${HEAD_SHA} --list v*`]: "",
+  };
+
   it("prepares a maintenance prerelease from the latest lower prerelease when there is no stable release", async () => {
     const result = await prepare({ base, version: prerelease, answers: prereleaseAnswers });
     expect(result.error).toBeUndefined();
@@ -403,11 +413,7 @@ describe("maintenance release CLI", () => {
     const result = await prepare({
       base,
       version: prerelease,
-      answers: {
-        ...prereleaseAnswers,
-        [`git tag --merged ${HEAD_SHA} --list v*`]: "v1.2.0-alpha.1\n",
-        [`git tag --points-at ${HEAD_SHA} --list v*`]: "v1.2.0-alpha.1\n",
-      },
+      answers: missingLatestPrerelease,
     });
     expect(result.error?.message).toContain("latest lower release v1.2.0-alpha.2");
     expect(result.prompts).toEqual([]);
@@ -482,11 +488,8 @@ describe("maintenance release CLI", () => {
 
   it("rechecks the latest lower prerelease before tagging when there is no stable release", async () => {
     const { run, calls } = fakeRun({
-      ...prereleaseAnswers,
+      ...missingLatestPrerelease,
       "git rev-parse --abbrev-ref HEAD": `${base}\n`,
-      [`git merge-base --all ${HEAD_SHA} origin/main`]: `${OTHER_SHA}\n`,
-      [`git tag --points-at ${OTHER_SHA} --list v*`]: "v1.2.0-alpha.1\n",
-      [`git tag --merged ${HEAD_SHA} --list v*`]: "v1.2.0-alpha.1\n",
     });
     await expect(tagRelease({ version: prerelease, run })).rejects.toThrow(
       "latest lower release v1.2.0-alpha.2",
