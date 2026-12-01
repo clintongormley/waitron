@@ -254,6 +254,32 @@ describe("till-ticket-view", () => {
     expect(el.result.invoiceNumber).toBe("A/1");
   });
 
+  it.each([
+    ["en-GB", "Bar was not available, so the invoice went to Terrace."],
+    ["es-ES", "Bar no estaba disponible, así que la factura se envió a Terrace."],
+  ] as const)(
+    "says under the original's status that it went to another printer in %s",
+    async (locale, sentence) => {
+      setLocale(locale);
+      const print: OriginalReceiptPrint = { status: "done", jobId: "original", canRetry: false };
+      const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
+        result: { ...result, invoiceType: "F1" },
+        originalReceiptPrint: { ...print, fallback: { chosen: "Bar", printer: "Terrace" } },
+        originalReceiptAvailable: true,
+      });
+      const section = () =>
+        el.shadowRoot!.querySelector("[data-test=original-delivery]")!.textContent!;
+      const status = locale === "en-GB" ? "Printing completed" : "Impresión completada";
+      expect(section()).toContain(sentence);
+      expect(section().indexOf(sentence)).toBeGreaterThan(section().indexOf(status));
+      el.originalReceiptPrint = print;
+      await el.updateComplete;
+      expect(section()).toContain(status);
+      expect(section()).not.toContain(sentence.slice(0, 20));
+      expect(el.shadowRoot!.querySelector("[data-test=invoice-fallback]")).toBeNull();
+    },
+  );
+
   const deletedPrinterEn =
     "The printer was deleted. Waitron won't retry the original there. Open “Print/Reprint” to see the available print options.";
   const deletedPrinterEs = es["invoice.print_failed_deleted_choose"];
@@ -1226,6 +1252,28 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       expect(button(el, "print-receipt")).toBeNull();
     },
   );
+
+  it("leaves out the other-printer sentence once an email original completed after the fallback receipt original failed", async () => {
+    const email = attempt({ id: "d2", medium: "email", status: "sent" });
+    const { el } = await mountF1({
+      deliveries: {
+        current: email,
+        originalCompleted: true,
+        originalPrinterId: null,
+        actions: noActions,
+        history: [email, attempt({ id: null, medium: "receipt", status: "failed" })],
+      },
+      originalReceiptPrint: {
+        status: "failed",
+        jobId: "original",
+        canRetry: true,
+        fallback: { chosen: "Bar", printer: "Terrace" },
+      },
+    });
+    expect(line(el)).toBe("Sent by email.");
+    expect(button(el, "original-delivery")!.textContent).not.toContain("Terrace");
+    expect(el.shadowRoot!.querySelector("[data-test=invoice-fallback]")).toBeNull();
+  });
 
   it.each([
     [

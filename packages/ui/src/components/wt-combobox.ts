@@ -87,6 +87,28 @@ function isPrintable(event: KeyboardEvent): boolean {
   return event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
 }
 
+/** The box of the innermost element laid out before `start` inside `box` that a line at viewport `y`
+ * passes through, even with only a sliver below it. Only preceding siblings are candidates, level by
+ * level up to `box`, so `start`'s own containers never count as cut. */
+function cutAbove(start: Element, box: HTMLElement, y: number): DOMRect | null {
+  let node = start;
+  while (node !== box) {
+    for (
+      let sibling = node.previousElementSibling;
+      sibling;
+      sibling = sibling.previousElementSibling
+    ) {
+      if (sibling.assignedSlot !== node.assignedSlot) continue;
+      const rect = sibling.getBoundingClientRect();
+      if (rect.top < y && rect.bottom > y) return rect;
+    }
+    // `box` came from the same walk (`scrollingBox`), so the walk reaches it before running out.
+    const parent = (node.assignedSlot ?? node.parentNode)!;
+    node = parent instanceof ShadowRoot ? parent.host : (parent as Element);
+  }
+  return null;
+}
+
 @customElement("wt-combobox")
 export class WtCombobox extends LitElement {
   static override shadowRootOptions = delegatesFocusShadowRootOptions;
@@ -456,6 +478,10 @@ export class WtCombobox extends LitElement {
   /** Puts `label` first in the trigger's name without drawing it, and makes the field compact. */
   @property({ type: Boolean, attribute: "hide-label" }) hideLabel = false;
   @property({ type: Boolean, attribute: "label-above" }) labelAbove = false;
+  /** Always opens the list below the field, scrolling the nearest ancestor whose `overflow-y` is
+   * `auto` or `scroll` (never the page) to make room, and ending the list inside both that box and
+   * the window, whichever ends higher. */
+  @property({ type: Boolean, attribute: "open-below" }) openBelow = false;
   /** "boxed" draws a bordered box on the surface instead of the filled field (design-system.md →
    * Forms). */
   @property({ reflect: true }) variant: WtComboboxVariant = "filled";
@@ -883,7 +909,7 @@ export class WtCombobox extends LitElement {
 
   private positionPopup(keepTop = false): void {
     if (!this.popup.matches(":popover-open")) return;
-    const anchor = this.trigger.getBoundingClientRect();
+    let anchor = this.trigger.getBoundingClientRect();
     const scrollTop = this.listbox.scrollTop;
     const previousTop = this.popup.getBoundingClientRect().top;
     // Measure at the final width so wrapped rows contribute their drawn height.
@@ -892,11 +918,17 @@ export class WtCombobox extends LitElement {
     this.popup.style.maxWidth = `${innerWidth - 16}px`;
     this.listbox.style.maxHeight = "";
     const natural = this.popup.getBoundingClientRect();
-    const placement = popupPlacement(anchor, natural.height, innerHeight, "above");
-    if (!keepTop) this.panelAbove = placement.top < anchor.top;
-    const maxHeight = this.panelAbove
-      ? Math.max(0, anchor.top - 8)
-      : popupPlacement(anchor, natural.height, innerHeight, "below").maxHeight;
+    let maxHeight: number;
+    if (this.openBelow) {
+      maxHeight = this.makeRoomBelow(natural.height);
+      anchor = this.trigger.getBoundingClientRect();
+    } else {
+      const placement = popupPlacement(anchor, natural.height, innerHeight, "above");
+      if (!keepTop) this.panelAbove = placement.top < anchor.top;
+      maxHeight = this.panelAbove
+        ? Math.max(0, anchor.top - 8)
+        : popupPlacement(anchor, natural.height, innerHeight, "below").maxHeight;
+    }
     const extra = natural.height - this.listbox.getBoundingClientRect().height;
     this.listbox.style.maxHeight = `${Math.max(0, Math.min(this.listbox.getBoundingClientRect().height, maxHeight - extra))}px`;
     const popup = this.popup.getBoundingClientRect();
@@ -908,11 +940,65 @@ export class WtCombobox extends LitElement {
             8,
             keepTop ? Math.min(previousTop, anchor.top - popup.height) : anchor.top - popup.height,
           )
-        : keepTop
+        : keepTop && !this.openBelow
           ? Math.min(previousTop, innerHeight - popup.height - 8)
           : anchor.bottom
     }px`;
     this.listbox.scrollTop = scrollTop;
+  }
+
+  /** Scrolls the field up inside its scrolling box until a list `height` tall fits below it, never
+   * past the box's top, and on past any field above that the box's top edge would cut, never past the
+   * host's top; returns the height left below the field. A margin on the host gives the
+   * box room to scroll when the field sits near the end of its content. */
+  private makeRoomBelow(height: number): number {
+    const box = this.scrollingBox();
+    const top = box ? box.getBoundingClientRect().top + box.clientTop : 0;
+    const bottom = Math.min(innerHeight, box ? top + box.clientHeight : innerHeight);
+    const field = this.trigger.getBoundingClientRect();
+    let scroll = Math.min(field.bottom + height + 8 - bottom, field.top - top);
+    if (box && scroll > 0) {
+      const cut = cutAbove(this, box, top + scroll);
+      if (cut)
+        scroll = Math.max(
+          scroll,
+          Math.min(cut.bottom - top, this.getBoundingClientRect().top - top),
+        );
+      const room = () => box.scrollHeight - box.clientHeight - box.scrollTop;
+      if (scroll > room()) {
+        // Margin first fills any empty space below the content, which is less than the box is
+        // tall, so a margin that much larger overflows; then trim what it overshoots.
+        this.ownMargin ??= this.style.marginBlockEnd;
+        const generous = (parseFloat(this.ownMargin) || 0) + scroll + box.clientHeight;
+        this.style.marginBlockEnd = `${generous}px`;
+        this.style.marginBlockEnd = `${Math.max(0, generous - (room() - scroll))}px`;
+      }
+      box.scrollTop += scroll;
+    }
+    return bottom - this.trigger.getBoundingClientRect().bottom - 8;
+  }
+
+  /** The host's own inline `margin-block-end`, held while `makeRoomBelow` has replaced it. */
+  private ownMargin: string | null = null;
+
+  private restoreOwnMargin(): void {
+    if (this.ownMargin === null) return;
+    this.style.marginBlockEnd = this.ownMargin;
+    this.ownMargin = null;
+  }
+
+  private scrollingBox(): HTMLElement | null {
+    let node: Node | null = this.assignedSlot ?? this.parentNode;
+    while (node) {
+      if (node instanceof ShadowRoot) {
+        node = node.host;
+        continue;
+      }
+      if (node instanceof HTMLElement && /^(auto|scroll)$/.test(getComputedStyle(node).overflowY))
+        return node;
+      node = (node as Element).assignedSlot ?? node.parentNode;
+    }
+    return null;
   }
 
   /** Set while a render runs with focus in the panel. A render can swap the panel's control
@@ -993,13 +1079,16 @@ export class WtCombobox extends LitElement {
 
   override disconnectedCallback(): void {
     this.expanded = false;
+    this.restoreOwnMargin();
     window.removeEventListener("resize", this.onWindowResize);
     super.disconnectedCallback();
   }
 
   private onToggle(event: ToggleEvent): void {
     this.expanded = event.newState === "open";
-    if (!this.expanded) window.removeEventListener("resize", this.onWindowResize);
+    if (this.expanded) return;
+    this.restoreOwnMargin();
+    window.removeEventListener("resize", this.onWindowResize);
   }
 
   private onKeydown(event: KeyboardEvent): void {

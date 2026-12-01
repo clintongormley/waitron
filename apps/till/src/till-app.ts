@@ -204,7 +204,7 @@ import { changedDishQuestion } from "./widgets/changed-dish-dialog.js";
 import { ChangedDishQuestion, type ChangedDishRequest } from "./state/changed-dish-question.js";
 import { checkWording, type CheckWording } from "./state/discount-check-words.js";
 import { cancelBelowPaidView, listedDiscountsOf, paidOn } from "./state/cancel-below-paid.js";
-import { confirmsTicket, isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
+import { confirmsTicket, fallbackOf, isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
 import type {
   Adjusting,
   BillComposition,
@@ -11154,6 +11154,7 @@ export class TillApp extends LitElement {
       counterOrderId: this.#store.id,
       equipment: this.deviceEquipment,
       limit: this.#simplifiedInvoiceLimit,
+      printsReceipts: this.#mayPrintReceipt,
     });
   }
 
@@ -20071,14 +20072,14 @@ export class TillApp extends LitElement {
       this.#onMealEndUnconfirmed(asked, send);
     else {
       this.#mealEndUnanswered.delete(workingOrderId);
-      if (live()) await this.#onMealEnded(asked);
+      if (live()) await this.#onMealEnded(asked, fallbackOf(outcome.answer));
     }
   }
 
-  async #onMealEnded(asked: PressedBill): Promise<void> {
+  async #onMealEnded(asked: PressedBill, fell: ReturnType<typeof fallbackOf>): Promise<void> {
     if (this.#hasLeftParty(asked.partyId, asked.sent)) return;
     if (this.#mealEndLive(asked) && this.activeTabId === asked.billId) this.finishRefused = false;
-    this.#sayMealEnd(asked, { shown: { workingOrderId: asked.billId, printed: true } });
+    this.#sayMealEnd(asked, { shown: { workingOrderId: asked.billId, printed: true, ...fell } });
     const billId = this.activeTabId;
     if (billId !== undefined) await this.#rereadAmounts(billId, asked.visit);
   }
@@ -20936,6 +20937,7 @@ export class TillApp extends LitElement {
       refusalField: this.invoiceRecipientRefusalField,
       offerSimplified: this.#invoiceScreenOffersReceipt(),
       handheld: this.handheldMode,
+      deviceId: this.deviceId,
       simplified: (form) => {
         if (!this.#invoiceScreenOffersReceipt()) return;
         void this.#saveBillInvoiceChoice(

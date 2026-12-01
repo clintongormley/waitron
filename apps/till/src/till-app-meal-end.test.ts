@@ -222,6 +222,18 @@ describe("till-app: Print the bill", () => {
     expect(tableOrder(el).bills[0]!.invoiceNumber).toBe("F-0042");
   });
 
+  it("says under Bill issued that the invoice went to another printer when the chosen one was gone", async () => {
+    const fallback = { chosen: "Bar", printer: "Terrace" };
+    const { el } = await openBill({ endMeal: async () => ({ ...ended, fallback }) });
+
+    await printBill(el);
+
+    expect(text(printedNotice(el))).toBe(t("bill.issued"));
+    expect(text(shadow(el).querySelector("[data-test=invoice-fallback]"))).toBe(
+      "Bar was not available, so the invoice went to Terrace.",
+    );
+  });
+
   it("sends nothing for a bill that already has its receipt on screen", async () => {
     const { el, endMeal } = await openBill({
       getPartyBills: vi.fn().mockResolvedValue([printedBill]),

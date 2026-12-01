@@ -1,3 +1,5 @@
+import type { InvoiceFallback } from "../api/invoice-delivery-api.js";
+
 /**
  * Sale refusals a retry can never clear: the same basket meets the same refusal. `settlingErrorOf`,
  * `#onConfirmPayment` and `#collectCard` show `sale.refused`, because money may already have been
@@ -76,4 +78,11 @@ export function confirmsTicket(answer: unknown, billId: string): boolean {
     invoiceNumber?: unknown;
   };
   return workingOrderId === billId && typeof invoiceNumber === "string" && invoiceNumber !== "";
+}
+
+/** Print the bill's word, in an answer `confirmsTicket` accepted, that the bill's chosen receipt
+ * printer was gone and the invoice printed elsewhere, ready to spread into what the bill shows. */
+export function fallbackOf(answer: unknown): { fallback?: InvoiceFallback } {
+  const { fallback } = answer as { fallback?: InvoiceFallback };
+  return fallback === undefined ? {} : { fallback };
 }

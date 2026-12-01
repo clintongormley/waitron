@@ -2,6 +2,9 @@ import { FullInvoiceReissueApi } from "./full-invoice-reissue-api.js";
 import type { TillSaleResult, TransactionReceipt } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
+/** The receipt printer chosen for a full invoice, gone, and the one the invoice went to instead. */
+export type InvoiceFallback = { chosen: string; printer: string };
+
 export type OriginalReceiptPrint =
   | { status: "not_queued" }
   | {
@@ -17,6 +20,7 @@ export type OriginalReceiptPrint =
        * not this till's invoice printer: the till may not send it there again.
        */
       printerWithdrawn?: true;
+      fallback?: InvoiceFallback;
       handover?: { personId: string; confirmedAt: string };
     };
 /**
@@ -63,7 +67,7 @@ export interface InvoicePrinterChoice {
 /** How a full invoice is delivered, staged with the invoice choice; a bill's read returns it too,
  * a printed choice with the device that saved it, which only that device's payment prints on. */
 export type InvoiceDeliveryChoice =
-  | { medium: "receipt"; deviceId?: string }
+  | { medium: "receipt"; printerId?: string; deviceId?: string }
   | { medium: "a4"; pagePrinterId: string; deviceId?: string }
   | { medium: "email"; recipient: string };
 /** One attempt to deliver a full invoice (`readInvoiceDeliveries`, `apps/server/src/invoice-delivery-status.ts`). */

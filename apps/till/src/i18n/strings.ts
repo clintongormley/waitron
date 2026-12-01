@@ -734,6 +734,7 @@ export const en = {
   "invoice.print_failed_deleted_choose":
     "The printer was deleted. Waitron won't retry the original there. Open “Print/Reprint” to see the available print options.",
   "invoice.print_failed_check": "Printing failed. Check before printing again.",
+  "invoice.printer_fallback": "{chosen} was not available, so the invoice went to {printer}.",
   "invoice.print_failed_withdrawn":
     "Printing failed on a printer this device does not print invoices on.",
   "invoice.print_auto_retry": "Printing failed. Automatic retry is pending.",
@@ -846,15 +847,19 @@ export const en = {
   "invoice.send_email": "Email it",
   "invoice.printer": "Printer",
   "invoice.printer_a4": "{printer} (A4)",
+  "invoice.printer_receipt": "{printer} (receipt)",
   "invoice.printers_a4": "A4 printers",
   "invoice.printers_receipt": "Receipt printers",
   "invoice.own_printer_phone": "This phone's invoice printer",
   "invoice.own_printer_till": "This till's invoice printer",
+  "invoice.own_receipt_printer_phone": "This phone's receipt printer",
+  "invoice.own_receipt_printer_till": "This till's receipt printer",
   "invoice.delivery": "Delivery",
   "invoice.delivery_receipt": "Receipt printer",
   "invoice.delivery_a4_on": "A4 on {printer}",
   "invoice.delivery_saved_a4": "Saved choice: A4",
   "invoice.delivery_saved_email": "Saved choice: email",
+  "invoice.delivery_saved_receipt": "Saved choice: receipt printer",
   "invoice.delivery_email": "Email",
   "invoice.email_needs_receipt_contact":
     "Email isn't offered: this bill's receipt has no contact email. Add one on the department's Receipts tab in Departments and zones, in the dashboard.",
@@ -3714,6 +3719,8 @@ export const es: Record<StringKey, string> = {
   "invoice.print_failed_deleted_choose":
     "Se eliminó la impresora. Waitron no reintentará el original en ella. Abre «Imprimir/Reimprimir» para ver las opciones de impresión.",
   "invoice.print_failed_check": "La impresión falló. Compruébalo antes de volver a imprimir.",
+  "invoice.printer_fallback":
+    "{chosen} no estaba disponible, así que la factura se envió a {printer}.",
   "invoice.print_failed_withdrawn":
     "La impresión falló en una impresora en la que este dispositivo no imprime facturas.",
   "invoice.print_auto_retry": "La impresión falló. Hay un reintento automático pendiente.",
@@ -3835,15 +3842,19 @@ export const es: Record<StringKey, string> = {
   "invoice.send_email": "Enviarla por correo",
   "invoice.printer": "Impresora",
   "invoice.printer_a4": "{printer} (A4)",
+  "invoice.printer_receipt": "{printer} (ticket)",
   "invoice.printers_a4": "Impresoras A4",
   "invoice.printers_receipt": "Impresoras de tickets",
   "invoice.own_printer_phone": "La impresora de facturas de este móvil",
   "invoice.own_printer_till": "La impresora de facturas de esta caja",
+  "invoice.own_receipt_printer_phone": "La impresora de tickets de este móvil",
+  "invoice.own_receipt_printer_till": "La impresora de tickets de esta caja",
   "invoice.delivery": "Entrega",
   "invoice.delivery_receipt": "Impresora de tickets",
   "invoice.delivery_a4_on": "A4 en {printer}",
   "invoice.delivery_saved_a4": "Opción guardada: A4",
   "invoice.delivery_saved_email": "Opción guardada: correo electrónico",
+  "invoice.delivery_saved_receipt": "Opción guardada: impresora de tickets",
   "invoice.delivery_email": "Correo electrónico",
   "invoice.email_needs_receipt_contact":
     "No se ofrece el correo: el ticket de esta cuenta no tiene correo de contacto. Añádelo en la pestaña Recibos del departamento en Departamentos y zonas, en el panel.",
