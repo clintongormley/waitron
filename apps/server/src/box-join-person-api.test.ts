@@ -427,8 +427,8 @@ describe("the main box's person routes for a joining box", () => {
     expect(await poll(listed)).toEqual({ state: "waiting" });
   });
 
-  it.each(["Check", "Add as spare"])(
-    "tells the spare the chart is full after %s",
+  it.each(["Check", "Add as spare", "Check during approval"])(
+    "handles a full chart when the manager chooses %s",
     async (action) => {
       const term = ((await readNodeMembership(db))?.body.term ?? -1) + 1;
       await writeNodeMembership(
@@ -454,12 +454,22 @@ describe("the main box's person routes for a joining box", () => {
         }),
       );
       const listed = await listedRequest("192.168.1.20");
+      if (action === "Check during approval") {
+        expect(requests.approve.begin(listed.requestId)).not.toHaveProperty("refused");
+        expect(await check(listed.requestId)).toEqual(refusal(409, "mirror.join_in_progress"));
+        expect(await poll(listed)).toEqual({ state: "waiting" });
+        requests.approve.abandon(listed.requestId);
+      }
       const answer =
-        action === "Check" ? await check(listed.requestId) : await approve(listed.requestId, {});
+        action === "Add as spare"
+          ? await approve(listed.requestId, {})
+          : await check(listed.requestId);
 
       expect(answer).toEqual(refusal(409, "mirror.membership_full", { limit: MAX_NODES }));
       expect(await poll(listed)).toEqual({ state: "ended", reason: "membership_full" });
       expect(requests.listed()).toEqual([]);
+      if (action === "Check during approval")
+        expect(await check(listed.requestId)).toEqual(refusal(404, "mirror.join_not_found"));
     },
   );
 

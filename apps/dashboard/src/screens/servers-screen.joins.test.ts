@@ -796,6 +796,11 @@ describe("each refusal's words", () => {
       route === "check"
         ? stubApi({ checkBoxJoin: vi.fn().mockRejectedValue({ status: 409, ...error }) })
         : stubApi({ approveBoxJoin: vi.fn().mockRejectedValue({ status: 409, ...error }) });
+    const code = (error as { code: string }).code;
+    if (code === "mirror.membership_full")
+      vi.mocked(api.listServers)
+        .mockResolvedValueOnce(listing([asking]))
+        .mockResolvedValue(listing([]));
     const el = await mount(api);
     await check(el);
     if (route === "approve") await add(el);
@@ -804,7 +809,11 @@ describe("each refusal's words", () => {
       .replace("{primaryAt}", params.primaryAt ? formatRecentMinute(params.primaryAt) : "")
       .replace("{standbyAt}", params.standbyAt ? formatRecentMinute(params.standbyAt) : "");
     expect(await message(el)).toBe(expected);
-    const code = (error as { code: string }).code;
+    if (code === "mirror.membership_full") {
+      expect(find(el, `join-row-${REQUEST}`)).toBeNull();
+      expect(dialogButton(el, "join-add")).toBeNull();
+      expect(joinDialog(el).querySelector('[data-test="join-code"]')).toBeNull();
+    }
     if (route === "check") {
       const ended = code === "mirror.join_not_found" || code === "mirror.membership_full";
       expect(find(el, "join-check-again") === null, code).toBe(ended);
