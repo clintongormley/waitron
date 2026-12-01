@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:https";
 import type { IncomingHttpHeaders } from "node:http";
@@ -59,6 +60,7 @@ export interface BoxServer {
 export async function startBoxServer(
   authority: BoxAuthority,
   answer: (req: SeenRequest) => BoxAnswer | Promise<BoxAnswer>,
+  port = 0,
 ): Promise<BoxServer> {
   const requests: SeenRequest[] = [];
   const server: Server = createServer(
@@ -91,10 +93,10 @@ export async function startBoxServer(
       });
     },
   );
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as AddressInfo;
+  await once(server.listen(port, "127.0.0.1"), "listening");
+  const address = server.address() as AddressInfo;
   return {
-    url: `https://localhost:${port}`,
+    url: `https://localhost:${address.port}`,
     requests,
     close: () =>
       new Promise<void>((resolve, reject) => {
