@@ -84,6 +84,26 @@ it("allows only resolved guest content, with the effective price and reviewed st
   });
 });
 
+it("adds shareable ids only to dishes listed in the public menu", () => {
+  const productId = "e63762b0-da86-4f4e-920b-23de0e97ab33";
+  const doc = document({ ...offer, productId });
+  doc.root.members = [
+    { kind: "product", menuItemId: "item", productId },
+    { kind: "product", menuItemId: "hidden", productId: "10000000-0000-4000-8000-000000000001" },
+  ];
+  doc.offers.hidden = { ...offer, ordering: "staff_only" };
+
+  const published = prepareGuestMenu(doc, config, "es", eachUnitId, "shareable");
+  expect(published.members).toHaveLength(1);
+  expect(published.members[0]).toMatchObject({ name: "Soup ES", dishId: productId });
+  expect(prepareGuestMenu(doc, config, "es", eachUnitId, "online").members[0]).not.toHaveProperty(
+    "dishId",
+  );
+  expect(prepareGuestMenu(doc, config, "es", eachUnitId, "print").members[0]).toMatchObject({
+    members: [expect.not.objectContaining({ dishId: expect.anything() })],
+  });
+});
+
 it("uses the published customer title, shows set-menu cards and leaves hidden standalone dishes out", () => {
   const doc = document({ ...offer, unit: { ...unit, id: eachUnitId } });
   const dish = { kind: "product", menuItemId: "item", productId: "private-product" } as const;

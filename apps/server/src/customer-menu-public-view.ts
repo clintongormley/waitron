@@ -1,6 +1,12 @@
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import type { CustomerMenuSnapshot } from "@waitron/customer-menu/snapshot";
-import { menus, statementChunks, subscribeToChanges, type Database } from "@waitron/db";
+import {
+  menus,
+  readVenueSettings,
+  statementChunks,
+  subscribeToChanges,
+  type Database,
+} from "@waitron/db";
 import {
   mediaImages,
   parseRendition,
@@ -58,7 +64,8 @@ async function buildView(db: Database, venueLocale: string) {
   const snapshots = new Map<string, Map<string, CustomerMenuSnapshot>>();
   const photos = new Map<string, Photo>();
   const fonts = new Set<string>();
-  const view = { menus: snapshots, photos, fonts };
+  const venueName = online.length ? (await readVenueSettings(db)).doc.name : "";
+  const view = { menus: snapshots, photos, fonts, venueName };
   if (online.length === 0) return { view, expiresAt: Infinity };
   const menuIds = online.map(({ id }) => id);
   // An edition can fall due during the rebuild, so read the deadline before the versions.
@@ -79,7 +86,7 @@ async function buildView(db: Database, venueLocale: string) {
       }),
     );
     const localized = languages.languages.map((language) =>
-      publicGuestMenu(edition.document, languages, language, EACH_UNIT_ID),
+      publicGuestMenu(edition.document, languages, language, EACH_UNIT_ID, "shareable"),
     );
     const photoUrls: CustomerMenuSnapshot["photoUrls"] = {};
     const dishes = new Set<string>();

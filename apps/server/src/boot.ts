@@ -4546,13 +4546,17 @@ async function bootServer(
   const customerConfig = !isMirror && cloudConnection ? config.customerMenu : undefined;
   const customerView = customerConfig && createPublicMenuView(db, venueLocale);
   const startCustomer = () =>
-    customerConfig && customerView
+    customerConfig && customerView && cloudConnection
       ? startCustomerMenuListener(
           { ...customerConfig, stateDir: config.stateDir },
           customerView,
           log,
           staffAdmitted,
           () => cloudPrimary() && !handoverGate.isClosed(),
+          async () => {
+            const status = await cloudConnection.customerMenuStatus();
+            return status.status === "ready" ? status.origin : undefined;
+          },
         )
       : undefined;
   let customerListener =

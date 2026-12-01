@@ -56,9 +56,9 @@ async function fixture(
     ...MENU_CHANGE_SOURCES,
     ...MEDIA_CHANGE_SOURCES,
   ]);
-  await seedVenue(suite.db, { name: "Venue" });
+  await seedVenue(suite.db, { name: 'Venue & "Terrace"' });
   const prepared = withPhoto ? await samplePreparedImage({ width: 24 }) : undefined;
-  const { menu, person, photo } = await withTransaction(suite.db, async (tx) => {
+  const { menu, person, photo, productId } = await withTransaction(suite.db, async (tx) => {
     const person = await seedPerson(tx);
     await tx.insert(customerMenuStyles).values({
       name: "Default",
@@ -71,14 +71,17 @@ async function fixture(
     const photo = prepared
       ? (await uploadImage(tx, { image: prepared, names: { en: "Soup" } })).image
       : null;
+    let productId: string | undefined;
     if (photo) {
       const product = await createProduct(tx, {
         name: "Soup",
+        customerName: { es: 'Soup "Special"' },
         categoryId: null,
         unitId: null,
         unitPrice: "5.00",
         image: photo.filename,
       });
+      productId = product.id;
       if (inSection) {
         const { rootSectionId } = await readMenuStructure(tx, menu.id);
         const section = await createSectionIn(tx, rootSectionId, { internalName: "Starters" });
@@ -87,11 +90,11 @@ async function fixture(
     }
     await publishMenu(tx, menu.id, (await previewMenu(tx, menu.id)).hash, person);
     await saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, photos });
-    return { menu, person, photo };
+    return { menu, person, photo, productId };
   });
   const view = createPublicMenuView(suite.db, "en");
   onTestFinished(() => view.close());
-  return { menu, person, photo, view };
+  return { menu, person, photo, productId, view };
 }
 
 it("serves only the chosen logo with dish photos off, then withdraws it", async () => {
@@ -262,8 +265,10 @@ async function guestBuild(index = guestIndex) {
 const guestIndex =
   '<html lang="en"><title>Menu</title><script type="application/json" id="customer-menu-data"></script></html>';
 
-async function httpsFixture() {
-  const f = await fixture(true);
+async function httpsFixture(
+  publicOrigin = async (): Promise<string | undefined> => "https://guest.example",
+) {
+  const f = await fixture(true, { inSection: true });
   const stateDir = await mkdtemp(join(tmpdir(), "wt-customer-"));
   onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
   const hostname = "staff.waitron.local";
@@ -291,6 +296,7 @@ async function httpsFixture() {
     () => {},
     async () => remoteAccess,
     () => serving,
+    publicOrigin,
   );
   onTestFinished(() => listener?.close());
   expect(listener?.isListening()).toBe(true);
@@ -357,6 +363,9 @@ it("serves the guest snapshot and exact HTTPS reads, with relative redirects and
     "/management-api/session?source=social",
     "/lunch/fr",
     "/lunch/en/dish/1",
+    "/lunch/en/dish/E63762B0-DA86-4F4E-920B-23DE0E97AB33",
+    "/lunch/en/dish/10000000-0000-4000-8000-000000000001/",
+    "/lunch/fr/dish/10000000-0000-4000-8000-000000000001",
     "/_customer-menu/THIRD-PARTY-NOTICES.txt",
     "/_customer-menu/assets/menu-456.js",
   ])
@@ -366,6 +375,76 @@ it("serves the guest snapshot and exact HTTPS reads, with relative redirects and
   expect((await ask("/lunch/en", "GET", "staff.waitron.local", "other.waitron.local")).status).toBe(
     404,
   );
+});
+
+it("shares the published dish in its language over HTTPS", async () => {
+  const { ask, productId, photo } = await httpsFixture();
+  const path = `/lunch/es/dish/${productId}`;
+  const dish = await ask(path);
+  expect(dish.status).toBe(200);
+  expect(dish.body).toContain("<title>Soup &quot;Special&quot;</title>");
+  expect(dish.body).toContain('<meta property="og:title" content="Soup &quot;Special&quot;">');
+  expect(dish.body).toContain('<meta property="og:description" content="Menu">');
+  expect(dish.body).toContain(
+    '<meta property="og:site_name" content="Venue &amp; &quot;Terrace&quot;">',
+  );
+  expect(dish.body).toContain(`<meta property="og:url" content="https://guest.example${path}">`);
+  const image = `https://guest.example/_customer-menu/photos/v1/${photo!.filename}/square/5000-5000-100.webp`;
+  expect(dish.body).toContain(`<meta property="og:image" content="${image}">`);
+  expect(await ask(path, "HEAD")).toMatchObject({ status: 200, body: "" });
+  expect(await ask(path + "?source=social", "HEAD")).toMatchObject({
+    status: 302,
+    body: "",
+    headers: { location: path },
+  });
+});
+
+it("serves the menu preview for a stale dish and uses its published photos", async () => {
+  const { ask, menu, photo, productId } = await httpsFixture();
+  const missing = "/lunch/es/dish/10000000-0000-4000-8000-000000000001";
+  const stale = await ask(missing);
+  expect(stale.status).toBe(200);
+  expect(stale.body).toBe((await ask("/lunch/es")).body);
+  expect(stale.body).toContain('<meta property="og:title" content="Menu">');
+  expect(stale.body).toContain('<meta property="og:url" content="https://guest.example/lunch/es">');
+  expect(stale.body).toContain(
+    `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/square/5000-5000-100.webp">`,
+  );
+
+  const dish = `/lunch/es/dish/${productId}`;
+  await withTransaction(suite.db, async (tx) => {
+    await tx
+      .update(customerMenuStyles)
+      .set({ logoImage: photo!.filename })
+      .where(eq(customerMenuStyles.isDefault, true));
+  });
+  const image = (kind: string) =>
+    `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/${kind}/`;
+  expect((await ask("/lunch/es")).body).toContain(image("display"));
+  expect((await ask(missing)).body).toContain(image("display"));
+  expect((await ask(dish)).body).toContain(image("square"));
+
+  await withTransaction(suite.db, (tx) =>
+    saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, photos: "none" }),
+  );
+  expect((await ask(dish)).body).toContain(image("display"));
+});
+
+it.each([
+  ["is unavailable", async (): Promise<undefined> => undefined],
+  [
+    "cannot be read",
+    async () => {
+      throw new Error("Status read failed");
+    },
+  ],
+] as const)("serves text previews when the public origin %s", async (_label, origin) => {
+  const { ask } = await httpsFixture(origin);
+  const menu = await ask("/lunch/en");
+  expect(menu.status).toBe(200);
+  expect(menu.body).toContain('<meta property="og:title" content="Lunch">');
+  expect(menu.body).not.toContain('property="og:url"');
+  expect(menu.body).not.toContain('property="og:image"');
 });
 
 it("serves uploaded fonts through the customer listener only while their menu is online", async () => {

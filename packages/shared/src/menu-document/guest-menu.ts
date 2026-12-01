@@ -41,6 +41,7 @@ export type GuestMember =
     }
   | (GuestDeclarations & {
       kind: "product";
+      dishId?: string;
       name: string;
       description: string;
       image: string | null;
@@ -54,6 +55,21 @@ export interface PublicGuestMenu {
   language: string;
   languages: string[];
   members: GuestMember[];
+}
+
+type GuestDish = Extract<GuestMember, { kind: "product" }>;
+
+export function findGuestDish(
+  members: readonly GuestMember[],
+  matches: (dish: GuestDish) => boolean,
+): GuestDish | undefined {
+  for (const member of members) {
+    if (member.kind === "section") {
+      const dish = findGuestDish(member.members, matches);
+      if (dish) return dish;
+    } else if (member.kind === "product" && matches(member)) return member;
+  }
+  return undefined;
 }
 
 export type CustomerMenuFont = "system" | "serif" | "noto-sans";
@@ -144,7 +160,7 @@ export function publicGuestMenu(
   config: ContentLanguages,
   requested: string | readonly string[],
   eachUnitId: string,
-  mode: "online" | "print" = "online",
+  mode: "online" | "print" | "shareable" = "online",
 ): PublicGuestMenu {
   const language =
     matchLanguage(typeof requested === "string" ? [requested] : requested, [
@@ -249,6 +265,7 @@ export function publicGuestMenu(
       return [
         {
           kind: "product",
+          ...(mode === "shareable" && { dishId: member.productId.toLowerCase() }),
           name: text(offer.customerName, offer.name),
           description: text(offer.description, null),
           image: offer.image,

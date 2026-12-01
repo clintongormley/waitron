@@ -4,7 +4,12 @@ import { join } from "node:path";
 import { TLSSocket } from "node:tls";
 import { Hono } from "hono";
 import { getMimeType } from "hono/utils/mime";
-import { CUSTOMER_MENU_FONT_HASH, isCustomerMenuAddress } from "@waitron/shared";
+import {
+  CUSTOMER_MENU_FONT_HASH,
+  findGuestDish,
+  isCustomerMenuAddress,
+  isUuid,
+} from "@waitron/shared";
 import { codeOf } from "@waitron/server-kit";
 import { startCloudTlsListener } from "./cloud-remote.js";
 import {
@@ -26,12 +31,35 @@ const MAX_PER_SECOND = 120;
 const REQUEST_MS = 4000;
 type PublicView = Pick<ReturnType<typeof createPublicMenuView>, "read" | "readPhoto" | "readFont">;
 
+function previewTags(
+  title: string,
+  menuName: string | undefined,
+  venueName: string,
+  url: string | undefined,
+  image: string | undefined,
+) {
+  const tags = [
+    ["title", title],
+    ["type", "website"],
+    ["site_name", venueName],
+    ["description", menuName],
+    ["url", url],
+    ["image", image],
+  ];
+  return tags
+    .map(([property, value]) =>
+      value ? `<meta property="og:${property}" content="${escapeHtml(value)}">` : "",
+    )
+    .join("");
+}
+
 export function createCustomerMenuApp(
   root: string,
   view: PublicView,
   allowed: (request: Request) => Promise<boolean>,
   log: Logger,
   serving = () => true,
+  publicOrigin?: () => Promise<string | undefined>,
 ) {
   const index = readFileSync(join(root, "index.html"), "utf8");
   if (!index.includes(SLOT)) throw new Error("Customer menu snapshot slot missing");
@@ -57,11 +85,18 @@ export function createCustomerMenuApp(
       pathname.startsWith(CUSTOMER_FONTS) &&
       pathname.endsWith(".woff2") &&
       CUSTOMER_MENU_FONT_HASH.test(fontHash);
-    const [empty, address, language, extra] = pathname.split("/");
+    const [empty, address, language, detail, dishId, extra] = pathname.split("/");
+    const dishPath =
+      language !== undefined &&
+      detail === "dish" &&
+      dishId !== undefined &&
+      dishId === dishId.toLowerCase() &&
+      isUuid(dishId) &&
+      extra === undefined;
     const page =
       pathname === "/" ||
       (empty === "" &&
-        extra === undefined &&
+        (detail === undefined || dishPath) &&
         address !== undefined &&
         isCustomerMenuAddress(address) &&
         (language === undefined || /^[a-z0-9-]+$/i.test(language)));
@@ -114,7 +149,7 @@ export function createCustomerMenuApp(
         const bytes = await view.readPhoto(pathname);
         return bytes === null ? c.notFound() : reply(bytes, "image/webp", LONG_CACHE);
       }
-      const { menus } = await view.read();
+      const { menus, venueName } = await view.read();
       if (!serving()) return c.body(null, 503);
       if (pathname === "/") {
         const entries = [...menus.values()].map((snapshots) => snapshots.values().next().value!);
@@ -144,9 +179,31 @@ export function createCustomerMenuApp(
       const snapshot = snapshots?.get(language);
       if (!snapshot) return c.notFound();
       if (query) return redirect(pathname);
+      const { menu, photoUrls, logoUrl } = snapshot;
+      const dish = dishPath
+        ? findGuestDish(menu.members, (item) => item.dishId === dishId)
+        : undefined;
+      const origin = await publicOrigin?.().catch(() => undefined);
+      const photoOf = (item: { image: string | null }) =>
+        item.image ? photoUrls[item.image]?.list : undefined;
+      const firstWithPhoto =
+        !dish && !logoUrl
+          ? findGuestDish(menu.members, (item) => photoOf(item) !== undefined)
+          : undefined;
+      const previewPhoto = dish
+        ? (photoOf(dish) ?? logoUrl)
+        : (logoUrl ?? (firstWithPhoto && photoOf(firstWithPhoto)));
+      const title = dish?.name ?? menu.name;
+      const tags = previewTags(
+        title,
+        dish ? menu.name : undefined,
+        venueName,
+        origin && origin + (dish ? pathname : `/${address}/${language}`),
+        origin && previewPhoto ? origin + previewPhoto : undefined,
+      );
       const html = index
         .replace('<html lang="en">', () => `<html lang="${language}">`)
-        .replace("<title>Menu</title>", () => `<title>${escapeHtml(snapshot.menu.name)}</title>`)
+        .replace("<title>Menu</title>", () => `<title>${escapeHtml(title)}</title>${tags}`)
         .replace(SLOT, () => SLOT + JSON.stringify(snapshot).replaceAll("<", "\\u003c"));
       return reply(html, "text/html; charset=UTF-8", SHORT_CACHE);
     };
@@ -182,6 +239,7 @@ export function startCustomerMenuListener(
   log: Logger,
   admitted: () => Promise<boolean>,
   serving?: () => boolean,
+  publicOrigin?: () => Promise<string | undefined>,
 ) {
   return startCloudTlsListener(
     config.stateDir,
@@ -195,6 +253,7 @@ export function startCustomerMenuListener(
         async (request) => request.headers.get("host") === hostname() && (await admitted()),
         log,
         serving,
+        publicOrigin,
       );
       return (request, { incoming }) => {
         const socket = incoming.socket;

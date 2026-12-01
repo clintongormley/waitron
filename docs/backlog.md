@@ -444,8 +444,9 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **The customer menu, online and printed (owner, 2026-11-24).** The Customer menu tab prints a published menu in One column, Two columns, Side panel, Card or Price list, with section selection, order and page breaks. Outside sections controls loose dishes and set menus.
   Paper previews the sheets in the style window. A set menu’s Customer menu tab prints it on its own.
-  Delivery 6 still needs Cloud's live test gateway pairing and qualification, shareable dish links
-  and production sharing. [Box pairing contract](developers/cloud-connection.md#pair-a-test-gateway-with-the-customer-menu)
+  Delivery 6 still needs Cloud's live test gateway pairing and messaging preview qualification.
+  Production sharing needs the public Cloud origin for absolute preview URLs. Browser Back from
+  an open set menu still leaves the menu page. [Box pairing contract](developers/cloud-connection.md#pair-a-test-gateway-with-the-customer-menu)
   Hosted copies can show stale prices, allergens and diet labels until Cloud removes them in
   piece 6. [Design](superpowers/specs/2026-11-24-customer-menu-design.md)
 
