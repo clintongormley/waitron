@@ -242,7 +242,7 @@ function emitAllergy(
     for (const line of wrapText(prepareText(`  ${cleanOrderNote(value)}`), columns, 2))
       b.line(line);
   };
-  text(packet.guestHeading.replace("{who}", () => block.who));
+  emitMarkedHeading(b, cleanOrderNote(packet.guestHeading.replace("{who}", () => block.who)), 2);
   text(labels.avoids.join(", ").toLocaleUpperCase(language));
   if (block.note !== null && cleanOrderNote(block.note) !== "") text(block.note);
   if (labels.clashes.length > 0)
@@ -253,15 +253,22 @@ function emitAllergy(
     );
 }
 
+function emitMarkedHeading(b: ReturnType<typeof esc>, heading: string, indent = 0): void {
+  // Bind the marks to the first and last words so they cannot wrap onto lines of their own.
+  const text = prepareText(heading)
+    .replace(/^(\S+) /, "$1\u00a0")
+    .replace(/ (\S+)$/, "\u00a0$1");
+  for (const line of wrapText(" ".repeat(indent) + text, b.grid.columns, indent))
+    b.line(line.replaceAll("\u00a0", " "));
+}
+
 function emitAllergyHeading(
   b: ReturnType<typeof esc>,
   items: readonly KitchenTicketItem[],
-  columns: number,
   locale: string,
 ): void {
   if (!items.some((item) => item.allergy != null)) return;
-  for (const line of wrapText(KITCHEN_ALLERGY_WORDS[ticketLanguage(locale)].ticketHeading, columns))
-    b.line(line);
+  emitMarkedHeading(b, KITCHEN_ALLERGY_WORDS[ticketLanguage(locale)].ticketHeading);
 }
 
 function emitItem(
@@ -373,7 +380,6 @@ function wrapCue(text: string, stations: readonly string[], columns: number): st
 function emitLateMark(
   b: ReturnType<typeof esc>,
   item: KitchenTicketItem & { afterPeriod: string },
-  columns: number,
   locale: string,
 ): void {
   const language = ticketLanguage(locale);
@@ -382,8 +388,7 @@ function emitLateMark(
     "{period}",
     () => item.afterPeriod,
   );
-  for (const line of wrapText(prepareText(`** ${words.toLocaleUpperCase(language)} **`), columns))
-    b.line(line);
+  emitMarkedHeading(b, `** ${words.toLocaleUpperCase(language)} **`);
 }
 
 /** MOVED and note-change slips describe a change, so carry no late-send marks or boundaries. */
@@ -417,7 +422,7 @@ function emitGrouped(
       (item.afterPeriod !== mark?.afterPeriod ||
         item.afterPeriodUnasked !== mark.afterPeriodUnasked)
     )
-      emitLateMark(b, { ...item, afterPeriod: item.afterPeriod }, columns, locale);
+      emitLateMark(b, { ...item, afterPeriod: item.afterPeriod }, locale);
     mark = item.afterPeriod === undefined ? undefined : item;
     emitItem(b, item, columns, locale);
   }
@@ -480,14 +485,19 @@ export function formatKitchenTicket(
   const emitList = (items: readonly KitchenTicketItem[]): void =>
     emitGrouped(b, items, columns, onlyGroup, ticket.locale, true, true);
 
-  emitAllergyHeading(b, lists.flat(), columns, ticket.locale);
+  emitAllergyHeading(b, lists.flat(), ticket.locale);
   if (ticket.reprintedAt !== undefined)
-    text(
+    emitMarkedHeading(
+      b,
       `*** ${kitchenTicketWords(ticket.locale).reprint.replace("{time}", () => hhmm(ticket.reprintedAt!, timeZone))} ***`,
     );
   if (ticket.mark !== undefined)
-    text(`*** ${kitchenTicketWords(ticket.locale)[ticket.mark === "HOLD" ? "hold" : "fire"]} ***`);
-  if (ticket.takeAway === true) text(`*** ${kitchenTicketWords(ticket.locale).takeAway} ***`);
+    emitMarkedHeading(
+      b,
+      `*** ${kitchenTicketWords(ticket.locale)[ticket.mark === "HOLD" ? "hold" : "fire"]} ***`,
+    );
+  if (ticket.takeAway === true)
+    emitMarkedHeading(b, `*** ${kitchenTicketWords(ticket.locale).takeAway} ***`);
   text(
     ticket.scope === "station"
       ? ticket.stationName
@@ -509,7 +519,8 @@ export function formatKitchenTicket(
   else {
     for (const station of ticket.stations) {
       text(station.stationName);
-      if (station.mark === "FIRE") text(`*** ${kitchenTicketWords(ticket.locale).fire} ***`);
+      if (station.mark === "FIRE")
+        emitMarkedHeading(b, `*** ${kitchenTicketWords(ticket.locale).fire} ***`);
       if (onlyGroup !== undefined) emitCue(b, station.items, columns, ticket.locale);
       emitList(station.items);
     }
@@ -517,7 +528,7 @@ export function formatKitchenTicket(
   const alsoOnOrder = ticket.alsoOnOrder;
   if (alsoOnOrder !== undefined && alsoOnOrder.items.length > 0) {
     const { alsoOnOrder: heading, onHold: held } = kitchenTicketWords(alsoOnOrder.locale);
-    text(`-- ${heading} --`);
+    emitMarkedHeading(b, `-- ${heading} --`);
     for (const item of alsoOnOrder.items) {
       const prefix = `${kitchenQuantityText(item.qty, alsoOnOrder.locale)}${item.unit ? ` ${item.unit}` : ""} x `;
       const line = `${prefix}${item.name} — ${item.stationName}${item.held ? ` ${held}` : ""}`;
@@ -649,8 +660,9 @@ export function formatCorrectionSlip(
     for (const line of wrapText(prepareText(s), columns)) b.line(line);
   };
 
-  text(`*** ${slipHeader(slip)} ***`);
-  if (slip.takeAway === true) text(`*** ${kitchenTicketWords(slip.locale).takeAway} ***`);
+  emitMarkedHeading(b, `*** ${slipHeader(slip)} ***`);
+  if (slip.takeAway === true)
+    emitMarkedHeading(b, `*** ${kitchenTicketWords(slip.locale).takeAway} ***`);
   text(slip.stationName);
   if (slip.tableLabel !== null) text(slip.tableLabel);
   const { order } = kitchenTicketWords(slip.party?.locale ?? slip.locale);
@@ -706,8 +718,9 @@ export function formatKitchenNoteChangeSlip(
   const allItems = slip.stations.flatMap((station) => station.items);
   const onlyGroup = onlyGroupOf(allItems);
 
-  text(`*** ${kitchenNoteChangeHeading(slip.orderNoteChange, slip.locale)} ***`);
-  if (slip.takeAway === true) text(`*** ${kitchenTicketWords(slip.locale).takeAway} ***`);
+  emitMarkedHeading(b, `*** ${kitchenNoteChangeHeading(slip.orderNoteChange, slip.locale)} ***`);
+  if (slip.takeAway === true)
+    emitMarkedHeading(b, `*** ${kitchenTicketWords(slip.locale).takeAway} ***`);
   text(slip.stations.map((station) => station.stationName).join(" · "));
   if (slip.tableLabel !== null) text(slip.tableLabel);
   const numbers = slip.orderNumbers ?? [slip.orderNumber];
@@ -750,7 +763,7 @@ export function formatPartyNameChangeSlip(
     for (const line of wrapText(prepareText(value), b.grid.columns)) b.line(line);
   };
   const words = kitchenTicketWords(slip.locale);
-  text(`*** ${words.nameChanged} ***`);
+  emitMarkedHeading(b, `*** ${words.nameChanged} ***`);
   text(slip.stationNames.join(" · "));
   if (slip.tableLabel !== null) text(slip.tableLabel);
   text(
@@ -804,14 +817,9 @@ export function formatMovedSlip(slip: MovedSlip, layout: EscSetting, timeZone: s
   const labelled = (label: string, value: string): void =>
     text(`${label}${value}`, prepareText(label).length);
 
-  emitAllergyHeading(
-    b,
-    [...slip.items, ...slip.held.flatMap((group) => group.items)],
-    columns,
-    slip.locale,
-  );
-  text(`*** ${words.moved} ***`);
-  if (slip.takeAway === true) text(`*** ${words.takeAway} ***`);
+  emitAllergyHeading(b, [...slip.items, ...slip.held.flatMap((group) => group.items)], slip.locale);
+  emitMarkedHeading(b, `*** ${words.moved} ***`);
+  if (slip.takeAway === true) emitMarkedHeading(b, `*** ${words.takeAway} ***`);
   text(slip.stationName);
   const numbers =
     slip.toNumber === undefined ? slip.fromNumber : `${slip.fromNumber} -> ${slip.toNumber}`;
