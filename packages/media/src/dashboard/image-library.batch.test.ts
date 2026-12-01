@@ -664,7 +664,7 @@ it.each([
 });
 
 it.each([
-  [{ code: "image.translation_required", status: 400 }, "Enter a name in the default language."],
+  [{ code: "image.translation_required", status: 400 }, "Enter a name in the main language."],
   [{ code: "server.internal", status: 413 }, "Not uploaded:"],
   [{ code: "media.unsupported_type", status: 415 }, "Use a JPEG, PNG or WebP photo."],
   [{ code: "image.too_many_pixels", status: 413 }, "The photo has too many pixels"],

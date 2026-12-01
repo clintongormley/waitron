@@ -300,8 +300,8 @@ registerCodeMessages({
     es: "Revisa los nombres de la imagen.",
   },
   "image.translation_required": {
-    en: "Enter a name in the default language.",
-    es: "Introduce un nombre en el idioma predeterminado.",
+    en: "Enter a name in the main language.",
+    es: "Introduce un nombre en el idioma principal.",
   },
   "image.in_use": { en: en["image.in_use"], es: es["image.in_use"] },
   "image.too_large": {

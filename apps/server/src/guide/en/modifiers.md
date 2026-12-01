@@ -35,10 +35,10 @@ or select **Delete** in its menu to remove it.
 ## Name a list and decide whether it is active {#names}
 
 Give the list a staff name in plain text — what you and your staff call it. A **Prep station name**,
-directly under it, and a **Customer-facing name**, with one field per content language, are both
+directly under it, and a **Customer-facing name**, with one field per language, are both
 optional and fall back to the staff name when you leave them blank. On a receipt, an options
-list's and an option's new answers keep the default language's text, falling back independently
-to their staff names when it is blank. Text in another language alone does not fill that default.
+list's and an option's new answers keep the main language's text, falling back independently
+to their staff names when it is blank. Text in another language alone does not fill it.
 Previously recorded answers keep their saved names, except as
 [the till section](modifiers.md#till) describes; an extras list's own customer-facing name is not
 printed anywhere today. While a name is blank, its field shows, in place of the blank, the name it
@@ -49,7 +49,7 @@ plain **Customer-facing names** heading with every language's field already show
 and edit the names without opening a section. An extras list keeps its customer-facing names in a
 folded section. Open **Customer-facing names** to see the value a blank field follows, marked with
 an arrow, or to enter a name. The closed line shows only the names you entered. See
-[content languages](content-and-images.md).
+[languages](content-and-images.md).
 
 Each list has an **Active** switch, and the list's **Status** column reads **Active** or
 **Disabled**. An active list needs something to answer it with, so the form refuses to save an

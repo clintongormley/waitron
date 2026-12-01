@@ -113,12 +113,12 @@ line list, a retrieved order and your sales reports. Use whatever the venue actu
 
 Two optional names sit in **Details**:
 
-- A **customer-facing name**, under **On the menu**, with one field per content language. This is
-  what a diner reads: the receipt and the invoice. A receipt and an invoice show the default
+- A **customer-facing name**, under **On the menu**, with one field per language. This is
+  what a diner reads: the receipt and the invoice. A receipt and an invoice show the main
   language's customer-facing name whatever language they print in, or the staff name when you leave
-  that default name blank. A regional field such as **English (United States)** is optional:
+  that name blank. A regional field such as **English (United States)** is optional:
   leave it blank to use English, or enter only the wording that differs. Check regional names in
-  the menu’s **Preview** tab. Regional names do not replace the default name on a receipt.
+  the menu’s **Preview** tab. Regional names do not replace the main-language name on a receipt.
 - A **prep station name**, under **Prep station**. This is what the station ticket prints and what the station
   screens show. It is useful when the short label a cook needs differs from the name you sell under.
   Leave it blank and the station sees the staff name instead.
@@ -174,7 +174,7 @@ The unsaved product fields remain in place if the nested save fails or you cance
 ## Choose the course {#course}
 
 New venues in Spain start with **Drinks**, **Sharing plates**, **Starters**, **Mains**, **Desserts**
-and **Coffee**, in that order. Their names follow the starter language. Assign these courses to
+and **Coffee**, in that order. Their names follow the working language. Assign these courses to
 your products, or edit the list to suit your service.
 
 Use the **Course** field under **Prep station**, in **Details**, to choose the course for new dishes. It saves
@@ -463,7 +463,7 @@ that menu. To delete the venue default, first make another style the default.
 
 In the customer menu preview, choose **Computer** for a wider view or **Phone** to review the list.
 On a phone, scroll the **Computer** preview sideways to see the full menu width.
-Use **Language** to check the words for each content language. Use **Search dishes**
+Use **Language** to check the words for each language you offer. Use **Search dishes**
 to find a dish or set menu by name, or choose a section to jump to it. Open **Allergies and diets**
 to select allergens to exclude or choose a diet. Open a dish or set menu to see which choices are
 marked. Find the allergen key below the dishes.
@@ -528,7 +528,7 @@ change:
 - An options list's choice, and the name of an extras list or an options list: its three names.
 - A section: its internal name, customer-facing name and image.
 
-Customer-facing names and descriptions show a field for each content language. Leave a field
+Customer-facing names and descriptions show a field for each language. Leave a field
 blank to use the text beside the arrow or type the text you want to fix in the live menu. Choose
 or remove an image as you would in the product editor. A dish with variants is charged at each variant's own
 price, so correct the price on its variants, which its form lists with their price; correcting the dish
@@ -596,7 +596,7 @@ menu** (€20). Try the **Sirloin** for a €5 supplement on the Menu of the day
 **Salad** uses the prep station name
 **SALAD · LUNCH** and a custom **Portion** unit, abbreviated **ptn**. **House coffee** has two
 variants and the prep station name **COFFEE · DOWNSTAIRS BAR**. Customer names keep the venue's
-content languages, so changing staff wording does not replace the words on a receipt.
+languages, so changing staff wording does not replace the words on a receipt.
 
 A demo in Catalonia or the Balearic Islands starts as **Can Delgado**, with regional
 dishes and cava. In the Valencian Community, it starts as **Casa Delgado de l'Horta**,
