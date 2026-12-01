@@ -1,194 +1,176 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { cleanupWidgets, mountWidget, panelBackButton } from "./test-helpers.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./seat-dialog.js";
 import type { SeatConfirmDetail, TillSeatDialog } from "./seat-dialog.js";
 
-afterEach(cleanupWidgets);
+const locale = currentLocale();
 beforeEach(() => setLocale("en"));
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(locale);
+});
 
-async function mountDialog(): Promise<TillSeatDialog> {
-  const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", { tableLabel: "4" });
+async function mountDialog() {
+  const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", { tableLabel: "2" });
   return el;
 }
 
-const field = (el: TillSeatDialog) => el.shadowRoot!.querySelector("wt-input")!;
-const nativeInput = (el: TillSeatDialog) =>
-  field(el).shadowRoot!.querySelector<HTMLInputElement>("input")!;
-const seatButton = (el: TillSeatDialog) =>
-  el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-seat-confirm]")!;
-const bottom = (el: TillSeatDialog) => el.shadowRoot!.querySelector("wt-form-actions")!;
+const field = (el: TillSeatDialog) => el.renderRoot.querySelector("wt-input")!;
+const count = (el: TillSeatDialog, value: string) =>
+  el.renderRoot
+    .querySelector(`wt-choice-tile[data-count="${value}"]`)!
+    .shadowRoot!.querySelector("button")!;
+const seat = (el: TillSeatDialog) =>
+  el.renderRoot.querySelector<HTMLElement & { disabled: boolean }>("[data-seat-confirm]")!;
+const bar = (el: TillSeatDialog) => el.renderRoot.querySelector("wt-top-bar")!;
+const pad = (el: TillSeatDialog) => el.renderRoot.querySelector("till-numeric-pad")!;
+const details = (el: TillSeatDialog) => {
+  const seen: SeatConfirmDetail[] = [];
+  el.addEventListener("seat-confirm", (event) => {
+    expect(event.bubbles && event.composed).toBe(true);
+    seen.push((event as CustomEvent<SeatConfirmDetail>).detail);
+  });
+  return seen;
+};
 
-async function type(el: TillSeatDialog, value: string): Promise<void> {
-  const input = nativeInput(el);
+async function name(el: TillSeatDialog, value: string) {
+  const input = field(el).shadowRoot!.querySelector("input")!;
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   await el.updateComplete;
+  return input;
 }
 
-function captureConfirm(el: TillSeatDialog): SeatConfirmDetail[] {
-  const seen: SeatConfirmDetail[] = [];
-  el.addEventListener("seat-confirm", (event) =>
-    seen.push((event as CustomEvent<SeatConfirmDetail>).detail),
-  );
-  return seen;
-}
+it("starts with Seat disabled, then keeps the chosen tile pressed and seats with an optional name", async () => {
+  const el = await mountDialog();
+  const seen = details(el);
+  expect(bar(el)?.heading).toBe("Seat at Table 2");
+  expect(bar(el).backLabel).toBe("Floor");
+  expect(el.renderRoot.querySelector("wt-dialog")?.hasAttribute("full-screen")).toBe(true);
+  expect(seat(el).disabled).toBe(true);
+  const input = await name(el, "  Ana  ");
+  expect(input.name).toBe("partyName");
+  expect(input.autocomplete).toBe("off");
+  expect(field(el).required).toBe(false);
 
-describe("till-seat-dialog", () => {
-  it("names the table in its heading and gives the guest count a semantic name", async () => {
-    const el = await mountDialog();
+  await userEvent.click(count(el, "3"));
+  expect(count(el, "3").getAttribute("aria-pressed")).toBe("true");
+  expect(count(el, "2").getAttribute("aria-pressed")).toBe("false");
+  expect(seat(el).textContent?.trim()).toBe("Seat 3 guests");
+  await userEvent.click(seat(el));
+  expect(seen).toEqual([{ guestCount: 3, name: "Ana" }]);
+});
 
-    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-    expect(dialog.heading).toBe(t("seat.title").replace("{table}", "4"));
-    expect(nativeInput(el).name).toBe("guestCount");
-    expect(field(el).required).toBe(false);
+it.each([
+  ["en", "Seat at Window"],
+  ["es", "Sentar en Window"],
+])("names a table's name for today in %s", async (language, heading) => {
+  setLocale(language);
+  const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", {
+    tableLabel: "Window",
+    named: true,
   });
+  expect(bar(el)?.heading).toBe(heading);
+});
 
-  it.each([
-    ["en", "Seat Window"],
-    ["es", "Sentar en Window"],
-  ])("names a name for today without the word table in %s", async (locale, heading) => {
-    setLocale(locale);
-    const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", {
-      tableLabel: "Window",
-      named: true,
-    });
-    expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe(heading);
-  });
+it.each([
+  ["0008", "Enter", 8],
+  ["9999", "button", 999],
+])("seats a keypad count typed as %s using %s", async (digits, action, guests) => {
+  const el = await mountDialog();
+  const seen = details(el);
+  await userEvent.click(count(el, "more"));
+  expect(seat(el).disabled).toBe(true);
+  await userEvent.keyboard("7{Enter}");
+  expect(seat(el).disabled).toBe(true);
+  expect(seen).toEqual([]);
 
-  it.each(["en", "es"])("leaves Guests without a placeholder in %s", async (locale) => {
-    setLocale(locale);
+  await userEvent.keyboard(`{Backspace}${digits}`);
+  expect(pad(el).value).toBe(String(guests));
+  expect(seat(el).textContent?.trim()).toBe(`Seat ${guests} guests`);
+  if (action === "Enter") await userEvent.keyboard("{Enter}");
+  else await userEvent.click(seat(el));
+  expect(seen).toEqual([{ guestCount: guests }]);
+});
+
+it("can name a party after entering its keypad count and seat it with Enter", async () => {
+  const el = await mountDialog();
+  const seen = details(el);
+  await userEvent.click(count(el, "more"));
+  expect(el.shadowRoot!.activeElement?.localName).toBe("output");
+  await userEvent.keyboard("12");
+  const input = field(el)?.shadowRoot?.querySelector("input");
+  expect(input?.checkVisibility()).toBe(true);
+  await userEvent.fill(input!, "Ana");
+  await userEvent.keyboard("{Enter}");
+  expect(seen).toEqual([{ guestCount: 12, name: "Ana" }]);
+});
+
+it.each(["Back", "Escape"])(
+  "returns from the keypad with %s and keeps the previous choice",
+  async (action) => {
     const el = await mountDialog();
-    expect(nativeInput(el).placeholder).toBe("");
-    expect(field(el).label).toBe(t("seat.guest_count"));
-  });
-
-  it("seats with the whole number typed", async () => {
-    const el = await mountDialog();
-    const seen = captureConfirm(el);
-
-    await type(el, "3");
-    seatButton(el).click();
-
-    expect(seen).toEqual([{ guestCount: 3 }]);
-  });
-
-  it("seats with no guest count when the field is left empty or blank", async () => {
-    const el = await mountDialog();
-    const seen = captureConfirm(el);
-
-    seatButton(el).click();
-    await type(el, "  ");
-    seatButton(el).click();
-
-    expect(seen).toEqual([{ guestCount: null }, { guestCount: null }]);
-  });
-
-  it.each(["0", "2.5", "-1", "tres", "1000", "3e1"])(
-    "refuses %s beside the field and once above Seat, with no summary, keeping what was typed",
-    async (value) => {
-      const el = await mountDialog();
-      const seen = captureConfirm(el);
-
-      await type(el, value);
-      seatButton(el).click();
-      await el.updateComplete;
-
-      expect(seen).toEqual([]);
-      expect(field(el).error).toBe(t("seat.guest_count_invalid"));
-      expect(bottom(el).error).toBe(t("form.fix_fields"));
-      expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
-      expect(seatButton(el).disabled).toBe(true);
-      expect(nativeInput(el).value).toBe(value);
-    },
-  );
-
-  it("says nothing and keeps Seat working until the first press", async () => {
-    const el = await mountDialog();
-
-    await type(el, "0");
-
-    expect(field(el).error).toBe("");
-    expect(bottom(el).error).toBe("");
-    expect(seatButton(el).disabled).toBe(false);
-  });
-
-  it("moves the cursor to the guest count when a press is refused", async () => {
-    const el = await mountDialog();
-    await type(el, "tres");
-
-    seatButton(el).click();
-    await vi.waitFor(() => expect(field(el).shadowRoot!.activeElement).toBe(nativeInput(el)));
-  });
-
-  it("re-checks as the count changes after a refused press, and Seat works again once it is fixed", async () => {
-    const el = await mountDialog();
-    const seen = captureConfirm(el);
-    await type(el, "0");
-    seatButton(el).click();
-    await el.updateComplete;
-
-    await type(el, "2");
-
-    expect(field(el).error).toBe("");
-    expect(bottom(el).error).toBe("");
-    expect(seatButton(el).disabled).toBe(false);
-
-    await type(el, "2.5");
-
-    expect(field(el).error).toBe(t("seat.guest_count_invalid"));
-    expect(bottom(el).error).toBe(t("form.fix_fields"));
-    expect(seatButton(el).disabled).toBe(true);
+    const seen = details(el);
+    await userEvent.click(count(el, "1"));
+    await userEvent.click(count(el, "more"));
+    await userEvent.keyboard("12");
+    if (action === "Escape") await userEvent.keyboard("{Escape}");
+    else await userEvent.click(panelBackButton(bar(el)));
+    await expect.poll(() => count(el, "more").matches(":focus")).toBe(true);
+    expect(count(el, "1").getAttribute("aria-pressed")).toBe("true");
+    expect(seat(el).textContent?.trim()).toBe("Seat 1 guest");
     expect(seen).toEqual([]);
-  });
+  },
+);
 
-  it("drops the refusal once a valid count is sent", async () => {
+it.each([3, 12])(
+  "refuses a long name when seating %i guests and seats after correction",
+  async (guests) => {
     const el = await mountDialog();
-    const seen = captureConfirm(el);
-    await type(el, "0");
-    seatButton(el).click();
-    await el.updateComplete;
-
-    await type(el, "2");
-    seatButton(el).click();
-    await el.updateComplete;
-
-    expect(seen).toEqual([{ guestCount: 2 }]);
-    expect(field(el).error).toBe("");
-    expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
-  });
-
-  it("seats on Enter in the field, through the same check", async () => {
-    const el = await mountDialog();
-    const seen = captureConfirm(el);
-    await type(el, "5");
-
-    nativeInput(el).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
+    const seen = details(el);
+    if (guests === 12) {
+      await userEvent.click(count(el, "more"));
+      await userEvent.keyboard("12");
+    } else await userEvent.click(count(el, "3"));
+    const input = await name(el, "a".repeat(41));
+    expect(input.maxLength).toBe(40);
+    expect(seat(el).disabled).toBe(false);
+    await userEvent.click(seat(el));
+    await expect.poll(() => field(el).shadowRoot!.activeElement).toBe(input);
+    expect(field(el).error).toBe(t("table.name_too_long"));
+    expect(el.renderRoot.querySelector(".form-message")?.textContent?.trim()).toBe(
+      t("form.fix_fields"),
+    );
+    expect(seat(el).disabled).toBe(true);
+    expect(seen).toEqual([]);
+    expect(el.renderRoot.querySelector("till-numeric-pad")?.value).toBe(
+      guests === 12 ? "12" : undefined,
     );
 
-    expect(seen).toEqual([{ guestCount: 5 }]);
-  });
+    await name(el, " ");
+    expect(field(el).error).toBe("");
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
+    );
+    expect(seen).toEqual([{ guestCount: guests }]);
+  },
+);
 
-  it("asks to cancel from its Cancel button and from the dialog closing", async () => {
+it("keeps the name field and Seat lined up with the choices at tablet width", async () => {
+  const previous = { width: innerWidth, height: innerHeight };
+  await page.viewport(840, 720);
+  try {
     const el = await mountDialog();
-    let cancels = 0;
-    el.addEventListener("seat-cancel", () => cancels++);
-
-    el.shadowRoot!.querySelector<HTMLElement>("[data-seat-cancel]")!.click();
-    el.shadowRoot!.querySelector("wt-dialog")!.dispatchEvent(new CustomEvent("wt-close"));
-
-    expect(cancels).toBe(2);
-  });
-
-  it("emits composed, bubbling events so they reach the floor", async () => {
-    const el = await mountDialog();
-    let confirm: Event | undefined;
-    el.addEventListener("seat-confirm", (event) => (confirm = event));
-
-    seatButton(el).click();
-
-    expect(confirm!.bubbles).toBe(true);
-    expect(confirm!.composed).toBe(true);
-  });
+    const choices = el.renderRoot.querySelector(".choices")!.getBoundingClientRect();
+    for (const control of [field(el), seat(el)]) {
+      const box = control.getBoundingClientRect();
+      expect(box.left).toBeCloseTo(choices.left);
+      expect(box.right).toBeCloseTo(choices.right);
+    }
+    expect(field(el).variant).toBe("outlined");
+  } finally {
+    await page.viewport(previous.width, previous.height);
+  }
 });

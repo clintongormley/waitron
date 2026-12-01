@@ -217,7 +217,7 @@ describe("till-floor-screen's details sheet", () => {
     await sheet.updateComplete;
     await expect.element(back, { timeout: 2000 }).toBeVisible();
     await seat.click();
-    await expect.element(page.getByRole("dialog", { name: "Seat table 4" })).toBeVisible();
+    await expect.element(page.getByRole("dialog", { name: "Seat at Table 4" })).toBeVisible();
   });
 
   it("keeps the Spanish summary's facts on one line on a phone", async () => {

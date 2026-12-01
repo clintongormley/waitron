@@ -339,22 +339,36 @@ export interface SeatResult {
   tabId: string;
   revision: number;
   orderNumber: number;
+  name?: string | null;
 }
+
+type SeatOptions = {
+  name?: string;
+  kitchenNote?: string | null;
+  closedZoneId?: string;
+};
 
 export function seatTableRequest(
   api: Pick<FloorApi, "seatTable" | "seatAtTables">,
   tableId: string,
   guestCount: number | null,
   withTableIds?: readonly string[],
-  kitchenNote?: string | null,
+  { name, kitchenNote }: Omit<SeatOptions, "closedZoneId"> = {},
 ): (zoneId?: string) => Promise<SeatResult> {
-  const note = kitchenNote || undefined;
-  return (zoneId) => {
-    const confirmation: [note?: string, zoneId?: string] =
-      zoneId !== undefined ? [note, zoneId] : note === undefined ? [] : [note];
+  return (closedZoneId) => {
+    const options: [SeatOptions?] =
+      name || kitchenNote || closedZoneId !== undefined
+        ? [
+            {
+              ...(name ? { name } : {}),
+              ...(kitchenNote ? { kitchenNote } : {}),
+              ...(closedZoneId === undefined ? {} : { closedZoneId }),
+            },
+          ]
+        : [];
     return withTableIds === undefined
-      ? api.seatTable(tableId, guestCount, ...confirmation)
-      : api.seatAtTables(tableId, guestCount, withTableIds, ...confirmation);
+      ? api.seatTable(tableId, guestCount, ...options)
+      : api.seatAtTables(tableId, guestCount, withTableIds, ...options);
   };
 }
 
@@ -383,22 +397,21 @@ export class FloorApi extends InvoiceDeliveryApi {
   seatTable(
     tableId: string,
     guestCount: number | null,
-    kitchenNote?: string | null,
-    closedZoneId?: string,
+    options?: SeatOptions,
   ): Promise<SeatResult> {
-    return this.seatAtTables(tableId, guestCount, undefined, kitchenNote, closedZoneId);
+    return this.seatAtTables(tableId, guestCount, undefined, options);
   }
   /** Seat a party at `tableId` and, in the same request, at each of `withTableIds`. */
   seatAtTables(
     tableId: string,
     guestCount: number | null,
     withTableIds: readonly string[] | undefined,
-    kitchenNote?: string | null,
-    closedZoneId?: string,
+    { name, kitchenNote, closedZoneId }: SeatOptions = {},
   ): Promise<SeatResult> {
     return this.#request<SeatResult>(`/api/tables/${tableId}/seat`, "POST", {
       guestCount,
       ...(withTableIds === undefined ? {} : { withTableIds }),
+      ...(name === undefined ? {} : { name }),
       ...(kitchenNote === undefined ? {} : { kitchenNote }),
       ...(closedZoneId === undefined ? {} : { closedZoneId }),
     });

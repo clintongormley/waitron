@@ -177,6 +177,38 @@ it("refuses a split sent from before guests were seated", async () => {
   expect(await zoneRevisionOf(v, table!.zoneId)).toBe(readRevision);
 });
 
+describe("seating with a party name", () => {
+  it("returns the trimmed name and shows it on the floor", async () => {
+    const { a } = await threeTables();
+    const answer = await post(`/api/tables/${a}/seat`, { guestCount: 3, name: "  Ana  " });
+    expect(answer.status, await answer.clone().text()).toBe(200);
+    const seated = await answer.json();
+    expect(seated).toHaveProperty("name", "Ana");
+
+    const floor = await app.request("/api/tables/state", { headers: { cookie } });
+    expect(floor.status, await floor.clone().text()).toBe(200);
+    const tables = (await floor.json()) as { id: string; party: unknown }[];
+    expect(tables.find(({ id }) => id === a)?.party).toMatchObject({
+      id: seated.partyId,
+      guestCount: 3,
+      name: "Ana",
+      displayName: "Ana",
+    });
+  });
+
+  it("refuses a name over 40 characters and leaves the table free", async () => {
+    const { a } = await threeTables();
+    expect(
+      await refusal(post(`/api/tables/${a}/seat`, { guestCount: 3, name: "a".repeat(41) })),
+    ).toEqual({
+      status: 400,
+      body: { error: { code: "management.request_invalid", params: { field: "name" } } },
+    });
+    expect(await holders(a)).toEqual([null]);
+    expect(await heldRows(a)).toBe(0);
+  });
+});
+
 describe("seating at a table taken off today", () => {
   it("refuses the table the path names, and seats nobody", async () => {
     const { a } = await threeTables();

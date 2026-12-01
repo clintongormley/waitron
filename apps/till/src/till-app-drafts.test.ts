@@ -16,6 +16,7 @@ import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { commands, page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
+  panelBackButton,
   draftServer,
   expectNoA11yViolations,
   floorPartyBills,
@@ -5900,7 +5901,7 @@ describe("till-app: a menu published while a table's draft is open (D9)", () => 
 
     await publish(el, { Beer: "6.00" });
     expect(refresh(el)).toBeNull();
-    seat!.shadowRoot!.querySelector<HTMLElement>("[data-seat-cancel]")!.click();
+    panelBackButton(seat!.renderRoot.querySelector("wt-top-bar")!).click();
     await flush(el);
     await poll(el);
 

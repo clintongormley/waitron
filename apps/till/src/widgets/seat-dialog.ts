@@ -1,44 +1,141 @@
 import { LitElement, css, html } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { trackDialog } from "./track-dialog.js";
-import { baseStyles, focusFirstInvalid, submitOnEnter, leaveCoordinatorFor } from "@waitron/ui";
+import { PARTY_NAME_MAX } from "@waitron/shared";
+import { baseStyles, draftScopeFor, focusFirstInvalid, submitOnEnter } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-form-actions.js";
+import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-choice-tile.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-input.js";
-import { parseGuestCount, sameGuestCount } from "./guest-count.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
+import "./numeric-pad.js";
+import { trackDialog } from "./track-dialog.js";
 import { t } from "../i18n/t.js";
 
 export interface SeatConfirmDetail {
-  guestCount: number | null;
+  guestCount: number;
+  name?: string;
 }
+
+type SeatingDraft = { count: number | null; name: string; pad: string | null };
+const emptyDraft: SeatingDraft = { count: null, name: "", pad: null };
+const tileCounts = [1, 2, 3, 4, 5, 6, 7];
 
 @customElement("till-seat-dialog")
 export class TillSeatDialog extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       .fields {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-3);
+        display: grid;
+        gap: calc(var(--wt-space-4) + var(--wt-space-1));
+        inline-size: min(var(--wt-form-max-width), calc(100% - 2 * var(--wt-space-4)));
+        margin: var(--wt-space-5) auto;
+      }
+
+      .choices {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: var(--wt-space-2);
+      }
+
+      .caption {
+        margin: 0 0 calc(var(--wt-space-3) + var(--wt-field-line-width));
+        color: var(--wt-color-text-muted);
+        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+        font-weight: var(--wt-font-weight-bold);
+        letter-spacing: var(--wt-letter-spacing-caps);
+        text-transform: uppercase;
+      }
+
+      #seat-guests {
+        margin-block: calc(-1 * var(--wt-space-1) / 2)
+          calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+      }
+
+      .optional {
+        font-weight: var(--wt-font-weight-normal);
+        letter-spacing: normal;
+        text-transform: none;
+      }
+
+      wt-input {
+        --wt-tap-min: calc(var(--wt-field-height) - var(--wt-space-1));
+      }
+
+      wt-input::part(field) {
+        --wt-field-box-fill: var(--wt-color-surface);
+      }
+
+      wt-choice-tile::part(button) {
+        min-block-size: calc(var(--wt-tap-min) + var(--wt-space-4));
+        text-align: center;
+        font-size: var(--wt-font-size-xl);
+        font-variant-numeric: tabular-nums;
+      }
+
+      wt-choice-tile::part(check) {
+        display: none;
+      }
+
+      wt-choice-tile[data-count="more"]::part(button) {
+        font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+      }
+
+      wt-choice-tile[selected]::part(button) {
+        background: var(--wt-color-primary);
+        color: var(--wt-color-on-primary);
+      }
+
+      .pad-value {
+        min-block-size: var(--wt-tap-min);
+        margin: 0;
+        text-align: center;
+        font-size: var(--wt-font-size-xl);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .form-message {
+        inline-size: min(var(--wt-form-max-width), calc(100% - 2 * var(--wt-space-4)));
+        margin-inline: auto;
+      }
+
+      wt-foot-button-bar {
+        --wt-foot-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+      }
+
+      [data-seat-confirm] {
+        inline-size: min(100%, var(--wt-form-max-width));
+        justify-self: center;
       }
     `,
   ];
 
   @property() tableLabel = "";
-  /** `tableLabel` is a name for today, which the heading says without the word "table". */
   @property({ type: Boolean }) named = false;
+  @property() room = "";
+  @property({ attribute: false }) seats: number | null = null;
 
-  @state() private value = "";
+  @state() private draft = emptyDraft;
   @state() private attempted = false;
-
   @state() private active = true;
-  #scope?: DraftScope<string>;
+  #scope?: DraftScope<SeatingDraft>;
   #leave?: LeaveCoordinator;
-  #baseline?: string;
-  readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
-    (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
+  #baseline = emptyDraft;
+
+  readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
+    if (this.draft.pad !== null && reason === "escape") {
+      await this.#backFromPad();
+      return false;
+    }
+    return (
+      this.#leave === undefined ||
+      (await this.#leave.request({ scopes: [this], reason, proceed() {} })) === "proceeded"
+    );
+  };
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -46,17 +143,18 @@ export class TillSeatDialog extends LitElement {
   }
 
   override willUpdate(): void {
-    if (!this.active || this.#scope) return;
-    this.#baseline ??= this.value;
-    this.#leave = leaveCoordinatorFor(this);
-    this.#scope = this.#leave?.register<string>({
+    if (!this.isConnected || !this.active || this.#scope) return;
+    const { coordinator, scope } = draftScopeFor<SeatingDraft>(this, {
       id: this,
-      current: () => this.value,
-      snapshot: (value) => value,
-      equal: sameGuestCount,
-      restore: (value) => (this.value = value),
+      current: () => this.draft,
+      snapshot: (draft) => draft,
+      equal: (a, b) =>
+        a.count === b.count && a.name.trim() === b.name.trim() && (a.pad ?? "") === (b.pad ?? ""),
+      restore: (draft) => (this.draft = draft),
     });
-    this.#scope?.commit(this.#baseline);
+    this.#leave = coordinator;
+    this.#scope = scope;
+    scope.commit(this.#baseline);
   }
 
   override disconnectedCallback(): void {
@@ -66,46 +164,69 @@ export class TillSeatDialog extends LitElement {
     super.disconnectedCallback();
   }
 
-  #change(event: CustomEvent<{ value: string }>): void {
-    event.stopPropagation();
+  #change(change: Partial<SeatingDraft>): void {
     if (!this.isConnected || !this.active) return;
-    this.value = event.detail.value;
+    this.draft = { ...this.draft, ...change };
     this.#scope?.changed();
   }
 
-  #error(): string {
-    return this.attempted && parseGuestCount(this.value) === undefined
-      ? t("seat.guest_count_invalid")
-      : "";
+  #count(): number | null {
+    if (this.draft.pad === null) return this.draft.count;
+    const count = Number(this.draft.pad);
+    return count >= 8 && count <= 999 ? count : null;
+  }
+
+  async #openPad(): Promise<void> {
+    this.#change({ pad: (this.draft.count ?? 0) > 7 ? String(this.draft.count) : "" });
+    await this.updateComplete;
+    this.renderRoot.querySelector("output")?.focus();
+  }
+
+  async #backFromPad(): Promise<void> {
+    this.#change({ pad: null });
+    await this.updateComplete;
+    const tile =
+      this.renderRoot.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>('[data-count="more"]');
+    await tile?.updateComplete;
+    tile?.shadowRoot?.querySelector("button")?.focus();
+  }
+
+  #padChange(event: CustomEvent<{ value: string }>): void {
+    event.stopPropagation();
+    const pad = event.detail.value.replace(/^0+(?=\d)/, "");
+    if (pad.length <= 3) this.#change({ pad });
+  }
+
+  #nameChange(event: CustomEvent<{ value: string }>): void {
+    event.stopPropagation();
+    this.#change({ name: event.detail.value });
   }
 
   async #confirm(): Promise<void> {
     if (!this.isConnected || !this.active) return;
+    const guestCount = this.#count();
+    if (guestCount === null) return;
     this.attempted = true;
-    const parsed = parseGuestCount(this.value);
-    if (parsed === undefined) {
-      await this.updateComplete;
+    const name = this.draft.name.trim();
+    if (name.length > PARTY_NAME_MAX) {
       await focusFirstInvalid(this.shadowRoot!);
       return;
     }
-    this.#baseline = this.value;
-    this.#scope?.commit(this.value);
+    this.#change({ count: guestCount, name, pad: null });
+    this.#baseline = this.draft;
+    this.#scope?.commit(this.#baseline);
     this.dispatchEvent(
       new CustomEvent<SeatConfirmDetail>("seat-confirm", {
-        detail: parsed,
+        detail: { guestCount, ...(name === "" ? {} : { name }) },
         bubbles: true,
         composed: true,
       }),
     );
   }
 
-  #cancel(): void {
-    if (!this.isConnected || !this.active) return;
-    if (this.#scope) {
-      void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("cancel");
-      return;
-    }
-    this.#reportClose();
+  #back(): void {
+    if (this.draft.pad !== null) void this.#backFromPad();
+    else void this.renderRoot.querySelector<WtDialog>("wt-dialog")?.requestClose("navigation");
   }
 
   #closed(event: Event): void {
@@ -114,58 +235,122 @@ export class TillSeatDialog extends LitElement {
     this.active = false;
     this.#scope?.dispose();
     this.#scope = undefined;
-    this.#reportClose();
-  }
-
-  #reportClose(): void {
     this.dispatchEvent(new CustomEvent("seat-cancel", { bubbles: true, composed: true }));
   }
 
   override render() {
-    const error = this.#error();
+    const title = t(this.named ? "seat.title_named" : "seat.title").replace(
+      "{table}",
+      () => this.tableLabel,
+    );
+    const capacity =
+      this.seats === null
+        ? ""
+        : t(this.seats === 1 ? "floor.seats_one" : "floor.seats").replace(
+            "{n}",
+            String(this.seats),
+          );
+    const subtitle = [this.room, capacity].filter(Boolean).join(" · ");
+    const count = this.#count();
+    const inPad = this.draft.pad !== null;
+    const error =
+      this.attempted && this.draft.name.trim().length > PARTY_NAME_MAX
+        ? t("table.name_too_long")
+        : "";
     return html`<wt-dialog
       ${trackDialog()}
+      full-screen
+      aria-label=${title}
       .open=${this.active}
-      .beforeClose=${this.#scope ? this.#beforeClose : undefined}
-      .heading=${t(this.named ? "seat.title_named" : "seat.title").replace(
-        "{table}",
-        () => this.tableLabel,
-      )}
-      @wt-close=${(event: Event) => this.#closed(event)}
+      .beforeClose=${this.#leave || inPad ? this.#beforeClose : undefined}
+      @wt-close=${this.#closed}
     >
-      <div class="fields">
-        <wt-input
-          name="guestCount"
-          autocomplete="off"
-          .label=${t("seat.guest_count")}
-          .value=${live(this.value)}
-          .error=${error}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change(event)}
-          @keydown=${(event: KeyboardEvent) =>
-            submitOnEnter(
-              event,
-              this.shadowRoot!.querySelector<HTMLElement>("[data-seat-confirm]"),
-            )}
-        ></wt-input>
-        <wt-form-actions .error=${error === "" ? "" : t("form.fix_fields")}>
-          <wt-button
-            slot="cancel"
-            data-seat-cancel
-            variant="secondary"
-            @click=${() => this.#cancel()}
-          >
-            ${t("action.cancel")}
-          </wt-button>
-          <wt-button
-            data-seat-confirm
-            variant="primary"
-            ?disabled=${error !== ""}
-            @click=${() => void this.#confirm()}
-          >
-            ${t("seat.confirm")}
-          </wt-button>
-        </wt-form-actions>
-      </div>
+      <wt-full-screen-panel body-label=${title}>
+        <wt-top-bar
+          slot="header"
+          wrap-heading
+          .heading=${title}
+          .subtitle=${subtitle}
+          .backLabel=${t(inPad ? "action.back" : "floor.title")}
+          @wt-back=${this.#back}
+        ></wt-top-bar>
+        <div class="fields">
+          ${
+            inPad
+              ? html`
+                  <output class="pad-value" tabindex="-1" aria-label=${t("seat.question")}
+                    >${this.draft.pad || "0"}</output
+                  >
+                  <till-numeric-pad
+                    mode="pin"
+                    .value=${this.draft.pad}
+                    @wt-change=${this.#padChange}
+                    @pad-enter=${this.#confirm}
+                  ></till-numeric-pad>
+                `
+              : html`
+                  <div role="group" aria-labelledby="seat-guests">
+                    <p class="caption" id="seat-guests">${t("seat.question")}</p>
+                    <div class="choices">
+                      ${tileCounts.map(
+                        (guestCount) =>
+                          html`<wt-choice-tile
+                            data-count=${guestCount}
+                            .label=${String(guestCount)}
+                            ?selected=${count === guestCount}
+                            @click=${() => this.#change({ count: guestCount })}
+                          ></wt-choice-tile>`,
+                      )}
+                      <wt-choice-tile
+                        data-count="more"
+                        .label=${count !== null && count > 7 ? String(count) : "8 +"}
+                        ?selected=${count !== null && count > 7}
+                        @click=${this.#openPad}
+                      ></wt-choice-tile>
+                    </div>
+                  </div>
+                `
+          }
+          <div>
+            <p class="caption" aria-hidden="true">
+              ${t("table.name_label")} <span class="optional">${t("seat.optional")}</span>
+            </p>
+            <wt-input
+              variant="outlined"
+              name="partyName"
+              autocomplete="off"
+              .label=${`${t("table.name_label")} ${t("seat.optional")}`}
+              .placeholder=${t("seat.name_placeholder")}
+              .maxlength=${PARTY_NAME_MAX}
+              .value=${live(this.draft.name)}
+              .error=${error}
+              @wt-change=${this.#nameChange}
+              @keydown=${(event: KeyboardEvent) =>
+                submitOnEnter(event, this.renderRoot.querySelector("[data-seat-confirm]"))}
+            ></wt-input>
+          </div>
+        </div>
+        <div slot="footer">
+          ${formMessage(error ? t("form.fix_fields") : "")}
+          <wt-foot-button-bar>
+            <wt-button
+              data-seat-confirm
+              variant=${count === null || error ? "secondary" : "primary"}
+              ?disabled=${count === null || Boolean(error)}
+              @click=${this.#confirm}
+            >
+              ${
+                count === null
+                  ? t("seat.confirm")
+                  : t(count === 1 ? "seat.confirm_one" : "seat.confirm_many").replace(
+                      "{n}",
+                      String(count),
+                    )
+              }
+            </wt-button>
+          </wt-foot-button-bar>
+        </div>
+      </wt-full-screen-panel>
     </wt-dialog>`;
   }
 }

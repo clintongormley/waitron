@@ -86,6 +86,26 @@ export function seatsFor(table: TableState): number | null {
   return table.today.joinSeats ?? table.today.seats;
 }
 
+export function seatingCapacity(
+  tables: readonly TableState[],
+  tableId: string,
+  withTableIds: readonly string[] = [],
+): number | null {
+  const groups = new Set<string>();
+  let total = 0;
+  for (const id of [tableId, ...withTableIds]) {
+    const table = tables.find((row) => row.id === id);
+    if (table === undefined) return null;
+    const count = seatsFor(table);
+    if (count === null) return null;
+    const group = drawnGroupKey(table, null);
+    if (groups.has(group)) continue;
+    groups.add(group);
+    total += count;
+  }
+  return total;
+}
+
 export function totalSeats(counts: readonly (number | null)[]): number | null {
   if (counts.length === 0 || counts.some((count) => count === null)) return null;
   return Math.max(

@@ -112,6 +112,7 @@ import {
   listedTables,
   mapTables,
   seatsFor,
+  seatingCapacity,
   totalSeats,
 } from "../state/floor-map.js";
 import type { TillApi } from "../api/client.js";
@@ -824,11 +825,9 @@ export class TillFloorScreen extends LitElement {
   /** A toggle tap this session, per zone (`undefined` on a floor with no zones); it wins over
    * `viewMemory`, and a zone with neither derives its view. */
   @state() private viewOverride: ReadonlyMap<string | undefined, FloorView> = new Map();
-  /** The free table whose guest count is being asked for, with the tables seated beside it. */
   @state() private seating: {
     table: TableState;
     heading: string;
-    /** `heading` is a name for today. */
     named: boolean;
     withTableIds?: string[];
   } | null = null;
@@ -1146,12 +1145,12 @@ export class TillFloorScreen extends LitElement {
     )
       return;
     this.seating = null;
-    const { guestCount } = (event as CustomEvent<SeatConfirmDetail>).detail;
+    const detail = (event as CustomEvent<SeatConfirmDetail>).detail;
     const { table, withTableIds } = seating;
     this.#emit("open-table", {
       tableId: table.id,
       seated: false,
-      guestCount,
+      ...detail,
       ...(withTableIds === undefined ? {} : { withTableIds }),
     });
   }
@@ -2820,6 +2819,8 @@ export class TillFloorScreen extends LitElement {
     return html`<till-seat-dialog
       .tableLabel=${seating.heading}
       .named=${seating.named}
+      .room=${this.zones.find((zone) => zone.id === seating.table.zoneId)?.name ?? ""}
+      .seats=${seatingCapacity(this.tables, seating.table.id, seating.withTableIds)}
       @seat-confirm=${(event: Event) => this.#onSeatConfirm(event, seating)}
       @seat-cancel=${(event: Event) => {
         event.stopPropagation();

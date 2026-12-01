@@ -12166,6 +12166,7 @@ export class TillApp extends LitElement {
       tableId,
       seated,
       guestCount,
+      name: partyName,
       withTableIds,
       fromBar = false,
       billId,
@@ -12226,6 +12227,7 @@ export class TillApp extends LitElement {
           : draft && table?.party != null
             ? this.#floorDraftBill(table.party)
             : billId,
+        partyName,
       );
       if (floorAction !== undefined) {
         const current = () =>
@@ -12295,9 +12297,7 @@ export class TillApp extends LitElement {
     return fromBar ? this.barFloor : this.tables;
   }
 
-  /** `guestCount` is `undefined` to resume a seated table, and a count or null to seat a free one,
-   * with each of `withTableIds` too when given. A resumed table shows `billId` when given, else the
-   * floor's opening bill. */
+  /** An undefined guest count resumes the existing party. */
   async #openTable(
     tableId: string,
     guestCount: number | null | undefined,
@@ -12308,6 +12308,7 @@ export class TillApp extends LitElement {
     shownEarly = false,
     fromBar = false,
     billId?: string,
+    partyName?: string,
   ): Promise<void> {
     try {
       const session = this.#operatorSession;
@@ -12420,7 +12421,10 @@ export class TillApp extends LitElement {
       } else {
         try {
           const seated = await writeWithClosedZone(
-            seatTableRequest(this.api, tableId, guestCount, withTableIds, carried?.note),
+            seatTableRequest(this.api, tableId, guestCount, withTableIds, {
+              name: partyName,
+              kitchenNote: carried?.note,
+            }),
             this.#presentLateSend,
             () =>
               !left() && session === this.#operatorSession && this.#openClaimed === offerRequest,
@@ -12440,8 +12444,8 @@ export class TillApp extends LitElement {
             revision,
             guestCount,
             state: "open",
-            name: null,
-            displayName: table === undefined ? "" : shownUnder(table),
+            name: seated.name ?? null,
+            displayName: seated.name ?? (table === undefined ? "" : shownUnder(table)),
             openingBillId: tabId,
             outstanding: "0.00",
             billCount: 1,

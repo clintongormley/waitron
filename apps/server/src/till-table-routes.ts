@@ -2,7 +2,7 @@ import { withIssuanceTransaction } from "@waitron/core";
 import { type Transaction, withTransaction } from "@waitron/db";
 import { type PinThrottle, canUseDeviceProfile, authorize } from "@waitron/identity";
 import { readJsonBody, readRawJsonBody } from "@waitron/server-kit";
-import { type JoinSide, JOIN_SIDES, isUuid, AppError } from "@waitron/shared";
+import { type JoinSide, JOIN_SIDES, isUuid, AppError, normalisePartyName } from "@waitron/shared";
 import type { Hono } from "hono";
 import { captureKitchenActivity } from "./attendance-capture.js";
 import { invalid } from "./bill-allocation.js";
@@ -205,11 +205,13 @@ export function mountTillTableRoutes(
       if (!isUuid(id)) throw new AppError("table.not_found", { tableId: id });
       const body = await readJsonBody<{
         guestCount?: unknown;
+        name?: unknown;
         withTableIds?: unknown;
         kitchenNote?: unknown;
         closedZoneId?: unknown;
       }>(c);
       const guestCount = requireGuestCount(body.guestCount);
+      const name = body.name === undefined ? undefined : normalisePartyName(body.name);
       const zoneConfirmation = parseClosedZoneConfirmation(body.closedZoneId, personId);
       const initialNote = body.kitchenNote;
       if (initialNote !== undefined && initialNote !== null && typeof initialNote !== "string")
@@ -225,6 +227,7 @@ export function mountTillTableRoutes(
         const seated = await seatTable(tx, cfg, {
           tableId: id,
           guestCount,
+          name,
           operatorId: personId,
           zoneConfirmation,
         });
@@ -250,6 +253,7 @@ export function mountTillTableRoutes(
           withTableIds.length === 0 ? seated.revision : await partyRevision(tx, seated.partyId);
         return {
           ...seated,
+          ...(name === undefined ? {} : { name }),
           revision,
           ...(kitchenNote === undefined
             ? {}

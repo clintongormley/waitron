@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { cleanupWidgets, mountWidget, panelBackButton } from "./test-helpers.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./seat-dialog.js";
 import type { SeatConfirmDetail, TillSeatDialog } from "./seat-dialog.js";
 
@@ -21,8 +21,12 @@ class SeatLeaveApp extends LitElement {
   }
 }
 customElements.define("seat-leave-test-app", SeatLeaveApp);
+const locale = currentLocale();
 beforeEach(() => setLocale("en"));
-afterEach(cleanupWidgets);
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(locale);
+});
 async function mount() {
   const { el: app } = await mountWidget<SeatLeaveApp>("seat-leave-test-app", {});
   const form = app.shadowRoot!.querySelector("till-seat-dialog")!;
@@ -39,7 +43,15 @@ async function fill(form: TillSeatDialog, value: string) {
   return input;
 }
 function cancel(form: TillSeatDialog) {
-  form.shadowRoot!.querySelector<HTMLElement>("[data-seat-cancel]")!.click();
+  panelBackButton(form.renderRoot.querySelector("wt-top-bar")!).click();
+}
+
+const tileButton = (form: TillSeatDialog, count: number) =>
+  form.renderRoot.querySelector(`[data-count="${count}"]`)!.shadowRoot!.querySelector("button")!;
+
+async function choose(form: TillSeatDialog, count: number) {
+  await userEvent.click(tileButton(form, count));
+  await form.updateComplete;
 }
 async function question(app: SeatLeaveApp) {
   await app.updateComplete;
@@ -53,36 +65,34 @@ function unload() {
   window.dispatchEvent(event);
   return event.defaultPrevented;
 }
-for (const action of ["Escape"]) {
-  it(`seat ${action} keeps the typed count, then discards without seating`, async () => {
-    const { app, form } = await mount();
-    const input = await fill(form, "3");
-    await userEvent.keyboard("{Escape}");
-    const q = await question(app);
-    expect(q.open).toBe(true);
-    expect(app.closes).toBe(0);
-    expect(app.submitted).toEqual([]);
-    q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
-    await expect.poll(() => q.open).toBe(false);
-    expect(input.value).toBe("3");
-    if (action === "Escape")
-      expect(
-        input.getRootNode() instanceof ShadowRoot &&
-          (input.getRootNode() as ShadowRoot).activeElement,
-      ).toBe(input);
-    await userEvent.keyboard("{Escape}");
-    await question(app);
-    q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-    await expect.poll(() => app.closes).toBe(1);
-    expect(form.shadowRoot!.querySelector("wt-dialog")!.open).toBe(false);
-    expect(input.value).toBe("");
-    expect(app.submitted).toEqual([]);
-    expect(unload()).toBe(false);
-  });
-}
-it("blank and reverted seat counts close without a warning", async () => {
+it("Escape keeps the party name and count on Keep, then discards both without seating", async () => {
   const { app, form } = await mount();
-  await fill(form, "3");
+  await choose(form, 3);
+  const input = await fill(form, "Ana");
+  await userEvent.keyboard("{Escape}");
+  const q = await question(app);
+  expect(q.open).toBe(true);
+  expect(app.closes).toBe(0);
+  expect(app.submitted).toEqual([]);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await expect.poll(() => q.open).toBe(false);
+  expect(input.value).toBe("Ana");
+  expect(tileButton(form, 3).getAttribute("aria-pressed")).toBe("true");
+  expect(input.matches(":focus")).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  await question(app);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await expect.poll(() => app.closes).toBe(1);
+  expect(form.renderRoot.querySelector("wt-dialog")!.open).toBe(false);
+  expect(input.value).toBe("");
+  expect(tileButton(form, 3).getAttribute("aria-pressed")).toBe("false");
+  expect(app.submitted).toEqual([]);
+  expect(unload()).toBe(false);
+});
+
+it("a blank or reverted party name closes without a warning", async () => {
+  const { app, form } = await mount();
+  await fill(form, "Ana");
   expect(unload()).toBe(true);
   await fill(form, "  ");
   expect(unload()).toBe(false);
@@ -91,39 +101,43 @@ it("blank and reverted seat counts close without a warning", async () => {
   expect((await question(app)).open).toBe(false);
   expect(app.submitted).toEqual([]);
 });
-for (const value of ["0", "2.5", "3e1", "1000"]) {
-  it(`invalid seat count ${value} stays protected after validation refuses it`, async () => {
-    const { app, form } = await mount();
-    const input = await fill(form, value);
-    form.shadowRoot!.querySelector<HTMLElement>("[data-seat-confirm]")!.click();
-    await form.updateComplete;
-    expect(app.submitted).toEqual([]);
-    expect(form.shadowRoot!.querySelector("wt-input")!.error).toBe(t("seat.guest_count_invalid"));
-    expect(unload()).toBe(true);
-    await userEvent.keyboard("{Escape}");
-    const q = await question(app);
-    expect(q.open).toBe(true);
-    q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
-    await expect.poll(() => q.open).toBe(false);
-    expect(input.value).toBe(value);
-    expect(app.submitted).toEqual([]);
-  });
-}
-it("submitting seats directly and commits the normalized count without a discard question", async () => {
+it("keeps a name protected when leaving by Floor after refusing it", async () => {
   const { app, form } = await mount();
-  await fill(form, "03");
-  form.shadowRoot!.querySelector<HTMLElement>("[data-seat-confirm]")!.click();
-  expect(app.submitted).toEqual([{ guestCount: 3 }]);
+  await choose(form, 3);
+  const input = form.renderRoot.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+  input.value = "a".repeat(41);
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await form.updateComplete;
+  form.renderRoot.querySelector<HTMLElement>("[data-seat-confirm]")!.click();
+  await form.updateComplete;
+  expect(form.renderRoot.querySelector("wt-input")!.error).toBe(t("table.name_too_long"));
+  expect(app.submitted).toEqual([]);
+  expect(unload()).toBe(true);
+  cancel(form);
+  const q = await question(app);
+  expect(q.open).toBe(true);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await expect.poll(() => q.open).toBe(false);
+  expect(input.value).toBe("a".repeat(41));
+});
+
+it("submitting seats directly and commits the count and trimmed name", async () => {
+  const { app, form } = await mount();
+  await choose(form, 3);
+  await fill(form, " Ana ");
+  form.renderRoot.querySelector<HTMLElement>("[data-seat-confirm]")!.click();
+  expect(app.submitted).toEqual([{ guestCount: 3, name: "Ana" }]);
   expect((await question(app)).open).toBe(false);
   expect(unload()).toBe(false);
-  await fill(form, " 3 ");
+  await fill(form, "  Ana  ");
   expect(unload()).toBe(false);
-  await fill(form, "4");
+  await choose(form, 4);
   expect(unload()).toBe(true);
 });
 it("disconnect aborts a seat leave decision; reconnect retains the original blank baseline", async () => {
   const { app, form } = await mount();
-  const input = await fill(form, "3");
+  await choose(form, 3);
+  const input = await fill(form, "Ana");
   await userEvent.keyboard("{Escape}");
   const q = await question(app);
   expect(q.open).toBe(true);
@@ -135,14 +149,15 @@ it("disconnect aborts a seat leave decision; reconnect retains the original blan
   expect(app.closes).toBe(0);
   app.shadowRoot!.appendChild(form);
   await form.updateComplete;
-  expect(input.value).toBe("3");
+  expect(input.value).toBe("Ana");
   expect(unload()).toBe(true);
   await userEvent.keyboard("{Escape}");
   expect((await question(app)).open).toBe(true);
 });
 it("retained departed seat controls cannot submit, cancel or replace the draft", async () => {
   const { app, form } = await mount();
-  const input = await fill(form, "3");
+  await choose(form, 3);
+  const input = await fill(form, "Ana");
   const submit = form.shadowRoot!.querySelector<HTMLElement>("[data-seat-confirm]")!;
   form.remove();
   submit.click();
@@ -156,12 +171,13 @@ it("retained departed seat controls cannot submit, cancel or replace the draft",
   expect(app.closes).toBe(0);
   app.shadowRoot!.appendChild(form);
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector("wt-input")!.value).toBe("3");
+  expect(form.renderRoot.querySelector("wt-input")!.value).toBe("Ana");
   expect(unload()).toBe(true);
 });
-it("a parent rerender does not reset the typed seat count or pending warning", async () => {
+it("a parent rerender does not reset the party name or pending warning", async () => {
   const { app, form } = await mount();
-  const input = await fill(form, "3");
+  await choose(form, 3);
+  const input = await fill(form, "Ana");
   await userEvent.keyboard("{Escape}");
   const q = await question(app);
   expect(q.open).toBe(true);
@@ -170,12 +186,12 @@ it("a parent rerender does not reset the typed seat count or pending warning", a
   expect(q.open).toBe(true);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await expect.poll(() => q.open).toBe(false);
-  expect(input.value).toBe("3");
+  expect(input.value).toBe("Ana");
   expect(unload()).toBe(true);
 });
 it("a seat submission invalidates a pending Discard and reconnect keeps the accepted count baseline", async () => {
   const { app, form } = await mount();
-  await fill(form, "3");
+  await choose(form, 3);
   await userEvent.keyboard("{Escape}");
   const q = await question(app);
   expect(q.open).toBe(true);
@@ -190,8 +206,8 @@ it("a seat submission invalidates a pending Discard and reconnect keeps the acce
   app.shadowRoot!.appendChild(form);
   await form.updateComplete;
   expect(unload()).toBe(false);
-  await fill(form, "4");
+  await choose(form, 4);
   expect(unload()).toBe(true);
-  await fill(form, "03");
+  await choose(form, 3);
   expect(unload()).toBe(false);
 });
