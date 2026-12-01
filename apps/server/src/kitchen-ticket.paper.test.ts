@@ -266,6 +266,8 @@ it.each(
     ),
   );
   const heading = lines.slice(4, lines.indexOf("2 x Steak"));
+  if (locale === "en" && period === "AnniversaryCelebrationDinner")
+    expect(heading[0]).toBe("** AFTER");
   expect(heading[0]).toMatch(/^\*\* \S/);
   expect(heading.at(-1)).toMatch(/\S \*\*$/);
   expect(heading.join("")).toContain(period.toUpperCase());

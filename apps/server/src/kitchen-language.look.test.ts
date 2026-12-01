@@ -100,7 +100,10 @@ describe("A964 paper layout", () => {
                 ...head,
                 scope: "stations",
                 stations: [
-                  { stationName: "Grill", items: [item] },
+                  {
+                    stationName: "Grill",
+                    items: [{ ...item, allergy: { ...allergy, who: "AlexandraFernandezMorales" } }],
+                  },
                   {
                     stationName: "Fryer",
                     items: [

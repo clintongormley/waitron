@@ -258,9 +258,12 @@ function emitMarkedHeading(b: ReturnType<typeof esc>, heading: string, indent = 
   // Fit the closing mark and the end of its word together before wrapping can split either.
   const text = prepareText(heading)
     .replace(/([^ ]+) +([^ ]+)$/, (_, word: string, mark: string) => {
-      const room = columns - indent - mark.length - 1;
-      const tail = `${word.slice(-room)}\u00a0${mark}`;
-      return word.length > room ? `${word.slice(0, -room)} ${tail}` : tail;
+      const width = columns - indent;
+      const room = width - mark.length - 1;
+      if (word.length <= room) return `${word}\u00a0${mark}`;
+      const remainder = word.length % width;
+      const tail = remainder > 0 && remainder <= room ? remainder : 1;
+      return `${word.slice(0, -tail)} ${word.slice(-tail)}\u00a0${mark}`;
     })
     .replace(/^(\S+) /, "$1\u00a0");
   for (const line of wrapText(" ".repeat(indent) + text, columns, indent))
