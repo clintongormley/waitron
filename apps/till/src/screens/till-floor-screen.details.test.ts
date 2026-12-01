@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { clockTime, setLocale } from "../i18n/t.js";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  pageAt,
+  PHONE_FONT,
+  resetPage,
+} from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { TillTableDetailsSheet } from "../widgets/table-details-sheet.js";
@@ -172,9 +179,10 @@ describe("till-floor-screen's details sheet", () => {
   });
 
   it("keeps the Spanish summary's facts on one line on a phone", async () => {
-    await pageAt(390, 844);
-    setLocale("es");
+    const phoneFont = await loadPhoneFont();
     try {
+      await pageAt(390, 844);
+      setLocale("es");
       const el = await mount([
         table("t4", {
           ...seated,
@@ -188,6 +196,7 @@ describe("till-floor-screen's details sheet", () => {
           }),
         }),
       ]);
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
       const sheet = await askDetails(el, "t4");
       await expect
         .element(page.getByRole("dialog", { name: "Mesa 4 · Ana" }), { timeout: 2000 })
@@ -196,6 +205,7 @@ describe("till-floor-screen's details sheet", () => {
       range.selectNodeContents(sheet.shadowRoot!.querySelector("[data-table-summary]")!);
       expect(range.getClientRects()).toHaveLength(1);
     } finally {
+      document.fonts.delete(phoneFont);
       setLocale("en");
       await resetPage();
     }
