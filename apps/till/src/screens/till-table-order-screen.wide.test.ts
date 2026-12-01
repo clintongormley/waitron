@@ -173,6 +173,7 @@ it("aligns the phone bill row and order headings with the warning strip's conten
     orderId: footerBill.workingOrderId,
     tables: [{ ...seated, readyToServe: 0, signals: [noOrderWarning()] }],
     canSnoozeWarnings: true,
+    allergyView: allergic,
     view: "order",
   });
   await showView(el, "order");
@@ -181,14 +182,16 @@ it("aligns the phone bill row and order headings with the warning strip's conten
   const strip = band.shadowRoot!.querySelector("[data-table-warning-band]")!;
   const box = (el: Element) => el.getBoundingClientRect();
   const bill = box(root(el).querySelector(".head-bill-controls")!);
+  const allergy = box(root(el).querySelector("[data-allergy-heading] .allergy-summary")!);
   const draft = box(root(el).querySelector("#draft-title")!);
   const charge = box(root(el).querySelector(".pay h2")!);
   const start = box(strip.querySelector("span")!).left;
   const end = box(strip.querySelector("button")!).right;
   expect(start).toBeGreaterThan(box(strip).left);
   expect(end).toBeLessThan(box(strip).right);
-  expect([bill.left, draft.left, charge.left]).toEqual([start, start, start]);
+  expect([bill.left, allergy.left, draft.left, charge.left]).toEqual([start, start, start, start]);
   expect(bill.right).toBeCloseTo(end);
+  expect(bill.top).toBeGreaterThanOrEqual(box(strip).bottom);
 });
 
 describe.each(kinds)("the table order side by side on %s", (_, handheld) => {

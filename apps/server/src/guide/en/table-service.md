@@ -659,8 +659,7 @@ bill on screen, then on **Order**.
 
 On **Menu**, a number on a dish says how many of it are in your **New order**. The **Order** button
 at the bottom says how many new dishes you have and how much they add to the bill, such as **Order 5
-new · +€36.50**: tap it to see the order and send it from there. To switch bills, use the bill
-selector at the top of **Order**, below any table warning.
+new · +€36.50**: tap it to see the order and send it from there.
 
 On **Order**, the bottom of the screen keeps **Menu**, **Pay** with the bill's amount, and **Send**
 with the number of dishes it will send, such as **Send 5**. Each course heading in **New order**
@@ -755,9 +754,9 @@ In **Edit booking**, choose **Cancel** to leave without saving your edits and ke
 ## Switch bills {#bill-switcher}
 
 Guests often pay separately: two couples at one table, or one guest who pays for their own drinks.
-Each of them gets a bill of their own at the table. The bill switcher, at the top of the table
-screen, shows the current bill and its amount. If the table has several bills, the number on the
-right shows where the current bill sits in the list. **2 of 3** means you are on the second bill.
+Each of them gets a bill of their own at the table. The bill switcher shows the current bill and its
+amount at the top of the order, below any table warning. If the table has several bills, the number
+on the right shows where the current bill sits in the list. **2 of 3** means you are on the second bill.
 
 Tap the switcher to list the table's bills in number order. On a narrow screen, the list opens
 from the bottom. The teal check marks the bill you have open. Each row shows the bill's number and

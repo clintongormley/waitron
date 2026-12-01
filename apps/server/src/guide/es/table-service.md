@@ -701,8 +701,7 @@ enviado algo de la cuenta en pantalla, y desde entonces en **Pedido**.
 
 En **Carta**, un número sobre un plato indica cuántos hay de él en tu **Nuevo pedido**. El botón
 **Pedido**, abajo, indica cuántos platos nuevos tienes y cuánto suben la cuenta, como **Pedido 5
-nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí. Para cambiar de cuenta, usa el
-selector de la parte superior de **Pedido**, debajo de los avisos de la mesa.
+nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
 
 En **Pedido**, la parte de abajo de la pantalla mantiene **Carta**, **Cobrar** con el importe de la
 cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Cada título de orden del
@@ -801,10 +800,10 @@ En **Editar reserva**, elige **Cancelar** para salir sin guardar tus cambios y c
 ## Cambiar de cuenta {#bill-switcher}
 
 Es habitual que los clientes paguen por separado: dos parejas en una misma mesa, o alguien que paga
-sus propias bebidas. Cada uno tiene entonces su propia cuenta en la mesa. El selector de cuentas,
-arriba en la pantalla de la mesa, muestra la cuenta abierta y su importe. Si hay varias cuentas,
-a la derecha ves la posición de la cuenta abierta en la lista. **2 de 3** indica que estás en la
-segunda cuenta.
+sus propias bebidas. Cada uno tiene entonces su propia cuenta en la mesa. El selector de cuentas
+muestra la cuenta abierta y su importe arriba en el pedido, debajo de los avisos de la mesa. Si hay
+varias cuentas, a la derecha ves la posición de la cuenta abierta en la lista. **2 de 3** indica que
+estás en la segunda cuenta.
 
 Toca el selector para ver las cuentas de la mesa por orden de número. En una pantalla estrecha,
 la lista se abre desde abajo. La marca verde azulada indica qué cuenta tienes abierta. Cada fila muestra el número y
