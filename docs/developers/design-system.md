@@ -6889,7 +6889,9 @@ only after login and device validation. A prep station display opens the one sta
 chose and cannot open operator destinations from a path. A primary key outside the device's fixed
 choices returns to its home screen by replacing the current history entry.
 Only meaningful navigation pushes history. Payment steps, modifier dialogs and draft edits do not;
-an automatic return home after payment replaces the current entry. Menu choices belong to the
+an automatic return home after payment replaces the current entry. (2026-12-01: for the till this is replaced by
+[Till: browser Back follows the till's screens](../superpowers/specs/2026-12-01-till-browser-back-design.md);
+its build rewrites this paragraph.) Menu choices belong to the
 device and zone within one service-period occurrence. For example, choosing Drinks during Lunch
 keeps Drinks when you return to that zone or another operator signs in on the same device. A new
 occurrence expires that choice, even when its name and default menu are unchanged. Counter and
