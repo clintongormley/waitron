@@ -8479,17 +8479,20 @@ describe("till-app: submitting the draft", () => {
       expect(toast(el)!.message).toBe("Fired: 1 group. Held: 1 group.");
     });
 
-    it("keeps a later addition's rest a later addition", async () => {
+    it("keeps a later addition's remaining Main held on its recorded bill when Current orders is unread", async () => {
       const prior = firedGroup("g-prior", "1 × Coffee");
       const { el } = await mountApp(
         onRecordedBill({
           listGroups: vi
             .fn()
             .mockResolvedValue({ revision: 3, groups: [prior], printProblems: [] }),
+          readCurrentOrders: vi.fn().mockRejectedValue({ code: "server.internal" }),
         }),
       );
       const order = await openPartyTable(el);
       await ring(el, order, beer, steak);
+      const heldPlace = { kind: "new", slot: 2 };
+      expect(draftOf(order).lines[1]!.place).toEqual(heldPlace);
       partyOnNextBill();
 
       await toggle(el, order, "Beer");
@@ -8499,7 +8502,7 @@ describe("till-app: submitting the draft", () => {
       expect(next.orderId).toBe("wo-4");
       expect(draftOf(next).lines.map((line) => line.product.id)).toEqual(["steak"]);
       expect(next.shadowRoot!.querySelector("[data-destination-choice]")).toBeNull();
-      expect(draftOf(next).lines[0]!.place).toEqual({ kind: "fire" });
+      expect(draftOf(next).lines[0]!.place).toEqual(heldPlace);
     });
 
     it("keeps a later addition's chosen destination and held group for its rest", async () => {
@@ -8554,7 +8557,7 @@ describe("till-app: submitting the draft", () => {
     await act(el, order, "send-all");
 
     expect(server.groups).toHaveLength(2);
-    expect(toast(el)!.message).toBe("Fired: 1 group.");
+    expect(toast(el)!.message).toBe("Held: 1 group.");
   });
 
   it("says one group in the singular, and leaves out a clause with nothing in it", async () => {
@@ -8580,7 +8583,7 @@ describe("till-app: submitting the draft", () => {
       await vi.advanceTimersByTimeAsync(600);
       emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
       await flush(el);
-      await ring(el, tableOrder(el)!, flan);
+      await ring(el, tableOrder(el)!, { ...flan, courseId: null });
       await act(el, tableOrder(el)!, "send-all");
       expect(server.groups).toHaveLength(2);
       expect(toast(el)!.message).toBe("Fired: 1 group.");

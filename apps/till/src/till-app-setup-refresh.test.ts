@@ -1028,6 +1028,11 @@ describe("A768 the till follows the venue's setup revision", () => {
     await form.updateComplete;
     form.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
     await flush(el);
+    const mainsHeading = () =>
+      tableOrder(el)!
+        .shadowRoot!.querySelector('[data-draft-group="new:1"]')
+        ?.getAttribute("aria-label");
+    expect(mainsHeading()).toBe("Mains");
     api.getTill.mockResolvedValue({
       ...till(drillFormFactor),
       courses: courses.filter((course) => course.id !== "mains"),
@@ -1037,14 +1042,11 @@ describe("A768 the till follows the venue's setup revision", () => {
     await poll(el);
     expect(courseIds(tableOrder(el)!.courses)).toEqual(["drinks", "desserts"]);
     expect(tableOrder(el)!.draftStore!.lines.map((line) => line.courseId)).toEqual(["mains"]);
-    const order = tableOrder(el)!.shadowRoot!;
     const retained = await openDraftLine(tableOrder(el)!, 0);
     expect(retained.shadowRoot!.querySelector('[name="course"]')!.getAttribute("placeholder")).toBe(
       "Mains",
     );
-    expect(order.querySelector('[data-draft-group="fire"]')?.getAttribute("aria-label")).toBe(
-      "Mains",
-    );
+    expect(mainsHeading()).toBe("Mains");
   });
 
   it("a new fallback receipt language reaches an open table's bill without a reload", async () => {
