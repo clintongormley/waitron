@@ -274,13 +274,16 @@ on a main box that was itself replaced — is reset from a terminal with
 [`deploy/README.md`](../../deploy/README.md#resetting-a-box)), which wipes it back to setup's
 first page.
 
-If the old box can receive a reset order, use **Servers** to check which records have arrived
+After another box or Cloud takes over, the old main box may start fenced, which means it can
+no longer sell. If it can receive a reset order, use **Servers** to check whether its records have arrived
 before you reset it. If the main box lists it as evicted, that route is closed. Keep the old box's
 data if you still need its records.
 
 To re-adopt a fenced old box from a terminal, run `waitron-rejoin rejoin --accept-loss` once you
 are ready to permanently delete any records still held only on that box. The command logs your
-choice before the wipe. It removes any pending restored-first-start marker before
+choice before the wipe. For a box running the Docker image, use the
+[operator CLI invocation](../../deploy/README.md#the-operator-clis--two-different-invocation-forms).
+The command removes any pending restored-first-start marker before
 wiping the database. If that removal fails, your database and `trading.env` stay in place.
 There is no artifact input: the wipe deletes both database files, their write-ahead
 sidecars and Litestream's `.venue.db-litestream/` folder out of the venue directory

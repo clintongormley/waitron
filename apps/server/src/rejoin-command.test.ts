@@ -20,7 +20,11 @@ import type { RejoinDeps, RejoinResult } from "./rejoin.js";
 import { runRejoin } from "./rejoin-command.js";
 import { completeRebuild } from "./rebuild-first-start.js";
 import { publishRestoreFlow } from "./restore-flow.js";
-import { seedFiscalRegistro } from "./testing/fiscal-fixtures.js";
+import {
+  insertFiscalRegistro,
+  insertFiscalSale,
+  seedFiscalParents,
+} from "./testing/fiscal-fixtures.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { BACKUP_ROOM_NOTE_FILE } from "@waitron/provisioning";
 import { REPLACED_RESET_FILE } from "@waitron/store";
@@ -80,16 +84,19 @@ async function run(
 }
 
 describe("waitron-rejoin rejoin", () => {
-  it("returns 2 and prints usage without the subcommand", async () => {
+  it("returns 2 and warns about loss in usage without the subcommand", async () => {
     const { code, out } = await run({}, { argv: [] });
     expect(code).toBe(2);
-    expect(out).toEqual([expect.stringMatching(/usage/i)]);
+    expect(out).toEqual([
+      "usage: waitron-rejoin rejoin [--accept-loss]",
+      expect.stringMatching(/--accept-loss.*deletes.*records/),
+    ]);
   });
 
   it("returns 2 and prints usage when an unexpected positional (an artifact path) is given", async () => {
     const { code, out } = await run({}, { argv: ["rejoin", "/some/artifact"] });
     expect(code).toBe(2);
-    expect(out).toEqual([expect.stringMatching(/usage/i)]);
+    expect(out[0]).toMatch(/usage/i);
   });
 
   it("takes <stateDir>/venue when WAITRON_VENUE_DIR is EMPTY, never the working directory", async () => {
@@ -383,24 +390,22 @@ describe("waitron-rejoin rejoin — default wiring", () => {
     const stateDir = await mkdtemp(join(tmpdir(), "rejoin-local-record-"));
     const venueDir = join(stateDir, "venue");
     const carrierDir = join(stateDir, "carrier");
-    const migrations = migrationOptionsFor(manifestSets(), null);
     const recordsIn = async (directory: string) => {
       const store = await openVenueDatabase(directory);
       try {
-        return await store.venue
-          .select({ id: verifactuRecords.id, nodeId: verifactuRecords.nodeId })
-          .from(verifactuRecords);
+        return await store.venue.select({ id: verifactuRecords.id }).from(verifactuRecords);
       } finally {
         await store.close();
       }
     };
     try {
-      await applyMigrations(venueDir, migrations);
-      await applyMigrations(carrierDir, migrations);
+      await applyMigrations(venueDir, migrationOptionsFor(manifestSets(), null));
       const seeded = await openVenueDatabase(venueDir);
-      let record: Awaited<ReturnType<typeof seedFiscalRegistro>>;
+      let nodeId: string;
+      let registroId: string;
       try {
-        record = await seedFiscalRegistro(seeded.venue, { entorno: "preproduction" });
+        const parents = await seedFiscalParents(seeded.venue, { skipSale: true });
+        nodeId = parents.nodeId;
         await writeNodeMembership(
           seeded.venue,
           signedMembershipDoc(3, {
@@ -411,18 +416,23 @@ describe("waitron-rejoin rejoin — default wiring", () => {
                 contactUrl: "https://carrier",
                 standing: "serving-primary",
               },
-              { nodeId: record.nodeId, contactUrl: "https://this", standing: "sell-only" },
+              { nodeId, contactUrl: "https://this", standing: "sell-only" },
             ],
           }),
         );
+        await mkdir(carrierDir);
+        await seeded.venue.archiveTo(join(carrierDir, "venue.db"));
+        await insertFiscalSale(seeded.venue, parents);
+        ({ registroId } = await insertFiscalRegistro(seeded.venue, parents, {
+          entorno: "preproduction",
+        }));
       } finally {
         await seeded.close();
       }
-      const { registroId, nodeId } = record;
-      const row = { id: registroId, nodeId };
-      expect(await recordsIn(venueDir)).toEqual([row]);
+      expect(await recordsIn(venueDir)).toEqual([{ id: registroId }]);
       expect(await recordsIn(carrierDir)).toEqual([]);
-      await writeFile(join(stateDir, "trading.env"), `WAITRON_NODE_ID=${nodeId}\n`);
+      const trading = `WAITRON_NODE_ID=${nodeId}\n`;
+      await writeFile(join(stateDir, "trading.env"), trading);
       await publishRestoreFlow(
         stateDir,
         { version: 1, phase: "first-start", firstStart: { source: "archive" } },
@@ -435,7 +445,8 @@ describe("waitron-rejoin rejoin — default wiring", () => {
         WAITRON_VENUE_DIR: venueDir,
       };
       const out: string[] = [];
-      const code = await runRejoin({ argv: ["rejoin"], env, out: (line) => out.push(line) });
+      const rejoin = (argv: string[]) => runRejoin({ argv, env, out: (line) => out.push(line) });
+      const code = await rejoin(["rejoin"]);
       expect({ code, out, records: await recordsIn(venueDir) }).toEqual({
         code: 1,
         out: [
@@ -443,19 +454,13 @@ describe("waitron-rejoin rejoin — default wiring", () => {
           expect.stringMatching(/Servers.*reset order|reset order.*Servers/),
           expect.stringMatching(/--accept-loss.*deletes.*records/),
         ],
-        records: [row],
+        records: [{ id: registroId }],
       });
-      expect(await readFile(join(stateDir, "trading.env"), "utf8")).toBe(
-        `WAITRON_NODE_ID=${nodeId}\n`,
-      );
+      expect(await readFile(join(stateDir, "trading.env"), "utf8")).toBe(trading);
       expect(await readFile(join(stateDir, RESTORE_RECORD), "utf8")).toContain("first-start");
 
       out.length = 0;
-      const accepted = await runRejoin({
-        argv: ["rejoin", "--accept-loss"],
-        env,
-        out: (line) => out.push(line),
-      });
+      const accepted = await rejoin(["rejoin", "--accept-loss"]);
       expect({ code: accepted, out, records: await recordsIn(venueDir) }).toEqual({
         code: 0,
         out: [

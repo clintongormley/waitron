@@ -295,8 +295,9 @@ that design).
   spare later promoted keeps `tls/joined.json`, so a plain reset of it also removes `tls/`, and its
   devices must trust it again.
 - **Some old boxes still cannot return their last records through a checked reset.** A full fenced
-  start receives no reset orders, and the main box refuses reset requests from a box it lists as
-  evicted. Terminal rejoin requires and logs `--accept-loss` before wiping. The remaining return
+  start receives no reset orders. Self-retirement keeps the old box's records on disk. Once the main
+  box records the eviction, it refuses the old box's reset requests. Terminal rejoin requires and
+  logs `--accept-loss` before wiping. The remaining return
   work belongs with [A1342](#a1342-return-a-stopped-boxs-records-before-reset) and
   [A1418](../superpowers/specs/2026-11-07-a1418-box-stop-intent-design.md).
 - **Re-admission and chart capacity.** A returned `sell-only` box occupies a chart slot until it

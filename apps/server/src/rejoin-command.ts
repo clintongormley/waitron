@@ -24,6 +24,9 @@ import "./errors.js";
 
 type Env = NodeJS.ProcessEnv;
 
+const ACCEPT_LOSS_WARNING =
+  "A rejoin with --accept-loss permanently deletes any records still held only on this box.";
+
 /** `close` closes both files: an open handle would hold the directory this command empties. */
 async function openVenue(directory: string): Promise<{ db: Database; close(): Promise<void> }> {
   const store = await openVenueDatabase(directory);
@@ -43,7 +46,8 @@ export async function runRejoin(deps: {
   const acceptLoss = rest.includes("--accept-loss");
   const extras = rest.filter((a) => a !== "--accept-loss");
   if (cmd !== "rejoin" || extras.length > 0) {
-    deps.out("usage: waitron-rejoin rejoin --accept-loss");
+    deps.out("usage: waitron-rejoin rejoin [--accept-loss]");
+    deps.out(ACCEPT_LOSS_WARNING);
     return 2;
   }
 
@@ -160,12 +164,10 @@ export async function runRejoin(deps: {
       if (err.code === "rejoin.loss_not_accepted") {
         if (held !== null && standingOf(held, cfg.nodeId) === "sell-only") {
           deps.out(
-            "If this box can receive a reset order, use Servers on the main box to check the return before you reset it.",
+            "If this box can receive a reset order, use Servers on the main box to check whether the records have arrived.",
           );
         }
-        deps.out(
-          "Re-running with --accept-loss permanently deletes any records still held only on this box.",
-        );
+        deps.out(ACCEPT_LOSS_WARNING);
       }
       return code;
     } finally {
