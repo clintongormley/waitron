@@ -14,7 +14,7 @@ Para cambiar el horario habitual, elige la acción de la temporada, por ejemplo 
 
 ## Lee las marcas del calendario {#calendar-marks}
 
-Busca el rojo para identificar un festivo, el morado para identificar un día especial y el borde de Hoy para encontrar la fecha actual. En Año, el fondo de la fecha indica su temporada. En Semana, las franjas en la barra de una zona indican cuándo está cerrada. Abre una fecha para leer su nombre completo y consultar su horario.
+Busca el rojo para identificar un festivo, el morado para identificar un día especial y el borde de Hoy para encontrar la fecha actual. En Año, el fondo de la fecha indica su temporada. En Semana, busca **Cerrado todo el día** en la barra de un departamento y las franjas que indican cuándo está cerrada una zona. Abre una fecha para leer su nombre completo y consultar su horario.
 
 ## Resuelve un conflicto con el inicio del día de trabajo {#business-day-start}
 

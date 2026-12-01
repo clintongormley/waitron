@@ -5,7 +5,6 @@ import { closedHatch } from "./period-colour-styles.js";
 import { t } from "./strings.js";
 
 export const zoneClosureHatch = css`
-  --closed-hatch-stripe: var(--wt-color-text-muted);
   --closed-hatch-cycle: calc(var(--wt-space-1) * 1.5);
   background: ${closedHatch};
 `;
@@ -55,7 +54,7 @@ export const calendarKeyStyles = css`
   }
   .key .sample.holiday-flag {
     overflow: hidden;
-    background: var(--wt-color-day-standard);
+    background: var(--wt-color-surface);
   }
   .key .sample.holiday-flag::after {
     content: "";
@@ -78,6 +77,10 @@ export const calendarKeyStyles = css`
   }
   .key .sample.closed {
     background: var(--wt-color-day-closed);
+  }
+  .calendar-key[data-view="week"] .sample.closed {
+    block-size: var(--wt-space-2);
+    background: var(--wt-color-track);
   }
   .key .sample.today {
     border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
@@ -102,11 +105,7 @@ export function calendarKey(view: "year" | "month" | "week") {
     <ul class="key" role="list" aria-label=${t("calendar.key_label")}>
       ${item(year ? "holiday-flag holiday" : "holiday", "year.public_holiday")}
       ${item("special", "calendar.special_day")}
-      ${
-        view === "week"
-          ? html`<li>${t("hours.closed")}</li>`
-          : item("closed", year ? "year.closed_all_day" : "hours.closed")
-      }
+      ${item("closed", year ? "year.closed_all_day" : view === "week" ? "week.closed_all_day" : "hours.closed")}
       ${item("today", "hours.today")}
       ${view === "week" ? item("zone-closed", "calendar.zone_closed") : nothing}
       ${year ? html`<li>${t("year.day_colours")}</li>` : nothing}

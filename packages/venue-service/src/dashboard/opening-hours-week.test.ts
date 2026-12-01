@@ -73,9 +73,11 @@ function resolved(el: HTMLElement, token: string): string {
 describe("Opening hours week", () => {
   it("shows the striped zone-closure sample alongside the date marks on desktop and phone", async () => {
     const el = await mount({ departmentId: "rest" });
+    const closedFill = getComputedStyle(track(el, "2026-12-06", "rest")).backgroundColor;
     const stripes = getComputedStyle(
       track(el, "2026-12-01", "terrace").querySelector(".closure")!,
     ).backgroundImage;
+    expect(stripes).toContain(resolved(el, "--wt-color-border"));
     for (const width of [1280, 390]) {
       await page.viewport(width, 800);
       await frames();
@@ -84,11 +86,13 @@ describe("Opening hours week", () => {
       expect([...key.querySelectorAll("li")].map(text)).toEqual([
         "Public holiday",
         "Special day",
-        "Closed",
+        "Closed all day",
         "Today",
         "Zone closed",
       ]);
-      expect(key.querySelector(".sample.closed")).toBeNull();
+      expect(getComputedStyle(key.querySelector(".sample.closed")!).backgroundColor).toBe(
+        closedFill,
+      );
       expect(getComputedStyle(key.querySelector(".sample.special")!).borderTopWidth).toBe("0px");
       const sample = key.querySelector(".sample.zone-closed")!;
       expect(getComputedStyle(sample).backgroundImage).toBe(stripes);
@@ -177,13 +181,13 @@ describe("Opening hours week", () => {
     expect(text(row(el, date, "terrace").querySelector(".spoken"))).toBe("Terrace: Closed");
   });
 
-  it("names a special day and a holiday; only a date closed all day says so in its track", async () => {
+  it("names special days and holidays, and labels closed department tracks", async () => {
     const el = await mount({ date: "2026-12-08" });
     expect(text(section(el, "2026-12-08").querySelector(".name.holiday"))).toBe(
       "Immaculate Conception",
     );
     const sunday = track(el, "2026-12-13", "rest");
-    expect(sunday.textContent!.trim()).toBe("");
+    expect(text(sunday)).toBe("Closed all day");
     expect(getComputedStyle(sunday).backgroundColor).toBe(resolved(el, "--wt-color-track"));
 
     el.date = "2026-12-14";
@@ -199,7 +203,7 @@ describe("Opening hours week", () => {
     el.date = "2026-12-02";
     await el.updateComplete;
     const sixth = track(el, "2026-12-06", "rest");
-    expect(sixth.textContent!.trim()).toBe("");
+    expect(text(sixth)).toBe("Closed all day");
     expect(getComputedStyle(sixth).backgroundColor).toBe(resolved(el, "--wt-color-track"));
   });
 

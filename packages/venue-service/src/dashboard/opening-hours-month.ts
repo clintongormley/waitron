@@ -258,6 +258,9 @@ export class OpeningHoursMonthView extends LitElement {
       td[data-closed] .no-orders {
         color: inherit;
       }
+      td[data-closed] .name.holiday {
+        color: var(--wt-color-holiday-on-closed);
+      }
       .track {
         position: relative;
         display: block;

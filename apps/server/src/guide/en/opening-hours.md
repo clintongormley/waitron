@@ -14,7 +14,7 @@ To change the usual timetable, choose the season’s edit action, such as **Edit
 
 ## Read the Calendar marks {#calendar-marks}
 
-Look for red to spot a public holiday, purple to spot a special day, and the Today outline to find the current date. In Year, each date's background shows its season. In Week, stripes on a zone's bar show when the zone is closed. Open a date to read its full name and hours.
+Look for red to spot a public holiday, purple to spot a special day, and the Today outline to find the current date. In Year, each date's background shows its season. In Week, look for **Closed all day** on a department’s bar and stripes for the times a zone is closed. Open a date to read its full name and hours.
 
 ## Resolve a clash with the business-day start {#business-day-start}
 

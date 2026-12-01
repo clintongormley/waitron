@@ -197,7 +197,7 @@ describe("Opening hours month", () => {
     expect(text(cell(el, "2026-12-09").querySelector('[data-test="name"]'))).toBe("");
   });
 
-  it("draws a public holiday's name after a special day of another name, in red unless the date is closed all day", async () => {
+  it("draws a public holiday's name after a special day of another name, keeping the holiday in red when the date is closed", async () => {
     const model = monthModel();
     const days = model.days.map((day) =>
       day.date === "2026-12-08"
@@ -234,7 +234,8 @@ describe("Opening hours month", () => {
     const open = colours("2026-12-08");
     expect(new Set([open.day, ...open.lines]).size).toBe(3);
     const closed = colours("2026-12-25");
-    expect(closed.lines).toEqual([closed.day, closed.day]);
+    expect(closed.lines[0]).toBe(closed.day);
+    expect(closed.lines[1]).not.toBe(closed.day);
   });
 
   it("names a special day once, as its public holiday, when the two share a name", async () => {

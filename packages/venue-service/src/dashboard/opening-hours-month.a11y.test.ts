@@ -72,6 +72,20 @@ describe.each(["light", "dark"] as const)("Opening hours month accessibility (%s
     ).toBeGreaterThanOrEqual(1.4);
   });
 
+  test("a closed public holiday keeps a readable red name", async () => {
+    await mountThemed("<div></div>", theme);
+    const el = document.createElement("opening-hours-month");
+    Object.assign(el, { model: monthModel(), departments: DEPARTMENTS });
+    const red = document.createElement("span");
+    red.style.color = "var(--wt-color-holiday-on-closed)";
+    host.append(el, red);
+    await el.updateComplete;
+    const day = el.shadowRoot!.querySelector('[data-date="2026-12-25"][data-closed] .day')!;
+    const ink = getComputedStyle(day.querySelector(".name.holiday")!).color;
+    expect(ink).toBe(getComputedStyle(red).color);
+    expect(contrastRatio(ink, getComputedStyle(day).backgroundColor)).toBeGreaterThanOrEqual(4.5);
+  });
+
   test("draws its empty track in the Week's track colour", async () => {
     await mountThemed("<div></div>", theme);
     const el = document.createElement("opening-hours-month");
