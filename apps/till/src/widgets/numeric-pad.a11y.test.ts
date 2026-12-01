@@ -19,4 +19,13 @@ describe.each(["light", "dark"] as const)("till-numeric-pad a11y (%s theme)", (t
     );
     await expectNoA11yViolations(host);
   });
+
+  it("has no violations in the compact look", async () => {
+    const { host } = await mountWidget<TillNumericPad>(
+      "till-numeric-pad",
+      { value: "0.3", compact: true, ascending: true },
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  });
 });

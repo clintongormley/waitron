@@ -5679,10 +5679,7 @@ describe("till-app: a partly paid order at the counter", () => {
     await flush(el);
     payRest(el)!.click();
     await flush(el);
-    await type(el, "tendered", "70");
-    await press(el, "[data-pay-continue]");
-
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "70" });
 
     expect(api.setOrderInvoiceChoice).toHaveBeenCalledWith(
       "wo-1",

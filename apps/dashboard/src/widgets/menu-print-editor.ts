@@ -41,9 +41,6 @@ export const menuPrintStyles = css`
     order: 1;
     overflow-wrap: break-word;
   }
-  .print-layout-options wt-choice-tile::part(check) {
-    display: none;
-  }
   .layout-diagram {
     display: flex;
     justify-content: center;
@@ -120,6 +117,7 @@ export function renderMenuPrintEditor(
           ${layouts.map(
             (layout) =>
               html`<wt-choice-tile
+                check-position="hidden"
                 data-layout=${layout}
                 .label=${t(`customer_menu.print_${layout}`)}
                 .selected=${print.layout === layout}

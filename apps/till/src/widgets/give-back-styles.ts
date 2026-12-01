@@ -89,10 +89,6 @@ export const giveBackDialogStyles = css`
     font-variant-numeric: tabular-nums;
   }
 
-  [data-how] wt-choice-tile::part(check) {
-    display: none;
-  }
-
   :is([data-what-for], legend) {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);
