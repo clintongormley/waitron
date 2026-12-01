@@ -339,8 +339,10 @@ payment through Sipay and about €0.27 + 0,10 % through Mollie:
 
 **Sipay's own card prices, from `sipay.es/precios/`.** In person: _"Tarjetas de Consumo Doméstico
 0,60%"_, EEA consumer cards 0,70 %, EEA business cards 1,60 %, cards from outside the EEA 2,80 %; a
-plan at _"15 € / mes Precio por terminal*. Hasta 2.500 € procesados al mes incluidos"_. Cheaper than
-SumUp's Pagos Plus on Spanish personal cards, but nearly twice SumUp's flat 1,49 % on a tourist's
+plan at _"15 € / mes Precio por terminal*. Hasta 2.500 € procesados al mes incluidos"_. The in-person lines carry
+no fixed fee on that page, while every online card line adds _"+ 0,10 €"_; if a quote adds €0.10 in
+person too, SumUp's 0,75 % is cheaper on every Spanish personal card payment under about €67. As
+published, cheaper than SumUp's Pagos Plus on Spanish personal cards, but nearly twice SumUp's flat 1,49 % on a tourist's
 card. My arithmetic: setting the 0,15-point saving on Spanish personal cards against the 1,31-point
 extra on cards from outside the EEA, SumUp comes out cheaper once roughly a tenth of card takings
 are on such cards. The deli's card mix is still unmeasured.
@@ -364,8 +366,8 @@ are on such cards. The deli's card mix is still unmeasured.
 - **Sipay Softpos** (tap to pay on an Android phone), driven only from a native Android app through
   an Android intent, so not from a web page.
 
-Not found in the public pages: a price for Sipay's terminals, a test environment for in-person
-payments, and how the cloud mode is addressed. Credentials come with a contract: _"deberás activar
+The terminal's price is the €15 a month per terminal quoted above. Not found in the public pages: a
+test environment for in-person payments, and how the cloud mode is addressed. Credentials come with a contract: _"deberás activar
 el servicio con uno de nuestros agentes"_.
 
 Sipay also documents **Bizum "Request to Pay"** online (`POST /altp/v1/methods` with the guest's
