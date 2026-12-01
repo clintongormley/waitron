@@ -66,7 +66,7 @@ and its dialogs [recovery-pack-dialog.ts](../../apps/dashboard/src/widgets/recov
 and [backup-key-dialog.ts](../../apps/dashboard/src/widgets/backup-key-dialog.ts).
 The server's [recovery pack routes](../../apps/server/src/backup-recovery-pack-api.ts) check
 `system.manage`, the secure connection and a fresh sign-in, check a typed master key before printing, make a new master key when asked
-and take it only when the browser sends it back with its pack's receipt, and keep a record of each pack and each master key's name and check value, never the
+and take it only when the browser sends it back with its pack's receipt, and keep a record of the venue's latest pack and each master key's name and check value, never the
 key itself or the pack's contents. [Route tests](../../apps/server/src/backup-recovery-pack-api.make.test.ts)
 and [confirm tests](../../apps/server/src/backup-recovery-pack-api.backup-key.test.ts) cover the request boundary; [dialog tests](../../apps/dashboard/src/widgets/recovery-pack-dialog.test.ts)
 and [card tests](../../apps/dashboard/src/screens/recovery-pack-card.test.ts) cover the actions.

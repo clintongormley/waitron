@@ -147,6 +147,9 @@ allow-list with no ids or secrets, `packages/db/src/recovery-packs.ts:28-49`). P
 whole history back (`packStatus`, `apps/server/src/backup-recovery-pack-status.ts:221`). Rows: 1–3,
 plus one per pack remade.
 
+_2026-12-01:_ A1323 PR 9 kept the record as a venue settings document, `recovery_pack`, rather than
+a date on `box`, because the value is venue-wide and `box` is one row per box.
+
 It goes with A1323's one master key, replaced by one saved date on `box` (owner, 2026-11-04). The trace
 of who reads it (read, not run):
 

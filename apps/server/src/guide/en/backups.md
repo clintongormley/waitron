@@ -8,7 +8,7 @@ Choose **Print the recovery pack**, type your master key, then choose **Print th
 
 If the master key is lost, or someone who should not have it may have seen it, choose **Make a new master key**. Download or print the new pack, then choose **Continue**. Keep the old pack until the date the window gives.
 
-Check this card after changing backup settings or keys. Follow its instructions to print a new pack and keep any older packs it still names. For a lost or exposed pack, follow [Common losses](data-protection.md#breach-losses). For emergency start, see [Check emergency start in Cloud](servers.md#cloud-emergency).
+Check this card after you open emergency start in Cloud or make a new master key. Follow its instructions to print a new pack and keep the older pack it names. For a lost or exposed pack, follow [Common losses](data-protection.md#breach-losses). For emergency start, see [Check emergency start in Cloud](servers.md#cloud-emergency).
 
 ## Configuration export {#configuration-export}
 
