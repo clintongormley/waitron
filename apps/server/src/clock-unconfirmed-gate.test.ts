@@ -208,7 +208,7 @@ const writers: Record<string, () => Promise<Write>> = {
     const input = await saleInput({ total: "-12.10" });
     return (seat) =>
       withTransaction(venue.db, (tx) =>
-        seat.recordCorrection(tx, input, { correctsSaleId: original.saleId }),
+        seat.recordCorrection(tx, input, { correctsSaleId: original.saleId, reason: "article_80" }),
       );
   },
   recordCredit: async () => {

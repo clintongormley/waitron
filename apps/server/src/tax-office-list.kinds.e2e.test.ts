@@ -100,9 +100,13 @@ it("lists each sale with the kind its fiscal record was filed as", async () => {
   const f2 = await sale(null, "12.10");
   await file((tx) => backend.recordSale(tx, f2));
   const r5 = await sale(null, "-12.10", { correctsSaleId: f2.saleId });
-  await file((tx) => backend.recordCorrection(tx, r5, { correctsSaleId: f2.saleId }));
+  await file((tx) =>
+    backend.recordCorrection(tx, r5, { correctsSaleId: f2.saleId, reason: "article_80" }),
+  );
   const r1 = await sale(customer, "-12.10", { correctsSaleId: f1.saleId });
-  await file((tx) => backend.recordCorrection(tx, r1, { correctsSaleId: f1.saleId }));
+  await file((tx) =>
+    backend.recordCorrection(tx, r1, { correctsSaleId: f1.saleId, reason: "article_80" }),
+  );
 
   // A full invoice is replaced only once AEAT has refused every record of it.
   const refused = await sale(customer, "12.10");
@@ -110,7 +114,11 @@ it("lists each sale with the kind its fiscal record was filed as", async () => {
   await refuseRecord(suite.db, recordId, "1100");
   const r4 = await sale(customer, "12.10", { correctsSaleId: refused.saleId, replaces: true });
   await file((tx) =>
-    backend.recordCorrection(tx, r4, { correctsSaleId: refused.saleId, replaces: true }),
+    backend.recordCorrection(tx, r4, {
+      correctsSaleId: refused.saleId,
+      reason: "other",
+      replaces: true,
+    }),
   );
 
   const page = await file((tx) =>

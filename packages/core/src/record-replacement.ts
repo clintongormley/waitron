@@ -218,6 +218,7 @@ export async function recordReplacement(
     },
     {
       correctsSaleId: input.correctsSaleId,
+      reason: "other",
       replaces: true,
       ...(input.operationDate === undefined ? {} : { operationDate: input.operationDate }),
     },

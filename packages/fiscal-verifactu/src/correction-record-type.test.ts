@@ -170,10 +170,15 @@ function correctiveSale(counterparty: Counterparty | null): SaleForFiscalRecord 
   };
 }
 
-async function correct(counterparty: Counterparty | null) {
+type Reason = "article_80" | "other";
+
+async function correct(counterparty: Counterparty | null, reason: Reason = "article_80") {
   await insertSale(correctiveId, 900, laterDay);
   return withTransaction(suite.db, (tx) =>
-    backend.recordCorrection(tx, correctiveSale(counterparty), { correctsSaleId: originalId }),
+    backend.recordCorrection(tx, correctiveSale(counterparty), {
+      correctsSaleId: originalId,
+      reason,
+    }),
   );
 }
 
@@ -214,27 +219,34 @@ const originals: (Original & { label: string })[] = [
   { label: 'R5 "S"', tipoFactura: "R5", tipoRectificativa: "S" },
   { label: 'R5 "I"', tipoFactura: "R5", tipoRectificativa: "I" },
 ];
-const filed: Record<string, "R1" | "R5"> = {
-  "F1 customer": "R1",
-  'R4 "S" customer': "R1",
-  "F2 none": "R5",
-  'R5 "S" none': "R5",
+const filed: Record<string, "R1" | "R4" | "R5"> = {
+  "F1 customer article_80": "R1",
+  'R4 "S" customer article_80': "R1",
+  "F2 none article_80": "R5",
+  'R5 "S" none article_80': "R5",
+  "F1 customer other": "R4",
+  'R4 "S" customer other': "R4",
+  "F2 none other": "R5",
+  'R5 "S" none other': "R5",
 };
 const grid = originals.flatMap((original) =>
-  (["customer", "none"] as const).map((sale) => ({
-    ...original,
-    sale,
-    files: filed[`${original.label} ${sale}`],
-  })),
+  (["customer", "none"] as const).flatMap((sale) =>
+    (["article_80", "other"] as const).map((reason) => ({
+      ...original,
+      sale,
+      reason,
+      files: filed[`${original.label} ${sale} ${reason}`],
+    })),
+  ),
 );
 
 describe("recordCorrection — the record type a correction files", () => {
   it.each(grid.filter((cell) => cell.files !== undefined))(
-    "files an $files by differences against an original $label, the sale naming $sale",
-    async ({ tipoFactura, tipoRectificativa, sale, files }) => {
+    "files an $files by differences against an original $label, the sale naming $sale, for $reason",
+    async ({ tipoFactura, tipoRectificativa, sale, reason, files }) => {
       await originalOf({ tipoFactura, ...(tipoRectificativa && { tipoRectificativa }) });
 
-      const ref = await correct(sale === "customer" ? handedCustomer : null);
+      const ref = await correct(sale === "customer" ? handedCustomer : null, reason);
 
       const rows = await filedCorrective();
       expect(rows).toHaveLength(1);
@@ -262,19 +274,22 @@ describe("recordCorrection — the record type a correction files", () => {
             },
           ],
         },
-        destinatarios: files === "R1" ? storedCustomer : null,
+        destinatarios: files === "R5" ? null : storedCustomer,
       });
       expect(validate(fromRegistroRow(row) as RegistroAlta, { now: laterDay })).toEqual([]);
     },
   );
 
   it.each(grid.filter((cell) => cell.files === undefined))(
-    "refuses a correction of an original $label, the sale naming $sale, and records nothing",
-    async ({ tipoFactura, tipoRectificativa, sale }) => {
+    "refuses a correction of an original $label, the sale naming $sale, for $reason, and records nothing",
+    async ({ tipoFactura, tipoRectificativa, sale, reason }) => {
       await originalOf({ tipoFactura, ...(tipoRectificativa && { tipoRectificativa }) });
       const before = await registroCount();
 
-      await expectRefused(correct(sale === "customer" ? handedCustomer : null), tipoFactura);
+      await expectRefused(
+        correct(sale === "customer" ? handedCustomer : null, reason),
+        tipoFactura,
+      );
       expect(await filedCorrective()).toEqual([]);
       expect(await registroCount()).toBe(before);
     },
@@ -306,10 +321,12 @@ describe("correctionRecordType", () => {
     "answers $files for an $tipo_factura by substitution only when it is a replacement",
     ({ tipo_factura, namesCustomer, files }) => {
       const original = { tipo_factura, tipo_rectificativa: "S" };
-      expect(correctionRecordType({ ...original, replacement: true }, namesCustomer)).toBe(files);
-      expect(correctionRecordType({ ...original, replacement: false }, namesCustomer)).toBe(
-        undefined,
-      );
+      expect(
+        correctionRecordType({ ...original, replacement: true }, namesCustomer, "article_80"),
+      ).toBe(files);
+      expect(
+        correctionRecordType({ ...original, replacement: false }, namesCustomer, "article_80"),
+      ).toBe(undefined);
     },
   );
 
@@ -318,7 +335,38 @@ describe("correctionRecordType", () => {
       correctionRecordType(
         { tipo_factura: "R5", tipo_rectificativa: "I", replacement: true },
         false,
+        "article_80",
       ),
     ).toBe(undefined);
   });
+
+  it.each([
+    { tipo_factura: "F1", tipo_rectificativa: null, replacement: false, article_80: "R1" },
+    { tipo_factura: "R4", tipo_rectificativa: "S", replacement: true, article_80: "R1" },
+    { tipo_factura: "F2", tipo_rectificativa: null, replacement: false, article_80: "R5" },
+    { tipo_factura: "R5", tipo_rectificativa: "S", replacement: true, article_80: "R5" },
+  ] as const)(
+    "answers R4 for an $tipo_factura only when the reason is not article 80, and R5 for either",
+    ({ article_80, ...original }) => {
+      const namesCustomer = article_80 === "R1";
+      expect(correctionRecordType(original, namesCustomer, "article_80")).toBe(article_80);
+      expect(correctionRecordType(original, namesCustomer, "other")).toBe(
+        namesCustomer ? "R4" : "R5",
+      );
+    },
+  );
+
+  it.each(["F3", "R1", "R4", "R5"])(
+    "answers nothing for an %s that is not a replacement, whatever the reason",
+    (tipo_factura) => {
+      const original = {
+        tipo_factura,
+        tipo_rectificativa: tipo_factura === "F3" ? null : "I",
+        replacement: false,
+      };
+      for (const namesCustomer of [true, false]) {
+        expect(correctionRecordType(original, namesCustomer, "other")).toBe(undefined);
+      }
+    },
+  );
 });

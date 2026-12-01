@@ -436,7 +436,7 @@ describe("recordCorrection — the corrective sale", () => {
     override recordCorrection(
       tx: Transaction,
       sale: SaleForFiscalRecord,
-      correction: { correctsSaleId: SaleId },
+      correction: CorrectionRequest,
     ) {
       this.filed.push(sale.vatBreakdown);
       return super.recordCorrection(tx, sale, correction);
@@ -576,7 +576,7 @@ describe("recordCorrection — a whole-invoice credit copies the invoice's own V
     override recordCorrection(
       tx: Transaction,
       sale: SaleForFiscalRecord,
-      correction: { correctsSaleId: SaleId },
+      correction: CorrectionRequest,
     ) {
       this.filed.push(sale.vatBreakdown);
       return super.recordCorrection(tx, sale, correction);
@@ -2242,6 +2242,7 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     expect(backend.requests).toEqual([
       {
         correctsSaleId: receiptId,
+        reason: "article_80",
         rectifiesSaleId: receiptId,
         restatement: {
           replaced: { total: "9.00", vatBreakdown: [{ rate: "21.00", base: "7.44", tax: "1.56" }] },
@@ -2273,6 +2274,7 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     });
     expect(backend.requests[1]).toEqual({
       correctsSaleId: receiptId,
+      reason: "article_80",
       rectifiesSaleId: firstId,
       restatement: {
         replaced: { total: "6.00", vatBreakdown: [{ rate: "21.00", base: "4.96", tax: "1.04" }] },
@@ -2290,7 +2292,11 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
       restatedVatBreakdown: null,
       supplyDay: null,
     });
-    expect(backend.requests[2]).toEqual({ correctsSaleId: receiptId, rectifiesSaleId: secondId });
+    expect(backend.requests[2]).toEqual({
+      correctsSaleId: receiptId,
+      reason: "article_80",
+      rectifiesSaleId: secondId,
+    });
     expect(await backend.rectifiedVersionOf(restId)).toBe(secondId);
   });
 
@@ -2357,7 +2363,11 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
       restatedVatBreakdown: null,
       supplyDay: null,
     });
-    expect(backend.requests[1]).toEqual({ correctsSaleId: receiptId, rectifiesSaleId: receiptId });
+    expect(backend.requests[1]).toEqual({
+      correctsSaleId: receiptId,
+      reason: "article_80",
+      rectifiesSaleId: receiptId,
+    });
   });
 
   it("stores and files the receipt's day as the day of operation when it was issued on an earlier day", async () => {

@@ -88,7 +88,10 @@ it("credit admission uses the current corrected invoice type in either query ord
             : sql`pragma reverse_unordered_selects = off`,
         );
         try {
-          return await backend.recordCorrection(tx, sale, { correctsSaleId: originalSaleId });
+          return await backend.recordCorrection(tx, sale, {
+            correctsSaleId: originalSaleId,
+            reason: "article_80",
+          });
         } finally {
           await tx.execute(sql`pragma reverse_unordered_selects = off`);
         }
@@ -108,7 +111,7 @@ it("credit remains available after correcting the stored invoice type to F2", as
   const sale = await creditSale();
   const before = await suite.db.select().from(verifactuRecords).orderBy(verifactuRecords.secuencia);
   const result = await withTransaction(suite.db, (tx) =>
-    backend.recordCorrection(tx, sale, { correctsSaleId: originalSaleId }),
+    backend.recordCorrection(tx, sale, { correctsSaleId: originalSaleId, reason: "article_80" }),
   );
   const stored = await suite.db.select().from(verifactuRecords).orderBy(verifactuRecords.secuencia);
   expect(stored.slice(0, 3)).toEqual(before);
@@ -199,7 +202,7 @@ it("corrects a replacement by differences, naming the replacement in an R5 'I'",
   const sale = await creditSale();
 
   const result = await withTransaction(suite.db, (tx) =>
-    backend.recordCorrection(tx, sale, { correctsSaleId: replacementId }),
+    backend.recordCorrection(tx, sale, { correctsSaleId: replacementId, reason: "article_80" }),
   );
 
   const [stored] = await suite.db
@@ -224,7 +227,7 @@ it("still refuses to correct an R5 by differences", async () => {
 
   await expect(
     withTransaction(suite.db, (tx) =>
-      backend.recordCorrection(tx, sale, { correctsSaleId: correctiveId }),
+      backend.recordCorrection(tx, sale, { correctsSaleId: correctiveId, reason: "article_80" }),
     ),
   ).rejects.toMatchObject({
     code: "fiscal.correction_unsupported",

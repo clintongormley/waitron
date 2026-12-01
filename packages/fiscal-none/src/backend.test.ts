@@ -108,7 +108,10 @@ describe("NoneBackend records nothing", () => {
 
   it("recordCorrection returns a recorded ref carrying the corrective sale's instants", async () => {
     const sale = sampleSale();
-    const ref = await make().recordCorrection(tx, sale, { correctsSaleId: EARLIER_SALE });
+    const ref = await make().recordCorrection(tx, sale, {
+      correctsSaleId: EARLIER_SALE,
+      reason: "article_80",
+    });
     expect(ref).toEqual({
       backend: "none",
       recordId: sale.saleId,

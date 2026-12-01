@@ -357,6 +357,7 @@ describe("recordReplacement — the replacement sale", () => {
     expect(recordCorrectionSpy).toHaveBeenCalledOnce();
     expect(recordCorrectionSpy.mock.calls[0]![2]).toEqual({
       correctsSaleId: originalId,
+      reason: "other",
       replaces: true,
       operationDate: "2026-02-27",
     });
@@ -398,6 +399,7 @@ describe("recordReplacement — the replacement sale", () => {
 
     expect(recordCorrectionSpy.mock.calls[0]![2]).toEqual({
       correctsSaleId: originalId,
+      reason: "other",
       replaces: true,
     });
   });

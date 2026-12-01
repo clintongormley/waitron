@@ -180,7 +180,7 @@ it("files an approval opened on a replaced invoice's bill against its replacemen
         vatBreakdown: [],
         counterparty: null,
       },
-      { correctsSaleId: input.correctsSaleId, replaces: true },
+      { correctsSaleId: input.correctsSaleId, reason: "other", replaces: true },
     ),
   );
   const result = await apply(await openCorrection());

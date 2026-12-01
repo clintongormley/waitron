@@ -145,7 +145,10 @@ async function correct(
   const correctiveId = await seedCorrectiveRow(invoiceNumber, correctsSaleId, total);
   const sale = { ...correctiveSaleFor(correctiveId, invoiceNumber), ...overrides };
   await withTransaction(suite.db, async (tx) => {
-    await backend.recordCorrection(tx, sale, { correctsSaleId: brandSaleId(correctsSaleId) });
+    await backend.recordCorrection(tx, sale, {
+      correctsSaleId: brandSaleId(correctsSaleId),
+      reason: "article_80",
+    });
   });
   return correctiveId;
 }
@@ -320,7 +323,10 @@ describe("recordCorrection from five callers started together", () => {
     const refs = await Promise.all(
       correctiveSales.map((sale) =>
         withTransaction(suite.db, (tx) =>
-          backend.recordCorrection(tx, sale, { correctsSaleId: brandSaleId(originalId) }),
+          backend.recordCorrection(tx, sale, {
+            correctsSaleId: brandSaleId(originalId),
+            reason: "article_80",
+          }),
         ),
       ),
     );

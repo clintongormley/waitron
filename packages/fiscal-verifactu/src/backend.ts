@@ -662,7 +662,7 @@ export class VerifactuBackend implements FiscalBackend {
     const byDifferences =
       correction.replaces === true
         ? undefined
-        : correctionRecordType(original, sale.counterparty !== null);
+        : correctionRecordType(original, sale.counterparty !== null, correction.reason);
     if (correction.replaces === true ? !replacesRefused : byDifferences === undefined) {
       throw new AppError("fiscal.correction_unsupported", {
         ...refused,
@@ -715,7 +715,7 @@ export class VerifactuBackend implements FiscalBackend {
       ...(fechaOperacion !== undefined && { FechaOperacion: fechaOperacion }),
       DescripcionOperacion: sale.descriptionOfOperation,
       // The customer AEAT was sent, as stored, rather than rebuilt from today's sale columns.
-      ...((byDifferences === "R1" || (replacesRefused && replacesFull)) &&
+      ...((byDifferences === "R1" || byDifferences === "R4" || (replacesRefused && replacesFull)) &&
         original.destinatarios !== null && { Destinatarios: original.destinatarios }),
       Desglose: desglose,
       CuotaTotal: cuotaTotal,

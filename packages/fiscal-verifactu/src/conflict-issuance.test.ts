@@ -93,7 +93,7 @@ async function build(kind: (typeof builders)[number]) {
             { rate: decimal("10.00"), base: decimal("-2.10"), tax: decimal("-0.21") },
           ],
         },
-        { correctsSaleId: original.saleId },
+        { correctsSaleId: original.saleId, reason: "article_80" },
       );
     return backend.recordSale(tx, sale);
   });

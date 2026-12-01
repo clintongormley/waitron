@@ -474,6 +474,7 @@ export async function recordCorrection(
     },
     {
       correctsSaleId,
+      reason: "article_80",
       rectifiesSaleId,
       ...(restatement !== undefined && {
         restatement,
