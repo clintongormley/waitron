@@ -13,7 +13,7 @@ bucket. Keep earlier packs while you keep backups made before **Make a new maste
 opens with the master key that was current when it was made. When the card says the pack is out of
 date, print a new one.
 
-If **Change the backup key** reports that the box could not record the change, the new key is already in use: print a new recovery pack. See the [archive settings reference](../../apps/server/README.md)
+See the [archive settings reference](../../apps/server/README.md)
 and [restore procedures](../developers/offline-fiscal-restore.md).
 
 ## Recover from an interrupted first setup
