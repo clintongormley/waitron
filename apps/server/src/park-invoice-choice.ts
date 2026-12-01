@@ -8,7 +8,7 @@ import type { OriginConfig } from "./trading-context.js";
 
 /** A park's invoice choice, shaped like the invoice-choice route's body. */
 export interface ParkInvoiceChoice {
-  invoiceType: unknown;
+  invoiceType: "F1" | "F2";
   recipient: unknown;
   delivery?: unknown;
 }
@@ -19,11 +19,14 @@ export function parseParkInvoiceChoice(value: unknown): ParkInvoiceChoice | unde
     throw new AppError("management.request_invalid", { field: "invoiceChoice" });
   }
   const { invoiceType, recipient, delivery } = value as Record<string, unknown>;
+  if (invoiceType !== "F1" && invoiceType !== "F2") {
+    throw new AppError("management.request_invalid", { field: "invoiceType" });
+  }
   return { invoiceType, recipient, delivery };
 }
 
-/** Saves how the invoice of an order this transaction opened is sent, checked as the
- * invoice-choice route checks it. The order's revision stays as the park left it. */
+/** Saves how the invoice of an order this transaction opened is sent. The order's revision stays
+ * as the park left it. */
 export async function saveParkInvoiceDelivery(
   tx: Transaction,
   cfg: OriginConfig,
@@ -41,7 +44,7 @@ export async function saveParkInvoiceDelivery(
   const emailAvailable = email && (await person.invoiceEmailAvailable?.(tx)) === true;
   const invoiceDelivery = await checkedInvoiceChoiceDelivery(tx, {
     delivery,
-    invoiceType: choice.invoiceType === "F1" ? "F1" : "F2",
+    invoiceType: choice.invoiceType,
     source: { kind: "order", orderId },
     context:
       person.personId === undefined ? undefined : { personId: person.personId, emailAvailable },

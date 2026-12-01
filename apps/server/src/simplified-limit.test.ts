@@ -984,6 +984,12 @@ describe("parking a basket over the limit with a full-invoice customer", () => {
       400,
       { code: "management.request_invalid", params: { field: "invoiceChoice" } },
     ],
+    [
+      "a choice without an invoice type",
+      { recipient: null },
+      400,
+      { code: "management.request_invalid", params: { field: "invoiceType" } },
+    ],
   ])("refuses %s and writes no order", async (_name, invoiceChoice, status, json) => {
     const id = randomUUID();
     const before = { ...written(), orders: count("working_orders") };
@@ -1001,12 +1007,40 @@ describe("parking a basket over the limit with a full-invoice customer", () => {
       invoiceType: "F1",
       recipient: { ...customer, taxId: "A58818501", legalName: "Otro SA" },
     });
-    expect(again).toEqual(first);
+    expect(first.json).not.toHaveProperty("replayed");
+    expect(again).toEqual({ status: 200, json: { ...first.json, replayed: true } });
     expect(await storedChoice(id)).toMatchObject({
       invoiceType: "F1",
       recipientTaxId: customer.taxId,
       recipientLegalName: customer.legalName,
     });
+  });
+
+  it.each([
+    ["a customer the box refuses", { invoiceType: "F1", recipient: { ...customer, taxId: " " } }],
+    [
+      "a printer this till cannot choose",
+      {
+        invoiceType: "F1",
+        recipient: customer,
+        delivery: { medium: "receipt", printerId: "8a3f4b52-6c1d-4e0f-9b7a-2d5e6f708192" },
+      },
+    ],
+  ])("replays a re-sent park carrying %s", async (_name, invoiceChoice) => {
+    const id = randomUUID();
+    const first = await park(id, {
+      invoiceType: "F1",
+      recipient: customer,
+      delivery: { medium: "receipt" },
+    });
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const saved = await storedChoice(id);
+    const before = { ...written(), orders: count("working_orders") };
+    const again = await park(id, invoiceChoice);
+    expect(again).toEqual({ status: 200, json: { ...first.json, replayed: true } });
+    expect(await storedChoice(id)).toEqual(saved);
+    expect(orderRow(id)).toEqual({ status: "open", revision: 0 });
+    expect({ ...written(), orders: count("working_orders") }).toEqual(before);
   });
 });
 

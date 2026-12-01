@@ -1529,6 +1529,7 @@ describe("a dish whose period ended earlier today", () => {
       id: first.id,
       orderNumber: expect.any(Number),
       serviceMode: "prepay",
+      replayed: true,
     });
     expect(await marksOf(first.id)).toHaveLength(1);
   });

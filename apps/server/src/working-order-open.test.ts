@@ -542,7 +542,7 @@ describe("parkOrder", () => {
     // The re-sent park (a lost-response retry) REPLAYS the committed order rather than PK-colliding into
     // an opaque 500 — same id, same allocated number, nothing new filed.
     const replay = await parkProducts(cfg, { id, lines, label: "John" });
-    expect(replay).toEqual({ id, orderNumber: 1, serviceMode: "prepay" });
+    expect(replay).toEqual({ id, orderNumber: 1, serviceMode: "prepay", replayed: true });
 
     // Exactly ONE order and its two coffee lines survive: the replay re-inserted neither the order
     // nor its lines.
@@ -576,7 +576,7 @@ describe("parkOrder", () => {
     await setMode("prepay");
 
     expect(parked).toMatchObject({ serviceMode: "ticket_then_pay" });
-    expect(await parkOrder({ db }, cfg, req)).toEqual(parked);
+    expect(await parkOrder({ db }, cfg, req)).toEqual({ ...parked, replayed: true });
     expect(await getHeldOrder({ db }, id)).toMatchObject({ serviceMode: "ticket_then_pay" });
   });
 
@@ -600,7 +600,7 @@ describe("parkOrder", () => {
       id,
       lines: [{ productId: waterId, quantity: "5" }],
     });
-    expect(replay).toEqual({ id, orderNumber: 1, serviceMode: "prepay" });
+    expect(replay).toEqual({ id, orderNumber: 1, serviceMode: "prepay", replayed: true });
 
     // The one surviving line is the ORIGINAL Espresso line — the re-park's Water line was never inserted.
     const woLines = await db

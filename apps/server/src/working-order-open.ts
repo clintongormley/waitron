@@ -97,7 +97,6 @@ export interface ParkOrderRequest {
   lateSend?: LateSendConfirmation;
   zoneConfirmation?: ClosedZoneConfirmation;
   dining?: Dining;
-  /** Opens the order with this invoice choice, checked as the invoice-choice route checks it. */
   invoiceChoice?: ParkInvoiceChoice & { recipientNameMaxLength: number | null };
 }
 
@@ -105,6 +104,8 @@ export interface ParkOrderResult {
   id: string;
   orderNumber: number;
   serviceMode: ServiceMode | null;
+  /** Present when this park re-sent an id an earlier park committed. */
+  replayed?: true;
 }
 /**
  * Persist an OPEN working order and its priced lines on the CALLER's transaction, returning the
@@ -357,10 +358,11 @@ export async function parkOrder(
       return { id: req.id, orderNumber, serviceMode };
     });
   } catch (error) {
-    if (!isUniqueViolation(error)) {
+    // A re-sent choice can be refused before the insert collides, and still replays.
+    if (!isUniqueViolation(error) && req.invoiceChoice === undefined) {
       throw error;
     }
-    // A re-sent park collided on the id an earlier park committed. One write transaction runs on the
+    // A re-sent park names the id an earlier park committed. One write transaction runs on the
     // venue file at a time, so that row is readable in a fresh transaction: replay its number.
     return withTransaction(deps.db, async (tx) => {
       const [existing] = await tx
@@ -370,7 +372,7 @@ export async function parkOrder(
         })
         .from(workingOrders)
         .where(and(eq(workingOrders.id, req.id), eq(workingOrders.status, "open")));
-      // The colliding id is not `open`: an id reuse, not a retry.
+      // No `open` order holds the id: an id reuse, not a retry, or a first park refused.
       if (existing === undefined) {
         throw error;
       }
@@ -378,6 +380,7 @@ export async function parkOrder(
         id: req.id,
         orderNumber: existing.orderNumber,
         serviceMode: existing.serviceMode,
+        replayed: true,
       };
     });
   }

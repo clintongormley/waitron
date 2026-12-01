@@ -106,7 +106,7 @@ describe("initial kitchen notes on ordering paths", () => {
     const parked = await parkOrder({ db: v.db }, v.cfg, req);
     expect(await note(id)).toMatchObject({ note: "Train at 14:30", revision: 1 });
     await inTx(v, (tx) => writeKitchenNote(tx, { workingOrderId: id }, 1, "New departure time"));
-    expect(await parkOrder({ db: v.db }, v.cfg, req)).toEqual(parked);
+    expect(await parkOrder({ db: v.db }, v.cfg, req)).toEqual({ ...parked, replayed: true });
     expect(await note(id)).toMatchObject({ note: "New departure time", revision: 2 });
   });
 

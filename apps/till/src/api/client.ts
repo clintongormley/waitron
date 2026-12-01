@@ -484,6 +484,8 @@ export class TillApi extends FindBillApi {
     serviceMode: HeldOrder["serviceMode"];
     revision?: number;
     setMenus?: BillSetMenuState;
+    /** The box answered an earlier park of this id and ignored this request's body. */
+    replayed?: true;
   }> {
     return this.#request("/api/working-orders", "POST", {
       ...req,
