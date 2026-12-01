@@ -641,6 +641,39 @@ it("shows captured old/new civil and business dates, transition boundaries and r
   expect(el.shadowRoot?.activeElement).toBe(save(el));
   expect(save(el).shadowRoot?.activeElement?.localName).toBe("button");
 });
+
+it("offers the proposed clock when repairing a saved clock that cannot be read", async () => {
+  setLocale("en-GB");
+  const { api } = rig(venueDetailsFixture({ timeZone: "Mars/Base" }));
+  const original = vi.mocked(api.getVenueClockPreview).getMockImplementation()!;
+  vi.mocked(api.getVenueClockPreview).mockImplementationOnce(async (...args) => {
+    const result = await original(...args);
+    return {
+      ...result,
+      current: null,
+      proposed: { ...result.proposed, transitions: [] },
+      backupDeadlines: { archive: null, cloud: "2026-10-06T03:36:00.000Z" },
+    };
+  });
+  const el = await editing(api);
+  change(el, "timeZone", "Atlantic/Canary");
+  await flush(el);
+  expect(q(el, "[data-test=clock-current]")?.textContent).toContain(
+    "The saved clock cannot be previewed.",
+  );
+  const proposed = q(el, "[data-test=clock-proposed]")!;
+  expect(proposed.textContent).toContain("Atlantic/Canary");
+  expect(proposed.textContent).toContain("No clock change found within 400 days.");
+  const deadlines = q(el, "[data-test=clock-preview] details dl")!;
+  expect([...deadlines.querySelectorAll("dd")].map((value) => value.textContent)).toEqual([
+    "None scheduled",
+    "2026-10-06T03:36:00.000Z",
+  ]);
+  expect(save(el).disabled).toBe(true);
+  await click(el, "[data-test=acknowledge]");
+  expect(save(el).disabled).toBe(false);
+});
+
 it("blocks acknowledgement and Enter while the matching clock preview is pending, and ignores an obsolete reply", async () => {
   const r = rig(venueDetailsFixture({ timeZone: "Europe/London" }));
   let oldReply!: (value: Awaited<ReturnType<DashboardApi["getVenueClockPreview"]>>) => void;
@@ -670,6 +703,37 @@ it("blocks acknowledgement and Enter while the matching clock preview is pending
   await flush(el);
   expect(q(el, "[data-test=clock-proposed]")!.textContent).toContain("Europe/Madrid");
 });
+
+it("keeps the latest clock preview usable after the previous proposal fails", async () => {
+  const { api } = rig(venueDetailsFixture({ timeZone: "Europe/London" }));
+  type Preview = Awaited<ReturnType<DashboardApi["getVenueClockPreview"]>>;
+  const old = deferred<Preview>();
+  const current = deferred<Preview>();
+  const preview = await api.getVenueClockPreview({
+    timeZone: "Europe/Madrid",
+    dayCutover: "06:00",
+  });
+  vi.mocked(api.getVenueClockPreview)
+    .mockReturnValueOnce(old.promise)
+    .mockReturnValueOnce(current.promise);
+  const el = await editing(api);
+  change(el, "timeZone", "Atlantic/Canary");
+  await flush(el);
+  change(el, "timeZone", "Europe/Madrid");
+  await flush(el);
+
+  old.reject({ code: "connection.failed" });
+  await flush(el);
+  expect(q(el, "[data-test=clock-error]")).toBeNull();
+  expect(save(el).disabled).toBe(true);
+
+  current.resolve(preview);
+  await flush(el);
+  expect(q(el, "[data-test=clock-proposed]")!.textContent).toContain("Europe/Madrid");
+  await click(el, "[data-test=acknowledge]");
+  expect(save(el).disabled).toBe(false);
+});
+
 it("allows a failed clock preview to retry without losing the draft", async () => {
   setLocale("en-GB");
   const r = rig();

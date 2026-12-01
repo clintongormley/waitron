@@ -155,6 +155,22 @@ describe.each(["en", "es"])("Periods discard (%s)", (locale) => {
   );
 });
 
+it("the Periods link asks before leaving a changed period", async () => {
+  setLocale("en");
+  const { screen, editor } = await mount();
+  await change(editor);
+  const link = screen.shadowRoot!.querySelector<HTMLAnchorElement>("nav a")!;
+  link.click();
+  await choose("keep");
+  expect(screen.shadowRoot!.querySelector("period-dialog")).toBe(editor);
+  expect(unload()).toBe(true);
+  link.click();
+  await choose("discard");
+  await expect.poll(() => screen.shadowRoot!.querySelector("period-dialog")).toBeNull();
+  expect(unload()).toBe(false);
+  expect(app.writes).toEqual([]);
+});
+
 it("changing only the period's menu protects the draft and restoring it makes it clean", async () => {
   setLocale("en");
   const { editor } = await mount();

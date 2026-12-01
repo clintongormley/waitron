@@ -270,3 +270,28 @@ it("keeps recorded hours when a previously shown rota cannot be refreshed", asyn
   await f.controller.refresh();
   expect(f.snapshot()).toEqual({ view: view(), reading: false, readError: null });
 });
+
+it("keeps recorded hours and clears the old rota if the box replies after the rota deadline", async () => {
+  const f = await fixture();
+  f.listMyShifts.mockResolvedValueOnce([shift]);
+  await f.controller.start("ana", selection);
+  expect(f.snapshot().shifts).toEqual([shift]);
+
+  const timeout = new AbortController();
+  const deadline = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(timeout.signal);
+  const rota = deferred<MyShift[]>();
+  f.listMyShifts.mockReturnValueOnce(rota.promise);
+  try {
+    const updated = { ...view(), workedMinutes: 540 };
+    f.getHours.mockResolvedValueOnce(updated);
+    await f.controller.refresh();
+    expect(deadline).toHaveBeenCalledWith(25_000);
+    expect(f.snapshot().shifts).toEqual([shift]);
+    timeout.abort();
+    rota.resolve([{ ...shift, id: "late-shift" }]);
+    await rota.promise;
+    expect(f.snapshot()).toEqual({ view: updated, reading: false, readError: null });
+  } finally {
+    deadline.mockRestore();
+  }
+});
