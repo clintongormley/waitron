@@ -27,7 +27,7 @@ import {
 import { payments } from "@waitron/payments";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
-import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
+import { correctionReasonFor, seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { departments, setProfileServiceAccess, writeKitchenNote } from "@waitron/venue-service";
@@ -295,6 +295,7 @@ async function projectionInvoice(
       invoiceLocales: ["es-ES"],
       fiscalBackend: "verifactu",
       fiscalState: "not_applicable",
+      correctionReason: correctionReasonFor(patch),
       ...patch,
     });
     await tx.insert(saleLines).values({

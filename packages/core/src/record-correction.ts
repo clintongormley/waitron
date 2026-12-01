@@ -417,6 +417,7 @@ export async function recordCorrection(
     fiscalBackend: backend.id,
     fiscalState: "recorded",
     correctsSaleId,
+    correctionReason: "article_80",
     ...(restatement !== undefined && {
       restatesSaleId: rectifiesSaleId,
       restatedTotal: decimalToCents(restatement.restated.total),

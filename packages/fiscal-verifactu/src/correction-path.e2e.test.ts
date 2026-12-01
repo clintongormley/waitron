@@ -123,6 +123,7 @@ async function seedCorrectiveRow(
       total: decimalToCents(total),
       vatBreakdown: [],
       correctsSaleId,
+      correctionReason: "article_80",
       locale: "es",
       invoiceLocales: ["es"],
       fiscalBackend: "verifactu",

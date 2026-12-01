@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f52b16c5-a65f-422f-90ee-4f534457c421",
+  "id": "d8297974-e5ca-466a-94d1-6991acafbf3b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -10159,6 +10159,13 @@
           "autoincrement": false,
           "default": false
         },
+        "correction_reason": {
+          "name": "correction_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "restates_sale_id": {
           "name": "restates_sale_id",
           "type": "text",
@@ -10508,6 +10515,14 @@
         "sales_corrects_other_ck": {
           "name": "sales_corrects_other_ck",
           "value": "\"sales\".\"corrects_sale_id\" <> \"sales\".\"id\""
+        },
+        "sales_correction_reason_ck": {
+          "name": "sales_correction_reason_ck",
+          "value": "(\"sales\".\"correction_reason\" is null) = (\"sales\".\"corrects_sale_id\" is null)"
+        },
+        "sales_correction_reason_value_ck": {
+          "name": "sales_correction_reason_value_ck",
+          "value": "\"sales\".\"correction_reason\" in ('article_80', 'other')"
         },
         "sales_credit_ck": {
           "name": "sales_credit_ck",

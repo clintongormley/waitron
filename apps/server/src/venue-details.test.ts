@@ -1073,6 +1073,7 @@ describe("all retained sale rows lock venue clocks", () => {
           invoiceNumber: 2,
           total: -150,
           correctsSaleId: saleId,
+          correctionReason: "article_80",
         });
       const initial = await read();
       expect(initial.hasSales).toBe(true);

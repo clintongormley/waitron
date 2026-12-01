@@ -11,6 +11,7 @@ import {
   seedWorkingOrder,
   seedZone,
   seedDepartmentReceipt,
+  correctionReasonFor,
 } from "@waitron/db/testing/seed.js";
 import { departments, setProfileServiceAccess } from "@waitron/venue-service";
 import { resolveInvoiceEmailContact } from "./invoice-email-contact.js";
@@ -181,6 +182,10 @@ describe("a corrective's contact", () => {
         invoiceNumber: 1,
         correctsSaleId: corrects,
         replacesOriginal: replaces,
+        correctionReason: correctionReasonFor({
+          correctsSaleId: corrects,
+          replacesOriginal: replaces,
+        }),
         receiptDepartmentId: null,
         ...(customer
           ? {

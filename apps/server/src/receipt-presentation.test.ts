@@ -449,6 +449,7 @@ describe("receipt charge wording", () => {
           id: randomUUID(),
           invoiceNumber: 2,
           correctsSaleId: f.sale.id,
+          correctionReason: "article_80",
         })
         .returning();
       for (const id of [f.sale.id, corrective!.id]) {

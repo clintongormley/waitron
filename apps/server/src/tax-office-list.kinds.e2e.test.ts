@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
 import { invoiceSeries, saleReissues, sales, withTransaction } from "@waitron/db";
+import { correctionReasonFor } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { Counterparty, SaleForFiscalRecord } from "@waitron/fiscal";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
@@ -69,6 +70,10 @@ async function sale(
     counterpartyCountryCode: counterparty?.countryCode ?? null,
     correctsSaleId: correction?.correctsSaleId ?? null,
     replacesOriginal: correction?.replaces ?? false,
+    correctionReason: correctionReasonFor({
+      correctsSaleId: correction?.correctsSaleId,
+      replacesOriginal: correction?.replaces,
+    }),
     creditsSaleId: creditsSaleId ?? null,
   });
   return {

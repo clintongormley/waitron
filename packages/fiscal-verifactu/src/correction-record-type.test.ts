@@ -82,13 +82,16 @@ async function linksOf(
   restatement: Original["restatement"],
 ): Promise<Partial<typeof sales.$inferInsert>> {
   if (tipoRectificativa !== "S") return {};
-  if (restatement === undefined) return { correctsSaleId: earlier, replacesOriginal: true };
+  if (restatement === undefined) {
+    return { correctsSaleId: earlier, replacesOriginal: true, correctionReason: "other" };
+  }
   const [filed] = await suite.db
     .select({ total: sales.total, vatBreakdown: sales.vatBreakdown })
     .from(sales)
     .where(eq(sales.id, earlier));
   return {
     correctsSaleId: earlier,
+    correctionReason: "article_80",
     restatesSaleId: earlier,
     restatedTotal: filed!.total,
     restatedVatBreakdown: filed!.vatBreakdown,

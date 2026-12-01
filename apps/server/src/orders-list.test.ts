@@ -829,6 +829,7 @@ describe("rows written within one millisecond, read in the order they were writt
           fiscalBackend: "verifactu",
           fiscalState: "not_applicable",
           correctsSaleId: saleId,
+          correctionReason: "article_80",
         });
     });
     const detail = await detailOf(billId);

@@ -836,6 +836,7 @@ describe("recordCorrection — a replacement of a refused simplified invoice", (
         fiscalState: "recorded",
         correctsSaleId: original,
         replacesOriginal: true,
+        correctionReason: "other",
       });
       return backend.recordCorrection(tx, replacementSale(issuedAt, counterparty), {
         correctsSaleId: original,
@@ -1309,6 +1310,8 @@ describe("recordCorrection — a restatement", () => {
         ? {}
         : {
             correctsSaleId: correction.correctsSaleId,
+            correctionReason:
+              correction.replaces === true ? ("other" as const) : ("article_80" as const),
             ...(correction.replaces === true && { replacesOriginal: true }),
             ...(restatement !== undefined && {
               restatesSaleId: correction.rectifiesSaleId ?? correction.correctsSaleId,
@@ -2444,6 +2447,7 @@ describe("the membership chart on each record", () => {
             total: -1441,
             vatBreakdown: [],
             correctsSaleId,
+            correctionReason: "article_80",
             locale: "es",
             invoiceLocales: ["es"],
             fiscalBackend: "verifactu",

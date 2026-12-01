@@ -623,3 +623,15 @@ export async function withInvoiceSeriesGuardDropped(
     await db.run(sql.raw(trigger!.sql));
   }
 }
+
+/**
+ * The reason a fixture's corrective carries when it names none: "other" on a replacement,
+ * "article_80" on any other corrective, null on a sale that corrects nothing.
+ */
+export function correctionReasonFor(values: {
+  correctsSaleId?: unknown;
+  replacesOriginal?: unknown;
+}): "article_80" | "other" | null {
+  if (values.correctsSaleId === undefined || values.correctsSaleId === null) return null;
+  return values.replacesOriginal === true ? "other" : "article_80";
+}

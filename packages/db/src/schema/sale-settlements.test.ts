@@ -7,7 +7,7 @@ import { CORE_MIGRATIONS } from "../migrations.js";
 import { COVERAGE_REFUSAL, POST_SETTLEMENT_REFUSAL } from "../trigger-refusals.js";
 import { withTransaction } from "../tenancy.js";
 import { captureError, engineErrorMessage } from "../testing/errors.js";
-import { seedDevice, seedNode, seedVenue } from "../testing/seed.js";
+import { correctionReasonFor, seedDevice, seedNode, seedVenue } from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
 import { saleLines, saleSettlements, sales, tenders } from "./sales.js";
 import { invoiceSeries } from "./series.js";
@@ -212,6 +212,7 @@ describe("sale settlements — coverage of a receipt made a full invoice", () =>
         invoiceLocales: ["es", "ca"],
         fiscalBackend: "verifactu",
         fiscalState: "recorded",
+        correctionReason: correctionReasonFor(overrides),
         ...overrides,
       })
       .returning({ id: sales.id });
