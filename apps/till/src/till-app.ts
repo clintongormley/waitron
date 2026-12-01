@@ -111,6 +111,7 @@ import { diskStopScreen } from "./widgets/disk-stop-screen.js";
 import "./widgets/cloud-emergency-dialog.js";
 import type { DeviceZonesRefusal } from "./widgets/device-zones-dialog.js";
 import { deviceZoneNavigation } from "./state/device-zones.js";
+import { emptyCounterOffers } from "./state/empty-counter-offers.js";
 import {
   heldViews,
   lineCourseId,
@@ -258,7 +259,8 @@ import {
 } from "./state/draft-sync.js";
 import { fromDraftLine, rebuildReturned } from "./state/draft-lines.js";
 import "./screens/till-lock-screen.js";
-import { renderClockInScreen, signInClockLayout } from "./screens/till-clock-in-screen.js";
+import { renderClockInScreen } from "./screens/till-clock-in-screen.js";
+import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { renderClockOutSheet } from "./widgets/till-clock-out-sheet.js";
 import "./screens/till-attendance-questions.js";
 import "./screens/till-hours-screen.js";
@@ -924,58 +926,7 @@ export class TillApp extends LitElement {
         gap: var(--wt-space-3);
       }
 
-      :host {
-        display: block;
-        height: 100%;
-        /* The page behind the app paints this (index.html). */
-        --wt-form-actions-surface: var(--wt-color-bg);
-      }
-
-      /* A notice above the shell takes its height from the shell, never adds it to the page. */
-      .app {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-      }
-
-      ${signInClockLayout}
-
-      .app > wt-banner {
-        flex: none;
-      }
-
-      .kitchen-screen {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-        padding: var(--wt-space-6);
-        font-family: var(--wt-font-family);
-        font-size: var(--wt-font-size-lg);
-        color: var(--wt-color-text);
-      }
-      .kitchen-screen p {
-        margin: 0;
-      }
-      .switched {
-        margin: var(--wt-space-4) var(--wt-space-4) 0;
-        padding: var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface-raised);
-        color: var(--wt-color-text);
-        font-family: var(--wt-font-family);
-        font-size: var(--wt-font-size-lg);
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      till-shell {
-        min-height: 0;
-      }
-
-      till-lock-screen:not([compact]),
-      till-enrol-screen {
-        flex: 1 0 auto;
-      }
+      ${tillAppLayoutStyles}
 
       .error {
         margin: 0 0 var(--wt-space-3);
@@ -2218,8 +2169,11 @@ export class TillApp extends LitElement {
     onTick: (signal) => {
       if (this.#themeHash !== undefined) followVenueTheme(this.#themeHash);
       const tab = this.#activeTab();
-      if (this.#inShell() && this.drill === undefined && tab === "floor")
-        void this.#refreshFloorZones();
+      if (this.#inShell() && this.drill === undefined) {
+        const counter = tab === "counter" && this.#handheld();
+        if (tab === "floor" || counter) void this.#refreshFloorZones();
+        if (counter) void this.#pollFloor();
+      }
       const zones = Promise.all([
         this.#readLiveDeviceZones(signal),
         this.#readIdentity(signal),
@@ -3261,8 +3215,13 @@ export class TillApp extends LitElement {
 
   #resolveScreen(requested: string | null): BuiltInScreen | undefined {
     if (this.formFactor === undefined) return undefined;
-    if (this.formFactor !== "till") return resolveBuiltInScreen(this.formFactor, requested);
     const navigation = this.#deviceNavigation();
+    if (this.#handheld()) {
+      if (requested === "counter")
+        return navigation?.counterZoneIds.includes(this.counterServiceZoneId) ? "counter" : "floor";
+      return resolveBuiltInScreen(this.formFactor, requested);
+    }
+    if (this.formFactor !== "till") return resolveBuiltInScreen(this.formFactor, requested);
     if (requested === "counter" && navigation?.counterZoneIds.length) return "counter";
     if (requested === "floor" && navigation?.floorZoneIds.length) return "floor";
     return this.#homeScreen();
@@ -3275,17 +3234,36 @@ export class TillApp extends LitElement {
   #setActiveTab(key: string | undefined, replace = false, retainDestination = false): void {
     const from = this.activeTabKey;
     this.activeTabKey = this.#resolveScreen(key ?? null);
-    if (from === "floor" && this.activeTabKey !== "floor") this.#stopFirstFloorRead();
-    // Only a move onto the Floor from another tab: on the Floor, the address holds the zone shown.
-    const returnZone =
-      this.activeTabKey === "floor" && from !== "floor" && !this.floorAllZones
-        ? this.#floorReturnZone()
-        : undefined;
+    const handheld = this.#handheld();
+    if (handheld && from === "floor" && this.activeTabKey === "counter" && !retainDestination) {
+      const zone = this.#url.read("till-zone");
+      this.floorReturnZoneId = zone ?? this.floorReturnZoneId;
+    }
+    if (
+      from === "floor" &&
+      this.activeTabKey !== "floor" &&
+      !(handheld && this.activeTabKey === "counter")
+    )
+      this.#stopFirstFloorRead();
+    let zone: string | null | undefined;
+    if (handheld && this.activeTabKey === "counter") {
+      zone = this.counterServiceZoneId;
+    } else if (this.activeTabKey === "floor") {
+      if (handheld && this.#url.read("till-tab") === "counter") {
+        zone = this.#floorReturnZone() ?? null;
+      } else if (
+        from !== "floor" &&
+        !this.floorAllZones &&
+        !(from === "counter" && retainDestination)
+      ) {
+        zone = this.#floorReturnZone();
+      }
+    }
     if (key !== undefined)
       this.#writeUrl(
         {
           "till-tab": this.activeTabKey ?? null,
-          ...(returnZone === undefined ? {} : { "till-zone": returnZone }),
+          ...(zone === undefined ? {} : { "till-zone": zone }),
           ...(retainDestination ? {} : { "till-view": null, "till-station": null }),
         },
         replace,
@@ -3351,6 +3329,15 @@ export class TillApp extends LitElement {
 
   readonly #onHistory = (): void => {
     if (this.#writingUrl || !this.#inShell()) return;
+    if (this.#handheld() && this.#url.read("till-tab") === "counter") {
+      const zone = this.#url.read("till-zone");
+      if (zone !== null && this.#canOpenCounterZone(zone)) {
+        void this.#selectCounterZone(zone, true, true);
+        return;
+      }
+      this.#onTabSelect("floor", true);
+      return;
+    }
     const key = this.#requestedTab();
     if (key !== undefined) this.#onTabSelect(key, true, true, key === "counter");
   };
@@ -4937,6 +4924,8 @@ export class TillApp extends LitElement {
     this.deviceZoneSelection = null;
     this.deviceZonesUnread = false;
     let offerLoadFailed: CounterError | false = false;
+    const handheld = this.#handheld();
+    let startingCounter: string | undefined;
     const retainedZone = this.#counterHasItems ? this.counterServiceZoneId : undefined;
     const opening = this.screen === "lock";
     const readStartingOffers = async (signal: AbortSignal) => {
@@ -4954,36 +4943,31 @@ export class TillApp extends LitElement {
         }
       }
       const navigation = this.#deviceNavigation();
-      const handheld = kindOfFormFactor(this.formFactor ?? "") === "handheld";
+      if (handheld) {
+        const restoringCounter = !switched && this.#url.read("till-tab") === "counter";
+        const start = restoringCounter ? this.#url.read("till-zone") : navigation?.startingZoneId;
+        startingCounter =
+          start != null && navigation?.counterZoneIds.includes(start) ? start : undefined;
+      }
+      const requestedZone = retainedZone ?? startingCounter;
       if (
         retainedZone === undefined &&
         ((this.formFactor === "till" && !navigation?.counterZoneIds.length) ||
-          (handheld && navigation?.floorZoneIds.length === 0))
+          (handheld && navigation?.home === null))
       ) {
-        this.#loadCounterOffers({
-          offers: [],
-          menus: [],
-          service: {
-            open: false,
-            zoneOpen: false,
-            periodName: null,
-            periodOccurrenceKey: null,
-            keepOpen: null,
-            closedZoneName: null,
-          },
-        });
+        this.#loadCounterOffers(emptyCounterOffers(false));
         if (handheld) this.profileServiceZones = [];
         this.counterServiceZoneId = "";
       } else {
         const zoneOffers =
-          retainedZone === undefined
+          requestedZone === undefined
             ? await this.#keepZoneRead(
                 api,
                 (sent) => sent.listDefaultZoneOffers({ signal }),
                 undefined,
                 signal,
               )
-            : await this.#readZoneOffers(retainedZone, { signal }, api);
+            : await this.#readZoneOffers(requestedZone, { signal }, api);
         if (signal.aborted || replaced()) return;
         const { zones, context } = zoneOffers;
         this.#loadCounterOffers(zoneOffers);
@@ -5026,21 +5010,7 @@ export class TillApp extends LitElement {
         )
       )
         this.deviceZoneSelection = null;
-      this.#loadCounterOffers(
-        {
-          offers: [],
-          menus: [],
-          service: {
-            open: false,
-            zoneOpen: true,
-            periodName: null,
-            periodOccurrenceKey: null,
-            keepOpen: null,
-            closedZoneName: null,
-          },
-        },
-        false,
-      );
+      this.#loadCounterOffers(emptyCounterOffers(true), false);
       if (this.deviceZoneSelection === null) this.profileServiceZones = [];
       this.counterServiceZoneId = retainedZone ?? "";
     }
@@ -5082,11 +5052,19 @@ export class TillApp extends LitElement {
     });
     const firstTab = this.#homeScreen();
     const landsOnFloor = firstTab === "floor";
-    const requestedTab = this.#requestedTab();
+    const requestedTab = handheld
+      ? startingCounter !== undefined &&
+        !offerLoadFailed &&
+        this.counterServiceZoneId === startingCounter
+        ? "counter"
+        : "floor"
+      : this.#requestedTab();
     // Nothing in the address says which table was open (after a reload, say), so an order tab
     // there would open empty.
     this.#setActiveTab(
-      switched || requestedTab === this.#tableOrderTabKey() ? this.#homeScreen() : requestedTab,
+      (!handheld && switched) || requestedTab === this.#tableOrderTabKey()
+        ? this.#homeScreen()
+        : requestedTab,
       true,
       true,
     );
@@ -5142,8 +5120,10 @@ export class TillApp extends LitElement {
         ["waiting", "refresh.waiting"],
       ] as const;
       for (const [list, messageKey] of lists) reads.push(this.#refreshList(list, messageKey));
+    } else if (handheld && needsFloor && this.#deviceNavigation()?.counterZoneIds.length) {
+      reads.push(this.#refreshWaiting());
     }
-    if (showsCounterLists) reads.push(this.#loadStations());
+    if (showsCounterLists || this.activeTabKey === "counter") reads.push(this.#loadStations());
     if (showsCounterLists || this.#affordances().includes("schedule")) {
       reads.push(
         (async () => {
@@ -5449,36 +5429,55 @@ export class TillApp extends LitElement {
     this.selectedMenuId = id;
   }
 
-  async #onCounterZoneSelected(event: Event): Promise<void> {
-    const { zoneId, counterFloor } = (
-      event as CustomEvent<{ zoneId: string; counterFloor?: boolean }>
-    ).detail;
+  #handheld(): boolean {
+    return kindOfFormFactor(this.formFactor ?? "") === "handheld";
+  }
+
+  #canOpenCounterZone(zoneId: string): boolean {
+    return (
+      this.#deviceZoneAllows(zoneId) &&
+      this.#deviceNavigation()?.counterZoneIds.includes(zoneId) === true
+    );
+  }
+
+  async #selectCounterZone(
+    zoneId: string,
+    counterFloor = false,
+    fromHistory = false,
+  ): Promise<void> {
+    if (!this.#canOpenCounterZone(zoneId)) return;
     if (this.#counterHasItems || this.#counterOrderInFlight()) {
       // The zone the counter is already on changes no service area, so it acts as the Counter tab.
       if (zoneId === this.counterServiceZoneId) {
         if (this.errorKey === "service_zone.basket_active") this.errorKey = undefined;
         if (this.activeTabKey !== "counter" || this.drill !== undefined)
-          this.#onTabSelect("counter", false, false, counterFloor);
+          this.#onTabSelect("counter", fromHistory, fromHistory, counterFloor);
         return;
       }
       this.errorKey = "service_zone.basket_active";
       this.requestUpdate();
       return;
     }
-    if (!this.profileServiceZones.some((zone) => zone.id === zoneId)) return;
-    if (this.formFactor === "till" && !this.#deviceNavigation()?.counterZoneIds.includes(zoneId))
-      return;
     const request = ++this.#counterOfferRequest;
+    if (fromHistory && zoneId === this.counterServiceZoneId) {
+      this.#onTabSelect("counter", true, true, counterFloor);
+      return;
+    }
     const session = this.#operatorSession;
+    const from = this.#handheld() ? location.href : undefined;
+    const allZones = this.floorAllZones;
+    const current = () =>
+      request === this.#counterOfferRequest &&
+      session === this.#operatorSession &&
+      (from === undefined || (location.href === from && this.floorAllZones === allZones));
     try {
       const zoneOffers = await this.#readZoneOffers(zoneId);
       const { context } = zoneOffers;
       if (
-        request !== this.#counterOfferRequest ||
-        session !== this.#operatorSession ||
+        !current() ||
         this.#counterHasItems ||
         this.#counterOrderInFlight() ||
-        (this.formFactor === "till" && !this.#deviceNavigation()?.counterZoneIds.includes(zoneId))
+        !this.#canOpenCounterZone(zoneId)
       )
         return;
       this.#loadCounterOffers(zoneOffers);
@@ -5489,12 +5488,11 @@ export class TillApp extends LitElement {
       if (context.serviceMode !== "table_tab") this.orderFlow = context.serviceMode;
       this.stage = "order";
       this.collectFlow = undefined;
-      this.#onTabSelect("counter", false, false, counterFloor);
+      this.#onTabSelect("counter", fromHistory, fromHistory, counterFloor);
       this.#followDefault();
       this.errorKey = undefined;
     } catch (error) {
-      if (request === this.#counterOfferRequest && session === this.#operatorSession)
-        this.errorKey = zoneLoadError(error);
+      if (current()) this.errorKey = zoneLoadError(error);
     }
   }
 
@@ -6076,7 +6074,7 @@ export class TillApp extends LitElement {
   }
 
   /**
-   * The refresh flow (D9), not through {@link #onCounterZoneSelected}, which discards an offers
+   * The refresh flow (D9), not through {@link #selectCounterZone}, which discards an offers
    * load while the basket has lines: reload the counter zone's offers, then compare the basket.
    */
   #refreshBasket(
@@ -7993,11 +7991,8 @@ export class TillApp extends LitElement {
       });
       if (!current()) return;
       const pending = this.#unansweredWholePayments.get(row.workingOrderId);
-      // With no counter screen to load it into, a presented counter bill is collected here.
       const presentedWithoutCounter =
-        this.#resolveScreen("counter") !== "counter" &&
-        row.orderStatus === "placed" &&
-        row.partyId === null;
+        !this.#canLoadFoundCounterBill() && row.orderStatus === "placed" && row.partyId === null;
       if (row.collectionStatus !== null || pending !== undefined || presentedWithoutCounter) {
         if (pending === undefined && this.#paymentsPaused()) return;
         this.#collectionObservation = {
@@ -8073,7 +8068,7 @@ export class TillApp extends LitElement {
             if (!current() || this.#store.id !== row.workingOrderId) return;
             this.#onBackToCounter();
             const unpaid = row.state !== "part-paid";
-            if (!unpaid || this.#resolveScreen("counter") !== "counter") {
+            if (!unpaid || !this.#canLoadFoundCounterBill()) {
               // Only a handheld's pay window offers the whole bill as a way to pay.
               const whole = unpaid && this.handheldMode;
               await this.#openBillPaying(
@@ -10144,7 +10139,7 @@ export class TillApp extends LitElement {
       this.orderFlow = mode;
     }
     this.deviceZonesNotice = "";
-    if (this.formFactor === "till") this.profileServiceZones = [...selection.zones];
+    this.profileServiceZones = [...selection.zones];
     const tab = this.#resolveScreen(this.activeTabKey ?? null);
     this.#setActiveTab(tab, true, true);
     if (tab === "floor" && !this.#floorLoaded) void this.#loadFloorData();
@@ -10153,10 +10148,7 @@ export class TillApp extends LitElement {
       !this.#deviceNavigation()?.counterZoneIds.includes(this.counterServiceZoneId)
     ) {
       const zoneId = this.#deviceNavigation()?.counterZoneIds[0];
-      if (zoneId)
-        void this.#onCounterZoneSelected(
-          new CustomEvent("counter-zone-selected", { detail: { zoneId } }),
-        );
+      if (zoneId) void this.#selectCounterZone(zoneId);
     }
   }
 
@@ -10618,7 +10610,11 @@ export class TillApp extends LitElement {
     const formFactor = this.formFactor;
     this.#applyProfileSetup(pending.till, pending.asked);
     if (formFactor !== this.formFactor) {
-      this.#setActiveTab(this.activeTabKey, true, true);
+      const tab =
+        formFactor === "till" && this.#handheld() && this.activeTabKey === "counter"
+          ? this.#homeScreen()
+          : this.activeTabKey;
+      this.#setActiveTab(tab, true, true);
       if (this.activeTabKey === "floor" && !this.#floorLoaded) void this.#loadFloorData();
     }
     if (timeout !== this.#inactivityTimeoutSeconds) this.#configureSessionActivity();
@@ -22841,10 +22837,17 @@ export class TillApp extends LitElement {
     if (open.billId === this.activeTabId) this.#refreshOpenPayLines(open.billId);
   }
 
-  /** A device with no counter screen holds a counter bill only to pay it from Find a bill, so the
-   * basket lets it go when that pay window closes. */
+  #canLoadFoundCounterBill(): boolean {
+    return this.formFactor === "till" && this.#resolveScreen("counter") === "counter";
+  }
+
   #releaseFoundCounterBill(open: PayingOrder): void {
-    if (open.surface !== "counter" || this.#resolveScreen("counter") === "counter") return;
+    if (
+      open.surface !== "counter" ||
+      this.#activeTab() === "counter" ||
+      this.#canLoadFoundCounterBill()
+    )
+      return;
     this.#releaseCounterOrder(open.billId);
   }
 
@@ -23556,7 +23559,10 @@ export class TillApp extends LitElement {
   }
 
   #canOpenCounterFloor(): boolean {
-    return this.formFactor === "till" && this.counterServiceZoneId !== "";
+    return (
+      this.counterServiceZoneId !== "" &&
+      (this.formFactor === "till" || this.#canOpenCounterZone(this.counterServiceZoneId))
+    );
   }
 
   readonly #setFloorAllZones = (all: boolean): void => {
@@ -23591,16 +23597,10 @@ export class TillApp extends LitElement {
         .service=${this.counterService}
         .departmentName=${this.counterDepartmentName}
         .receiptEquipment=${this.deviceEquipment?.roles.find((role) => role.role === "receipt")?.resolved}
-        .zoneName=${this.profileServiceZones.find((zone) => zone.id === this.counterServiceZoneId)?.name ?? ""}
+        .zoneName=${(this.deviceZoneSelection?.zones ?? this.profileServiceZones).find((zone) => zone.id === this.counterServiceZoneId)?.name ?? ""}
         .selectedMenuId=${this.selectedMenuId}
         .menuSelectionRequired=${true}
-        .serviceZones=${
-          this.formFactor === "till"
-            ? this.profileServiceZones.filter((zone) =>
-                this.#deviceNavigation()?.counterZoneIds.includes(zone.id),
-              )
-            : this.profileServiceZones
-        }
+        .serviceZones=${this.deviceZoneSelection?.zones.filter((zone) => this.#deviceNavigation()?.counterZoneIds.includes(zone.id)) ?? []}
         .selectedServiceZoneId=${this.counterServiceZoneId}
         .diningChoice=${this.counterDiningChoice?.orderId === this.#store.id ? this.counterDiningChoice.choice : null}
         .selectedFilters=${this.selectedFilters}
@@ -23662,12 +23662,11 @@ export class TillApp extends LitElement {
       const knownZones = this.deviceZoneSelection?.zones.filter(({ id }) =>
         navigation?.floorZoneIds.includes(id),
       );
-      const counters =
-        signingIn || this.formFactor !== "till"
-          ? []
-          : (this.deviceZoneSelection?.zones.filter(({ id }) =>
-              navigation?.counterZoneIds.includes(id),
-            ) ?? []);
+      const counters = signingIn
+        ? []
+        : (this.deviceZoneSelection?.zones.filter(({ id }) =>
+            navigation?.counterZoneIds.includes(id),
+          ) ?? []);
       return html`<till-floor-screen
         .counterReady=${counterReadyZones(counters, this.counterWaiting)}
         .incomingTransfers=${transfers ?? []}
@@ -23686,8 +23685,9 @@ export class TillApp extends LitElement {
           // After a table, the move onto the Floor wrote its zone into the address (#setActiveTab),
           // so the Floor reads the address, and a remount keeps a zone tapped since.
           this.formFactor !== "till"
-            ? this.#floorReturnZone() === undefined
-              ? (navigation?.startingZoneId ?? undefined)
+            ? this.#floorReturnZone() === undefined &&
+              navigation?.floorZoneIds.includes(navigation.startingZoneId ?? "")
+              ? (navigation.startingZoneId ?? undefined)
               : undefined
             : navigation?.floorZoneIds.includes(this.deviceZoneSelection?.startingZoneId ?? "")
               ? (this.deviceZoneSelection?.startingZoneId ?? undefined)
@@ -23904,12 +23904,11 @@ export class TillApp extends LitElement {
           ></till-menu-browser>`
         : html`${keyed("preparing-floor", this.#tabBody("floor"))}`;
     }
-    // A handheld's tab is always the Floor, so its empty selection is caught here; a Retry nulls the
-    // selection while it reads again, which would otherwise draw the Floor with every venue zone.
+    // Retry clears the selection during its read. Keep the empty view until the new selection answers.
     const noZones =
       handheld &&
       ((this.deviceZonesRetrying && this.deviceZoneSelection === null) ||
-        this.#deviceNavigation()?.floorZoneIds.length === 0);
+        this.#deviceNavigation()?.home === null);
     if (tab !== undefined && !noZones) return this.#tabBody(tab);
     const said =
       this.deviceZoneSelection === null && this.deviceZonesUnread
@@ -24322,6 +24321,10 @@ export class TillApp extends LitElement {
     const signingIn = this.signInReadView !== undefined;
     const openingScreen = signingIn ? this.#requestedTab() : undefined;
     const shellFormFactor = this.#inShell() || signingIn ? this.formFactor : undefined;
+    const navigation = this.#deviceNavigation();
+    const counters =
+      this.deviceZoneSelection?.zones.filter(({ id }) => navigation?.counterZoneIds.includes(id)) ??
+      [];
     const noBoxAnswering = this.router?.noBoxAnswering ?? false;
     const attendanceMessage = this.attendancePage ? this.#attendanceMessage(true) : "";
     const { lateSendWindow, lateSendApproval } = this;
@@ -24622,7 +24625,7 @@ export class TillApp extends LitElement {
         }}
         @menu-filters-selected=${(e: CustomEvent<{ filters: MenuFilters }>) =>
           this.#selectFilters(e.detail.filters)}
-        @counter-zone-selected=${(event: Event) => this.#requestLeave(() => this.#onCounterZoneSelected(event))}
+        @counter-zone-selected=${({ detail }: CustomEvent<{ zoneId: string; counterFloor?: boolean }>) => this.#requestLeave(() => void this.#selectCounterZone(detail.zoneId, detail.counterFloor))}
         @menu-selected=${(e: CustomEvent<{ id: string }>) => this.#onMenuSelected(e)}
       >
         ${
@@ -25064,11 +25067,35 @@ export class TillApp extends LitElement {
                             );
                           }}
                           @order-dock-resized=${(event: CustomEvent<number>) => this.style.setProperty("--wt-order-dock-height", `${event.detail}px`)}
-                          .counterZones=${this.deviceZoneSelection?.zones.filter((zone) => this.#deviceNavigation()?.counterZoneIds.includes(zone.id)) ?? []}
+                          .counterZones=${counters}
                           .selectedCounterZoneId=${this.counterServiceZoneId}
-                          .showCounter=${this.formFactor !== "till" || (this.#deviceNavigation()?.counterZoneIds.length ?? 0) > 0}
-                          .showFloor=${openingScreen === "floor" || this.formFactor !== "till" || (this.#deviceNavigation()?.floorZoneIds.length ?? 0) > 0}
+                          .showCounter=${counters.length > 0}
+                          .showFloor=${openingScreen === "floor" || this.formFactor !== "till" || (navigation?.floorZoneIds.length ?? 0) > 0}
                           .testingKitchen=${this.#testingKitchen()}
+                          .counterFloorContext=${
+                            this.#handheld() && this.activeTabKey === "counter"
+                              ? {
+                                  zones: this.zones.filter(({ id }) =>
+                                    navigation?.floorZoneIds.includes(id),
+                                  ),
+                                  tables: this.tables,
+                                  ready: counterReadyZones(counters, this.counterWaiting),
+                                }
+                              : undefined
+                          }
+                          @select-floor-zone=${(event: CustomEvent<string | null>) => {
+                            const zone = event.detail;
+                            if (
+                              zone !== null &&
+                              !this.#deviceNavigation()?.floorZoneIds.includes(zone)
+                            )
+                              return;
+                            this.#requestLeave(() => {
+                              this.floorAllZones = zone === null;
+                              if (zone !== null) this.floorReturnZoneId = zone;
+                              this.#onTabSelect("floor");
+                            });
+                          }}
                           .floorKitchenRows=${floorKitchenRows(this.profileKitchenScreen, this.#affordanceList)}
                           .floorKitchenOpen=${this.drill?.fromFloorChooser ?? false}
                           .operatorName=${signingIn ? (this.#signInRead?.displayName ?? this.operatorName) : this.operatorName}

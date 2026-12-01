@@ -373,9 +373,12 @@ describe("A738 order item previews", () => {
       now: Date.parse("2026-10-01T10:03:00.000Z"),
       orders: [{ ...paid, items, readyAt: "2026-10-01T10:01:00.000Z" }],
     });
+    el.style.inlineSize = "350px";
     const row = rowOf(el, paid.id);
+    const itemsLine = row.querySelector<HTMLElement>(".state")!;
+    expect(itemsLine.scrollWidth).toBeLessThanOrEqual(itemsLine.clientWidth);
     expect(row.querySelector(".number")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
-      "#11 · Ana 2 min",
+      "No. 11 · Ana 2 min",
     );
     expect(row.querySelector(".summary")?.textContent).toContain("2 Staff water");
     expect(buttons(row)).toEqual(["Handed over"]);

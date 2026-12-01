@@ -5,8 +5,8 @@ import { builtInScreensFor, homeScreenFor, resolveBuiltInScreen } from "./built-
 describe("fixed device destinations", () => {
   const cases = [
     { formFactor: "till", screens: ["counter", "floor"], home: "counter" },
-    { formFactor: "phone-portrait", screens: ["floor", "order"], home: "floor" },
-    { formFactor: "tablet-landscape", screens: ["floor", "order"], home: "floor" },
+    { formFactor: "phone-portrait", screens: ["floor", "order", "counter"], home: "floor" },
+    { formFactor: "tablet-landscape", screens: ["floor", "order", "counter"], home: "floor" },
     { formFactor: "kds", screens: ["kitchen"], home: "kitchen" },
   ] satisfies { formFactor: FormFactor; screens: string[]; home: string }[];
 
@@ -34,7 +34,7 @@ describe("fixed device destinations", () => {
 
   it("rejects a primary destination belonging to another kind of device", () => {
     expect(resolveBuiltInScreen("till", "order")).toBe("counter");
-    expect(resolveBuiltInScreen("phone-portrait", "counter")).toBe("floor");
+    expect(resolveBuiltInScreen("phone-portrait", "counter")).toBe("counter");
     expect(resolveBuiltInScreen("tablet-landscape", "kitchen")).toBe("floor");
     expect(resolveBuiltInScreen("kds", "floor")).toBe("kitchen");
   });

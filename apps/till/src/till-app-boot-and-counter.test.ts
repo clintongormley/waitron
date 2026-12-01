@@ -7480,7 +7480,10 @@ for (const locale of ["en-GB", "es-ES"] as const)
             const shellRoot = shell(el)!.shadowRoot!;
             if (view.formFactor === "kds") {
               expect(shellRoot.querySelector("header")).toBeNull();
-            } else if (width < 800 && view.name.endsWith("-floor")) {
+            } else if (
+              (width < 800 || view.formFactor !== "till") &&
+              view.name.endsWith("-floor")
+            ) {
               const chooser = await vi.waitFor(() => {
                 const control = shellRoot.querySelector(
                   "[data-floor-bar] [data-floor-zone-chooser]",
@@ -7489,9 +7492,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
                 return control!;
               });
               expect(shellRoot.querySelectorAll(".tab")).toHaveLength(0);
-              expect(chooser.querySelectorAll("[data-floor-counter-zone]")).toHaveLength(
-                view.formFactor === "till" ? 1 : 0,
-              );
+              expect(chooser.querySelectorAll("[data-floor-counter-zone]")).toHaveLength(1);
             } else {
               expect(shellRoot.querySelectorAll(".tab")).toHaveLength(
                 view.formFactor === "till" ? 2 : 1,

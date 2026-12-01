@@ -4,8 +4,8 @@ export type BuiltInScreen = "counter" | "floor" | "order" | "kitchen";
 
 const SCREENS = {
   till: ["counter", "floor"],
-  "phone-portrait": ["floor", "order"],
-  "tablet-landscape": ["floor", "order"],
+  "phone-portrait": ["floor", "order", "counter"],
+  "tablet-landscape": ["floor", "order", "counter"],
   kds: ["kitchen"],
 } as const satisfies Record<FormFactor, readonly BuiltInScreen[]>;
 

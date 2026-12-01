@@ -1403,6 +1403,7 @@ describe("A841 the till follows the theme in use", () => {
     await page.viewport(1280, 844);
     try {
       const { el } = await mountApp({
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
         getTill: vi
           .fn()
           .mockResolvedValueOnce({ ...handheld, themeHash: "h1", setupRevision: "s1" })

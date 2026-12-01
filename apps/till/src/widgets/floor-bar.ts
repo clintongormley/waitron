@@ -1,10 +1,10 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
-import type { FloorCueIcon, ZoneTab } from "@waitron/ui";
+import { buildZoneTabs, type FloorCueIcon, type ZoneTab } from "@waitron/ui";
 import type { ResolvedKitchenScreen } from "../api/device-session-api.js";
 import type { WtRowActions } from "@waitron/ui/src/components/wt-row-actions.js";
 import type { ShellAffordance, TillShell } from "./till-shell.js";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
-import type { TableState } from "../api/floor-api.js";
+import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
 import { helpBadgeLabel, helpText, type HelpKey } from "../i18n/help-strings.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -25,7 +25,13 @@ import { floorBreakStrip } from "./floor-clock-controls.js";
 
 import "@waitron/ui/src/components/wt-menu-row.js";
 
-type ZoneJob = { kind: MapKind; words: string; pill?: string; warning?: boolean };
+type ZoneJob = {
+  kind: MapKind;
+  words: string;
+  pill?: string;
+  warning?: boolean;
+  cue?: ReturnType<typeof floorJob>;
+};
 type Marks = ReadonlyMap<string, ZoneJob>;
 
 export const floorToastStyles = css`
@@ -223,16 +229,25 @@ export const floorBarStyles = css`
     inset-block-start: calc(-1 * var(--wt-space-1));
     inset-inline-end: calc(-1 * var(--wt-space-1));
   }
-  .floor-bar :is([data-floor-zone], [data-floor-all-zones]) {
+  .floor-bar
+    :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone][aria-checked]) {
     position: relative;
     border-radius: 0;
     font-size: var(--wt-floor-name-font-size);
   }
-  .floor-bar :is([data-floor-zone], [data-floor-all-zones]) > [data-row-check] {
+  .floor-bar
+    :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone][aria-checked])
+    > [data-row-check] {
     position: absolute;
     inset-inline-start: var(--wt-menu-row-padding-start);
   }
-  .floor-bar :is([data-floor-zone], [data-floor-all-zones])[aria-checked="true"] [data-row-check] {
+  .floor-bar
+    :is(
+      [data-floor-zone],
+      [data-floor-all-zones],
+      [data-floor-counter-zone][aria-checked]
+    )[aria-checked="true"]
+    [data-row-check] {
     --wt-action-native-icon-color: var(--wt-color-primary);
     color: var(--wt-action-native-icon-color);
   }
@@ -288,7 +303,26 @@ export const floorBarStyles = css`
     font-weight: var(--wt-font-weight-normal);
     text-align: start;
   }
-  [data-floor-other-zone] span::before {
+  @media ${unsafeCSS(PHONE_WIDTH)} {
+    [data-counter-controls] [data-floor-other-zone]::part(button) {
+      padding-inline: var(--wt-space-2);
+    }
+    [data-counter-controls] .floor-cue-label {
+      display: flex;
+      align-items: center;
+      min-inline-size: 0;
+      white-space: nowrap;
+    }
+    [data-counter-controls] .floor-cue-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    [data-counter-controls] .floor-cue-time {
+      flex: none;
+      margin-inline-start: var(--wt-space-1);
+    }
+  }
+  [data-floor-other-zone] > span::before {
     content: "";
     display: inline-block;
     inline-size: var(--wt-space-2);
@@ -459,9 +493,15 @@ export function pendingFloorControls(floor: TillFloorScreen, active: string | un
   return { name: zone?.name, view: floor.viewMemory?.read(zone?.id ?? selected ?? "") ?? "map" };
 }
 
+export interface CounterFloorContext {
+  zones: readonly FloorZone[];
+  tables: readonly TableState[];
+  ready: readonly CounterReadyZone[];
+}
+
 export function floorControls(
   shell: TillShell,
-  floor: TillFloorScreen,
+  floor: TillFloorScreen | undefined,
   menu: TemplateResult,
   now: number,
   emit: (type: string, detail?: unknown) => void,
@@ -470,27 +510,71 @@ export function floorControls(
     shell.counterZones.length === 1 && zoneId === shell.selectedCounterZoneId
       ? emit("screen-select", { screen: "counter", counterFloor: true })
       : emit("counter-zone-selected", { zoneId, counterFloor: true });
-  const counters =
-    shell.formFactor === "till" && shell.showCounter
-      ? shell.counterZones.map(
-          (zone) => floor.counterReady.find(({ id }) => id === zone.id) ?? zone,
-        )
-      : [];
-  return html`<div class="floor-controls">
-    ${floor.otherZoneLine(openCounter)}
+  const context = shell.counterFloorContext;
+  const ready = floor?.counterReady ?? context?.ready ?? [];
+  const actions: FloorChooserActions = {
+    choose: () => emit("open-device-zones"),
+    counters: shell.showCounter
+      ? shell.counterZones.map((zone) => ready.find(({ id }) => id === zone.id) ?? zone)
+      : [],
+    openCounter,
+    kitchen: shell.floorKitchenRows,
+    openKitchen: (stationId) =>
+      emit(stationId === undefined ? "show-expo" : "show-station", {
+        stationId,
+        fromFloorChooser: true,
+      }),
+  };
+  const tabs = buildZoneTabs(
+    (context?.zones ?? []).map((zone) => ({
+      ...zone,
+      name: zone.closed ? `${zone.name} · ${t("floor.closed")}` : zone.name,
+    })),
+  );
+  const marks = zoneTabMarks(context?.tables ?? [], tabs, undefined, now, true);
+  const select = (zoneId: string | null) => emit("select-floor-zone", zoneId);
+  return html`<div class="floor-controls" ?data-counter-controls=${floor === undefined}>
+    ${
+      floor === undefined
+        ? floorOtherZone(
+            tabs,
+            marks,
+            undefined,
+            select,
+            ready.filter(({ id }) => id !== shell.selectedCounterZoneId),
+            openCounter,
+          )
+        : floor.otherZoneLine(openCounter)
+    }
     ${shell.clockAvailable ? floorBreakStrip(shell.clockState, now, shell.clockBusy, () => emit("clock-action", { action: "break-end" })) : nothing}
     <footer data-floor-bar class="floor-bar">
-      ${floor.footerControls({
-        choose: () => emit("open-device-zones"),
-        counters,
-        openCounter,
-        kitchen: shell.floorKitchenRows,
-        openKitchen: (stationId) =>
-          emit(stationId === undefined ? "show-expo" : "show-station", {
-            stationId,
-            fromFloorChooser: true,
-          }),
-      })}${menu}
+      ${
+        floor === undefined
+          ? floorZoneControls(
+              tabs,
+              marks,
+              {
+                active: undefined,
+                activeCounter: shell.selectedCounterZoneId,
+                view: "list",
+                allZones: false,
+                select,
+                selectAll: () => select(null),
+              },
+              actions,
+            )
+          : floor.footerControls(actions)
+      }${menu}
+    </footer>
+  </div>`;
+}
+
+export function startingFloorControls(menu: TemplateResult): TemplateResult {
+  return html`<div class="floor-controls">
+    <footer class="floor-bar">
+      <wt-button variant="secondary" disabled>${t("floor.zones")}</wt-button>
+      <wt-button variant="secondary" disabled data-view-toggle>${t("floor.view_list")}</wt-button>
+      ${menu}
     </footer>
   </div>`;
 }
@@ -529,6 +613,7 @@ export function floorZoneControls(
   marks: Marks,
   {
     active,
+    activeCounter,
     view,
     allZones,
     select,
@@ -537,18 +622,22 @@ export function floorZoneControls(
     pending,
   }: {
     active: string | undefined;
+    activeCounter?: string;
     view: "map" | "list";
     allZones: boolean;
     select: (key: string) => void;
     selectAll?: () => void;
-    toggle: () => void;
+    toggle?: () => void;
     pending?: ReturnType<typeof pendingFloorControls>;
   },
   { choose, counters, openCounter, kitchen, openKitchen }: FloorChooserActions,
 ) {
   const name = allZones
     ? t("floor.all_zones")
-    : (pending?.name ?? tabs.find((tab) => tab.key === active)?.name ?? t("floor.zones"));
+    : (counters.find(({ id }) => id === activeCounter)?.name ??
+      pending?.name ??
+      tabs.find((tab) => tab.key === active)?.name ??
+      t("floor.zones"));
   return html`<wt-row-actions
       data-floor-zone-chooser
       bottom-sheet
@@ -598,11 +687,13 @@ export function floorZoneControls(
           ({ id, name, words }, index) =>
             html`<button
               type="button"
-              role="menuitem"
+              role=${activeCounter === undefined ? "menuitem" : "menuitemradio"}
               data-row-choice
               data-floor-counter-zone=${id}
+              aria-checked=${activeCounter === undefined ? nothing : String(id === activeCounter)}
               @click=${() => openCounter(id)}
             >
+              ${activeCounter === undefined ? nothing : html`<wt-icon data-row-check name="menu-check" size="lg"></wt-icon>`}
               <wt-menu-row
                 ?divider=${index < counters.length - 1 || kitchen.length === 0}
                 label=${name}
@@ -641,7 +732,7 @@ export function floorZoneControls(
       </div>
     </wt-row-actions>
     ${
-      allZones
+      allZones || toggle === undefined
         ? nothing
         : html`<wt-button
             variant="secondary"
@@ -689,7 +780,10 @@ function otherZoneJob(name: string, job: ZoneJob, open: () => void) {
     variant="secondary"
     @click=${open}
   >
-    <span><strong>${name}</strong> · ${job.words}</span>
+    <span class="floor-cue-label">
+      <span class="floor-cue-text"><strong>${name}</strong> · ${job.cue?.text ?? job.words}</span
+      >${job.cue?.time ? html` <span class="floor-cue-time">${job.cue.time}</span>` : nothing}
+    </span>
     <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
   </wt-button>`;
 }
@@ -731,6 +825,7 @@ export function zoneTabMarks(
     marks.set(zoneId, {
       kind,
       icon,
+      cue: job,
       words,
       pill,
       warning: pill !== undefined && readyJobWarns(members, now),

@@ -6953,8 +6953,8 @@ bill opens the finished sales, with a strip of unpaid bills and counter orders a
 refunds under way above that. Its Back returns to the device's home screen without replacing
 the basket, and reads "Back to counter" only where that home is Counter; elsewhere it reads "Back".
 The Pass, the station screen and My schedule label their Back the same way. Back from a transaction receipt
-reads again every page of sales shown, with the same search, days, staff and kind. On a device with no Counter (a
-handheld, or a till with no counter zones) a presented counter bill opens Find a bill's collecting
+reads again every page of sales shown, with the same search, days, staff and kind. On a handheld or
+a till with no counter zones, a presented counter bill opens Find a bill's collecting
 dialog on what it owes, and a parked one opens the pay window, on the whole bill on a handheld
 while none of it is paid and otherwise on an amount, emptying the basket when that window closes or
 settles the bill. The collecting dialog offers only the ways of paying the profile allows: cash
@@ -7034,7 +7034,7 @@ screens; there is no saved screen layout or screen editor.
 | Device | Primary screens | Home |
 | --- | --- | --- |
 | Till | Selected Counter and Floor zones | Saved starting zone |
-| Phone or tablet handheld | Floor, Order | Floor |
+| Phone or tablet handheld | Floor, Order and selected Counter zones | Floor or saved starting zone |
 | Prep station display | Stations | Stations |
 
 `builtInScreensFor` in `apps/till/src/built-in-screens.ts` owns these choices. `till-shell` renders
@@ -7059,12 +7059,14 @@ the selected counter zones by name beneath the table zones. A counter row opens 
 Counter one tab for one counter zone or a checked list for several. At phone width on Counter, the
 Counter and Floor tabs share their own row when Counter has several zones or Pass is present.
 With one Counter zone and no Pass, the tabs and account controls share a row when they fit. Long counter names end in an ellipsis.
-The till's floor map and table list show the selected table zones. A handheld's Floor contains
-every selected zone, counter zones included. A handheld opens on its
-"Opens first" zone only once a choice is saved (the zones read's `saved`); before that it opens
-where it always has, on the URL's zone or the first tab. Once a table has been opened, Floor
-opens on that table's zone instead when this device shows that zone, as "Navigation and language controls" above says. A handheld whose zones read fails at
-sign-in says so, holds no choice and shows every permitted zone until a later read applies one.
+Floor shows the selected table zones. On a handheld with a selected counter, the shared Floor
+bar stays available at tablet widths. Its zone chooser lists counters with their ready marks.
+Choosing a counter opens its orders. Its name opens the same zone chooser beside **More** in the
+bottom bar. An urgent job in another zone can appear above the bar. A handheld opens on its **Opens first** zone once
+a choice is saved, or restores a Counter address that names a selected counter. If the choice read
+fails at sign-in, Floor shows the existing notice and the app waits for a successful read before
+offering Counter. Once a table has been opened, Floor can return to that table’s zone as described
+under Navigation and language controls.
 Below 800 CSS px of shell width, the floor has a bottom bar with a zone chooser, one button
 naming the other view (Map or List), and ☰. The zone chooser marks the selected zone with a check.
 **Kitchen screens**, below the zones, lists the device profile’s available Pass, Pass display or

@@ -42,9 +42,11 @@ export const counterFloorRowStyles = css`
 
   :host([ready]) .state {
     font-size: var(--wt-font-size-md);
+    white-space: normal;
   }
 
   :host([ready]) .summary {
+    align-content: center;
     grid-template-columns: minmax(0, 1fr);
   }
 

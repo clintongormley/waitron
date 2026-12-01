@@ -17934,6 +17934,7 @@ describe("the device profile decides which screens a device offers", () => {
     (shell(el) as unknown as { affordances: unknown[] }).affordances;
   const headerButton = (el: TillApp, name: string) =>
     shell(el)!.shadowRoot!.querySelector(`.${name}`);
+  const floorOnly = { getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])) };
 
   async function signIn(
     device: "till" | "handheld",
@@ -17964,7 +17965,7 @@ describe("the device profile decides which screens a device offers", () => {
     // The narrow Floor puts Pass in the zone chooser instead of the header.
     await page.viewport(1280, 900);
     try {
-      const el = await signIn("handheld", switches, phoneFormFactor);
+      const el = await signIn("handheld", switches, phoneFormFactor, floorOnly);
       expect((el as unknown as { handheldMode: boolean }).handheldMode).toBe(true);
       expect(affordances(el)).toEqual(["expo", "schedule", "find-bill"]);
       expect(headerButton(el, "station")).toBeNull();
@@ -18046,8 +18047,8 @@ describe("the device profile decides which screens a device offers", () => {
     expect(floor(el)!.canOpenStation).toBe(false);
   });
 
-  it("does not load Counter lists at login with a handheld form factor", async () => {
-    await signIn("till", switches, phoneFormFactor);
+  it("does not load Counter lists at login on a handheld with only a table zone", async () => {
+    await signIn("till", switches, phoneFormFactor, floorOnly);
     expect(currentApi.listWorkingOrders).not.toHaveBeenCalled();
     expect(currentApi.getStationQueue).not.toHaveBeenCalled();
     expect(currentApi.listCounterWaiting).not.toHaveBeenCalled();

@@ -7595,7 +7595,10 @@ describe("till-app: Finish table refused from the ⋮ on a handheld opened from 
   });
 });
 
-describe("a presented counter bill from Find a bill, on a device with no counter screen", () => {
+const onFloorWithCounter = () =>
+  onPhone({ getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["z1"], ["room"])) });
+
+describe("collecting a presented counter bill directly from Find a bill", () => {
   const presentedCounter = billRow({
     workingOrderId: "wo-presented",
     orderStatus: "placed",
@@ -7608,7 +7611,7 @@ describe("a presented counter bill from Find a bill, on a device with no counter
   });
   const findDialog = (el: TillApp) => el.shadowRoot!.querySelector("till-find-bill-dialog");
   const inFind = (el: TillApp, selector: string) =>
-    findDialog(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
+    findDialog(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
   const stage = (el: TillApp) => (el as unknown as { stage: string }).stage;
   const noCounterTill = {
     getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
@@ -7653,7 +7656,7 @@ describe("a presented counter bill from Find a bill, on a device with no counter
   }
 
   const devices = [
-    ["a handheld", onPhone()],
+    ["a handheld on Floor with a permitted Counter", onFloorWithCounter()],
     ["a till with no counter zones", noCounterTill],
   ] as const;
 
@@ -7848,7 +7851,7 @@ describe("a presented counter bill from Find a bill, on a device with no counter
   );
 });
 
-describe("a parked counter bill from Find a bill, on a device with no counter screen", () => {
+describe("a parked counter bill from Find a bill", () => {
   const draughtBeer = {
     id: "cana",
     menuItemId: "offer-cana",
@@ -7988,7 +7991,7 @@ describe("a parked counter bill from Find a bill, on a device with no counter sc
   ] as const;
 
   it.each([
-    ["a handheld", onPhone(), "whole", ""],
+    ["a handheld on Floor with a permitted Counter", onFloorWithCounter(), "whole", ""],
     // A till's pay window offers no whole-bill way; a contribution of what is owed sends the same.
     ["a till with no counter zones", noCounterTill, "contribution", "9.90"],
   ] as const)(
@@ -8025,7 +8028,7 @@ describe("a parked counter bill from Find a bill, on a device with no counter sc
 
   it.each([
     ["a handheld", "parked", onPhone(), parked],
-    ["a handheld", "part-paid", onPhone(), partPaid],
+    ["a handheld on Floor with a permitted Counter", "part-paid", onFloorWithCounter(), partPaid],
     ["a till with no counter zones", "parked", noCounterTill, parked],
     ["a till with no counter zones", "part-paid", noCounterTill, partPaid],
   ] as const)(

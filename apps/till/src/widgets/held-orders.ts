@@ -289,7 +289,7 @@ export class TillHeldOrders extends LitElement {
           aria-describedby=${parked ? `amount-${order.id}` : nothing}
         >
           <span class="number"
-            >${orderNumber(order.orderNumber, order.formerNumbers)}${this.floor && label ? ` · ${label}` : nothing}</span
+            >${orderNumber(order.orderNumber, order.formerNumbers, this.floor)}${this.floor && label ? ` · ${label}` : nothing}</span
           >
           ${!this.floor && label ? html`<span class="label">${label}</span>` : nothing}
           ${parked ? nothing : html`<span class="meta">${this.#meta(order)}</span>`}

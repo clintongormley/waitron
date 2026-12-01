@@ -90,7 +90,7 @@ it("a removed start uses the first effective zone rather than a hidden one", () 
 });
 
 it.each(["phone-portrait", "tablet-landscape"] as const)(
-  "%s retains its Floor home and never gains a Counter",
+  "%s opens a saved Counter and keeps table zones separate",
   (formFactor) => {
     expect(
       deviceZoneNavigation(formFactor, {
@@ -99,22 +99,23 @@ it.each(["phone-portrait", "tablet-landscape"] as const)(
         startingZoneId: "bar",
       }),
     ).toEqual({
-      counterZoneIds: [],
-      floorZoneIds: ["bar", "room"],
+      counterZoneIds: ["bar"],
+      floorZoneIds: ["room"],
       startingZoneId: "bar",
-      home: "floor",
+      home: "counter",
     });
   },
 );
 
 it.each(["phone-portrait", "tablet-landscape"] as const)(
-  "%s shows only the chosen zones, of every kind, and opens only on a saved start",
+  "%s splits chosen zones by service and opens only on a saved start",
   (formFactor) => {
     const chosen = { ...selection, selectedZoneIds: ["garden", "shop", "foreign"] };
-    const zones = { counterZoneIds: [], floorZoneIds: ["shop", "garden"], home: "floor" };
+    const zones = { counterZoneIds: ["shop"], floorZoneIds: ["garden"], home: "floor" };
     expect(deviceZoneNavigation(formFactor, { ...chosen, startingZoneId: "shop" })).toEqual({
       ...zones,
       startingZoneId: "shop",
+      home: "counter",
     });
     expect(
       deviceZoneNavigation(formFactor, { ...chosen, saved: false, startingZoneId: "shop" }),

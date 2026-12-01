@@ -201,7 +201,7 @@ export class TillCounterWaiting extends LitElement {
           }}
         >
           <span class="number"
-            >${orderNumber(order.orderNumber, order.formerNumbers)}${this.floor && label ? ` · ${label}` : nothing}${
+            >${orderNumber(order.orderNumber, order.formerNumbers, this.floor)}${this.floor && label ? ` · ${label}` : nothing}${
               this.ready && minutes !== null
                 ? html` <span class="elapsed"
                     >${t("counter.floor_minutes").replace("{n}", String(minutes))}</span
@@ -212,9 +212,11 @@ export class TillCounterWaiting extends LitElement {
           ${!this.floor && label ? html`<span class="label">${label}</span>` : nothing}
           ${
             this.ready
-              ? html`<span class="state"
-                  >${order.items.map(({ quantity, name }) => `${formatDecimalInput(quantity, currentLocale())} ${name}`).join(" · ")}</span
-                >`
+              ? order.items.length === 0
+                ? nothing
+                : html`<span class="state"
+                    >${order.items.map(({ quantity, name }) => `${formatDecimalInput(quantity, currentLocale())} ${name}`).join(" · ")}</span
+                  >`
               : html` <span class="state" data-waiting-state
                     >${this.floor ? `${countText(order.counts.ordered, "order_counts.items", "order_counts.items_one")} · ` : nothing}${t(this.#state(order))}${readyCount}</span
                   >
