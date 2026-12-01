@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "cb204ea0-c889-4596-a96f-3566d281e7b5",
+  "id": "f2211c8f-2c25-490f-ac2a-f0b6cbf6f9f5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -9389,6 +9389,130 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "copied_bill_answers": {
+      "name": "copied_bill_answers",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "working_order_id": {
+          "name": "working_order_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bill_revision": {
+          "name": "bill_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "answer": {
+          "name": "answer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "old_invoice_number": {
+          "name": "old_invoice_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "sale_id": {
+          "name": "sale_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "answered_at": {
+          "name": "answered_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "copied_bill_answers_bill_revision_key": {
+          "name": "copied_bill_answers_bill_revision_key",
+          "columns": [
+            "working_order_id",
+            "bill_revision"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "copied_bill_answers_working_order_fk": {
+          "name": "copied_bill_answers_working_order_fk",
+          "tableFrom": "copied_bill_answers",
+          "tableTo": "working_orders",
+          "columnsFrom": [
+            "working_order_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "copied_bill_answers_sale_fk": {
+          "name": "copied_bill_answers_sale_fk",
+          "tableFrom": "copied_bill_answers",
+          "tableTo": "sales",
+          "columnsFrom": [
+            "sale_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "copied_bill_answers_person_fk": {
+          "name": "copied_bill_answers_person_fk",
+          "tableFrom": "copied_bill_answers",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "copied_bill_answers_answer_ck": {
+          "name": "copied_bill_answers_answer_ck",
+          "value": "\"copied_bill_answers\".\"answer\" in ('normal', 'paid_on_old_box')"
+        },
+        "copied_bill_answers_old_invoice_ck": {
+          "name": "copied_bill_answers_old_invoice_ck",
+          "value": "\"copied_bill_answers\".\"answer\" = 'paid_on_old_box' or (\"copied_bill_answers\".\"old_invoice_number\" is null and \"copied_bill_answers\".\"sale_id\" is null)"
+        }
+      }
     },
     "sale_lines": {
       "name": "sale_lines",
