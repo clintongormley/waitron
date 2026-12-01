@@ -448,7 +448,7 @@ it("credits a full invoice holding an R1 of one dish with an R4 of the rest", as
   await suite.db.update(taxpayer).set({ taxpayerDomicile: "8 Tax Street, 28001 Madrid" });
   const { saleId, ids } = await sell(beerAndChips(), "9.00", {
     seriesId: brandSeriesId(full!.id),
-    counterparty: { taxId: "12345678Z", legalName: "Ana García", countryCode: "ES" },
+    counterparty: { taxId: "12345678Z", legalName: "Ana Garcia", countryCode: "ES" },
     recipientAddress: "2 Main Street, 28013 Madrid, Spain",
   });
   backend.setCorrectionAdmission({
