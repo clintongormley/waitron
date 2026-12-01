@@ -279,11 +279,13 @@ export class OrdersApi extends FloorApi {
       } | null;
       delivery?: InvoiceDeliveryChoice;
     },
+    options: ReadOptions = {},
   ): Promise<{ revision: number }> {
     return this.#request<{ revision: number }>(
       `/api/working-orders/${id}/invoice-choice`,
       "PUT",
       choice,
+      options.signal,
     );
   }
   /** Save the language the order's receipt prints in, one of `TillInfo.receiptLanguages`;

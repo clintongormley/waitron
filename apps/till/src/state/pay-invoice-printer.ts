@@ -17,6 +17,7 @@ import {
   rowDelivery,
   rowPrinter,
 } from "./invoice-printer-options.js";
+import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
 import { stickerName } from "./pay-equipment.js";
 import type { PayInvoiceFacts } from "./pay-invoice-choice.js";
 import type { BillPaying, PayingOrder } from "./table-pay-quote.js";
@@ -96,12 +97,12 @@ export interface PayPrinterTill {
 }
 
 /**
- * Pay's Invoice printer row: a pick, or a printer's scanned sticker while the sheet is open over the
- * row, moves this bill's invoice with its customer unchanged; a pick then makes the printer this
- * device's invoice printer, as the Receipt printer row does, and a sticker is then picked up as any
- * sticker is. One pick or sticker moves the invoice at a time, and Pay holds payment while it is
- * out, Pay's refresh included. Listens on the app for the sheet's `pay-device-sheet-open`,
- * `pay-device-sheet-close` and `pay-invoice-printer-pick`.
+ * Pay's Invoice printer row: a pick, or a printer's scanned sticker while the sheet is open over
+ * the row, moves this bill's invoice with its customer unchanged; a pick then makes the printer
+ * this device's invoice printer, as the Receipt printer row does, and a sticker is then picked up,
+ * unless this device can use that printer only for invoices. One pick or sticker moves the invoice
+ * at a time, and Pay holds payment while it is out, Pay's refresh included. Listens on the app for
+ * the sheet's `pay-device-sheet-open`, `pay-device-sheet-close` and `pay-invoice-printer-pick`.
  */
 export class PayInvoicePrinter implements ReactiveController {
   #read: PayInvoiceOptions | null = null;
@@ -111,6 +112,8 @@ export class PayInvoicePrinter implements ReactiveController {
   /** The Pay window whose sheet is open over the row. */
   #openOn: number | null = null;
   #held = false;
+  /** The saving note the latest move set; a device pick that follows sets its own. */
+  #note: Saving = null;
   readonly #opened = (event: Event) => {
     event.stopPropagation();
     const open = this.till.paying();
@@ -198,18 +201,19 @@ export class PayInvoicePrinter implements ReactiveController {
       open !== null &&
       this.#openOn === open.id &&
       (pay?.invoicePrinter ?? null) !== null;
-    let moved = false;
+    let offered = false;
     if (shown) {
       const reading = this.#reading;
       if (reading?.billId === open.billId) await reading.answered;
       const row = printerRowOf(this.#optionsOf(open.billId), code.id);
-      if (row !== undefined && !this.#held) moved = await this.#hold(() => this.#move(row));
+      offered = row !== undefined;
+      if (row !== undefined && !this.#held) await this.#hold(() => this.#move(row));
     }
-    // A printer offered only for invoices has nothing to pick up: the move was the outcome.
-    if (moved && stickerName(code, this.till.equipment()) === null) return;
+    if (offered && stickerName(code, this.till.equipment()) === null) return;
     await this.till.pickUpSticker(code);
   }
 
+  /** The row's saving note stays until the hold ends, so a sticker it drops lands beside it. */
   async #hold<T>(work: () => Promise<T>): Promise<T> {
     this.#held = true;
     this.host.requestUpdate();
@@ -217,6 +221,8 @@ export class PayInvoicePrinter implements ReactiveController {
       return await work();
     } finally {
       this.#held = false;
+      const note = this.#note;
+      this.till.saving((saving) => (saving === note ? null : saving));
       this.host.requestUpdate();
     }
   }
@@ -238,11 +244,15 @@ export class PayInvoicePrinter implements ReactiveController {
     const still = () => till.paying()?.id === open.id;
     const invoice = { invoiceType: "F1" as const, recipient, delivery };
     till.error(null);
-    till.saving(() => ({ role: "invoice", id: value }));
+    const note = { role: "invoice" as const, id: value };
+    this.#note = note;
+    till.saving(() => note);
     let moved = true;
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
       const body = { revision, ...invoice, expectedEdit };
-      const saved = await this.host.api.setOrderInvoiceChoice(billId, body);
+      const { signal } = limit;
+      const saved = await this.host.api.setOrderInvoiceChoice(billId, body, { signal });
       if (!table && store.id === billId && still()) {
         store.markChoiceSaved(saved.revision);
         till.choose({ orderId: billId, invoice, saved: true });
@@ -261,7 +271,7 @@ export class PayInvoicePrinter implements ReactiveController {
         );
       if (gone) await this.read(billId);
     } finally {
-      till.saving((saving) => (saving?.role === "invoice" ? null : saving));
+      limit.done();
     }
     if (still()) await till.readPay(till.paying()!);
     return moved;

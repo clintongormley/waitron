@@ -785,6 +785,7 @@ describe("Pay's invoice choice", () => {
         },
         delivery,
       },
+      { signal: expect.any(AbortSignal) },
     ];
     expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls).toEqual([
       body({ medium: "a4", pagePrinterId: "pp-back" }),
@@ -826,6 +827,7 @@ describe("Pay's invoice choice", () => {
           delivery: { medium: "receipt", printerId: "p2" },
           expectedEdit,
         },
+        { signal: expect.any(AbortSignal) },
       ],
     ]);
   });

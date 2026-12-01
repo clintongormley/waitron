@@ -9,10 +9,12 @@ import type { TillApi } from "./api/client.js";
 import type { DeviceEquipment, EquipmentChange } from "./api/device-session-api.js";
 import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "./api/invoice-delivery-api.js";
 import { invoicePrinterOptions } from "./state/invoice-printer-options.js";
+import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import {
   billOf,
   deviceSheet,
   dialog,
+  emit,
   flush,
   openDeviceSheet,
   openDialog,
@@ -386,8 +388,8 @@ describe("till-app: Pay's Invoice printer row", () => {
     );
   });
 
-  it("still calls such a printer unavailable when the box refused to move this invoice", async () => {
-    const { el } = await openPay({
+  it("does not call a printer the row offers only for invoices unavailable when the box refused to move this invoice", async () => {
+    const { el, api } = await openPay({
       setOrderInvoiceChoice: vi
         .fn()
         .mockRejectedValue({ code: "working_order.out_of_date", status: 409 }),
@@ -396,9 +398,70 @@ describe("till-app: Pay's Invoice printer row", () => {
     scan(el, "pp-back");
     await flush(el, 6);
 
-    expect(text(deviceSheet(el)!.shadowRoot!.querySelector(".content"))).toContain(
+    expect(row(el, "invoicePrinterId")!.error).not.toBe("");
+    expect(equipmentSent(api)).toEqual([]);
+    expect(text(deviceSheet(el)!.shadowRoot!.querySelector(".content"))).not.toContain(
       t("equipment.scan_not_available"),
     );
+  });
+
+  it("leaves a sticker scanned while a pick is saving to the row's saving note", async () => {
+    const saved = deferred<{ revision: number }>();
+    const { el, api } = await openPay({
+      setOrderInvoiceChoice: vi.fn().mockReturnValue(saved.promise),
+    });
+    await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(4));
+    const refreshed = deferred<unknown>();
+    vi.mocked(api.getPartyBills).mockReturnValueOnce(refreshed.promise as never);
+    await chooseOption(row(el, "invoicePrinterId")!, "p2");
+    await flush(el);
+    saved.resolve({ revision: 8 });
+    await flush(el);
+    scan(el, "pp-back");
+    await flush(el, 6);
+
+    expect(deliveriesSent(api)).toEqual([{ medium: "receipt", printerId: "p2" }]);
+    expect(equipmentSent(api)).toEqual([]);
+    const content = text(deviceSheet(el)!.shadowRoot!.querySelector(".content"));
+    expect(content).not.toContain(t("equipment.scan_not_available"));
+    expect(
+      deviceSheet(el)!.shadowRoot!.querySelector('[data-pay-note="invoice"]'),
+      "the row says it is still saving while Pay's refresh is out",
+    ).not.toBeNull();
+    refreshed.resolve([savedOn({ medium: "receipt", printerId: "p2", deviceId: "till-dev" })]);
+    await vi.waitFor(() =>
+      expect(deviceSheet(el)!.shadowRoot!.querySelector('[data-pay-note="invoice"]')).toBeNull(),
+    );
+  });
+
+  it("gives up on a bill save that never answers, says so under the row, and lets Pay take payment", async () => {
+    const { el, api } = await openPay({
+      setOrderInvoiceChoice: vi.fn(
+        (_id: string, _body: unknown, options?: { signal?: AbortSignal }) =>
+          new Promise((_resolve, reject) =>
+            options?.signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError")),
+            ),
+          ),
+      ),
+    });
+    await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(4));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      emit(dialog(el)!, "pay-invoice-printer-pick", { value: "pp-back" });
+      await vi.advanceTimersByTimeAsync(0);
+      await el.updateComplete;
+      expect(dialog(el)!.equipmentBusy).toBe(true);
+      await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS);
+      for (let i = 0; i < 5; i++) await vi.advanceTimersByTimeAsync(0);
+      await el.updateComplete;
+      await dialog(el)!.updateComplete;
+      expect(dialog(el)!.equipmentBusy).toBe(false);
+      expect(row(el, "invoicePrinterId")!.error).toBe(t("bill_pay.invoice_unanswered"));
+      expect(equipmentSent(api)).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("takes no second pick while the first is saving, and clears the saving note when it ends", async () => {
