@@ -2864,7 +2864,7 @@ export class TillApp extends LitElement {
     dialogId?: number,
   ): Promise<PayOutcome & { noPaymentTaken?: true }> {
     const api = this.api;
-    if (this.#cardReader() !== "sumup_cloud") return api.pay(req);
+    if (!this.#canStopReaderPayment(req.readerId)) return api.pay(req);
     const session = this.#operatorSession;
     const sameSession = () => api === this.api && session === this.#operatorSession;
     let stop: BillReaderStop | undefined;
@@ -11956,6 +11956,14 @@ export class TillApp extends LitElement {
   #cardReader(): TillInfo["cardProvider"] {
     if (!this.capabilities.includes("integrated-card-payment")) return "none";
     return this.#payCardProvider();
+  }
+
+  #canStopReaderPayment(readerId: string | undefined): boolean {
+    const active = this.#cardReader();
+    if (active === "none" || active === "simulator") return false;
+    const provider =
+      this.#payReaders().find((reader) => reader.id === readerId)?.provider ?? active;
+    return provider === "sumup_cloud" || provider === "stripe_terminal";
   }
 
   #onTabSelect(
@@ -22348,7 +22356,7 @@ export class TillApp extends LitElement {
     };
     const card = asked.pay.method === "card";
     const readerStop: BillReaderStop | undefined =
-      asked.card?.entry === "reader" && this.#cardReader() === "sumup_cloud"
+      asked.card?.entry === "reader" && this.#canStopReaderPayment(submission.request.readerId)
         ? { submissionId: submission.request.submissionId, signal: limit.signal, status: "ready" }
         : undefined;
     this.#paymentsOut.set(key, { dialogId: open.id, shown: submission.shown, readerStop });

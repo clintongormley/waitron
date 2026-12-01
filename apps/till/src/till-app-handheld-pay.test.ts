@@ -706,13 +706,14 @@ describe("a presented bill on a handheld", () => {
   });
 
   it.each([
+    ["requested", "declined", "stripe"],
     ["requested", "declined"],
     ["requested", "captured"],
     ["refused", "declined"],
     ["sending", "declined"],
   ] as const)(
-    "keeps presented Pay open for the result after stop %s, then shows %s",
-    async (stopOutcome, outcome) => {
+    "keeps presented Pay open for the result after stop %s, then shows %s (case %#)",
+    async (stopOutcome, outcome, provider: "sumup" | "stripe" = "sumup") => {
       let resolve!: (outcome: PayOutcome) => void;
       const promise = new Promise<PayOutcome>((settle) => {
         resolve = settle;
@@ -725,7 +726,19 @@ describe("a presented bill on a handheld", () => {
       if (stopOutcome === "refused")
         cancel.mockRejectedValueOnce({ code: "reader.not_held", status: 409 });
       if (stopOutcome === "sending") cancel.mockReturnValueOnce(new Promise(() => {}));
-      const { el } = await openPresented({ pay, cancelBillReaderPayment: cancel });
+      const { el } = await openPresented({
+        pay,
+        cancelBillReaderPayment: cancel,
+        ...(provider === "stripe"
+          ? {
+              getDeviceEquipment: vi
+                .fn()
+                .mockResolvedValue(
+                  equipmentWith(equipmentItem("r2", "Lector 2", { provider: "stripe" })),
+                ),
+            }
+          : {}),
+      });
       await takeOnReader(el);
       const stop = () => inPresented(el, "[data-pay-cancel-reader]");
       try {

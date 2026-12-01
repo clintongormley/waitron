@@ -6729,6 +6729,7 @@ describe("till-app: a bill payment on the card reader", () => {
     disconnected: new TypeError("Failed to fetch"),
   };
   it.each([
+    ["requested", "declined", "No payment was taken.", "stripe"],
     ["requested", "declined", "No payment was taken."],
     ["requested", "received", null],
     ["refused", "declined", null],
@@ -6738,8 +6739,8 @@ describe("till-app: a bill payment on the card reader", () => {
     ["server-error", "declined", null],
     ["disconnected", "declined", null],
   ] as const)(
-    "keeps waiting after a %s stop and uses the original %s payment answer",
-    async (stopOutcome, finalOutcome, message) => {
+    "keeps waiting after a %s stop and uses the original %s payment answer (case %#)",
+    async (stopOutcome, finalOutcome, message, provider: "sumup" | "stripe" = "sumup") => {
       let settle!: (result: BillPaymentResult) => void;
       const takeBillPayment = vi.fn(
         () =>
@@ -6750,8 +6751,7 @@ describe("till-app: a bill payment on the card reader", () => {
       const cancelBillReaderPayment = vi.fn().mockResolvedValue({ outcome: stopOutcome });
       const stopError = stopErrors[stopOutcome];
       if (stopError !== undefined) cancelBillReaderPayment.mockRejectedValueOnce(stopError);
-      const el = await takeOnReader(takeBillPayment, {
-        cancelBillReaderPayment,
+      const sumUp = {
         getDeviceEquipment: vi
           .fn()
           .mockResolvedValue(
@@ -6764,6 +6764,10 @@ describe("till-app: a bill payment on the card reader", () => {
           activeReaders: readers.map((reader) => ({ ...reader, provider: "sumup_cloud" })),
           defaultReaderId: readers[0]!.id,
         }),
+      };
+      const el = await takeOnReader(takeBillPayment, {
+        cancelBillReaderPayment,
+        ...(provider === "sumup" ? sumUp : withReader),
       });
       try {
         expect(text(inDialog(el, "[data-pay-cancel-reader]"))).toBe("Cancel payment");

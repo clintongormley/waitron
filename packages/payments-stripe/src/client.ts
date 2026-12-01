@@ -13,6 +13,8 @@ export interface StripeRefund {
 export type StripeRefundCreate =
   { ok: true; refund: StripeRefund } | { ok: false; httpStatus: number | null; attempts: number };
 
+export type StripeRequestOptions = { timeout: number; maxNetworkRetries: number };
+
 export interface StripeClient {
   createPaymentIntent(params: {
     amount: Decimal;
@@ -22,10 +24,18 @@ export interface StripeClient {
   processPaymentIntent(readerId: string, paymentIntentId: string): Promise<void>;
   readerOutcome(
     readerId: string,
-  ): Promise<{ status: "in_progress" | "succeeded" | "failed"; failureCode?: string }>;
-  cancelReaderAction(readerId: string): Promise<void>;
+    options?: StripeRequestOptions,
+  ): Promise<{
+    status: "in_progress" | "succeeded" | "failed";
+    failureCode?: string;
+    activePaymentIntentId?: string;
+  }>;
+  cancelReaderAction(readerId: string, options?: StripeRequestOptions): Promise<void>;
   /** Amounts are in minor units, as Stripe reports them. */
-  retrievePaymentIntent(paymentIntentId: string): Promise<{
+  retrievePaymentIntent(
+    paymentIntentId: string,
+    options?: StripeRequestOptions,
+  ): Promise<{
     id: string;
     status: string;
     amount: number;
