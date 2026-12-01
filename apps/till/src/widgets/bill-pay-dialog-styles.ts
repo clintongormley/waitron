@@ -87,6 +87,11 @@ export const billPayDialogStyles = css`
     margin-block-start: var(--wt-space-4);
   }
 
+  [data-pay-lines][data-unpriced] wt-dish-pick-row::part(portion-amount),
+  .quiet-pay-content:has([data-pay-lines][data-unpriced]) [data-quiet-pay-tip]::part(button) {
+    color: var(--wt-color-text-muted);
+  }
+
   .required,
   .field-error {
     color: var(--wt-color-danger);

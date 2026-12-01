@@ -1074,7 +1074,8 @@ export class TillBillPayDialog extends LitElement {
     if (this.busy || !this.#opening || this.quietEntry) return;
     const request = this.#quoteRequest();
     const quote = this.#openingQuote(request);
-    if (picking && quote !== null) this.#lastItemsQuote = quote;
+    if (picking && quote !== null && (quote.preview !== null || quote.cash !== null))
+      this.#lastItemsQuote = quote;
     const key = request === null ? "" : JSON.stringify(request);
     if (this.#quoteKey === key) return;
     clearTimeout(this.#quoteTimer);
@@ -1143,15 +1144,14 @@ export class TillBillPayDialog extends LitElement {
     const quote = this.#openingQuote(request);
     const checked = quote?.preview;
     const cashChecked = quote?.cash;
+    const items = this.chosenWay === "items";
+    const itemsUnpriced = items && checked == null && cashChecked == null;
     const receipt = this.#receiptQuote();
     const ownReceipt = receipt !== null && this.#ownReceiptAsked(receipt);
     const receiptIncomplete = ownReceipt && this.ownReceipt === null;
     // A previous price is display only. Charge and Cash still need the current quote.
     const previous =
-      quote === null &&
-      request !== null &&
-      this.chosenWay === "items" &&
-      this.#lastItemsQuote?.request.context === request.context
+      itemsUnpriced && request !== null && this.#lastItemsQuote?.request.context === request.context
         ? this.#lastItemsQuote
         : null;
     const shownCard = checked ?? previous?.preview;
@@ -1167,14 +1167,12 @@ export class TillBillPayDialog extends LitElement {
         : null;
     const includingTip = (value: string) =>
       this.#money(tip === null ? value : moneyPlus(value, tip));
-    const unpricedItems = !this.quietEntry && this.chosenWay === "items" && base === null;
+    const emptyItems = items && this.picks.size === 0;
     const amount =
       shownCard?.charged != null
         ? this.#money(shownCard.charged)
         : base === null
-          ? unpricedItems
-            ? this.#money("0.00")
-            : ""
+          ? ""
           : includingTip(base);
     const reserved = this.balance?.reserved;
     const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
@@ -1193,16 +1191,16 @@ export class TillBillPayDialog extends LitElement {
       equipment: payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => {
         this.rowOpen = open;
       }),
-      amount,
-      amountMuted: unpricedItems || previous !== null,
+      amount: emptyItems ? this.#money("0.00") : amount,
+      amountMuted: emptyItems || previous !== null,
       breakdown:
-        this.quietEntry || !this.tipsEnabled || !card || base === null
+        this.quietEntry || !this.tipsEnabled || !card || (base === null && !items)
           ? undefined
           : quietTipBreakdown({
-              amount: this.#money(base),
+              amount: this.#money(base ?? "0.00"),
               wording: sharePay ? "bill_pay.quiet_breakdown_share" : "bill_pay.quiet_breakdown",
               tip: tip === null ? undefined : this.#money(tip),
-              busy: this.busy,
+              busy: this.busy || itemsUnpriced,
               expanded: this.quietTip,
               edit: () => (this.quietTip = !this.quietTip),
             }),
@@ -1244,7 +1242,7 @@ export class TillBillPayDialog extends LitElement {
                     },
                   )
             }
-            ${sharePay ? nothing : this.#invoiceLine()} ${this.#wayFields(errors)}
+            ${sharePay ? nothing : this.#invoiceLine()} ${this.#wayFields(errors, itemsUnpriced)}
             ${receipt === null ? nothing : this.#itemsReceiptWarning(receipt)}
             ${ownReceipt ? this.#ownReceiptChoice() : nothing} ${this.#deferred()}
             ${sharePay && !holdsOtherPayments(this.balance, this.#run) ? nothing : this.#payments()}
@@ -1853,12 +1851,15 @@ export class TillBillPayDialog extends LitElement {
     </div>`;
   }
 
-  #wayFields(errors: ReadonlyMap<Field, string>): TemplateResult | typeof nothing {
+  #wayFields(
+    errors: ReadonlyMap<Field, string>,
+    itemsUnpriced = false,
+  ): TemplateResult | typeof nothing {
     switch (this.chosenWay) {
       case "whole":
         return nothing;
       case "items":
-        return this.#itemsField(errors.get("lines"));
+        return this.#itemsField(errors.get("lines"), itemsUnpriced);
       case "contribution":
         return this.#input(
           "amount",
@@ -1882,15 +1883,17 @@ export class TillBillPayDialog extends LitElement {
     }
   }
 
-  #itemsField(error: string | undefined): TemplateResult {
+  #itemsField(error: string | undefined, unpriced: boolean): TemplateResult {
     if (this.lines.length === 0)
       return html`<p class="muted" data-items-none>${t("bill_pay.items_none")}</p>`;
     return html`<fieldset
       class="choice"
       data-pay-lines
+      ?data-unpriced=${unpriced}
       ?disabled=${this.busy}
       aria-invalid=${error === undefined ? nothing : "true"}
       aria-describedby=${error === undefined ? nothing : "lines-error"}
+      tabindex=${error === undefined ? nothing : "-1"}
     >
       <legend>${t("bill_pay.items")}</legend>
       ${portionGroups(

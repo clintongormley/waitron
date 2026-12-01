@@ -1019,6 +1019,9 @@ describe("till-bill-pay-dialog: its own checks", () => {
       t("bill_pay.items_required"),
     );
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_invalid"));
+    await expect
+      .poll(() => root(el).activeElement)
+      .toBe(root(el).querySelector("[data-pay-lines]"));
     expect(actions(el).error).toBe(t("form.fix_fields"));
     expect(button(el, "[data-pay-continue]").disabled).toBe(true);
     expect(asked).toEqual([]);
@@ -3992,10 +3995,11 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
   });
 
   it("shows a muted zero before any Items are picked on the phone and in the wide order column", async () => {
-    const el = await mount({ quiet: true });
+    const el = await mount({ quiet: true, cardReader: "simulator" });
     const amount = () => root(el).querySelector("[data-quiet-pay-amount]")!;
     expect(text(amount())).toBe(money("0.00"));
     expect(amount().hasAttribute("data-muted")).toBe(true);
+    expect(text(root(el).querySelector("[data-quiet-pay-card]"))).toBe("Charge");
 
     el.panelInset = 120;
     await el.updateComplete;
@@ -4003,9 +4007,43 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     const muted = getComputedStyle(amount()).color;
 
     await pick(el, "line", "1");
+    expect(text(amount())).toBe("");
+    await pick(el, "line", "1");
     expect(text(amount())).toBe(money("0.00"));
     expect(getComputedStyle(amount()).color).toBe(muted);
   });
+
+  it.each([
+    [390, 844, 0],
+    [1280, 800, 860],
+  ])(
+    "keeps the Items list in place on the first pick and last untick at %s px",
+    async (width, height, panelInset) => {
+      await pageAt(width, height);
+      onTestFinished(resetPage);
+      const el = await mount({
+        quiet: true,
+        handheld: width === 390,
+        takesReaderCard: true,
+        cardReader: "simulator",
+        panelInset,
+      });
+      const amount = root(el).querySelector("wt-amount-block")!;
+      const items = root(el).querySelector("[data-pay-lines]")!;
+      const geometry = () => [
+        amount.getBoundingClientRect().height,
+        items.getBoundingClientRect().top,
+      ];
+      const empty = geometry();
+      await pick(el, "line", "1");
+      expect(geometry()).toEqual(empty);
+      await showCardQuote(el, "35.00");
+      expect(geometry()).toEqual(empty);
+
+      await pick(el, "line", "1");
+      expect(geometry()).toEqual(empty);
+    },
+  );
 
   it("holds the previous checked Items amount in place while the box prices another count", async () => {
     await pageAt(390, 844);
@@ -4023,6 +4061,10 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     const height = amount.getBoundingClientRect().height;
     const charge = button(el, "[data-quiet-pay-card]");
     const cash = button(el, "[data-quiet-pay-cash]");
+    const tip = button(el, "[data-quiet-pay-tip]");
+    const portion = payDishRow(el, 2)!.shadowRoot!.querySelector('[part="portion-amount"]')!;
+    const priceColour = getComputedStyle(portion).color;
+    expect(tip.disabled).toBe(false);
     expect(text(amount)).toBe(money("2.50"));
     expect(charge.disabled).toBe(false);
     expect(cash.disabled).toBe(false);
@@ -4034,6 +4076,12 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     expect(text(charge)).toBe(`Charge ${money("2.50")}`);
     expect(charge.disabled).toBe(true);
     expect(cash.disabled).toBe(true);
+    expect(getComputedStyle(portion).color).toBe(getComputedStyle(amount).color);
+    expect(getComputedStyle(portion).color).not.toBe(priceColour);
+    expect(tip.disabled).toBe(true);
+    expect(getComputedStyle(tip.shadowRoot!.querySelector("button")!).color).toBe(
+      getComputedStyle(amount).color,
+    );
     expect(amount.getBoundingClientRect().height).toBe(height);
     expect(items.getBoundingClientRect().top).toBe(top);
 
@@ -4046,8 +4094,37 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     expect(amount.hasAttribute("data-muted")).toBe(false);
     expect(charge.disabled).toBe(false);
     expect(cash.disabled).toBe(false);
+    expect(getComputedStyle(portion).color).toBe(priceColour);
+    expect(tip.disabled).toBe(false);
     expect(amount.getBoundingClientRect().height).toBe(height);
     expect(items.getBoundingClientRect().top).toBe(top);
+  });
+
+  it("keeps the previous priced amount when the changed Items price is refused", async () => {
+    const el = await mount({ quiet: true, cardReader: "simulator" });
+    const reads = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
+    await pick(el, "line", "2");
+    await showCardQuote(el, "2.50");
+    const amount = root(el).querySelector<HTMLElement>("[data-quiet-pay-amount]")!;
+
+    await stepPayDish(el, 2);
+    await expect.poll(() => reads.length).toBe(2);
+    el.checkedQuote = {
+      request: reads[1]!,
+      preview: null,
+      cash: null,
+      refusal: { code: "bill.nothing_outstanding" },
+      revisions: {},
+    };
+    await el.updateComplete;
+    expect(text(amount)).toBe(money("2.50"));
+    expect(amount.hasAttribute("data-muted")).toBe(true);
+    expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
+
+    await stepPayDish(el, 2);
+    await expect.poll(() => reads.length).toBe(3);
+    expect(text(amount)).toBe(money("2.50"));
+    expect(amount.hasAttribute("data-muted")).toBe(true);
   });
 
   it("shows no Pay amount of its own for the chosen items until the box's check answers", async () => {
@@ -4055,7 +4132,7 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     await pick(el, "line", "1");
     await pick(el, "line", "2");
     const amount = () => text(root(el).querySelector("[data-quiet-pay-amount]"));
-    expect(amount()).toBe(money("0.00"));
+    expect(amount()).toBe("");
 
     await showCardQuote(el, "18.00");
     const checked = el.checkedQuote!;

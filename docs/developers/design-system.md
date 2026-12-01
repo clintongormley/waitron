@@ -1196,7 +1196,8 @@ under the name. Set `checked` for a whole-row pick or `indeterminate` for a part
 Set `disabled` when the dish cannot be picked
 and `display-only` when it needs no checkbox. The row covers the checkbox's tap area.
 Listen for `wt-change` carrying `{ checked: boolean }`. For a part of one row, supply
-`portion-label`, `portion-amount` and a stepper in the `stepper` slot.
+`portion-label`, `portion-amount` and a stepper in the `stepper` slot. The `portion-amount` part
+lets the parent mute the amount while it is being checked.
 
 Use `wt-stepper variant="portion"` below a row where staff can choose a count out of `max`.
 The outline is 36 px and the control reserves 44 px in the layout for its tap targets. Pass a translated
@@ -7919,7 +7920,8 @@ Items leaves just its selected row above the dishes. Press that row again to ret
 choices with Whole bill selected. Tap a dish to pick one portion. Its `wt-dish-pick-row` shows the
 picked portion amount alongside a `wt-stepper` when there is more than one portion to choose from.
 With no dishes picked, To pay shows a muted zero. While the box prices a change to the pick, To pay
-keeps the previous amount muted and Charge and Cash wait for the new price. Charge is a
+keeps the previous amount muted. The portion amount is muted, and Charge, Cash and Enter tip wait
+for the new price. The tip control keeps its space before the first price. Charge is a
 large, filled action for a reader. Card takes its place, with the same icon, when a separate
 machine is the device’s only card option. Otherwise Other card machine is a text action when
 offered. Cash is large and is filled when it is the only permitted tender. On a phone held sideways,

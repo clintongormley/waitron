@@ -154,6 +154,9 @@ describe("till-paid-screen", () => {
       (shown) => text(shown) === "Own receipt prints when the card goes through",
     );
     expect(line?.checkVisibility()).toBe(true);
+    const label = amountBlock(el).shadowRoot!.querySelector('[part="label"]')!;
+    const receipt = amountBlock(el).shadowRoot!.querySelector('[part="breakdown"]')!;
+    expect(receipt.getBoundingClientRect().top).toBe(label.getBoundingClientRect().bottom);
   });
 
   it("announces through one status that holds what the host gives as the result and stays as the card goes through", async () => {
