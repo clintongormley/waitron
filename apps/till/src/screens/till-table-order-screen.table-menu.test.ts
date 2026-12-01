@@ -6,6 +6,7 @@ import {
   pageAt,
   panelBackButton,
   resetPage,
+  tokenColour,
 } from "../widgets/test-helpers.js";
 import { clockTime, setLocale } from "../i18n/t.js";
 import { noOrderWarning } from "../../test/table-warning.js";
@@ -192,9 +193,16 @@ describe("Table and bill actions", () => {
         );
         expect(sheet.querySelector("[data-warning-snooze]")).toBeNull();
         const warning = sheet.querySelector("[data-table-warning-band]")!.getBoundingClientRect();
-        const actions = sheet.querySelector("[data-table-menu-table]")!.getBoundingClientRect();
+        const card = sheet.querySelector("[data-table-menu-table]")!;
+        const actions = card.getBoundingClientRect();
         expect(actions.left).toBeCloseTo(warning.left);
         expect(actions.right).toBeCloseTo(warning.right);
+        expect
+          .soft(getComputedStyle(popup.querySelector('[part="sheet"]')!).backgroundColor)
+          .toBe(tokenColour(el.shadowRoot!, "--wt-color-menu-sheet-ground"));
+        expect(getComputedStyle(card).backgroundColor).toBe(
+          tokenColour(el.shadowRoot!, "--wt-color-surface"),
+        );
         expect(
           page.getByRole("button", { name: "Open the order", exact: true }).query(),
         ).toBeNull();

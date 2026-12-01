@@ -399,7 +399,6 @@ export class TillTableDetailsSheet extends LitElement {
       this.#emit("details-close");
       this.choosePartyAction?.(action, party.id);
     };
-    const todayActions = this.#todayActions(table);
     return html`<wt-row-actions
       class="floor-table-menu"
       bottom-sheet
@@ -414,13 +413,8 @@ export class TillTableDetailsSheet extends LitElement {
     >
       ${floorTableHeader(table, heading, now, details, this.#outstanding, this.canSnoozeWarnings)}
       ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
-      ${
-        party === null && todayActions === nothing
-          ? nothing
-          : html`<div class="table-menu-actions">
-              ${party === null ? nothing : this.#partyActions(table, party, choose)} ${todayActions}
-            </div>`
-      }
+      ${party === null ? nothing : this.#partyActions(table, party, choose)}
+      ${this.#todayActions(table)}
       ${party === null ? nothing : html`<div data-keep-open>${finishTableButton(() => choose("finish"), this.billBusy)}</div>`}
     </wt-row-actions>`;
   }
