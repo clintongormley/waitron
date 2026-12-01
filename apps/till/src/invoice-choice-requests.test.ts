@@ -627,11 +627,13 @@ describe("the Counter's choice", () => {
       expect(basketNames(el)).toEqual(["Lunch"]);
     });
 
-    it("takes no payment when the box refuses it, and says why", async () => {
+    it("takes no payment when the box refuses it", async () => {
       const { el, api } = await savedThenSwitched("refused");
       await payNothing(el, "cash");
 
-      await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".error")).not.toBeNull());
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(t("sale.error")),
+      );
       expect(api.recordSale).not.toHaveBeenCalled();
       expect(basketNames(el)).toEqual(["Water"]);
     });

@@ -163,15 +163,15 @@ Found in the second finish-branch review (2026-12-01) and fixed here:
 - **Pay keeps a saved full invoice at €0.00.** Only **Full invoice instead** is left out; a full
   invoice the bill already holds keeps its line with Change and **Receipt instead**.
 - **A sent order keeps its saved full invoice.** The switch to a receipt happens only when Cash or
-  Card send the basket with the payment, never when a sent order is collected, and never on a basket
-  holding a set menu.
+  Card send the basket with the payment, and never when a sent order is collected.
 - **A lost answer to the switch pays nothing.** The till reads the order to learn whether the switch
-  landed, keeps the basket's unsaved edits unless another device changed the order, and pays on the
-  next tap.
+  landed, keeps the basket's unsaved edits unless another device changed the order, and a later tap
+  pays.
 
 Corrections to the text above: the box refuses a full invoice on a payment that carries the basket,
 whatever its total, but a Counter bill closed at €0.00 without its basket issues a saved F1, so
-"A555 also refuses a full invoice on any zero-total Counter bill however it was saved" is too broad
+"A555 also refuses a full invoice on any zero-total Counter bill however it was saved" (gap 1),
+option (a)'s "however it was saved" and option (b)'s "the same refusal applies" are too broad
 (recorded for the owner in `docs/backlog/fiscal.md`, A231). The branch adds about 90 lines of product
 code and about 470 lines of tests, not 10 and 80. The over-limit sale, the "For the reviewer" check
 that it can be sold and the "Questions" line about keeping its fix all move with A1716. A €0.00

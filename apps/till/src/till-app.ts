@@ -6199,8 +6199,6 @@ export class TillApp extends LitElement {
     if (
       this.stage === "collect" ||
       this.#store.lineCount === 0 ||
-      this.#store.lines.some((line) => line.setMenuId !== undefined) ||
-      !!this.#currentCounterSetMenuBill?.setMenus?.setMenus.length ||
       compareDecimal(this.#store.total, decimal("0")) > 0
     )
       return false;
