@@ -316,10 +316,12 @@ async function printMovedSlips(
         last.items.push(item);
       else held.push({ group: item.group!, items: [item] });
     }
-    for (const group of held) group.items = arrangeTicketItems(group.items, ticketGrouping);
+    for (const group of held)
+      group.items = arrangeTicketItems(group.items, ticketGrouping, language);
     const mainItems = arrangeTicketItems(
       listed.filter((entry) => !entry.held).map((entry) => entry.item),
       ticketGrouping,
+      language,
     );
     for (const group of groupByLayout(targets)) {
       const bytes = formatMovedSlip(

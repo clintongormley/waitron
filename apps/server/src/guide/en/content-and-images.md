@@ -134,11 +134,9 @@ Requesting the original receipt again keeps its existing print job. To print ano
 it has completed, open **Print/Reprint**, choose a printer for **Receipt**, then press
 **Print a copy on {printer}**. The copy carries the same invoice number and a duplicate mark.
 
-Station tickets and collection-number slips also use your main language for their
-headings. Spanish prints Spanish; other main languages use English until their station wording is
-available. New paper and station reprints follow a default change immediately, while a resend
-keeps its original headings. Recorded dish names, notes and allergy instructions keep their own
-text. See [station paper](kitchen-service.md#paper-language).
+Your main language also sets the headings and warnings on new station tickets and reprints, and
+the heading on collection-number slips. Check the language under **When you save** before you
+change it. See [station paper](kitchen-service.md#paper-language).
 
 ## Add a photograph once {#upload}
 

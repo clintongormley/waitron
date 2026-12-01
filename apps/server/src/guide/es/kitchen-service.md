@@ -510,14 +510,13 @@ perfil del dispositivo. Termina los platos que sigan pendientes o en preparació
 
 Para cambiar los encabezados de las comandas de estación y los comprobantes del número de
 recogida, abre **Ajustes del local → Idiomas** y elige **Editar**. Cambia el **Idioma principal**
-y revisa **Al guardar** para ver qué idioma usarán las comandas antes de guardar. Para editar los nombres de los platos, abre **Productos y cartas → Traducciones**. El español imprime encabezados
-en español. Los demás idiomas usan el inglés hasta que haya textos de cocina en esos idiomas.
+y revisa **Al guardar** para ver qué idioma usarán las comandas. Puedes imprimirlas en inglés,
+español, catalán, valenciano, gallego o euskera. Para editar los nombres de los platos, abre
+**Productos y cartas → Traducciones**.
 
-El siguiente ticket, corrección o reimpresión de estación usa el predeterminado guardado al momento.
-Cambiarlo no imprime nada por sí solo. Reenviar un trabajo fallido conserva su texto original.
-Los nombres de platos y mesas y tus notas siguen como se registraron. Una reimpresión conserva las
-instrucciones originales sobre alergias y elige su texto guardado en inglés o español para que
-coincida con las cabeceras.
+La siguiente comanda, corrección o reimpresión usa el idioma que has guardado. Una reimpresión
+conserva los nombres de los platos, las notas y los datos de alergias originales, con los avisos
+en el idioma de la comanda. Para repetir un trabajo fallido con su texto original, reenvíalo.
 
 ## Elige adónde van los platos sin ruta {#default-station}
 

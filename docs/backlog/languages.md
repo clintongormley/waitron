@@ -23,12 +23,10 @@ their full text.
     produced and checked, and what shows when one is missing; Valencian as a variant of Catalan
     (decided 2026-11-08); and an order of work that keeps `main` green.
 
-- **Kitchen tickets in every official language (owner, 2026-11-28, A1654):** kitchen wording
-  exists only in English and Spanish (`KITCHEN_TICKET_WORDS`, `apps/server/src/i18n/kitchen-ticket.ts`),
-  so a Catalan, Galician, Basque or Valencian main language prints English kitchen tickets
-  (`kitchenLanguageFor`; read in code, not printed). The owner: the translations come later, "but
-  yet they should exist". Add them with this work; until then A1654's Languages window says which
-  language tickets will print in.
+- **Kitchen notice display in stage 4:** extend the notice contract for regional labels when
+  `apps/till/src/widgets/kitchen-allergy-block.ts` can display them. The 1 December 03:05 watcher
+  clearance placed it with its first reader. The owner requested kitchen ticket translations on
+  28 November (A1654): “but yet they should exist”.
 
 - **Content-language names outside English and Spanish (A419 review, 2026-10-08):** when you add
   these interface languages, give Valencian its own translated display name and check the picker.

@@ -1,3 +1,4 @@
+import { KITCHEN_LATE_SEND_WORDS } from "./i18n/kitchen-late-send.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { describe, expect, it } from "vitest";
 import type { EscSetting } from "@waitron/printing";
@@ -220,6 +221,34 @@ describe("whole quantities on kitchen paper", () => {
     expect(printedLines(note)).toContain("2 x Steak");
     expect(printedLines(moved).filter((line) => line === "2 x Steak")).toHaveLength(2);
   });
+});
+
+it.each([
+  ["ca-ES", "ca"],
+  ["ca-ES-valencia", "ca-ES-valencia"],
+  ["gl-ES", "gl"],
+  ["eu-ES", "eu"],
+] as const)("prints both late-send markers in %s", (locale, key) => {
+  const { mark, unaskedMark } = KITCHEN_LATE_SEND_WORDS[key];
+  const period = "Migdia";
+  const label = (template: string) =>
+    template.replace("{period}", period).toLocaleUpperCase(locale);
+  const lines = printedLines(
+    formatKitchenTicket(
+      {
+        ...ticket,
+        locale,
+        items: [
+          { ...item, afterPeriod: period },
+          { ...item, afterPeriod: period, afterPeriodUnasked: true },
+        ],
+      },
+      layout,
+      "UTC",
+    ),
+  );
+  expect(lines).toContain(`** ${label(mark)} **`);
+  expect(lines).toContain(`** ${label(unaskedMark)} **`);
 });
 
 describe("the end of a late-send run", () => {

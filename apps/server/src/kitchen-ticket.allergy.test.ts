@@ -241,7 +241,19 @@ describe.each(layouts)("A669 paper $paperWidth $resolution", (layout) => {
   });
 });
 
+it("prints the regional clash from the recorded codes", () => {
+  const text = words(
+    printedLines(formatKitchenTicket(ticket("ca-ES"), layouts[0]!, TEST_TIME_ZONE)),
+  );
+  expect(text).toContain("CEREALS AMB GLUTEN (BLAT), LLET");
+  expect(text).toContain(KITCHEN_ALLERGY_WORDS.ca.clash.replace("{allergens}", "LLET"));
+});
+
 describe("A669 paper grouping", () => {
+  it("does not combine portions with different regional warnings", () => {
+    const other = { ...item, allergy: { ...allergy, clashes: { eggs: {} } } };
+    expect(arrangeTicketItems([item, other], "combined", "ca-ES")).toHaveLength(2);
+  });
   it("keeps different guests, notes, kinds, captured names and clashes separate", () => {
     for (const different of [
       { ...allergy, who: "Door guest" },

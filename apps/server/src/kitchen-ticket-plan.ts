@@ -201,7 +201,7 @@ export async function planKitchenTickets(
         if (items.length > 0)
           sections.push({
             stationName: station.name,
-            items: arrangeTicketItems(items, station.ticketGrouping),
+            items: arrangeTicketItems(items, station.ticketGrouping, language),
             ...(marked ? { mark: "FIRE" } : {}),
           });
       }

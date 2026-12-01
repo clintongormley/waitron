@@ -335,6 +335,7 @@ async function printKitchenNoteChanges(
               .sort(byGroupThenLine)
               .map((entry) => entry.item),
             stations.get(id)!.ticketGrouping,
+            language,
           ),
         })),
         tableLabel: label,
@@ -586,7 +587,8 @@ export async function foldPortionNotices<T extends CorrectionItem>(
     const entry = whole.has(item.workingOrderLineId)
       ? built.get(item.workingOrderLineId)
       : undefined;
-    const merge = entry === undefined ? undefined : mergeKey(changeItem(entry.item, item));
+    const merge =
+      entry === undefined ? undefined : mergeKey(changeItem(entry.item, item), language);
     const key =
       merge === undefined
         ? undefined
@@ -727,7 +729,7 @@ async function printCorrectionSlips(
           };
     const block =
       change.kind === "ALLERGY" ? (change.blocks.get(target.workingOrderLineId) ?? null) : null;
-    const merge = whole.has(target.workingOrderLineId) ? mergeKey(item) : undefined;
+    const merge = whole.has(target.workingOrderLineId) ? mergeKey(item, language) : undefined;
     const key = merge === undefined ? undefined : JSON.stringify([target.stationId, merge, block]);
     const same = key === undefined ? undefined : byKey.get(key);
     if (same !== undefined) {

@@ -130,6 +130,22 @@ it("previews kitchen fallback and saves the staged new main language once", asyn
   });
 });
 
+it.each([
+  ["ca", "Catalan"],
+  ["ca-ES-valencia", "Valencian"],
+])("previews the %s ticket wording for a draft main language", async (language, name) => {
+  const { el } = await mount(false, true, undefined, {
+    ...saved,
+    content: { defaultLanguage: "es", languages: ["es", "ca", "ca-ES-valencia"] },
+    kitchenLanguages: ["en", "es", "ca", "ca-ES-valencia", "gl", "eu"],
+  });
+  find(el, "[data-test=edit]").click();
+  await el.updateComplete;
+  await change(el, "defaultLanguage", language);
+  const effects = find(el, "[data-test=language-effects]").textContent?.replace(/\s+/g, " ");
+  expect(effects).toContain(`Kitchen tickets print in ${name}.`);
+});
+
 it("shows the required-language help beside the label only when help is on", async () => {
   const { el } = await mount();
   const label = find(el, "[data-test=main-language] .required");

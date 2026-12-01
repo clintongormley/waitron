@@ -41,8 +41,8 @@ import {
 } from "./kitchen-ticket-corrections.js";
 import { attachPrinterToStation } from "./station-printers.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { KITCHEN_ALLERGY_WORDS, ALLERGEN_NAMES } from "./i18n/kitchen-allergy.js";
-import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
+import { KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
+import { KITCHEN_TICKET_WORDS, kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { printedCommands, printedLines } from "./testing/decode-ticket.js";
 import { inTx, OPERATOR, revisionOf, seat, setupPartyVenue } from "./testing/party-venue.js";
 import { setStationPrinting } from "./testing/station-printing.js";
@@ -56,19 +56,29 @@ const text = (payload: Uint8Array) =>
     .replace(/ +/g, " ");
 
 describe("A964 language boundaries", () => {
-  it.each(["en", "es"] as const)(
+  it.each([
+    ["en", "MILK"],
+    ["es", "LECHE"],
+    ["ca", "LLET"],
+    ["ca-ES-valencia", "LLET"],
+    ["gl", "LEITE"],
+    ["eu", "ESNEA"],
+  ] as const)(
     "keeps recorded allergy, names and joined papers while selecting current %s frame",
-    async (language) => {
+    async (language, allergen) => {
+      const regional = language !== "en" && language !== "es";
+      const { order } = KITCHEN_TICKET_WORDS[language];
       const v = await setupPartyVenue(suite.db);
       v.cfg.locale = "de-DE";
       const [station] = await v.db.select().from(kitchenStations);
       const printerId = await inTx(v, async (tx) => {
         await writeContentLanguages(tx, {
-          defaultLanguage: language === "en" ? "es" : "en",
-          languages: ["en", "es"],
+          defaultLanguage: language === "en" ? "es" : language === "es" ? "en" : language,
+          languages: regional ? [language, "es"] : ["en", "es"],
         });
         const printer = await createPrinter(tx, {
           name: "Recorded kitchen",
+          paperWidth: regional ? "58mm" : "80mm",
           transport: "cloud_poll",
           pollId: randomUUID(),
         });
@@ -120,7 +130,14 @@ describe("A964 language boundaries", () => {
       }
       const before = await v.db.select().from(printJobs);
       expect(before).toHaveLength(2);
-      expect(before.every((j) => text(j.payload!).includes("Pass roast"))).toBe(true);
+      for (const job of before) {
+        const firstPaper = text(job.payload!);
+        expect(firstPaper).toContain("Pass roast");
+        if (regional) {
+          expect(firstPaper).toContain(order);
+          expect(firstPaper).toContain(allergen);
+        }
+      }
       const tickets = await ticketItemsWithBill(v.db).where(
         eq(workingOrderLines.workingOrderId, p.tabId),
       );
@@ -164,7 +181,8 @@ describe("A964 language boundaries", () => {
       expect(paper.match(/Pass roast/g)).toHaveLength(2);
       expect(paper.match(/Window guest/g)).toHaveLength(2);
       expect(paper.match(/Separate pan/g)).toHaveLength(2);
-      expect(paper).toContain(ALLERGEN_NAMES.milk[language].toUpperCase());
+      expect(paper).toContain(allergen);
+      if (regional) expect(paper).toContain(order);
       expect(paper).toContain(
         KITCHEN_ALLERGY_WORDS[language].guestHeading.replace("{who}", () => "Window guest"),
       );

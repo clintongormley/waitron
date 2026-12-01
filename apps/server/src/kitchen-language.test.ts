@@ -1,4 +1,4 @@
-import { seedVenueSettings } from "@waitron/db/testing/seed.js";
+import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { withTransaction } from "@waitron/db";
@@ -20,12 +20,18 @@ describe("A964 venue language", () => {
     ["en", "en-GB"],
     ["es", "es-ES"],
     ["es-MX", "es-ES"],
-    ["ca-ES-valencia", "en-GB"],
+    ["ca-ES-valencia", "ca-ES-valencia"],
     ["fr", "en-GB"],
     ["fr-FR", "en-GB"],
-    ["ca", "en-GB"],
+    ["ca", "ca-ES"],
+    ["ca-ES", "ca-ES"],
+    ["gl", "gl-ES"],
+    ["gl-ES", "gl-ES"],
+    ["eu", "eu-ES"],
+    ["eu-ES", "eu-ES"],
   ])("uses saved %s as %s without rewriting it", async (defaultLanguage, expected) => {
     await withTransaction(suite.db, async (tx) => {
+      await seedTaxpayer(tx);
       await seedVenueSettings(tx, {
         defaultContentLanguage: defaultLanguage,
         contentLanguages: [defaultLanguage],
@@ -38,6 +44,12 @@ describe("A964 venue language", () => {
         sql`select json_extract(doc, '$.defaultContentLanguage') as default_language from settings where module = 'venue'`,
       );
       expect(rows).toEqual(before.rows);
+    });
+  });
+  it("uses the wording locale when there is no installed country pack", async () => {
+    await withTransaction(suite.db, async (tx) => {
+      await seedVenueSettings(tx, { defaultContentLanguage: "gl", contentLanguages: ["gl"] });
+      expect(await readKitchenLanguage(tx)).toBe("gl");
     });
   });
 });
