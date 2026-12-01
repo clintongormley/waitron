@@ -372,3 +372,97 @@ describe("discount.given for a dish", () => {
     ]);
   });
 });
+
+describe("a till row of several portions", () => {
+  /** A bill of two Burgers ordered as one row of two portions, and their line ids. */
+  async function twoBurgers() {
+    const { billId } = await billOf([{ name: "Burger", quantity: "2" }]);
+    const burgers = (await rowsOf(venue, billId)).map(({ id }) => id);
+    expect(burgers).toHaveLength(2);
+    return { billId, burgers };
+  }
+
+  /** The discounts held on the row's Burgers, in the Burgers' order. */
+  async function heldOnRow(billId: string, burgers: readonly string[]) {
+    return (await held(billId)).sort(
+      (a, b) => burgers.indexOf(a.lineId!) - burgers.indexOf(b.lineId!),
+    );
+  }
+
+  async function remove(billId: string, discountId: string) {
+    const ask = await body(billId, {});
+    return send(
+      venue.app,
+      venue.cookie.staff,
+      "DELETE",
+      `/api/working-orders/${billId}/discounts/${discountId}`,
+      {
+        submissionId: randomUUID(),
+        expectedRevision: ask.expectedRevision,
+        expectedEdit: ask.expectedEdit,
+      },
+    );
+  }
+
+  it("holds 10% on the row as one row per Burger, given together, removed together, and files 10% of both", async () => {
+    const { billId, burgers } = await twoBurgers();
+    const ask = { ...tenPercent, lineId: burgers[0], lineIds: burgers };
+
+    const given = await give(billId, ask);
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+
+    const rows = await heldOnRow(billId, burgers);
+    expect(rows).toMatchObject([
+      { lineId: burgers[0], action: "discount_percent", percentBp: 1000, origin: "given" },
+      { lineId: burgers[1], action: "discount_percent", percentBp: 1000, origin: "given" },
+    ]);
+    expect(rows[0]!.givenTogether).toBe(rows[1]!.givenTogether);
+    expect(await prices(billId)).toEqual([
+      ["Burger", "1.000", "12.00", "12.00"],
+      ["Burger", "1.000", "12.00", "12.00"],
+    ]);
+    expect(await shown(billId)).toBe("21.60");
+
+    const removed = await remove(billId, rows[1]!.id);
+    expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+    expect(await held(billId)).toEqual([]);
+    expect(await shown(billId)).toBe("24.00");
+
+    expect((await give(billId, ask)).status).toBe(200);
+    expect((await payInCash(billId)).status).toBe(200);
+    expect(await salesOf(venue, billId)).toEqual([{ total: 2160 }]);
+    expect(await held(billId)).toEqual([]);
+  });
+
+  it("holds 5.00 off 1 of the row on the last Burger alone", async () => {
+    const { billId, burgers } = await twoBurgers();
+
+    const given = await give(billId, {
+      action: "discount_amount",
+      amount: "5.00",
+      lineId: burgers[0],
+      lineIds: burgers,
+      quantity: "1",
+    });
+
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    expect(await held(billId)).toMatchObject([{ lineId: burgers[1], amount: 500 }]);
+    expect(await shown(billId)).toBe("19.00");
+  });
+
+  it("shares 5.01 off the row by quantity, the cent left over on the first Burger", async () => {
+    const { billId, burgers } = await twoBurgers();
+
+    const ask = { action: "discount_amount", amount: "5.01", lineId: burgers[0], lineIds: burgers };
+    expect((await preview(billId, ask)).json).toMatchObject({
+      billTotal: { before: "24.00", after: "18.99" },
+    });
+    expect((await give(billId, ask)).status).toBe(200);
+
+    expect(await heldOnRow(billId, burgers)).toMatchObject([
+      { lineId: burgers[0], amount: 251 },
+      { lineId: burgers[1], amount: 250 },
+    ]);
+    expect(await shown(billId)).toBe("18.99");
+  });
+});

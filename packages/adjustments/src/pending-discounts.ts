@@ -215,11 +215,12 @@ export async function placeLineDiscounts(
 
 /** What {@link sharesOverParts} works out a split over: the split lines, their parts and their
  * extras, and, when `amounts` (only an amount is shared by what is left of its parts), the
- * discounts on them that are not on a split line. */
+ * discounts on them other than the `shared` ones. */
 async function readSplitLines(
   tx: Transaction,
   partsOf: ReadonlyMap<string, readonly string[]>,
   amounts: boolean,
+  shared: ReadonlySet<string>,
 ): Promise<{ lines: BillDiscountLine[]; decided: PendingBillDiscount[] }> {
   const ids = [...partsOf].flatMap(([from, parts]) => [from, ...parts]);
   const read = await tx
@@ -249,7 +250,7 @@ async function readSplitLines(
     .from(billDiscounts)
     .where(inArray(billDiscounts.lineId, [...present]));
   const decided = onLines
-    .filter(({ lineId }) => !partsOf.has(lineId!))
+    .filter(({ id }) => !shared.has(id))
     .map((row) => asLineDiscount(row, row.lineId!, row.amount));
   return { lines, decided };
 }
@@ -259,11 +260,13 @@ async function readSplitLines(
  * percentage or Free as it is, an amount shared over the line and its parts in line order, the
  * cents left over one each from the earliest, as `workOutBillDiscounts` shares it, within what each
  * part costs ({@link sharesOverParts}). A part whose share is nothing holds no copy, and nor then
- * does the line. Answers each copy made, `from` the row it copies.
+ * does the line. Answers each copy made, `from` the row it copies. With `only`, only those of the
+ * split lines' discounts are copied, the others staying where they are.
  */
 export async function copyPendingDiscountsToParts(
   tx: Transaction,
   splits: readonly { from: string; to: string }[],
+  only?: ReadonlySet<string>,
 ): Promise<{ id: string; from: string }[]> {
   const partsOf = new Map<string, string[]>();
   for (const { from, to } of splits) {
@@ -272,15 +275,18 @@ export async function copyPendingDiscountsToParts(
     else parts.push(to);
   }
   if (partsOf.size === 0) return [];
-  const held = await tx
-    .select()
-    .from(billDiscounts)
-    .where(inArray(billDiscounts.lineId, [...partsOf.keys()]));
+  const held = (
+    await tx
+      .select()
+      .from(billDiscounts)
+      .where(inArray(billDiscounts.lineId, [...partsOf.keys()]))
+  ).filter(({ id }) => only?.has(id) ?? true);
   if (held.length === 0) return [];
   const { lines, decided } = await readSplitLines(
     tx,
     partsOf,
     held.some(({ action }) => action === "discount_amount"),
+    new Set(held.map(({ id }) => id)),
   );
   const shares = sharesOverParts(lines, partsOf, held, decided);
   const copies: { id: string; from: string }[] = [];

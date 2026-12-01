@@ -126,6 +126,7 @@ it("a discount on a surcharge", async () => {
   const tab = await specBill(spec);
   const sirloin = await firstSirloin(tab.tabId);
   await adjust(tab.tabId, sirloin.id, { action: "discount_percent", percentBp: 5000 });
+  await crystallised(venue, tab.tabId);
   const after = await specRows(spec, tab.tabId);
   expect(after.find(({ id }) => id === sirloin.id)).toMatchObject({
     setMenuRole: null,
@@ -246,6 +247,7 @@ it("a discounted set-menu dish moves alone, with its discount", async () => {
   await adjust(tab.tabId, sirloin.id, { action: "discount_percent", percentBp: 5000 });
 
   await moveAlone(tab.partyId, tab.tabId, other, [sirloin.id]);
+  await crystallised(venue, other);
   expect(await specRows(spec, other)).toMatchObject([
     { id: sirloin.id, setMenuRole: null, lineTotal: 1200, listUnitPriceGross: 2400 },
   ]);

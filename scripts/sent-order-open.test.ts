@@ -32,7 +32,11 @@ const ROOT = join(import.meta.dirname, "..");
 const ALLOWED = "apps/server/src/sent-order-open.ts";
 /** The functions in {@link ALLOWED} that write the open status, and the product files calling each. */
 const CALLERS = {
-  withPlacedOrderOpenForDiscounts: ["apps/server/src/bill-discounts-crystallise.ts"],
+  withPlacedOrderOpenForDiscounts: [
+    "apps/server/src/bill-discounts-api.ts",
+    "apps/server/src/bill-discounts-crystallise.ts",
+    "apps/server/src/bill-discounts-give.ts",
+  ],
   withSentOrderOpen: [
     "apps/server/src/bill-payment-settlement.ts",
     "apps/server/src/pay-for-items.ts",

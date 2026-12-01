@@ -206,8 +206,8 @@ export interface Plan {
   covered: number | null;
   /** A cancel's quantity taken off the dish, null for all of it. */
   removed: number | null;
-  /** On a row, the dish portions a cancel takes whole. */
-  removedPortions: Row[] | null;
+  /** On a row, the dish portions a cancel takes whole, or a discount held on them takes. */
+  portions: Row[] | null;
   carve: Carve | null;
   /** The prices the action sets, on the line, or on a row's stand-in lines (plan D32). */
   changes: Change[];
@@ -423,7 +423,7 @@ export async function planAdjustment(
   let line: Row | null = null;
   let covered: number | null = null;
   let removed: number | null = null;
-  let removedPortions: Row[] | null = null;
+  let portions: Row[] | null = null;
   let carve: Carve | null = null;
   let changes: Change[] = [];
   let writes: Change[] | null = null;
@@ -505,7 +505,7 @@ export async function planAdjustment(
       } else {
         const members = row.membersOf.get(target.id)!;
         const taken = await takenPortions(tx, orderId, target, members, covered);
-        removedPortions = members.filter((one) => taken.has(one.id));
+        portions = members.filter((one) => taken.has(one.id));
       }
       const left = familyAt(family, target.quantity - covered);
       reduction = sumDecimals(
@@ -567,6 +567,8 @@ export async function planAdjustment(
         const taken = partial
           ? await takenPortions(tx, orderId, target, membersOf.get(target.id)!, covered)
           : null;
+        if (held !== null)
+          portions = membersOf.get(target.id)!.filter((one) => taken?.has(one.id) ?? true);
         const takenOf = (standIn: Row) =>
           membersOf
             .get(standIn.id)!
@@ -666,7 +668,7 @@ export async function planAdjustment(
     line,
     covered,
     removed,
-    removedPortions,
+    portions,
     carve,
     changes,
     writes: written,
@@ -720,7 +722,7 @@ export async function previewAdjustment(
       ? await regroupDropOfRemoval(
           tx,
           ask.orderId,
-          (plan.removedPortions ?? [plan.line!]).map(voidTargetOf),
+          (plan.portions ?? [plan.line!]).map(voidTargetOf),
           plan.removed,
           ending,
         )
@@ -813,7 +815,7 @@ function cancelPlanned(
   activity?: Parameters<typeof removeFromLine>[6],
 ): Promise<number> {
   const { orderId, operatorId, preparationStarted } = args;
-  return plan.removedPortions === null
+  return plan.portions === null
     ? removeFromLine(
         tx,
         cfg,
@@ -828,7 +830,7 @@ function cancelPlanned(
         tx,
         cfg,
         orderId,
-        plan.removedPortions.map(voidTargetOf),
+        plan.portions.map(voidTargetOf),
         operatorId,
         activity,
         preparationStarted,

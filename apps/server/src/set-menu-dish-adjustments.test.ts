@@ -233,7 +233,7 @@ async function recorded(billId: string) {
     })
     .from(adjustments)
     .where(eq(adjustments.workingOrderId, billId))
-    .orderBy(adjustments.createdAt);
+    .orderBy(adjustments.createdAt, adjustments.id);
 }
 
 /** `action` is refused as taking nothing off, changing and recording nothing. */
@@ -466,13 +466,14 @@ it("takes out only the Hake of a row of two that a one-cent discount reaches", a
   const hakes = await idsOf(tabId, "Hake");
 
   await adjust(tabId, hakes[0]!, off("0.01"), { lineIds: hakes });
+  await crystallised(venue, tabId);
 
   expect((await shape(tabId)).filter(({ what }) => what === "Hake")).toEqual([
-    { what: "Hake", price: 0, list: null, in: 0 },
     { what: "Hake", price: 1599, list: 1600, in: null },
+    { what: "Hake", price: 0, list: null, in: 0 },
   ]);
   expect(await total(tabId)).toBe(1400 + 600 + 1599);
-  expect(await recorded(tabId)).toEqual([{ before: 3200, after: 3199, reduction: 1 }]);
+  expect(await recorded(tabId)).toEqual([{ before: 1600, after: 1599, reduction: 1 }]);
 });
 
 it.each(["first", "second"] as const)(
