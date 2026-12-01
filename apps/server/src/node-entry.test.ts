@@ -461,6 +461,19 @@ describe("runEntry", () => {
     expect(startServer.mock.calls[0]![0]).toEqual({ WAITRON_HTTP_PORT: "8080" });
   });
 
+  it("counts a start that cannot read the reset request", async () => {
+    const stateDir = await mkdtemp(join(tmpdir(), "wt-entry-reset-request-"));
+    onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
+    const venueDir = join(stateDir, "venue");
+    await mkdir(venueDir);
+    await mkdir(join(stateDir, "reset-request.json"));
+    const volume = recoveryVolume(FRESH);
+    const d = deps({ ...volume.deps, stateDir, venueDir, freeSpaceFloor: 0, spareBytes: 0 });
+
+    await expect(runEntry(d)).rejects.toMatchObject({ code: "EISDIR" });
+    expect(volume.current().failures).toBe(1);
+  });
+
   it("increments the counter and rethrows when the boot throws", async () => {
     const d = deps({ startServer: vi.fn(() => Promise.reject(new Error("boom"))) });
     await expect(runEntry(d)).rejects.toThrow();

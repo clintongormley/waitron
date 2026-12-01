@@ -19,6 +19,7 @@ import {
   BACKUP_ENV_FILE,
   NODE_FILE,
   PAIR_COPY_DIR,
+  PAIR_STORE_DIR,
   SECRETS_ENV_FILE,
   TLS_DIR,
   TLS_REPAIR_FLOW_DIR,
@@ -94,7 +95,9 @@ export async function canResetRemovedSpare(
 /** Finish clearing the join before setup opens either database. */
 export async function runRemovedSpareReset(deps: StagedResetDeps): Promise<boolean> {
   const marker = join(deps.stateDir, MARKER);
-  if (parseResetMarker(await readResetMarker(deps.stateDir))?.version !== 2) return false;
+  // An unreadable request belongs to the normal startup failure counter.
+  const possibleRequest = await readResetMarker(deps.stateDir).catch(() => null);
+  if (parseResetMarker(possibleRequest)?.version !== 2) return false;
   const hold = await lockVenueDatabase(deps.venueDir);
   try {
     const request = parseResetMarker(await readResetMarker(deps.stateDir));
@@ -129,11 +132,13 @@ export async function runRemovedSpareReset(deps: StagedResetDeps): Promise<boole
       deps.log("warn", "setup.reset_discarded", { reason });
       return false;
     }
-    // A1735: the owner's choice "2" (Lane D, 1 Dec 11:52) clears only an empty, removed join.
+    // A1735: "so what files are set aside? nobody can access those files anyway, so why are we doing that?"
+    // The owner chose "2", to delete this empty, removed join (Lane D questions, 1 Dec 11:52).
     // Keep that decision on disk before erasing the signed chart, so a restart can finish it.
     if (!deleting) await writeResetMarker(deps.stateDir, { ...request, phase: "deleting" });
     await wipeVenueDatabases(deps.venueDir, deps.stateDir);
     await clearJoinedSetup(deps.stateDir);
+    await rm(join(deps.stateDir, PAIR_STORE_DIR), { recursive: true, force: true });
     await rm(join(deps.stateDir, TRADING_ENV_FILE), { force: true });
     await reachDisk(deps.venueDir);
     await reachDisk(deps.stateDir);

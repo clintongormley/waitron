@@ -45,6 +45,7 @@ import { runRemovedSpareReset, runStagedReset, stageResetRequest } from "./reset
 import { mountSetup } from "./setup-api.js";
 import { type SetupDeps } from "./setup-api-deps.js";
 import { spareStoreUrl } from "./box-name.js";
+import { SPARE_STORE_BUCKET, startSpareStore } from "./spare-store.js";
 import { approvedJoinAttempt, finishJoining } from "./testing/setup-join.js";
 import { createSetupOperationStore } from "./setup-operation.js";
 import { writeTradingEnv } from "./trading-config.js";
@@ -934,7 +935,11 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
           removedSpareId: NODE_ID,
         }),
       );
-      return box;
+      const bucket = join(box.stateDir, "pair-store", "data", SPARE_STORE_BUCKET);
+      await mkdir(bucket, { recursive: true });
+      const oldSegment = join(bucket, "old.ltx");
+      await writeFile(oldSegment, "Previous join segment");
+      return { ...box, bucket, oldSegment };
     }
 
     it("clears the production join and starts setup on the next boot", async () => {
@@ -961,6 +966,20 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
       expect(await readFile(join(box.stateDir, "records", "existing"), "utf8")).toBe(
         "previous recovery",
       );
+
+      const nextStore = await startSpareStore({
+        stateDir: box.stateDir,
+        bin: "true",
+        loopbackPort: 7444,
+        accessKeyId: "next-join-access",
+        secretAccessKey: "next-join-secret",
+        log: () => {},
+      });
+      try {
+        expect(await readdir(box.bucket)).toEqual([]);
+      } finally {
+        await nextStore.stop();
+      }
     });
 
     it("finishes clearing the join when a restart interrupted the cleanup after the database went", async () => {
@@ -988,10 +1007,12 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
       await start(box);
       expect(await snapshot(box.stateDir)).toEqual(before);
       expect(existsSync(join(box.stateDir, "reset-request.json"))).toBe(false);
-      if ("stagedCopy" in options)
+      if ("stagedCopy" in options) {
         expect(await readFile(join(box.stateDir, "pair-copy", "venue.db"), "utf8")).toBe(
           "Staged copy",
         );
+        expect(await readFile(box.oldSegment, "utf8")).toBe("Previous join segment");
+      }
     });
 
     it("discards the reset request when it cannot read the join record", async () => {

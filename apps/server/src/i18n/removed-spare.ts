@@ -13,8 +13,7 @@ export const REMOVED_SPARE_WORDS = {
     openSecure: "Open this box's secure address.",
     unavailable:
       "Nothing changed. Start again here is only for a removed box before its first copy arrives. Choose Stop to return to the notice.",
-    saveFailed:
-      "This box could not check or save the restart request. Nothing changed. Choose Start again to try again, or Stop to return to the notice.",
+    saveFailed: "This box could not start again. Nothing changed.",
     restarting: "This box is restarting. Open its setup page again to ask for a new code.",
   },
   "es-ES": {
@@ -33,8 +32,7 @@ export const REMOVED_SPARE_WORDS = {
     openSecure: "Abre la dirección segura de este servidor.",
     unavailable:
       "No ha cambiado nada. Aquí solo puedes empezar de nuevo si el servidor fue retirado antes de recibir su primera copia. Elige Parar para volver al aviso.",
-    saveFailed:
-      "Este servidor no pudo comprobar o guardar la solicitud de reinicio. No ha cambiado nada. Elige Empezar de nuevo para volver a intentarlo o Parar para volver al aviso.",
+    saveFailed: "Este servidor no ha podido empezar de nuevo. No ha cambiado nada.",
     restarting:
       "Este servidor se está reiniciando. Vuelve a abrir su página de configuración para pedir un código nuevo.",
   },

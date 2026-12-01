@@ -90,7 +90,7 @@ it.each([
       throw new Error("request could not be saved");
     },
     503,
-    "This box could not check or save the restart request. Nothing changed.",
+    "This box could not start again. Nothing changed.",
   ],
 ])("shows a way to stop when %s", async (_condition, stage, status, message) => {
   const app = new Hono();
