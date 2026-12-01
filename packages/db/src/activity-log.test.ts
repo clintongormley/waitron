@@ -204,23 +204,32 @@ describe("activity log", () => {
     const subjects = Array.from({ length: 5000 }, (_, i) => `node-${i}`);
     const inserts = await withTransaction(suite.db, async (tx) => {
       const insert = vi.spyOn(tx, "insert");
-      await recordActivities(
-        tx,
-        subjects.map((subjectId) => ({
+      await recordActivities(tx, [
+        ...subjects.map((subjectId) => ({
           kind: "membership.node_cleared" as const,
           subjectId,
           personId: actor,
           data: { term: 3 },
           at,
         })),
-      );
+        {
+          kind: "product.takeaway_vat_corrected" as const,
+          subjectId: "soup",
+          personId: actor,
+          data: { from: "2026-03-16", rate: "21.00", recordingId: "recording" },
+          at,
+        },
+      ]);
       return insert.mock.calls.length;
     });
     expect(inserts).toBeGreaterThan(1);
     const rows = await suite.db.select().from(activityLog);
-    expect(rows).toHaveLength(subjects.length);
-    expect(new Set(rows.map((row) => row.id)).size).toBe(subjects.length);
-    expect(rows.map((row) => row.subjectId).sort()).toEqual(subjects.slice().sort());
+    expect(rows).toHaveLength(subjects.length + 1);
+    expect(new Set(rows.map((row) => row.id)).size).toBe(subjects.length + 1);
+    expect(rows.map((row) => row.subjectId).sort()).toEqual([...subjects, "soup"].sort());
+    expect(
+      rows.filter((row) => row.subjectKind !== "node").map((row) => [row.kind, row.subjectKind]),
+    ).toEqual([["product.takeaway_vat_corrected", "product"]]);
     expect(rows[0]).toEqual({
       id: expect.any(String),
       at,

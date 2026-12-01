@@ -149,14 +149,16 @@ export function mountMenuProductAvailabilityRoutes(
       const answer = await gated(c, session, async (tx, personId) => {
         const at = deps.clock.now().instant;
         const today = await takeawayVatDay(tx, deps, at);
-        await scheduleTakeawayVatRates(tx, ids, from, rate, {
+        const recordingId = await scheduleTakeawayVatRates(tx, ids, from, rate, {
           today,
           personId,
           at,
           correction,
           ...(seen === undefined ? {} : { seen }),
         });
-        return ids.length === 1 ? readTakeawayVatRatesOf(tx, ids[0]!, today) : null;
+        const recorded = recordingId === null ? {} : { recordingId };
+        if (ids.length > 1) return recordingId === null ? null : recorded;
+        return { ...(await readTakeawayVatRatesOf(tx, ids[0]!, today)), ...recorded };
       });
       return answer === null ? c.body(null, 204) : c.json(answer);
     }),
