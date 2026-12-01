@@ -1988,6 +1988,41 @@ describe("recordCorrection — a restatement", () => {
     });
   });
 
+  it("refuses a replacement of a refused receipt naming a restatement a later one restates, and records nothing", async () => {
+    const ticket = await ticketOfNine();
+    await suite.db.run(sql`
+      update verifactu_submissions set estado = 'rechazado', codigo_error = '1112'
+      where registro_id in (select id from verifactu_records where sale_id = ${ticket})
+    `);
+    const first = await file(
+      {
+        correctsSaleId: ticket,
+        rectifiesSaleId: ticket,
+        restatement: { replaced: nine, restated: six },
+      },
+      lessThree,
+    );
+    await file(
+      {
+        correctsSaleId: ticket,
+        rectifiesSaleId: first,
+        restatement: { replaced: six, restated: three },
+      },
+      lessThree,
+    );
+    const before = await registroCount();
+
+    const refusal = await refusalOf(
+      file({ correctsSaleId: ticket, rectifiesSaleId: first, replaces: true }, nine),
+    );
+
+    expect(refusal).toEqual({
+      code: "fiscal.correction_unsupported",
+      params: { saleId: ticket, tipoFactura: "F2", reason: "named_version_superseded" },
+    });
+    expect(await registroCount()).toBe(before);
+  });
+
   it("refuses a named version it holds no record of", async () => {
     const ticket = await ticketOfNine();
     const unrecorded = brandSaleId("00000000-0000-4000-8000-000000000000");

@@ -336,7 +336,8 @@ declare module "@waitron/shared" {
      * "named_version_unrelated"` when the version a corrective names (`rectifiesSaleId`) is
      * neither the invoice it corrects nor a restatement of that invoice, and `reason:
      * "named_version_superseded"` when a sale other than the corrective restates that version,
-     * so it is no longer the invoice's latest.
+     * so it is no longer the invoice's latest; a replacement naming the original it replaces is
+     * exempt.
      */
     "fiscal.correction_unsupported": {
       saleId: string;
