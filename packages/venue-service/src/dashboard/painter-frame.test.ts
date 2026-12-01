@@ -122,6 +122,31 @@ test("the bar stays in view while the paint grid scrolls, and the grid fills the
   }
 });
 
+test("a phone footer keeps the refusal above Save and both buttons below the scrolling grid", async () => {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  try {
+    await page.viewport(390, 667);
+    const { frame } = await open(true);
+    frame.phoneFooter = true;
+    frame.refusal = "Try saving again.";
+    await frame.updateComplete;
+    const grid = frame.querySelector("paint-grid")!;
+    const scroll = grid.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+    const before = save(frame).getBoundingClientRect();
+    const error = part(frame, '[role="alert"]');
+    expect(before.top).toBeGreaterThanOrEqual(grid.getBoundingClientRect().bottom);
+    expect(error.getBoundingClientRect().bottom).toBeLessThanOrEqual(before.top);
+    expect(error.textContent).toBe("Try saving again.");
+    expect(cancel(frame).getBoundingClientRect().top).toBe(before.top);
+    expect(before.bottom).toBeLessThanOrEqual(window.innerHeight);
+    scroll.scrollTop = 100;
+    expect(scroll.scrollTop).toBe(100);
+    expect(save(frame).getBoundingClientRect().top).toBe(before.top);
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
 test("Save is quiet and disabled until the host's draft changed, and fires painter-save only then", async () => {
   const { frame, setDirty } = await open();
   const saves: Event[] = [];
@@ -479,6 +504,18 @@ describe("the band in what the painter edits", () => {
       expect(Math.abs(box.width - bar.width)).toBeLessThanOrEqual(1);
       expect(box.bottom).toBeLessThanOrEqual(bar.top);
     }
+  });
+
+  test("the hours editor band meets the top and both edges of the modal", async () => {
+    const { frame } = await open();
+    frame.phoneFooter = true;
+    frame.band = "special";
+    await frame.updateComplete;
+    const edge = modal(frame).shadowRoot!.querySelector('[part="body"]')!.getBoundingClientRect();
+    const drawn = band(frame)!.getBoundingClientRect();
+    expect(drawn.left).toBeCloseTo(edge.left, 0);
+    expect(drawn.right).toBeCloseTo(edge.right, 0);
+    expect(drawn.top).toBeCloseTo(edge.top, 0);
   });
 
   test("a special day's band is the special-day purple", async () => {

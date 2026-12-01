@@ -512,11 +512,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   Ship the form's note about which tables can order alongside the till's ended-menu restriction.
   [Design](superpowers/specs/2026-11-24-last-orders-per-station-design.md)
 
-- **A1625. Calendar redesign: today, now, clear colours, one way around (owner, 29 November
-  2026).** Finish the opening-hours editors (§§4.13–4.14). The
-  till's side of "which period is on" is A1624.
-  [Design](superpowers/specs/2026-11-29-calendar-redesign-design.md)
-
 - **Try the Calendar's long press on real Android and iOS phones (A720).**
   [Detail](backlog/service-periods.md#loose-ends-left-by-a720)
 

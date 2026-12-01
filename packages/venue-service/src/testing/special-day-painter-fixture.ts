@@ -2,7 +2,7 @@ import type { PeriodFloorPlans } from "../floor-plan-set-types.js";
 import { type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
 import { OpeningHoursApi } from "../dashboard/opening-hours-client.js";
 import type { SpecialDayPainter } from "../dashboard/special-day-painter.js";
-import type { SeasonDays } from "../opening-hours-calendar.js";
+import type { OpeningHoursMonth, SeasonDays } from "../opening-hours-calendar.js";
 import type { ClosedRange, ServiceRange } from "../service-day.js";
 import type { SpecialDayDetail, SpecialDayInput, SpecialDaySummary } from "../special-days.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
@@ -50,6 +50,7 @@ export interface SpecialDayAnswers {
   taken?: readonly { date: string; id: string; name: string }[];
   /** Months whose read fails. */
   failingMonths?: readonly string[];
+  month?: OpeningHoursMonth;
   /** Each date's season, which the season days read reports; by default no hours and no closures. */
   season?: (date: string) => {
     ranges?: ServiceRange[];
@@ -146,11 +147,18 @@ export function specialDayApi(writes: Write[] = [], answers: SpecialDayAnswers =
         }
         const month = /\/opening-hours\/month\?month=(\d{4}-\d{2})/.exec(url)?.[1];
         if (month && answers.failingMonths?.includes(month)) throw { code: "server.internal" };
+        if (month && answers.month?.month === month) return answers.month;
         if (month)
           return {
             days: (answers.taken ?? [])
               .filter(({ date }) => date.startsWith(month))
-              .map(({ date, id, name }) => ({ date, inMonth: true, specialDay: { id, name } })),
+              .map(({ date, id, name }) => ({
+                date,
+                inMonth: true,
+                seasonId: null,
+                holidays: [],
+                specialDay: { id, name },
+              })),
           };
         const model = answers.model?.() ?? painterModel();
         await answers.modelAfter?.();

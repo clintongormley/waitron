@@ -48,6 +48,7 @@ import {
   departmentOf,
   droppedNotice,
   ownerName,
+  listOf,
   refusalReason,
   removedPeriods,
 } from "./painter-labels.js";
@@ -729,6 +730,14 @@ export class SeasonPainter extends LitElement {
     return this.weekColumns.columns;
   }
 
+  private coverageOwners(shown: string): string {
+    const { departments, zones } = this.edited();
+    const names = [...departments.map(departmentKey), ...zones.map(zoneKey)].map((key) =>
+      ownerName(this.model, key),
+    );
+    return names.length ? listOf(names) : shown;
+  }
+
   override render() {
     const department = this.model && this.department();
     const season = this.model?.seasons.find(({ id }) => id === this.seasonId);
@@ -743,8 +752,13 @@ export class SeasonPainter extends LitElement {
     const underlay = zone
       ? (this.draft.get(departmentKey(department.id)) ?? NOTHING_BY_KEY)
       : NOTHING_BY_KEY;
+    const range = {
+      from: formatMonthDay(season.startsOn),
+      to: formatMonthDay(seasonLastDay(this.model.seasons, season.startsOn)),
+    };
     return html`<painter-frame
         .open=${this.open}
+        phoneFooter
         .band=${seasonTints(this.model!.seasons).get(season.id) ?? "grey"}
         .heading=${format("painter.week", { season: season.name })}
         .scope=${this.scope}
@@ -764,12 +778,17 @@ export class SeasonPainter extends LitElement {
         ${this.readOnly ? nothing : paintKeyboardHint()}
         ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
         ${this.seasonChip()}
-        <p slot="row" class="covers" data-test="covers">
-          ${format("painter.week_covers", {
-            from: formatMonthDay(season.startsOn),
-            to: formatMonthDay(seasonLastDay(this.model.seasons, season.startsOn)),
-          })}
-        </p>
+        <p slot="summary" data-test="week-summary">${format("painter.week_shows", range)}</p>
+        ${
+          this.readOnly
+            ? nothing
+            : html`<p slot="coverage" data-test="covers">
+                ${format("painter.week_covers", {
+                  ...range,
+                  owners: this.coverageOwners(zone?.name ?? department.name),
+                })}
+              </p>`
+        }
         ${this.picker(department)}
         ${this.readOnly ? nothing : this.paintRow(department, chosen, zone)}
         ${

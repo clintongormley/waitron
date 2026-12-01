@@ -30,6 +30,8 @@ In the special-day editor, choose the department and tick **Closed** under the d
 
 To close every department, use the separate **Close the whole venue** tick under that date. Untick it to change an individual department’s closure.
 
+In **Add dates**, a teal square marks a date you have selected. Before you save, check the date count above **Save**. On a phone, use **Add a name** on a new day, or tap the summary above the grid to see the full date list or change the name, dates or **Every year**.
+
 If an all-day closure blocks a change to the venue’s business-day start, untick the listed closures and save. Change the start time, then paint the closures again.
 
 ## Paint a zone closure {#zone-closures}
@@ -78,6 +80,8 @@ Review public holidays after changing the venue’s city. Choosing another holid
 ## Edit seasons {#seasons}
 
 In **Calendar**, choose a season and select **Set hours** to edit its standard week. Select **Edit name, colour and dates** to change when it starts. Check the preview to see which days will follow different hours before you save.
+
+Use **Add period** above the grid if you need a new period. Check the weeks and departments or zones listed above **Save**.
 
 Choose **+ Add season** to start a season with a copy of the hours already in use on its start date. To remove a season, choose **Delete** from its menu and check which hours will be lost before you confirm.
 

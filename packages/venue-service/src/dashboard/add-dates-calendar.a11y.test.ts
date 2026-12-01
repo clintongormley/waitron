@@ -15,7 +15,16 @@ describe.each(["light", "dark"] as const)("Add-dates calendar accessibility (%s)
     const el = document.createElement("add-dates-calendar");
     Object.assign(el, {
       month: "2026-12",
-      selected: ["2026-12-10"],
+      today: "2026-12-10",
+      selected: ["2026-12-10", "2026-12-24"],
+      holidays: new Map([
+        ["2026-12-24", "Christmas Eve"],
+        ["2026-12-25", "Christmas Day"],
+      ]),
+      tints: new Map([
+        ["2026-12-24", "blue"],
+        ["2026-12-25", "blue"],
+      ]),
       taken: new Map([["2026-12-25", "Christmas"]]),
     });
     host.append(el);

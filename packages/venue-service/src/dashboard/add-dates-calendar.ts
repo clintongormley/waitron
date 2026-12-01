@@ -2,10 +2,11 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import { HOURS_RANGE_MAX_DAYS, type LocalDate } from "../hours-types.js";
+import { HOURS_RANGE_MAX_DAYS, type CalendarColour, type LocalDate } from "../hours-types.js";
 import { addDays, weekdayOf } from "../hours-rules.js";
 import { DayPicker } from "./day-picking.js";
 import { format, formatLongDate, formatMonthName, formatWeekday } from "./hours-view.js";
+import { seasonTintStyles } from "./season-tint.js";
 import { t } from "./strings.js";
 import { addMonths, FIRST_MONTH, LAST_MONTH } from "./calendar-grid.js";
 
@@ -35,6 +36,7 @@ function monthDates(month: string): LocalDate[] {
 export class AddDatesCalendar extends LitElement {
   static override styles = [
     baseStyles,
+    seasonTintStyles,
     css`
       :host {
         display: block;
@@ -83,6 +85,31 @@ export class AddDatesCalendar extends LitElement {
         font: inherit;
         cursor: pointer;
       }
+      td[data-tint] button {
+        background: var(--season-tint);
+        color: var(--season-on-tint);
+      }
+      td button[aria-current="date"] {
+        box-shadow: inset 0 0 0 var(--wt-field-line-width-active) var(--wt-color-primary);
+        background: var(--wt-color-surface);
+        color: var(--wt-color-primary-text);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      td[data-holiday] button {
+        color: var(--wt-color-holiday-text);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      td[data-holiday] button::before {
+        content: "";
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-end: 0;
+        inline-size: calc(var(--wt-space-3) + var(--wt-field-line-width-active));
+        block-size: calc(var(--wt-space-3) + var(--wt-field-line-width-active));
+        border-start-end-radius: var(--wt-radius-sm);
+        background: var(--wt-color-palette-red);
+        clip-path: polygon(0 0, 100% 0, 100% 100%);
+      }
       td[data-taken] button,
       .mark {
         border-color: var(--wt-color-palette-purple);
@@ -104,12 +131,42 @@ export class AddDatesCalendar extends LitElement {
         background: var(--wt-color-primary);
         color: var(--wt-color-on-primary);
       }
+      td button[aria-current="date"][aria-pressed="true"] {
+        box-shadow: inset 0 0 0 var(--wt-field-line-width-active) var(--wt-color-surface);
+      }
+      td[data-holiday] button[aria-pressed="true"] {
+        color: var(--wt-color-holiday-text);
+      }
+      @media (forced-colors: none) {
+        td[data-holiday] button[aria-pressed="true"]::before {
+          background: linear-gradient(
+            45deg,
+            var(--wt-color-surface) 55%,
+            var(--wt-color-palette-red) 55%
+          );
+        }
+      }
+      td[data-holiday] button[aria-pressed="true"] span {
+        display: inline-block;
+        min-inline-size: var(--wt-space-5);
+        border-radius: var(--wt-radius-sm);
+        background: var(--wt-color-surface);
+      }
       td[data-picked] button {
         box-shadow: inset 0 0 0 var(--wt-field-line-width-active) var(--wt-color-primary);
       }
       td button:focus-visible {
         outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
         outline-offset: var(--wt-focus-offset);
+      }
+      @media (forced-colors: active) {
+        td button[aria-current="date"] {
+          border-color: Highlight;
+        }
+        td[data-holiday] button::before {
+          forced-color-adjust: none;
+          background: CanvasText;
+        }
       }
       .foot {
         display: flex;
@@ -149,6 +206,9 @@ export class AddDatesCalendar extends LitElement {
 
   /** The `YYYY-MM` shown; ‹ › step it and send `month-change`. */
   @property() month = "";
+  @property() today?: LocalDate;
+  @property({ attribute: false }) holidays: ReadonlyMap<LocalDate, string> = new Map();
+  @property({ attribute: false }) tints: ReadonlyMap<LocalDate, CalendarColour> = new Map();
   /** The dates the draft already holds, drawn chosen. */
   @property({ attribute: false }) selected: readonly LocalDate[] = [];
   /** Each date another special day holds, with that day's name. */
@@ -278,22 +338,30 @@ export class AddDatesCalendar extends LitElement {
 
   #cell(date: LocalDate, chosen: ReadonlySet<LocalDate>, stop: LocalDate, marking: boolean) {
     const holder = this.taken.get(date);
+    const holiday = this.holidays.get(date);
+    const today = date === this.today;
+    const name = [formatLongDate(date), holiday, holder, today ? t("hours.today") : ""]
+      .filter(Boolean)
+      .join(", ");
     return html`<td
       data-date=${date}
+      data-tint=${this.tints.get(date) ?? nothing}
+      ?data-holiday=${holiday !== undefined}
       ?data-taken=${holder !== undefined}
       ?data-picked=${marking && this.#picker.isPicked(date)}
     >
       <button
         type="button"
         tabindex=${date === stop ? 0 : -1}
-        aria-label=${holder ? `${formatLongDate(date)}, ${holder}` : formatLongDate(date)}
+        aria-label=${name}
+        aria-current=${today ? "date" : nothing}
         aria-pressed=${chosen.has(date) ? "true" : "false"}
-        title=${holder ?? nothing}
+        title=${holder ?? holiday ?? nothing}
         @focus=${() => {
           this.pointed = date;
         }}
       >
-        ${Number(date.slice(8))}
+        <span>${Number(date.slice(8))}</span>
       </button>
     </td>`;
   }
