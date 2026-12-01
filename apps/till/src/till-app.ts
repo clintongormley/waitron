@@ -563,6 +563,7 @@ import {
   billName,
   billNumberLabel,
   billToShow,
+  finishWaitsOn,
   canCloseRefundedZeroBill,
   givesBackOverpaid,
   outstandingAmountsSeen,
@@ -18602,6 +18603,43 @@ export class TillApp extends LitElement {
     if (this.#billCompositionCurrent(asked)) await this.#refreshBillDraft();
   }
 
+  /** Close this bill. When no other bill of the party is one Finish table waits on, the table is
+   * finished through Finish table instead; otherwise this bill alone is closed and the bill
+   * {@link billToShow} picks is shown. */
+  async #onCloseBill(): Promise<void> {
+    const billId = this.activeTabId;
+    if (billId === undefined) return;
+    if (!this.partyBills.some((bill) => bill.workingOrderId !== billId && finishWaitsOn(bill)))
+      return this.#onFinishTable();
+    await this.#ownBillsChange(async () => {
+      this.errorKey = undefined;
+      const asked = this.#billComposition([billId]);
+      if (asked === null || !this.#billCompositionUnchanged(asked)) return;
+      try {
+        await asked.api.closeBill(billId, {
+          ...asked.revisions,
+          expectedEdits: asked.expectedEdits,
+        });
+      } catch (error) {
+        if (!this.#billCompositionCurrent(asked) || this.#offerBillEditConflicts(error, asked))
+          return;
+        const code = (error as { code?: string } | undefined)?.code;
+        if (code === "bill.not_empty" || isPaymentsReceived(error)) {
+          this.errorKey = code === "bill.not_empty" ? { code } : "table.close_bill_paid";
+          await this.#loadLinesAndBills();
+        } else await this.#onBillPairRefusal(error);
+        return;
+      }
+      if (!this.#billCompositionCurrent(asked)) return;
+      const { bills } = await this.#loadPartyBills(undefined, false);
+      if (!this.#billCompositionCurrent(asked)) return;
+      const next = billToShow(undefined, bills ?? []);
+      if (next !== undefined) this.#chooseBill(next);
+      await this.#loadLinesAndBills();
+      void this.#refreshFloor();
+    });
+  }
+
   /** Opens the full-invoice question merging the event's bill into the one on screen raises in
    * `bills`, if it raises one; an answer merges again, sending the choice built from `bills`. */
   #askMergeInvoice(event: Event, asked: BillComposition, bills: readonly PartyBill[]): boolean {
@@ -24490,6 +24528,7 @@ export class TillApp extends LitElement {
         @move-dishes-open=${(event: Event) => void this.#onMoveDishesOpen(event)}
         @move-dishes=${(event: Event) => void this.#ownBillsChange(() => this.#onMoveDishes(event))}
         @finish-table=${() => void this.#onFinishTable()}
+        @close-bill=${() => void this.#onCloseBill()}
         @record-unpaid-departure=${(event: Event) => this.#onRecordUnpaidDeparture(event)}
         @end-meal=${(event: Event) => void this.#onEndMeal(event)}
         @meal-end-declined=${(event: CustomEvent<MealEndDeclinedDetail>) => this.#onMealEndDeclined(event.detail)}

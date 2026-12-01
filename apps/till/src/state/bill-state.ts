@@ -41,6 +41,12 @@ export function owing(bill: Pick<PartyBill, "status">): boolean {
   return bill.status === "open" || bill.status === "placed";
 }
 
+/** A bill Finish table may wait on, as the till can tell: it may hold a dish the bills read does not
+ * count. */
+export function finishWaitsOn(bill: Pick<PartyBill, "status" | "leftUnpaid">): boolean {
+  return !bill.leftUnpaid && owing(bill);
+}
+
 /** The bill Finish table's refusal names: one owing money first, then one paid over its total,
  * then an open bill with nothing to pay on it, which may hold no dish, and Finish does not wait for
  * a bill with no dish (`billOwes`, apps/server/src/party-close.ts); within each, a bill other than
@@ -49,7 +55,7 @@ export function finishBlocker(
   bills: readonly PartyBill[],
   shownId: string | undefined,
 ): PartyBill | undefined {
-  const unpaid = bills.filter((bill) => !bill.leftUnpaid && owing(bill));
+  const unpaid = bills.filter(finishWaitsOn);
   const nothingToPay = (bill: PartyBill) =>
     bill.status === "open" && !bill.hasPayments && isZeroDecimal(decimal(bill.total));
   for (const tier of [

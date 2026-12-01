@@ -4919,4 +4919,90 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
         ?.textContent?.trim(),
     ).toBe("Ana tiene un pedido sin enviar: 1 artículo");
   });
+
+  describe("A1760: Close this bill", () => {
+    const empty = (workingOrderId: string, billNumber: number, over: Partial<PartyBill> = {}) =>
+      bill(workingOrderId, billNumber, { total: "0.00", outstanding: "0.00", ...over });
+
+    /** Shows the empty bill wo-8 beside `others`, then chooses Close this bill on it. */
+    async function closeEmpty(others: PartyBill[], overrides: Record<string, unknown> = {}) {
+      let closed = false;
+      const closeBill = vi.fn(async () => {
+        closed = true;
+        return { state: "bill_closed" as const };
+      });
+      const { el } = await mountApp({
+        closeBill,
+        finishTable: vi.fn().mockResolvedValue({ state: "closed" }),
+        getPartyBills: vi.fn(async () => [
+          ...others,
+          empty("wo-8", 2, closed ? { status: "abandoned" } : {}),
+        ]),
+        ...overrides,
+      });
+      await toTableOrder(el);
+      await choose(el, '[data-switch-bill="wo-8"]');
+      expect(tableOrder(el)!.orderId).toBe("wo-8");
+      emit(tableOrder(el)!, "close-bill", { workingOrderId: "wo-8" });
+      await flush(el);
+      await flush(el);
+      await flush(el);
+      return el;
+    }
+
+    it.each([
+      ["a bill still owing money", bill("wo-7", 1)],
+      ["a bill holding only a free dish", empty("wo-7", 1)],
+    ])("beside %s, closes the bill alone and shows that bill", async (_, other) => {
+      const el = await closeEmpty([other]);
+
+      expect(api.finishTable).not.toHaveBeenCalled();
+      expect(api.closeBill).toHaveBeenCalledWith("wo-8", {
+        expectedPartyRevision: 3,
+        partyId: "v-2",
+        expectedEdits: [expect.objectContaining({ billId: "wo-8" })],
+      });
+      expect(tableOrder(el)!.orderId).toBe("wo-7");
+      expect(rows(el)).toEqual(["wo-7"]);
+      expect(banner(el)).toBeNull();
+    });
+
+    it.each([
+      ["no other bill", []],
+      ["a paid bill", [bill("wo-7", 1, { status: "settled", outstanding: "0.00" })]],
+      ["a bill its guests left unpaid", [bill("wo-7", 1, { leftUnpaid: true })]],
+      ["a bill already closed", [empty("wo-7", 1, { status: "abandoned" })]],
+    ])("as the last bill beside %s, finishes the table through Finish table", async (_, others) => {
+      const el = await closeEmpty(others);
+
+      expect(api.closeBill).not.toHaveBeenCalled();
+      expect(api.finishTable).toHaveBeenCalledWith("v-2", 3, expect.any(Array));
+      expect(tableOrder(el)).toBeNull();
+    });
+
+    it.each(["en-GB", "es-ES"])(
+      "a bill dishes reached meanwhile says so in its own words (%s)",
+      async (locale) => {
+        setLocale(locale);
+        const el = await closeEmpty([bill("wo-7", 1)], {
+          closeBill: vi.fn().mockRejectedValue({ code: "bill.not_empty", status: 409 }),
+        });
+
+        expect(banner(el)!.textContent).toContain(codeMessage("bill.not_empty"));
+        expect(tableOrder(el)!.orderId).toBe("wo-8");
+      },
+    );
+
+    it("a bill paid meanwhile says it cannot be closed, and the bills are read again", async () => {
+      const el = await closeEmpty([bill("wo-7", 1)], {
+        closeBill: vi.fn().mockRejectedValue({ code: "bill.payments_received", status: 409 }),
+      });
+
+      expect(banner(el)!.textContent).toContain(t("table.close_bill_paid"));
+      const [closing] = vi.mocked(api.closeBill).mock.invocationCallOrder;
+      expect(Math.max(...vi.mocked(api.getPartyBills).mock.invocationCallOrder)).toBeGreaterThan(
+        closing!,
+      );
+    });
+  });
 });
