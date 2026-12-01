@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import type { WtDialog } from "@waitron/ui";
 import type { AttendanceDayView, CorrectionItem } from "../api/client.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
@@ -168,13 +168,7 @@ export class AttendanceDayDialog extends LitElement {
   }
   #proposal(item: CorrectionItem) {
     const sent = item.history.find((entry) => item.requestEntryIds.includes(entry.entryId));
-    const time =
-      sent &&
-      new Intl.DateTimeFormat(currentLocale(), {
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: this.view?.timeZone,
-      }).format(new Date(sent.recordedAt));
+    const time = sent && clockTime(Date.parse(sent.recordedAt), this.view?.timeZone);
     const byId = new Map(this.view?.record.entries.map(({ entry }) => [entry.entryId, entry]));
     for (const entry of item.history) byId.set(entry.entryId, entry);
     return html`<article class="waiting" data-waiting>

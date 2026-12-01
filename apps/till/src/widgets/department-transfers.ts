@@ -556,7 +556,7 @@ export class TillDepartmentTransfers extends LitElement {
               <p>${row.summary.sourceDepartmentName} → ${row.summary.destinationDepartmentName}</p>`
       }
       <time datetime=${row.createdAt}
-        >${new Intl.DateTimeFormat(currentLocale(), { dateStyle: "short", timeStyle: "short" }).format(new Date(row.createdAt))}</time
+        >${new Intl.DateTimeFormat(currentLocale(), { dateStyle: "short", timeStyle: "short", hourCycle: "h23" }).format(new Date(row.createdAt))}</time
       >
       ${row.reason === null ? nothing : html`<p>${row.reason}</p>`}
     </div>`;

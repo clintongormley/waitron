@@ -113,9 +113,14 @@ export function carriedText(
   );
 }
 
-/** The hour and minute of `at`, as the active locale writes a time of day. */
-export function clockTime(at: Date | number): string {
-  return new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(at);
+/** The hour and minute of `at` on the 24-hour clock, in the active locale's separator. */
+export function clockTime(at: Date | number, timeZone?: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  }).format(at);
 }
 
 /** The date and time of day of `at` in the till's own time zone, joined with a no-break space. */
@@ -125,12 +130,7 @@ export function clockDateTime(at: Date | number): string {
     month: "2-digit",
     year: "numeric",
   }).format(at);
-  const time = new Intl.DateTimeFormat(locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(at);
-  return `${date}\u00a0${time}`;
+  return `${date}\u00a0${clockTime(at)}`;
 }
 
 export function pickLocale(

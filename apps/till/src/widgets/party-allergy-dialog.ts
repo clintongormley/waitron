@@ -28,7 +28,7 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { allergenLabel, allergenName } from "../i18n/allergen-names.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { clockTime, currentLocale, t } from "../i18n/t.js";
 import { allergyClashes, allergensWithExtras } from "../state/party-allergy.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
 import { trackDialog } from "./track-dialog.js";
@@ -723,7 +723,7 @@ export class TillPartyAllergyDialog extends LitElement {
         <strong>${formatDecimalInput(dish.quantity, currentLocale())} × ${dish.name}</strong>
         ${nutritionIcons(dish.allergens, [])}${dish.allergens === null ? html`<span class="muted">${t("allergy.unknown")}</span>` : nothing}
       </p>
-      ${dish.sentAt ? html`<p class="muted" data-sent>${t("allergy.sent").replace("{time}", () => new Date(dish.sentAt!).toLocaleTimeString(currentLocale(), { hour: "2-digit", minute: "2-digit" }))}</p>` : nothing}
+      ${dish.sentAt ? html`<p class="muted" data-sent>${t("allergy.sent").replace("{time}", () => clockTime(Date.parse(dish.sentAt!)))}</p>` : nothing}
       ${dish.extras.map((extra, i) => html`<p data-extra=${`${index}:${i}`}>+ ${formatDecimalInput(extra.quantity, currentLocale())} × ${extra.name} ${nutritionIcons(extra.allergens, [])}${extra.allergens === null ? html`<span class="muted">${t("allergy.unknown")}</span>` : nothing}</p>`)}
       ${this.draft.guests.map(
         (g, i) =>

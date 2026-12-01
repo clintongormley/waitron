@@ -186,6 +186,35 @@ it("leaves out the date of a bill left today in the venue's time zone, and of a 
     "T/0012 · 14:00 · Overcharged · Left to refund",
   );
 });
+it("writes a sale's and a refund's time of day on the 24-hour clock in English", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-15T21:30:00.000Z"));
+  const { el } = await mount(
+    findBillApi(
+      async (url) =>
+        json(
+          url.pathname.endsWith("options")
+            ? billOptions
+            : url.pathname === "/api/bills"
+              ? listPage([])
+              : {
+                  ...listPage([transactionRow({ issuedAt: "2026-10-15T20:58:00.000Z" })]),
+                  dates: resolvedDates,
+                },
+        ),
+      [openCorrection()],
+    ),
+  );
+  await ready(el);
+  setLocale("en");
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(words(row(el).querySelector("[data-time]"))).toBe("22:58");
+  await openSheet(el, "refunds-strip");
+  expect(rowLabel(el.shadowRoot!.querySelector('[data-correction="correction-1"]')!)).toBe(
+    "T/0012 · 14:00 · Overcharged · Left to refund",
+  );
+});
 it.each([
   ["2026-10-15T20:58:00.000Z", "22:58"],
   ["2026-10-13T20:58:00.000Z", "Tue"],
