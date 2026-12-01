@@ -50,6 +50,11 @@ export class WtAnswerRow extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: calc(-1 * var(--wt-focus-offset));
       }
+      [part~="label"],
+      [part~="description"] {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
       [part~="label"] {
         grid-column: 1;
         font-size: var(--wt-menu-row-label-size);

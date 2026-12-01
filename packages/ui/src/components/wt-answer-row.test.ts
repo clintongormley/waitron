@@ -64,6 +64,24 @@ describe("a whole-row button", () => {
   });
 });
 
+describe("a long unbroken word", () => {
+  it("breaks the label and description and keeps the amount at the end, inside a 320px box", async () => {
+    const { el } = await row(
+      'label="Croquetasdejamonibericoconbechamelcaseraymuchomas" description="Cocinadasconmuchocariñoporelequipodelacocina" amount="€15.60" current',
+    );
+    host.style.width = "320px";
+    const box = el.getBoundingClientRect();
+    expect(box.width).toBe(320);
+    for (const name of ["label", "description"])
+      expect(part(el, name)!.getBoundingClientRect().right, name).toBeLessThanOrEqual(
+        part(el, "amount")!.getBoundingClientRect().left,
+      );
+    expect(part(el, "amount")!.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
+    expect(part(el, "check")!.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
+    expect(button(el).scrollWidth).toBeLessThanOrEqual(button(el).clientWidth);
+  });
+});
+
 describe("current", () => {
   it("marks the current answer with a tick at the end and aria-current, still taking a tap", async () => {
     const { el, clicks } = await row('label="Kitchen" description="Making it now" current');

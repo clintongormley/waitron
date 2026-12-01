@@ -32,6 +32,10 @@ export class WtDishFacts extends LitElement {
         font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-bold);
       }
+      [part="title"] {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
       [part="price"] {
         flex: none;
         font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
@@ -43,6 +47,7 @@ export class WtDishFacts extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-md);
         line-height: 1.5;
+        overflow-wrap: anywhere;
       }
       .facts ::slotted(:is(strong, b, em)) {
         color: var(--wt-color-text);

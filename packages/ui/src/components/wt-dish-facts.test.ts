@@ -30,6 +30,24 @@ describe("content", () => {
     expect(facts.bottom).toBeLessThanOrEqual(pills.top);
   });
 
+  it("breaks a long unbroken dish name or note and keeps the price at the end, inside a 320px box", async () => {
+    const el = (await mount(
+      '<wt-dish-facts heading="2 Croquetasdejamonibericoconbechamelcaseraymuchomas" price="€15.60"><strong>Note:</strong> sinperejilniajonicebollaporfavormuchasgraciasamigo</wt-dish-facts>',
+    )) as WtDishFacts;
+    host.style.width = "320px";
+    const box = el.getBoundingClientRect();
+    const title = part(el, "title")!.getBoundingClientRect();
+    const price = part(el, "price")!.getBoundingClientRect();
+    expect(box.width).toBe(320);
+    expect(title.right).toBeLessThanOrEqual(price.left);
+    expect(price.right).toBeLessThanOrEqual(box.right);
+    expect(Math.abs(price.right - (box.right - 20))).toBeLessThan(1);
+    expect(price.height).toBeLessThan(title.height);
+    expect(el.scrollWidth).toBeLessThanOrEqual(el.clientWidth);
+    const facts = part(el, "facts")!;
+    expect(facts.scrollWidth).toBeLessThanOrEqual(facts.clientWidth);
+  });
+
   it("draws no caption, title row, price or pill row it was not given", async () => {
     const el = (await mount("<wt-dish-facts>Ham</wt-dish-facts>")) as WtDishFacts;
     expect(part(el, "caption")).toBeNull();
