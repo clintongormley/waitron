@@ -7,10 +7,10 @@ import {
   nothing,
 } from "lit";
 import { fill, t } from "../i18n/t.js";
-import type { DraftLineInput } from "../api/drafts-api.js";
 import { toDraftLineInput } from "../state/draft-lines.js";
 import { DraftStore, type SaveHold } from "../state/draft-sync.js";
 import { newOrderItems } from "../state/new-order-count.js";
+import type { Held } from "../state/table-draft-preview.js";
 import type { LinesSnapshot } from "../state/lines-snapshot.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { lineProductName } from "../widgets/product-name.js";
@@ -24,7 +24,7 @@ interface Offer {
   readonly before: LinesSnapshot;
   readonly hold: SaveHold | undefined;
   /** While the save is held: this removal's number and the lines the save would send. */
-  readonly held: { key: number; lines: readonly DraftLineInput[] } | undefined;
+  readonly held: Held | undefined;
   readonly message: string;
   readonly limitAt: number;
   readonly lines: readonly OrderLine[];

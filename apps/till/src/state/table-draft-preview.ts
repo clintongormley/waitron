@@ -16,7 +16,7 @@ type Authority = {
 };
 
 /** A removal whose save is held: `key` tells one removal from the next; `lines` are what to price. */
-type Held = { key: number; lines: readonly DraftLineInput[] };
+export type Held = { key: number; lines: readonly DraftLineInput[] };
 
 export function draftPreviewAuthority({
   api,
