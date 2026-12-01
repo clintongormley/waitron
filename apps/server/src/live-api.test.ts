@@ -15,6 +15,7 @@ import {
   subscribeToChanges,
   withTransaction,
   withFoldedPersonChanges,
+  type Transaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -399,8 +400,18 @@ it("writes a keepalive while another caller holds the write lock", async () => {
   }
 });
 
-// Installing change-feed triggers changes the suite's database; keep this case last.
-it("delivers a write made outside withTransaction on the next transaction the process runs", async () => {
+const nextTransactions = [
+  ["an empty transaction", () => {}],
+  [
+    "a writing transaction",
+    async (tx: Transaction) => {
+      await tx.insert(menus).values({ name: "Next write" });
+    },
+  ],
+] as const;
+
+// Installing change-feed triggers changes the suite's database; keep these cases last.
+it.each(nextTransactions)("delivers an outside change on %s", async (_, next) => {
   const { cookie, bus } = await fixture();
   const app = new Hono();
   mountLiveApi(app, { db: suite.db, bus, resourceTypes: ["dining_tables"] }, () => {});
@@ -453,7 +464,7 @@ it("delivers a write made outside withTransaction on the next transaction the pr
     );
     expect(stillWaiting.rows[0]!.n).toBe(2);
     const beforeWrite = bus.position;
-    await withTransaction(suite.db, (tx) => tx.insert(menus).values({ name: "Next write" }));
+    await withTransaction(suite.db, next);
     expect(bus.changedSince(beforeWrite, [{ type: "dining_tables" }])).toEqual([
       { type: "dining_tables" },
     ]);
