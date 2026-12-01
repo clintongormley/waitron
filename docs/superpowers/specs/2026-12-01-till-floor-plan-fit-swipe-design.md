@@ -145,6 +145,43 @@ two tables the choice really decides where the guests stay (`guestsMoveTo`,
   line and the seats question (when two or more stay joined) keep today's rules.
 - The same window look as the seats question: about 400 px wide, full-size Cancel and Split; a
   bottom sheet on a phone.
+- **The seats of what stays are a second step** (owner: "'Seats for what stays' is a bit of a weird
+  question. perhaps we ask how many people remain at table X (or X+Y) after table Z has been split
+  in a second step"). Step one chooses what comes away; when two or more tables stay joined, Split
+  leads to the seats window of decision 7 headed by what stays, "How many seats at 6 + 8?",
+  starting at today's suggestion. Today's "Seats for what stays" field (`floor.seats_staying`) goes.
+- **Seats are not guests, and the window shows it** (owner: "it is a point of confusion, worth making
+  that clear"). While a party is seated there, a muted line under the number names its guests,
+  "The party keeps its 6 guests." (the party's own count, changed under Guests). The join's seats
+  window (decision 7) carries the same line.
+
+### 12. A joined group behaves as one table (owner)
+
+The owner asked whether a table can be turned while moving it; the approved redesign's §9.6
+already answers it: after a drop the table stays selected with the editor's turn handle (owner:
+"nice"). For joined tables (owner: "i think joined tables (which currently lose options like take
+off, rotate) should keep them", then "yes" to the following):
+
+- **Turning:** the turn handle on a joined group turns the whole group as one about its centre;
+  each table keeps its place in the group. Today Rotate is offered only for a table on its own
+  (`sheetActions`, `apps/till/src/state/floor-today.ts:373`) and the server turns one table
+  (`rotateToday`, `apps/server/src/floor-today-edits.ts:40`).
+- **Taking off:** a free joined group can be taken off (the "Take off" drop area of §9.6, or its
+  menu); every table in it goes. A group with guests cannot, as for one table.
+- **Back to saved place** sends every table of the group back to its saved place and ends the join
+  (owner: "'Back to saved place' on a group of 3 only sends one back, not all 3"; today
+  `backToSaved`, `floor-today-edits.ts:112-131`, moves one table out of the join).
+- **Dragging a group onto a table joins them** (owner, reporting it as a bug: "dragging a group onto
+  another table doesn't join the tables, you have to do it the other way around"). Today the till
+  says "Drag the other table onto it" (`floor.drop_merge`, `floor-today.ts`) and the server refuses
+  a moving table already in a join (`table.merged`, `writeMerge`,
+  `apps/server/src/floor-today-merges.ts:154`). The group moves as one so its nearest table touches
+  the dropped-on table on the side it was dropped, which stays put, exactly as one table does; a
+  group dropped on a group joins the same way. The party rules of a join (asking before two parties
+  merge) are unchanged.
+- **Placement on a join is unchanged** (owner: "i've tried dropping onto a side and it works well
+  already, i don't think we need to change that").
+
 
 ### 9. A key to the map's colours (owner)
 
@@ -233,4 +270,6 @@ handheld's header), and their Spanish twins.
 - Key: every fill and border the map can draw appears in the key, and nothing else.
 - Table sheet and order band: the band shows for a warning, danger, bill or ready table and not for
   a calm one; Snooze works from both.
-- Split: two tables with and without guests; three tables with the last unticked one disabled.
+- Joined groups: turn as one, taken off together, Back to saved place returns every table, a group
+  dragged onto a table or a group joins.
+- Split: the second step's seats window, its guests line with and without a party; two tables with and without guests; three tables with the last unticked one disabled.
