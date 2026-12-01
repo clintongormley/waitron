@@ -183,27 +183,29 @@ export class CopiedBillQuestion {
     if (outcome === "back" || !still()) return false;
     await this.host.reread(billId, surface, outcome);
     if (outcome !== "normal" || surface === "found" || !still()) return false;
-    return (await this.#owes(api, billId, surface, still)) && still() && current();
+    const shown = () => still() && current();
+    return (await this.#owes(api, billId, surface, shown)) && shown();
   }
 
-  /** False once the box says the answer settled the bill, whose ticket is then shown. A balance
-   * that cannot be read goes on, to Pay's own read of it. */
+  /** False once the box says the answer settled the bill, whose ticket is then shown while `shown`
+   * holds. A balance that cannot be read goes on, to Pay's own read of it. */
   async #owes(
     api: TillApi,
     billId: string,
     surface: "table" | "counter",
-    still: () => boolean,
+    shown: () => boolean,
   ): Promise<boolean> {
     try {
       if ((await api.getBillBalance(billId)).status !== "settled") return true;
     } catch {
       return true;
     }
+    if (!shown()) return false;
     try {
       const invoice = await api.getFiledTicket(billId);
-      if (still()) this.host.settled(billId, surface, invoice);
+      if (shown()) this.host.settled(billId, surface, invoice);
     } catch {
-      if (still()) this.host.say("held.reread_failed");
+      if (shown()) this.host.say("held.reread_failed");
     }
     return false;
   }

@@ -676,7 +676,10 @@ it("Not paid on a bill already paid in full shows its receipt as any settled bil
     getFiledTicket,
   });
   await pressPay(el);
-  vi.mocked(api.getPartyBills).mockResolvedValue([]);
+  // A settled bill stays on its party's bills, so the till stays on it.
+  vi.mocked(api.getPartyBills).mockResolvedValue([
+    billOf({ status: "settled", revision: 6, outstanding: "0.00", hasPayments: true }),
+  ]);
   vi.mocked(api.getBillBalance).mockResolvedValue(
     balanceOf({ status: "settled", received: "120.00", outstanding: "0.00" }),
   );
@@ -685,6 +688,35 @@ it("Not paid on a bill already paid in full shows its receipt as any settled bil
   await flush(el, 5);
   expect(dialog(el)).toBeNull();
   expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
+});
+
+it("Not paid on a bill already paid in full shows no receipt once staff have moved to another bill", async () => {
+  const getFiledTicket = vi.fn().mockResolvedValue({ workingOrderId: "wo-4", invoiceType: "F2" });
+  let release!: (balance: ReturnType<typeof balanceOf>) => void;
+  const { el } = await openMarked({
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([
+        billOf({ fromCopy: true, revision: 5, outstanding: "0.00", hasPayments: true }),
+        billOf({ workingOrderId: "wo-9", billNumber: 2 }),
+      ]),
+    getFiledTicket,
+  });
+  await pressPay(el);
+  vi.mocked(api.getBillBalance).mockImplementation(
+    () => new Promise((resolve) => (release = resolve)),
+  );
+  await inSheet(el, "[data-copied-normal]");
+  await vi.waitFor(() => expect(api.getBillBalance).toHaveBeenCalledWith("wo-4"));
+
+  emit(tableOrder(el), "switch-bill", { workingOrderId: "wo-9" });
+  await flush(el, 6);
+  expect(tableOrder(el).orderId).toBe("wo-9");
+  release(balanceOf({ status: "settled", received: "120.00", outstanding: "0.00" }));
+  await flush(el, 10);
+
+  expect(getFiledTicket).not.toHaveBeenCalled();
+  expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
 });
 
 const waitingRow = (over: Record<string, unknown> = {}) => ({
