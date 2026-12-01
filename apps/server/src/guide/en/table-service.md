@@ -222,7 +222,9 @@ one and check the filled address before saving. You can also enter the whole add
 When suggestions are on, Waitron Cloud sends the street text it searches for and any suggestion
 you choose to Google Maps.
 
-At the counter, choose **Full invoice**, or **Full invoice instead** on **Pay**. Paying the order in full issues the
+At the counter, choose **Full invoice**, or **Full invoice instead** on **Pay**. If the order is over
+the simplified-invoice limit, **Pay**, **Send** and **Park** say so: choose **Full invoice** in that
+message, enter the customer, then press **Pay** again. Paying the order in full issues the
 invoice. Placing a counter order alone does not issue an invoice.
 
 Under **Send the invoice**, choose **Print it** or **Email it**; when email isn't offered, only

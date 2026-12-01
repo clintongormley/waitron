@@ -218,8 +218,10 @@ devolución posterior va en la factura completa.
 **Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente en **Cobrar**. Cuando la cuenta ya está impresa o tiene un pago, sigue
 siendo factura completa; un pago parcial con su propio ticket no cuenta.
 
-En el mostrador, elige **Factura completa**, o **Factura completa en su lugar** en **Cobrar**. Al cobrar todo el pedido se
-emite la factura. Tramitar un pedido de mostrador por sí solo no emite una factura.
+En el mostrador, elige **Factura completa**, o **Factura completa en su lugar** en **Cobrar**. Si el
+pedido supera el límite de factura simplificada, **Cobrar**, **Enviar** y **Aparcar** lo avisan: elige
+**Factura completa** en ese aviso, introduce los datos del cliente y vuelve a pulsar **Cobrar**. Al
+cobrar todo el pedido se emite la factura. Tramitar un pedido de mostrador por sí solo no emite una factura.
 
 En **Enviar la factura**, elige **Imprimirla** o **Enviarla por correo**; si no se ofrece el
 correo, solo aparece **Impresora**. **Impresora** muestra por su nombre las impresoras A4 de tu
