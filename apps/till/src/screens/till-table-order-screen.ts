@@ -83,7 +83,11 @@ import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { tableActionPanel, tableActionPanelStyles, tableActionStep } from "./table-action-panel.js";
-import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH, placeOrderPanels } from "./table-action-panel-placement.js";
+import {
+  DRAFT_SIDE_BY_SIDE_MIN_WIDTH,
+  orderSheetInsets,
+  placeOrderPanels,
+} from "./table-action-panel-placement.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -1430,8 +1434,10 @@ export class TillTableOrderScreen extends LitElement {
   /** The screen is at least {@link DRAFT_SIDE_BY_SIDE_MIN_WIDTH} wide. */
   @property({ type: Boolean, reflect: true }) wide = false;
   get orderPaneInset(): number {
-    const pane = this.wide ? this.renderRoot.querySelector("[data-draft-pane]") : null;
-    return Math.max(0, pane?.getBoundingClientRect().left ?? 0);
+    return this.orderSheetInsets.start;
+  }
+  get orderSheetInsets() {
+    return orderSheetInsets(this.wide ? this.renderRoot.querySelector("[data-draft-pane]") : null);
   }
   /** Below that width, which of browsing and the order is shown. */
   @state() private view: "menu" | "order" = "menu";
@@ -3209,6 +3215,7 @@ export class TillTableOrderScreen extends LitElement {
         .discounts=${this.#discounts()}
         .busy=${this.busy || this.groupCommandBusy || this.currentOrdersUnread}
         .now=${this.now}
+        @wt-row-actions-toggle=${this.#placeOrderPanels}
         @reorder-held=${(event: CustomEvent<SentReorderDetail>) => {
           event.stopPropagation();
           const { expected, heldGroupIds } = event.detail;
@@ -6707,7 +6714,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #placeOrderPanels(): void {
-    placeOrderPanels(this.renderRoot, () => this.orderPaneInset);
+    placeOrderPanels(this.renderRoot, () => this.orderSheetInsets);
   }
 
   get billPanelPartyName(): string {

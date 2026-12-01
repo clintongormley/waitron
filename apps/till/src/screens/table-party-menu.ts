@@ -4,7 +4,6 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import type { TableParty } from "../api/floor-api.js";
 import { countText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { orderSheetInsetStyles } from "./table-action-panel-placement.js";
 
 import {
   allergySummary,
@@ -124,7 +123,6 @@ export const tablePartyMenuStyles = css`
     display: block;
     max-inline-size: 100%;
   }
-  ${orderSheetInsetStyles}
   .party-menu::part(trigger) {
     display: flex;
     max-inline-size: 100%;

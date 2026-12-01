@@ -1,3 +1,5 @@
+import { styleMap } from "lit/directives/style-map.js";
+import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -22,6 +24,7 @@ import { trackDialog } from "./track-dialog.js";
  */
 export interface DishOptionsPanelProps {
   open: boolean;
+  orderSheetInsets?: OrderSheetInsets;
   heading: string;
   subtitle: string;
   beforeClose: ((reason: LeaveReason) => Promise<boolean>) | undefined;
@@ -53,6 +56,23 @@ export const dishOptionsPanelStyles = [
   dishOptionsRecordedStyles,
   formMessageStyles,
   css`
+    wt-dialog[data-order-sheet] {
+      --wt-dialog-surface: transparent;
+    }
+
+    wt-dialog[data-order-sheet]::part(body) {
+      display: grid;
+      grid-template-rows: minmax(0, 1fr);
+      align-items: end;
+      padding-inline-end: var(--dish-options-end-inset);
+    }
+
+    .dish-options-panel[rising] {
+      inline-size: 100%;
+      block-size: auto;
+      max-block-size: 100%;
+    }
+
     /* On a screen wider than a form, the choices, the note, the message and the foot's controls
        keep to one centred column of form width. The body and the foot both measure from the
        panel's width, not the scrolling body's, so a scrollbar that takes room shortens only the
@@ -161,15 +181,20 @@ export const noteOnOneLine = (note: string) => note.replace(/\s*[\r\n]+\s*/g, "/
 
 /** The note's `maxlength` matches the server's 200-character note limit. */
 export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
+  const { start, end } = props.orderSheetInsets ?? { start: 0, end: 0 };
+  const rising = start > 0;
   return html`<wt-dialog
     ${trackDialog()}
     .open=${props.open}
     .fullScreen=${true}
+    .panelInset=${start}
+    ?data-order-sheet=${rising}
+    style=${styleMap({ "--dish-options-end-inset": rising ? `${end}px` : undefined })}
     .beforeClose=${props.beforeClose}
     .ariaLabel=${props.heading}
     @wt-close=${props.onClosed}
   >
-    <wt-full-screen-panel class="dish-options-panel" .bodyLabel=${props.heading}>
+    <wt-full-screen-panel class="dish-options-panel" ?rising=${rising} .bodyLabel=${props.heading}>
       <section slot="header">
         <wt-top-bar
           .heading=${props.heading}

@@ -106,10 +106,9 @@ export class TillSupervisorOverrideDialog extends LitElement {
       }
 
       .approval-sheet wt-full-screen-panel {
-        inline-size: min(100%, var(--wt-till-chooser-dialog-width));
+        inline-size: 100%;
         block-size: auto;
         max-block-size: 100%;
-        margin-inline: auto;
         background: var(--wt-color-surface);
       }
 

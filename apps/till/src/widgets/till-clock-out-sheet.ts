@@ -42,11 +42,6 @@ export class TillClockOutSheet extends LitElement {
       [data-confirm-clock-out] {
         --wt-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
       }
-      @media (min-width: 800px) {
-        wt-full-screen-panel {
-          max-inline-size: var(--wt-dialog-max-width);
-        }
-      }
       section {
         padding: var(--wt-space-3) var(--wt-space-4) var(--wt-space-4);
       }

@@ -140,7 +140,7 @@ describe("till-device-sheet", () => {
     }
   });
 
-  it("keeps a dialog's width, centred, from 800 px wide, and the full width on an upright phone", async () => {
+  it("centres Equipment at form width and fills an upright phone", async () => {
     film();
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     try {
@@ -154,22 +154,13 @@ describe("till-device-sheet", () => {
         await open(el);
         const panel = sheet(el).shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
         const probe = el.shadowRoot!.appendChild(document.createElement("div"));
-        probe.style.cssText = "position: absolute; inline-size: var(--wt-dialog-max-width)";
+        probe.style.cssText = "position: absolute; inline-size: var(--wt-form-max-width)";
         const cap = probe.getBoundingClientRect().width;
         probe.remove();
         const { left, right } = panel.getBoundingClientRect();
         const clientWidth = document.documentElement.clientWidth;
-        if (width > 800) {
-          expect(right - left, `${width}x${height}`).toBeLessThanOrEqual(cap);
-          expect(right - left, `${width}x${height}`).toBeLessThan(clientWidth);
-          if (clientWidth > cap + 100)
-            expect(right - left, `${width}x${height}`).toBeGreaterThan(cap - 1);
-          expect(Math.abs(left - (clientWidth - right)), `${width}x${height}`).toBeLessThanOrEqual(
-            1,
-          );
-        } else {
-          expect([left, right], `${width}x${height}`).toEqual([0, clientWidth]);
-        }
+        expect(right - left, `${width}x${height}`).toBe(Math.min(cap, clientWidth));
+        expect(left + (right - left) / 2, `${width}x${height}`).toBeCloseTo(clientWidth / 2, 0);
         cleanupWidgets();
       }
     } finally {

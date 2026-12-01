@@ -992,7 +992,7 @@ whether newly added to the page or shown again after `hidden` or `display: none`
 device asks for reduced motion. The handle is exposed as `part="handle"`, so a sheet can take its
 touch gestures.
 
-A sheet that rises from the bottom, whether a list of actions, a menu or a choice, is never wider
+A pop-up sheet that rises from the bottom, whether a list of actions, a menu or a choice, is never wider
 than `--wt-form-max-width` (about 576 px). It is centred over the area it opens in, which on a wide
 order is the order column. Where that area is narrower, the sheet fills it, as on a phone. Set the
 limit once on the shared sheet, not per screen (owner, 2026-12-01, after a counter order's dish
@@ -1030,7 +1030,7 @@ camera on, which keeps scanning device stickers, and one boxed dropdown per devi
 the card reader only with `integrated-card-payment`, the drawer only with `open-cash-drawer`, the
 receipt and slip printers only with `print-receipt`. A row with nothing listed still shows while it
 holds a refusal, and the card reader's while a practice payment fixes it.
-From 800 px wide the sheet keeps a dialog's width (`--wt-dialog-max-width`), centred.
+The Equipment sheet centres at form width or fills a narrower area.
 It only shows and asks; the app sends every pick. Set `disabled` while money is moving, which also
 closes an open sheet, and `badge` when the receipt cannot print now. Other Pay views that choose a
 device still use the folded row, `till-pay-equipment`.
@@ -1680,7 +1680,8 @@ window holds the picker `inline`: the same groups, flush with its count field, t
 an 8 px gap, with no top bar or foot. On a phone that window is the screen width less 12 px each side
 (366 at 390), in every language, and at most `--wt-modal-compact-width` elsewhere
 (`widgets/dish-details-window-styles.ts`, through `--wt-dialog-max-width` and the window's `body` part).
-The panel is a `wt-dialog full-screen` holding a `wt-full-screen-panel`. Its `wt-top-bar` sets
+The panel is a `wt-dialog full-screen` holding a `wt-full-screen-panel`. When you open a dish
+from a wide Counter order, its panel rises over the order column. Its `wt-top-bar` sets
 `close-label` (“Close”), so the × sits at the start, with the dish's name as the heading and its
 menu price as the subtitle; an opened row is headed by the size now picked, named as the order row
 writes it (“Staff soup (Cup)”, then “Staff soup (Bowl)” once Bowl is tapped), over the price of one
@@ -7131,9 +7132,10 @@ naming the other view (Map or List), and ☰. The zone chooser marks the selecte
 **Kitchen screens**, below the zones, lists the device profile’s available Pass, Pass display or
 prep stations when the profile and device allow them. Each opens its board full screen. **Back**
 returns to the same floor zone and focuses the zone chooser.
-Both menus meet the top of the bar and reach the screen edges in portrait. The bar stays
-tappable, and its surface fills the gutters at the screen edges in either orientation. An urgent cue from another
-zone appears above the bar. The outlined map shares its side edges with the cue and controls.
+Both menus meet the top of the bar and centre above it at up to form width. On a narrow portrait
+phone they reach the screen edges. The bar stays tappable, and its surface fills the gutters at
+the screen edges in either orientation. An urgent cue from another zone appears above the bar.
+The outlined map shares its side edges with the cue and controls.
 In landscape, the drag hint sits beside the map area when part of the plan is off-screen.
 The wide floor keeps the top toolbar and shows pills only when there's more than one zone.
 When a zone has nothing to draw, a sentence stands in for the tables: "This zone has no tables", "No table in this zone is in today's plan", or,
@@ -7868,13 +7870,12 @@ on the Counter, and in the foot of the rising menu (`[data-menu-sheet]`), above 
 table screen. The strip must leave the final product row uncovered; a side-by-side table screen draws none. Adding a dish while the order is in view, including merging into an
 existing line, reveals that line in the order scroller; unrelated updates preserve the scroll position. The strip's
 quantity stepper is drawn only for a whole-unit dish outside a set menu, and at 1 its bin removes
-the line. Its label and name open the line's full-screen dish options panel, and a
-held press does the same. On a narrow table screen, opening it shows Order.
+the line. Its label and name open the line's dish options panel, and a held press does the same. On a narrow table screen, opening it shows Order.
 
 An unsent Counter row shows the name and nutrition marks, quantity steps, amount, information and
 removal actions. Extras and a note sit on their own indented lines. Amounts share a right edge;
 a note has no invented quantity or charge. Information, a held press, a mouse double click or the
-note opens the same full-screen dish options panel. Quantity, variant, extras and note are staged there together.
+note opens the same dish options panel. Quantity, variant, extras and note are staged there together.
 An unchanged Save stays quiet and disabled; the ×, Escape and leaving keep the shared draft
 protection. Sent lines are read-only. A sent, unpaid Counter dish can offer Move to station in that
 panel using its separately checked movement facts. Table draft, group, course and sending controls

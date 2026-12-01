@@ -9,15 +9,6 @@ import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 export const DRAFT_SIDE_BY_SIDE_MIN_WIDTH = 720;
 
-export const orderSheetInsetStyles = css`
-  .table-action-sheet {
-    --wt-table-action-sheet-left: 0px;
-  }
-  .table-action-sheet::part(sheet) {
-    margin-left: var(--wt-table-action-sheet-left);
-  }
-`;
-
 export const dockedPayPanelStyles = css`
   wt-dialog[data-pay-docked][full-screen]::part(body) {
     border-inline-start: var(--wt-field-line-width) solid
@@ -25,25 +16,44 @@ export const dockedPayPanelStyles = css`
   }
 `;
 
-export function placeOrderSheet(sheet: HTMLElement | null, inset: number): void {
-  sheet?.style.setProperty("--wt-table-action-sheet-left", `${inset}px`);
+export interface OrderSheetInsets {
+  start: number;
+  end: number;
+}
+
+export function orderSheetInsets(pane: Element | null): OrderSheetInsets {
+  if (pane === null) return { start: 0, end: 0 };
+  const { left, right } = pane.getBoundingClientRect();
+  return {
+    start: Math.max(0, left),
+    end: Math.max(0, document.documentElement.clientWidth - right),
+  };
+}
+
+export function placeOrderSheet(sheet: HTMLElement | null, { start, end }: OrderSheetInsets): void {
+  sheet?.style.setProperty("--wt-row-actions-sheet-inline-inset", `${start}px ${end}px`);
 }
 
 export function placeOrderPanels(
   root: HTMLElement | DocumentFragment,
-  readInset: () => number,
+  readInsets: () => OrderSheetInsets,
 ): void {
-  const sheet = root.querySelector<HTMLElement>(".table-action-sheet[data-open]");
+  const sheet =
+    root.querySelector<HTMLElement>(".table-action-sheet[data-open]") ??
+    root
+      .querySelector("till-sent-orders")
+      ?.shadowRoot?.querySelector<HTMLElement>("[data-sent-more][data-open]") ??
+    null;
   const panels = root.querySelectorAll<HTMLElement & { panelInset: number }>("[data-order-panel]");
   const actions = root.querySelectorAll<WtDialog>(
     "[data-table-action-dialog], [data-bill-print-panel]",
   );
   if (sheet === null && panels.length === 0 && actions.length === 0) return;
-  const inset = readInset();
+  const insets = readInsets();
   for (const action of actions)
-    action.style.setProperty("--wt-dialog-inset-inline-start", `${inset}px`);
-  placeOrderSheet(sheet, inset);
-  for (const panel of panels) panel.panelInset = inset;
+    action.style.setProperty("--wt-dialog-inset-inline-start", `${insets.start}px`);
+  placeOrderSheet(sheet, insets);
+  for (const panel of panels) panel.panelInset = insets.start;
 }
 
 type PaymentPane =
@@ -53,17 +63,17 @@ type PaymentPane =
 
 export function payOrderPanePlacement(host: LitElement) {
   const landscapePhone = new MediaQueryController(host, LANDSCAPE_PHONE);
-  return (payment: PaymentPane | null): number => {
-    if (payment === null || landscapePhone.matches) return 0;
+  return (payment: PaymentPane | null): OrderSheetInsets => {
+    if (payment === null || landscapePhone.matches) return { start: 0, end: 0 };
     const root = host.renderRoot;
     if (
       ("surface" in payment && payment.surface === "counter") ||
       ("from" in payment && payment.from === "counter")
     ) {
       const counter = root.querySelector<TillCounterScreen>("till-counter-screen");
-      return counter?.store.id === payment.billId ? counter.orderPaneInset : 0;
+      return counter?.store.id === payment.billId ? counter.orderSheetInsets : { start: 0, end: 0 };
     }
     const table = root.querySelector<TillTableOrderScreen>("till-table-order-screen");
-    return table?.orderId === payment.billId ? table.orderPaneInset : 0;
+    return table?.orderId === payment.billId ? table.orderSheetInsets : { start: 0, end: 0 };
   };
 }

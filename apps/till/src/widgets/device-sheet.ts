@@ -101,19 +101,6 @@ export class TillDeviceSheet extends LitElement {
         gap: 0;
         background: var(--wt-color-surface);
       }
-      @media (min-width: 800px) {
-        wt-row-actions::part(sheet) {
-          inline-size: 100%;
-          max-inline-size: var(--wt-dialog-max-width);
-          justify-self: center;
-        }
-      }
-      wt-row-actions[data-docked]::part(sheet) {
-        inline-size: calc(100% - var(--device-sheet-inline-start));
-        max-inline-size: var(--wt-form-max-width);
-        justify-self: center;
-        margin-inline-start: var(--device-sheet-inline-start);
-      }
       wt-row-actions::part(rows) {
         padding-bottom: env(safe-area-inset-bottom);
       }
@@ -467,8 +454,7 @@ export class TillDeviceSheet extends LitElement {
       label=${t(this.badge ? "device_sheet.label_problem" : "device_sheet.label")}
       sheet-label=${t("device_sheet.label")}
       ?data-open=${this.open}
-      ?data-docked=${this.panelInset > 0}
-      style=${styleMap({ "--device-sheet-inline-start": `${this.panelInset}px` })}
+      style=${styleMap({ "--wt-row-actions-sheet-inline-inset": `${this.panelInset}px 0px` })}
       ?disabled=${this.disabled}
       @wt-row-actions-toggle=${this.#toggled}
     >

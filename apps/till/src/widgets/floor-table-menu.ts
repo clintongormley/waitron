@@ -136,10 +136,6 @@ export const floorTableMenuStyles = css`
   .floor-table-menu::part(trigger) {
     display: none;
   }
-  .floor-table-menu::part(sheet) {
-    justify-self: center;
-    inline-size: min(100%, var(--wt-form-max-width));
-  }
   .table-menu-header {
     display: flex;
     align-items: center;

@@ -6,6 +6,7 @@ import { formMessage, formMessageStyles, submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
 import type { CopiedBillAnswer } from "../api/order-types.js";
 import { t } from "../i18n/t.js";
+import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import { BottomSheet } from "./bottom-sheet.js";
 
 export interface CopiedBill {
@@ -35,18 +36,27 @@ export function askIfPaid(
   host: HTMLElement,
   bill: CopiedBill,
   signal?: AbortSignal,
+  readInsets?: () => OrderSheetInsets | undefined,
 ): Promise<CopiedBillReply | null> {
   const sheet = document.createElement("till-copied-bill-dialog");
   sheet.bill = bill;
+  const place = () => {
+    sheet.orderSheetInsets = readInsets?.();
+  };
   return new Promise((resolve) => {
     const done = (reply: CopiedBillReply | null) => {
       signal?.removeEventListener("abort", aborted);
+      host.removeEventListener("order-pane-resized", place);
       sheet.remove();
       resolve(reply);
     };
     const aborted = () => done(null);
     if (signal?.aborted) return done(null);
     signal?.addEventListener("abort", aborted, { once: true });
+    if (readInsets) {
+      host.addEventListener("order-pane-resized", place);
+      place();
+    }
     sheet.addEventListener(
       "copied-bill-answer",
       (event) => {
@@ -96,6 +106,7 @@ export class TillCopiedBillDialog extends BottomSheet {
   ];
 
   @property({ attribute: false }) bill!: CopiedBill;
+  @property({ attribute: false }) orderSheetInsets?: OrderSheetInsets;
 
   @state() private step: "question" | "number" = "question";
   @state() private number = "";
@@ -218,6 +229,7 @@ export class TillCopiedBillDialog extends BottomSheet {
       name,
       html`<h2 data-copied-heading>${heading}</h2>`,
       this.step === "question" ? this.#question() : this.#numberStep(),
+      this.orderSheetInsets,
     );
   }
 }

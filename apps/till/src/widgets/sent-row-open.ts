@@ -221,6 +221,9 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
       label=${t("table.sent_more").replace("{name}", name)}
       sheet-heading=${`${quantityText(row.quantity)} ${name}`}
       ?disabled=${view.busy}
+      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+        (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
+      }}
     >
       <button
         type="button"

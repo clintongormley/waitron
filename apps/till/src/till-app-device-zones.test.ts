@@ -3792,7 +3792,7 @@ describe("a handheld's zones", () => {
       expect(bar.getBoundingClientRect().right).toBeCloseTo(window.innerWidth, 0);
     });
 
-    it("the zone sheet leaves the narrow floor bar visible in the real page", async () => {
+    it("centres the capped landscape zone sheet above the visible floor bar", async () => {
       await pageAt(700, 500);
       applyTokens(document.documentElement);
       const { el } = await mountHandheld(selection(["room", "garden"], "room"));
@@ -3803,8 +3803,8 @@ describe("a handheld's zones", () => {
         const bar = floorBar(el)!.getBoundingClientRect();
         const sheet = rows.getBoundingClientRect();
         expect(sheet.bottom).toBeCloseTo(bar.top, 0);
-        expect(sheet.left).toBeCloseTo(bar.left, 0);
-        expect(sheet.right).toBeCloseTo(bar.right, 0);
+        expect(sheet.width).toBeCloseTo(576, 0);
+        expect((sheet.left + sheet.right) / 2).toBeCloseTo((bar.left + bar.right) / 2, 0);
         const zone = chooser.querySelector<HTMLElement>('[aria-checked="true"]')!;
         expect(zone.getBoundingClientRect().height).toBeGreaterThanOrEqual(60);
         expect(getComputedStyle(zone).fontSize).toBe("17px");

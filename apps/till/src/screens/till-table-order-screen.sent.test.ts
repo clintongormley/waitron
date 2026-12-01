@@ -1,6 +1,6 @@
 import { es } from "../i18n/strings.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
@@ -22,7 +22,12 @@ import {
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import { openSentDetails, sentServeButton, serveSentRow } from "../../test/open-sent-row.js";
+import {
+  openSentDetails,
+  sentDetailsButton,
+  sentServeButton,
+  serveSentRow,
+} from "../../test/open-sent-row.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -102,6 +107,32 @@ it.each([
     expect(panel(el).billLabels.get("wo-6")).toBe(named);
   },
 );
+
+it("opens a sent dish’s More sheet over the order on a wide till and a phone", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(1920, 1080);
+    const { el } = await sent();
+    el.style.width = "100%";
+    await resized(el);
+    const openSheet = async () => {
+      const option = await sentDetailsButton(panel(el), "l-flan");
+      return option.closest("wt-row-actions")!.shadowRoot!.querySelector('[part="sheet"]')!;
+    };
+    const expectedStart = find(el, "[data-draft-pane]").getBoundingClientRect().left;
+    expect(expectedStart).toBeGreaterThan(0);
+    const wide = (await openSheet()).getBoundingClientRect();
+    expect(wide.left).toBeCloseTo(expectedStart, 0);
+    expect(wide.right).toBe(1920);
+    await userEvent.keyboard("{Escape}");
+    await page.viewport(390, 844);
+    await resized(el);
+    await showView(el, "order", { ifShown: true });
+    expect((await openSheet()).getBoundingClientRect()).toMatchObject({ left: 0, right: 390 });
+  } finally {
+    await page.viewport(...previous);
+  }
+});
 
 it("beside the menu, paints the sent section the page colour across the whole order column", async () => {
   const { el } = await sent();

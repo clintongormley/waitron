@@ -44,7 +44,7 @@ import {
 } from "../test/invoice-choice-requests-app.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { refusalText } from "./widgets/pay-refusal.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import { setLocale, t } from "./i18n/t.js";
@@ -134,6 +134,37 @@ function counterPayApi() {
 }
 
 describe("Pay placement", () => {
+  it.each(["table", "Counter"] as const)(
+    "centres Equipment within wide %s Pay",
+    async (surface) => {
+      await pageAt(1920, 1080);
+      try {
+        const { el } =
+          surface === "table"
+            ? await openTablePay(equipment)
+            : await retrievedCounterOrder(null, counterPayApi());
+        if (surface === "Counter") await openCounterPay(el);
+        const payment = dialog(el)!;
+        const native = payment
+          .shadowRoot!.querySelector("wt-dialog")!
+          .shadowRoot!.querySelector("dialog")!;
+        const area = native.getBoundingClientRect();
+        expect(area.left).toBeGreaterThan(0);
+        const equipmentSheet = payment.shadowRoot!.querySelector("till-device-sheet")!;
+        await equipmentSheet.updateComplete;
+        equipmentSheet.show();
+        await equipmentSheet.updateComplete;
+        const menu = equipmentSheet.shadowRoot!.querySelector("wt-row-actions")!;
+        const panel = menu.shadowRoot!.querySelector('[part="sheet"]')!;
+        const box = () => panel.getBoundingClientRect();
+        await expect.poll(() => box().width).toBeCloseTo(Math.min(576, area.width), 0);
+        expect(box().left + box().right).toBeCloseTo(area.left + area.right, 0);
+      } finally {
+        await resetPage();
+      }
+    },
+  );
+
   it.each(["table", "Counter"] as const)(
     "docks %s Pay and its invoice details in the visible order",
     async (surface) => {

@@ -5,6 +5,7 @@ import type { TillSaleResult } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { fill, t } from "../i18n/t.js";
+import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import { askIfPaid, type CopiedBill } from "../widgets/copied-bill-dialog.js";
 
 /** A bill from the copy this box started from, as the answer route expects it read. */
@@ -36,6 +37,7 @@ export interface CopiedBillHost {
   api(): TillApi;
   session(): unknown;
   shown(billId: string, surface: CopiedBillSurface): ShownBill;
+  orderSheetInsets?(billId: string, surface: "table" | "counter"): OrderSheetInsets;
   /** Reads the bill again once the box has an answer, or says it changed. */
   reread(billId: string, surface: CopiedBillSurface, outcome: CopiedBillOutcome): Promise<void>;
   /** Whether `billId` is still the bill on screen: the table's bill shown, or the Counter's order. */
@@ -94,10 +96,11 @@ export async function askCopiedBill(
   api: TillApi,
   { billId, revision, expectedEdit, ...bill }: CopiedBillTarget,
   signal?: AbortSignal,
+  readInsets?: () => OrderSheetInsets | undefined,
 ): Promise<CopiedBillOutcome> {
   let shown: CopiedBill = bill;
   for (;;) {
-    const reply = await askIfPaid(host, shown, signal);
+    const reply = await askIfPaid(host, shown, signal, readInsets);
     if (reply === null) return shown === bill || signal?.aborted === true ? "back" : "stale";
     const { answer, number } = reply;
     try {
@@ -180,7 +183,9 @@ export class CopiedBillQuestion {
       if (target === null && refused) this.host.say("copied_bill.answered_elsewhere");
       if (target === null) return false;
     }
-    const outcome = await askCopiedBill(this.element, api, target, asking.signal);
+    const readInsets =
+      surface === "found" ? undefined : () => this.host.orderSheetInsets?.(billId, surface);
+    const outcome = await askCopiedBill(this.element, api, target, asking.signal, readInsets);
     if (outcome === "back" || !still()) return false;
     await this.host.reread(billId, surface, outcome);
     if (outcome !== "normal" || surface === "found" || !still()) return false;

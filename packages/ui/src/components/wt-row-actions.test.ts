@@ -97,6 +97,19 @@ test("the menu sheet and its scrim stop above the bottom bar and read their pain
   }
 });
 
+test("a menu sheet centres at form width while its scrim covers the display", async () => {
+  await page.viewport(1920, 1080);
+  try {
+    const { popup } = await menuSheet("<button>Edit</button>");
+    const sheet = popup.querySelector('[part="sheet"]')!;
+    await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(1080, 0);
+    expect(sheet.getBoundingClientRect()).toMatchObject({ left: 672, width: 576 });
+    expect(popup.getBoundingClientRect()).toMatchObject({ left: 0, width: 1920 });
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
 test("a long menu sheet scrolls only its rows, keeping the grab handle and heading at its top", async () => {
   await page.viewport(390, 500);
   try {
@@ -922,7 +935,7 @@ describe("opens-below", () => {
   }
 
   it("docks a long menu above the keyboard and restores the anchor when undocked", async () => {
-    await page.viewport(600, 360);
+    await page.viewport(540, 360);
     const resizeErrors: string[] = [];
     const onError = (event: ErrorEvent) => {
       if (event.message.includes("ResizeObserver")) resizeErrors.push(event.message);
@@ -973,7 +986,7 @@ describe("opens-below", () => {
     }
   });
 
-  it("docks a fit-trigger menu across the whole window", async () => {
+  it("docks a fit-trigger menu at form width in the middle of the window", async () => {
     const { el, trigger, popup } = await mountActions();
     el.fitTrigger = true;
     await el.updateComplete;
@@ -986,8 +999,9 @@ describe("opens-below", () => {
     const sheet = popup.querySelector<HTMLElement>(".actions")!;
     await vi.waitFor(() => {
       expect(popup.getBoundingClientRect().width).toBe(innerWidth);
-      expect(sheet.getBoundingClientRect().left).toBe(0);
-      expect(sheet.getBoundingClientRect().right).toBe(innerWidth);
+      const box = sheet.getBoundingClientRect();
+      expect(box.width).toBe(576);
+      expect(box.left + box.width / 2).toBe(innerWidth / 2);
     });
     expect(popup.style.width).toBe("");
   });

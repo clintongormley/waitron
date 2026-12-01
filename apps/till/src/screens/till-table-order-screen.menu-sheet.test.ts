@@ -119,7 +119,8 @@ function covers(outer: Element, inner: Element | null): boolean {
 }
 
 describe("till-table-order-screen: the menu rises as a sheet over a narrow order", () => {
-  it("covers the drill box, less a strip at its top, as a rising panel", async () => {
+  it.each([390, 700])("covers the drill box at %i px, less a strip at its top", async (width) => {
+    await page.viewport(width, 844);
     const { el, drill } = await inShell();
     const panel = sheet(el)!;
     expect(panel.hasAttribute("rising")).toBe(true);

@@ -90,6 +90,16 @@ test("a rising panel draws a centred, unnamed handle above its header that takes
   expect(document.activeElement).toBe(panel.querySelector("[slot=header]"));
 });
 
+test("a rising panel fills a narrow area and centres at form width in a wide area", async () => {
+  const panel = await mountPanel("rising");
+  const area = panel.parentElement!;
+  expect(panel.getBoundingClientRect().width).toBe(320);
+  area.style.inlineSize = "940px";
+  const box = panel.getBoundingClientRect();
+  expect(box.width).toBe(576);
+  expect(box.left - area.getBoundingClientRect().left).toBe(182);
+});
+
 test("a rising panel still scrolls only its body, with the footer at its foot", async () => {
   const panel = await mountPanel("rising");
   const body = panel.shadowRoot!.querySelector<HTMLElement>("[part=body]")!;
