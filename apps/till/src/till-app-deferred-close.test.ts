@@ -1,5 +1,6 @@
 import { invoiceScreen } from "../test/invoice-screen.js";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
 import { TillApp } from "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -630,6 +631,26 @@ async function openPresentedClosing(el: TillApp): Promise<void> {
   expect(presentedPay(el)).toBeNull();
   expect(closing(el)?.open).toBe(true);
 }
+
+it("passes the wide order edge to presented Pay and its deferred close", async () => {
+  const viewport = { width: innerWidth, height: innerHeight };
+  onTestFinished(() => page.viewport(viewport.width, viewport.height));
+  await page.viewport(1180, 820);
+  const api = deferredApi({
+    getPartyBills: vi.fn().mockResolvedValue([billOf({ status: "placed" })]),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const order = await openTable(el);
+  order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+  await flush(el);
+  const edge = order.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect().left;
+  expect(edge).toBeGreaterThan(0);
+  const pay = presentedPay(el)!;
+  expect.soft(pay.shadowRoot!.querySelector("wt-dialog")!.panelInset).toBeCloseTo(edge, 0);
+  pay.shadowRoot!.querySelector<HTMLElement>("[data-pay-deferred]")!.click();
+  await flush(el);
+  expect(closing(el)!.shadowRoot!.querySelector("wt-dialog")!.panelInset).toBeCloseTo(edge, 0);
+});
 
 it("closes a presented bill from its Pay window, sending the same close", async () => {
   const api = deferredApi({

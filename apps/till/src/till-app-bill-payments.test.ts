@@ -4204,6 +4204,9 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
   ])(
     "Find bill opens the Pay window for the rest of a printed bill holding a payment, its table %s",
     async (_, partyId) => {
+      const viewport = { width: innerWidth, height: innerHeight };
+      onTestFinished(() => page.viewport(viewport.width, viewport.height));
+      await page.viewport(1180, 820);
       const takeBillPayment = vi
         .fn()
         .mockResolvedValue(
@@ -4229,7 +4232,7 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
 
       expect(el.shadowRoot!.textContent).not.toContain(t("held.stale"));
       expect(tableOrder(el)).toBeNull();
-      expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.panelInset ?? 0).toBe(0);
+      expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.panelInset).toBe(0);
       expect(dialog(el)).not.toBeNull();
       expect(
         dialog(el)!.shadowRoot!.querySelector<HTMLInputElement>('input[name="way"]:checked')!.value,
@@ -7580,6 +7583,26 @@ describe("till-app: giving back a bill payment", () => {
     override.shadowRoot!.querySelector<HTMLElement>(".authorize")!.click();
     await flush(el);
   }
+
+  it("passes the wide table's order edge to a refund opened from Pay", async () => {
+    const viewport = { width: innerWidth, height: innerHeight };
+    onTestFinished(() => page.viewport(viewport.width, viewport.height));
+    await page.viewport(1180, 820);
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([partly]),
+      getBillBalance: vi.fn().mockResolvedValue(holding(cashPaid)),
+      ...refundReasons(),
+    });
+    const order = await openTable(el);
+    await openDialog(el, "rest");
+    await press(el, `[data-payment-refund="${cashPaid.id}"]`);
+    const edge = order.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect().left;
+    expect(edge).toBeGreaterThan(0);
+    expect(refundDialog(el)!.shadowRoot!.querySelector("wt-dialog")!.panelInset).toBeCloseTo(
+      edge,
+      0,
+    );
+  });
 
   it("an accepted refund clears dirty input before the following bill read starts", async () => {
     const refunded = givenBack(cashPaid, refundOf());

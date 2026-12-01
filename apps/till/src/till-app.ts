@@ -11412,7 +11412,6 @@ export class TillApp extends LitElement {
       });
   }
 
-  /** Pay's Close as deferred payment: Pay closes and the window asking before the close opens. */
   #onBillPayDeferred(): void {
     const open = this.billPaying;
     if (open === null || open.busy || this.#deferredOfferFor(open).state !== "offered") return;
@@ -20941,6 +20940,7 @@ export class TillApp extends LitElement {
           : (order?.tableHeading ?? ""),
       billName: bill?.name ?? this.#counterBillName() ?? this.#store.label ?? "",
       panelInset: pay ? this.#payOrderPaneInset(this.billPaying) : orderInset,
+      overPay: pay,
       deliveryOptions: this.invoiceRecipientOptions,
       savedDelivery: this.invoiceRecipientSaved,
       staged:

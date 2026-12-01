@@ -28,7 +28,7 @@ type Inputs = Pick<
 >;
 
 export interface InvoiceDetailsView
-  extends Inputs, Partial<Pick<TillInvoiceDetailsScreen, "saveLabel">> {
+  extends Inputs, Partial<Pick<TillInvoiceDetailsScreen, "saveLabel" | "overPay">> {
   simplified(screen: TillInvoiceDetailsScreen): void;
   edited(field: string): void;
   confirmed(detail: InvoiceRecipientDetail, screen: TillInvoiceDetailsScreen): void;
@@ -42,6 +42,7 @@ export function renderInvoiceDetails(view: InvoiceDetailsView) {
     .backLabel=${view.backLabel}
     .billName=${view.billName}
     .panelInset=${view.panelInset}
+    .overPay=${view.overPay ?? false}
     .deliveryOptions=${view.deliveryOptions}
     .savedDelivery=${view.savedDelivery}
     .staged=${view.staged}

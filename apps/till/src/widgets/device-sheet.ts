@@ -216,9 +216,9 @@ export class TillDeviceSheet extends LitElement {
     `,
   ];
 
-  /** As the server last said; `null` before it has been read. */
   @property({ attribute: false }) panelInset = 0;
 
+  /** As the server last said; `null` before it has been read. */
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
   /** The device profile's flags, which choose the rows. */
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];

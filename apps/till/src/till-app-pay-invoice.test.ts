@@ -145,6 +145,7 @@ describe("Pay placement", () => {
             ? await openTablePay(options)
             : await retrievedCounterOrder(null, counterPayApi());
         if (surface === "Counter") await openCounterPay(el);
+        el.parentElement!.setAttribute("data-theme", "dark");
         const order =
           surface === "table"
             ? tableOrder(el).shadowRoot!.querySelector("[data-draft-pane]")!
@@ -164,6 +165,13 @@ describe("Pay placement", () => {
         await expect
           .poll(() => details.getBoundingClientRect().left)
           .toBeCloseTo(order.getBoundingClientRect().left, 0);
+        for (const modal of [pay, details]) {
+          const body = modal.querySelector('[part="body"]')!;
+          expect.soft(getComputedStyle(body).borderInlineStartWidth).toBe("1px");
+          expect.soft(getComputedStyle(body).borderInlineStartColor).not.toBe("rgba(0, 0, 0, 0)");
+        }
+        expect(getComputedStyle(pay, "::backdrop").backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+        expect(getComputedStyle(details, "::backdrop").backgroundColor).toBe("rgba(0, 0, 0, 0)");
         await userEvent.click(invoiceBack(invoice));
         await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
 

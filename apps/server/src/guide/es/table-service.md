@@ -1304,7 +1304,7 @@ Para otra ronda en el mismo sitio, elige **+ Cuenta nueva**. Usa **Cerrar mesa**
 
 Para cobrar una cuenta, abre **Cobrar** en Mostrador o en la cuenta de la mesa. En el servicio de mesa
 habitual, envía o quita primero los artículos sin enviar. **A pagar** muestra el importe en la parte superior de Cobrar.
-En una caja con pantalla ancha, Cobrar se abre a la derecha, en la columna del pedido.
+En una pantalla ancha, cobra en la columna del pedido, a la derecha.
 Para una factura completa, elige **Factura completa en su lugar** debajo de la elección de qué paga este comensal ([Emitir una factura completa](table-service.md#full-invoice)).
 Los artículos cobrados aparte con **Artículos** llevan un ticket propio, no una factura completa.
 

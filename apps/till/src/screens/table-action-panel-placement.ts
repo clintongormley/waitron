@@ -18,6 +18,13 @@ export const orderSheetInsetStyles = css`
   }
 `;
 
+export const dockedPayPanelStyles = css`
+  wt-dialog[data-pay-docked][full-screen]::part(body) {
+    border-inline-start: var(--wt-field-line-width) solid
+      light-dark(transparent, var(--wt-color-border));
+  }
+`;
+
 export function placeOrderSheet(sheet: HTMLElement | null, inset: number): void {
   sheet?.style.setProperty("--wt-table-action-sheet-left", `${inset}px`);
 }
@@ -40,15 +47,14 @@ export function placeOrderPanels(
 }
 
 type PaymentPane =
-  | Pick<PayingOrder, "billId" | "surface" | "found">
+  | Pick<PayingOrder, "billId" | "surface">
   | Pick<DeferredClosing, "billId" | "from">
   | { billId: string };
 
 export function payOrderPanePlacement(host: LitElement) {
   const landscapePhone = new MediaQueryController(host, LANDSCAPE_PHONE);
   return (payment: PaymentPane | null): number => {
-    if (payment === null || landscapePhone.matches || ("found" in payment && payment.found))
-      return 0;
+    if (payment === null || landscapePhone.matches) return 0;
     const root = host.renderRoot;
     if (
       ("surface" in payment && payment.surface === "counter") ||

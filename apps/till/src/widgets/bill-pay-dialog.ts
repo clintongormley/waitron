@@ -1,4 +1,5 @@
 import { billPayDialogStyles } from "./bill-pay-dialog-styles.js";
+import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import type { TablePayQuote, TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import { paymentSlipButton, type PaymentSlipAction } from "./pay-equipment.js";
 import {
@@ -229,12 +230,13 @@ export class TillBillPayDialog extends LitElement {
     helpAnchorStyles,
     payNoticeStyles,
     billPayDialogStyles,
+    dockedPayPanelStyles,
     sharePaidStyles,
   ];
 
-  /** The bill's total, received, reserved and outstanding; null while it is being read. */
   @property({ attribute: false }) panelInset = 0;
 
+  /** The bill's total, received, reserved and outstanding; null while it is being read. */
   @property({ attribute: false }) balance: BillBalance | null = null;
   /** The box offers this till "Check the time": a clock refusal points at it. */
   @property({ attribute: false }) checkTimeOffered = false;
@@ -1104,6 +1106,7 @@ export class TillBillPayDialog extends LitElement {
           : (this.#cardWaiting() ?? this.#body());
     return html`<wt-dialog
       .panelInset=${this.panelInset}
+      ?data-pay-docked=${this.panelInset > 0}
       ${trackDialog()}
       .open=${this.#active}
       .fullScreen=${opening}

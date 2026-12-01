@@ -177,7 +177,7 @@ describe("till-device-sheet", () => {
     }
   });
 
-  it("centres Equipment inside the order column when it is docked", async () => {
+  it("fills the order column when Equipment is docked", async () => {
     const viewport = { width: innerWidth, height: innerHeight };
     try {
       await page.viewport(1180, 820);
