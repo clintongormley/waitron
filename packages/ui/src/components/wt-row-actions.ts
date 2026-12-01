@@ -300,6 +300,7 @@ export class WtRowActions extends LitElement {
   #openedOn: HTMLElement | null = null;
   // The opening click carried no pointer (detail 0), as a key's click and a script's click() do.
   #fromKeys = false;
+  #openingPanelHeight?: number;
 
   private get menuSheet(): boolean {
     return this.bottomSheet && this.sheetVariant === "menu";
@@ -366,6 +367,7 @@ export class WtRowActions extends LitElement {
       popup.matches(":popover-open")
     )
       return;
+    this.#openingPanelHeight = undefined;
     popup.showPopover();
     // A sibling can render before the browser's queued toggle event reaches this menu.
     this.#setExpanded(popup.matches(":popover-open"));
@@ -419,7 +421,10 @@ export class WtRowActions extends LitElement {
       : innerWidth;
     const panel = innerWidth > breakpoint;
     this.toggleAttribute("data-sheet-panel", panel);
-    if (!panel) this.actions.removeAttribute("style");
+    if (!panel) {
+      this.#openingPanelHeight = undefined;
+      this.actions.removeAttribute("style");
+    }
     if (this.bottomSheet) {
       const { style } = this.popup;
       style.removeProperty("top");
@@ -494,8 +499,9 @@ export class WtRowActions extends LitElement {
     const above = Math.max(0, top - parseFloat(padding.paddingTop) - gap);
     const below = Math.max(0, frame.height - parseFloat(padding.paddingBottom) - gap - bottom);
     const rows = this.actions.querySelector<HTMLElement>(".rows")!;
-    const height = this.actions.offsetHeight + rows.scrollHeight - rows.clientHeight;
-    const opensAbove = height <= above || above >= below;
+    // Late rows can fill the panel's available room, but must not move its edge by the opener.
+    this.#openingPanelHeight ??= this.actions.offsetHeight + rows.scrollHeight - rows.clientHeight;
+    const opensAbove = this.#openingPanelHeight <= above || above >= below;
     style.top = opensAbove ? "auto" : `${bottom}px`;
     style.bottom = opensAbove ? `${frame.height - top}px` : "auto";
     style.maxHeight = `${opensAbove ? above : below}px`;

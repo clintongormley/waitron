@@ -121,6 +121,10 @@ test("the menu switches just above 480 px and puts the panel above a low trigger
     expect(sheet.getBoundingClientRect().right).toBeCloseTo(button.right, 0);
     expect(getComputedStyle(sheet, "::before").display).toBe("none");
     expect(popup.getBoundingClientRect()).toMatchObject({ left: 0, width: 481 });
+
+    await page.viewport(480, 600);
+    await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(600, 0);
+    expect(sheet.getBoundingClientRect().width).toBe(480);
   } finally {
     await page.viewport(1280, 900);
   }
@@ -142,18 +146,39 @@ test("a panel uses the room below a high trigger and keeps that edge as rows arr
   expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight - 8);
 });
 
-test("a hidden opener centres the panel in its pane", async () => {
-  const el = (await mount(`<wt-row-actions bottom-sheet sheet-variant="menu" label="Table"
+test("rows arriving in a panel above its opener stay on that side when it is repositioned", async () => {
+  const { el, popup, trigger } = await menuSheet(
+    "<button>Edit</button>",
+    'style="position: fixed; top: 300px; left: 4px"',
+  );
+  const panel = popup.querySelector('[part="sheet"]')!;
+  const rows = popup.querySelector('[part="rows"]')!;
+  const edge = trigger.getBoundingClientRect().top - 8;
+  expect(panel.getBoundingClientRect().bottom).toBeCloseTo(edge, 0);
+  expect(panel.getBoundingClientRect().left).toBe(8);
+  el.insertAdjacentHTML("beforeend", "<button>View a bill</button>".repeat(30));
+  await expect.poll(() => rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
+  (el as WtRowActions).reposition();
+  expect(panel.getBoundingClientRect().bottom).toBeCloseTo(edge, 0);
+});
+
+test.each(["display", "visibility"])(
+  "a hidden opener (%s) centres the panel in its pane",
+  async (hiddenBy) => {
+    const el = (await mount(`<wt-row-actions bottom-sheet sheet-variant="menu" label="Table"
     style="--wt-row-actions-sheet-inline-inset: 520px 0px">
     <button>Edit</button></wt-row-actions>`)) as WtRowActions;
-  el.shadowRoot!.querySelector("button")!.hidden = true;
-  el.show();
-  const panel = el.shadowRoot!.querySelector('[part="sheet"]')!;
-  await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
-  const { left, right, top, bottom } = panel.getBoundingClientRect();
-  expect((left + right) / 2).toBeCloseTo(900, 0);
-  expect((top + bottom) / 2).toBeCloseTo(450, 0);
-});
+    const trigger = el.shadowRoot!.querySelector("button")!;
+    if (hiddenBy === "display") trigger.hidden = true;
+    else trigger.style.visibility = "hidden";
+    el.show();
+    const panel = el.shadowRoot!.querySelector('[part="sheet"]')!;
+    await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    const { left, right, top, bottom } = panel.getBoundingClientRect();
+    expect((left + right) / 2).toBeCloseTo(900, 0);
+    expect((top + bottom) / 2).toBeCloseTo(450, 0);
+  },
+);
 
 test("a long menu sheet scrolls only its rows, keeping the grab handle and heading at its top", async () => {
   await page.viewport(390, 500);
