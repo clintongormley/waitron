@@ -229,6 +229,31 @@ describe("a full invoice's corrective pays its dishes' cancels (section 5)", () 
     expect(await lineOf(saleId, "18.00")).not.toHaveProperty("credited");
   });
 
+  it("links a cancelled dish to its full corrective when cash goes back against a card", async () => {
+    const { billId, saleId } = await fullInvoiceOf(["Tarta", "Octopus"], { reader: "38.00" });
+    const cancelId = await cancel(billId, 1);
+    const card = readerOf(saleId);
+    const request = {
+      ...tick(await lineOf(saleId, "18.00"), "18.00"),
+      way: card,
+      cashInstead: true as const,
+    };
+    const body = await fixture.giveBackBody(venue, adminCookie, saleId, request, reasonId);
+    expect(
+      await send(venue.app, adminCookie, "POST", `/api/transactions/${saleId}/give-back`, {
+        ...body,
+        override: supervisor(),
+      }),
+    ).toMatchObject({ status: 200, json: { parts: [{ kind: "correction", state: "completed" }] } });
+    expect(correctivesOf(saleId)).toEqual([r1(-1800)]);
+    expect(linksOf(saleId)).toEqual([
+      { cancel: cancelId, method: "card", refund: 1800, amount: 1800 },
+    ]);
+    expect(
+      venue.db.all(sql`select tender_id, method from refunds where sale_id = ${saleId}`),
+    ).toEqual([{ tender_id: card, method: "cash" }]);
+  });
+
   it("one of two cancelled croquettes: goodwill pays its share, then a tick pays the rest it owes", async () => {
     const { billId, saleId } = await croquettesOnOneLine();
     const cancelId = await cancel(billId, 1);

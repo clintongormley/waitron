@@ -153,6 +153,7 @@ export function parseGiveBackWrite(body: Record<string, unknown>): GiveBackWrite
   if (new Set(Object.values(ids)).size !== 4) throw invalid("submissionIds");
   if (body.manualConfirmed !== undefined && typeof body.manualConfirmed !== "boolean")
     throw invalid("manualConfirmed");
+  if (request.cashInstead && body.manualConfirmed === true) throw invalid("cashInstead");
   return {
     manualConfirmed: body.manualConfirmed === true,
     request,
@@ -353,6 +354,7 @@ export async function openCorrectionPart(
   if (allocation !== undefined) {
     const { view } = await readFacts(tx, deps, cfg, reading, saleId, null, {
       includeDishDetails: true,
+      ...(ask.request.cashInstead ? { cashInstead: true } : {}),
     });
     for (const [id, { count, cents }] of Object.entries(allocation)) {
       if (count === 0) continue;

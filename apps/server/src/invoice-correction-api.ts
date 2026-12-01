@@ -1,10 +1,13 @@
 import type { Hono } from "hono";
 import { withTransaction, type Transaction } from "@waitron/db";
-import type { AuthzInput, PinThrottle } from "@waitron/identity";
+import { authorize, type AuthzInput, type PinThrottle } from "@waitron/identity";
 import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { AppError, isUuid } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
-import { withCorrectionAuthorization } from "./invoice-correction-authorization.js";
+import {
+  withCorrectionAccess,
+  withCorrectionAuthorization,
+} from "./invoice-correction-authorization.js";
 import { readCorrectionRow } from "./invoice-correction-legs.js";
 import { giveCorrectionCash, parseCorrectionCash } from "./invoice-correction-cash.js";
 import {
@@ -20,7 +23,7 @@ import type { Logger } from "./logger.js";
 import { withCheck } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
 import { overrideOf } from "./tender-refund-api.js";
-import { checkAccess } from "./tender-refund-authorization.js";
+import { authorizeCashForCard, checkAccess } from "./tender-refund-authorization.js";
 import { overridePinAttempts } from "./till-request-fields.js";
 import { STATUS } from "./till-api-errors.js";
 import { type TillApiDeps } from "./till-api-deps.js";
@@ -59,6 +62,9 @@ export function mountInvoiceCorrectionApi(
       "invoice_correction.not_open": 409,
       "invoice_correction.leg_too_large": 409,
       "invoice_correction.cash_short": 409,
+      "tender.refund_unavailable": 409,
+      "tender.refund_in_progress": 409,
+      "tender.refund_exceeds_payment": 409,
       "invoice_correction.nothing_back": 409,
       "invoice_correction.still_correctable": 409,
       "invoice_correction.refund_pending": 409,
@@ -72,30 +78,43 @@ export function mountInvoiceCorrectionApi(
       const cfg = requestCfg(deps.cfg, session);
       const correctionId = correctionIdOf(c.req.param("id"));
       const body = asObject(await readRawJsonBody<unknown>(c));
-      const ask = parseCorrectionCash({ submissionId: body.submissionId, amount: body.amount });
+      const ask = parseCorrectionCash({
+        submissionId: body.submissionId,
+        amount: body.amount,
+        tenderId: body.tenderId,
+      });
       const override = overrideOf(body);
       // Read apart only to name the invoice whose zones authorization checks; the write
       // transaction reads the correction again.
       const saleId = await withTransaction(deps.db, (tx) => saleOfCorrection(tx, correctionId));
-      const result = await withCorrectionAuthorization(
+      const operator = {
+        personId: session.personId,
+        sessionId: session.sessionId,
+        deviceId: session.deviceId,
+        attempts: overridePinAttempts(pinThrottle, session.deviceId),
+      };
+      const result = await withCorrectionAccess(
         deps.db,
         saleId,
         override,
-        {
-          personId: session.personId,
-          sessionId: session.sessionId,
-          deviceId: session.deviceId,
-          attempts: overridePinAttempts(pinThrottle, session.deviceId),
-        },
-        async (tx, authorization, checked) => {
-          await requireEconomicWrite(tx, cfg, deps.admission);
+        operator,
+        async (tx, checked) => {
+          const authz = { sessionId: session.sessionId, override: withCheck(override, checked) };
           return giveCorrectionCash(tx, correctionDeps, cfg, correctionId, ask, {
             personId: session.personId,
-            authz: { sessionId: session.sessionId, override: withCheck(override, checked) },
-            authorization,
+            authz,
+            authorize: async (replayed) => {
+              const authorization =
+                ask.tenderId !== undefined && !replayed
+                  ? await authorizeCashForCard(tx, operator, authz.override)
+                  : await authorize(tx, { ...authz, permission: "sale.refund" }, operator.attempts);
+              await requireEconomicWrite(tx, cfg, deps.admission);
+              return authorization;
+            },
           });
         },
         { permission: "sale.refund", tender: "cash" },
+        ask.tenderId !== undefined,
       );
       return c.json(result);
     }),

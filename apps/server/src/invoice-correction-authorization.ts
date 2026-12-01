@@ -12,35 +12,56 @@ import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead
 import { checkAccess } from "./tender-refund-authorization.js";
 import "./errors.js";
 
-/**
- * Runs `body` once the signed-in person, or the supervisor whose PIN `override` carries, holds
- * `need.permission` (`sale.rectify` unless named) and the device's profile takes `need.tender`, when
- * named. The PIN is checked before the write lock; session, device, profile and the invoice's zones
- * are read again inside the transaction `body` shares.
- */
-export async function withCorrectionAuthorization<T>(
+type CorrectionOperator = {
+  personId: string;
+  sessionId: string;
+  deviceId: DeviceId;
+  attempts: PinAttempts;
+};
+type CorrectionAccess = { permission: "sale.rectify" | "sale.refund"; tender?: TenderKind };
+
+export async function withCorrectionAccess<T>(
   db: Database,
   saleId: string,
   override: Override | undefined,
-  operator: { personId: string; sessionId: string; deviceId: DeviceId; attempts: PinAttempts },
-  body: (
-    tx: Transaction,
-    authorization: Authorization,
-    checked: SecretCheck | undefined,
-  ) => Promise<T>,
-  need: { permission: "sale.rectify" | "sale.refund"; tender?: TenderKind } = {
-    permission: "sale.rectify",
-  },
+  operator: CorrectionOperator,
+  body: (tx: Transaction, checked: SecretCheck | undefined) => Promise<T>,
+  need: CorrectionAccess,
+  checkAnyPin = false,
 ): Promise<T> {
   const toCheck = await overrideToCheck(
     db,
     { sessionId: operator.sessionId, permission: need.permission },
     override,
+    checkAnyPin,
   );
   return withPinCheckAhead(db, toCheck, operator.attempts, (checked) =>
     withTransaction(db, async (tx) => {
       const device = await checkAccess(tx, operator, saleId);
       assertTakesTender(device, need.tender);
+      return body(tx, checked);
+    }),
+  );
+}
+
+export async function withCorrectionAuthorization<T>(
+  db: Database,
+  saleId: string,
+  override: Override | undefined,
+  operator: CorrectionOperator,
+  body: (
+    tx: Transaction,
+    authorization: Authorization,
+    checked: SecretCheck | undefined,
+  ) => Promise<T>,
+  need: CorrectionAccess = { permission: "sale.rectify" },
+): Promise<T> {
+  return withCorrectionAccess(
+    db,
+    saleId,
+    override,
+    operator,
+    async (tx, checked) => {
       const authorization = await authorize(
         tx,
         {
@@ -51,6 +72,7 @@ export async function withCorrectionAuthorization<T>(
         operator.attempts,
       );
       return body(tx, authorization, checked);
-    }),
+    },
+    need,
   );
 }

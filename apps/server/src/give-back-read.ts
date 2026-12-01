@@ -26,6 +26,7 @@ import {
   type InvoiceCorrectionDeps,
   type InvoiceCorrectionView,
 } from "./invoice-corrections.js";
+import { printerLookup, resolveDrawerAssignment } from "./receipt-print.js";
 import { refuseUntilRefundable } from "./tender-refund-completion.js";
 import { isPartPayment } from "./tender-refund-reservation.js";
 import type { RefundableTender } from "./tender-refund-types.js";
@@ -84,6 +85,7 @@ export interface GiveBackWay {
   extraLeft: string;
   pending: boolean;
   allowedHere: boolean;
+  cashInstead?: Availability;
   reason: WaitReason | null;
 }
 
@@ -236,9 +238,12 @@ export function tenderKind(tender: RefundableTender) {
 }
 
 /** The refusal the preview answers for giving back `tender` on `device`, or null where it takes it. */
-function refusedHere(device: DeviceBinding | null, tender: RefundableTender): WaitReason | null {
+function refusedHere(
+  device: DeviceBinding | null,
+  kind: ReturnType<typeof tenderKind>,
+): WaitReason | null {
   try {
-    assertTakesTender(device, tenderKind(tender));
+    assertTakesTender(device, kind);
     return null;
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
@@ -277,6 +282,7 @@ function waysOf(
   refundable: readonly RefundableTender[],
   device: DeviceBinding | null,
   cannotRefund: ReadonlySet<string>,
+  cashRefusal: WaitReason | null,
 ): { way: GiveBackWay; here: WaitReason | null }[] {
   const cash = refundable.filter((tender) => tender.method === "cash");
   const groups = [
@@ -288,13 +294,17 @@ function waysOf(
   return groups.map(({ way, group }) => {
     const pending = group.find((tender) => tender.pendingRefundId !== null);
     const first = group[0]!;
-    const refused = refusedHere(device, first);
+    const refused = refusedHere(device, tenderKind(first));
+    const pendingReason: WaitReason | null =
+      pending === undefined
+        ? null
+        : { code: "tender.refund_in_progress", params: { tenderId: pending.tenderId } };
     const reason: WaitReason | null =
-      pending !== undefined
-        ? { code: "tender.refund_in_progress", params: { tenderId: pending.tenderId } }
-        : cannotRefund.has(first.tenderId)
-          ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
-          : null;
+      pendingReason ??
+      (cannotRefund.has(first.tenderId)
+        ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
+        : null);
+    const cashReason = pendingReason ?? cashRefusal;
     const view = {
       way,
       last4: first.last4,
@@ -304,6 +314,9 @@ function waysOf(
       pending: pending !== undefined,
       allowedHere: refused === null,
       reason,
+      ...(first.method === "card"
+        ? { cashInstead: { available: cashReason === null, reason: cashReason } }
+        : {}),
     };
     return { way: view, here: reason ?? refused };
   });
@@ -368,7 +381,10 @@ export async function readFacts(
   reading: TrustedReading,
   saleId: SaleId,
   device: DeviceBinding | null,
-  { includeDishDetails = false }: { includeDishDetails?: boolean } = {},
+  {
+    includeDishDetails = false,
+    cashInstead = false,
+  }: { includeDishDetails?: boolean; cashInstead?: boolean } = {},
 ): Promise<GiveBackFacts> {
   await refuseCreditCorrection(tx, saleId);
   const correctable = await readCorrectableNow(tx, deps.backend, cfg, reading, saleId, () => false);
@@ -390,14 +406,30 @@ export async function readFacts(
     correctable: correctable.amounts.correctable,
     tenderId: correctable.tenders.find((row) => positive(decimal(row.appliedRemaining)))?.tenderId,
   });
+  let cashRefusal = refusedHere(device, "cash");
+  if (
+    cashRefusal === null &&
+    device !== null &&
+    correctable.tenders.some((row) => row.method === "card") &&
+    (await resolveDrawerAssignment(printerLookup(tx, cfg.origin))) === undefined
+  )
+    cashRefusal = { code: "drawer.no_printer", params: { deviceId: cfg.origin.deviceId } };
   const waysHere = waysOf(
     correctable.tenders,
     device,
     await readersThatCannotRefund(tx, deps, saleId, correctable.tenders),
+    cashRefusal,
   );
-  const ways = waysHere.map(({ way }) => way);
+  const ways = waysHere.map(({ way }) =>
+    cashInstead && way.cashInstead !== undefined
+      ? { ...way, reason: way.cashInstead.reason, manual: false }
+      : way,
+  );
   // What this device can give back: a way it cannot use counts as held, with the preview's code.
-  const usableHere = waysHere.map(({ way, here }) => ({ ...way, reason: here }));
+  const usableHere = waysHere.map(({ way, here }) => ({
+    ...way,
+    reason: cashInstead && way.cashInstead !== undefined ? way.cashInstead.reason : here,
+  }));
   const money = moneyAvailability(usableHere);
   const invoice = await correctionTargetLines(tx, saleId, includeDishDetails);
   const { lines: filed, toLine } = invoice;

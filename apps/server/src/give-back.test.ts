@@ -755,6 +755,7 @@ describe("readGiveBack: the ways", () => {
         pending: false,
         allowedHere: true,
         reason: null,
+        cashInstead: { available: true, reason: null },
       },
     ]);
     const firstCash = await tenderOf(saleId, "cash");
@@ -876,6 +877,10 @@ describe("readGiveBack: what can be used now (O1)", () => {
     expect(view.ways.find((way) => way.way === card)).toMatchObject({
       pending: true,
       reason: { code: "tender.refund_in_progress", params: { tenderId: card } },
+      cashInstead: {
+        available: false,
+        reason: { code: "tender.refund_in_progress", params: { tenderId: card } },
+      },
     });
     expect(view.ways.find((way) => way.way === "cash")).toMatchObject({
       pending: false,
@@ -883,6 +888,12 @@ describe("readGiveBack: what can be used now (O1)", () => {
     });
     const before = effects();
     expect(await routePreview(saleId, ask("extra", "0.50", { way: card }))).toEqual({
+      status: 409,
+      json: { code: "tender.refund_in_progress", params: { tenderId: card } },
+    });
+    expect(
+      await routePreview(saleId, ask("extra", "0.50", { way: card, cashInstead: true })),
+    ).toEqual({
       status: 409,
       json: { code: "tender.refund_in_progress", params: { tenderId: card } },
     });
@@ -2897,6 +2908,129 @@ async function correctionsOn(saleId: string) {
     .from(invoiceCorrections)
     .where(eq(invoiceCorrections.originalSaleId, saleId));
 }
+
+describe("Give money back in cash for a card", () => {
+  it("keeps card refund refusals while offering a cash preview on the same payment", async () => {
+    const saleId = await pay(await tab(["Paella", "Cheesecake"]), [{ reader: "25.00" }], "1.00");
+    const card = await tenderOf(saleId, "card");
+    const options = { refundProviderFor: async () => undefined };
+    const view = await read(saleId, options);
+    expect(view.choices.goodwill).toEqual({
+      available: false,
+      reason: { code: "tender.refund_unavailable", params: { tenderId: card } },
+    });
+    expect(view.ways.find((way) => way.way === card)).toMatchObject({
+      moneyLeft: "25.00",
+      cashInstead: { available: true, reason: null },
+    });
+    expect(
+      await preview(
+        saleId,
+        { ...ask("goodwill", "5.00", { way: card }), cashInstead: true },
+        options,
+      ),
+    ).toEqual(planned([{ kind: "correction", amount: "5.00", way: card, lineIds: [] }]));
+  });
+
+  it("refuses goodwill paid in cash from a card that only has its extra left", async () => {
+    const saleId = await pay(await tab(["Paella", "Cheesecake"]), [
+      { reader: "5.00", tip: "1.00" },
+      { cash: "20.00" },
+    ]);
+    const card = await tenderOf(saleId, "card");
+    const request = { ...ask("goodwill", "5.00", { way: card }), cashInstead: true as const };
+    const body = await giveBody(saleId, request);
+    expect(await give(saleId, { ...body, override: supervisor() })).toMatchObject({ status: 200 });
+    expect((await read(saleId)).ways.find((way) => way.way === card)).toMatchObject({
+      moneyLeft: "0.00",
+      extraLeft: "1.00",
+    });
+    expect(await preview(saleId, request)).toEqual(invalidField("amount"));
+  });
+
+  it("requires correction authority when the selected card covers only part of the correction", async () => {
+    const operator = await signedInHolding(["sale.refund"], "2468");
+    const saleId = await pay(await tab(["Paella", "Cheesecake"]), [
+      { reader: "5.00" },
+      { cash: "20.00" },
+    ]);
+    const card = await tenderOf(saleId, "card");
+    const request = ask("goodwill", "10.00", { way: card, cashInstead: true });
+    const body = await giveBody(saleId, request);
+    const before = effects();
+    const answer = await give(
+      saleId,
+      {
+        ...body,
+        override: { personId: operator.personId, pin: "2468" },
+      },
+      operator.cookie,
+    );
+    expectRefusedUnwritten(answer, "authorization.not_permitted", before);
+    expect(answer.json).toMatchObject({ params: { permission: "sale.rectify" } });
+  });
+
+  it("uses the same extra balance for cash and card payouts", async () => {
+    const saleId = await pay(await tab(["Paella", "Cheesecake"]), [{ reader: "25.00" }], "3.00");
+    const card = await tenderOf(saleId, "card");
+    const request = ask("extra", "2.00", { way: card });
+    const body = await giveBody(saleId, { ...request, cashInstead: true });
+    expect(await give(saleId, { ...body, override: supervisor() })).toMatchObject({ status: 200 });
+    expect(
+      venue.db.all(
+        sql`select person_id, authorized_by, via_override from drawer_opens where sale_id = ${saleId}`,
+      ),
+    ).toEqual([{ person_id: venue.adminId, authorized_by: venue.adminId, via_override: 1 }]);
+    const before = effects();
+    expect(await routePreview(saleId, request)).toMatchObject({
+      status: 409,
+      json: { code: "tender.refund_exceeds_payment", params: { tip: "1.00" } },
+    });
+    expect(effects()).toEqual(before);
+  });
+
+  it.each([{ reader: "34.00" }, { card: "34.00" }])(
+    "gives the extra and a corrective leg in cash against %j with one PIN and drawer job",
+    async (payment) => {
+      const saleId = await pay(await tab(FIVE), [payment], "3.00");
+      const card = await tenderOf(saleId, "card");
+      const request = {
+        ...ask("goodwill", "10.00", { extra: "3.00", way: card }),
+        cashInstead: true as const,
+      };
+      const body = await giveBody(saleId, request);
+      const before = effects();
+      const calls = cardCallsNow();
+      expectRefusedUnwritten(await give(saleId, body), "authorization.not_permitted", before);
+      const approved = { ...body, override: supervisor() };
+      const { answer, pins } = await pinsCheckedDuring(() => give(saleId, approved));
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(pins).toEqual([venue.adminId]);
+      expect(await refundRowsOf(saleId)).toMatchObject([
+        { tenderId: card, method: "cash", manual: false, state: "completed", tipAmount: 300 },
+        { tenderId: card, method: "cash", manual: false, state: "completed", appliedAmount: 1000 },
+      ]);
+      expect(await correctionsOn(saleId)).toMatchObject([{ state: "filed" }]);
+      expect(effects()).toEqual({
+        refunds: before.refunds + 2,
+        corrections: before.corrections + 1,
+        sales: before.sales + 1,
+        drawerJobs: before.drawerJobs + 1,
+        drawerOpens: before.drawerOpens + 1,
+        drawerCents: before.drawerCents - 1300,
+      });
+      const after = effects();
+      expect(await give(saleId, approved)).toEqual(answer);
+      expectRefusedUnwritten(
+        await give(saleId, { ...approved, cashInstead: false }),
+        "submission.id_reused",
+        after,
+      );
+      expect(effects()).toEqual(after);
+      expect(cardCallsSince(calls)).toEqual({ refunds: [], lookups: 0 });
+    },
+  );
+});
 
 describe("POST …/give-back on a card reader", () => {
   it("refuses a profile that may not take reader cards, writing nothing, and sends once it may", async () => {

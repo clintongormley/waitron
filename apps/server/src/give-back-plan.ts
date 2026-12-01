@@ -57,6 +57,7 @@ export interface GiveBackRequest {
   extra: string;
   /** `"cash"` or a card's tender id, as the read's `ways` name them. */
   way: string;
+  cashInstead?: true;
   /** The cancels the window filled in after Cancel and refund or Finish table was opened with. */
   fromCancel?: string[];
   /** Where the corrective full invoice goes, as staff chose it or, `byDefault`, kept the form's;
@@ -146,6 +147,9 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
   const extra = moneyCents(body.extra, "extra");
   if (purpose === "extra" && extra !== 0) throw invalid("extra");
   if (typeof body.way !== "string" || body.way === "") throw invalid("way");
+  if (body.cashInstead !== undefined && typeof body.cashInstead !== "boolean")
+    throw invalid("cashInstead");
+  if (body.cashInstead === true && body.way.toLowerCase() === "cash") throw invalid("cashInstead");
   if (purpose === "dishes" ? body.lineIds === undefined : body.lineIds !== undefined)
     throw invalid("lineIds");
   const lineIds = body.lineIds === undefined ? undefined : idsOf(body.lineIds, "lineIds");
@@ -156,6 +160,7 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
     amount: body.amount as string,
     extra: body.extra as string,
     way: body.way.toLowerCase(),
+    ...(body.cashInstead === true ? { cashInstead: true } : {}),
     ...(lineIds === undefined ? {} : { lineIds }),
     ...(body.portionCounts === undefined
       ? {}
@@ -283,6 +288,7 @@ export async function planWithRights(
   const request = parseGiveBackRequest(body as Record<string, unknown>);
   const facts = await readFacts(tx, deps, cfg, reading, saleId, device, {
     includeDishDetails: request.portionCounts !== undefined,
+    ...(request.cashInstead ? { cashInstead: true } : {}),
   });
   const { view, waits } = facts;
   refuseUnless(view.choices[request.purpose], "amount");
@@ -298,7 +304,7 @@ export async function planWithRights(
   const tenders = facts.tenders.filter((row) =>
     way.way === "cash" ? row.method === "cash" : row.tenderId === way.way,
   );
-  assertTakesTender(device, tenderKind(tenders[0]!));
+  assertTakesTender(device, request.cashInstead ? "cash" : tenderKind(tenders[0]!));
   const amount = cents(request.amount);
   const extra = request.purpose === "extra" ? amount : cents(request.extra);
   const wayMoney = cents(way.moneyLeft);
@@ -408,7 +414,8 @@ export async function planWithRights(
       JSON.stringify(orderedEntries(correction.allocation)) !== JSON.stringify(request.allocation))
   )
     throw new AppError("give_back.changed", { saleId });
-  if (refund > wayMoney) throw invalid("amount");
+  if (refund > wayMoney || (request.cashInstead && refund + extra + rest === leftUnderWay))
+    throw invalid("amount");
   if (refund > 0 && (await isPartPayment(tx, saleId)))
     await refusePlainRefundOfAdvance(tx, saleId, { tenderId: tenders[0]!.tenderId });
 
@@ -432,7 +439,9 @@ export async function planWithRights(
   const rights = rightsFor({
     refund: refund > 0,
     refundCovered:
-      refund > 0 && (await coveredByCancel(tx, saleId, request, cancellationIds, refund, way)),
+      refund > 0 &&
+      !request.cashInstead &&
+      (await coveredByCancel(tx, saleId, request, cancellationIds, refund, way)),
     extra: extra > 0,
     correction: correction !== undefined,
     leg: correction !== undefined && rest - leftUnderWay > 0,
