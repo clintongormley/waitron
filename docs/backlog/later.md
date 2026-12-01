@@ -27,7 +27,9 @@ terminal. **Sipay is the candidate for the whole online seat** (owner, 2026-12-0
 online cards, Bizum and, if wanted later, in-person cards. At bills of €10–15 its online card rate
 works out at about 1,55 % against SumUp's 1,95 %; tourists' cards cost it more (2,80 % + €0.15). In
 person, on a real deli's year of card takings, Sipay and SumUp's plans came out within a few hundred
-euros a year of each other, so SumUp stays on the reader. Its terminal API, prices and what is still
+euros a year of each other, so SumUp stays on the reader. Published rates may not be the end of
+it: Sipay's price page offers an "Enterprise / A medida" tier with a dedicated account manager and
+_"Modelo IC++"_, while SumUp has not answered several of the owner's messages (owner, 2026-12-01). Its terminal API, prices and what is still
 unknown are in the research note. **To close:** a written quote from Sipay (does the €15 a month and
 its €2,500 allowance apply per terminal, per account, and to online payments too?), one from Mollie
 and one from the deli's bank (the Bizum pass-through figures are unpublished).
