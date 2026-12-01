@@ -6192,7 +6192,7 @@ export class TillApp extends LitElement {
         this.#store.kitchenNote ?? undefined,
         this.#counterExpectedEdit(id),
         this.#store.dining,
-        this.#shownInvoiceOf(id),
+        payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), id),
         lateSend,
         edit,
         ...trailing,
@@ -6410,7 +6410,7 @@ export class TillApp extends LitElement {
             {
               expectedEdit: this.#counterExpectedEdit(id),
               id,
-              shownInvoice: this.#shownInvoiceOf(id),
+              shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), id),
               lines: placed ? [] : basket,
               ...(placed || edit === undefined ? {} : { edit }),
               dining: this.#store.dining,
@@ -7773,7 +7773,7 @@ export class TillApp extends LitElement {
     let collected = false;
     try {
       const language = this.#chosenReceiptLanguage(id);
-      const shown = this.#shownInvoiceOf(id);
+      const shown = payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), id);
       const result = await this.api.collectOrder(id, tender, language, null, shown);
       this.#saleSendEnded(id);
       if (session !== this.#operatorSession) return;
@@ -8423,7 +8423,7 @@ export class TillApp extends LitElement {
         let expectedEdit = observation?.expectedEdit;
         let shownInvoice =
           observation === undefined
-            ? this.#shownInvoiceOf(workingOrderId)
+            ? payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), workingOrderId)
             : observation.shownInvoice;
         if (observation === undefined) {
           expectedEdit = this.#draftSync?.expectedEditFor(workingOrderId);
@@ -11025,14 +11025,6 @@ export class TillApp extends LitElement {
       chosen: this.invoiceChoice,
       stored: this.#counterStoredInvoice,
     };
-  }
-
-  #shownInvoiceOf(billId: string): ShownInvoice {
-    const facts = this.#payInvoiceFacts();
-    const chosen = facts.chosen?.orderId === billId ? facts.chosen.invoice : undefined;
-    const bill = facts.bills.find((row) => row.workingOrderId === billId);
-    const stored = facts.stored?.orderId === billId ? facts.stored : undefined;
-    return shownInvoiceOf(heldInvoiceOf(chosen, bill ?? stored));
   }
 
   /** Drops this till's Counter choice for `billId` once the box says the bill holds another, so the
@@ -19563,7 +19555,7 @@ export class TillApp extends LitElement {
       expectedEdits: asked.expectedEdits,
       reason: open.reason,
       ...(override === undefined ? {} : { override }),
-      shownInvoice: this.#shownInvoiceOf(open.bill.workingOrderId),
+      shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), open.bill.workingOrderId),
     };
     const visit = this.#orderVisit;
     const sent = this.#sentNow();
@@ -19808,7 +19800,7 @@ export class TillApp extends LitElement {
       expectedEdits: asked.expectedEdits,
       submissionId,
       ...(printAnyway === true ? { printAnyway: true } : {}),
-      shownInvoice: this.#shownInvoiceOf(workingOrderId),
+      shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), workingOrderId),
     };
     const live = () => this.api === asked.api && this.#operatorSession === asked.session;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -21001,7 +20993,7 @@ export class TillApp extends LitElement {
           tender,
           expectedEdit,
           ...(closeZeroOnReader ? { closeZeroOnReader: true as const } : {}),
-          shownInvoice: this.#shownInvoiceOf(id),
+          shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), id),
           invoiced: bill?.receiptAvailable === true,
           outstanding: bill?.outstanding ?? tender.amount,
           bill: null,
@@ -21234,7 +21226,7 @@ export class TillApp extends LitElement {
               id: billId,
               lines: [],
               dining: this.#tableBillDining(billId),
-              shownInvoice: this.#shownInvoiceOf(billId),
+              shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), billId),
               ...(readerId === undefined ? {} : { readerId }),
             },
             () => !left() && this.#presentedNow(id) !== null,
