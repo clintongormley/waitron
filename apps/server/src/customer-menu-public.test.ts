@@ -421,6 +421,7 @@ it("serves the menu preview for a stale dish and uses its published photos", asy
   const image = (kind: string) =>
     `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/${kind}/`;
   expect((await ask("/lunch/es")).body).toContain(image("display"));
+  expect((await ask(missing)).body).toContain(image("display"));
   expect((await ask(dish)).body).toContain(image("square"));
 
   await withTransaction(suite.db, (tx) =>

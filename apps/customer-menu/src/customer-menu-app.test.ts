@@ -185,31 +185,39 @@ it("keeps the dish in its language links until the guest returns to the list", a
   await expect.element(spanish).toHaveAttribute("href", "/lunch/es");
 });
 
-it("returns to the list heading when Forward reopens a dish filtered out of the list", async () => {
-  atPath("/lunch/en");
-  const main = openMenu(
-    "none",
-    {},
-    {
-      ...menu,
-      members: [
-        shareableDish,
-        { ...shareableDish, name: "House bread", dishId: "10000000-0000-4000-8000-000000000001" },
-      ],
-    },
-  );
-  const shadow = main.firstElementChild!.shadowRoot!;
-  const dish = page.getByRole("link", { name: "Roast pepper" });
-  await dish.click();
-  history.back();
-  const search = page.getByRole("searchbox", { name: "Search dishes" });
-  await search.fill("Bread");
-  await expect.element(dish).not.toBeInTheDocument();
-  history.forward();
-  await page.getByRole("button", { name: "Back to menu" }).click();
-  const listHeading = await page.getByRole("heading", { name: "Lunch for guests" }).findElement();
-  await expect.poll(() => shadow.activeElement).toBe(listHeading);
-});
+it.each([
+  { name: "no other dish is shown", remaining: [] },
+  {
+    name: "another dish reuses its link",
+    remaining: [
+      { ...shareableDish, name: "House bread", dishId: "10000000-0000-4000-8000-000000000001" },
+    ],
+  },
+])(
+  "returns to the list heading after filtering out an opener when $name",
+  async ({ remaining }) => {
+    atPath("/lunch/en");
+    const main = openMenu(
+      "none",
+      {},
+      {
+        ...menu,
+        members: [shareableDish, ...remaining],
+      },
+    );
+    const shadow = main.firstElementChild!.shadowRoot!;
+    const dish = page.getByRole("link", { name: "Roast pepper" });
+    await dish.click();
+    history.back();
+    const search = page.getByRole("searchbox", { name: "Search dishes" });
+    await search.fill("Bread");
+    await expect.element(dish).not.toBeInTheDocument();
+    history.forward();
+    await page.getByRole("button", { name: "Back to menu" }).click();
+    const listHeading = await page.getByRole("heading", { name: "Lunch for guests" }).findElement();
+    await expect.poll(() => shadow.activeElement).toBe(listHeading);
+  },
+);
 
 it.each([true, false])("opens a localized direct dish link when listed is %s", async (listed) => {
   atPath(`/lunch/es/dish/${dishId}`);
@@ -230,6 +238,10 @@ it.each([true, false])("opens a localized direct dish link when listed is %s", a
     .toBe(await heading(listed ? "Daily special" : "Daily menu").findElement());
   if (listed) {
     expect(getComputedStyle(heading("Daily special").element()).outlineStyle).toBe("none");
+    await page.getByText("ES", { exact: true }).click();
+    await expect
+      .element(page.getByRole("link", { name: "English" }))
+      .toHaveAttribute("href", dishPath);
     await page.getByRole("button", { name: "Volver a la carta" }).click();
     await expect.poll(() => shadow.activeElement).toBe(await heading("Daily menu").findElement());
   }
