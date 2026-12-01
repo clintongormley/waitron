@@ -129,6 +129,23 @@ From the same width as today's switch (800 px):
   till-wide look of `wt-number-stepper`; the dashboard keeps its compact stepper. The lane posts a
   picture of each till screen that has one.
 
+### 8. Splitting a join (owner)
+
+The owner: "when you split tables, you can choose to split both tables. perhaps the last one can't
+be chosen?" Today the window (`apps/till/src/widgets/split-joined-dialog.ts`) offers every table in
+a dropdown and refuses only after all are ticked ("Leave at least 1 table joined.", `:153`); with
+two tables the choice really decides where the guests stay (`guestsMoveTo`,
+`apps/till/src/state/floor-today.ts:417`). Agreed ("y"):
+
+- **Two tables, guests seated:** "Which table do the guests keep?" with the two tables as radio
+  rows (name and seats); Split moves the other one away.
+- **Two tables, nobody seated:** no choice; "Split 5 and 7?" with Split and Cancel.
+- **Three or more:** "Which tables come away?" as a visible list of ticks, not a dropdown; once one
+  table is left unticked it is drawn disabled, so all can never be ticked. The "Guests stay at …"
+  line and the seats question (when two or more stay joined) keep today's rules.
+- The same window look as the seats question: about 400 px wide, full-size Cancel and Split; a
+  bottom sheet on a phone.
+
 ## Mock-ups
 
 Never committed. `~/waitron-campaign-shared/mockups/2026-12-01-floor-menu/`:
@@ -138,6 +155,7 @@ Never committed. `~/waitron-campaign-shared/mockups/2026-12-01-floor-menu/`:
   `#wide` table 5's label is drawn rotated, and in `#overview` the small maps are stretched to their
   cards; both are slips in the drawing, not decisions.
 - `join-seats.html`: `#wide`, `#phone`.
+- `split.html`: `#two` (two tables, guests seated), `#three` (three tables, two ticked).
 
 ## Guides
 
@@ -158,3 +176,4 @@ handheld's header), and their Spanish twins.
 - Join: the target from overlap above a quarter; below it the table settles beside, never
   overlapping.
 - Seats: the new window in both layouts; the stepper's till look on every till screen with one.
+- Split: two tables with and without guests; three tables with the last unticked one disabled.
