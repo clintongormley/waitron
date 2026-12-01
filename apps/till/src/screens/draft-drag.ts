@@ -249,7 +249,7 @@ export class DraftDrag implements ReactiveController {
     this.#light(this.#target(at));
   }
 
-  /** Lights the course the row would join, or + New course, not where it cannot go. */
+  /** Lights the course the row would join, + New course or the Remove area, not where it cannot go. */
   #light(target: DropTarget | undefined): void {
     this.#lift.over(target?.kind === "bin" ? target.bin : undefined);
     const lit =
@@ -267,7 +267,7 @@ export class DraftDrag implements ReactiveController {
     this.#dropping?.setAttribute(target?.kind === "bin" ? "hot" : "dropping", "");
   }
 
-  /** Where a drop at this point would move the rows; their own course is nowhere, and so is
+  /** Where a drop at this point would move or remove the rows; their own course is nowhere, and so is
    * + New course when they alone already make up the last new course. */
   #target(at: { x: number; y: number }): DropTarget | undefined {
     const press = this.#press;
@@ -296,7 +296,7 @@ export class DraftDrag implements ReactiveController {
     if (!path.includes(this.#host)) return undefined;
     const end = path.find((node) => node.hasAttribute("data-draft-new-course"));
     if (end !== undefined) return { kind: "end", box: end };
-    const bin = path.find((node) => node.localName === "till-drag-bin");
+    const bin = path.find((node) => node.hasAttribute("data-draft-bin"));
     if (bin !== undefined) return { kind: "bin", bin };
     const section = path.find((node) => node.hasAttribute("data-draft-group")) as
       HTMLElement | undefined;

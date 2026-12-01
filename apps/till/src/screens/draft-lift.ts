@@ -92,7 +92,6 @@ export class DraftLift {
     this.#place();
   }
 
-  /** Marks the copy as over the bin, or over no bin. */
   over(bin: Element | undefined): void {
     this.#bin = bin;
     this.#element?.toggleAttribute("over", bin !== undefined);

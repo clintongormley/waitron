@@ -36,7 +36,7 @@ export interface AnsweredAllergy {
   dishes: string;
 }
 
-/** How long after a person's last edit their draft is saved. */
+/** How long after a person's last edit, or after the last hold on saving is released, their draft is saved. */
 export const DRAFT_SAVE_DELAY_MS = 400;
 
 /** The refusals that mean the till's copy of the draft is no longer the server's. */

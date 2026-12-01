@@ -3060,7 +3060,7 @@ export class TillTableOrderScreen extends LitElement {
       ${undoBar(this.#undo, () => void this.#undoRemoval())}
       ${
         this.#drag.dragging
-          ? html`<till-drag-bin></till-drag-bin>`
+          ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
           : html`${bar} ${this.#payUnsent()} ${this.#foot(draft, pays, barDue && bar === nothing)}`
       }
     </div>`;
