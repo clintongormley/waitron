@@ -138,6 +138,7 @@ export async function runRemovedSpareReset(deps: StagedResetDeps): Promise<boole
     if (!deleting) await writeResetMarker(deps.stateDir, { ...request, phase: "deleting" });
     await wipeVenueDatabases(deps.venueDir, deps.stateDir);
     await clearJoinedSetup(deps.stateDir);
+    // The next join reopens this store at the same path (Lane D watcher, 1 Dec 12:16).
     await rm(join(deps.stateDir, PAIR_STORE_DIR), { recursive: true, force: true });
     await rm(join(deps.stateDir, TRADING_ENV_FILE), { force: true });
     await reachDisk(deps.venueDir);

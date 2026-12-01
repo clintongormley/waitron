@@ -777,7 +777,7 @@ cannot establish the environment. The only way past the refusal on a genuinely p
 The command was designed and built in #314.
 
 A box whose join to another server stopped partway can also be reset from the setup wizard, without
-a terminal and with no sign-in. The box
+a terminal and with no sign-in. This interrupted-join reset is refused in any other state. The box
 restarts and, before the server opens the database, removes the venue's databases (`venue.db`,
 `node.db` and their side files, and Litestream's folder beside them),
 `pending-adoption.json`, the record of the stopped join and, last, its own request file,

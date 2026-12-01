@@ -994,6 +994,7 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
       expect(served).toEqual([]);
       expect(reset).toHaveBeenCalledOnce();
       expect(existsSync(join(box.venueDir, "node.db"))).toBe(false);
+      expect(existsSync(box.oldSegment)).toBe(false);
       expect(existsSync(join(box.stateDir, PENDING_ADOPTION_FILE))).toBe(false);
       expect(existsSync(join(box.stateDir, "reset-request.json"))).toBe(false);
     });
@@ -1015,8 +1016,8 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
         expect(await readFile(join(box.stateDir, "pair-copy", "venue.db"), "utf8")).toBe(
           "Staged copy",
         );
-        expect(await readFile(box.oldSegment, "utf8")).toBe("Previous join segment");
       }
+      expect(await readFile(box.oldSegment, "utf8")).toBe("Previous join segment");
     });
 
     it("discards the reset request when it cannot read the join record", async () => {
