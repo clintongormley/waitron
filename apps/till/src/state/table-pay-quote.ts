@@ -53,6 +53,8 @@ export interface TablePayQuote {
   cash: AllocationPreview | null;
   refusal: PayDialog.PayRefusal | null;
   revisions: BillRevisions;
+  /** What refused the Cash screen's read, unless only the cash handed over was short. */
+  error?: unknown;
 }
 
 export function tablePayContext(
@@ -109,7 +111,7 @@ export async function readTablePayQuote(
     } catch (error) {
       const refusal = itemsRefusal(refusalOf(error));
       const unread = refusal.code === "network" || refusal.code === "server.internal";
-      return { preview: null, refusal: unread ? { code: "unread" } : refusal };
+      return { preview: null, refusal: unread ? { code: "unread" } : refusal, error };
     }
   };
   const { asked, card, cash } = request;
@@ -122,13 +124,19 @@ export async function readTablePayQuote(
   });
   const revisionsRead = surface === "table" ? revisions : {};
   if (asked.pay.method === "cash") {
-    const tendered = await read(asked);
+    const { error, ...tendered } = await read(asked);
     const field = tendered.refusal?.field;
     const short =
       tendered.refusal?.code === "management.request_invalid" &&
       (field === "tendered" || field === "addedTip");
-    const due = short ? (await read(withoutTender())).preview : tendered.preview;
-    return { request, ...tendered, cash: due, revisions: revisionsRead };
+    if (short)
+      return {
+        request,
+        ...tendered,
+        cash: (await read(withoutTender())).preview,
+        revisions: revisionsRead,
+      };
+    return { request, ...tendered, cash: tendered.preview, revisions: revisionsRead, error };
   }
   const checked = card ? await read(asked) : { preview: null, refusal: null };
   let cashPreview = cash ? checked.preview : null;
@@ -147,7 +155,7 @@ export async function readTablePayQuote(
   }
   return {
     request,
-    ...checked,
+    preview: checked.preview,
     cash: cashPreview,
     refusal,
     revisions: revisionsRead,

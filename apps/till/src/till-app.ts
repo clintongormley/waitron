@@ -22129,13 +22129,25 @@ export class TillApp extends LitElement {
       open.busy ||
       request.context === "" ||
       request.context !== this.#billPayQuoteContext(open) ||
-      this.#refusedUnsent(open)
+      (open.refusal?.code === "draft_unsaved"
+        ? open.surface === "table" && this.#unsentOnScreen(open.billId)
+        : this.#refusedUnsent(open))
     )
       return;
     const api = this.api;
     const session = this.#operatorSession;
     const visit = this.#orderVisit;
     this.#quoteRead = request;
+    if (
+      request.asked.pay.method === "cash" &&
+      open.surface === "table" &&
+      !(await this.#flushDraft())
+    ) {
+      const now = this.#billPayingNow(open.id);
+      if (now !== null && this.#quoteRead === request)
+        this.billPaying = { ...now, refusal: this.#saidInDialog() };
+      return;
+    }
     const current = (now: BillPaying | null): now is BillPaying =>
       now !== null &&
       !now.busy &&
@@ -22154,8 +22166,15 @@ export class TillApp extends LitElement {
       () => current(this.#billPayingNow(open.id)),
     );
     const now = this.#billPayingNow(open.id);
-    if (current(now) && !(await this.#checkDiscounts(now, quote.refusal)))
-      this.billPaying = { ...now, quote };
+    if (!current(now)) return;
+    const { error, ...read } = quote;
+    if (error === undefined) {
+      if (!(await this.#checkDiscounts(now, quote.refusal)))
+        this.billPaying = { ...now, quote: read };
+      return;
+    }
+    this.billPaying = { ...now, quote: { ...read, refusal: null } };
+    await this.#onBillPayRefused(now.id, error, read.request.asked, "preview");
   }
 
   /** A refusal because discounts on the bill no longer apply closes Pay for their question. */

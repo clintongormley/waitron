@@ -70,6 +70,7 @@ import {
   roleOf,
   splitAmong,
   pressPayDish,
+  typeCash,
 } from "../test/bill-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -2617,9 +2618,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     await pressPayDish(el, 1);
     await takeCash(el, { tendered: "50" });
 
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(
-      `${t("form.fix_fields")} ${codeMessage("bill.received_exceeds_total")}`,
-    );
+    expect(inDialog(el, "wt-form-actions")!.error).toBe(codeMessage("bill.received_exceeds_total"));
     expect(paymentStart(el)!.disabled).toBe(true);
     expect(shownBalance(el)).toEqual(balanceShows("80.00", "0.00", "80.00"));
     expect(dialog(el)!.shadowRoot!.querySelector('[data-pay-line="1"]')).toBeNull();
@@ -2682,17 +2681,21 @@ describe("till-app: a bill payment's refusals and retries", () => {
   });
 
   it("reads the balance again after a refused preview", async () => {
-    const previewBillPayment = vi.fn().mockRejectedValue({ code: "bill.nothing_outstanding" });
-    const getBillBalance = vi
-      .fn()
-      .mockResolvedValueOnce(balanceOf())
-      .mockResolvedValue(balanceOf({ received: "120.00", outstanding: "0.00" }));
+    let paidElsewhere = false;
+    const previewBillPayment = vi.fn(async (_billId: string, ask: { method: string }) => {
+      paidElsewhere ||= ask.method === "cash";
+      throw { code: "bill.nothing_outstanding" };
+    });
+    const getBillBalance = vi.fn(async () =>
+      paidElsewhere ? balanceOf({ received: "120.00", outstanding: "0.00" }) : balanceOf(),
+    );
     const { el } = await mountApp({ previewBillPayment, getBillBalance });
     await openTable(el);
     await openDialog(el, "share");
     await splitAmong(el, 2);
     await type(el, "tendered", "60");
     await press(el, "[data-pay-continue]");
+    await expect.poll(() => dialog(el)!.balance?.outstanding).toBe("0.00");
 
     expect(inDialog(el, "wt-form-actions")!.error).toBe(codeMessage("bill.nothing_outstanding"));
     expect(shownBalance(el)).toEqual(balanceShows("120.00", "120.00", "0.00"));
@@ -3851,8 +3854,8 @@ describe("till-app: the bill's balance is read once for each answer", () => {
     await openTable(el);
     await openDialog(el, "items");
     await pressPayDish(el, 1);
-    await type(el, "tendered", "50");
     const before = readCounts();
+    await type(el, "tendered", "50");
     await press(el, "[data-pay-continue]");
     await expect.poll(() => readCounts().bills).toBeGreaterThan(before.bills);
     await flush(el);
@@ -3930,7 +3933,10 @@ describe("till-app: the bill payment dialog's own steps", () => {
       await openTable(el);
       await openDialog(el, "contribution");
       await type(el, "amount", "40");
-      await type(el, "tendered", "50");
+      await typeCash(el, "50", false);
+      await expect
+        .poll(() => (previewBillPayment.mock.calls.at(-1) as unknown[] | undefined)?.[1])
+        .toMatchObject({ method: "cash" });
       await press(el, "[data-pay-continue]");
       const balanceReads = vi.mocked(api.getBillBalance).mock.calls.length;
 
@@ -9428,7 +9434,7 @@ describe("A773 unsent-dish payment refusal", () => {
       expect(tableOrder(el)).toBe(order);
       expect(order.orderId).toBe("wo-4");
       expect(api.submitDraft).not.toHaveBeenCalled();
-      expect(paymentStart(el)!.disabled).toBe(false);
+      expect(paymentStart(el)!.disabled).toBe(stage === "preview");
       expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
     },
   );

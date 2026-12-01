@@ -4064,6 +4064,7 @@ describe("A803 action results: the bill on screen after a table action", () => {
       ];
       let release!: (value: ReturnType<typeof cash>) => void;
       const preview = new Promise<ReturnType<typeof cash>>((resolve) => (release = resolve));
+      let continued = false;
       const { el } = await splitOffOnlyBill(reads, true, {
         getTill: vi
           .fn()
@@ -4071,13 +4072,14 @@ describe("A803 action results: the bill on screen after a table action", () => {
         previewBillPayment: vi
           .fn()
           .mockImplementation(() =>
-            state === "busy" ? preview : Promise.resolve(cash("1.00", "0.00")),
+            state === "busy" && continued ? preview : Promise.resolve(cash("1.00", "0.00")),
           ),
         takeBillPayment: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
       });
       await openPay(el, "contribution");
       await typePay(el, "amount", "1");
       await typePay(el, "tendered", "1");
+      continued = true;
       await pressPay(el, "[data-pay-continue]");
       if (state === "unconfirmed") {
         await pressPay(el, "[data-pay-confirm]");

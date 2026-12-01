@@ -237,6 +237,44 @@ it("shows the new amount to pay when the bill grew under the chosen cash", async
   expect(foot(el).disabled).toBe(true);
 });
 
+it("reads the chosen cash before the bill's balance has answered", async () => {
+  const el = await mount({ balance: null, way: "contribution", amount: "40" });
+  const seen = reads(el);
+  find(el, "[data-quiet-pay-cash]")!.click();
+  await el.updateComplete;
+  await pressKeys(el, ["5", "0"]);
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "50" });
+  await answer(el, seen.at(-1)!, { preview: cashFigure("40.00", "10.00") });
+
+  expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("10.00")}`);
+  expect(foot(el).disabled).toBe(false);
+});
+
+it("asks nothing of the box for cash once the bill owes nothing", async () => {
+  const el = await mount({
+    balance: {
+      workingOrderId: "wo-4",
+      status: "open",
+      total: "80.52",
+      received: "80.52",
+      reserved: "0.00",
+      outstanding: "0.00",
+      tips: "0.00",
+      payments: [],
+    },
+    way: "contribution",
+    amount: "40",
+  });
+  const seen = reads(el);
+  find(el, "[data-quiet-pay-cash]")!.click();
+  await el.updateComplete;
+  await pressKeys(el, ["5", "0"]);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  expect(seen).toEqual([]);
+  expect(foot(el).disabled).toBe(true);
+});
+
 it("goes back to Pay with the way to pay kept", async () => {
   const el = await mount();
   const seen = reads(el);

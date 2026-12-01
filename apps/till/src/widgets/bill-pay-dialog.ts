@@ -1062,7 +1062,8 @@ export class TillBillPayDialog extends LitElement {
       (this.handheld ? this.takesReaderCard : this.cardReader !== "none");
     if (
       !this.quoteContext ||
-      !this.#owing() ||
+      // Continue waits on the Cash screen's read, so a balance not yet read does not hold it back.
+      (method === "cash" ? this.balance !== null && !this.#owing() : !this.#owing()) ||
       errors.size > 0 ||
       (!card && !this.takesCash) ||
       (this.chosenWay === "items" && this.itemsBarred !== null)

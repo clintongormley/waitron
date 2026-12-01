@@ -724,9 +724,11 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
       inDialog(el, "[data-pay-continue]") as HTMLElement & { disabled: boolean };
     expect(proceed().disabled).toBe(false);
 
+    inDialog(el, "[data-cash-pay] wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
+    await flush(el);
     await pickReader(el, "Lector 3");
     await vi.waitFor(() => expect(setDeviceEquipment).toHaveBeenCalledOnce());
-    await flush(el);
+    await press(el, "[data-quiet-pay-cash]");
     expect(proceed().disabled).toBe(true);
 
     answer();
