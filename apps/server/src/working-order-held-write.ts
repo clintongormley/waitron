@@ -230,6 +230,7 @@ export async function saveHeldOrderIn(
       // A stored line another basket line then claimed is not removed, so not swapped.
       swaps: swaps.filter(({ fromId }) => !claimed.has(fromId)),
       changedDishDiscounts: req.changedDishDiscounts,
+      discountApproverId: req.discountApproverId,
       refuseSentDrop: true,
       keepRecordedAnswers: true,
       customItemConfirmation: req.customItemConfirmation,
@@ -279,6 +280,7 @@ export async function updateOrderLine(
   lateSend?: LateSendConfirmation,
   zoneConfirmation?: ClosedZoneConfirmation,
   changedDishDiscounts?: readonly ChangedDishDiscountAnswer[],
+  discountApproverId?: string,
 ): Promise<number> {
   // Admission follows the writing node.
   await requireEconomicWrite(tx, { nodeId: cfg.nodeId }, authority.admission);
@@ -316,6 +318,7 @@ export async function updateOrderLine(
       removed: [],
       fresh: [],
       changedDishDiscounts,
+      discountApproverId,
     },
     operatorId,
     attendance,

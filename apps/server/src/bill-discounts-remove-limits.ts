@@ -167,15 +167,16 @@ export async function replacementPastLimits(
  * Refuses, `adjustment.approval_required`, a save whose answers to changed dishes' questions remove
  * or lower discounts so that another held discount passes its limit, as Remove would (plan A1621
  * D22): `kept` is each such discount's rows as a keep would have left them, and `orderId` holds
- * the save as written. The save takes no approver's PIN, so only someone who may approve passes.
+ * the save as written. Passes when `approvedBy`, the save's approver, is someone who may approve.
  */
 export async function refuseChangedDishRemovalsPastLimits(
   tx: Transaction,
   orderId: string,
   kept: readonly PendingDiscount[],
   operatorId: string | undefined,
+  approvedBy: string | null,
 ): Promise<void> {
-  if (kept.length === 0) return;
+  if (kept.length === 0 || approvedBy !== null) return;
   const after = (await gatherHeldBills(tx, [orderId])).get(orderId);
   if (after === undefined) return;
   const changed = new Set(kept.map(({ id }) => id));

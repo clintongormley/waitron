@@ -75,6 +75,8 @@ export interface LineEditPlan {
   swaps?: VariantSwap[];
   /** How to settle each held amount off a dish whose price the save changes. */
   changedDishDiscounts?: readonly ChangedDishDiscountAnswer[];
+  /** Whoever, their PIN checked, approves the answers' removals for a person who may not. */
+  discountApproverId?: string;
   /** Refuse a lower count where a removal would be refused, rather than take it. */
   refuseSentDrop?: true;
   /** A sent line keeps its options answers while the edit names none it does not hold: a rename

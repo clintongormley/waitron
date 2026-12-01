@@ -36,6 +36,7 @@ export function billPaymentFingerprint(req: BillPaymentRequest, basket?: Counter
             ...basket,
             lateSend: undefined,
             customItemConfirmation: undefined,
+            discountApproverId: undefined,
             closedZoneId: undefined,
           },
   });

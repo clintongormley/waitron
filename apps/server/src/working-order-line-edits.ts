@@ -775,7 +775,7 @@ export async function applyLineEdits(
     swaps,
   );
   const swapped = new Set(swaps.map(({ fromId }) => fromId));
-  const kept = await carryChangedDishDiscounts(tx, orderId, {
+  const { kept, approvedBy } = await carryChangedDishDiscounts(tx, orderId, {
     swaps: swaps.filter(({ fromId }) => holdsAny.has(fromId)),
     extrasBefore,
     goneLineIds: new Set(
@@ -785,6 +785,7 @@ export async function applyLineEdits(
     ),
     answers: plan.changedDishDiscounts,
     operatorId,
+    approverId: plan.discountApproverId,
     at: activity?.at,
   });
   if (plan.removed.length > 0) {
@@ -805,7 +806,7 @@ export async function applyLineEdits(
       );
   }
   if (changed && (await regroupBills(tx, [orderId])).has(orderId)) chargesUnchanged = false;
-  await refuseChangedDishRemovalsPastLimits(tx, orderId, kept, operatorId);
+  await refuseChangedDishRemovalsPastLimits(tx, orderId, kept, operatorId, approvedBy);
   if (changed) {
     await refuseBelowAdvances(tx, orderId, () => storedOrderTotal(tx, orderId));
     await refuseOrderOverSimplifiedLimit(tx, cfg, orderId, before);

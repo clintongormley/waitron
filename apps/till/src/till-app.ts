@@ -229,7 +229,7 @@ import {
   wholeTabErrorOf,
 } from "./state/sale-refusals.js";
 import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
-import type { ChangedDishAnswer, KitchenNoteSnapshot } from "./api/order-types.js";
+import type { ChangedDishSent, KitchenNoteSnapshot } from "./api/order-types.js";
 import { MAIN_SILENT_MS, NO_BOX_ANSWERING, type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
@@ -16422,10 +16422,10 @@ export class TillApp extends LitElement {
           change.expectedEdit,
           lateSend,
           ...((answers !== undefined
-            ? [closedZoneId, answers]
+            ? [closedZoneId, answers, this.#changedDish.approver()]
             : closedZoneId === undefined
               ? []
-              : [closedZoneId]) as [string?, ChangedDishAnswer[]?]),
+              : [closedZoneId]) as [string?, ...ChangedDishSent]),
         ),
       };
     } catch (error) {

@@ -20,6 +20,7 @@ import type { DiningChoice, TillProduct } from "./menu-api.js";
 import type {
   BillEditExpected,
   ChangedDishAnswer,
+  DiscountApprover,
   KitchenNoteSnapshot,
   SaleLine,
   KitchenNoteScope,
@@ -348,6 +349,7 @@ export class OrdersApi extends FloorApi {
       closedZoneId?: string;
       customItemApproval?: CustomItemApproval;
       changedDishDiscounts?: ChangedDishAnswer[];
+      discountApprover?: DiscountApprover;
     },
   ): Promise<{ revision: number; invoice?: TillSaleResult }> {
     return this.#request<{ revision: number; invoice?: TillSaleResult }>(
@@ -397,6 +399,7 @@ export class OrdersApi extends FloorApi {
     closedZoneId?: string,
     /** Answers an `adjustment.amount_on_changed_dish` refusal of the same change. */
     changedDishDiscounts?: ChangedDishAnswer[],
+    discountApprover?: DiscountApprover,
   ): Promise<{ revision: number; party: BillParty; invoice?: TillSaleResult }> {
     return this.#request<{ revision: number; party: BillParty; invoice?: TillSaleResult }>(
       `/api/working-orders/${orderId}/lines/${lineNo}`,
@@ -408,6 +411,7 @@ export class OrdersApi extends FloorApi {
         ...(lateSend === undefined ? {} : { lateSend }),
         ...(closedZoneId === undefined ? {} : { closedZoneId }),
         ...(changedDishDiscounts === undefined ? {} : { changedDishDiscounts }),
+        ...(discountApprover === undefined ? {} : { discountApprover }),
       },
     );
   }

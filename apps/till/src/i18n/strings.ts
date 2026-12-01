@@ -1847,6 +1847,10 @@ export const en = {
   "discount_check.past_bill_limit":
     "Removing or changing it takes the bill's discounts past their {limit} limit.",
   "discount_check.keep_or_back": "Keep it to carry on, or go back.",
+  "discount_check.approve_or_keep":
+    "Ask someone who can approve it, keep it to carry on, or go back.",
+  "discount_check.ask_approval": "Ask for approval",
+  "discount_check.approvers_failed": "Could not read who can approve this. Try again.",
   "discount_check.new_amount_too_large":
     "A new amount is more than its discount now takes: enter a smaller one.",
   "cancel_below_paid.paid": "Cancelling this leaves the bill below the {amount} already paid.",
@@ -4855,6 +4859,11 @@ export const es: Record<StringKey, string> = {
   "discount_check.past_bill_limit":
     "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite de {limit}.",
   "discount_check.keep_or_back": "Mantenlo para seguir o vuelve atrás.",
+  "discount_check.approve_or_keep":
+    "Pide a alguien que pueda aprobarlo, mantenlo para seguir o vuelve atrás.",
+  "discount_check.ask_approval": "Pedir aprobación",
+  "discount_check.approvers_failed":
+    "No se pudo cargar la lista de personas que pueden aprobarlo. Inténtalo de nuevo.",
   "discount_check.new_amount_too_large":
     "Un importe nuevo es mayor que lo que ahora descuenta: escribe uno menor.",
   "cancel_below_paid.paid":

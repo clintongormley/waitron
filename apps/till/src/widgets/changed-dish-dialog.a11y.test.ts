@@ -38,6 +38,8 @@ const base = {
   confirm: false,
   ready: false,
   refusal: null,
+  approve: null,
+  approval: null,
 };
 
 const states: [string, () => ChangedDishView][] = [
@@ -90,6 +92,15 @@ const states: [string, () => ChangedDishView][] = [
       ...base,
       items: [item(burger)],
       refusal: t("discount_check.not_permitted"),
+    }),
+  ],
+  [
+    "not permitted, offering an approver's PIN",
+    () => ({
+      ...base,
+      items: [item(burger)],
+      refusal: `${t("discount_check.not_permitted")} ${t("discount_check.approve_or_keep")}`,
+      approve: t("discount_check.ask_approval"),
     }),
   ],
 ];

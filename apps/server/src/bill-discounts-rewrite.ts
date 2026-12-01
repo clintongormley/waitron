@@ -18,6 +18,7 @@ import {
 } from "@waitron/shared";
 import { eq, inArray, or, type SQL } from "drizzle-orm";
 import { invalid, MONEY } from "./bill-allocation.js";
+import { changedDishApproverId } from "./changed-dish-approver.js";
 import { perDishExtraPicks } from "./order-line-quantities.js";
 import "./errors.js";
 
@@ -179,11 +180,12 @@ function extrasByKey(rows: readonly ExtraRow[], dishOf: (extra: ExtraRow) => str
  * each held. A save is refused, checked in this order and before any held discount is written,
  * `adjustment.amount_on_changed_dish` naming every discount it leaves unanswered, then
  * `authorization.not_permitted` for a remove or an edit by someone who may not give discounts,
- * then `adjustment.exceeds_amount` for an edit above that total. An extra's
- * discount follows to the fresh line's extra of the same list and product, or goes with the old
- * extra. An answer naming any other discount is ignored. Answers the rows of each discount a remove
- * or an edit lowered as a keep would have left them, for {@link refuseChangedDishRemovalsPastLimits}
- * once the save is written.
+ * unless `approverId` may approve them, then `adjustment.exceeds_amount` for an edit above that
+ * total. An extra's discount follows to the fresh line's extra of the same list and product, or
+ * goes with the old extra. An answer naming any other discount is ignored. Answers the rows of each
+ * discount a remove or an edit lowered as a keep would have left them, for
+ * {@link refuseChangedDishRemovalsPastLimits} once the save is written, and the approver who
+ * approved the save, if any.
  */
 export async function carryChangedDishDiscounts(
   tx: Transaction,
@@ -194,13 +196,16 @@ export async function carryChangedDishDiscounts(
     /** The lines the save deletes outright, extras included: not swapped dishes. */
     goneLineIds: ReadonlySet<string>;
     answers?: readonly ChangedDishDiscountAnswer[];
-    /** Who saves: a Remove or an Edit needs them to hold `adjustment.apply` (spec §10). */
+    /** Who saves: a Remove or an Edit needs them to hold `adjustment.apply` (spec §10), or
+     * `approverId` to be someone who may approve discounts, their PIN already checked. */
     operatorId: string | undefined;
+    approverId?: string;
     /** The trading clock's time of the save, for its `discount.removed` entries. */
     at?: string;
   },
-): Promise<PendingDiscount[]> {
-  const { swaps, extrasBefore, goneLineIds, answers = [], operatorId, at } = edit;
+): Promise<{ kept: PendingDiscount[]; approvedBy: string | null }> {
+  const { swaps, extrasBefore, goneLineIds, answers = [], operatorId, approverId, at } = edit;
+  const none = { kept: [], approvedBy: null };
   const toOf = new Map(swaps.map(({ fromId, toId }) => [fromId, toId]));
   const swapped = [...toOf.keys()];
   const extrasChanged = [...extrasBefore.keys()].filter((id) => !toOf.has(id));
@@ -212,7 +217,7 @@ export async function carryChangedDishDiscounts(
     );
   }
   if (extrasChanged.length > 0) on.push(inArray(workingOrderLines.id, extrasChanged));
-  if (on.length === 0) return [];
+  if (on.length === 0) return none;
   const held = await tx
     .select({
       id: billDiscounts.id,
@@ -229,7 +234,7 @@ export async function carryChangedDishDiscounts(
     .from(billDiscounts)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, billDiscounts.lineId))
     .where(or(...on));
-  if (held.length === 0) return [];
+  if (held.length === 0) return none;
   const ownAmount = (row: (typeof held)[number]) =>
     row.parentLineId === null && row.action === "discount_amount" && row.origin !== "bill_share";
   // One read for the fresh lines and the dishes holding an amount of their own: a stored dish's
@@ -242,6 +247,7 @@ export async function carryChangedDishDiscounts(
   const prices = dishPrices(lines);
   const moves: HeldDiscountMove[] = [];
   const kept: PendingDiscount[] = [];
+  let approvedBy: string | null = null;
   /** Each asked discount's `given_together`, with the dishes it changes before and after. */
   const asked = new Map<
     string,
@@ -337,8 +343,10 @@ export async function carryChangedDishDiscounts(
         discounts: unanswered,
       });
     }
+    if (lowers) approvedBy = await changedDishApproverId(tx, approverId);
     if (
       lowers &&
+      approvedBy === null &&
       (operatorId === undefined ||
         !holds(await readPersonAuthority(tx, operatorId), "adjustment.apply"))
     )
@@ -359,13 +367,13 @@ export async function carryChangedDishDiscounts(
           percentBp: null,
           amount: centsToDecimal(total),
           left: left === null ? null : centsToDecimal(left),
-          approvedBy: null,
+          approvedBy,
         },
       });
     }
   }
   await moveHeldDiscounts(tx, moves);
-  return kept;
+  return { kept, approvedBy };
 }
 
 /** A held discount and the line it moves to. */

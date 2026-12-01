@@ -11,6 +11,7 @@ import type { ExtraSelection, OptionSelection } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
+import { checkChangedDishApprover } from "./changed-dish-approver.js";
 import {
   requireCustomItemRates,
   type CustomOrderLine,
@@ -207,6 +208,7 @@ export function mountTillWorkingOrderRoutes(
         closedZoneId?: unknown;
         lateSend?: unknown;
         changedDishDiscounts?: unknown;
+        discountApprover?: unknown;
         customItemApproval?: unknown;
         dining?: unknown;
       }>(c);
@@ -223,6 +225,10 @@ export function mountTillWorkingOrderRoutes(
         pinThrottle,
         approval,
       );
+      const discountApproverId = await checkChangedDishApprover(deps.db, session, pinThrottle, {
+        answers: changedDishDiscounts,
+        approver: body.discountApprover,
+      });
       const saved = await withLateSendCheck(deps.db, session, pinThrottle, lateSend, (late) =>
         updateHeldOrder(
           { db: deps.db, admission: deps.admission },
@@ -237,6 +243,7 @@ export function mountTillWorkingOrderRoutes(
             zoneConfirmation: parseClosedZoneConfirmation(body.closedZoneId, personId),
             lateSend: late,
             changedDishDiscounts,
+            discountApproverId,
             dining,
             customItemConfirmation,
           },

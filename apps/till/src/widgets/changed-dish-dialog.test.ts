@@ -40,6 +40,8 @@ const viewOf = (over: Partial<ChangedDishView> = {}): ChangedDishView => ({
   confirm: false,
   ready: false,
   refusal: null,
+  approve: null,
+  approval: null,
   ...over,
 });
 
@@ -267,6 +269,42 @@ describe("till-changed-dish-dialog", () => {
       ["changed-dish-amount", { discountId: "d-burger", value: "1.25" }],
       ["changed-dish-confirm", null],
       ["changed-dish-close", null],
+    ]);
+    for (const type of types) document.body.removeEventListener(type, heard);
+  });
+
+  it("offers an approver's PIN under the refusal, and sends the PIN step's answer or its cancel", async () => {
+    const martha = { personId: "p-m", displayName: "Martha" };
+    const refused = viewOf({ refusal: "Why.", approve: "Ask for approval" });
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: refused,
+    });
+    const types = ["changed-dish-approve", "changed-dish-pin", "changed-dish-pin-cancel"];
+    const heard = vi.fn();
+    for (const type of types) document.body.addEventListener(type, heard);
+    expect(all(el, "till-supervisor-override-dialog")).toEqual([]);
+
+    const approve = one<Button>(el, "[data-changed-approve]");
+    expect(text(approve)).toBe("Ask for approval");
+    approve.click();
+    el.view = { ...refused, approval: { authorizers: [martha], error: null, prompt: "Why." } };
+    await el.updateComplete;
+    const step = one<HTMLElementTagNameMap["till-supervisor-override-dialog"]>(
+      el,
+      "till-supervisor-override-dialog",
+    );
+    expect([step.authorizers, step.reason]).toEqual([[martha], "Why."]);
+    for (const [type, detail] of [
+      ["override-confirm", { personId: "p-m", pin: "7777" }],
+      ["override-cancel", undefined],
+    ] as const)
+      step.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(3));
+
+    expect(heard.mock.calls.map(([event]) => [event.type, event.detail])).toEqual([
+      ["changed-dish-approve", null],
+      ["changed-dish-pin", { personId: "p-m", pin: "7777" }],
+      ["changed-dish-pin-cancel", null],
     ]);
     for (const type of types) document.body.removeEventListener(type, heard);
   });

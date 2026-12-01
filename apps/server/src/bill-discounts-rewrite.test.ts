@@ -29,6 +29,7 @@ import { readBillDiscounts } from "./bill-discounts-read.js";
 import {
   billWith,
   inTx,
+  PINS,
   provisionAdjustmentVenue,
   rowsOf,
   type AdjustmentVenue,
@@ -1693,10 +1694,8 @@ it("sends no held-discount read but the basket's own when a save changes extras 
   expect(some.filter((sql) => sql.startsWith(PRICES_READ)).length).toBeGreaterThan(0);
 });
 
-/** A Burger at 12.00 with 2.00 off it, and 50% off the whole bill under a reason allowing 6.00,
- * which takes 5.00 of the 10.00 left. */
-async function twoOffBurgerAndHalfTheBill() {
-  const bill = await twoOffBurger();
+/** 50% off the whole of `billId` under a reason allowing 6.00; answers the discount and reason. */
+async function halfTheBill(billId: string) {
   const small = await inTx(venue, async (tx) => {
     const [existing] = (await listAdjustmentReasons(tx)).filter(
       ({ name }) => name === "Small complaint",
@@ -1718,10 +1717,17 @@ async function twoOffBurgerAndHalfTheBill() {
     holdDiscount(
       tx,
       { reasonId: { complaint: small }, staffId: venue.staffId },
-      { workingOrderId: bill.billId, percentBp: 5000, position: 2 },
+      { workingOrderId: billId, percentBp: 5000, position: 2 },
     ),
   );
-  return { ...bill, half, small };
+  return { half, small };
+}
+
+/** A Burger at 12.00 with 2.00 off it, and 50% off the whole bill under a reason allowing 6.00,
+ * which takes 5.00 of the 10.00 left. */
+async function twoOffBurgerAndHalfTheBill() {
+  const bill = await twoOffBurger();
+  return { ...bill, ...(await halfTheBill(bill.billId)) };
 }
 
 it("refuses staff's save adding a 2.00 side to a Burger whose 2.00 off it removes or lowers to 1.00, which would take the bill's 50% to 7.00 or 6.50, past its 6.00 limit, changing nothing, and takes their Keep", async () => {
@@ -1766,4 +1772,183 @@ it("takes a manager's save removing a changed Burger's 2.00 off though the bill'
 
   expect((await heldOn(billId)).map(({ id }) => id)).toEqual([half]);
   expect(await takesOn(billId)).toBe(700);
+});
+
+const managerSignsIn = (pin: string = PINS.manager) => ({
+  discountApprover: { personId: venue.managerId, pin },
+});
+
+/** PUTs `billId`'s basket as one Burger, `line`, through the till's held-order save route. */
+async function putBurger(
+  billId: string,
+  line: { workingOrderLineId: string; variantId: string; extras?: ExtraSelection[] },
+  more: Record<string, unknown>,
+) {
+  return send(venue.app, venue.cookie.staff, "PUT", `/api/working-orders/${billId}`, {
+    ...(await inTx(venue, async (tx) => ({
+      expectedEdit: await readBillEditState(tx, billId),
+      revision: await readOrderRevision(tx, billId),
+    }))),
+    lines: [{ menuItemId: burger.offer, quantity: "1", ...line }],
+    dining: "eat_in",
+    ...more,
+  });
+}
+
+it("takes the held-order save route's Remove of a changed Burger's 2.00 off from someone who may not give discounts once a manager signs in, and refuses the manager's wrong PIN changing nothing", async () => {
+  await withoutApply(async () => {
+    const { billId, dishId, twoOff } = await twoOffBurger();
+    const heldBefore = await heldOn(billId);
+    const removing = { changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }] };
+
+    expect(await putHalf(billId, dishId, removing)).toMatchObject({
+      status: 403,
+      json: notPermitted,
+    });
+    expect(await putHalf(billId, dishId, { ...removing, ...managerSignsIn("0000") })).toMatchObject(
+      { json: { code: "pin.invalid" } },
+    );
+    expect((await dishLineOf(billId)).id).toBe(dishId);
+    expect(await heldOn(billId)).toEqual(heldBefore);
+
+    const saved = await putHalf(billId, dishId, { ...removing, ...managerSignsIn() });
+
+    expect(saved, JSON.stringify(saved.json)).toMatchObject({ status: 200 });
+    expect(await heldOn(billId)).toEqual([]);
+    expect(await removedEntries(billId)).toMatchObject([
+      { personId: venue.staffId, data: { discountId: twoOff, approvedBy: venue.managerId } },
+    ]);
+  });
+});
+
+it("takes the held-order save route's Remove of a changed Burger's 2.00 off that takes the bill's 50% past its 6.00 limit once a manager signs in", async () => {
+  const { billId, dishId, twoOff, half } = await twoOffBurgerAndHalfTheBill();
+  const line = { workingOrderLineId: dishId, variantId: burger.whole, extras: sides() };
+  const removing = { changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }] };
+
+  expect(await putBurger(billId, line, removing)).toMatchObject({
+    status: 403,
+    json: { code: "adjustment.approval_required" },
+  });
+
+  const saved = await putBurger(billId, line, { ...removing, ...managerSignsIn() });
+
+  expect(saved, JSON.stringify(saved.json)).toMatchObject({ status: 200 });
+  expect((await heldOn(billId)).map(({ id }) => id)).toEqual([half]);
+  expect(await takesOn(billId)).toBe(700);
+  expect(await removedEntries(billId)).toMatchObject([
+    { data: { discountId: twoOff, approvedBy: venue.managerId } },
+  ]);
+});
+
+it("takes the single-dish edit route's Remove of a Burger's 2.00 off from someone who may not give discounts once a manager signs in, and refuses the manager's wrong PIN changing nothing", async () => {
+  await withoutApply(async () => {
+    const { billId, twoOff } = await twoOffBurger();
+    const heldBefore = await heldOn(billId);
+    const removing = { changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }] };
+
+    expect(await putOlivesOnLine(billId, removing)).toMatchObject({
+      status: 403,
+      json: notPermitted,
+    });
+    expect(await putOlivesOnLine(billId, { ...removing, ...managerSignsIn("0000") })).toMatchObject(
+      { json: { code: "pin.invalid" } },
+    );
+    expect((await rowsOf(venue, billId)).map(({ name }) => name)).toEqual(["Smash burger"]);
+    expect(await heldOn(billId)).toEqual(heldBefore);
+
+    const saved = await putOlivesOnLine(billId, { ...removing, ...managerSignsIn() });
+
+    expect(saved, JSON.stringify(saved.json)).toMatchObject({ status: 200 });
+    expect(await heldOn(billId)).toEqual([]);
+  });
+});
+
+it("takes the single-dish edit route's Remove of a Burger's 2.00 off that takes the bill's 50% past its 6.00 limit once a manager signs in", async () => {
+  const { billId, twoOff, half } = await twoOffBurgerAndHalfTheBill();
+  const removing = {
+    extras: sides(),
+    changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }],
+  };
+
+  expect(await putOlivesOnLine(billId, removing)).toMatchObject({
+    status: 403,
+    json: { code: "adjustment.approval_required" },
+  });
+
+  const saved = await putOlivesOnLine(billId, { ...removing, ...managerSignsIn() });
+
+  expect(saved, JSON.stringify(saved.json)).toMatchObject({ status: 200 });
+  expect((await heldOn(billId)).map(({ id }) => id)).toEqual([half]);
+  expect(await takesOn(billId)).toBe(700);
+});
+
+it("pays a counter basket whose Edit of a changed Burger's 2.00 off comes from someone who may not give discounts once a manager signs in, and refuses the manager's wrong PIN before any payment is written", async () => {
+  await withoutApply(async () => {
+    const { billId, twoOff, body } = await payCounterAsHalf();
+    const paying = (more: Record<string, unknown> = {}) => ({
+      ...body,
+      submissionId: randomUUID(),
+      basket: {
+        ...body.basket,
+        changedDishDiscounts: [{ discountId: twoOff, choice: "edit", amount: "1.50" }],
+        ...more,
+      },
+    });
+
+    expect(await postPayment(billId, paying())).toMatchObject({ status: 403, json: notPermitted });
+    expect(await postPayment(billId, paying(managerSignsIn("0000")))).toMatchObject({
+      json: { code: "pin.invalid" },
+    });
+    expect(
+      await inTx(venue, (tx) =>
+        tx.select().from(billPayments).where(eq(billPayments.workingOrderId, billId)),
+      ),
+    ).toEqual([]);
+    expect(await heldOn(billId)).toMatchObject([{ id: twoOff, amount: 200, on: "Large burger" }]);
+
+    const paid = await postPayment(billId, paying(managerSignsIn()));
+
+    expect(paid, JSON.stringify(paid.json)).toMatchObject({
+      status: 200,
+      json: { outcome: "received" },
+    });
+    expect(
+      await inTx(venue, (tx) =>
+        tx.select({ total: sales.total }).from(sales).where(eq(sales.workingOrderId, billId)),
+      ),
+    ).toEqual([{ total: 650 }]);
+  });
+});
+
+it("pays a counter basket whose Remove of a changed Burger's 2.00 off takes the bill's 50% past its 6.00 limit once a manager signs in", async () => {
+  const { billId, twoOff, body } = await payCounterAsHalf();
+  await halfTheBill(billId);
+  const paying = (more: Record<string, unknown> = {}) => ({
+    ...body,
+    submissionId: randomUUID(),
+    basket: {
+      ...body.basket,
+      lines: [{ ...body.basket.lines[0]!, variantId: burger.whole, extras: sides() }],
+      changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }],
+      ...more,
+    },
+  });
+
+  expect(await postPayment(billId, paying())).toMatchObject({
+    status: 403,
+    json: { code: "adjustment.approval_required" },
+  });
+
+  const paid = await postPayment(billId, paying(managerSignsIn()));
+
+  expect(paid, JSON.stringify(paid.json)).toMatchObject({
+    status: 200,
+    json: { outcome: "received" },
+  });
+  expect(
+    await inTx(venue, (tx) =>
+      tx.select({ total: sales.total }).from(sales).where(eq(sales.workingOrderId, billId)),
+    ),
+  ).toEqual([{ total: 700 }]);
 });

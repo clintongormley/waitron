@@ -10,6 +10,7 @@ import type {
   SaleLine,
   BillEditExpected,
   ChangedDishAnswer,
+  DiscountApprover,
   CustomItemApproval,
 } from "./order-types.js";
 import type { StationMoveBody, StationMoveAnswer } from "./kitchen-api.js";
@@ -123,6 +124,7 @@ type CounterPaymentEdit = {
   revision: number;
   label?: string;
   changedDishDiscounts?: ChangedDishAnswer[];
+  discountApprover?: DiscountApprover;
 };
 type CounterPaymentBasket = Partial<CounterPaymentEdit> & {
   lines: SaleLine[];
@@ -558,8 +560,9 @@ export class TillApi extends FindBillApi {
       changedDishDiscounts,
       ...basketFields
     }: Partial<CounterPaymentBasket> = basket ?? {};
-    // As in the server's fingerprint, the approval does not make two payments different.
+    // As in the server's fingerprint, the approvals do not make two payments different.
     delete basketFields.customItemApproval;
+    delete basketFields.discountApprover;
     const menuIds = JSON.stringify(lateSend?.menuIds);
     const answers = answersKey(changedDishDiscounts);
     const key = JSON.stringify([

@@ -73,6 +73,8 @@ export interface UpdateHeldOrderRequest {
   zoneConfirmation?: ClosedZoneConfirmation;
   /** How to settle each held amount off a dish whose price the save changes. */
   changedDishDiscounts?: readonly ChangedDishDiscountAnswer[];
+  /** Whoever, their PIN checked, approves the answers' removals for a person who may not. */
+  discountApproverId?: string;
   /** The way the till showed; refused `working_order.out_of_date` when the order has the other. */
   dining?: Dining;
   /** Lets the save add a new custom line; without it one is refused. */

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { TillApi } from "./client.js";
-import type { ChangedDishAnswer } from "./order-types.js";
+import type { ChangedDishAnswer, DiscountApprover } from "./order-types.js";
 
 const answers: ChangedDishAnswer[] = [
   { discountId: "d-keep", choice: "keep" },
@@ -21,7 +21,11 @@ const refusal = () =>
 const bodies = (fetch: ReturnType<typeof vi.fn>) =>
   fetch.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string));
 
-const cashPay = (api: TillApi, changedDishDiscounts?: ChangedDishAnswer[]) =>
+const cashPay = (
+  api: TillApi,
+  changedDishDiscounts?: ChangedDishAnswer[],
+  discountApprover?: DiscountApprover,
+) =>
   api.recordSale(
     [{ menuItemId: "mi-p", quantity: "1" }],
     { method: "cash", amount: "5.00" },
@@ -34,8 +38,14 @@ const cashPay = (api: TillApi, changedDishDiscounts?: ChangedDishAnswer[]) =>
     "eat_in",
     null,
     undefined,
-    { revision: 4, ...(changedDishDiscounts === undefined ? {} : { changedDishDiscounts }) },
+    {
+      revision: 4,
+      ...(changedDishDiscounts === undefined ? {} : { changedDishDiscounts }),
+      ...(discountApprover === undefined ? {} : { discountApprover }),
+    },
   );
+
+const martha: DiscountApprover = { personId: "p-m", pin: "7777" };
 
 describe("TillApi: answers about an amount off a dish whose price changed", () => {
   it("updateWorkingOrder sends the answers, and no field when none are given", async () => {
@@ -64,6 +74,39 @@ describe("TillApi: answers about an amount off a dish whose price changed", () =
     const [without, withAnswers] = bodies(fetch);
     expect(without).not.toHaveProperty("changedDishDiscounts");
     expect(withAnswers.changedDishDiscounts).toEqual(answers);
+  });
+
+  it("updateOrderLine sends an approver with the answers, and no field without one", async () => {
+    const fetch = vi.fn(async () =>
+      Response.json({ revision: 8, party: { id: "p", revision: 1 } }),
+    );
+    const api = new TillApi("", fetch);
+    const patch = { portionLineNos: [], variantId: "v-large" };
+
+    await api.updateOrderLine("wo1", 3, patch, 7, null, undefined, undefined, answers);
+    await api.updateOrderLine("wo1", 3, patch, 7, null, undefined, undefined, answers, martha);
+
+    const [without, withApprover] = bodies(fetch);
+    expect(without).not.toHaveProperty("discountApprover");
+    expect(withApprover).toMatchObject({ changedDishDiscounts: answers, discountApprover: martha });
+  });
+
+  it("a counter payment sends its approver in the basket, and one whose send got no answer is repeated, approver and all, by a send without it", async () => {
+    const ticket = { invoiceNumber: "A/1", tender: { method: "cash", change: "0.00" } };
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(refusal())
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(Response.json({ outcome: "received", invoice: ticket }));
+    const api = new TillApi("", fetch);
+
+    await expect(cashPay(api)).rejects.toMatchObject({ code: "adjustment.amount_on_changed_dish" });
+    await expect(cashPay(api, answers, martha)).rejects.toBeInstanceOf(TypeError);
+    await expect(cashPay(api, answers)).resolves.toEqual(ticket);
+
+    const [, approved, again] = bodies(fetch);
+    expect(approved.basket.discountApprover).toEqual(martha);
+    expect(again).toEqual(approved);
   });
 
   it("a counter payment sends the answers in its basket under a new submission, not as a replay of the refused one", async () => {
