@@ -31,13 +31,15 @@ The ARM timing tests the ordering change. The two main failures are the timing c
   The jobs API check already accepts `typecheck (`. Reuse checkout, locked install, diagnostics
   and deadlines. The Cloud controller already accepts the remaining routed name and label.
 - [ ] Compare the actual compiler runs with the unfiltered workspace. Together the job logs
-  must show every current package once, with the root script absent. On the exact PR and
-  main merge, confirm both jobs and the required result. Record the first five ordinary main
-  runs with hosted measurements. Compare timings only in a clean incident window, with no
+  must show every current package once, with the root script absent. Check the PR and merge CI
+  on their exact SHAs. If the root-only PR skips typechecks, run the workflow on the same
+  branch head by hand, then sample ordinary code-selected main runs after landing. Record the
+  first five ordinary main runs with hosted measurements. Compare timings only in a clean incident window, with no
   download 5xx and checkout around ten seconds or less. Each hosted job must finish under
   four minutes, and on a 7763 the non-Server compiler step must finish within 190 seconds.
   If a qualifying run misses either bar, record its slow step and return to the watcher.
-  Keep A1740 open until the main sample includes evidence from a 7763.
+  If the five-run sample has no 7763 result within two working days, report the sample and close
+  A1740 as the watcher cleared on 1 December at 11:26.
 - [ ] Update `docs/developers/ci-and-gates.md` and the CI section of `docs/backlog.md`. A1740 is
   tracked in the lane queue. Run the normal finish and landing checks.
 

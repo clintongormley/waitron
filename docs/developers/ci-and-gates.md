@@ -4,7 +4,7 @@
 
 Pull requests run selected packages without collecting package-wide coverage. Ordinary main
 pushes run the change classifier, lint, root guards and their coverage, and code-selected typechecks
-and bundle builds/smoke. The typecheck runs the whole workspace when selected. Main pushes start
+and bundle builds/smoke. The two typecheck jobs cover the whole workspace when selected. Main pushes start
 no package tests or shared mutation in `ci.yml`. The separate UI registry publication retains its
 package checks, and deploy-selected image smoke still runs (owner, 2026-11-08, A1452).
 
@@ -12,7 +12,7 @@ A pull request tests only the changed packages themselves, not the packages that
 (owner, 2026-11-08, A1461): a change to `packages/db` runs db's tests, not the server's. Within the
 UI job, only whichever of `@waitron/ui` and `@waitron/ui-core` changed runs: each has its own gate,
 `ui` and `ui_core`, and ui-core's package check reads `ui_core` too. The trade-off: the
-`typecheck` job still checks the whole workspace on every code change, so a renamed or changed
+typecheck jobs still check the whole workspace on every code change, so a renamed or changed
 export fails the pull request, but a behaviour break in a dependent shows up only at the next
 nightly or manual full run. To catch it before merging, run the affected dependents' tests
 locally.
@@ -2937,7 +2937,14 @@ The Mac compiler uses an 8 GiB Go memory target unless you set `GOMEMLIMIT` for 
 A1645 Server measurements with TypeScript 7.0.2, peak resident memory went from 11.70–11.74 GiB at
 the compiler default to 7.78–7.79 GiB with that target. The target is soft.
 
-The full CI typecheck gives each Go compiler process a soft memory target (`GOMEMLIMIT`).
+CI checks `@waitron/server` in `typecheck (Server)` on GitHub-hosted Ubuntu. `typecheck` checks the
+other workspace packages and keeps its existing disposable-runner routing. The required `ci`
+check reads both job results. Each typecheck job has the same five-minute job limit as before.
+In two warm-cache runs the AMD EPYC 7763 reached Server 172–182 seconds into the compiler step and
+hit its deadline while Server was still running. Splitting the work lets the two checks run side
+by side. [A1740 measurements and plan](../superpowers/plans/2026-12-01-a1740-typecheck-split.md).
+
+Each Go compiler process gets a soft memory target (`GOMEMLIMIT`).
 Disposable runners use `6GiB` and GitHub-hosted runners use `8GiB`. Go can exceed the target
 while it manages time spent collecting memory. [Go garbage collector guide](https://go.dev/doc/gc-guide#Memory_limit).
 
