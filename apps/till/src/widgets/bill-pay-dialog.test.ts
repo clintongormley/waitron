@@ -753,6 +753,54 @@ describe("till-bill-pay-dialog: the bill's balance", () => {
 
 describe("till-bill-pay-dialog: paying for items", () => {
   it.each([
+    [390, 844, 0],
+    [1180, 820, 760],
+  ])(
+    "makes room for dishes on %i × %i Pay and returns to the choices",
+    async (width, height, panelInset) => {
+      await pageAt(width, height);
+      onTestFinished(resetPage);
+      const el = await mount({ quiet: true, way: "whole", panelInset });
+      const ways = () =>
+        Array.from(root(el).querySelectorAll<HTMLElement>("[data-quiet-pay-way]"), (tile) =>
+          tile.getAttribute("data-quiet-pay-way"),
+        );
+      const allWays = ["whole", "share", "items", "contribution"];
+      expect(ways()).toEqual(allWays);
+
+      const items = button(el, '[data-quiet-pay-way="items"]');
+      items.focus();
+      await userEvent.keyboard("{Enter}");
+      await el.updateComplete;
+      expect(ways()).toEqual(["items"]);
+      expect(offered(el)).toHaveLength(3);
+      expect(root(el).activeElement).toBe(items);
+      expect(text(items.shadowRoot!.querySelector('[part="hint"]'))).toBe(
+        "Show all payment choices",
+      );
+
+      await userEvent.keyboard("{Enter}");
+      await el.updateComplete;
+      expect(ways()).toEqual(allWays);
+      expect(offered(el)).toEqual([]);
+      expect(root(el).activeElement).toBe(items);
+    },
+  );
+
+  it("offers another way to pay when Items becomes unavailable", async () => {
+    const el = await mount({ quiet: true });
+    expect(root(el).querySelectorAll("[data-quiet-pay-way]")).toHaveLength(1);
+
+    el.itemsBarred = "bill_pay.items_barred_found";
+    await el.updateComplete;
+    expect(root(el).querySelectorAll("[data-quiet-pay-way]")).toHaveLength(4);
+    expect(button(el, '[data-quiet-pay-way="items"]').disabled).toBe(true);
+    await userEvent.click(button(el, '[data-quiet-pay-way="whole"]'));
+    await el.updateComplete;
+    expect(button(el, '[data-quiet-pay-way="whole"]')).toHaveProperty("selected", true);
+  });
+
+  it.each([
     ["en", "0.35"],
     ["es", "0,35"],
   ])("writes a weighed line's quantity with the %s till's decimal mark", async (locale, shown) => {

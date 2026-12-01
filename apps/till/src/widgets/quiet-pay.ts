@@ -266,6 +266,7 @@ export function quietWays(
   wholeAmount: string | undefined,
   choose: (way: PayChoice["kind"]) => void,
 ): TemplateResult {
+  const itemsOnly = selected === "items" && itemsBarred === null;
   return html`<fieldset
     class="choice"
     data-pay-way
@@ -277,15 +278,22 @@ export function quietWays(
     </legend>
     <div class="quiet-pay-ways">
       ${payWays.map(({ way, label }) => {
+        if (itemsOnly && way !== "items") return nothing;
         const disabled = busy || (way === "items" && itemsBarred !== null);
         return html`<wt-choice-tile
           data-quiet-pay-way=${way}
           check-position="start"
           .label=${t(label)}
-          .hint=${way === "whole" && wholeAmount !== undefined ? wholeAmount : t(`${label}_hint`)}
+          .hint=${
+            itemsOnly
+              ? t("bill_pay.show_all_ways")
+              : way === "whole" && wholeAmount !== undefined
+                ? wholeAmount
+                : t(`${label}_hint`)
+          }
           .selected=${selected === way}
           .disabled=${disabled}
-          @click=${disabled ? nothing : () => choose(way)}
+          @click=${disabled ? nothing : () => choose(itemsOnly ? "whole" : way)}
         ></wt-choice-tile>`;
       })}
     </div>
