@@ -105,12 +105,14 @@ describe("computeCashUp — settled-tender refunds", () => {
       "cashGivenBackForCardPayments",
     );
     expect(await run()).not.toHaveProperty("cashGivenBackForCardPayments");
-    expect(await run({ nodeIds: [other.nodeId] })).toMatchObject({
+    const refundBox = await run({ nodeIds: [other.nodeId] });
+    expect(refundBox).toMatchObject({
       cashGivenBackForCardPayments: "22.00",
       byOrigin: [
         { cashTakings: "-22.00", byMethod: [{ method: "cash", amount: "-22.00", tip: "-2.00" }] },
       ],
     });
+    expect(await run({ nodeIds: undefined })).toEqual(refundBox);
   });
 
   it("does not count pending or failed attempts beside a completed partial return", async () => {
