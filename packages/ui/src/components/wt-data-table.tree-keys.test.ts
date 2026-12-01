@@ -88,12 +88,15 @@ test("Arrow keys skip the column heading row between a branch and its first chil
   const el = await tree({
     columns: [{ key: "name", label: "Name", cell: (row) => row.name }],
     sortKey: undefined,
+    rowCollapsible: (row) => row.id !== "menu",
     rowRepeatsHeadings: (row: Row) => row.id === "menu",
   });
   expect(shownRow(el, "menu").nextElementSibling?.querySelector("th")?.textContent?.trim()).toBe(
     "Name",
   );
-  toggle(el, "menu").focus();
+  const parent = shownRow(el, "menu");
+  parent.tabIndex = -1;
+  parent.focus();
   await userEvent.keyboard("{ArrowDown}");
   expect(focusedRow(el)).toBe("coffee");
   await userEvent.keyboard("{ArrowUp}");

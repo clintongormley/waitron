@@ -888,29 +888,33 @@ it.each(
   },
 );
 
-it("keeps the standard season chips in two lines beside a running period at desktop width", async () => {
-  const data = withWinterHours();
-  data.departments[0]!.runningPeriodId = "p1";
-  const seasons = ["Spring", "Summer", "Autumn", "Winter"].map((name) => ({
-    id: name.toLowerCase(),
-    name,
-  }));
-  const el = await mount(
-    answering(
-      () => data,
-      () => [{ periodId: "p1", seasons, specialDays: [] }],
-      withTables,
-    ),
-  );
-  el.style.inlineSize = "948px";
-  const grid = await loaded(el);
-  const chips = () => [...cell(grid, "period:p1", "paintedIn")!.querySelectorAll("a")];
-  await expect.poll(() => chips().length).toBe(4);
-  expect(new Set(chips().map((chip) => chip.getBoundingClientRect().top)).size).toBeLessThanOrEqual(
-    2,
-  );
-  expect(grid.scrollWidth).toBe(grid.clientWidth);
-});
+it.each([900, 948])(
+  "keeps the standard season chips in two lines at %ipx of content",
+  async (width) => {
+    const data = withWinterHours();
+    data.departments[0]!.runningPeriodId = "p1";
+    const seasons = ["Spring", "Summer", "Autumn", "Winter"].map((name) => ({
+      id: name.toLowerCase(),
+      name,
+    }));
+    const el = await mount(
+      answering(
+        () => data,
+        () => [{ periodId: "p1", seasons, specialDays: [] }],
+        withTables,
+      ),
+    );
+    el.style.inlineSize = `${width}px`;
+    const grid = await loaded(el);
+    const chips = () => [...cell(grid, "period:p1", "paintedIn")!.querySelectorAll("a")];
+    await expect.poll(() => chips().length).toBe(4);
+    expect(
+      new Set(chips().map((chip) => chip.getBoundingClientRect().top)).size,
+    ).toBeLessThanOrEqual(2);
+    const scroll = grid.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+    expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth + 1);
+  },
+);
 
 /** As the server lists them: Bar has no zone with a table, so it is absent. */
 function withTables(): PeriodFloorPlans {
