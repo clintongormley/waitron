@@ -16,7 +16,7 @@ import {
   unsafeCSS,
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, floorChipStyles } from "@waitron/ui";
+import { baseStyles, floorChipStyles, menuGrid, menuTileStyles } from "@waitron/ui";
 import { currentLocale, overLimitText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
@@ -44,6 +44,7 @@ import { draftLinePrice, draftSetMenuUnitPrice } from "../state/draft-layout.js"
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { notCheapestText } from "../widgets/set-menu-presentation.js";
 import "../widgets/menu-browser.js";
+import { customItemTile, customItemTileStyles } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
 import { OpenDraftRow, draftSlotStyles } from "../widgets/draft-row-open.js";
 import "../widgets/last-added.js";
@@ -90,6 +91,7 @@ export class TillCounterScreen extends LitElement {
     super();
     new LocaleChangeController(this);
     new StoreChangeController(this, () => this.store);
+    this.addEventListener("custom-item-open", () => this.#onCustomItemTap());
   }
 
   static override styles = [
@@ -98,6 +100,8 @@ export class TillCounterScreen extends LitElement {
     billMoneyNoticeStyles,
     draftSlotStyles,
     tableMenuSheetStyles,
+    menuTileStyles,
+    customItemTileStyles,
     css`
       :host {
         display: block;
@@ -429,7 +433,6 @@ export class TillCounterScreen extends LitElement {
       .inOrder=${this.#inOrder(this.store.lines)}
       countWords="items"
       .customItem=${this.#takesCustomItems()}
-      @custom-item-open=${() => this.#onCustomItemTap()}
       mergeUnitDishes
       wrap-dish-names
       @weighing-change=${(event: CustomEvent<{ weighing: boolean }>) => {
@@ -750,6 +753,8 @@ export class TillCounterScreen extends LitElement {
           )
         : null;
     const showTotal = this.store.lineCount !== 0 && !(payOffered && hasPayWindow);
+    const menusOn = this.#menusOn();
+    const lastOrdersEnded = this.service?.open === true && !menusOn;
     return html`<div class="body grid-body">
       <div class="sale-grid">
         <div class="menu-cell">
@@ -758,8 +763,13 @@ export class TillCounterScreen extends LitElement {
             hidden: narrow && !menuUp,
             embedded: false,
             header: nothing,
-            body: html`${this.service === null || this.#menusOn() ? nothing : menuSwitcher(this.menus, "", this.service, false)}
-            ${this.service?.open === true && !this.menus.some((menu) => menu.orderable) ? html`<p role="status" data-last-orders-ended>${t("menu.last_orders_ended")}</p>` : nothing}
+            body: html`${this.service === null || menusOn ? nothing : menuSwitcher(this.menus, "", this.service, false)}
+            ${
+              lastOrdersEnded
+                ? html`<p role="status" data-last-orders-ended>${t("menu.last_orders_ended")}</p>
+                    ${this.service?.zoneOpen && this.#takesCustomItems() ? menuGrid(customItemTile(this)) : nothing}`
+                : nothing
+            }
             ${this.#menu()}`,
             footer: narrow
               ? html`${this.#lastAdded()}

@@ -208,6 +208,9 @@ describe("the Counter's custom item tile", () => {
     const { el, api, counter } = await pinApp();
     expect(tile(browser(counter()))).not.toBeNull();
     const dialog = await askPin(el, counter());
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("order.custom_item", {
+      signal: expect.any(AbortSignal),
+    });
     expect(windowOf(counter())).toBeNull();
     expect(api.approveCustomItem).not.toHaveBeenCalled();
     expect(dialog).not.toBeNull();
