@@ -12,6 +12,11 @@ instead, the PIN entered is that of a person whose role has it (it replaces "a s
 A PIN is asked every time, even of a person signed in who has it. Supervisors and managers have it to
 start with (the watcher's default). Name and wording at the plan: one permission, in the existing list.
 
+**1 December 2026, 22:48.** The owner chose “Fold into Refund payments” after seeing the Roles
+screen (`waitron-campaign-shared/desk/done/20261201-2218-f-overpaid-bills-pr3a.md`, Answer). Use the
+existing **Refund payments** permission. Enter a PIN from someone who holds it every time you give
+cash back for a card, including when you hold it yourself.
+
 **Words.** *The extra*: the money on a bill above what the bill comes to. *Plain money*: money paid
 towards a bill by amount or equal share, with no receipt yet. *Advance*: an amount a guest paid and
 got a receipt for; that receipt is already filed with the tax agency.

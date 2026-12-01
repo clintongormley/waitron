@@ -1557,7 +1557,7 @@ describe("a refund checks the action its payment was taken with", () => {
     const needsPin = await send(withoutReader.cookie, "POST", path, body);
     expect(needsPin.body.error).toEqual({
       code: "authorization.not_permitted",
-      params: { permission: "sale.refund_cash_for_card" },
+      params: { permission: "sale.refund" },
     });
   });
 });

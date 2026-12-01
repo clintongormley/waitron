@@ -266,7 +266,7 @@ export async function refundBillPayment(
                 : "sale.refund";
           const authorization =
             cashInstead && earlier.refund === undefined && earlier.payment === undefined
-              ? await authorizeCashForCard(tx, operator, override, permission)
+              ? await authorizeCashForCard(tx, operator, override)
               : await authorize(
                   tx,
                   { sessionId: operator.sessionId, permission, override },

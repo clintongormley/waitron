@@ -29,12 +29,3 @@ it("names the till's Refund action as the till does in Spanish", () => {
     expect(es[key], key).not.toContain("Devolver dinero");
   }
 });
-
-it("distinguishes authorising cash for a card payment from refunding the card", () => {
-  const cashForCard = Object.entries(PERMISSION_TEXT).find(
-    ([permission]) => permission === "sale.refund_cash_for_card",
-  )?.[1];
-  expect(cashForCard?.area).toBe("sales");
-  expect(cashForCard && en[cashForCard.label]).toBe("Give cash back for card payments");
-  expect(cashForCard && es[cashForCard.label]).toBe("Devolver en efectivo pagos con tarjeta");
-});

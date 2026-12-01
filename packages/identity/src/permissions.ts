@@ -11,7 +11,6 @@ export const CORE_PERMISSIONS = [
   { permission: "payment.take", defaultHolders: ["staff", "supervisor", "manager"] },
   { permission: "sale.void", defaultHolders: ["supervisor", "manager"] },
   { permission: "sale.refund", defaultHolders: ["supervisor", "manager"] },
-  { permission: "sale.refund_cash_for_card", defaultHolders: ["supervisor", "manager"] },
   { permission: "sale.rectify", defaultHolders: ["supervisor", "manager"] },
   { permission: "order.custom_item", defaultHolders: ["supervisor", "manager"] },
   { permission: "person.manage", defaultHolders: ["manager"] },

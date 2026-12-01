@@ -641,7 +641,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   20-connection test on 1 December 2026 (A1761-0; result in the design's §3.1). The starter
   "Handheld" profile becomes "Waiter". [Design](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
-- **Overpaid open bills (OVERPAID-BILLS, lane F).** Roles can grant cash back for card payments.
+- **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
   The box supports it for open and day-closed bills and counts it in cash-up. Give money back on
   issued receipts and invoice correction still need the same choice. The till needs to show the
   extra on a day-closed bill and offer a manager a refund. Sales and Find a bill still need to show

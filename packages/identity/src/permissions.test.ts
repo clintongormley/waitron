@@ -15,7 +15,6 @@ describe("approved permission names preserve default holders", () => {
   const roles = ["staff", "supervisor", "manager", "admin"] as const;
   for (const [permission, holders] of [
     ["payment.take", [true, true, true, true]],
-    ["sale.refund_cash_for_card", [false, true, true, true]],
     ["hardware.manage", [false, false, true, true]],
     ["venue.configure", [false, false, true, true]],
     ["schedule.manage", [false, false, true, true]],
@@ -275,7 +274,6 @@ describe("explicit permission declarations", () => {
       "payment.take": all,
       "sale.void": supervisors,
       "sale.refund": supervisors,
-      "sale.refund_cash_for_card": supervisors,
       "sale.rectify": supervisors,
       "order.custom_item": supervisors,
       "cash.drawer": all,

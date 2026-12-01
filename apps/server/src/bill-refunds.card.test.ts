@@ -343,35 +343,47 @@ it("requires a PIN to give cash back even when the operator can refund the exces
   });
   expect(answer.json).toMatchObject({
     code: "authorization.not_permitted",
-    params: { permission: "sale.refund_cash_for_card" },
+    params: { permission: "sale.refund" },
   });
   expect(await refundRowsOf(card.id)).toEqual([]);
   expect(await drawers()).toBe(before);
 });
 
-it("requires the PIN holder to have refund permission when staff return more than the excess", async () => {
+it("accepts the existing refund permission in a fresh PIN even for the open-bill excess", async () => {
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
   const card = await pay(billId, "card", "15.00");
   expect(card.answer.status).toBe(200);
   expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
     status: 200,
   });
+  const override = { personId: venue.operatorId, pin: "5555" };
+  const cash = { cashInstead: true, applied: "5.00" };
+  const denied = {
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+  };
+  expect((await refund(billId, card.id, { ...cash, override })).answer).toMatchObject(denied);
+  expect(await refundRowsOf(card.id)).toEqual([]);
+
   const [staff] = await venue.db.select().from(roles).where(eq(roles.builtInKey, "staff"));
   await venue.db
     .update(roles)
-    .set({ permissions: [...staff!.permissions, "sale.refund_cash_for_card"] })
+    .set({ permissions: [...staff!.permissions, "sale.refund"] })
     .where(eq(roles.id, staff!.id));
   try {
-    const { answer } = await refund(billId, card.id, {
-      cashInstead: true,
-      applied: "6.00",
-      override: { personId: venue.operatorId, pin: "5555" },
-    });
-    expect(answer).toMatchObject({
-      status: 403,
-      json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
-    });
+    expect((await refund(billId, card.id, { ...cash, withoutPin: true })).answer).toMatchObject(
+      denied,
+    );
     expect(await refundRowsOf(card.id)).toEqual([]);
+    const { answer } = await refund(billId, card.id, { ...cash, override });
+    expect(answer).toMatchObject({
+      status: 200,
+      json: { refund: { method: "cash", state: "completed" } },
+    });
+    expect(await onlyRefundOf(card.id)).toMatchObject({
+      requestedBy: venue.operatorId,
+      authorizedBy: venue.operatorId,
+    });
   } finally {
     await venue.db
       .update(roles)

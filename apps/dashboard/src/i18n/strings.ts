@@ -11,8 +11,6 @@ export const en = {
     "Void a recorded sale, cancel the receipt of a printed bill nothing was served on, or authorise recording that a party left without paying. Other staff can ask for your PIN approval.",
   "permission.sale.refund.help":
     "Refund payments and authorise removing charges for dishes already sent or served. Refund on a till's receipt needs it too, except when a window opened by Cancel and refund or Finish table refunds only the cancelled dishes' money with no corrective invoice, and not on a separate card terminal.",
-  "permission.sale.refund_cash_for_card.help":
-    "Use your PIN to give cash back for a card payment. Enter it each time, even when you are signed in.",
   "permission.sale.rectify.help":
     "Authorise issuing a corrective receipt or invoice. Refund on a till's receipt may need it when a refund for dishes or goodwill goes beyond what is owed for cancelled dishes, and on a full invoice naming a customer, for any dish or goodwill. Refunding the payment is a separate permission.",
   "permission.order.custom_item.help":
@@ -97,7 +95,6 @@ export const en = {
   "permission.payment.take": "Take payments",
   "permission.sale.void": "Void sales",
   "permission.sale.refund": "Refund payments",
-  "permission.sale.refund_cash_for_card": "Give cash back for card payments",
   "permission.sale.rectify": "Issue corrective receipts and invoices",
   "permission.order.custom_item": "Add custom items",
   "permission.cash.drawer": "Open cash drawers",
@@ -5203,8 +5200,6 @@ export const es: Record<StringKey, string> = {
     "Anula una venta registrada o el ticket de una cuenta impresa en la que no se sirvió nada, o autoriza registrar que un grupo se ha ido sin pagar. Otros empleados pueden pedir tu autorización con PIN.",
   "permission.sale.refund.help":
     "Devuelve pagos y autoriza quitar cargos de platos ya enviados o servidos. Devolución en el recibo de una caja también lo necesita, salvo cuando una ventana abierta desde Cancelar y devolver o Cerrar mesa devuelve solo el dinero de los platos cancelados sin factura rectificativa, y no en un datáfono aparte.",
-  "permission.sale.refund_cash_for_card.help":
-    "Usa tu PIN para devolver en efectivo un pago con tarjeta. Introdúcelo cada vez, aunque hayas iniciado sesión.",
   "permission.sale.rectify.help":
     "Autoriza emitir un ticket rectificativo o una factura rectificativa. Devolución en el recibo de una caja puede necesitarlo cuando se devuelve dinero de platos o por cortesía por encima de lo que se debe por platos cancelados, y en una factura completa a nombre de un cliente, para cualquier plato o cortesía. Devolver el pago requiere un permiso aparte.",
   "permission.order.custom_item.help":
@@ -5288,7 +5283,6 @@ export const es: Record<StringKey, string> = {
   "permission.payment.take": "Cobrar pagos",
   "permission.sale.void": "Anular ventas",
   "permission.sale.refund": "Devolver pagos",
-  "permission.sale.refund_cash_for_card": "Devolver en efectivo pagos con tarjeta",
   "permission.sale.rectify": "Emitir tickets y facturas rectificativos",
   "permission.order.custom_item": "Añadir artículos libres",
   "permission.cash.drawer": "Abrir cajones",
