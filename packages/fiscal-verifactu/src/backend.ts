@@ -584,6 +584,9 @@ export class VerifactuBackend implements FiscalBackend {
     sale: SaleForFiscalRecord,
     correction: CorrectionRequest,
   ): Promise<FiscalRecordRef> {
+    if (correction.restatement !== undefined) {
+      throw new Error("VerifactuBackend.recordCorrection: a restatement is not filed yet");
+    }
     const { operationDate } = correction;
     refuseMalformedOperationDate(operationDate);
     const chart = await this.admitIssuance(tx, sale.nodeId);

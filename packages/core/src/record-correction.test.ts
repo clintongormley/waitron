@@ -11,6 +11,7 @@ import {
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import type {
+  CorrectionRequest,
   Counterparty,
   FiscalBackend,
   SaleForFiscalRecord,
@@ -2128,5 +2129,479 @@ describe("recordCorrection — a refund of the receipt before its replacement st
       }),
     ).rejects.toMatchObject({ code: "sale.correction_breakdown_invalid" });
     expect(await countCorrectives(replacementId)).toBe(0);
+  });
+});
+
+describe("recordCorrection — a restatement, asked for with byRestatement", () => {
+  /** Keeps what each correction tells the backend beside the corrective itself. */
+  class KeepsRequestsBackend extends FakeFiscalBackend {
+    readonly requests: CorrectionRequest[] = [];
+
+    override recordCorrection(
+      tx: Transaction,
+      sale: SaleForFiscalRecord,
+      correction: CorrectionRequest,
+    ) {
+      this.requests.push(correction);
+      return super.recordCorrection(tx, sale, correction);
+    }
+  }
+
+  /** A 9.00 receipt at 21%: 7.44 and 1.56. */
+  function nineEuroReceipt(overrides: Partial<RecordSaleInput> = {}): Partial<RecordSaleInput> {
+    return {
+      total: "9.00",
+      lines: [
+        {
+          lineNo: 1,
+          name: "Coffee",
+          descriptions: { "es-ES": "Coffee" },
+          quantity: "1",
+          unitPrice: "7.44",
+          vatRate: "21.00",
+          lineTotal: "7.44",
+        },
+      ],
+      settlement: {
+        kind: "immediate",
+        tenders: [{ method: "card", amount: "9.00", tipAmount: "0.00", settledAt: BASE }],
+      },
+      ...overrides,
+    };
+  }
+
+  /** 3.00 off at 21%: 2.48 and 0.52. */
+  const threeOff = credit("2.48", "-3.00");
+
+  async function stored(saleId: SaleId) {
+    const [row] = await suite.db
+      .select({
+        total: sales.total,
+        vatBreakdown: sales.vatBreakdown,
+        correctsSaleId: sales.correctsSaleId,
+        restatesSaleId: sales.restatesSaleId,
+        restatedTotal: sales.restatedTotal,
+        restatedVatBreakdown: sales.restatedVatBreakdown,
+        supplyDay: sales.supplyDay,
+      })
+      .from(sales)
+      .where(eq(sales.id, saleId));
+    return row!;
+  }
+
+  /**
+   * The refusal `recordCorrection` throws for `overrides` against `saleId`. Caught inside the
+   * transaction, which then commits, so anything written before the refusal would stay.
+   */
+  async function refusalOf(
+    backend: FiscalBackend,
+    saleId: SaleId,
+    overrides: Partial<RecordCorrectionInput>,
+  ): Promise<unknown> {
+    return withTransaction(suite.db, (tx) =>
+      captureError(() => recordCorrection(tx, backend, correctionInput(saleId, overrides))),
+    );
+  }
+
+  /** A restatement of `receiptId` taking 3.00 off, stored as written, restated as given. */
+  async function seedRestatement(
+    receiptId: SaleId,
+    restatedTotal: string,
+    restatedBase: string,
+    restatedTax: string,
+  ) {
+    await seedBareSale(
+      suite.db,
+      { deviceId, nodeId, seriesId: rectSeriesId },
+      {
+        total: "-3.00",
+        correctsSaleId: receiptId,
+        vatBreakdown: [{ rate: "21.00", base: "-2.48", tax: "-0.52" }],
+        restatesSaleId: receiptId,
+        restatedTotal,
+        restatedVatBreakdown: [{ rate: "21.00", base: restatedBase, tax: restatedTax }],
+      },
+    );
+  }
+
+  it("stores the change and the restated figures, and files the receipt's figures as replaced", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+
+    const { saleId } = await correct(backend, receiptId, { ...threeOff, byRestatement: true });
+
+    expect(await stored(saleId)).toEqual({
+      total: -300,
+      vatBreakdown: [{ rate: "21.00", base: "-2.48", tax: "-0.52" }],
+      correctsSaleId: receiptId,
+      restatesSaleId: receiptId,
+      restatedTotal: 600,
+      restatedVatBreakdown: [{ rate: "21.00", base: "4.96", tax: "1.04" }],
+      supplyDay: null,
+    });
+    expect(backend.requests).toEqual([
+      {
+        correctsSaleId: receiptId,
+        rectifiesSaleId: receiptId,
+        restatement: {
+          replaced: { total: "9.00", vatBreakdown: [{ rate: "21.00", base: "7.44", tax: "1.56" }] },
+          restated: { total: "6.00", vatBreakdown: [{ rate: "21.00", base: "4.96", tax: "1.04" }] },
+        },
+      },
+    ]);
+  });
+
+  it("names the latest restatement in a second, then files the rest by differences naming that one", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+    const { saleId: firstId } = await correct(backend, receiptId, {
+      ...threeOff,
+      byRestatement: true,
+    });
+
+    const { saleId: secondId } = await correct(backend, receiptId, {
+      ...threeOff,
+      byRestatement: true,
+    });
+
+    expect(await stored(secondId)).toMatchObject({
+      total: -300,
+      correctsSaleId: receiptId,
+      restatesSaleId: firstId,
+      restatedTotal: 300,
+      restatedVatBreakdown: [{ rate: "21.00", base: "2.48", tax: "0.52" }],
+    });
+    expect(backend.requests[1]).toEqual({
+      correctsSaleId: receiptId,
+      rectifiesSaleId: firstId,
+      restatement: {
+        replaced: { total: "6.00", vatBreakdown: [{ rate: "21.00", base: "4.96", tax: "1.04" }] },
+        restated: { total: "3.00", vatBreakdown: [{ rate: "21.00", base: "2.48", tax: "0.52" }] },
+      },
+    });
+
+    const { saleId: restId } = await correct(backend, receiptId, threeOff);
+
+    expect(await stored(restId)).toMatchObject({
+      total: -300,
+      correctsSaleId: receiptId,
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+      supplyDay: null,
+    });
+    expect(backend.requests[2]).toEqual({ correctsSaleId: receiptId, rectifiesSaleId: secondId });
+    expect(await backend.rectifiedVersionOf(restId)).toBe(secondId);
+  });
+
+  it("restates a replacement, then that restatement, naming each latest version", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+    const { saleId: replacementId } = await withTransaction(suite.db, (tx) =>
+      recordReplacement(tx, backend, {
+        origin: deviceOrigin(deviceId),
+        operationDescription: "Venta en establecimiento",
+        nodeId,
+        seriesId: rectSeriesId,
+        correctsSaleId: receiptId,
+        authz: { sessionId: supervisorSessionId },
+        clock: steadyClock,
+      }),
+    );
+
+    const { saleId: firstId } = await correct(backend, receiptId, {
+      ...threeOff,
+      byRestatement: true,
+    });
+    const { saleId: secondId } = await correct(backend, receiptId, {
+      ...threeOff,
+      byRestatement: true,
+    });
+
+    expect(await stored(firstId)).toMatchObject({
+      correctsSaleId: replacementId,
+      restatesSaleId: replacementId,
+      restatedTotal: 600,
+    });
+    expect(await stored(secondId)).toMatchObject({
+      correctsSaleId: replacementId,
+      restatesSaleId: firstId,
+      restatedTotal: 300,
+      restatedVatBreakdown: [{ rate: "21.00", base: "2.48", tax: "0.52" }],
+    });
+    // The replacement's own request comes first.
+    expect(backend.requests.slice(1).map((request) => request.restatement)).toEqual([
+      {
+        replaced: { total: "9.00", vatBreakdown: [{ rate: "21.00", base: "7.44", tax: "1.56" }] },
+        restated: { total: "6.00", vatBreakdown: [{ rate: "21.00", base: "4.96", tax: "1.04" }] },
+      },
+      {
+        replaced: { total: "6.00", vatBreakdown: [{ rate: "21.00", base: "4.96", tax: "1.04" }] },
+        restated: { total: "3.00", vatBreakdown: [{ rate: "21.00", base: "2.48", tax: "0.52" }] },
+      },
+    ]);
+  });
+
+  it("files by differences when the receipt already holds a correction by differences", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+    // 1.00 off at 21%: 0.83 and 0.17.
+    await correct(backend, receiptId, credit("0.83", "-1.00"));
+
+    const { saleId } = await correct(backend, receiptId, { ...threeOff, byRestatement: true });
+
+    expect(await stored(saleId)).toMatchObject({
+      total: -300,
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+      supplyDay: null,
+    });
+    expect(backend.requests[1]).toEqual({ correctsSaleId: receiptId, rectifiesSaleId: receiptId });
+  });
+
+  it("stores and files the receipt's day as the day of operation when it was issued on an earlier day", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const yesterday = new Date(BASE.getTime() - 24 * 60 * 60 * 1000);
+    const { saleId: receiptId } = await sell(
+      backend,
+      nineEuroReceipt({
+        clock: fixedClock(() => ({
+          instant: yesterday,
+          offsetMinutes: 60,
+          confident: true,
+          confidence: "anchored",
+          anchorAgeSeconds: 0,
+        })),
+      }),
+    );
+
+    const { saleId } = await correct(backend, receiptId, { ...threeOff, byRestatement: true });
+
+    expect((await stored(saleId)).supplyDay).toBe("2026-02-28");
+    expect(backend.requests[0]?.operationDate).toBe("2026-02-28");
+  });
+
+  it("takes the receipt's local day, not its UTC day, as the day of operation", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    // 00:30 on 28 February in Spain is still 27 February in UTC.
+    const { saleId: receiptId } = await sell(
+      backend,
+      nineEuroReceipt({
+        clock: fixedClock(() => ({
+          instant: new Date("2026-02-28T00:30:00+01:00"),
+          offsetMinutes: 60,
+          confident: true,
+          confidence: "anchored",
+          anchorAgeSeconds: 0,
+        })),
+      }),
+    );
+
+    const { saleId } = await correct(backend, receiptId, { ...threeOff, byRestatement: true });
+
+    expect((await stored(saleId)).supplyDay).toBe("2026-02-28");
+    expect(backend.requests[0]?.operationDate).toBe("2026-02-28");
+  });
+
+  it("compares with the correction's local day, not its UTC day", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(
+      backend,
+      nineEuroReceipt({
+        clock: fixedClock(() => ({
+          instant: new Date("2026-02-28T13:05:00+01:00"),
+          offsetMinutes: 60,
+          confident: true,
+          confidence: "anchored",
+          anchorAgeSeconds: 0,
+        })),
+      }),
+    );
+
+    // 00:30 on 1 March in Spain is still 28 February, the receipt's day, in UTC.
+    const { saleId } = await correct(backend, receiptId, {
+      ...threeOff,
+      byRestatement: true,
+      clock: fixedClock(() => ({
+        instant: new Date("2026-03-01T00:30:00+01:00"),
+        offsetMinutes: 60,
+        confident: true,
+        confidence: "anchored",
+        anchorAgeSeconds: 0,
+      })),
+    });
+
+    expect((await stored(saleId)).supplyDay).toBe("2026-02-28");
+    expect(backend.requests[0]?.operationDate).toBe("2026-02-28");
+  });
+
+  it("stores and files no day of operation when the receipt was issued the same day", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+
+    const { saleId } = await correct(backend, receiptId, { ...threeOff, byRestatement: true });
+
+    expect((await stored(saleId)).supplyDay).toBeNull();
+    expect(backend.requests[0]).not.toHaveProperty("operationDate");
+  });
+
+  it("refuses a restatement as the invoice to correct before taking a number", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+    const { saleId: restatementId } = await correct(backend, receiptId, {
+      ...threeOff,
+      byRestatement: true,
+    });
+    const salesBefore = await countRows("sales");
+    const nextBefore = await rectSeriesNext();
+
+    for (const overrides of [
+      { ...credit("0.83", "-1.00") },
+      { ...credit("0.83", "-1.00"), byRestatement: true as const },
+    ]) {
+      expect(await refusalOf(backend, restatementId, overrides)).toMatchObject({
+        code: "sale.correction_not_admitted",
+        params: { reason: "not_simplified" },
+      });
+    }
+
+    expect(await rectSeriesNext()).toBe(nextBefore);
+    expect(await countRows("sales")).toBe(salesBefore);
+    expect(backend.requests).toHaveLength(1);
+  });
+
+  it("throws, writing nothing and taking no number, for a restatement taking everything left", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+    const salesBefore = await countRows("sales");
+
+    const refusal = await refusalOf(backend, receiptId, {
+      ...credit("7.44", "-9.00"),
+      byRestatement: true,
+    });
+
+    expect(refusal).toBeInstanceOf(Error);
+    expect(refusal).not.toBeInstanceOf(AppError);
+    expect((refusal as Error).message).toMatch(/must leave the invoice above zero/);
+
+    expect(await rectSeriesNext()).toBe(1);
+    expect(await countRows("sales")).toBe(salesBefore);
+    expect(backend.requests).toHaveLength(0);
+  });
+
+  it("throws, writing nothing and taking no number, when the restated split would not add up to the restated total", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    // 14.41: 10.00 and 2.10 at 21%, 2.10 and 0.21 at 10%.
+    const { saleId: receiptId } = await sell(backend);
+    const salesBefore = await countRows("sales");
+
+    // Its lines derive 1.00 and 0.21, which add up to 1.21, not the 1.00 it states.
+    const refusal = await refusalOf(backend, receiptId, {
+      ...credit("1.00", "-1.00"),
+      byRestatement: true,
+    });
+
+    expect(refusal).toBeInstanceOf(Error);
+    expect(refusal).not.toBeInstanceOf(AppError);
+    expect((refusal as Error).message).toMatch(/split must add up to its total/);
+    expect(await rectSeriesNext()).toBe(1);
+    expect(await countRows("sales")).toBe(salesBefore);
+    expect(backend.requests).toHaveLength(0);
+  });
+
+  it("throws, writing nothing and taking no number, when the restatement would leave a rate below zero", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend);
+    const salesBefore = await countRows("sales");
+
+    for (const change of [
+      // 2.10 and 0.21 at 10%; 4.40 off there would leave -1.90 and -0.19.
+      credit("4.00", "-4.40", "10.00"),
+      // No 0% on the receipt: 1.00 off there would leave -1.00 and no VAT.
+      credit("1.00", "-1.00", "0.00"),
+    ]) {
+      const refusal = await refusalOf(backend, receiptId, { ...change, byRestatement: true });
+
+      expect(refusal).toBeInstanceOf(Error);
+      expect(refusal).not.toBeInstanceOf(AppError);
+      expect((refusal as Error).message).toMatch(/leave no rate below zero/);
+    }
+    expect(await rectSeriesNext()).toBe(1);
+    expect(await countRows("sales")).toBe(salesBefore);
+    expect(backend.requests).toHaveLength(0);
+  });
+
+  it("throws when rounding would leave a rate's VAT below zero above a positive base", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend);
+    // Each takes 0.95 and 0.10 at 10%, leaving 0.20 and 0.01 there after both.
+    for (let i = 0; i < 2; i++) {
+      await correct(backend, receiptId, {
+        ...credit("0.95", "-1.05", "10.00"),
+        byRestatement: true,
+      });
+    }
+    const salesBefore = await countRows("sales");
+    const nextBefore = await rectSeriesNext();
+
+    // 0.15 and 0.02 would leave 0.05 and -0.01.
+    const refusal = await refusalOf(backend, receiptId, {
+      ...credit("0.15", "-0.17", "10.00"),
+      byRestatement: true,
+    });
+
+    expect(refusal).toBeInstanceOf(Error);
+    expect(refusal).not.toBeInstanceOf(AppError);
+    expect((refusal as Error).message).toMatch(/leave no rate below zero/);
+    expect(await rectSeriesNext()).toBe(nextBefore);
+    expect(await countRows("sales")).toBe(salesBefore);
+    expect(backend.requests).toHaveLength(2);
+  });
+
+  it("throws, writing nothing and taking no number, beside wholeInvoice", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+    const salesBefore = await countRows("sales");
+
+    const refusal = await refusalOf(backend, receiptId, {
+      ...credit("7.44", "-9.00"),
+      wholeInvoice: true,
+      byRestatement: true,
+    });
+
+    expect(refusal).toBeInstanceOf(Error);
+    expect(refusal).not.toBeInstanceOf(AppError);
+    expect(await rectSeriesNext()).toBe(1);
+    expect(await countRows("sales")).toBe(salesBefore);
+    expect(backend.requests).toHaveLength(0);
+  });
+
+  it("refuses when the receipt's corrections do not add up to its latest version's figures", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+    // Restated as 5.00, though 9.00 less 3.00 is 6.00.
+    await seedRestatement(receiptId, "5.00", "4.13", "0.87");
+    const salesBefore = await countRows("sales");
+    const nextBefore = await rectSeriesNext();
+
+    expect(
+      await refusalOf(backend, receiptId, { ...credit("0.83", "-1.00"), byRestatement: true }),
+    ).toMatchObject({ code: "sale.correction_history_unusable" });
+
+    expect(await rectSeriesNext()).toBe(nextBefore);
+    expect(await countRows("sales")).toBe(salesBefore);
+    expect(backend.requests).toHaveLength(0);
+  });
+
+  it("refuses when the corrections' split disagrees with the latest version's, though the totals agree", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+    await seedRestatement(receiptId, "6.00", "5.00", "1.00");
+
+    await expect(
+      correct(backend, receiptId, { ...credit("0.83", "-1.00"), byRestatement: true }),
+    ).rejects.toMatchObject({ code: "sale.correction_history_unusable" });
+    expect(backend.requests).toHaveLength(0);
   });
 });

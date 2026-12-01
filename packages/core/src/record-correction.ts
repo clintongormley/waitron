@@ -9,6 +9,8 @@ import {
   centsToDecimal,
   compareDecimal,
   decimal,
+  decimalToCents,
+  localCalendarDate,
   negateDecimal,
   stringToCents,
   sumDecimals,
@@ -38,7 +40,20 @@ import {
 import { storedCounterparty } from "./counterparty.js";
 import { authorizeCorrectionApproval } from "./correction-approval.js";
 import { authorizeReopenedCredit } from "./correction-reopen.js";
-import { correctionTargetFor, earlierCorrectionsOf } from "./correction-target.js";
+import {
+  correctionTargetFor,
+  earlierCorrectionsOf,
+  latestVersionOf,
+  type EarlierCorrections,
+} from "./correction-target.js";
+import {
+  figuresOfVersion,
+  restate,
+  sameFigures,
+  storedFigures,
+  type Figures,
+  type StoredSplit,
+} from "./restatement-figures.js";
 import {
   checkPartialCorrectionBreakdown,
   checkPartialCorrectionHistory,
@@ -105,6 +120,14 @@ export interface RecordCorrectionInput {
    * receipts.
    */
   fullInvoice?: true;
+  /**
+   * Files the correction as a restatement of the invoice's latest version: `total`, `lines` and
+   * the stored breakdown stay the change, while the record files the invoice's figures after it.
+   * Ignored, filing by differences, when the invoice already holds a correction by differences.
+   * A plain `Error` beside `wholeInvoice`, or when the restated total would not be above zero,
+   * its split would not add up to it, or a rate would be left below zero: no route sends it yet.
+   */
+  byRestatement?: true;
   /** Checked by `recordCorrection` itself; the authorizer is recorded on `sales.authorized_by`.
    * A till or management session must hold `sale.rectify`, or a till session's override must. An
    * `invoiceCorrectionId` files on the approval given when that correction was opened, whose
@@ -120,11 +143,14 @@ export interface RecordCorrectionInput {
 }
 
 /**
- * Records a corrective invoice for a prior sale: a new record with its own number
- * that points at the invoice it corrects. It settles nothing; a refund is a separate payments
+ * Records a corrective invoice for a prior sale: a new record with its own number that corrects the
+ * invoice (`correctsSaleId`), and tells the backend the invoice's latest version (`rectifiesSaleId`,
+ * `latestVersionOf`) as the one it rectifies. It settles nothing; a refund is a separate payments
  * action.
  *
- * `fullInvoice` beside `wholeInvoice` is refused before every other check. The authorization gate
+ * `byRestatement` beside `wholeInvoice` throws a plain `Error` before every other check; then a
+ * credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
+ * `fullInvoice` beside `wholeInvoice`. The authorization gate
  * runs after the sale and series checks, so those still report their own
  * codes, and before the number is allocated, so a correction it refuses burns no number. A target
  * that is itself a corrective, other than a replacement, is refused with
@@ -142,7 +168,10 @@ export interface RecordCorrectionInput {
  * recorded against it, or with `sale.correction_history_unusable` when what is stored about them
  * cannot be checked (`checkPartialCorrectionHistory`). Without `partialVatBreakdown`, a partial
  * correction's lines may name a line or not, and may name the same one; with it, each names a
- * different invoice line. A failed integrity check records an incident and the correction proceeds
+ * different invoice line. A restatement whose invoice's corrections do not add up to its latest
+ * version's figures is refused with `sale.correction_history_unusable` after all of those and
+ * before the number; then a plain `Error` when the restated total is not above zero, its split does
+ * not add up to it, or a rate is left below zero, also before the number. A failed integrity check records an incident and the correction proceeds
  * anyway.
  */
 export async function recordCorrection(
@@ -150,6 +179,9 @@ export async function recordCorrection(
   backend: FiscalBackend,
   input: RecordCorrectionInput,
 ): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
+  if (input.byRestatement === true && input.wholeInvoice === true) {
+    throw new Error("recordCorrection: a whole-invoice credit is never a restatement");
+  }
   await refuseCreditCorrection(tx, input.correctsSaleId);
   requireFullInvoiceNotWholeCredit(
     input.fullInvoice === true,
@@ -186,6 +218,9 @@ export async function recordCorrection(
       correctsSaleId: sales.correctsSaleId,
       replacesOriginal: sales.replacesOriginal,
       vatBreakdown: sales.vatBreakdown,
+      supplyDay: sales.supplyDay,
+      issuedAt: sales.issuedAt,
+      issuedOffsetMinutes: sales.issuedOffsetMinutes,
     })
     .from(sales)
     .where(eq(sales.id, correctsSaleId));
@@ -324,6 +359,15 @@ export async function recordCorrection(
     });
   }
 
+  const rectifiesSaleId = await latestVersionOf(tx, correctsSaleId);
+  const restatement =
+    input.byRestatement === true && earlier.corrections.every((row) => row.restatesSaleId !== null)
+      ? await restatementFigures(tx, rectifiesSaleId, original, earlier.corrections, {
+          total: correction,
+          vatBreakdown,
+        })
+      : undefined;
+
   const verification = await backend.checkIntegrity(tx, input.nodeId);
   const pending: Array<{ error: AppError; severity: IncidentSeverity }> = [];
   if (verification.issues.length > 0) {
@@ -347,6 +391,14 @@ export async function recordCorrection(
     pending.push({ error: now.warning, severity: "warning" });
   }
 
+  let supplyDay: string | null = null;
+  if (restatement !== undefined) {
+    const operationDay =
+      original.supplyDay ??
+      localCalendarDate(new Date(original.issuedAt), original.issuedOffsetMinutes);
+    if (operationDay < localCalendarDate(now.instant, now.offsetMinutes)) supplyDay = operationDay;
+  }
+
   const invoiceNumber = await allocateInvoiceNumber(tx, input.seriesId);
 
   // No settlement and no tenders: the refund is a separate action.
@@ -365,6 +417,12 @@ export async function recordCorrection(
     fiscalBackend: backend.id,
     fiscalState: "recorded",
     correctsSaleId,
+    ...(restatement !== undefined && {
+      restatesSaleId: rectifiesSaleId,
+      restatedTotal: decimalToCents(restatement.restated.total),
+      restatedVatBreakdown: restatement.restated.vatBreakdown,
+      supplyDay,
+    }),
     ...(fullInvoice && {
       counterpartyTaxId: original.counterpartyTaxId,
       counterpartyLegalName: original.counterpartyLegalName,
@@ -413,10 +471,61 @@ export async function recordCorrection(
       vatBreakdown,
       counterparty,
     },
-    { correctsSaleId },
+    {
+      correctsSaleId,
+      rectifiesSaleId,
+      ...(restatement !== undefined && {
+        restatement,
+        ...(supplyDay !== null && { operationDate: supplyDay }),
+      }),
+    },
   );
 
   return { saleId, fiscal };
+}
+
+/**
+ * The figures a restatement replaces, those of the invoice's latest version, and those it files.
+ * Refused with `sale.correction_history_unusable` unless the replaced figures are the invoice's
+ * own plus every correction of it, total and rate by rate; a plain `Error` when the restated
+ * total is not above zero, its split does not add up to it, or a rate's base or VAT is below zero.
+ */
+async function restatementFigures(
+  tx: Transaction,
+  latest: SaleId,
+  invoice: { total: number; vatBreakdown: StoredSplit },
+  corrections: EarlierCorrections["corrections"],
+  change: Figures,
+): Promise<{ replaced: Figures; restated: Figures }> {
+  const replaced = await figuresOfVersion(tx, latest);
+  const none: Figures = { total: ZERO, vatBreakdown: [] };
+  const recorded = [invoice, ...corrections].reduce(
+    (sum, row) => restate(sum, storedFigures(row)),
+    none,
+  );
+  if (!sameFigures(recorded, restate(replaced, none))) {
+    throw new AppError("sale.correction_history_unusable", {});
+  }
+  const restated = restate(replaced, change);
+  const restatedCents = decimalToCents(restated.total);
+  if (restatedCents <= 0) {
+    throw new Error("recordCorrection: a restatement must leave the invoice above zero");
+  }
+  const splitCents = restated.vatBreakdown.reduce(
+    (sum, group) => sum + decimalToCents(group.base) + decimalToCents(group.tax),
+    0,
+  );
+  if (splitCents !== restatedCents) {
+    throw new Error("recordCorrection: a restatement's VAT split must add up to its total");
+  }
+  if (
+    restated.vatBreakdown.some(
+      (group) => decimalToCents(group.base) < 0 || decimalToCents(group.tax) < 0,
+    )
+  ) {
+    throw new Error("recordCorrection: a restatement must leave no rate below zero");
+  }
+  return { replaced, restated };
 }
 
 /**

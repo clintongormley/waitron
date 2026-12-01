@@ -35,6 +35,13 @@ import {
 } from "./correction-target.js";
 import { deductionsTaken, type TakenCents } from "./deductions-taken.js";
 import type { RecordSaleLine } from "./record-sale.js";
+import {
+  filedVersionOf,
+  sameFigures,
+  storedFigures,
+  versionFigureColumns,
+  type VersionFigures,
+} from "./restatement-figures.js";
 import { storedLineFacts } from "./sale-line-rows.js";
 import "./errors.js";
 
@@ -61,7 +68,7 @@ export interface FullInvoiceCorrection {
  * against (`correctionTargetFor`), as `recordCorrection` files it. Refused with
  * `sale.correction_not_admitted` when its regime does not admit a correction of it, or the
  * regime's newest filed figures of it or of an earlier correction cannot be read or differ from the
- * stored ones; refused with
+ * stored ones (a restatement's restated ones); refused with
  * `sale.correction_unsupported`, as `recordCorrection` is, when the invoice names a customer.
  * With `fullInvoice: true`, or `"as_admitted"` where the admission marks a full invoice, it is a
  * full invoice's correction instead: refused with
@@ -242,22 +249,19 @@ export async function readCorrectionAmountHistory(
   return (await readCorrectionHistorySources(tx, saleId)).history;
 }
 
-type StoredFigures = Pick<typeof sales.$inferSelect, "id" | "total" | "vatBreakdown">;
-
 /** The invoice's and its earlier corrections' stored figures and lines (`earlierCorrectionsOf`);
  * refused when the sale is unknown or is itself a correction other than a replacement. */
 async function readStored(
   tx: Transaction,
   saleId: SaleId,
 ): Promise<{
-  sale: StoredFigures & Pick<typeof sales.$inferSelect, "counterpartyTaxId">;
-  corrections: StoredFigures[];
+  sale: VersionFigures & Pick<typeof sales.$inferSelect, "counterpartyTaxId">;
+  corrections: VersionFigures[];
   earlierLines: EarlierCorrections["lines"];
 }> {
-  const figures = { id: sales.id, total: sales.total, vatBreakdown: sales.vatBreakdown };
   const [sale] = await tx
     .select({
-      ...figures,
+      ...versionFigureColumns,
       correctsSaleId: sales.correctsSaleId,
       replacesOriginal: sales.replacesOriginal,
       counterpartyTaxId: sales.counterpartyTaxId,
@@ -272,12 +276,12 @@ async function readStored(
 
 /**
  * Refuses unless the regime reads each sale's newest filed figures and they equal the stored
- * ones: the same total, and at each rate, the same base and VAT.
+ * ones (a restatement's restated ones): the same total, and at each rate, the same base and VAT.
  */
 async function refuseMovedFigures(
   tx: Transaction,
   backend: FiscalBackend,
-  stored: readonly StoredFigures[],
+  stored: readonly VersionFigures[],
 ): Promise<void> {
   const ids = stored.map((sale) => sale.id as SaleId);
   const filed = backend.filedFiguresFor ? await backend.filedFiguresFor(tx, ids) : new Map();
@@ -286,21 +290,7 @@ async function refuseMovedFigures(
     if (figures === undefined || !figures.readable) {
       throw new AppError("sale.correction_not_admitted", { reason: "filed_figures_unreadable" });
     }
-    const { newest } = figures;
-    const splitOf = (split: readonly { rate: string; base: string; tax: string }[]) =>
-      new Map(
-        split.map((line) => [
-          decimalToBasisPoints(decimal(line.rate)),
-          [decimalToCents(decimal(line.base)), decimalToCents(decimal(line.tax))].join(),
-        ]),
-      );
-    const storedSplit = splitOf(sale.vatBreakdown);
-    const filedSplit = splitOf(newest.vatBreakdown);
-    if (
-      decimalToCents(newest.total) !== sale.total ||
-      storedSplit.size !== filedSplit.size ||
-      [...storedSplit].some(([rate, amounts]) => filedSplit.get(rate) !== amounts)
-    ) {
+    if (!sameFigures(storedFigures(filedVersionOf(sale)), figures.newest)) {
       throw new AppError("sale.correction_not_admitted", { reason: "filed_figures_changed" });
     }
   }
@@ -321,7 +311,7 @@ export async function readCorrectionHistorySources(
   invoiceLines: InvoiceLine[];
   earlierLines: Pick<InvoiceLine, "correctsLineId" | "lineGross">[];
   partsTaken: Map<string, number>;
-  figures: StoredFigures[];
+  figures: VersionFigures[];
 }> {
   const { sale, corrections, earlierLines } = stored ?? (await readStored(tx, saleId));
 

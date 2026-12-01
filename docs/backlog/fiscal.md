@@ -285,7 +285,9 @@ and R1 for a full invoice; one that takes it to zero stays by differences. Today
 corrects by differences. A1642 PR 1a adds the `sales` columns and database rules for such a
 restatement and lets the fiscal backend's `recordCorrection` carry one; nothing in the product files one yet.
 A1642 PR 1a2 makes the database and core refuse any corrective of a corrective other than of a
-replacement._
+replacement. A1642 PR 1b lets core's `recordCorrection` store such a restatement and hand it to the fiscal
+backend when its caller asks for one; no route asks yet, and the Veri\*Factu backend refuses one until
+PR 1c._
 
 <a id="a231-full-invoices-at-the-till--gated-implementation-landed-2026-10-06"></a>
 

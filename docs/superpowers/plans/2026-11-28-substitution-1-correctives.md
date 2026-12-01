@@ -66,7 +66,7 @@ restatement of it. The *restated* figures are a restatement's corrected total an
   venue).
 - Receipts take R5 and the `corrective` series; full invoices R1, the same customer as stored, and the
   `full_corrective` series (D1; series rules unchanged, `record-correction.ts:206-211`).
-- Every corrective filed after PR 1b names the latest version, a refused one included (D2; the owner's
+- Every corrective filed after PR 1c names the latest version, a refused one included (D2; the owner's
   rule of 27 November, quoted in [the A1619 plan](2026-11-27-a1619-corrections-never-wait-for-aeat.md)
   "D1, the owner's answer").
 - A corrective never corrects a corrective other than a Q37 replacement (Task 1's trigger, Task 3's
@@ -204,7 +204,8 @@ the new CHECKs, triggers or fake is fixed in the PR that adds it.
   goes too)". Stacked on PR 1a; rebuilds core's starting migration again. **First line of the PR:
   "Resets every venue: core's starting migration is rebuilt."** Its tasks are under
   [PR 1a2's tasks](#pr-1a2s-tasks) below.
-- **PR 1b — Tasks 3, 4** (core files a restatement through the seam and checks filed figures).
+- **PR 1b — Tasks 3, 4** (core stores a restatement through the seam, the Veri\*Factu backend
+  refusing one until PR 1c, and checks filed figures).
 - **PR 1c — Tasks 6a, 6b** (the Veri\*Factu record, and admission telling a restatement from a
   replacement).
 
@@ -466,6 +467,11 @@ remaining check `:252-264`, the insert `:358-387`, the backend call `:405-421`);
   `refuseMovedFigures` compares a restatement's restated figures, any other sale's stored ones.
 - [ ] **Step 4:** pass. **Step 5:** commit. **PR 1b leaves:** nothing changes for anyone.
 
+_2026-11-30, as built (PR 1b): no `scripts/corrective-sums.test.ts` change. The guard has had no
+`record-correction.ts` entries since #4582, and the restatement adds no `eq(sales.correctsSaleId, …)`
+line. `readStored` selects only the two restated columns: `sales_restatement_ck` sets all three or
+none._
+
 ### Task 5: the backend contract and the fake
 
 **Files:** `packages/fiscal/src/backend.ts` (`recordCorrection`'s doc and argument, `:495-507`),
@@ -563,7 +569,9 @@ false, reason: "not_simplified" }` (`:49-51`), the answer an "I" corrective alre
   `FacturasRectificadas`; with `restatement`, read the named version's newest figures through
   `filedFiguresFor` and compare, then spread `restatementFields`; `FechaOperacion` through
   `fechaOperacionFor` (`backend.ts:136-144`). Register `replaced_figures_differ` beside Task 6a's
-  reason.
+  reason. Remove the plain `Error` PR 1b throws at the top of `recordCorrection` for a correction
+  carrying `restatement`, the contract comment's sentence saying it refuses one, and the two
+  `correction-form.test.ts` cases under "a restatement, until A1642 PR 1c files one" that assert it.
 - [ ] **Step 4:** the command passes; then
   `pnpm --filter @waitron/fiscal-verifactu exec vitest run src/write-path.e2e.test.ts src/inmutabilidad.test.ts`.
 - [ ] **Step 5:** commit. **PR 1c leaves:** nothing changes for anyone; the writer can file a
@@ -722,6 +730,14 @@ read changed: no.
 
 **Before this PR lands: the owner's proof run** (owner, 2026-11-30 19:37, "Land now, prove in PR 3/4", lane L `questions.md`). Through the real Give back route, a receipt with a sale of several dishes, then two partial give-backs in a row, then a give-back of what is left (to zero). The PR shows each filed record's `FacturasRectificadas` (number and date), read from the record Waitron stores for AEAT, and the run must show each correction naming the previous version: the second give-back names the first one's restatement and the give-back to zero names the second one's, never the original. Baseline on `main` before PR 1b (run 2026-11-30, #4755's comment): every correction is "I" and names the original. The probe that printed it is kept by lane L (`~/waitron-campaign-l/receipts/a1642-1a2/proof/probe.test.ts`).
 
+**Open for this PR's plan (PR 1b's task review, 2026-11-30).** A Q37 replacement copies the receipt's
+own `total` (`record-replacement.ts`, `total: original.total`), so a receipt restated before AEAT's
+refusal is put right is replaced at its first figures, and a later restatement then refuses
+`sale.correction_history_unusable` (PR 1b's history check). Run by PR 1b's Codex review (2026-11-30)
+against the real migrations: the replacement stored 900 cents, as the original, and the next restatement
+refused `sale.correction_history_unusable`. Say what the
+replacement of a restated receipt files before this PR switches restatements on.
+
 ### Task 12: core decides
 
 **Files:** `packages/core/src/record-correction.ts` (delete `byRestatement`; the rule); tests: every
@@ -734,7 +750,10 @@ full invoice's R1 "I").
 
 The rule: a restatement when the invoice names nobody (`!fullInvoice`), it is not `wholeInvoice`, the
 target holds no correction by differences, and the restated total is above zero; otherwise by
-differences. Every caller is unchanged (S8).
+differences. Every caller is unchanged (S8). The rule also says what a correction files when its
+restated figures would not reconcile (the split not adding up to the restated total, or a rate left
+below zero). Filing it by differences files the same figures, so the rule must say whether it is
+refused instead. PR 1b's seam refuses it with a plain `Error`.
 
 The full-invoice swap (#4704, #4728) knows only a Q37 replacement as a receipt's later version:
 `replacementOrSelf`, and with it `ReceiptStanding.standsAs` (`packages/core/src/receipt-standing.ts`),

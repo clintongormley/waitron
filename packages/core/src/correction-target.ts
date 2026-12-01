@@ -3,6 +3,7 @@ import { correctivesOf, saleLines, saleReissues, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
+import { versionFigureColumns } from "./restatement-figures.js";
 
 /**
  * The invoice a correction of `saleId` is filed against. A receipt made a full invoice
@@ -37,7 +38,10 @@ export async function replacementOrSelf(tx: Transaction, saleId: SaleId): Promis
 
 /** What `earlierCorrectionsOf` reads: the corrections' stored figures and their lines. */
 export interface EarlierCorrections {
-  corrections: Pick<typeof sales.$inferSelect, "id" | "total" | "vatBreakdown">[];
+  corrections: Pick<
+    typeof sales.$inferSelect,
+    "id" | "total" | "vatBreakdown" | "restatesSaleId" | "restatedTotal" | "restatedVatBreakdown"
+  >[];
   lines: Pick<
     typeof saleLines.$inferSelect,
     "saleId" | "correctsLineId" | "vatRate" | "lineTotal" | "lineGross" | "setMenuPart"
@@ -65,7 +69,7 @@ export async function earlierCorrectionsOf(
       : null;
   const ofTarget = correctivesOf(sql`${sales}`, sql`${replaced ?? targetId}`);
   const corrections = await tx
-    .select({ id: sales.id, total: sales.total, vatBreakdown: sales.vatBreakdown })
+    .select({ ...versionFigureColumns, restatesSaleId: sales.restatesSaleId })
     .from(sales)
     .where(ofTarget);
   const lines = await tx
