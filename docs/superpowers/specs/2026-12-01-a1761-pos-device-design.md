@@ -52,7 +52,7 @@ from the zones chosen on the device.
 
 ## 3. Decisions
 
-### 3.1 Live updates: every POS device gets the live connection, once a real box passes the test
+### 3.1 Live updates: every POS device gets the live connection (the box passed the test)
 
 Today only tills hold the box's live connection (`LIVE_STREAM_KINDS` in `apps/till/src/layout.ts`).
 Handhelds and kitchen displays re-read on timers. The reason is the box's capacity, not battery. On
@@ -61,8 +61,8 @@ Handhelds and kitchen displays re-read on timers. The reason is the box's capaci
 and 20 ms for the server's delay before its next turn after publishing a change. The first three
 passed. The last measured about 53 ms (and 56 ms in the fan-out histogram) and failed. That run was
 on a Mac, not the box, and the PR says the delay "include[s] other server work, so this does not
-isolate streaming as the cause". The watcher took the tills-only fallback. The measuring code was
-not committed, so it has to be rebuilt.
+isolate streaming as the cause". The watcher took the tills-only fallback. That measuring code was
+not committed; A1761-0 rebuilt it as `apps/server/scripts/a1761/`.
 
 **Decision (owner, 2026-12-01, option A):** every POS device gets the live connection. No battery or
 plugged-in setting. If the test passes, the live connection applies to the POS device kind. If it
@@ -72,7 +72,7 @@ display stays on timers; this decision does not cover it.
 **The test (Claude's calls).**
 
 - **Where it runs:** on the owner's box at 192.168.10.10, which the owner made available at once
-  (owner, 2026-12-01: "192.168.10.10 and you can run it now"). The lane installs the build it is
+  (owner, 2026-12-01: "192.168.10.10 and you can run it now"). The lane runs the build it is
   testing there and leaves the box running the release it found.
 - **What runs:** the same scenario twice, once with no connections open and once with 20 simulated
   device connections. The cost is on the box, so browsers are not needed.
@@ -82,30 +82,39 @@ display stays on timers; this decision does not cover it.
   server work.
 
 **Result (lane A, 2026-12-01): passed.** Run on the box (Intel i5-6400T, 4 cores, Node 26.11.1)
-by `apps/server/scripts/a1761/run.sh`. The box's installed release was left running and untouched.
-The measured server ran from source beside it, on a disposable demo venue, because the measuring
-code has to be loaded into the server's own process. Each scenario had 5 idle minutes and 5
+by `apps/server/scripts/a1761/run.sh`. The box's installed release (58fb5ef590) was left running and
+untouched. The build under test, main d444016483 plus the script (the lane's note; the two reports
+name commits f0b19aa093 and 2ec6cfd8bc, which a later rebase replaced), ran from source beside it on a
+disposable demo venue, with the script's probe (`live-measure-probe.mjs`) loaded into the server's
+process; it was not installed on the box as a release. Each scenario had 5 idle minutes and 5
 minutes with a cash sale every 20 seconds. The 20 connections each used their own enrolled device
 and asked for the till's types.
 
 | Limit | Measured | Result |
 | --- | ---: | --- |
-| Added memory ≤ 20 MB | 10.1 MB | pass |
-| Added processor ≤ 1 percentage point | 0.12 points (0.29 % → 0.40 % of one core) | pass |
-| Summed session-check time for 20 checks ≤ 20 ms | 7.7 ms, worst of 199 rounds | pass |
-| Delay after publishing, increase ≤ 20 ms | 11.4 ms (worst 113.0 → 124.3 ms; median 12.6 → 24.0 ms) | pass |
+| Added memory ≤ 20 MB | 10.1 MB idle; 9.2 MB during sales | pass |
+| Added processor ≤ 1 percentage point | 0.12 points idle (0.29 % → 0.40 % of one core, rounded); 0.32 points during sales | pass |
+| Summed session-check time for 20 checks ≤ 20 ms | 7.7 ms, worst of 200 rounds | pass |
+| Delay after publishing, increase ≤ 20 ms | 11.3 ms (worst 113.0 → 124.3 ms; median 12.6 → 24.0 ms) | pass |
 
-The session checks were timed on their own, by calling the real check for the 20 devices in a quiet
-process (`run.sh` with `LIVE_MEASURE_MODE=checks`). Inside the idle running server, one 15-second
-keepalive round of all 20 connections, including the keepalive writes and any other work in those
-turns, took up to 35 ms. That cost is already in the processor figure. Each connection received 121
-change messages during its window's 15 sales.
+The box run's own report read "overall FAIL", on one row: the 20 keepalives of one 15-second round
+took up to 35 ms in total, each timed from its start to the event loop's next turn, against the 20 ms
+session-check limit. That row also counted the keepalive writes and any other work in those turns.
+The 20 session checks were then timed on their own: 200 rounds of the real check
+(`checkDeviceStillProven`) for the 20 devices, in a process of its own with no measured server running (`run.sh` with
+`LIVE_MEASURE_MODE=checks`). The script now shows the keepalive row as information only. Review then
+found that the box run's report judged memory and processor on the idle windows only and rounded the
+delays before subtracting them (11.35 ms). The run saved each window's length but not when it began,
+so the sales-window figures and the 11.3 ms come from placing the windows by the sale times in the
+saved samples and passing them through the corrected report; placed that way, the idle rows come out
+exactly as the box report gave them. No publication fell after either sales window's end. Each connection received 121 change messages
+during its window's 15 sales.
 
 **It runs first, and the merge waits for it** (Claude's call, from the reviewer's question). Once
 the stored types merge, the till can no longer tell which devices used to be tills. Without the
 result, the counter tills would either lose their live updates or every device would get one
 untested. So the data-and-server slice that merges the types starts only after the test passes. If
-it fails, the merge waits for the owner's answer.
+it fails, the merge waits for the owner's answer. It passed on 2026-12-01.
 
 Where a handheld today re-reads on a timer to make up for having no live connection, the timer goes
 once the device holds the connection. Examples are the bill re-read every few seconds while a card
@@ -270,7 +279,7 @@ No branch is resolved by quietly keeping one side.
 
 ## 5. Order of work
 
-1. **The live-connection test on a real box** (§3.1). Everything after it waits for a pass.
+1. **The live-connection test on a real box** (§3.1). It passed on 2026-12-01, so the work below may start.
 2. **Data and server:** the two kinds, starter profiles, the dashboard profile editor and its words,
    joining, the zone rule for new counter orders and where a device opens (§3.2–3.4, §3.7). These
    touch none of the screens the redesign lanes are rebuilding. Because the stored types merge here,

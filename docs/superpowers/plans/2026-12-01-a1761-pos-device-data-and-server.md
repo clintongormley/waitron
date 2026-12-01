@@ -23,6 +23,7 @@ dashboard), Vitest (Node and browser mode).
 test on the box at 192.168.10.10) passes. PR B onwards follows that, because PR B gives every POS
 device the live connection (design §3.1). PR A changes no stored type and nothing about live
 connections, and PR E is an address change; the watcher decides whether either starts earlier.
+A1761-0 passed on the box on 2026-12-01 (design §3.1).
 
 **Correction to the design (§4, "Generated files"):** the files under
 `packages/country-es/test-fixtures/demo/` that name `phone-portrait` are frozen captures, not
@@ -256,7 +257,7 @@ how it restores the counter tab from the address.
 
 ## PR B — the `pos` value joins, and every product path uses it
 
-Branch `feat/a1761-2b-pos-kind`, after A1761-0 passes. The old three values stay valid in the
+Branch `feat/a1761-2b-pos-kind`; A1761-0 passed on 2026-12-01. The old three values stay valid in the
 database and the types, so tests that still name them compile and pass until PR C moves them.
 
 ### Task B1: The stored value, its dashboard label, and the starter mark
