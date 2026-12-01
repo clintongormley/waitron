@@ -160,6 +160,27 @@ describe("till-numeric-pad", () => {
     },
   );
 
+  // The icon's path spans 12 of its 16 units across, so its drawn width is three quarters of its
+  // box. The targets are the ⌫ text glyph it replaced: 15.5 px wide beside 18 px figures (frame
+  // ah 3), 19 px beside 22 px ones.
+  it.each([
+    { look: "compact", compact: true, drawnWidth: 15.5 },
+    { look: "full-size", compact: false, drawnWidth: 19 },
+  ])(
+    "sizes the $look backspace icon to the old glyph and centres it in the key",
+    async ({ compact, drawnWidth }) => {
+      const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", { compact });
+      const icon = el
+        .shadowRoot!.querySelector('[data-key="backspace"] wt-icon')!
+        .getBoundingClientRect();
+      const key = keyButton(el, "backspace").getBoundingClientRect();
+      expect(Math.abs((icon.width * 12) / 16 - drawnWidth)).toBeLessThanOrEqual(1);
+      expect(icon.height).toBeCloseTo(icon.width, 1);
+      expect(Math.abs(icon.left + icon.width / 2 - (key.left + key.width / 2))).toBeLessThan(0.5);
+      expect(Math.abs(icon.top + icon.height / 2 - (key.top + key.height / 2))).toBeLessThan(0.5);
+    },
+  );
+
   it("renders keys in phone-dialpad order (1-2-3 on top) in pin mode", async () => {
     const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", {
       value: "",
