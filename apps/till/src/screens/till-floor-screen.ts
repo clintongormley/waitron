@@ -63,7 +63,7 @@ import type {
 } from "@waitron/ui";
 import { decimal, formatMoney, isZeroDecimal, partyTablesName } from "@waitron/shared";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
-import type { FloorMenuPrimary } from "../widgets/floor-table-menu.js";
+import { floorDetailsSheet, type FloorMenuPrimary } from "../widgets/floor-table-menu.js";
 import "../widgets/seat-dialog.js";
 import "../widgets/today-seats-dialog.js";
 import "../widgets/join-with-dialog.js";
@@ -169,8 +169,9 @@ import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { floorJobs, nextTransferJobMinute } from "../state/floor-jobs.js";
 import {
   FloorJobActions,
+  type FloorBillRequest,
   type FloorOrderOpen,
-  type FloorServeSettled,
+  type FloorJobSettled,
 } from "../state/floor-job-actions.js";
 
 import {
@@ -791,7 +792,8 @@ export class TillFloorScreen extends LitElement {
   /** The device profile allows snoozing a warning through `take-orders`. */
   @property({ attribute: false }) canSnoozeWarnings = false;
   @property({ attribute: false }) canCollectFloorJobs = false;
-  @property({ attribute: false }) floorServeSettled?: FloorServeSettled;
+  @property({ attribute: false }) floorBillRequest?: FloorBillRequest;
+  @property({ attribute: false }) floorJobSettled?: FloorJobSettled;
   @property({ attribute: false }) canPayFloorJobs = false;
   @property({ attribute: false }) hasSavedFloorDraft?: (
     party: NonNullable<TableState["party"]>,
@@ -1230,37 +1232,37 @@ export class TillFloorScreen extends LitElement {
     );
   }
 
-  #detailsHeading(table: TableState): string {
-    return detailsHeading(table, this.#mergeName(table));
-  }
-
-  #savedName(table: TableState): string | null {
-    return savedNameUnder(table, this.#detailsHeading(table));
-  }
-
   #detailsSheet(): TemplateResult | typeof nothing {
     const details = this.details;
     if (details === null) return nothing;
     const table = this.tables.find((candidate) => candidate.id === details.tableId)!;
-    return html`<till-table-details-sheet
-      ${trackDialog()}
-      .table=${table}
-      floorMenu
-      .primary=${this.#detailsPrimary(table, details.draft)}
-      .heading=${this.#detailsHeading(table)}
-      .savedName=${this.#savedName(table)}
-      .now=${this.#drawnAt}
-      .actions=${this.canChangeToday}
-      .canSnoozeWarnings=${this.canSnoozeWarnings}
-      .tables=${this.tables}
-      .offersJoinWith=${this.#offersJoinWith(table)}
-      @today-action=${(event: Event) => this.#onTodayAction(event)}
-      @details-close=${(event: Event) => {
-        event.stopPropagation();
-        this.details = null;
-        details.restoreFocus();
-      }}
-    ></till-table-details-sheet>`;
+    const heading = detailsHeading(table, this.#mergeName(table));
+    const close = () => {
+      if (this.details !== details) return;
+      this.details = null;
+      details.restoreFocus();
+    };
+    return floorDetailsSheet({
+      table,
+      close,
+      heading,
+      savedName: savedNameUnder(table, heading),
+      now: this.#drawnAt,
+      primary: this.#detailsPrimary(table, details.draft),
+      actions: this.canChangeToday,
+      canSnoozeWarnings: this.canSnoozeWarnings,
+      tables: this.tables,
+      offersJoinWith: this.#offersJoinWith(table),
+      api: this.api,
+      billBusy: this.#jobActions.busy,
+      choose: (kind, partyId) =>
+        this.#openTable(table, null, undefined, {
+          floorAction: { kind, partyId },
+          ...(details.draft ? { draft: true } : {}),
+        }),
+      requestBill: (party, requested) => void this.#jobActions.requestBill(party, requested, close),
+      todayAction: (event) => this.#onTodayAction(event),
+    });
   }
 
   #detailsPrimary(table: TableState, draft: boolean): FloorMenuPrimary | undefined {

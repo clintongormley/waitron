@@ -5,11 +5,14 @@ import type { OrderGroup } from "../api/kitchen-api.js";
 import type { FloorCollectionJob } from "./floor-jobs.js";
 import { reminderDueAt } from "./release-reminder.js";
 
+export type FloorPartyAction = "allergy" | "guests" | "name" | "move" | "finish";
+
 export type FloorOrderAction =
   | { kind: "fire"; partyId: string; groupId: string }
-  | { kind: "pay"; partyId: string; billId: string };
+  | { kind: "pay"; partyId: string; billId: string }
+  | { kind: FloorPartyAction; partyId: string };
 
-export type FloorOrderOpen = { draft: true } | { floorAction: FloorOrderAction };
+export type FloorOrderOpen = { draft: true } | { floorAction: FloorOrderAction; draft?: true };
 
 export interface OpenTableDetail {
   tableId: string;
@@ -47,18 +50,26 @@ export function floorFireDue(
 }
 
 type Items = Parameters<TillApi["markServed"]>[1];
-export type FloorServeSettled = (
+export type FloorJobSettled = (
   scope: Scope,
   partyId: string,
   answer?: { items: Items | null; sent: number; revision: number },
 ) => Promise<void>;
+
+export type FloorBillRequest = (
+  party: TableParty,
+  requested: boolean,
+  scope: Scope,
+) => Promise<unknown>;
 
 interface Host extends ReactiveControllerHost {
   api?: TillApi;
   operatorSession: number;
   isConnected: boolean;
   canCollectFloorJobs: boolean;
-  floorServeSettled?: FloorServeSettled;
+  canChangeToday: boolean;
+  floorBillRequest?: FloorBillRequest;
+  floorJobSettled?: FloorJobSettled;
 }
 
 interface Scope {
@@ -135,6 +146,30 @@ export class FloorJobActions implements ReactiveController {
     if (this.undoName !== undefined) void this.#send(this.#undo!.collection, true);
   }
 
+  async requestBill(party: TableParty, requested: boolean, close: () => void): Promise<void> {
+    const { api, floorBillRequest, operatorSession: session } = this.host;
+    if (api === undefined || !this.host.canChangeToday || this.busy || !floorBillRequest) return;
+    const scope = { api, session, refreshing: false };
+    this.#running = scope;
+    const current = () => this.#running === scope && this.#current(scope);
+    this.refusal(null);
+    this.host.requestUpdate();
+    try {
+      await floorBillRequest(party, requested, scope).catch((error: unknown) => {
+        if (current()) {
+          close();
+          this.refusal(error);
+        }
+      });
+      await this.host.floorJobSettled?.(scope, party.id);
+    } finally {
+      if (this.#running === scope) {
+        this.#running = undefined;
+        this.host.requestUpdate();
+      }
+    }
+  }
+
   hostDisconnected(): void {
     this.#running = this.#undo = undefined;
     clearTimeout(this.#timer);
@@ -152,7 +187,7 @@ export class FloorJobActions implements ReactiveController {
     const { partyId, items, revision } = collection;
     try {
       const command = { expectedPartyRevision: revision, submissionId: crypto.randomUUID() };
-      let outcome: Parameters<FloorServeSettled>[2];
+      let outcome: Parameters<FloorJobSettled>[2];
       try {
         const answer = undo
           ? await api.unmarkServed(partyId, items, command)
@@ -164,7 +199,7 @@ export class FloorJobActions implements ReactiveController {
       }
       scope.refreshing = true;
       if (current()) this.host.requestUpdate();
-      await this.host.floorServeSettled?.(scope, partyId, outcome);
+      await this.host.floorJobSettled?.(scope, partyId, outcome);
     } finally {
       if (this.#running === scope) {
         this.#running = undefined;

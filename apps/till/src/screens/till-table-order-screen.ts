@@ -325,6 +325,7 @@ import {
   sameSplitInputs,
 } from "./table-order-sources.js";
 import { orderFootStyles, renderOrderFoot } from "../widgets/order-foot.js";
+import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import { tablePartyMenu, tablePartyMenuStyles, type TablePartyAction } from "./table-party-menu.js";
 import {
   beingPaidNotice,
@@ -6770,6 +6771,15 @@ export class TillTableOrderScreen extends LitElement {
       place: () => this.#placeOrderPanels(),
       requestBill: (requested) => this.#dispatch("request-bill", { requested }),
       finish: () => this.#dispatch("finish-table", {}),
+    });
+  }
+
+  openFloorPartyAction(action: FloorPartyAction): void {
+    if (this.loading || this.busy || this.party === null) return;
+    this.#leavingActions(() => {
+      this.#menuOpener = "[data-party-menu]";
+      if (action === "finish") this.#dispatch("finish-table", {});
+      else this.#chooseTableAction(action);
     });
   }
 

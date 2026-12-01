@@ -1,7 +1,10 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { floorMapFillStyles } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
-import type { TableState } from "../api/floor-api.js";
+import type { TillApi } from "../api/client.js";
+import type { FloorPartyAction } from "../state/floor-job-actions.js";
+import { trackDialog } from "./track-dialog.js";
+import type { TableParty, TableState } from "../api/floor-api.js";
 import { clockTime, countText, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { mapLook } from "../state/floor-look.js";
@@ -11,6 +14,49 @@ import { seatsFor } from "../state/floor-map.js";
 export interface FloorMenuPrimary {
   label: StringKey;
   run(): void;
+}
+
+interface FloorDetailsOptions {
+  table: TableState;
+  heading: string;
+  savedName: string | null;
+  now: number;
+  primary: FloorMenuPrimary | undefined;
+  actions: boolean;
+  canSnoozeWarnings: boolean;
+  tables: readonly TableState[];
+  offersJoinWith: boolean;
+  api: TillApi | undefined;
+  billBusy: boolean;
+  choose: (action: FloorPartyAction, partyId: string) => void;
+  requestBill: (party: TableParty, requested: boolean) => void;
+  todayAction: (event: Event) => void;
+  close: () => void;
+}
+
+export function floorDetailsSheet(options: FloorDetailsOptions): TemplateResult {
+  return html`<till-table-details-sheet
+    ${trackDialog()}
+    .table=${options.table}
+    floorMenu
+    .primary=${options.primary}
+    .heading=${options.heading}
+    .savedName=${options.savedName}
+    .now=${options.now}
+    .actions=${options.actions}
+    .canSnoozeWarnings=${options.canSnoozeWarnings}
+    .tables=${options.tables}
+    .offersJoinWith=${options.offersJoinWith}
+    .api=${options.api}
+    .billBusy=${options.billBusy}
+    .choosePartyAction=${options.choose}
+    .requestPartyBill=${options.requestBill}
+    @today-action=${options.todayAction}
+    @details-close=${(event: Event) => {
+      event.stopPropagation();
+      options.close();
+    }}
+  ></till-table-details-sheet>`;
 }
 
 export function floorMenuHeading(table: TableState, heading: string): string {
@@ -130,6 +176,19 @@ export const floorTableMenuStyles = css`
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
     font-size: var(--wt-menu-row-label-size);
     font-weight: var(--wt-font-weight-bold);
+  }
+  .table-menu-party-actions {
+    border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
+  .floor-table-menu [data-finish-table] {
+    display: block;
+    inline-size: auto;
+    margin: var(--wt-space-2) var(--wt-space-4) 0;
+  }
+  .floor-table-menu [data-finish-table]::part(button) {
+    inline-size: 100%;
+    min-block-size: var(--wt-menu-row-height);
+    font-size: var(--wt-menu-row-label-size);
   }
   .floor-table-menu .table-menu-jobs {
     margin-block-start: var(--wt-space-1);

@@ -1,16 +1,22 @@
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, renderFloorChips } from "@waitron/ui";
+import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
-import type { TableState } from "../api/floor-api.js";
+import type { PartyAllergyRead } from "@waitron/module";
+import type { TillApi } from "../api/client.js";
+import type { TableParty, TableState } from "../api/floor-api.js";
 import type { UnsentDraft } from "../api/drafts-api.js";
+import type { StringKey } from "../i18n/strings.js";
 import { countText, currentLocale, named, t } from "../i18n/t.js";
+import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
+import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import { readyText } from "../state/floor-look.js";
 import { seatsFor } from "../state/floor-map.js";
 import { type SheetAction, sheetActions, shownUnder } from "../state/floor-today.js";
 import { fireWarningWords, reminderDueAt } from "../state/release-reminder.js";
 import { byPrecedence } from "../state/table-precedence.js";
-import { signalOf, tableWarning } from "../state/table-signals.js";
+import { billRequestOf, signalOf, tableWarning } from "../state/table-signals.js";
 import { chipState, signalChipStyles, signalChips } from "./signal-chips.js";
 import { snoozeWarningDetail, warningChip, stepChipStyles } from "./step-chip.js";
 import { trackDialog } from "./track-dialog.js";
@@ -21,6 +27,14 @@ import {
   floorTableMenuPrimary,
   floorTableMenuStyles,
 } from "./floor-table-menu.js";
+
+import {
+  allergySummary,
+  billRequestRow,
+  finishTableButton,
+  partyActionRow,
+  tablePartyActionStyles,
+} from "./table-party-actions.js";
 
 export function unsentText({ billNumber, ownerName, lineCount }: UnsentDraft): string {
   const bill =
@@ -96,6 +110,8 @@ export class TillTableDetailsSheet extends LitElement {
     signalChipStyles,
     stepChipStyles,
     floorTableMenuStyles,
+    tablePartyActionStyles,
+    actionChoiceStyles,
     css`
       .lines {
         display: flex;
@@ -158,6 +174,62 @@ export class TillTableDetailsSheet extends LitElement {
   @property({ attribute: false }) canSnoozeWarnings = false;
   @property({ type: Boolean }) floorMenu = false;
   @property({ attribute: false }) primary?: FloorMenuPrimary;
+
+  @property({ attribute: false }) api?: TillApi;
+  @property({ attribute: false }) billBusy = false;
+  @property({ attribute: false }) choosePartyAction?: (
+    action: FloorPartyAction,
+    partyId: string,
+  ) => void;
+  @property({ attribute: false }) requestPartyBill?: (
+    party: TableParty,
+    requested: boolean,
+  ) => void;
+
+  #allergyRead?: { api: TillApi; partyId: string; abort: AbortController };
+  #allergy: PartyAllergyRead | null = null;
+
+  #actionsParty(): TableParty | null {
+    const party = this.table?.party;
+    if (!this.floorMenu || !this.actions || this.primary?.label !== "floor.menu_open") return null;
+    return party?.state === "open" ? party : null;
+  }
+
+  override willUpdate(): void {
+    const party = this.#actionsParty();
+    const api = this.api;
+    if (this.#allergyRead?.partyId === party?.id && this.#allergyRead?.api === api) return;
+    this.#stopAllergyRead();
+    if (party !== null && api !== undefined) void this.#readAllergy(api, party.id);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#stopAllergyRead();
+  }
+
+  #stopAllergyRead(): void {
+    this.#allergyRead?.abort.abort();
+    this.#allergyRead = undefined;
+    this.#allergy = null;
+  }
+
+  async #readAllergy(api: TillApi, partyId: string): Promise<void> {
+    const abort = new AbortController();
+    this.#allergyRead = { api, partyId, abort };
+    const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS, abort.signal);
+    try {
+      const view = await api.readPartyAllergy(partyId, { signal });
+      if (!signal.aborted && view.partyId === partyId) {
+        this.#allergy = view;
+        this.requestUpdate();
+      }
+    } catch {
+      // Keep using the floor's allergy flag if this read fails.
+    } finally {
+      done();
+    }
+  }
 
   get open(): boolean {
     return this.table !== null;
@@ -278,7 +350,7 @@ export class TillTableDetailsSheet extends LitElement {
     return lines;
   }
 
-  #body(table: TableState): TemplateResult | typeof nothing {
+  #body(table: TableState, showBillRequestChip = true): TemplateResult | typeof nothing {
     const seats = seatsFor(table);
     const now = this.now ?? Date.now();
     const party = table.party;
@@ -286,7 +358,9 @@ export class TillTableDetailsSheet extends LitElement {
       this.canSnoozeWarnings && party !== null ? tableWarning(table.signals) : undefined;
     const chips = byPrecedence(
       signalChips(table.signals, { now }).filter(
-        (chip) => warning === undefined || chip.key !== "table-warning",
+        (chip) =>
+          (warning === undefined || chip.key !== "table-warning") &&
+          (showBillRequestChip || chip.key !== "bill-requested"),
       ),
       (chip) => chipState(chip, table.signals),
     );
@@ -349,11 +423,33 @@ export class TillTableDetailsSheet extends LitElement {
       }`;
   }
 
+  #partyActions(table: TableState, party: TableParty, choose: (action: FloorPartyAction) => void) {
+    const allergy =
+      this.#allergy === null && table.hasAllergy
+        ? t("floor.allergy")
+        : allergySummary(this.#allergy);
+    const row = (action: FloorPartyAction, key: StringKey, value: string | number | null = null) =>
+      partyActionRow(action, key, value, () => choose(action), true, this.billBusy);
+    const requested = billRequestOf(this.tables, party.id) !== undefined;
+    return html`<div class="table-menu-party-actions" data-keep-open>
+      ${row("allergy", "allergy.title", allergy)}
+      ${row("guests", "table.action_guests", party.guestCount)}
+      ${row("name", "table.action_name", party.name)}
+      ${billRequestRow(requested, this.billBusy, (_, checked) => this.requestPartyBill?.(party, checked), true)}
+      ${row("move", "table.action_move_to_table")}
+    </div>`;
+  }
+
   override render() {
     const table = this.table;
     if (this.floorMenu && table !== null) {
       const heading = floorMenuHeading(table, this.heading);
-      const details = this.#body(table);
+      const party = this.#actionsParty();
+      const choose = (action: FloorPartyAction) => {
+        if (party === null) return;
+        this.#emit("details-close");
+        this.choosePartyAction?.(action, party.id);
+      };
       return html`<wt-row-actions
         class="floor-table-menu"
         bottom-sheet
@@ -365,9 +461,11 @@ export class TillTableDetailsSheet extends LitElement {
           if (!event.detail.open && this.isConnected) this.#emit("details-close");
         }}
       >
-        ${floorTableHeader(table, heading, this.now ?? Date.now(), details)}
+        ${floorTableHeader(table, heading, this.now ?? Date.now(), this.#body(table, party === null))}
         ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
+        ${party === null ? nothing : this.#partyActions(table, party, choose)}
         ${this.#todayActions(table)}
+        ${party === null ? nothing : html`<div data-keep-open>${finishTableButton(() => choose("finish"), this.billBusy)}</div>`}
       </wt-row-actions>`;
     }
     return html`<wt-dialog

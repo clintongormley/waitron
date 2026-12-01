@@ -1,25 +1,31 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import type { PartyAllergyRead } from "@waitron/module";
 import type { TableSignal } from "@waitron/shared";
 import { balanceOf } from "../test/bill-pay-app.js";
+import { deferred } from "../test/clock-app.js";
 import {
   api,
   checkBill,
+  emit,
   flush,
+  floor,
   held,
   mountApp,
   seated,
   shell,
   tabBill,
   table7,
+  table9,
   tableOrder,
   till,
   toFloor,
 } from "../test/party-app-fixture.js";
 import type { TillApi } from "./api/client.js";
+import type { TableState } from "./api/floor-api.js";
 import type { OrderGroup } from "./api/kitchen-api.js";
 import type { CapabilityFlag } from "./layout.js";
-import { pageAt, resetPage } from "./widgets/test-helpers.js";
+import { pageAt, panelBackButton, resetPage } from "./widgets/test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
 
 const items = [{ lineId: "lager", quantity: "1.500" }];
@@ -55,6 +61,195 @@ async function phone(
   await toFloor(el, permissions);
   return el;
 }
+
+async function openFloorMenu(el: Awaited<ReturnType<typeof phone>>, draft = false) {
+  const row = () =>
+    floor(el)?.shadowRoot?.querySelector(
+      draft ? "[data-floor-draft]" : '.floor-job-open[data-floor-table="t4"]',
+    );
+  await vi.waitFor(() => expect(row()).toBeTruthy());
+  row()!.dispatchEvent(
+    new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+  );
+  await expect.element(page.getByRole("button", { name: "Open the order" })).toBeVisible();
+}
+
+const allergyView: PartyAllergyRead = {
+  partyId: "v1",
+  snapshot: {
+    revision: 3,
+    answer: "allergies",
+    guests: [{ id: "g1", position: 0, who: "", allergens: { nuts: {} }, note: "" }],
+    ticks: [],
+    changedAt: null,
+    changedBy: null,
+  },
+  dishes: [],
+};
+
+it.each([
+  ["Allergies", "till-party-allergy-dialog"],
+  ["Guests", "till-party-guests-dialog"],
+  ["Name the party", "till-party-name-dialog"],
+  ["Move to another table", "[data-target-picker]"],
+])("opens %s from Floor using the Order action", async (name, panel) => {
+  const draft = name === "Guests";
+  const unsentDrafts = draft
+    ? [
+        {
+          billId: "wo-check",
+          billNumber: 2,
+          ownerId: "p1",
+          ownerName: "Ana",
+          lineCount: 2,
+          savedAt: "2026-11-01T12:00:00Z",
+        },
+      ]
+    : [];
+  const el = await phone(
+    {
+      getTablesState: vi.fn(async () => [seated({ signals: [ready] }, { unsentDrafts }), table9]),
+    },
+    ["take-orders"],
+    [],
+  );
+  await openFloorMenu(el, draft);
+  await page.getByRole("button", { name: draft ? "Guests 3" : name, exact: true }).click();
+  await vi.waitFor(() => expect(tableOrder(el)?.party?.id).toBe("v1"));
+  const root = name === "Allergies" ? el.shadowRoot! : tableOrder(el)!.shadowRoot!;
+  await vi.waitFor(() => expect(root.querySelector(panel)).not.toBeNull());
+  if (draft) {
+    expect(tableOrder(el)!.orderId).toBe("wo-check");
+    const editor = root.querySelector(panel)!;
+    await userEvent.click(panelBackButton(editor.shadowRoot!.querySelector("wt-top-bar")!));
+    await vi.waitFor(() => {
+      expect(root.querySelector(panel)).toBeNull();
+      const menu = root.querySelector("[data-party-menu]");
+      expect(root.activeElement).toBe(menu);
+    });
+  }
+});
+
+it("leaves the next order alone if the chosen Floor action's order read was overtaken", async () => {
+  const read = held();
+  const el = await phone({
+    getTablesState: vi.fn(async () => [seated({ signals: [ready] }), table7]),
+    getPartyBills: vi.fn((id: string) =>
+      id === "v1"
+        ? read.call()
+        : Promise.resolve([{ ...tabBill, partyId: "v7", workingOrderId: "wo-7" }]),
+    ),
+  });
+  await openFloorMenu(el);
+  await page.getByRole("button", { name: "Guests 3" }).click();
+  await vi.waitFor(() => expect(read.call).toHaveBeenCalled());
+  emit(shell(el), "screen-select", { screen: "floor" });
+  await vi.waitFor(() => expect(floor(el)).not.toBeNull());
+  emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
+  await vi.waitFor(() => {
+    expect(tableOrder(el)?.party?.id).toBe("v7");
+    expect(tableOrder(el)?.loading).toBe(false);
+  });
+  read.answer.settle([tabBill]);
+  await flush(el);
+  expect(tableOrder(el)!.shadowRoot!.querySelector("till-party-guests-dialog")).toBeNull();
+});
+
+it.each(["v1", "v7"])(
+  "keeps or replaces Floor's allergy flag for an answer from %s",
+  async (partyId) => {
+    const read = held();
+    const el = await phone({
+      getTablesState: vi.fn(async () => [seated({ signals: [ready], hasAllergy: true })]),
+    });
+    api.readPartyAllergy = vi.fn<TillApi["readPartyAllergy"]>(
+      () => read.call() as Promise<PartyAllergyRead>,
+    );
+    await openFloorMenu(el);
+    const row = floor(el)!
+      .shadowRoot!.querySelector("till-table-details-sheet")!
+      .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+        '[data-action="allergy"] wt-menu-row',
+      )!;
+    expect(row.value).toBe("Allergy");
+    await vi.waitFor(() => expect(read.call).toHaveBeenCalledOnce());
+    read.answer.settle({ ...allergyView, partyId });
+    await read.call.mock.results[0]!.value;
+    await flush(el);
+    expect(row.value).toBe(partyId === "v1" ? "Nuts" : "Allergy");
+  },
+);
+
+it.each([undefined, "party.not_open", "party.out_of_date"])(
+  "changes Bill requested directly on Floor and reports any refusal (%s)",
+  async (code) => {
+    let saved = false;
+    const write = deferred<void>();
+    const requestBill = vi.fn<TillApi["requestBill"]>(async (_id, command) => {
+      if (code !== undefined) throw { code };
+      await write.promise;
+      saved = command.requested;
+      return { revision: 4, billRequestedAt: saved ? "2026-11-01T12:00:00Z" : null };
+    });
+    const tables = () => [
+      seated(
+        {
+          signals: saved
+            ? [ready, { kind: "bill_requested", requestedAt: "2026-11-01T12:00:00Z" }]
+            : [ready],
+        },
+        { revision: saved ? 4 : 3 },
+      ),
+    ];
+    const refresh = deferred<TableState[]>();
+    const getTablesState = vi.fn(async () =>
+      code === "party.out_of_date" && requestBill.mock.calls.length ? refresh.promise : tables(),
+    );
+    const el = await phone({ getTablesState, requestBill });
+    await openFloorMenu(el);
+    const control = page.getByRole("switch", { name: "Bill requested" });
+    await expect.element(control).not.toBeChecked();
+    await control.click();
+    expect(requestBill).toHaveBeenCalledExactlyOnceWith(
+      "v1",
+      { expectedPartyRevision: 3, requested: true, submissionId: expect.any(String) },
+      { signal: expect.any(AbortSignal) },
+    );
+    try {
+      if (code === undefined) {
+        await expect.element(control).toBeDisabled();
+        expect.soft(control.element()).toBeChecked();
+        const move = page.getByRole("button", { name: "Move to another table" });
+        expect.soft(move.element()).toBeDisabled();
+        expect.soft(page.getByRole("button", { name: "Finish table" }).element()).toBeDisabled();
+        const switchHost = (control.element().getRootNode() as ShadowRoot).host;
+        switchHost.closest<HTMLElement>(".bill-request-row")!.click();
+        expect(requestBill).toHaveBeenCalledOnce();
+        write.resolve();
+        await expect.element(control).toBeChecked();
+        await vi.waitFor(() => expect(floor(el)?.tables[0]?.party?.revision).toBe(4));
+      } else {
+        await expect
+          .element(page.getByText(codeMessage(code), { exact: true }), { timeout: 1_000 })
+          .toBeVisible();
+      }
+    } finally {
+      write.resolve();
+      refresh.resolve(tables());
+    }
+    expect(tableOrder(el)).toBeNull();
+    expect(floor(el)).not.toBeNull();
+  },
+);
+
+it("finishes an occupied table from Floor and returns to Floor", async () => {
+  const el = await phone({});
+  await openFloorMenu(el);
+  await page.getByRole("button", { name: "Finish table", exact: true }).click();
+  await vi.waitFor(() => expect(api.finishTable).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(floor(el)).not.toBeNull());
+  expect(tableOrder(el)).toBeNull();
+});
 
 const collect = () => page.getByRole("button", { name: "Collected · Table 4", exact: true });
 const undo = () => page.getByRole("button", { name: "Undo · Table 4", exact: true });
