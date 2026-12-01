@@ -45,7 +45,7 @@ import {
   type OrderLinePatch,
   refusePaymentInFlight,
 } from "./working-order-edit-state.js";
-import type { ChangedDishDiscountAnswer } from "./bill-discounts-rewrite.js";
+import type { ChangedDishSettlement } from "./bill-discounts-rewrite.js";
 import type { VariantSwap } from "./dish-discount-ending.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
 import { screenNote } from "./screen-note.js";
@@ -229,8 +229,7 @@ export async function saveHeldOrderIn(
       fresh,
       // A stored line another basket line then claimed is not removed, so not swapped.
       swaps: swaps.filter(({ fromId }) => !claimed.has(fromId)),
-      changedDishDiscounts: req.changedDishDiscounts,
-      discountApproverId: req.discountApproverId,
+      changedDishes: { answers: req.changedDishDiscounts, approverId: req.discountApproverId },
       refuseSentDrop: true,
       keepRecordedAnswers: true,
       customItemConfirmation: req.customItemConfirmation,
@@ -279,8 +278,7 @@ export async function updateOrderLine(
   /** The request's confirmation of extras it adds to a dish whose period ended earlier today. */
   lateSend?: LateSendConfirmation,
   zoneConfirmation?: ClosedZoneConfirmation,
-  changedDishDiscounts?: readonly ChangedDishDiscountAnswer[],
-  discountApproverId?: string,
+  changedDishes?: ChangedDishSettlement,
 ): Promise<number> {
   // Admission follows the writing node.
   await requireEconomicWrite(tx, { nodeId: cfg.nodeId }, authority.admission);
@@ -317,8 +315,7 @@ export async function updateOrderLine(
       })),
       removed: [],
       fresh: [],
-      changedDishDiscounts,
-      discountApproverId,
+      changedDishes,
     },
     operatorId,
     attendance,

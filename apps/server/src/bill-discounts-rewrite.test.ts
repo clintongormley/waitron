@@ -7,11 +7,12 @@ import {
   billDiscounts,
   billPayments,
   personRoles,
+  persons,
   sales,
   workingOrderLines,
 } from "@waitron/db";
 import type { TrustedClock } from "@waitron/fiscal";
-import { readPersonAuthority } from "@waitron/identity";
+import { hashPinAsync, readPersonAuthority } from "@waitron/identity";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   createExtraList,
@@ -1774,6 +1775,12 @@ it("takes a manager's save removing a changed Burger's 2.00 off though the bill'
   expect(await takesOn(billId)).toBe(700);
 });
 
+/** A discount approver's refusal: a wrong PIN, or someone who may not approve discounts. */
+const notApproved = {
+  code: "authorization.not_permitted",
+  params: { permission: "adjustment.approve" },
+};
+
 const managerSignsIn = (pin: string = PINS.manager) => ({
   discountApprover: { personId: venue.managerId, pin },
 });
@@ -1806,7 +1813,7 @@ it("takes the held-order save route's Remove of a changed Burger's 2.00 off from
       json: notPermitted,
     });
     expect(await putHalf(billId, dishId, { ...removing, ...managerSignsIn("0000") })).toMatchObject(
-      { json: { code: "pin.invalid" } },
+      { status: 403, json: notApproved },
     );
     expect((await dishLineOf(billId)).id).toBe(dishId);
     expect(await heldOn(billId)).toEqual(heldBefore);
@@ -1852,7 +1859,7 @@ it("takes the single-dish edit route's Remove of a Burger's 2.00 off from someon
       json: notPermitted,
     });
     expect(await putOlivesOnLine(billId, { ...removing, ...managerSignsIn("0000") })).toMatchObject(
-      { json: { code: "pin.invalid" } },
+      { status: 403, json: notApproved },
     );
     expect((await rowsOf(venue, billId)).map(({ name }) => name)).toEqual(["Smash burger"]);
     expect(await heldOn(billId)).toEqual(heldBefore);
@@ -1898,7 +1905,8 @@ it("pays a counter basket whose Edit of a changed Burger's 2.00 off comes from s
 
     expect(await postPayment(billId, paying())).toMatchObject({ status: 403, json: notPermitted });
     expect(await postPayment(billId, paying(managerSignsIn("0000")))).toMatchObject({
-      json: { code: "pin.invalid" },
+      status: 403,
+      json: notApproved,
     });
     expect(
       await inTx(venue, (tx) =>
@@ -1951,4 +1959,164 @@ it("pays a counter basket whose Remove of a changed Burger's 2.00 off takes the 
       tx.select({ total: sales.total }).from(sales).where(eq(sales.workingOrderId, billId)),
     ),
   ).toEqual([{ total: 700 }]);
+});
+
+const paymentsOf = (billId: string) =>
+  inTx(venue, (tx) =>
+    tx.select().from(billPayments).where(eq(billPayments.workingOrderId, billId)),
+  );
+
+/** `payCounterAsHalf`'s body, its Edit lowering the 2.00 off to 1.50, with `more` in its basket. */
+function lowering(
+  counter: Awaited<ReturnType<typeof payCounterAsHalf>>,
+  more: Record<string, unknown> = {},
+) {
+  return {
+    ...counter.body,
+    basket: {
+      ...counter.body.basket,
+      changedDishDiscounts: [{ discountId: counter.twoOff, choice: "edit", amount: "1.50" }],
+      ...more,
+    },
+  };
+}
+
+it("refuses a discount approver that is null, text or a list as a bad request, and one with no usable id or PIN as not approved, on the held-order save route and the counter payment, changing nothing", async () => {
+  await withoutApply(async () => {
+    const { billId, dishId, twoOff } = await twoOffBurger();
+    const heldBefore = await heldOn(billId);
+    const removing = { changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }] };
+    const badRequest = {
+      status: 400,
+      json: expect.objectContaining({
+        code: "management.request_invalid",
+        params: { field: "discountApprover" },
+      }),
+    };
+    for (const discountApprover of [null, PINS.manager, []]) {
+      expect(
+        await putHalf(billId, dishId, { ...removing, discountApprover }),
+        JSON.stringify(discountApprover),
+      ).toEqual(badRequest);
+    }
+    for (const discountApprover of [
+      {},
+      { personId: "x", pin: PINS.manager },
+      { personId: venue.managerId },
+    ]) {
+      expect(
+        await putHalf(billId, dishId, { ...removing, discountApprover }),
+        JSON.stringify(discountApprover),
+      ).toMatchObject({ status: 403, json: notApproved });
+    }
+    expect((await dishLineOf(billId)).id).toBe(dishId);
+    expect(await heldOn(billId)).toEqual(heldBefore);
+
+    const counter = await payCounterAsHalf();
+    const fresh = (discountApprover: unknown) => ({
+      ...lowering(counter, { discountApprover }),
+      submissionId: randomUUID(),
+    });
+    expect(await postPayment(counter.billId, fresh(null))).toEqual(badRequest);
+    expect(
+      await postPayment(counter.billId, fresh({ personId: "x", pin: PINS.manager })),
+    ).toMatchObject({ status: 403, json: notApproved });
+    expect(await paymentsOf(counter.billId)).toEqual([]);
+  });
+});
+
+it("refuses a discount approver who may not approve discounts on the held-order save route and the counter payment, changing nothing", async () => {
+  await withoutApply(async () => {
+    const { billId, dishId, twoOff } = await twoOffBurger();
+    const heldBefore = await heldOn(billId);
+    const staffApproves = { discountApprover: { personId: venue.staffId, pin: PINS.staff } };
+
+    expect(
+      await putHalf(billId, dishId, {
+        changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }],
+        ...staffApproves,
+      }),
+    ).toMatchObject({ status: 403, json: notApproved });
+    expect((await dishLineOf(billId)).id).toBe(dishId);
+    expect(await heldOn(billId)).toEqual(heldBefore);
+
+    const counter = await payCounterAsHalf();
+    expect(
+      await postPayment(counter.billId, {
+        ...lowering(counter, staffApproves),
+        submissionId: randomUUID(),
+      }),
+    ).toMatchObject({ status: 403, json: notApproved });
+    expect(await paymentsOf(counter.billId)).toEqual([]);
+  });
+});
+
+it("refuses a save whose approver may not approve discounts as it would without one, though the PIN check passed them", async () => {
+  await withoutApply(async () => {
+    const { billId, dishId, twoOff } = await twoOffBurger();
+    const heldBefore = await heldOn(billId);
+
+    await expect(
+      saveAs(billId, dishId, burger.half, {
+        changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }],
+        discountApproverId: venue.staffId,
+      }),
+    ).rejects.toMatchObject(notPermitted);
+    expect(await heldOn(billId)).toEqual(heldBefore);
+  });
+});
+
+it("refuses a wrong discount approver's PIN as not approved, not as a wrong PIN, when the same save carries a late dish's manager PIN", async () => {
+  await withoutApply(async () => {
+    const { billId, dishId, twoOff } = await twoOffBurger();
+    const heldBefore = await heldOn(billId);
+
+    expect(
+      await putHalf(billId, dishId, {
+        changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }],
+        lateSend: {
+          menuIds: [randomUUID()],
+          override: { personId: venue.managerId, pin: PINS.manager },
+        },
+        ...managerSignsIn("0000"),
+      }),
+    ).toMatchObject({ status: 403, json: notApproved });
+    expect(await heldOn(billId)).toEqual(heldBefore);
+  });
+});
+
+it("answers a recorded counter payment's retry as the same payment after its approver's PIN changes or without its approver, and asks a new payment for the new PIN", async () => {
+  const setManagerPin = async (pin: string) => {
+    const pinHash = await hashPinAsync(pin);
+    await inTx(venue, (tx) =>
+      tx.update(persons).set({ pinHash }).where(eq(persons.id, venue.managerId)),
+    );
+  };
+  await withoutApply(async () => {
+    const counter = await payCounterAsHalf();
+    const paying = lowering(counter, managerSignsIn());
+    const paid = await postPayment(counter.billId, paying);
+    expect(paid, JSON.stringify(paid.json)).toMatchObject({
+      status: 200,
+      json: { outcome: "received" },
+    });
+    await setManagerPin("8294");
+    try {
+      expect(await postPayment(counter.billId, paying)).toEqual(paid);
+      expect(await postPayment(counter.billId, lowering(counter))).toEqual(paid);
+      expect(await paymentsOf(counter.billId)).toHaveLength(1);
+
+      const other = await payCounterAsHalf();
+      expect(await postPayment(other.billId, lowering(other, managerSignsIn()))).toMatchObject({
+        status: 403,
+        json: notApproved,
+      });
+      expect(await paymentsOf(other.billId)).toEqual([]);
+      expect(
+        await postPayment(other.billId, lowering(other, managerSignsIn("8294"))),
+      ).toMatchObject({ status: 200, json: { outcome: "received" } });
+    } finally {
+      await setManagerPin(PINS.manager);
+    }
+  });
 });

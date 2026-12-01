@@ -11,7 +11,7 @@ import type { ExtraSelection, OptionSelection } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
-import { checkChangedDishApprover } from "./changed-dish-approver.js";
+import { checkChangedDishApprover, parseDiscountApprover } from "./changed-dish-approver.js";
 import {
   requireCustomItemRates,
   type CustomOrderLine,
@@ -216,6 +216,7 @@ export function mountTillWorkingOrderRoutes(
       const lines = parseSetMenuWireLines(body.lines);
       const lateSend = parseLateSend(body.lateSend);
       const changedDishDiscounts = parseChangedDishDiscounts(body.changedDishDiscounts);
+      const discountApprover = parseDiscountApprover(body.discountApprover);
       const approval = parseCustomItemApproval(body.customItemApproval);
       const dining = requireDining(body.dining);
       const sendCfg = sendingCfg(cfg, c, session.device);
@@ -227,7 +228,7 @@ export function mountTillWorkingOrderRoutes(
       );
       const discountApproverId = await checkChangedDishApprover(deps.db, session, pinThrottle, {
         answers: changedDishDiscounts,
-        approver: body.discountApprover,
+        approver: discountApprover,
       });
       const saved = await withLateSendCheck(deps.db, session, pinThrottle, lateSend, (late) =>
         updateHeldOrder(

@@ -1,10 +1,11 @@
-import { type Database, withTransaction } from "@waitron/db";
-import { authorizeApproval, authorizeByPin, type PinThrottle } from "@waitron/identity";
-import { AppError, isAppError } from "@waitron/shared";
+import type { Database } from "@waitron/db";
+import { authorizeApproval, type PinThrottle } from "@waitron/identity";
+import { AppError } from "@waitron/shared";
+import { checkApproverPin, countApproverPin, refusedAsNotPermitted } from "./approver-pin.js";
 import { invalid } from "./bill-allocation.js";
 import { type CustomItemConfirmation, operatorCustomItemConfirmation } from "./custom-item.js";
-import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
-import { overridePinAttempts, parseOverrideField } from "./till-request-fields.js";
+import { overrideToCheck } from "./pin-check-ahead.js";
+import { parseOverrideField } from "./till-request-fields.js";
 import "./errors.js";
 
 const PERMISSION = "order.custom_item";
@@ -16,15 +17,7 @@ export interface ParsedCustomItemApproval {
 
 const notPermitted = () => new AppError("authorization.not_permitted", { permission: PERMISSION });
 
-/**
- * At a send, `pin.invalid` and `pin.throttled` name nobody, and the till reads either as the
- * late-dish PIN's when one is in the same send, so a custom-item PIN is refused as not permitted.
- */
-function asNotPermitted(error: unknown): never {
-  if (isAppError(error) && (error.code === "pin.invalid" || error.code === "pin.throttled"))
-    throw notPermitted();
-  throw error;
-}
+const asNotPermitted = refusedAsNotPermitted(PERMISSION);
 
 /** `customItemApproval` from a body, or undefined when it is absent; an explicit null is refused. */
 export function parseCustomItemApproval(value: unknown): ParsedCustomItemApproval | undefined {
@@ -52,17 +45,7 @@ export function checkCustomItemPin(
   pinThrottle: PinThrottle,
   override: { personId: string; pin: string },
 ): Promise<string> {
-  const attempts = overridePinAttempts(pinThrottle, deviceId);
-  return withPinCheckAhead(db, override, attempts, (checked) =>
-    withTransaction(db, async (tx) => {
-      const approved = await authorizeByPin(
-        tx,
-        { permission: PERMISSION, override: withCheck(override, checked)! },
-        attempts,
-      );
-      return approved.authorizedBy;
-    }),
-  );
+  return checkApproverPin(db, deviceId, pinThrottle, override, PERMISSION);
 }
 
 /**
@@ -111,12 +94,6 @@ export async function recordedCustomItemApproval(
     { sessionId: session.sessionId, permission: PERMISSION },
     parsed?.override,
   );
-  if (toCheck !== undefined) {
-    const attempts = overridePinAttempts(pinThrottle, session.deviceId);
-    await withPinCheckAhead(db, toCheck, attempts, async (checked) => {
-      if (checked?.matches === false)
-        attempts.throttle.recordFailure(attempts.slot, toCheck.personId);
-    });
-  }
+  if (toCheck !== undefined) await countApproverPin(db, session.deviceId, pinThrottle, toCheck);
   return { confirm: () => Promise.reject(notPermitted()) };
 }

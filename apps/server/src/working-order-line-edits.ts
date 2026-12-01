@@ -783,9 +783,8 @@ export async function applyLineEdits(
         swapped.has(parent.id) ? [] : [parent.id, ...parent.children.map(({ id }) => id)],
       ),
     ),
-    answers: plan.changedDishDiscounts,
+    ...plan.changedDishes,
     operatorId,
-    approverId: plan.discountApproverId,
     at: activity?.at,
   });
   if (plan.removed.length > 0) {

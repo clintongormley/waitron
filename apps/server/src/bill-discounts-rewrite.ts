@@ -31,6 +31,13 @@ export type ChangedDishDiscountAnswer =
   | { discountId: string; choice: "remove" }
   | { discountId: string; choice: "edit"; cents: number };
 
+/** How a save settles each held amount off a dish whose price it changes, and whoever, their PIN
+ * checked, approves the answers' removals for a person who may not. */
+export interface ChangedDishSettlement {
+  answers?: readonly ChangedDishDiscountAnswer[];
+  approverId?: string;
+}
+
 const CHOICES: readonly string[] = ["keep", "remove", "edit"];
 
 /** An edit's amount, a request's money string, in whole cents, more than nothing. */
