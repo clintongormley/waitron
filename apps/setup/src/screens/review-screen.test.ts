@@ -66,15 +66,17 @@ it.each(["prepare", "live"] as const)(
   },
 );
 
-it.each(["en", "es"] as const)(
+it.each([
+  ["en", "English"],
+  ["es", t("venue.staff_language.es")],
+  ["ca-ES-valencia", "Valencian"],
+] as const)(
   "shows the explicit %s working language separately from receipts",
-  async (staffLanguage) => {
+  async (staffLanguage, label) => {
     const draft = fullDraft();
     draft.venue!.staffLanguage = staffLanguage;
     const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", { draft });
-    expect(text(el, "[data-test=summary-staffLanguage]")).toBe(
-      t(staffLanguage === "en" ? "venue.staff_language.en" : "venue.staff_language.es"),
-    );
+    expect(text(el, "[data-test=summary-staffLanguage]")).toBe(label);
     expect(text(el, "[data-test=summary-invoiceLocales]")).toBe(t("venue.locale.es_es"));
   },
 );

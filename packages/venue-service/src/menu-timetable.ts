@@ -74,10 +74,10 @@ import "./errors.js";
 
 export const OPEN_PERIOD_NAME = "Open";
 
-/** No column marks the starter period, so a lookup matches its name in every staff language. */
+/** Demo's starter period has no identifying column. Match only names Demo can seed. */
 export const STARTER_OPEN_PERIOD_NAMES: readonly string[] = [
   OPEN_PERIOD_NAME,
-  ...Object.values(STARTER_PERIOD_NAMES[OPEN_PERIOD_NAME]),
+  STARTER_PERIOD_NAMES[OPEN_PERIOD_NAME].es,
 ];
 
 export async function placeOpenPeriod(

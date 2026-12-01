@@ -633,7 +633,18 @@ it.each([
   },
 );
 
-it("keeps English working names through fresh Live publication with Spanish receipts", async () => {
+it.each([
+  ["en", "Mains"],
+  ["ca-ES-valencia", "Plats principals"],
+] as const)(
+  "keeps %s working names through fresh Live publication with Spanish receipts",
+  checkFreshWorkingLanguage,
+);
+
+async function checkFreshWorkingLanguage(
+  staffLanguage: "en" | "ca-ES-valencia",
+  courseName: string,
+) {
   const root = await mkdtemp(join(tmpdir(), "first-live-language-"));
   dirs.push(root);
   const stateDir = join(root, "state"),
@@ -665,7 +676,7 @@ it("keeps English working names through fresh Live publication with Spanish rece
     const owner = await ownedHourSetup(
       transport,
       url,
-      { ...request, staffLanguage: "en" },
+      { ...request, staffLanguage },
       PASSWORD,
       undefined,
       time.clock,
@@ -683,7 +694,11 @@ it("keeps English working names through fresh Live publication with Spanish rece
       },
     };
     const post = (path: string) =>
-      transport(url + path, { method: "POST", headers: owner.headers, body: JSON.stringify(body) });
+      transport(url + path, {
+        method: "POST",
+        headers: owner.headers,
+        body: JSON.stringify(body),
+      });
     const readiness = await post("/setup-api/fiscal-test");
     expect({ status: readiness.status, body: await readiness.json() }).toMatchObject({
       status: 200,
@@ -703,7 +718,7 @@ it("keeps English working names through fresh Live publication with Spanish rece
   try {
     expect(
       db.prepare("select name from kitchen_courses where starter_key = 'mains'").all(),
-    ).toEqual([{ name: "Mains" }]);
+    ).toEqual([{ name: courseName }]);
     expect(
       db
         .prepare(
@@ -714,7 +729,7 @@ it("keeps English working names through fresh Live publication with Spanish rece
   } finally {
     db.close();
   }
-});
+}
 
 it("accepts real retained readiness before the wizard collects email settings", async () => {
   const root = await mkdtemp(join(tmpdir(), "first-fiscal-before-email-"));

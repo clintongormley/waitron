@@ -35,7 +35,14 @@ import {
   getVenueSetupCountryPack,
   resolveInstalledStarterLanguages,
 } from "@waitron/country-packs";
-import { resolveContentText } from "@waitron/shared";
+import {
+  DEMO_STARTER_STAFF_LANGUAGES,
+  STARTER_STAFF_LANGUAGES,
+  isDemoStarterStaffLanguage,
+  isStarterStaffLanguage,
+  resolveContentText,
+  type StarterStaffLanguage,
+} from "@waitron/shared";
 import { DEFAULT_SERIES_CODES } from "../default-series-codes.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -150,7 +157,7 @@ const SEARCH_FILLS: Readonly<Partial<Record<TextField, AddressSearch>>> = {
 };
 
 interface VenueForm {
-  staffLanguage?: "en" | "es";
+  staffLanguage?: StarterStaffLanguage;
   demoVenueNameSource: "automatic" | "custom";
   values: Record<TextField, string>;
   sameAsVenue: boolean;
@@ -435,7 +442,7 @@ export class SetupVenueScreen extends LitElement {
   /** While on, the registered address is the venue's own, and its parts are hidden. */
   @state() private sameAsVenue = true;
 
-  @state() private staffLanguage?: "en" | "es";
+  @state() private staffLanguage?: StarterStaffLanguage;
 
   readonly #feedback = new FormFeedback(this);
 
@@ -658,19 +665,22 @@ export class SetupVenueScreen extends LitElement {
     if (identity !== undefined) this.values = { ...this.values, name: identity.venueName };
   }
 
-  #workingLanguage(): "en" | "es" {
+  #workingLanguage(): StarterStaffLanguage {
+    const staffLanguage = this.staffLanguage;
     return resolveInstalledStarterLanguages({
       country: this.values.country,
       area: this.values.province,
       receiptLocale: this.invoiceLocales[0],
-      staffLanguage: this.staffLanguage,
+      staffLanguage:
+        this.#demo && !isDemoStarterStaffLanguage(staffLanguage) ? undefined : staffLanguage,
     }).staffLanguage;
   }
 
   #onWorkingLanguage(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     const value = event.detail.value;
-    if (value !== "en" && value !== "es") return;
+    if (!isStarterStaffLanguage(value) || (this.#demo && !isDemoStarterStaffLanguage(value)))
+      return;
     if (this.serverInvalid?.key === "staffLanguage") this.serverInvalid = undefined;
     this.staffLanguage = value;
     this.#scope?.changed();
@@ -1285,13 +1295,14 @@ export class SetupVenueScreen extends LitElement {
         name="staffLanguage"
         required
         data-test="staffLanguage"
+        searchPlaceholder=${t("venue.combobox_search")}
+        noResultsLabel=${t("venue.combobox_no_results")}
         .value=${this.#workingLanguage()}
         ?invalid=${errors.has("staffLanguage")}
         error=${errors.get("staffLanguage") ?? ""}
-        .options=${[
-          { value: "en", label: t("venue.staff_language.en") },
-          { value: "es", label: t("venue.staff_language.es") },
-        ].sort((a, b) => a.label.localeCompare(b.label, currentLocale()))}
+        .options=${(this.#demo ? DEMO_STARTER_STAFF_LANGUAGES : STARTER_STAFF_LANGUAGES)
+          .map((value) => ({ value, label: t(`venue.staff_language.${value}`) }))
+          .sort((a, b) => a.label.localeCompare(b.label, currentLocale()))}
         @wt-change=${this.#onWorkingLanguage}
         ><wt-help-tooltip
           slot="help"

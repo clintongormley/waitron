@@ -6,11 +6,8 @@ their full text.
 ## Catalan, Valencian, Galician and Basque — the receipt's words checked, and the whole app in all four (C125, owner 2026-10-02; off hold 2026-11-08)
 
 - **Off hold (owner, 2026-11-08): the staff screens should be offered in every official language.**
-  Extend setup's English/Spanish working-language choice and its starter translations to the new
-  languages, including Catalan, Valencian, Galician and Basque course names (A1458). Decided the same
-  day: **Valencian is a variant of Catalan**, not a separate translation; only the words that differ
-  get their own. Setup's starting content languages (`STARTER_CONTENT_LANGUAGES`,
-  `packages/country-packs/src/starter-languages.ts`) lack Basque today; add it. Parked from
+  **Valencian is a variant of Catalan** (owner, 2026-11-08). Only the words that differ get their own
+  entry. Parked from
   2026-10-02 ("save the full translations for much later"). Asked for on C113's question
   ("Land, review words later, and add full translations for catalán, valenciano, and gallego";
   "Receipt + whole app"; Basque: "Treat it like the others"). When it is picked up, the first step is a spec and plan, ending with the owner's choices:
@@ -55,13 +52,14 @@ condition for go-live.
   [Detail](setup.md#the-demo-data-carries-catalan-and-galician-text-w109-3-1321-task-3-of-the-same-plan--done-the-text-is-unchecked-by-a-speaker-owner-decision-4-2026-10-06--open)
 - **The recovery page's Spanish has not been read by a native speaker.**
 - **The translations need a native or official check**, including Catalan, Valencian, Galician
-  and Basque starter-course words when C125 adds them.
+  and Basque starter-course words.
   [Detail](languages.md#the-translations-need-a-native-or-official-check)
 
 ## Bundle: Regional languages
 
-2 entries, size L. Their text is unchanged from the index they came from (backlog review, 2026-11-06).
-
+- **Use the setup working language for names created later.** A Valencian venue gets Spanish
+  “Abierto” for a second department's “Open” period. Recreated seasons and the imported Team role
+  also use the existing default language.
 - **Catalan, Valencian, Galician and Basque — the receipt's words checked, and the whole app in all
   four (C125) — off hold (owner, 2026-11-08); Valencian is a variant of Catalan.**
   [Detail](languages.md#catalan-valencian-galician-and-basque--the-receipts-words-checked-and-the-whole-app-in-all-four-c125-owner-2026-10-02-off-hold-2026-11-08)

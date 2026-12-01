@@ -21,7 +21,14 @@ import {
   venueFiscalSelection,
   validateVenueFields,
 } from "@waitron/provisioning";
-import { MIN_PIN_LENGTH, SUPPORTED_LOCALE_CODES, FALLBACK_LOCALE, AppError } from "@waitron/shared";
+import {
+  MIN_PIN_LENGTH,
+  SUPPORTED_LOCALE_CODES,
+  FALLBACK_LOCALE,
+  AppError,
+  isDemoStarterStaffLanguage,
+  isStarterStaffLanguage,
+} from "@waitron/shared";
 import type { PreparedSetupAdmin } from "./cloud-sign-in.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import type { ProvisionRequest } from "./provision.js";
@@ -97,7 +104,7 @@ export function parseVenue(
   const fiscalTerritoryInput = asString(v.fiscalTerritory, "fiscalTerritory");
   const invoiceLocales = asStringArray(v.invoiceLocales, "invoiceLocales");
   const staffLanguage = v.staffLanguage;
-  if (staffLanguage !== undefined && staffLanguage !== "en" && staffLanguage !== "es")
+  if (staffLanguage !== undefined && !isStarterStaffLanguage(staffLanguage))
     invalidRequest("staffLanguage");
   const postalCodeInput = asString(v.postalCode, "postalCode");
   const provinceInput = asString(v.province, "province");
@@ -239,6 +246,12 @@ export async function parseProvisionPayload(
     invalidRequest("demoVenueNameSource");
   }
   const parsedVenue = parseVenue(body.venue, acceptLanguage, heldAdmin);
+  if (
+    mode === "demo" &&
+    parsedVenue.staffLanguage !== undefined &&
+    !isDemoStarterStaffLanguage(parsedVenue.staffLanguage)
+  )
+    invalidRequest("staffLanguage");
   const pack = getVenueSetupCountryPack(parsedVenue.country)!;
   const identity =
     nameSource === "automatic" ? resolveCountryDemoIdentity(pack, parsedVenue.province) : undefined;

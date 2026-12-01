@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { applyTokens, leaveCoordinatorFor } from "@waitron/ui";
 import { VENUE_SETUP_COUNTRY_PACKS } from "@waitron/country-packs";
 import { SetupApp } from "./setup-app.js";
@@ -86,23 +86,30 @@ it("claims the frozen Live identity before certificate/readiness and mounts its 
   expect(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY)).not.toContain(venue.admin.password);
 });
 
-it("sends the chosen working language in the real Live claim request", async () => {
-  const { app, requests } = await mount();
-  await screen(app, "mode");
-  emit(app, "setup-patch", { patch: { mode: "live", venue } });
-  emit(app, "setup-goto", { screen: "venue" });
-  const form = await screen(app, "venue");
-  const picker = form.shadowRoot!.querySelector("[data-test=staffLanguage]")!;
-  picker.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: "en" }, bubbles: true, composed: true }),
-  );
-  await form.updateComplete;
-  form.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")!.click();
-  await expect.poll(() => requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(1);
-  expect(requests.find((r) => r.path.endsWith("/claim"))!.body).toMatchObject({
-    venue: { staffLanguage: "en", invoiceLocales: ["es-ES"] },
-  });
-});
+it.each([
+  ["en", "English"],
+  ["ca-ES-valencia", "Valencian"],
+])(
+  "sends the chosen %s working language in the real Live claim request",
+  async (staffLanguage, label) => {
+    const { app, requests } = await mount();
+    await screen(app, "mode");
+    emit(app, "setup-patch", { patch: { mode: "live", venue } });
+    emit(app, "setup-goto", { screen: "venue" });
+    const form = await screen(app, "venue");
+    const picker = page.elementLocator(
+      form.shadowRoot!.querySelector("[data-test=staffLanguage]")!,
+    );
+    await picker.getByRole("combobox").click();
+    await picker.getByRole("option", { name: label, exact: true }).click();
+    await form.updateComplete;
+    form.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")!.click();
+    await expect.poll(() => requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(1);
+    expect(requests.find((r) => r.path.endsWith("/claim"))!.body).toMatchObject({
+      venue: { staffLanguage, invoiceLocales: ["es-ES"] },
+    });
+  },
+);
 /** How the claim refuses a configuration import as a new taxpayer under the export's own tax ID
  * (`freezeConfiguration` in apps/server/src/boot.ts). */
 const sameTaxIdRefusal = () =>

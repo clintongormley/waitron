@@ -11,6 +11,7 @@ import {
 
 const FILE: StarterTranslations<string> = {
   Alpha: { es: "alpha-es", ca: "alpha-ca", "ca-ES-valencia": "alpha-val", gl: "alpha-gl" },
+  Shared: { ca: "shared-ca" },
   Gamma: { es: "gamma-es", ca: "gamma-ca", "ca-ES-valencia": "gamma-val", gl: "gamma-gl" },
 };
 
@@ -58,6 +59,14 @@ describe("starterNames", () => {
     });
   });
 
+  it("uses shared Catalan under the Valencian key when no override exists", () => {
+    expect(starterNames(FILE, "Shared", ["ca-ES-valencia"])).toStrictEqual({
+      en: "Shared",
+      "ca-ES-valencia": "shared-ca",
+    });
+    expect(starterName(FILE, "Shared", "ca-ES-valencia")).toBe("shared-ca");
+  });
+
   it("includes English when the languages do not", () => {
     expect(starterNames(FILE, "Alpha", ["es"])).toStrictEqual({ en: "Alpha", es: "alpha-es" });
   });
@@ -87,7 +96,7 @@ describe("starterName", () => {
 });
 
 describe("starter languages", () => {
-  it("every language a new venue can start with is a starter language", () => {
+  it("supports all geography defaults and explicit Basque starter names", () => {
     const languages = new Set<string>();
     for (const pack of COUNTRY_PACKS) {
       for (const area of [undefined, ...pack.administrativeAreas.map(({ name }) => name)]) {
@@ -100,10 +109,10 @@ describe("starter languages", () => {
       }
     }
     languages.delete("en");
-    expect([...languages].sort()).toEqual([...STARTER_CONTENT_LANGUAGES].sort());
+    expect([...STARTER_CONTENT_LANGUAGES].sort()).toEqual([...languages, "eu"].sort());
   });
 
-  it("the staff languages are the supported locales' subtags", () => {
+  it("offers only the complete screen locales", () => {
     expect(SUPPORTED_LOCALE_CODES.map((code) => code.split("-")[0])).toEqual(["es", "en"]);
   });
 });

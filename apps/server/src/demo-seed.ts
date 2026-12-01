@@ -1,4 +1,5 @@
 import { type Database } from "@waitron/db";
+import { isDemoStarterStaffLanguage } from "@waitron/shared";
 import { venueFiscalSelection, type VenueRequest, type VenueResult } from "@waitron/provisioning";
 import { ALL_MODULES } from "./modules.js";
 import { seedDemoRestaurant } from "../scripts/demo-seed/seed.js";
@@ -9,10 +10,8 @@ import { readDemoSeedSelection } from "../scripts/demo-seed/data-set.js";
 export const INSTALLED_DEMO_SALES_DAYS = 30;
 
 export function demoSeedLocale(venue: VenueRequest): SeedLocale {
-  return (
-    venue.staffLanguage ??
-    (venue.admin.locale?.toLowerCase().startsWith("es") === true ? "es" : "en")
-  );
+  if (isDemoStarterStaffLanguage(venue.staffLanguage)) return venue.staffLanguage;
+  return venue.admin.locale?.toLowerCase().startsWith("es") === true ? "es" : "en";
 }
 
 /** Add sample menus, floor, staff, media and practice sales to a freshly provisioned Demo. */

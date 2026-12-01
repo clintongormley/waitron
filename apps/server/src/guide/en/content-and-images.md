@@ -14,9 +14,10 @@ are English or Spanish. You choose and replace the pictures in the same way.
 
 ## Choose your working language {#working-language}
 
-During setup, choose **Working language** on **Your shop**. Choose **English** or **Spanish** for
-your initial menu, courses and other starter names, and for the staff and prep station names in a demo.
-Your screen, receipt and customer-facing languages have their own choices.
+During setup, choose **Working language** on **Your shop**. It sets the names of your first menu,
+courses and other starter items. Choose English, Spanish, Catalan, Valencian, Galician or Basque
+when setting up your venue. In Demo, choose English or Spanish for the sample names staff see.
+Choose your screen, receipt and customer-facing languages separately.
 
 You can rename those items after setup. To change a name from an imported configuration, edit
 that item after setup.

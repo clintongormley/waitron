@@ -649,7 +649,7 @@ export { normalisePrefix } from "./bucket-prefix.js";
 
 export { steadyNow } from "./steady-clock.js";
 
-export { matchLanguage } from "./language-match.js";
+export { matchLanguage, matchLocale, type LocalePreference } from "./language-match.js";
 export {
   fitSetMenus,
   MAX_SET_MENU_AMOUNT_CENTS,
@@ -708,3 +708,11 @@ export type {
   MenuStructureSaveInput,
   MenuStructureSaveResult,
 } from "./menu-document/menu-structure-save-types.js";
+
+export {
+  DEMO_STARTER_STAFF_LANGUAGES,
+  STARTER_STAFF_LANGUAGES,
+  isDemoStarterStaffLanguage,
+  isStarterStaffLanguage,
+  type StarterStaffLanguage,
+} from "./starter-staff-language.js";

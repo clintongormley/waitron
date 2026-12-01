@@ -1,4 +1,4 @@
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it } from "vitest";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import {
@@ -172,21 +172,53 @@ describe("working language", () => {
     expect(help.shadowRoot!.querySelector("button")!.getAttribute("aria-label")).toBe(label);
   });
 
-  it.each(["demo", "prepare", "live"] as const)(
-    "offers English and Spanish with the derived default in %s",
-    async (mode) => {
+  it.each([
+    ["demo", ["en", "es"]],
+    ["prepare", ["ca", "ca-ES-valencia", "en", "es", "eu", "gl"]],
+    ["live", ["ca", "ca-ES-valencia", "en", "es", "eu", "gl"]],
+  ] as const)(
+    "offers the working languages for %s with the derived default",
+    async (mode, languages) => {
       setLocale("en-GB");
       const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
         draft: { mode, venue: EXPECTED_VENUE },
       });
       const language = q(el, "[data-test=staffLanguage]") as Dropdown & { value: string };
       expect(language).not.toBeNull();
-      expect(language.options.map(({ value }) => value).sort()).toEqual(["en", "es"]);
+      expect(language.options.map(({ value }) => value).sort()).toEqual(languages);
       expect(language.value).toBe("es");
       expect(language.getAttribute("name")).toBe("staffLanguage");
       expect(language.hasAttribute("required")).toBe(true);
     },
   );
+
+  it("submits a Demo working language when the draft carries a Live regional choice", async () => {
+    const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
+      draft: { mode: "demo", venue: { ...EXPECTED_VENUE, staffLanguage: "ca-ES-valencia" } },
+    });
+    const events = collect(host);
+    expect(q(el, "[data-test=staffLanguage]")).toHaveProperty("value", "es");
+    q(el, "[data-test=next]")!.click();
+    await el.updateComplete;
+    expect(events[0]).toMatchObject({
+      kind: "patch",
+      detail: { patch: { venue: { staffLanguage: "es" } } },
+    });
+  });
+
+  it("localizes search and empty results in the working language picker", async () => {
+    setLocale("es-ES");
+    const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
+      draft: { mode: "live", venue: EXPECTED_VENUE },
+    });
+    const field = q(el, "[data-test=staffLanguage]")!;
+    const picker = page.elementLocator(field);
+    await picker.getByRole("combobox").click();
+    const search = field.shadowRoot!.querySelector("input")!;
+    expect(search.placeholder).toBe(t("venue.combobox_search"));
+    await page.elementLocator(search).fill("not a language");
+    await expect.element(picker.getByText(t("venue.combobox_no_results"))).toBeVisible();
+  });
 
   it("derives English from the first receipt language rather than the screen language", async () => {
     setLocale("es-ES");

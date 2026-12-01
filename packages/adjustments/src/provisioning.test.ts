@@ -1,6 +1,5 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { StarterContentLanguage, StarterTranslations } from "@waitron/country-packs";
 import { settings, CORE_MIGRATIONS, taxpayer, withTransaction } from "@waitron/db";
 import type { Database } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -9,7 +8,9 @@ import { createAdjustmentReason, listAdjustmentReasons } from "./operations.js";
 import { ADJUSTMENTS_PROVISIONING } from "./provisioning.js";
 import { STARTER_REASON_NAMES } from "./starter-content.js";
 
-const expected: StarterTranslations<StarterContentLanguage> = STARTER_REASON_NAMES;
+const expected: Readonly<
+  Record<string, (typeof STARTER_REASON_NAMES)[keyof typeof STARTER_REASON_NAMES]>
+> = STARTER_REASON_NAMES;
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 let db: Database;

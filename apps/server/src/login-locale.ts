@@ -3,6 +3,7 @@ import {
   FALLBACK_LOCALE,
   SUPPORTED_LOCALE_CODES,
   isSupportedLocale,
+  matchLocale,
   type SupportedLocale,
 } from "@waitron/shared";
 
@@ -13,18 +14,5 @@ export function resolveLoginLocale(
   venueLocale: string,
 ): SupportedLocale {
   const fallback = isSupportedLocale(venueLocale) ? venueLocale : FALLBACK_LOCALE;
-  const preferences = parseAcceptLanguage(header);
-  const candidates = [
-    fallback,
-    ...SUPPORTED_LOCALE_CODES.filter((code) => code !== fallback),
-  ].flatMap((code) => {
-    const language = code.split("-")[0]!;
-    // A specific range overrides a wildcard, including an explicit q=0 refusal.
-    const specific = preferences.filter((p) => p.range.split("-")[0] === language);
-    const matches = specific.length ? specific : preferences.filter((p) => p.range === "*");
-    const best = matches.sort((a, b) => b.weight - a.weight || a.index - b.index)[0];
-    return best && best.weight > 0 ? [{ code, ...best }] : [];
-  });
-  candidates.sort((a, b) => b.weight - a.weight || a.index - b.index);
-  return candidates[0]?.code ?? fallback;
+  return matchLocale(parseAcceptLanguage(header), SUPPORTED_LOCALE_CODES, fallback);
 }
