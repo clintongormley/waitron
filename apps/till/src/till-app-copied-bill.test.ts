@@ -719,6 +719,38 @@ it("Not paid on a bill already paid in full shows no receipt once staff have mov
   expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
 });
 
+it("Not paid after a refused Print bill shows no receipt once staff have moved to another bill", async () => {
+  const getFiledTicket = vi.fn().mockResolvedValue({ workingOrderId: "wo-4", invoiceType: "F2" });
+  let release!: (balance: ReturnType<typeof balanceOf>) => void;
+  const { el, order } = await openMarked({
+    endMeal: vi.fn().mockRejectedValue({ code: "copied_bill.unanswered", status: 409 }),
+    getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["print-receipt"] }),
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([
+        billOf({ fromCopy: true, revision: 5, outstanding: "0.00", hasPayments: true }),
+        billOf({ workingOrderId: "wo-9", billNumber: 2 }),
+      ]),
+    getFiledTicket,
+  });
+  emit(order, "end-meal", { workingOrderId: "wo-4" });
+  await flush(el, 6);
+  vi.mocked(api.getBillBalance).mockImplementation(
+    () => new Promise((resolve) => (release = resolve)),
+  );
+  await inSheet(el, "[data-copied-normal]");
+  await vi.waitFor(() => expect(api.getBillBalance).toHaveBeenCalledWith("wo-4"));
+
+  emit(tableOrder(el), "switch-bill", { workingOrderId: "wo-9" });
+  await flush(el, 6);
+  expect(tableOrder(el).orderId).toBe("wo-9");
+  release(balanceOf({ status: "settled", received: "120.00", outstanding: "0.00" }));
+  await flush(el, 10);
+
+  expect(getFiledTicket).not.toHaveBeenCalled();
+  expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+});
+
 const waitingRow = (over: Record<string, unknown> = {}) => ({
   id: "wo-9",
   items: [],

@@ -1710,6 +1710,8 @@ export class TillApp extends LitElement {
       else if (surface === "table") await this.#loadPartyBills();
       else await this.#reloadCounterOrder(billId, this.#operatorSession);
     },
+    showing: (billId, surface) =>
+      (surface === "table" ? this.activeTabId : this.#store.id) === billId,
     settled: (billId, surface, invoice) => {
       this.result = invoice;
       this.#showTicket(billId, true, { surface, cashChange: null });

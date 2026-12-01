@@ -38,6 +38,8 @@ export interface CopiedBillHost {
   shown(billId: string, surface: CopiedBillSurface): ShownBill;
   /** Reads the bill again once the box has an answer, or says it changed. */
   reread(billId: string, surface: CopiedBillSurface, outcome: CopiedBillOutcome): Promise<void>;
+  /** Whether `billId` is still the bill on screen: the table's bill shown, or the Counter's order. */
+  showing(billId: string, surface: "table" | "counter"): boolean;
   /** Shows a bill the answer settled as any bill just paid is shown. */
   settled(billId: string, surface: "table" | "counter", invoice: TillSaleResult): void;
   /** Says what went wrong where the screen says a refusal. */
@@ -182,18 +184,18 @@ export class CopiedBillQuestion {
     if (outcome === "back" || !still()) return false;
     await this.host.reread(billId, surface, outcome);
     if (outcome !== "normal" || surface === "found" || !still()) return false;
-    const shown = () => still() && current();
-    return (await this.#owes(api, billId, surface, shown)) && shown();
+    return (await this.#owes(api, billId, surface, still)) && still() && current();
   }
 
-  /** False once the box says the answer settled the bill, whose ticket is then shown while `shown`
-   * holds. A balance that cannot be read goes on, to Pay's own read of it. */
+  /** False once the box says the answer settled the bill, whose ticket is then shown while the
+   * bill is still on screen. A balance that cannot be read goes on, to Pay's own read of it. */
   async #owes(
     api: TillApi,
     billId: string,
     surface: "table" | "counter",
-    shown: () => boolean,
+    still: () => boolean,
   ): Promise<boolean> {
+    const shown = () => still() && this.host.showing(billId, surface);
     try {
       if ((await api.getBillBalance(billId)).status !== "settled") return true;
     } catch {

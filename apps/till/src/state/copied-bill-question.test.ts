@@ -17,6 +17,7 @@ async function question(api: Partial<Record<keyof TillApi, unknown>>, shown: Sho
     session: () => 1,
     shown: vi.fn(() => shown),
     reread: vi.fn(async () => {}),
+    showing: vi.fn(() => true),
     settled: vi.fn(),
     say: vi.fn(),
   } satisfies CopiedBillHost;
