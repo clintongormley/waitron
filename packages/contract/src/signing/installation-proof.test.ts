@@ -114,13 +114,6 @@ it.each([
   expect(verifyMachine(signed, publicKey, claims.origin, action, now)).toEqual(value);
   expect(() => check(signed)).toThrow(InstallationError);
 });
-it.each(["guest-menu-publish", "guest-menu-status", "guest-menu-withdraw"])(
-  "refuses a signed proof for the retired %s action",
-  (action) =>
-    expect(() =>
-      readMachineClaims(proof({ ...claims, action: action as MachineClaims["action"] })),
-    ).toThrow(InstallationError),
-);
 it("refuses a translation release proof as an abandon, and an abandon proof as a release", () => {
   for (const [signedFor, verifiedAs] of [
     ["translation-release", "translation-abandon"],
@@ -136,16 +129,19 @@ it("refuses a translation release proof as an abandon, and an abandon proof as a
       ),
     ).toThrowError(expect.objectContaining({ code: "invalid_proof" }));
 });
-it("refuses an unknown action in signed routing claims", () => {
-  const bytes = encodeMachine({ ...claims, action: "unknown" });
-  const signed = {
-    payload: bytes.toString("base64url"),
-    signature: sign(null, bytes, keys.privateKey).toString("base64url"),
-  };
-  expect(() => readMachineClaims(signed)).toThrowError(
-    expect.objectContaining({ code: "invalid_proof" }),
-  );
-});
+it.each(["unknown", "guest-menu-publish", "guest-menu-status", "guest-menu-withdraw"])(
+  "refuses the %s action in signed routing claims",
+  (action) => {
+    const bytes = encodeMachine({ ...claims, action });
+    const signed = {
+      payload: bytes.toString("base64url"),
+      signature: sign(null, bytes, keys.privateKey).toString("base64url"),
+    };
+    expect(() => readMachineClaims(signed)).toThrowError(
+      expect.objectContaining({ code: "invalid_proof" }),
+    );
+  },
+);
 it.each([
   { operationId: "bad" },
   { installationId: "bad" },
