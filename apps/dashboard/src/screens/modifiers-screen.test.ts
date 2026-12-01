@@ -28,6 +28,7 @@ import type {
 import type { MenuSummary } from "../api/menu-api.js";
 import type { ExtraListForm } from "../widgets/extra-list-form.js";
 import type { OptionListForm } from "../widgets/option-list-form.js";
+import type { ProductEditor } from "../widgets/product-editor.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 
@@ -1085,6 +1086,189 @@ it("hands both forms the venue's content languages", async () => {
 
 // ---------------------------------------------------------------------------
 // Saving
+
+async function newExtraProduct(form: ExtraListForm): Promise<void> {
+  const picker = form.shadowRoot!.querySelector<WtCombobox>('[name="add-product"]')!;
+  await picker.updateComplete;
+  await userEvent.click(page.elementLocator(picker.shadowRoot!.querySelector("button")!));
+  await expect.element(page.getByRole("option", { name: "New product…" })).toBeVisible();
+  await userEvent.click(page.getByRole("option", { name: "New product…" }));
+}
+
+async function openExtraProductEditor(screen: ModifiersScreen) {
+  await newExtraProduct(extraForm(screen));
+  const editor = () => screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor");
+  await vi.waitFor(() => expect(editor()?.open).toBe(true));
+  return editor()!;
+}
+
+async function fillExtraDraftField(form: HTMLElement, name: string, value: string) {
+  const field = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+    `[name="${name}"]`,
+  )!;
+  await field.updateComplete;
+  await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), value);
+}
+
+function saveExtraDraft(form: HTMLElement) {
+  form.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
+}
+
+function extraProductApi(overrides: Partial<DashboardApi> = {}) {
+  return api({
+    listCategories: vi.fn().mockResolvedValue([]),
+    getMenuSettings: vi.fn().mockResolvedValue({ defaultColor: null }),
+    listUnits: vi.fn().mockResolvedValue([]),
+    listCourses: vi.fn().mockResolvedValue([]),
+    ...overrides,
+  });
+}
+
+it("adds a newly saved measured product to the existing draft after retrying its read", async () => {
+  setLocale("en-GB");
+  const unit = {
+    ...products[0]!.unit!,
+    id: "millilitre",
+    staffName: "Millilitre",
+    staffAbbreviation: "ml",
+    measure: true as const,
+  };
+  const newProduct = product({ id: "new-milk", name: "Oat milk", unit, unitId: unit.id });
+  const breads = products.map((bread) => ({ ...bread, unit: null, unitId: null }));
+  const client = extraProductApi({
+    listUnits: vi.fn().mockResolvedValue([unit]),
+    listProducts: vi
+      .fn()
+      .mockResolvedValueOnce(breads)
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue([...breads, newProduct]),
+    createProductEditor: vi.fn().mockResolvedValue({ id: newProduct.id }),
+  });
+  const screen = await mount(client);
+  await clickInTable(screen, "extra-lists", "edit-extra-e1");
+  const form = extraForm(screen);
+  await fillExtraDraftField(form, "name", "Bread and milk");
+  const productForm = await openExtraProductEditor(screen);
+  await fillExtraDraftField(productForm, "name", newProduct.name);
+  productForm
+    .shadowRoot!.querySelector('[name="unit-price"]')!
+    .dispatchEvent(new CustomEvent("wt-unit-click", { detail: {}, bubbles: true, composed: true }));
+  await productForm.updateComplete;
+  await chooseOption(productForm.shadowRoot!.querySelector('wt-combobox[name="unit"]')!, unit.id);
+  await productForm.updateComplete;
+  const closed = dialogClosed(productForm.shadowRoot!.querySelector("wt-modal")!);
+  saveExtraDraft(productForm);
+  await closed;
+  const rows = () => form.shadowRoot!.querySelectorAll("tbody tr");
+  await vi.waitFor(() =>
+    expect(form.shadowRoot!.querySelector('[data-test="retry-products"]')).not.toBeNull(),
+  );
+  expect(rows()).toHaveLength(2);
+  expect(form.open).toBe(true);
+  expect(client.updateExtraList).not.toHaveBeenCalled();
+  form.shadowRoot!.querySelector<HTMLElement>('[data-test="retry-products"]')!.click();
+  await vi.waitFor(() => expect(rows()).toHaveLength(3));
+  expect(rows()[2]!.textContent).toContain("Oat milk");
+  expect(rows()[0]!.textContent).toContain("White bread");
+  expect(rows()[1]!.textContent).toContain("Rye bread");
+  await fillExtraDraftField(form, "item-2-portion", "30");
+  saveExtraDraft(form);
+  await vi.waitFor(() =>
+    expect(client.updateExtraList).toHaveBeenCalledWith(
+      "e1",
+      expect.objectContaining({
+        name: "Bread and milk",
+        items: [
+          ...extraList.items,
+          expect.objectContaining({
+            productId: "new-milk",
+            maxQuantity: 1,
+            preselected: false,
+            portion: "30",
+            price: null,
+          }),
+        ],
+      }),
+    ),
+  );
+  expect(client.createProductEditor).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ name: "Oat milk", unitId: unit.id }),
+  );
+});
+
+it("keeps the extras draft open and reports a lookup failure at the picker", async () => {
+  setLocale("en-GB");
+  const client = extraProductApi({
+    listUnits: vi.fn().mockRejectedValue(new Error("offline")),
+  });
+  const screen = await mount(client);
+  await clickInTable(screen, "extra-lists", "edit-extra-e1");
+  const form = extraForm(screen);
+  await newExtraProduct(form);
+  await vi.waitFor(() =>
+    expect(form.shadowRoot!.querySelector<WtCombobox>('[name="add-product"]')!.error).toBeTruthy(),
+  );
+  expect(screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")?.open).toBe(
+    false,
+  );
+  expect(form.open).toBe(true);
+});
+
+it("returns to the picker to choose a variant of the saved product", async () => {
+  setLocale("en-GB");
+  const variant = {
+    id: "small",
+    name: "Small",
+    customerName: null,
+    kitchenName: null,
+    image: null,
+    unitPrice: null,
+    courseId: null,
+    active: true,
+    available: true,
+    allergensInherited: true,
+    ownTakeawayVatRate: false,
+    effective: {
+      allergens: null,
+      unitPrice: "1.50",
+      takeawayVatRate: "10.00",
+      primaryCategoryId: null,
+      courseId: null,
+    },
+  };
+  const family = product({ id: "new-juice", name: "Juice", variants: [variant] });
+  const client = extraProductApi({
+    listProducts: vi
+      .fn()
+      .mockResolvedValueOnce(products)
+      .mockResolvedValue([...products, family]),
+    createProductEditor: vi.fn().mockResolvedValue({ id: family.id }),
+    listCourses: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
+  });
+  const screen = await mount(client);
+  Object.assign(screen, { canReadCourses: false });
+  await clickInTable(screen, "extra-lists", "edit-extra-e1");
+  const form = extraForm(screen);
+  const productForm = await openExtraProductEditor(screen);
+  await fillExtraDraftField(productForm, "name", family.name);
+  productForm.shadowRoot!.querySelector<HTMLElement>("[data-test=add-variant]")!.click();
+  await productForm.updateComplete;
+  const variantForm = productForm.shadowRoot!.querySelector("dashboard-variant-form")!;
+  await variantForm.updateComplete;
+  await fillExtraDraftField(variantForm, "name", variant.name);
+  variantForm.shadowRoot!.querySelector<HTMLElement>("[data-test=variant-save]")!.click();
+  await productForm.updateComplete;
+  saveExtraDraft(productForm);
+  const picker = form.shadowRoot!.querySelector<WtCombobox>('[name="add-product"]')!;
+  await vi.waitFor(() => expect(picker.error).toMatch(/choose a variant/i));
+  expect(form.shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(2);
+  expect(picker.shadowRoot!.activeElement).toBe(picker.shadowRoot!.querySelector("button"));
+  await userEvent.keyboard("{Enter}");
+  await userEvent.click(page.getByRole("option", { name: "Juice (Small)" }));
+  await vi.waitFor(() =>
+    expect(form.shadowRoot!.querySelector("tbody")!.textContent).toContain("Juice (Small)"),
+  );
+});
 
 it("creates an extras list, closes the editor and reloads", async () => {
   const client = api();

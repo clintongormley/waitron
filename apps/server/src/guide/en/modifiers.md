@@ -8,10 +8,13 @@ When several dishes offer the same additions, or the same preparation choice, bu
 Open **Extras** and choose **Add extras list** for products you want to charge for separately.
 Open **Options** and choose **Add options list** for choices the kitchen needs to see.
 
-Use **Extras** for things a diner adds to a dish. Each entry on an extras list names a product you
-have already created, and takes that product's names, tax treatment, allergens, dietary labels and
-picture from it. If a product has active variants, choose the specific variant from the picker,
-for example **Wine (Glass)**. What you set on the entry is the terms of the
+Use **Extras** for things a diner adds to a dish. **Add a product** lets you pick an existing product
+or choose **New product…** to create one while you work on the list. Save the product to add it to
+your draft, then save the list. The product starts on no menu. If it has active variants, pick the
+one you want to add, for example **Wine (Glass)**.
+
+Each entry takes its names, tax treatment, allergens, dietary labels and picture from the product.
+What you set on the entry is the terms of the
 offer: **Maximum quantity**, how many of it one dish may take (1 means "one or none");
 **Preselected**, whether it starts chosen; and **Price**, what one pick costs.
 Press − from 2 to 1 and then to an empty box to remove the item's limit. The ∞ placeholder marks

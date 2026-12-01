@@ -306,6 +306,10 @@ export class ExtraListForm extends LitElement {
   };
   @property({ attribute: false }) value: ExtraList | null = null;
   @property({ attribute: false }) products: Product[] = [];
+  @property({ type: Boolean }) canCreateProduct = false;
+  @property({ type: Boolean }) creatingProduct = false;
+  @property({ attribute: false }) productPickerError = "";
+  @property({ type: Boolean }) retryProducts = false;
   /** The server's refusal, keyed by the field path `parseExtraListInput` reports. */
   @property({ attribute: false }) fieldErrors: Record<string, string> = {};
   @state() private name = "";
@@ -619,7 +623,11 @@ export class ExtraListForm extends LitElement {
     );
   }
 
-  #addItem(productId: string): void {
+  focusProductPicker(): void {
+    this.shadowRoot!.querySelector<HTMLElement>('wt-combobox[name="add-product"]')?.focus();
+  }
+
+  addProduct(productId: string): void {
     if (this.busy || !productId) return;
     this.#editItems(() => {
       // An item is given its id HERE, not by the server. `writeItems` deletes every item of the
@@ -1057,20 +1065,49 @@ export class ExtraListForm extends LitElement {
               : t("extras.no_products_found")
           }
           .disabled=${this.busy}
-          .options=${offered.map((product) => ({
-            value: product.id,
-            label: product.name,
-            ...(this.#hasActiveVariant(product.id)
-              ? { disabled: true, description: t("extras.has_variants") }
-              : {}),
-          }))}
+          .error=${this.productPickerError}
+          .options=${[
+            ...offered.map((product) => ({
+              value: product.id,
+              label: product.name,
+              ...(this.#hasActiveVariant(product.id)
+                ? { disabled: true, description: t("extras.has_variants") }
+                : {}),
+            })),
+            ...(this.canCreateProduct
+              ? [
+                  {
+                    value: "new-product",
+                    label: t("extras.new_product"),
+                    action: true,
+                    primary: true,
+                    disabled: this.creatingProduct,
+                  },
+                ]
+              : []),
+          ]}
           .value=${""}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             event.stopPropagation();
-            this.#addItem(event.detail.value);
+            this.addProduct(event.detail.value);
+            this.dispatchEvent(new Event("product-picked"));
             (event.currentTarget as HTMLElementTagNameMap["wt-combobox"]).value = "";
           }}
+          @wt-combobox-action=${(event: Event) => {
+            event.stopPropagation();
+            this.dispatchEvent(new Event("new-product"));
+          }}
         ></wt-combobox>
+        ${
+          this.retryProducts
+            ? html`<wt-button
+                variant="secondary"
+                data-test="retry-products"
+                @click=${() => this.dispatchEvent(new Event("retry-products"))}
+                >${t("content_languages.retry")}</wt-button
+              >`
+            : nothing
+        }
       </div>`;
   }
 

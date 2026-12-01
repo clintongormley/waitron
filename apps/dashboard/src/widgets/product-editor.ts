@@ -400,6 +400,7 @@ export class ProductEditor extends LitElement {
     `,
   ];
   @property({ type: Boolean }) open = false;
+  @property({ attribute: false }) draftParent?: object;
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) childOpen = false;
   @property({ attribute: false }) locales: string[] = [];
@@ -535,6 +536,7 @@ export class ProductEditor extends LitElement {
       this.#baseline ??= structuredClone(this.currentValue);
       const { coordinator, scope } = draftScopeFor(this, {
         id: this,
+        parent: this.draftParent,
         current: () => this.currentValue,
         snapshot: (value) => structuredClone(value),
         equal: (a, b) => sameValue(this.comparisonValue(a), this.comparisonValue(b)),

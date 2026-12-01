@@ -54,6 +54,7 @@ export interface ProductEditorChoices {
 interface Effects {
   api(): DashboardApi;
   choices(): ProductEditorChoices;
+  draftParent?(): object | undefined;
   /** Whether the person holds `report.export`. */
   canExport?(): boolean;
   clearError(): void;
@@ -476,6 +477,7 @@ export class ProductEditorDialog implements ReactiveController {
       <dashboard-product-editor
         @wt-close=${(event: Event) => this.#afterClose(event)}
         .open=${this.open}
+        .draftParent=${this.effects.draftParent?.()}
         .busy=${busy}
         .childOpen=${this.#child.kind !== null}
         .locales=${locales}
