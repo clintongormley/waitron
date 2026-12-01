@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanup, mountInShadowRoot } from "../test-helpers.js";
+import { applyTokens } from "../tokens/index.js";
 import type { PlanPlacement } from "../floor-plan-geometry.js";
 import type { FloorMapDrop, FloorMapTable, FloorMapTap, WtFloorMap } from "./wt-floor-map.js";
 import "./wt-floor-map.js";
@@ -136,6 +137,13 @@ function wheel(el: WtFloorMap, x: number, y: number, init: WheelEventInit): Whee
   return event;
 }
 
+async function zoomedMap(tables: FloorMapTable[], fakeTimers = true) {
+  const el = await map(tables, fakeTimers);
+  wheel(el, 300, 150, { deltaY: -100 * Math.log2(2.5), ctrlKey: true });
+  await el.updateComplete;
+  return el;
+}
+
 function pinch(el: WtFloorMap, a: [number, number], b: [number, number], bTo: [number, number]) {
   down(el, ...a, { pointerId: 1 });
   down(el, ...b, { pointerId: 2 });
@@ -144,14 +152,92 @@ function pinch(el: WtFloorMap, a: [number, number], b: [number, number], bTo: [n
   up(el, ...bTo, { pointerId: 2 });
 }
 
-it("dragging empty space pans the map", async () => {
+it("caps an eight-square table at 120 px and never zooms below fit", async () => {
+  const el = await map([t("seat", "Seat", { width: 8, height: 8 })]);
+  const fitted = { left: 240, top: 90, width: 120, height: 120 };
+  expect(await boxOf(el, "seat")).toEqual(fitted);
+  expect(wheel(el, 20, 20, { deltaY: 100 }).defaultPrevented).toBe(false);
+  expect(wheel(el, 20, 20, { deltaX: 3, deltaY: 100 }).defaultPrevented).toBe(false);
+  expect(wheel(el, 20, 20, { deltaX: 30, deltaY: 30 }).defaultPrevented).toBe(false);
+  expect(wheel(el, 20, 20, { deltaX: 100, deltaY: 3 }).defaultPrevented).toBe(true);
+  wheel(el, 20, 20, { ctrlKey: true, deltaY: 100 });
+  expect(await boxOf(el, "seat")).toEqual(fitted);
+  wheel(el, 300, 150, { ctrlKey: true, deltaY: -300 });
+  expect((await boxOf(el, "seat")).width).toBe(480);
+  wheel(el, 20, 20, { ctrlKey: true, deltaY: 400 });
+  expect(await boxOf(el, "seat")).toEqual(fitted);
+});
+
+it("refits when a growing frame overtakes the zoom and lets room swipes resume", async () => {
+  const el = await map([t1], true, "width: 100px; height: 100px");
+  applyTokens((el.getRootNode() as ShadowRoot).host as HTMLElement);
+  el.swipeZones = { next: { name: "Patio", tables: [t2] }, previous: undefined };
+  el.reducedMotion = true;
+  const page = vi.fn();
+  el.addEventListener("wt-floor-map-page", page);
+  wheel(el, 50, 50, { deltaY: -10, ctrlKey: true });
+  expect((await boxOf(el, "t1")).width).toBeLessThan(80);
+  el.style.width = "600px";
+  el.style.height = "300px";
+  await settled(el);
+  expect(await boxOf(el, "t1")).toEqual({ left: 240, top: 120, width: 120, height: 60 });
+  drag(el, [140, 25], [45, 25]);
+  expect(page).toHaveBeenCalledOnce();
+});
+
+it("pages from the background only at fit, with enough travel towards an offered room", async () => {
   const el = await map([t1]);
+  applyTokens((el.getRootNode() as ShadowRoot).host as HTMLElement);
+  el.swipeZones = { next: { name: "Patio", tables: [t2] }, previous: undefined };
+  const pages = vi.fn();
+  el.addEventListener("wt-floor-map-page", (event) => {
+    pages(event);
+    event.preventDefault();
+  });
+  drag(el, [300, 150], [200, 150]);
+  expect(pages).not.toHaveBeenCalled();
+  drag(el, [140, 25], [120, 25]);
+  drag(el, [50, 25], [140, 25]);
+  expect(pages).not.toHaveBeenCalled();
+  down(el, 140, 25);
+  move(el, 45, 25);
+  pointer(window, "pointercancel", at(el, 45, 25), {});
+  expect(pages).not.toHaveBeenCalled();
+  wheel(el, 300, 150, { deltaY: -100, ctrlKey: true });
+  drag(el, [140, 25], [45, 25]);
+  expect(pages).not.toHaveBeenCalled();
+  wheel(el, 300, 150, { deltaY: 100, ctrlKey: true });
+  drag(el, [140, 25], [45, 25]);
+  expect(pages.mock.calls[0]?.[0].detail).toEqual({ direction: 1 });
+  expect(pages).toHaveBeenCalledOnce();
+  el.fitKey = "next-room";
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".map-content")!.getAnimations()).toHaveLength(1);
+});
+
+it("shows the name of a neighbour without a map and clears the preview after a short swipe", async () => {
+  const el = await map([t1]);
+  applyTokens((el.getRootNode() as ShadowRoot).host as HTMLElement);
+  el.swipeZones = { next: undefined, previous: { name: "Patio", tables: [] } };
+  down(el, 50, 25);
+  move(el, 70, 25);
+  await el.updateComplete;
+  const preview = () => el.shadowRoot!.querySelector("[data-swipe-preview]");
+  expect(preview()?.textContent?.trim()).toBe("Patio");
+  up(el, 70, 25);
+  const slide = el.shadowRoot!.querySelector(".map-content")!.getAnimations()[0]!;
+  await slide.finished;
+  await expect.poll(preview).toBeNull();
+});
+
+it("dragging empty space pans the map", async () => {
+  const el = await zoomedMap([t1]);
   drag(el, [20, 20], [120, 40]);
   expect(await boxOf(el, "t1")).toMatchObject({ left: 250, top: 95 });
 });
 
 it("a drag that starts on a table pans too, before the hold", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   down(el, 300, 150);
   vi.advanceTimersByTime(100);
   move(el, 320, 150);
@@ -162,7 +248,7 @@ it("a drag that starts on a table pans too, before the hold", async () => {
 });
 
 it("a pan stops with the plan's centre at the map's edge", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   drag(el, [20, 20], [1020, 20]);
   expect((await boxOf(el, "t1")).left).toBe(450);
   drag(el, [580, 20], [-1420, 20]);
@@ -174,24 +260,24 @@ it("a pan stops with the plan's centre at the map's edge", async () => {
 });
 
 it("a double tap on empty space fits again", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   drag(el, [20, 20], [70, 20]);
   expect((await boxOf(el, "t1")).left).toBe(200);
   tapAt(el, 20, 20);
   tapAt(el, 20, 20);
-  expect((await boxOf(el, "t1")).left).toBe(150);
+  expect((await boxOf(el, "t1")).left).toBe(240);
 });
 
 it("a double click on empty space fits again", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   drag(el, [20, 20], [70, 20]);
   tapAt(el, 20, 20, { pointerType: "mouse" });
   tapAt(el, 20, 20, { pointerType: "mouse" });
-  expect((await boxOf(el, "t1")).left).toBe(150);
+  expect((await boxOf(el, "t1")).left).toBe(240);
 });
 
 it("a double tap on a table does not fit", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   drag(el, [20, 20], [70, 20]);
   tapAt(el, 300, 150);
   tapAt(el, 300, 150);
@@ -199,7 +285,7 @@ it("a double tap on a table does not fit", async () => {
 });
 
 it("a click on a table then on empty space close by opens the table and does not fit", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   drag(el, [20, 20], [70, 20]);
   // t1 now spans 200 to 500 across; (190, 150) is empty, 20 px from (210, 150).
   await el.updateComplete;
@@ -210,7 +296,7 @@ it("a click on a table then on empty space close by opens the table and does not
 });
 
 it("a touch tap on a table then on empty space close by opens the table and does not fit", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   drag(el, [20, 20], [70, 20]);
   // t1 now spans 200 to 500 across; (190, 150) is empty, 20 px from (210, 150).
   await el.updateComplete;
@@ -221,7 +307,7 @@ it("a touch tap on a table then on empty space close by opens the table and does
 });
 
 it("a tap on empty space then one on a table close by opens the table and does not fit", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   drag(el, [20, 20], [70, 20]);
   await el.updateComplete;
   // t1 now spans 200 to 500 across; (190, 150) is empty, 20 px from (210, 150).
@@ -234,29 +320,29 @@ it("a tap on empty space then one on a table close by opens the table and does n
 it("pinching zooms about the fingers", async () => {
   const el = await map([t1]);
   pinch(el, [200, 150], [300, 150], [400, 150]);
-  expect(await boxOf(el, "t1")).toEqual({ left: 100, top: 0, width: 600, height: 300 });
+  expect(await boxOf(el, "t1")).toEqual({ left: 280, top: 90, width: 240, height: 120 });
 });
 
 it("a pinch and Ctrl+wheel are measured from the map's own corner", async () => {
   const el = await map([t1], true, "margin: 20px 0 0 40px");
   pinch(el, [300, 100], [300, 200], [300, 300]);
-  expect(await boxOf(el, "t1")).toEqual({ left: 0, top: 50, width: 600, height: 300 });
+  expect(await boxOf(el, "t1")).toEqual({ left: 180, top: 140, width: 240, height: 120 });
   tapAt(el, 20, 20);
   tapAt(el, 20, 20);
   wheel(el, 300, 150, { deltaY: -100, ctrlKey: true });
-  expect(await boxOf(el, "t1")).toEqual({ left: 0, top: 0, width: 600, height: 300 });
+  expect(await boxOf(el, "t1")).toEqual({ left: 180, top: 90, width: 240, height: 120 });
 });
 
-it("zoom stops at half and at four times the fitted size", async () => {
+it("pinch zoom stops at fit and at four times the fitted size", async () => {
   const el = await map([t1]);
   pinch(el, [250, 150], [350, 150], [260, 150]);
-  expect((await boxOf(el, "t1")).width).toBe(150);
+  expect((await boxOf(el, "t1")).width).toBe(120);
   pinch(el, [295, 150], [305, 150], [600, 150]);
-  expect((await boxOf(el, "t1")).width).toBe(1200);
+  expect((await boxOf(el, "t1")).width).toBe(480);
 });
 
 it("the wheel pans, and Ctrl+wheel zooms about the pointer", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   const pan = wheel(el, 20, 20, { deltaY: 100 });
   expect(await boxOf(el, "t1")).toMatchObject({ left: 150, top: -25 });
   expect(pan.defaultPrevented).toBe(true);
@@ -265,17 +351,18 @@ it("the wheel pans, and Ctrl+wheel zooms about the pointer", async () => {
   expect(sideways.defaultPrevented).toBe(true);
   tapAt(el, 20, 280);
   tapAt(el, 20, 280);
-  expect((await boxOf(el, "t1")).left).toBe(150);
+  expect((await boxOf(el, "t1")).left).toBe(240);
   const zoom = wheel(el, 300, 150, { deltaY: -100, ctrlKey: true });
-  expect(await boxOf(el, "t1")).toEqual({ left: 0, top: 0, width: 600, height: 300 });
+  expect(await boxOf(el, "t1")).toEqual({ left: 180, top: 90, width: 240, height: 120 });
   expect(zoom.defaultPrevented).toBe(true);
 });
 
 it("a wheel in lines moves 16 px a line, and one in pages the map's width or height a page", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   const refit = () => {
     tapAt(el, 20, 280);
     tapAt(el, 20, 280);
+    wheel(el, 300, 150, { deltaY: -100 * Math.log2(2.5), ctrlKey: true });
   };
   wheel(el, 20, 20, { deltaY: 1 });
   expect((await boxOf(el, "t1")).top).toBe(74);
@@ -288,22 +375,23 @@ it("a wheel in lines moves 16 px a line, and one in pages the map's width or hei
   refit();
   wheel(el, 20, 20, { deltaX: 0.25, deltaY: 0.25, deltaMode: WheelEvent.DOM_DELTA_PAGE });
   expect(await boxOf(el, "t1")).toMatchObject({ left: 0, top: 0 });
-  refit();
+  tapAt(el, 20, 280);
+  tapAt(el, 20, 280);
   wheel(el, 300, 150, { deltaY: -6.25, deltaMode: WheelEvent.DOM_DELTA_LINE, ctrlKey: true });
-  expect(await boxOf(el, "t1")).toEqual({ left: 0, top: 0, width: 600, height: 300 });
+  expect(await boxOf(el, "t1")).toEqual({ left: 180, top: 90, width: 240, height: 120 });
 });
 
 it("a resize after a pan keeps the person's view, and one after a fit fits", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   drag(el, [20, 20], [70, 20]);
   el.style.width = "500px";
   await settled(el);
   expect(await boxOf(el, "t1")).toMatchObject({ left: 200, width: 300 });
   tapAt(el, 20, 20);
   tapAt(el, 20, 20);
-  el.style.width = "300px";
+  el.style.width = "120px";
   await settled(el);
-  expect((await boxOf(el, "t1")).width).toBe(200);
+  expect((await boxOf(el, "t1")).width).toBe(80);
 });
 
 it("a resize after a pinch or a wheel keeps the person's view", async () => {
@@ -311,26 +399,38 @@ it("a resize after a pinch or a wheel keeps the person's view", async () => {
   pinch(el, [200, 150], [300, 150], [400, 150]);
   el.style.width = "500px";
   await settled(el);
-  expect((await boxOf(el, "t1")).width).toBe(600);
-  const other = await map([t1]);
+  expect((await boxOf(el, "t1")).width).toBe(240);
+  const other = await zoomedMap([t1]);
   wheel(other, 20, 20, { deltaY: 10 });
   other.style.width = "300px";
   await settled(other);
   expect((await boxOf(other, "t1")).width).toBe(300);
 });
 
+it("uses the larger fit as the zoom floor after a zoomed map grows", async () => {
+  const el = await map([t1], false, "width: 120px");
+  expect((await boxOf(el, "t1")).width).toBe(80);
+  wheel(el, 60, 150, { deltaY: -100, ctrlKey: true });
+  expect((await boxOf(el, "t1")).width).toBe(160);
+  el.style.width = "240px";
+  await settled(el);
+  expect((await boxOf(el, "t1")).width).toBe(160);
+  wheel(el, 120, 150, { deltaY: 100 * Math.log2(1.6), ctrlKey: true });
+  expect((await boxOf(el, "t1")).width).toBe(120);
+});
+
 it("a new fitKey fits again, and a resize after it fits", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   drag(el, [20, 20], [70, 20]);
   el.fitKey = "z2";
-  expect((await boxOf(el, "t1")).left).toBe(150);
-  el.style.width = "300px";
+  expect((await boxOf(el, "t1")).left).toBe(240);
+  el.style.width = "120px";
   await settled(el);
-  expect((await boxOf(el, "t1")).width).toBe(200);
+  expect((await boxOf(el, "t1")).width).toBe(80);
 });
 
 it("a re-read keeps the person's view", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   drag(el, [20, 20], [70, 20]);
   el.tables = [t1, t2];
   expect(await boxOf(el, "t1")).toMatchObject({ left: 200, width: 300 });
@@ -340,13 +440,13 @@ it("an empty map ignores a pan, a pinch and the wheel", async () => {
   const el = await map([]);
   drag(el, [20, 20], [70, 20]);
   pinch(el, [200, 150], [300, 150], [400, 150]);
-  expect(wheel(el, 20, 20, { deltaY: 100 }).defaultPrevented).toBe(true);
+  expect(wheel(el, 20, 20, { deltaY: 100 }).defaultPrevented).toBe(false);
   el.tables = [t1];
-  expect(await boxOf(el, "t1")).toMatchObject({ left: 150, width: 300 });
+  expect(await boxOf(el, "t1")).toMatchObject({ left: 240, width: 120 });
 });
 
 it("a real click on empty space after a pan moves nothing and focuses nothing", async () => {
-  const el = await map([t1], false);
+  const el = await zoomedMap([t1], false);
   drag(el, [20, 20], [70, 20]);
   expect((await boxOf(el, "t1")).left).toBe(200);
   const focused = document.activeElement;
@@ -357,7 +457,7 @@ it("a real click on empty space after a pan moves nothing and focuses nothing", 
 });
 
 it("a real click on a table focuses it without panning", async () => {
-  const el = await map([t1], false);
+  const el = await zoomedMap([t1], false);
   drag(el, [400, 20], [100, 20]);
   expect((await boxOf(el, "t1")).left).toBe(-150);
   await userEvent.click(el, { position: { x: 75, y: 150 } });
@@ -366,7 +466,7 @@ it("a real click on a table focuses it without panning", async () => {
 });
 
 it("a hold then a drag draws the table under the finger in whole squares, and drops it", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   let heard: CustomEvent<FloorMapDrop> | undefined;
   document.addEventListener("wt-table-drag-end", (e) => (heard = e as CustomEvent<FloorMapDrop>), {
     once: true,
@@ -388,7 +488,7 @@ it("a hold then a drag draws the table under the finger in whole squares, and dr
 });
 
 it("a hold's drag asks for a drawing only when the table moves to another square", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   hold(el, 300, 150);
   move(el, 375, 150);
   await el.updateComplete;
@@ -402,7 +502,7 @@ it("a hold's drag asks for a drawing only when the table moves to another square
 });
 
 it("a drag after a re-read moves the table from where the re-read put it", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   hold(el, 300, 150);
   move(el, 375, 150);
   el.tables = [{ ...t1, placement: { ...t1.placement, x: 11 } }];
@@ -430,7 +530,7 @@ it("a pinch reads the map's box once, however many moves it has", async () => {
   box.mockRestore();
   pointer(window, "pointerup", moves[2]!, { pointerId: 2 });
   pointer(window, "pointerup", a, { pointerId: 1 });
-  expect((await boxOf(el, "t1")).width).toBe(750);
+  expect((await boxOf(el, "t1")).width).toBe(300);
 });
 
 it("a second pinch reads the map's box again", async () => {
@@ -442,16 +542,16 @@ it("a second pinch reads the map's box again", async () => {
   tapAt(el, 20, 20);
   tapAt(el, 20, 20);
   pinch(el, [200, 150], [300, 150], [400, 150]);
-  expect(await boxOf(el, "t1")).toEqual({ left: 100, top: 0, width: 600, height: 300 });
+  expect(await boxOf(el, "t1")).toEqual({ left: 280, top: 90, width: 240, height: 120 });
 });
 
 it("a held drag on a zoomed map moves by the zoomed square", async () => {
   const el = await map([t1]);
   pinch(el, [200, 150], [300, 150], [400, 150]);
   hold(el, 300, 150);
-  move(el, 375, 225);
-  expect(await boxOf(el, "t1")).toMatchObject({ left: 175, top: 75 });
-  up(el, 375, 225);
+  move(el, 330, 180);
+  expect(await boxOf(el, "t1")).toMatchObject({ left: 310, top: 120 });
+  up(el, 330, 180);
   expect(drops).toEqual([{ tableId: "t1", x: 11, y: 6, targetId: null }]);
 });
 
@@ -462,13 +562,13 @@ it("a merge moves as one and sends its first member", async () => {
   const before = await boxOf(el, "a");
   hold(el, before.left + 10, before.top + 10);
   move(el, before.left + 10 + (before.width / 16) * 3, before.top + 10);
-  expect((await boxOf(el, "a")).left).toBeCloseTo(before.left + (before.width / 16) * 3, 5);
+  expect((await boxOf(el, "a")).left).toBeCloseTo(before.left + (before.width / 16) * 1.5, 5);
   up(el, before.left + 10 + (before.width / 16) * 3, before.top + 10);
   expect(drops).toEqual([{ tableId: "a", x: 13, y: 5, targetId: null }]);
 });
 
 it("a drop over another table names it", async () => {
-  const el = await map([t1, t2]);
+  const el = await zoomedMap([t1, t2]);
   expect(await boxOf(el, "t2")).toEqual({ left: 75, top: 75, width: 150, height: 150 });
   hold(el, 300, 150);
   move(el, 150, 150);
@@ -479,7 +579,7 @@ it("a drop over another table names it", async () => {
 });
 
 it("a drop over the dragged table's own drawing names no target", async () => {
-  const el = await map([t2, t1]);
+  const el = await zoomedMap([t2, t1]);
   hold(el, 300, 150);
   move(el, 375, 150);
   up(el, 375, 150);
@@ -498,13 +598,13 @@ it("a held press on empty space that moves draws nothing and sends nothing", asy
   const el = await map([t1]);
   hold(el, 20, 20);
   move(el, 120, 20);
-  expect((await boxOf(el, "t1")).left).toBe(150);
+  expect((await boxOf(el, "t1")).left).toBe(240);
   up(el, 120, 20);
   expect(drops).toEqual([]);
 });
 
 it("a cancelled drag sends nothing and puts the table back", async () => {
-  const el = await map([t1]);
+  const el = await zoomedMap([t1]);
   hold(el, 300, 150);
   move(el, 375, 150);
   expect((await boxOf(el, "t1")).left).toBe(225);

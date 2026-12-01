@@ -59,6 +59,19 @@ async function map(
   ) as WtFloorMap;
   el.tables = fitted;
   await settled(el);
+  if (fitted !== tables) {
+    const { left, top } = el.getBoundingClientRect();
+    el.dispatchEvent(
+      new WheelEvent("wheel", {
+        ctrlKey: true,
+        deltaY: -100 * Math.log2(20 / 9),
+        clientX: left + 300,
+        clientY: top + 150,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }
   el.tables = tables;
   await el.updateComplete;
   return el;
@@ -225,10 +238,9 @@ it("a resize after an arrow key that moved nothing still fits", async () => {
   const el = await map([t1, t2]);
   button(el, "t1").focus();
   await press("ArrowRight");
-  el.style.width = "500px";
+  el.style.width = "180px";
   await settled(el);
-  // Fitted to 500 × 300: 500/18 px a square, top (300 - 8 × 500/18) / 2 + 2 × 500/18.
-  expect((await boxOf(el, "t2")).top).toBeCloseTo(94.44, 1);
+  expect((await boxOf(el, "t2")).top).toBe(130);
 });
 
 it("an arrow key that does not come from a table moves nothing", async () => {
@@ -319,8 +331,6 @@ it("a focused table that joins a merge keeps the merge as the tab stop", async (
 
 it("an arrow key pans by the zoomed scale", async () => {
   const el = await map([t1, t2]);
-  // Ctrl+wheel at the map's top-left corner doubles the scale to 200/3 px a square: t1 at left
-  // 133.3, top 166.7, its lower part below the edge; t2 at left 800, off the right edge.
   const corner = el.getBoundingClientRect();
   el.dispatchEvent(
     new WheelEvent("wheel", {
@@ -333,20 +343,17 @@ it("an arrow key pans by the zoomed scale", async () => {
       ctrlKey: true,
     }),
   );
-  expect(await boxOf(el, "t2")).toMatchObject({ left: expect.closeTo(800, 1) });
+  expect(await boxOf(el, "t2")).toMatchObject({ left: expect.closeTo(690, 1) });
   button(el, "t1").focus();
   await press("ArrowRight");
   const box = await boxOf(el, "t2");
-  expect([box.left, box.top, box.right, box.bottom].map(Math.round)).toEqual([333, 33, 600, 300]);
+  expect([box.left, box.top, box.right, box.bottom].map(Math.round)).toEqual([480, 180, 600, 300]);
 });
 
 describe("arrowing to a table wider than the map", () => {
-  // Fitted at 25 px a square, the view's origin at (50, 75), the crop's centre at (10, 3). Ctrl+wheel
-  // ×4 about (200, 200) gives 100 px a square and the origin (-400, -300): `wide` 1000 px across
-  // from left 100, top 100 to 300. A plain wheel's deltaX then moves the view left by that much.
   const a = t("a", { x: 0, y: 0, width: 2, height: 2 });
   const b = t("b", { x: 18, y: 0, width: 2, height: 2 });
-  const wide = t("wide", { x: 5, y: 4, width: 10, height: 2 });
+  const wide = t("wide", { x: 2, y: 4, width: 16, height: 2 });
 
   function wheelAt(el: WtFloorMap, x: number, y: number, init: WheelEventInit): void {
     const corner = el.getBoundingClientRect();
@@ -376,29 +383,29 @@ describe("arrowing to a table wider than the map", () => {
 
   it("a gap on the left: its left edge comes to the map's left edge", async () => {
     expect(await arrowToWide(0)).toEqual([
-      [100, 100, 1100, 300],
-      [0, 100, 1000, 300],
+      [120, 60, 1080, 180],
+      [0, 60, 960, 180],
     ]);
   });
 
   it("a gap on the right: its right edge comes to the map's right edge", async () => {
     expect(await arrowToWide(600)).toEqual([
-      [-500, 100, 500, 300],
-      [-400, 100, 600, 300],
+      [-480, 60, 480, 180],
+      [-360, 60, 600, 180],
     ]);
   });
 
   it("its left edge exactly on the map's left edge: nothing moves", async () => {
-    expect(await arrowToWide(100)).toEqual([
-      [0, 100, 1000, 300],
-      [0, 100, 1000, 300],
+    expect(await arrowToWide(120)).toEqual([
+      [0, 60, 960, 180],
+      [0, 60, 960, 180],
     ]);
   });
 
   it("covering the whole map past both edges: nothing moves", async () => {
     expect(await arrowToWide(300)).toEqual([
-      [-200, 100, 800, 300],
-      [-200, 100, 800, 300],
+      [-180, 60, 780, 180],
+      [-180, 60, 780, 180],
     ]);
   });
 });

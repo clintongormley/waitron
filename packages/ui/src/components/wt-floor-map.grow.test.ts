@@ -16,7 +16,7 @@ const t = (id: string, label: string, placement: Partial<PlanPlacement> = {}): F
   description: "Free",
 });
 
-// T1 is drawn at left 150, top 75, 37.5 px a square: its 12 × 8 crop fitted in 600 × 300.
+// The cap fits T1 at 15 px per square in the 600 × 300 map.
 const t1 = t("t1", "T1", { x: 10, y: 5 });
 
 let drops: FloorMapDrop[];
@@ -48,8 +48,6 @@ async function map(tables: FloorMapTable[]): Promise<WtFloorMap> {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   return el;
 }
-
-const ratioOf = (el: WtFloorMap) => el.style.getPropertyValue("--floor-map-ratio");
 
 const button = (el: WtFloorMap, id: string) =>
   el.shadowRoot!.querySelector<HTMLButtonElement>(`[part="table"][data-table-id="${id}"]`)!;
@@ -100,74 +98,56 @@ function zoom(el: WtFloorMap, x: number, y: number, deltaY: number): void {
   (el.shadowRoot!.elementFromPoint(event.clientX, event.clientY) ?? el).dispatchEvent(event);
 }
 
-it("publishes its tables' crop, width over height, as --floor-map-ratio on its own host", async () => {
-  const el = await map([t1]);
-  expect(Number(ratioOf(el))).toBe(12 / 8);
-});
-
-it("publishes a ratio of 1 with no tables", async () => {
-  const el = await map([]);
-  expect(ratioOf(el)).toBe("1");
-});
-
-it("publishes the new crop's ratio when the tables are replaced", async () => {
-  const el = await map([t1]);
-  el.tables = [t1, t("t2", "T2", { x: 22, y: 5, width: 4, height: 4 })];
-  await el.updateComplete;
-  expect(Number(ratioOf(el))).toBe(20 / 8);
-});
-
 it("a drag keeps the travel it made before the scale changed", async () => {
   const el = await map([t1]);
   hold(el, 300, 150);
-  move(el, 375, 150);
-  expect(await leftOf(el, "t1")).toBe(225);
+  move(el, 330, 150);
+  expect(await leftOf(el, "t1")).toBe(255);
   zoom(el, 300, 150, -100);
   const zoomed = await leftOf(el, "t1");
-  move(el, 375, 150);
+  move(el, 330, 150);
   expect(await leftOf(el, "t1")).toBe(zoomed);
-  move(el, 375 + 2 * 75, 150);
-  expect(await leftOf(el, "t1")).toBe(zoomed + 2 * 75);
-  up(el, 375 + 2 * 75, 150);
+  move(el, 330 + 2 * 30, 150);
+  expect(await leftOf(el, "t1")).toBe(zoomed + 2 * 30);
+  up(el, 330 + 2 * 30, 150);
   expect(drops).toEqual([{ tableId: "t1", x: 14, y: 5, targetId: null }]);
 });
 
 it("a move that changes no place still counts towards the travel kept when the scale changes", async () => {
   const el = await map([t1]);
   hold(el, 300, 150);
-  move(el, 357, 150);
-  move(el, 393, 150);
+  move(el, 323, 150);
+  move(el, 337, 150);
   zoom(el, 300, 150, -100);
-  move(el, 398, 150);
-  up(el, 398, 150);
+  move(el, 339, 150);
+  up(el, 339, 150);
   expect(drops).toEqual([{ tableId: "t1", x: 13, y: 5, targetId: null }]);
 });
 
 it("a second drag starts its travel afresh", async () => {
   const el = await map([t1]);
   hold(el, 300, 150);
-  move(el, 375, 150);
+  move(el, 330, 150);
   zoom(el, 300, 150, -100);
-  move(el, 525, 150);
-  up(el, 525, 150);
+  move(el, 390, 150);
+  up(el, 390, 150);
   await el.updateComplete;
   const box = button(el, "t1").getBoundingClientRect();
   const outer = el.getBoundingClientRect();
   const x = box.left - outer.left + box.width / 2;
   const y = box.top - outer.top + box.height / 2;
   hold(el, x, y);
-  move(el, x + 75, y);
-  up(el, x + 75, y);
+  move(el, x + 30, y);
+  up(el, x + 30, y);
   expect(drops).toEqual([
     { tableId: "t1", x: 14, y: 5, targetId: null },
     { tableId: "t1", x: 11, y: 5, targetId: null },
   ]);
 });
 
-/** A host whose height follows the published ratio, as the till's CSS makes it. */
 async function growingMap(tables: FloorMapTable[]): Promise<WtFloorMap> {
   const el = (await mountInShadowRoot(
-    `<wt-floor-map style="display: block; width: 360px; aspect-ratio: var(--floor-map-ratio)"></wt-floor-map>`,
+    `<wt-floor-map style="display: block; width: 144px; height: 96px"></wt-floor-map>`,
   )) as WtFloorMap;
   el.tables = tables;
   await settled(el);
@@ -206,25 +186,20 @@ function drawnInside(el: WtFloorMap, id: string): boolean {
 const widthOf = (el: WtFloorMap, id: string) => button(el, id).getBoundingClientRect().width;
 const heightOfHost = (el: WtFloorMap) => el.getBoundingClientRect().height;
 
-// T1 in the growing host: its 12 × 8 crop at 30 px a square, the host 360 × 240. Kept inside the
-// test page's 414 px width, past which a press finds no table.
-it("grows the plan while a table is held past its right edge, and fits it", async () => {
-  const el = await growingMap([t1]);
-  expect(widthOf(el, "t1")).toBe(240);
-  await holdAndMove(el, "t1", 4, 0);
-  expect(Number(ratioOf(el))).toBe(16 / 8);
-  expect(heightOfHost(el)).toBe(180);
-  expect(widthOf(el, "t1")).toBe(180);
-  expect(drawnInside(el, "t1")).toBe(true);
-});
-
-it("grows the plan while a table is held past its bottom edge, and fits it", async () => {
-  const el = await growingMap([t1]);
-  await holdAndMove(el, "t1", 0, 6);
-  expect(Number(ratioOf(el))).toBe(12 / 14);
-  expect(heightOfHost(el)).toBe(420);
-  expect(drawnInside(el, "t1")).toBe(true);
-});
+it.each([
+  [4, 0, 72],
+  [0, 6, 54.86],
+])(
+  "fits a held table dragged %i squares right and %i down in the fixed viewport",
+  async (x, y, width) => {
+    const el = await growingMap([t1]);
+    expect(widthOf(el, "t1")).toBe(96);
+    await holdAndMove(el, "t1", x, y);
+    expect(widthOf(el, "t1")).toBeCloseTo(width, 1);
+    expect(heightOfHost(el)).toBe(96);
+    expect(drawnInside(el, "t1")).toBe(true);
+  },
+);
 
 it("a drag that grew the plan lands where it is drawn", async () => {
   const el = await growingMap([t1]);
@@ -245,11 +220,10 @@ it("a release after the plan refitted under a still finger drops on the table it
   const box = button(el, "t2").getBoundingClientRect();
   const outer = el.getBoundingClientRect();
   // Just inside T2's right edge, so the move takes T1 past the plan's edge.
-  const to = { x: box.right - outer.left - 6, y: from.y };
+  const to = { x: box.right - outer.left - 2, y: from.y };
   hold(el, from.x, from.y);
   move(el, to.x, to.y);
   await settled(el);
-  expect(Number(ratioOf(el))).toBe(24 / 8);
   expect(marked(el)).toEqual(["t2"]);
   const client = at(el, to.x, to.y);
   // The refit has moved T2 out from under the finger.
@@ -322,14 +296,13 @@ it("a fixed table's drag draws no line to a marked table that joined a merge it 
 
 it("dragging the edge table inward does not shrink the plan during the drag", async () => {
   const el = await growingMap([t1, t("t2", "T2", { x: 22, y: 5, width: 4, height: 4 })]);
-  const before = heightOfHost(el);
+  const before = widthOf(el, "t1");
   const scale = widthOf(el, "t1") / 8;
   const from = centreOf(el, "t2");
   hold(el, from.x, from.y);
   move(el, from.x - 4 * scale, from.y);
   await settled(el);
-  expect(Number(ratioOf(el))).toBe(20 / 8);
-  expect(heightOfHost(el)).toBe(before);
+  expect(widthOf(el, "t1")).toBe(before);
 });
 
 it("a release whose new tables have the drag's crop keeps the view where the drag left it", async () => {
@@ -337,7 +310,6 @@ it("a release whose new tables have the drag's crop keeps the view where the dra
   const t0 = t("t0", "T0", { x: 0, y: 5, width: 4, height: 4 });
   const el = await growingMap([t0, t1]);
   const { to } = await holdAndMove(el, "t1", 4, 0);
-  expect(Number(ratioOf(el))).toBe(26 / 8);
   const during = button(el, "t1").getBoundingClientRect();
   document.addEventListener(
     "wt-table-drag-end",
@@ -346,56 +318,40 @@ it("a release whose new tables have the drag's crop keeps the view where the dra
   );
   up(el, to.x, to.y);
   await settled(el);
-  expect(Number(ratioOf(el))).toBe(26 / 8);
   expect(button(el, "t1").getBoundingClientRect().toJSON()).toEqual(during.toJSON());
   expect(drawnInside(el, "t1")).toBe(true);
 });
 
-it("a drag out and back, released on the same tables, returns to the tables' ratio and fit", async () => {
+it("a drag out and back keeps the grown fit until release", async () => {
   const el = await growingMap([t1]);
   const { from, to } = await holdAndMove(el, "t1", 4, 0);
-  expect(Number(ratioOf(el))).toBe(16 / 8);
+  expect(widthOf(el, "t1")).toBe(72);
   const scale = widthOf(el, "t1") / 8;
   move(el, to.x - 4 * scale, to.y);
   await settled(el);
-  expect(Number(ratioOf(el))).toBe(16 / 8);
+  expect(widthOf(el, "t1")).toBe(72);
   up(el, to.x - 4 * scale, from.y);
   await settled(el);
   expect(drops).toEqual([{ tableId: "t1", x: 10, y: 5, targetId: null }]);
-  expect(Number(ratioOf(el))).toBe(12 / 8);
-  expect(heightOfHost(el)).toBe(240);
-  expect(widthOf(el, "t1")).toBe(240);
+  expect(heightOfHost(el)).toBe(96);
+  expect(widthOf(el, "t1")).toBe(96);
 });
 
-/** Drags T1 3 squares right (ratio 15 / 8), then 2 down: the drag's crop is 15 × 10, ratio 3 / 2
- * again, so the host is back to its first size while the view is fitted to that crop. */
 async function dragAnL(el: WtFloorMap): Promise<{ x: number; y: number }> {
   const { to } = await holdAndMove(el, "t1", 3, 0);
-  expect(widthOf(el, "t1")).toBe(192);
-  const end = { x: to.x, y: to.y + 2 * 24 };
+  expect(widthOf(el, "t1")).toBeCloseTo(76.8, 1);
+  const end = { x: to.x, y: to.y + 2 * 9.6 };
   move(el, end.x, end.y);
   await settled(el);
-  expect(Number(ratioOf(el))).toBe(12 / 8);
-  expect(widthOf(el, "t1")).toBe(192);
+  expect(widthOf(el, "t1")).toBeCloseTo(76.8, 1);
   return end;
 }
 
-// One move 3 right and 2 down grows the 12 × 8 crop to 15 × 10: the same ratio, so the host keeps
-// its size, and the grown crop fits at 24 px a square.
-it("a drag that grows the plan without changing its shape fits the grown plan", async () => {
+it("fits a grown crop with the same shape as the original crop", async () => {
   const el = await growingMap([t1]);
   await holdAndMove(el, "t1", 3, 2);
-  expect(Number(ratioOf(el))).toBe(12 / 8);
-  expect(heightOfHost(el)).toBe(240);
-  expect(widthOf(el, "t1")).toBe(192);
-  expect(drawnInside(el, "t1")).toBe(true);
-});
-
-it("in a host of fixed size, a drag that grows the plan without changing its shape fits the grown plan", async () => {
-  const el = await map([t1]);
-  expect(widthOf(el, "t1")).toBe(300);
-  await holdAndMove(el, "t1", 3, 2);
-  expect(widthOf(el, "t1")).toBe(240);
+  expect(heightOfHost(el)).toBe(96);
+  expect(widthOf(el, "t1")).toBeCloseTo(76.8, 1);
   expect(drawnInside(el, "t1")).toBe(true);
 });
 
@@ -414,8 +370,8 @@ it("a drag that grew the plan without changing its shape fits the tables the par
   up(el, to.x, to.y);
   await settled(el);
   expect(drops).toEqual([{ tableId: "t1", x: 13, y: 7, targetId: null }]);
-  expect(widthOf(el, "t1")).toBe(240);
-  expect(await leftOf(el, "t1")).toBe(60);
+  expect(widthOf(el, "t1")).toBe(96);
+  expect(await leftOf(el, "t1")).toBe(24);
   expect(drawnInside(el, "t1")).toBe(true);
 });
 
@@ -425,8 +381,8 @@ it("an L-shaped drag released on the same tables returns to the tables' fit", as
   up(el, end.x, end.y);
   await settled(el);
   expect(drops).toEqual([{ tableId: "t1", x: 13, y: 7, targetId: null }]);
-  expect(heightOfHost(el)).toBe(240);
-  expect(widthOf(el, "t1")).toBe(240);
+  expect(heightOfHost(el)).toBe(96);
+  expect(widthOf(el, "t1")).toBe(96);
 });
 
 it("an L-shaped drag released where the parent moves the table fits the moved tables", async () => {
@@ -443,9 +399,9 @@ it("an L-shaped drag released where the parent moves the table fits the moved ta
   );
   up(el, end.x, end.y);
   await settled(el);
-  expect(heightOfHost(el)).toBe(240);
-  expect(widthOf(el, "t1")).toBe(240);
-  expect(await leftOf(el, "t1")).toBe(60);
+  expect(heightOfHost(el)).toBe(96);
+  expect(widthOf(el, "t1")).toBe(96);
+  expect(await leftOf(el, "t1")).toBe(24);
   expect(drawnInside(el, "t1")).toBe(true);
 });
 
@@ -456,61 +412,43 @@ it("a hold straight after an L-shaped drag's release refits when the hold ends",
   const back = centreOf(el, "t1");
   hold(el, back.x, back.y);
   await settled(el);
-  expect(widthOf(el, "t1")).toBe(192);
+  expect(widthOf(el, "t1")).toBeCloseTo(76.8, 1);
   up(el, back.x, back.y);
   await settled(el);
-  expect(widthOf(el, "t1")).toBe(240);
+  expect(widthOf(el, "t1")).toBe(96);
 });
 
-it("a pan during a grown drag keeps the host's shape and stops the growth", async () => {
+it("zooming during a grown drag keeps the zoomed view on subsequent moves and release", async () => {
   const el = await growingMap([t1]);
   const { to } = await holdAndMove(el, "t1", 4, 0);
-  expect(Number(ratioOf(el))).toBe(16 / 8);
-  el.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: 1 }));
+  expect(widthOf(el, "t1")).toBe(72);
+  zoom(el, 72, 48, -100);
   await settled(el);
-  expect(Number(ratioOf(el))).toBe(16 / 8);
-  expect(heightOfHost(el)).toBe(180);
-  expect(widthOf(el, "t1")).toBe(180);
-  const further = { x: to.x + 2 * 22.5, y: to.y };
+  expect(widthOf(el, "t1")).toBe(144);
+  const further = { x: to.x + 2 * 18, y: to.y };
   move(el, further.x, further.y);
   await settled(el);
-  expect(Number(ratioOf(el))).toBe(16 / 8);
-  expect(widthOf(el, "t1")).toBe(180);
+  expect(widthOf(el, "t1")).toBe(144);
   up(el, further.x, further.y);
   await settled(el);
   expect(drops).toEqual([{ tableId: "t1", x: 16, y: 5, targetId: null }]);
-  // Released, the host takes the tables' shape again, and the person's view is kept.
-  expect(Number(ratioOf(el))).toBe(12 / 8);
-  expect(heightOfHost(el)).toBe(240);
-  expect(widthOf(el, "t1")).toBe(180);
+  expect(widthOf(el, "t1")).toBe(144);
 });
 
-it("after a pan, a drag past the edge changes neither the ratio nor the scale", async () => {
-  const el = await growingMap([t1]);
-  const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: 20 });
-  el.dispatchEvent(event);
-  await settled(el);
-  await holdAndMove(el, "t1", 4, 0);
-  expect(Number(ratioOf(el))).toBe(12 / 8);
-  expect(heightOfHost(el)).toBe(240);
-  expect(widthOf(el, "t1")).toBe(240);
-});
-
-it("a fixed table's drag changes neither the ratio nor the scale", async () => {
+it("a fixed table's drag keeps the fitted table in place", async () => {
   const el = await growingMap([{ ...t1, fixed: true }]);
+  const before = button(el, "t1").getBoundingClientRect().toJSON();
   await holdAndMove(el, "t1", 4, 0);
-  expect(Number(ratioOf(el))).toBe(12 / 8);
-  expect(heightOfHost(el)).toBe(240);
-  expect(widthOf(el, "t1")).toBe(240);
+  expect(button(el, "t1").getBoundingClientRect().toJSON()).toEqual(before);
 });
 
 it("tables replaced mid-drag restart the drag's crop from the new tables", async () => {
   const el = await growingMap([t1, t("t2", "T2", { x: 22, y: 5, width: 4, height: 4 })]);
   await holdAndMove(el, "t1", 2, 0);
-  expect(Number(ratioOf(el))).toBe(20 / 8);
+  expect(widthOf(el, "t1")).toBeCloseTo(57.6, 1);
   el.tables = [t1];
   await settled(el);
-  expect(Number(ratioOf(el))).toBe(14 / 8);
+  expect(widthOf(el, "t1")).toBeCloseTo(82.29, 1);
 });
 
 it("a map removed while an L-shaped drag's refit waits does not update when the frame comes", async () => {
@@ -537,23 +475,23 @@ it("a map left in place while an L-shaped drag's refit waits updates when the fr
 it("a diagonal drag keeps the travel it made on both axes across two scale changes", async () => {
   const el = await map([t1]);
   hold(el, 300, 150);
-  move(el, 375, 225);
+  move(el, 330, 180);
   zoom(el, 300, 150, -100);
-  move(el, 525, 375);
+  move(el, 390, 240);
   zoom(el, 300, 150, -100);
-  move(el, 675, 525);
-  up(el, 675, 525);
-  // 2 squares at 37.5 px, 2 more at 75 px, 1 more at 150 px, on each axis.
+  move(el, 450, 300);
+  up(el, 450, 300);
+  // 2 squares at 15 px, 2 more at 30 px, 1 more at 60 px, on each axis.
   expect(drops).toEqual([{ tableId: "t1", x: 15, y: 10, targetId: null }]);
 });
 
 it("a move while the host is hidden leaves the drag's travel as it was", async () => {
   const el = await map([t1]);
   hold(el, 300, 150);
-  move(el, 375, 150);
+  move(el, 330, 150);
   await settled(el);
   // Read before hiding: a hidden host's box is empty, so at() would point elsewhere.
-  const client = at(el, 375, 150);
+  const client = at(el, 330, 150);
   el.style.display = "none";
   await settled(el);
   pointer(window, "pointermove", client);
@@ -574,8 +512,8 @@ it("a pan while the host is hidden leaves the map to refit when it is shown", as
   await settled(el);
   el.style.display = "block";
   await settled(el);
-  expect(await leftOf(el, "t1")).toBe(150);
-  expect(widthOf(el, "t1")).toBe(300);
+  expect(await leftOf(el, "t1")).toBe(240);
+  expect(widthOf(el, "t1")).toBe(120);
 });
 
 it("a hold released on a view kept over new tables keeps that view", async () => {

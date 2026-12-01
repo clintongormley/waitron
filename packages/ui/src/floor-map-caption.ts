@@ -5,6 +5,7 @@ export const captionStyles = css`
   [part="name"] {
     position: relative;
     max-width: 100%;
+    max-block-size: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     text-wrap: nowrap;
@@ -36,7 +37,7 @@ export const captionStyles = css`
     max-width: calc(100% - 2 * (var(--wt-space-1) + 1px));
   }
 
-  [part="table"]:has(> [part="allergy"]) > [part="caption"] {
+  [part="table"]:has(> [part="allergy"]) > :is([part="caption"], [part="name"]) {
     margin-block-start: var(--wt-space-3);
     max-block-size: calc(100% - var(--wt-space-3));
   }

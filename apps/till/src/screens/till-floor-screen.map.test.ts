@@ -1,6 +1,5 @@
 import { commands, page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cropToTables } from "@waitron/ui";
 import type { WtFloorMap } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, toggleFloorView } from "../widgets/test-helpers.js";
 import { mapTables } from "../state/floor-map.js";
@@ -8,6 +7,7 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
+import "../widgets/till-shell.js";
 import type { FloorZone, TableParty, TableState, TableToday } from "../api/floor-api.js";
 
 function zone(over: Partial<FloorZone> = {}): FloorZone {
@@ -135,6 +135,140 @@ async function click(el: TillFloorScreen, selector: string): Promise<void> {
 }
 
 afterEach(cleanupWidgets);
+
+function swipePointer(target: EventTarget, type: string, x: number, y: number, id = 1): void {
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      composed: true,
+      pointerId: id,
+      pointerType: "touch",
+      clientX: x,
+      clientY: y,
+    }),
+  );
+}
+
+it("slides a fitted background with travel, pages in chooser order and stops at the last room", async () => {
+  const el = await mount({
+    selectedZoneId: "z1",
+    zones: [
+      zone({ id: "z2", name: "Patio", displayOrder: 1 }),
+      zone(),
+      zone({ id: "counter", name: "Counter", displayOrder: 0, serviceMode: "prepay" }),
+    ],
+    tables: [planned("t1"), planned("t2", { zoneId: "z2" })],
+  });
+  const map = mapOf(el);
+  const background = map.shadowRoot!.querySelector('[role="group"]')!;
+  const left = background.getBoundingClientRect().left;
+  swipePointer(background, "pointerdown", 160, 20);
+  swipePointer(window, "pointermove", 80, 20);
+  expect(background.getBoundingClientRect().left).toBeCloseTo(left - 80);
+  const preview = () =>
+    map.shadowRoot!.querySelector<WtFloorMap>("[data-swipe-preview] wt-floor-map");
+  await vi.waitFor(() => expect(preview()?.tableOpener("t2")).toBeTruthy());
+  expect(preview()!.closest("[inert]")).toBeTruthy();
+  expect(getComputedStyle(preview()!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  swipePointer(window, "pointerup", 80, 20);
+  await el.updateComplete;
+  expect(map.fitKey).toBe("z2");
+  expect(mapOf(el)).toBe(map);
+  await map.updateComplete;
+  const entrance = map.shadowRoot!.querySelector(".map-content")!.getAnimations()[0]!;
+  expect((entrance.effect as KeyframeEffect).getKeyframes()[0]?.transform).toBe(
+    `translateX(${map.clientWidth - 80}px)`,
+  );
+  expect(preview()).toBeNull();
+  expect(el.shadowRoot!.querySelectorAll("[data-zone-dot]")).toHaveLength(2);
+  expect(
+    el.shadowRoot!.querySelector("[data-zone-dot][data-current]")?.nextElementSibling,
+  ).toBeNull();
+  swipePointer(background, "pointerdown", 160, 20);
+  swipePointer(window, "pointermove", 80, 20);
+  swipePointer(window, "pointerup", 80, 20);
+  expect(map.fitKey).toBe("z2");
+});
+
+it("gives the phone map top space and fills both paging dots", async () => {
+  const previous = { width: innerWidth, height: innerHeight };
+  try {
+    await page.viewport(390, 844);
+    const { el: shell } = await mountWidget<HTMLElementTagNameMap["till-shell"]>("till-shell", {
+      activeScreen: "floor",
+    });
+    const el = await mount({
+      useFloorFooter: true,
+      selectedZoneId: "z1",
+      zones: [zone(), zone({ id: "z2", name: "Patio" })],
+      tables: [
+        planned("t1"),
+        planned("t2", {
+          zoneId: "z2",
+          signals: [{ kind: "bill_requested", requestedAt: "2026-10-10T12:00:00Z" }],
+        }),
+      ],
+    });
+    shell.append(el);
+    const controls = shell.shadowRoot!;
+    await vi.waitFor(() => expect(controls.querySelector("[data-floor-other-zone]")).toBeTruthy());
+    const strip = controls.querySelector("[data-floor-other-zone]")!.getBoundingClientRect();
+    const dots = (controls.querySelector(".floor-zone-dots") ??
+      el.shadowRoot!.querySelector(".floor-zone-dots"))!.getBoundingClientRect();
+    expect(dots.top).toBeGreaterThanOrEqual(strip.bottom);
+    const root = el.shadowRoot!;
+    const area = root.querySelector(".screen")!.getBoundingClientRect();
+    const map = mapOf(el).getBoundingClientRect();
+    expect(map.top - area.top).toBeCloseTo(map.left - area.left);
+    expect(map.top).toBeGreaterThan(area.top);
+    expect(map.bottom).toBeLessThanOrEqual(strip.top);
+    const [active, inactive] = controls.querySelectorAll<HTMLElement>("[data-zone-dot]");
+    active!.style.color = "var(--wt-color-text)";
+    expect(getComputedStyle(active!).backgroundColor).toBe(getComputedStyle(active!).color);
+    expect(getComputedStyle(inactive!).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    const hints = [...mapOf(el).shadowRoot!.querySelectorAll('[part="page-hint"]')];
+    expect(hints.map((hint) => hint.getAttribute("name"))).toEqual(["chevron-right"]);
+    expect(hints[0]!.checkVisibility()).toBe(true);
+    expect(hints[0]!.getAttribute("aria-hidden")).toBe("true");
+  } finally {
+    await page.viewport(previous.width, previous.height);
+  }
+});
+
+it("keeps the phone's swipe hint clear of a wide row of tables", async () => {
+  const previous = { width: innerWidth, height: innerHeight };
+  try {
+    await page.viewport(390, 844);
+    const el = await mount({
+      useFloorFooter: true,
+      selectedZoneId: "z1",
+      zones: [zone(), zone({ id: "z2", name: "Patio" })],
+      tables: [
+        planned("t1"),
+        planned("t2", { today: today({ placement: { ...today().placement!, x: 70 } }) }),
+        planned("t3", { zoneId: "z2" }),
+      ],
+    });
+    const map = mapOf(el);
+    await vi.waitFor(() => expect(map.tableOpener("t2")).toBeTruthy());
+    const hint = map.shadowRoot!.querySelector("[data-page-next]")!;
+    expect(hint.checkVisibility()).toBe(true);
+    const shape = map.shadowRoot!.querySelector('[data-table-id="t2"] [part="shape"]')!;
+    const bar = hint.getBoundingClientRect();
+    const table = shape.getBoundingClientRect();
+    expect(bar.left - table.right).toBeGreaterThanOrEqual(30);
+    expect(bar.left - table.right).toBeLessThanOrEqual(34);
+    expect(bar.bottom).toBeGreaterThan(table.top);
+    expect(bar.top).toBeLessThan(table.bottom);
+    el.zones = [zone()];
+    await el.updateComplete;
+    await map.updateComplete;
+    expect(map.shadowRoot!.querySelector("[data-page-next]")).toBeNull();
+    expect(shape.getBoundingClientRect().right).toBeGreaterThan(table.right);
+  } finally {
+    await page.viewport(previous.width, previous.height);
+  }
+});
 
 describe("till-floor-screen on the new map", () => {
   it("A669 names the allergy mark in the floor's language and removes it after a new read", async () => {
@@ -491,7 +625,7 @@ for (const [width, height] of [
   [30, 4],
   [4, 30],
 ]) {
-  it(`sizes the map to a ${width} by ${height} zone`, async () => {
+  it(`centres the full table in a ${width} by ${height} zone`, async () => {
     const el = await mount({
       tables: [
         planned("t1", {
@@ -502,10 +636,16 @@ for (const [width, height] of [
       ],
     });
     const map = mapOf(el);
-    await map.updateComplete;
-    const crop = cropToTables(map.tables.map((t) => t.placement))!;
-    const box = map.getBoundingClientRect();
-    expect(box.width / box.height).toBeCloseTo(crop.width / crop.height, 2);
+    await vi.waitFor(() => {
+      const area = map.getBoundingClientRect();
+      const drawn = map.tableOpener("t1")!.getBoundingClientRect();
+      expect(drawn.width).toBeGreaterThan(0);
+      expect(drawn.width / drawn.height).toBeCloseTo(width! / height!, 2);
+      expect(drawn.left - area.left).toBeCloseTo(area.right - drawn.right, 1);
+      expect(drawn.top - area.top).toBeCloseTo(area.bottom - drawn.bottom, 1);
+      expect(drawn.left).toBeGreaterThan(area.left);
+      expect(drawn.top).toBeGreaterThan(area.top);
+    });
   });
 }
 
@@ -534,7 +674,7 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-it("keeps a square map usable on a phone held sideways", async () => {
+it("keeps a map wide and usable on a phone held sideways", async () => {
   const previous = { width: window.innerWidth, height: window.innerHeight };
   try {
     await page.viewport(844, 390);
@@ -542,8 +682,8 @@ it("keeps a square map usable on a phone held sideways", async () => {
     const map = mapOf(el);
     const tapSize = parseFloat(getComputedStyle(map).getPropertyValue("--wt-tap-min"));
     const box = map.getBoundingClientRect();
-    expect(box.height).toBeGreaterThanOrEqual(tapSize * 6);
-    expect(box.width).toBeCloseTo(box.height, 2);
+    expect(box.height).toBeGreaterThanOrEqual(tapSize * 3);
+    expect(box.width).toBeGreaterThan(box.height);
   } finally {
     await page.viewport(previous.width, previous.height);
   }

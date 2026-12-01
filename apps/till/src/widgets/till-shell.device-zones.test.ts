@@ -854,7 +854,8 @@ it("puts the break actions in You and keeps End break above the floor bar", asyn
     await userEvent.keyboard("{Escape}");
     const strip = el.shadowRoot!.querySelector("[data-floor-break]")!;
     expect(strip.textContent).toContain("On a break · 12 min");
-    expect(strip.nextElementSibling).toBe(el.shadowRoot!.querySelector("[data-floor-bar]"));
+    const footer = el.shadowRoot!.querySelector("[data-floor-bar]")!;
+    expect(footer.getBoundingClientRect().top - strip.getBoundingClientRect().bottom).toBe(8);
     const dot = menu.querySelector("[data-break-dot]")!.getBoundingClientRect();
     expect([dot.width, dot.height]).toEqual([10, 10]);
     expect(menu.querySelector("wt-count-badge")?.count).toBe(2);

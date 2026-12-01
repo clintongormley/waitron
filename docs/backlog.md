@@ -608,6 +608,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   a new course by its heading and switching when it sends. Move to… offers **+ New course**. A new dish is
   dragged to another course by its grip, or by holding its row, or onto the Remove area that
   replaces the foot while dragging; removing a new dish offers Undo for 5 seconds.
+  The Floor map fills its space, fits the whole room, and pages between table zones with a swipe
+  or Left and Right. The wide All zones overview is still open.
   The wide floor bar, order, menu,
   table-move and bill action panels, and Send and move allergy prompts remain.
   The presented whole payment follows Table Pay.

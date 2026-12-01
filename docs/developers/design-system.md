@@ -1158,7 +1158,7 @@ you set spacing without replacing its error and folding behaviour.
 | `wt-sheet`              | `heading` (the toggle's text), `expanded` (reflected; the page may set it); default slot (body); parts: `toggle`, `body` | `wt-sheet-toggle` (`{ expanded }`) |
 | `wt-course-heading` | `mark` (`""` draws none; `sent` draws a fully rounded pill, a `--wt-color-success` `check` before the word, bold `--wt-font-size-sm` on `--wt-color-tab-ready-tint` in `--wt-color-text`; `now` and `held` draw the same pill with the word alone, `now` in `--wt-color-on-primary` on `--wt-color-primary` and `held` in `--wt-color-text` on `--wt-color-surface-sunken`, with an inset edge in `--wt-color-field-line`: the order screen's "sends now" and "held · fire later"), `dropping` (reflected; draws a `--wt-field-line-width-active` dashed `--wt-color-primary` outline inset by `--wt-space-1`, `--wt-radius-sm` × 1.5, on `--wt-color-surface-lifted`, while something dragged would join its group), `markLabel` (attribute `mark-label`; the mark's word, which the page passes in its own language), `level` (the heading level for assistive technology: a whole number from 1 to 6, any other value drawing as 3, the default); default slot (the title, bold, uppercase, muted, `--wt-font-size-sm`, letter-spaced `--wt-letter-spacing-caps`, on `--wt-color-bg`), `end` slot (the actions at the right, outside the heading); the mark, then the actions, sit at the right of the title's first line, `--wt-space-2` apart, the mark's word (or, with no mark, the first action's) level with that line, while that leaves the title at least ten times `--wt-font-size-sm`; the title wraps beside them, its lines balanced, and a word too long for that column is broken; with less room the mark and the actions move together onto a line of their own under the title, at the right, `--wt-space-3` below it, and the title takes its whole line; the drawn mark is hidden from assistive technology and its word is read as part of the heading; part: `mark` | — |
 | `wt-selecting-header` | `open` (reflected boolean), `label` (the title, such as "3 selected"), `cancelLabel` (attribute `cancel-label`, the Cancel button's word); the page passes both words in its own language. Always holds a `role="status"` region: closed, the region is empty and visually hidden (still in the accessibility tree) and the header takes no height and draws nothing else; open, the region holds `label`, so a screen reader that was already watching it reads the first count. Open, a bar `calc(var(--wt-tap-min) + var(--wt-space-3))` tall, filled with `--wt-color-text`, in `--wt-color-surface`, padded `--wt-space-4` at the start and `--wt-space-3` at the end, `--wt-space-2` between its two parts: the title, bold (`--wt-font-weight-bold`) at `--wt-font-size-lg`, taking the free width, then Cancel, a ghost `wt-button` (`--wt-tap-min` tall) with a `--wt-field-line-width` border in its `--wt-color-surface` text colour, `--wt-radius-md` corners, padded `--wt-space-3` at the sides, its focus ring redrawn in `--wt-color-surface` by setting `--wt-focus-ring` on it. Under forced colours the open bar draws a `CanvasText` bottom line at `--wt-field-line-width` | `wt-selecting-cancel` — `detail: {}`, once when Cancel is pressed, and once when Escape is pressed inside the open header, unless the key was already claimed (`defaultPrevented`) or belongs to an input method's composition; the click is stopped first, and the key is claimed and stopped first |
-| `wt-floor-map`          | `tables` (property; `{ id, label, placement, fill, outline, pulse, cue, job, shortName, allergy, joinId, name, groupName, fixed, linkId, description }[]`, the placed tables only, `placement` in grid squares, `fill` a `FloorMapFill`, `outline` a `FloorMapOutline` or null, `pulse` a `FloorMapPulse` or null, `cue` a `FloorMapCue` (`{ icon, text }`, `icon` a `floor-*` icon name or null; optional `compact` gives the cue a shorter label if the full text will not fit, with the icon alone if neither fits) or null, `job` optional (`{ text, time?, compact, compactTime? }`) for a job caption, a job falls back to its whole short wording and wait, then to the table’s colour if those do not fit; `shortName` optional for a shorter saved name, `fixed` optional, unset is movable, `linkId` optional, a party's id or null, `name` optional, the table's name for today, `groupName` optional, the merge's name for today, the same on every member), `canDrag` (property; true by default), `fitKey` (a change fits the view again), `copy` (property; `{ label, allergy }`, default "Tables" and "Allergy"), `reducedMotion` (property; unset reads `prefers-reduced-motion`); sets `--floor-map-ratio` on its own host, the width ÷ height of what it fits (1 with no tables), for its parent's CSS to read, so a parent must not overwrite its `style` attribute; set `--wt-floor-map-filled-line` to change the field line around a coloured fill; parts: `table`, `shape`, `caption`, `name`, `name-probe`, `job`, `time`, `cue`, `allergy`, `ghost`, `drag-link`, `links` | `wt-table-tap` (`{ tableId }`), `wt-table-details` (`{ tableId }`), `wt-table-drag-end` (`{ tableId, x, y, targetId }`) |
+| `wt-floor-map`          | `tables` (property; `{ id, label, placement, fill, outline, pulse, cue, job, shortName, allergy, joinId, name, groupName, fixed, linkId, description }[]`, the placed tables only, `placement` in grid squares, `fill` a `FloorMapFill`, `outline` a `FloorMapOutline` or null, `pulse` a `FloorMapPulse` or null, `cue` a `FloorMapCue` (`{ icon, text }`, `icon` a `floor-*` icon name or null; optional `compact` gives the cue a shorter label if the full text will not fit, with the icon alone if neither fits) or null, `job` optional (`{ text, time?, compact, compactTime? }`) for a job caption, a job falls back to its whole short wording and wait, then to the table’s colour if those do not fit; `shortName` optional for a shorter saved name, `fixed` optional, unset is movable, `linkId` optional, a party's id or null, `name` optional, the table's name for today, `groupName` optional, the merge's name for today, the same on every member), `canDrag` (property; true by default), `fitKey` (a change fits the view again), `copy` (property; `{ label, allergy }`, default "Tables" and "Allergy"), `reducedMotion` (property; unset reads `prefers-reduced-motion`); `swipeZones` (property; optional neighbours `{ previous, next }`, each with a name and its preview tables, default null); set `--wt-floor-map-filled-line` to change the field line around a coloured fill; parts: `table`, `shape`, `caption`, `name`, `name-probe`, `job`, `time`, `cue`, `allergy`, `ghost`, `drag-link`, `links` | `wt-table-tap` (`{ tableId }`), `wt-table-details` (`{ tableId }`), `wt-table-drag-end` (`{ tableId, x, y, targetId }`), `wt-floor-map-page` (`{ direction }`, −1 for previous or 1 for next. Prevent default when the caller pages) |
 
 A `wt-row-actions` selection returns focus to its trigger before the action runs, so an action
 that opens a dialog can take focus and return it there on close. An outside click keeps focus at
@@ -1870,32 +1870,29 @@ end of the strip, that end shows a button at least `--wt-tap-min` square with th
 urgent such tab and "‹" or "›", tinted and pulsing as that tab is and named "Show Terrace"; tapping
 it scrolls the tab into view (`#tabsEdge`, `apps/till/src/screens/till-floor-screen.ts`).
 
-`wt-floor-map` draws the till's tables for a zone, fitted to its box: the tables' crop (two squares
-past them) is scaled to fit and centred, with no grid lines. Its size is its parent's choice; the
-till sizes it with `aspect-ratio: var(--floor-map-ratio)`, the shape the map publishes. It fits
-when it first draws tables, when `fitKey` changes and on a double tap on empty space (both taps
-there), whatever the view; it fits when it is resized only if there has been no pan, pinch or
-wheel event since its last fit, even one at a limit that moved nothing, though one while the view's
-scale is 0 (a hidden host the map has refitted) does not count; a new `tables` alone keeps
-the view. While a movable table is dragged on a view not panned or zoomed since its last fit (by
-gesture, wheel or keyboard), what it fits and the ratio it publishes are the tables' crop united
-with the crop of the tables as the drag has drawn them at each move so far: the plan only grows
-during a drag unless `tables` is replaced, and a drag back inward does not shrink it. A move that changes the ratio does not refit the view itself: the
-changed ratio resizes a host whose CSS reads it, and the resize refits the view. A move that grows the
-crop and leaves the ratio as it was resizes no host, so the map fits the grown crop itself. A host of
-fixed size therefore keeps its view through a drag, unless `fitKey` changes or a move grows the crop
-to the ratio it already had. A `tables` replaced during the drag restarts that union from
-the new tables. A pan or zoom during the drag stops the growth and keeps the shape grown so far
-until the drag ends; a drag that starts on a panned or zoomed view never grows it, nor does a fixed
-table's drag. When the drag ends the ratio is the tables' again, and if the view was last fitted to
-a drag's crop it refits on the next animation frame, unless it is panned or zoomed or a new hold
-starts first, so it fits the tables the parent sets in answer to the drop. Travel made before a
-change of scale during a drag counts at the scale it was made at, so a refit alone does not change
-the square the held table is dragged to. A press that moves 8 px before the hold pans, wherever it started; two fingers zoom about
-their midpoint; the wheel pans and Ctrl+wheel zooms ×2 per 100 px of `deltaY`
-about the pointer, the wheel event always prevented. A wheel reporting lines counts 16 px a line,
-and one reporting pages the map's width (`deltaX`) or height (`deltaY`) a page. Zoom runs from half to four times the fitted
-scale, and a pan stops with the crop's centre at the map's edge. Tables sharing a `joinId` are one button covering their turned boxes, named by its name for today, else by `mergeLabel` of its tables' shown names (each table's name for today, else its label; "Terrace 4+5", "4+10", "Bar+Window"), whose `data-table-id` is its first member's by label in number order; each table is
+`wt-floor-map` centres the whole room in the space its parent gives it. The till lets the map fill
+its available height down to a three-tap minimum. The wide view fits the tables with a two-square
+margin. The compact view fits them with a fixed token inset. An eight-square table fits at up to
+120 px to keep sparse rooms usable. `fitKey` changes, a double tap on empty space, or zooming back
+out to the fit centre the room. A resize or crop change refits while the room is at its fitted
+size. A resize also refits when the new fitted size catches up to the zoom. While a movable table
+is dragged at fit, the crop grows to include where it has been drawn.
+A new table read restarts the crop. A release lets the parent apply the drop before refitting.
+Travel made before a scale change counts at the scale it was made at.
+
+Two fingers zoom about their midpoint. Ctrl+wheel zooms about the pointer, doubling per 100 px
+of upward travel. Zoom runs from the fitted size to four times that scale. Plain wheel input
+pans when zoomed. At fit, mostly vertical wheel input scrolls the till. The map consumes horizontally dominant
+wheel input to keep the current page. The compact map shows its pan hint when the zoomed room
+overflows. A horizontal drag that starts on empty space at fit follows the pointer if the screen
+offers a neighbour in that direction. The neighbour enters beside it, with its room name for a List
+or empty destination. Releasing beyond one tap target pages to that neighbour and continues from
+where the finger stopped. Reduced motion changes the room immediately. The till follows the chooser's order for table
+zones, including rooms shown as List. It shows the current room in the dots below the content and
+announces its name. Unclaimed Left and Right keys change rooms. Table, text and menu controls
+keep their own keys.
+
+Tables sharing a `joinId` are one button covering their turned boxes, named by its name for today, else by `mergeLabel` of its tables' shown names (each table's name for today, else its label; "Terrace 4+5", "4+10", "Bar+Window"), whose `data-table-id` is its first member's by label in number order; each table is
 drawn at its plan size and angle. In phone-sized windows, a row of separate fixed round stools
 can draw at `--wt-tap-min` with names when the targets fit side by side. Groups (a table, or a
 merge) sharing a `linkId` are one party at several groups: each stays its own button and is dragged

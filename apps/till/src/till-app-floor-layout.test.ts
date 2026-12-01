@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { emit, party } from "../test/allergy-app-fixture.js";
+import { pendingTransfer } from "../test/department-transfer.js";
+import { wheelAt } from "./widgets/menu-cover.test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
@@ -119,6 +121,69 @@ async function mount(over: Record<string, unknown>) {
 }
 
 const banner = (floor: TillFloorScreen) => floor.shadowRoot!.querySelector("[data-layout-due]");
+
+it.each([
+  [390, 844],
+  [1280, 800],
+])("fills the available map space at %i × %i", async (width, height) => {
+  const previous = { width: innerWidth, height: innerHeight };
+  try {
+    await page.viewport(width, height);
+    const { floor } = await mount({ listZones: vi.fn().mockResolvedValue([offered]) });
+    const root = floor.shadowRoot!;
+    await vi.waitFor(() => {
+      const area = root.querySelector(".map")!.getBoundingClientRect();
+      const map = root.querySelector("wt-floor-map")!.getBoundingClientRect();
+      const screen = root.querySelector(".screen")!.getBoundingClientRect();
+      expect(map.width).toBeCloseTo(area.width);
+      expect(map.height).toBeGreaterThan(300);
+      expect(screen.bottom - map.bottom).toBeLessThan(32);
+    });
+  } finally {
+    await page.viewport(previous.width, previous.height);
+  }
+});
+
+it.each([280, 390])("can scroll to an unplaced table at %i px landscape height", async (height) => {
+  const previous = { width: innerWidth, height: innerHeight };
+  try {
+    await page.viewport(844, height);
+    const { floor } = await mount({
+      listZones: vi.fn().mockResolvedValue([offered]),
+      getTablesState: vi
+        .fn()
+        .mockResolvedValue([placed, { ...placed, id: "spare", label: "2", today: null }]),
+    });
+    floor.incomingTransfers = [pendingTransfer];
+    await floor.updateComplete;
+    const shell = floor.assignedSlot!.parentElement!;
+    const root = floor.shadowRoot!;
+    const tray = root.querySelector('[data-tray-table="spare"]')!;
+    expect(tray.getBoundingClientRect().bottom).toBeGreaterThan(
+      shell.getBoundingClientRect().bottom,
+    );
+    if (height === 390) {
+      const map = root.querySelector("wt-floor-map")!;
+      const bottom = shell.getBoundingClientRect().bottom;
+      shell.scrollTop += Math.max(0, map.getBoundingClientRect().bottom - bottom);
+      const area = map.getBoundingClientRect();
+      const before = shell.scrollTop;
+      const point = new DOMRect(area.left, Math.min(area.bottom, bottom) - 6, area.width, 2);
+      expect(point.top).toBeGreaterThan(area.top);
+      await wheelAt(point, 300, 2);
+      await vi.waitFor(() => expect(shell.scrollTop).toBeGreaterThan(before));
+    } else {
+      await wheelAt(root.querySelector("[data-transfer-job]")!.getBoundingClientRect(), 700);
+    }
+    await vi.waitFor(() =>
+      expect(tray.getBoundingClientRect().bottom).toBeLessThan(
+        shell.getBoundingClientRect().bottom,
+      ),
+    );
+  } finally {
+    await page.viewport(previous.width, previous.height);
+  }
+});
 
 it.each(["drag", "Join with"])(
   "%s lets staff take over the blocked draft before retrying",

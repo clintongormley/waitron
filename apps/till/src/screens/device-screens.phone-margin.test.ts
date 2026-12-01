@@ -150,7 +150,7 @@ describe("device screens at phone width", () => {
   it.each([
     [390, 844, 44],
     [844, 390, 44],
-    [1280, 844, 30.77],
+    [1280, 844, 30],
   ])("fits the Downstairs bar stools at %i × %i px", async (width, height, size) => {
     await onPage(width, height);
     const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
@@ -231,12 +231,16 @@ describe("device screens at phone width", () => {
         ],
         tables: [plannedTable],
       });
-      const rect = el.shadowRoot!.querySelector("wt-floor-map")!.getBoundingClientRect();
-      expect(rect.left).toBeGreaterThanOrEqual(left);
-      expect(rect.right).toBeLessThanOrEqual(right);
-      expect(rect.width).toBeCloseTo(rect.height, 2);
-      expect(rect.left + rect.width / 2).toBe((left + right) / 2);
-      if (width < 600) expect({ left: rect.left, right: rect.right }).toEqual({ left, right });
+      const map = el.shadowRoot!.querySelector("wt-floor-map")!;
+      const rect = map.getBoundingClientRect();
+      expect({ left: rect.left, right: rect.right }).toEqual({ left, right });
+      await vi.waitFor(() => {
+        const shape = map.shadowRoot!.querySelector('[part="shape"]')!.getBoundingClientRect();
+        expect([shape.width, shape.height]).toEqual([30, 30]);
+        expect(shape.left + shape.width / 2).toBe((left + right) / 2);
+        expect(shape.top).toBeGreaterThanOrEqual(rect.top);
+        expect(shape.bottom).toBeLessThanOrEqual(rect.bottom);
+      });
     });
   }
 });

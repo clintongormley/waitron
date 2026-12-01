@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, toggleFloorView } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
+import "../widgets/till-shell.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { FloorView, FloorViewChoices } from "../state/floor-view-memory.js";
 
@@ -95,6 +97,45 @@ describe("till-floor-screen: List or Map for each zone", () => {
 
     await showZone(el, "z1");
     expect(viewOf(el)).toBe("list");
+  });
+
+  it("pages through a remembered List and an empty room, leaving the view choices alone", async () => {
+    const viewMemory = memory({ z2: "list" });
+    const el = await mount({
+      viewMemory,
+      zones: [
+        zones[0],
+        { ...zones[1], displayOrder: 1 },
+        { ...zone("z3", "Empty"), displayOrder: 2 },
+      ],
+      tables: [...tables, table("t6", "z2", true)],
+    });
+    el.shadowRoot!.querySelector<HTMLElement>(".screen")!.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim()).toBe("Bar");
+    expect(viewOf(el)).toBe("list");
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    expect(el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim()).toBe("Empty");
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim()).toBe("Terrace");
+    expect(viewOf(el)).toBe("map");
+    expect(viewMemory.remember).not.toHaveBeenCalled();
+  });
+
+  it("leaves the room alone when the till shell has covered Floor", async () => {
+    const { el: shell } = await mountWidget<HTMLElementTagNameMap["till-shell"]>("till-shell", {
+      activeScreen: "floor",
+    });
+    const el = await mount({ selectedZoneId: "z1" });
+    const drill = document.createElement("button");
+    drill.slot = "drill";
+    drill.textContent = "Find a bill";
+    shell.append(el, drill);
+    await vi.waitFor(() => expect(el.assignedSlot?.parentElement?.inert).toBe(true));
+    drill.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(viewOf(el)).toBe("map");
+    expect(el.shadowRoot!.querySelector("wt-floor-map")?.fitKey).toBe("z1");
   });
 
   it("opens each zone in the view this device remembered", async () => {

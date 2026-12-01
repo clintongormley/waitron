@@ -1,10 +1,10 @@
-import { LitElement, type TemplateResult, css, html, nothing, svg } from "lit";
+import { LitElement, type TemplateResult, html, nothing, svg } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { groupStep, partyTablesName } from "@waitron/shared";
 import { baseStyles } from "../base-styles.js";
-import { type GesturePoint, Gestures } from "../gestures.js";
+import { type GesturePoint, type PanTravel, Gestures } from "../gestures.js";
 import {
   type FloorMapCue,
   type FloorMapFill,
@@ -23,11 +23,13 @@ import * as compactFloor from "../floor-map-compact.js";
 import { floorRingStyles, renderFloorPulse, renderFloorRing } from "../floor-ring.js";
 import "../floor-chips.js";
 import "./wt-icon.js";
+import { floorMapStyles } from "./floor-map-styles.js";
 import { renderFloorPlaceholders } from "./floor-map-placeholders.js";
 import {
   type PlanPlacement,
   type PlanRect,
   bounds,
+  NEW_TABLE_SIZE,
   cropToTables,
   fitScale,
   showsCue,
@@ -84,6 +86,11 @@ export interface FloorMapDrop {
   targetId: string | null;
 }
 
+interface SwipeRoom {
+  name: string;
+  tables: FloorMapTable[];
+}
+
 interface View {
   scale: number;
   x: number;
@@ -93,8 +100,6 @@ interface View {
 /** The last fit: its scale, and the crop's centre in grid squares. */
 interface Fit {
   scale: number;
-  minimum: number;
-  inset: number;
   x: number;
   y: number;
 }
@@ -126,7 +131,7 @@ interface Travel {
   dy: number;
 }
 
-const MIN_ZOOM = 1 / 2;
+const MAX_FIT_SCALE = 120 / NEW_TABLE_SIZE;
 const MAX_ZOOM = 4;
 const WHEEL_DOUBLING = 100;
 const WHEEL_LINE_PX = 16;
@@ -267,189 +272,7 @@ export class WtFloorMap extends LitElement {
     floorRingStyles,
     captionStyles,
     compactFloor.viewportStyles,
-    css`
-      :host {
-        display: block;
-        position: relative;
-        isolation: isolate;
-        overflow: clip;
-        touch-action: none;
-        user-select: none;
-        -webkit-user-select: none;
-        -webkit-touch-callout: none;
-        background-color: var(--wt-color-surface);
-      }
-
-      button[part="table"] {
-        position: absolute;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin: 0;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        font: inherit;
-        pointer-events: none;
-      }
-
-      button[part="table"]:focus-visible {
-        z-index: 3;
-      }
-
-      [part="shape"] {
-        position: absolute;
-        border: 1px solid var(--wt-color-field-line);
-        border-radius: var(--wt-radius-sm);
-        pointer-events: auto;
-      }
-
-      [part="shape"]:where(:not([data-fill="free"], [data-fill="plain"])) {
-        border-color: var(--wt-floor-map-filled-line, var(--wt-color-field-line));
-      }
-
-      [part="shape"][data-outline="clearing"] {
-        border: var(--wt-space-1) dashed var(--wt-color-warning);
-      }
-
-      /* Out to the dashes' outer edge, so the ring does not paint over them. */
-      [part="shape"][data-outline="clearing"] .pulse {
-        inset: calc(var(--wt-space-1) * -1);
-      }
-
-      [part="table"][data-held] [part="shape"] {
-        border-color: var(--wt-color-primary);
-        box-shadow: inset 0 0 0 1px var(--wt-color-primary);
-      }
-
-      [part="table"][data-held] [part="shape"][data-outline="clearing"] {
-        border-color: var(--wt-color-warning);
-      }
-
-      [part="table"][data-held]:not([data-merge]) [part="shape"],
-      [part="table"][data-held][data-merge],
-      [part="table"][data-drop-target]:not([data-merge]) [part="shape"],
-      [part="table"][data-drop-target][data-merge] {
-        outline: var(--map-selection, var(--wt-selected-ring));
-        outline-offset: var(--map-selection-offset, var(--wt-focus-offset));
-      }
-
-      /* With keyboard focus the button's outline is the focus ring, and it goes past the selected ring
-         (a merge's moves to ::after): right only while the selected ring is no wider than
-         --wt-focus-offset. It comes after the merge's selected-ring rule above, which has the same
-         specificity. */
-      [part="table"][data-held]:focus-visible {
-        outline: var(--map-focus, var(--wt-focus-ring));
-        outline-offset: var(--map-focus-offset, calc(var(--wt-focus-offset) * 2));
-      }
-
-      [part="table"][data-held][data-merge]:focus-visible::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        outline: var(--map-selection, var(--wt-selected-ring));
-        outline-offset: var(--map-selection-offset, var(--wt-focus-offset));
-        pointer-events: none;
-      }
-
-      @media (forced-colors: active) {
-        :host {
-          /* Leave space between the pulse, selection and focus, even when they share a colour. */
-          --map-selection: calc(var(--wt-space-1) / 2) dashed Highlight;
-          --map-selection-offset: calc(var(--wt-space-1) * 1.5);
-          --map-focus: calc(var(--wt-space-1) / 2) solid Highlight;
-          --map-focus-offset: calc(var(--wt-space-1) * 2.5);
-        }
-
-        [part="table"]:focus-visible {
-          outline: var(--map-focus);
-          outline-offset: var(--map-selection-offset);
-        }
-
-        [part="table"][data-drop-target]:focus-visible {
-          outline: var(--map-focus);
-          outline-offset: var(--map-focus-offset);
-        }
-
-        [part="table"][data-drop-target][data-merge]:focus-visible::after {
-          content: "";
-          position: absolute;
-          inset: 0;
-          outline: var(--map-selection);
-          outline-offset: var(--map-selection-offset);
-          pointer-events: none;
-        }
-      }
-
-      /* Above every table that is neither held nor focused, and above that table's allergy mark
-         (z-index 2), as a focused table is, so a moving table is not hidden under the one it is dragged
-         onto and a held table's ring is not cut by such a table or its mark. */
-      [part="table"][data-held] {
-        z-index: 3;
-      }
-
-      [part="ghost"],
-      [part="drag-link"] {
-        position: absolute;
-        z-index: 3;
-        pointer-events: none;
-      }
-
-      [part="links"] {
-        position: absolute;
-        pointer-events: none;
-      }
-
-      [part="links"] line {
-        stroke: var(--wt-color-field-line);
-        stroke-width: 1px;
-      }
-
-      [part="ghost"],
-      [part="table"][data-moving] {
-        opacity: 0.5;
-      }
-
-      [part="ghost"] [part="shape"] {
-        pointer-events: none;
-      }
-
-      [part="drag-link"],
-      [part="links"] {
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        overflow: visible;
-      }
-
-      [part="drag-link"] line {
-        stroke: var(--wt-color-primary);
-        stroke-width: 1px;
-      }
-
-      [part="shape"][data-shape="round"] {
-        border-radius: 50%;
-      }
-
-      [part="allergy"] {
-        position: absolute;
-        z-index: 2;
-        top: 0;
-        left: 0;
-        display: grid;
-        place-items: center;
-        width: var(--wt-space-5);
-        height: var(--wt-space-5);
-        border: calc(var(--wt-space-1) / 2) solid var(--wt-color-surface);
-        border-radius: 50%;
-        background-color: var(--wt-color-danger);
-        color: var(--wt-color-on-danger);
-        font-size: var(--wt-font-size-md);
-        font-weight: var(--wt-font-weight-bold);
-        transform: translate(-50%, -50%);
-        pointer-events: none;
-      }
-    `,
+    floorMapStyles,
   ];
 
   /** The placed tables only. */
@@ -473,13 +296,23 @@ export class WtFloorMap extends LitElement {
 
   #size: { width: number; height: number } | null = null;
 
+  @property({ attribute: false }) swipeZones: {
+    previous: SwipeRoom | undefined;
+    next: SwipeRoom | undefined;
+  } | null = null;
+
+  #swipeX = 0;
+  #swipePreview = 0;
+  #enterFrom = 0;
+  #slide?: Animation;
+
   #view: View | null = null;
 
   #needsFit = true;
 
   #fit: Fit | null = null;
 
-  /** Set by a pan, a pinch or the wheel; a resize then keeps the view. */
+  /** A zoomed view keeps its position on resize. */
   #touched = false;
 
   #drag: Drag | null = null;
@@ -488,20 +321,13 @@ export class WtFloorMap extends LitElement {
 
   #tablesCrop: PlanRect | null = null;
 
-  #smallestTableEdge = 0;
-
   /** The crops this drag has drawn while the view was untouched, since it started or since
    * `tables` last changed, united, so a drag back inward does not shrink the plan; null until such
    * a drag of a movable group moves. */
   #dragCrop: PlanRect | null = null;
 
-  /** Set by a fit to a drag's crop, cleared by the next fit. Ending a hold then refits an untouched
-   * view: the tables' crop can have the same ratio, so no resize would. */
+  /** A fit to a drag’s crop needs another fit once the parent applies the drop. */
   #fittedToDrag = false;
-
-  /** Set by a move that grew the drag's crop, cleared by the next update and by `tables` restarting
-   * the crop. */
-  #dragGrew = false;
 
   #refitFrame = 0;
 
@@ -522,7 +348,7 @@ export class WtFloorMap extends LitElement {
   #observer = new ResizeObserver(([entry]) => {
     const size = entry!.contentBoxSize[0]!;
     this.#size = { width: size.inlineSize, height: size.blockSize };
-    if (!this.#touched) this.#needsFit = true;
+    this.#refreshFit();
     this.requestUpdate();
   });
 
@@ -578,8 +404,15 @@ export class WtFloorMap extends LitElement {
         this.#endDrag();
         if (drag !== null) this.#sendDrop(drag);
       },
-      cancel: () => this.#endDrag(),
-      pan: ({ dx, dy }) => this.#moveView(1, 0, 0, dx, dy),
+      cancel: () => {
+        this.#moveSwipe(0);
+        this.#endDrag();
+      },
+      pan: (travel) => {
+        if (this.#touched) this.#moveView(1, 0, 0, travel.dx, travel.dy);
+        else if (!this.#still()) this.#moveSwipe(this.#swipeTravel(travel));
+      },
+      panEnd: this.#onPanEnd,
       pinch: ({ ratio, x, y, dx, dy }) => {
         const box = (this.#pinchBox ??= this.getBoundingClientRect());
         this.#moveView(ratio, x - box.left - dx, y - box.top - dy, dx, dy);
@@ -592,6 +425,9 @@ export class WtFloorMap extends LitElement {
     this.#observer.disconnect();
     this.#gestures!.disconnect();
     this.#gestures = null;
+    this.#moveSwipe(0);
+    this.#slide?.cancel();
+    this.#enterFrom = 0;
     this.#endDrag();
     cancelAnimationFrame(this.#refitFrame);
   }
@@ -667,7 +503,7 @@ export class WtFloorMap extends LitElement {
     if (!this.#touched) {
       const before = this.#crop();
       this.#dragCrop = this.#grownCrop(this.#dragCrop);
-      if (!sameRect(before, this.#crop())) this.#dragGrew = true;
+      if (!sameRect(before, this.#crop())) this.#needsFit = true;
     }
     this.requestUpdate();
   };
@@ -683,10 +519,9 @@ export class WtFloorMap extends LitElement {
         ? { ...t.placement, x: t.placement.x + drag.dx, y: t.placement.y + drag.dy }
         : t.placement,
     );
-    return unionRect(from ?? this.#tablesCrop!, cropToTables(moved)!);
+    return unionRect(from ?? this.#tablesCrop!, cropToTables(moved, this.compact ? 0 : undefined)!);
   }
 
-  /** What the view fits and the ratio describes: a drag's crop until release, else the tables'. */
   #crop(): PlanRect | null {
     return this.#dragCrop ?? this.#tablesCrop;
   }
@@ -748,14 +583,21 @@ export class WtFloorMap extends LitElement {
 
   /**
    * Scales the view by `ratio` about (mx, my), host px, then moves it by (dx, dy); the scale stays
-   * within MIN_ZOOM to MAX_ZOOM of the fit, and the crop's centre within the host. Does nothing while
+   * between the fitted scale and MAX_ZOOM times it, and the crop's centre within the host. Does nothing while
    * the view's scale is not above 0, as on a hidden host the map has refitted, so showing it refits.
    */
   #moveView(ratio: number, mx: number, my: number, dx: number, dy: number): void {
     const view = this.#view;
     if (view === null || !(view.scale > 0)) return;
     const fit = this.#fit!;
-    const scale = Math.min(fit.scale * MAX_ZOOM, Math.max(fit.minimum, view.scale * ratio));
+    const scale = Math.min(fit.scale * MAX_ZOOM, view.scale * ratio);
+    if (scale <= fit.scale) {
+      if (this.#touched) {
+        this.#fitView();
+        this.requestUpdate();
+      }
+      return;
+    }
     const change = scale / view.scale;
     const size = this.compact ? compactFloor.viewport(this) : this.#size!;
     const x = mx + dx - (mx - view.x) * change;
@@ -772,10 +614,103 @@ export class WtFloorMap extends LitElement {
             y: Math.min(size.height, Math.max(0, y + reachY)) - reachY,
           };
     this.#touched = true;
+    this.#needsFit = false;
     this.requestUpdate();
   }
 
+  #swipeTravel({ target, travelX, travelY }: PanTravel): number {
+    if (this.#touched || tableOf(target) || Math.abs(travelX) <= Math.abs(travelY)) return 0;
+    if (!(travelX < 0 ? this.swipeZones?.next : this.swipeZones?.previous)) return 0;
+    return Math.max(-this.clientWidth, Math.min(this.clientWidth, travelX));
+  }
+
+  #moveSwipe(x: number, preview = -Math.sign(x)): void {
+    if (preview !== this.#swipePreview) {
+      this.#swipePreview = preview;
+      this.requestUpdate();
+    }
+    if (x === this.#swipeX) return;
+    this.#swipeX = x;
+    const content = this.renderRoot.querySelector<HTMLElement>(".map-content")!;
+    content.style.transform = x === 0 ? "" : `translateX(${x}px)`;
+  }
+
+  #renderSwipePreview(): TemplateResult | typeof nothing {
+    const direction = this.#swipePreview;
+    if (direction === 0) return nothing;
+    const room = direction < 0 ? this.swipeZones?.previous : this.swipeZones?.next;
+    if (!room) return nothing;
+    return html`<div
+      data-swipe-preview
+      ?data-preview-previous=${direction < 0}
+      inert
+      aria-hidden="true"
+    >
+      ${
+        room.tables.length === 0
+          ? html`<p>${room.name}</p>`
+          : html`<wt-floor-map
+              .tables=${room.tables}
+              .compact=${this.compact}
+              .reducedMotion=${true}
+              exportparts="name,name-probe,job"
+            ></wt-floor-map>`
+      }
+    </div>`;
+  }
+
+  #still(): boolean {
+    return this.reducedMotion ?? matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  #slideFrom(offset: number): Animation | undefined {
+    if (this.#still()) return;
+    this.#slide?.cancel();
+    this.#slide = this.renderRoot
+      .querySelector(".map-content")
+      ?.animate([{ transform: `translateX(${offset}px)` }, { transform: "none" }], {
+        duration: parseFloat(getComputedStyle(this).getPropertyValue("--wt-duration-move")) || 0,
+        easing: "ease-out",
+      });
+    return this.#slide;
+  }
+
+  readonly #onPanEnd = (travel: PanTravel): void => {
+    const x = this.#swipeTravel(travel);
+    const minimum = parseFloat(getComputedStyle(this).getPropertyValue("--wt-tap-min"));
+    if (x !== 0 && Math.abs(x) > minimum) {
+      const direction = x < 0 ? 1 : -1;
+      const paged = !this.dispatchEvent(
+        new CustomEvent("wt-floor-map-page", {
+          detail: { direction },
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        }),
+      );
+      if (paged) {
+        this.#enterFrom = direction * this.clientWidth + this.#swipeX;
+        this.#moveSwipe(0);
+        return;
+      }
+    }
+    const offset = this.#swipeX;
+    if (offset === 0) return;
+    this.#moveSwipe(0, this.#swipePreview);
+    const slide = this.#slideFrom(offset);
+    if (slide) slide.onfinish = () => this.#moveSwipe(0);
+    else this.#moveSwipe(0);
+  };
+
+  protected override updated(changed: Map<PropertyKey, unknown>): void {
+    if (!changed.has("fitKey")) return;
+    this.#moveSwipe(0);
+    if (this.#enterFrom !== 0) this.#slideFrom(this.#enterFrom);
+    this.#enterFrom = 0;
+  }
+
   readonly #onWheel = (e: WheelEvent): void => {
+    if (!e.ctrlKey && !this.#touched && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) return;
     e.preventDefault();
     const deltaX = wheelPx(e.deltaX, e.deltaMode, this.clientWidth);
     const deltaY = wheelPx(e.deltaY, e.deltaMode, this.clientHeight);
@@ -886,6 +821,8 @@ export class WtFloorMap extends LitElement {
 
   /** Never stopped: the till's idle logout listens for pointerdown at its host. */
   readonly #onPointerDown = (): void => {
+    this.#slide?.cancel();
+    if (this.#swipeX === 0) this.#moveSwipe(0);
     this.#swallowContextMenu = false;
     this.#pinchBox = null;
   };
@@ -907,18 +844,7 @@ export class WtFloorMap extends LitElement {
           ? this.tables.map((table) => table.placement)
           : this.placeholders.map((rect) => ({ ...rect, shape: "rect" as const, rotation: 0 }));
       const crop = cropToTables(placements, this.compact ? 0 : undefined);
-      if (this.compact) {
-        const smallest = placements.reduce(
-          (edge, placement) => Math.min(edge, placement.width, placement.height),
-          Infinity,
-        );
-        if (
-          smallest !== this.#smallestTableEdge ||
-          (!this.#touched && !sameRect(crop, this.#tablesCrop))
-        )
-          this.#needsFit = true;
-        this.#smallestTableEdge = smallest;
-      }
+      if (!this.#touched && !sameRect(crop, this.#tablesCrop)) this.#needsFit = true;
       this.#tablesCrop = crop;
     }
     if (changed.has("tables")) {
@@ -929,44 +855,70 @@ export class WtFloorMap extends LitElement {
       if (this.#held !== null && !this.#groupOf.has(this.#held.dataset["tableId"]!))
         this.#endDrag();
       else if (this.#drag !== null && !this.#touched) {
+        const before = this.#crop();
         this.#dragCrop = this.#grownCrop(null);
-        this.#dragGrew = false;
+        if (!sameRect(before, this.#crop())) this.#needsFit = true;
       }
     }
-    const crop = this.#crop();
-    const ratio = String(crop === null ? 1 : crop.width / crop.height);
-    // A host whose CSS reads the ratio is resized when it changes, and the observer refits an
-    // untouched view; a move that grows the crop to the same ratio resizes nothing, so it fits here.
-    if (
-      this.#dragGrew &&
-      this.#drag !== null &&
-      !this.#touched &&
-      ratio === this.style.getPropertyValue("--floor-map-ratio")
-    )
-      this.#needsFit = true;
-    this.#dragGrew = false;
-    this.style.setProperty("--floor-map-ratio", ratio);
+    if (changed.has("swipeZones")) {
+      const wasPaging = this.hasAttribute("data-room-paging");
+      const paging = Boolean(this.swipeZones?.previous || this.swipeZones?.next);
+      if (wasPaging !== paging) {
+        this.toggleAttribute("data-room-paging", paging);
+        this.#refreshFit();
+      }
+    }
     if (changed.has("fitKey") || changed.has("compact")) this.#needsFit = true;
     if (this.#needsFit) this.#fitView();
+  }
+
+  #refreshFit(): void {
+    const crop = this.#crop();
+    if (!this.#touched) this.#needsFit = true;
+    else if (crop && this.#fit && this.#size) {
+      this.#fit.scale = this.#fitScale(crop, this.#size);
+      if (this.#view!.scale <= this.#fit.scale) this.#needsFit = true;
+    }
+  }
+
+  #fitScale(crop: PlanRect, { width, height }: { width: number; height: number }): number {
+    const styles = getComputedStyle(this);
+    const inset = this.compact ? compactFloor.inset(styles) : 0;
+    const pageGap = parseFloat(styles.getPropertyValue("--wt-floor-map-page-gap"));
+    const pageInset = pageGap
+      ? pageGap +
+        parseFloat(styles.getPropertyValue("--wt-space-2")) +
+        parseFloat(styles.getPropertyValue("--wt-space-4"))
+      : 0;
+    const sideInset = Math.max(inset, pageInset);
+    return Math.max(
+      0,
+      Math.min(
+        MAX_FIT_SCALE,
+        fitScale(crop, {
+          width: width - 2 * sideInset,
+          height: height - 2 * inset,
+        }),
+      ),
+    );
   }
 
   #fitView(): void {
     if (this.#size === null) return;
     const crop = this.#crop();
-    if (crop === null) return;
-    const { width, height } = this.#size;
-    const fitted = fitScale(crop, this.#size);
-    const { scale, minimum, inset } =
-      this.compact && width > 0 && height > 0
-        ? compactFloor.fit(crop, this.#size, this.#smallestTableEdge, getComputedStyle(this))
-        : { scale: fitted, minimum: fitted * MIN_ZOOM, inset: 0 };
-    this.#fittedToDrag = this.#dragCrop !== null;
-    this.#fit = { scale, minimum, inset, x: crop.x + crop.width / 2, y: crop.y + crop.height / 2 };
     this.#touched = false;
+    this.#fittedToDrag = this.#dragCrop !== null;
+    if (crop === null) {
+      this.#fit = this.#view = null;
+      return;
+    }
+    const { width, height } = this.#size;
+    const scale = this.#fitScale(crop, this.#size);
+    this.#fit = { scale, x: crop.x + crop.width / 2, y: crop.y + crop.height / 2 };
     this.#view = {
       scale,
-      x: Math.max(inset, (width - crop.width * scale) / 2) - crop.x * scale,
-      y: Math.max(inset, (height - crop.height * scale) / 2) - crop.y * scale,
+      x: width / 2 - this.#fit.x * scale,
+      y: height / 2 - this.#fit.y * scale,
     };
     this.#needsFit = false;
   }
@@ -977,20 +929,23 @@ export class WtFloorMap extends LitElement {
     const size = this.#size;
     const overflows =
       this.compact &&
+      this.#touched &&
       crop !== null &&
       view !== null &&
       size !== null &&
-      (crop.width * view.scale > size.width ||
-        crop.height * view.scale + 2 * this.#fit!.inset > size.height);
+      (crop.width * view.scale > size.width || crop.height * view.scale > size.height);
     if (this.placeholders.length > 0) return renderFloorPlaceholders(this.placeholders, view);
-    const still = this.reducedMotion ?? matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = this.#still();
     return html`<span class="name-probe" part="name-probe" aria-hidden="true"></span>
       <span class="job-probe" aria-hidden="true"></span>
       <div class="map-content">
         <div class="plan" role="group" aria-label=${{ ...DEFAULT_COPY, ...this.copy }.label}>
           ${view === null ? nothing : this.#renderGroups(view, still)}
         </div>
+        ${this.#renderSwipePreview()}
         ${overflows && this.copy.pan ? html`<span class="pan-hint" aria-hidden="true">${this.copy.pan}</span>` : nothing}
+        ${!this.#touched && this.swipeZones?.previous ? html`<wt-icon part="page-hint" data-page-previous name="chevron-left" aria-hidden="true"></wt-icon>` : nothing}
+        ${!this.#touched && this.swipeZones?.next ? html`<wt-icon part="page-hint" data-page-next name="chevron-right" aria-hidden="true"></wt-icon>` : nothing}
       </div>`;
   }
 

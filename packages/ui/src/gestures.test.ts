@@ -87,6 +87,7 @@ beforeEach(async () => {
     holdDrag: vi.fn(),
     holdDrop: vi.fn(),
     pan: vi.fn(),
+    panEnd: vi.fn(),
     pinch: vi.fn(),
     cancel: vi.fn(),
   };
@@ -262,7 +263,7 @@ describe("Gestures", () => {
       });
       expect(handlers.pan).not.toHaveBeenCalled();
     } else {
-      expect(handlers.pan).toHaveBeenCalledWith({ dx: 20, dy: 0 });
+      expect(handlers.pan).toHaveBeenCalledWith(expect.objectContaining({ dx: 20, dy: 0 }));
       expect(handlers.holdStart).not.toHaveBeenCalled();
     }
     pointerAt("pointerup", 1100 + duration, 30);
@@ -270,7 +271,7 @@ describe("Gestures", () => {
     expect(handlers.holdStart).toHaveBeenCalledTimes(held ? 1 : 0);
     expect(handlers.holdDrop).toHaveBeenCalledTimes(held ? 1 : 0);
     expect(handlers.pan).toHaveBeenCalledTimes(held ? 0 : 1);
-    expect(called(["holdStart", "holdDrag", "holdDrop", "pan"])).toEqual([]);
+    expect(called(["holdStart", "holdDrag", "holdDrop", "pan", "panEnd"])).toEqual([]);
     expect(gestures.active).toBe(false);
   });
 
@@ -351,25 +352,34 @@ describe("Gestures", () => {
     expect(handlers.tap).toHaveBeenCalledTimes(1);
   });
 
-  it("moving 8 px before the hold pans, from where the press began", () => {
+  it("reports incremental pan movement, its origin and total travel through release", () => {
     down(1, 10, 10);
     move(1, 18, 10);
-    expect(handlers.pan).toHaveBeenLastCalledWith({ dx: 8, dy: 0 });
+    expect(handlers.pan).toHaveBeenLastCalledWith({
+      dx: 8,
+      dy: 0,
+      travelX: 8,
+      travelY: 0,
+      target: b,
+    });
     move(1, 40, 15);
-    expect(handlers.pan).toHaveBeenLastCalledWith({ dx: 22, dy: 5 });
+    expect(handlers.pan).toHaveBeenLastCalledWith({
+      dx: 22,
+      dy: 5,
+      travelX: 30,
+      travelY: 5,
+      target: b,
+    });
     expect(handlers.pan).toHaveBeenCalledTimes(2);
-    vi.advanceTimersByTime(500);
-    expect(handlers.holdStart).not.toHaveBeenCalled();
-    up(1, 40, 15);
-    expect(handlers.tap).not.toHaveBeenCalled();
-    expect(handlers.longPress).not.toHaveBeenCalled();
-    expect(gestures.active).toBe(false);
+    up(1, 42, 16);
+    expect(handlers.panEnd).toHaveBeenCalledExactlyOnceWith({ travelX: 32, travelY: 6, target: b });
+    expect(called(["pan", "panEnd"])).toEqual([]);
   });
 
   it("the slop is a distance", () => {
     down(1, 10, 10);
     move(1, 16, 16);
-    expect(handlers.pan).toHaveBeenCalledWith({ dx: 6, dy: 6 });
+    expect(handlers.pan).toHaveBeenCalledWith(expect.objectContaining({ dx: 6, dy: 6 }));
   });
 
   it("a pan closes the double-tap window", () => {
@@ -463,7 +473,10 @@ describe("Gestures", () => {
     move(2, 420, 150);
     expect(handlers.pinch).toHaveBeenCalledWith({ ratio: 2, x: 320, y: 150, dx: 50, dy: 0 });
     expect(handlers.pan).toHaveBeenCalledTimes(1);
-    expect(handlers.cancel).not.toHaveBeenCalled();
+    expect(handlers.cancel).toHaveBeenCalledOnce();
+    up(2, 420, 150);
+    up(1, 220, 150);
+    expect(handlers.panEnd).not.toHaveBeenCalled();
   });
 
   it("a second pointer during a hold cancels it", () => {
@@ -717,7 +730,7 @@ describe("Gestures", () => {
     move(2, 400, 150);
     expect(handlers.pinch).not.toHaveBeenCalled();
     move(1, 30, 10);
-    expect(handlers.pan).toHaveBeenCalledWith({ dx: 20, dy: 0 });
+    expect(handlers.pan).toHaveBeenCalledWith(expect.objectContaining({ dx: 20, dy: 0 }));
   });
 
   it("a reused id after a pinch is spent starts afresh without a cancel", () => {

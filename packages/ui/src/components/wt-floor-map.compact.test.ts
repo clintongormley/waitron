@@ -44,19 +44,37 @@ async function pan(map: WtFloorMap, deltaX: number, deltaY: number) {
   await map.updateComplete;
 }
 
-it("keeps both ends of a wide floor within reach at the minimum touch size", async () => {
+async function zoom(map: WtFloorMap, factor: number, anchor = map.getBoundingClientRect()) {
+  plan(map).dispatchEvent(
+    new WheelEvent("wheel", {
+      ctrlKey: true,
+      deltaY: -100 * Math.log2(factor),
+      clientX: anchor.left + anchor.width / 2,
+      clientY: anchor.top + anchor.height / 2,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    }),
+  );
+  await map.updateComplete;
+}
+
+it("fits both ends of a dense floor and lets staff pan to them after zooming", async () => {
   await page.viewport(390, 700);
   const { map } = await compactMap(260, 340, [table("Near", 5, 7), table("Far", 25, 7)]);
   const near = button(map, "Near");
   const far = button(map, "Far");
-  expect(near.getBoundingClientRect().width).toBe(44);
-  expect(near.getBoundingClientRect().height).toBe(44);
+  const area = plan(map).getBoundingClientRect();
+  expect(near.getBoundingClientRect().left - area.left).toBe(20);
+  expect(area.right - far.getBoundingClientRect().right).toBe(20);
+  expect(hint(map)).toBeNull();
+
+  await zoom(map, 3);
   expect(far.getBoundingClientRect().left).toBeGreaterThan(plan(map).getBoundingClientRect().right);
   expect(hint(map)?.textContent).toBe(panCopy);
   expect(hint(map)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     plan(map).getBoundingClientRect().bottom,
   );
-
   await pan(map, 1000, 0);
   expect(far.getBoundingClientRect().right).toBeCloseTo(plan(map).getBoundingClientRect().right);
   await pan(map, -1000, 0);
@@ -84,7 +102,6 @@ it("keeps today's name if the saved fallback is wider", async () => {
       label: "Riverside table",
       shortName: "Riverside table 12",
     },
-    table("far", 25, 7),
   ]);
   const name = button(map, "near").querySelector<HTMLElement>('[part="name"]')!;
   expect(name.textContent).toBe("Window 12");
@@ -100,7 +117,6 @@ it("does not replace a daily name with the saved full name", async () => {
       label: "Table 12",
       shortName: "Table 12",
     },
-    table("far", 25, 7),
   ]);
   const near = button(map, "near");
   expect(near.querySelector('[part="name"]')?.textContent).toBe("Birthday at the window");
@@ -153,6 +169,7 @@ it("shows a whole short job with its wait or leaves the narrow table in its job 
     },
     table("T3", 25, 7),
   ]);
+  await zoom(map, 2.2);
   map.style.fontSize = "20px";
   map.style.fontFamily = "monospace";
   map.requestUpdate();
@@ -179,6 +196,7 @@ it("shows the delivery count beside the icon when the full label does not fit", 
     { ...table("T2", 11, 7, 6, 2), cue: delivery },
     table("T3", 25, 7),
   ]);
+  await zoom(map, 2.2);
   const narrow = button(map, "T1");
   const wide = button(map, "T2");
   expect(narrow.querySelector("wt-icon")?.getAttribute("name")).toBe("floor-step");
@@ -201,6 +219,7 @@ it("keeps the full collection job when three lines fit inside the table", async 
     { ...table("T2", 14, 7, 4, 3), cue, job },
     table("T3", 25, 7),
   ]);
+  await zoom(map, 2.2);
   map.style.fontFamily = "monospace";
   map.style.fontSize = "12px";
   map.requestUpdate();
@@ -256,6 +275,7 @@ it("uses the compact wait if the allergy mark leaves too little height for a ful
     },
     table("T2", 14, 7, 3),
   ]);
+  await zoom(map, 1.6);
   map.style.fontSize = "17px";
   map.requestUpdate();
   await map.updateComplete;
@@ -270,18 +290,18 @@ it("uses the compact wait if the allergy mark leaves too little height for a ful
 
 it("fits a landscape floor by its height and leaves room at its edges", async () => {
   await page.viewport(700, 390);
-  const { map } = await compactMap(400, 200, [table("Near", 5, 7, 4), table("Far", 13, 13, 4)]);
+  const { map } = await compactMap(400, 200, [table("Near", 5, 7, 4), table("Far", 13, 15, 4)]);
   const area = plan(map).getBoundingClientRect();
   const near = button(map, "Near").getBoundingClientRect();
   const far = button(map, "Far").getBoundingClientRect();
-  expect(near.width).toBe(64);
-  expect(near.top - area.top).toBe(20);
-  expect(area.bottom - far.bottom).toBe(20);
-  expect(near.left - area.left).toBe(area.right - far.right);
+  expect(near.width).toBeCloseTo(53.33, 1);
+  expect(near.top - area.top).toBeCloseTo(20, 1);
+  expect(area.bottom - far.bottom).toBeCloseTo(20, 1);
+  expect(near.left - area.left).toBeCloseTo(area.right - far.right, 1);
   expect(hint(map)).toBeNull();
 });
 
-it("keeps a small floor at seating size on a large portrait screen", async () => {
+it("centres a sparse small-stool map under the fit cap", async () => {
   await page.viewport(820, 1180);
   const { map } = await compactMap(796, 1039, [
     table("B1", 17, 59),
@@ -291,7 +311,7 @@ it("keeps a small floor at seating size on a large portrait screen", async () =>
   const area = plan(map).getBoundingClientRect();
   for (const label of ["B1", "B2", "B3"]) {
     const stool = button(map, label).getBoundingClientRect();
-    expect(stool.width).toBe(96);
+    expect(stool.width).toBe(30);
     expect(stool.left).toBeGreaterThan(area.left);
     expect(stool.right).toBeLessThan(area.right);
     expect(stool.top).toBeGreaterThan(area.top);
@@ -302,13 +322,13 @@ it("keeps a small floor at seating size on a large portrait screen", async () =>
 
 it("leaves an inset on both sides of a floor fitted to a portrait screen", async () => {
   await page.viewport(390, 700);
-  const { map } = await compactMap(340, 500, [table("Near", 5, 7), table("Far", 11, 11)]);
+  const { map } = await compactMap(340, 500, [table("Near", 5, 7), table("Far", 29, 11)]);
   const area = plan(map).getBoundingClientRect();
   const near = button(map, "Near").getBoundingClientRect();
   const far = button(map, "Far").getBoundingClientRect();
-  expect(near.left - area.left).toBe(20);
-  expect(area.right - far.right).toBe(20);
-  expect(near.top - area.top).toBe(area.bottom - far.bottom);
+  expect(near.left - area.left).toBeCloseTo(20, 1);
+  expect(area.right - far.right).toBeCloseTo(20, 1);
+  expect(near.top - area.top).toBeCloseTo(area.bottom - far.bottom, 1);
   expect(hint(map)).toBeNull();
 });
 
@@ -317,8 +337,9 @@ it("reveals the last table with End while keeping the scroll position of the til
   const { map, scroller } = await compactMap(400, 195, [table("Near", 5, 7), table("Far", 21, 16)]);
   const near = button(map, "Near");
   const far = button(map, "Far");
+  await zoom(map, 2, near.getBoundingClientRect());
   const area = plan(map).getBoundingClientRect();
-  expect(near.getBoundingClientRect().width).toBe(44);
+  expect(near.getBoundingClientRect().width).toBeCloseTo(56.36, 1);
   expect(far.getBoundingClientRect().bottom).toBeGreaterThan(area.bottom);
   expect(far.getBoundingClientRect().right).toBeGreaterThan(area.right);
   expect(hint(map)?.textContent).toBe(panCopy);
@@ -328,16 +349,16 @@ it("reveals the last table with End while keeping the scroll position of the til
   near.focus();
   await userEvent.keyboard("{End}");
   expect(map.shadowRoot!.activeElement).toBe(far);
-  expect(far.getBoundingClientRect().bottom).toBeCloseTo(area.bottom);
+  expect(far.getBoundingClientRect().bottom).toBeCloseTo(area.bottom, 1);
   expect(Math.abs(far.getBoundingClientRect().right - area.right)).toBeLessThanOrEqual(1);
   expect(scroller.scrollTop).toBe(0);
   await pan(map, 0, 1000);
-  expect(far.getBoundingClientRect().bottom).toBeCloseTo(area.bottom);
+  expect(far.getBoundingClientRect().bottom).toBeCloseTo(area.bottom, 1);
   await pan(map, 0, -1000);
-  expect(near.getBoundingClientRect().top).toBeCloseTo(area.top);
+  expect(near.getBoundingClientRect().top).toBeCloseTo(area.top, 1);
 });
 
-it("refits a changed floor until staff pan, then keeps their view until a smaller table arrives", async () => {
+it("refits a changed floor at fit and keeps a zoomed view through a re-read", async () => {
   await page.viewport(390, 700);
   const near = table("Near", 5, 7);
   const far = table("Far", 25, 7);
@@ -349,15 +370,15 @@ it("refits a changed floor until staff pan, then keeps their view until a smalle
   expect(fitted.width).toBeGreaterThan(original.width);
   expect(hint(map)).toBeNull();
 
+  await zoom(map, 3);
   await pan(map, -100, 0);
   const panned = button(map, "Near").getBoundingClientRect();
-  expect(panned.left).toBeGreaterThan(fitted.left);
+  expect(panned.width).toBeGreaterThan(fitted.width);
   map.tables = [near, far];
   await map.updateComplete;
   expect(button(map, "Near").getBoundingClientRect().left).toBeCloseTo(panned.left);
   expect(button(map, "Near").getBoundingClientRect().width).toBeCloseTo(panned.width);
 
-  map.tables = [near, far, table("Small", 18, 7, 1, 2)];
-  await map.updateComplete;
-  expect(button(map, "Small").getBoundingClientRect().width).toBe(44);
+  await zoom(map, 1 / 4);
+  expect(button(map, "Near").getBoundingClientRect().width).toBe(original.width);
 });

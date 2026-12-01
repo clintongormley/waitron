@@ -3790,8 +3790,12 @@ describe("a handheld's zones", () => {
         const cueBox = cue.getBoundingClientRect();
         const actions = floorBar(el)!.children;
         expect(card.height).toBeGreaterThan(600);
-        expect(card.top).toBeCloseTo(body.top, 0);
+        expect(card.top - body.top).toBeCloseTo(12, 0);
         expect(cueBox.top - card.bottom).toBeLessThanOrEqual(16);
+        const dots = shell(el)
+          .shadowRoot!.querySelector(".floor-zone-dots")!
+          .getBoundingClientRect();
+        expect(dots.top).toBeGreaterThanOrEqual(cueBox.bottom);
         expect(card.left).toBeCloseTo(12, 0);
         expect(card.right).toBeCloseTo(window.innerWidth - 12, 0);
         expect(card.left).toBeCloseTo(cueBox.left, 0);
@@ -3854,7 +3858,7 @@ describe("a handheld's zones", () => {
       });
     });
 
-    it("shows more landscape tables without covering them and reveals the last one by keyboard", async () => {
+    it("fits all landscape tables and reveals the last one by keyboard after zoom", async () => {
       await pageAt(700, 390);
       applyTokens(document.documentElement);
       const tables = Array.from({ length: 8 }, (_, index) => ({
@@ -3890,6 +3894,21 @@ describe("a handheld's zones", () => {
       const shape = () => button(0).querySelector('[part="shape"]')!.getBoundingClientRect();
       const hint = () => map.shadowRoot!.querySelector(".pan-hint")!.getBoundingClientRect();
       const plan = () => map.shadowRoot!.querySelector(".plan")!.getBoundingClientRect();
+      await vi.waitFor(() => {
+        expect(button(7).getBoundingClientRect().bottom).toBeLessThanOrEqual(plan().bottom);
+        expect(button(0).getBoundingClientRect().top).toBeGreaterThan(plan().top);
+      });
+      expect(map.shadowRoot!.querySelector(".pan-hint")).toBeNull();
+      const area = plan();
+      const firstTop = button(0).getBoundingClientRect().top;
+      map.dispatchEvent(
+        new WheelEvent("wheel", {
+          ctrlKey: true,
+          deltaY: -60,
+          clientX: area.left + area.width / 2,
+          clientY: firstTop + 2 * (firstTop - area.top),
+        }),
+      );
       await vi.waitFor(() => {
         expect(shape().width).toBeGreaterThanOrEqual(44);
         expect(shape().height).toBeGreaterThanOrEqual(44);
