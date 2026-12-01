@@ -889,6 +889,12 @@ describe("a receipt's credit refused 1112", () => {
     },
   );
 
+  it("replaces the credit once the full invoice is accepted, with full-invoice replacement switched off", async () => {
+    enabledRemedies = new Set(["record-correction", "replacement-invoice"]);
+    const { credit } = await refusedCredit("aceptado");
+    expect((await replaceCredit(credit.id)).status).toBe(200);
+  });
+
   it("replaces the credit once the full invoice's own replacement is accepted", async () => {
     const { credit, invoice } = await refusedCredit("rechazado");
     const invoiceReplacement = await replaceInvoice(invoice.id);

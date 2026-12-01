@@ -4322,6 +4322,8 @@ This records a question; no enquiry has been sent.
 _2026-12-01: AEAT's test service accepted that order, the R4 "S" and then the credit's R5 "S" (verifactu run
 46607297856, A1715). Waitron now files the R4 "S" (A1407); it does not yet file the credit's R5 "S".
 Question 17 of the [19 November sheet](2026-11-19-adviser-meeting.md) carries this question._
+_2026-12-01 (PR 6b, #4869): Waitron now files the credit's R5 "S" too, once AEAT holds the ticket and
+the full invoice, or the replacement of either._
 
 ---
 

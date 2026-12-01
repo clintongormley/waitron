@@ -130,10 +130,18 @@ describe("putRightFor, the credit that cancelled a receipt made a full invoice (
       }),
     ).toEqual({ kind: "record-correction" });
   });
-  it("offers no fix for a credit refused 1112 while full-invoice replacement is off", () => {
+  it("offers no replacement for a credit refused 1112 and not yet held while full-invoice replacement is off", () => {
     expect(
       putRightFor({ ...refused(1112), receiptCredit: true }, { fullInvoiceReplacement: false }),
     ).toEqual({ kind: "none", why: "credit" });
+  });
+  it("offers the replacement for a held credit refused 1112 while full-invoice replacement is off", () => {
+    expect(
+      putRightFor(
+        { ...refused(1112), receiptCredit: true, receiptAndInvoiceHeld: true },
+        { fullInvoiceReplacement: false },
+      ),
+    ).toEqual({ kind: "replacement-invoice" });
   });
   it("says not yet for a credit's case that is not a refusal", () => {
     expect(
