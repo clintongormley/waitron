@@ -1148,6 +1148,11 @@ export class TillBillPayDialog extends LitElement {
         : null;
     const includingTip = (value: string) =>
       this.#money(tip === null ? value : moneyPlus(value, tip));
+    const emptyDockedItems =
+      this.panelInset > 0 &&
+      this.chosenWay === "items" &&
+      this.picks.size === 0 &&
+      this.balance !== null;
     const amount =
       checked?.charged != null
         ? this.#money(checked.charged)
@@ -1171,7 +1176,8 @@ export class TillBillPayDialog extends LitElement {
       equipment: payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => {
         this.rowOpen = open;
       }),
-      amount,
+      amount: emptyDockedItems ? this.#money("0.00") : amount,
+      amountMuted: emptyDockedItems,
       breakdown:
         this.quietEntry || !this.tipsEnabled || !card || base === null
           ? undefined

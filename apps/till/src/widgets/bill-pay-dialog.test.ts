@@ -3895,6 +3895,21 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     );
   });
 
+  it("shows a muted zero before any Items are picked in the wide order column", async () => {
+    const el = await mount({ quiet: true });
+    const amount = () => root(el).querySelector("[data-quiet-pay-amount]")!;
+    expect(text(amount())).toBe("");
+
+    el.panelInset = 120;
+    await el.updateComplete;
+    expect(text(amount())).toBe(money("0.00"));
+    const muted = getComputedStyle(amount()).color;
+
+    await pick(el, "line", "1");
+    expect(text(amount())).toBe("");
+    expect(getComputedStyle(amount()).color).not.toBe(muted);
+  });
+
   it("shows no Pay amount of its own for the chosen items until the box's check answers", async () => {
     const el = await mount({ quiet: true, cardReader: "simulator", lines: twentyChosen });
     await pick(el, "line", "1");

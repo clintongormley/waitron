@@ -68,10 +68,12 @@ export class WtDialog extends LitElement {
       }
 
       dialog[data-panel-inset] {
-        inset-inline-start: var(--wt-dialog-inset-inline-start);
+        --docked-dialog-gap: calc(var(--wt-space-4) + var(--wt-space-1));
+        inset-inline: calc(var(--wt-dialog-inset-inline-start) + var(--docked-dialog-gap))
+          var(--docked-dialog-gap);
         max-inline-size: min(
           var(--wt-dialog-max-width),
-          calc(100% - var(--wt-dialog-inset-inline-start))
+          calc(100% - var(--wt-dialog-inset-inline-start) - 2 * var(--docked-dialog-gap))
         );
         box-sizing: border-box;
       }

@@ -24,6 +24,10 @@ export const quietPayStyles = css`
     text-wrap: wrap;
   }
 
+  [data-quiet-pay-amount][data-muted] {
+    color: var(--wt-color-text-muted);
+  }
+
   .quiet-pay-ways-label {
     ${visuallyHiddenStyles}
   }
@@ -169,6 +173,7 @@ export function quietPay(panel: {
   wrapBack: boolean;
   close: () => void;
   amount: string;
+  amountMuted: boolean;
   breakdown?: TemplateResult;
   shares?: TemplateResult;
   body: TemplateResult;
@@ -188,7 +193,7 @@ export function quietPay(panel: {
     <div class="quiet-pay-content">
       <wt-amount-block>
         <span slot="label">${t("bill_pay.quiet_amount")}</span>
-        <span data-quiet-pay-amount>${panel.amount}</span>
+        <span data-quiet-pay-amount ?data-muted=${panel.amountMuted}>${panel.amount}</span>
         ${panel.breakdown ?? nothing}
       </wt-amount-block>
       ${panel.shares ?? nothing}

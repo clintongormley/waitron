@@ -143,8 +143,8 @@ test("a compact dialog centres and fits inside its inset while open", async () =
   el.panelInset = inset;
   await el.updateComplete;
   const docked = dialog.getBoundingClientRect();
-  expect(docked.left).toBeGreaterThanOrEqual(inset);
-  expect(docked.right).toBeLessThanOrEqual(innerWidth);
+  expect(docked.left).toBe(inset + 20);
+  expect(docked.right).toBe(innerWidth - 20);
   expect(docked.left + docked.right).toBeCloseTo(inset + innerWidth, 0);
 
   el.panelInset = 0;

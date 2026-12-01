@@ -956,7 +956,7 @@ dialog's outer body clips its content, so the panel supplies the scrolling. Set 
 `requestClose` to keep the dialog's leave check. Keep validation messages and recovery links
 immediately above your foot actions. In a wide till order, set `panelInset` on the dialog to the
 measured edge of the order column, in pixels. A full-screen dialog fills that column. A compact
-dialog centres within it and fits its width. The backdrop dims the display. When `panelInset` is
+dialog centres within it and keeps at least 20 px of space on each side. The backdrop dims the display. When `panelInset` is
 unset, a full-screen dialog uses `--wt-dialog-inset-inline-start`. Leave Pay's inset at zero on
 a phone and when no order column is visible. Pay passes the same inset to invoice details and
 the Equipment sheet, which rises inside the order column on a wide till.
