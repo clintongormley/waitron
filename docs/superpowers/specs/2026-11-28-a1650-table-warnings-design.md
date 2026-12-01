@@ -227,6 +227,8 @@ Merged parties count over the whole family, as the kitchen signals already do
 (`table-signals.ts:1-6`). A party moved to a table in another department takes that department's
 minutes from the move.
 
+> **2026-12-01:** decision 15 is replaced by [Course timing: a held course waits until earlier courses are served](2026-12-01-course-timing-served-design.md); Drinks becomes an any-time course and no longer holds Mains.
+
 **When a held course waits (decision 15).** On the first order, a course set to Hold waits only
 when the same order includes a dish from an earlier course. Drinks counts even when it fires
 straight away (owner, 28 November, 22:03, relayed by the watcher). Mains on its own goes straight
