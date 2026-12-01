@@ -645,10 +645,12 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   width. Update the till's wording and retire the handheld payment refresh timers with those screens.
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
-- **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash refunds for card payments still need their
-  own PIN permission. The till needs to show the extra on an issued bill and offer a manager a
-  refund. Sales and Find a bill still need to show the amount held, and the staff guides need the
-  new steps. The first version that reaches venues includes both the open-bill edits and day close.
+- **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
+  The box supports it for open and day-closed bills and counts it in cash-up. Give money back on
+  issued receipts and invoice correction still need the same choice. The till needs to show the
+  extra on a day-closed bill and offer a manager a refund. Sales and Find a bill still need to show
+  the amount held, and the staff guides need the new steps. Identify the payout method on printed
+  receipt copies, A4 invoices and the dashboard order detail when the till offers the cash choice.
   [Design](superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane I).** Owner, 24

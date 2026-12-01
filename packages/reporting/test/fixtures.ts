@@ -556,6 +556,7 @@ export async function seedBillRefund(
   opts: {
     applied: string;
     tip?: string;
+    payout?: "cash" | "card";
     state: "pending" | "completed" | "failed";
     at?: string;
   },
@@ -569,8 +570,8 @@ export async function seedBillRefund(
     .values({
       billPaymentId: ref.billPaymentId,
       nodeId: ref.nodeId,
-      method: payment!.method,
-      manual: payment!.method === "card",
+      method: opts.payout ?? payment!.method,
+      manual: (opts.payout ?? payment!.method) === "card",
       submissionId: randomUUID(),
       fingerprint: "fixture",
       appliedAmount: stringToCents(opts.applied),

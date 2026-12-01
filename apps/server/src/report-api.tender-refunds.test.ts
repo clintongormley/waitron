@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   CORE_MIGRATIONS,
+  billPayments,
   invoiceSeries,
   saleLines,
   saleSettlements,
@@ -172,6 +173,64 @@ async function refund(state: "completed" | "pending" | "failed", refundNode = no
       createdAt: DAY2,
     });
 }
+
+it("publishes the day's cash payout for a card bill payment on the refund till", async () => {
+  const order = await seedWorkingOrder(suite.db, {
+    source: "device",
+    deviceId: soldOn,
+    nodeId,
+    orderNumber: 2,
+  });
+  const [payment] = await suite.db
+    .insert(billPayments)
+    .values({
+      workingOrderId: order!.id,
+      submissionId: randomUUID(),
+      fingerprint: "card",
+      kind: "contribution",
+      method: "card",
+      applied: 5000,
+      tip: 0,
+      state: "received",
+      receivedAt: DAY1,
+      requestedBy: managerId,
+      source: "device",
+      deviceId: soldOn,
+    })
+    .returning();
+  await suite.db.insert(refunds).values({
+    billPaymentId: payment!.id,
+    nodeId,
+    method: "cash",
+    submissionId: randomUUID(),
+    fingerprint: "cash instead",
+    appliedAmount: 800,
+    tipAmount: 0,
+    reason: "Guest asked for cash",
+    authorizedBy: managerId,
+    requestedBy: managerId,
+    source: "device",
+    deviceId: returnedOn,
+    state: "completed",
+    createdAt: DAY2,
+    completedAt: DAY2,
+  });
+  expect(await get("daily-close?businessDay=2026-08-05")).toMatchObject({
+    cash: {
+      cashGivenBackForCardPayments: "8.00",
+      byOrigin: [
+        {
+          deviceName: "Refund till",
+          cashTakings: "-8.00",
+          byMethod: [{ method: "cash", amount: "-8.00", tip: "0.00" }],
+        },
+      ],
+    },
+  });
+  expect(await get("daily-close?businessDay=2026-08-04")).not.toHaveProperty(
+    "cash.cashGivenBackForCardPayments",
+  );
+});
 
 it("publishes a named negative cash-up once despite the provider evidence, preserving the invoice-day response", async () => {
   const before = await get("daily-close?businessDay=2026-08-04");

@@ -18,7 +18,7 @@ import type { Override } from "@waitron/identity";
 import { MANUAL_PROVIDER, assertReversible, findPaymentByBillPayment } from "@waitron/payments";
 import type { PaymentProvider, RefundRefusalReason } from "@waitron/payments";
 import { AppError, centsToDecimal, decimal, decimalToCents, isAppError } from "@waitron/shared";
-import { money, ZERO } from "./bill-allocation.js";
+import { invalid, money, ZERO } from "./bill-allocation.js";
 import type { CardProviderPool } from "./card-provider-pool.js";
 import { refundPermission } from "./bill-overpaid.js";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -34,8 +34,13 @@ import {
   resumeBillCardRefund,
 } from "./tender-refund-sends.js";
 import { withCheck } from "./pin-check-ahead.js";
-import { confirmManualRefundAuthority, withRefundPinCheck } from "./tender-refund-authorization.js";
+import {
+  authorizeCashForCard,
+  confirmManualRefundAuthority,
+  withRefundPinCheck,
+} from "./tender-refund-authorization.js";
 import { completeRefundReservation, refuseUntilRefundable } from "./tender-refund-completion.js";
+import { billCardRefundRemaining } from "./tender-refund-balance.js";
 import {
   assertRefundReplay,
   insertRefundReservation,
@@ -65,6 +70,7 @@ export interface BillRefundRequest {
   override?: Override;
   /** Staff confirms the refund has already completed on the standalone card terminal. */
   manualConfirmed?: boolean;
+  cashInstead?: boolean;
 }
 
 export interface BillRefundResult {
@@ -116,6 +122,7 @@ export function refundFingerprint(
   tipAmount: string,
   reason: string,
   manualConfirmed = false,
+  cashInstead = false,
 ): string {
   return fingerprint({
     paymentId,
@@ -123,11 +130,20 @@ export function refundFingerprint(
     tipAmount: money(decimal(tipAmount)),
     reason,
     ...(manualConfirmed ? { manualConfirmed: true } : {}),
+    ...(cashInstead ? { cashInstead: true } : {}),
   });
 }
 
-async function resultOf(tx: Transaction, refund: RefundRow, workingOrderId: string) {
-  return { refund: toRefundView(refund), balance: await readBillBalance(tx, workingOrderId) };
+async function resultOf(
+  tx: Transaction,
+  refund: RefundRow,
+  workingOrderId: string,
+  originalMethod?: "cash" | "card",
+) {
+  return {
+    refund: toRefundView(refund, originalMethod),
+    balance: await readBillBalance(tx, workingOrderId),
+  };
 }
 
 async function excessOnDayCloseSale(tx: Transaction, workingOrderId: string) {
@@ -197,6 +213,7 @@ export async function refundBillPayment(
 ): Promise<BillRefundResult> {
   const applied = decimalToCents(decimal(req.appliedAmount));
   const tip = decimalToCents(decimal(req.tipAmount));
+  const cashInstead = req.cashInstead === true;
   const confirmsManual = req.manualConfirmed === true && tender === "hand-keyed-card";
   let release: (() => void) | undefined;
   try {
@@ -204,7 +221,7 @@ export async function refundBillPayment(
       deps.db,
       operator,
       req.override,
-      confirmsManual,
+      confirmsManual || cashInstead,
       (checked) => {
         const override = withCheck(req.override, checked);
         return withIssuanceTransaction(deps.db, async (tx) => {
@@ -231,6 +248,7 @@ export async function refundBillPayment(
             req.tipAmount,
             req.reason,
             provided?.provider === MANUAL_PROVIDER && req.manualConfirmed === true,
+            cashInstead,
           );
           const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
           const dayCloseExtra =
@@ -246,11 +264,14 @@ export async function refundBillPayment(
               : dayCloseExtra === undefined
                 ? await refundPermission(tx, workingOrderId, centsToDecimal(applied + tip))
                 : "sale.refund";
-          const authorization = await authorize(
-            tx,
-            { sessionId: operator.sessionId, permission, override },
-            operator.attempts,
-          );
+          const authorization =
+            cashInstead && earlier.refund === undefined && earlier.payment === undefined
+              ? await authorizeCashForCard(tx, operator, override)
+              : await authorize(
+                  tx,
+                  { sessionId: operator.sessionId, permission, override },
+                  operator.attempts,
+                );
           if (found === undefined) throw new AppError("bill.payment_not_found", { paymentId });
           const { payment, advanceSaleId } = found;
           if (advanceSaleId !== null)
@@ -264,12 +285,14 @@ export async function refundBillPayment(
             }
             return {
               kind: "done" as const,
-              result: await resultOf(tx, earlier.refund, workingOrderId),
+              result: await resultOf(tx, earlier.refund, workingOrderId, payment.method),
             };
           }
           if (earlier.payment !== undefined) {
             throw new AppError("submission.id_reused", { submissionId: req.submissionId });
           }
+          if (cashInstead && (payment.method !== "card" || req.manualConfirmed === true))
+            throw invalid("cashInstead");
           const reading = deps.clock.now();
           await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
 
@@ -285,7 +308,17 @@ export async function refundBillPayment(
 
           const held = await readOnePaymentMoney(tx, payment);
           const [refundable, refundableTip] =
-            payment.state === "received" ? [held.netApplied, held.netTip] : [ZERO, ZERO];
+            payment.state !== "received"
+              ? [ZERO, ZERO]
+              : provided === undefined
+                ? [held.netApplied, held.netTip]
+                : await billCardRefundRemaining(
+                    tx,
+                    payment,
+                    provided,
+                    held.netApplied,
+                    held.netTip,
+                  );
           const paymentLimit = decimalToCents(refundable);
           const appliedLimit =
             dayCloseExtra === undefined
@@ -311,13 +344,13 @@ export async function refundBillPayment(
                   () => new AppError("bill.manual_refund_pin_required", { paymentId }),
                 )
               : authorization;
-          const connected = payment.method === "card" && !manual;
+          const connected = payment.method === "card" && !manual && !cashInstead;
           const provider =
             connected && provided !== undefined
               ? await deps.refundProviderFor?.(provided.provider)
               : undefined;
-          if (connected) {
-            if (provided === undefined || provider?.sendRefund === undefined)
+          if (connected || cashInstead) {
+            if (provided === undefined || (connected && provider?.sendRefund === undefined))
               throw new AppError("bill.refund_unsupported", { paymentId });
             await assertReversible(tx, {
               provider: provided.provider,
@@ -328,7 +361,7 @@ export async function refundBillPayment(
           }
           const reserved = await insertRefundReservation(tx, cfg, {
             billPaymentId: paymentId,
-            method: payment.method,
+            method: cashInstead ? "cash" : payment.method,
             submissionId: req.submissionId,
             fingerprint: print,
             appliedAmount: applied,
@@ -354,6 +387,7 @@ export async function refundBillPayment(
                   viaOverride: approver.viaOverride,
                 },
                 printers,
+                cashInstead,
               ),
           });
           if (refund.state === "completed") {
@@ -361,7 +395,10 @@ export async function refundBillPayment(
               unattended: true,
               refundCompletedAt: refund.completedAt!,
             });
-            return { kind: "done" as const, result: await resultOf(tx, refund, workingOrderId) };
+            return {
+              kind: "done" as const,
+              result: await resultOf(tx, refund, workingOrderId, payment.method),
+            };
           }
 
           // Inside the transaction, so no loop pass runs between the insert and the claim.

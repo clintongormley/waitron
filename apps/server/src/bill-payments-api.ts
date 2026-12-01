@@ -272,6 +272,8 @@ function parseRefund(body: Record<string, unknown>): BillRefundRequest {
   if (body.manualConfirmed !== undefined && typeof body.manualConfirmed !== "boolean") {
     throw invalid("manualConfirmed");
   }
+  if (body.cashInstead !== undefined && typeof body.cashInstead !== "boolean")
+    throw invalid("cashInstead");
   return {
     submissionId,
     appliedAmount,
@@ -279,6 +281,7 @@ function parseRefund(body: Record<string, unknown>): BillRefundRequest {
     reason,
     ...(override === undefined ? {} : { override }),
     ...(body.manualConfirmed === undefined ? {} : { manualConfirmed: body.manualConfirmed }),
+    ...(body.cashInstead === true ? { cashInstead: true } : {}),
   };
 }
 
@@ -639,10 +642,6 @@ export function mountBillPaymentsApi(
     }),
   );
 
-  // The refund names the requesting device. Cash opens a drawer only where
-  // `enqueueRefundDrawer` finds one this device may open; a connected card goes through its
-  // provider, while a separately charged card needs staff confirmation, and a PIN from a holder of
-  // `sale.refund` unless it gives back only the excess on a bill with no receipt.
   app.post("/api/working-orders/:id/payments/:paymentId/refunds", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
@@ -651,11 +650,11 @@ export function mountBillPaymentsApi(
       const id = requireBillParam(c.req.param("id"));
       await gateZones(deps, session, [{ orderId: id }]);
       const paymentId = c.req.param("paymentId");
-      // The tender the payment was taken with, as a payment of it would need.
+      const body = asObject(await readRawJsonBody<unknown>(c));
       const tender = await refundTender(deps.db, id, paymentId);
-      assertTakesTender(session.device, tender);
+      assertTakesTender(session.device, body.cashInstead === true ? "cash" : tender);
       await assertRequestDevice(deps, c, session);
-      const refund = parseRefund(asObject(await readRawJsonBody<unknown>(c)));
+      const refund = parseRefund(body);
       const saleCfg = sendingCfg(cfg, c, session.device);
       return c.json(
         await refundBillPayment(

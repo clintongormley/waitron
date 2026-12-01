@@ -530,6 +530,18 @@ describe("settled-tender refundable balances", () => {
     expect(await read(target.saleId)).toEqual([]);
   });
 
+  it("counts a cash payout as well as an unrelated provider refund against a card tender", async () => {
+    const target = await paid("card", 0);
+    const payment = await capture(target.saleId, { amount: 1000, state: "partially_refunded" });
+    await refund(target, { appliedAmount: 200 });
+    await store.db.insert(paymentRefunds).values({
+      paymentId: payment.id,
+      amount: 100,
+      state: "succeeded",
+    });
+    expect(await read(target.saleId)).toMatchObject([{ appliedRemaining: "7.00" }]);
+  });
+
   it("does not offer remaining money when the provider row says the capture was fully refunded", async () => {
     const target = await paid("card");
     await capture(target.saleId, { state: "refunded" });

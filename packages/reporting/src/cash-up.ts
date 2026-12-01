@@ -23,9 +23,11 @@ export async function computeCashUp(tx: Transaction, input: DailyCloseInput) {
     active: number | null;
     amount: string;
     tip: string;
+    cash_for_card: string;
   }>(sql`
     select m.source, m.device_id, m.method, h.receipt_department_id as department_id, d.name as department_name, d.active,
-      cast(sum(m.amount) as text) as amount, cast(sum(m.tip) as text) as tip
+      cast(sum(m.amount) as text) as amount, cast(sum(m.tip) as text) as tip,
+      cast(sum(m.cash_for_card) as text) as cash_for_card
     from (${cashMovements(input)}) m
     left join sales s on s.working_order_id = m.working_order_id
     left join sales h on h.id = coalesce(m.sale_id, s.id)
@@ -37,6 +39,7 @@ export async function computeCashUp(tx: Transaction, input: DailyCloseInput) {
   const departments = new Map<string | null, DepartmentTakings>();
   let tenderTotal = decimal("0.00");
   let tipTotal = decimal("0.00");
+  let cashGivenBackForCardPayments = decimal("0.00");
   for (const r of rows) {
     const line: TenderMethodLine = {
       method: r.method,
@@ -64,6 +67,10 @@ export async function computeCashUp(tx: Transaction, input: DailyCloseInput) {
     addMethod(department.byMethod, line);
     tenderTotal = addDecimal(tenderTotal, line.amount);
     tipTotal = addDecimal(tipTotal, line.tip);
+    cashGivenBackForCardPayments = addDecimal(
+      cashGivenBackForCardPayments,
+      rawCentsToDecimal(r.cash_for_card),
+    );
   }
   const byOrigin: OriginCashUp[] = [...origins.values()].map((row) => ({
     ...row,
@@ -72,7 +79,15 @@ export async function computeCashUp(tx: Transaction, input: DailyCloseInput) {
   const departmentTakings = [...departments.values()];
   for (const row of departmentTakings)
     row.byMethod.sort((a, b) => Number(a.method > b.method) - Number(a.method < b.method));
-  return { cash: { byOrigin, tenderTotal, tipTotal }, departmentTakings };
+  return {
+    cash: {
+      byOrigin,
+      tenderTotal,
+      tipTotal,
+      ...(cashGivenBackForCardPayments === "0.00" ? {} : { cashGivenBackForCardPayments }),
+    },
+    departmentTakings,
+  };
 }
 
 function addMethod(lines: TenderMethodLine[], line: TenderMethodLine): void {
@@ -88,21 +103,23 @@ function cashMovements(input: DailyCloseInput) {
   const window = businessDayWindow(input);
   return sql`
       select s.source as source, s.device_id as device_id, t.method as method,
-        t.amount as amount, t.tip_amount as tip, s.id as sale_id, null as working_order_id
+        t.amount as amount, t.tip_amount as tip, s.id as sale_id, null as working_order_id,
+        0 as cash_for_card
       from tenders t
       join sales s on s.id = t.sale_id
       where t.bill_payment_id is null
         and ${window(sql`t.settled_at`)}
         ${nodeScopeClause(input.nodeIds)}
       union all
-      select bp.source, bp.device_id, bp.method, bp.applied + bp.tip, bp.tip, null, bp.working_order_id
+      select bp.source, bp.device_id, bp.method, bp.applied + bp.tip, bp.tip, null, bp.working_order_id, 0
       from bill_payments bp
       join working_orders wo on wo.id = bp.working_order_id
       where bp.state = 'received'
         and ${window(sql`bp.received_at`)}
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
-      select r.source, r.device_id, bp.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, null, bp.working_order_id
+      select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, null, bp.working_order_id,
+        case when r.method = 'cash' and bp.method = 'card' then r.applied_amount + r.tip_amount else 0 end
       from refunds r
       join bill_payments bp on bp.id = r.bill_payment_id
       join working_orders wo on wo.id = bp.working_order_id
@@ -110,8 +127,10 @@ function cashMovements(input: DailyCloseInput) {
         and ${window(sql`r.completed_at`)}
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
-      select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, r.sale_id, null
+      select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, r.sale_id, null,
+        case when r.method = 'cash' and t.method = 'card' then r.applied_amount + r.tip_amount else 0 end
       from refunds r
+      left join tenders t on t.id = r.tender_id
       where r.sale_id is not null and r.state = 'completed'
         and ${window(sql`r.completed_at`)}
         ${nodeScopeClause(input.nodeIds, sql`r.node_id`)}
