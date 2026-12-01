@@ -6357,10 +6357,7 @@ export class TillApp extends LitElement {
     if (this.#refuseUnreadBasket(this.stage === "collect" || this.#retriesUnansweredCard())) return;
     const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
     const placed = this.stage === "collect";
-    const storedChoice = this.#counterStoredInvoice;
-    const savedFullInvoice =
-      placed && storedChoice?.orderId === this.#store.id && storedChoice.invoiceType === "F1";
-    if (!savedFullInvoice && this.#refuseOverLimit()) return;
+    if (this.#refuseOverLimit()) return;
     const choice =
       !toF2 && this.invoiceChoice?.orderId === this.#store.id ? this.invoiceChoice : undefined;
     if (placed && choice !== undefined && choice.saved !== true) {
