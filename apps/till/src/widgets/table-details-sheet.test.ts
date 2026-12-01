@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
@@ -631,6 +631,10 @@ describe("till-table-details-sheet", () => {
     expect(box(".table-menu-swatch").top).toBeCloseTo(box("h2").top);
     expect(box(".table-menu-actions").left).toBeCloseTo(box(".table-menu-primary").left);
     expect(box(".table-menu-actions").right).toBeCloseTo(box(".table-menu-primary").right);
+    const surface = find(el, "wt-row-actions")!.shadowRoot!.querySelector('[part="sheet"]')!;
+    expect(getComputedStyle(surface).backgroundColor).not.toBe(
+      getComputedStyle(find(el, ".table-menu-actions")!).backgroundColor,
+    );
   });
 
   describe("the order warning", () => {
@@ -648,6 +652,18 @@ describe("till-table-details-sheet", () => {
       expect(text(el, "[data-warning-snooze]")).toBe(en["floor.snooze_warning"]);
       expect(find(el, '[data-chip="table-warning"]')).toBeNull();
       expect(find(el, '.chips [data-chip="long-wait"]')).not.toBeNull();
+    });
+
+    it("opens with focus on the sheet so Enter does not snooze the warning", async () => {
+      const el = await mount({ table: warned, canSnoozeWarnings: true, now });
+      const menu = find(el, "wt-row-actions")!;
+      const surface = menu.shadowRoot!.querySelector('[part="sheet"]')!;
+      const snooze = vi.fn();
+      el.addEventListener("table-warning-snooze", snooze);
+      await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
+      await userEvent.keyboard("{Enter}");
+      expect(snooze).not.toHaveBeenCalled();
+      expect(menu.shadowRoot!.activeElement).toBe(surface);
     });
 
     it("keeps the first-order warning visible when a forgotten dish leads the band", async () => {

@@ -7,7 +7,7 @@ import type { TableParty, TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
 import { nextMapJobMinute, pinLook, readyCount, readyText } from "../state/floor-look.js";
 import { lateBand } from "../state/table-precedence.js";
-import { signalOf, tableWarning, warningLabel } from "../state/table-signals.js";
+import { signalOf, tableWarning, warningLabel, warningWords } from "../state/table-signals.js";
 import { delayUntil } from "../state/release-reminder.js";
 import { snoozeWarningDetail } from "./step-chip.js";
 
@@ -73,6 +73,11 @@ export const tableWarningBandStyles = css`
     font: inherit;
     cursor: pointer;
   }
+  .table-warning-band button small {
+    display: block;
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-normal);
+  }
   .table-warning-band button:focus-visible {
     outline: var(--wt-focus-ring);
   }
@@ -118,6 +123,11 @@ export function tableWarningBand(tables: readonly TableState[], now: number, can
             }}
           >
             ${t("floor.snooze_warning")}
+            ${
+              text === warningWords(eligible.warning, now)
+                ? nothing
+                : html`<small>${warningLabel(eligible.warning)}</small>`
+            }
           </button>`
     }
   </div>`;

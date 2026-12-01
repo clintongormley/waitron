@@ -169,6 +169,13 @@ export const floorTableMenuStyles = css`
   .floor-table-menu::part(trigger) {
     display: none;
   }
+  :is(.floor-table-menu, .party-menu)::part(sheet) {
+    background: var(--wt-color-bg);
+    background: light-dark(
+      color-mix(in srgb, var(--wt-color-surface-sunken) 18%, var(--wt-color-bg)),
+      var(--wt-color-surface)
+    );
+  }
   .table-menu-header {
     display: flex;
     align-items: start;
@@ -208,22 +215,22 @@ export const floorTableMenuStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
   .table-warning-band,
-  .floor-table-menu .table-menu-actions {
+  .table-menu-actions {
     margin-inline: var(--wt-space-4);
   }
   .table-warning-band {
     margin-block-end: var(--wt-space-2);
   }
-  .floor-table-menu .table-menu-actions {
+  .table-menu-actions {
     background: var(--wt-color-surface-raised);
     border-radius: var(--wt-radius-md);
   }
-  .floor-table-menu [data-finish-table] {
+  :is(.floor-table-menu, .party-menu) [data-finish-table] {
     display: block;
     inline-size: auto;
     margin: var(--wt-space-2) var(--wt-space-4) 0;
   }
-  .floor-table-menu [data-finish-table]::part(button) {
+  :is(.floor-table-menu, .party-menu) [data-finish-table]::part(button) {
     inline-size: 100%;
     min-block-size: var(--wt-menu-row-height);
     font-size: var(--wt-menu-row-label-size);

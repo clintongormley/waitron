@@ -191,13 +191,20 @@ describe("Table and bill actions", () => {
           "Take the order",
         );
         expect(sheet.querySelector("[data-warning-snooze]")).toBeNull();
+        const warning = sheet.querySelector("[data-table-warning-band]")!.getBoundingClientRect();
+        const actions = sheet.querySelector("[data-table-menu-table]")!.getBoundingClientRect();
+        expect(actions.left).toBeCloseTo(warning.left);
+        expect(actions.right).toBeCloseTo(warning.right);
         expect(
           page.getByRole("button", { name: "Open the order", exact: true }).query(),
         ).toBeNull();
         expect(sheet.querySelector('[data-action="allergy"]')?.checkVisibility()).toBe(true);
         await userEvent.keyboard("{Escape}");
         await expect.poll(() => name.matches(":focus")).toBe(true);
+        el.canSnoozeWarnings = true;
+        await el.updateComplete;
         await userEvent.click(name);
+        expect(sheet.shadowRoot!.activeElement).toBe(popup.querySelector('[part="sheet"]'));
         await userEvent.click(sheet.querySelector('[data-action="allergy"]')!);
         await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
         expect(focusOnMenu(el, sheet)).toBe(true);
@@ -206,8 +213,6 @@ describe("Table and bill actions", () => {
         await el.updateComplete;
         await userEvent.click(name);
         expect(sheet.querySelector("[data-table-summary]")?.textContent).toContain("€38.50");
-        el.canSnoozeWarnings = true;
-        await el.updateComplete;
         const snoozes = capture(el, "table-warning-snooze");
         await userEvent.click(sheet.querySelector("[data-warning-snooze]")!);
         expect(snoozes).toEqual([

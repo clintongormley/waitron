@@ -16,7 +16,7 @@ import { seatsFor } from "../state/floor-map.js";
 import { type SheetAction, sheetActions, shownUnder } from "../state/floor-today.js";
 import { fireWarningWords, reminderDueAt } from "../state/release-reminder.js";
 import { byPrecedence } from "../state/table-precedence.js";
-import { billRequestOf, signalOf } from "../state/table-signals.js";
+import { billRequestOf, signalOf, tableWarning } from "../state/table-signals.js";
 import { chipState, signalChipStyles, signalChips } from "./signal-chips.js";
 import {
   type FloorMenuPrimary,
@@ -398,6 +398,7 @@ export class TillTableDetailsSheet extends LitElement {
       class="floor-table-menu"
       bottom-sheet
       sheet-variant="menu"
+      ?focus-sheet=${this.canSnoozeWarnings && table.party !== null && tableWarning(table.signals) !== undefined}
       panel
       sheet-label=${heading}
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {

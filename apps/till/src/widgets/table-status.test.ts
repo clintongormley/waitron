@@ -95,7 +95,9 @@ it("shows the forgotten dish in the danger band and still offers to snooze the t
   });
   expect(band(el)?.getAttribute("data-fill")).toBe("danger");
   expect(words(el)).toContain("Forgotten");
-  expect(band(el)?.querySelector("[data-warning-snooze]")?.textContent).toContain("Snooze 5 min");
+  const action = band(el)?.querySelector("[data-warning-snooze]");
+  expect(action?.textContent).toContain("Snooze 5 min");
+  expect(action?.textContent).toContain("Check the table");
 });
 
 it("updates the warning’s elapsed minutes while the order stays open", async () => {

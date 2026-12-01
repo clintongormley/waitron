@@ -4,6 +4,7 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { countText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { tableWarning } from "../state/table-signals.js";
 import { detailsHeading, groupName, mergeMembersOf, savedNameUnder } from "../state/floor-today.js";
 import {
   floorMenuHeading,
@@ -133,6 +134,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
       data-move-split
       bottom-sheet
       sheet-variant="menu"
+      ?focus-sheet=${options.canSnoozeWarnings && table !== undefined && tableWarning(table.signals) !== undefined}
       panel
       label=${heading}
       sheet-heading=${header === nothing ? heading : nothing}
@@ -151,7 +153,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
         <wt-icon name="chevron-down"></wt-icon>
       </span>
       ${header}
-      <div data-table-menu-table>
+      <div class="table-menu-actions" data-table-menu-table>
         ${
           party === null
             ? note
@@ -228,14 +230,6 @@ const partyMenuStyles = css`
     flex: none;
   }
   ${tablePartyActionStyles}
-  .party-menu [data-finish-table] {
-    margin: var(--wt-space-2) var(--wt-space-4) 0;
-    width: auto;
-  }
-  .party-menu [data-finish-table]::part(button) {
-    min-height: var(--wt-menu-row-height);
-    font-size: var(--wt-menu-row-label-size);
-  }
 `;
 
 export const tablePartyMenuStyles = [
