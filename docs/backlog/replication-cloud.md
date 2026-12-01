@@ -566,8 +566,6 @@ Slice 3.
 - **Replication, membership & failover residuals.** The setup-wizard choice, carry-in qualification,
   retirement, re-admission, restore/promotion, certificates and payment qualification remain.
   [Detail](replication-cloud.md#replication-membership--failover--residuals-afterwards)
-- **Task 1a: unverified concurrency claims.** Promotion, sealing and scheduler takeover.
-  [Detail](replication-cloud.md#task-1a--unverified-concurrency-claims)
 - **SQLite slice 2 Task 9a.** First-start coverage, restore fencing, trust and deferred promotion.
   [Detail](replication-cloud.md#loose-ends-left-by-sqlite-slice-2-task-9a)
 - **What A1558 left open (23 November 2026).** A replaced main box's own page offers its data for
@@ -913,6 +911,11 @@ while `node.db` holds a pair link, re-sealing nothing (`packages/credentials/src
 ring changed by hand in `secrets.env` is not stopped, and the bucket-copy risk below is untouched.
 A related risk, found by reading only, not run (2026-11-09): a ring rotated after the bucket copy's sealed state bundle was last refreshed could leave a bucket
 restore unable to read newer rows (`credentials.key_version_unknown`).
+Read, not run: because `waitron-credentials rotate` opens the database beside the running server
+(`packages/credentials/src/bin.ts`, `exclusive: false`) and the join bundle carries the ring the
+server loaded at start (`apps/server/src/boot.ts`, `apps/server/src/mirror-bundle.ts`), a spare
+joining between rotation and restart may receive a ring without the new key version, and its
+emergency switch does not compare the two boxes' rings.
 
 ## A1274: a box that handed over and then loses its node.db can start as a second main box
 
@@ -1021,11 +1024,6 @@ Receipts in
 - Three scenarios have no mutation receipts (S1, S6, `smoke`), two branches of the litestream
   wrapper are driven by no scenario, and the runner's own `main()` is undriven — a later task
   should pin them or delete them.
-
-## Task 1a — unverified concurrency claims
-
-Holders torn by a concurrent promotion, credential sealing and scheduler takeover remain
-unverified. The sequential promotion and sealed-row tests do not qualify those concurrent cases.
 
 ## Loose ends left by SQLite slice 2 Task 9a
 
