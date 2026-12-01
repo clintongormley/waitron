@@ -443,10 +443,20 @@ retained history, also has a 1 MiB cap. A new revision stores its own entry, and
 references can still grow with the history. Existing cumulative revisions keep their size.
 
 `modulePreparationMergeFits` estimates room for the dormant setup, wait and selection from the
-largest prepared revisions. A later write can still reach either limit and refuse with
-`setup.attempt_invalid` after the old box has given up filing. The spare cannot finish taking
-over until the file can accept writes again while keeping the recorded selections. Left open
-by A1018 Slice 5 (Rulings R29, R30).
+largest prepared revisions. The A1724 probe in `apps/server/src/handover-minute-history.test.ts`
+filled the shared file to the last byte comparison accepted for 110 previous attempts on one box,
+and for 65 on each box with venue history. Both spares promoted. Each then accepted five more
+writes (two waits and selections and a third wait). The next selection refused with
+`setup.attempt_invalid` at 1,045,717 and 1,042,543 prepared bytes respectively, with each fiscal
+record still below its own cap. Without padding, wait revisions were 837 bytes and selections
+at attempts 1, 10, 50 and 110 were 913, 1,480, 4,000 and 7,780 bytes in that fixture.
+
+The spare's own retained history still needs room. A1724 seeded 4,854 fiscal history records in
+the backup format. The size check accepted the spare's 1,047,468-byte record when no revisions
+arrived and refused with a fiscal revision as a control. Switch-on saved its dormant setup, leaving
+433 bytes in the fiscal record. The next selection refused `setup.attempt_invalid` before promotion.
+A supported sequence that leaves a deployed spare with this much retained history is unverified.
+The comparison gap remains open under A1018 Slice 5 (Rulings R29, R30).
 
 ## A1185: a venue not yet connected sees no prices
 
@@ -514,13 +524,11 @@ Slice 3.
 
 ## Bundle: Series and module-preparation gaps at handover
 
-2 entries, size M.
+1 entry, size M.
 
-- **A second live standard series made a sale answer `server.internal` in a test fixture;
-  the production cause is untraced.** Left open by A1018 Slice 5 (Ruling R39).
-- **The module preparation file grows with every write, and a handover cannot promise room in it.**
-  Intent references still grow and existing cumulative revisions keep their size. The handover's
-  size check estimates room for three writes. A later write can still fill the file.
+- **The spare can run out of room for a selection after comparison accepts its preparation history.**
+  The A1724 fixture reproduced this with near-full retained fiscal history and no incoming preparation
+  revisions for that module. The path to that starting state on a deployed spare remains unverified.
   [Detail](replication-cloud.md#the-module-preparation-file-grows-with-every-write-and-a-handover-cannot-promise-room-in-it)
 
 ## Bundle: The spare's wait loop: back-off, reasons, stop signals
@@ -724,6 +732,17 @@ not built (owner, closing #3126, 09:44), so every new main starts with a clean f
 **A1018 R39, 2026-11-14:** The dormant-series prerequisite is dropped: the bounded source check
 found no production route or duty that changes a filing box's live series outside an allocation.
 The fixture-only mismatch does not authorise a build.
+
+**A1724, 2026-12-01.** The `invoice_series` writer guard passed for the setup, fiscal allocation
+and database reserve/restore files. The cash route checks the series before inserting the payment
+(`bill-payments.ts` and `invoice-selection.ts`). The duplicate lookup and both restore refusal
+cases passed. Setup starts with one base per purpose, hour promotion refuses a second prefix,
+and the re-provision test kept the stored fiscal series when given a different prefix. The generic
+reuse branch in `venue-apply.ts` was checked by reading. The caller search for
+`establishReservedStandbyIdentity` found only suites and the `testing/dormant-contract.ts` helper.
+The bounded check found no supported writer that introduces a second standard series from valid
+data. SQLite accepts distinct codes of the same purpose, so a copy already holding both can
+still carry them.
 
 ### Returned originals and their recorded facts (A1342, 2026-11-10)
 
