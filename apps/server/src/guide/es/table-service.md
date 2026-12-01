@@ -739,8 +739,8 @@ enviado o a **+ Nuevo orden del plato**, al final, y levanta el dedo. El orden d
 bajo el dedo se ilumina.
 
 Mantén pulsado un plato de **Nuevo pedido** para elegirlo y toca otros para añadirlos. **Enviar
-estos** envía solo esos ya, **Mover** los mueve y la papelera los quita. **Cancelar** deja de
-elegir.
+estos 2 ya**, con el número que has elegido, envía solo esos; **Mover** los mueve y la papelera
+los quita. **Cancelar** deja de elegir.
 
 Toca el nombre de la carta, arriba del todo, para ver qué periodo está en curso y cuál viene
 después, y para cambiar entre las cartas disponibles ahora. Una carta cuyo periodo no está en curso
