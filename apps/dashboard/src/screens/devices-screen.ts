@@ -140,9 +140,8 @@ export function deviceSettingIsOffered(
     case "paymentSlipPrinterId":
     case "cashDrawerPrinterId":
     case "invoicePrinterId":
-      return profile?.formFactor !== SHARED_DISPLAY;
     case "madeHereStationIds":
-      return profile?.formFactor === "till";
+      return profile?.formFactor !== SHARED_DISPLAY;
     default:
       return true;
   }
@@ -439,7 +438,7 @@ export class DevicesScreen extends LitElement {
   @property({ attribute: false }) canManageReaders = true;
 
   @state() private devices: DeviceRow[] = [];
-  @state() private stations: Station[] = [];
+  @state() private stations: Station[] | undefined;
   @state() private deviceProfiles: DeviceProfile[] = [];
   @state() private printers: Printer[] = [];
   @state() private pagePrinters: PagePrinterRow[] = [];
@@ -641,17 +640,14 @@ export class DevicesScreen extends LitElement {
             ...(form.invoicePrinterId === (this.#editInvoiceId ?? "")
               ? {}
               : { invoicePrinterId: form.invoicePrinterId === "" ? null : form.invoicePrinterId }),
+            ...(this.stations === undefined
+              ? {}
+              : { madeHereStationIds: this.#madeHereToSend(this.stations) }),
           }),
-      ...(this.deviceProfiles.find((profile) => profile.id === form.profileId)?.formFactor ===
-      "till"
-        ? { madeHereStationIds: this.#madeHereToSend() }
-        : {}),
       ...this.#approvalsToSend(this.editing!),
     };
   }
 
-  /** Carries the drawer, invoice printer and approvals whether or not the request does: once they
-   * are saved, the request omits them. */
   #editSnapshot() {
     const drawer = this.editForm.cashDrawerPrinterId;
     const invoice = this.editForm.invoicePrinterId;
@@ -660,6 +656,10 @@ export class DevicesScreen extends LitElement {
       cashDrawerPrinterId: drawer === "" ? null : drawer,
       invoicePrinterId: invoice === "" ? null : invoice,
       approvedProfileIds: this.#approvedOf(this.editForm.approved),
+      // Station reads can change what Save may send without changing the person's draft.
+      madeHereStationIds: this.#sharedDisplay(this.editForm.profileId)
+        ? undefined
+        : this.editForm.madeHere,
     };
   }
 
@@ -1387,8 +1387,8 @@ export class DevicesScreen extends LitElement {
     ];
   }
 
-  #madeHereToSend(): string[] {
-    return this.stations
+  #madeHereToSend(stations: readonly Station[]): string[] {
+    return stations
       .filter((station) => station.active && this.editForm.madeHere.includes(station.id))
       .map((station) => station.id);
   }
@@ -2135,7 +2135,7 @@ export class DevicesScreen extends LitElement {
               </section>`
         }
         ${
-          profile?.formFactor !== "till"
+          kitchen || this.stations === undefined
             ? nothing
             : html`<section
                 class="edit-section"
@@ -2143,7 +2143,7 @@ export class DevicesScreen extends LitElement {
                 aria-labelledby="edit-station-heading"
               >
                 <h3 id="edit-station-heading">${t("devices.section.station")}</h3>
-                ${this.#renderMadeHere()}
+                ${this.#renderMadeHere(this.stations)}
               </section>`
         }
       </div>
@@ -2175,7 +2175,7 @@ export class DevicesScreen extends LitElement {
     </wt-modal>`;
   }
 
-  #renderMadeHere(): TemplateResult {
+  #renderMadeHere(stations: readonly Station[]): TemplateResult {
     const epoch = this.#editEpoch;
     return html`<wt-combobox
       data-test="edit-made-here"
@@ -2183,10 +2183,10 @@ export class DevicesScreen extends LitElement {
       name="madeHereStationIds"
       .label=${t("devices.made_here")}
       .hint=${t("devices.made_here_hint")}
-      .value=${this.#madeHereToSend()[0] ?? ""}
+      .value=${this.#madeHereToSend(stations)[0] ?? ""}
       .options=${[
         { value: "", label: t("devices.nowhere") },
-        ...this.stations
+        ...stations
           .filter((station) => station.active)
           .map((station) => ({ value: station.id, label: station.name })),
       ]}

@@ -292,7 +292,7 @@ async function destinationHoldPaper(
 }
 
 /** A held or fired record may move while queued, with no part served.
- * Made-here records are always fired and ready, and stay at their sending till's station. */
+ * Made-here records are always fired and ready, and stay at their sending device's station. */
 export function stillMovable(
   item: { state: TicketState; madeHere: boolean },
   line: { servedAt: string | null; servedQuantity: number },

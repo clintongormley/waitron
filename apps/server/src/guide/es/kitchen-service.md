@@ -17,12 +17,12 @@ Para repartir un cobro del mostrador entre varias personas, sigue [Repartir una 
 
 Después del último pago, sigue [Elegir documentos después de cobrar](table-service.md#settlement-document) para imprimir o enviar un ticket por correo.
 
-## Elige la estación de una caja registradora {#device-station}
+## Elige dónde se preparan los pedidos de un dispositivo {#device-station}
 
-En **Dispositivos**, edita un dispositivo **Caja registradora** y elige **Este dispositivo está en**: una estación de
-preparación o **Ningún sitio** para enviar su trabajo a cocina como siempre. Los artículos que
-envíes desde esta caja registradora para su estación se preparan aquí, sin comanda ni entrada en las
-pantallas de cocina. Configura cada caja registradora por separado, aunque compartan perfil.
+En **Dispositivos**, edita el dispositivo con el que tomas pedidos. En **Este dispositivo está en**,
+elige una estación de preparación o **Ningún sitio** para enviar su trabajo a cocina como siempre.
+Los artículos que envíes desde ese dispositivo a su estación se preparan aquí, sin comanda ni
+entrada en las pantallas de cocina. Configura cada dispositivo por separado, aunque compartan perfil.
 
 ## Reintenta un envío de mostrador si se pierde la respuesta {#counter-send-retry}
 

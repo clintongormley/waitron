@@ -15,12 +15,12 @@ To split a Counter payment between guests, follow [Share a Counter bill](table-s
 
 After the final payment, follow [Choose documents after paying](table-service.md#settlement-document) to print or email a receipt.
 
-## Set a cash register’s station {#device-station}
+## Set where a device prepares orders {#device-station}
 
-In **Devices**, edit a **Cash register** device and choose **This device stands at**: one prep station, or
-**Nowhere** to send its work to the kitchen as usual. Items this cash register sends for its chosen station
-are made here, without a ticket or kitchen-screen entry. Set each cash register separately, even
-when they share a profile.
+In **Devices**, edit the device you use to take orders. Under **This device stands at**, choose a
+prep station or choose **Nowhere** to send its work to the kitchen as usual. Items sent from this
+device to its chosen station are made here, without a ticket or kitchen-screen entry. Set each
+device separately, even when they share a profile.
 
 ## Retry a counter send after a lost reply {#counter-send-retry}
 

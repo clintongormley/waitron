@@ -598,9 +598,13 @@ describe("device made-here stations", () => {
     });
   });
 
-  it.each(["phone-portrait", "kds"] as const)(
-    "a saved station on a %s profile does not suppress kitchen output",
-    async (formFactor) => {
+  it.each([
+    ["phone-portrait", true],
+    ["tablet-landscape", true],
+    ["kds", false],
+  ] as const)(
+    "applies a saved station to a %s profile only when it can make items here",
+    async (formFactor, makesHere) => {
       const venue = await setupVenue(suite.db);
       await withTransaction(suite.db, async (tx) => {
         const [profile] = await seedDeviceProfiles(tx, {
@@ -615,20 +619,23 @@ describe("device made-here stations", () => {
         await createOpenOrder(tx, venue.cfg, orderId, [], null);
         const drink = await rawLine(tx, orderId, venue.coffeeId, 1);
         await fireLines(tx, { ...venue.cfg, sendingDeviceId: deviceId }, orderId, [drink]);
-        expect(await readMadeHereStations(tx, deviceId)).toEqual(new Set());
-        expect((await listMadeHereStations(tx)).has(deviceId)).toBe(false);
+        const stations = makesHere ? [venue.defaultStationId] : [];
+        expect.soft(await readMadeHereStations(tx, deviceId)).toEqual(new Set(stations));
+        expect
+          .soft((await listMadeHereStations(tx)).get(deviceId))
+          .toEqual(makesHere ? stations : undefined);
         const [item] = await tx
           .select()
           .from(ticketItems)
           .where(eq(ticketItems.workingOrderLineId, drink.id));
-        expect(item).toMatchObject({
+        expect.soft(item).toMatchObject({
           stationId: venue.defaultStationId,
-          madeHere: false,
-          state: "queued",
+          madeHere: makesHere,
+          state: makesHere ? "ready" : "queued",
         });
         expect(
           await tx.select().from(printJobs).where(eq(printJobs.printerId, printerId)),
-        ).toHaveLength(1);
+        ).toHaveLength(makesHere ? 0 : 1);
       });
     },
   );

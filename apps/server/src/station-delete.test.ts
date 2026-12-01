@@ -298,7 +298,7 @@ describe("permanent station deletion", () => {
     },
   );
   it.each(["phone-portrait", "kds"] as const)(
-    "does not warn about an ignored saved station on a %s profile",
+    "lists a saved station on a %s profile when the device uses the station",
     async (formFactor) => {
       const { v, id } = await fixture();
       await inTx(v, async (tx) => {
@@ -306,11 +306,13 @@ describe("permanent station deletion", () => {
         const [profile] = await seedDeviceProfiles(tx, { name: "Portable", formFactor });
         await tx
           .update(devices)
-          .set({ deviceProfileId: profile!.id })
+          .set({ deviceProfileId: profile!.id, label: "Terrace" })
           .where(eq(devices.id, v.cfg.origin.deviceId));
       });
       const impact = await inTx(v, (tx) => readStationDeleteImpact(tx, id));
-      expect(impact.removes.find((item) => item.key === "station_made_here")).toBeUndefined();
+      expect(impact.removes.find((item) => item.key === "station_made_here")?.targets).toEqual(
+        formFactor === "kds" ? undefined : [{ id: v.cfg.origin.deviceId, name: "Terrace" }],
+      );
     },
   );
 
