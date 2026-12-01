@@ -576,12 +576,12 @@ export const ALERT_MESSAGES: Readonly<
     es: "El agente de impresión «{agent}» está en silencio: lleva varios minutos sin dar señales. La impresión puede verse afectada.",
   },
   "bill.refund_due_issued": {
-    en: "{table}'s bill was paid {amount:money} more than it comes to. Its receipt was issued when the day closed. Give the money back on the till.",
-    es: "La cuenta de {table} se pagó {amount:money} de más. Su ticket se emitió al cerrar el día. Devuelve el dinero en la caja.",
+    en: "{table}'s {billLabel:bill_label} was overpaid by {amount:money}. Its receipt was issued when the day closed.",
+    es: "Se pagaron {amount:money} de más en la {billLabel:bill_label} de {table}. Su ticket se emitió al cerrar el día.",
   },
   "bill.refund_due_open": {
-    en: "{table}'s bill was paid {amount:money} more than it comes to. Give the money back on the till.",
-    es: "La cuenta de {table} se pagó {amount:money} de más. Devuelve el dinero en la caja.",
+    en: "{table}'s {billLabel:bill_label} was overpaid by {amount:money}.",
+    es: "Se pagaron {amount:money} de más en la {billLabel:bill_label} de {table}.",
   },
   "drawer.close_overdue": {
     en: "The drawer “{drawer}” needs a close. Choose Close drawer on its till.",
@@ -693,6 +693,13 @@ export const ALERT_WORDS: Readonly<
     }
   >
 > = {
+  bill_label: {
+    words: {
+      named: { en: 'bill "{billName}"', es: "cuenta «{billName}»" },
+      numbered: { en: 'bill "Bill {billNumber}"', es: "cuenta «Cuenta {billNumber}»" },
+    },
+    otherwise: { en: "bill", es: "cuenta" },
+  },
   bucket_copy_refusal: {
     words: {
       pointer_changed: {

@@ -1114,6 +1114,8 @@ export function overpaidBillAlertSource(): AlertSource {
           id: workingOrders.id,
           partyId: parties.id,
           openedAt: workingOrders.trustedOpenedAt,
+          billName: workingOrders.billName,
+          billNumber: workingOrders.billNumber,
           source: sales.source,
         })
         .from(workingOrders)
@@ -1150,11 +1152,13 @@ export function overpaidBillAlertSource(): AlertSource {
         if (table === "") continue;
         const { excess } = await readBillExcess(tx, bill.id, { receivedOnly: true });
         if (excess === undefined) continue;
+        const { billName, billNumber } = bill;
+        const billLabel = billName !== null ? "named" : billNumber !== null ? "numbered" : "plain";
         const alert = {
           key: `bill.refund_due:${bill.id}`,
           severity: "warning",
           since: businessDayBounds(clock, businessDayAt(clock, new Date(bill.openedAt!))).endAt,
-          params: { table, amount: excess },
+          params: { table, amount: excess, billLabel, billName, billNumber },
         } as const;
         alerts.push(
           bill.source === null

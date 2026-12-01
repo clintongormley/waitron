@@ -83,6 +83,7 @@ import { createFreeSpaceState } from "./free-space-watch.js";
 import type { SealedStateStatus } from "./sealed-state.js";
 import type { HostStreamView } from "./stream-host.js";
 import { createTtlCache } from "./ttl-cache.js";
+import { VENUE_SERVICE } from "./modules.js";
 
 const NOW = new Date("2026-09-15T12:00:00Z");
 const ctx = { tx: {} as never, now: NOW };
@@ -96,6 +97,7 @@ describe("overpaid table bills after closing time", () => {
     const held = await seatedHeldWith(venue, "Croquettes");
     const empty = await seatedWith(venue);
     const pending = await seatedWith(venue, "Croquettes");
+    await withTransaction(suite.db, (tx) => VENUE_SERVICE.setBillName(tx, held.tabId, "Terrace"));
     const left = await withTransaction(suite.db, (tx) =>
       createTable(tx, { label: "Terrace 5", zoneId: venue.zoneId }),
     );
@@ -152,12 +154,18 @@ describe("overpaid table bills after closing time", () => {
     const issued = (amount: string) => ({
       key: `bill.refund_due:${served.tabId}`,
       code: "bill.refund_due_issued",
-      params: { table: "Table 7", amount },
+      params: { table: "Table 7", amount, billLabel: "numbered", billNumber: 1, billName: null },
     });
     const unissued = [held, empty].map(({ tabId }, i) => ({
       key: `bill.refund_due:${tabId}`,
       code: "bill.refund_due_open",
-      params: { table: `Table ${i + 8}`, amount: "5.00" },
+      params: {
+        table: `Table ${i + 8}`,
+        amount: "5.00",
+        billLabel: i === 0 ? "named" : "numbered",
+        billNumber: 1,
+        billName: i === 0 ? "Terrace" : null,
+      },
     }));
     const initial = await read(at);
     expect(initial).toEqual(expect.arrayContaining([issued("5.00"), ...unissued]));
