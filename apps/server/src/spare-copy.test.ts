@@ -15,11 +15,12 @@ import {
   CORE_MIGRATIONS,
   nodes,
   readNodeMembership,
+  writeNodeMembership,
   withNodeTransaction,
   type Database,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { generateNodeKeyPair } from "@waitron/membership";
+import { endorseKey, generateNodeKeyPair } from "@waitron/membership";
 import { NODE_MIGRATIONS, pinPrimaryKeyTx, readPairLink, type PairLink } from "@waitron/node-db";
 import { AppError } from "@waitron/shared";
 import {
@@ -247,7 +248,7 @@ describe("takeFirstCopy", () => {
     expect(events("spare.first_copy_ready")).toHaveLength(1);
   });
 
-  it.each(["another key", "no entry for this spare"])(
+  it.each(["another key", "an endorsed signer", "no entry for this spare", "an older term"])(
     "waits through a membership chart with %s and stops at a signed clearing",
     async (problem) => {
       const main = {
@@ -255,23 +256,36 @@ describe("takeFirstCopy", () => {
         contactUrl: "https://main",
         standing: "serving-primary",
       } as const;
-      const cleared = signedMembershipDoc(3, {
+      const cleared = signedMembershipDoc(4, {
         signerNodeId: MAIN,
         keyPair: mainKeys,
         nodes: [main],
         revoked: [SPARE],
       });
+      const other = "another-box";
+      const endorsed = problem === "an endorsed signer";
       const unrelated = signedMembershipDoc(2, {
-        signerNodeId: MAIN,
-        keyPair: problem === "another key" ? otherKeys : mainKeys,
+        signerNodeId: endorsed ? other : MAIN,
+        keyPair: endorsed || problem === "another key" ? otherKeys : mainKeys,
         nodes: [main],
-        ...(problem === "another key" ? { revoked: [SPARE] } : {}),
+        ...(problem === "no entry for this spare" ? {} : { revoked: [SPARE] }),
       });
-      const read = vi.fn(async () => unrelated);
+      const incoming = endorsed
+        ? {
+            ...unrelated,
+            endorsements: [endorseKey(other, otherKeys.publicKey, MAIN, mainKeys.privateKey)],
+          }
+        : unrelated;
+      const held =
+        problem === "an older term"
+          ? signedMembershipDoc(3, { signerNodeId: MAIN, keyPair: mainKeys, nodes: [main] })
+          : null;
+      if (held !== null) await writeNodeMembership(db, held);
+      const read = vi.fn(async () => incoming);
       const membership = { db, read, intervalMs: 0 };
       const r = run({ membership, objectStore: createMemoryObjectStore() });
       await vi.waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(1));
-      expect(await readNodeMembership(db)).toBeNull();
+      expect(await readNodeMembership(db)).toEqual(held);
       expect(r.statuses.at(-1)).toEqual({ copy: "waiting" });
       read.mockResolvedValue(cleared);
       await expect(r.done).resolves.toBe("removed");

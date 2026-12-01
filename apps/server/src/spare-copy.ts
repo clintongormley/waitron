@@ -4,14 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { nodeSigningPublicKey, readPairSecret, type KeyRing } from "@waitron/credentials";
-import {
-  nodes,
-  persistNodeMembershipIfNewerTx,
-  readNodeMembership,
-  withTransaction,
-  type Database,
-  type NodeDatabase,
-} from "@waitron/db";
+import { nodes, persistNodeMembershipIfNewer, type Database, type NodeDatabase } from "@waitron/db";
 import {
   isMembershipDocument,
   standingOf,
@@ -41,7 +34,8 @@ import {
 import { readHeldKey } from "./backup-config.js";
 import { COPY_READY_FILE } from "./handover-copy-selection.js";
 import type { Logger } from "./logger.js";
-import { boxExchange, type BoxLookup } from "./mirror-bundle-fetch.js";
+import { readTillMembership, readVenueAuthority } from "./boot-peer-check.js";
+import type { BoxLookup } from "./mirror-bundle-fetch.js";
 import { readNodeIdentityKey } from "./node-identity.js";
 import { isCopyIntact } from "./handover-integrity.js";
 import { spareStoreBucket, type SpareStore } from "./spare-store.js";
@@ -135,29 +129,18 @@ export function signedJoinRemoval(
 }
 
 export async function readSpareJoinMembership(
-  main: { originUrl: string; boxCaPem: string },
+  originUrl: string,
+  stateDir: string,
   signal: AbortSignal,
   lookup?: BoxLookup,
 ): Promise<unknown> {
-  try {
-    const { status, text } = await boxExchange(
-      new URL("/api/till", main.originUrl),
-      {
-        method: "GET",
-        trust: { ca: main.boxCaPem, rejectUnauthorized: true },
-        signal: AbortSignal.any([signal, AbortSignal.timeout(3_000)]),
-        lookup,
-      },
-      2 * 1024 * 1024,
-    );
-    if (status !== 200) return null;
-    const body: unknown = JSON.parse(text);
-    return body !== null && typeof body === "object" && "membership" in body
-      ? body.membership
-      : null;
-  } catch {
-    return null;
-  }
+  const ca = await readVenueAuthority(stateDir);
+  return readTillMembership(
+    originUrl,
+    ca,
+    AbortSignal.any([signal, AbortSignal.timeout(3_000)]),
+    lookup,
+  ).catch(() => null);
 }
 
 /**
@@ -228,11 +211,7 @@ export async function takeFirstCopy(deps: FirstCopyDeps): Promise<"ready" | "rem
     const incoming = await membership.read(deps.signal);
     deps.signal.throwIfAborted();
     if (!signedJoinRemoval(incoming, pin, deps.nodeId)) return false;
-    return withTransaction(membership.db, async (tx) => {
-      const held = await readNodeMembership(tx);
-      if (signedJoinRemoval(held, pin, deps.nodeId)) return true;
-      return persistNodeMembershipIfNewerTx(tx, incoming);
-    });
+    return persistNodeMembershipIfNewer(membership.db, incoming);
   }
 
   async function attempt(): Promise<{ bytes: number; ms: number }> {

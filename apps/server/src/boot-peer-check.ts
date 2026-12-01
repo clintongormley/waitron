@@ -326,6 +326,26 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+const MAX_TILL_ANSWER_BYTES = 1024 * 1024;
+
+export async function readTillMembership(
+  peerUrl: string,
+  ca: string | undefined,
+  signal: AbortSignal,
+  lookup: BoxLookup | undefined,
+): Promise<SignedMembershipDocument | null> {
+  const url = new URL(`${trimTrailingSlashes(peerUrl)}/api/till`);
+  if (url.protocol === "https:" && ca === undefined) return null;
+  const { status, text } = await boxExchange(
+    url,
+    { method: "GET", signal, lookup, trust: { ca, rejectUnauthorized: true } },
+    MAX_TILL_ANSWER_BYTES,
+  );
+  if (status !== 200) return null;
+  const body: unknown = JSON.parse(text);
+  return isRecord(body) && isMembershipDocument(body.membership) ? body.membership : null;
+}
+
 /** Whether a box in `role` can ever hold `state` in this scenario (`nextState`'s steps). */
 function stateFits(role: HandoverRole, scenario: HandoverScenario, state: HandoverState): boolean {
   if (initialState(role, scenario) === state) return true;

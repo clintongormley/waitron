@@ -10,11 +10,7 @@ import {
   type NodeTransaction,
 } from "@waitron/db";
 import { ACTIVATED_OR_LATER } from "@waitron/handover";
-import {
-  isMembershipDocument,
-  servingPrimaryNodeId,
-  type SignedMembershipDocument,
-} from "@waitron/membership";
+import { servingPrimaryNodeId, type SignedMembershipDocument } from "@waitron/membership";
 import {
   nodeHandoverOperations,
   readHandoverRestriction,
@@ -28,8 +24,8 @@ import { AppError } from "@waitron/shared";
 import {
   askPeerStatus,
   checkPeersAtStart,
-  isRecord,
   persistingAccept,
+  readTillMembership,
   readVenueAuthority,
   type PeerAnswer,
   type SilentReason,
@@ -39,31 +35,11 @@ import { finishInterruptedActivation } from "./handover-activation-repair.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import { abandonHandover, type HandoverRefusal } from "./handover-store.js";
 import type { Logger } from "./logger.js";
-import { boxExchange, type BoxLookup } from "./mirror-bundle-fetch.js";
+import type { BoxLookup } from "./mirror-bundle-fetch.js";
 import { saveVerifiedMembership } from "./node-membership-api.js";
-import { trimTrailingSlashes } from "./trim-trailing-slashes.js";
 import "./errors.js";
 
 const START_CHECK_TIMEOUT_MS = 5000;
-const MAX_TILL_ANSWER_BYTES = 1024 * 1024;
-
-async function readTillMembership(
-  peerUrl: string,
-  ca: string | undefined,
-  signal: AbortSignal,
-  lookup: BoxLookup | undefined,
-): Promise<SignedMembershipDocument | null> {
-  const url = new URL(`${trimTrailingSlashes(peerUrl)}/api/till`);
-  if (url.protocol === "https:" && ca === undefined) return null;
-  const { status, text } = await boxExchange(
-    url,
-    { method: "GET", signal, lookup, trust: { ca, rejectUnauthorized: true } },
-    MAX_TILL_ANSWER_BYTES,
-  );
-  if (status !== 200) return null;
-  const body: unknown = JSON.parse(text);
-  return isRecord(body) && isMembershipDocument(body.membership) ? body.membership : null;
-}
 
 interface NodeDeps {
   node: NodeDatabase;

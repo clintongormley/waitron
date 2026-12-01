@@ -278,20 +278,24 @@ async function joinedPair({ recordSpare = true } = {}) {
       : ([spareListener, storeListener] as const);
     if (restarting) retained.push(...listeners);
     const server = await startWithRetainedListeners(listeners, () =>
-      startConfiguredServer({
-        ...KEY_ENV,
-        WAITRON_VENUE_DIR: venueDirOf(spareBox.db),
-        WAITRON_STATE_DIR: spareState,
-        WAITRON_LOG_DIR: join(spareState, "logs"),
-        WAITRON_MIGRATIONS_DIR: migrationsRoot,
-        WAITRON_HTTP_PORT: String(sparePort),
-        WAITRON_HTTP_LANDING_PORT: "0",
-        WAITRON_NODE_ID: spareId,
-        WAITRON_ENV: "preproduction",
-        WAITRON_VERSITYGW_BIN: versitygw,
-        WAITRON_SPARE_STORE_LOOPBACK_PORT: String(loopbackPort),
-        WAITRON_SPARE_STORE_PORT: String(storePort),
-      }),
+      startConfiguredServer(
+        {
+          ...KEY_ENV,
+          WAITRON_VENUE_DIR: venueDirOf(spareBox.db),
+          WAITRON_STATE_DIR: spareState,
+          WAITRON_LOG_DIR: join(spareState, "logs"),
+          WAITRON_MIGRATIONS_DIR: migrationsRoot,
+          WAITRON_HTTP_PORT: String(sparePort),
+          WAITRON_HTTP_LANDING_PORT: "0",
+          WAITRON_NODE_ID: spareId,
+          WAITRON_ENV: "preproduction",
+          WAITRON_VERSITYGW_BIN: versitygw,
+          WAITRON_SPARE_STORE_LOOPBACK_PORT: String(loopbackPort),
+          WAITRON_SPARE_STORE_PORT: String(storePort),
+        },
+        undefined,
+        { spareCopy: { membershipIntervalMs: 1 } },
+      ),
     );
     running.push(server);
     if (!restarting) expect(await spareStatus()).toEqual({ adoption: "pending", copy: "waiting" });
@@ -410,6 +414,7 @@ describe("a main box whose spare is still joining (D19)", () => {
     );
     const till = await seedCounterTill(pair.mainVenueDir, { nodeId: pair.mainId });
     const spare = await pair.startSpare();
+    expect((await pair.spareRequest("/")).status).toBe(404);
     const { server: main } = await pair.startMain({
       boxHost: synchronisedBoxHost(),
       boxLookup: async () => ({ addresses: ["127.0.0.1"], remembered: false }),
@@ -475,7 +480,7 @@ describe("a main box whose spare is still joining (D19)", () => {
     await cashSale();
     const ended = { adoption: "ended", reason: "removed" };
     await vi.waitFor(async () => expect(await pair.spareStatus()).toEqual(ended), {
-      timeout: 38_000,
+      timeout: 7_000,
     });
     await pair.closeBox(main);
     await pair.closeBox(spare);

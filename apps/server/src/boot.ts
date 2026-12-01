@@ -854,7 +854,7 @@ export interface StartServerSeams {
   resetOnRestart?: true;
   previousStop?: PreviousStop;
   /** Awaited by the joining spare's first-copy job before each attempt. */
-  spareCopy?: { hold?: Promise<void> };
+  spareCopy?: { hold?: Promise<void>; membershipIntervalMs?: number };
   spareSettings?: { checkMs?: number; retryMs?: number };
   /** A spare's watch on its main box: how often it asks, how long until silent, and the ask. */
   mainSilence?: {
@@ -1897,7 +1897,9 @@ async function bootServer(
           ? {
               membership: {
                 db,
-                read: (signal) => readSpareJoinMembership(main, signal, boxLookup),
+                intervalMs: seams.spareCopy?.membershipIntervalMs,
+                read: (signal) =>
+                  readSpareJoinMembership(main.originUrl, config.stateDir, signal, boxLookup),
               },
             }
           : {}),

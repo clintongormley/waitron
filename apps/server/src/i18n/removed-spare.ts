@@ -3,8 +3,8 @@ export const REMOVED_SPARE_WORDS = {
     title: "The join ended",
     notice: "The main box ended this box's join before the first copy arrived.",
     clear:
-      "If this box's row still says Removed on the main box's Servers page, choose Clear from list.",
-    servers: "Open the main box's Servers page",
+      "If this box's row still says Removed on the Servers page on the main box, choose Clear from list.",
+    servers: "Open the Servers page on the main box",
   },
   "es-ES": {
     title: "La unión ha terminado",

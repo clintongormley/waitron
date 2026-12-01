@@ -297,7 +297,7 @@ export class SetupDoneScreen extends LitElement {
   }
 
   async #joinTick(): Promise<void> {
-    if (!this.isConnected || this.joined || this.joinEnded) return;
+    if (!this.isConnected || this.joined) return;
     const answer = await this.#askJoin();
     if (!this.isConnected) return;
     if (answer === "removed") {
