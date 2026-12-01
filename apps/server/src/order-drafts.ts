@@ -283,6 +283,70 @@ export async function readDrafts(tx: Transaction, partyId: string): Promise<Draf
 }
 
 export async function readDraftRound(tx: Transaction, partyId: string, billId: string) {
+  const draft = await openBillDraft(tx, partyId, billId);
+  if (draft === null) return null;
+  const lines = (await storedLines(tx, [draft.id])).map(({ line }) => line);
+  return draftRoundOf(tx, partyId, draft, lines);
+}
+
+/**
+ * The open draft's round with the given lines in place of its saved ones. Each line names a saved
+ * line by id and the same dish; only quantity, options, extras, note and course may differ.
+ */
+export async function readGivenDraftRound(
+  tx: Transaction,
+  partyId: string,
+  billId: string,
+  value: unknown,
+) {
+  const parsed = parseDraftLines(value);
+  const draft = await openBillDraft(tx, partyId, billId);
+  const previous =
+    draft === null ? [] : (await storedLines(tx, [draft.id])).map(({ line }) => line);
+  const owned = new Map(previous.map((line) => [line.id, line]));
+  const named = new Set<string>();
+  const given = parsed.map((input, index) => {
+    const stored = input.id === undefined ? undefined : owned.get(input.id);
+    if (stored === undefined || named.has(stored.id)) throw invalid(`lines.${index}.id`);
+    named.add(stored.id);
+    const line = withStoredSetMenu(input, stored);
+    for (const field of ["menuItemId", "variantId", "menuVersionId", "setMenuId"] as const)
+      if (line[field] !== stored[field]) throw invalid(`lines.${index}.${field}`);
+    return { line, stored };
+  });
+  await requireCourses(
+    tx,
+    given.map(({ line }) => line),
+    previous,
+  );
+  if (draft === null) return null;
+  const lines = given.map(({ line: { quantity, options, extras, note, courseId }, stored }) => ({
+    ...stored,
+    quantity,
+    options,
+    extras,
+    note,
+    courseId,
+  }));
+  return draftRoundOf(tx, partyId, draft, lines);
+}
+
+/** How a save reads an incoming line against the saved line of the same id. */
+function withStoredSetMenu<T extends DraftLineInput>(line: T, stored: DraftLine | undefined) {
+  const setMenuId = line.setMenuId ?? stored?.setMenuId;
+  return {
+    ...line,
+    setMenuId,
+    allowStale:
+      setMenuId !== undefined &&
+      stored?.setMenuId === setMenuId &&
+      stored.menuItemId === line.menuItemId &&
+      stored.menuVersionId === line.menuVersionId &&
+      stored.variantId === line.variantId,
+  };
+}
+
+async function openBillDraft(tx: Transaction, partyId: string, billId: string) {
   const [draft] = await tx
     .select({ id: orderDrafts.id, revision: orderDrafts.revision, ownerId: orderDrafts.ownerId })
     .from(orderDrafts)
@@ -293,8 +357,15 @@ export async function readDraftRound(tx: Transaction, partyId: string, billId: s
         eq(orderDrafts.state, "open"),
       ),
     );
-  if (draft === undefined) return null;
-  const lines = (await storedLines(tx, [draft.id])).map(({ line }) => line);
+  return draft ?? null;
+}
+
+async function draftRoundOf(
+  tx: Transaction,
+  partyId: string,
+  draft: { id: string; revision: number; ownerId: string },
+  lines: DraftLine[],
+) {
   const { assigned, offers } = await draftRoundFacts(tx, partyId, lines);
   const positionOf = new Map(lines.map(({ id }, position) => [id, position]));
   const shaped = shapeDraftRound(lines, assigned, offers);
@@ -384,20 +455,9 @@ export async function saveDraft(
     if (!owned.has(line.id) || named.has(line.id)) throw invalid(`lines.${index}.id`);
     named.add(line.id);
   }
-  const lines = parsed.map((line) => {
-    const stored = line.id === undefined ? undefined : owned.get(line.id);
-    const setMenuId = line.setMenuId ?? stored?.setMenuId;
-    return {
-      ...line,
-      setMenuId,
-      allowStale:
-        setMenuId !== undefined &&
-        stored?.setMenuId === setMenuId &&
-        stored.menuItemId === line.menuItemId &&
-        stored.menuVersionId === line.menuVersionId &&
-        stored.variantId === line.variantId,
-    };
-  });
+  const lines = parsed.map((line) =>
+    withStoredSetMenu(line, line.id === undefined ? undefined : owned.get(line.id)),
+  );
   await validateDraftPlaces(tx, partyId, lines);
   await requireCourses(tx, lines, previous);
   const zone = await offersFor(

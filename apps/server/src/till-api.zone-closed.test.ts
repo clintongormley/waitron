@@ -33,6 +33,7 @@ import { createExtraList, createMenu, createProduct, writeProductModifiers } fro
 import { createTable } from "./testing/live-table.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { createOpenOrder } from "./working-order-open.js";
+import { tableSnapshot } from "./testing/table-snapshot.js";
 import { provisionBillVenue, send as rawGroupSend, type BillVenue } from "./testing/bill-venue.js";
 
 const suite = useVenueDb({
@@ -939,6 +940,16 @@ describe("existing service in a closed zone", () => {
         `/api/parties/${seated.partyId}/bills/${seated.tabId}/draft-preview`,
       );
       expect(preview).toMatchObject({ status: 200, json: { total: "3.00" } });
+      const unquoted = await tableSnapshot(suite.db);
+      expect(
+        await request(
+          v,
+          "POST",
+          `/api/parties/${seated.partyId}/bills/${seated.tabId}/draft-preview`,
+          { lines: [{ ...line(v), id: draft.lines[0]!.id, quantity: "2" }] },
+        ),
+      ).toMatchObject({ status: 200, json: { total: "6.00" } });
+      expect(await tableSnapshot(suite.db)).toEqual(unquoted);
       const withPeriod = { ...body, ...(period ? { lateSend: { menuIds: [period.menuId] } } : {}) };
       expect(
         await request(v, "POST", route, { ...withPeriod, closedZoneId: randomUUID() }),

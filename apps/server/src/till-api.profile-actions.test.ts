@@ -798,6 +798,7 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
       "POST /api/dead-ends/draft",
       "POST /api/dead-ends/order",
       "POST /api/dead-ends/sale",
+      "POST /api/parties/:id/bills/:billId/draft-preview",
       "POST /api/working-orders/:id/adjustments/preview",
       "POST /api/working-orders/:id/payments/preview",
       "POST /api/working-orders/:id/item-payments/preview",
