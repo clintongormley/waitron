@@ -7,7 +7,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { sql } from "drizzle-orm";
 import { openVenueDatabase, withTransaction } from "@waitron/db";
 import { listDeviceProfiles } from "@waitron/layouts";
-import { nodeId as brandNodeId, PERSON_HEADER } from "@waitron/shared";
+import {
+  nodeId as brandNodeId,
+  PERSON_HEADER,
+  readVariable,
+  type EnvironmentVariableName,
+} from "@waitron/shared";
 import { codeOf } from "@waitron/server-kit";
 import { DEVICE_COOKIE } from "../../src/device-session.js";
 import { parseEnvFile } from "../../src/env-file.js";
@@ -32,11 +37,16 @@ function seconds(name: string, fallback: number): number {
   return value;
 }
 
+function fromEnvFile(envFile: string, name: EnvironmentVariableName): string {
+  const value = readVariable(parseEnvFile(readFileSync(envFile, "utf8")), name);
+  if (value === undefined || value === "") throw new Error(`${envFile} does not set ${name}`);
+  return value;
+}
+
 async function enrol(envFile: string, outFile: string): Promise<void> {
-  const env = parseEnvFile(readFileSync(envFile, "utf8"));
-  const venueDir = env.WAITRON_VENUE_DIR!;
+  const venueDir = fromEnvFile(envFile, "WAITRON_VENUE_DIR");
   const cfg = {
-    nodeId: brandNodeId(env.WAITRON_NODE_ID!),
+    nodeId: brandNodeId(fromEnvFile(envFile, "WAITRON_NODE_ID")),
     locale: "es-ES",
     simplifiedInvoiceLimit: null,
   };
@@ -177,15 +187,18 @@ async function window(
   sale?: { seller: Client; menuItemId: string; everyS: number },
 ): Promise<Window> {
   const from = Date.now();
-  const to = from + durationS * 1000;
+  let to = from + durationS * 1000;
   let sales = 0;
   console.log(`${new Date(from).toISOString()} ${name}: ${durationS} s`);
   if (sale !== undefined) {
-    for (let at = from; at < to; at += sale.everyS * 1000) {
+    for (let at = from; at < from + durationS * 1000; at += sale.everyS * 1000) {
       await sleep(Math.max(0, at - Date.now()));
       await sell(sale.seller, sale.menuItemId);
       sales += 1;
     }
+    // A sale publishes some changes after it answers; the last one gets the same gap as the others
+    // before the window closes, so its publications are counted.
+    to = Math.max(to, Date.now() + sale.everyS * 1000);
   }
   await sleep(Math.max(0, to - Date.now()));
   return { name, from, to, sales };
@@ -246,6 +259,7 @@ async function run(cookiesFile: string, probeFile: string, outDir: string): Prom
   writeFileSync(join(outDir, "live-measure-report.json"), JSON.stringify(report.json, null, 2));
   writeFileSync(join(outDir, "live-measure-report.md"), report.markdown);
   console.log(report.markdown);
+  if (report.json.overall === "FAIL") process.exitCode = 1;
 }
 
 async function confirmClock(seller: Client): Promise<void> {
@@ -304,9 +318,9 @@ function buildReport(input: {
     const values = inside(w, "publish").map((p) => p.delayMs!);
     return {
       count: values.length,
-      maxMs: round(Math.max(...values)),
-      p95Ms: round(percentile(values, 0.95)),
-      p50Ms: round(percentile(values, 0.5)),
+      maxMs: Math.max(...values),
+      p95Ms: percentile(values, 0.95),
+      p50Ms: percentile(values, 0.5),
     };
   };
   const cycleMs = 15_000;
@@ -324,28 +338,37 @@ function buildReport(input: {
   for (const w of [aSales!, bSales!])
     if (inside(w, "publish").length === 0)
       throw new Error(`probe not attached: ${w.name} made ${w.sales} sales and saw no publishes`);
-  const addedRss = medianRssMb(bIdle!) - medianRssMb(aIdle!);
-  const cpuA = cpuPercent(aIdle!);
-  const cpuB = cpuPercent(bIdle!);
   const beats = heartbeatCycles(bIdle!);
   const heartbeatMax = beats.sums.length === 0 ? NaN : Math.max(...beats.sums);
   const delayA = delays(aSales!);
   const delayB = delays(bSales!);
+  const delayIncrease = delayB.maxMs - delayA.maxMs;
   const minChanges = Math.min(...input.changesPerStream);
   const verdict = (pass: boolean) => (pass ? "PASS" : "FAIL");
+  const pairs = [
+    { name: "idle", a: aIdle!, b: bIdle! },
+    { name: "sales", a: aSales!, b: bSales! },
+  ];
   const rows = [
-    {
-      measure: "Added RSS, median B idle − median A idle (MB, 1 MB = 1e6 bytes)",
-      value: round(addedRss),
-      limit: `≤ ${LIMITS.addedRssMb}`,
-      result: verdict(addedRss <= LIMITS.addedRssMb),
-    },
-    {
-      measure: `Processor, mean % of one core: A idle ${round(cpuA)} %, B idle ${round(cpuB)} %; increase (pp)`,
-      value: round(cpuB - cpuA),
-      limit: `≤ ${LIMITS.cpuPp}`,
-      result: verdict(cpuB - cpuA <= LIMITS.cpuPp),
-    },
+    ...pairs.map(({ name, a, b }) => {
+      const added = medianRssMb(b) - medianRssMb(a);
+      return {
+        measure: `Added RSS, median B ${name} − median A ${name} (MB, 1 MB = 1e6 bytes)`,
+        value: round(added),
+        limit: `≤ ${LIMITS.addedRssMb}`,
+        result: verdict(added <= LIMITS.addedRssMb),
+      };
+    }),
+    ...pairs.map(({ name, a, b }) => {
+      const cpuA = cpuPercent(a);
+      const cpuB = cpuPercent(b);
+      return {
+        measure: `Processor, mean % of one core: A ${name} ${round(cpuA)} %, B ${name} ${round(cpuB)} %; increase (pp)`,
+        value: round(cpuB - cpuA),
+        limit: `≤ ${LIMITS.cpuPp}`,
+        result: verdict(cpuB - cpuA <= LIMITS.cpuPp),
+      };
+    }),
     {
       measure: `Summed heartbeat time per 15 s cycle, including the keepalive write, max over B idle (ms; ${beats.cycles} whole cycles, ${beats.beats} heartbeats)`,
       value: round(heartbeatMax),
@@ -353,10 +376,10 @@ function buildReport(input: {
       result: "info",
     },
     {
-      measure: `Publication delay, A sales: max ${delayA.maxMs} / p95 ${delayA.p95Ms} / p50 ${delayA.p50Ms} ms over ${delayA.count} publishes; B sales: max ${delayB.maxMs} / p95 ${delayB.p95Ms} / p50 ${delayB.p50Ms} ms over ${delayB.count}; increase of the max (ms)`,
-      value: round(delayB.maxMs - delayA.maxMs),
+      measure: `Publication delay, A sales: max ${round(delayA.maxMs)} / p95 ${round(delayA.p95Ms)} / p50 ${round(delayA.p50Ms)} ms over ${delayA.count} publishes; B sales: max ${round(delayB.maxMs)} / p95 ${round(delayB.p95Ms)} / p50 ${round(delayB.p50Ms)} ms over ${delayB.count}; increase of the max (ms)`,
+      value: round(delayIncrease, 4),
       limit: `≤ ${LIMITS.delayIncreaseMs}`,
-      result: verdict(delayB.maxMs - delayA.maxMs <= LIMITS.delayIncreaseMs),
+      result: verdict(delayIncrease <= LIMITS.delayIncreaseMs),
     },
     {
       measure: `Change events received per stream in B sales, minimum over ${input.streams} streams`,
@@ -381,7 +404,7 @@ function buildReport(input: {
     })),
   };
   const markdown = [
-    `# Live connections measurement (A1761): overall ${overall}`,
+    `# Live connections (A1761): overall ${overall} on memory, processor, publication delay and change events; session-check time is judged by LIVE_MEASURE_MODE=checks`,
     "",
     `- Commit: ${header.commit}`,
     `- Processor: ${header.cpu}; memory ${header.totalMemoryGb} GB (1 GB = 1e9 bytes)`,
@@ -394,7 +417,7 @@ function buildReport(input: {
     ...rows.map((row) => `| ${row.measure} | ${row.value} | ${row.limit} | ${row.result} |`),
     "",
     `A row over its limit shows FAIL, and any FAIL makes the first line read "overall FAIL".`,
-    "The heartbeat row is information only: the session-check limit (summed time of the checks ≤ 20 ms) is judged by the `checks` subcommand.",
+    "The heartbeat row is information only.",
     "",
   ].join("\n");
   return { json: { header, rows, overall, changesPerStream: input.changesPerStream }, markdown };
@@ -402,14 +425,15 @@ function buildReport(input: {
 
 async function checks(envFile: string, cookiesFile: string, outDir: string): Promise<void> {
   const rounds = seconds("LIVE_MEASURE_CHECK_ROUNDS", 200);
+  if (!Number.isInteger(rounds) || rounds < 2)
+    throw new Error("LIVE_MEASURE_CHECK_ROUNDS must be a whole number of at least 2");
   const pauseMs = seconds("LIVE_MEASURE_CHECK_PAUSE_MS", 50);
   const limitMs = LIMITS.heartbeatMs;
-  const env = parseEnvFile(readFileSync(envFile, "utf8"));
   const enrolled = JSON.parse(readFileSync(cookiesFile, "utf8")) as Enrolled;
   const deviceIds = enrolled.streams.map(
     (cookie) => cookie.slice(`${DEVICE_COOKIE}=`.length).split(".")[0]!,
   );
-  const store = await openVenueDatabase(env.WAITRON_VENUE_DIR!);
+  const store = await openVenueDatabase(fromEnvFile(envFile, "WAITRON_VENUE_DIR"));
   try {
     const db = store.venue;
     const hashes = new Map<string, string | null>();
@@ -445,7 +469,7 @@ async function checks(envFile: string, cookiesFile: string, outDir: string): Pro
       }
     }
     const warm = sums.slice(1);
-    const maxMs = warm.length === 0 ? NaN : Math.max(...warm);
+    const maxMs = Math.max(...sums);
     const result = maxMs <= limitMs ? "PASS" : "FAIL";
     const unauthorized = refusals.get("device.unauthorized") ?? 0;
     const json = {
@@ -455,8 +479,9 @@ async function checks(envFile: string, cookiesFile: string, outDir: string): Pro
       pauseMs,
       coldRoundMs: round(sums[0]!, 3),
       warmRounds: warm.length,
+      maxRoundMs: round(maxMs, 3),
       roundSumMs: {
-        max: round(maxMs, 3),
+        max: round(Math.max(...warm), 3),
         p95: round(percentile(warm, 0.95), 3),
         p50: round(percentile(warm, 0.5), 3),
       },
@@ -478,7 +503,7 @@ async function checks(envFile: string, cookiesFile: string, outDir: string): Pro
       "",
       "| Measure | Value | Limit | Result |",
       "| --- | --- | --- | --- |",
-      `| Summed session-check time, max round over rounds 2–${rounds} (ms) | ${json.roundSumMs.max} | ≤ ${limitMs} | ${result} |`,
+      `| Summed session-check time, max round over all ${rounds} rounds, the first included (ms) | ${json.maxRoundMs} | ≤ ${limitMs} | ${result} |`,
       "",
       "A max round over the limit shows FAIL in the row and the first line.",
       "",
@@ -486,6 +511,7 @@ async function checks(envFile: string, cookiesFile: string, outDir: string): Pro
     writeFileSync(join(outDir, "checks-report.json"), JSON.stringify(json, null, 2));
     writeFileSync(join(outDir, "checks-report.md"), markdown);
     console.log(markdown);
+    if (result === "FAIL") process.exitCode = 1;
     if (unauthorized !== deviceIds.length)
       throw new Error("control: the wrong token hash was not refused on every call");
   } finally {

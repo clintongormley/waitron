@@ -20,15 +20,19 @@ TSX="$SERVER_DIR/node_modules/.bin/tsx"
 SCRATCH="$(mktemp -d)"
 SCRATCH="$(cd -P "$SCRATCH" && pwd)"
 SERVER_PID=""
+stop_server() {
+  [ -n "$SERVER_PID" ] || return 0
+  kill -TERM "$SERVER_PID" 2>/dev/null || true
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    kill -0 "$SERVER_PID" 2>/dev/null || break
+    sleep 1
+  done
+  kill -KILL "$SERVER_PID" 2>/dev/null || true
+  wait "$SERVER_PID" 2>/dev/null || true
+  SERVER_PID=""
+}
 cleanup() {
-  if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
-    kill -TERM "$SERVER_PID" 2>/dev/null || true
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
-      kill -0 "$SERVER_PID" 2>/dev/null || break
-      sleep 1
-    done
-    kill -KILL "$SERVER_PID" 2>/dev/null || true
-  fi
+  stop_server
   rm -rf "$SCRATCH"
 }
 trap cleanup EXIT
@@ -39,8 +43,14 @@ if curl -s -o /dev/null "http://127.0.0.1:$PORT/"; then
 fi
 
 cd "$SERVER_DIR"
+# The seeder and server read many WAITRON_* paths; none inherited from the caller may point outside
+# $SCRATCH.
+for name in $(compgen -e); do
+  case "$name" in WAITRON_*) unset "$name" ;; esac
+done
 export WAITRON_DEV_ENV_FILE="$SCRATCH/dev.env"
 export WAITRON_STATE_DIR="$SCRATCH/state"
+export WAITRON_VENUE_DIR="$SCRATCH/state/venue"
 export WAITRON_HTTP_PORT="$PORT"
 export WAITRON_HTTP_LANDING_PORT=0
 export WAITRON_STAFF_PORT=$((PORT + 1))
@@ -84,8 +94,6 @@ DRIVER_STATUS=0
 "$TSX" scripts/a1761/live-measure.ts run "$SCRATCH/cookies.json" "$LIVE_MEASURE_PROBE_FILE" "$RESULTS" ||
   DRIVER_STATUS=$?
 
-kill -TERM "$SERVER_PID"
-wait "$SERVER_PID" || true
-SERVER_PID=""
-cp "$LIVE_MEASURE_PROBE_FILE" "$SCRATCH/server.log" "$RESULTS/"
+stop_server
+cp "$LIVE_MEASURE_PROBE_FILE" "$SCRATCH/server.log" "$RESULTS/" || true
 exit "$DRIVER_STATUS"
