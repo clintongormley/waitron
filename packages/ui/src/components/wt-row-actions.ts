@@ -7,7 +7,7 @@ import { tabbables } from "../tabbable.js";
 import {
   menuSheetForcedEdgeStyles,
   menuSheetHandleStyles,
-  menuSheetHeadingStyles as baseMenuSheetHeadingStyles,
+  menuSheetHeadingStyles,
   menuSheetLayerStyles,
   menuSheetRowsStyles,
   menuSheetSurfaceStyles,
@@ -61,8 +61,8 @@ export const menuSheetGroupDividers = css`
   }
 `;
 
-export const menuSheetHeadingStyles = css`
-  ${baseMenuSheetHeadingStyles}
+export const menuSheetGroupHeadingStyles = css`
+  ${menuSheetHeadingStyles}
   padding-block-start: var(--wt-space-4);
 `;
 
@@ -213,7 +213,7 @@ export class WtRowActions extends LitElement {
       }
       :host([bottom-sheet][sheet-variant="menu"]) h2,
       :host([bottom-sheet][sheet-variant="menu"]) ::slotted([data-sheet-heading]) {
-        ${menuSheetHeadingStyles}
+        ${menuSheetGroupHeadingStyles}
       }
       :host([bottom-sheet][sheet-variant="menu"]) h2 {
         padding-block-start: var(--wt-menu-sheet-heading-padding-top);

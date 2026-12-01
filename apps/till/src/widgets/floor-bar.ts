@@ -3,7 +3,7 @@ import {
   buildZoneTabs,
   menuSheetGroupDividers,
   menuSheetGroupStyles,
-  menuSheetHeadingStyles,
+  menuSheetGroupHeadingStyles,
   type FloorCueIcon,
   type WtRowActions,
   type ZoneTab,
@@ -259,7 +259,7 @@ export const floorBarStyles = css`
     ${menuSheetGroupStyles}
   }
   .floor-bar [data-menu-heading] {
-    ${menuSheetHeadingStyles}
+    ${menuSheetGroupHeadingStyles}
   }
   .floor-bar [data-open-device-zones] {
     min-block-size: var(--wt-menu-row-height);

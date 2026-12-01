@@ -8,7 +8,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { venueDay } from "./find-bill-row.js";
 import {
   menuSheetGroupStyles,
-  menuSheetHeadingStyles,
+  menuSheetGroupHeadingStyles,
 } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -69,7 +69,7 @@ export const findBillSheetStyles = css`
     font-size: var(--wt-font-size-sm);
   }
   [data-section-heading] {
-    ${menuSheetHeadingStyles}
+    ${menuSheetGroupHeadingStyles}
     position: sticky;
     top: 0;
     background: var(--wt-color-menu-sheet-ground);

@@ -218,7 +218,7 @@ export { captureAppLinks, leftToBrowser } from "./app-links.js";
 export {
   menuSheetGroupDividers,
   menuSheetGroupStyles,
-  menuSheetHeadingStyles,
+  menuSheetGroupHeadingStyles,
   rowActionTail,
   WtRowActions,
 } from "./components/wt-row-actions.js";
