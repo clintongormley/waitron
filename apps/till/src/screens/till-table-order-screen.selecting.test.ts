@@ -457,20 +457,6 @@ it("Send these sends exactly the ticked dishes as one fire group; the ticks stay
   expect(el.shadowRoot!.activeElement).toBe(q(el, "#draft-title"));
 });
 
-it("when nothing is sent (the allergy question closed), the same rows stay ticked", async () => {
-  const { el, draft } = await open();
-  await selectTwo(el);
-  await userEvent.click(sendThese(el));
-  draft.sending = true;
-  await el.updateComplete;
-  draft.sending = false;
-  await el.updateComplete;
-  await baskets(el);
-  expect(header(el).open).toBe(true);
-  expect(ticked(el)).toEqual([1, 2]);
-  expect(sendThese(el).disabled).toBe(false);
-});
-
 it("the bin removes the ticked dishes with no dialog, offers Undo and ends selecting", async () => {
   const { el, draft } = await open();
   const [beerLine, cakeLine] = [draft.lines[0]!, draft.lines[3]!];

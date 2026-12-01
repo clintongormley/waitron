@@ -353,12 +353,7 @@ it("on a phone under 315px wide, no grip is drawn, a held row is selected and do
   await el.updateComplete;
   expect(q(el, '[data-draft-select="0"]').getAttribute("aria-checked")).toBe("true");
   expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
-  q(el, "wt-selecting-header").shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
-  await el.updateComplete;
-  await baskets(el);
-  await userEvent.click(q(el, '[data-draft-select="0"]'));
-  await el.updateComplete;
-  await userEvent.click(q(el, "[data-draft-move]"));
+  await userEvent.click(q(el, "[data-selection-foot] [data-draft-move]"));
   await el.updateComplete;
   await userEvent.click(q(el, '[data-draft-move-to="new:1"]'));
   expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 1 });

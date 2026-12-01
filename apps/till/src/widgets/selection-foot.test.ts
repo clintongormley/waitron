@@ -1,40 +1,19 @@
-import { LitElement } from "lit";
-import { customElement, property } from "lit/decorators.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { baseStyles, type WtButton } from "@waitron/ui";
+import type { WtButton } from "@waitron/ui";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { orderFootStyles } from "./order-foot.js";
-import { renderSelectionFoot } from "./selection-foot.js";
+import "./selection-foot.test-helpers.js";
+import type { TestSelectionFoot } from "./selection-foot.test-helpers.js";
 import { cleanupWidgets, mountWidget, tokenColour } from "./test-helpers.js";
 
 const onRemove = vi.fn();
 const onMove = vi.fn();
 const onSend = vi.fn();
-
-/** Draws the foot in a shadow root with the order foot's styles, as the screen does. */
-@customElement("test-selection-foot")
-class TestSelectionFoot extends LitElement {
-  static override styles = [baseStyles, orderFootStyles];
-  @property({ attribute: false }) removeCount = 3;
-  @property({ attribute: false }) sendCount = 2;
-  @property({ type: Boolean }) removeDisabled = false;
-  @property({ type: Boolean }) moveDisabled = false;
-  @property({ type: Boolean }) sendDisabled = false;
-
-  override render() {
-    return renderSelectionFoot({
-      removeCount: this.removeCount,
-      sendCount: this.sendCount,
-      removeDisabled: this.removeDisabled,
-      moveDisabled: this.moveDisabled,
-      sendDisabled: this.sendDisabled,
-      onRemove,
-      onMove,
-      onSend,
-    });
-  }
-}
+const actions = [
+  ["selection-foot-remove", onRemove],
+  ["selection-foot-move", onMove],
+  ["selection-foot-send", onSend],
+] as const;
 
 let originalLocale = currentLocale();
 
@@ -42,9 +21,11 @@ beforeEach(() => {
   originalLocale = currentLocale();
   setLocale("en-GB");
   vi.clearAllMocks();
+  for (const [event, action] of actions) document.addEventListener(event, action);
 });
 
 afterEach(() => {
+  for (const [event, action] of actions) document.removeEventListener(event, action);
   cleanupWidgets();
   setLocale(originalLocale);
 });
