@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { copiedBillAnswers, nowIso, sales, workingOrders, type Transaction } from "@waitron/db";
-import { AppError } from "@waitron/shared";
+import { AppError, OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
@@ -18,8 +18,6 @@ export type CopiedBillAnswer = {
   expectedRevision: number;
   expectedEdit: BillEditExpected | null;
 } & ({ answer: "normal" } | { answer: "paid_on_old_box"; oldInvoiceNumber: string | null });
-
-export const OLD_INVOICE_NUMBER_MAX = 60;
 
 function oldInvoiceNumber(value: string | null): string | null {
   const trimmed = value?.trim() ?? "";

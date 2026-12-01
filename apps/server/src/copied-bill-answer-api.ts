@@ -4,15 +4,11 @@ import { devices, deviceProfiles, type Transaction } from "@waitron/db";
 import { withIssuanceTransaction } from "@waitron/core";
 import { canUseDeviceProfile } from "@waitron/identity";
 import { readRawJsonBody } from "@waitron/server-kit";
-import { AppError, isUuid } from "@waitron/shared";
+import { AppError, isUuid, OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { parseBillEditExpected } from "./bill-editing.js";
 import { asObject } from "./bill-payments-api.js";
-import {
-  answerCopiedBill,
-  OLD_INVOICE_NUMBER_MAX,
-  type CopiedBillAnswer,
-} from "./copied-bill-answer.js";
+import { answerCopiedBill, type CopiedBillAnswer } from "./copied-bill-answer.js";
 import {
   assertProfileAction,
   deviceBindingColumns,
