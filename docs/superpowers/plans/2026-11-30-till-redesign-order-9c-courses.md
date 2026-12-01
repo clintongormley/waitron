@@ -26,7 +26,7 @@ on **+ New course** at the end. While you drag, the row lifts and follows your f
 marks where it was, the course under it lights up, and the list scrolls near its edges. Sent dishes
 have no grip.
 **9c-2.** While a row is dragged, the foot gives way to a red **Remove** area. Dropping there
-removes the dish at once, and a dark bar says "Croquettes removed" with **Undo** for 5 seconds.
+removes the dish at once, and a bar says "Croquettes removed" with **Undo** for 5 seconds.
 Undo puts back the same dish with its options, note, allergy tick and place. The opened row's bin
 at 1 and the draft bar's Remove get the same bar.
 
@@ -165,7 +165,8 @@ at 1 and the draft bar's Remove get the same bar.
     - Under a modal it keeps running.
     - Any other edit, a Send, a bill switch or a second removal ends it at once.
 
-    **Limit:** a removed dish stays unsaved for 5 s at most, or 30 s with focus on Undo. If the till
+    **Limit:** a removed dish stays unsaved until 5 s after the last removal, or longer with focus
+    on Undo, but never more than 30 s after the oldest removal not yet saved. If the till
     reloads in that time, the dish is still in the box's draft and shows again, unsent.
 14. **What gets Undo.** `#removeDraftLines` (`:4938`) starts the clock, so the bin drop, the opened
     row's bin (`:4695`) and Remove (`:4932`) all get Undo. Wording: "Croquettes removed", "2 Bravas
