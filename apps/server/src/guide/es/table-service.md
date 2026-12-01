@@ -220,7 +220,7 @@ siendo factura completa; un pago parcial con su propio ticket no cuenta.
 
 En el mostrador, elige **Factura completa**, o **Factura completa en su lugar** en **Cobrar**. Si el
 pedido supera el límite de factura simplificada, **Cobrar**, **Enviar** y **Aparcar** lo avisan: elige
-**Factura completa** en ese aviso, introduce los datos del cliente y vuelve a pulsar **Cobrar**. Al
+**Factura completa** en ese aviso, introduce los datos del cliente y vuelve a pulsar el mismo botón. Al
 cobrar todo el pedido se emite la factura. Tramitar un pedido de mostrador por sí solo no emite una factura.
 
 En **Enviar la factura**, elige **Imprimirla** o **Enviarla por correo**; si no se ofrece el

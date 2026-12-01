@@ -516,7 +516,7 @@ export class WorkingOrderStore {
   }
 
   /** The lines' sum when they last matched the box's copy, as loaded, read back or saved; undefined
-   * for a copy never saved or read. */
+   * until a load, read-back or update sets it; a park sets none. */
   get savedSum(): Decimal | undefined {
     return this.#savedSum;
   }

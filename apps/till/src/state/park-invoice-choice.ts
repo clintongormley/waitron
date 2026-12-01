@@ -29,8 +29,8 @@ export function overLimitRefusal(
 }
 
 /** Whether the box takes a save of `store`'s saved order over the limit: one with no unsaved change,
- * or one that does not raise the total the box last held (`refuseOrderOverSimplifiedLimit`,
- * `apps/server/src/stored-order-lines.ts`). */
+ * or one whose lines' sum does not rise above `savedSum`, as the box refuses only a raise
+ * (`refuseOrderOverSimplifiedLimit`, which compares its own stored totals). */
 export function savesWithoutRaise(
   store: Pick<WorkingOrderStore, "persisted" | "dirty" | "savedSum" | "total">,
 ): boolean {

@@ -224,7 +224,7 @@ you choose to Google Maps.
 
 At the counter, choose **Full invoice**, or **Full invoice instead** on **Pay**. If the order is over
 the simplified-invoice limit, **Pay**, **Send** and **Park** say so: choose **Full invoice** in that
-message, enter the customer, then press **Pay** again. Paying the order in full issues the
+message, enter the customer, then press the same button again. Paying the order in full issues the
 invoice. Placing a counter order alone does not issue an invoice.
 
 Under **Send the invoice**, choose **Print it** or **Email it**; when email isn't offered, only

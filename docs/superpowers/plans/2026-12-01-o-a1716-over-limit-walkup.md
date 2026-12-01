@@ -82,6 +82,10 @@ order; the box's park answer says `replayed`. The phone menu closes only when th
 Full invoice, and the button scrolls itself into view. The code and the PR are the current
 account; this plan records what was planned._
 
+_Later the same day: the button no longer scrolls (390 px measured); a park takes only a full
+invoice (others `management.request_invalid`); a replay of another basket is saved over as an
+update; the guide gained one sentence._
+
 **For the reviewer:** check the two probes under "How I know"; that the park takes the customer
 in the same transaction that opens the order, so a refused choice writes nothing; and that nothing
 here changes a record, the chain or the series. Lines are `main` at `af00fb9efe`; the fresh read
