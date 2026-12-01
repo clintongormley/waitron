@@ -1,4 +1,5 @@
-import { css } from "lit";
+import { css, unsafeCSS } from "lit";
+import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 
 export const orderLayoutStyles = css`
   .ordering {
@@ -25,6 +26,12 @@ export const orderLayoutStyles = css`
 
   .screen {
     --order-end-reach: calc(var(--screen-inline) + var(--wt-screen-edge, 0px));
+  }
+
+  @media ${unsafeCSS(PHONE_WIDTH)} {
+    .screen:not(.columns) :is(.head-actions, .allergy-heading, .draft-pane) {
+      padding-inline: var(--wt-space-2);
+    }
   }
 
   [data-order-top-bar] {

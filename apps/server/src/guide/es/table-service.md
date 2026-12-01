@@ -701,7 +701,8 @@ enviado algo de la cuenta en pantalla, y desde entonces en **Pedido**.
 
 En **Carta**, un número sobre un plato indica cuántos hay de él en tu **Nuevo pedido**. El botón
 **Pedido**, abajo, indica cuántos platos nuevos tienes y cuánto suben la cuenta, como **Pedido 5
-nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
+nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí. Para cambiar de cuenta, usa el
+selector de la parte superior de **Pedido**, debajo de los avisos de la mesa.
 
 En **Pedido**, la parte de abajo de la pantalla mantiene **Carta**, **Cobrar** con el importe de la
 cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Cada título de orden del

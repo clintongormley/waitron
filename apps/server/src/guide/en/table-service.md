@@ -659,7 +659,8 @@ bill on screen, then on **Order**.
 
 On **Menu**, a number on a dish says how many of it are in your **New order**. The **Order** button
 at the bottom says how many new dishes you have and how much they add to the bill, such as **Order 5
-new · +€36.50**: tap it to see the order and send it from there.
+new · +€36.50**: tap it to see the order and send it from there. To switch bills, use the bill
+selector at the top of **Order**, below any table warning.
 
 On **Order**, the bottom of the screen keeps **Menu**, **Pay** with the bill's amount, and **Send**
 with the number of dishes it will send, such as **Send 5**. Each course heading in **New order**
