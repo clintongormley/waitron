@@ -95,6 +95,7 @@ In the release that removes the page, remove the call to `registerOfflineWorker(
 `buildRetiredOfflineWorker()` from the Vite plugin at the same `/pos/offline-worker.js` URL.
 Keep serving that replacement so devices that skip releases can fetch it. It activates and
 unregisters itself without reloading an open till.
+Chromium can keep a worker registered under `/till/` after that script returns 404.
 
 ## Running it in dev
 
