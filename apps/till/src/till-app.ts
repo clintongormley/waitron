@@ -6209,11 +6209,34 @@ export class TillApp extends LitElement {
     return this.#storedFullInvoice(id) !== undefined;
   }
 
-  async #saveReceiptForNothing(id: string): Promise<void> {
-    const edit = this.#counterExpectedEdit(id);
-    const saved = await payInvoice.saveReceiptInstead(this.api, id, this.#store.revision, edit);
-    if (this.#store.id !== id) return;
-    this.#store.markChoiceSaved(saved.revision);
+  /** False, paying nothing, unless the box answered that it saved the receipt. A lost answer, or a
+   * refusal naming another revision, reads the order to learn whether it landed, leaving the basket's
+   * unsaved lines alone; other refusals throw. */
+  async #saveReceiptForNothing(id: string): Promise<boolean> {
+    const session = this.#operatorSession;
+    const revision = this.#store.revision;
+    try {
+      const edit = this.#counterExpectedEdit(id);
+      const saved = await payInvoice.saveReceiptInstead(this.api, id, revision, edit);
+      if (this.#hasLeftCounterOrder(id, session)) return false;
+      this.#receiptSavedFor(id, saved.revision);
+      return true;
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (definitelyRefused(error) && code !== "working_order.out_of_date") throw error;
+      if (this.#hasLeftCounterOrder(id, session)) return false;
+      this.errorKey = "sale.error";
+      const order = await this.api.retrieveWorkingOrder(id).catch(() => undefined);
+      if (order === undefined || this.#hasLeftCounterOrder(id, session)) return false;
+      if (order.revision === revision + 1 && order.invoiceType !== "F1")
+        this.#receiptSavedFor(id, order.revision);
+      else if (order.revision !== revision) await this.#reloadChangedOrder(id);
+      return false;
+    }
+  }
+
+  #receiptSavedFor(id: string, revision: number): void {
+    this.#store.markChoiceSaved(revision);
     this.#dropCounterChoice(id);
     const stored = this.#counterStoredInvoice;
     if (stored?.orderId === id) this.#counterStoredInvoice = { ...stored, invoiceType: "F2" };
@@ -7567,7 +7590,7 @@ export class TillApp extends LitElement {
     receiptFirst: boolean,
   ): Promise<SaleLine[] | undefined> {
     if (!(await this.#flushCounterKitchenNote())) return undefined;
-    if (receiptFirst) await this.#saveReceiptForNothing(this.#store.id);
+    if (receiptFirst && !(await this.#saveReceiptForNothing(this.#store.id))) return undefined;
     return edited ? lines.flatMap((wire, index) => portionWireLines(rows[index]!, wire)) : lines;
   }
 

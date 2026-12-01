@@ -152,14 +152,16 @@ function parkedWalkUp() {
 }
 
 /** A till that takes cards on an integrated reader, so Card sends the payment at once. */
-export const READER_TILL = {
-  getTill: vi.fn().mockResolvedValue({
-    ...till,
-    fullInvoices: true,
-    cardProvider: "simulator",
-    capabilities: [...till.capabilities, "integrated-card-payment"],
-  }),
-};
+export function readerTill(): Record<string, unknown> {
+  return {
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      fullInvoices: true,
+      cardProvider: "simulator",
+      capabilities: [...till.capabilities, "integrated-card-payment"],
+    }),
+  };
+}
 
 /** A walk-up Counter sale holding one Lunch, its Full invoice opened from Pay's panel. */
 export async function openCounterSaleInvoice(
@@ -263,7 +265,7 @@ export async function placedFullInvoiceAtNothing(
     unitPrice: "0.00",
   };
   const { el, api } = await mount({
-    ...READER_TILL,
+    ...readerTill(),
     retrievePlacedOrder: vi.fn(async () => ({
       zoneId: null,
       serviceMode: "ticket_then_pay",
