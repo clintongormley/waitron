@@ -1,0 +1,248 @@
+# The till's sent-dish sheets: details, Cancel, Discount, Move to station (design)
+
+Status: approved by the owner in conversation on 1 December 2026 ("A", "but yes, i like this",
+"go"), after seeing the mock-ups listed below. Decisions marked **owner** are the owner's, on
+1 December 2026 unless another date is given. Decisions marked **my call** are the writer's (Claude,
+the owner's design session) for the owner to check. Statements about today's code cite `file:line` on
+`main` at `58fb5ef590` and come from reading the code, not from running it.
+
+Builds on the [till handheld redesign](2026-11-26-till-handheld-redesign-design.md) (§4 the order
+screen, §6 the menus, §14 the frames) and on the opened sent row the owner chose on 28 November as
+"option C" (lane N's `receipts/till-order-8b/critique/option-c-*.png`; built in #4581).
+
+## Why
+
+On a box at `58fb5ef590` the owner opened a sent Bacalao's ⋮, got a sheet holding only "Dish
+details", opened it, and from there reached "Cancel item". The owner: "This looks like it all needs a
+rework", and, asked what felt wrong, "it is ugly and clunky".
+
+The redesign drew the sent row and its ⋮ menu but never drew what those buttons open: no frame shows
+Dish details, Cancel, Discount or Move to station. So the till still opens its pre-redesign windows:
+
+- **Dish details** for a sent dish (`apps/till/src/screens/till-table-order-screen.ts`, the
+  `[data-sent-line-dialog]` window, about `:3900–3975`): a centred dialog with an editable Quantity
+  field marked required, "+ Add a note", "Change dish", "Mark served" (which repeats the row's Serve),
+  a ⋮ of its own, and "Contains · Allergens not yet reviewed" beside "Recorded when sent".
+- **Cancel item** (`apps/till/src/widgets/cancel-item-dialog.ts`): "Has preparation started?" as
+  radio buttons, then "How many", then "What happens to the charge?" as a radio list, then Continue.
+  When the answer is No, that list has one option, "Remove", which decides nothing.
+- **Discount…** (`apps/till/src/widgets/adjustment-dialog.ts`): Free / A percentage / An amount, then
+  the reason, how much, how many, a note.
+- **Move to station** (`apps/till/src/widgets/station-choice-dialog.ts`).
+
+Lane N's planned 9d-3 (`~/waitron-campaign-n/receipts/till-order-9d/plan.md`, "9d-3: selecting sent
+dishes") moves where Cancel, Discount and Move to station START (the ⋮ sheet and the selection foot),
+but says each "opens today's window for those dishes". Nothing planned replaces the windows.
+
+## Words
+
+**Owner, 29 November 2026** (recorded in memory, "product text and UI"): **Cancel**, never Void;
+**Discount**, never Comp; Free (100%) is one way a discount is given. The redesign spec, option C's
+pictures and the 9d plan still say "Comp…" and "Void…"; build the words below.
+
+## Goals
+
+1. Each sent-dish action is one sheet rising from the bottom, in the house's menu-sheet style, where
+   most answers take one tap (**owner** chose this, approach A below).
+2. No window offers a sent dish something it cannot do or that the row already does (Mark served, a
+   quantity box, a single-option question).
+3. The rules stay today's: who may cancel or discount, which reasons allow what, the limits, refunds
+   on a paid bill, dishes given free coming back with a refund. This is a new face on today's rules,
+   not new rules, except the two the owner changed on 1 December: an optional reason for the
+   "still charge" and refund answers (2), and Change… taking the dish back to New order (4).
+
+## Non-goals
+
+- New dishes (not yet sent). Their opened row (7a) and options screen (PR 11) are separate.
+- The bill's ⋮ menu and its choices (§6: full screens with Back).
+- Changing what the box does, except the one recall route in 4. No other server route, request body or fiscal path changes (**my call**; if
+  the builder finds one is needed, that is a deviation to raise, not to absorb).
+
+## Anti-goals: what would make this a failure even if it worked
+
+- A refund or a cancel that reaches the kitchen happens from one stray tap with no way back.
+- A sheet hides a fact the old window showed and staff need (allergens, the note, who sent it).
+- The sheets and the 9d-3 selection foot end up as two different ways to cancel.
+
+## Approaches considered
+
+Shown to the owner as `void-approaches.html` (below), all for "Cancel 1 of 2 Croquettes, sent, bill
+unpaid, the kitchen hasn't said whether it started":
+
+- **A · A sheet, one tap (chosen by the owner).** A sheet rises like the ⋮ menu. Each row is a whole
+  answer ("Not started yet · take it off the bill · −€7.80"). One tap does it.
+- **B · In the opened row.** The opened box grows to hold the questions as buttons. Never leaves the
+  order, but cramped on a phone; a PIN or a refund needs another window anyway.
+- **C · A full screen with Back.** §6's rule for the bill's menu. Room to explain, big buttons, a red
+  button saying what will happen, but two or three taps plus the button, and it leaves the order.
+
+## The design
+
+Drawn in `sent-dish-sheets.html` (below), phones 1–5. Built on `wt-row-actions` with `bottom-sheet`
+and `sheet-variant="menu"`, the sheet option C already uses; rows are `wt-menu-row` where they are
+menu rows. §14.2 says new full-screen panels and bottom sheets are shared pieces in `packages/ui`;
+a new sheet layout (the facts block, the answer rows with a description and an amount, the stepper
+row, a step with Back) is added there, not drawn per screen.
+
+### 1. The ⋮ sheet is the details (owner approved phone 1)
+
+Tapping ⋮ on an opened sent dish raises one sheet. Its top is the dish's facts, read-only:
+- a small heading line: "Sent 13:16 by Clinton · Kitchen" (who sent it, when, the station);
+- the count, the dish's name and its price, as the row shows them;
+- options and extras, and the note, on the next line;
+- "Fired 12 min ago · 0 of 2 served" (or held, or served);
+- the dish's allergens as small pills, the same source as the opened new row's (§4, 2026-11-27);
+- under a line, the actions as menu rows: **Fire now** (a single held dish), **Undo served** (a
+  served dish), **Change…** (see 4), **Discount…**, **Move to station…**, then below a divider and in
+  the danger colour, **Cancel…**. A row shows only where today's code would offer that action for
+  this dish and this person: today the dish window's More menu decides that
+  (`till-table-order-screen.ts:3708–3753`, with `:3846–3847`); option C's sheet itself holds only
+  Dish details (`apps/till/src/widgets/sent-row-open.ts:224–235`). The builder moves that decision to
+  the sheet, unchanged.
+- **A partly served row** (today's separate "Cancel served…" and "Discount served…"): Cancel… and
+  Discount… open with one step first, two rows, "The 1 not served yet" and "The 1 served", then
+  continue as below for that part (**my call**: one sheet asking which part, not two menu rows).
+
+The separate Dish details window goes for sent dishes, and with it **Mark served** (the row's Serve
+does it) (**owner** approved phone 1, which drops them).
+
+### 2. Cancel (owner approved, phones in both mock-ups)
+
+The sheet steps in place (a Back arrow at its top returns to the ⋮ sheet):
+- **How many**, a `wt-stepper`, only when the row holds more than one;
+- the answers as rows, each a whole answer with what it does to the bill:
+  - bill not paid: **Not started yet** ("Take it off the bill", the amount), **Started, still charge**
+    ("The bill keeps it; the kitchen stops"), **Started, don't charge** ("Take it off the bill");
+  - the preparation question is asked only while the box says "not started" and some of the dish
+    has been fired (today's `#asksPreparation`, `cancel-item-dialog.ts:293–298`). When the box says
+    it is started (`consent.context.stage`, `apps/till/src/api/line-cancel-types.ts:5`), "Not started
+    yet" is not offered; for a dish never fired the only answer is "Take it off the bill";
+  - bill paid: **Cancel, still charge** and **Cancel and refund €7.80**, with any dishes given free
+    that come back listed under the refund row ("Comes back with it, given free: …"), as today.
+- **Started, don't charge** asks why: the venue's cancel reasons as rows (today it needs a reason and
+  a preview, `till-app.ts:15703–15706`). One tap on a reason finishes, or "Other" takes a few words.
+- **"Cancel and refund" works as today**: the till cancels the dish keeping its charge
+  (`keep_charge` with `refundHandoff`, `till-app.ts:15847–15849`), then opens the receipt's refund
+  screen with the amount filled in (`:15876–15890`), where the payment and card reader are chosen and
+  the refund is confirmed. The sheet does no refund itself. Today's
+  "refund it at a till" case (`cancel_item.refund_at_till`) stays a sentence in the sheet.
+- **Reasons.** Today's till asks a reason for "still charge" and for a refund too, not only for
+  "Started, don't charge" (`cancel-item-dialog.ts:398–404`; the box itself requires one only for the
+  last, `apps/server/src/line-cancel-api.ts:184–189`). **Owner, 1 December: "ask it, but leave it as
+  optional".** So "Started, still charge", a paid bill's "Cancel, still charge" and "Cancel and
+  refund" step to "Why? (optional)": the venue's cancel reasons as rows, and a last row **No reason**;
+  one tap on either finishes (for the refund, then opens the refund screen as above, carrying the
+  reason when one was chosen). This relaxes today's till rule (`cancel-item-dialog.ts:398–404`) for
+  those three answers only. "Started, don't charge" keeps its required reason, since the box requires
+  it.
+- Everything else finishes on the tap (see 6).
+
+### 3. Discount (owner approved phones 3 and 4)
+
+- **How many**, as in Cancel;
+- **the venue's discount reasons first**, as rows, each saying what it allows and its limit
+  ("Free, or a percentage · up to €30", "Up to 20%"), and a "Manager" mark where this person needs
+  approval for it. Today the window asks the kind first and the reason after; reason first means the
+  sheet offers only what that reason allows (owner approved phone 3);
+- a reason that allows only Free finishes on the tap;
+- otherwise a second step: **Free / % / €** (kinds the reason does not allow are drawn disabled),
+  quick amounts within the reason's limit plus a typed value, and one teal button saying exactly what
+  will happen ("Make 1 Croquettes free · −€7.80", "Take 20% off 1 Croquettes · −€1.56");
+- "Dish and extras" against a single extra (`comp.whole_dish`) stays where today's window offers it,
+  as a row in this step (**my call**: phone 4 does not draw it; it is kept, not dropped).
+- The till's own word stays "Discount…" (the 29 November decision).
+
+### 4. Change… takes the dish back to New order (owner)
+
+Phone 1 dropped "Change dish" for sent dishes. Reading the code afterwards: today's Change dish edits
+a sent dish the kitchen has NOT started (options, extras, a higher count, the note;
+`till-table-order-screen.ts:3456` `#changeSentLine`; refused once started,
+`table.change_dish_started`), and the box answers it with a RECALLED slip at the station and a fresh
+ticket for the changed dish (`apps/server/src/working-order-line-edits.ts:121`, `:180`).
+
+The owner's model, approved 1 December ("isn't change dish a way to recall it? and then it becomes
+editable", then "y"): **Change…** in the ⋮ sheet, offered only while the kitchen has not started the
+dish:
+- at once, the box recalls the dish: its station gets today's RECALLED slip, so nobody starts it
+  while the waiter edits, and the dish leaves the sent section;
+- the dish appears in **New order** as an unsent dish, **already opened in place** (7a's opened row:
+  − / +, Options, Note), under its course, keeping its options, extras and note;
+- the waiter edits it with the same tools as any new dish, and **Send** sends it as a fresh ticket.
+  Changing nothing and pressing Send sends it back as it was.
+
+The word is **Change…** («Cambiar…»), not Recall: staff think "change the dish"; "recalled" is what
+the station's slip says (**my call**, recommended to the owner with this text).
+
+The recall is ONE box transaction that takes the sent line off and puts the same dish
+into the order's draft (the plan settles which price it then carries, after checking what today's Change keeps). Never a cancel then a re-add from the till: a failure between
+the two would lose the dish or bill it twice. This is a new box route (the only server change in this
+design) and a risk trigger: it touches what the bill holds and the station's paper. Lowering the
+count of a sent dish stays a Cancel (`table.change_dish_lower`). Today's refused-change window goes:
+a dish the kitchen started while the sheet was open is refused with today's
+`table.change_dish_started` words in the sheet, which then offers Cancel… and Discount… as usual.
+
+### 5. Move to station (owner approved phone 5)
+
+The stations as rows, the one making it now ticked ("Making it now"). One tap moves it.
+Both stations are told as today.
+
+### 6. Sent at once, no Undo (owner)
+
+Every answer is sent to the box the moment it is tapped (**owner**, 1 December: "send at once",
+choosing it over holding the change back for an Undo bar). While the box answers, the sheet shows the
+tapped row busy and takes no other tap. When the box accepts, the sheet closes and the row shows the
+result (the dish gone, its charge changed, its new station). When the box refuses, the sheet stays
+open on the step the waiter was at, with today's refusal words for that code above the rows (as
+today's windows show them, `till-app.ts:15926–16070`), and the rows offered afresh from what the box
+now says (for example, "Not started yet" no longer offered once the kitchen has started the dish).
+There is no Undo for sent-dish actions; the path to any of them is already three deliberate taps
+(⋮, the action, the answer).
+
+### 7. A manager's PIN
+
+Asked inside the same sheet, as a step with Back, only when the signed-in person is not allowed to
+do it alone (today's approval flow, `till-app.ts` `cancellingItem.approval` and the adjustment
+dialog's `#approvalText`). Never "hand the device to someone" (spec §7.14's rule).
+
+### 8. Several dishes ticked (9d-3)
+
+When 9d-3's selection foot offers Cancel and Discount for ticked sent dishes, they open these same
+sheets for all the ticked dishes, without How many (**my call**, approved in the playback). 9d-3's
+plan says each acts on one dish's lines at a time; the builder keeps that limit if the box needs it
+and says so.
+
+### 9. Where the sheet sits
+
+As option C's ⋮ sheet does today, at every width: rising from the bottom. On the wide till it spans
+the window beside the menu (a listed difference in 8b), unchanged by this design.
+
+## Order of building
+
+This replaces the windows 9d-3 would wire to. Build it **before 9d-3, or as 9d-3's first part**, so
+nothing is wired twice (the watcher decides which lane and order).
+
+## Risk
+
+Cancel and Discount reach box paths that can issue an invoice when they leave a bill fully paid
+(`apps/server/src/adjustments-api.ts:261`, `apps/server/src/line-cancel-api.ts:416`, as 9d's plan
+notes), and Cancel can refund money. Apart from the recall route in 4, no request changes. Full review path; the Codex run-it seat tries a refusal shown in the sheet, a paid bill's
+refund, a reason needing approval, and a dish the kitchen starts while the bar is showing.
+
+## Words in Spanish
+
+Every new string in English and Spanish, reusing the Spanish already in
+`apps/till/src/i18n/strings.ts` («Cancelar», «Descuento», «Cambiar de estación…», `:4980`); the guides (EN/ES) for sent dishes
+change with it.
+
+## What is left to the builder
+
+- The exact layout and measures of the facts block and answer rows, from phones 1–5 and the house's
+  sheet; the plan lists them as the frames' measures, as earlier till plans do.
+- Which today's windows' code is removed and which is reused under the sheets.
+
+## Pictures
+
+In the owner's brainstorm folder (not committed: mock-ups are never committed, CLAUDE.md §6):
+`.superpowers/brainstorm/58550-1796127982/content/void-approaches.html` (A, B, C) and
+`.../sent-dish-sheets.html` (phones 1–5). They use the redesign frames' `base.css`. The plan copies
+the measures it needs into its own text.
