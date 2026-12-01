@@ -6237,8 +6237,6 @@ export class TillApp extends LitElement {
       const asked = lateSendAsked(error, basketLines);
       const approval = asked === undefined ? lateSendApprovalAsked(error, lateSend) : undefined;
       if (asked !== undefined) this.#openCounterLateSend(asked, retry);
-      // Awaited before `finally` so `submitting` stays set while the managers are read: a second
-      // Pay tap meanwhile cannot open the late-send window under the PIN dialog.
       else if (approval !== undefined)
         await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
       else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
@@ -6515,8 +6513,6 @@ export class TillApp extends LitElement {
       const asked = lateSendAsked(error, basketLines);
       const approval = asked === undefined ? lateSendApprovalAsked(error, lateSend) : undefined;
       if (asked !== undefined) this.#openCounterLateSend(asked, retry);
-      // Awaited before `finally` so `submitting` stays set while the managers are read: a second
-      // Pay tap meanwhile cannot open the late-send window under the PIN dialog.
       else if (approval !== undefined)
         await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
       else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
@@ -14015,6 +14011,8 @@ export class TillApp extends LitElement {
     this.lateSendWindow = prompt;
   };
 
+  /** A Pay path awaits this before its `finally`, so `submitting` stays set while the managers are
+   * read: a second Pay tap meanwhile cannot open the late-send window under the PIN dialog. */
   async #askLateSendApproval(
     lateSend: LateSend,
     pinError: ApproverRefusal | undefined,
@@ -21527,8 +21525,6 @@ export class TillApp extends LitElement {
         const asked = lateSendAsked(error, basketLines);
         if (asked !== undefined) return this.#openCounterLateSend(asked, retry);
         const approval = lateSendApprovalAsked(error, lateSend);
-        // Awaited before `finally` so `submitting` stays set while the managers are read: a second
-        // Pay tap meanwhile cannot open the late-send window under the PIN dialog.
         if (approval !== undefined)
           return await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
         if (isCustomItemRefusal(error)) return void this.#customItemPinAgain(() => retry(lateSend));
