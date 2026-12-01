@@ -633,6 +633,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   the displayed finished days. Staff can close the drawer in two steps and open the clock-out
   confirmation from the saved close.
 
+- **A1761. One kind of staff device, the POS device (owner, 1 December 2026).** Till, phone and
+  tablet profiles become one kind, "POS device" ("Dispositivo TPV"). Layout follows screen width;
+  any POS device serves floor or counter zones. Every POS device gets the live connection once a
+  20-connection test passes on the box at 192.168.10.10 (A1761-0, lane A). The starter "Handheld"
+  profile becomes "Waiter". [Design](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 - **A1624. The menu names itself and says which period is on (owner, 27 November 2026).** At the top
   of the till's menu, the menu's name is always a dropdown, even with one menu. It drops down to show
   Now and Next (the period on, when it ends, and the period after it) above the menus on now. It
