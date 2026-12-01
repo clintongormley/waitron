@@ -204,7 +204,6 @@ export class TillDeviceSheet extends LitElement {
   ];
 
   @property({ attribute: false }) panelInset = 0;
-  @property({ attribute: false }) panelEndInset = 0;
 
   /** As the server last said; `null` before it has been read. */
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
@@ -455,7 +454,7 @@ export class TillDeviceSheet extends LitElement {
       label=${t(this.badge ? "device_sheet.label_problem" : "device_sheet.label")}
       sheet-label=${t("device_sheet.label")}
       ?data-open=${this.open}
-      style=${styleMap({ "--wt-row-actions-sheet-inline-inset": `${this.panelInset}px ${this.panelEndInset}px` })}
+      style=${styleMap({ "--wt-row-actions-sheet-inline-inset": `${this.panelInset}px 0px` })}
       ?disabled=${this.disabled}
       @wt-row-actions-toggle=${this.#toggled}
     >

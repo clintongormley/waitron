@@ -10849,10 +10849,8 @@ export class TillApp extends LitElement {
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
     const reason = this.#payReaderReason();
     const choice = this.#payInvoiceChoice(open);
-    const insets = this.#payOrderPanePlacement(open);
     return html`<till-bill-pay-dialog
-        .panelInset=${insets.start}
-        .equipmentEndInset=${insets.end}
+        .panelInset=${this.#payOrderPanePlacement(open).start}
         .quiet=${quiet}
         .billName=${open.counterPayPanel ? (this.#counterBillName() ?? this.#store.label ?? "") : bill === undefined ? "" : billLabel(bill)}
         .openingBack=${open.counterPayPanel ? [t("tab.counter"), counterZone].filter(Boolean).join(" · ") : ""}

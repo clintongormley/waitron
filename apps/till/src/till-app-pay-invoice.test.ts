@@ -135,7 +135,7 @@ function counterPayApi() {
 
 describe("Pay placement", () => {
   it.each(["table", "Counter"] as const)(
-    "puts Equipment over the visible wide %s order",
+    "centres Equipment within wide %s Pay",
     async (surface) => {
       await pageAt(1920, 1080);
       try {
@@ -144,15 +144,13 @@ describe("Pay placement", () => {
             ? await openTablePay(equipment)
             : await retrievedCounterOrder(null, counterPayApi());
         if (surface === "Counter") await openCounterPay(el);
-        const area = (
-          surface === "table"
-            ? tableOrder(el).shadowRoot!.querySelector("[data-draft-pane]")!
-            : el
-                .shadowRoot!.querySelector("till-counter-screen")!
-                .shadowRoot!.querySelector(".basket-cell")!
-        ).getBoundingClientRect();
+        const payment = dialog(el)!;
+        const native = payment
+          .shadowRoot!.querySelector("wt-dialog")!
+          .shadowRoot!.querySelector("dialog")!;
+        const area = native.getBoundingClientRect();
         expect(area.left).toBeGreaterThan(0);
-        const equipmentSheet = dialog(el)!.shadowRoot!.querySelector("till-device-sheet")!;
+        const equipmentSheet = payment.shadowRoot!.querySelector("till-device-sheet")!;
         await equipmentSheet.updateComplete;
         equipmentSheet.show();
         await equipmentSheet.updateComplete;
