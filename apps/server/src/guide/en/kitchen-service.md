@@ -466,8 +466,8 @@ the route or device profile. Finish any dishes that are still waiting or being p
 To change the headings on station tickets and collection-number slips, open **Venue settings →
 Languages** and choose **Edit**. Change the **Main language** and read **When you save** to see
 the language the tickets will use before you save. Station paper is available in English,
-Spanish, Catalan, Valencian, Galician and Basque. Use **Products and menus → Translations** to
-edit dish names.
+Spanish, Catalan, Valencian, Galician and Basque. With any other main language, tickets print in
+English. Use **Products and menus → Translations** to edit dish names.
 
 The next ticket, correction or reprint uses the language you saved. A reprint keeps the original
 dish names, notes and allergy details, with warning labels in the ticket’s language. To repeat a

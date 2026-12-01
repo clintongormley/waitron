@@ -511,8 +511,8 @@ perfil del dispositivo. Termina los platos que sigan pendientes o en preparació
 Para cambiar los encabezados de las comandas de estación y los comprobantes del número de
 recogida, abre **Ajustes del local → Idiomas** y elige **Editar**. Cambia el **Idioma principal**
 y revisa **Al guardar** para ver qué idioma usarán las comandas. Usan el idioma principal si es
-inglés, español, catalán, valenciano, gallego o euskera. Para editar los nombres de los platos, abre
-**Productos y cartas → Traducciones**.
+inglés, español, catalán, valenciano, gallego o euskera. Con otro idioma principal, las comandas
+salen en inglés. Para editar los nombres de los platos, abre **Productos y cartas → Traducciones**.
 
 La siguiente comanda, corrección o reimpresión usa el idioma que has guardado. Una reimpresión
 conserva los nombres de los platos, las notas y los datos de alergias originales, con los avisos

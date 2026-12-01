@@ -49,7 +49,7 @@ describe("A964 venue language", () => {
   it.each([
     ["es", "es-ES"],
     ["gl", "gl"],
-  ])("formats %s as %s without an installed country pack", async (language, locale) => {
+  ])("formats %s as %s without a taxpayer", async (language, locale) => {
     await withTransaction(suite.db, async (tx) => {
       await seedVenueSettings(tx, {
         defaultContentLanguage: language,
