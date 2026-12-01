@@ -15,6 +15,7 @@ import {
   setMenuDiscountsUnder,
 } from "./bill-discount-row.js";
 import { quantityText } from "./dish-format.js";
+import "./notice-warning-icon.js";
 import { setMenuCourseName } from "./set-menu-presentation.js";
 
 const arrow = html`<wt-icon name="chevron-down" size="sm" aria-hidden="true"></wt-icon>`;
@@ -134,6 +135,7 @@ export class TillSetMenuBillView extends LitElement {
   ];
 
   @property({ attribute: false }) bill?: TableSetMenuBill;
+  @property({ attribute: false }) priceStatus?: "pending" | "unavailable";
   @property({ attribute: false }) courseNames: Readonly<Record<string, string>> = {};
   @property({ attribute: false }) compMenu?: (lineId: string, name: string) => void;
   @property({ type: Boolean }) busy = false;
@@ -212,6 +214,17 @@ export class TillSetMenuBillView extends LitElement {
   }
 
   override render() {
+    if (this.priceStatus !== undefined)
+      return html`<section aria-label=${t("set_menu.view_bill")}>
+        <p class="notice" role="status">
+          ${
+            this.priceStatus === "unavailable"
+              ? html`<wt-icon name="staff-notice-warning" size="lg" aria-hidden="true"></wt-icon>`
+              : nothing
+          }
+          ${t(this.priceStatus === "pending" ? "set_menu.updating_prices" : "set_menu.prices_unavailable")}
+        </p>
+      </section>`;
     const bill = this.bill;
     if (bill === undefined) return nothing;
     const groups = new Map<string, BillMenu[]>();

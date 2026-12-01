@@ -664,14 +664,26 @@ const tabRow = (over: Partial<TabLine> & Pick<TabLine, "id" | "lineNo">): TabLin
   ...over,
 });
 
+function holdPrice() {
+  let release!: () => void;
+  const reply = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { reply, release };
+}
+
 it("shows the box's price for an unsent set menu in Courses, Bill and the menu's Order button, and no Total", async () => {
+  const { reply: repriced, release: releasePrice } = holdPrice();
   const getDraftPreview = vi.fn(async () => {
     const [dish, beer] = screen.draftStore!.lines;
+    const draftId = screen.billEdit!.draftId;
+    const draftRevision = screen.routingRevision;
+    if (beer !== undefined) await repriced;
     return {
       billId: "wo-4",
       billRevision: 1,
-      draftId: screen.billEdit!.draftId,
-      draftRevision: screen.routingRevision,
+      draftId,
+      draftRevision,
       exact: true,
       total: beer === undefined ? "16.00" : "21.00",
       discounts: [],
@@ -730,7 +742,16 @@ it("shows the box's price for an unsent set menu in Courses, Bill and the menu's
 
   const beer = screen.products.find(({ menuItemId }) => menuItemId === "offer-beer")!;
   screen.draftStore!.addProduct(beer, "1");
-  await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledTimes(2));
+  try {
+    await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledTimes(2));
+    await expect
+      .element(order.getByRole("button", { name: "Bill", exact: true }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect.element(billView.getByRole("status")).toHaveTextContent("Updating prices…");
+    await expect.element(billView.getByText("€16.00", { exact: true })).not.toBeInTheDocument();
+  } finally {
+    releasePrice();
+  }
   await expect
     .element(order.getByRole("button", { name: "Bill", exact: true }), { timeout: 1000 })
     .toHaveAttribute("aria-pressed", "true");
@@ -740,6 +761,131 @@ it("shows the box's price for an unsent set menu in Courses, Bill and the menu's
   const foot = screen.shadowRoot!.querySelector("[data-menu-foot]")!;
   expect(foot.textContent!.replace(/\s+/g, " ").trim()).toBe("Order 2 new · +€21.00");
 });
+
+async function orderWithQuotedSetMenu(beforeReprice: () => Promise<void>) {
+  const getDraftPreview = vi.fn(async (): Promise<DraftPreview> => {
+    const lines = screen.draftStore!.lines;
+    const revision = screen.routingRevision;
+    const draftId = screen.billEdit!.draftId!;
+    const [dish, ...rest] = lines;
+    if (rest.length > 0) await beforeReprice();
+    return {
+      billId: "wo-4",
+      billRevision: 1,
+      draftId,
+      draftRevision: revision,
+      exact: true,
+      total: (14 + 5 * rest.length).toFixed(2),
+      discounts: [],
+      copies: [
+        { setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms },
+      ],
+      menus: [
+        {
+          key: "projected-menu",
+          setMenuId: daily.menuId,
+          menuVersionId: "lunch",
+          charge: "14.00",
+        },
+      ],
+      lines: [
+        {
+          draftLineId: dish!.draftLineId!,
+          portion: 0,
+          quantity: "1.000",
+          charge: "0.00",
+          setMenu: { key: "projected-menu", place: 1 },
+          extras: [],
+        },
+        ...rest.map((line) => ({
+          draftLineId: line.draftLineId!,
+          portion: 0,
+          quantity: "1.000",
+          charge: "5.00",
+          setMenu: null,
+          extras: [],
+        })),
+      ],
+    };
+  });
+  const { el, screen } = await tableWithSetMenus({
+    getDraftPreview,
+    getPartyBills: vi.fn(async () => [partyBillOf("v1", "wo-4")]),
+    getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 1 }),
+  });
+  screen.draftStore!.addProduct(
+    setMenuProduct({ offer: daily.offers[1]!, setMenuId: daily.menuId, versionId: "lunch" }),
+    "1",
+    { setMenu: { id: daily.menuId } },
+  );
+  const views = () => screen.shadowRoot!.querySelector(".set-menu-views");
+  await vi.waitFor(() => expect(views()).not.toBeNull(), { timeout: 2000 });
+
+  return { el, screen, getDraftPreview, views };
+}
+
+it.each([
+  [414, 896, false],
+  [1280, 800, true],
+])(
+  "at %i × %i keeps the Courses / Bill switch, and the order's first row in place, while the box prices a dish just added",
+  async (width, height, wide) => {
+    const oldWidth = innerWidth;
+    const oldHeight = innerHeight;
+    await page.viewport(width, height);
+    const { reply: repriced, release: releasePrice } = holdPrice();
+    try {
+      const { el, screen, getDraftPreview, views } = await orderWithQuotedSetMenu(() => repriced);
+      await vi.waitFor(() => {
+        expect(screen.shadowRoot!.querySelector(".ordering.side-by-side") !== null).toBe(wide);
+      });
+      await flush(el);
+      await resized(screen);
+      const firstRow = () =>
+        screen
+          .shadowRoot!.querySelector("[data-draft-section] till-basket")!
+          .shadowRoot!.querySelector("[data-draft-row]")!
+          .getBoundingClientRect().top;
+      const top = firstRow();
+      expect(top).toBeGreaterThan(0);
+      const beer = screen.products.find(({ menuItemId }) => menuItemId === "offer-beer")!;
+      screen.draftStore!.addProduct(beer, "1");
+      await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledTimes(2), { timeout: 2000 });
+      await flush(el);
+      await resized(screen);
+      expect(views(), "while the box prices the beer").not.toBeNull();
+      expect(firstRow()).toBeCloseTo(top, 0);
+    } finally {
+      releasePrice();
+      await page.viewport(oldWidth, oldHeight);
+    }
+  },
+);
+
+it(
+  "keeps Bill selected and lets staff return to Courses after both price requests fail",
+  { timeout: 10000 },
+  async () => {
+    const { screen, getDraftPreview } = await orderWithQuotedSetMenu(async () => {
+      throw new Error("price request refused");
+    });
+    const order = page.elementLocator(screen);
+    const billButton = order.getByRole("button", { name: "Bill", exact: true });
+    await userEvent.click(billButton);
+    const beer = screen.products.find(({ menuItemId }) => menuItemId === "offer-beer")!;
+    screen.draftStore!.addProduct(beer, "1");
+
+    await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledTimes(3), { timeout: 6000 });
+    const billView = order.getByRole("region", { name: "Bill", exact: true });
+    await expect
+      .element(billView.getByRole("status"), { timeout: 1000 })
+      .toHaveTextContent("Could not update prices. Open Courses to see the order.");
+    await expect.element(billButton).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(order.getByRole("button", { name: "Courses", exact: true }));
+    const courses = order.getByRole("region", { name: "New order", exact: true });
+    await expect.element(courses.getByText("Beer", { exact: true })).toBeVisible();
+  },
+);
 
 it("shows a set-menu dish just added whole above the dock at 844 × 390, with no scrolling", async () => {
   const oldWidth = innerWidth;

@@ -700,7 +700,8 @@ Open a set-menu folder to see the dishes and supplements. Find it in the grid or
 On **Order**, use **Courses** to send and fire dishes. A covered dish shows **in menu** or
 the amount it adds for a supplement or paid extras. Open **Bill** to see each set menu, its
 dishes and free places, then the dishes charged à la carte. The total includes dishes you
-have added and still need to send.
+have added and still need to send. If **Bill** says **Updating prices…**, wait for the total
+before quoting it.
 
 To give a set menu on the house, open its row in **Bill** and choose **Discount…**. To cancel or move
 something in a set menu, choose its dish in **Courses**.

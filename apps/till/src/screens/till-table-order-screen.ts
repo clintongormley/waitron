@@ -1738,6 +1738,7 @@ export class TillTableOrderScreen extends LitElement {
 
   @state() private setMenuBillView = false;
   #setMenuDisplay?: TableSetMenuBill;
+  #setMenuViewsAvailable = false;
   /** The bill's total with its unsent dishes from the set-menu bill or the box's quote; the box
    * takes a whole-bill discount off unsent dishes too, which their own prices do not show. */
   #quotedBill?: Pick<TableSetMenuBill, "total" | "savedTotal">;
@@ -1792,6 +1793,10 @@ export class TillTableOrderScreen extends LitElement {
           )
         : undefined;
     this.#quotedDiscounts = saved === undefined ? undefined : quote?.discounts;
+    const needsSetMenuPrice = possible && this.#payPending && draft.length > 0;
+    this.#setMenuViewsAvailable =
+      Boolean(this.#setMenuDisplay?.menus.length) ||
+      (needsSetMenuPrice && this.#setMenuViewsAvailable);
     this.#quotedBill =
       this.#setMenuDisplay ??
       (saved === undefined || quote === undefined
@@ -1800,11 +1805,11 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   get #showingSetMenuBill(): boolean {
-    return this.setMenuBillView && !!this.#setMenuDisplay?.menus.length;
+    return this.setMenuBillView && this.#setMenuViewsAvailable;
   }
 
   #setMenuViewSwitch() {
-    return this.#setMenuDisplay?.menus.length
+    return this.#setMenuViewsAvailable
       ? tableSetMenuSwitch(this.setMenuBillView, (bill) => {
           this.setMenuBillView = bill;
         })
@@ -1815,6 +1820,7 @@ export class TillTableOrderScreen extends LitElement {
     return tableSetMenuRows(
       this.#setMenuDisplay,
       this.#showingSetMenuBill,
+      this.#draftPreview.unavailable,
       this.#menuCourseNames,
       this.#adjustable() ? this.#compMenu : undefined,
       !this.orderingAllowed ||
@@ -2440,6 +2446,7 @@ export class TillTableOrderScreen extends LitElement {
     if (changed.has("loading") || changed.has("serviceVisit")) this.#watchOrderRead();
     if (changed.has("orderId") || changed.has("serviceVisit")) {
       this.setMenuBillView = false;
+      this.#setMenuViewsAvailable = false;
       this.#savedSetMenuBill = undefined;
     }
     if (changed.has("draftStore")) this.#kitchenNoteVisit++;

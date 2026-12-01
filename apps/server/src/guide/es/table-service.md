@@ -745,7 +745,8 @@ desde la cuadrícula o escribe su nombre en **Buscar en la carta** y pulsa el re
 En **Pedido**, usa **Platos** para enviar y marchar los platos. Un plato cubierto muestra
 **en el menú** o el importe que añade por un suplemento o extras de pago. Abre **Cuenta**
 para ver cada menú, sus platos y los sitios por pedir, seguidos de los platos a la carta.
-El total incluye los platos que has añadido y aún están sin enviar.
+El total incluye los platos que has añadido y aún están sin enviar. Si en **Cuenta** aparece
+**Actualizando los precios…**, espera a que se muestre el total antes de indicarlo.
 
 Para invitar a un menú, abre su línea en **Cuenta** y pulsa **Descuento…**. Para cancelar o mover algo
 de un menú, elige el plato en **Platos**.

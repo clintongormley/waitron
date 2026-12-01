@@ -1501,8 +1501,8 @@ sent row at 844 × 390, a long allergy note at 844 × 500 and 1280 × 800 keepin
 room and Pay and Send in view with its last words a scroll away and its box a tab stop only while
 it scrolls, a long note at 844 × 390 drawn whole with a real wheel over it scrolling the order, an
 opening whose wait is let go after a table switch, a bill switch, the screen's removal or the time
-limit writing nothing, a screen with no width when its order arrives placing it once shown, a dish
-added as the Courses / Bill switch comes back shown whole above the dock at 1280 × 800, the loading
+limit writing nothing, a screen with no width when its order arrives placing it once shown, a newly
+added dish staying whole above the dock at 1280 × 800 when the bill gains set menus, the loading
 screen's order column's width, divider and far edge at 1280 × 800 and 800 × 1280 and its left
 edge matching the loaded column's, the foot's button
 heights at 1280 × 800 and 390 × 844, a tap on Pay and Send at 1280 × 800, 800 × 1280 and

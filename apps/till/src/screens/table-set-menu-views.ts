@@ -58,6 +58,7 @@ export function tableSetMenuSwitch(onBill: boolean, choose: (bill: boolean) => v
 export function tableSetMenuRows(
   bill: TableSetMenuBill | undefined,
   onBill: boolean,
+  priceUnavailable: boolean,
   courseNames: Readonly<Record<string, string>>,
   compMenu: ((id: string, name: string) => void) | undefined,
   busy: boolean,
@@ -68,8 +69,10 @@ export function tableSetMenuRows(
       ? html`<p data-not-cheapest>${t("set_menu.none_maybe_cheaper")}</p>`
       : nothing;
   }
+  const priceStatus = priceUnavailable ? "unavailable" : "pending";
   return html`<till-set-menu-bill-view
     .bill=${bill}
+    .priceStatus=${bill?.menus.length ? undefined : priceStatus}
     .courseNames=${courseNames}
     .compMenu=${compMenu}
     .busy=${busy}
