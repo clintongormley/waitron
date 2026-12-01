@@ -1015,9 +1015,14 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   handed over. Before asking, a box whose `node.db` holds neither a role nor a signing key for it,
   while its held chart lists it and does not name it the serving primary, refuses to start
   (`node.state_missing`).**
+  **After a refusal, a box may read the chart from the same peer's till route within the same
+  startup deadline. A verified chart can stop the box under the usual term and standing rules.
+  Only a signed status tied to the question can supply agreement. A non-mirror box that reaches the
+  peer check with a saved spare link and no chart refuses to start (`node.membership_missing`).**
+  The watcher cleared both changes for the owner's landing (2026-12-01, A1729).
   Guards: `apps/server/src/boot-peer-check.test.ts`, `boot.start-check.test.ts`,
-  `waiting-start.test.ts`, `boot.joining-spare-answers.test.ts` and
-  `boot.node-state-missing.test.ts`, weaker than the rule: named cases only.
+  `waiting-start.test.ts`, `boot.joining-spare-answers.test.ts`, `boot.node-state-missing.test.ts`
+  and `boot.reconcile.test.ts`, weaker than the rule: named cases only.
   [Detail](docs/superpowers/plans/2026-11-02-a1018-handover-build.md#slice-3-as-built-2026-11-03).
 - **The bucket stream never waits on the bucket to sell or fails `/health`; its local checkpoint
   can hold the write lock and delay sales.** The separate startup check can wait after an

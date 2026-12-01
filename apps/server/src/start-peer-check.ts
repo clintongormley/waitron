@@ -10,18 +10,25 @@ import {
   type NodeTransaction,
 } from "@waitron/db";
 import { ACTIVATED_OR_LATER } from "@waitron/handover";
-import { servingPrimaryNodeId, type SignedMembershipDocument } from "@waitron/membership";
+import {
+  isMembershipDocument,
+  servingPrimaryNodeId,
+  type SignedMembershipDocument,
+} from "@waitron/membership";
 import {
   nodeHandoverOperations,
   readHandoverRestriction,
+  readMirrorLink,
   readOpenHandoverOperation,
   recordHandoverRestrictionTx,
   type HandoverOperation,
 } from "@waitron/node-db";
 import { codeOf } from "@waitron/server-kit";
+import { AppError } from "@waitron/shared";
 import {
   askPeerStatus,
   checkPeersAtStart,
+  isRecord,
   persistingAccept,
   readVenueAuthority,
   type PeerAnswer,
@@ -32,10 +39,31 @@ import { finishInterruptedActivation } from "./handover-activation-repair.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import { abandonHandover, type HandoverRefusal } from "./handover-store.js";
 import type { Logger } from "./logger.js";
-import type { BoxLookup } from "./mirror-bundle-fetch.js";
+import { boxExchange, type BoxLookup } from "./mirror-bundle-fetch.js";
 import { saveVerifiedMembership } from "./node-membership-api.js";
+import { trimTrailingSlashes } from "./trim-trailing-slashes.js";
+import "./errors.js";
 
 const START_CHECK_TIMEOUT_MS = 5000;
+const MAX_TILL_ANSWER_BYTES = 1024 * 1024;
+
+async function readTillMembership(
+  peerUrl: string,
+  ca: string | undefined,
+  signal: AbortSignal,
+  lookup: BoxLookup | undefined,
+): Promise<SignedMembershipDocument | null> {
+  const url = new URL(`${trimTrailingSlashes(peerUrl)}/api/till`);
+  if (url.protocol === "https:" && ca === undefined) return null;
+  const { status, text } = await boxExchange(
+    url,
+    { method: "GET", signal, lookup, trust: { ca, rejectUnauthorized: true } },
+    MAX_TILL_ANSWER_BYTES,
+  );
+  if (status !== 200) return null;
+  const body: unknown = JSON.parse(text);
+  return isRecord(body) && isMembershipDocument(body.membership) ? body.membership : null;
+}
 
 interface NodeDeps {
   node: NodeDatabase;
@@ -178,6 +206,8 @@ export async function runStartPeerCheck(deps: StartPeerCheckDeps): Promise<Start
     readActivatedFrom(node, nodeId),
     readOpenHandoverOperation(node, nodeId),
   ]);
+  if (held === null && (await readMirrorLink(node, nodeId)) !== null)
+    throw new AppError("node.membership_missing", {});
   const ownEntry = held?.body.nodes.find((n) => n.nodeId === nodeId);
   let answers: readonly PeerAnswer[] = [];
   let keyOf: Promise<(id: string) => string | undefined> | undefined;
@@ -206,6 +236,12 @@ export async function runStartPeerCheck(deps: StartPeerCheckDeps): Promise<Start
       })(peer);
       if (status?.heldMembership != null) charts.set(peer.nodeId, status.heldMembership);
       return status;
+    },
+    readRefusalChart: async (peer, signal) => {
+      if (askWhy.get(peer.nodeId) !== "refused") return null;
+      const chart = await readTillMembership(peer.url, await authority, signal, deps.lookup);
+      if (chart !== null) charts.set(peer.nodeId, chart);
+      return chart;
     },
     accept: persistingAccept({
       held,

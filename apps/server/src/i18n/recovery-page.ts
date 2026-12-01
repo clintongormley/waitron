@@ -319,6 +319,18 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
         "Instala una versión de Waitron que indique el mismo productor que las facturas de este servidor. Una versión con un productor nuevo abre su nueva instalación fiscal por sí sola cuando se instala como actualización.",
     },
   },
+  "node.membership_missing": {
+    "en-GB": {
+      title: "This box has lost its list of boxes",
+      action:
+        "Open Servers on the main box and sign in as an administrator to check this box’s entry. This box cannot confirm which box should sell, so it stops before taking sales or sending records to the tax agency. Use “Retry a normal boot” to check again. If the list is still missing, the box stops here again.",
+    },
+    "es-ES": {
+      title: "Este servidor ha perdido su lista de servidores",
+      action:
+        "Abre Servidores en el servidor principal e inicia sesión como administrador para comprobar la ficha de este servidor. Este servidor no puede confirmar qué servidor debe vender, así que se detiene antes de realizar ventas o enviar registros a Hacienda. Pulsa «Reintentar un arranque normal» para volver a comprobarlo. Si la lista sigue sin aparecer, el servidor se detendrá aquí de nuevo.",
+    },
+  },
   "node.state_missing": {
     "en-GB": {
       title: "This box has lost its record of which box it is",

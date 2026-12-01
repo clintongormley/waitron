@@ -181,6 +181,7 @@ export function mountTillSessionRoutes(
   );
 
   // Unauthenticated boot info the till needs before login; it carries no secrets.
+  // A returning box also reads membership here when the signed startup request is refused.
   app.get("/api/till", (c) =>
     run(c, log, async () => {
       // Resolve the device before this turn: a due sighting takes a turn of its own.

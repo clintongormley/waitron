@@ -197,10 +197,11 @@ controls remain open; no provider work is authorised.
 
 **Still open after A63 (#712):**
 
-- **(i) and (v) Membership trust.** Qualify trust after a recorded removal and while the receiver's
-  chart is stale. A box that starts without a saved chart has no signed peer to ask. A former spare
-  removed while away can still start selling if its stale chart makes the peer optional and the peer
-  refuses its signed question with `handover.peer_unknown`.
+- **(i) and (v) A former spare can't always learn it was removed.** Decide what a returning box
+  should do when an optional peer refuses its question and supplies no verified proof of removal.
+  That includes a bare refusal, a peer that is stopped or waiting and does not serve the till
+  route, and a peer that drops out before the second request completes. Also qualify trust when
+  the receiver's own chart is stale. Left open by A1729.
 - **A spare removed before its first copy still reports that it is waiting.** The main box marks it
   removed while the spare's `/api/box/status` stays pending with its copy waiting. Decide how the
   spare should tell the person at setup that the main box ended the join.

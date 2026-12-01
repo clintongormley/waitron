@@ -490,6 +490,30 @@ describe("a box that lost its own record", () => {
   });
 });
 
+it.each([
+  [
+    "en-GB",
+    "This box has lost its list of boxes",
+    "Retry a normal boot",
+    "Servers on the main box",
+  ],
+  [
+    SPANISH,
+    "Este servidor ha perdido su lista de servidores",
+    "Reintentar un arranque normal",
+    "Servidores en el servidor principal",
+  ],
+] as const)(
+  "explains missing membership and offers Retry in %s",
+  async (locale, title, retry, nextStep) => {
+    const page = await pageFor("node.membership_missing", undefined, locale);
+    expect(page).toContain(title);
+    expect(page).toContain(nextStep);
+    expect(page).toContain(`<button type="submit">${retry}</button>`);
+    expect(page).not.toContain("/recovery-api/start-again");
+  },
+);
+
 describe("a box holding an emergency copy that is not activated", () => {
   it("the recovery page shows the title, the action and Retry a normal boot in both languages, and no Start again", async () => {
     const english = await pageFor("node.emergency_copy_unactivated", undefined, "en-GB");

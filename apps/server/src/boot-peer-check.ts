@@ -53,6 +53,11 @@ export interface CheckPeersDeps {
   activatedFrom: ReadonlySet<string>;
   /** A verified status, or `null` for any refusal, error or answer that does not verify. */
   ask: (peer: RoutableServer) => Promise<PeerStatusBody | null>;
+  /** A chart from the till route after a refusal. It can only supply a durable stop. */
+  readRefusalChart?: (
+    peer: RoutableServer,
+    signal: AbortSignal,
+  ) => Promise<SignedMembershipDocument | null>;
   /**
    * Verifies the chart against `held`, the chart held before the check, and persists it when it
    * also verifies against, and is newer than, the chart held at that moment. The verdict never depends on whether it was saved,
@@ -150,7 +155,7 @@ export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartChec
   }
 
   const why = new Map<number, SilentWhy>();
-  const statuses = await Promise.all(
+  const replies = await Promise.all(
     peers.map(async ({ server }, index) => {
       const unasked: SilentWhy | null =
         server.url === ""
@@ -158,33 +163,51 @@ export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartChec
           : originOf(server.url) === ownOrigin
             ? "own_address"
             : null;
-      const status =
-        unasked ??
-        (await withTimeout(
-          deps.ask(server).catch(() => null),
-          timeoutMs,
-        ));
-      if (status === null) why.set(index, "no_answer");
-      else if (typeof status === "string") why.set(index, status);
-      return typeof status === "string" ? null : status;
+      if (unasked !== null) {
+        why.set(index, unasked);
+        return null;
+      }
+      const signal = AbortSignal.timeout(timeoutMs);
+      const reply = await withTimeout(
+        deps
+          .ask(server)
+          .then(async (status) => ({
+            status,
+            refusalChart:
+              status === null && !signal.aborted
+                ? ((await deps.readRefusalChart?.(server, signal)) ?? null)
+                : null,
+          }))
+          .catch(() => null),
+        timeoutMs,
+      );
+      if (reply !== "timed_out") return reply;
+      why.set(index, reply);
+      return null;
     }),
   );
 
   const fences = (chart: SignedMembershipDocument) => isFencedStanding(standingOf(chart, nodeId));
+  const heldTerm = held?.body.term ?? 0;
   // Newest first, and at one term a chart fencing this box first, so the chart saved is the newest
   // and, of two charts at that term, the one that stops this box.
   const verdicts = new Map<number, AcceptResult>();
-  const charted = statuses
-    .map((status, index) => ({ chart: status?.heldMembership ?? null, index }))
-    .filter((c): c is { chart: SignedMembershipDocument; index: number } =>
-      isMembershipDocument(c.chart),
+  const charted = replies
+    .map((reply, index) => ({
+      chart: reply?.status?.heldMembership ?? reply?.refusalChart ?? null,
+      fromTill: reply?.refusalChart != null,
+      index,
+    }))
+    .filter(
+      (c): c is typeof c & { chart: SignedMembershipDocument } =>
+        isMembershipDocument(c.chart) &&
+        (!c.fromTill || (c.chart.body.term >= heldTerm && fences(c.chart))),
     )
     .sort(
       (a, b) =>
         b.chart.body.term - a.chart.body.term || Number(fences(b.chart)) - Number(fences(a.chart)),
     );
   for (const { chart, index } of charted) verdicts.set(index, await deps.accept(chart));
-  const heldTerm = held?.body.term ?? 0;
   let newest = heldTerm;
   for (const v of verdicts.values())
     if (v.accepted) newest = Math.max(newest, v.document.body.term);
@@ -204,7 +227,8 @@ export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartChec
     );
   };
 
-  const answers: PeerAnswer[] = statuses.map((status, index) => {
+  const answers: PeerAnswer[] = replies.map((reply, index) => {
+    const status = reply?.status ?? null;
     const { server, counted } = peers[index]!;
     const of = (answer: Answer, byOperation = false): PeerAnswer => ({
       nodeId: server.nodeId,
@@ -213,18 +237,20 @@ export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartChec
       byOperation,
     });
     const silent = (reason: SilentWhy): PeerAnswer => ({ ...of("S"), why: reason });
-    if (status === null) return silent(why.get(index)!);
     // Read from the signed status itself, whatever its chart: stopping is the safe side.
-    if (operationFences(status.openOperation, nodeId)) return of("F", true);
+    if (status !== null && operationFences(status.openOperation, nodeId)) return of("F", true);
     const verdict = verdicts.get(index);
-    const chart = status.heldMembership!;
-    if (verdict !== undefined && decides(verdict, chart) && fences(chart)) return of("F");
+    const chart = status?.heldMembership ?? reply?.refusalChart;
+    if (verdict !== undefined && chart != null && decides(verdict, chart) && fences(chart))
+      return of("F");
+    // Only a status tied to this check can vouch that the venue still agrees.
+    if (status === null) return silent(why.get(index) ?? "no_answer");
     // A part this box cannot read may report a takeover, so it cannot clear a wait. Nor can no
     // chart, or one this box cannot trust: neither vouches that no handover happened.
     if (!partsReadable(status)) return silent("unreadable_part");
     if (status.joining === true) return { ...of("J"), counted: false };
     if (verdict === undefined) return silent("no_chart");
-    if (verdict.accepted) return of(chart.body.term === newest ? "N" : "=");
+    if (verdict.accepted) return of(verdict.document.body.term === newest ? "N" : "=");
     return verdict.reason === "invalid" ? silent("untrusted_chart") : of("=");
   });
   deps.onAnswers?.(answers);
