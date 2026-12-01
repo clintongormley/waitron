@@ -113,8 +113,9 @@ export interface PayInvoiceFacts {
 }
 
 /** Offered where the bill's menu or the Counter's button offers Full invoice: a bill in the
- * table's list with a party open, or the Counter order in the basket unless its read balance comes
- * to nothing, since the box refuses a full invoice on such a Counter bill (A555). */
+ * table's list with a party open, or the Counter order in the basket. On a Counter bill whose total,
+ * read with its balance, is 0.00, Full invoice instead is left out, as the Counter's button is, while
+ * a full invoice already held keeps its line and Receipt instead. */
 export function payInvoiceChoiceFor(
   open: PayingOrder & { balance: BillBalance | null },
   facts: PayInvoiceFacts,
@@ -126,12 +127,17 @@ export function payInvoiceChoiceFor(
     facts.fullInvoices &&
     open.printed !== true &&
     (bill === undefined
-      ? open.counterPayPanel === true &&
-        id === facts.counterOrderId &&
-        (open.balance === null || compareDecimal(decimal(open.balance.total), decimal("0")) > 0)
+      ? open.counterPayPanel === true && id === facts.counterOrderId
       : facts.partyOpen);
   if (!offered) return { offered, invoice: null };
   const held = payHeldInvoice(open, facts);
+  if (
+    held === null &&
+    bill === undefined &&
+    open.balance !== null &&
+    compareDecimal(decimal(open.balance.total), decimal("0")) <= 0
+  )
+    return { offered: false, invoice: null };
   const saved = held && { legalName: held.recipient.legalName, delivery: held.delivery };
   const invoice = payInvoiceOf(
     saved,
