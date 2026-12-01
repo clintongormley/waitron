@@ -51,9 +51,7 @@ page), `strings.ts` (English and Spanish), `packages/venue-service/src/menu-time
    season in force count. The server works it out, never the browser.
    - `readOpeningHoursModel` adds `runningPeriodId: string | null` to each department, from
      `resolveDepartmentService` at the read's own `at`, passing the clock it already holds.
-   - The mark moves on when a period starts or ends, without a reload. The model also carries the
-     earliest moment any department's answer can next change (the end of a running period or the
-     start of the next one); the page re-reads the model then, as a passive read.
+   - The page moves the marks as its existing passive minute refresh reads the current service.
 3. **A department with nothing running says "Closed now"** beside its name, on desktop and phone
    (`desktop-2130.png`, Deli).
 4. **When the box cannot read its clock** (`clockReadable: false`), nothing is marked and no
@@ -91,11 +89,10 @@ Wording: **Now** / **Ahora**, **Closed now** / **Cerrado ahora**.
 - The shared table: a heading row follows each row the option names and none is drawn at the top;
   the columns stay one set of widths; an axe test of the repeated heading rows in both themes.
 - Periods: the running period of each department is marked from `runningPeriodId`; "Closed now"
-  when it is null; neither when the clock cannot be read; the page re-reads at the moment the model
-  names and moves the mark; the phone cards carry the same marks.
+  when it is null; neither when the clock cannot be read; the passive minute refresh moves the mark;
+  the phone cards carry the same marks.
 - The server: `runningPeriodId` agrees with `resolveDepartmentService` on an ordinary day and on a
-  special day whose hours differ from the season's week, and the next-change moment is the end of
-  the running period, or the next period's start when none is running.
+  special day whose hours differ from the season's week.
 - The built page at 1280 px and 390 px, light and dark, beside the frames, before landing.
 
 ## 4. Documents

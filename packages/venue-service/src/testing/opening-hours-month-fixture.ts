@@ -26,6 +26,7 @@ export const DEPARTMENTS: OpeningHoursModel["departments"] = [
     id: "rest",
     name: "Restaurant",
     active: true,
+    runningPeriodId: null,
     zones: [{ id: "terrace", name: "Terrace", seasonWeeks: [] }],
     periods: [
       period("breakfast", "Breakfast", "amber"),
@@ -38,6 +39,7 @@ export const DEPARTMENTS: OpeningHoursModel["departments"] = [
     id: "bar",
     name: "Bar",
     active: true,
+    runningPeriodId: null,
     zones: [],
     periods: [period("allday", "All day", "purple")],
     seasonWeeks: [],

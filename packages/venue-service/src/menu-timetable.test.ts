@@ -1961,6 +1961,7 @@ describe("the editor's model", () => {
       id: v.restaurant,
       name: "Restaurant",
       active: true,
+      runningPeriodId: periods.noon,
       zones: [
         {
           id: v.bar,
@@ -2482,6 +2483,7 @@ describe("department service periods", () => {
       id: v.restaurant,
       name: "Restaurant",
       active: true,
+      runningPeriodId: null,
       zones: [
         {
           id: v.bar,
@@ -2546,6 +2548,29 @@ describe("department service periods", () => {
     expect(model.departments.find((department) => department.id === v.deli)).toBeUndefined();
   });
 
+  it("shows each department's running period at a weekly boundary and on a special day", async () => {
+    const v = await timed();
+    await saveDay(v, CHRISTMAS, { paint: [slot(v.periods.brunch, "11:00", "15:00")] });
+    for (const [at, restaurant, deli] of [
+      [madrid(MONDAY, "11:59"), v.periods.mornings, null],
+      [madrid(MONDAY, "12:00"), v.periods.noon, v.periods.deliMidday],
+      [madrid(CHRISTMAS, "12:00"), v.periods.brunch, v.periods.deliMidday],
+    ] as const) {
+      await scoped(async (tx) => {
+        const model = await readOpeningHoursModel(tx, at);
+        for (const [id, periodId] of [
+          [v.restaurant, restaurant],
+          [v.deli, deli],
+        ] as const) {
+          expect((await resolveDepartmentService(tx, id, at)).periodId).toBe(periodId);
+          expect(model.departments.find((department) => department.id === id)).toMatchObject({
+            runningPeriodId: periodId,
+          });
+        }
+      });
+    }
+  });
+
   it("gives the opening-hours editor the venue clock for special-date notes", async () => {
     await serviceVenue();
     const model = await scoped((tx) => readOpeningHoursModel(tx, AT));
@@ -2556,6 +2581,7 @@ describe("department service periods", () => {
     expect(await scoped((tx) => readOpeningHoursModel(tx, AT))).toMatchObject({
       timeZone: "unreadable",
       clockReadable: false,
+      departments: expect.arrayContaining([expect.objectContaining({ runningPeriodId: null })]),
     });
   });
 

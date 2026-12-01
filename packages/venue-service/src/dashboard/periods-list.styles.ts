@@ -75,6 +75,47 @@ export const periodsListStyles = css`
     background: var(--wt-color-bg);
     font-weight: var(--wt-font-weight-bold);
   }
+  wt-data-table::part(department-cell) {
+    font-size: var(--wt-font-size-lg);
+    padding-block: var(--wt-space-4) var(--wt-space-2);
+  }
+  wt-data-table::part(first-department-cell) {
+    padding-block-start: var(--wt-space-2);
+  }
+  wt-data-table::part(closed-now),
+  [part="closed-now"] {
+    margin-inline-start: var(--wt-space-2);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-normal);
+  }
+  wt-data-table::part(now),
+  [part="now"] {
+    display: inline-block;
+    margin-inline-start: var(--wt-space-2);
+    padding-inline: var(--wt-space-2);
+    border-radius: var(--wt-radius-full);
+    background: var(--wt-color-primary);
+    color: var(--wt-color-on-primary);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-bold);
+    white-space: nowrap;
+  }
+  wt-data-table::part(running-name) {
+    font-weight: var(--wt-font-weight-bold);
+  }
+  wt-data-table::part(tree-row) {
+    position: relative;
+  }
+  wt-data-table::part(now)::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: var(--wt-space-1);
+    background: var(--wt-color-primary);
+    pointer-events: none;
+  }
   wt-data-table::part(no-periods) {
     margin-inline-start: var(--wt-space-3);
     font-weight: var(--wt-font-weight-normal);
@@ -105,6 +146,11 @@ export const periodsListStyles = css`
   }
   wt-data-table::part(chips) {
     max-inline-size: calc(1.25 * var(--wt-cell-name-max-width));
+  }
+  @container (width >= 900px) {
+    wt-data-table::part(chips) {
+      min-inline-size: calc(var(--wt-cell-name-max-width) + var(--wt-space-2));
+    }
   }
   wt-data-table::part(chip),
   [part~="chip"] {
@@ -179,6 +225,18 @@ export const periodsListStyles = css`
       border-block-start: 1px solid var(--wt-color-border);
       overflow-wrap: anywhere;
       font-size: var(--wt-font-size-md);
+    }
+    .phone-period[data-running] {
+      position: relative;
+    }
+    .phone-period[data-running]::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      inline-size: var(--wt-space-1);
+      background: var(--wt-color-primary);
+      pointer-events: none;
     }
     .phone-period:has(.phone-title a) {
       cursor: pointer;

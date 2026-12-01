@@ -1,5 +1,5 @@
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens, type WtDataTable } from "@waitron/ui";
@@ -61,6 +61,7 @@ function model(): OpeningHoursModel {
         id: "restaurant",
         name: "Restaurant",
         active: true,
+        runningPeriodId: null,
         zones: [],
         periods: [
           period("p1", "Lunch", { staffMenuIds: ["staff", "wine"] }),
@@ -72,6 +73,7 @@ function model(): OpeningHoursModel {
         id: "deli",
         name: "Deli",
         active: false,
+        runningPeriodId: null,
         zones: [],
         periods: [period("p4", "Deli lunch")],
         seasonWeeks: [],
@@ -80,6 +82,7 @@ function model(): OpeningHoursModel {
         id: "bar",
         name: "Bar",
         active: true,
+        runningPeriodId: null,
         zones: [],
         periods: [period("p3", "All day", { colour: "purple", menuId: "bar" })],
         seasonWeeks: [],
@@ -160,11 +163,65 @@ it("groups each active department's periods under it in one table, and leaves ou
   expect(grid.shadowRoot!.querySelector(".tree-spacer")).toBeNull();
 });
 
+it("moves the desktop and phone Now marks when the passive minute read returns", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    const data = model();
+    data.departments[0]!.runningPeriodId = "p1";
+    data.departments[2]!.runningPeriodId = "p3";
+    const el = await mount(
+      answering(() => data),
+      true,
+    );
+    const grid = await loaded(el);
+    const desktopMarks = () =>
+      [...grid.shadowRoot!.querySelectorAll("[part=now]")].map(
+        (mark) => mark.closest("tr")?.dataset.rowKey,
+      );
+    const phoneMarks = () =>
+      [...el.shadowRoot!.querySelectorAll(".phone-period [part=now]")].map((mark) =>
+        mark.closest(".phone-period")?.querySelector("[part=name]")?.textContent?.trim(),
+      );
+    expect(desktopMarks()).toEqual(["period:p1", "period:p3"]);
+    expect(phoneMarks()).toEqual(["Lunch", "All day"]);
+    expect(getComputedStyle(grid.shadowRoot!.querySelector("[part=now]")!, "::before").width).toBe(
+      "4px",
+    );
+    await page.viewport(390, 844);
+    const phoneMark = el.shadowRoot!.querySelector(".phone-period [part=now]")!;
+    expect(getComputedStyle(phoneMark.closest(".phone-period")!, "::before").width).toBe("4px");
+    data.departments[0]!.runningPeriodId = "p2";
+    data.departments[2]!.runningPeriodId = null;
+    await vi.advanceTimersByTimeAsync(60_000);
+    await expect.poll(desktopMarks).toEqual(["period:p2"]);
+    expect(phoneMarks()).toEqual(["Christmas set menu"]);
+    expect(cell(grid, "department:bar", "period")?.textContent).toContain("Closed now");
+    expect(el.shadowRoot!.querySelector(".phone-list section:last-child")?.textContent).toContain(
+      "Closed now",
+    );
+    data.clockReadable = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    await expect.poll(desktopMarks).toEqual([]);
+    expect(phoneMarks()).toEqual([]);
+    expect(cell(grid, "department:bar", "period")?.textContent).not.toContain("Closed now");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("M3: department rows are group headings, bold on a shaded band across every cell, and an empty department says No periods", async () => {
   const data = model();
   data.departments = [
     ...data.departments,
-    { id: "kiosk", name: "Terrace kiosk", active: true, zones: [], periods: [], seasonWeeks: [] },
+    {
+      id: "kiosk",
+      name: "Terrace kiosk",
+      active: true,
+      runningPeriodId: null,
+      zones: [],
+      periods: [],
+      seasonWeeks: [],
+    },
   ];
   const el = await mount(answering(() => data));
   const grid = await loaded(el);
@@ -183,6 +240,10 @@ it("M3: department rows are group headings, bold on a shaded band across every c
     600,
   );
   expect(cell(grid, "department:kiosk", "period")!.textContent).toContain("No periods");
+  expect(cell(grid, "department:kiosk", "period")!.textContent).toContain("Closed now");
+  expect(
+    grid.shadowRoot!.querySelector('tr[data-row-key="department:kiosk"]')?.nextElementSibling,
+  ).toBeNull();
   expect(cell(grid, "department:bar", "period")!.textContent).not.toContain("No periods");
   setLocale("es");
   el.requestUpdate();
@@ -731,7 +792,7 @@ it("Spanish: the heading, the add button, the column headings and the not-painte
   expect(el.shadowRoot!.querySelector("[data-test=add-period]")!.textContent!.trim()).toBe(
     VENUE_SERVICE_STRINGS.es["period.add_button"],
   );
-  const headers = [...grid.shadowRoot!.querySelectorAll("thead th")].map((th) =>
+  const headers = [...grid.shadowRoot!.querySelectorAll("tbody th")].map((th) =>
     th.textContent!.trim(),
   );
   expect(headers).toEqual(
@@ -824,6 +885,34 @@ it.each(
     } finally {
       await page.viewport(previous[0]!, previous[1]!);
     }
+  },
+);
+
+it.each([900, 948])(
+  "keeps the standard season chips in two lines at %ipx of content",
+  async (width) => {
+    const data = withWinterHours();
+    data.departments[0]!.runningPeriodId = "p1";
+    const seasons = ["Spring", "Summer", "Autumn", "Winter"].map((name) => ({
+      id: name.toLowerCase(),
+      name,
+    }));
+    const el = await mount(
+      answering(
+        () => data,
+        () => [{ periodId: "p1", seasons, specialDays: [] }],
+        withTables,
+      ),
+    );
+    el.style.inlineSize = `${width}px`;
+    const grid = await loaded(el);
+    const chips = () => [...cell(grid, "period:p1", "paintedIn")!.querySelectorAll("a")];
+    await expect.poll(() => chips().length).toBe(4);
+    expect(
+      new Set(chips().map((chip) => chip.getBoundingClientRect().top)).size,
+    ).toBeLessThanOrEqual(2);
+    const scroll = grid.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+    expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth + 1);
   },
 );
 

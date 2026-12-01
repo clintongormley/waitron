@@ -36,6 +36,7 @@ export function painterModel(): OpeningHoursModel {
         id: "d1",
         name: "Restaurant",
         active: true,
+        runningPeriodId: null,
         zones: [
           {
             id: "z1",
@@ -76,6 +77,7 @@ export function painterModel(): OpeningHoursModel {
         id: "d2",
         name: "Old bar",
         active: false,
+        runningPeriodId: null,
         zones: [],
         periods: [],
         seasonWeeks: [],
@@ -149,6 +151,7 @@ export function withBar(model = painterModel()): OpeningHoursModel {
         id: "d3",
         name: "Bar",
         active: true,
+        runningPeriodId: null,
         zones: [],
         periods: [{ ...restaurant.periods[0]!, id: "q1", name: "Drinks" }],
         seasonWeeks: restaurant.seasonWeeks.map(({ seasonId }) => ({

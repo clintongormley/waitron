@@ -51,7 +51,7 @@ import type {
 } from "./menu-timetable-types.js";
 import { assertDepartment, resolveZoneContext } from "./operations.js";
 import { readZoneClosedTimes } from "./zone-closed-times.js";
-import { resolveDepartmentDays, type DayPlan } from "./day-resolver.js";
+import { readDayPlan, resolveDepartmentDays, type DayPlan } from "./day-resolver.js";
 import {
   joinTouching,
   readDepartmentSeasonWeeks,
@@ -704,6 +704,16 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
     .orderBy(asc(menus.name), asc(menus.id));
   const graph = await loadSectionGraph(tx);
   const menuNames = new Map(menuRows.map((menu) => [menu.id, menu.name]));
+  const plan =
+    moment === null ? undefined : await readDayPlan(tx, [moment.businessDay], seasonList);
+  const runningPeriods = new Map<string, string | null>();
+  if (plan !== undefined) {
+    for (const { id } of departmentRows)
+      runningPeriods.set(
+        id,
+        (await resolveDepartmentService(tx, id, at, { clock, plan })).periodId,
+      );
+  }
   return {
     ...status,
     timeZone: clock.timeZone,
@@ -721,6 +731,7 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
       const shape = (week: ServiceRange[][]) => week.map((slots, weekday) => ({ weekday, slots }));
       return {
         ...department,
+        runningPeriodId: runningPeriods.get(department.id) ?? null,
         zones: zones
           .filter((zone) => zone.departmentId === department.id)
           .map(({ id, name, seasonWeeks }) => ({ id, name, seasonWeeks })),

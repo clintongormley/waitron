@@ -79,6 +79,7 @@ export interface OpeningHoursModel extends BusinessDayScheduleStatus {
     id: string;
     name: string;
     active: boolean;
+    runningPeriodId: string | null;
     zones: readonly {
       id: string;
       name: string;

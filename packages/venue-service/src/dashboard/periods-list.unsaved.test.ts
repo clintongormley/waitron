@@ -27,6 +27,7 @@ function model(): OpeningHoursModel {
         id: "restaurant",
         name: "Restaurant",
         active: true,
+        runningPeriodId: null,
         zones: [],
         seasonWeeks: [],
         periods: [

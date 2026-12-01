@@ -23,6 +23,7 @@ export function departmentHoursModel(): OpeningHoursModel {
         id: "d1",
         name: "Restaurant",
         active: true,
+        runningPeriodId: null,
         periods: [],
         seasonWeeks: [{ seasonId: AUTUMN.id, week: [] }],
         zones: [

@@ -55,11 +55,20 @@ function model(): OpeningHoursModel {
         id: "restaurant",
         name: "Restaurant",
         active: true,
+        runningPeriodId: null,
         zones: [],
         periods: [lunch()],
         seasonWeeks: [],
       },
-      { id: "deli", name: "Deli", active: false, zones: [], periods: [], seasonWeeks: [] },
+      {
+        id: "deli",
+        name: "Deli",
+        active: false,
+        runningPeriodId: null,
+        zones: [],
+        periods: [],
+        seasonWeeks: [],
+      },
     ],
   };
 }
@@ -71,6 +80,7 @@ function twoDepartments(): OpeningHoursModel {
       id: "bar",
       name: "Bar",
       active: true,
+      runningPeriodId: null,
       zones: [],
       periods: [{ ...lunch(), id: "p3", name: "All day", colour: "red" }],
       seasonWeeks: [],
@@ -846,6 +856,7 @@ function liveFixture(): OpeningHoursModel {
       id,
       name: id,
       active: true,
+      runningPeriodId: null,
       zones: [],
       periods: [
         {

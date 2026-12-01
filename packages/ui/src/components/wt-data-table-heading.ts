@@ -1,4 +1,4 @@
-import { css } from "lit";
+import { css, html, nothing } from "lit";
 
 export const tableHeadingStyles = css`
   thead {
@@ -16,6 +16,11 @@ export const tableHeadingStyles = css`
 
   thead tr:has(.sort) > th {
     vertical-align: middle;
+  }
+
+  tr[data-repeated-headings] > th {
+    border-block-start: 1px solid var(--wt-color-border);
+    background: var(--wt-color-surface);
   }
 
   thead th:has(.sort) {
@@ -66,3 +71,42 @@ export const tableHeadingStyles = css`
     text-align: center;
   }
 `;
+
+export function columnGroups(columns: readonly { group?: string }[], leadingCell: boolean) {
+  const groups: { label: string; span: number }[] = [];
+  for (const column of columns) {
+    const previous = groups.at(-1);
+    if (column.group && previous?.label === column.group) previous.span += 1;
+    else groups.push({ label: column.group ?? "", span: 1 });
+  }
+  if (!groups.some(({ label }) => label !== "")) return nothing;
+  return html`<tr role="row" class="column-groups">
+    ${leadingCell ? html`<td aria-hidden="true"></td>` : nothing}
+    ${groups.map(({ label, span }) =>
+      label
+        ? html`<th role="columnheader" scope="colgroup" colspan=${span}>${label}</th>`
+        : html`<td aria-hidden="true" colspan=${span}></td>`,
+    )}
+  </tr>`;
+}
+
+export function headingLabel(column: { key: string; label: string; hideHeadingLabel?: boolean }) {
+  return html`<span
+    part=${`column-heading-${column.key}`}
+    class=${column.hideHeadingLabel ? "visually-hidden" : nothing}
+    >${column.label}</span
+  >`;
+}
+
+export function withHeadingHelp(
+  column: { help?: { label: string; text: string } },
+  content: unknown,
+) {
+  return column.help
+    ? html`<span class="head-label"
+        >${content}<wt-help-tooltip mode="help-mode" aria-label=${column.help.label}
+          >${column.help.text}</wt-help-tooltip
+        ></span
+      >`
+    : content;
+}

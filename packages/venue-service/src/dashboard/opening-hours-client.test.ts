@@ -387,6 +387,7 @@ describe("OpeningHoursApi", () => {
             id: "d1",
             name: "Restaurant",
             active: true,
+            runningPeriodId: null,
             zones: [],
             seasonWeeks: [],
             periods: [
