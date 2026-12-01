@@ -526,18 +526,15 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "restore.membership_invalid": {
-    // No retry: the refusal leaves the copy unchanged, so the next start reads it again.
     "en-GB": {
-      title:
-        "The list of boxes in the restored copy is damaged or does not carry a valid signature, so it may have been changed after it was saved.",
+      title: "The saved list of boxes is damaged or has an invalid signature.",
       action:
-        "The box will not start from this copy. Unless it was changed after it was saved, this is a fault in Waitron or this box's disk.",
+        "Retrying reads the same list. It may have changed after it was saved, or there may be a fault in Waitron or this box's disk.",
     },
     "es-ES": {
-      title:
-        "La lista de servidores de la copia restaurada está dañada o no tiene una firma válida, así que puede haberse cambiado después de guardarse.",
+      title: "La lista de servidores guardada está dañada o tiene una firma no válida.",
       action:
-        "El servidor no arrancará con esta copia. Salvo que se cambiara después de guardarse, es un fallo de Waitron o del disco de este servidor.",
+        "Si vuelves a intentarlo, el servidor leerá la misma lista. Puede que la lista haya cambiado después de guardarse o que haya un fallo en Waitron o en el disco de este servidor.",
     },
   },
   "migrations.apply_failed": {

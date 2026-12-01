@@ -18,6 +18,7 @@ import {
   incidents,
   nodeSealedState,
   openVenueDatabase,
+  readNodeEndorsement,
   readNodeMembership,
   writeNodeMembership,
   stampDeployment,
@@ -263,6 +264,7 @@ describe("startServer, against a migrated venue directory", () => {
       TILL_ENV.WAITRON_NODE_ID,
       "https://old-box.example",
     );
+    expect(await readNodeEndorsement(db, TILL_ENV.WAITRON_NODE_ID)).toBeNull();
     const port = await freePort();
     const stateDir = await mkdtemp(join(tmpdir(), "waitron-boot-first-start-"));
     await ensureBoxSecrets({
@@ -304,6 +306,7 @@ describe("startServer, against a migrated venue directory", () => {
       ).toEqual([]);
       const held = await readNodeMembership(db);
       expect(held!.body.term).toBe(1);
+      expect(held!.endorsements).toEqual([]);
       expect(held!.body.nodes).toEqual([
         {
           nodeId: TILL_ENV.WAITRON_NODE_ID,
@@ -398,6 +401,13 @@ describe("startServer, against a migrated venue directory", () => {
     { damage: "unreadable JSON", document: "{not json", withPeer: true, asMirror: false },
     { damage: "unreadable JSON", document: "{not json", withPeer: false, asMirror: true },
     {
+      damage: "unreadable JSON",
+      document: "{not json",
+      withPeer: false,
+      asMirror: false,
+      ordinaryStart: true,
+    },
+    {
       damage: "a machine list that is not a list",
       document: "list",
       withPeer: false,
@@ -411,8 +421,8 @@ describe("startServer, against a migrated venue directory", () => {
       asMirror: false,
     },
   ])(
-    "refuses a restore whose membership document holds $damage with restore.membership_invalid (peer: $withPeer, mirror: $asMirror)",
-    async ({ document, withPeer, asMirror }) => {
+    "refuses $damage with restore.membership_invalid (peer: $withPeer, mirror: $asMirror, ordinary start: $ordinaryStart)",
+    async ({ document, withPeer, asMirror, ordinaryStart }) => {
       const venue = await freshVenue();
       const db = venue.store.venue;
       await seedTradingVenue(db);
@@ -471,11 +481,14 @@ describe("startServer, against a migrated venue directory", () => {
         listIpv4: () => ["192.168.1.10"],
       });
       const leafBefore = await readFile(join(stateDir, "tls", "server.pem"));
-      await mkdir(join(stateDir, "flows/restore"), { recursive: true });
-      await writeFile(
-        join(stateDir, "flows/restore/record.json"),
-        JSON.stringify({ version: 1, phase: "first-start", firstStart: { source: "stream" } }),
-      );
+      const hasMarker = !ordinaryStart;
+      if (hasMarker) {
+        await mkdir(join(stateDir, "flows/restore"), { recursive: true });
+        await writeFile(
+          join(stateDir, "flows/restore/record.json"),
+          JSON.stringify({ version: 1, phase: "first-start", firstStart: { source: "stream" } }),
+        );
+      }
       try {
         await expect(
           startServer({
@@ -498,7 +511,7 @@ describe("startServer, against a migrated venue directory", () => {
         ).rows;
         expect(row?.document).toBe(stored);
         expect(await readFile(join(stateDir, "tls", "server.pem"))).toEqual(leafBefore);
-        expect(existsSync(join(stateDir, "flows/restore/record.json"))).toBe(true);
+        expect(existsSync(join(stateDir, "flows/restore/record.json"))).toBe(hasMarker);
       } finally {
         await venue.store.close();
         await rm(venue.directory, { recursive: true, force: true });

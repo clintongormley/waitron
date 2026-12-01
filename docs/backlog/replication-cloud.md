@@ -267,13 +267,6 @@ Cloud's production store still needs its own run.
   (`assertHeldDocumentTrusted`, `apps/server/src/membership-trust.ts`; limits A1275, A1276). A
   restored mirror's own start is not covered.
 
-## On a start with NO restore marker, text that is not JSON or a machine list that is not a list fails with the generic text
-
-- A stored JSON null reads as no document, and a document breaking only
-  a shape limit is read and used unchecked. From reading its writers, nothing this program writes
-  produces one. Once starts have failed repeatedly the recovery page shows the generic text (code
-  `unknown`), not `restore.membership_invalid`. Whether to give it a curated code is open.
-
 ## Replication, membership & failover — residuals (Afterwards)
 
 A spare can join a Veri*Factu venue and take over. `handover-two-boxes.test.ts` exercises the
@@ -302,7 +295,8 @@ that design).
   previous chart entry and delete its live `fiscal.aeat` row. It must retire, not add.
 - **Chart addresses.** A post-setup `WAITRON_MANAGEMENT_ORIGIN` change is not republished.
 - **Restore restart and promotion.** A persistent wiped-state marker and in-process mirror
-  promotion remain open. Role repair from a committed chart is tested by `promoted-role.test.ts`.
+  promotion remain open. In-process promotion will need to complete any deferred first start or
+  raise its failure alert. Role repair from a committed chart is tested by `promoted-role.test.ts`.
 - **Fiscal-certificate distribution.** The old distribution design was reverted. The spare gets
   the shared ring at join, but later ring changes, restore onto Cloud and the dormant certificate's
   protection still need the [distribution work](#fiscal-certificate-distribution).
@@ -524,7 +518,7 @@ Slice 3.
 - **Replication, membership & failover residuals.** The setup-wizard choice, carry-in qualification,
   retirement, re-admission, restore/promotion, certificates and payment qualification remain.
   [Detail](replication-cloud.md#replication-membership--failover--residuals-afterwards)
-- **SQLite slice 2 Task 9a.** First-start coverage, restore fencing, trust and deferred promotion.
+- **SQLite slice 2 Task 9a.** Restore fencing, membership trust and term handling.
   [Detail](replication-cloud.md#loose-ends-left-by-sqlite-slice-2-task-9a)
 - **What A1558 left open (23 November 2026).** A replaced main box's own page offers its data for
   download, the new main box's Wipe and remove dialog can fetch it from the old box, and the old
@@ -1007,18 +1001,12 @@ Receipts in
 
 - A38 (#669) asks whether callers of `readNodeMembership` can trust the restored row. The restore trust questions below track that check.
 
-- A node row holding no endorsement still signs `endorsements: []`, and no first-start case
-  asserts it.
 - [Restore fencing when the cloud peer does not answer](#a-restored-box-whose-cloud-peer-does-not-answer-during-its-first-start-signs-the-next-term-and-removes-the-marker).
 - The pointer's term is taken without checking its signature, as the supervisor already does, so
   whoever can write the bucket can push a restored box's term up (never down).
 - A sell-only local secondary that is not fenced runs the first start and signs the next term.
 - [Trust in the restored copy’s own keys](#the-restored-membership-rows-check-assertrestoredmembershipvalid-678-trusts-the-keys-the-restored-copy-holds).
 - [Signature checks on a mirror, fenced or adopting start](#a-mirror-fenced-or-adopting-start-does-not-check-the-held-rows-signature).
-- [Curated refusal for malformed membership with no restore marker](#on-a-start-with-no-restore-marker-text-that-is-not-json-or-a-machine-list-that-is-not-a-list-fails-with-the-generic-text).
-- A mirror that deferred its first start and is then promoted without a restart
-  (`promoteMirrorToPrimary`) keeps the bucket copy held, reading off with the reason
-  `first_start_pending` and raising no alert, until the box next starts. From reading, not a run.
 
 ## If a later slice moves local tables into node.db
 

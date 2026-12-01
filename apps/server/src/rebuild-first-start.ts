@@ -66,16 +66,11 @@ export async function assertRestoredMembershipValid(db: Database): Promise<void>
 }
 
 /**
- * Throws `restore.membership_invalid` with the reason `malformed` when a restore's first start is pending
- * and the held membership row's stored text is not JSON, or is not shaped as a document (the JSON
- * value `null` included). Boot runs it before its first read of the document. Passes when the row or
- * the table is absent, and does nothing when no restore has a pending first start.
+ * Boot checks the document shape before using the box list to check peers. Stored JSON null
+ * means no document on an ordinary start, but is malformed in a pending restore's saved row.
  */
-export async function assertRestoredMembershipReadable(
-  stateDir: string,
-  db: Database,
-): Promise<void> {
-  if ((await firstStartPending(stateDir)) === null) return;
+export async function assertHeldMembershipReadable(stateDir: string, db: Database): Promise<void> {
+  const pending = await firstStartPending(stateDir);
   let row: { document: unknown } | null;
   try {
     row = await readNodeMembershipRow(db);
@@ -85,7 +80,10 @@ export async function assertRestoredMembershipReadable(
     }
     throw error;
   }
-  if (row !== null && !isMembershipDocument(row.document)) {
+  if (row === null) return;
+  const { document } = row;
+  if (pending === null && document === null) return;
+  if (!isMembershipDocument(document)) {
     throw new AppError("restore.membership_invalid", { reason: "malformed" });
   }
 }
