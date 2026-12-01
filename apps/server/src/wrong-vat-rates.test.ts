@@ -872,7 +872,7 @@ describe("readWrongVatRates, correctives and voids", () => {
     ]);
   });
 
-  it("leaves out a refund issued after the recording, keeping its sale, beside a correction recorded later", async () => {
+  it("leaves a refund issued after the recording out of the frozen lines, keeping its sale, and lists it as found", async () => {
     const s = await shop();
     const iso = "2026-11-07T12:00:00.000Z";
     await sell(s, iso, "takeaway", [{ productId: s.wine, quantity: "2" }]);
@@ -889,9 +889,13 @@ describe("readWrongVatRates, correctives and voids", () => {
       readWrongVatRates(tx, { year: 2026, period: { kind: "quarter", quarter: 4 } }),
     );
 
-    expect(
-      blocks.find((block) => block.recordingId === wine)!.periods.flatMap((period) => period.lines),
-    ).toMatchObject([{ priceCharged: "16.00", corrects: null }]);
+    const block = blocks.find((block) => block.recordingId === wine)!;
+    expect(block.periods.flatMap((period) => period.lines)).toMatchObject([
+      { priceCharged: "16.00", corrects: null },
+    ]);
+    expect(block.found.flatMap((period) => period.lines)).toMatchObject([
+      { priceCharged: "-8.00", corrects: { seriesCode: "A" } },
+    ]);
   });
 
   it("lists under a product only its own rows of a refund, and none of the product at the right rate", async () => {
@@ -1556,6 +1560,32 @@ describe("readWrongVatRates, found since it was recorded", () => {
 
     expect(await read(s.venue, randomUUID())).toEqual([]);
     expect(await quarter(s.venue, 2026, 2)).toEqual([]);
+  });
+
+  it("lists a void issued just after midnight on a period's first day, after a recording that night, though its sale's winter offset dates it the day before", async () => {
+    const s = await shop();
+    await sell(s, "2026-03-10T12:00:00.000Z", "takeaway", [{ productId: s.wine, quantity: "1" }]);
+    const sold = await soldAt(s, "2026-03-10T12:00:00.000Z", s.wine);
+    // Europe/Madrid: recorded at 00:10 on 1 Oct (UTC+2); the void at 00:40 is 23:40 on 30 Sep in
+    // the sale's UTC+1.
+    const recordingId = await correct(s, s.wine, 2100, {
+      startsOn: "2026-03-01",
+      recordedOn: "2026-10-01",
+      recordedAt: "2026-09-30T22:10:00.000Z",
+    });
+    vi.setSystemTime(new Date("2026-09-30T22:40:00.000Z"));
+    try {
+      await voidSale(s, sold.saleId);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    const [block] = await quarter(s.venue, 2026, 4);
+
+    expect(block!.recordingId).toBe(recordingId);
+    expect(block!.found.flatMap((period) => period.lines)).toMatchObject([
+      { mealDay: "2026-03-10", priceCharged: "-8.00", voided: true },
+    ]);
   });
 
   it("keeps the instant download's direction when a refund issued after the recording would turn it", async () => {
