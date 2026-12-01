@@ -89,10 +89,15 @@ describe("events", () => {
     const { el, events, clicks } = await openInShadow('back-label="Void 1 Croquettes"');
     const button = back(el)!;
     expect(button.localName).toBe("button");
-    expect([...button.children].map((part) => part.textContent)).toEqual([
-      "‹",
-      "Void 1 Croquettes",
-    ]);
+    const [chevron, label] = button.children;
+    expect([
+      chevron!.localName,
+      chevron!.getAttribute("name"),
+      chevron!.getAttribute("size"),
+    ]).toEqual(["wt-icon", "chevron-left", "sm"]);
+    expect(chevron!.getAttribute("aria-hidden")).toBe("true");
+    expect(label!.textContent).toBe("Void 1 Croquettes");
+    expect(button.textContent!.trim()).toBe("Void 1 Croquettes");
     await expect
       .element(page.getByRole("button", { name: "Void 1 Croquettes", exact: true }))
       .toBeVisible();
@@ -229,6 +234,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
       "14px",
     ]);
     expect(back(el)!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(getComputedStyle(back(el)!.querySelector("wt-icon")!).color).toBe(primaryText);
     expect(getComputedStyle(page.getByRole("alert").element()).color).toBe(text);
   });
 });

@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 import { tabbables } from "../tabbable.js";
+import "./wt-icon.js";
 import {
   menuSheetForcedEdgeStyles,
   menuSheetHandleStyles,
@@ -71,6 +72,9 @@ export class WtStepSheet extends LitElement {
         text-align: start;
         cursor: pointer;
       }
+      .back wt-icon {
+        color: inherit;
+      }
       .back:focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
@@ -99,7 +103,7 @@ export class WtStepSheet extends LitElement {
 
   @property({ type: Boolean, reflect: true }) open = false;
   @property() heading = "";
-  /** What the step is about, drawn after "‹" on the Back button; no Back without it. */
+  /** What the step is about, drawn after a chevron on the Back button; no Back without it. */
   @property({ attribute: "back-label" }) backLabel = "";
   /** While set, no row takes a tap or a key. */
   @property({ type: Boolean, reflect: true }) busy = false;
@@ -250,7 +254,8 @@ export class WtStepSheet extends LitElement {
           ${
             this.backLabel
               ? html`<button type="button" class="back" part="back" @click=${this.onBack}>
-                  <span aria-hidden="true">‹</span><span>${this.backLabel}</span>
+                  <wt-icon name="chevron-left" size="sm" aria-hidden="true"></wt-icon
+                  ><span>${this.backLabel}</span>
                 </button>`
               : nothing
           }

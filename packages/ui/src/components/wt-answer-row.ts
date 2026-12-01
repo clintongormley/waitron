@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, disabledStyles } from "../base-styles.js";
 import { sheetPillForcedEdgeStyles, sheetPillStyles } from "./menu-sheet-styles.js";
+import "./wt-icon.js";
 import "./wt-spinner.js";
 
 /** One answer in a step sheet: the whole row is one button named by its label, description, mark
@@ -78,8 +79,6 @@ export class WtAnswerRow extends LitElement {
       }
       [part~="check"] {
         color: var(--wt-color-primary-text);
-        font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
-        font-weight: var(--wt-font-weight-bold);
       }
       [part~="spinner"] {
         color: var(--wt-color-text-muted);
@@ -135,7 +134,12 @@ export class WtAnswerRow extends LitElement {
                 this.busy
                   ? html`<wt-spinner part="spinner" decorative></wt-spinner>`
                   : this.current
-                    ? html`<span part="check" aria-hidden="true">✓</span>`
+                    ? html`<wt-icon
+                        part="check"
+                        name="check"
+                        size="lg"
+                        aria-hidden="true"
+                      ></wt-icon>`
                     : nothing
               }
             </span>`

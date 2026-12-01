@@ -67,8 +67,14 @@ describe("a whole-row button", () => {
 describe("current", () => {
   it("marks the current answer with a tick at the end and aria-current, still taking a tap", async () => {
     const { el, clicks } = await row('label="Kitchen" description="Making it now" current');
-    expect(part(el, "check")!.textContent!.trim()).toBe("✓");
-    expect(part(el, "check")!.getAttribute("aria-hidden")).toBe("true");
+    const check = part(el, "check")!;
+    expect([check.localName, check.getAttribute("name"), check.getAttribute("size")]).toEqual([
+      "wt-icon",
+      "check",
+      "lg",
+    ]);
+    expect(check.textContent).toBe("");
+    expect(check.getAttribute("aria-hidden")).toBe("true");
     expect(button(el).getAttribute("aria-current")).toBe("true");
     expect(button(el).hasAttribute("aria-pressed")).toBe(false);
     await userEvent.click(el);
@@ -161,8 +167,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
       "8px",
       "9999px",
     ]);
-    const check = getComputedStyle(part(el, "check")!);
-    expect([check.color, check.fontWeight]).toEqual([primaryText, "600"]);
+    expect(getComputedStyle(part(el, "check")!).color).toBe(primaryText);
   });
 
   it("draws a danger answer's label in the danger colour", async () => {
