@@ -1160,7 +1160,8 @@ opens for that table**, never in the floor read. (A call made in the write-up.)
   job. Department transfers stay for moving a tab between departments. The solution drawn and kept in
   the backlog: delivering always means the guests are at that table, so choosing a free table seats a
   party there with the counter order as its first, paid bill, and a seated table's party gets it as
-  one more paid bill.
+  one more paid bill. **2026-12-01, owner:** the department transfer, with its table picker, stays as
+  it works ("Keep it as it works").
 - **A table zone may be set to be paid before its orders are sent.** For guests who order at the bar
   and sit down, the owner: "you choose the bar area. what table are you at? choose food, pay and
   send". The waiter picks the seating zone, taps the seat, takes the order, and the foot's **Pay and

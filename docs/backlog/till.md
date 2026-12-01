@@ -622,9 +622,8 @@ with the counter order as its party's first, paid bill, and a seated table's par
 more paid bill; when ready, the floor shows "Deliver to T3 · No. 44" under its station. Pictures
 `ae` and `al` in `~/waitron-campaign-shared/mockups/2026-11-26-till-handheld-redesign/`.
 
-Before retiring the transfer’s destination table picker, give Floor staff a way to see that food
-is ready for a bill without a table. The All stations Ready board is available only on devices
-with that board enabled.
+The transfer’s destination table picker stays (owner, 2026-12-01; see Decisions and deliberate
+limits).
 
 ## Bundle: For the owner's redesign of the table screens and review of the device screens
 
@@ -676,6 +675,11 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
     [Detail](till.md#what-w104-left-open-1225)
 
 ## Decisions and deliberate limits
+
+- **A counter order still reaches a table through a department transfer whose receiving side picks
+  the table (owner, 2026-12-01: "Keep it as it works").** The till redesign (§9.8) meant to retire
+  that picker; it was kept on 2026-11-30 because Floor staff had no other way to see ready food for a
+  bill with no table. The owner chose to keep it rather than build that cue.
 
 - **A1650 1b (watcher, 2026-11-29).** A move between held groups shares the saved timing of an automatic Hold, so a later edit to the first order can move the dish to Fire now.
 - **A1650 1b (watcher, 2026-11-29).** Groups proposed while the current-orders read was failing stay as shown after it recovers. The waiter can move a dish before sending.

@@ -141,6 +141,10 @@ orders with each row's zone shown. Not to be built before that section's design.
 
 ## Decisions and deliberate limits
 
+- **A save shows no "Saved" message (owner, 2026-12-01).** The window closes and the updated row is
+  the confirmation, across the dashboard. Raised by the Extras and Options design
+  ([§5](../superpowers/specs/2026-11-28-extras-and-options-pages.md)).
+
 - **Sidebar and account menu (A1606, 2026-11-26).** Rota stays under Team and Calendar under Venue
   setup. The owner said “it feels weird having the calendar in two places, but leave it like that
   for now”. The design session left the role name out of the account menu. See the

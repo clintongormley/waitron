@@ -171,8 +171,8 @@ CI's Linux fonts" and its bundle line ("Bundle: Tabs selected visible"): the tab
 ## 5. Not in this work
 
 - **A "New product…" route from the extras editor** that opens the product editor and adds the new
-  product to the list. Raised, not decided.
+  product to the list. Raised, not decided. **2026-12-01, owner:** build it; queued with the watcher.
 - **A confirmation after saving a list.** The dashboard has no shared pattern for one; that is a
-  dashboard-wide decision.
+  dashboard-wide decision. **2026-12-01, owner:** none; saves stay quiet across the dashboard.
 - **The unit abbreviations ("ea", "srv") and the "(es)/(en)" name labels** come from Units and the
   shared language fields, not this screen.
