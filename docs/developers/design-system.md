@@ -7166,13 +7166,16 @@ where Remove would refuse, − is disabled at 1 instead), then
 note field focused. A press on the grip that moves `SLOP_PX` drags the row at once, and a press held
 on the row and then moved drags it too; a hold released without moving opens the details and closes
 any opened row. While a row is dragged (`apps/till/src/screens/draft-drag.ts`), a copy of it follows
-the finger, its centre at the finger, with the grip drawn in it (`apps/till/src/screens/draft-lift.ts`: 2px
-`--wt-color-primary` outline, `--wt-radius-md`, `--wt-shadow-2`, turned −1.5°, `--wt-space-1` × 2.5
-in from each side); the row it left is a slot, a 2px dashed `--wt-color-border` edge with
-`--wt-radius-md` and its content hidden; the course it would join sets its heading's `dropping`; the
+the finger, its centre at the finger, with the grip drawn in it and nothing in it focusable
+(`apps/till/src/screens/draft-lift.ts`: a `--wt-field-line-width-active` `--wt-color-primary` outline, `--wt-radius-md`, `--wt-shadow-2`, turned −1.5°, `--wt-space-1` × 2.5
+in from each side, laid out at the basket's width so it shows the grip exactly when the row does);
+the row it left is a slot, a `--wt-field-line-width-active` dashed `--wt-color-border` edge with
+`--wt-radius-md` and its content hidden; the course it would join sets its heading's `dropping`,
+never its own course, where a drop changes nothing; the
 list scrolls near its edges (`DragEdgeScroll`). After the last course, **+ New course**
 (`[data-draft-new-course]`, hidden from assistive technology) is a drop target only: `menu-add` and
-the words in medium `--wt-color-primary-text`, inside a 2px dashed `--wt-color-border` edge,
+the words in medium `--wt-color-primary-text`, inside a `--wt-field-line-width-active` dashed
+`--wt-color-border` edge,
 `--wt-tap-min` + `--wt-space-1` tall, `--wt-radius-sm` × 2.5. Remove, Move to… and Fire in the draft bar act on the ticked rows. The selection box is
 a `checkbox` named by the dish, its quantity, its guest and its second line, with each answer after
 its question (“Doneness: Medium”), so rows of one dish that differ in any of those read differently.
