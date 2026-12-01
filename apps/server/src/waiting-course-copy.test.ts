@@ -1606,7 +1606,12 @@ describe("A803 waiting copy: what the copy does afterwards", () => {
       const bill2 = await moveToNewBill(a.partyId, a.billId, [
         (await lineOf(a.billId, "Tarta")).id,
       ]);
-      const b = await otherParty();
+      const { id: earlierCourse } = await inTx(v, (tx) =>
+        createCourse(tx, { name: "First course" }),
+      );
+      const { partyId: b } = await seatWith([
+        { names: ["Water"], release: "fire", courseId: earlierCourse },
+      ]);
       const reminders = async () => {
         const current = await inTx(v, async (tx) => ({
           source: (await readCurrentOrders(tx, a.partyId)).reminder,

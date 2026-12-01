@@ -328,6 +328,17 @@ describe("placeFor: sent dishes", () => {
     },
   );
 
+  it("holds Mains while a fired Fire now starter is unserved and sends once it is served", () => {
+    const starter = { ...unservedStarter(), released: true };
+    expect(placeFor("mains", context({ sent: [starter] })).place).toEqual({
+      kind: "new",
+      slot: 1,
+    });
+    expect(
+      placeFor("mains", context({ sent: [{ ...starter, servedQuantity: "1" }] })).place,
+    ).toEqual({ kind: "fire" });
+  });
+
   it("anchors Mains before Desserts when it is the first sent group", () => {
     expect(
       placeFor(

@@ -184,11 +184,15 @@ in another course, or **+ New course** to hold them in a new course. You can cha
 unsent dish's course before sending it.
 
 On **Courses**, use **When ordered at a table** to set the same timing across the venue.
-Choose **Fire now, any time** for drinks and other items that should go straight to their
-station and never delay a held course or its reminder. Choose **Fire now** for a course like
-Sharing plates that goes straight to the kitchen and should be served before the next held
-course. Choose a **Hold** option to keep dishes for **Fire** when earlier courses are still to
-be served. Before sending, use **Move to…** if you want those dishes to go to the kitchen together.
+
+- **Fire now** sends the course to its station when you tap **Send**.
+- **Hold** sends with the order if earlier **Fire now** and **Hold** dishes are served. If those
+  dishes are still unserved or the same course is already held, the new dishes wait. Tap **Fire**
+  to send a held course.
+- **Fire now, any time** sends with the order without delaying held courses or their reminders.
+  Use it for drinks and other items you can serve at any time.
+
+Before sending, use **Move to…** if you want those dishes to go to the kitchen together.
 To add a course, choose **Add course** and enter its name. It starts as **Fire now, any time**.
 Press Enter in the name field or leave the row to save. Open the row’s ⋮ menu to rename or delete a
 course. Choose **Customer-facing names** in the same menu to name the course in each language.

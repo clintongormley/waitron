@@ -2169,7 +2169,7 @@ export const en = {
   "courses.warn_after": "Hold · warn if not sent {n} min after earlier courses are served",
   "courses.no_warning": "Hold · no warning",
   "courses.timing_help":
-    "Choose when a course goes to the kitchen. Use Fire now, any time for drinks and other items that should never delay held courses or their reminders.",
+    "Fire now sends with the order. Hold sends with the order unless earlier Fire now or Hold dishes are unserved, or the same course is already held. Tap Fire to send a held course. Fire now, any time sends with the order without delaying held courses or their reminders.",
   "kitchen.course_name": "Name",
   "kitchen.new_course": "New course",
   "kitchen.add_course": "Add course",
@@ -7390,7 +7390,7 @@ export const es: Record<StringKey, string> = {
   "courses.warn_after": "Dejar · avisar si no se marcha {n} min después de servir lo anterior",
   "courses.no_warning": "Dejar · sin aviso",
   "courses.timing_help":
-    "Elige cuándo se marcha cada orden de plato a cocina. Usa Marchar ya, en cualquier momento para que las bebidas y otros productos no retrasen los platos en espera ni sus avisos.",
+    "Marchar ya sale al enviar el pedido. Dejar sale al enviar si no quedan platos anteriores de Marchar ya o Dejar por servir y ese orden no está en espera. Pulsa Marchar para enviar un orden en espera. Marchar ya, en cualquier momento sale al enviar sin retrasar los platos en espera ni sus avisos.",
   "kitchen.course_name": "Nombre",
   "kitchen.new_course": "Nuevo orden de plato",
   "kitchen.add_course": "Añadir orden de plato",
