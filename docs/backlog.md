@@ -606,7 +606,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   reminder sits above its held course.
   New dishes on the table order sit under headings named after their course, each with a pill
   saying whether Send sends it now or holds it; Move to… offers **+ New course**. A new dish is
-  dragged to another course by its grip, or by holding its row. Removing a dragged dish with Undo remains (9c-2).
+  dragged to another course by its grip, or by holding its row, or onto the Remove area that
+  replaces the foot while dragging; removing a new dish offers Undo for 5 seconds. While the Undo
+  bar shows, Pay shows no amount on venues with set menus or discounts, until the box prices an
+  unsaved order (owner, 2026-12-01: its own PR after 9c-2).
   The wide floor bar, order, menu,
   table-move and bill action panels, and Send and move allergy prompts remain.
   The presented whole payment follows Table Pay.
