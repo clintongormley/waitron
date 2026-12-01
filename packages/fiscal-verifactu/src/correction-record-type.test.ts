@@ -341,18 +341,50 @@ describe("correctionRecordType", () => {
   });
 
   it.each([
-    { tipo_factura: "F1", tipo_rectificativa: null, replacement: false, article_80: "R1" },
-    { tipo_factura: "R4", tipo_rectificativa: "S", replacement: true, article_80: "R1" },
-    { tipo_factura: "F2", tipo_rectificativa: null, replacement: false, article_80: "R5" },
-    { tipo_factura: "R5", tipo_rectificativa: "S", replacement: true, article_80: "R5" },
+    {
+      tipo_factura: "F1",
+      tipo_rectificativa: null,
+      replacement: false,
+      article_80: "R1",
+      other: "R4",
+    },
+    {
+      tipo_factura: "R4",
+      tipo_rectificativa: "S",
+      replacement: true,
+      article_80: "R1",
+      other: "R4",
+    },
+    {
+      tipo_factura: "F2",
+      tipo_rectificativa: null,
+      replacement: false,
+      article_80: "R5",
+      other: "R5",
+    },
+    {
+      tipo_factura: "R5",
+      tipo_rectificativa: "S",
+      replacement: true,
+      article_80: "R5",
+      other: "R5",
+    },
   ] as const)(
-    "answers R4 for an $tipo_factura only when the reason is not article 80, and R5 for either",
-    ({ article_80, ...original }) => {
+    "answers $article_80 for an article 80 reason and $other for another, for an $tipo_factura",
+    ({ article_80, other, ...original }) => {
       const namesCustomer = article_80 === "R1";
       expect(correctionRecordType(original, namesCustomer, "article_80")).toBe(article_80);
-      expect(correctionRecordType(original, namesCustomer, "other")).toBe(
-        namesCustomer ? "R4" : "R5",
-      );
+      expect(correctionRecordType(original, namesCustomer, "other")).toBe(other);
+    },
+  );
+
+  it.each(["R4", "R5"])(
+    "answers nothing for another reason on an %s by substitution that is not a replacement",
+    (tipo_factura) => {
+      const original = { tipo_factura, tipo_rectificativa: "S", replacement: false };
+      for (const namesCustomer of [true, false]) {
+        expect(correctionRecordType(original, namesCustomer, "other")).toBe(undefined);
+      }
     },
   );
 

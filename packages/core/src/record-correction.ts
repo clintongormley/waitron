@@ -112,7 +112,7 @@ export interface RecordCorrectionInput {
    * Files a full invoice's corrective: it names the customer the invoice names, as stored, and the
    * business's registered address as it is now. Refused with `sale.correction_unsupported` when
    * the invoice names nobody, is itself a correction other than a replacement, or beside
-   * `wholeInvoice`, and with `fiscal.taxpayer_domicile_missing` when the business has no
+   * `wholeInvoice` with no `reason`, and with `fiscal.taxpayer_domicile_missing` when the business has no
    * registered address. Without it, an invoice naming a customer is refused with
    * `sale.correction_unsupported`. The write does not
    * itself ask the regime whether the invoice is a full invoice: the caller first runs the preview
@@ -128,6 +128,13 @@ export interface RecordCorrectionInput {
    * its split would not add up to it, or a rate would be left below zero: no route sends it yet.
    */
   byRestatement?: true;
+  /**
+   * Why the corrective is issued, stored on `sales.correction_reason` and filed: "article_80" for
+   * a change article 80 of the VAT law names, "other" for any other error. A whole credit of a
+   * full invoice must state it; "other" is refused with `sale.correction_unsupported` on anything
+   * else. Absent, "article_80".
+   */
+  reason?: "article_80" | "other";
   /** Checked by `recordCorrection` itself; the authorizer is recorded on `sales.authorized_by`.
    * A till or management session must hold `sale.rectify`, or a till session's override must. An
    * `invoiceCorrectionId` files on the approval given when that correction was opened, whose
@@ -150,7 +157,7 @@ export interface RecordCorrectionInput {
  *
  * `byRestatement` beside `wholeInvoice` throws a plain `Error` before every other check; then a
  * credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
- * `fullInvoice` beside `wholeInvoice`. The authorization gate
+ * `fullInvoice` beside `wholeInvoice` with no `reason`, or "other" on anything else. The authorization gate
  * runs after the sale and series checks, so those still report their own
  * codes, and before the number is allocated, so a correction it refuses burns no number. A target
  * that is itself a corrective, other than a replacement, is refused with
@@ -186,8 +193,11 @@ export async function recordCorrection(
   requireFullInvoiceNotWholeCredit(
     input.fullInvoice === true,
     input.wholeInvoice === true,
+    input.reason,
     input.correctsSaleId,
   );
+  // Stored on the row and filed: one value, so the two never differ.
+  const reason = input.reason ?? "article_80";
   const partial =
     input.partialVatBreakdown === undefined
       ? undefined
@@ -417,7 +427,7 @@ export async function recordCorrection(
     fiscalBackend: backend.id,
     fiscalState: "recorded",
     correctsSaleId,
-    correctionReason: "article_80",
+    correctionReason: reason,
     ...(restatement !== undefined && {
       restatesSaleId: rectifiesSaleId,
       restatedTotal: decimalToCents(restatement.restated.total),
@@ -474,7 +484,7 @@ export async function recordCorrection(
     },
     {
       correctsSaleId,
-      reason: "article_80",
+      reason,
       rectifiesSaleId,
       ...(restatement !== undefined && {
         restatement,

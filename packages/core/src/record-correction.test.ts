@@ -1839,14 +1839,194 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
     });
   });
 
-  it("refuses a whole-invoice credit beside it", async () => {
+  /** Credits the whole of `sellFull`'s invoice, each line naming the invoice line it reverses. */
+  async function wholeCreditOf(
+    originalId: SaleId,
+    overrides: Partial<RecordCorrectionInput> = {},
+  ): Promise<Partial<RecordCorrectionInput>> {
+    const ids = await suite.db
+      .select({ id: saleLines.id })
+      .from(saleLines)
+      .where(eq(saleLines.saleId, originalId))
+      .orderBy(saleLines.lineNo);
+    return full({
+      wholeInvoice: true,
+      lines: correctionInput(originalId).lines.map((line, i) => ({
+        ...line,
+        correctsLineId: ids[i]!.id,
+      })),
+      ...overrides,
+    });
+  }
+
+  it("refuses a whole-invoice credit beside it that states no reason", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sellFull(backend);
 
-    await expectRefused(backend, originalId, full({ wholeInvoice: true }), {
+    await expectRefused(backend, originalId, await wholeCreditOf(originalId), {
       code: "sale.correction_unsupported",
       params: { saleId: originalId },
     });
+  });
+
+  it.each(["other", "article_80"] as const)(
+    "credits the whole invoice to zero for reason %s, naming the stored customer and the current address",
+    async (reason) => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sellFull(backend);
+      await suite.db.update(taxpayer).set({ taxpayerDomicile: "9 New Street, 28002 Madrid" });
+      const filing = vi.spyOn(backend, "recordCorrection");
+
+      const { saleId } = await correct(
+        backend,
+        originalId,
+        await wholeCreditOf(originalId, { reason }),
+      );
+
+      const pick = {
+        total: sales.total,
+        vatBreakdown: sales.vatBreakdown,
+        counterpartyTaxId: sales.counterpartyTaxId,
+        counterpartyLegalName: sales.counterpartyLegalName,
+        counterpartyCountryCode: sales.counterpartyCountryCode,
+        counterpartyAddress: sales.counterpartyAddress,
+      };
+      const [original] = await suite.db.select(pick).from(sales).where(eq(sales.id, originalId));
+      const [row] = await suite.db
+        .select({
+          ...pick,
+          seriesId: sales.seriesId,
+          correctsSaleId: sales.correctsSaleId,
+          correctionReason: sales.correctionReason,
+          taxpayerDomicile: sales.taxpayerDomicile,
+        })
+        .from(sales)
+        .where(eq(sales.id, saleId));
+      expect(original!.total).toBe(1441);
+      expect(row).toEqual({
+        ...original,
+        total: -1441,
+        vatBreakdown: [
+          { rate: "21.00", base: "-10.00", tax: "-2.10" },
+          { rate: "10.00", base: "-2.10", tax: "-0.21" },
+        ],
+        seriesId: fullRectSeriesId,
+        correctsSaleId: originalId,
+        correctionReason: reason,
+        taxpayerDomicile: "9 New Street, 28002 Madrid",
+      });
+      expect(filing).toHaveBeenCalledOnce();
+      expect(filing.mock.calls[0]![1].counterparty).toEqual(SPANISH);
+      expect(filing.mock.calls[0]![2]).toEqual({
+        correctsSaleId: originalId,
+        reason,
+        rectifiesSaleId: originalId,
+      });
+    },
+  );
+
+  it.each(["other", "article_80"] as const)(
+    "refuses a whole credit for reason %s when the business has no registered address, taking no number",
+    async (reason) => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sellFull(backend);
+      await suite.db.update(taxpayer).set({ taxpayerDomicile: null });
+
+      await expectRefused(backend, originalId, await wholeCreditOf(originalId, { reason }), {
+        code: "fiscal.taxpayer_domicile_missing",
+      });
+    },
+  );
+
+  it("refuses reason other on a partial credit of a full invoice", async () => {
+    const backend = new FakeFiscalBackend(suite.db);
+    const { saleId: originalId } = await sellFull(backend);
+
+    await expectRefused(backend, originalId, full({ reason: "other" }), {
+      code: "sale.correction_unsupported",
+      params: { saleId: originalId },
+    });
+  });
+
+  it("refuses reason other on a restatement of a full invoice", async () => {
+    const backend = new FakeFiscalBackend(suite.db);
+    const { saleId: originalId } = await sellFull(backend);
+
+    await expectRefused(
+      backend,
+      originalId,
+      full({ reason: "other", byRestatement: true, ...credit("1.00", "-1.21") }),
+      { code: "sale.correction_unsupported", params: { saleId: originalId } },
+    );
+  });
+
+  it.each([
+    ["a partial credit", {}],
+    ["a whole credit", { wholeInvoice: true }],
+  ] as const)("refuses reason other on %s of a receipt", async (_name, overrides) => {
+    const backend = new FakeFiscalBackend(suite.db);
+    const { saleId: originalId } = await sell(backend);
+
+    await expectRefused(
+      backend,
+      originalId,
+      { reason: "other", ...overrides },
+      {
+        code: "sale.correction_unsupported",
+        params: { saleId: originalId },
+      },
+    );
+  });
+
+  it("stores and files the reason each core writer gives: a receipt's credit, a full invoice's whole credit and a replacement", async () => {
+    const backend = new FakeFiscalBackend(suite.db);
+    const filing = vi.spyOn(backend, "recordCorrection");
+    const { saleId: receiptId } = await sell(backend);
+    const { saleId: receiptCreditId } = await correct(backend, receiptId);
+    const { saleId: creditedId } = await sellFull(backend);
+    const { saleId: wholeCreditId } = await correct(
+      backend,
+      creditedId,
+      await wholeCreditOf(creditedId, { reason: "other" }),
+    );
+    const [credited] = await suite.db
+      .select({ seriesId: sales.seriesId })
+      .from(sales)
+      .where(eq(sales.id, creditedId));
+    const { saleId: replacedId } = await sell(backend, {
+      seriesId: brandSeriesId(credited!.seriesId),
+      counterparty: SPANISH,
+      recipientAddress: "2 Main Street, 28013 Madrid, Spain",
+    });
+    const { saleId: replacementId } = await withTransaction(suite.db, (tx) =>
+      recordReplacement(tx, backend, {
+        origin: deviceOrigin(deviceId),
+        operationDescription: "Venta en establecimiento",
+        nodeId,
+        seriesId: fullRectSeriesId,
+        correctsSaleId: replacedId,
+        authz: { sessionId: supervisorSessionId },
+        clock: steadyClock,
+      }),
+    );
+
+    const stored = async (id: SaleId) =>
+      (
+        await suite.db
+          .select({ reason: sales.correctionReason })
+          .from(sales)
+          .where(eq(sales.id, id))
+      )[0]!.reason;
+    expect([
+      await stored(receiptCreditId),
+      await stored(wholeCreditId),
+      await stored(replacementId),
+    ]).toEqual(["article_80", "other", "other"]);
+    expect(filing.mock.calls.map((call) => call[2].reason)).toEqual([
+      "article_80",
+      "other",
+      "other",
+    ]);
   });
 
   it("corrects a full invoice through its replacement", async () => {
