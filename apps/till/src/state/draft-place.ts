@@ -83,13 +83,14 @@ export function placeFor(
 ): { place: Place; shift?: { from: number } } {
   const course = ctx.courses.find((candidate) => candidate.id === courseId);
   if (course === undefined || sendsNow(course, ctx.zoneId)) return { place: { kind: "fire" } };
-  return placeAmongGroups(course.id, ctx, courseWaits(course, ctx));
+  return placeAmongGroups(course.id, ctx, courseWaits(course, ctx), true);
 }
 
 function placeAmongGroups(
   courseId: string | null,
   ctx: PlaceContext,
   hold: boolean,
+  joinImmediate = false,
 ): ReturnType<typeof placeFor> {
   const groups = new Map<string, { place: GroupPlace; courseIds: Set<string | null> }>();
   const keyOf = (place: GroupPlace) =>
@@ -117,9 +118,10 @@ function placeAmongGroups(
     ...newPlaces.filter((place) => !anchors.has(place.beforeGroupId ?? place.afterGroupId ?? "")),
   );
 
-  const matches = firingOrder.find(
-    (place) => placeRelease(place) === "hold" && groups.get(keyOf(place))!.courseIds.has(courseId),
-  );
+  const matchesCourse = (place: GroupPlace) => groups.get(keyOf(place))!.courseIds.has(courseId);
+  const matches =
+    firingOrder.find((place) => placeRelease(place) === "hold" && matchesCourse(place)) ??
+    (joinImmediate ? firingOrder.find(matchesCourse) : undefined);
   if (matches !== undefined) return { place: { ...matches } };
   if (!hold) return { place: { kind: "fire" } };
 

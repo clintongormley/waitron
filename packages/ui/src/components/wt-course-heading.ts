@@ -98,6 +98,7 @@ export class WtCourseHeading extends LitElement {
       button.mark {
         border: 0;
         cursor: pointer;
+        font-family: inherit;
         position: relative;
       }
 
@@ -136,6 +137,8 @@ export class WtCourseHeading extends LitElement {
   @property({ type: Boolean, attribute: "mark-action" }) markAction = false;
 
   @property({ type: Boolean, attribute: "mark-disabled" }) markDisabled = false;
+
+  @property({ attribute: "mark-hint" }) markHint = "";
 
   @property({ type: Number }) level = 3;
 
@@ -180,16 +183,17 @@ export class WtCourseHeading extends LitElement {
           ${
             actionable
               ? html`<button
-                  type="button"
-                  part="mark"
-                  class="mark ${this.mark}"
-                  aria-labelledby="mark-label course"
-                  ?disabled=${this.markDisabled}
-                  @click=${this.#activateMark}
-                >
-                  <span id="mark-label">${this.markLabel}</span
-                  ><wt-icon name="menu-retry" size="sm" aria-hidden="true"></wt-icon>
-                </button>`
+                    type="button"
+                    part="mark"
+                    class="mark ${this.mark}"
+                    aria-labelledby="mark-label course"
+                    aria-describedby=${this.markHint === "" ? nothing : "mark-hint"}
+                    ?disabled=${this.markDisabled}
+                    @click=${this.#activateMark}
+                  >
+                    <span id="mark-label">${this.markLabel}</span
+                    ><wt-icon name="menu-move" aria-hidden="true"></wt-icon></button
+                  >${this.markHint === "" ? nothing : html`<span id="mark-hint" hidden>${this.markHint}</span>`}`
               : marked
                 ? html`<span part="mark" class="mark ${this.mark}" aria-hidden="true"
                     >${

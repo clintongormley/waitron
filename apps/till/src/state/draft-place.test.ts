@@ -253,6 +253,17 @@ describe("placeFor: new dishes", () => {
     ).toEqual({ place: { kind: "new", slot: 2 } });
   });
 
+  it("adds a steak to Mains switched to sends now while earlier starters are unserved", () => {
+    const mains = { kind: "new", slot: 1, releaseOverride: "fire" } as const;
+    const placed = [{ courseId: "mains", place: mains }];
+    const sent = [row("starter", "starters")];
+    expect(placeFor("mains", context({ placed, sent }))).toEqual({ place: mains });
+    const held = [{ id: "waiting-mains", position: 1, courseIds: new Set(["mains"]) }];
+    expect(placeFor("mains", context({ placed, sent, held }))).toEqual({
+      place: { kind: "join", groupId: "waiting-mains" },
+    });
+  });
+
   it("inserts Mains before draft Desserts and shifts that slot", () => {
     expect(
       placeFor(
@@ -262,6 +273,24 @@ describe("placeFor: new dishes", () => {
         }),
       ),
     ).toEqual({ place: { kind: "new", slot: 1 }, shift: { from: 1 } });
+  });
+
+  it("keeps new Mains held when they take the position of manually immediate Desserts", () => {
+    expect(
+      placeFor(
+        "mains",
+        context({
+          held: [{ id: "held", position: 4, courseIds: new Set() }],
+          placed: [
+            starters,
+            {
+              courseId: "desserts",
+              place: { kind: "new", slot: 1, beforeGroupId: "held", releaseOverride: "fire" },
+            },
+          ],
+        }),
+      ),
+    ).toEqual({ place: { kind: "new", slot: 1, beforeGroupId: "held" }, shift: { from: 1 } });
   });
 
   it("inserts Mains before a manually held no-course slot", () => {
@@ -438,6 +467,34 @@ describe("placeFor: sent dishes", () => {
     expect(sendAllGroups(store.lines, groups, () => true)).toEqual([
       { release: "hold", indexes: [0], beforeGroupId: "g3" },
       { release: "hold", indexes: [1], beforeGroupId: "g3" },
+    ]);
+  });
+
+  it("holds a course dropped in a new gap after a manually immediate draft course", () => {
+    const product: TillProduct = {
+      id: "dish",
+      name: "Dish",
+      unitPrice: "2.00",
+      pricingUnit: "each",
+      category: null,
+      allergens: null,
+    };
+    const store = new DraftStore();
+    store.loadFrom("draft", [
+      { product, courseId: "starters", quantity: "1", place: { kind: "fire" } },
+      {
+        product,
+        courseId: "mains",
+        quantity: "1",
+        place: { kind: "new", slot: 1, beforeGroupId: "g3", releaseOverride: "fire" },
+      },
+    ]);
+    const groups = [group("g3", 3)];
+    const layout = draftLayout({ lines: store.lines, courses, groups, locale: "en" });
+    placeInGap(store, layout, layout.length, [0]);
+    expect(sendAllGroups(store.lines, groups, () => true)).toEqual([
+      { release: "fire", indexes: [1] },
+      { release: "hold", indexes: [0], beforeGroupId: "g3" },
     ]);
   });
 

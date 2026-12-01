@@ -62,17 +62,21 @@ describe.each(["light", "dark"] as const)("wt-course-heading a11y (%s theme)", (
     "names the actionable %s mark with its course and activates it by keyboard",
     async (mark, label) => {
       const el = await mountThemed(
-        `<wt-course-heading mark-action mark="${mark}" mark-label="${label}">Mains</wt-course-heading>`,
+        `<wt-course-heading mark-action mark="${mark}" mark-label="${label}" mark-hint="Change when this course sends">Mains</wt-course-heading>`,
         theme,
       );
       const button = page.getByRole("button", { name: `${label} Mains` });
       await expect.element(button).toBeVisible();
+      await expect.element(button).toHaveAccessibleDescription("Change when this course sends");
       const actions: Event[] = [];
       host.addEventListener("wt-mark-action", (event) => actions.push(event));
       el.shadowRoot!.querySelector("button")!.focus();
       await userEvent.keyboard("{Enter}");
       expect(actions).toHaveLength(1);
       await expectNoA11yViolations(host);
+      el.markDisabled = true;
+      await el.updateComplete;
+      await expect.element(button).toBeDisabled();
     },
   );
 

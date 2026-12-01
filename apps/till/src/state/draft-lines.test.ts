@@ -283,9 +283,16 @@ describe("toDraftLineInput", () => {
       { kind: "join", groupId: "g2" },
       { slot: 0, joinGroupId: "g2", afterGroupId: null },
     ],
+    [
+      { kind: "new", slot: 1, releaseOverride: "fire" },
+      { slot: 1, joinGroupId: null, afterGroupId: null, releaseOverride: "fire" },
+    ],
   ] satisfies [
     Place,
-    Pick<FreshDraftLineInput, "slot" | "joinGroupId" | "afterGroupId" | "beforeGroupId">,
+    Pick<
+      FreshDraftLineInput,
+      "slot" | "joinGroupId" | "afterGroupId" | "beforeGroupId" | "releaseOverride"
+    >,
   ][])("round-trips the %j place through a saved draft", (place, wire) => {
     const line: OrderLine = { ...burgerLine(), place };
     const input = toDraftLineInput(line);

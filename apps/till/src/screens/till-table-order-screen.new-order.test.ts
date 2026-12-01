@@ -838,6 +838,32 @@ describe("New order: course headings", () => {
     expect(heading(el, "new:1").shadowRoot!.activeElement).toBe(timing("new:1"));
   });
 
+  it("holds the automatic course ahead of the first draft course at its sent-group anchor", async () => {
+    const { el } = await mount({ courses, groups: [held("sent", 1, 7)] });
+    const draft = store(el);
+    draft.addProduct(dish("Steak", "mains"), "1");
+    draft.addProduct(dish("Flan", "dessert"), "1");
+    draft.setLinePlaces([1], { kind: "new", slot: 1, afterGroupId: "sent" });
+    const submissions: SubmitDraftDetail[] = [];
+    el.addEventListener("submit-draft", (event) =>
+      submissions.push((event as CustomEvent<SubmitDraftDetail>).detail),
+    );
+    await el.updateComplete;
+    await showView(el, "order", { ifShown: true, scripted: true });
+    await userEvent.click(heading(el, "fire").shadowRoot!.querySelector("button[part=mark]")!);
+    await el.updateComplete;
+    await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-action="send-all"]')!);
+
+    expect(submissions[0]!.lines.map(({ menuItemId }) => menuItemId)).toEqual([
+      "offer-Steak",
+      "offer-Flan",
+    ]);
+    expect(submissions[0]!.groups).toEqual([
+      { release: "hold", afterGroupId: "sent", lineIndexes: [0] },
+      { release: "hold", afterGroupId: "sent", lineIndexes: [1] },
+    ]);
+  });
+
   it("gives a mixed course one heading naming its courses, with its pill and no course sub-headings", async () => {
     const { el } = await mount({ courses });
     const draft = store(el);

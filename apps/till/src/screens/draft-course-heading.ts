@@ -1,6 +1,8 @@
 import { html, type LitElement, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-course-heading.js";
+import { t } from "../i18n/t.js";
 import type { LayoutGroup } from "../state/draft-layout.js";
+import type { Place } from "../state/draft-place.js";
 import {
   fireGroupNames,
   type FireGroupName,
@@ -48,7 +50,15 @@ export function draftCourseHeading(
     }
     const root = screen.renderRoot as ShadowRoot;
     const hadFocus = root.activeElement === event.currentTarget;
-    store.setLinePlaces(indexes, { kind: "new", slot: 1, releaseOverride: "hold" }, { from: 1 });
+    let first: Extract<Place, { kind: "new" }> | undefined;
+    for (const { place } of store.lines) {
+      if (place?.kind === "new" && (first === undefined || place.slot < first.slot)) first = place;
+    }
+    store.setLinePlaces(
+      indexes,
+      { ...first, kind: "new", slot: 1, releaseOverride: "hold" },
+      { from: 1 },
+    );
     if (!hadFocus) return;
     await screen.updateComplete;
     const heading = root.querySelector<HTMLElementTagNameMap["wt-course-heading"]>(
@@ -63,6 +73,7 @@ export function draftCourseHeading(
     level="3"
     mark=${mark}
     mark-label=${markLabel}
+    mark-hint=${t("table.group_change_timing")}
     ?mark-action=${actionable}
     ?mark-disabled=${group.invalidTarget || !canEdit()}
     data-draft-group-name
