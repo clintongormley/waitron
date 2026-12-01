@@ -6730,6 +6730,7 @@ describe("till-app: a bill payment on the card reader", () => {
   };
   it.each([
     ["requested", "declined", "No payment was taken.", "stripe"],
+    ["unknown", "declined", "No payment was taken.", "stripe"],
     ["requested", "declined", "No payment was taken."],
     ["requested", "received", null],
     ["refused", "declined", null],
@@ -6782,7 +6783,7 @@ describe("till-app: a bill payment on the card reader", () => {
         const status = inDialog(el, "[data-pay-stop-status]")!.textContent;
         if (stopOutcome === "profile-refusal") {
           expect(status).toContain(t("card_reader.not_set_up"));
-        } else if (stopError !== undefined) {
+        } else if (stopError !== undefined || stopOutcome === "unknown") {
           expect(status).toContain(t("bill_pay.stop_unknown"));
         } else if (stopOutcome === "unavailable") {
           expect(status).toContain("You can try cancelling on the reader.");

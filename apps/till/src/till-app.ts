@@ -2864,7 +2864,8 @@ export class TillApp extends LitElement {
     dialogId?: number,
   ): Promise<PayOutcome & { noPaymentTaken?: true }> {
     const api = this.api;
-    if (!this.#canStopReaderPayment(req.readerId)) return api.pay(req);
+    if (!this.#canStopReaderPayment()) return api.pay(req);
+    const stripeReader = this.#cardReader() === "stripe_terminal";
     const session = this.#operatorSession;
     const sameSession = () => api === this.api && session === this.#operatorSession;
     let stop: BillReaderStop | undefined;
@@ -2889,7 +2890,12 @@ export class TillApp extends LitElement {
       });
       if (
         (out.outcome === "declined" || out.outcome === "network_unavailable") &&
-        (stop?.status === "requested" || stop?.status === "sending")
+        (stop?.status === "requested" ||
+          stop?.status === "sending" ||
+          (stripeReader &&
+            stop?.status === "unknown" &&
+            out.outcome === "declined" &&
+            out.failureReason === undefined))
       )
         return { ...out, noPaymentTaken: true };
       return out;
@@ -11958,11 +11964,8 @@ export class TillApp extends LitElement {
     return this.#payCardProvider();
   }
 
-  #canStopReaderPayment(readerId: string | undefined): boolean {
-    const active = this.#cardReader();
-    if (active === "none" || active === "simulator") return false;
-    const provider =
-      this.#payReaders().find((reader) => reader.id === readerId)?.provider ?? active;
+  #canStopReaderPayment(): boolean {
+    const provider = this.#cardReader();
     return provider === "sumup_cloud" || provider === "stripe_terminal";
   }
 
@@ -22355,8 +22358,9 @@ export class TillApp extends LitElement {
       release();
     };
     const card = asked.pay.method === "card";
+    const stripeReader = this.#cardReader() === "stripe_terminal";
     const readerStop: BillReaderStop | undefined =
-      asked.card?.entry === "reader" && this.#canStopReaderPayment(submission.request.readerId)
+      asked.card?.entry === "reader" && this.#canStopReaderPayment()
         ? { submissionId: submission.request.submissionId, signal: limit.signal, status: "ready" }
         : undefined;
     this.#paymentsOut.set(key, { dialogId: open.id, shown: submission.shown, readerStop });
@@ -22376,10 +22380,16 @@ export class TillApp extends LitElement {
           ),
         );
         if (card && result.outcome === "timeout") this.#unknownCardOutcome.add(key);
+        const stopOutcome =
+          result.payment.state === "failed" && NOT_CHARGED_OUTCOMES.has(result.outcome)
+            ? await readerStop?.answer
+            : undefined;
         const cancelled =
-          result.payment.state === "failed" &&
-          NOT_CHARGED_OUTCOMES.has(result.outcome) &&
-          (await readerStop?.answer) === "requested";
+          stopOutcome === "requested" ||
+          (stripeReader &&
+            stopOutcome === "unknown" &&
+            result.outcome === "declined" &&
+            result.failureReason === undefined);
         settle(undefined, result.payment.state === "pending");
         await this.#onBillPaid(open, result, readerName, readerMakesSlip, cancelled);
         if (result.slipPrintFailed && session === this.#operatorSession) {

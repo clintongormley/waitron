@@ -483,7 +483,11 @@ describe("stripeClient's reader outcome", () => {
 
   it.each([
     ["a deleted reader", { id: "tmr", deleted: true }, { status: "in_progress" }],
-    ["a reader with no action", { id: "tmr", action: null }, { status: "in_progress" }],
+    [
+      "a reader with no action",
+      { id: "tmr", action: null },
+      { status: "in_progress", noAction: true },
+    ],
     [
       "an action in progress",
       { id: "tmr", action: { status: "in_progress" } },

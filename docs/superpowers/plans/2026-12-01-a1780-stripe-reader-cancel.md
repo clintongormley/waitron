@@ -12,3 +12,5 @@ Stripe already calls `cancelReaderAction` in `packages/payments-stripe/src/provi
 Estimate 75 product lines and 150 test lines. Two Claude run-it reviews cover the payment path.
 
 The watcher cleared this plan at 23:00 on 1 December with the bounded `readerOutcome` read and the poll-before-stop race case above.
+
+At 23:45 the watcher cleared one change after Claude reproduced a lost stop reply. When the stop may have reached the reader and the next polls report no action, check the original PaymentIntent once under the same five-second limit. A definite result uses the same settlement and till wording as a confirmed stop. Otherwise the payment stays pending for reconciliation. A stop with no dispatch, or a reader still showing an action, keeps ordinary polling.

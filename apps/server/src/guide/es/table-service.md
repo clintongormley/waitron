@@ -1417,10 +1417,10 @@ mensaje indica que se puede cobrar.
 Después de pulsar **Cobrar**, comprueba el importe en la pantalla de espera e indica al cliente en
 qué lector debe acercar o insertar la tarjeta. Si el lector rechaza la tarjeta, pulsa **Reintentar**.
 
-Si el cliente cambia de idea mientras el lector espera la tarjeta, pulsa **Cancelar cobro** cuando
-aparezca. Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme
-que no se ha cobrado nada antes de volver a cobrar. Si ya se ha cobrado la tarjeta, la caja muestra
-el cobro como realizado.
+Si el cliente cambia de idea mientras el lector espera la tarjeta, prueba **Cancelar cobro**.
+Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se
+ha cobrado nada antes de volver a cobrar. Si ya se ha cobrado la tarjeta, la caja muestra el cobro
+como realizado.
 
 **Sigue con el siguiente comensal.** Cuando un comensal paga su parte igual de la cuenta de una
 mesa, en un teléfono o en una caja, **Pagado** muestra quién ha pagado y quién va después. Pulsa

@@ -707,6 +707,7 @@ describe("a presented bill on a handheld", () => {
 
   it.each([
     ["requested", "declined", "stripe"],
+    ["unknown", "declined", "stripe"],
     ["requested", "declined"],
     ["requested", "captured"],
     ["refused", "declined"],
@@ -722,7 +723,9 @@ describe("a presented bill on a handheld", () => {
         options?.onSubmission("table-submission");
         return promise;
       });
-      const cancel = vi.fn().mockResolvedValue({ outcome: "requested" });
+      const cancel = vi.fn().mockResolvedValue({
+        outcome: stopOutcome === "unknown" ? "unknown" : "requested",
+      });
       if (stopOutcome === "refused")
         cancel.mockRejectedValueOnce({ code: "reader.not_held", status: 409 });
       if (stopOutcome === "sending") cancel.mockReturnValueOnce(new Promise(() => {}));
@@ -761,7 +764,7 @@ describe("a presented bill on a handheld", () => {
           .toContain(
             stopOutcome === "refused"
               ? codeMessage("reader.not_held")
-              : t("bill_pay.stop_requested"),
+              : t(stopOutcome === "unknown" ? "bill_pay.stop_unknown" : "bill_pay.stop_requested"),
           );
         expect(stop()).toBeNull();
         expect(inPresented(el, "[data-pay-stop-status]")).toBe(status);

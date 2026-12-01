@@ -29,6 +29,7 @@ export interface StripeClient {
     status: "in_progress" | "succeeded" | "failed";
     failureCode?: string;
     activePaymentIntentId?: string;
+    noAction?: true;
   }>;
   cancelReaderAction(readerId: string, options?: StripeRequestOptions): Promise<void>;
   /** Amounts are in minor units, as Stripe reports them. */

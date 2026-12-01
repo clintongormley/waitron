@@ -336,21 +336,25 @@ export class StripeTerminalProvider implements PaymentProvider {
     if (claimed !== "stamped") return { kind: "unclaimed", claim: claimed };
 
     let collecting = true;
-    let stopped = false;
+    let checkPayment = false;
+    let stopMayHaveReachedReader = false;
     let stopInFlight: Promise<ReaderStopResult> | undefined;
     let outcome: DriveOutcome | undefined;
     try {
       await this.opts.client.processPaymentIntent(readerId, piId);
       onReaderCheckout?.(() => {
         if (!collecting) return Promise.resolve("unavailable");
-        stopInFlight ??= this.stopReader(readerId, piId, () => collecting).then((result) => {
-          stopped = result === "requested";
-          if (!stopped) stopInFlight = undefined;
-          return result;
-        });
+        stopInFlight ??= this.stopReader(readerId, piId, () => collecting).then(
+          ({ result, attempted }) => {
+            if (result === "requested") checkPayment = true;
+            else stopInFlight = undefined;
+            stopMayHaveReachedReader ||= attempted && result === "unknown";
+            return result;
+          },
+        );
         return stopInFlight;
       });
-      for (let attempt = 0; attempt < this.poll.maxAttempts && !stopped; attempt++) {
+      for (let attempt = 0; attempt < this.poll.maxAttempts && !checkPayment; attempt++) {
         const o = await this.opts.client.readerOutcome(readerId);
         if (o.status === "succeeded") {
           outcome = captureOutcome(piId, await this.opts.client.retrievePaymentIntent(piId));
@@ -363,7 +367,8 @@ export class StripeTerminalProvider implements PaymentProvider {
               : { kind: "failed", failureReason: o.failureCode };
           break;
         }
-        if (!stopped) await this.poll.sleep(this.poll.intervalMs);
+        checkPayment ||= stopMayHaveReachedReader && o.noAction === true;
+        if (!checkPayment) await this.poll.sleep(this.poll.intervalMs);
       }
     } catch {
       outcome = undefined;
@@ -371,7 +376,7 @@ export class StripeTerminalProvider implements PaymentProvider {
     collecting = false;
     // Stripe stops the reader's current action, so keep this attempt live until dispatch ends.
     await stopInFlight;
-    if (stopped && outcome?.kind !== "captured") {
+    if (checkPayment && outcome?.kind !== "captured") {
       try {
         const intent = await this.opts.client.retrievePaymentIntent(piId, STAFF_STOP_OPTIONS);
         return intent.status === "requires_payment_method"
@@ -389,15 +394,17 @@ export class StripeTerminalProvider implements PaymentProvider {
     readerId: string,
     piId: string,
     collecting: () => boolean,
-  ): Promise<ReaderStopResult> {
+  ): Promise<{ result: ReaderStopResult; attempted: boolean }> {
+    let attempted = false;
     try {
       const reader = await this.opts.client.readerOutcome(readerId, STAFF_STOP_OPTIONS);
       if (!collecting() || reader.status !== "in_progress" || reader.activePaymentIntentId !== piId)
-        return "unavailable";
+        return { result: "unavailable", attempted };
+      attempted = true;
       await this.opts.client.cancelReaderAction(readerId, STAFF_STOP_OPTIONS);
-      return "requested";
+      return { result: "requested", attempted };
     } catch (error) {
-      return stripeReaderStopFailure(error);
+      return { result: stripeReaderStopFailure(error), attempted };
     }
   }
 

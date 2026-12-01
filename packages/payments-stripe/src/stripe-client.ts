@@ -46,9 +46,9 @@ export function stripeClient(stripe: Stripe): StripeClient {
     },
     async readerOutcome(readerId, options) {
       const reader = await stripe.terminal.readers.retrieve(readerId, {}, options);
-      // A deleted reader has no `.action`, and reads like a reader with no action.
-      const action = "action" in reader ? reader.action : null;
-      if (!action) return { status: "in_progress" };
+      const action = "action" in reader ? reader.action : undefined;
+      if (action === null) return { status: "in_progress", noAction: true };
+      if (action === undefined) return { status: "in_progress" };
       const intent = action.process_payment_intent?.payment_intent;
       if (action.status === "in_progress") {
         return {

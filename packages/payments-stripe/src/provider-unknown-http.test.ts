@@ -43,7 +43,13 @@ describe("stopping a Stripe reader through the installed HTTP client", () => {
       state: "attempting",
       intent: "incomplete",
     },
-    { name: "reader polling fails first", stop: "requested", state: "failed", race: true },
+    { name: "reader polling fails first", stop: "requested", state: "failed", race: "cancel" },
+    {
+      name: "matching action arrives too late",
+      stop: "unavailable",
+      state: "failed",
+      race: "read",
+    },
     { name: "different intent", stop: "unavailable", state: "failed", otherIntent: true },
     { name: "busy reader", stop: "refused", state: "failed", error: [400, "terminal_reader_busy"] },
     {
@@ -54,16 +60,30 @@ describe("stopping a Stripe reader through the installed HTTP client", () => {
     },
     { name: "HTTP timeout", stop: "unknown", state: "failed", error: [408, "timeout"] },
     { name: "server error", stop: "unknown", state: "failed", error: [500, "internal"] },
-    { name: "lost answer", stop: "unknown", state: "failed", lost: true },
+    { name: "no stop was sent", stop: "unknown", state: "attempting", readerReadFailed: true },
+    {
+      name: "lost stop answer after clearing the action",
+      stop: "unknown",
+      state: "failed",
+      lost: true,
+    },
+    {
+      name: "lost stop answer with a captured payment",
+      stop: "unknown",
+      state: "captured",
+      intent: "succeeded",
+      lost: true,
+    },
   ] as const)("keeps the original payment's outcome after $name", async (scenario) => {
     const sleeping = deferred();
     const wake = deferred();
-    const cancelling = deferred();
+    const stopRequest = deferred();
     const failedRead = deferred();
     const allowStop = deferred();
     let stop: RequestReaderStop | undefined;
-    const calls: string[] = [];
     let reads = 0;
+    let intentReads = 0;
+    let cancels = 0;
     const readerPath = "/v1/terminal/readers/reader_http";
     const intentPath = "/v1/payment_intents/pi_http";
     const answer = (res: ServerResponse, body: unknown, status = 200) => {
@@ -72,7 +92,6 @@ describe("stopping a Stripe reader through the installed HTTP client", () => {
     };
     const server = createServer((req, res) => {
       const call = `${req.method} ${req.url}`;
-      calls.push(call);
       req.resume();
       switch (call) {
         case "POST /v1/payment_intents":
@@ -81,6 +100,10 @@ describe("stopping a Stripe reader through the installed HTTP client", () => {
           return answer(res, { id: "reader_http", action: { status: "in_progress" } });
         case `GET ${readerPath}`: {
           reads++;
+          if (reads === 2 && "readerReadFailed" in scenario)
+            return answer(res, { error: { type: "api_error", message: "unavailable" } }, 500);
+          if (reads === 3 && ("lost" in scenario || "readerReadFailed" in scenario))
+            return answer(res, { id: "reader_http", action: null });
           const action = {
             type: "process_payment_intent",
             process_payment_intent: {
@@ -90,11 +113,16 @@ describe("stopping a Stripe reader through the installed HTTP client", () => {
               ? { status: "in_progress" }
               : { status: "failed", failure_code: "lost_card" }),
           };
+          if (reads === 2 && scenario.race === "read") {
+            stopRequest.resolve();
+            return void allowStop.promise.then(() => answer(res, { id: "reader_http", action }));
+          }
           return answer(res, { id: "reader_http", action });
         }
         case `POST ${readerPath}/cancel_action`: {
-          cancelling.resolve();
-          if ("lost" in scenario) return req.socket.destroy();
+          cancels++;
+          stopRequest.resolve();
+          if ("lost" in scenario && reads === 2) return req.socket.destroy();
           if (scenario.error !== undefined) {
             const [status, code] = scenario.error;
             return answer(
@@ -108,6 +136,7 @@ describe("stopping a Stripe reader through the installed HTTP client", () => {
           );
         }
         case `GET ${intentPath}`: {
+          intentReads++;
           const status = "intent" in scenario ? scenario.intent : "requires_payment_method";
           if (status === "unreadable")
             return answer(res, { error: { type: "api_error", message: "unavailable" } }, 500);
@@ -160,20 +189,26 @@ describe("stopping a Stripe reader through the installed HTTP client", () => {
         },
       });
       let stops: Promise<unknown> | undefined;
+      let staffCancels = 0;
       try {
         await Promise.race([sleeping.promise, collected]);
         expect(stop, "Stripe offers a stop while this collection is at the reader").toBeTypeOf(
           "function",
         );
-        if (!("race" in scenario)) allowStop.resolve();
+        if (scenario.race === undefined) allowStop.resolve();
         stops = Promise.all([stop!(), stop!()]);
-        if ("race" in scenario) {
-          await cancelling.promise;
+        if (scenario.race !== undefined) {
+          await stopRequest.promise;
           wake.resolve();
           await failedRead.promise;
           allowStop.resolve();
         }
         expect(await stops).toEqual([scenario.stop, scenario.stop]);
+        if ("lost" in scenario) {
+          staffCancels = cancels;
+          expect(cancels).toBeGreaterThan(0);
+          expect(cancels).toBeLessThanOrEqual(2);
+        }
       } finally {
         wake.resolve();
         allowStop.resolve();
@@ -182,15 +217,17 @@ describe("stopping a Stripe reader through the installed HTTP client", () => {
       }
       const result = await collected;
       expect(result.state).toBe(scenario.state);
-      expect(result.failureReason).toBe(scenario.stop === "requested" ? undefined : "lost_card");
-      expect(await stop!()).toBe("unavailable");
-      expect(reads).toBe(scenario.stop === "requested" && !("race" in scenario) ? 2 : 3);
-      expect(calls.filter((call) => call === `GET ${intentPath}`)).toHaveLength(
-        scenario.stop === "requested" ? 1 : 0,
+      expect(result.failureReason).toBe(
+        scenario.state === "failed" && scenario.stop !== "requested" && !("lost" in scenario)
+          ? "lost_card"
+          : undefined,
       );
-      const cancels = calls.filter((call) => call === `POST ${readerPath}/cancel_action`);
-      if ("lost" in scenario) expect(cancels.length).toBeGreaterThan(0);
-      else expect(cancels).toHaveLength(scenario.stop === "unavailable" ? 0 : 1);
+      expect(await stop!()).toBe("unavailable");
+      expect(reads).toBe(scenario.stop === "requested" && scenario.race === undefined ? 2 : 3);
+      expect(intentReads).toBe(scenario.stop === "requested" || "lost" in scenario ? 1 : 0);
+      expect(cancels).toBe(
+        scenario.stop === "unavailable" ? 0 : "lost" in scenario ? staffCancels : 1,
+      );
     } finally {
       await new Promise<void>((resolve, reject) =>
         server.close((error) => (error ? reject(error) : resolve())),
