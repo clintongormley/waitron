@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "78a04e9a-20b8-4481-a8a8-2b84fa555616",
+  "id": "cb204ea0-c889-4596-a96f-3566d281e7b5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -15930,6 +15930,161 @@
         "product_takeaway_vat_rates_starts_on_ck": {
           "name": "product_takeaway_vat_rates_starts_on_ck",
           "value": "length(\"product_takeaway_vat_rates\".\"starts_on\") = 10 and \"product_takeaway_vat_rates\".\"starts_on\" glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"
+        }
+      }
+    },
+    "takeaway_vat_corrections": {
+      "name": "takeaway_vat_corrections",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recording_id": {
+          "name": "recording_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recording_seq": {
+          "name": "recording_seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "starts_on": {
+          "name": "starts_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "rate": {
+          "name": "rate",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recorded_on": {
+          "name": "recorded_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recorded_at": {
+          "name": "recorded_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "recorded_by": {
+          "name": "recorded_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "takeaway_vat_corrections_recording_idx": {
+          "name": "takeaway_vat_corrections_recording_idx",
+          "columns": [
+            "recording_id"
+          ],
+          "isUnique": false
+        },
+        "takeaway_vat_corrections_recorded_on_idx": {
+          "name": "takeaway_vat_corrections_recorded_on_idx",
+          "columns": [
+            "recorded_on"
+          ],
+          "isUnique": false
+        },
+        "takeaway_vat_corrections_recording_seq_idx": {
+          "name": "takeaway_vat_corrections_recording_seq_idx",
+          "columns": [
+            "recording_seq"
+          ],
+          "isUnique": false
+        },
+        "takeaway_vat_corrections_product_recording_seq_key": {
+          "name": "takeaway_vat_corrections_product_recording_seq_key",
+          "columns": [
+            "product_id",
+            "recording_seq"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "takeaway_vat_corrections_product_fk": {
+          "name": "takeaway_vat_corrections_product_fk",
+          "tableFrom": "takeaway_vat_corrections",
+          "tableTo": "products",
+          "columnsFrom": [
+            "product_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "takeaway_vat_corrections_recorded_by_fk": {
+          "name": "takeaway_vat_corrections_recorded_by_fk",
+          "tableFrom": "takeaway_vat_corrections",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "recorded_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "takeaway_vat_corrections_recording_seq_ck": {
+          "name": "takeaway_vat_corrections_recording_seq_ck",
+          "value": "\"takeaway_vat_corrections\".\"recording_seq\" > 0"
+        },
+        "takeaway_vat_corrections_rate_ck": {
+          "name": "takeaway_vat_corrections_rate_ck",
+          "value": "\"takeaway_vat_corrections\".\"rate\" between 0 and 10000"
+        },
+        "takeaway_vat_corrections_starts_on_ck": {
+          "name": "takeaway_vat_corrections_starts_on_ck",
+          "value": "\"takeaway_vat_corrections\".\"starts_on\" < \"takeaway_vat_corrections\".\"recorded_on\""
+        },
+        "takeaway_vat_corrections_starts_on_day_ck": {
+          "name": "takeaway_vat_corrections_starts_on_day_ck",
+          "value": "length(\"takeaway_vat_corrections\".\"starts_on\") = 10 and \"takeaway_vat_corrections\".\"starts_on\" glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"
+        },
+        "takeaway_vat_corrections_recorded_on_day_ck": {
+          "name": "takeaway_vat_corrections_recorded_on_day_ck",
+          "value": "length(\"takeaway_vat_corrections\".\"recorded_on\") = 10 and \"takeaway_vat_corrections\".\"recorded_on\" glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"
+        },
+        "takeaway_vat_corrections_recorded_at_ck": {
+          "name": "takeaway_vat_corrections_recorded_at_ck",
+          "value": "length(\"takeaway_vat_corrections\".\"recorded_at\") = 24 and \"takeaway_vat_corrections\".\"recorded_at\" glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'"
         }
       }
     },

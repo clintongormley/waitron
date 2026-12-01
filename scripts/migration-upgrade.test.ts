@@ -1445,6 +1445,9 @@ const CANDIDATES: Record<string, readonly Value[]> = {
   "sales.total": [0n],
   // The CHECK wants a bare `YYYY-MM-DD`, a shape none of the generic text values has.
   "special_day_dates.date": ["2026-01-01", "2026-01-02"],
+  // Its CHECKs want bare `YYYY-MM-DD` days, `starts_on` before `recorded_on`.
+  "takeaway_vat_corrections.starts_on": ["2026-01-01", "2026-01-02"],
+  "takeaway_vat_corrections.recorded_on": ["2026-01-02", "2026-01-03"],
   // Its CHECK wants a bare `MM-DD` that is not `02-29`.
   "seasons.starts_on": ["03-01", "06-01"],
   // Its CHECK wants a release version, three dot-separated whole numbers.

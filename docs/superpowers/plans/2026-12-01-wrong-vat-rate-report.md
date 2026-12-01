@@ -115,11 +115,13 @@ full review path with two Codex angles; **the owner lands both.**
 
 - **D1. The record (my call: a `ledger` table in core's set, append-only).** `takeaway_vat_corrections`, in
   `packages/db/src/schema/menu/takeaway-vat-corrections.ts`: `id`; `recording_id` (shared by every row one
-  Save writes, so one download covers them); `product_id` (FK `products`, restrict); `starts_on` (day); `rate`
+  Save writes, so one download covers them); `recording_seq` (the order Saves were made in, one more than
+  the last, shared by a recording's rows; added in the review round of 2026-12-01, since the box's clock can
+  repeat an instant or go back); `product_id` (FK `products`, restrict); `starts_on` (day); `rate`
   (basis points, CHECK 0–10000); `recorded_on` (the venue's day it was saved); `recorded_at` (the clock
   instant, `toISOString()`, the spelling of `sales.issued_at`, so the two compare as text); `recorded_by` (FK
-  `persons`, restrict); CHECK `starts_on < recorded_on`; indexes on `recorded_on` and
-  `(product_id, recorded_at)`. Why: it is something that happened, keyed by who and when, like
+  `persons`, restrict); CHECK `starts_on < recorded_on`; an index on `recorded_on` and a
+  unique index on `(product_id, recording_seq)`. Why: it is something that happened, keyed by who and when, like
   `activity_log`; core's set because its product table is core's; append-only because of D2. **One row per
   product it covers:** the product, plus **every variant of it without rows of its own, deleted or not**,
   read straight from `products` and `product_takeaway_vat_rates` (never `readLiveProductRows`, which refuses
@@ -131,7 +133,8 @@ full review path with two Codex angles; **the owner lands both.**
   a rare slip. **Stated limit:** a correction saved with the wrong right rate cannot be put right by saving
   another one, since the first keeps its lines (D3). Recommended: accept it (question 3).
 - **D3. Overlapping corrections of one product: the earlier-recorded one keeps the line (my call).** A line
-  goes on a correction only if no earlier-recorded correction of the same product **matches** it. Matches
+  goes on a correction only if no earlier-recorded correction of the same product **matches** it. Earlier
+  means a lower `recording_seq`, never an earlier `recorded_at`. Matches
   means meeting all of that correction's D6 conditions: same product, takeaway, its own day within that
   correction's `starts_on` to `recorded_on`, and a rate other than its right rate. That correction's
   `recorded_at` cut-off does **not** decide whether it owns the line, only on which sheet the line appears
@@ -190,6 +193,24 @@ full review path with two Codex angles; **the owner lands both.**
   dish's working line with no à la carte price): period, meal day, invoice, the set menu's name and its
   price, no worked-out VAT, and the row says the weights could not be read. Zero-price dish rows are never
   listed as lines on their own.
+- **D9a. The set menu's filed row is found by name (watcher, 2026-12-01 06:25).** D9's way back does not
+  exist: on a real takeaway Lunch menu sale only the three dish rows have `sale_line_dishes` links; the filed
+  set-menu row has none, and its `product_id`, `menu_id` and `menu_version_id` are null (the build's dump of
+  that sale's `sale_lines` joined to `sale_line_dishes` and `working_order_lines`). So the reader takes the
+  filed `set_menu` rows of the same sale with the set menu's name and no `set_menu_part`, and uses them only
+  when they agree on the price per menu and the rate, the price splitting evenly per menu; anything else is
+  **check by hand** with the sale listed. A give-back of such a set-menu row is listed as check by hand.
+  No issue-time link is added (it would touch every sale and the kitchen and portion readers). "Agree"
+  rather than "exactly one row": two identical menus on one bill file as two rows (the watcher's ruling,
+  2026-12-01 07:43: "keep the widening"). Check by hand where a weight cannot be read is not built: issue refuses a weighed dish
+  with no price (`apps/server/src/line-vat-rates.ts:66-67`).
+- **D11. A correction is asked for explicitly (watcher, 2026-12-01 04:55).** The request carries
+  `correction: true`; without it a day before today is refused as before. With it, a day on or after today
+  is refused with the same day error. Why: D2 makes a correction permanent, and a page loaded before the
+  venue's midnight and saved after it would otherwise record yesterday as a correction by its date alone.
+  A Save sent again whose products (with their following variants), `starts_on` and rate match a recording
+  already saved that venue day is answered with that recording's id and writes nothing (review round,
+  2026-12-01): a retry after a lost answer would otherwise add a second permanent block.
 - **D10. Stated limits.** A deleted product cannot be corrected (`required-product-rows.ts:51-58`); its
   variants are covered only through it. A correction saved with the wrong right rate stays (D2).
 
@@ -238,7 +259,8 @@ scripts/id-columns-are-references.test.ts scripts/column-vocabulary.test.ts`,
 
 Files: `packages/menu/src/takeaway-vat-corrections.ts` (new), `takeaway-vat-rates.ts`, `index.ts`,
 `packages/db/src/activity-kinds.ts` (`product.takeaway_vat_corrected`: subject `product`, data
-`{ from, rate, recordingId }`, ids only). `scheduleTakeawayVatRates` gains `{ personId, at }`: a `from`
+`{ from, rate, recordingId }`, ids only). (Review round, 2026-12-01: this became its own function,
+`correctTakeawayVatRate`, and `scheduleTakeawayVatRates` kept its earlier contract.) `scheduleTakeawayVatRates` gains `{ personId, at }`: a `from`
 before `today` writes each product's rate **from today**, then one row per product and per variant D1 names,
 under one `recording_id`, and one activity entry per row; it returns the `recordingId`, null for a day not in
 the past. **`seen` with a past day:** `seen` guards the row starting on `from` (`:259`), but a past day's
@@ -256,7 +278,7 @@ rate; one activity row per table row. Run
 Files: `apps/server/src/menu-products-routes.ts:132-149`, `packages/shared` (`ProductTakeawayVatRates` gains
 optional `recordingId`), `apps/server/src/menu-api.takeaway-vat-correction.test.ts` (new). One product:
 today's answer plus `recordingId`; many: 204, or 200 `{ recordingId }` when recorded. Failing tests: a past
-day answers 200 with a `recordingId` and the row names the signed-in person and the clock's instant; **a
+day with `correction: true` answers 200 with a `recordingId` and the row names the signed-in person and the clock's instant; **a
 takeaway meal of yesterday issued after today's correction keeps yesterday's rate** (model:
 `apps/server/src/takeaway-vat-rate-at-issue.test.ts:314`). Run
 `pnpm --filter @waitron/server exec vitest run src/menu-api.takeaway-vat-correction.test.ts src/takeaway-vat-rate-at-issue.test.ts`.
@@ -318,7 +340,7 @@ Files: `takeaway-vat-change-dialog.ts`, `product-editor-vat.ts`, `product-editor
 `product-list-action-feedback.ts`. See **The form**. The dialog draws the past-day note as **its own element,
 separate from `note`**. In the list, when the day is before today, C3's same-day sentence gives way to the
 past-day note, and the names of variants keeping their own rate stay. Failing tests: with today 29 Nov,
-choosing 15 Sep shows the note and Save sends it (**fails if the dialog still refuses a past day**); today is
+choosing 15 Sep shows the note and Save sends it with `correction: true` (D11) (**fails if the dialog still refuses a past day**); today is
 still refused in the editor; with a change already scheduled for 1 Jan the note reads "until 1 Jan 2027";
 after the answer, the line and **Download the report** appear and pressing it requests that `recordingId`;
 without `canExport` the line names the workbook and no button is drawn; in the list, a future day keeps C3's

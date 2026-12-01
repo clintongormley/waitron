@@ -252,4 +252,7 @@ export type ProductEditorValue = Omit<ProductEditorInput, "variants" | "parentId
 export type ProductTakeawayVatRates = Pick<
   ProductEditorValue,
   "takeawayVatRate" | "takeawayVatRateWas" | "takeawayVatChanges"
->;
+> & {
+  /** Present when the schedule recorded a wrong rate on a past day. */
+  recordingId?: string;
+};

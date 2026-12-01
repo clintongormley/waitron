@@ -80,6 +80,12 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason: "finds the original of a replacement a corrective corrects, to read its own day",
   },
   {
+    file: "apps/server/src/wrong-vat-rates.ts",
+    fragment: "join sales o on o.id = c.corrects_sale_id",
+    lines: 1,
+    reason: "finds the invoice a corrective, already chosen by correctivesOf, corrects, to name it",
+  },
+  {
     file: "packages/reporting/src/vat-movements.ts",
     fragment: "left join sales r on r.corrects_sale_id = t.root_id and r.replaces_original = 1",
     lines: 1,

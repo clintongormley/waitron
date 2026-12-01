@@ -1115,7 +1115,7 @@ calendar.
 
 ## A write of a table `scripts/write-path-tables.json` lists lives only in the files it names
 
-`venue.db`'s `taxpayer`, `nodes`, `deployment`, `settings`, `master_keys`, `activity_log`, `invoice_corrections`, `invoice_correction_refunds`, `invoice_series`, `bill_advances`, `roles`, `person_roles`, `product_takeaway_vat_rates`, `bill_discounts` and `sale_reissues`, and `node.db`'s `box`, `node_pair_link`, `node_take_failures`, `node_handover_operations`,
+`venue.db`'s `taxpayer`, `nodes`, `deployment`, `settings`, `master_keys`, `activity_log`, `invoice_corrections`, `invoice_correction_refunds`, `invoice_series`, `bill_advances`, `roles`, `person_roles`, `product_takeaway_vat_rates`, `takeaway_vat_corrections`, `bill_discounts` and `sale_reissues`, and `node.db`'s `box`, `node_pair_link`, `node_take_failures`, `node_handover_operations`,
 `node_handover_events` and `node_handover_restriction`. NOTHING BUT
 `scripts/write-path-tables.test.ts` REFUSES THEM.
 SQLite has no roles and no grants, and every path, request and provisioning alike, shares the one
@@ -1125,7 +1125,7 @@ that would refuse the write anyway.
 
 `settings` is written on request paths through its one writer,
 `packages/db/src/settings.ts` (`saveSettings`). `activity_log` is written on request paths through
-`packages/db/src/activity-log.ts` (`recordActivity`). `invoice_corrections` is written only in
+`packages/db/src/activity-log.ts` (`recordActivity`, or `recordActivities` for many entries). `invoice_corrections` is written only in
 `apps/server/src/invoice-corrections.ts`. `invoice_correction_refunds` is written only in
 `apps/server/src/invoice-correction-legs.ts`, where `linkRefundToCorrection` links a refund to its
 correction; `reserveTenderRefund` calls it. `bill_advances` is written only in
@@ -1133,6 +1133,7 @@ correction; `reserveTenderRefund` calls it. `bill_advances` is written only in
 `packages/menu/src/takeaway-vat-rates.ts` and by the configuration import's table-by-table copy in
 `packages/provisioning/src/configuration-transfer.ts`, which builds the table's name at run time
 and so is outside the guard (plan D16 of `docs/superpowers/plans/2026-11-22-vat-rates-a.md`).
+`takeaway_vat_corrections` is written only in `packages/menu/src/takeaway-vat-corrections.ts`.
 `bill_discounts` is written only in `packages/adjustments/src/pending-discounts.ts`; outside the
 guard, the trigger `working_orders_abandoned_clears_bill_discounts` (`packages/db/triggers/core.sql`)
 deletes an abandoned bill's rows, and its foreign keys delete a deleted line's rows and empty
@@ -7154,7 +7155,8 @@ keeps product decisions out of the activity log. A screen may join other tables 
 display. It must not use history to allow or refuse an action, count towards a limit or choose the
 next action. Nothing guards the readers' callers; review holds this rule.
 
-Write through `recordActivity(tx, entry)` in the caller's transaction. Declare the kind, its data
+Write through `recordActivity(tx, entry)`, or `recordActivities(tx, entries)` for many entries, in the
+caller's transaction. Declare the kind, its data
 shape and its subject kind in `packages/db/src/activity-kinds.ts`. `person_id` means the person
 who acted; a person acted upon is the subject. The readers resolve actor and subject names from
 `persons` when they read, so anonymising the person changes the displayed name.

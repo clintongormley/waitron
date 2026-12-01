@@ -13,11 +13,8 @@ import type { FiscalBackend } from "@waitron/fiscal";
 import {
   AppError,
   type Decimal,
-  addDecimal,
-  basisPointsToDecimal,
   compareDecimal,
   decimal,
-  percentOf,
   subtractDecimal,
   centsToDecimal,
   saleId as brandSaleId,
@@ -42,37 +39,8 @@ import {
   type GrossOrder,
   type OrderLineIdentity,
 } from "./stored-order-lines.js";
+import { receiptGrosses } from "./filed-grosses.js";
 import "./errors.js";
-
-function receiptGrosses(
-  rows: (typeof saleLines.$inferSelect)[],
-  bands: TillSaleResult["vatBreakdown"],
-): Map<string, Decimal> {
-  const amounts = new Map(
-    rows.map((row) => {
-      const base = centsToDecimal(row.lineTotal);
-      return [
-        row.id,
-        row.lineGross === null
-          ? addDecimal(base, percentOf(base, basisPointsToDecimal(row.vatRate)))
-          : centsToDecimal(row.lineGross),
-      ];
-    }),
-  );
-  for (const band of bands) {
-    const atRate = rows.filter(
-      (row) => compareDecimal(basisPointsToDecimal(row.vatRate), decimal(band.rate)) === 0,
-    );
-    const last = [...atRate].reverse().find((row) => row.lineGross === null);
-    if (last === undefined) continue;
-    // The filed VAT group owns rounding; only an absent line gross takes its remainder.
-    let remainder = addDecimal(decimal(band.base), decimal(band.tax));
-    for (const row of atRate)
-      if (row.id !== last.id) remainder = subtractDecimal(remainder, decimal(amounts.get(row.id)!));
-    amounts.set(last.id, remainder);
-  }
-  return amounts;
-}
 
 /**
  * The sale's bill as stored, null when it has none or the bill has no stored lines; and the bill

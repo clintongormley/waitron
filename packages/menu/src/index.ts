@@ -5,6 +5,7 @@ export { isProductOrdering, PRODUCT_ORDERINGS, type ProductOrdering } from "@wai
 export * from "./units.js";
 export { customItemProduct, UNCHOSEN_KEY } from "./custom-item-products.js";
 export {
+  correctTakeawayVatRate,
   dineInVatRateAt,
   dineInVatRateOn,
   followParentTakeawayVatRate,

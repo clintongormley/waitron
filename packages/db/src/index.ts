@@ -423,6 +423,7 @@ export {
   productTakeawayVatRates,
   sectionMembers,
   sections,
+  takeawayVatCorrections,
   units,
 } from "./schema/index.js";
 export {
@@ -508,6 +509,7 @@ export type {
 } from "./activity-kinds.js";
 export {
   pruneActivityLog,
+  recordActivities,
   recordActivity,
   readActivityForSubject,
   readActivityForPerson,

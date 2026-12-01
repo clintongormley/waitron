@@ -313,10 +313,12 @@ voids, who asked for or authorised refunds, and who opened the cash drawer or au
 - Whose data: staff.
 - What data: who rang up a sale, who changed an order, who authorised a void, who asked for, authorised or recorded the
   outcome of a refund, who opened the cash drawer or authorised it, and when; and who confirmed or
-  set the box's clock from a till, kept in a table whose rows cannot be changed or deleted.
+  set the box's clock from a till, and who recorded that a product's takeaway VAT rate was wrong,
+  each kept in a table whose rows cannot be changed or deleted.
 - Who receives it: _anyone you share it with_. **Download for accountant (XLSX)** in **Sales &
   takings** includes who asked for and authorised each completed refund of a receipt's payment that filed no
-  corrective receipt or invoice.
+  corrective receipt or invoice. **Download corrections (XLSX)** on **VAT return (modelo 303)** names
+  who recorded each wrong VAT rate.
 - How long: _set with your adviser_. Waitron never changes or deletes a recorded sale.
 - Security: as for every entry.
 

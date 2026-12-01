@@ -477,7 +477,9 @@ describe("the old box's Orders tab", () => {
     expect(xml).toContain('<c r="J3" t="n" s="1"><v>10.00</v></c>');
     expect(xml).toContain('<c r="K3" t="n" s="1"><v>1.25</v></c>');
     const styles = strFromU8(unzipSync(bytes)["xl/styles.xml"]!);
-    expect(styles).toMatch(/<cellXfs count="3">(?:<xf [^>]*\/>){2}<xf numFmtId="164"/);
+    expect(styles).toMatch(
+      /<cellXfs count="5">(?:<xf [^>]*\/>){2}<xf numFmtId="164"[^>]*\/><xf numFmtId="0" fontId="1"[^>]*\/><xf numFmtId="2" fontId="1"/,
+    );
     expect(styles).toContain('<numFmt numFmtId="164" formatCode="0.000"/>');
   });
 });

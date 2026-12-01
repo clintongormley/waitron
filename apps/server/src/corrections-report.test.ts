@@ -2,10 +2,15 @@ import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { VatCorrections } from "@waitron/reporting";
 import { decimal } from "@waitron/shared";
-import { renderCorrectionsWorkbook } from "./corrections-report.js";
+import {
+  renderCorrectionsWorkbook,
+  renderWrongVatRatesWorkbook,
+  wrongVatRatesSheet,
+} from "./corrections-report.js";
 import type { FreeItem } from "./free-items.js";
 import { CORRECTIONS_REPORT_WORDS } from "./i18n/corrections-report.js";
-import { row } from "./testing/xlsx-rows.js";
+import { row, worksheetRows } from "./testing/xlsx-rows.js";
+import type { WrongVatRateBlock, WrongVatRateLine } from "./wrong-vat-rates.js";
 
 function xmlText(text: string): string {
   return text
@@ -20,13 +25,18 @@ async function sheets(
   corrections: VatCorrections,
   language: "en" | "es",
   free: FreeItem[] = [],
-): Promise<{ workbook: string; summary: string; rows: string; free: string }> {
-  const files = unzipSync(await renderCorrectionsWorkbook(corrections, free, language));
+  wrong: WrongVatRateBlock[] = [],
+  periodKind: "quarter" | "month" = "quarter",
+): Promise<{ workbook: string; summary: string; rows: string; free: string; wrong: string }> {
+  const files = unzipSync(
+    await renderCorrectionsWorkbook(corrections, free, language, wrong, periodKind),
+  );
   return {
     workbook: strFromU8(files["xl/workbook.xml"]!),
     summary: strFromU8(files["xl/worksheets/sheet1.xml"]!),
     rows: strFromU8(files["xl/worksheets/sheet2.xml"]!),
     free: strFromU8(files["xl/worksheets/sheet3.xml"]!),
+    wrong: strFromU8(files["xl/worksheets/sheet4.xml"]!),
   };
 }
 
@@ -250,5 +260,472 @@ describe("corrections workbook", () => {
     });
     expect(CORRECTIONS_REPORT_WORDS.es.freeColumns).toHaveLength(11);
     expect(CORRECTIONS_REPORT_WORDS.es.freeSheet).not.toBe(CORRECTIONS_REPORT_WORDS.en.freeSheet);
+  });
+});
+
+const money = (value: string) => decimal(value);
+const figures = (price: string, charged: string, right: string, difference: string) => ({
+  priceCharged: money(price),
+  vatCharged: money(charged),
+  vatAtRightRate: money(right),
+  difference: money(difference),
+});
+const line = (
+  period: string,
+  mealDay: string,
+  invoice: [string, number],
+  quantity: string,
+  amounts: [string, string, string, string],
+  more: Partial<WrongVatRateLine> = {},
+): WrongVatRateLine => ({
+  period,
+  mealDay,
+  invoice: { seriesCode: invoice[0], number: invoice[1] },
+  corrects: null,
+  quantity: decimal(quantity),
+  rateCharged: decimal("10.00"),
+  ...figures(...amounts),
+  ...more,
+});
+
+/** Picture 2's block: Bottle of house red, 10% that should have been 21% from 15 Sep 2026. */
+const PICTURE: WrongVatRateBlock = {
+  correctionId: "c1",
+  recordingId: "r1",
+  productId: "p1",
+  product: "Bottle of house red",
+  variant: null,
+  recordedBy: "Ana Garcia",
+  rightRate: decimal("21.00"),
+  startsOn: "2026-09-15",
+  recordedOn: "2026-11-29",
+  recordedAt: "2026-11-29T10:00:00.000Z",
+  ratesCharged: [decimal("10.00")],
+  periods: [
+    {
+      period: "2026-3T",
+      lines: [
+        line("2026-3T", "2026-09-20", ["T", 101], "2.000", ["16.00", "1.45", "2.78", "1.33"]),
+      ],
+      totals: figures("16.00", "1.45", "2.78", "1.33"),
+    },
+    {
+      period: "2026-4T",
+      lines: [
+        line("2026-4T", "2026-11-02", ["T", 412], "1.000", ["8.00", "0.73", "1.39", "0.66"]),
+        line("2026-4T", "2026-11-07", ["T", 587], "2.000", ["16.00", "1.45", "2.78", "1.33"]),
+        line("2026-4T", "2026-11-14", ["F", 31], "3.000", ["24.00", "2.18", "4.17", "1.99"]),
+        line("2026-4T", "2026-11-07", ["R", 9], "-1.000", ["-8.00", "-0.73", "-1.39", "-0.66"], {
+          corrects: { seriesCode: "T", number: 587 },
+        }),
+        line("2026-4T", "2026-11-28", ["T", 1203], "1.000", ["8.00", "0.73", "1.39", "0.66"]),
+      ],
+      totals: figures("48.00", "4.36", "8.34", "3.98"),
+    },
+  ],
+  totals: figures("64.00", "5.81", "11.12", "5.31"),
+  found: [],
+  direction: "short",
+};
+
+async function wrongSheet(blocks: WrongVatRateBlock[], language: "en" | "es") {
+  const files = unzipSync(await renderWrongVatRatesWorkbook(blocks, language));
+  return {
+    workbook: strFromU8(files["xl/workbook.xml"]!),
+    sheet: strFromU8(files["xl/worksheets/sheet1.xml"]!),
+  };
+}
+
+const PICTURE_TABLE = [
+  ["2026-3T", "2026-09-20", "T/101", "", "2.000", "16.00", "10%", "1.45", "21%", "2.78", "1.33"],
+  ["2026-3T", "1 line", "", "", "", "16.00", "", "1.45", "", "2.78", "1.33"],
+  ["2026-4T", "2026-11-02", "T/412", "", "1.000", "8.00", "10%", "0.73", "21%", "1.39", "0.66"],
+  ["2026-4T", "2026-11-07", "T/587", "", "2.000", "16.00", "10%", "1.45", "21%", "2.78", "1.33"],
+  ["2026-4T", "2026-11-14", "F/31", "", "3.000", "24.00", "10%", "2.18", "21%", "4.17", "1.99"],
+  [
+    "2026-4T",
+    "2026-11-07",
+    "R/9",
+    "T/587",
+    "-1.000",
+    "-8.00",
+    "10%",
+    "-0.73",
+    "21%",
+    "-1.39",
+    "-0.66",
+  ],
+  ["2026-4T", "2026-11-28", "T/1203", "", "1.000", "8.00", "10%", "0.73", "21%", "1.39", "0.66"],
+  ["2026-4T", "5 lines", "", "", "", "48.00", "", "4.36", "", "8.34", "3.98"],
+];
+
+describe("the Wrong VAT rates sheet", () => {
+  it("lays out picture 2's block cell for cell: a bold title, two plain lines, the table and a bold total per period", async () => {
+    const { workbook, sheet } = await wrongSheet([PICTURE], "en");
+    expect(workbook).toContain('<sheet name="Wrong VAT rates"');
+    expect(worksheetRows(sheet)).toEqual([
+      ["Wrong takeaway VAT rate — Bottle of house red"],
+      [
+        "Charged 10%; should have been 21% from 15 Sep 2026. Recorded 29 Nov 2026 by Ana Garcia; the product&apos;s rate was set to 21% from 29 Nov.",
+      ],
+      [
+        "Rate too low: the VAT short is owed. Customers&apos; tickets stay as they were and nothing was sent to AEAT. Each line is worked out treating the price charged as including the right rate.",
+      ],
+      [
+        "Quarter",
+        "Meal day",
+        "Invoice",
+        "Corrects",
+        "Qty",
+        "Price charged",
+        "Rate charged",
+        "VAT charged",
+        "Right rate",
+        "VAT at right rate",
+        "VAT short",
+        "Note",
+      ],
+      ...PICTURE_TABLE,
+    ]);
+    const bold = (reference: string) =>
+      new RegExp(`<c r="${reference}" t="(?:inlineStr|n)" s="[34]"`).test(sheet);
+    expect(["A1", "A6", "B6", "F6", "K6", "A12", "B12", "K12"].filter(bold)).toEqual([
+      "A1",
+      "A6",
+      "B6",
+      "F6",
+      "K6",
+      "A12",
+      "B12",
+      "K12",
+    ]);
+    expect(["A2", "A3", "A4", "A5", "F5", "K11"].filter(bold)).toEqual([]);
+  });
+
+  it("names the sheet and its words in Spanish", async () => {
+    const { workbook, sheet } = await wrongSheet([PICTURE], "es");
+    const words = CORRECTIONS_REPORT_WORDS.es;
+    expect(workbook).toContain(`<sheet name="${words.wrongSheet}"`);
+    const rows = worksheetRows(sheet);
+    expect(rows[0]).toEqual([words.wrongTitle("Bottle of house red")]);
+    expect(rows[1]![0]).toContain("15 sep 2026");
+    expect(rows[3]).toEqual(
+      [words.wrongQuarter, ...words.wrongColumns, words.wrongShort, words.wrongNote].map(xmlText),
+    );
+    expect(rows[3]).toHaveLength(12);
+    expect(rows[4]!.slice(6, 9)).toEqual(["10 %", "1.45", "21 %"]);
+    expect(rows[5]![1]).toBe(words.wrongLines(1));
+    expect(rows[11]![1]).toBe(words.wrongLines(5));
+  });
+
+  it("heads an overpaid block's last column VAT overpaid and says the accountant decides on a return already filed", async () => {
+    const overpaid: WrongVatRateBlock = {
+      ...PICTURE,
+      rightRate: decimal("10.00"),
+      ratesCharged: [decimal("4.00"), decimal("21.00")],
+      direction: "overpaid",
+      periods: [PICTURE.periods[0]!],
+    };
+    const rows = worksheetRows((await wrongSheet([overpaid], "en")).sheet);
+    expect(rows[1]![0]).toBe(
+      "Charged 4% and 21%; should have been 10% from 15 Sep 2026. Recorded 29 Nov 2026 by Ana Garcia; the product&apos;s rate was set to 10% from 29 Nov.",
+    );
+    expect(rows[2]![0]).toBe(
+      "Rate too high: if the VAT overpaid was declared in a return already filed, your accountant decides whether to ask for that return to be corrected. Customers&apos; tickets stay as they were and nothing was sent to AEAT. Each line is worked out treating the price charged as including the right rate.",
+    );
+    expect(rows[3]![10]).toBe("VAT overpaid");
+  });
+
+  it("names three rates charged with a comma before the last", async () => {
+    const block: WrongVatRateBlock = {
+      ...PICTURE,
+      ratesCharged: [decimal("4.00"), decimal("10.00"), decimal("21.00")],
+    };
+    expect(worksheetRows((await wrongSheet([block], "en")).sheet)[1]![0]).toMatch(
+      /^Charged 4%, 10% and 21%; should have been 21% /,
+    );
+  });
+
+  it("lays out a block of 150,000 lines listed and found", () => {
+    const many = Array.from({ length: 150_000 }, () => PICTURE.periods[0]!.lines[0]!);
+    const period = { period: "2026-3T", lines: many, totals: PICTURE.periods[0]!.totals };
+    const sheet = wrongVatRatesSheet(
+      [{ ...PICTURE, periods: [period], found: [period] }],
+      "en",
+      "quarter",
+    );
+    // Title, two plain lines; heading, lines, total; found heading; heading, lines, total.
+    expect(sheet.rows).toHaveLength(3 + 150_002 + 1 + 150_002);
+  });
+
+  it("names a variant in the title and shows a weighed quantity, a set menu share, a void and a set menu share's void in their rows", async () => {
+    const block: WrongVatRateBlock = {
+      ...PICTURE,
+      variant: "Magnum",
+      periods: [
+        {
+          period: "2026-4T",
+          lines: [
+            line("2026-4T", "2026-11-02", ["T", 1], "0.350", ["7.00", "0.27", "0.64", "0.37"], {
+              rateCharged: decimal("4.00"),
+            }),
+            line("2026-4T", "2026-11-03", ["T", 2], "1.000", ["2.28", "0.21", "0.40", "0.19"], {
+              setMenu: { name: "Lunch menu", price: decimal("14.00") },
+            }),
+            line(
+              "2026-4T",
+              "2026-11-03",
+              ["T", 2],
+              "-1.000",
+              ["-2.28", "-0.21", "-0.40", "-0.19"],
+              {
+                voided: true,
+              },
+            ),
+            line(
+              "2026-4T",
+              "2026-11-03",
+              ["T", 2],
+              "-1.000",
+              ["-2.28", "-0.21", "-0.40", "-0.19"],
+              {
+                setMenu: { name: "Lunch menu", price: decimal("14.00") },
+                voided: true,
+              },
+            ),
+          ],
+          totals: figures("7.00", "0.27", "0.64", "0.37"),
+        },
+      ],
+    };
+    const rows = worksheetRows((await wrongSheet([block], "en")).sheet);
+    expect(rows[0]).toEqual(["Wrong takeaway VAT rate — Bottle of house red, Magnum"]);
+    expect(rows[4]).toEqual([
+      "2026-4T",
+      "2026-11-02",
+      "T/1",
+      "",
+      "0.350",
+      "7.00",
+      "4%",
+      "0.27",
+      "21%",
+      "0.64",
+      "0.37",
+    ]);
+    expect(rows[5]).toEqual([
+      "2026-4T",
+      "2026-11-03",
+      "T/2",
+      "",
+      "1.000",
+      "2.28",
+      "10%",
+      "0.21",
+      "21%",
+      "0.40",
+      "0.19",
+      "Share of Lunch menu (set menu 14.00)",
+    ]);
+    expect(rows[6]![11]).toBe("Invoice voided");
+    expect(rows[7]![11]).toBe("Invoice voided. Share of Lunch menu (set menu 14.00)");
+    expect(rows[8]![1]).toBe("4 lines");
+  });
+
+  it("lists a check-by-hand row with its identifying cells and no figures, out of the totals", async () => {
+    const block: WrongVatRateBlock = {
+      ...PICTURE,
+      periods: [
+        {
+          period: "2026-4T",
+          lines: [
+            {
+              period: "2026-4T",
+              mealDay: "2026-11-03",
+              invoice: { seriesCode: "T", number: 2 },
+              corrects: null,
+              quantity: decimal("1.000"),
+              rateCharged: null,
+              priceCharged: null,
+              vatCharged: null,
+              vatAtRightRate: null,
+              difference: null,
+              setMenu: { name: "Lunch menu", price: null },
+              checkByHand: true,
+            },
+            {
+              period: "2026-4T",
+              mealDay: "2026-11-03",
+              invoice: { seriesCode: "R", number: 4 },
+              corrects: { seriesCode: "T", number: 2 },
+              quantity: decimal("-1.000"),
+              rateCharged: decimal("10.00"),
+              priceCharged: null,
+              vatCharged: null,
+              vatAtRightRate: null,
+              difference: null,
+              setMenu: { name: "Lunch menu", price: decimal("14.00") },
+              checkByHand: true,
+            },
+            {
+              period: "2026-4T",
+              mealDay: "2026-11-03",
+              invoice: { seriesCode: "T", number: 2 },
+              corrects: null,
+              quantity: decimal("-1.000"),
+              rateCharged: null,
+              priceCharged: null,
+              vatCharged: null,
+              vatAtRightRate: null,
+              difference: null,
+              setMenu: { name: "Lunch menu", price: null },
+              checkByHand: true,
+              voided: true,
+            },
+          ],
+          totals: figures("0.00", "0.00", "0.00", "0.00"),
+        },
+      ],
+    };
+    const rows = worksheetRows((await wrongSheet([block], "en")).sheet);
+    expect(rows[4]).toEqual([
+      "2026-4T",
+      "2026-11-03",
+      "T/2",
+      "",
+      "1.000",
+      "",
+      "",
+      "",
+      "21%",
+      "",
+      "",
+      "Check by hand: share of Lunch menu",
+    ]);
+    expect(rows[5]).toEqual([
+      "2026-4T",
+      "2026-11-03",
+      "R/4",
+      "T/2",
+      "-1.000",
+      "",
+      "10%",
+      "",
+      "21%",
+      "",
+      "",
+      "Check by hand: share of Lunch menu (set menu 14.00)",
+    ]);
+    expect(rows[6]![11]).toBe("Invoice voided. Check by hand: share of Lunch menu");
+    expect(rows[7]).toEqual([
+      "2026-4T",
+      "3 lines",
+      "",
+      "",
+      "",
+      "0.00",
+      "",
+      "0.00",
+      "",
+      "0.00",
+      "0.00",
+    ]);
+  });
+});
+
+describe("a Wrong VAT rates block with no lines", () => {
+  it("says no takeaway sale was charged another rate, in place of the short or overpaid sentence and the table", async () => {
+    const empty: WrongVatRateBlock = {
+      ...PICTURE,
+      ratesCharged: [],
+      periods: [],
+      found: [],
+      totals: figures("0.00", "0.00", "0.00", "0.00"),
+    };
+    expect(worksheetRows((await wrongSheet([empty], "en")).sheet)).toEqual([
+      ["Wrong takeaway VAT rate — Bottle of house red"],
+      [
+        "Should have been 21% from 15 Sep 2026. Recorded 29 Nov 2026 by Ana Garcia; the product&apos;s rate was set to 21% from 29 Nov.",
+      ],
+      ["No takeaway sales were charged another rate on these days"],
+    ]);
+  });
+});
+
+describe("the Wrong VAT rates sheet of the corrections workbook", () => {
+  it.each([
+    ["en", "No wrong VAT rates recorded in this period"],
+    ["es", CORRECTIONS_REPORT_WORDS.es.wrongNothing],
+  ] as const)(
+    "is the fourth sheet and says when nothing was recorded (%s)",
+    async (language, nothing) => {
+      const { workbook, wrong } = await sheets(LATE, language);
+      expect(workbook).toMatch(
+        new RegExp(
+          `<sheet name="${CORRECTIONS_REPORT_WORDS[language].freeSheet}"[^>]*/><sheet name="${CORRECTIONS_REPORT_WORDS[language].wrongSheet}"`,
+        ),
+      );
+      expect(worksheetRows(wrong)).toEqual([[nothing]]);
+    },
+  );
+
+  it("lists under a correction recorded earlier only what was found since, headed so, with a month's heading on a monthly sheet", async () => {
+    const earlier: WrongVatRateBlock = {
+      ...PICTURE,
+      periods: [],
+      found: [
+        {
+          period: "2026-12",
+          lines: [
+            line(
+              "2026-12",
+              "2026-11-07",
+              ["R", 20],
+              "-2.000",
+              ["-16.00", "-1.45", "-2.78", "-1.33"],
+              {
+                corrects: { seriesCode: "T", number: 587 },
+              },
+            ),
+          ],
+          totals: figures("-16.00", "-1.45", "-2.78", "-1.33"),
+        },
+      ],
+    };
+    const { wrong } = await sheets(
+      { ...LATE, madeIn: "2026-12" },
+      "en",
+      [],
+      [PICTURE, earlier],
+      "month",
+    );
+    const rows = worksheetRows(wrong);
+    expect(rows.slice(0, 12)).toEqual(
+      worksheetRows((await wrongSheet([PICTURE], "en")).sheet).map((cells, index) =>
+        index === 3 ? ["Month", ...cells.slice(1)] : cells,
+      ),
+    );
+    expect(rows.slice(12)).toEqual([
+      [],
+      ["Wrong takeaway VAT rate — Bottle of house red"],
+      rows[1],
+      rows[2],
+      ["Found since it was recorded"],
+      ["Month", ...rows[3]!.slice(1)],
+      [
+        "2026-12",
+        "2026-11-07",
+        "R/20",
+        "T/587",
+        "-2.000",
+        "-16.00",
+        "10%",
+        "-1.45",
+        "21%",
+        "-2.78",
+        "-1.33",
+      ],
+      ["2026-12", "1 line", "", "", "", "-16.00", "", "-1.45", "", "-2.78", "-1.33"],
+    ]);
   });
 });

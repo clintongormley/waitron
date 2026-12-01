@@ -25,6 +25,7 @@ import {
 } from "@waitron/shared";
 import { batches, oneBoundList } from "./batches.js";
 import { readLiveProductRows } from "./required-product-rows.js";
+import { recordTakeawayVatCorrection } from "./takeaway-vat-corrections.js";
 import { productWithId } from "./variant-fallback.js";
 import "./errors.js";
 
@@ -246,27 +247,77 @@ export async function scheduleTakeawayVatRates(
   const ids = [...new Set(productIds)];
   if (seen !== undefined && ids.length !== 1)
     throw new AppError("product.invalid", { field: "seen" });
+  const schedules = await ownRatesToWrite(
+    tx,
+    ids,
+    from,
+    rate,
+    from < today || (seen !== undefined && from === today),
+  );
+  if (seen !== undefined)
+    for (const { id, rows } of schedules)
+      if (!sameRate(rows.find((row) => row.from === from)?.rate, seen))
+        throw new AppError("product.takeaway_vat_change_gone", {
+          productId: id,
+          from,
+          reason: "changed",
+        });
+  await writeRatesFrom(tx, schedules, from, rate);
+}
+
+/**
+ * Records that each of `productIds` should have been at `rate` from `from`, a day before `today`
+ * (D11: a later day is refused on `takeawayVatFrom`), and puts it at `rate` from `today` as
+ * {@link scheduleTakeawayVatRates} would: never from `from`, which would re-rate earlier meals not
+ * yet issued. Returns the recording's id, from {@link recordTakeawayVatCorrection}. Refused as
+ * {@link scheduleTakeawayVatRates} refuses, but for the day's side of `today`.
+ */
+export async function correctTakeawayVatRate(
+  tx: Transaction,
+  productIds: readonly string[],
+  from: string,
+  rate: string,
+  { today, personId, at }: { today: string; personId: string; at: Date },
+): Promise<string> {
+  const ids = [...new Set(productIds)];
+  await writeRatesFrom(tx, await ownRatesToWrite(tx, ids, from, rate, from >= today), today, rate);
+  return recordTakeawayVatCorrection(tx, ids, { from, rate, today, personId, at });
+}
+
+type OwnRates = { id: string; parentId: string | null; rows: readonly DatedRate[] };
+
+/** The live products' own rows, refusing as {@link scheduleTakeawayVatRates} does; `wrongDay` refuses
+ * `from` on `takeawayVatFrom`. */
+async function ownRatesToWrite(
+  tx: Transaction,
+  ids: readonly string[],
+  from: string,
+  rate: string,
+  wrongDay: boolean,
+): Promise<OwnRates[]> {
   const found = await readLiveProductRows(tx, ids);
   checkStartDay(from);
-  if (from < today || (seen !== undefined && from === today))
-    throw new AppError("product.invalid", { field: "takeawayVatFrom" });
+  if (wrongDay) throw new AppError("product.invalid", { field: "takeawayVatFrom" });
   checkPickableTakeawayVatRate(rate, await readVenueVatRates(tx));
   const own = await readOwnTakeawayVatSchedules(tx, ids);
-  const writes = found.map(({ id, parentId }) => {
+  return found.map(({ id, parentId }) => {
     const rows = own.get(id) ?? [];
     if (parentId !== null && rows.length === 0)
       throw new AppError("product.invalid", { field: "productIds" });
-    if (seen !== undefined && !sameRate(rows.find((row) => row.from === from)?.rate, seen))
-      throw new AppError("product.takeaway_vat_change_gone", {
-        productId: id,
-        from,
-        reason: "changed",
-      });
-    return {
-      productId: id,
-      ...rateFromWrite({ productId: id, parentId, own: rows, parent: [] }, from, rate),
-    };
+    return { id, parentId, rows };
   });
+}
+
+async function writeRatesFrom(
+  tx: Transaction,
+  schedules: readonly OwnRates[],
+  day: string,
+  rate: string,
+): Promise<void> {
+  const writes = schedules.map(({ id, parentId, rows }) => ({
+    productId: id,
+    ...rateFromWrite({ productId: id, parentId, own: rows, parent: [] }, day, rate),
+  }));
   const deleting = writes.filter((write) => write.deletesDay).map((write) => write.productId);
   if (deleting.length > 0)
     await tx
@@ -274,7 +325,7 @@ export async function scheduleTakeawayVatRates(
       .where(
         and(
           inArray(productTakeawayVatRates.productId, oneBoundList(deleting)),
-          eq(productTakeawayVatRates.startsOn, from),
+          eq(productTakeawayVatRates.startsOn, day),
         ),
       );
   for (const batch of batches(writes.flatMap((write) => write.inserts)))

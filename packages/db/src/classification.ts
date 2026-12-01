@@ -104,6 +104,11 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
     "which bills a party left without paying, against which invoice, by whose authority; never corrected",
   ),
   appendOnly(
+    "takeaway_vat_corrections",
+    "ledger",
+    "a manager's record that a product's takeaway VAT rate was wrong from a past day; never corrected",
+  ),
+  appendOnly(
     "sale_line_dishes",
     "ledger",
     "which dish lines each filed sale row stands for; written with the sale, never corrected",

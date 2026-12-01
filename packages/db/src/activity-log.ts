@@ -7,6 +7,7 @@ import {
   type ActivitySubjectKind,
 } from "./activity-kinds.js";
 import type { Database, Transaction } from "./client.js";
+import { insertInChunks } from "./insert-in-chunks.js";
 import { newId } from "./schema/columns.js";
 import { activityLog } from "./schema/activity-log.js";
 import { persons } from "./schema/identity/persons.js";
@@ -32,16 +33,7 @@ export async function recordActivity<K extends ActivityKind>(
   entry: ActivityInput<K>,
 ): Promise<RecordedActivity> {
   const id = entry.id ?? newId();
-  const insert = tx.insert(activityLog).values({
-    id,
-    kind: entry.kind,
-    subjectKind: ACTIVITY_KINDS[entry.kind].subject,
-    subjectId: entry.subjectId,
-    personId: entry.personId,
-    deviceId: entry.deviceId ?? null,
-    data: entry.data,
-    at: entry.at ?? new Date(),
-  });
+  const insert = tx.insert(activityLog).values(activityRow(entry, id, new Date()));
   const write =
     entry.id === undefined ? insert : insert.onConflictDoNothing({ target: activityLog.id });
   const [row] = await write.returning({ id: activityLog.id, at: activityLog.at });
@@ -51,6 +43,37 @@ export async function recordActivity<K extends ActivityKind>(
     .from(activityLog)
     .where(eq(activityLog.id, id));
   return original!;
+}
+
+/** {@link recordActivity} for many entries at once, in as few statements as the bound-value limit
+ * allows. Entries take no explicit id: one replayed by id goes through {@link recordActivity}. */
+export async function recordActivities<K extends ActivityKind>(
+  tx: Transaction,
+  entries: readonly Omit<ActivityInput<K>, "id">[],
+): Promise<void> {
+  const now = new Date();
+  await insertInChunks(
+    tx,
+    activityLog,
+    entries.map((entry) => activityRow(entry, newId(), now)),
+  );
+}
+
+function activityRow<K extends ActivityKind>(
+  entry: Omit<ActivityInput<K>, "id">,
+  id: string,
+  now: Date,
+): typeof activityLog.$inferInsert {
+  return {
+    id,
+    kind: entry.kind,
+    subjectKind: ACTIVITY_KINDS[entry.kind].subject,
+    subjectId: entry.subjectId,
+    personId: entry.personId,
+    deviceId: entry.deviceId ?? null,
+    data: entry.data,
+    at: entry.at ?? now,
+  };
 }
 
 export async function pruneActivityLog(

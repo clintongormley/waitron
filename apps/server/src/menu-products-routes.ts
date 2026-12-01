@@ -4,6 +4,7 @@ import {
   validateOptionalTranslations,
   listProducts,
   setProductAvailability,
+  correctTakeawayVatRate,
   scheduleTakeawayVatRates,
   removeTakeawayVatChange,
   saveProductEditor,
@@ -37,6 +38,7 @@ import type { GatedWork } from "./content-translations-api.js";
 import type { MenuApiDeps } from "./menu-api-deps.js";
 import { run, runBodyProduct, runBodyCategory, runCreateProduct } from "./menu-api-errors.js";
 import { localTimeOf } from "./menu-publication-time.js";
+import { optionalBool } from "./print-request-fields.js";
 import { takeawayVatDay } from "./takeaway-vat-day.js";
 import {
   isPlainObject,
@@ -137,13 +139,25 @@ export function mountMenuProductAvailabilityRoutes(
       const rate = stringField(body.rate, "rate");
       const from = stringField(body.from, "from");
       const seen = seenField(body, ids);
-      const answer = await gated(c, session, async (tx) => {
-        const today = await takeawayVatDay(tx, deps, deps.clock.now().instant);
-        await scheduleTakeawayVatRates(tx, ids, from, rate, {
+      const correction = optionalBool(body.correction, "correction") ?? false;
+      const answer = await gated(c, session, async (tx, personId) => {
+        const at = deps.clock.now().instant;
+        const today = await takeawayVatDay(tx, deps, at);
+        if (!correction) {
+          await scheduleTakeawayVatRates(tx, ids, from, rate, {
+            today,
+            ...(seen === undefined ? {} : { seen }),
+          });
+          return ids.length === 1 ? readTakeawayVatRatesOf(tx, ids[0]!, today) : null;
+        }
+        const recordingId = await correctTakeawayVatRate(tx, ids, from, rate, {
           today,
-          ...(seen === undefined ? {} : { seen }),
+          personId,
+          at,
         });
-        return ids.length === 1 ? readTakeawayVatRatesOf(tx, ids[0]!, today) : null;
+        return ids.length === 1
+          ? { ...(await readTakeawayVatRatesOf(tx, ids[0]!, today)), recordingId }
+          : { recordingId };
       });
       return answer === null ? c.body(null, 204) : c.json(answer);
     }),

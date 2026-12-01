@@ -234,6 +234,11 @@ refused `product.invalid`. Naming one product it answers 200 with that product's
 one product id (otherwise `management.request_invalid`): it is the rate the editor listed on
 `from`, or null for none, and when the product's own row on that day holds anything else the write
 is refused `product.takeaway_vat_change_gone` (`changed`).
+With `correction: true` the same route records a wrong rate instead (`correctTakeawayVatRate`, same
+file; plan [2026-12-01-wrong-vat-rate-report.md](../superpowers/plans/2026-12-01-wrong-vat-rate-report.md)):
+`from` must be before the venue's day, the rate is written from the venue's day, and the answer
+carries the recording's `recordingId`; `seen` is not compared. The same request sent again on the
+same venue day answers the same `recordingId` and records nothing more.
 `DELETE /management-api/products/:id/takeaway-vat-changes/:from?rate=` deletes the product's own
 row on `from` at `rate` and answers the same three fields; it is refused
 `product.takeaway_vat_change_gone` as `started` when `from` is not after the venue's day, and as

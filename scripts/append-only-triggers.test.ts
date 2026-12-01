@@ -61,6 +61,7 @@ const EXPECTED = [
   "sale_settlements",
   "sale_voids",
   "sales",
+  "takeaway_vat_corrections",
   "tenders",
   "time_entries",
   "unpaid_departures",

@@ -5,11 +5,13 @@ import {
   CORE_MIGRATIONS,
   products,
   productTakeawayVatRates,
+  takeawayVatCorrections,
   withTransaction,
   type Database,
   type Transaction,
 } from "@waitron/db";
 import {
+  seedPerson,
   seedTakeawayVatRate,
   seedTaxpayer,
   seedVenue,
@@ -17,6 +19,7 @@ import {
 } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  correctTakeawayVatRate,
   dineInVatRateAt,
   followParentTakeawayVatRate,
   readOwnTakeawayVatSchedules,
@@ -576,6 +579,7 @@ describe("scheduleTakeawayVatRates", () => {
   afterEach(() => {
     batching.size = undefined;
     vi.mocked(batches).mockClear();
+    vi.restoreAllMocks();
   });
 
   const today = TUESDAY;
@@ -646,6 +650,44 @@ describe("scheduleTakeawayVatRates", () => {
     expect(stored).toHaveLength(600);
     expect(new Set(stored.map((row) => row.productId))).toEqual(new Set(ids));
     expect(stored.every((row) => row.rate === 2100)).toBe(true);
+  });
+
+  it("corrects 600 products from a past day with no statement per product", async () => {
+    await spanishVenue();
+    const person = await seedPerson(suite.db);
+    const ids = (
+      await suite.db
+        .insert(products)
+        .values(Array.from({ length: 600 }, (_, i) => ({ name: `Soup ${i}`, unitPrice: 100 })))
+        .returning({ id: products.id })
+    ).map((row) => row.id);
+    await seedTakeawayVatRate(suite.db, ids, { rate: 400 });
+    await seedTakeawayVatRate(suite.db, ids.slice(0, 300), { startsOn: today, rate: 1000 });
+    batching.size = 250;
+    const counts = await app(async (tx) => {
+      const insert = vi.spyOn(tx, "insert");
+      const remove = vi.spyOn(tx, "delete");
+      const rateReads = countingReadsOf(tx, productTakeawayVatRates);
+      const productReads = countingReadsOf(rateReads.tx, products);
+      await correctTakeawayVatRate(productReads.tx, ids, MONDAY, "21.00", {
+        today,
+        personId: person,
+        at: new Date(),
+      });
+      return {
+        productReads: productReads.reads(),
+        rateReads: rateReads.reads(),
+        inserts: insert.mock.calls.length,
+        deletes: remove.mock.calls.length,
+      };
+    });
+    // Three batches of rate rows from today, one statement of correction rows, one of activities.
+    expect(counts).toEqual({ productReads: 2, rateReads: 1, inserts: 5, deletes: 1 });
+    const recorded = await suite.db
+      .select({ productId: takeawayVatCorrections.productId })
+      .from(takeawayVatCorrections);
+    expect(new Set(recorded.map((row) => row.productId))).toEqual(new Set(ids));
+    expect(recorded).toHaveLength(600);
   });
 
   it("refuses the whole request when one product is deleted, writing nothing", async () => {
