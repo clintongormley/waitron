@@ -30,6 +30,7 @@ import {
   offers,
   till,
   type,
+  pressPayDish,
 } from "../test/bill-pay-app.js";
 
 const product = {
@@ -478,7 +479,7 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
   expect(items.disabled).toBe(false);
   expect(dialog(el)!.shadowRoot!.querySelector("[data-pay-items-reason]")).toBeNull();
   await choosePayWay(el, "items");
-  await press(el, 'input[name="line"][value="1"]');
+  await pressPayDish(el, 1);
   await enterCash(el, "50");
   await press(el, "[data-pay-continue]");
   await press(el, "[data-pay-confirm]");
@@ -1230,7 +1231,7 @@ it("Items shows no receipt warning on a sent Counter order with no receipt", asy
       .mockResolvedValue({ total: "30.00", applied: "30.00", tip: "0.00", change: "20.00" }),
   });
   await choosePayWay(el, "items");
-  await press(el, 'input[name="line"][value="1"]');
+  await pressPayDish(el, 1);
   await enterCash(el, "50");
   await press(el, "[data-pay-continue]");
   await flush(el);
@@ -1271,7 +1272,7 @@ it("paying Items on a sent Counter order lists Waiting again, with what is left 
   });
   expect(waitingShown(el)).toEqual([[7, "placed", "35.00"]]);
   await choosePayWay(el, "items");
-  await press(el, 'input[name="line"][value="1"]');
+  await pressPayDish(el, 1);
   await enterCash(el, "50");
   await press(el, "[data-pay-continue]");
   await press(el, "[data-pay-confirm]");

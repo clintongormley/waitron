@@ -213,7 +213,7 @@ export class WtDishPickRow extends LitElement {
         this.portionLabel
           ? html`<div part="portion">
               ${this.portionLabel}<slot name="stepper"></slot>
-              <span class="portion-amount">${this.portionAmount}</span>
+              <span class="portion-amount" part="portion-amount">${this.portionAmount}</span>
             </div>`
           : nothing
       }`;

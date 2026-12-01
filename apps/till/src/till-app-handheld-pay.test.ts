@@ -1540,9 +1540,7 @@ describe("an unanswered presented payment on a handheld", () => {
     await choosePayWay(el, "items");
 
     expect(inDialog(el, "[data-items-none]")).toBeNull();
-    expect(dialog(el)!.shadowRoot!.querySelectorAll('input[name="line"]').length).toBeGreaterThan(
-      0,
-    );
+    expect(dialog(el)!.shadowRoot!.querySelectorAll("wt-dish-pick-row").length).toBeGreaterThan(0);
   });
 
   it.each([

@@ -1,8 +1,9 @@
+import { payDishCheckbox, payDishStepper } from "../../test/bill-pay-app.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, quantityButton } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
 import type { PayRequest, TillBillPayDialog } from "./bill-pay-dialog.js";
@@ -281,9 +282,9 @@ it("item units are protected and reverting the selection clears the warning", as
   ];
   click(form, "input[name=way][value=items]");
   await form.updateComplete;
-  click(form, 'input[name=line][value="2"]');
+  payDishCheckbox(form, 2).click();
   await form.updateComplete;
-  click(form, '[data-units-less="2"]');
+  quantityButton(payDishStepper(form, 2)).click();
   await form.updateComplete;
   await fill(form, "tendered", "10.00");
   click(form, "[data-pay-close]");

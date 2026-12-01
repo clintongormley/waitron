@@ -50,8 +50,10 @@ import {
   type LeaveReason,
   type WtShareList,
 } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-stepper.js";
 import {
   payNotice,
   payNoticeStyles,
@@ -350,6 +352,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private quietTip = false;
   #quoteKey = "";
   #quotedRequest: TablePayQuoteRequest | null = null;
+  #lastItemsQuote: TablePayQuote | null = null;
   #quoteTimer?: ReturnType<typeof setTimeout>;
   /** The row's QR has put the camera in place of the body. */
   @state() private scanning = false;
@@ -392,6 +395,7 @@ export class TillBillPayDialog extends LitElement {
   override disconnectedCallback(): void {
     clearTimeout(this.#quoteTimer);
     this.#quoteKey = "";
+    this.#lastItemsQuote = null;
     this.#entry?.dispose();
     this.#tip?.dispose();
     this.#entry = undefined;
@@ -1043,9 +1047,8 @@ export class TillBillPayDialog extends LitElement {
     return { context: this.quoteContext, asked: this.#request("card"), card, cash: this.takesCash };
   }
 
-  #openingQuote(): TablePayQuote | null {
+  #openingQuote(request = this.#quoteRequest()): TablePayQuote | null {
     const quote = this.checkedQuote;
-    const request = this.#quoteRequest();
     return quote !== null &&
       request !== null &&
       quote.request === this.#quotedRequest &&
@@ -1065,8 +1068,14 @@ export class TillBillPayDialog extends LitElement {
 
   override updated(): void {
     this.#showPaying();
+    const picking = this.chosenWay === "items" && this.picks.size > 0;
+    if (!picking || this.#lastItemsQuote?.request.context !== this.quoteContext)
+      this.#lastItemsQuote = null;
     if (this.busy || !this.#opening || this.quietEntry) return;
     const request = this.#quoteRequest();
+    const quote = this.#openingQuote(request);
+    if (picking && quote !== null && (quote.preview !== null || quote.cash !== null))
+      this.#lastItemsQuote = quote;
     const key = request === null ? "" : JSON.stringify(request);
     if (this.#quoteKey === key) return;
     clearTimeout(this.#quoteTimer);
@@ -1131,31 +1140,37 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #quietPay(): TemplateResult {
-    const quote = this.#openingQuote();
-    const checked = this.quietEntry ? null : quote?.preview;
-    const cashChecked = this.quietEntry ? null : quote?.cash;
+    const request = this.quietEntry ? null : this.#quoteRequest();
+    const quote = this.#openingQuote(request);
+    const checked = quote?.preview;
+    const cashChecked = quote?.cash;
+    const items = this.chosenWay === "items";
+    const itemsUnpriced = items && checked == null && cashChecked == null;
     const receipt = this.#receiptQuote();
     const ownReceipt = receipt !== null && this.#ownReceiptAsked(receipt);
     const receiptIncomplete = ownReceipt && this.ownReceipt === null;
-    const base = checked?.applied ?? cashChecked?.applied ?? this.#quietAmount();
+    // A previous price is display only. Charge and Cash still need the current quote.
+    const previous =
+      itemsUnpriced && request !== null && this.#lastItemsQuote?.request.context === request.context
+        ? this.#lastItemsQuote
+        : null;
+    const shownCard = checked ?? previous?.preview;
+    const shownCash = cashChecked ?? previous?.cash;
+    const base = shownCard?.applied ?? shownCash?.applied ?? this.#quietAmount();
     const card = this.handheld ? this.takesReaderCard : this.cardReader !== "none";
     const acceptsTip = this.quietEntry ? this.method !== "cash" : card;
     const tip =
       this.tipsEnabled && acceptsTip
-        ? checked && compareDecimal(decimal(checked.tip), decimal("0")) > 0
-          ? checked.tip
+        ? shownCard && compareDecimal(decimal(shownCard.tip), decimal("0")) > 0
+          ? shownCard.tip
           : typedMoney(this.cardTip)
         : null;
     const includingTip = (value: string) =>
       this.#money(tip === null ? value : moneyPlus(value, tip));
-    const emptyDockedItems =
-      this.panelInset > 0 &&
-      this.chosenWay === "items" &&
-      this.picks.size === 0 &&
-      this.balance !== null;
+    const emptyItems = items && this.picks.size === 0;
     const amount =
-      checked?.charged != null
-        ? this.#money(checked.charged)
+      shownCard?.charged != null
+        ? this.#money(shownCard.charged)
         : base === null
           ? ""
           : includingTip(base);
@@ -1176,16 +1191,16 @@ export class TillBillPayDialog extends LitElement {
       equipment: payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => {
         this.rowOpen = open;
       }),
-      amount: emptyDockedItems ? this.#money("0.00") : amount,
-      amountMuted: emptyDockedItems,
+      amount: emptyItems ? this.#money("0.00") : amount,
+      amountMuted: emptyItems || previous !== null,
       breakdown:
-        this.quietEntry || !this.tipsEnabled || !card || base === null
+        this.quietEntry || !this.tipsEnabled || !card || (base === null && !items)
           ? undefined
           : quietTipBreakdown({
-              amount: this.#money(base),
+              amount: base === null ? "" : this.#money(base),
               wording: sharePay ? "bill_pay.quiet_breakdown_share" : "bill_pay.quiet_breakdown",
-              tip: tip === null ? undefined : this.#money(tip),
-              busy: this.busy,
+              tip: tip === null || base === null ? undefined : this.#money(tip),
+              busy: this.busy || itemsUnpriced,
               expanded: this.quietTip,
               edit: () => (this.quietTip = !this.quietTip),
             }),
@@ -1227,7 +1242,7 @@ export class TillBillPayDialog extends LitElement {
                     },
                   )
             }
-            ${sharePay ? nothing : this.#invoiceLine()} ${this.#wayFields(errors)}
+            ${sharePay ? nothing : this.#invoiceLine()} ${this.#wayFields(errors, itemsUnpriced)}
             ${receipt === null ? nothing : this.#itemsReceiptWarning(receipt)}
             ${ownReceipt ? this.#ownReceiptChoice() : nothing} ${this.#deferred()}
             ${sharePay && !holdsOtherPayments(this.balance, this.#run) ? nothing : this.#payments()}
@@ -1836,12 +1851,15 @@ export class TillBillPayDialog extends LitElement {
     </div>`;
   }
 
-  #wayFields(errors: ReadonlyMap<Field, string>): TemplateResult | typeof nothing {
+  #wayFields(
+    errors: ReadonlyMap<Field, string>,
+    itemsUnpriced = false,
+  ): TemplateResult | typeof nothing {
     switch (this.chosenWay) {
       case "whole":
         return nothing;
       case "items":
-        return this.#itemsField(errors.get("lines"));
+        return this.#itemsField(errors.get("lines"), itemsUnpriced);
       case "contribution":
         return this.#input(
           "amount",
@@ -1865,18 +1883,24 @@ export class TillBillPayDialog extends LitElement {
     }
   }
 
-  #itemsField(error: string | undefined): TemplateResult {
+  #itemsField(error: string | undefined, unpriced: boolean): TemplateResult {
     if (this.lines.length === 0)
       return html`<p class="muted" data-items-none>${t("bill_pay.items_none")}</p>`;
-    return html`<fieldset class="choice" data-pay-lines ?disabled=${this.busy}>
-      <legend>${t("bill_pay.items")}<span class="required" aria-hidden="true">*</span></legend>
-      <div class="lines">
-        ${portionGroups(
-          this.lines,
-          (line) => line.portionKey ?? null,
-          (line) => line.lineNo,
-        ).map((group) => this.#lineRow(group, error !== undefined))}
-      </div>
+    return html`<fieldset
+      class="choice"
+      data-pay-lines
+      ?data-unpriced=${unpriced}
+      ?disabled=${this.busy}
+      aria-invalid=${error === undefined ? nothing : "true"}
+      aria-describedby=${error === undefined ? nothing : "lines-error"}
+      tabindex=${error === undefined ? nothing : "-1"}
+    >
+      <legend>${t("bill_pay.items")}</legend>
+      ${portionGroups(
+        this.lines,
+        (line) => line.portionKey ?? null,
+        (line) => line.lineNo,
+      ).map((group) => this.#lineRow(group))}
       ${
         error === undefined
           ? nothing
@@ -1885,104 +1909,78 @@ export class TillBillPayDialog extends LitElement {
     </fieldset>`;
   }
 
-  #lineRow(group: PayLine[], invalid: boolean): TemplateResult {
+  #lineRow(group: PayLine[]): TemplateResult {
     const line = group[0]!;
     const grouped = group.length > 1;
     const remaining = grouped ? group.length : this.#units(line);
     const selected = group.filter((member) => this.picks.has(member.lineNo));
-    const units = grouped ? selected.length || undefined : this.picks.get(line.lineNo);
+    const units = grouped ? selected.length : (this.picks.get(line.lineNo) ?? 0);
     const quantity = grouped ? String(remaining) : this.#shownQuantity(line, remaining);
     const total = grouped
       ? sumDecimals(group.map((member) => decimal(member.total)))
       : this.#pickAmount(line, remaining);
-    const label = `${line.name} ×${quantity} · ${this.#money(total)}`;
+    const stepping = units > 0 && remaining > 1;
+    const portion = !stepping
+      ? ""
+      : this.#money(
+          grouped
+            ? sumDecimals(selected.map((member) => decimal(member.total)))
+            : this.#pickAmount(line, units),
+        );
     const setCount = (count: number) => {
-      const next = new Map(this.picks);
-      for (const member of group) next.delete(member.lineNo);
-      const chosen = [...selected, ...group.filter((member) => !this.picks.has(member.lineNo))];
-      for (const member of chosen.slice(0, count)) next.set(member.lineNo, 1);
-      this.picks = next;
-      this.#changedDraft();
-      this.#changed("lines");
-    };
-    const toggle = () => {
       if (!this.isConnected || !this.#active || this.busy) return;
+      const next = new Map(this.picks);
       if (grouped) {
-        setCount(units === undefined ? 1 : 0);
-        return;
+        for (const member of group) next.delete(member.lineNo);
+        const chosen = [...selected, ...group.filter((member) => !this.picks.has(member.lineNo))];
+        for (const member of chosen.slice(0, count)) next.set(member.lineNo, 1);
+      } else if (count === 0) {
+        next.delete(line.lineNo);
+      } else {
+        next.set(line.lineNo, count);
       }
-      const next = new Map(this.picks);
-      if (next.has(line.lineNo)) next.delete(line.lineNo);
-      else next.set(line.lineNo, remaining);
       this.picks = next;
       this.#changedDraft();
       this.#changed("lines");
     };
-    return html`<div class="line">
-      <label class="option">
-        <input
-          type="checkbox"
-          name="line"
-          .value=${String(line.lineNo)}
-          .checked=${units !== undefined}
-          aria-invalid=${invalid ? "true" : nothing}
-          aria-describedby=${invalid ? "lines-error" : nothing}
-          @change=${(event: Event) => {
-            event.stopPropagation();
-            toggle();
-          }}
-        />
-        <span>${label}</span>
-      </label>
+    return html`<wt-dish-pick-row
+      name="line"
+      data-pay-line=${line.lineNo}
+      .label=${line.name}
+      .quantity=${quantity}
+      .amount=${this.#money(total)}
+      .checked=${units > 0}
+      .indeterminate=${units > 0 && units < remaining}
+      .disabled=${this.busy}
+      .portionLabel=${stepping ? t("bill_pay.paying_portions") : ""}
+      .portionAmount=${portion}
+      @wt-change=${(event: Event) => {
+        event.stopPropagation();
+        setCount(units === 0 ? 1 : 0);
+      }}
+    >
       ${
-        units === undefined || (!grouped && line.unitTotal === null) || remaining <= 1
-          ? nothing
-          : this.#unitsStepper(line, units, remaining, grouped ? setCount : undefined)
+        stepping
+          ? html`<wt-stepper
+              slot="stepper"
+              variant="portion"
+              .label=${line.name}
+              .value=${units}
+              .min=${1}
+              .max=${remaining}
+              .disabled=${this.busy}
+              .formatCount=${(value: number, max: number) =>
+                fill(t("give_back.portion_count"), { count: String(value), total: String(max) })}
+              .decreaseLabel=${(name: string) => fill(t("action.decrease"), { label: name })}
+              .increaseLabel=${(name: string) => fill(t("action.increase"), { label: name })}
+              @wt-change=${(event: CustomEvent<{ value: number }>) => {
+                event.stopPropagation();
+                setCount(event.detail.value);
+              }}
+            ></wt-stepper>`
+          : nothing
       }
-    </div>`;
-  }
-
-  #unitsStepper(
-    line: PayLine,
-    units: number,
-    remaining: number,
-    setCount?: (count: number) => void,
-  ): TemplateResult {
-    const step = (delta: -1 | 1) => {
-      if (!this.isConnected || !this.#active || this.busy) return;
-      if (setCount !== undefined) {
-        setCount(units + delta);
-        return;
-      }
-      const next = new Map(this.picks);
-      next.set(line.lineNo, units + delta);
-      this.picks = next;
-      this.#changedDraft();
-    };
-    return html`<span class="units">
-      <span>${t("bill_pay.units")}</span>
-      <wt-button
-        variant="ghost"
-        size="sm"
-        data-units-less=${line.lineNo}
-        aria-label=${`${t("basket.decrease")} ${line.name}`}
-        ?disabled=${this.busy || units <= 1}
-        @click=${() => step(-1)}
-      >
-        <span aria-hidden="true">−</span>
-      </wt-button>
-      <span class="units-count" data-units=${line.lineNo}>${units}</span>
-      <wt-button
-        variant="ghost"
-        size="sm"
-        data-units-more=${line.lineNo}
-        aria-label=${`${t("basket.increase")} ${line.name}`}
-        ?disabled=${this.busy || units >= remaining}
-        @click=${() => step(1)}
-      >
-        <span aria-hidden="true">+</span>
-      </wt-button>
-    </span>`;
+    </wt-dish-pick-row>`;
   }
 
   #methodRadio(method: Method): TemplateResult {

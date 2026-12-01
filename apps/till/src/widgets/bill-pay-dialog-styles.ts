@@ -83,29 +83,12 @@ export const billPayDialogStyles = css`
     overflow-wrap: normal;
   }
 
-  .lines {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-1);
+  [data-pay-items-receipt] {
+    margin-block-start: var(--wt-space-4);
   }
 
-  .line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wt-space-2) var(--wt-space-4);
-  }
-
-  .units {
-    display: flex;
-    align-items: center;
-    gap: var(--wt-space-2);
-  }
-
-  .units-count {
-    min-width: var(--wt-space-6);
-    text-align: center;
-    font-weight: var(--wt-font-weight-bold);
+  [data-pay-lines][data-unpriced] wt-dish-pick-row::part(portion-amount) {
+    color: var(--wt-color-text-muted);
   }
 
   .required,

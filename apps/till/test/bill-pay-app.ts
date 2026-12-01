@@ -667,6 +667,22 @@ export async function press(el: TillApp, selector: string): Promise<void> {
   await flush(el);
 }
 
+export const payDishRow = (el: TillBillPayDialog, lineNo: number) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dish-pick-row"]>(
+    `[data-pay-line="${lineNo}"]`,
+  );
+
+export const payDishCheckbox = (el: TillBillPayDialog, lineNo: number) =>
+  payDishRow(el, lineNo)!.shadowRoot!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+
+export const payDishStepper = (el: TillBillPayDialog, lineNo: number) =>
+  payDishRow(el, lineNo)!.querySelector("wt-stepper")!;
+
+export async function pressPayDish(el: TillApp, lineNo: number): Promise<void> {
+  payDishCheckbox(dialog(el)!, lineNo).click();
+  await flush(el);
+}
+
 /** Pay's device button and sheet. */
 export const deviceSheet = (el: TillApp) =>
   inDialog(el, "till-device-sheet") as unknown as TillDeviceSheet | null;

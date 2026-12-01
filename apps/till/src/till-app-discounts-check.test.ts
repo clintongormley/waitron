@@ -29,6 +29,7 @@ import {
   tableOrder,
   takenOf,
   type,
+  pressPayDish,
 } from "../test/bill-pay-app.js";
 
 import {
@@ -172,7 +173,7 @@ describe("the pay paths ask Check the discount when the box refuses because one 
     const { el } = await mountWidget<TillApp>("till-app", { api });
     await openTable(el);
     await openDialog(el, "items");
-    await press(el, 'input[name="line"][value="4"]');
+    await pressPayDish(el, 4);
     await flush(el);
 
     expect(api.previewItemPayment).toHaveBeenCalled();

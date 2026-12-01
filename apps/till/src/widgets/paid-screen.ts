@@ -76,6 +76,10 @@ export class TillPaidScreen extends LitElement {
         font-size: calc(var(--wt-font-size-xl) + var(--wt-space-2));
       }
 
+      slot.given + wt-amount-block::part(amount) {
+        display: none;
+      }
+
       .extra {
         color: var(--wt-color-text);
       }

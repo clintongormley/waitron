@@ -68,6 +68,7 @@ import {
   pollDiskNotice,
   roleOf,
   splitAmong,
+  pressPayDish,
 } from "../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -1212,7 +1213,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     });
     await openTable(el);
     await openDialog(el, "items");
-    await press(el, 'input[name="line"][value="1"]');
+    await pressPayDish(el, 1);
     await type(el, "tendered", "50");
     await takeBillPaymentFromDialog(el);
     emit(el.shadowRoot!.querySelector("till-settlement-document-dialog")!, "settlement-close");
@@ -1292,7 +1293,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await openDialog(el, "items");
     expect(api.getBillBalance).toHaveBeenCalledWith("wo-4");
     expect(shownBalance(el)).toEqual(balanceShows("120.00", "0.00", "120.00"));
-    await press(el, 'input[name="line"][value="1"]');
+    await pressPayDish(el, 1);
     await type(el, "tendered", "50");
     await takeBillPaymentFromDialog(el);
     // The items are paid on a bill of their own, whose receipt shows; the table's bill is read again.
@@ -2620,7 +2621,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     });
     await openTable(el);
     await openDialog(el, "items");
-    await press(el, 'input[name="line"][value="1"]');
+    await pressPayDish(el, 1);
     await type(el, "tendered", "50");
     await takeBillPaymentFromDialog(el);
 
@@ -2629,7 +2630,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     );
     expect(paymentStart(el)!.disabled).toBe(true);
     expect(shownBalance(el)).toEqual(balanceShows("80.00", "0.00", "80.00"));
-    expect(dialog(el)!.shadowRoot!.querySelector('input[name="line"][value="1"]')).toBeNull();
+    expect(dialog(el)!.shadowRoot!.querySelector('[data-pay-line="1"]')).toBeNull();
   });
 
   it("a cash contribution refused for a full disk says not to take payment", async () => {
@@ -3873,7 +3874,7 @@ describe("till-app: the bill's balance is read once for each answer", () => {
     });
     await openTable(el);
     await openDialog(el, "items");
-    await press(el, 'input[name="line"][value="1"]');
+    await pressPayDish(el, 1);
     await type(el, "tendered", "50");
     const before = readCounts();
     await press(el, "[data-pay-continue]");
@@ -5875,8 +5876,8 @@ describe("till-app: the owner's split after a contribution", () => {
     await flush(el);
     expect(tableOrder(el).orderId).toBe("wo-check");
     await openDialog(el, "items");
-    await press(el, 'input[name="line"][value="1"]');
-    await press(el, 'input[name="line"][value="2"]');
+    await pressPayDish(el, 1);
+    await pressPayDish(el, 2);
     await type(el, "tendered", "30");
     await takeBillPaymentFromDialog(el);
 
