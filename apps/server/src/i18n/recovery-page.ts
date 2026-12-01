@@ -323,7 +323,7 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     "en-GB": {
       title: "This box has lost its list of boxes",
       action:
-        "The missing list points to a fault in Waitron or this box’s storage. If another box is already serving as the main box, keep taking sales there and check this box’s entry in Servers. Use “Retry a normal boot” to check the list again. This box stays out of sales and tax filing while the list is missing.",
+        "The missing list points to a fault in Waitron or this box’s storage. If another box is already serving as the main box, keep taking sales there and check this box’s entry on the Servers page. Use “Retry a normal boot” to check the list again. This box stays out of sales and tax filing while the list is missing.",
     },
     "es-ES": {
       title: "Este servidor ha perdido su lista de servidores",
