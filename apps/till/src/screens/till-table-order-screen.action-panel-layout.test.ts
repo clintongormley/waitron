@@ -533,6 +533,15 @@ describe("the menu box's cover on a till", () => {
     await expectTouchOverCover(el, pane, { layer: menuClearOf(root)!, spot });
   });
 
+  it("a wheel turned over the cover closes the panel and scrolls the menu", async () => {
+    const { root, menu, switcher } = await tallTillOpened();
+    const before = menu.scrollTop;
+    await wheelAt(box(menuCoverOf(root)!), 200);
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    await vi.waitFor(() => expect(isShown(menuCoverOf(root))).toBe(false));
+    expect(menu.scrollTop).toBeGreaterThan(before);
+  });
+
   it("a touch on the cover closes the panel, and a swipe over it scrolls the menu", async () => {
     const { el, menu } = await tallTillOpened();
     await expectTouchOverCover(el, menu);
