@@ -89,8 +89,10 @@ name); it is kept only as a record of what was turned down.
   `chevron-down` at the right edge, 20. No count ("1 of 2") and no second line.
 - **Open** (frames 2 and 3): the box takes a 2px teal border (its 1px border plus a 1px teal ring)
   and its chevron turns to `chevron-up`. The panel hangs just under the box (2 below), the same
-  width, 12 radius, on the surface colour with a 1px border and `--wt-shadow-2`. A scrim
-  (black at about 42%) covers the menu below the box; the box itself stays unscrimmed.
+  width, 12 radius, on the surface colour with a 1px border and `--wt-shadow-2`. A light veil
+  covers the menu below the box: the page background at about 70% with a light 4px blur, or at
+  85% with no blur under reduced transparency; the box itself stays unveiled. "Instead of grey i'd
+  make it a semi-transparent white, maybe with some fuzziness" (owner, 2026-11-30).
 - **Now and Next** at the top of the panel, padded 14 top, 16 sides, 12 bottom: a two-column grid,
   the labels "Now" and "Next" in the first column, 52 wide, 13 semibold muted; the value 15, the
   period's name bold, the times muted. 6 between the two rows. Labels are plain words, not small
@@ -109,6 +111,9 @@ when open; the tick is `choice-check` at `lg`; the panel hangs `--wt-space-2` un
 watcher's clearance of 2026-11-29 names `shots-light/1400x1300-full.png` and
 `shots-dark/1400x1300-full.png` in the same folder as the frames to compare with;
 `period-line-light.png` and `period-line-dark.png` show the turned-down first version.)
+(Dated note, 2026-12-01, A1624-2: all these frames show the dark cover under the open box, which
+the owner replaced with the veil on 2026-11-30; for the cover, the round-3 pictures in
+`~/waitron-campaign-c/a1624-2-shots/round3/` are the reference.)
 
 ## 5. What has to change
 

@@ -826,7 +826,7 @@ export class DashboardApp extends LitElement {
         margin-block-start: var(--wt-space-2);
       }
 
-      /* The veil behind the open drawer: it covers the content row below the banner and closes the
+      /* The scrim behind the open drawer: it covers the content row below the banner and closes the
          drawer on a tap. It sits under the sliding sidebar but over the main content. */
       .scrim {
         position: absolute;

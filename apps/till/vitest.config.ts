@@ -23,7 +23,30 @@ interface PlaywrightPage {
     forcedColors?: "active" | "none" | null;
     reducedMotion?: "reduce" | "no-preference";
   }): Promise<void>;
+  context(): {
+    newCDPSession(page: PlaywrightPage): Promise<{
+      send(method: string, params?: object): Promise<unknown>;
+      detach(): Promise<void>;
+    }>;
+  };
 }
+
+type CdpSession = Awaited<ReturnType<ReturnType<PlaywrightPage["context"]>["newCDPSession"]>>;
+const reducedTransparencySessions = new WeakMap<PlaywrightPage, CdpSession>();
+
+/** Playwright's `emulateMedia` has no reduced-transparency switch, so this asks Chromium over CDP;
+ * `false` detaches the page's session, which drops the emulation with it. */
+const emulateReducedTransparency: BrowserCommand<[reduced: boolean]> = async (context, reduced) => {
+  const { page } = context as unknown as { page: PlaywrightPage };
+  await reducedTransparencySessions.get(page)?.detach();
+  reducedTransparencySessions.delete(page);
+  if (!reduced) return;
+  const session = await page.context().newCDPSession(page);
+  reducedTransparencySessions.set(page, session);
+  await session.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
+  });
+};
 
 /**
  * Only the playwright provider's command context carries a `page`, so it is not typed on
@@ -99,6 +122,7 @@ export default defineConfig({
           const { page } = context as unknown as { page: PlaywrightPage };
           await page.emulateMedia({ reducedMotion: reduced ? "reduce" : "no-preference" });
         },
+        emulateReducedTransparency,
         ...parkPointerCommands,
         ...pointerGestureCommands,
         probeVenueThemeStartup: venueThemeStartupProbe(new URL("./index.html", import.meta.url)),

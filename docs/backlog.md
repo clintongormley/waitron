@@ -624,14 +624,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   any POS device serves floor or counter zones. Every POS device gets the live connection once a
   20-connection test passes on the box at 192.168.10.10 (A1761-0, lane A). The starter "Handheld"
   profile becomes "Waiter". [Design](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
-- **A1624. The menu names itself and says which period is on (owner, 27 November 2026).** At the top
-  of the till's menu, the menu's name is always a dropdown, even with one menu. It drops down to show
-  Now and Next (the period on, when it ends, and the period after it) above the menus on now. It
-  brings back the menu picker the redesign had left out. Built on the redesign's menu (frame `d`).
-  The server supplies the next period in menu-state and zone offers. The till draws the box on every
-  screen that sells; dimming what lies under the open box on the till's menu column and the Counter
-  remains (A1624-2).
-  [Design](superpowers/specs/2026-11-27-till-menu-period-dropdown-design.md)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** PR 1 covers open-bill edits. PR 2 still has
   to issue the receipt at day close and keep the extra to give back. Both go in the first version

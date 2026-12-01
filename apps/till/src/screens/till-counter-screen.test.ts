@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNDECLARED_DIET } from "@waitron/shared";
 import { page, userEvent } from "vitest/browser";
 import { TillShell } from "../widgets/till-shell.js";
@@ -13,7 +13,23 @@ import {
 } from "../widgets/test-helpers.js";
 import { TillCounterScreen } from "./till-counter-screen.js";
 import {
+  expectCoverUnderBox,
+  expectTouchOverCover,
+  hitAt,
+  hitAtPoint,
+  inTillShell,
+  isShown,
+  menuClearOf,
+  menuClearOutsideOf,
+  menuCoverOf,
+  menuSwitcherOf,
+  parkTouch,
+  standInDrill,
+  wheelAt,
+} from "../widgets/menu-cover.test-helpers.js";
+import {
   menuBox,
+  menuBoxIsOpen,
   menuBoxName,
   menuBoxRows,
   menuBoxTrigger,
@@ -393,6 +409,322 @@ describe("the Counter's menu box", () => {
     } finally {
       setLocale(previous);
     }
+  });
+});
+
+describe("the Counter's menu cover", () => {
+  const service = {
+    open: true,
+    zoneOpen: true,
+    periodName: "Lunch",
+    periodOccurrenceKey: "lunch",
+    keepOpen: null,
+    closedZoneName: null,
+  };
+
+  /** The bottom of `host`'s padding box: where what a scrolling box shows ends. */
+  const shownBottom = (host: HTMLElement) =>
+    host.getBoundingClientRect().top + host.clientTop + host.clientHeight;
+
+  async function opened(place: (host: HTMLElement) => void = standInDrill) {
+    await pageAt(1280, 800);
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "2");
+    const { el, host } = await mount({ store, takesCash: true, service });
+    place(host);
+    await el.updateComplete;
+    const pay = tender(el);
+    await pay.updateComplete;
+    const button = pay.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!;
+    button.scrollIntoView({ block: "nearest" });
+    const switcher = menuSwitcherOf(el);
+    expect(isShown(menuCoverOf(el))).toBe(false);
+    await openMenuBox(switcher);
+    await el.updateComplete;
+    return { el, switcher, button };
+  }
+
+  afterEach(async () => {
+    await parkTouch();
+    await resetPage();
+  });
+
+  /** Eighty dishes on the one menu, so the menu runs past what the screen shows of it. */
+  function longMenu() {
+    const tapas = Array.from({ length: 80 }, (_, n) => ({
+      ...coffee,
+      id: `tapa-${n}`,
+      menuItemId: `offer-tapa-${n}`,
+      name: `Tapa ${n}`,
+    }));
+    return {
+      products: tapas,
+      menus: servedMenus(
+        [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
+        tapas.map((tapa) => ({ id: tapa.menuItemId, menuId: "cat-default", productId: tapa.id })),
+      ),
+    };
+  }
+
+  it("dims the menu column from 6 under the box to the foot of what the window shows of it, and nothing beside it", async () => {
+    const { el, button } = await opened();
+    const column = el.shadowRoot!.querySelector("[data-menu-area]")!;
+    const cell = el.shadowRoot!.querySelector<HTMLElement>(".menu-cell")!;
+    expect(menuCoverOf(el)!.parentElement).toBe(column.parentElement);
+    expect(column.getBoundingClientRect().bottom).toBeLessThan(shownBottom(cell));
+    expectCoverUnderBox(el, column, Math.min(shownBottom(cell), window.innerHeight));
+    expect(hitAt(button)).toBe(menuClearOf(el));
+    expect(getComputedStyle(menuClearOf(el)!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  it("stops at the window's foot when the screen runs on past it", async () => {
+    const { el } = await opened((host) => {
+      host.style.height = "1200px";
+    });
+    const column = el.shadowRoot!.querySelector("[data-menu-area]")!;
+    const cell = el.shadowRoot!.querySelector(".menu-cell")!;
+    expect(cell.getBoundingClientRect().bottom).toBeGreaterThan(window.innerHeight);
+    expectCoverUnderBox(el, column, document.documentElement.clientHeight);
+  });
+
+  it("at phone width, where the menu rises as a sheet over the basket, dims the sheet only", async () => {
+    await pageAt(390, 844);
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "2");
+    const { el } = await mount({ store, takesCash: true, service });
+    const pay = tender(el);
+    await pay.updateComplete;
+    await userEvent.click(pay.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!);
+    await el.updateComplete;
+    const sheet = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet]")!;
+    expect(sheet.matches("[data-menu-area]")).toBe(true);
+    await openMenuBox(menuSwitcherOf(el));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".basket-cell")!.closest("[inert]")).not.toBeNull();
+    expectCoverUnderBox(el, sheet, sheet.getBoundingClientRect().bottom);
+  });
+
+  it("in the till's shell, dims the menu column to the foot of what the shell shows of the screen", async () => {
+    await pageAt(1280, 800);
+    const el = document.createElement("till-counter-screen") as TillCounterScreen;
+    Object.assign(el, {
+      store: new WorkingOrderStore(),
+      products,
+      menus: servedMenus(
+        [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
+        [],
+      ),
+      service,
+    });
+    const { shell } = await inTillShell(el);
+    await el.updateComplete;
+    await openMenuBox(menuSwitcherOf(el));
+    await el.updateComplete;
+    const body = el.assignedSlot!.parentElement!;
+    const column = el.shadowRoot!.querySelector("[data-menu-area]")!;
+    expect(shell.shadowRoot!.contains(body)).toBe(true);
+    expectCoverUnderBox(el, column, Math.min(shownBottom(body), window.innerHeight));
+  });
+
+  it("a tap on Pay while the panel is open only closes the panel", async () => {
+    const { el, switcher, button } = await opened();
+    const asked: string[] = [];
+    for (const type of ["counter-bill-pay", "check-before-tender"])
+      el.addEventListener(type, () => asked.push(type));
+    await userEvent.click(button, { force: true });
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    await vi.waitFor(() => expect(isShown(menuClearOf(el))).toBe(false));
+    expect(isShown(menuCoverOf(el))).toBe(false);
+    await el.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(asked).toEqual([]);
+    // With the panel closed, the same tap reaches Pay.
+    await userEvent.click(button);
+    await vi.waitFor(() => expect(asked).not.toEqual([]));
+  });
+
+  it("in the till's shell, a tap on the header's Floor tab while the panel is open only closes the panel", async () => {
+    await pageAt(1280, 800);
+    const el = document.createElement("till-counter-screen") as TillCounterScreen;
+    Object.assign(el, {
+      store: new WorkingOrderStore(),
+      products,
+      menus: servedMenus(
+        [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
+        [],
+      ),
+      service,
+    });
+    const { shell, notice, floorTab: found } = await inTillShell(el);
+    const floorTab = found!;
+    await el.updateComplete;
+    const asked: Event[] = [];
+    shell.addEventListener("screen-select", (event) => asked.push(event));
+    const switcher = menuSwitcherOf(el);
+    await openMenuBox(switcher);
+    await el.updateComplete;
+    expect(hitAt(notice)).toBe(menuClearOutsideOf(el));
+    expect(hitAt(floorTab)).toBe(menuClearOutsideOf(el));
+    await userEvent.click(floorTab, { force: true });
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    await vi.waitFor(() => expect(isShown(menuClearOutsideOf(el))).toBe(false));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(asked).toEqual([]);
+    // With the panel closed, the same tap reaches the Floor tab.
+    await userEvent.click(floorTab);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+  });
+
+  it("a wheel turned over the cover closes the panel and scrolls the menu", async () => {
+    await pageAt(1280, 800);
+    const { el, host } = await mount({ ...longMenu(), service });
+    standInDrill(host);
+    await el.updateComplete;
+    const cell = el.shadowRoot!.querySelector<HTMLElement>(".menu-cell")!;
+    await vi.waitFor(() => expect(cell.scrollHeight).toBeGreaterThan(cell.clientHeight));
+    const switcher = menuSwitcherOf(el);
+    await openMenuBox(switcher);
+    await el.updateComplete;
+    const cover = menuCoverOf(el)!;
+    expect(hitAt(cover)).toBe(cover);
+    const before = cell.scrollTop;
+    await userEvent.wheel(cover, { delta: { y: 200 } });
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    await vi.waitFor(() => expect(isShown(cover)).toBe(false));
+    await vi.waitFor(() => expect(cell.scrollTop).toBeGreaterThan(before));
+  });
+
+  it("a touch on the cover closes the panel, and a swipe over it scrolls the menu column too", async () => {
+    await pageAt(1280, 800);
+    const { el, host } = await mount({ ...longMenu(), service });
+    standInDrill(host);
+    await el.updateComplete;
+    const cell = el.shadowRoot!.querySelector<HTMLElement>(".menu-cell")!;
+    await vi.waitFor(() => expect(cell.scrollHeight).toBeGreaterThan(cell.clientHeight));
+    await openMenuBox(menuSwitcherOf(el));
+    await el.updateComplete;
+    await expectTouchOverCover(el, cell);
+  });
+
+  it("at phone width, a touch on the cover closes the panel, and a swipe over it scrolls the sheet too", async () => {
+    await pageAt(390, 844);
+    const menu = longMenu();
+    const store = new WorkingOrderStore();
+    store.addProduct(menu.products[0]!, "1");
+    const { el } = await mount({ ...menu, store, takesCash: true, service });
+    const pay = tender(el);
+    await pay.updateComplete;
+    await userEvent.click(pay.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!);
+    await el.updateComplete;
+    const sheet = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet]")!;
+    await Promise.all(sheet.getAnimations().map((rise) => rise.finished));
+    const body = sheet.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    await vi.waitFor(() => expect(body.scrollHeight).toBeGreaterThan(body.clientHeight));
+    await openMenuBox(menuSwitcherOf(el));
+    await el.updateComplete;
+    await expectTouchOverCover(el, body);
+  });
+
+  /** A basket longer than its cell, with the menu box's panel open, and a spot at the middle of
+   * the basket's cell. */
+  async function longBasketOpened() {
+    await pageAt(1280, 800);
+    const menu = longMenu();
+    const store = new WorkingOrderStore();
+    for (const product of menu.products.slice(0, 30)) store.addProduct(product, "1");
+    const { el, host } = await mount({ ...menu, store, takesCash: true, service });
+    standInDrill(host);
+    await el.updateComplete;
+    const basket = el.shadowRoot!.querySelector<HTMLElement>(".basket-cell")!;
+    await vi.waitFor(() => expect(basket.scrollHeight).toBeGreaterThan(basket.clientHeight));
+    // The basket brings its last row into view by itself; let that finish, then go back to the top.
+    for (let still = 0, last = -1; still < 10; last = basket.scrollTop) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      still = basket.scrollTop === last ? still + 1 : 0;
+    }
+    basket.scrollTop = 0;
+    const switcher = menuSwitcherOf(el);
+    await openMenuBox(switcher);
+    await el.updateComplete;
+    const at = basket.getBoundingClientRect();
+    // Near the start edge: over a dish's name a swipe does not scroll the basket even with the
+    // panel closed.
+    const spot = new DOMRect(at.left + at.width / 10 - 10, at.top + at.height / 2 - 10, 20, 20);
+    expect(hitAtPoint(spot.x + 10, spot.y + 10)).toBe(menuClearOf(el));
+    const cell = el.shadowRoot!.querySelector<HTMLElement>(".menu-cell")!;
+    expect(cell.scrollHeight).toBeGreaterThan(cell.clientHeight);
+    return { el, basket, cell, switcher, spot };
+  }
+
+  it("a wheel turned over the basket while the panel is open closes the panel and scrolls the basket", async () => {
+    const { el, basket, cell, switcher, spot } = await longBasketOpened();
+    const [before, cellAt] = [basket.scrollTop, cell.scrollTop];
+    await wheelAt(spot, 200);
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    await vi.waitFor(() => expect(isShown(menuClearOf(el))).toBe(false));
+    expect(basket.scrollTop).toBeGreaterThan(before);
+    expect(cell.scrollTop).toBe(cellAt);
+  });
+
+  it("a wheel turned over Pay while the panel is open closes the panel and scrolls nothing", async () => {
+    const { el, basket, cell, switcher } = await longBasketOpened();
+    const pay = tender(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!;
+    expect(hitAt(pay)).toBe(menuClearOf(el));
+    const [basketAt, cellAt] = [basket.scrollTop, cell.scrollTop];
+    await wheelAt(pay.getBoundingClientRect(), 200);
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    expect([basket.scrollTop, cell.scrollTop]).toEqual([basketAt, cellAt]);
+  });
+
+  it("a touch on the basket while the panel is open only closes the panel, and a swipe there scrolls the basket", async () => {
+    const { el, basket, cell, spot } = await longBasketOpened();
+    const cellAt = cell.scrollTop;
+    await expectTouchOverCover(el, basket, { layer: menuClearOf(el)!, spot });
+    expect(cell.scrollTop).toBe(cellAt);
+  });
+
+  it("a wheel turned over the cover of a menu that fits closes the panel", async () => {
+    const { el, switcher } = await opened();
+    const cell = el.shadowRoot!.querySelector<HTMLElement>(".menu-cell")!;
+    expect(cell.scrollHeight).toBeLessThanOrEqual(cell.clientHeight);
+    const cover = menuCoverOf(el)!;
+    expect(hitAt(cover)).toBe(cover);
+    await userEvent.wheel(cover, { delta: { y: 200 } });
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    await vi.waitFor(() => expect(isShown(cover)).toBe(false));
+  });
+
+  it("in the till's shell, showing and leaving the floor while the panel is open takes the cover and clear layers away", async () => {
+    await pageAt(1280, 800);
+    const el = document.createElement("till-counter-screen") as TillCounterScreen;
+    Object.assign(el, {
+      store: new WorkingOrderStore(),
+      products,
+      menus: servedMenus(
+        [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
+        [],
+      ),
+      service,
+      selectedServiceZoneId: "zone-counter",
+    });
+    const { shell, floorTab: found } = await inTillShell(el);
+    const floorTab = found!;
+    await el.updateComplete;
+    const asked: Event[] = [];
+    shell.addEventListener("screen-select", (event) => asked.push(event));
+    await openMenuBox(menuSwitcherOf(el));
+    await el.updateComplete;
+    expect(isShown(menuClearOutsideOf(el))).toBe(true);
+    el.counterFloor = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("till-counter-floor")).not.toBeNull();
+    el.counterFloor = false;
+    await el.updateComplete;
+    expect(isShown(menuCoverOf(el))).toBe(false);
+    expect(isShown(menuClearOf(el))).toBe(false);
+    expect(isShown(menuClearOutsideOf(el))).toBe(false);
+    await userEvent.click(floorTab);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
   });
 });
 

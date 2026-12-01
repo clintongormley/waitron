@@ -3,7 +3,7 @@ import { DROPDOWN_ICONS, registerIcons } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import { countText, t } from "../i18n/t.js";
-import { menuCoverStyles } from "../widgets/menu-cover.js";
+import { menuClearLayer, menuCover, menuCoverStyles } from "../widgets/menu-cover.js";
 
 registerIcons(DROPDOWN_ICONS);
 
@@ -169,18 +169,19 @@ export function tableMenuSheet(parts: {
   const edge = parts.embedded ? " embedded" : "";
   return html`${
       wide
-        ? nothing
+        ? menuClearLayer
         : html`<div
-              class="menu-sheet-scrim${edge}"
-              data-menu-sheet-scrim
-              aria-hidden="true"
-              ?hidden=${parts.hidden}
-            ></div>
-            <div class="menu-cover" data-menu-cover aria-hidden="true" hidden></div>`
-    }<wt-full-screen-panel
+            class="menu-sheet-scrim${edge}"
+            data-menu-sheet-scrim
+            aria-hidden="true"
+            ?hidden=${parts.hidden}
+          ></div>`
+    }${menuCover}<wt-full-screen-panel
       ?rising=${!wide}
       class=${wide ? "browsing" : `menu-sheet browsing${edge}`}
       ?data-menu-sheet=${!wide}
+      data-menu-area
+      ?data-menu-cover-to-foot=${wide}
       data-browsing
       role=${wide ? nothing : "region"}
       aria-label=${wide ? nothing : t("table.view_menu")}

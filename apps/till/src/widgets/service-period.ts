@@ -9,6 +9,13 @@ export const servicePeriodStyles = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--wt-space-2);
+    padding-block: var(--wt-space-3);
+  }
+
+  /* Its margins would part the line's rows by more than the line's own space above the menu box
+     once it wraps, so the second row reads as the box's label. */
+  .service-period > p {
+    margin-block: 0;
   }
 `;
 
