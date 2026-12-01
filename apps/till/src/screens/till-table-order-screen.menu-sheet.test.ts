@@ -1770,7 +1770,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     const shownFoot = drill.getBoundingClientRect().top + drill.clientTop + drill.clientHeight;
     expect(shownFoot).toBeLessThan(innerHeight);
     const column = el.shadowRoot!.querySelector("[data-browsing]")!;
-    expect(column.getBoundingClientRect().bottom).toBeLessThan(shownFoot - 100);
+    expect(column.getBoundingClientRect().bottom).toBeCloseTo(shownFoot, 1);
     expectCoverUnderBox(el, column, Math.min(shownFoot, innerHeight));
   });
 });

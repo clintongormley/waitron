@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { commands, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
   mountWidget,
@@ -30,7 +30,13 @@ import {
 } from "../widgets/menu-cover.test-helpers.js";
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
-import { beer, leaveMenuSheet, menuOf, resized } from "./till-table-order-screen.test-helpers.js";
+import {
+  beer,
+  leaveMenuSheet,
+  menuOf,
+  resized,
+  wideMenuBody,
+} from "./till-table-order-screen.test-helpers.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 
 afterEach(async () => {
@@ -275,10 +281,10 @@ describe("the menu box's cover on a till", () => {
       expect(isShown(menuCoverOf(root))).toBe(false);
       await openMenuBox(menuSwitcherOf(root));
       await el.updateComplete;
-      // Three tiles: the column ends well above the window's foot.
-      expect(box(column(root)).bottom).toBeLessThan(h - 100);
-      // The stand-in drill box fills the window, so what it shows ends at the window's foot.
+      // The stand-in drill box fills the window, so what it shows ends at the window's foot, and
+      // the column, three tiles or not, runs down to it.
       expect(shownBottom(host)).toBe(h);
+      expect(box(column(root)).bottom).toBeCloseTo(h, 1);
       expectCoverToFoot(root, host);
       // The order beside it is not dimmed: Pay is under the clear layer, not the cover.
       expect(hitAt(pay)).toBe(menuClearOf(root));
@@ -374,12 +380,27 @@ describe("the menu box's cover on a till", () => {
     await vi.waitFor(() => expect(asked).toHaveLength(1));
   });
 
-  it("moves the cover down with the box when a notice arrives while the panel is open", async () => {
-    const { el, root, host } = await tillAt(1280, 800);
+  it("moves the cover down with the box when the period line above it wraps while the panel is open", async () => {
+    const { el, root, host } = await tillAt(1280, 800, products, menus, {
+      service: {
+        open: true,
+        zoneOpen: true,
+        periodName: "Lunch",
+        periodOccurrenceKey: null,
+        keepOpen: null,
+        closedZoneName: null,
+      },
+      receiptEquipment: { id: "p1", name: "Bar printer", available: true },
+    });
     await openMenuBox(menuSwitcherOf(root));
     await el.updateComplete;
     const [boxBefore, coverBefore] = [box(menuBox(menuSwitcherOf(root))), box(menuCoverOf(root)!)];
-    el.billGone = "Bill 3 was paid on another device";
+    // The receipt printer drops out, under a name long enough to wrap the line.
+    el.receiptEquipment = {
+      id: "p1",
+      name: "Receipt printer at the far end of the bar, by the terrace door, ".repeat(3),
+      available: false,
+    };
     await el.updateComplete;
     const moved = box(menuBox(menuSwitcherOf(root))).top - boxBefore.top;
     expect(moved).toBeGreaterThan(0);
@@ -403,9 +424,9 @@ describe("the menu box's cover on a till", () => {
     expect(root.querySelector("till-menu-browser")).toBeNull();
     await openMenuBox(menuSwitcherOf(root));
     await el.updateComplete;
-    // The column ends at the box.
-    expect(box(column(root)).bottom - box(menuBox(menuSwitcherOf(root))).bottom).toBeLessThan(20);
+    // The column runs down to the foot with nothing under the box.
     expect(shownBottom(host)).toBe(800);
+    expect(box(column(root)).bottom).toBeCloseTo(800, 1);
     expectCoverToFoot(root, host);
   });
 
@@ -430,8 +451,8 @@ describe("the menu box's cover on a till", () => {
     },
   );
 
-  /** A till whose menu column runs past the window, so the screen's scroll box scrolls, with the
-   * menu box's panel open. */
+  /** A till whose menu runs past the window, so the menu column's body scrolls, with the menu box's
+   * panel open. */
   async function tallTillOpened() {
     const tapas = Array.from({ length: 80 }, (_, n) => ({
       ...beer,
@@ -448,51 +469,26 @@ describe("the menu box's cover on a till", () => {
     const browser = root.querySelector("till-menu-browser")!;
     browser.shadowRoot!.querySelector<HTMLElement>('wt-button[data-kind="section"]')!.click();
     await resized(el);
-    expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);
+    const menu = wideMenuBody(el)!;
+    expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight);
+    expect(host.scrollHeight).toBe(host.clientHeight);
     const switcher = menuSwitcherOf(root);
     await openMenuBox(switcher);
     expect(isShown(menuCoverOf(root))).toBe(true);
-    return { root, host, switcher };
+    return { el, root, menu, switcher };
   }
 
-  it("scrolling the screen closes the panel and takes the cover away", async () => {
-    const { root, host, switcher } = await tallTillOpened();
-    host.scrollTop += 40;
+  it("scrolling the menu closes the panel and takes the cover away", async () => {
+    const { root, menu, switcher } = await tallTillOpened();
+    menu.scrollTop += 40;
     await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
     await vi.waitFor(() => expect(isShown(menuCoverOf(root))).toBe(false));
     expect(isShown(menuClearOf(root))).toBe(false);
   });
 
-  it("a wheel turned over the order while the panel is open scrolls the screen", async () => {
-    const { root, host } = await tallTillOpened();
-    const order = root.querySelector<HTMLElement>("[data-pay-sheet]")!;
-    expect(box(order).left).toBeGreaterThan(box(menuCoverOf(root)!).right);
-    // Over the order's side, clear of the cover, at the window's middle.
-    const spot = document.createElement("div");
-    spot.id = "wheel-spot";
-    Object.assign(spot.style, {
-      position: "fixed",
-      left: `${box(order).left}px`,
-      top: "390px",
-      width: "20px",
-      height: "20px",
-      pointerEvents: "none",
-    });
-    document.body.append(spot);
-    expect(hitAt(spot)).toBe(menuClearOf(root));
-    const before = host.scrollTop;
-    try {
-      await commands.mouseDrag(["#wheel-spot"], { wheel: { after: 0, deltaY: 200 } });
-    } finally {
-      spot.remove();
-    }
-    expect(host.scrollTop).toBeGreaterThan(before);
-  });
-
-  it("a touch on the cover closes the panel, and a swipe over it scrolls the screen by the browser's own scroll", async () => {
-    const { root, host } = await tallTillOpened();
-    expect(getComputedStyle(menuCoverOf(root)!).touchAction).toBe("auto");
-    await expectTouchOverCover(root.host as TillTableOrderScreen, host, { browserScrolls: true });
+  it("a touch on the cover closes the panel, and a swipe over it scrolls the menu", async () => {
+    const { el, menu } = await tallTillOpened();
+    await expectTouchOverCover(el, menu);
   });
 
   it("opening the bill box draws no menu cover", async () => {
