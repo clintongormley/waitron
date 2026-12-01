@@ -2,12 +2,7 @@ import type { FirstReadView } from "../state/first-read.js";
 import { firstMenuRead, firstReadNoticeStyles } from "./first-read-notice.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
-import {
-  orderableMenus,
-  EMPTY_MENU_FILTERS,
-  visibleProducts,
-  type MenuFilters,
-} from "../menu-filter.js";
+import { orderableMenus, EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -52,7 +47,7 @@ import { helpBadge } from "./help-badge.js";
 import { productName, soldByTheUnit } from "./product-name.js";
 import { hasSomethingToSell, pickProduct, setMenuProduct } from "./product-pick.js";
 import { setMenuLineOf, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
-import { memoAllowedSetMenus } from "./set-menu-filter.js";
+import { filteredDish, memoAllowedSetMenus } from "./set-menu-filter.js";
 import { type PickSetMenuDishDetail } from "./set-menu-folder.js";
 import {
   customItemTile,
@@ -525,11 +520,10 @@ export class TillMenuBrowser extends LitElement {
   #pickSetMenu(pick: PickSetMenuDishDetail, confirmed?: ModifierConfirmDetail): void {
     const product =
       confirmed === undefined
-        ? visibleProducts(
-            [this.#withOwnDeclarations(setMenuProduct(pick), pick.setMenuId)],
-            "",
+        ? filteredDish(
+            this.#withOwnDeclarations(setMenuProduct(pick), pick.setMenuId),
             this.filters,
-          )[0]
+          )
         : this.#withOwnDeclarations(confirmed.product, pick.setMenuId);
     if (product === undefined) return;
     if (!hasSomethingToSell(product) || this.store.editsLocked) return;

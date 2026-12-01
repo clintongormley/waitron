@@ -30,13 +30,17 @@ export function setMenuCourseOffers(copy: ServedSetMenuCopy): ServedSetMenuOffer
 
 export type SetMenuChoiceState = "pickable" | "sold_out" | "filtered_out";
 
-/** The choice as the folder's copy declares it, with only the sizes the filter allows; undefined
- * when the filter rules it out. */
+/** The dish with only the sizes the filter allows; undefined when the filter rules it out. */
+export function filteredDish(product: TillProduct, filters: MenuFilters): TillProduct | undefined {
+  return visibleProducts([product], "", filters)[0];
+}
+
+/** The choice as the folder's copy declares it, through {@link filteredDish}. */
 export function filteredSetMenuChoice(
   pick: PickSetMenuDishDetail,
   filters: MenuFilters,
 ): TillProduct | undefined {
-  return visibleProducts([setMenuProduct(pick)], "", filters)[0];
+  return filteredDish(setMenuProduct(pick), filters);
 }
 
 export function setMenuChoiceState(choice: TillProduct | undefined): SetMenuChoiceState {
