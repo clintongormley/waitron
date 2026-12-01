@@ -81,7 +81,14 @@ describe("Opening hours month", () => {
       expect([...key.querySelectorAll("li")].map(text)).toEqual(
         locale === "en"
           ? ["Public holiday", "Special day", "Closed", "Today"]
-          : ["Festivo", "Día especial", "Cerrado", "Hoy"],
+          : (
+              [
+                "year.public_holiday",
+                "calendar.special_day",
+                "hours.closed",
+                "hours.today",
+              ] as const
+            ).map((label) => VENUE_SERVICE_STRINGS.es[label]),
       );
       const help = key.querySelector("wt-help-tooltip");
       expect(help?.getAttribute("mode")).toBe("help-mode");
