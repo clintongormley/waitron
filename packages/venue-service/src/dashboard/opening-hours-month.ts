@@ -282,11 +282,12 @@ export class OpeningHoursMonthView extends LitElement {
         color: var(--wt-color-text);
       }
       .named-track .empty-track {
-        overflow-wrap: anywhere;
-        height: auto;
+        height: 1lh;
         min-height: var(--wt-space-2);
         background: transparent;
         font-size: var(--wt-font-size-sm);
+        white-space: nowrap;
+        text-overflow: ellipsis;
       }
       .segment {
         position: absolute;
@@ -310,13 +311,8 @@ export class OpeningHoursMonthView extends LitElement {
       td:not(:first-child) .row-name {
         visibility: hidden;
       }
-      .desktop-month tr:has(.empty-track) .track-wrap {
+      tr:has(.empty-track) .track-wrap {
         min-block-size: 1lh;
-      }
-      .desktop-month .named-track .empty-track {
-        height: 1lh;
-        white-space: nowrap;
-        text-overflow: ellipsis;
       }
       .phone-month {
         border-spacing: 0 var(--wt-space-2);
@@ -727,7 +723,7 @@ export class OpeningHoursMonthView extends LitElement {
       : Array.from({ length: days.length / 7 }, (_, row) => days.slice(row * 7, row * 7 + 7));
     return html`${this.narrow ? this.#rowOrder(this.#rows(days[0]!, chosen, names)) : nothing}
       <table
-        class=${this.narrow ? "picking phone-month" : "picking desktop-month"}
+        class=${this.narrow ? "picking phone-month" : "picking"}
         role=${this.narrow ? "grid" : nothing}
         aria-labelledby=${this.narrow ? "month-title" : nothing}
         @pointerdown=${on?.pointerdown}
