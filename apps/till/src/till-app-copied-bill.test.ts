@@ -2,16 +2,23 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { setLocale, t } from "./i18n/t.js";
+import { en, es, type StringKey } from "./i18n/strings.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillApi } from "./api/client.js";
 import type { TillCopiedBillDialog } from "./widgets/copied-bill-dialog.js";
 import type { TillFindBillDialog } from "./widgets/find-bill-dialog.js";
+import type { TillCounterScreen } from "./screens/till-counter-screen.js";
+import type { StaffNotice } from "./api/device-session-api.js";
+import type { CapabilityFlag } from "./layout.js";
 import {
   billOf,
   dialog,
   emit,
   flush,
   heldTable,
+  line,
+  balanceOf,
+  lock,
   offers,
   openDialog,
   press,
@@ -170,14 +177,14 @@ it("an out-of-date answer reads the bill again and closes the question", async (
 
 it("shows another refusal of the answer in the question, in its code's words", async () => {
   const { el } = await openMarked({
-    answerCopiedBill: vi.fn().mockRejectedValue({ code: "order.payment_in_flight", status: 409 }),
+    answerCopiedBill: vi.fn().mockRejectedValue({ code: "copied_bill.not_marked", status: 409 }),
   });
   await pressPay(el);
   await inSheet(el, "[data-copied-normal]");
   const open = sheet(el)!;
   await open.updateComplete;
   expect(text(open.shadowRoot!.querySelector('[role="alert"]'))).toBe(
-    codeMessage("order.payment_in_flight"),
+    codeMessage("copied_bill.not_marked"),
   );
   await inSheet(el, "[data-copied-back]");
   await vi.waitFor(() => expect(sheet(el)).toBeNull());
@@ -275,4 +282,348 @@ it("asks when Pay's preview is refused for a bill read before it was copied, and
   await inSheet(el, "[data-copied-normal]");
   expect(answers()).toEqual([["wo-4", expect.objectContaining({ expectedRevision: 5 })]]);
   expect(dialog(el)).toBeNull();
+});
+
+const unanswered = (workingOrderId: string) => ({
+  code: "copied_bill.unanswered",
+  status: 409,
+  workingOrderId,
+});
+const presented = (el: TillApp) => el.shadowRoot!.querySelector("till-presented-pay-dialog");
+const saysUnanswered = (el: TillApp) =>
+  el.shadowRoot!.textContent!.includes(codeMessage("copied_bill.unanswered"));
+
+async function typeNumber(el: TillApp, number: string): Promise<void> {
+  const open = sheet(el)!;
+  open
+    .shadowRoot!.querySelector("wt-input")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: number } }));
+  await open.updateComplete;
+}
+
+it("asks before Pay on a placed bill with no receipt, and opens its payment only once answered", async () => {
+  const { el } = await openMarked({
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([billOf({ status: "placed", fromCopy: true, revision: 5 })]),
+  });
+  await pressPay(el);
+  expect(sheet(el)).not.toBeNull();
+  expect(presented(el)).toBeNull();
+  vi.mocked(api.getPartyBills).mockResolvedValue([billOf({ status: "placed", revision: 6 })]);
+  await inSheet(el, "[data-copied-normal]");
+  expect(answers()).toEqual([
+    ["wo-4", expect.objectContaining({ expectedRevision: 5, answer: "normal" })],
+  ]);
+  await vi.waitFor(() => expect(presented(el)).not.toBeNull());
+  expect(api.collectOrder).not.toHaveBeenCalled();
+  expect(api.recordSale).not.toHaveBeenCalled();
+});
+
+it.each(["cash", "card"] as const)(
+  "asks when the placed bill's %s payment is refused for an unanswered copied bill, and closes its payment",
+  async (method) => {
+    const { el, order } = await openMarked({
+      getTill: vi.fn().mockResolvedValue({ ...till, cardProvider: "simulator" }),
+      getPartyBills: vi.fn().mockResolvedValue([billOf({ status: "placed", revision: 5 })]),
+      collectOrder: vi.fn().mockRejectedValue(unanswered("wo-4")),
+      pay: vi.fn().mockRejectedValue(unanswered("wo-4")),
+    });
+    emit(order, "pay-presented", { workingOrderId: "wo-4" });
+    await flush(el);
+    emit(
+      presented(el)!,
+      "presented-pay",
+      method === "cash" ? { method: "cash", tendered: "120.00" } : { method: "card" },
+    );
+    await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+    expect(api[method === "cash" ? "collectOrder" : "pay"]).toHaveBeenCalledOnce();
+    expect(presented(el)).toBeNull();
+    expect(saysUnanswered(el)).toBe(false);
+    await inSheet(el, "[data-copied-normal]");
+    expect(answers()).toEqual([["wo-4", expect.objectContaining({ expectedRevision: 5 })]]);
+  },
+);
+
+it("the idle logout takes the question away", async () => {
+  const activity = {
+    configure: vi.fn(),
+    noteInteraction: vi.fn(),
+    reacquire: vi.fn(),
+    start: vi.fn(),
+    stop: vi.fn(),
+  };
+  api = stubApi({
+    getPartyBills: vi.fn().mockResolvedValue([marked]),
+    answerCopiedBill: vi.fn().mockResolvedValue({ revision: 6 }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", {
+    api,
+    sessionActivity: activity as never,
+  });
+  await openTable(el, ["payment.take"]);
+  await pressPay(el);
+  expect(sheet(el)).not.toBeNull();
+  (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+  await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+  await flush(el);
+  expect(sheet(el)).toBeNull();
+  expect(api.answerCopiedBill).not.toHaveBeenCalled();
+});
+
+const CLOCK_WAITING: StaffNotice = {
+  owner: "box-clock",
+  key: "clock.unconfirmed",
+  code: "clock.unconfirmed",
+  severity: "error",
+  params: { agreed: 1, cause: "start" },
+};
+
+it("asks nothing while payments are paused: Pay shows that they are paused", async () => {
+  const { el } = await openMarked({
+    getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [], notices: [CLOCK_WAITING] }),
+  });
+  await pressPay(el);
+  expect(el.shadowRoot!.querySelector("till-payments-paused-dialog")).not.toBeNull();
+  expect(sheet(el)).toBeNull();
+  expect(dialog(el)).toBeNull();
+});
+
+it.each([
+  ["bill.payments_received", "copied_bill.refused_payments"],
+  ["order.payment_in_flight", "copied_bill.refused_payment_in_flight"],
+  ["bill.refund_in_progress", "copied_bill.refused_refund_in_progress"],
+  ["bill.unsent_dishes", "copied_bill.refused_unsent"],
+] as const)(
+  "words a %s refusal of the answer for this question, in English and Spanish",
+  async (code, key: StringKey) => {
+    for (const locale of ["en", "es"] as const) {
+      cleanupWidgets();
+      const { el } = await openMarked({
+        answerCopiedBill: vi.fn().mockRejectedValue({ code, status: 409 }),
+      });
+      setLocale(locale);
+      await pressPay(el);
+      await inSheet(el, "[data-copied-normal]");
+      await vi.waitFor(() => expect(sheet(el)!.bill.refusal).toBeDefined());
+      const open = sheet(el)!;
+      await open.updateComplete;
+      expect(text(open.shadowRoot!.querySelector('[role="alert"]'))).toBe(
+        (locale === "en" ? en : es)[key],
+      );
+      expect(es[key]).not.toBe(en[key]);
+      expect(en[key]).not.toBe(codeMessage(code, "en"));
+    }
+  },
+);
+
+it("a refused Paid on the old box opens again on the number, keeping what was typed", async () => {
+  const { el } = await openMarked({
+    answerCopiedBill: vi.fn().mockRejectedValue({ code: "bill.payments_received", status: 409 }),
+  });
+  await pressPay(el);
+  await inSheet(el, "[data-copied-paid]");
+  await typeNumber(el, "T1-000499");
+  await inSheet(el, "[data-copied-close]");
+  await vi.waitFor(() => expect(sheet(el)!.bill.refusal).toBe(t("copied_bill.refused_payments")));
+  const open = sheet(el)!;
+  await open.updateComplete;
+  expect(text(open.shadowRoot!.querySelector("[data-copied-heading]"))).toBe(t("copied_bill.paid"));
+  expect(open.shadowRoot!.querySelector<HTMLElement & { value: string }>("wt-input")!.value).toBe(
+    "T1-000499",
+  );
+});
+
+it("puts a refusal of the old invoice number under its field", async () => {
+  const { el } = await openMarked({
+    answerCopiedBill: vi.fn().mockRejectedValue({
+      code: "management.request_invalid",
+      status: 400,
+      field: "oldInvoiceNumber",
+    }),
+  });
+  await pressPay(el);
+  await inSheet(el, "[data-copied-paid]");
+  await typeNumber(el, "T1-000499");
+  await inSheet(el, "[data-copied-close]");
+  await vi.waitFor(() => expect(sheet(el)!.bill.numberError).toBeDefined());
+  const open = sheet(el)!;
+  await open.updateComplete;
+  const field = open.shadowRoot!.querySelector<HTMLElement & { value: string; error: string }>(
+    "wt-input",
+  )!;
+  expect(field.error).toBe(t("copied_bill.number_too_long"));
+  expect(field.value).toBe("T1-000499");
+  expect(open.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+});
+
+const lunch = {
+  id: "meal",
+  menuItemId: "offer-meal",
+  menuId: "cat-default",
+  name: "Lunch",
+  pricingUnit: "each" as const,
+  unitPrice: "30.00",
+  category: null,
+  allergens: null,
+};
+
+const counterOrder = (fromCopy: boolean) => ({
+  zoneId: null,
+  id: "wo-9",
+  orderNumber: 9,
+  revision: 2,
+  label: null,
+  expectedEdit: null,
+  invoiceType: "F2",
+  ...(fromCopy ? { fromCopy: true } : {}),
+  kitchenNote: { scope: { workingOrderId: "wo-9" }, note: null, revision: 0, ownerRevision: 0 },
+  lines: [
+    { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product: lunch },
+  ],
+});
+
+const noOrders = {
+  revision: 3,
+  hasGroups: false,
+  nextDisplayNumber: 1,
+  retainedCourses: [],
+  reminder: null,
+  groups: [],
+  ungrouped: [],
+};
+
+const closingTill = {
+  ...till,
+  capabilities: [...till.capabilities, "close-deferred"] as CapabilityFlag[],
+};
+
+/** A held Counter order read back with `fromCopy` as given, and its Pay pressed. */
+async function payHeldCounterOrder(fromCopy: boolean, over: Record<string, unknown> = {}) {
+  api = stubApi({
+    getTill: vi.fn().mockResolvedValue(closingTill),
+    readCurrentOrders: vi.fn().mockResolvedValue(noOrders),
+    answerCopiedBill: vi.fn().mockResolvedValue({ revision: 3 }),
+    retrieveWorkingOrder: vi.fn().mockResolvedValue(counterOrder(fromCopy)),
+    getTabLines: vi.fn().mockResolvedValue({
+      revision: 2,
+      lines: [line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: "30.00" })],
+    }),
+    getBillBalance: vi
+      .fn()
+      .mockResolvedValue(
+        balanceOf({ workingOrderId: "wo-9", total: "30.00", outstanding: "30.00" }),
+      ),
+    ...over,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+  await flush(el);
+  const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  emit(counter, "retrieve-order", { id: "wo-9" });
+  await flush(el);
+  emit(counter, "counter-bill-pay", {});
+  await flush(el, 6);
+  return el;
+}
+
+it("asks before Pay on a Counter order from the copy, naming an unnamed one Counter", async () => {
+  const el = await payHeldCounterOrder(true);
+  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+  expect(sheet(el)!.bill.label).toBe(t("station.counter"));
+  expect(dialog(el)).toBeNull();
+  expect(api.previewBillPayment).not.toHaveBeenCalled();
+  const reads = vi.mocked(api.retrieveWorkingOrder).mock.calls.length;
+  vi.mocked(api.retrieveWorkingOrder).mockResolvedValue({
+    ...counterOrder(false),
+    revision: 3,
+  } as never);
+  await inSheet(el, "[data-copied-normal]");
+  expect(answers()).toEqual([
+    ["wo-9", { expectedRevision: 2, expectedEdit: null, answer: "normal" }],
+  ]);
+  expect(vi.mocked(api.retrieveWorkingOrder).mock.calls.length).toBeGreaterThan(reads);
+  await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+});
+
+const closing = (el: TillApp) => el.shadowRoot!.querySelector("till-deferred-close-dialog");
+
+async function confirmClose(el: TillApp): Promise<void> {
+  dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-deferred]")!.click();
+  await flush(el);
+  expect(closing(el)).not.toBeNull();
+  closing(el)!.shadowRoot!.querySelector<HTMLElement>("[data-deferred-close-confirm]")!.click();
+  await flush(el, 8);
+}
+
+it("asks when Close as paid later on a Counter order is refused for an unanswered copied bill, and closes that window", async () => {
+  const el = await payHeldCounterOrder(false, {
+    closeDeferred: vi.fn().mockRejectedValue(unanswered("wo-9")),
+  });
+  expect(dialog(el)).not.toBeNull();
+  vi.mocked(api.retrieveWorkingOrder).mockResolvedValue(counterOrder(true) as never);
+  await confirmClose(el);
+  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+  expect(api.closeDeferred).toHaveBeenCalledOnce();
+  expect(closing(el)).toBeNull();
+  expect(saysUnanswered(el)).toBe(false);
+});
+
+it("asks when Close as paid later on a table's bill is refused for an unanswered copied bill, and closes that window", async () => {
+  const { el } = await openMarked({
+    getTill: vi.fn().mockResolvedValue(closingTill),
+    readCurrentOrders: vi.fn().mockResolvedValue(noOrders),
+    getPartyBills: vi.fn().mockResolvedValue([billOf({ revision: 5 })]),
+    closeDeferred: vi.fn().mockRejectedValue(unanswered("wo-4")),
+  });
+  await openDialog(el, "rest");
+  await confirmClose(el);
+  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+  expect(api.closeDeferred).toHaveBeenCalledOnce();
+  expect(closing(el)).toBeNull();
+  expect(saysUnanswered(el)).toBe(false);
+  await inSheet(el, "[data-copied-normal]");
+  expect(answers()).toEqual([["wo-4", expect.objectContaining({ expectedRevision: 5 })]]);
+});
+
+it("asks when Left unpaid is refused for an unanswered copied bill, and closes that window", async () => {
+  const { el, order } = await openMarked({
+    getPartyBills: vi.fn().mockResolvedValue([billOf({ revision: 5 })]),
+    recordUnpaidDeparture: vi.fn().mockRejectedValue(unanswered("wo-4")),
+  });
+  emit(order, "record-unpaid-departure", { workingOrderId: "wo-4" });
+  await flush(el);
+  const departing = () => el.shadowRoot!.querySelector("till-unpaid-departure-dialog");
+  const field = departing()!
+    .shadowRoot!.querySelector('wt-input[name="reason"]')!
+    .shadowRoot!.querySelector("input")!;
+  field.value = "Guests left";
+  field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await flush(el);
+  departing()!.shadowRoot!.querySelector<HTMLElement>("[data-departure-confirm]")!.click();
+  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+  expect(api.recordUnpaidDeparture).toHaveBeenCalledOnce();
+  expect(departing()).toBeNull();
+  expect(saysUnanswered(el)).toBe(false);
+});
+
+it("asks when Reopen bill is refused for an unanswered copied bill, and closes that window", async () => {
+  const { el, order } = await openMarked({
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([
+        billOf({ status: "placed", receiptAvailable: true, invoiceNumber: "A/1", revision: 5 }),
+      ]),
+    splitAfterPrint: vi.fn().mockRejectedValue(unanswered("wo-4")),
+  });
+  emit(order, "split-after-print-bill", { workingOrderId: "wo-4" });
+  await flush(el);
+  const reopening = () => el.shadowRoot!.querySelector("till-cancel-credit-dialog");
+  reopening()!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+  expect(api.splitAfterPrint).toHaveBeenCalledOnce();
+  expect(reopening()).toBeNull();
+  expect(saysUnanswered(el)).toBe(false);
+  expect(sheet(el)!.bill).toEqual({ label: "Bill 1", invoiceNumber: "A/1" });
 });

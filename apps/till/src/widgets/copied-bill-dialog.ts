@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { baseStyles, submitOnEnter } from "@waitron/ui";
@@ -14,29 +14,54 @@ export interface CopiedBill {
   invoiceNumber?: string;
   /** What the box said to the last answer sent, shown above the choices. */
   refusal?: string;
+  /** Where the last answer sent left the sheet: its step, the number typed, and what the box said
+   * of that number, shown under the field. */
+  step?: "question" | "number";
+  number?: string;
+  numberError?: string;
 }
 
 export type CopiedBillAnswer =
   { answer: "normal" } | { answer: "paid_on_old_box"; oldInvoiceNumber: string | null };
+
+/** The answer, and the number field's text once its step has opened. */
+export interface CopiedBillReply {
+  answer: CopiedBillAnswer;
+  number?: string;
+}
+
+/** The answer route's `OLD_INVOICE_NUMBER_MAX` (apps/server/src/copied-bill-answer.ts). */
+const OLD_INVOICE_NUMBER_MAX = 60;
 
 /** How far a press from the top of the sheet must travel down before it closes the sheet. */
 const SWIPE_CLOSE_PX = 60;
 
 /**
  * Asks whether a bill from the copy this box started from was paid on the old box, over `host`.
- * Resolves with the answer, or null for Back to the bill (and any other close), and takes the
- * sheet away.
+ * Resolves with the answer, or null for Back to the bill, any other close and `signal`'s abort,
+ * and takes the sheet away.
  */
-export function askIfPaid(host: HTMLElement, bill: CopiedBill): Promise<CopiedBillAnswer | null> {
+export function askIfPaid(
+  host: HTMLElement,
+  bill: CopiedBill,
+  signal?: AbortSignal,
+): Promise<CopiedBillReply | null> {
   const sheet = document.createElement("till-copied-bill-dialog");
   sheet.bill = bill;
   return new Promise((resolve) => {
+    const done = (reply: CopiedBillReply | null) => {
+      signal?.removeEventListener("abort", aborted);
+      sheet.remove();
+      resolve(reply);
+    };
+    const aborted = () => done(null);
+    if (signal?.aborted) return done(null);
+    signal?.addEventListener("abort", aborted, { once: true });
     sheet.addEventListener(
       "copied-bill-answer",
       (event) => {
         event.stopPropagation();
-        sheet.remove();
-        resolve((event as CustomEvent<CopiedBillAnswer | null>).detail);
+        done((event as CustomEvent<CopiedBillReply | null>).detail);
       },
       { once: true },
     );
@@ -118,13 +143,25 @@ export class TillCopiedBillDialog extends LitElement {
 
   @state() private step: "question" | "number" = "question";
   @state() private number = "";
+  @state() private numberError = "";
 
   #answered = false;
   #numberFilled = false;
 
-  #answer(detail: CopiedBillAnswer | null): void {
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (this.hasUpdated || !changed.has("bill")) return;
+    this.step = this.bill.step ?? "question";
+    this.numberError = this.bill.numberError ?? "";
+    if (this.bill.number === undefined) return;
+    this.number = this.bill.number;
+    this.#numberFilled = true;
+  }
+
+  #answer(answer: CopiedBillAnswer | null): void {
     if (this.#answered) return;
     this.#answered = true;
+    const detail: CopiedBillReply | null =
+      answer && (this.#numberFilled ? { answer, number: this.number } : { answer });
     this.dispatchEvent(
       new CustomEvent("copied-bill-answer", { detail, bubbles: true, composed: true }),
     );
@@ -212,16 +249,19 @@ export class TillCopiedBillDialog extends LitElement {
   }
 
   #numberStep() {
-    const typed = this.number.trim() !== "";
+    const ready = this.number.trim() !== "" && this.numberError === "";
     return html`<p data-copied-body>${t("copied_bill.number_body")}</p>
       <wt-input
         name="oldInvoiceNumber"
         autocomplete="off"
         .label=${t("copied_bill.number_label")}
+        .maxlength=${OLD_INVOICE_NUMBER_MAX}
+        .error=${this.numberError}
         .value=${live(this.number)}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           event.stopPropagation();
           this.number = event.detail.value;
+          this.numberError = "";
         }}
         @keydown=${(event: KeyboardEvent) =>
           submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-copied-close]"))}
@@ -229,8 +269,8 @@ export class TillCopiedBillDialog extends LitElement {
       <wt-button
         class="action"
         data-copied-close
-        variant=${typed ? "primary" : "secondary"}
-        ?disabled=${!typed}
+        variant=${ready ? "primary" : "secondary"}
+        ?disabled=${!ready}
         @click=${() => this.#closePaid()}
         >${t("copied_bill.close")}</wt-button
       >
@@ -248,7 +288,7 @@ export class TillCopiedBillDialog extends LitElement {
 
   override render() {
     const heading = t(this.step === "question" ? "copied_bill.heading" : "copied_bill.paid");
-    const name = `${heading} — ${this.bill.label}`;
+    const name = this.bill.label === "" ? heading : `${heading} — ${this.bill.label}`;
     return html`<wt-dialog
       ${trackDialog()}
       open

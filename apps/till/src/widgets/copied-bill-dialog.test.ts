@@ -3,7 +3,7 @@ import { commands, page, userEvent } from "vitest/browser";
 import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
-import { askIfPaid, type TillCopiedBillDialog } from "./copied-bill-dialog.js";
+import { askIfPaid, type CopiedBill, type TillCopiedBillDialog } from "./copied-bill-dialog.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 
 declare module "vitest/browser" {
@@ -26,9 +26,10 @@ type Button = HTMLElementTagNameMap["wt-button"];
 type Input = HTMLElementTagNameMap["wt-input"];
 const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
 
-async function ask(bill: { label: string; invoiceNumber?: string } = { label: "Table 9" }) {
+async function ask(bill: CopiedBill = { label: "Table 9" }, signal?: AbortSignal) {
   const { el: host } = await mountWidget<HTMLDivElement>("div", {});
-  const answer = askIfPaid(host, bill);
+  const reply = askIfPaid(host, bill, signal);
+  const answer = reply.then((replied) => replied && replied.answer);
   const sheet = host.querySelector<TillCopiedBillDialog>("till-copied-bill-dialog")!;
   await sheet.updateComplete;
   const one = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -37,7 +38,7 @@ async function ask(bill: { label: string; invoiceNumber?: string } = { label: "T
     one<Button>(selector).click();
     await sheet.updateComplete;
   };
-  return { host, sheet, answer, one, press };
+  return { host, sheet, reply, answer, one, press };
 }
 
 function deepActive(): Element | null {
@@ -107,6 +108,61 @@ describe("askIfPaid", () => {
     expect(accessibleName(sheet)).toBe("Has this table paid? — Bill 1");
     await press("[data-copied-paid]");
     expect(accessibleName(sheet)).toBe("Paid on the old box — Bill 1");
+  });
+
+  it("names the sheet by its heading alone when the bill has no name", async () => {
+    const { sheet } = await ask({ label: "" });
+    expect(accessibleName(sheet)).toBe("Has this table paid?");
+  });
+
+  it("takes no more than the box keeps of an old invoice number", async () => {
+    const { one, press } = await ask();
+    await press("[data-copied-paid]");
+    expect(one<Input>("wt-input").maxlength).toBe(60);
+  });
+
+  it("hands back the number typed, so a refused answer can open on it again", async () => {
+    const first = await ask({ label: "Table 9", invoiceNumber: "T1-000415" });
+    await first.press("[data-copied-paid]");
+    await type(first.one<Input>("wt-input"), "T1-000499");
+    await first.sheet.updateComplete;
+    await first.press("[data-copied-unknown]");
+    await expect(first.reply).resolves.toEqual({
+      answer: { answer: "paid_on_old_box", oldInvoiceNumber: null },
+      number: "T1-000499",
+    });
+
+    const again = await ask({
+      label: "Table 9",
+      invoiceNumber: "T1-000415",
+      step: "number",
+      number: "T1-000499",
+      numberError: "Use at most 60 characters",
+    });
+    expect(text(again.one("[data-copied-heading]"))).toBe("Paid on the old box");
+    expect(again.one<Input>("wt-input").value).toBe("T1-000499");
+    expect(again.one<Input>("wt-input").error).toBe("Use at most 60 characters");
+    expect(again.sheet.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+    expect(again.one<Button>("[data-copied-close]").disabled).toBe(true);
+
+    await type(again.one<Input>("wt-input"), "T1-000500");
+    await again.sheet.updateComplete;
+    expect(again.one<Input>("wt-input").error).toBe("");
+    expect(again.one<Button>("[data-copied-close]").disabled).toBe(false);
+  });
+
+  it("hands back no number when the number step never opened", async () => {
+    const { press, reply } = await ask();
+    await press("[data-copied-normal]");
+    await expect(reply).resolves.toEqual({ answer: { answer: "normal" } });
+  });
+
+  it("closes, answering nothing, when its signal is aborted", async () => {
+    const stop = new AbortController();
+    const { host, answer } = await ask({ label: "Table 9" }, stop.signal);
+    stop.abort();
+    await expect(answer).resolves.toBeNull();
+    expect(host.querySelector("till-copied-bill-dialog")).toBeNull();
   });
 
   it("puts focus in the field when the number step opens", async () => {

@@ -11204,7 +11204,7 @@ export class TillApp extends LitElement {
     }
     if (this.#hasLeftOrder(open.billId, open.visit)) return;
     if (open.reread) void this.#loadPartyBills();
-    else if (open.from === "presented") this.#openPresented(open.billId);
+    else if (open.from === "presented") void this.#openPresented(open.billId);
     else
       void this.#openBillPaying("whole", this.#payLinesOnScreen(), undefined, {
         surface: "table",
@@ -20902,6 +20902,7 @@ export class TillApp extends LitElement {
     this.#closePresented();
     this.#closeDeparting();
     this.#closeCancelCrediting();
+    this.#copiedBillAsk?.abort();
     this.#cancelFindBillRead();
     this.historicalReceipt = null;
     this.#fullInvoice.close();
@@ -21078,12 +21079,20 @@ export class TillApp extends LitElement {
       void this.#openBillPaying("whole", this.#payLinesOnScreen());
       return;
     }
-    this.#openPresented(workingOrderId);
+    void this.#openPresented(workingOrderId);
   }
 
-  /** A whole payment already sent and unanswered reopens locked on it while payments are paused. */
-  #openPresented(workingOrderId: string): void {
-    if (!this.#unansweredWholePayments.has(workingOrderId) && this.#paymentsPaused()) return;
+  /** A whole payment already sent and unanswered reopens locked on it while payments are paused;
+   * otherwise a bill from the copy is asked about first. */
+  async #openPresented(workingOrderId: string): Promise<void> {
+    const sent = this.#unansweredWholePayments.has(workingOrderId);
+    if (!sent && this.#paymentsPaused()) return;
+    const bill = sent
+      ? undefined
+      : this.partyBills.find((row) => row.workingOrderId === workingOrderId);
+    const copied = bill?.fromCopy === true ? this.#tableCopiedBill(bill) : undefined;
+    if (copied === null || (copied && !(await this.#askCopiedBill(copied, "table")))) return;
+    if (this.activeTabId !== workingOrderId) return;
     this.presentedPaying = {
       id: ++this.#presentedPays,
       billId: workingOrderId,
@@ -21151,6 +21160,10 @@ export class TillApp extends LitElement {
           };
     const paid = await this.#payWholeTab(tender, (error, earlierUnanswered) => {
       if (this.#presentedNow(open.id) === null) return false;
+      if (this.#copiedBillRefused(error, open.billId)) {
+        this.#closePresented(open.id);
+        return true;
+      }
       if (isNetworkFailure(error)) {
         this.#closePresented(open.id);
         return false;
@@ -21274,6 +21287,7 @@ export class TillApp extends LitElement {
       );
     } catch (error) {
       if (left()) return;
+      if (this.#copiedBillRefused(error, billId)) return this.#closePresented(id);
       paidMeanwhile = isPaymentsReceived(error);
       readerLost =
         this.handheldMode &&
@@ -21632,18 +21646,18 @@ export class TillApp extends LitElement {
       this.errorKey = "sale.unconfirmed";
       return null;
     }
+    const pending = this.#unansweredPayments.get(billId);
+    const out = this.#paymentsOut.get(billId);
+    if (!refunding && pending?.unconfirmed !== true && out === undefined && this.#paymentsPaused())
+      return null;
     // The box refuses to answer while a payment is under way, so that payment is shown instead.
     const copied =
-      refunding || this.#unansweredPayments.has(billId) || this.#paymentsOut.has(billId)
+      refunding || pending !== undefined || out !== undefined
         ? undefined
         : this.#copiedBillOf(order);
     if (copied === null || (copied && !(await this.#askCopiedBill(copied, order.surface))))
       return null;
     if (this.billPaying !== null) return null;
-    const pending = this.#unansweredPayments.get(billId);
-    const out = this.#paymentsOut.get(billId);
-    if (!refunding && pending?.unconfirmed !== true && out === undefined && this.#paymentsPaused())
-      return null;
     const open: BillPaying = {
       id: ++this.#billPays,
       ...order,
@@ -21680,12 +21694,15 @@ export class TillApp extends LitElement {
     return open;
   }
 
+  /** Closes the "Has this table paid?" sheet when the person leaves. */
+  #copiedBillAsk?: AbortController;
+
   #copiedBillOf({ surface, billId }: PayingOrder): CopiedBillTarget | null | undefined {
     if (surface === "counter") {
       const held = this.#counterBillEdit;
       if (!held?.fromCopy || held.id !== billId || held.visit !== this.#store.loadGeneration)
         return;
-      const label = held.name ?? this.#store.label ?? "";
+      const label = held.name || this.#store.label || t("station.counter");
       return { billId, revision: this.#store.revision, expectedEdit: held.expectedEdit, label };
     }
     const bill = this.partyBills.find((row) => row.workingOrderId === billId);
@@ -21702,7 +21719,9 @@ export class TillApp extends LitElement {
 
   /** Reads the bill again unless staff went back with nothing sent; true once they answered Not paid. */
   async #askCopiedBill(target: CopiedBillTarget, surface: PayingOrder["surface"] | "found") {
-    const outcome = await askCopiedBill(this, this.api, target);
+    this.#copiedBillAsk?.abort();
+    const asking = (this.#copiedBillAsk = new AbortController());
+    const outcome = await askCopiedBill(this, this.api, target, asking.signal);
     if (outcome === "back") return false;
     if (surface === "found") this.findingBill &&= outcome === "normal";
     else if (surface === "table") await this.#loadPartyBills();
