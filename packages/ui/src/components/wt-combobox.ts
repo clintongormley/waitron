@@ -1156,6 +1156,7 @@ export class WtCombobox extends LitElement {
     return html`
       <li
         id=${rowId}
+        part=${option.action ? "action-option" : nothing}
         style=${depth > 0 ? `--option-depth: ${depth}` : nothing}
         class=${classMap({ option: true, active: index === this.activeIndex, primary: Boolean(option.primary), muted: Boolean(option.muted) || this.isInheritedOption(option) })}
         role="option"

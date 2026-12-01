@@ -101,10 +101,13 @@ export class ExtraListForm extends LitElement {
         text-transform: uppercase;
       }
       .picks-row {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, max-content));
+        display: flex;
+        flex-wrap: wrap;
         gap: var(--wt-space-3);
         align-items: start;
+      }
+      .picks-row > wt-number-stepper {
+        max-inline-size: 100%;
       }
       .required,
       .error {
@@ -130,6 +133,9 @@ export class ExtraListForm extends LitElement {
       }
       .picker {
         flex: 1 1 var(--wt-cell-name-max-width);
+      }
+      .picker::part(action-option) {
+        border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
       }
       table {
         --remove-button-width: max(
@@ -202,9 +208,6 @@ export class ExtraListForm extends LitElement {
         display: none;
       }
       @container (max-width: 30rem) {
-        .picks-row {
-          grid-template-columns: minmax(0, 1fr);
-        }
         table,
         tbody {
           display: block;
@@ -220,8 +223,7 @@ export class ExtraListForm extends LitElement {
           display: grid;
           reading-flow: grid-rows;
           grid-template-columns:
-            var(--wt-tap-min) minmax(0, 1fr) minmax(0, 1fr)
-            calc(var(--price-width) - var(--remove-button-width) - var(--wt-space-2))
+            var(--wt-tap-min) minmax(var(--wt-stepper-field-width), 1fr) minmax(0, max-content)
             var(--remove-button-width);
           gap: var(--wt-space-1) var(--wt-space-2);
           align-items: end;
@@ -243,7 +245,7 @@ export class ExtraListForm extends LitElement {
           font-size: var(--wt-font-size-sm);
         }
         .table-wrap tbody td:first-child {
-          grid-area: 1 / 1;
+          grid-area: 1 / 1 / 4;
           align-self: start;
         }
         .table-wrap tbody td:nth-child(2) {
@@ -253,10 +255,10 @@ export class ExtraListForm extends LitElement {
           font-weight: var(--wt-font-weight-bold);
         }
         .table-wrap tbody td:nth-child(3) {
-          grid-area: 2 / 1 / 3 / 3;
+          grid-area: 2 / 2;
         }
         .table-wrap tbody td:nth-child(4) {
-          grid-area: 1 / 3 / 2 / 5;
+          grid-area: 1 / 3;
           display: flex;
           align-items: center;
           justify-content: end;
@@ -265,23 +267,24 @@ export class ExtraListForm extends LitElement {
         }
         .table-wrap tbody td:nth-child(4) .card-label {
           margin: 0;
+          overflow-wrap: anywhere;
+        }
+        .table-wrap tbody td:nth-child(4) wt-switch {
+          flex-shrink: 0;
         }
         .table-wrap tbody td:nth-child(5) {
-          grid-area: 2 / 3;
+          grid-area: 2 / 3 / 3 / 5;
         }
         .table-wrap tbody td:nth-child(6) {
-          grid-area: 2 / 4 / 3 / 6;
-        }
-        .table-wrap tbody td:nth-child(6) .card-label {
-          text-align: end;
+          grid-area: 3 / 2 / 4 / 5;
         }
         .table-wrap tbody td:last-child {
-          grid-area: 1 / 5;
+          grid-area: 1 / 4;
           align-self: center;
         }
         wt-price-input {
           --wt-space-3: var(--wt-space-2);
-          inline-size: var(--price-width);
+          inline-size: min(var(--price-width), 100%);
         }
         wt-price-input::part(amount) {
           width: calc(var(--wt-space-6) * 3 + var(--wt-space-4));

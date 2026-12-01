@@ -24,6 +24,7 @@ product's own unit. A product counted as Each always adds one. Type a price to s
 portion, or leave it blank to use the amount shown from the product's price. In **Number of choices**,
 leave **Minimum choices** blank to make the list optional. Leave **Maximum choices** blank for
 **No limit**. Use − and + or type a number. Press − on 1 to clear a choice limit.
+To move an extra, drag the handle to the left of its name.
 
 Use **Options** when the diner picks exactly one option, such as a cup or a glass. An option carries
 names and nothing else: no price, no tax treatment and no allergens. Each option has its own
