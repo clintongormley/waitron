@@ -509,7 +509,8 @@ export interface FiscalBackend {
 
   /**
    * The operation description of the sale's newest registration (alta) record, a description fix
-   * included, never a cancellation; `undefined` when the sale has none. Optional: a caller without it reads the description afresh.
+   * included, never a cancellation; `undefined` when the sale has none.
+   * Optional: a caller without it reads the description afresh.
    */
   filedOperationDescription?(tx: Transaction, saleId: SaleId): Promise<string | undefined>;
 
