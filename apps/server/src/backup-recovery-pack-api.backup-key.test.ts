@@ -268,7 +268,7 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     });
   });
 
-  it("a failed backup.env write after the confirm's commit still answers it, and the status says the backup key is not from the current master key", async () => {
+  it("a failed backup.env write after the confirm's commit answers that the backup key did not change, and the status says it is not from the current master key", async () => {
     const stateDir = await stateFolder(3);
     const before = await readFile(join(stateDir, "backup.env"), "utf8");
     const f = fixture(stateDir);
@@ -281,7 +281,8 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     await chmod(stateDir, 0o500);
     const confirmed = await f.confirm(response);
     await chmod(stateDir, 0o700);
-    expect(confirmed.status).toBe(204);
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toEqual({ backupKeyChanged: false });
     const current = await withTransaction(suite.db, (tx) => readCurrentMasterKey(tx));
     expect(Buffer.from(current!.publicKey)).toEqual(sealingPublicKey(shown));
     expect(await readFile(join(stateDir, "backup.env"), "utf8")).toBe(before);
@@ -308,7 +309,7 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     await chmod(stateDir, 0o500);
     const confirmed = await f.confirm(response);
     await chmod(stateDir, 0o700);
-    expect(confirmed.status).toBe(204);
+    expect(confirmed.status).toBe(200);
     const printed = heldBackupKey(decodeMasterKeyCode(file.masterKey!), 4).key;
     expect((await keyFile(stateDir)).WAITRON_BACKUP_RECOVERY_KEY).toBe(
       heldBackupKey(OLD_MASTER, 3).key,

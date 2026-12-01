@@ -620,8 +620,8 @@ copias, para que las copias nuevas usen una clave que esa persona no tiene. Una 
 nueva no cambia las contraseñas y claves de tus otros proveedores, así que cámbialas también en cada
 proveedor. Conserva el paquete de recuperación
 correspondiente a cualquier copia anterior que puedas necesitar restaurar.
-Para sustituir la clave maestra, elige **Crear una clave maestra nueva**: para restaurar una copia
-hecha después hace falta la clave maestra nueva, y para restaurar una anterior sigue haciendo falta la antigua.
+Para sustituir la clave maestra, elige **Crear una clave maestra nueva**; para restaurar una copia
+anterior sigue haciendo falta la antigua.
 
 **Una exportación de la configuración filtrada.** El archivo contiene a cada persona de tu lista del
 personal, también a quien ya no trabaja en el local, con su nombre, correo, teléfono, rol y estado,

@@ -89,6 +89,7 @@ export class RecoveryPackDialog extends LitElement {
   @state() private lostMasterKey = false;
   @state() private shown: { key: string; name: string; url: string; number: number } | null = null;
   @state() private used = false;
+  @state() private backupKeyUnchanged = false;
   /** The master key typed for a copy, as printed; empty while the field holds no whole key. */
   @state() private key = "";
   /** The box's wrong-key refusal, shown on the field until the key changes; null names no key. */
@@ -200,6 +201,7 @@ export class RecoveryPackDialog extends LitElement {
     if (this.shown) URL.revokeObjectURL(this.shown.url);
     this.shown = null;
     this.used = false;
+    this.backupKeyUnchanged = false;
   }
 
   #dialog(): WtDialog | null {
@@ -283,12 +285,13 @@ export class RecoveryPackDialog extends LitElement {
     const confirming = new AbortController();
     this.#confirming = confirming;
     this.#scope?.changed();
-    let confirmed = await this.#markReceived(
+    const answer = await this.#markReceived(
       api,
       made.number,
       made.masterKey.key,
       confirming.signal,
     );
+    let confirmed = answer !== null;
     let after: RecoveryPackStatus | null = null;
     if (!confirmed) {
       if (generation !== this.#generation) return;
@@ -315,6 +318,7 @@ export class RecoveryPackDialog extends LitElement {
       this.lostMasterKey = true;
       this.step = "not-kept";
     } else {
+      this.backupKeyUnchanged = answer?.backupKeyChanged === false;
       this.shown ??= {
         key: made.masterKey.key,
         name: made.masterKey.name,
@@ -341,16 +345,15 @@ export class RecoveryPackDialog extends LitElement {
     number: number,
     masterKey: string,
     signal: AbortSignal,
-  ): Promise<boolean> {
+  ): Promise<{ backupKeyChanged: false } | undefined | null> {
     for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
       try {
-        await api.markRecoveryPackReceived(number, masterKey, signal);
-        return true;
+        return await api.markRecoveryPackReceived(number, masterKey, signal);
       } catch {
         // Tried again once; then the caller decides.
       }
     }
-    return false;
+    return null;
   }
 
   /** Hands the card the status only while this dialog session is still open: the card re-reads on close. */
@@ -481,6 +484,13 @@ export class RecoveryPackDialog extends LitElement {
   #shown(shown: { key: string; name: string; url: string; number: number }): TemplateResult {
     return html`<p data-test="shown-lead">${t("master_key_shown.lead")}</p>
       <p class="warning" data-test="shown-warning">${t("master_key_shown.warning")}</p>
+      ${
+        this.backupKeyUnchanged
+          ? html`<p class="warning" data-test="backup-key-unchanged" role="alert">
+              ${t("master_key_shown.backup_key_unchanged")}
+            </p>`
+          : nothing
+      }
       ${this.#keyBox(shown)}`;
   }
 

@@ -397,8 +397,8 @@ export class BackupApi extends CloudApi {
     packNumber: number,
     masterKey: string,
     signal?: AbortSignal,
-  ): Promise<void> {
-    return this.#request<void>(
+  ): Promise<{ backupKeyChanged: false } | undefined> {
+    return this.#request<{ backupKeyChanged: false } | undefined>(
       `/api/backup/recovery-pack/${packNumber}/received`,
       "POST",
       { masterKey },

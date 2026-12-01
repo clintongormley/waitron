@@ -348,14 +348,14 @@ export function mountBackupRecoveryPackMakeApi(
   });
 
   /** Takes the waiting key as the venue's master key, and its pack as the venue's latest, once the
-   * browser sends back the key its pack showed. A confirm repeated after its answer was lost
-   * answers again and writes nothing. */
+   * browser sends back the key its pack showed, and answers whether backups now take its backup
+   * key. A confirm repeated after its answer was lost answers again and writes nothing. */
   async function confirmNewMasterKey(
     token: string,
     number: number,
     typed: string,
     signal: AbortSignal,
-  ): Promise<void> {
+  ): Promise<boolean> {
     let bytes: Uint8Array | null = null;
     try {
       bytes = decodeMasterKeyCode(typed);
@@ -380,7 +380,7 @@ export function mountBackupRecoveryPackMakeApi(
         )
           invalid("unknown_pack");
       });
-      return;
+      return true;
     }
     if (bytes === null || !masterKeyMatches(bytes, waiting.checkValue)) invalid("unknown_pack");
     await withTransaction(deps.db, async (tx) => {
@@ -407,10 +407,11 @@ export function mountBackupRecoveryPackMakeApi(
       });
     });
     holder.forget();
-    await takeBackupKey(waiting, bytes);
+    return takeBackupKey(waiting, bytes);
   }
 
-  async function takeBackupKey(waiting: WaitingMasterKey, masterKey: Uint8Array): Promise<void> {
+  async function takeBackupKey(waiting: WaitingMasterKey, masterKey: Uint8Array): Promise<boolean> {
+    let changed = true;
     try {
       await changeBackupKey(
         deps,
@@ -419,6 +420,11 @@ export function mountBackupRecoveryPackMakeApi(
       );
     } catch (error) {
       log("warn", "backup.key_change_after_master_key_failed", { errorCode: failure(error) });
+      // A step after the key file's write may be the one that failed.
+      changed = await deps.readBoxEnv().then(
+        (env) => backupKeyFacts(env, waiting.publicKey)?.fromCurrentMasterKey === true,
+        () => false,
+      );
     }
     // Also after a failure: the key file may have been replaced before a later step threw.
     try {
@@ -426,6 +432,7 @@ export function mountBackupRecoveryPackMakeApi(
     } catch (error) {
       log("warn", "backup.reload_after_write_failed", { errorCode: failure(error) });
     }
+    return changed;
   }
 
   app.post("/api/backup/recovery-pack/:number/received", (c) => {
@@ -445,8 +452,10 @@ export function mountBackupRecoveryPackMakeApi(
       const typed = (body as { masterKey?: unknown }).masterKey;
       if (Object.keys(body).length !== 1 || typeof typed !== "string") invalid("shape");
       if (!Number.isSafeInteger(number)) invalid("unknown_pack");
-      await deps.turns(() => confirmNewMasterKey(token, number, typed, c.req.raw.signal));
-      return c.body(null, 204);
+      const changed = await deps.turns(() =>
+        confirmNewMasterKey(token, number, typed, c.req.raw.signal),
+      );
+      return changed ? c.body(null, 204) : c.json({ backupKeyChanged: false });
     });
   });
 }

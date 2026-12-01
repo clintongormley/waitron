@@ -48,7 +48,13 @@ function stubApi() {
       madeAt: "2026-10-30T09:00:00.000Z",
     }),
     markRecoveryPackReceived: vi
-      .fn<(n: number, masterKey: string, signal?: AbortSignal) => Promise<void>>()
+      .fn<
+        (
+          n: number,
+          masterKey: string,
+          signal?: AbortSignal,
+        ) => Promise<{ backupKeyChanged: false } | undefined>
+      >()
       .mockResolvedValue(undefined),
     getRecoveryPackStatus: vi.fn<() => Promise<RecoveryPackStatus>>().mockResolvedValue(status()),
   };
@@ -349,6 +355,7 @@ describe("the new master key", () => {
       const root = el.shadowRoot!;
       expect(words(root.querySelector("[data-test=shown-lead]"))).toBe(lead);
       expect(words(root.querySelector("[data-test=shown-warning]"))).toBe(warning);
+      expect(root.querySelector("[data-test=backup-key-unchanged]")).toBeNull();
       expect(words(inBox(el, "master-key-name"))).toBe(name);
       expect(inBox(el, "master-key")!.textContent).toBe(KEY);
       expect(["download", "print", "copy"].map((b) => words(inBox(el, b)))).toEqual(labels);
@@ -514,7 +521,7 @@ describe("confirming the new master key", () => {
       madeAt: "2026-11-23T09:00:00.000Z",
       masterKey: { key: KEY, name: NAME },
     });
-    const confirm = deferred<void>();
+    const confirm = deferred<undefined>();
     api.markRecoveryPackReceived.mockReturnValue(confirm.promise);
     const { el } = await open({ api, kind: "master-key" });
     const seen = made(el);
@@ -523,10 +530,29 @@ describe("confirming the new master key", () => {
     expect(api.markRecoveryPackReceived).toHaveBeenCalledWith(4, KEY, expect.any(AbortSignal));
     await el.updateComplete;
     expect(seen).toEqual([]);
-    confirm.resolve();
+    confirm.resolve(undefined);
     await expect.poll(() => seen.length).toBe(1);
     expect(seen[0]).toMatchObject({ number: 4 });
     await expect.poll(() => inBox(el, "master-key")?.textContent).toBe(KEY);
+  });
+
+  it("when the box took the new master key but not its backup key, shows the key and says what to do", async () => {
+    const api = stubApi();
+    api.makeRecoveryPack.mockResolvedValue({
+      pdf: pdf(),
+      number: 4,
+      madeAt: "2026-11-23T09:00:00.000Z",
+      masterKey: { key: KEY, name: NAME },
+    });
+    api.markRecoveryPackReceived.mockResolvedValue({ backupKeyChanged: false });
+    const { el } = await open({ api, kind: "master-key" });
+    const seen = made(el);
+    button(el, "make-pack")!.click();
+    await expect.poll(() => inBox(el, "master-key")?.textContent).toBe(KEY);
+    expect(seen).toHaveLength(1);
+    expect(words(el.shadowRoot!.querySelector("[data-test=backup-key-unchanged]"))).toBe(
+      en["master_key_shown.backup_key_unchanged"],
+    );
   });
 
   it("after two failed confirms, a status naming the new key as current shows it and hands the PDF over", async () => {
@@ -1133,6 +1159,7 @@ describe("the words", () => {
     "master_key_shown.copy_failed",
     "master_key_shown.print_failed",
     "master_key_shown.continue",
+    "master_key_shown.backup_key_unchanged",
   ] as const;
 
   it("has its own English and Spanish for every sentence", () => {

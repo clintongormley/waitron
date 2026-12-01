@@ -563,7 +563,7 @@ backups to a bucket keep their own keys, which **Change bucket** does not change
 old keys, also choose **Change destination or schedule**, enter the new keys in **Access key ID**
 and **Secret access key**, and choose **Save changes**. Then, on the **Recovery pack** card, choose **Make a new master key**, which also changes the backup key, so new backups use a key that person does not have. A new backup key does not change the passwords and keys for your other providers,
 so change those at each provider too. Keep the matching recovery pack for any older copy you may need to restore.
-To replace the master key, choose **Make a new master key**: restoring a backup made after that needs the new master key, and restoring an older backup still needs the old one.
+To replace the master key, choose **Make a new master key**; restoring an older backup still needs the old one.
 
 **A leaked configuration export.** The file holds every person on your staff list, former staff
 included, with their name, email, telephone, role and status, and their employment records with
