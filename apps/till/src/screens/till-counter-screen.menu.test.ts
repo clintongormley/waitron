@@ -106,6 +106,25 @@ describe("fixed Counter menu browser", () => {
     expect(shownNames(browser, "shortcuts")).toEqual(["Salad", "Steak"]);
   });
 
+  it("omits Custom item after last orders in a closed zone", async () => {
+    const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
+      store: new WorkingOrderStore(),
+      stage: "order",
+      customItem: true,
+      menus: [{ ...lunchMenu, orderable: false }],
+      service: {
+        open: true,
+        zoneOpen: false,
+        periodName: "Lunch",
+        periodOccurrenceKey: '["department","2026-10-12","Lunch","08:00"]',
+        keepOpen: null,
+        closedZoneName: "Terrace",
+      },
+    });
+    expect(el.shadowRoot!.querySelector("[data-last-orders-ended]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('[data-kind="custom_item"]')).toBeNull();
+  });
+
   it("shows the selected menu, only that menu's products, and hands it the store", async () => {
     const store = new WorkingOrderStore();
     const { browser } = await mountBrowser({ store });

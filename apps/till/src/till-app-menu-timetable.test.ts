@@ -255,9 +255,9 @@ const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
 const selected = (el: TillApp) => counter(el).selectedMenuId;
 
-async function signIn(el: TillApp, personId = "p1"): Promise<void> {
+async function signIn(el: TillApp, personId = "p1", permissions: string[] = []): Promise<void> {
   await flush(el);
-  emit(lock(el), "logged-in", { personId, displayName: "Ana", permissions: [] });
+  emit(lock(el), "logged-in", { personId, displayName: "Ana", permissions });
   await flush(el);
   await startCounterBasket(el);
 }
@@ -681,7 +681,7 @@ describe("period service at the counter", () => {
       },
     };
     const { el } = await mountApp({ listDefaultZoneOffers: vi.fn(async () => running) });
-    await signIn(el);
+    await signIn(el, "p1", ["order.custom_item"]);
     add(el, BREAKFAST);
     await flush(el);
     const expired = {
@@ -717,6 +717,11 @@ describe("period service at the counter", () => {
     emit(screen, "confirm-payment", { method: "cash", amount: "20" });
     await flush(el);
     expect(api.recordSale).not.toHaveBeenCalled();
+    const tiles = screen.shadowRoot!.querySelectorAll<HTMLElement>('[data-kind="custom_item"]');
+    expect(tiles).toHaveLength(1);
+    tiles[0]!.click();
+    await flush(el);
+    expect(screen.shadowRoot!.querySelector("till-custom-item-dialog")).not.toBeNull();
   });
 
   it("names the newly selected counter department when it is closed", async () => {

@@ -66,6 +66,9 @@ que lo prepara, o **A ningún sitio**, y pulsa **Añadir**. En un pedido para ll
 **IVA para llevar**. Si después cambias el pedido a **Para llevar**, la caja te lo pide: en ese
 momento si el pedido ya está guardado y, si no, antes de guardarlo o de cobrarlo.
 
+Si aparece **Ya no se admiten pedidos** y tu zona sigue abierta, encontrarás **Artículo libre**
+debajo del aviso.
+
 Necesitas **Añadir artículos libres**, que tienen por defecto los supervisores y los encargados. Sin
 ese permiso, alguien que lo tenga introduce su PIN.
 
