@@ -81,6 +81,26 @@ display stays on timers; this decision does not cover it.
   increase is used, not the absolute value, because #2786 could not separate streaming from other
   server work.
 
+**Result (lane A, 2026-12-01): passed.** Run on the box (Intel i5-6400T, 4 cores, Node 26.11.1)
+by `apps/server/scripts/a1761/run.sh`. The box's installed release was left running and untouched.
+The measured server ran from source beside it, on a disposable demo venue, because the measuring
+code has to be loaded into the server's own process. Each scenario had 5 idle minutes and 5
+minutes with a cash sale every 20 seconds. The 20 connections each used their own enrolled device
+and asked for the till's types.
+
+| Limit | Measured | Result |
+| --- | ---: | --- |
+| Added memory ≤ 20 MB | 10.1 MB | pass |
+| Added processor ≤ 1 percentage point | 0.12 points (0.29 % → 0.40 % of one core) | pass |
+| Summed session-check time for 20 checks ≤ 20 ms | 7.7 ms, worst of 199 rounds | pass |
+| Delay after publishing, increase ≤ 20 ms | 11.4 ms (worst 113.0 → 124.3 ms; median 12.6 → 24.0 ms) | pass |
+
+The session checks were timed on their own, by calling the real check for the 20 devices in a quiet
+process (`run.sh` with `LIVE_MEASURE_MODE=checks`). Inside the idle running server, one 15-second
+keepalive round of all 20 connections, including the keepalive writes and any other work in those
+turns, took up to 35 ms. That cost is already in the processor figure. Each connection received 121
+change messages during its window's 15 sales.
+
 **It runs first, and the merge waits for it** (Claude's call, from the reviewer's question). Once
 the stored types merge, the till can no longer tell which devices used to be tills. Without the
 result, the counter tills would either lose their live updates or every device would get one
