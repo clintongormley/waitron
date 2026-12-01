@@ -106,12 +106,11 @@ export class TillDeviceSheet extends LitElement {
 
       /* Done carries the sheet's foot space, and the camera its gap under the handle. The height
          cap keeps the sheet clear of the top bar when the phone lies on its side. */
-      wt-row-actions::part(sheet) {
+      wt-row-actions:not([data-sheet-panel])::part(sheet) {
         --device-sheet-height: calc(100dvh - var(--wt-tap-min) - 2 * var(--wt-space-3));
         min-height: var(--device-sheet-height);
         max-height: var(--device-sheet-height);
         gap: 0;
-        background: var(--wt-color-surface);
       }
       wt-row-actions::part(rows) {
         padding-bottom: env(safe-area-inset-bottom);
@@ -541,7 +540,7 @@ export class TillDeviceSheet extends LitElement {
       @wt-row-actions-toggle=${this.#toggled}
     >
       ${this.badge ? html`<span slot="badge" class="badge" data-device-sheet-badge></span>` : nothing}
-      <div class="content" data-keep-open>
+      <div class="content" data-sheet-group data-keep-open>
         <div class="scroll">
           ${
             filming

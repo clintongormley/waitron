@@ -1686,7 +1686,7 @@ it("draws the strip 12 px in on the lifted surface, and the sheet's rows whole a
     expect(rows).toHaveLength(2);
     for (const row of rows) {
       const drawn = row.getBoundingClientRect();
-      expect([drawn.left, drawn.right]).toEqual([sheet.left, sheet.right]);
+      expect([drawn.left - sheet.left, sheet.right - drawn.right]).toEqual([12, 12]);
     }
     const text = rows[1]!
       .querySelector("wt-menu-row")!
@@ -1978,7 +1978,7 @@ it("keeps the Counter orders heading at the top of the long bills sheet's scroll
       1,
     );
     expect(getComputedStyle(heading).backgroundColor).toBe(
-      tokenColour(el.shadowRoot!, "--wt-color-surface"),
+      tokenColour(el.shadowRoot!, "--wt-color-bg"),
     );
     const box = heading.getBoundingClientRect();
     expect(el.shadowRoot!.elementFromPoint(box.left + box.width / 2, box.bottom - 1)).toBe(heading);
@@ -2245,7 +2245,7 @@ it("draws Show more as a centred link in the brand text colour, 15 semibold, wit
   expect(more.querySelector("wt-icon, wt-menu-row")).toBeNull();
   const row = more.getBoundingClientRect();
   const sheet = strip.shadowRoot!.querySelector('[part="sheet"]')!.getBoundingClientRect();
-  expect([row.left, row.right]).toEqual([sheet.left, sheet.right]);
+  expect([row.left - sheet.left, sheet.right - row.right]).toEqual([12, 12]);
   const [text] = textRects(more);
   expect(Math.abs(text!.left + text!.width / 2 - (row.left + row.width / 2))).toBeLessThanOrEqual(
     1,

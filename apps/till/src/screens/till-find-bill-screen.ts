@@ -301,15 +301,17 @@ export class TillFindBillScreen extends LitElement {
             ?data-counter-orders=${counterOrders}
           >
             <div data-section-heading aria-hidden="true">${heading}</div>
-            ${rows.map((row) =>
-              findBillSheetRow(
-                billLines(row, timeZone),
-                row !== last,
-                this.busy,
-                () => this.#emit("find-bill-open", { row }),
-                { bill: row.workingOrderId },
-              ),
-            )}
+            <div data-sheet-group>
+              ${rows.map((row) =>
+                findBillSheetRow(
+                  billLines(row, timeZone),
+                  row !== last,
+                  this.busy,
+                  () => this.#emit("find-bill-open", { row }),
+                  { bill: row.workingOrderId },
+                ),
+              )}
+            </div>
           </div>`;
     return findBillStrip({
       name: "owed-strip",
@@ -387,7 +389,7 @@ export class TillFindBillScreen extends LitElement {
               ),
               detail: this.#correctionDetail(corrections[0]!),
               heading: label("corrections"),
-              rows: html`<div role="menu" aria-label=${label("corrections")}>
+              rows: html`<div role="menu" data-sheet-group aria-label=${label("corrections")}>
                 ${corrections.map((correction, index) =>
                   findBillSheetRow(
                     refundLines(correction, timeZone),

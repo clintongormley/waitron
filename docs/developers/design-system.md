@@ -993,11 +993,8 @@ whether newly added to the page or shown again after `hidden` or `display: none`
 device asks for reduced motion. The handle is exposed as `part="handle"`, so a sheet can take its
 touch gestures.
 
-A pop-up sheet that rises from the bottom, whether a list of actions, a menu or a choice, is never wider
-than `--wt-form-max-width` (about 576 px). It is centred over the area it opens in, which on a wide
-order is the order column. Where that area is narrower, the sheet fills it, as on a phone. Set the
-limit once on the shared sheet, not per screen (owner, 2026-12-01, after a counter order's dish
-actions stretched across the whole width of a wide till).
+A pop-up sheet that rises from the bottom is capped by `--wt-form-max-width` and centred in the
+area it opens in. A [till menu sheet](#menu-sheets) becomes a panel above 480 px.
 
 `wt-top-bar` centres its heading and optional `subtitle` between the Back and action areas. Supply
 `heading` or put a title button in the `title` slot. Set `back-label` to the previous screen's name
@@ -1172,7 +1169,17 @@ opening focuses the checked enabled item, or the first enabled item. Up and Down
 visible enabled items, Home and End reach the ends, and Tab closes the menu and moves on from its
 trigger. Plain action disclosures keep their ordinary Tab order.
 
+#### Menu sheets
+
 Use `bottom-sheet sheet-variant="menu"` on `wt-row-actions` for the till's menu sheet.
+At up to 480 px it rises from the bottom. Above that width it draws a rounded 420 px panel and
+keeps the scrim. The panel opens above a visible trigger if it fits there. Otherwise it uses the
+side with more room. Only its rows scroll when they outgrow that space. A hidden trigger opens
+the panel centred in its available pane. The breakpoint and width read the shared
+`--wt-menu-sheet-panel-breakpoint` and `--wt-menu-sheet-panel-width` tokens.
+
+Wrap related rows in a direct child with `data-sheet-group`. It draws a rounded surface on the
+sheet's page-coloured ground. A `data-sheet-heading` before the group draws a small muted heading.
 The sheet leaves `--wt-space-5` under its last row, plus the phone's bottom safe area.
 A sheet taller than the room scrolls only its rows: the grab handle and heading stay at its top
 (`wt-row-actions.test.ts`, "a long menu sheet scrolls only its rows"). That space under the last
@@ -1773,7 +1780,7 @@ The bill picker and its actions sit together before the Eat here / Take away con
   with shared `wt-menu-row` content, leading teal check on the current bill, and amounts aligned
   at the trailing edge. The wide list caps its width and gives the name and amount at least 16 px
   between them. The list follows the till's Text size setting with a 16 px minimum, puts a muted
-  check beside Paid and keeps the amount on one line. The sheet gives each bill at least 56 px,
+  check beside Paid and keeps the amount on one line. The sheet gives each bill at least 52 px,
   divides the rows with a line and leaves at least 20 px below **+ New bill**. At the default
   text size the leading check sits in a 20 px column.
   A bill with unsent dishes shows one line per editor. The picker adds an unsent hint on its own
@@ -1794,10 +1801,11 @@ The bill picker and its actions sit together before the Eat here / Take away con
   Guests and Name the party with their saved values, the Bill requested switch, then Move to
   another table, Join tables and Split the table (for a party spanning several tables). Finish
   table has its own outlined button at the end. An unseated table offers Move and Join.
-  The sheet fills a narrow display. On a wide display it starts at the order column’s left edge
-  and ends at the display’s right edge. The whole display dims while the sheet is open.
+  The sheet fills a narrow display. On a wide display its panel stays within the order column.
+  The whole display dims while the sheet is open.
 - **Bill actions** open in the shared menu sheet from the ⋮ beside the switcher. The 44 px square
-  button uses the large icon size. The grab handle and heading stay visible while the rows scroll.
+  button uses the large icon size. The heading and the narrow sheet's grab handle stay visible
+  while the rows scroll.
   The heading names the current bill and its balance (Pay's amount, left out while Pay shows none) or status. The rows are Print the bill, Full invoice,
   Move dishes, Merge bills, Move this bill, Name this bill, Discount the bill and Record unpaid
   departure, as the bill's state allows. Receipt copy appears near the top when offered. Nothing

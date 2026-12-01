@@ -1,7 +1,11 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { buildZoneTabs, type FloorCueIcon, type ZoneTab } from "@waitron/ui";
 import type { ResolvedKitchenScreen } from "../api/device-session-api.js";
-import type { WtRowActions } from "@waitron/ui/src/components/wt-row-actions.js";
+import {
+  menuSheetGroupStyles,
+  menuSheetHeadingStyles,
+  type WtRowActions,
+} from "@waitron/ui/src/components/wt-row-actions.js";
 import type { ShellAffordance, TillShell } from "./till-shell.js";
 import { floorZonePagingStyles } from "../screens/floor-zone-paging.js";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
@@ -116,8 +120,7 @@ export const floorBarStyles = css`
     flex: none;
   }
   .floor-bar {
-    --wt-floor-menu-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
-    --wt-floor-name-font-size: calc((var(--wt-floor-menu-font-size) + var(--wt-font-size-lg)) / 2);
+    --wt-floor-name-font-size: calc((var(--wt-font-size-md) + 3 * var(--wt-font-size-lg)) / 4);
     --wt-row-actions-sheet-inline-inset: var(--wt-page-padding, 0px);
     position: relative;
     display: grid;
@@ -165,11 +168,11 @@ export const floorBarStyles = css`
       border-block-start: inherit;
     }
   }
-  .floor-bar wt-row-actions::part(popup) {
+  .floor-bar wt-row-actions:not([data-sheet-panel])::part(popup) {
     overflow: visible;
     box-shadow: none;
   }
-  .floor-bar wt-row-actions::part(popup)::after {
+  .floor-bar wt-row-actions:not([data-sheet-panel])::part(popup)::after {
     content: "";
     position: absolute;
     inset-inline: var(--wt-row-actions-sheet-inline-inset);
@@ -178,10 +181,10 @@ export const floorBarStyles = css`
     background: linear-gradient(var(--wt-color-menu-sheet-edge-shadow), transparent);
     pointer-events: none;
   }
-  .floor-bar wt-row-actions::part(sheet) {
+  .floor-bar wt-row-actions:not([data-sheet-panel])::part(sheet) {
     box-shadow: none;
   }
-  .floor-bar wt-row-actions::part(rows) {
+  .floor-bar wt-row-actions:not([data-sheet-panel])::part(rows) {
     padding-block-end: 0;
   }
   .floor-bar > [data-view-toggle]::part(button) {
@@ -225,13 +228,15 @@ export const floorBarStyles = css`
     :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone][aria-checked]) {
     position: relative;
     border-radius: 0;
-    font-size: var(--wt-floor-name-font-size);
+  }
+  .floor-bar [data-floor-zone-chooser] [data-sheet-group] wt-menu-row {
+    --wt-menu-row-padding-start: var(--wt-tap-min);
   }
   .floor-bar
     :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone][aria-checked])
     > [data-row-check] {
     position: absolute;
-    inset-inline-start: var(--wt-menu-row-padding-start);
+    inset-inline-start: var(--wt-space-4);
   }
   .floor-bar
     :is(
@@ -243,33 +248,22 @@ export const floorBarStyles = css`
     --wt-action-native-icon-color: var(--wt-color-primary);
     color: var(--wt-action-native-icon-color);
   }
-  .floor-bar [data-floor-zone-chooser] [data-menu-heading] {
-    padding-block-start: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
-    letter-spacing: calc(var(--wt-font-size-sm) * 0.04);
+  .floor-bar [role="menu"] [data-sheet-group] {
+    ${menuSheetGroupStyles}
   }
-  .floor-bar [data-floor-zone-chooser] wt-menu-row {
-    --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-4));
-    --wt-menu-row-padding-start: calc(var(--wt-space-5) + var(--wt-space-6));
-    --wt-menu-row-label-size: var(--wt-floor-name-font-size);
-    --wt-font-weight-normal: var(--wt-font-weight-bold);
+  .floor-bar [data-menu-heading] {
+    ${menuSheetHeadingStyles}
   }
   .floor-bar [data-open-device-zones] {
     min-block-size: var(--wt-menu-row-height);
     justify-content: center;
     color: var(--wt-color-primary-text);
-    font-size: calc((var(--wt-font-size-md) + var(--wt-floor-menu-font-size)) / 2);
+    font-size: var(--wt-menu-row-label-size);
     font-weight: var(--wt-font-weight-bold);
     text-align: center;
   }
-  .floor-bar .settings-heading,
-  .floor-bar [data-menu-heading] {
-    margin: 0;
-    padding: var(--wt-space-2) var(--wt-menu-row-padding-start) var(--wt-space-1);
-    border-block-end: 1px solid var(--wt-color-border);
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-    font-weight: var(--wt-font-weight-bold);
-    text-transform: uppercase;
+  .floor-bar [data-floor-zone-chooser] [data-sheet-group]:last-child:has([data-open-device-zones]) {
+    margin-block-start: var(--wt-space-2);
   }
   .floor-menu summary {
     display: block;
@@ -451,9 +445,8 @@ export function floorHoursRows(busy: boolean, press: () => void) {
 }
 
 export function floorMenuSection(label: StringKey, rows: TemplateResult) {
-  return html`<section class="settings-group" aria-label=${t(label)}>
-    <span class="settings-heading">${t(label)}</span>${rows}
-  </section>`;
+  return html`<span data-sheet-heading aria-hidden="true">${t(label)}</span>
+    <section data-sheet-group aria-label=${t(label)}>${rows}</section>`;
 }
 
 export function measureFloorControls(controls: HTMLElement): number {
@@ -642,86 +635,92 @@ export function floorZoneControls(
         ><span>${name}</span><span aria-hidden="true">⌃</span></span
       >
       <div role="menu" aria-label=${t("floor.zones")}>
-        ${
-          selectAll === undefined || tabs.length === 0
-            ? nothing
-            : html`<button
-                type="button"
-                role="menuitemradio"
-                data-row-choice
-                data-floor-all-zones
-                aria-checked=${allZones ? "true" : "false"}
-                @click=${selectAll}
-              >
-                <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
-                <wt-menu-row divider label=${t("floor.all_zones")}></wt-menu-row>
-              </button>`
-        }
-        ${tabs.map(({ key, name }, index) => {
-          const mark = marks.get(key);
-          return html`<button
-            type="button"
-            role="menuitemradio"
-            data-row-choice
-            data-floor-zone=${key}
-            aria-checked=${!allZones && key === active ? "true" : "false"}
-            @click=${() => select(key)}
-          >
-            <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
-            <wt-menu-row
-              ?divider=${index < tabs.length - 1 || counters.length > 0 || kitchen.length === 0}
-              label=${name}
-            >
-              ${mark ? zoneMark(mark) : nothing}
-            </wt-menu-row>
-          </button>`;
-        })}
-        ${counters.map(
-          ({ id, name, words }, index) =>
-            html`<button
+        <div data-sheet-group>
+          ${
+            selectAll === undefined || tabs.length === 0
+              ? nothing
+              : html`<button
+                  type="button"
+                  role="menuitemradio"
+                  data-row-choice
+                  data-floor-all-zones
+                  aria-checked=${allZones ? "true" : "false"}
+                  @click=${selectAll}
+                >
+                  <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
+                  <wt-menu-row divider label=${t("floor.all_zones")}></wt-menu-row>
+                </button>`
+          }
+          ${tabs.map(({ key, name }, index) => {
+            const mark = marks.get(key);
+            return html`<button
               type="button"
-              role=${activeCounter === undefined ? "menuitem" : "menuitemradio"}
+              role="menuitemradio"
               data-row-choice
-              data-floor-counter-zone=${id}
-              aria-checked=${activeCounter === undefined ? nothing : String(id === activeCounter)}
-              @click=${() => openCounter(id)}
+              data-floor-zone=${key}
+              aria-checked=${!allZones && key === active ? "true" : "false"}
+              @click=${() => select(key)}
             >
-              ${activeCounter === undefined ? nothing : html`<wt-icon data-row-check name="menu-check" size="lg"></wt-icon>`}
+              <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
               <wt-menu-row
-                ?divider=${index < counters.length - 1 || kitchen.length === 0}
+                ?divider=${index < tabs.length - 1 || counters.length > 0 || kitchen.length === 0}
                 label=${name}
-                >${words === undefined ? nothing : zoneMark({ kind: "ready", words })}</wt-menu-row
               >
-            </button>`,
-        )}
+                ${mark ? zoneMark(mark) : nothing}
+              </wt-menu-row>
+            </button>`;
+          })}
+          ${counters.map(
+            ({ id, name, words }, index) =>
+              html`<button
+                type="button"
+                role=${activeCounter === undefined ? "menuitem" : "menuitemradio"}
+                data-row-choice
+                data-floor-counter-zone=${id}
+                aria-checked=${activeCounter === undefined ? nothing : String(id === activeCounter)}
+                @click=${() => openCounter(id)}
+              >
+                ${activeCounter === undefined ? nothing : html`<wt-icon data-row-check name="menu-check" size="lg"></wt-icon>`}
+                <wt-menu-row
+                  ?divider=${index < counters.length - 1 || kitchen.length === 0}
+                  label=${name}
+                  >${words === undefined ? nothing : zoneMark({ kind: "ready", words })}</wt-menu-row
+                >
+              </button>`,
+          )}
+        </div>
         ${
           kitchen.length === 0
             ? nothing
             : html` <div role="group" aria-label=${t("floor.kitchen_screens")}>
                 <div data-menu-heading aria-hidden="true">${t("floor.kitchen_screens")}</div>
-                ${kitchen.map(
-                  ({ label, stationId }) =>
-                    html`<button
-                      type="button"
-                      role="menuitem"
-                      data-row-choice
-                      data-floor-kitchen-row
-                      @click=${() => openKitchen(stationId)}
-                    >
-                      <wt-menu-row divider label=${label}></wt-menu-row>
-                    </button>`,
-                )}
+                <div data-sheet-group>
+                  ${kitchen.map(
+                    ({ label, stationId }) =>
+                      html`<button
+                        type="button"
+                        role="menuitem"
+                        data-row-choice
+                        data-floor-kitchen-row
+                        @click=${() => openKitchen(stationId)}
+                      >
+                        <wt-menu-row divider label=${label}></wt-menu-row>
+                      </button>`,
+                  )}
+                </div>
               </div>`
         }
-        <button
-          type="button"
-          role="menuitem"
-          data-row-choice
-          data-open-device-zones
-          @click=${choose}
-        >
-          ${t("floor.choose_zones")}
-        </button>
+        <div data-sheet-group>
+          <button
+            type="button"
+            role="menuitem"
+            data-row-choice
+            data-open-device-zones
+            @click=${choose}
+          >
+            ${t("floor.choose_zones")}
+          </button>
+        </div>
       </div>
     </wt-row-actions>
     ${

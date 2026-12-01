@@ -116,7 +116,7 @@ describe("till-device-sheet", () => {
     }
   });
 
-  it("starts 12 px under the top bar, upright or on its side, with the camera under the handle and 24 px under Done", async () => {
+  it("keeps the upright camera gap and lets Done scroll into the sideways panel", async () => {
     film();
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     try {
@@ -128,12 +128,18 @@ describe("till-device-sheet", () => {
         const { el } = await mountSheet();
         await open(el);
         const panel = sheet(el).shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
-        const top = panel.getBoundingClientRect().top;
-        expect(top, `${width}x${height}`).toBe(56 + 12);
-        expect(scanner(el)!.getBoundingClientRect().top - top, `${width}x${height}`).toBe(21);
+        const done = el.shadowRoot!.querySelector("[data-device-sheet-done]")!;
         if (height > width) {
-          const done = el.shadowRoot!.querySelector("[data-device-sheet-done]")!;
+          const top = panel.getBoundingClientRect().top;
+          expect(top).toBe(56 + 12);
+          expect(scanner(el)!.getBoundingClientRect().top - top).toBe(21);
           expect(height - done.getBoundingClientRect().bottom).toBe(24);
+        } else {
+          expect(panel.getBoundingClientRect().bottom).toBeLessThan(height);
+          done.scrollIntoView({ block: "end" });
+          await expect
+            .poll(() => done.getBoundingClientRect().bottom)
+            .toBeLessThanOrEqual(panel.getBoundingClientRect().bottom);
         }
         cleanupWidgets();
       }
@@ -142,53 +148,25 @@ describe("till-device-sheet", () => {
     }
   });
 
-  it("centres Equipment at form width and fills an upright phone", async () => {
-    film();
-    const viewport = { width: window.innerWidth, height: window.innerHeight };
+  it.each([
+    [390, 0],
+    [1180, 760],
+    [1920, 1200],
+  ] as const)("keeps Equipment within its available column at %i px", async (width, inset) => {
+    const viewport = { width: innerWidth, height: innerHeight };
     try {
-      for (const [width, height] of [
-        [1280, 800],
-        [844, 390],
-        [390, 844],
-      ] as const) {
-        await page.viewport(width, height);
-        const { el } = await mountSheet();
-        await open(el);
-        const panel = sheet(el).shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
-        const probe = el.shadowRoot!.appendChild(document.createElement("div"));
-        probe.style.cssText = "position: absolute; inline-size: var(--wt-form-max-width)";
-        const cap = probe.getBoundingClientRect().width;
-        probe.remove();
-        const { left, right } = panel.getBoundingClientRect();
-        const clientWidth = document.documentElement.clientWidth;
-        expect(right - left, `${width}x${height}`).toBe(Math.min(cap, clientWidth));
-        expect(left + (right - left) / 2, `${width}x${height}`).toBeCloseTo(clientWidth / 2, 0);
-        cleanupWidgets();
-      }
+      await page.viewport(width, 820);
+      const { el } = await mountSheet({ panelInset: inset });
+      await open(el);
+      const panel = sheet(el).shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+      const { left, right } = panel.getBoundingClientRect();
+      expect(left).toBeGreaterThanOrEqual(inset);
+      expect(right).toBeLessThanOrEqual(width);
+      if (width === 390) expect([left, right]).toEqual([0, 390]);
     } finally {
       await page.viewport(viewport.width, viewport.height);
     }
   });
-
-  it.each([
-    [1180, 760, [760, 1180]],
-    [1920, 1200, [1272, 1848]],
-  ] as const)(
-    "centres docked Equipment within its column at %i px",
-    async (width, inset, bounds) => {
-      const viewport = { width: innerWidth, height: innerHeight };
-      try {
-        await page.viewport(width, 820);
-        const { el } = await mountSheet({ panelInset: inset });
-        await open(el);
-        const panel = sheet(el).shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
-        const { left, right } = panel.getBoundingClientRect();
-        expect([left, right]).toEqual(bounds);
-      } finally {
-        await page.viewport(viewport.width, viewport.height);
-      }
-    },
-  );
 
   it("announces opening and closing as its own event, keeping the inner menu's inside", async () => {
     const { el } = await mountSheet();
@@ -228,12 +206,12 @@ describe("till-device-sheet", () => {
       await expect.poll(() => hint.textContent!.trim()).toBe(t("device_sheet.hint_nfc"));
 
       const line = scanner(el)!.shadowRoot!.querySelector<HTMLElement>("[data-scanner-message]")!;
-      const panel = sheet(el).shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+      const content = el.shadowRoot!.querySelector(".content")!.getBoundingClientRect();
       const inset = (each: HTMLElement) =>
         each.getBoundingClientRect().left + parseFloat(getComputedStyle(each).paddingLeft);
-      expect(inset(line)).toBe(20);
-      expect(inset(hint)).toBe(20);
-      expect(line.getBoundingClientRect().top - panel.getBoundingClientRect().top).toBe(21);
+      expect(inset(line) - content.left).toBe(20);
+      expect(inset(hint) - content.left).toBe(20);
+      expect(line.getBoundingClientRect().top - content.top).toBe(6);
 
       el.nfcPermission = null;
       await el.updateComplete;

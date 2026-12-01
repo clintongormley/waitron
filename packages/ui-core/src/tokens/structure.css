@@ -47,6 +47,8 @@
   --wt-menu-row-gap: var(--wt-space-2);
   --wt-menu-row-value-gap: 6px;
   --wt-menu-sheet-bottom-offset: 0px;
+  --wt-menu-sheet-panel-breakpoint: 480px;
+  --wt-menu-sheet-panel-width: 420px;
   --wt-row-actions-bottom-offset: 0px;
   --wt-row-actions-offset: 0px;
   --wt-menu-sheet-handle-width: 40px;

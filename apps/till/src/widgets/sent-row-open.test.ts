@@ -1541,7 +1541,7 @@ it("More opens the menu sheet, whose Dish details opens the dish window without 
 });
 
 it.each(["en", "es"] as const)(
-  "in %s at 390 wide, Dish details' icon sits a menu row's start padding in from the sheet's edge, its words a --wt-space-3 after it",
+  "in %s at 390 wide, Dish details keeps the row inset and the gap beside its icon",
   async (locale) => {
     setLocale(locale);
     await page.viewport(390, 844);
@@ -1554,12 +1554,9 @@ it.each(["en", "es"] as const)(
       more.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!,
     );
     await more.updateComplete;
-    const sheet = more.shadowRoot!.querySelector<HTMLElement>(".actions")!;
-    const style = getComputedStyle(sheet);
-    const edge =
-      sheet.getBoundingClientRect().left +
-      Number.parseFloat(style.borderLeftWidth) +
-      Number.parseFloat(style.paddingLeft);
+    const group = more.querySelector("[data-sheet-group]")!;
+    const style = getComputedStyle(group);
+    const edge = group.getBoundingClientRect().left;
     const start = Number.parseFloat(style.getPropertyValue("--wt-menu-row-padding-start"));
     const space3 = Number.parseFloat(style.getPropertyValue("--wt-space-3"));
     expect(start).toBeGreaterThan(0);

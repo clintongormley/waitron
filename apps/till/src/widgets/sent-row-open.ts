@@ -225,16 +225,18 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
         (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
       }}
     >
-      <button
-        type="button"
-        data-row-choice
-        data-sent-details
-        ?disabled=${view.busy}
-        @click=${view.details}
-      >
-        <wt-icon name="menu-details" size="lg" aria-hidden="true"></wt-icon>
-        <wt-menu-row label=${t("table.sent_info")}></wt-menu-row>
-      </button>
+      <div data-sheet-group>
+        <button
+          type="button"
+          data-row-choice
+          data-sent-details
+          ?disabled=${view.busy}
+          @click=${view.details}
+        >
+          <wt-icon name="menu-details" size="lg" aria-hidden="true"></wt-icon>
+          <wt-menu-row label=${t("table.sent_info")}></wt-menu-row>
+        </button>
+      </div>
     </wt-row-actions>
   </div>`;
 }

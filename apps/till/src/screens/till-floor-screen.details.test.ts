@@ -184,6 +184,7 @@ describe("till-floor-screen's details sheet", () => {
     const actions = [...sheet.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-row-choice]")];
     const first = actions[0]!.getBoundingClientRect();
     expect(first.width).toBeGreaterThan(300);
+    expect.soft(getComputedStyle(actions[0]!.parentElement!).borderBlockStartWidth).toBe("0px");
     const layout = sheet
       .shadowRoot!.querySelector('[data-today-action="join-with"]')!
       .getBoundingClientRect();

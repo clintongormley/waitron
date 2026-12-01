@@ -345,22 +345,25 @@ export class TillTableDetailsSheet extends LitElement {
         )
       : [];
     if (offered.length === 0) return nothing;
-    return html`${MENU_ACTIONS.filter((action) => offered.includes(action)).map(
-      (action) =>
-        html`<button
-          type="button"
-          data-today-action=${action}
-          ?data-keep-open=${action === "rotate"}
-          @click=${() => this.#todayAction(table, action)}
-        >
-          <wt-menu-row
-            label=${t(MENU_ACTION_LABELS[action])}
-            .value=${(action === "seats" ? seatsFor(table) : action === "rename" ? shownUnder(table) : null) ?? ""}
-            chevron
-            divider
-          ></wt-menu-row>
-        </button>`,
-    )}`;
+    const actions = MENU_ACTIONS.filter((action) => offered.includes(action));
+    return html`<div data-sheet-group>
+      ${actions.map(
+        (action, index) =>
+          html`<button
+            type="button"
+            data-today-action=${action}
+            ?data-keep-open=${action === "rotate"}
+            @click=${() => this.#todayAction(table, action)}
+          >
+            <wt-menu-row
+              label=${t(MENU_ACTION_LABELS[action])}
+              .value=${(action === "seats" ? seatsFor(table) : action === "rename" ? shownUnder(table) : null) ?? ""}
+              chevron
+              ?divider=${index < actions.length - 1}
+            ></wt-menu-row>
+          </button>`,
+      )}
+    </div>`;
   }
 
   #partyActions(table: TableState, party: TableParty, choose: (action: FloorPartyAction) => void) {
@@ -371,7 +374,7 @@ export class TillTableDetailsSheet extends LitElement {
     const row = (action: FloorPartyAction, key: StringKey, value: string | number | null = null) =>
       partyActionRow(action, key, value, () => choose(action), true, this.billBusy);
     const requested = billRequestOf(this.tables, party.id) !== undefined;
-    return html`<div class="table-menu-party-actions" data-keep-open>
+    return html`<div data-sheet-group data-keep-open>
       ${row("allergy", "allergy.title", allergy)}
       ${row("guests", "table.action_guests", party.guestCount)}
       ${row("name", "table.action_name", party.name)}

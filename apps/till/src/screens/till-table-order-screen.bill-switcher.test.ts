@@ -360,7 +360,7 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       expect(heading?.textContent).toBe("Bills on Table 4");
       expect(getComputedStyle(heading!).textTransform).toBe("uppercase");
       expect(getComputedStyle(sheet, "::before").width).toBe("40px");
-      expect(rows.map((row) => row.getBoundingClientRect().height)).toEqual([56, 56, 56]);
+      expect(rows.map((row) => row.getBoundingClientRect().height)).toEqual([52, 52, 52]);
       expect(getComputedStyle(rows[0]!).borderBlockEndWidth).toBe("1px");
       const current = rows[1]!;
       const icon = current.querySelector("wt-icon")!;
@@ -369,7 +369,7 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       expect(icon.getAttribute("name")).toBe("check");
       const tick = icon.getBoundingClientRect();
       expect(tick.width).toBe(20);
-      const { left, right } = sheet.getBoundingClientRect();
+      const { left, right } = current.getBoundingClientRect();
       const labelStart = row.querySelector(".label")!.getBoundingClientRect().left;
       expect(labelStart - left).toBe(50);
       expect(tick.right).toBeLessThan(labelStart);
@@ -377,7 +377,7 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       expect(value.textContent).toBe("€54.00");
       expect(right - value.getBoundingClientRect().right).toBe(20);
       const newBill = picker.querySelector("[data-new-bill]")!;
-      expect(newBill.getBoundingClientRect().height).toBe(56);
+      expect(newBill.getBoundingClientRect().height).toBe(52);
       expect(sheet.getBoundingClientRect().bottom - newBill.getBoundingClientRect().bottom).toBe(
         20,
       );

@@ -169,7 +169,12 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
           : html`<span class="bill-unsent-mark" data-unsent-mark>${unsentIcon}${words}</span>`
       }
     </span>
-    <div role="menu" class="bill-switcher-menu" aria-label=${heading ?? nothing}>
+    <div
+      role="menu"
+      class="bill-switcher-menu"
+      aria-label=${heading ?? nothing}
+      ?data-sheet-group=${bottomSheet}
+    >
       ${bills.map(
         (bill) =>
           html`<button
@@ -258,7 +263,7 @@ export function billActions(
       if (event.detail.open) place();
     }}
   >
-    <div data-table-menu-bill>${items}</div>
+    <div data-table-menu-bill data-sheet-group>${items}</div>
   </wt-row-actions>`;
 }
 
@@ -269,10 +274,10 @@ export const billControlStyles = css`
     --dropdown-box-padding-end: var(--wt-space-2);
   }
   .bill-switcher-menu {
-    --wt-menu-row-height: var(--wt-tap-min);
     --wt-bill-row-text-size: max(var(--wt-menu-row-label-size), var(--wt-font-size-md));
   }
   .bill-switcher:not([bottom-sheet]) .bill-switcher-menu {
+    --wt-menu-row-height: var(--wt-tap-min);
     --wt-menu-row-gap: var(--wt-space-4);
   }
   .bill-switcher:not([bottom-sheet])::part(popup) {
@@ -282,7 +287,7 @@ export const billControlStyles = css`
     );
   }
   .bill-switcher[bottom-sheet] .bill-switcher-menu {
-    --wt-menu-row-height: var(--wt-field-height);
+    --wt-bill-switcher-row-height: var(--wt-menu-row-height);
   }
   .bill-switcher[bottom-sheet]::part(rows) {
     padding-block-end: max(
@@ -304,7 +309,7 @@ export const billControlStyles = css`
     border-radius: 0;
   }
   .bill-switcher[bottom-sheet] [data-switch-bill] wt-menu-row {
-    --wt-menu-row-height: calc(var(--wt-field-height) - var(--wt-field-line-width));
+    --wt-menu-row-height: calc(var(--wt-bill-switcher-row-height) - var(--wt-field-line-width));
   }
   .bill-switcher-menu [data-switch-bill][aria-checked="true"]:not(:hover, :active) {
     background: transparent;
@@ -365,8 +370,6 @@ export const billControlStyles = css`
   .bill-menu [data-table-menu-bill] {
     display: flex;
     flex-direction: column;
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
   .bill-menu [data-row-choice]:disabled {
     color: var(--wt-color-text-muted);

@@ -3836,22 +3836,18 @@ describe("a handheld's zones", () => {
       expect(bar.getBoundingClientRect().right).toBeCloseTo(window.innerWidth, 0);
     });
 
-    it("centres the capped landscape zone sheet above the visible floor bar", async () => {
+    it("uses regular menu rows in the landscape zone picker", async () => {
       await pageAt(700, 500);
       applyTokens(document.documentElement);
       const { el } = await mountHandheld(selection(["room", "garden"], "room"));
       el.parentElement!.id = "app";
       const chooser = await openZoneChooser(el);
-      const rows = chooser.shadowRoot!.querySelector(".actions")!;
       await vi.waitFor(() => {
-        const bar = floorBar(el)!.getBoundingClientRect();
-        const sheet = rows.getBoundingClientRect();
-        expect(sheet.bottom).toBeCloseTo(bar.top, 0);
-        expect(sheet.width).toBeCloseTo(576, 0);
-        expect((sheet.left + sheet.right) / 2).toBeCloseTo((bar.left + bar.right) / 2, 0);
         const zone = chooser.querySelector<HTMLElement>('[aria-checked="true"]')!;
-        expect(zone.getBoundingClientRect().height).toBeGreaterThanOrEqual(60);
-        expect(getComputedStyle(zone).fontSize).toBe("17px");
+        const label = zone.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".label")!;
+        expect(zone.getBoundingClientRect().height).toBe(52);
+        expect(getComputedStyle(label).fontSize).toBe("16px");
+        expect(getComputedStyle(label).fontWeight).toBe("400");
         expect(getComputedStyle(zone.querySelector("[data-row-check]")!).color).toBe(
           "rgb(0, 115, 146)",
         );

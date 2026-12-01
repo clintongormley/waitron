@@ -1397,7 +1397,7 @@ export class TillShell extends LitElement {
       this.transferCount,
       this.clockAvailable && this.clockState?.state === "on_break",
       html`
-        <section aria-label=${t("floor.menu_you")}>
+        <section data-sheet-group aria-label=${t("floor.menu_you")}>
           ${this.#operatorActions(false, true)}${waiterFloatMenu(this.waiterFloat)}${hoursApprovalMenuItem(this.hoursApprovalCount, () => this.#emit("hours-approval"), true)}
         </section>
         ${floor?.zonePlanRows() ?? nothing}
@@ -1408,10 +1408,12 @@ export class TillShell extends LitElement {
           html`
             ${floorDeviceRows(this.#chooser("segmented"), this.#helpSwitch(), html`${items.equipment}${items.profile}${this.#themeChoices()}`)}
             ${this.#reportOption(true)}${this.#aboutOption(true)}
-            ${floorMoreRow(t("shell.logout"), () => this.#emit("logout"), { className: "logout" })}
-            ${this.#poweredBy()}
           `,
         )}
+        <div data-sheet-group>
+          ${floorMoreRow(t("shell.logout"), () => this.#emit("logout"), { className: "logout" })}
+        </div>
+        ${this.#poweredBy()}
       `,
     );
   }
