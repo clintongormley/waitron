@@ -15,7 +15,7 @@ import {
   startCounterBasket,
 } from "./widgets/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
-import { currentLocale, overLimitText, setLocale, t } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import {
   emit,
@@ -363,36 +363,25 @@ describe("when the Counter may not take the custom item", () => {
     release();
   });
 
-  it("over the simplified-invoice limit says so in the window only, and clears it on the next change", async () => {
+  it("over the simplified-invoice limit goes in, as Pay is where the limit is checked", async () => {
     const { el, counter } = await counterApp({
       api: {
         getTill: vi.fn().mockResolvedValue({
           ...till,
           takeawayVat: true,
           takeawayVatRates: RATES,
+          fullInvoices: true,
           simplifiedInvoiceLimit: "10.00",
         }),
       },
     });
     const dialog = await openWindow(el, counter());
     await fillIn(el, dialog, { name: "Birthday cake", price: "12.50" });
-    const actions = () => dialog.shadowRoot!.querySelector("wt-form-actions")!;
 
-    expect(counter().store.lines).toEqual([]);
-    expect(windowOf(counter())).toBe(dialog);
-    expect(actions().error).toBe(overLimitText("10.00"));
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
-
-    const name = dialog
-      .shadowRoot!.querySelector('wt-input[name="name"]')!
-      .shadowRoot!.querySelector("input")!;
-    name.value = "Birthday cake!";
-    name.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await flush(el);
-    expect(actions().error).toBe("");
-
-    await pressAdd(el, dialog);
-    expect(actions().error).toBe(overLimitText("10.00"));
+    expect(windowOf(counter())).toBeNull();
+    expect(
+      counter().store.lines.map((line) => [line.product.name, line.product.unitPrice]),
+    ).toEqual([["Birthday cake", "12.50"]]);
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
   });
 

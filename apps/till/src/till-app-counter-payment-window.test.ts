@@ -1,4 +1,4 @@
-import { invoiceScreen } from "../test/invoice-screen.js";
+import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -171,7 +171,7 @@ it("persists the first Counter payment before opening the window, then offers th
   expect(dialog(el)).toBeNull();
 });
 
-it("asks for the full-invoice recipient before saving or quoting a Counter order over the limit", async () => {
+it("refuses a Counter order over the limit before saving or quoting it, and its Full invoice asks for the recipient", async () => {
   const api = stubApi({
     getTill: vi
       .fn()
@@ -188,10 +188,18 @@ it("asks for the full-invoice recipient before saving or quoting a Counter order
   const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
   tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
   await flush(el);
-  expect(invoiceScreen(el)).not.toBeNull();
+  const fullInvoice = refusalFullInvoice(el);
+  expect(fullInvoice).not.toBeNull();
+  expect(invoiceScreen(el)).toBeNull();
   expect(dialog(el)).toBeNull();
   expect(api.parkOrder).not.toHaveBeenCalled();
   expect(api.previewBillPayment).not.toHaveBeenCalled();
+
+  fullInvoice!.click();
+  await flush(el);
+  expect(invoiceScreen(el)).not.toBeNull();
+  expect(dialog(el)).toBeNull();
+  expect(api.parkOrder).not.toHaveBeenCalled();
 });
 
 it.each([undefined, "F1/7"])(

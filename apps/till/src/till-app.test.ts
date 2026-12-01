@@ -1,4 +1,4 @@
-import { invoiceScreen } from "../test/invoice-screen.js";
+import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import {
@@ -985,6 +985,15 @@ async function terraceRetrieve(overrides: Record<string, unknown> = {}) {
   });
   const c = await toCounter(el);
   return { el, c, listZoneOffers: currentApi.listZoneOffers as typeof listZoneOffers };
+}
+
+/** Pay refused the basket for the limit without opening the customer form; opens it from the
+ * refusal's Full invoice. */
+async function fullInvoiceFromRefusal(el: TillApp): Promise<void> {
+  expect(invoiceScreen(el)).toBeNull();
+  expect(refusalFullInvoice(el)).not.toBeNull();
+  refusalFullInvoice(el)!.click();
+  await flush(el);
 }
 
 describe("till-app", () => {
@@ -3983,6 +3992,8 @@ describe("till-app", () => {
 
     emit(c, "confirm-payment", { method: "cash", amount: "3001.50" });
     await flush(el);
+    expect(currentApi.recordSale).not.toHaveBeenCalled();
+    await fullInvoiceFromRefusal(el);
 
     expect(invoiceScreen(el)).not.toBeNull();
     expect(currentApi.recordSale).not.toHaveBeenCalled();
@@ -4031,6 +4042,8 @@ describe("till-app", () => {
 
     emit(c, "collect-card", {});
     await flush(el);
+    expect(currentApi.pay).not.toHaveBeenCalled();
+    await fullInvoiceFromRefusal(el);
 
     expect(invoiceScreen(el)).not.toBeNull();
     expect(currentApi.pay).not.toHaveBeenCalled();
@@ -4270,6 +4283,7 @@ describe("till-app", () => {
 
     emit(c, "collect-card", {});
     await flush(el);
+    await fullInvoiceFromRefusal(el);
     emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
       invoiceType: "F1",
       recipient: {
@@ -4429,9 +4443,12 @@ describe("till-app", () => {
         "[data-counter-pay], .pay-card",
       )!;
     expect(pay().disabled).toBe(false);
+    pay().click();
+    await flush(el);
+    expect(currentApi.pay).not.toHaveBeenCalled();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      pay().click();
+      refusalFullInvoice(el)!.click();
       await vi.advanceTimersByTimeAsync(0);
       await el.updateComplete;
       await tenderPay(el).updateComplete;
@@ -14922,7 +14939,7 @@ describe("till-app", () => {
           status: 409,
         }),
       ).toBe(
-        "El pedido pasaría de 3010,00 €, el límite de una factura simplificada. Elige Factura completa o quita artículos.",
+        "El pedido pasaría de 3010,00 €, el límite de una factura simplificada. Elige Factura completa para añadir los datos del cliente o quita artículos.",
       );
     });
 

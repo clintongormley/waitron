@@ -24,7 +24,7 @@ import type {
 } from "./payments-api.js";
 import type { LateSend } from "./drafts-api.js";
 import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "./invoice-delivery-api.js";
-import type { HeldOrder } from "./orders-api.js";
+import type { HeldOrder, OrdersApi } from "./orders-api.js";
 import { FindBillApi } from "./find-bill-api.js";
 export type {
   CancellationContext,
@@ -143,6 +143,8 @@ type CounterPaymentRequest = WholeBillTender & {
 
 type WholeBillResult =
   BillPaymentResult | { outcome: "settled"; balance: BillBalance; invoice: TillSaleResult };
+
+type InvoiceChoiceBody = Parameters<OrdersApi["setOrderInvoiceChoice"]>[1];
 
 export class TillApi extends FindBillApi {
   #madeHereListener?: (items: MadeHereItem[], source: string | symbol) => void;
@@ -465,12 +467,20 @@ export class TillApi extends FindBillApi {
     lateSend?: LateSend;
     closedZoneId?: string;
     customItemApproval?: CustomItemApproval;
+    /** The customer an order over the simplified-invoice limit is opened with, as the
+     * invoice-choice save takes a full invoice. */
+    invoiceChoice?: Pick<InvoiceChoiceBody, "delivery"> & {
+      invoiceType: "F1";
+      recipient: NonNullable<InvoiceChoiceBody["recipient"]>;
+    };
   }): Promise<{
     id: string;
     orderNumber: number;
     serviceMode: HeldOrder["serviceMode"];
     revision?: number;
     setMenus?: BillSetMenuState;
+    /** The box answered an earlier park of this id and ignored this request's body. */
+    replayed?: true;
   }> {
     return this.#request("/api/working-orders", "POST", {
       ...req,

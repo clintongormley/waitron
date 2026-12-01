@@ -21,6 +21,13 @@ const EXCESS_WORDS = {
   merge: "bill.received_exceeds_total_merge_excess",
 } as const satisfies Record<ExcessCause, StringKey>;
 
+/** Asks the till to open its customer form. */
+const chooseFullInvoice = (event: Event): void => {
+  event.currentTarget!.dispatchEvent(
+    new CustomEvent("choose-invoice", { bubbles: true, composed: true }),
+  );
+};
+
 export function errorText(
   error: CounterError,
   menus: readonly TillZoneMenu[],
@@ -102,7 +109,6 @@ export function errorText(
       ><span class="error-action"
         ><wt-button
           variant="secondary"
-          size="sm"
           data-refund-excess
           @click=${(event: Event) =>
             event.currentTarget!.dispatchEvent(
@@ -122,6 +128,17 @@ export function errorText(
       >`;
   }
   if ("overLimit" in error) return overLimitText(error.overLimit);
+  if ("orderOverLimit" in error) {
+    const words = overLimitText(error.orderOverLimit, "sale.order_over_simplified_limit");
+    return error.fullInvoice === true
+      ? html`<span class="error-part">${words}</span
+          ><span class="error-action"
+            ><wt-button variant="secondary" data-over-limit-full-invoice @click=${chooseFullInvoice}
+              >${t("invoice.full")}</wt-button
+            ></span
+          >`
+      : words;
+  }
   if ("sentDishRefused" in error) return sentDishRefusalText(error.sentDishRefused);
   if ("clockUnusable" in error)
     return clockUnusableText(

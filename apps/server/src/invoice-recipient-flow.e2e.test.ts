@@ -1,5 +1,6 @@
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
+import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { invoiceSeries, sales, taxpayer, workingOrders } from "@waitron/db";
@@ -16,6 +17,8 @@ import { decimal, saleId as brandSaleId } from "@waitron/shared";
 import { readPartyBills } from "./parties.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { readInvoiceDocument } from "./invoice-document.js";
+import { mountTillApi } from "./till-api.js";
+import { observedPaymentSender } from "./testing/bill-payment-fixture.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { readReceiptIssuer } from "./receipt-issuer.js";
 import type { InvoiceRecipient } from "./invoice-selection.js";
@@ -235,6 +238,65 @@ describe.each(cases)("recipient flow: $name", ({ recipient }) => {
     expect((replay.json.invoice as { recipient: InvoiceRecipient }).recipient).toEqual(recipient);
     expect(await state()).toEqual(before);
   });
+});
+it("pays a walk-up parked over the limit with its customer, without a basket, as one full invoice", async () => {
+  const limited = new Hono();
+  mountTillApi(
+    limited,
+    {
+      admission: testTradingAdmission(),
+      db: suite.db,
+      backend: venue.backend,
+      clock: venue.clock,
+      cfg: { ...venue.cfg, simplifiedInvoiceLimit: decimal("2.00") },
+      secureCookies: false,
+      venueLocale: "es-ES",
+      pool: venue.pool,
+    },
+    () => {},
+  );
+  const sendLimited = observedPaymentSender(() => suite.db, send);
+  const park = (id: string, invoiceChoice?: unknown) =>
+    sendLimited(limited, venue.cookie, "POST", "/api/working-orders", {
+      dining: "eat_in",
+      id,
+      lines: [{ menuItemId: venue.offerFor("Small beer"), quantity: "1" }],
+      zoneId: walkupZone,
+      ...(invoiceChoice === undefined ? {} : { invoiceChoice }),
+    });
+  expect((await park(randomUUID())).json.code).toBe("sale.total_exceeds_simplified_limit");
+
+  const id = randomUUID();
+  const parkedOver = await park(id, { invoiceType: "F1", recipient: domestic });
+  expect(parkedOver.status, JSON.stringify(parkedOver.json)).toBe(200);
+  await saved(id, domestic);
+  const before = await state();
+  const pay = (extra: Record<string, unknown>) =>
+    sendLimited(limited, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
+      submissionId: randomUUID(),
+      kind: "share",
+      shareOf: 1,
+      method: "cash",
+      tendered: "5.00",
+      ...extra,
+    });
+  expect(await pay({ dining: "eat_in", basket: { zoneId: walkupZone, lines: [] } })).toEqual({
+    status: 409,
+    json: { code: "sale.full_invoice_unavailable", params: {} },
+  });
+  expect(await state()).toEqual(before);
+
+  const paid = await pay({ applied: "3.00", tip: "0.00" });
+  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+  expect(paid.json).toMatchObject({
+    balance: { status: "settled", outstanding: "0.00" },
+    invoice: { invoiceType: "F1", recipient: domestic },
+  });
+  await issued(id, domestic);
+  const [counts] = before.rows as [{ sales: number; records: number }];
+  expect((await state()).rows).toMatchObject([
+    { sales: counts.sales + 1, records: counts.records + 1 },
+  ]);
 });
 it("revisions distinguish an identity-only edit and F2 clears both metadata fields", async () => {
   const id = await parked(venue, "Small beer");

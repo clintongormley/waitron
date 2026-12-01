@@ -124,7 +124,7 @@ export class WtTopBar extends LitElement {
     const backLabel = this.backLabel ?? "";
     const subtitle = this.subtitle ?? "";
     return html`<header>
-      <div class="back">
+      <div class="back" part="back">
         ${
           closeLabel !== ""
             ? html`<wt-button

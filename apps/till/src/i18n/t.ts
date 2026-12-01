@@ -52,8 +52,11 @@ export function named(name: string, withName: string, unnamed: string): string {
   return name === "" ? unnamed : withName.replace("{name}", () => name);
 }
 
-export function overLimitText(limit: string): string {
-  return t("sale.over_simplified_limit").replace("{amount}", () => formatMoney(limit, locale));
+export function overLimitText(
+  limit: string,
+  key: StringKey = "sale.over_simplified_limit",
+): string {
+  return t(key).replace("{amount}", () => formatMoney(limit, locale));
 }
 
 /** A `clock.unusable` refusal's reading, when {@link clockUnusableText} can date it. */

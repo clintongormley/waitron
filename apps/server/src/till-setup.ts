@@ -147,7 +147,6 @@ async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: Dev
     inactivityTimeoutSeconds,
     ...(startingScreen === null ? {} : { startingScreen }),
     nodeId: deps.cfg.nodeId,
-    // So the basket refuses an order over it as it is entered, not at the pay step.
     simplifiedInvoiceLimit: deps.cfg.simplifiedInvoiceLimit,
     fullInvoices: true as const,
     takeawayVat,

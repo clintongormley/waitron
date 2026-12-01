@@ -7,14 +7,7 @@
  * and with it `@waitron/db` and Node builtins. A deep import is safe only while the module it reaches
  * pulls in nothing at runtime beyond `@waitron/shared` and its own siblings.
  */
-import {
-  addDecimal,
-  compareDecimal,
-  decimal,
-  newRowId,
-  subtractDecimal,
-  sumDecimals,
-} from "@waitron/shared";
+import { addDecimal, compareDecimal, decimal, newRowId, sumDecimals } from "@waitron/shared";
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import type { Decimal, Dining, OptionSelection, OptionSnapshot } from "@waitron/shared";
 import { lineGross, takesExtras } from "./order-line.js";
@@ -134,16 +127,12 @@ export interface OrderLine {
 export type WorkingOrderEvent = "changed" | "product-selected" | "refused";
 
 export type BasketRefusal =
-  /** `customItem` when the custom item window, which says why itself, asked for the line. */
-  | { code: "sale.total_exceeds_simplified_limit"; limit: string; customItem?: true }
   | { code: "menu_period.not_running" }
   /** A raise of a line holding a not-offered pick that can be sent again, which the server would
    * price afresh and refuse with the same code. */
   | { code: "extras.invalid" };
 
 export type WorkingOrderListener = (payload?: unknown) => void;
-
-const ZERO = decimal("0.00");
 
 /** Refuses a quantity the product's unit cannot take. */
 function newLine(product: TillProduct, quantity: string, selection?: LineSelection): OrderLine {
@@ -296,6 +285,7 @@ export class WorkingOrderStore {
   /** The box's `total` for the order and the revision it holds for; see {@link holdBoxTotal} and
    * {@link markChoiceSaved}. */
   #boxTotal?: { total: string; revision: number };
+  #savedSum?: Decimal;
   /**
    * Whether {@link id} already names an OPEN row server-side. A persisted order must be synced with
    * `updateWorkingOrder`, never re-parked: park is idempotent, so a re-park with the same id discards
@@ -324,8 +314,6 @@ export class WorkingOrderStore {
   #kitchenNoteScopeKey?: string;
   #lastAdded?: OrderLine;
   #lastAddition = 0;
-  #limit: Decimal | null = null;
-  #fullInvoiceOrderId?: string;
   #dining: Dining = "eat_in";
   #diningStart: ZoneDining | null = null;
   /** Whether staff chose this unsaved draft's way, which a till-choice department keeps. */
@@ -360,40 +348,6 @@ export class WorkingOrderStore {
   #refusesSelection(product: TillProduct, setMenuId?: string): boolean {
     if (this.canSelectProduct?.(product, setMenuId) !== false) return false;
     this.emit("refused", { code: "menu_period.not_running" } satisfies BasketRefusal);
-    return true;
-  }
-
-  /**
-   * The largest total this regime records for a sale with no named customer (the server's
-   * `simplifiedInvoiceLimit`), or null for none. An add or a change that would take the total past
-   * it is refused with a `"refused"` event and leaves the basket as it was; one that keeps it, or
-   * makes it smaller, is not.
-   */
-  set simplifiedInvoiceLimit(limit: string | null) {
-    this.#limit = limit === null ? null : decimal(limit);
-  }
-
-  allowFullInvoiceFor(orderId: string): void {
-    if (orderId === this.#id) this.#fullInvoiceOrderId = orderId;
-  }
-
-  /** Whether replacing `before`'s gross with `after`'s would take the total past the limit, said
-   * with a `"refused"` event when it would. */
-  #passesLimit(before: Decimal, after: Decimal, customItem = false): boolean {
-    if (
-      this.#limit === null ||
-      this.#fullInvoiceOrderId === this.#id ||
-      compareDecimal(after, before) <= 0
-    )
-      return false;
-    const next = addDecimal(subtractDecimal(this.total, before), after);
-    if (compareDecimal(next, this.#limit) <= 0) return false;
-    const refusal: BasketRefusal = {
-      code: "sale.total_exceeds_simplified_limit",
-      limit: this.#limit,
-      ...(customItem ? { customItem: true as const } : {}),
-    };
-    this.emit("refused", refusal);
     return true;
   }
 
@@ -558,6 +512,13 @@ export class WorkingOrderStore {
   /** After a save of this copy landed, at the revision the server answered. */
   markSaved(revision: number): void {
     this.#revision = revision;
+    this.#savedSum = this.#linesSum;
+  }
+
+  /** The lines' sum when they last matched the box's copy, as loaded, read back or saved; undefined
+   * until a load, read-back or update sets it; a park sets none. */
+  get savedSum(): Decimal | undefined {
+    return this.#savedSum;
   }
 
   /** {@link markSaved} for a save that leaves the order's lines and discounts alone (its label,
@@ -577,6 +538,7 @@ export class WorkingOrderStore {
     this.#lines.length = 0;
     this.#lines.push(...lines);
     this.#invalidatePricing();
+    this.#savedSum = this.#linesSum;
     this.#dirty = false;
     this.emit("changed");
   }
@@ -595,10 +557,12 @@ export class WorkingOrderStore {
 
   /** The VAT-inclusive total: {@link savedOrderTotal} of each line's {@link lineGross} summed. */
   get total(): Decimal {
-    if (this.#total === null) {
-      this.#total = sumDecimals(this.#lines.map((line) => lineGross(line)));
-    }
-    return savedOrderTotal(this.#total, this.#boxTotal, this);
+    return savedOrderTotal(this.#linesSum, this.#boxTotal, this);
+  }
+
+  get #linesSum(): Decimal {
+    this.#total ??= sumDecimals(this.#lines.map((line) => lineGross(line)));
+    return this.#total;
   }
 
   #invalidatePricing(): void {
@@ -642,8 +606,6 @@ export class WorkingOrderStore {
     if (replacing !== undefined && index < 0) return;
     if (this.#refusesSelection(product, selection?.setMenu?.id)) return;
     const line = newLine(product, quantity, selection);
-    if (this.#passesLimit(replacing === undefined ? ZERO : lineGross(replacing), lineGross(line)))
-      return;
     if (index >= 0) this.#lines.splice(index, 1);
     this.#lines.push(line);
     this.#lastAdded = line;
@@ -674,8 +636,6 @@ export class WorkingOrderStore {
       into === undefined
         ? undefined
         : { ...into, quantity: addDecimal(decimal(into.quantity), decimal(quantity)) };
-    if (this.#passesLimit(into === undefined ? ZERO : lineGross(into), lineGross(merged ?? line)))
-      return;
     const recheck = this.#placementAfterEdit();
     if (recheck === undefined && placement?.shift !== undefined)
       this.#shiftSlots(placement.shift.from);
@@ -702,7 +662,6 @@ export class WorkingOrderStore {
     };
     const line: OrderLine = { product, quantity: "1", custom: { ...custom } };
     if (makeAt !== null) line.makeAt = makeAt;
-    if (this.#passesLimit(ZERO, lineGross(line), true)) return false;
     this.#lines.push(line);
     this.#lastAdded = line;
     this.#lastAddition++;
@@ -730,7 +689,7 @@ export class WorkingOrderStore {
     this.emit("changed");
   }
 
-  /** Validate the whole line before changing it, so a refused total cannot save only its note. */
+  /** Validate the whole line before changing it, so a refused raise cannot save only its note. */
   setLineDetails(
     index: number,
     update: {
@@ -765,7 +724,6 @@ export class WorkingOrderStore {
       if (update.course.id !== undefined) candidate.courseId = update.course.id;
       if (update.course.value !== undefined) candidate.course = update.course.value;
     }
-    if (this.#passesLimit(lineGross(line), lineGross(candidate))) return false;
     const courseBefore = lineCourseId(line);
     const recheck = this.#placementAfterEdit();
     for (const key of [
@@ -814,7 +772,6 @@ export class WorkingOrderStore {
     assertQuantityPrecision(quantity, productUnit(line.product).precision, {
       positive: true,
     });
-    if (this.#passesLimit(lineGross(line), lineGross({ ...line, quantity }))) return;
     line.quantity = quantity;
     this.#invalidatePricing();
     this.#markDirty();
@@ -1162,7 +1119,6 @@ export class WorkingOrderStore {
     this.#heldFor = null;
     this.#lines.length = 0;
     this.#id = newRowId();
-    this.#fullInvoiceOrderId = undefined;
     this.#label = undefined;
     this.#dining = this.#startingDining;
     this.#diningChosen = false;
@@ -1173,6 +1129,7 @@ export class WorkingOrderStore {
     this.#kitchenNoteScopeKey = undefined;
     this.#invalidatePricing();
     this.#boxTotal = undefined;
+    this.#savedSum = undefined;
     this.#persisted = false;
     this.#dirty = false;
     this.#revision = 0;
@@ -1197,11 +1154,12 @@ export class WorkingOrderStore {
     const last = id === this.#id ? this.lastAdded : undefined;
     this.#lastAdded = last === undefined ? undefined : reloadedLine(last, this.#lines, lines);
     this.#id = id;
-    this.#fullInvoiceOrderId = undefined;
     this.#revision = revision;
     this.#boxTotal = undefined;
     this.#lines.length = 0;
     this.#lines.push(...lines);
+    this.#invalidatePricing();
+    this.#savedSum = this.#linesSum;
     this.#label = label;
     if (dining !== undefined) this.#dining = dining;
     this.#diningChosen = false;
@@ -1210,7 +1168,6 @@ export class WorkingOrderStore {
     this.#kitchenNoteRevision = kitchenNote?.revision ?? 0;
     this.#kitchenNoteOwnerRevision = kitchenNote?.ownerRevision ?? revision;
     this.#kitchenNoteScopeKey = kitchenNote?.scopeKey;
-    this.#invalidatePricing();
     this.#persisted = true;
     this.#dirty = false;
     this.#editLock = null;

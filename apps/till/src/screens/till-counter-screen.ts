@@ -17,7 +17,7 @@ import {
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, floorChipStyles, menuGrid, menuTileStyles } from "@waitron/ui";
-import { currentLocale, overLimitText, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -78,7 +78,7 @@ import type {
   TillProduct,
   TillZoneMenu,
 } from "../api/menu-api.js";
-import type { BasketRefusal, OrderLine, WorkingOrderStore } from "../state/working-order.js";
+import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { draftFamilyHeader, draftSplitArrow, splitDraftLine } from "../widgets/draft-portions.js";
 import { heldRefusal } from "../state/held-refusal.js";
 import type { StoredLines } from "../widgets/basket.js";
@@ -459,28 +459,20 @@ export class TillCounterScreen extends LitElement {
   #addCustomItem(event: CustomEvent<CustomItemDetail>): void {
     if (!this.customItemOpen) return event.preventDefault();
     const { name, unitPriceGross, takeawayRateBp, makeAt } = event.detail;
-    let refusal: BasketRefusal | undefined;
-    const stopListening = this.store.on("refused", (payload) => {
-      refusal = payload as BasketRefusal;
-    });
     const added = this.store.addCustomItem({ name, unitPriceGross, takeawayRateBp }, makeAt);
-    stopListening();
     if (added) {
       if (this.#customItemPin !== undefined) this.store.customItemApproval = this.#customItemPin;
       this.#closeCustomItem();
       return;
     }
     event.preventDefault();
-    this.customItemRefusal =
-      refusal?.code === "sale.total_exceeds_simplified_limit"
-        ? overLimitText(refusal.limit)
-        : this.store.editsHeld
-          ? t(heldRefusal(this.store))
-          : this.store.sending
-            ? t("custom_item.order_sending")
-            : this.store.editsLocked
-              ? t("basket.edits_paused")
-              : "";
+    this.customItemRefusal = this.store.editsHeld
+      ? t(heldRefusal(this.store))
+      : this.store.sending
+        ? t("custom_item.order_sending")
+        : this.store.editsLocked
+          ? t("basket.edits_paused")
+          : "";
   }
 
   override willUpdate(changed: PropertyValues<this>): void {

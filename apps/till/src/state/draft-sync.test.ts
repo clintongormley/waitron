@@ -1813,23 +1813,6 @@ describe("DraftSync: a party's draft store", () => {
     draft.drop();
   });
 
-  it("does not shift another line when an addition exceeds the order limit", () => {
-    const store = new DraftStore();
-    store.addProduct(beer, "1");
-    store.lines[0]!.place = { kind: "new", slot: 1 };
-    store.simplifiedInvoiceLimit = "3.00";
-    store.placer = () => ({ place: { kind: "new", slot: 1 }, shift: { from: 1 } });
-    store.markPersisted();
-    const changed = vi.fn();
-    store.subscribe(changed);
-    store.addProduct(steak, "1");
-    expect(store.lines.map((line) => ({ product: line.product.id, place: line.place }))).toEqual([
-      { product: "beer", place: { kind: "new", slot: 1 } },
-    ]);
-    expect(changed).not.toHaveBeenCalled();
-    expect(store.dirty).toBe(false);
-  });
-
   it("shifts other groups when changing a line's course inserts an earlier slot", () => {
     const store = new DraftStore();
     store.loadFrom("draft", [

@@ -22,6 +22,7 @@ import {
   parseCustomItemApproval,
 } from "./custom-item-approval.js";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
+import { isEmailDelivery } from "./invoice-choice-delivery.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { sendingCfg } from "./made-here.js";
@@ -48,6 +49,7 @@ import {
 } from "./working-order-held-write.js";
 import { setOrderInvoiceChoice, setOrderReceiptLanguage } from "./working-order-invoice.js";
 import { parkOrder } from "./working-order-open.js";
+import { parseParkInvoiceChoice } from "./park-invoice-choice.js";
 import type { LineExtras } from "./working-order-pricing.js";
 import { gateZones, visibleOrders, checkZones } from "./zone-access.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -62,8 +64,8 @@ export function mountTillWorkingOrderRoutes(
   fiscal: TillSaleDeps,
   readEmailTransport: (tx: Transaction) => Promise<boolean>,
 ): void {
-  // Idempotent on the client-minted `body.id`: a re-sent park collides on the primary key and
-  // replays the existing open order's `{ id, orderNumber }`.
+  // Idempotent on the client-minted `body.id`: a re-sent park that collides on the primary key, or
+  // carries a choice, replays the existing open order's answer, marked `replayed`.
   app.post("/api/working-orders", (c) =>
     runBodyCourse(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
@@ -85,6 +87,7 @@ export function mountTillWorkingOrderRoutes(
         lateSend?: unknown;
         customItemApproval?: unknown;
         dining?: unknown;
+        invoiceChoice?: unknown;
       }>(c);
       // The client mints `body.id`, which becomes the stored primary key; this screen is the only
       // refusal of a malformed one.
@@ -95,6 +98,7 @@ export function mountTillWorkingOrderRoutes(
       const lateSend = parseLateSend(body.lateSend);
       const approval = parseCustomItemApproval(body.customItemApproval);
       const dining = requireDining(body.dining);
+      const invoiceChoice = parseParkInvoiceChoice(body.invoiceChoice);
       const lines = parseSetMenuWireLines(body.lines);
       const zoneId = await resolveHttpOrderZone(deps, session, body.lines.length, body.zoneId);
       await gateZones(
@@ -110,7 +114,7 @@ export function mountTillWorkingOrderRoutes(
       );
       const result = await withLateSendCheck(deps.db, session, pinThrottle, lateSend, (late) =>
         parkOrder(
-          { db: deps.db },
+          { db: deps.db, invoiceEmailAvailable: deps.invoiceEmailAvailable },
           cfg,
           {
             id: body.id,
@@ -123,6 +127,12 @@ export function mountTillWorkingOrderRoutes(
             lateSend: late,
             dining,
             customItemConfirmation,
+            ...(invoiceChoice && {
+              invoiceChoice: {
+                ...invoiceChoice,
+                recipientNameMaxLength: deps.backend.recipientNameMaxLength,
+              },
+            }),
           },
           deps.attendance === undefined
             ? undefined
@@ -318,14 +328,9 @@ export function mountTillWorkingOrderRoutes(
         } | null;
       }>(c);
       const delivery = body.delivery;
-      const emailAvailable =
-        delivery !== null &&
-        typeof delivery === "object" &&
-        "medium" in delivery &&
-        delivery.medium === "email"
-          ? (await withTransaction(deps.db, async (tx) => deps.invoiceEmailAvailable?.(tx))) ===
-            true
-          : false;
+      const emailAvailable = isEmailDelivery(delivery)
+        ? (await withTransaction(deps.db, async (tx) => deps.invoiceEmailAvailable?.(tx))) === true
+        : false;
       const revision = await setOrderInvoiceChoice(
         deps.db,
         deps.backend,

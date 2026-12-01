@@ -392,6 +392,7 @@ import * as payInvoice from "./state/pay-invoice-choice.js";
 import * as nothingToPay from "./state/counter-nothing-to-pay.js";
 import { localStorageOrNull } from "./state/local-storage.js";
 import { PayInvoicePrinter } from "./state/pay-invoice-printer.js";
+import * as parkInvoice from "./state/park-invoice-choice.js";
 import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
 import { definitelyRefused, withinLimit } from "./state/write-answer.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
@@ -1605,6 +1606,7 @@ export class TillApp extends LitElement {
     // Subscribed before any widget, so the marks this sets inside the basket's own notification
     // reach every later listener in that same notification.
     this.#store.subscribe(() => {
+      this.errorKey = parkInvoice.unlessWithinLimit(this.errorKey, this.#store.total);
       this.#evaluateBasket(false);
       this.#syncBasketDraft();
       this.#reconcileSavedDeviceZones();
@@ -1612,18 +1614,9 @@ export class TillApp extends LitElement {
     });
     this.#store.on("refused", (payload) => {
       const refusal = payload as BasketRefusal;
-      if (
-        (refusal.code === "sale.total_exceeds_simplified_limit" && refusal.customItem) ||
-        (refusal.code === "menu_period.not_running" &&
-          !this.#deviceZoneAllows(this.counterServiceZoneId))
-      )
-        return;
-      this.errorKey =
-        refusal.code === "menu_period.not_running"
-          ? "menu.last_orders_ended"
-          : refusal.code === "extras.invalid"
-            ? "held.extra_blocks_raise"
-            : { overLimit: refusal.limit };
+      if (refusal.code === "extras.invalid") this.errorKey = "held.extra_blocks_raise";
+      else if (this.#deviceZoneAllows(this.counterServiceZoneId))
+        this.errorKey = "menu.last_orders_ended";
     });
   }
 
@@ -2541,6 +2534,11 @@ export class TillApp extends LitElement {
   @state() private receiptLanguages: string[] = [];
   @state() private fullInvoices = false;
   #simplifiedInvoiceLimit: string | null = null;
+  readonly #overLimit = new parkInvoice.OverLimitChoice(this.#store, () => ({
+    choice: this.invoiceChoice,
+    limit: this.#simplifiedInvoiceLimit,
+    stored: this.#counterStoredInvoice,
+  }));
   /** The counter basket's receipt language: the one staff chose, or the one stored with a retrieved
    * order. `saved` is false while the server does not hold it yet. With none, or one naming another
    * order, the basket prints in the venue's. */
@@ -2961,7 +2959,7 @@ export class TillApp extends LitElement {
   @state() private invoiceRecipientRememberedAddress?: RememberedAddress;
   #rememberedAddress?: { orderId: string; address: RememberedAddress };
   @state() private invoiceRecipientReading = false;
-  private invoiceChoice?: { orderId: string; invoice: InvoiceRecipientDetail; saved?: true };
+  private invoiceChoice?: parkInvoice.HeldInvoiceChoice;
   /** The invoice type, customer and delivery stored on the Counter order last read into the basket,
    * which {@link invoiceChoice} does not hold for an order this till did not set it on. */
   #counterStoredInvoice?: ReturnType<typeof storedInvoiceOf>;
@@ -6030,16 +6028,20 @@ export class TillApp extends LitElement {
     };
   }
 
-  #askInvoiceRecipientForLargeBill(): boolean {
-    if (
-      !this.fullInvoices ||
-      this.#simplifiedInvoiceLimit === null ||
-      compareDecimal(this.#store.total, decimal(this.#simplifiedInvoiceLimit)) <= 0 ||
-      this.invoiceChoice?.orderId === this.#store.id
-    )
-      return false;
-    this.#askInvoiceRecipientForOrder();
-    return true;
+  /** Refuses Pay, Send or Hold of a basket over the limit with no full invoice chosen or held by
+   * the box. For Send and Hold, `saving`, also none for a save of a saved order the box takes. */
+  #refuseOverLimit(saving = false): boolean {
+    const id = this.#store.id;
+    const refusal = parkInvoice.overLimitRefusal(
+      this.#simplifiedInvoiceLimit,
+      this.#store.total,
+      this.fullInvoices,
+      this.invoiceChoice?.orderId === id ||
+        this.#storedFullInvoice(id) !== undefined ||
+        (saving && parkInvoice.savesWithoutRaise(this.#store)),
+    );
+    if (refusal !== undefined) this.errorKey = refusal;
+    return refusal !== undefined;
   }
 
   #askInvoiceRecipientForOrder(tender?: HTMLElement): void {
@@ -6132,7 +6134,7 @@ export class TillApp extends LitElement {
       return;
     }
     const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
-    if (this.#askInvoiceRecipientForLargeBill()) return;
+    if (this.#refuseOverLimit()) return;
     const form =
       sourceForm ??
       (event
@@ -6356,10 +6358,7 @@ export class TillApp extends LitElement {
     if (this.#refuseUnreadBasket(this.stage === "collect" || this.#retriesUnansweredCard())) return;
     const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
     const placed = this.stage === "collect";
-    const storedChoice = this.#counterStoredInvoice;
-    const savedFullInvoice =
-      placed && storedChoice?.orderId === this.#store.id && storedChoice.invoiceType === "F1";
-    if (!savedFullInvoice && this.#askInvoiceRecipientForLargeBill()) return;
+    if (this.#refuseOverLimit()) return;
     const choice =
       !toF2 && this.invoiceChoice?.orderId === this.#store.id ? this.invoiceChoice : undefined;
     if (placed && choice !== undefined && choice.saved !== true) {
@@ -7384,6 +7383,48 @@ export class TillApp extends LitElement {
     return true;
   }
 
+  /** After a park the box answered as a replay of an earlier park that held another basket: saves
+   * this basket over it as an update, unless another device changed the order since that park, when
+   * it loads the order and says so, as the update's out-of-date refusal does. False when it did not
+   * save, said on screen unless the basket moved on. */
+  async #saveOverReplay(
+    id: string,
+    lines: SaleLine[],
+    rows: readonly OrderLine[],
+    label: string | undefined,
+    lateSend?: LateSend,
+    closedZoneId?: string,
+  ): Promise<boolean> {
+    const session = this.#operatorSession;
+    const visit = this.#store.loadGeneration;
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    const unlock = this.#store.lockEdits();
+    this.#endReloadLock = unlock;
+    const order = await this.api
+      .retrieveWorkingOrder(id, { signal: limit.signal })
+      .catch(() => undefined);
+    limit.done();
+    unlock();
+    this.#restorePlaceEditLock();
+    if (session !== this.#operatorSession || visit !== this.#store.loadGeneration) return false;
+    if (order === undefined) {
+      this.errorKey = "held.reread_failed";
+      return false;
+    }
+    if (
+      order.revision !== this.#store.revision ||
+      !this.#overLimit.keptOpeningNote(id, order.kitchenNote)
+    ) {
+      await this.#reloadChangedOrder(id);
+      return false;
+    }
+    const note = this.#store.kitchenNote;
+    this.#store.acceptKitchenNote(order.kitchenNote);
+    this.#store.kitchenNote = note;
+    this.#store.markPersisted(true);
+    return this.#syncIfDirty(id, lines, rows, label, lateSend, closedZoneId);
+  }
+
   /** Saves the basket's edits to its stored order. `lines` are `rows` as `#currentSaleLines` sent
    * them, one per row; a row of several portions is saved as its members (plan D8). */
   async #syncIfDirty(
@@ -7403,6 +7444,8 @@ export class TillApp extends LitElement {
     const payload = this.#basketPayload();
     const sent = lines.flatMap((wire, index) => portionWireLines(rows[index]!, wire));
     try {
+      const early = () => this.#saveInvoiceChoice(id, this.#counterExpectedEdit(id));
+      if (!(await this.#overLimit.saveFirst(this.api, id, early, movedOn))) return false;
       const saved = await this.api.updateWorkingOrder(id, {
         expectedEdit: this.#counterExpectedEdit(id),
         lines: sent,
@@ -7571,7 +7614,7 @@ export class TillApp extends LitElement {
     lateSend?: LateSend,
     closedZoneId?: string,
   ): Promise<void> {
-    if (this.placing || this.#refuseUnreadBasket(false)) return;
+    if (this.placing || this.#refuseUnreadBasket(false) || this.#refuseOverLimit(true)) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onPlaceOrder(false, false, false, confirmed, zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
@@ -7643,7 +7686,7 @@ export class TillApp extends LitElement {
             return;
           }
         } else {
-          const parked = await api.parkOrder({
+          const parked = await this.#overLimit.park(api, {
             id,
             lines,
             label,
@@ -7655,7 +7698,10 @@ export class TillApp extends LitElement {
           });
           if (!current()) return;
           this.#setSavedCounterFlow(parked?.serviceMode);
-          if (!(await this.#adoptCreatedCounterNote(id, basketVisit, session, "park")))
+          if (parked.behind) {
+            if (!(await this.#saveOverReplay(id, lines, rows, label, lateSend, closedZoneId)))
+              return;
+          } else if (!(await this.#adoptCreatedCounterNote(id, basketVisit, session, "park")))
             return this.#holdUnreadCustomLine(id, session, basketVisit);
           this.#commitBasket(payload);
           if (!(await this.#readCustomLineIds(id, session))) return;
@@ -8622,7 +8668,7 @@ export class TillApp extends LitElement {
     lateSend?: LateSend,
     closedZoneId?: string,
   ): Promise<void> {
-    if (this.parking) return;
+    if (this.parking || this.#refuseOverLimit(true)) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onParkOrder(event, false, confirmed, zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
@@ -8686,7 +8732,7 @@ export class TillApp extends LitElement {
           this.#store.markChoiceSaved(saved.revision);
         }
       } else {
-        await this.api.parkOrder({
+        const parked = await this.#overLimit.park(this.api, {
           id,
           lines,
           label,
@@ -8696,6 +8742,12 @@ export class TillApp extends LitElement {
           ...(closedZoneId === undefined ? {} : { closedZoneId }),
           ...this.#customItemApproval(),
         });
+        if (
+          parked.behind &&
+          (session !== this.#operatorSession ||
+            !(await this.#saveOverReplay(id, lines, basketLines, label, lateSend, closedZoneId)))
+        )
+          return;
       }
       if (session !== this.#operatorSession) return;
       try {
@@ -9332,15 +9384,15 @@ export class TillApp extends LitElement {
     if (outOfDate) await this.#loadPartyBills();
   }
 
-  /** Saves this till's invoice choice for the order, once the basket has been saved; answers the
-   * revision the save reached, or undefined when this till holds no choice for the order. */
+  /** Saves this till's invoice choice for the order once the basket is saved; answers the revision
+   * reached, or undefined when it holds none for the order or the park or early save sent it. */
   async #saveInvoiceChoice(
     id: string,
     expectedEdit: BillEditExpected | null,
     api = this.api,
   ): Promise<number | undefined> {
     const choice = this.invoiceChoice;
-    if (choice?.orderId !== id) return undefined;
+    if (choice?.orderId !== id || this.#overLimit.carried(choice)) return undefined;
     const saved = await api.setOrderInvoiceChoice(id, {
       revision: this.#store.revision,
       ...choice.invoice,
@@ -10363,7 +10415,6 @@ export class TillApp extends LitElement {
     this.takeawayVatRates = till.takeawayVatRates ?? [];
     // A server too old to send it sets no limit.
     this.#simplifiedInvoiceLimit = till.simplifiedInvoiceLimit ?? null;
-    this.#store.simplifiedInvoiceLimit = this.#simplifiedInvoiceLimit;
     // A server too old to send it counts as off.
     this.fullInvoices = till.fullInvoices === true;
     this.activeReaders = till.activeReaders ?? [];
@@ -11106,7 +11157,6 @@ export class TillApp extends LitElement {
       this.#store.markChoiceSaved(revision!);
       reached = false;
       this.#rememberAddress(id, form.confirmedAddress);
-      this.#store.allowFullInvoiceFor(id);
       this.invoiceRecipientRefusal = this.invoiceRecipientRefusalField = "";
       if (!complete()) return;
       this.invoiceRecipientOpen = false;
@@ -20723,7 +20773,7 @@ export class TillApp extends LitElement {
         if (this.invoiceRecipientOrderId === id) {
           this.invoiceChoice = { orderId: id, invoice: detail };
           this.#rememberAddress(id, form.confirmedAddress);
-          this.#store.allowFullInvoiceFor(id);
+          this.errorKey = parkInvoice.withoutOverLimit(this.errorKey);
         }
         this.invoiceRecipientOpen = false;
         this.invoiceRecipientOrderId = undefined;
@@ -21440,7 +21490,7 @@ export class TillApp extends LitElement {
       (this.#store.lines.length === 0 && this.#basketPaidInPart() === undefined)
     )
       return;
-    if (this.#askInvoiceRecipientForLargeBill()) return;
+    if (this.#refuseOverLimit()) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onCounterBillPay(event, false, confirmed ?? lateSend, zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
@@ -21457,9 +21507,10 @@ export class TillApp extends LitElement {
     this.sendingTender = "pay";
     try {
       if (!this.#store.persisted) {
-        await this.api.parkOrder({
+        const lines = this.#currentSaleLines();
+        const parked = await this.#overLimit.park(this.api, {
           id,
-          lines: this.#currentSaleLines(),
+          lines,
           label: this.#store.label,
           dining: this.#store.dining,
           ...(this.#store.kitchenNote === null ? {} : { kitchenNote: this.#store.kitchenNote }),
@@ -21468,6 +21519,18 @@ export class TillApp extends LitElement {
           ...this.#customItemApproval(),
         });
         if (this.#hasLeftCounterOrder(id, session) || basketVisit !== this.#store.loadGeneration)
+          return;
+        if (
+          parked.behind &&
+          !(await this.#saveOverReplay(
+            id,
+            lines,
+            basketLines,
+            this.#store.label,
+            lateSend,
+            closedZoneId,
+          ))
+        )
           return;
         this.#store.markPersisted();
         await this.#saveUnsavedReceiptLanguage(id);

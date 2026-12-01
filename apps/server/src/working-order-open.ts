@@ -38,6 +38,7 @@ import type { LateSendConfirmation } from "./late-send.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { expandPortionRows, portionIdentities } from "./order-portions.js";
 import { recordOrderedPeriods } from "./ordered-periods.js";
+import { type ParkInvoiceChoice, saveParkInvoiceDelivery } from "./park-invoice-choice.js";
 import { tableHeld } from "./parties.js";
 import type { RetainedCourseLine } from "./retained-course.js";
 import { SET_MENU_DRAFT_LINE, type SetMenuDraftLine } from "./set-menu-bill.js";
@@ -70,8 +71,9 @@ import {
  * Carries NO price of any kind: the server prices from the zone's menu offers.
  *
  * `id` is client-supplied and held stable across a retry, which makes park IDEMPOTENT: a re-sent
- * park collides on `working_orders.id` and replays the existing OPEN order's result. A colliding id
- * whose row is no longer `open` is an id reuse, not a retry, and is re-thrown.
+ * park that collides on `working_orders.id`, or carries an `invoiceChoice` and fails for any reason,
+ * replays the existing OPEN order's result, marked `replayed`. An id whose row is no longer `open`
+ * is an id reuse, not a retry, and the error is re-thrown.
  *
  * `operatorId` is credited with the order's lines (`working_order_lines.credited_to`).
  */
@@ -96,12 +98,15 @@ export interface ParkOrderRequest {
   lateSend?: LateSendConfirmation;
   zoneConfirmation?: ClosedZoneConfirmation;
   dining?: Dining;
+  invoiceChoice?: ParkInvoiceChoice & { recipientNameMaxLength: number | null };
 }
 
 export interface ParkOrderResult {
   id: string;
   orderNumber: number;
   serviceMode: ServiceMode | null;
+  /** Present when this park re-sent an id an earlier park committed. */
+  replayed?: true;
 }
 /**
  * Persist an OPEN working order and its priced lines on the CALLER's transaction, returning the
@@ -321,7 +326,7 @@ export async function createOpenOrder(
 }
 
 export async function parkOrder(
-  deps: WorkingOrderDeps,
+  deps: WorkingOrderDeps & { invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean> },
   cfg: OriginConfig,
   req: ParkOrderRequest,
   attendance?: OrderAttendance,
@@ -341,16 +346,25 @@ export async function parkOrder(
         zoneConfirmation: req.zoneConfirmation,
         dining: req.dining,
         customItemConfirmation: req.customItemConfirmation,
+        invoiceChoice: req.invoiceChoice,
       });
+      if (req.invoiceChoice !== undefined) {
+        await saveParkInvoiceDelivery(tx, cfg, req.id, req.invoiceChoice, {
+          personId: req.operatorId,
+          invoiceEmailAvailable: deps.invoiceEmailAvailable,
+        });
+      }
       await captureOrderEdit(tx, attendance, req.id, req.operatorId, 0, "park");
       const serviceMode = (await VENUE_SERVICE.findOrderContext(tx, req.id))?.serviceMode ?? null;
       return { id: req.id, orderNumber, serviceMode };
     });
   } catch (error) {
-    if (!isUniqueViolation(error)) {
+    // A park carrying a choice that fails for any reason replays an open order holding its id; it
+    // writes nothing.
+    if (!isUniqueViolation(error) && req.invoiceChoice === undefined) {
       throw error;
     }
-    // A re-sent park collided on the id an earlier park committed. One write transaction runs on the
+    // A re-sent park names the id an earlier park committed. One write transaction runs on the
     // venue file at a time, so that row is readable in a fresh transaction: replay its number.
     return withTransaction(deps.db, async (tx) => {
       const [existing] = await tx
@@ -360,7 +374,7 @@ export async function parkOrder(
         })
         .from(workingOrders)
         .where(and(eq(workingOrders.id, req.id), eq(workingOrders.status, "open")));
-      // The colliding id is not `open`: an id reuse, not a retry.
+      // No `open` order holds the id: an id reuse, not a retry, or a first park refused.
       if (existing === undefined) {
         throw error;
       }
@@ -368,6 +382,7 @@ export async function parkOrder(
         id: req.id,
         orderNumber: existing.orderNumber,
         serviceMode: existing.serviceMode,
+        replayed: true,
       };
     });
   }

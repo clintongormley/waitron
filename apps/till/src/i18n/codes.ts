@@ -394,8 +394,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este local no tiene una serie para rectificar facturas simplificadas. Avisa a un responsable",
   },
   "sale.total_exceeds_simplified_limit": {
-    en: "This order is over the limit for a simplified invoice. Choose Full invoice, or remove items.",
-    es: "Este pedido supera el límite de una factura simplificada. Elige Factura completa o quita artículos.",
+    en: "This order is over the limit for a simplified invoice. Choose Full invoice to add the customer's details, or remove items.",
+    es: "Este pedido supera el límite de una factura simplificada. Elige Factura completa para añadir los datos del cliente o quita artículos.",
   },
   "sale.full_invoice_unavailable": {
     en: "This payment cannot issue a full invoice. An order with nothing to pay cannot have one. Otherwise, open the order on the Counter and pay it with Pay to issue the invoice.",

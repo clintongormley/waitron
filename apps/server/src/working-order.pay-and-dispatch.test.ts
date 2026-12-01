@@ -999,11 +999,11 @@ describe("cash bill payments", () => {
 });
 
 describe("parkOrder concurrent replay", () => {
-  it("concurrent double-park of the same id parks ONE order with one line, and both calls return the same result", async () => {
+  it("concurrent double-park of the same id parks ONE order with one line, and both calls return the same order, the loser's marked replayed", async () => {
     const { cfg, coffee, zoneId } = await setupVenue();
     // With a fresh id, both park calls try an insert. The second
     // collides on `working_orders`' primary key and `parkOrder`'s duplicate-key catch returns the
-    // winner's committed `{ id, orderNumber }`. The catch re-throws anything `isUniqueViolation` fails
+    // winner's committed order, marked `replayed`. The catch re-throws anything `isUniqueViolation` fails
     // to classify, so an unrecognised refusal would surface here as a rejection.
     const id = randomUUID();
     const lines = [{ menuItemId: coffee.menuItemId, quantity: "1" }];
@@ -1012,7 +1012,10 @@ describe("parkOrder concurrent replay", () => {
       parkOrder({ db: suite.db }, cfg, { id, zoneId, lines }),
       parkOrder({ db: suite.db }, cfg, { id, zoneId, lines }),
     ]);
-    expect(resA).toEqual(resB);
+    const { replayed: replayedA, ...answerA } = resA;
+    const { replayed: replayedB, ...answerB } = resB;
+    expect(answerA).toEqual(answerB);
+    expect([replayedA, replayedB].sort()).toEqual([true, undefined]);
     expect(resA.id).toBe(id);
 
     // Exactly ONE order and ONE line — the loser replayed, allocating no second number (its counter

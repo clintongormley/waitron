@@ -184,20 +184,3 @@ it("A738 a combined course change inserts an earlier group and shifts its neighb
     ],
   ]);
 });
-it("A738 a refused combined total neither changes the course nor shifts another group", () => {
-  const store = courseDraft();
-  store.simplifiedInvoiceLimit = "15.00";
-  const before = structuredClone(store.lines);
-  const refusals: unknown[] = [];
-  const changes: unknown[] = [];
-  store.on("refused", (value) => refusals.push(value));
-  store.on("changed", () => changes.push(store.lines));
-  expect(store.setLineDetails(0, { ...change, course: { id: starter.id, value: starter } })).toBe(
-    false,
-  );
-  expect(refusals).toEqual([{ code: "sale.total_exceeds_simplified_limit", limit: "15.00" }]);
-  expect(store.lines).toEqual(before);
-  expect(store.total).toBe("15.00");
-  expect(store.dirty).toBe(false);
-  expect(changes).toEqual([]);
-});
