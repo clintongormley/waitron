@@ -943,6 +943,75 @@ it.each([
   },
 );
 it.each([
+  ["en-GB", "Replacement corrective invoice", "Replacement corrective receipt"],
+  ["es-ES", "Factura rectificativa por sustitución", "Ticket rectificativo por sustitución"],
+] as const)(
+  "in %s, labels a full invoice's replacement %s and a receipt's replacement %s",
+  async (language, invoice, receipt) => {
+    const { el } = await mount(
+      answering([
+        transactionRow({ transactionId: "i", type: "full-replacement" }),
+        transactionRow({ transactionId: "r", type: "replacement" }),
+      ]),
+    );
+    setLocale(language);
+    await ready(el);
+    await el.updateComplete;
+    const tag = (id: string) => words(row(el, id).querySelector("[data-tag]"));
+    expect([tag("i"), tag("r")]).toEqual([invoice, receipt]);
+  },
+);
+it("shows the customer, not Unpaid, on a full invoice's replacement, which takes no payment", async () => {
+  const { el } = await mount(
+    answering([
+      transactionRow({
+        transactionId: "i",
+        type: "full-replacement",
+        tableName: null,
+        orderNumber: 1,
+        zoneName: "Mostrador",
+        customerName: "Acme SL",
+        methods: [],
+      }),
+    ]),
+  );
+  await ready(el);
+  await el.updateComplete;
+  expect(words(row(el, "i").querySelector("[data-way] .detail"))).toBe("Acme SL");
+});
+it.each(["en-GB", "es-ES"] as const)(
+  "in %s, shows no Unpaid on a replacement, which takes no payment, even when its customer is its place",
+  async (language) => {
+    const { el } = await mount(
+      answering([
+        transactionRow({
+          transactionId: "full",
+          type: "full-replacement",
+          tableName: null,
+          orderNumber: null,
+          customerName: "Acme SL",
+          methods: [],
+        }),
+        transactionRow({
+          transactionId: "receipt",
+          type: "replacement",
+          customerName: null,
+          methods: [],
+        }),
+      ]),
+    );
+    setLocale(language);
+    await ready(el);
+    await el.updateComplete;
+    const unpaid = t("find_page.unpaid", language);
+    for (const id of ["full", "receipt"])
+      expect(words(row(el, id).querySelector("[data-way] .detail"))).not.toContain(unpaid);
+    expect(words(row(el, "full").querySelector("[data-place]"))).toBe("Acme SL");
+    expect(words(row(el, "full").querySelector("[data-way] .detail"))).toBe("Alex");
+    expect(words(row(el, "receipt").querySelector("[data-way] .detail"))).toBe("Alex");
+  },
+);
+it.each([
   ["en-GB", "Credit of a receipt"],
   ["es-ES", t("find_page.receipt-credit", "es-ES")],
 ] as const)("in %s, labels a receipt's credit %s", async (language, credit) => {

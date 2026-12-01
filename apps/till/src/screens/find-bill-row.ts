@@ -43,6 +43,12 @@ function wayIcon(row: TransactionRow): string | null {
   return method === "card" || method === "cash" ? method : null;
 }
 
+const withoutUnpaid = new Set<TransactionRow["type"]>([
+  "receipt-credit",
+  "replacement",
+  "full-replacement",
+]);
+
 function ways(row: TransactionRow): string {
   const paid = row.methods
     .map((way, index) => {
@@ -52,13 +58,15 @@ function ways(row: TransactionRow): string {
         : label(`${prefix}${way.method}`);
     })
     .join(", ");
-  // A receipt's credit takes no money: the receipt keeps its payments.
-  const unpaid = row.type === "receipt-credit" ? null : label("unpaid");
+  const unpaid = withoutUnpaid.has(row.type) ? null : label("unpaid");
   return [paid || unpaid, row.staff?.name].filter(Boolean).join(" · ");
 }
 
 function detail(row: TransactionRow, shownPlace: string): string {
-  const invoice = row.type === "full-invoice" || row.type === "full-correction";
+  const invoice =
+    row.type === "full-invoice" ||
+    row.type === "full-correction" ||
+    row.type === "full-replacement";
   return invoice && row.customerName && row.customerName !== shownPlace
     ? row.customerName
     : ways(row);

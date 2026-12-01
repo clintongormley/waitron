@@ -51,27 +51,27 @@ describe("putRightFor, code 1112 (issue date in the future)", () => {
   it("offers the replacement corrective for a simplified invoice", () => {
     expect(putRightFor(refused(1112))).toEqual({ kind: "replacement-invoice" });
   });
-  it("keeps full-invoice replacement switched off by default", () => {
-    expect(FULL_INVOICE_REPLACEMENT_ON).toBe(false);
+  it("switches full-invoice replacement on by default", () => {
+    expect(FULL_INVOICE_REPLACEMENT_ON).toBe(true);
   });
   it.each(["F1", "F3"])(
     "names the full-invoice corrective for %s while full-invoice replacement is off",
     (tipoFactura) => {
-      expect(putRightFor(refused(1112, { tipoFactura }))).toEqual({
-        kind: "none",
-        why: "full-invoice",
-      });
+      expect(
+        putRightFor(refused(1112, { tipoFactura }), { fullInvoiceReplacement: false }),
+      ).toEqual({ kind: "none", why: "full-invoice" });
     },
   );
-  it("offers the replacement corrective for a full invoice once full-invoice replacement is on", () => {
-    expect(
-      putRightFor(refused(1112, { tipoFactura: "F1" }), { fullInvoiceReplacement: true }),
-    ).toEqual({ kind: "replacement-invoice" });
+  it("offers the replacement corrective for a full invoice by default", () => {
+    expect(putRightFor(refused(1112, { tipoFactura: "F1" }))).toEqual({
+      kind: "replacement-invoice",
+    });
   });
-  it("offers nothing yet for an exchanged ticket (F3) once full-invoice replacement is on", () => {
-    expect(
-      putRightFor(refused(1112, { tipoFactura: "F3" }), { fullInvoiceReplacement: true }),
-    ).toEqual({ kind: "none", why: "not-yet" });
+  it("offers nothing yet for an exchanged ticket (F3) by default", () => {
+    expect(putRightFor(refused(1112, { tipoFactura: "F3" }))).toEqual({
+      kind: "none",
+      why: "not-yet",
+    });
   });
   it.each(["R1", "R5"])("offers nothing yet for a refused corrective %s", (tipoFactura) => {
     expect(putRightFor(refused(1112, { tipoFactura }))).toEqual({ kind: "none", why: "not-yet" });
@@ -93,9 +93,9 @@ describe("putRightFor, the credit that cancelled a receipt made a full invoice (
       }),
     ).toEqual({ kind: "record-correction" });
   });
-  it("offers no fix for a credit refused 1112 once full-invoice replacement is on", () => {
+  it("offers no fix for a credit refused 1112 while full-invoice replacement is off", () => {
     expect(
-      putRightFor({ ...refused(1112), receiptCredit: true }, { fullInvoiceReplacement: true }),
+      putRightFor({ ...refused(1112), receiptCredit: true }, { fullInvoiceReplacement: false }),
     ).toEqual({ kind: "none", why: "credit" });
   });
   it("says not yet for a credit's case that is not a refusal", () => {
@@ -114,12 +114,12 @@ describe("putRightFor, a full invoice made from a receipt (N16)", () => {
   const REISSUED = { kind: "none", why: "reissued" };
 
   it("names the receipt for a refusal of a future date while full-invoice replacement is off", () => {
-    expect(putRightFor(madeFrom(refused(1112)))).toEqual(REISSUED);
+    expect(putRightFor(madeFrom(refused(1112)), { fullInvoiceReplacement: false })).toEqual(
+      REISSUED,
+    );
   });
-  it("offers the replacement corrective for a future date once full-invoice replacement is on", () => {
-    expect(putRightFor(madeFrom(refused(1112)), { fullInvoiceReplacement: true })).toEqual({
-      kind: "replacement-invoice",
-    });
+  it("offers the replacement corrective for a future date by default", () => {
+    expect(putRightFor(madeFrom(refused(1112)))).toEqual({ kind: "replacement-invoice" });
   });
   it("names the receipt for any other refusal Waitron cannot put right", () => {
     expect(putRightFor(madeFrom(refused(1105)))).toEqual(REISSUED);

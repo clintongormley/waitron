@@ -8,6 +8,7 @@ import {
   billPayments,
   invoiceSeries,
   persons,
+  readLiveSeriesIdTx,
   sales,
   saleSettlements,
   tenders,
@@ -18,8 +19,12 @@ import {
   withFoldedPersonChanges,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { recordReplacement } from "@waitron/core";
+import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
+import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions, resolveTransactionScope } from "./find-bill-transactions.js";
@@ -236,6 +241,59 @@ describe("Find Transactions SQL paging", () => {
       scopeOrderIds: [order],
     });
     expect((await list({ type: "replacement" })).rows.map((r) => r.saleId)).toEqual([replacement]);
+  });
+
+  it("gives a receipt's replacement no way of paying, though the receipt it replaces was paid in cash", async () => {
+    const order = await placedIssuedBill(venue, "Small beer");
+    expect((await collect(venue, order, "3.00")).status).toBe(200);
+    const original = await saleOf(order);
+    const replacement = await inTx(venue, async (tx) => {
+      await refusedByAeat(tx, original);
+      const session = await loginWithPin(tx, {
+        deviceId: venue.deviceId,
+        personId: venue.adminId,
+        pin: "1234",
+      });
+      const { saleId } = await recordReplacement(tx, venue.backend, {
+        operationDescription: "Restaurante",
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "corrective")),
+        correctsSaleId: brandSaleId(original),
+        authz: { sessionId: session.id },
+        clock: venue.clock,
+      });
+      return saleId;
+    });
+    const rows = (await list()).rows;
+    expect(rows.find((r) => r.saleId === original)?.methods).toEqual([
+      { method: "cash", last4: null },
+    ]);
+    expect(rows.find((r) => r.saleId === replacement)).toMatchObject({
+      type: "replacement",
+      methods: [],
+    });
+  });
+
+  it("types a full invoice's replacement `full-replacement`, and asks for it with corrective", async () => {
+    const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Cliente SL" };
+    const full = await invoice(customer);
+    const replacement = await invoice({
+      ...customer,
+      correctsSaleId: full,
+      replacesOriginal: true,
+    });
+    const rows = (await list()).rows;
+    expect(rows.find((r) => r.saleId === replacement)).toMatchObject({
+      type: "full-replacement",
+      customerName: "Cliente SL",
+      amount: "12.10",
+    });
+    expect((await list({ type: "full-replacement" })).rows.map((r) => r.saleId)).toEqual([
+      replacement,
+    ]);
+    expect((await list({ type: "replacement" })).rows).toEqual([]);
+    expect((await list({ type: "corrective" })).rows.map((r) => r.saleId)).toEqual([replacement]);
   });
 
   it("pages 101 invoices with stable ties and exact counts despite repeated tenders and attempts", async () => {
@@ -827,7 +885,7 @@ describe("Find Transactions amount search", () => {
     expect(await ids({ type: "full-invoice" })).toEqual([]);
   });
 
-  it("asks for every corrective kind with corrective, beside the six other kinds", async () => {
+  it("asks for every corrective kind with corrective, beside the other kinds", async () => {
     const order = await placedIssuedBill(venue, "Small beer");
     const original = await saleOf(order);
     const replacement = await invoice({ correctsSaleId: original, replacesOriginal: true });
@@ -838,15 +896,27 @@ describe("Find Transactions amount search", () => {
       counterpartyTaxId: "B12345674",
       total: -121,
     });
+    const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Cliente SL" };
+    const replaced = await invoice(customer);
+    const fullReplacement = await invoice({
+      ...customer,
+      correctsSaleId: replaced,
+      replacesOriginal: true,
+    });
+    const swap = await seedReissuedReceipt(venue, await parked(venue, "Small beer"));
     const sale = await invoice();
     const refund = await returned(sale);
     const kinds = async (type: string) => new Set((await list({ type })).rows.map((r) => r.saleId));
-    expect(await kinds("corrective")).toEqual(new Set([replacement, correction, fullCorrection]));
+    expect(await kinds("corrective")).toEqual(
+      new Set([replacement, correction, fullCorrection, fullReplacement, swap.credit.saleId]),
+    );
     expect(await kinds("replacement")).toEqual(new Set([replacement]));
+    expect(await kinds("full-replacement")).toEqual(new Set([fullReplacement]));
+    expect(await kinds("receipt-credit")).toEqual(new Set([swap.credit.saleId]));
     expect(await kinds("correction")).toEqual(new Set([correction]));
     expect(await kinds("full-correction")).toEqual(new Set([fullCorrection]));
-    expect(await kinds("full-invoice")).toEqual(new Set([full]));
-    expect(await kinds("sale")).toEqual(new Set([sale]));
+    expect(await kinds("full-invoice")).toEqual(new Set([full, replaced, swap.fullInvoice.saleId]));
+    expect(await kinds("sale")).toEqual(new Set([sale, swap.receipt.saleId]));
     expect((await list({ type: "refund" })).rows.map((r) => r.transactionId)).toEqual([
       `refund:${refund.id}`,
     ]);

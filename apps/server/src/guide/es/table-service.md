@@ -315,7 +315,9 @@ elección no se ha guardado, pulsa **Reintentar**; usa **Actualizar** si no se p
 Para una factura completa antigua sin cuenta, o una factura rectificativa, ábrela en **Buscar cuenta** y
 elige **Factura**. Una factura rectificativa, o una factura completa hecha a partir de un ticket,
 también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o **Volver a
-enviar el correo** si falló.
+enviar el correo** si falló. La factura rectificativa que sustituye a una factura completa
+rechazada es la excepción: no tiene **Factura** ni correo, y solo se
+imprime en la impresora de tickets.
 Usa **Ticket** para una copia compacta cuando se haya completado un original. Una factura
 rectificativa que no ha llegado a su cliente también puede salir por la impresora de tickets.
 Mientras siga en cola para la impresora de oficina o el correo, pulsa

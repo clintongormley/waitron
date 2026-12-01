@@ -389,6 +389,8 @@ question is whether correctives of tickets (R5) and of full invoices (R1 to R4) 
 **What Waitron does today.** Every corrective goes in one corrective series. Correcting a full
 invoice is refused, except for one case: a corrective for a full invoice whose date was wrong (an
 R4), which is built but switched off. If it were switched on today, it would share the R5 series.
+_2026-12-01: full-invoice correctives have had a series of their own since 23 November, and the R4
+was switched on on 1 December (A1407)._
 
 **What should change.** Give full-invoice correctives their own series before that feature is
 switched on. You decided on 15 November that they will not share, so no decision is needed; this is

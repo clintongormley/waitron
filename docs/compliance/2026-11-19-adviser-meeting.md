@@ -3,7 +3,7 @@
 Internal copy, for the owner. Rewritten with the owner on 18 November 2026: the 26 questions of the
 earlier version became 11, written to the adviser, with internal references removed. The shared
 Google Doc "Waitron adviser meeting, 19 November 2026" holds the two parts below side by side,
-English beside Spanish; this header and everything after Part 2 are not in it. Questions 12 to 16
+English beside Spanish; this header and everything after Part 2 are not in it. Questions 12 to 17
 were added to both parts after the meeting (see [Added after the meeting](#added-after-the-meeting)).
 
 **Decisions taken while rewriting (owner, 18 November).**
@@ -317,6 +317,8 @@ Open: which records need ten years.
 
 Today Waitron corrects an issued invoice by differences: the corrective invoice carries only the change, usually as negative figures, an R5 for a ticket and an R1 for a full invoice. The one exception is a ticket the tax agency refused, which is replaced (question 8's wrong day). The owner has decided to change this. We will build it without waiting for your answer, and send substitutions to the tax agency's test service before using them. Several points below are our best guesses, and each is marked. The tax agency's developer FAQ (§27) allows either method for a ticket: «La rectificación de la simplificada puede hacerse por diferencias o por sustitución, y en caso de sustitución podría hacerse mediante una o dos facturas».
 
+> **2026-12-01:** a full invoice the tax agency refused as dated in the future is now replaced too, by an R4 by substitution (question 17).
+
 Every example starts from one ticket, S/101 of 20 March: 1 beer at €3.00 and 2 portions of chips at €6.00, €9.00 at 10% (base €8.18, VAT €0.82). Where a full invoice is involved, the customer is Acme SL (NIF B12345674). Documents are numbered in the default series: S for tickets, F for full invoices, SR for ticket correctives and FR for full-invoice correctives. Each example lists the documents Waitron issues, in order, one line each: number, type, issue date, total with base and VAT, the document it names and, for a substitution, the figures it states as replaced. A date of operation is shown only where it differs from the issue date.
 
 - **A correction that leaves something to pay is made by substitution, in one document.** When the beer is taken off, Waitron issues an R5 by substitution for what is left: 2 portions of chips, €6.00 (base €5.45, VAT €0.55), stating the €8.18 and €0.82 it replaces. This is the first of the tax agency's two ways: «Informando de un nuevo registro en el que se indiquen los importes correctos tras la rectificación […] y a su vez de los importes rectificados respecto de la factura original». The paper shows the corrected lines and total, and also the change, −€3.00, as RD 1619/2012 art. 15.5 asks of a ticket corrected this way: «bien tal y como quedan tras la rectificación efectuada, señalando igualmente en este caso el importe de dicha rectificación». A full invoice is corrected the same way, as an R1 by substitution naming the same customer, in the full invoices' corrective series (an example is under *A full invoice for a past ticket* below). The owner chose substitution because the latest corrective alone shows what the customer was charged, without reading the earlier ones. For example, the beer is taken off on 20 March:
@@ -406,6 +408,17 @@ Every example starts from one ticket, S/101 of 20 March: 1 beer at €3.00 and 2
 **16. A counter bill that comes to €0.00** (added 1 December)
 
 - **What Waitron does.** At the counter a bill can come to €0.00, for example a member of staff's meal given free in full. Waitron then issues a simplified invoice (ticket) for €0.00 and files it with the tax agency like any other; no money is taken. Staff are not offered a full invoice for such a bill, and if they chose one before the bill fell to €0.00 (by taking items off or giving them free), the bill is issued as a €0.00 ticket instead. One case is still different: a counter order sent to the kitchen to be paid later, with a full invoice already chosen, and then given free in full, is issued as a full invoice for €0.00 to that customer, unless staff choose **Receipt instead** on the payment screen. *Is a €0.00 ticket the right document for a bill given free in full? Is the €0.00 full invoice in the last case acceptable, or should it also be a ticket? If the customer asks for a full invoice for a €0.00 bill, should Waitron issue one?*
+
+**17. Replacing a refused full invoice, and the credit made with it** (added 1 December)
+
+- **A full invoice the tax agency refused as dated in the future.** When the server's clock runs ahead, the tax agency refuses an invoice dated in the future (error 1112) and holds no record of it. For a ticket, Waitron already issues a corrective by substitution (R5 "S"), as question 8's wrong day describes. Waitron now does the same for a full invoice: an administrator gives the day the sale really happened, and Waitron issues an R4 by substitution, dated the day it is made, to the same customer and for the same amounts. It names the refused invoice and states €0.00 as replaced. Its date of operation is the day the sale really happened, when that differs from its own date. It goes in the series for full invoices' correctives, apart from the tickets'. For example, the server's clock runs a day ahead, so a meal on 31 March is invoiced to Acme SL dated 1 April; the tax agency refuses it, and the invoice is put right on 2 April:
+  1. F/12, F1, dated 1 April, to Acme SL (NIF B12345674): €9.00 (base €8.18, VAT €0.82). The tax agency refuses it (error 1112).
+  2. FR/3, R4 "S", issued 2 April, date of operation 31 March, to Acme SL (NIF B12345674): €9.00 (base €8.18, VAT €0.82). Names F/12; states €0.00 as replaced.
+- **The credit made when a ticket becomes a full invoice.** When a ticket is made a full invoice (question 15), Waitron issues together a credit that cancels the ticket and a full invoice to the customer. If the tax agency refuses both as dated in the future, Waitron puts the full invoice right as above, but today offers nothing for the credit: its case says that you decide what to issue. We plan to replace the credit, once the full invoice has been put right, with a negative R5 by substitution carrying the credit's figures, naming it and stating €0.00 as replaced.
+
+  The tax agency's test service accepted both replacements: a full invoice and a credit, each refused as dated in the future, then an R4 "S" replacing the full invoice and an R5 "S" replacing the credit, in that order.
+
+  *Are the R4 by substitution for the full invoice and the R5 by substitution for the credit the right documents here?*
 
 ## Part 2: Español
 
@@ -585,6 +598,8 @@ Nota: ____
 
 Hoy Waitron rectifica una factura ya expedida por diferencias: la rectificativa recoge solo el cambio, normalmente en negativo, una R5 para un tique y una R1 para una factura completa. La única excepción es un tique que la Agencia Tributaria ha rechazado, que se sustituye (la fecha errónea de la pregunta 8). El propietario ha decidido cambiarlo. Lo construiremos sin esperar su respuesta, y remitiremos rectificativas por sustitución al entorno de pruebas de la AEAT antes de usarlas. Varios puntos son nuestra mejor interpretación, y cada uno lo indica. Las preguntas frecuentes para desarrolladores de la AEAT (§27) admiten ambos métodos para un tique: «La rectificación de la simplificada puede hacerse por diferencias o por sustitución, y en caso de sustitución podría hacerse mediante una o dos facturas».
 
+> **01-12-2026:** una factura completa que la Agencia Tributaria rechazó por tener fecha futura ahora también se sustituye, mediante una R4 por sustitución (pregunta 17).
+
 Todos los ejemplos parten de un mismo tique, S/101 del 20 de marzo: 1 cerveza a 3,00 € y 2 raciones de patatas a 6,00 €, 9,00 € al 10 % (base 8,18 €, cuota 0,82 €). Cuando interviene una factura completa, el cliente es Acme SL (NIF B12345674). Los documentos se numeran en las series por defecto: S para los tiques, F para las facturas completas, SR para las rectificativas de tiques y FR para las rectificativas de facturas completas. Cada ejemplo enumera, en orden y uno por línea, los documentos que expide Waitron: número, tipo, fecha de expedición, total con base y cuota, el documento que identifica y, en una sustitución, los importes que indica como sustituidos. La fecha de operación solo se indica cuando difiere de la fecha de expedición.
 
 - **Una rectificación que deja algo por pagar se hace por sustitución, en un solo documento.** Si se quita la cerveza, Waitron expide una R5 por sustitución por lo que queda: 2 raciones de patatas, 6,00 € (base 5,45 €, cuota 0,55 €), e indica los 8,18 € y 0,82 € que sustituye. Es la primera de las dos formas de la AEAT: «Informando de un nuevo registro en el que se indiquen los importes correctos tras la rectificación […] y a su vez de los importes rectificados respecto de la factura original». El papel muestra las líneas y el total corregidos, y también el cambio, −3,00 €, como exige el art. 15.5 del RD 1619/2012 para un tique rectificado así: «bien tal y como quedan tras la rectificación efectuada, señalando igualmente en este caso el importe de dicha rectificación». Una factura completa se rectifica igual, con una R1 por sustitución a nombre del mismo cliente, en la serie de rectificativas de facturas completas (hay un ejemplo en *Una factura completa por un tique anterior*, más abajo). El propietario eligió la sustitución porque la última rectificativa basta para ver lo que se cobró al cliente, sin leer las anteriores. Por ejemplo, se quita la cerveza el 20 de marzo:
@@ -676,6 +691,19 @@ Nota: ____
 **16. Una cuenta de barra que suma 0,00 €** (añadida el 1 de diciembre)
 
 - **Lo que hace Waitron.** En la barra, una cuenta puede sumar 0,00 €, por ejemplo la comida de un empleado invitada por completo. Waitron expide entonces una factura simplificada (tique) de 0,00 € y la remite a la AEAT como cualquier otra; no se cobra nada. Al personal no se le ofrece factura completa para esa cuenta, y si la eligió antes de que la cuenta bajara a 0,00 € (quitando artículos o invitándolos), la cuenta se expide como tique de 0,00 €. Hay un caso que todavía es distinto: un pedido de barra enviado a cocina para pagarlo después, con la factura completa ya elegida, y después invitado por completo, se expide como factura completa de 0,00 € a ese cliente, salvo que el personal elija **Ticket en su lugar** en la pantalla de cobro. *¿Es un tique de 0,00 € el documento correcto para una cuenta invitada por completo? ¿Es aceptable la factura completa de 0,00 € del último caso, o debería ser también un tique? Si el cliente pide factura completa de una cuenta de 0,00 €, ¿debe Waitron expedirla?*
+
+Nota: ____
+
+**17. Sustituir una factura completa rechazada, y el abono expedido con ella** (añadida el 1 de diciembre)
+
+- **Una factura completa que la AEAT rechazó por tener fecha futura.** Cuando el reloj del servidor va adelantado, la AEAT rechaza la factura con fecha posterior a la actual (error 1112) y no guarda ningún registro de ella. Para un tique, Waitron ya expide una rectificativa por sustitución (R5 "S"), como describe la fecha errónea de la pregunta 8. Ahora Waitron hace lo mismo con una factura completa: un administrador indica el día en que se hizo de verdad la venta, y Waitron expide una R4 por sustitución, con fecha del día en que se hace, al mismo cliente y por los mismos importes. Identifica la factura rechazada e indica 0,00 € como importes sustituidos. Su fecha de operación es el día en que se hizo de verdad la venta, cuando es distinto de su propia fecha. Va en la serie de las rectificativas de facturas completas, aparte de la de los tiques. Por ejemplo, el reloj del servidor va un día adelantado, así que una comida del 31 de marzo se factura a Acme SL con fecha de 1 de abril; la AEAT la rechaza, y la factura se corrige el 2 de abril:
+  1. F/12, F1, con fecha de 1 de abril, a Acme SL (NIF B12345674): 9,00 € (base 8,18 €, cuota 0,82 €). La AEAT la rechaza (error 1112).
+  2. FR/3, R4 "S", expedida el 2 de abril, fecha de operación 31 de marzo, a Acme SL (NIF B12345674): 9,00 € (base 8,18 €, cuota 0,82 €). Identifica F/12; importes sustituidos: 0,00 €.
+- **El abono expedido al convertir un tique en factura completa.** Cuando un tique se convierte en factura completa (pregunta 15), Waitron expide a la vez un abono que anula el tique y una factura completa al cliente. Si la AEAT rechaza los dos por tener fecha futura, Waitron corrige la factura completa como arriba, pero hoy no ofrece nada para el abono: su caso indica que usted decide qué expedir. Proponemos sustituir el abono, una vez corregida la factura completa, por una R5 por sustitución en negativo con los importes del abono, que lo identifique e indique 0,00 € como importes sustituidos.
+
+  El entorno de pruebas de la AEAT aceptó las dos sustituciones: una factura completa y un abono, rechazados ambos por tener fecha futura, y después una R4 "S" que sustituye a la factura completa y una R5 "S" que sustituye al abono, en ese orden.
+
+  *¿Son la R4 por sustitución para la factura completa y la R5 por sustitución para el abono los documentos correctos en este caso?*
 
 Nota: ____
 
@@ -848,3 +876,18 @@ shown there by two throwaway server tests (settled, F1), not by a committed test
 bill Pay keeps the saved full invoice's line with **Receipt instead** (`payInvoiceChoiceFor`,
 `apps/till/src/state/pay-invoice-choice.ts`). Copy it into the
 shared Google Doc before sending.
+
+Question 17, in both parts, was added on 1 December from the owner's words of that day (lane L
+`questions.md`, "WATCHER 2026-12-01 10:11": "Switch on + ask adviser (Recommended)"), which switched
+on the R4 by substitution for a full invoice the tax agency refused as dated in the future (A1407).
+What it says Waitron does is read from the code as A1407's switch leaves it: the R4 "S", its
+customer, figures, rectified amounts 0.00, date of operation and series are pinned in
+`packages/fiscal-verifactu/src/record-remedy-replacement.test.ts`; a refused credit is offered
+nothing (`put-right.ts`, plan N10 of
+[2026-11-28-full-invoice-for-a-receipt.md](../superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md)).
+Replacing the credit with a negative R5 "S" after the full invoice is that plan's PR 6b, awaiting
+the owner's approval and not built. Switching the R4 on rests on the owner's words; the R4 "S" and
+the planned R5 "S" as the right documents are our best guess. AEAT's test service accepted both, in
+that order, in verifactu run
+[46607297856](https://github.com/waitron-io/verifactu/actions/runs/46607297856) (A1715). Copy it
+into the shared Google Doc before sending.

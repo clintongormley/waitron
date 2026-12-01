@@ -245,7 +245,7 @@ const en = {
   "fiscal_filing.cases.bounded": "The newest {shown} of {total}",
   "fiscal_filing.cases.open_to_put_right": "Open a case to see whether Waitron can put it right.",
   "fiscal_filing.cases.future_date":
-    "Waitron can put right a simplified invoice AEAT refused for a future date: you give the day the sale really happened.",
+    "Waitron can put right a simplified or full invoice AEAT refused for a future date: you give the day the sale really happened.",
   "fiscal_filing.cases.range": "{from}–{to} of {total}",
   "fiscal_filing.cases.previous": "Previous page",
   "fiscal_filing.cases.next": "Next page",
@@ -286,12 +286,17 @@ const en = {
     "Waitron will issue a replacement corrective invoice for invoice {number} of {date}, total {total}, dated {today}.",
   "fiscal_filing.put_right.replace.undated":
     "The box cannot date a replacement now, so nothing can be sent. Check the venue's time zone in Venue settings, then choose Refresh and open this case again.",
+  "fiscal_filing.put_right.replace.undated_full":
+    "The box cannot date a replacement now, so nothing can be sent. Check the venue's time zone in Venue settings, then choose Refresh and open this case again.",
   "fiscal_filing.put_right.replace.order":
     "It goes to AEAT after any earlier invoices Waitron is holding back. The refused invoice stays as it is.",
   "fiscal_filing.put_right.replace.day_differs":
     "The box's date, {server}, and the venue's date by this device's clock, {device}, differ. Choose Stop, then Refresh, and open this case again. If the dates still differ, check the time on the Box status page.",
   "fiscal_filing.put_right.replace.send": "Send the replacement",
+  "fiscal_filing.put_right.replace.send_full": "Send the replacement",
   "fiscal_filing.put_right.replace.issued":
+    "Replacement issued. To print its original, open it on a till in Find a bill and choose Reprint. Later prints are copies.",
+  "fiscal_filing.put_right.replace.issued_full":
     "Replacement issued. To print its original, open it on a till in Find a bill and choose Reprint. Later prints are copies.",
   "fiscal_filing.put_right.none.not-yet":
     "Waitron cannot put this one right yet. The case stays open.",
@@ -339,7 +344,7 @@ const en = {
   "fiscal_filing.refused.correction_unsupported":
     "AEAT holds, or may still receive, another record of this invoice, so a replacement could count the sale twice. Nothing was sent, and nothing can be done here; the case stays open.",
   "fiscal_filing.refused.corrects_a_correction":
-    "This record's sale is already a corrective receipt, and only a replacement can be corrected again, so nothing was sent and nothing can be done here; the case stays open.",
+    "This record's sale already corrects another, and only a replacement can be corrected again, so nothing was sent and nothing can be done here; the case stays open.",
   "fiscal_filing.refused.no_corrective_series":
     "This box has no series for corrective receipts, so nothing was sent. Waitron makes one when it sets up, restores or promotes a box, so this is a fault in Waitron; the case stays open.",
   "fiscal_filing.refused.no_full_corrective_series":
@@ -655,7 +660,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.cases.bounded": "Los {shown} más recientes de {total}",
   "fiscal_filing.cases.open_to_put_right": "Abre un caso para ver si Waitron puede corregirlo.",
   "fiscal_filing.cases.future_date":
-    "Waitron puede corregir una factura simplificada que la AEAT rechazó por tener una fecha futura: tú indicas el día en que se hizo de verdad la venta.",
+    "Waitron puede corregir una factura simplificada o completa que la AEAT rechazó por tener una fecha futura: tú indicas el día en que se hizo de verdad la venta.",
   "fiscal_filing.cases.range": "{from}–{to} de {total}",
   "fiscal_filing.cases.previous": "Página anterior",
   "fiscal_filing.cases.next": "Página siguiente",
@@ -697,13 +702,18 @@ const es: Record<AeatCertificateKey, string> = {
     "Waitron emitirá una factura rectificativa que sustituye a la factura {number} del {date}, con un total de {total}, con fecha {today}.",
   "fiscal_filing.put_right.replace.undated":
     "El servidor no puede fechar un rectificativo ahora, así que no se puede enviar nada. Revisa la zona horaria del local en Ajustes del local, después elige Actualizar y vuelve a abrir este caso.",
+  "fiscal_filing.put_right.replace.undated_full":
+    "El servidor no puede fechar una factura rectificativa ahora, así que no se puede enviar nada. Revisa la zona horaria del local en Ajustes del local, después elige Actualizar y vuelve a abrir este caso.",
   "fiscal_filing.put_right.replace.order":
     "Se envía a la AEAT después de las facturas anteriores que Waitron tenga detenidas. La factura rechazada se queda como está.",
   "fiscal_filing.put_right.replace.day_differs":
     "La fecha del servidor, {server}, y la del local según el reloj de este dispositivo, {device}, no coinciden. Elige Parar, después Actualizar, y vuelve a abrir este caso. Si las fechas siguen sin coincidir, revisa la hora en Estado del servidor.",
   "fiscal_filing.put_right.replace.send": "Enviar el rectificativo",
+  "fiscal_filing.put_right.replace.send_full": "Enviar la factura rectificativa",
   "fiscal_filing.put_right.replace.issued":
     "Rectificativo emitido. Para imprimir su original, ábrelo en una caja en Buscar cuenta y elige Reimprimir. Las impresiones siguientes son copias.",
+  "fiscal_filing.put_right.replace.issued_full":
+    "Factura rectificativa emitida. Para imprimir su original, ábrela en una caja en Buscar cuenta y elige Reimprimir. Las impresiones siguientes son copias.",
   "fiscal_filing.put_right.none.not-yet":
     "Waitron todavía no puede corregir este caso. El caso sigue abierto.",
   "fiscal_filing.put_right.none.full-invoice":
@@ -751,7 +761,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.correction_unsupported":
     "La AEAT tiene, o aún puede recibir, otro registro de esta factura, así que un rectificativo podría contar la venta dos veces. No se ha enviado nada y aquí no se puede hacer nada; el caso sigue abierto.",
   "fiscal_filing.refused.corrects_a_correction":
-    "La venta de este registro ya es un ticket rectificativo, y solo uno que sustituye a una factura simplificada se puede volver a rectificar, así que no se ha enviado nada y aquí no se puede hacer nada; el caso sigue abierto.",
+    "La venta de este registro ya rectifica otra, y solo se puede volver a rectificar una sustitución, así que no se ha enviado nada y aquí no se puede hacer nada; el caso sigue abierto.",
   "fiscal_filing.refused.no_corrective_series":
     "Este servidor no tiene una serie para tickets rectificativos, así que no se ha enviado nada. Waitron la crea al configurar, restaurar o promocionar un servidor, así que es un fallo de Waitron; el caso sigue abierto.",
   "fiscal_filing.refused.no_full_corrective_series":

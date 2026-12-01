@@ -1366,6 +1366,7 @@ the meal carries a separate date of sale. A1407 step 2 applies that to replaceme
 ruled on 2026-11-15 at 05:28 that an invoice issued on a later day (card recovery, a bill paid or
 left open for days, a takeaway collected days later) files and prints the sale date too, queued as
 LATER-SALE-DATE._
+_2026-12-01 (A1407): the R4 "S" is switched on._
 _2026-11-20 (LATER-SALE-DATE): an invoice an order issues on a later calendar day than the moment
 its meal ended files that day as `FechaOperacion`, uses its VAT rates, prints it as the date of the
 sale, keeps it in `sales.supply_day`, and counts in that day's period on the VAT return and in the
@@ -1440,6 +1441,11 @@ in `vat-return.test.ts`)._
 _2026-11-23: the R4 "S" now numbers from the full-invoice corrective series
 (`packages/fiscal-verifactu/src/record-remedy-replacement.ts`); it stays switched off until AEAT's
 test service has accepted one._
+_2026-12-01 (A1407): AEAT's test service accepted an R4 "S" replacing a refused full invoice
+(verifactu run 46607297856, A1715), and the owner switched it on ("Switch on + ask adviser
+(Recommended)"; lane L `questions.md`, "WATCHER 2026-12-01 10:11"). Question 17 of the
+[19 November sheet](../compliance/2026-11-19-adviser-meeting.md) asks the adviser whether the R4 "S"
+and R5 "S" are the right documents._
 
 ### A1425 part 1: after a takeover (owner, 2026-11-08)
 

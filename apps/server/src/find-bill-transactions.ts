@@ -88,6 +88,8 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition): SQL {
     select s.id, s.working_order_id, s.issued_at,
       sr.code || '/' || s.invoice_number as invoice_number,
       case when s.credits_sale_id is not null then 'receipt-credit'
+        when s.replaces_original = 1 and s.counterparty_tax_id is not null
+          then 'full-replacement'
         when s.replaces_original = 1 then 'replacement'
         when s.corrects_sale_id is not null and s.counterparty_tax_id is not null
           then 'full-correction'
@@ -147,7 +149,9 @@ function filtered(query: TransactionsQuery, dates: DateWindow): SQL {
   if (dates !== null)
     clauses.push(sql`r.issued_at >= ${dates.startAt} and r.issued_at < ${dates.endAt}`);
   if (query.type === "corrective")
-    clauses.push(sql`r.type in ('correction', 'full-correction', 'replacement', 'receipt-credit')`);
+    clauses.push(
+      sql`r.type in ('correction', 'full-correction', 'replacement', 'full-replacement', 'receipt-credit')`,
+    );
   else if (query.type !== undefined) clauses.push(sql`r.type = ${query.type}`);
   if (query.staffId !== undefined) clauses.push(sql`r.operator_id = ${query.staffId}`);
   return sql.join(clauses, sql` and `);
