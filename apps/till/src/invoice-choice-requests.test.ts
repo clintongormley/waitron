@@ -13,6 +13,7 @@ import {
   openRetrievedCounterInvoice,
   openTablePay,
   payReceiptInstead,
+  placedFullInvoiceAtNothing,
   receiptInstead,
   READER_TILL,
   retrievedCounterOrder,
@@ -501,6 +502,17 @@ describe("the Counter's choice", () => {
       }
     },
   );
+
+  it("saved on an order sent without payment, is kept when Card pays it at nothing", async () => {
+    const { el, api } = await placedFullInvoiceAtNothing();
+    await tenderTap(el, ".pay-card");
+
+    await vi.waitFor(() => expect(api.pay).toHaveBeenCalledOnce());
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+    const request = vi.mocked(api.pay).mock.calls[0]![0];
+    expect(request).toMatchObject({ id: "wo-2", lines: [] });
+    expect(request.shownInvoice).toEqual({ taxId: "12345678Z" });
+  });
 
   it("is saved when Pay opens on a retrieved order", async () => {
     const expectedEdit = { billId: "wo-1", editorVersion: 2, draftId: null, draftRevision: null };

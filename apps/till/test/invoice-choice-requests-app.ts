@@ -239,6 +239,51 @@ export async function retrievedCounterOrder(
   return { el, api };
 }
 
+/** A Counter order sent without payment, wo-2 at revision 3 holding one free Water and saved for a
+ * full invoice, opened from the waiting list on a till with a card reader. */
+export async function placedFullInvoiceAtNothing(
+  overrides: Record<string, unknown> = {},
+): Promise<{ el: TillApp; api: TillApi }> {
+  const id = "wo-2";
+  const water = { ...meal, id: "water", menuItemId: "offer-water", name: "Water", unitPrice: "0.00" };
+  const { el, api } = await mount({
+    ...READER_TILL,
+    retrievePlacedOrder: vi.fn(async () => ({
+      zoneId: null,
+      serviceMode: "ticket_then_pay",
+      id,
+      orderNumber: 8,
+      revision: 3,
+      label: null,
+      expectedEdit: null,
+      total: "0.00",
+      invoiceType: "F1",
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Example Guest",
+        address: "1 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
+      },
+      kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
+      lines: [
+        { workingOrderLineId: "dish-1", menuItemId: "offer-water", quantity: "1.000", product: water },
+      ],
+    })),
+    getTabLines: vi.fn().mockResolvedValue({
+      revision: 3,
+      lines: [line({ id: "dish-1", lineNo: 1, name: "Water", unitPriceGross: "0.00" })],
+    }),
+    pay: vi.fn().mockResolvedValue({ outcome: "captured", ticket: invoiceOf("0.00") }),
+    ...overrides,
+  });
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+  await flush(el);
+  emit(counter(el), "pay-waiting-order", { id });
+  await flush(el, 6);
+  return { el, api };
+}
+
 export async function openCounterPay(el: TillApp): Promise<void> {
   const tender = counter(el).shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;

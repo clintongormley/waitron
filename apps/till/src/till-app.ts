@@ -6190,12 +6190,19 @@ export class TillApp extends LitElement {
     this.errorKey = { code: "menu.version_changed" };
   }
 
-  /** The box refuses a full invoice on a Counter bill with nothing to pay (A555), so a choice held
-   * from before the basket came to 0.00 is let go. True when the box holds it saved: the payment
-   * puts it back to a receipt first, and lets go of it then. */
+  /** The box refuses a full invoice on a payment that carries the basket (A555), which is how Cash
+   * and Card pay an unsent basket at 0.00, so a choice held for it is let go. A placed order pays
+   * without its basket and keeps its choice, and a set menu pays through Pay. True when the box
+   * holds the choice saved: the payment puts it back to a receipt first. */
   #dropChoiceOnNothingToPay(): boolean {
     const id = this.#store.id;
-    if (this.#store.lineCount === 0 || compareDecimal(this.#store.total, decimal("0")) > 0)
+    if (
+      this.stage === "collect" ||
+      this.#store.lineCount === 0 ||
+      this.#store.lines.some((line) => line.setMenuId !== undefined) ||
+      !!this.#currentCounterSetMenuBill?.setMenus?.setMenus.length ||
+      compareDecimal(this.#store.total, decimal("0")) > 0
+    )
       return false;
     if (this.invoiceChoice?.orderId === id && this.invoiceChoice.saved === true) return true;
     this.#dropCounterChoice(id);
