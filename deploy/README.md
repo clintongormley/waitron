@@ -1068,13 +1068,15 @@ the relying party against the name in the address bar and raises `SecurityError`
 
 If you change `WAITRON_MANAGEMENT_ORIGIN` on a joined spare, the main box still looks for it at
 the previous address and may wait on startup with sales closed. If you can still use the previous
-address, restore the spare’s previous origin in `.env` and run `docker compose up -d` from its
-Compose directory. The main box checks the saved address again while it waits. If you cannot
+address, restore the spare’s previous origin in `.env`, along with its previous relying party if
+you changed it. Run `docker compose up -d` from the directory with the spare’s `compose.yml`.
+The main box checks the saved address again while it waits. If you cannot
 restore the old address, switch the spare off. An administrator can then
 [carry on as the main box](../apps/server/src/guide/en/servers.md#carry-on-as-the-main-box-carry-on).
 
-For a permanent change, follow [Remove a spare box](../apps/server/src/guide/en/servers.md#remove-a-spare-box-remove-a-spare),
-set the new origin and relying party in `.env` as described above, then follow
+To stop the main box waiting for the old address at future starts, follow
+[Remove a spare box](../apps/server/src/guide/en/servers.md#remove-a-spare-box-remove-a-spare).
+For a permanent change, set the new origin and relying party in `.env` as described above, then follow
 [Add a spare box](../apps/server/src/guide/en/servers.md#add-a-spare-box-adding-a-spare).
 
 The image also sets `WAITRON_VENUE_DOMAIN=waitron.local`, so a till's device cookie names the

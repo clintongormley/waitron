@@ -1164,8 +1164,8 @@ once released. Belongs with A1016.
   the spare answered on its new port and the main’s next start waited with sales closed
   (`~/waitron-campaign-e/receipts/a1742/spare-address-probe.log`). An automatic update would need
   the boxes to agree on a new signed list while keeping their backup copy current. Use the
-  [deployment guide](../../deploy/README.md#the-boxs-environment--deployenv) to restore the previous
-  origin or rejoin with the new one.
+  [deployment guide](../../deploy/README.md#the-boxs-environment--deployenv) to recover or to
+  remove and rejoin the spare with the new origin.
 
 - **Keep the recovery-key fingerprint in backup status** (owner, 2026-09-25). `backup-supervisor.ts` shows the first eight hex characters of its SHA-256. A reader of that status can compare a guessed key against it.
 
