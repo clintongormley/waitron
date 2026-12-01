@@ -226,6 +226,7 @@ describe("offerProducts", () => {
         zoneId: offers.zoneId,
         departmentId: expect.any(String),
         serviceMode: expected,
+        tablePayFirst: false,
       });
     },
   );
@@ -253,6 +254,7 @@ describe("offerProducts", () => {
         zoneId: offers.zoneId,
         departmentId: expect.any(String),
         serviceMode: paidWhen,
+        tablePayFirst: false,
       });
     },
   );
