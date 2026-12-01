@@ -48,20 +48,18 @@ const REPO_ROOT = join(import.meta.dirname, "..");
 /**
  * table -> the files allowed to write it, repo-relative. Why each entry is allowed:
  *
- *   `packages/provisioning/src/venue-apply.ts`   creates the taxpayer row and the node, under the
- *                                                setup-mode provision route, the
- *                                                `waitron-provision` command line, and the
- *                                                fiscal-readiness runner's throwaway database.
+ *   `packages/provisioning/src/venue-apply.ts`   creates taxpayer and node rows for setup, the CLI
+ *                                                and the fiscal-readiness runner. It creates
+ *                                                invoice series when no module owns them.
  *   `packages/provisioning/src/taxpayer-name.ts` changes the taxpayer's legal name or registered
  *                                                address, from the dashboard's legal-name and
  *                                                registered-address routes.
  *   `packages/db/src/node-identity.ts`           stamps a node's public key, from the setup-mode
  *                                                provision route.
  *   `packages/db/src/reserved-identity.ts`       writes dormant node rows for spare join and replaces
- *                                                invoice series for restore. The dormant series
- *                                                writer also serves the standby test fixture.
- *   `packages/fiscal-verifactu/src/allocation.ts` retires and opens series in one activation.
- *   `packages/provisioning/src/venue-apply.ts`   creates series at setup without a module series owner.
+ *                                                invoice series for restore.
+ *   `packages/fiscal-verifactu/src/allocation.ts`
+ *       retires and opens series in one activation.
  *   `packages/db/src/deployment.ts`              stamps the environment.
  *   `packages/node-db/src/box.ts`                writes each box column group and sweeps abandoned
  *                                                rows. Its signing writer and sweep are public;
