@@ -355,6 +355,9 @@ export class DevicesScreen extends LitElement {
         font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
       }
+      .edit-section > .hint {
+        margin: 0;
+      }
       .made-here {
         min-inline-size: 0;
         max-width: var(--wt-form-max-width);
@@ -2177,25 +2180,28 @@ export class DevicesScreen extends LitElement {
 
   #renderMadeHere(stations: readonly Station[]): TemplateResult {
     const epoch = this.#editEpoch;
-    return html`<wt-combobox
-      data-test="edit-made-here"
-      show-empty-option
-      name="madeHereStationIds"
-      .label=${t("devices.made_here")}
-      .hint=${t("devices.made_here_hint")}
-      .value=${this.#madeHereToSend(stations)[0] ?? ""}
-      .options=${[
-        { value: "", label: t("devices.nowhere") },
-        ...stations
-          .filter((station) => station.active)
-          .map((station) => ({ value: station.id, label: station.name })),
-      ]}
-      ?disabled=${this.editSaving}
-      @wt-change=${(e: CustomEvent<{ value: string }>) =>
-        this.isConnected &&
-        epoch === this.#editEpoch &&
-        this.#setEdit({ madeHere: e.detail.value === "" ? [] : [e.detail.value] })}
-    ></wt-combobox>`;
+    const value = this.#madeHereToSend(stations)[0] ?? "";
+    const hint = t("devices.made_here_hint");
+    return html` ${value === "" ? nothing : html`<p class="hint" aria-hidden="true">${hint}</p>`}
+      <wt-combobox
+        data-test="edit-made-here"
+        show-empty-option
+        name="madeHereStationIds"
+        .label=${t("devices.made_here")}
+        .hint=${hint}
+        .value=${value}
+        .options=${[
+          { value: "", label: t("devices.nowhere") },
+          ...stations
+            .filter((station) => station.active)
+            .map((station) => ({ value: station.id, label: station.name })),
+        ]}
+        ?disabled=${this.editSaving}
+        @wt-change=${(e: CustomEvent<{ value: string }>) =>
+          this.isConnected &&
+          epoch === this.#editEpoch &&
+          this.#setEdit({ madeHere: e.detail.value === "" ? [] : [e.detail.value] })}
+      ></wt-combobox>`;
   }
 
   #renderApproved(error: string): TemplateResult | typeof nothing {

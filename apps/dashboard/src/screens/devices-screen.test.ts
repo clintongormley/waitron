@@ -1720,7 +1720,16 @@ describe("the Edit dialog", () => {
     const el = await openEdit(api);
     const station = field(el, "edit-made-here");
     expect(station?.value).toBe("s2");
+    const explanation = () => station.closest("section")!.querySelector("p");
+    expect(explanation()?.textContent?.trim()).toBe(t("devices.made_here_hint"));
+    expect(explanation()).toBeVisible();
+    await chooseOption(station, "");
+    expect(explanation()).toBeNull();
+    expect(station.shadowRoot!.querySelector("[data-hint]")?.textContent).toBe(
+      t("devices.made_here_hint"),
+    );
     await chooseOption(station, "s1");
+    expect(explanation()).toBeVisible();
     await save(el);
     await vi.waitFor(() => expect(api.updateDevice).toHaveBeenCalledTimes(1));
     expect(vi.mocked(api.updateDevice).mock.calls[0]![1].madeHereStationIds).toEqual(["s1"]);
