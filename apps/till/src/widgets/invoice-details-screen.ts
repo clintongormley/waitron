@@ -21,6 +21,15 @@ import {
 import { trackDialog } from "./track-dialog.js";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import { savedElsewhere } from "../state/invoice-printer-here.js";
+import {
+  OWN_A4,
+  a4Printers,
+  invoicePrinterOptions,
+  plainReceipt,
+  printerRow,
+  receiptPrinters,
+  rowDelivery,
+} from "../state/invoice-printer-options.js";
 import { t } from "../i18n/t.js";
 import type {
   InvoiceDeliveryChoice,
@@ -40,8 +49,6 @@ export interface InvoiceRecipientDetail {
  * {@link TillInvoiceDetailsScreen.savedDelivery} back as it is), {@link OWN_A4}, or another A4
  * printer's or a receipt printer's id. */
 type DeliveryMedium = string;
-/** The Printer row of the device's own A4 invoice printer. */
-const OWN_A4 = "a4";
 
 /**
  * The full invoice's details as a full screen with Back: turns the device's delivery options into
@@ -128,35 +135,20 @@ export class TillInvoiceDetailsScreen extends LitElement {
     return this.renderRoot.querySelector("till-invoice-details-fields");
   }
 
-  /** The A4 printers offered: its own invoice printer first, then the others in the server's order. */
   #a4Printers(): InvoicePrinterChoice[] {
-    const printers = (this.deliveryOptions?.printers ?? []).filter(
-      (printer) => printer.kind === "a4",
-    );
-    return [
-      ...printers.filter((printer) => printer.own === "invoice"),
-      ...printers.filter((printer) => printer.own !== "invoice"),
-    ];
+    return a4Printers(this.deliveryOptions);
   }
 
-  /** The receipt printers offered: its own invoice printer, its own receipt printer, then the
-   * others in the server's order. */
   #receiptPrinters(): InvoicePrinterChoice[] {
-    const printers = (this.deliveryOptions?.printers ?? []).filter(
-      (printer) => printer.kind === "receipt",
-    );
-    return (["invoice", "receipt", null] as const).flatMap((own) =>
-      printers.filter((printer) => printer.own === own),
-    );
+    return receiptPrinters(this.deliveryOptions);
   }
 
   #receiptPrinter(medium: DeliveryMedium): InvoicePrinterChoice | undefined {
     return this.#receiptPrinters().find((printer) => printer.id === medium);
   }
 
-  /** Receipt paper without a printer named: listed only when none of its own is offered by name. */
   #plainReceipt(): boolean {
-    return !this.#receiptPrinters().some((printer) => printer.own !== null);
+    return plainReceipt(this.deliveryOptions);
   }
 
   /** Its own invoice printer of either kind, else its own receipt printer. */
@@ -173,11 +165,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
   }
 
   #row(printer: InvoicePrinterChoice): DeliveryMedium {
-    return printer.own === "invoice" ? OWN_A4 : printer.id;
-  }
-
-  #a4Printer(medium: DeliveryMedium): InvoicePrinterChoice | undefined {
-    return this.#a4Printers().find((printer) => this.#row(printer) === medium);
+    return printerRow(printer);
   }
 
   /** The staged delivery, unless it is a printer another device chose: this device's payment
@@ -232,34 +220,8 @@ export class TillInvoiceDetailsScreen extends LitElement {
     );
   }
 
-  /** Under its heading, each A4 printer by name, closed as "{name} (A4)"; then each receipt
-   * printer by name, closed as "{name} (receipt)", or receipt paper. */
   #printerOptions(): InvoicePrinterOption[] {
-    const a4 = t("invoice.printers_a4");
-    const receipts = t("invoice.printers_receipt");
-    const own = t(this.handheld ? "invoice.own_printer_phone" : "invoice.own_printer_till");
-    const ownReceipt = t(
-      this.handheld ? "invoice.own_receipt_printer_phone" : "invoice.own_receipt_printer_till",
-    );
-    const plain = { value: "receipt", label: t("invoice.delivery_receipt"), group: receipts };
-    return [
-      ...this.#a4Printers().map((printer) => ({
-        value: this.#row(printer),
-        label: printer.name,
-        group: a4,
-        valueLabel: t("invoice.printer_a4").replace("{printer}", () => printer.name),
-        ...(printer.own === "invoice" ? { description: own } : {}),
-      })),
-      ...this.#receiptPrinters().map((printer) => ({
-        value: printer.id,
-        label: printer.name,
-        group: receipts,
-        valueLabel: t("invoice.printer_receipt").replace("{printer}", () => printer.name),
-        ...(printer.own === "invoice" ? { description: own } : {}),
-        ...(printer.own === "receipt" ? { description: ownReceipt } : {}),
-      })),
-      ...(this.#plainReceipt() ? [plain] : []),
-    ];
+    return invoicePrinterOptions(this.deliveryOptions, this.handheld);
   }
 
   #unconfirmedLabel(): string {
@@ -292,10 +254,8 @@ export class TillInvoiceDetailsScreen extends LitElement {
   #delivery(send: InvoiceSend | undefined): InvoiceDeliveryChoice | undefined {
     if (!this.#sendOffered()) return this.#ownInvoiceReceiptPrinter() ?? this.savedDelivery;
     if (send?.by === "saved") return this.#savedUnoffered();
-    const printer = send?.by === "print" ? this.#a4Printer(send.printer) : undefined;
-    if (printer !== undefined) return { medium: "a4", pagePrinterId: printer.id };
-    const receipt = send?.by === "print" ? this.#receiptPrinter(send.printer) : undefined;
-    if (receipt !== undefined) return { medium: "receipt", printerId: receipt.id };
+    const row = send?.by === "print" ? rowDelivery(this.deliveryOptions, send.printer) : undefined;
+    if (row !== undefined) return row;
     if (send?.by === "email") return { medium: "email", recipient: send.address };
     return { medium: "receipt" };
   }
