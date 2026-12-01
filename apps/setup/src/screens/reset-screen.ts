@@ -92,7 +92,7 @@ export class SetupResetScreen extends LitElement {
           ? nothing
           : html`<p class="spare-address">
               ${t("reset.find_address")}<br />
-              <strong>${this.contactUrl}</strong>
+              <strong translate="no">${this.contactUrl}</strong>
             </p>`
       }
       <p data-test="remove-from-list">

@@ -68,7 +68,7 @@ La campana y **Estado del servidor** avisan si se retrasa el envío o la aplicac
 Si el servidor de reserva ofrece **Restablecer este servidor** tras interrumpirse la unión,
 abre esa pantalla y usa la dirección que muestra para localizar su fila en **Servidores**
 en el servidor principal. Sigue las instrucciones de la pantalla de restablecimiento para
-retirar el servidor y quitar su fila de la lista.
+elegir **Retirar del local** y **Quitar de la lista**.
 
 ## Imprimir un código QR para cada servidor {#switch-label}
 

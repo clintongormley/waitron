@@ -2796,6 +2796,12 @@ describe("resetting a join that stopped partway", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-provisioning]")).not.toBeNull();
     await expectAdoptIncompleteWithReset(el);
+    const reset = (await openReset(el)).shadowRoot!;
+    expect(reset.querySelector("[data-test=servers-link]")).toBeNull();
+    expect(reset.textContent).toContain(
+      "On the main box's Servers page, this box's row shows this address:",
+    );
+    expect(reset.querySelector('strong[translate="no"]')?.textContent).toBe(spareAddress);
   });
 
   it.each([

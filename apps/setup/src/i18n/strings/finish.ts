@@ -21,14 +21,14 @@ export const finishEn = {
   "reset.heading": "Reset this box",
   "reset.heading_resetting": "Resetting this box",
   "reset.explanation":
-    "This removes what the half-finished join left on this box and restarts it at a fresh setup. Nothing on the primary box is changed, so the primary may still list this box.",
+    "This reset acts on this box alone, removing what the half-finished join left and restarting it at a fresh setup. The main box may still list this box.",
   "reset.remove_plain":
-    "To take it off that list, open the primary's dashboard, then System, then Servers, open this box's row menu and choose Remove from venue, then open the row menu again and choose Clear from list. If its row already says Removed, only Clear from list is needed. Do this before you join this box again: otherwise the new join adds a second row that is hard to tell apart from this one, or is refused if the list is full.",
-  "reset.remove_before": "To take it off that list, open the primary's",
+    "To take it off that list, open the main box's dashboard, then System, then Servers, open this box's row menu and choose Remove from venue, then open the row menu again and choose Clear from list. If its row already says Removed, only Clear from list is needed. Do this before you join this box again: otherwise the new join adds a second row that is hard to tell apart from this one, or is refused if the list is full.",
+  "reset.remove_before": "To take it off that list, open the main box's",
   "reset.servers_link": "Servers page",
   "reset.remove_after":
     "and, in this box's row menu, choose Remove from venue, then Clear from list (only Clear from list if the row already says Removed). Do this before you join this box again, or the new join adds a second row that is hard to tell apart from this one, or is refused if the list is full.",
-  "reset.find_address": "Look for this address in Servers",
+  "reset.find_address": "On the main box's Servers page, this box's row shows this address:",
   "reset.back": "Back",
   "reset.submit": "Reset this box",
   "reset.busy": "Resetting…",
@@ -141,7 +141,8 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "reset.servers_link": "página Servidores",
   "reset.remove_after":
     "del principal y, en el menú de la fila de este servidor, elige Retirar del local y después Quitar de la lista (solo Quitar de la lista si la fila ya dice Retirado). Hazlo antes de volver a unir este servidor, o la nueva unión añade una segunda fila difícil de distinguir de esta, o se rechaza si la lista está llena.",
-  "reset.find_address": "Busca esta dirección en Servidores",
+  "reset.find_address":
+    "En la página Servidores del servidor principal, la fila de este servidor muestra esta dirección:",
   "reset.back": "Volver",
   "reset.submit": "Restablecer este servidor",
   "reset.busy": "Restableciendo…",
