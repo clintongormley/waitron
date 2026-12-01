@@ -371,8 +371,8 @@ export class TillBillRefundDialog extends LitElement {
 
   override render() {
     return html`<wt-dialog
-      .panelInset=${this.panelInset}
       ${trackDialog()}
+      .panelInset=${this.panelInset}
       .open=${this.active}
       .heading=${t("bill_refund.title")}
       .dismissible=${!this.busy}

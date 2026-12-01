@@ -1105,9 +1105,9 @@ export class TillBillPayDialog extends LitElement {
           ? payScanView(this, () => (this.scanning = false), this.handheld ? this.notice : null)
           : (this.#cardWaiting() ?? this.#body());
     return html`<wt-dialog
+      ${trackDialog()}
       .panelInset=${this.panelInset}
       ?data-pay-docked=${this.panelInset > 0}
-      ${trackDialog()}
       .open=${this.#active}
       .fullScreen=${opening}
       .heading=${opening ? "" : this.#heading()}

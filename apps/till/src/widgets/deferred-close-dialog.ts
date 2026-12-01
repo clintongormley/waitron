@@ -109,8 +109,8 @@ export class TillDeferredCloseDialog extends LitElement {
   override render() {
     const bill = this.bill;
     return html`<wt-dialog
-      .panelInset=${this.panelInset}
       ${trackDialog()}
+      .panelInset=${this.panelInset}
       .open=${this.open && bill !== null}
       .heading=${t("deferred_close.title")}
       .dismissible=${!this.busy}

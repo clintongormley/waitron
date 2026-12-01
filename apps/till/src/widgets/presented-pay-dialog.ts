@@ -390,8 +390,8 @@ export class TillPresentedPayDialog extends LitElement {
   override render() {
     const view = this.#view();
     return html`<wt-dialog
-      .panelInset=${this.panelInset}
       ${trackDialog()}
+      .panelInset=${this.panelInset}
       .open=${this.open}
       .heading=${
         this.tableName === ""
