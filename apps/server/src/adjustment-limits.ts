@@ -68,9 +68,10 @@ export interface CompAsk {
   /** For a dish's discount held on the bill, the rows the held discounts leave each line at with
    * this one among them, and the line each of the request's rows is on once it is given: its floor
    * is read there rather than on the request's own prices. Null for anything but a discount held on
-   * a dish; where the bill holds no discount and no set menu and the dish is no till row, so its
-   * own lines show what it takes; where it had to be given to be worked out and there was nothing
-   * to write with (the plan's `floorUntried`); and where `hold` answers it instead. */
+   * a dish; where the dish is no till row and only part of its line is taken, on a bill that holds
+   * no discount and no set menu, so its own lines show what it takes; where it had to be given to
+   * be worked out and there was nothing to write with (the plan's `floorUntried`); and where `hold`
+   * answers it instead. */
   heldDish: HeldDishTakes | null;
   /** For a dish's discount the save holds for real, in place of `heldDish` and `reduction`: holds
    * it once the bill's standing before it is read, and answers both as holding it gives them. */

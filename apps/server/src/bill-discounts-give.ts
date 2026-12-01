@@ -410,7 +410,12 @@ export async function heldDishFigures(
   const before = await storedOrderTotal(tx, ask.orderId);
   const hold: HoldingDish = async () => {
     const given = await holdDiscount(tx, cfg, ask, plan, target, {
-      before: giving?.before ?? (cfg.simplifiedInvoiceLimit === null ? null : before),
+      before:
+        giving === undefined
+          ? cfg.simplifiedInvoiceLimit === null
+            ? null
+            : before
+          : giving.before,
       approvedBy: null,
       held,
       at: giving?.at,
@@ -528,10 +533,10 @@ export async function replacingDishTotal(
  * {@link heldDishLines} says, and the bill's set menus are worked out again around it; `before` is
  * the bill's total before, for the simplified-invoice limit a released dish can raise it past. The
  * plan has already refused an amount its target cannot take (`refuseExceedingAmount`, or the
- * spread over a dish); one the held discounts before it leave a dish too little of is refused
- * here, and one that takes nothing `adjustment.no_reduction`. With `given`, what the plan already
- * held for it ({@link HoldingDish}), it holds nothing more and records `approvedBy` on those rows.
- * Moves the bill's and its party's revisions on and records `discount.given`.
+ * spread over a dish); one the held discounts before it leave a dish too little of is refused as
+ * it is held, and one that takes nothing `adjustment.no_reduction`. With `given`, what the plan
+ * already held for it ({@link HoldingDish}), it holds nothing more and records `approvedBy` on
+ * those rows. Moves the bill's and its party's revisions on and records `discount.given`.
  */
 export async function giveHeldDiscount(
   tx: Transaction,

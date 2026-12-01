@@ -234,9 +234,9 @@ export interface Plan {
   asked: AskedDiscount | null;
   /** A dish's held discount as holding it works out, which `reduction` and `approval` count, with
    * what the save held for it (`given`). Null for anything but a discount held on a dish; where the
-   * bill holds no discount and no set menu and the dish is no till row, so its own lines show what
-   * it takes; and where it had to be given to be worked out and there was no `cfg` to write with
-   * (`floorUntried`). */
+   * dish is no till row and only part of its line is taken, on a bill that holds no discount and no
+   * set menu, so its own lines show what it takes; and where it had to be given to be worked out
+   * and there was no `cfg` to write with (`floorUntried`). */
   dish: HeldDishFigures | null;
   stage: AdjustmentStage | null;
   /** Covers `pastLimits` too: one PIN approves both. */
@@ -349,13 +349,14 @@ export async function cancelRowMembers(
  * line, the amount and the reason's policy, and the rows it would change. A dish is
  * taken with its extras; part of one splits its extras in proportion, the part covered taking the
  * part of each. An extra is taken on its own, and only whole. `ending`'s adjustments are read as
- * ended (D59). It writes only to undo it: with `cfg`, a comp or discount written onto a dish or an
- * extra ({@link heldTargetOf} holds the rest), under a percentage limit below 100% on a bill
- * holding a discount, is written in a savepoint rolled back, for its reason's floor to count what
- * the held discounts take off the lines it leaves (spec 7.2); a dish's held discount on a till
- * row, or one that releases or splits its dish on a bill holding a discount or set menus, is given
- * and undone ({@link heldDishFigures}), for its limits to judge what holding it takes; with
- * `giving`, as the save plans, it is given and kept, and the plan's `dish.given` says what it holds.
+ * ended (D59). It writes only to undo it, except with `giving`: with `cfg`, a comp or discount
+ * written onto a dish or an extra ({@link heldTargetOf} holds the rest), under a percentage limit
+ * below 100% on a bill holding a discount, is written in a savepoint rolled back, for its reason's
+ * floor to count what the held discounts take off the lines it leaves (spec 7.2); a dish's held
+ * discount on a till row, or one that releases or splits its dish on a bill holding a discount or
+ * set menus, is given and undone ({@link heldDishFigures}), for its limits to judge what holding it
+ * takes; with `giving`, as the save plans, it is given and kept, and the plan's `dish.given` says
+ * what it holds.
  * With no `cfg`, as outside a transaction, neither is judged and the plan says so (`floorUntried`).
  */
 export async function planAdjustment(
