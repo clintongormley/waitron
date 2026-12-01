@@ -433,7 +433,7 @@ The [11 November firmware measurement](https://github.com/clintongormley/waitron
 observed one guest-requested restart into an exact target EFI entry, with the USB attached and
 first, BootNext consumed, BootOrder unchanged and both read-only disk hashes unchanged.
 That measurement preceded the [development console return](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-11-b3-18b-firmware-return.md).
-Physical-box checks remain unqualified.
+Physical-box checks remain unqualified. On the M710q, confirm that you can open the installed disk with the printed venue master key on an Italian keyboard after the security chip refuses to unlock it, and that adding the key to the disk finishes within 50 seconds.
 
 APPROVED WITH CHANGES, owner 2026-10-26 ~12:15:
 “We don't need the configuration code. It's not a concern. The rest approved.”
