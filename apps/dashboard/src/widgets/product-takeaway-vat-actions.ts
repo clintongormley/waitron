@@ -20,9 +20,13 @@ type TakeawayVatHost = HTMLElement &
     products: Product[];
   };
 
+function sameProducts(a: readonly string[], b: readonly string[]): boolean {
+  const set = new Set(a);
+  return set.size === new Set(b).size && b.every((id) => set.has(id));
+}
+
 export interface TakeawayVatView {
   vatRates: readonly string[];
-  /** The menu-settings answer's `takeawayVatToday`; null leaves the dialog saving nothing. */
   today: string | null;
 }
 
@@ -33,6 +37,7 @@ export class ProductTakeawayVatActions {
   #chosen: SelectedProducts | null = null;
   #busy = false;
   #refusal: unknown = null;
+  #selectionChanged = false;
 
   constructor(
     private readonly host: TakeawayVatHost,
@@ -45,6 +50,7 @@ export class ProductTakeawayVatActions {
     this.availability.dismissBatchNotice();
     this.#chosen = chosen;
     this.#refusal = null;
+    this.#selectionChanged = false;
     this.host.requestUpdate();
   }
 
@@ -54,7 +60,7 @@ export class ProductTakeawayVatActions {
       .filter(({ id }) => chosen.has(id))
       .flatMap(({ variants }) => variants.filter(({ ownTakeawayVatRate }) => ownTakeawayVatRate))
       .map(({ name }) => name);
-    const replaced = t("takeaway_vat_change.replaces_same_day");
+    const replaced = `${t("takeaway_vat_change.replaces_same_day")} ${t("takeaway_vat_change.later_days_kept")}`;
     if (!keeping.length) return replaced;
     const names = conjunctionList(keeping);
     return `${replaced} ${fill(
@@ -83,8 +89,27 @@ export class ProductTakeawayVatActions {
 
   async #save(event: CustomEvent<TakeawayVatChange>): Promise<void> {
     event.stopPropagation();
-    const chosen = this.#chosen;
-    if (!chosen || this.#busy) return;
+    const opened = this.#chosen;
+    if (!opened || this.#busy) return;
+    const chosen = this.availability.selected();
+    this.#refusal = null;
+    this.#selectionChanged = false;
+    if (!chosen) {
+      this.#chosen = null;
+      this.availability.notify(
+        { words: () => t("takeaway_vat_change.selection_empty"), refused: true },
+        opened.version,
+      );
+      return;
+    }
+    // A live update can move a product into or out of a selected category while the dialog is
+    // open; Save sends only the products the dialog has shown.
+    if (!sameProducts(chosen.ids, opened.ids)) {
+      this.#chosen = chosen;
+      this.#selectionChanged = true;
+      this.host.requestUpdate();
+      return;
+    }
     const sent = event.detail;
     const dialog = event.currentTarget as TakeawayVatChangeDialog;
     const ids = new Set(chosen.ids);
@@ -94,7 +119,6 @@ export class ProductTakeawayVatActions {
     );
     // Set at once, not at the host's next render, so a second press in the dialog sends nothing.
     dialog.busy = this.#busy = true;
-    this.#refusal = null;
     this.host.requestUpdate();
     try {
       await this.host.api.scheduleTakeawayVatRates(chosen.ids, sent.rate, sent.from);
@@ -135,11 +159,13 @@ export class ProductTakeawayVatActions {
       .earliest=${view.today}
       .note=${chosen ? this.#note(chosen.ids) : ""}
       .refusal=${this.#refusal}
+      .message=${this.#selectionChanged ? t("takeaway_vat_change.selection_changed") : ""}
       @takeaway-vat-save=${(event: CustomEvent<TakeawayVatChange>) => void this.#save(event)}
       @takeaway-vat-close=${(event: Event) => {
         event.stopPropagation();
         this.#chosen = null;
         this.#refusal = null;
+        this.#selectionChanged = false;
         this.host.requestUpdate();
       }}
     ></dashboard-takeaway-vat-change-dialog>`;

@@ -75,6 +75,8 @@ export class TakeawayVatChangeDialog extends LitElement {
   /** The error the host's request was refused with; null clears it. The host sets `busy` in its
    * `takeaway-vat-save` listener, before the request, so a second press sends nothing. */
   @property({ attribute: false }) refusal: unknown = null;
+  /** The host's own sentence for the bottom message, such as why it sent nothing. */
+  @property() message = "";
 
   @state() private draft: TakeawayVatChange = { rate: "", from: "" };
   /** The parts of `refusal` no longer shown: the field it names once edited, the bottom message
@@ -250,6 +252,7 @@ export class TakeawayVatChangeDialog extends LitElement {
     };
     const bottom = bottomMessage(
       refusal && !refusal.field ? refusal.words : "",
+      this.message,
       this.open && this.earliest === null ? t("takeaway_vat_change.day_unknown") : "",
       Object.keys(errors).length ? t("form.fix_fields") : "",
     );

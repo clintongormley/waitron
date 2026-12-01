@@ -175,7 +175,6 @@ export function productSelectionBar(options: {
   availabilityWriting: boolean | null;
   showAvailabilityProgress: boolean;
   markAvailability: (available: boolean) => void;
-  /** Whether the area charges takeaway VAT, so Change takeaway VAT is offered. */
   takeawayVat: boolean;
   changeTakeawayVat: () => void;
   move: () => void;
@@ -201,6 +200,11 @@ export function productSelectionBar(options: {
       }</span
     ></span
   >`;
+  const batchBlocked =
+    !options.availabilityCount ||
+    options.busy ||
+    options.availabilityWaiting ||
+    options.availabilityWriting !== null;
   const done = html`<wt-button
     data-test="cancel-selection"
     variant="secondary"
@@ -233,13 +237,7 @@ export function productSelectionBar(options: {
                 data-test=${`mark-${action}`}
                 variant="secondary"
                 .loading=${loading}
-                .disabled=${
-                  !loading &&
-                  (!options.availabilityCount ||
-                    options.busy ||
-                    options.availabilityWaiting ||
-                    batch !== null)
-                }
+                .disabled=${!loading && batchBlocked}
                 @click=${() => options.markAvailability(available)}
                 >${t(available ? "product.mark_available" : "product.mark_unavailable")}</wt-button
               >`;
@@ -249,12 +247,7 @@ export function productSelectionBar(options: {
                 ? html`<wt-button
                     data-test="change-takeaway-vat"
                     variant="secondary"
-                    .disabled=${
-                      !options.availabilityCount ||
-                      options.busy ||
-                      options.availabilityWaiting ||
-                      options.availabilityWriting !== null
-                    }
+                    .disabled=${batchBlocked}
                     @click=${options.changeTakeawayVat}
                     >${t("product.change_takeaway_vat")}</wt-button
                   >`

@@ -3028,12 +3028,17 @@ export const en = {
   "takeaway_vat_change.day_unknown":
     "The venue's date is not known, so no change can be scheduled. Check the time zone on the Venue tab in Venue settings.",
   "takeaway_vat_change.replaces_same_day": "A change already set for that day is replaced.",
+  "takeaway_vat_change.later_days_kept": "Changes already set for later days still happen.",
   "takeaway_vat_change.keeps_own_one": "{names} keeps its own rate.",
   "takeaway_vat_change.keeps_own": "{names} keep their own rates.",
   "takeaway_vat_change.saved_one": "Takeaway VAT for 1 product is {rate} from {day}.",
   "takeaway_vat_change.saved": "Takeaway VAT for {count} products is {rate} from {day}.",
   "takeaway_vat_change.deleted": "No takeaway VAT was changed: {name} was deleted.",
   "takeaway_vat_change.refused": "No takeaway VAT was changed. {reason}",
+  "takeaway_vat_change.selection_changed":
+    "The selected products changed while this window was open, so no takeaway VAT was changed. Check them and press Save again.",
+  "takeaway_vat_change.selection_empty":
+    "No takeaway VAT was changed: the selection no longer holds any product.",
   "editor.rate_percent": "{rate}%",
   "editor.variant_name_required": "Enter a variant name.",
   "editor.variants": "Variants",
@@ -8272,6 +8277,8 @@ export const es: Record<StringKey, string> = {
     "No se sabe la fecha del local, así que no se puede programar ningún cambio. Revisa la zona horaria en la pestaña Local de Ajustes del local.",
   "takeaway_vat_change.replaces_same_day":
     "Se sustituye cualquier cambio ya previsto para ese día.",
+  "takeaway_vat_change.later_days_kept":
+    "Los cambios ya previstos para días posteriores se mantienen.",
   "takeaway_vat_change.keeps_own_one": "{names} conserva su IVA para llevar propio.",
   "takeaway_vat_change.keeps_own": "{names} conservan su IVA para llevar propio.",
   "takeaway_vat_change.saved_one": "El IVA para llevar de 1 producto es del {rate} desde el {day}.",
@@ -8279,6 +8286,10 @@ export const es: Record<StringKey, string> = {
     "El IVA para llevar de {count} productos es del {rate} desde el {day}.",
   "takeaway_vat_change.deleted": "No se cambió ningún IVA para llevar: {name} se eliminó.",
   "takeaway_vat_change.refused": "No se cambió ningún IVA para llevar. {reason}",
+  "takeaway_vat_change.selection_changed":
+    "Los productos seleccionados cambiaron mientras la ventana estaba abierta, así que no se cambió ningún IVA para llevar. Revísalos y vuelve a pulsar Guardar.",
+  "takeaway_vat_change.selection_empty":
+    "No se cambió ningún IVA para llevar: la selección ya no contiene ningún producto.",
   "editor.rate_percent": "{rate} %",
   "editor.variant_name_required": "Introduce un nombre de variante.",
   "editor.variants": "Variantes",

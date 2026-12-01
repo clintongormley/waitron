@@ -57,7 +57,7 @@ import {
   productRoutingFeedback,
   productAvailabilityFeedback,
   productAvailabilityFeedbackStyles,
-  productBatchAvailabilityNotice,
+  productBatchNotice,
 } from "./product-list-action-feedback.js";
 import { ProductAvailabilityActions, productSelectionOf } from "./product-availability-actions.js";
 import { ProductTakeawayVatActions } from "./product-takeaway-vat-actions.js";
@@ -472,9 +472,6 @@ export class ProductBrowser extends LitElement {
       this.destination = "";
   }
 
-  #selection(keys = this.selected): ProductSelection {
-    return productSelectionOf(keys);
-  }
   /** A row inside a category that moves goes with it; listed as well, the server would re-file it
    * at the destination and pull it out of its category. */
   #outermost(selection: ProductSelection): ProductSelection {
@@ -541,7 +538,7 @@ export class ProductBrowser extends LitElement {
     this.actionError = "";
     this.#operationFeedback.reset();
     this.summaryFailed = false;
-    this.operationSelection = this.#outermost(this.#selection(keys));
+    this.operationSelection = this.#outermost(productSelectionOf(keys));
     this.#moveDrop =
       droppedDestination === undefined ? undefined : { keys, destination: droppedDestination };
     this.destination = droppedDestination ?? "";
@@ -552,7 +549,7 @@ export class ProductBrowser extends LitElement {
     if (this.operationBusy || this.summaryLoading) return;
     this.actionError = "";
     this.#operationFeedback.reset();
-    const selection = this.#selection(keys);
+    const selection = productSelectionOf(keys);
     this.operationSelection = selection;
     this.contents = "move_up";
     this.summaries = [];
@@ -1051,7 +1048,7 @@ export class ProductBrowser extends LitElement {
       this.#availability.selectionVersion === this.#selectionVersion
         ? this.#availability.batchNotice
         : null;
-    return html`${productAvailabilityFeedback(this.#availability.refusal)}${productBatchAvailabilityNotice(
+    return html`${productAvailabilityFeedback(this.#availability.refusal)}${productBatchNotice(
         batchNotice,
         this.#dismissBatchNotice,
       )}<dashboard-product-list

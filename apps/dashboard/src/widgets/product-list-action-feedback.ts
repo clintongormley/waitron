@@ -6,7 +6,7 @@ import { fill, t } from "../i18n/t.js";
 import { countOf } from "./count-text.js";
 import type {
   ProductAvailabilityRefusal,
-  ProductBatchAvailabilityNotice,
+  ProductBatchNotice,
 } from "./product-availability-actions.js";
 
 export function productListActionFeedback(message: string, announce: boolean) {
@@ -78,8 +78,8 @@ export function productAvailabilityFeedback(refusal: ProductAvailabilityRefusal 
     : html`<p class="availability-error" role="alert">${availabilityRefusalText(refusal)}</p>`;
 }
 
-export function productBatchAvailabilityNotice(
-  notice: ProductBatchAvailabilityNotice | null,
+export function productBatchNotice(
+  notice: ProductBatchNotice | null,
   dismiss: (event: Event) => void,
 ) {
   const result = notice !== null && ("words" in notice ? !notice.refused : !("error" in notice));

@@ -45,7 +45,7 @@ export interface ProductAvailabilityRefusal {
   error: unknown;
 }
 
-export type ProductBatchAvailabilityNotice =
+export type ProductBatchNotice =
   | ProductAvailabilityRefusal
   | { count: number; available: boolean }
   /** `words` is called each time the notice is drawn, so it follows a change of language. */
@@ -55,7 +55,7 @@ export class ProductAvailabilityActions {
   pending: ReadonlyMap<string, boolean> = new Map();
   batch: boolean | null = null;
   refusal: (ProductAvailabilityRefusal & { id: string }) | null = null;
-  batchNotice: ProductBatchAvailabilityNotice | null = null;
+  batchNotice: ProductBatchNotice | null = null;
   /** The selection the batch notice and progress belong to; neither shows once it is replaced. */
   selectionVersion?: number;
 
@@ -94,7 +94,7 @@ export class ProductAvailabilityActions {
   }
 
   /** Shows `notice` for the selection `version` names. */
-  notify(notice: ProductBatchAvailabilityNotice, version: number): void {
+  notify(notice: ProductBatchNotice, version: number): void {
     this.selectionVersion = version;
     this.batchNotice = notice;
     this.host.requestUpdate();
