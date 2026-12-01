@@ -39,11 +39,7 @@ export async function restatementFor(
       reason: "replaced_figures_differ",
     });
   }
-  return restatementFields(
-    { replaced: filed, restated: restatement.restated },
-    change,
-    original,
-  );
+  return restatementFields({ replaced: filed, restated: restatement.restated }, change, original);
 }
 
 /** Whether `figures` names each rate once; `sameFigures` keeps only a rate's last line. */
