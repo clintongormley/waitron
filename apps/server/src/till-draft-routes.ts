@@ -51,6 +51,7 @@ import {
   run,
   runSaveDraft,
   runDeadEndsDraft,
+  runBodyCourse,
   runBodyGroup,
   runDeadEndsOrder,
 } from "./till-api-errors.js";
@@ -143,16 +144,17 @@ export function mountTillDraftRoutes(
   );
 
   app.post("/api/parties/:id/bills/:billId/draft-preview", (c) =>
-    run(c, log, async () => {
+    runBodyCourse(c, log, async () => {
       // Passive, as its GET twin is, so a quote records no last-seen time for the device.
       const session = await requireSession(deps, c, { passive: true });
       const partyId = requireDraftPartyParam(c.req.param("id"));
       const billId = requireUuidParam(c.req.param("billId"), "WorkingOrderId").toLowerCase();
       const cfg = requestCfg(deps.cfg, session);
-      const body = asObject(await readRawJsonBody<unknown>(c));
+      const raw = await readRawJsonBody<unknown>(c);
       const answer = await deps.db.withWriteLock(async () => {
         await checkZones(deps.db, session, [{ partyId }]);
-        return readDraftPreview(deps.db, cfg, partyId, billId, body.lines);
+        const { lines } = asObject(raw);
+        return readDraftPreview(deps.db, cfg, partyId, billId, { lines });
       });
       return c.json(answer);
     }),

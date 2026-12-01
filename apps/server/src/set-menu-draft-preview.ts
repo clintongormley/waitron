@@ -17,7 +17,7 @@ export async function readDraftPreview(
   cfg: TradingContext,
   partyId: string,
   billId: string,
-  givenLines?: unknown,
+  given?: { lines: unknown },
 ) {
   await requireOpenParty(tx, partyId);
   await requireBillOfParty(tx, partyId, billId);
@@ -26,9 +26,9 @@ export async function readDraftPreview(
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
   const draft =
-    givenLines === undefined
+    given === undefined
       ? await readDraftRound(tx, partyId, billId)
-      : await readGivenDraftRound(tx, partyId, billId, givenLines);
+      : await readGivenDraftRound(tx, partyId, billId, given.lines);
   const lines = await readGroupingLines(tx, billId);
   const sources = new Map<string, { draftLineId: string; portion: number }>();
   const draftRows = new Map<string, WorkingOrderLineInsert>();
