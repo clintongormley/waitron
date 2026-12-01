@@ -149,6 +149,118 @@ it("keeps opening the table and collecting its dishes on separate keyboard targe
   expect(opened).toHaveBeenCalledOnce();
 });
 
+async function tableOnList() {
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: [seated({ signals: [ready] })],
+    zones: [zone],
+    useFloorFooter: true,
+    now,
+  });
+  const opener = page.getByRole("button", { name: /Table 4.*2 Lager/ });
+  await expect.element(opener).toBeVisible();
+  return { el, opener: opener.element() as HTMLButtonElement };
+}
+
+it.each(["same row", "drag", "outside the row", "another party"] as const)(
+  "releases a held List row with %s",
+  async (release) => {
+    const { el, opener } = await tableOnList();
+    const opened = vi.fn();
+    el.addEventListener("open-table", opened);
+    const menu = page.getByRole("dialog", { name: /Table 4/ });
+    const { x, y } = opener.getBoundingClientRect();
+    const pointer = (target: EventTarget, type: string, dx = 0, dy = 0) =>
+      target.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          composed: true,
+          pointerId: 1,
+          pointerType: "touch",
+          clientX: x + 2 + dx,
+          clientY: y + 12 + dy,
+        }),
+      );
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      pointer(opener, "pointerdown");
+      vi.advanceTimersByTime(500);
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("till-table-details-sheet")).toBeNull();
+      if (release === "another party") {
+        el.tables = [seated({ signals: [ready] }, { id: "v2" })];
+        await el.updateComplete;
+        expect(el.shadowRoot!.querySelector(".floor-job-open")).toBe(opener);
+      }
+      if (release === "drag") pointer(window, "pointermove", 0, 20);
+      pointer(
+        window,
+        "pointerup",
+        release === "outside the row" ? -4 : 0,
+        release === "drag" ? 20 : 0,
+      );
+      opener.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+    } finally {
+      vi.useRealTimers();
+    }
+    if (release === "same row") await expect.element(menu).toBeVisible();
+    else {
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("till-table-details-sheet")).toBeNull();
+    }
+    expect(opened).not.toHaveBeenCalled();
+  },
+);
+
+it("opens a List table menu with Shift+F10 and returns focus on Escape", async () => {
+  const { el, opener } = await tableOnList();
+  expect(getComputedStyle(opener).userSelect).toBe("none");
+  opener.focus();
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  await expect.element(page.getByRole("dialog", { name: /Table 4/ })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(opener);
+});
+
+it.each([true, false])("opens a List order with its row's draft choice (%s)", async (draft) => {
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: [
+      seated(
+        draft ? {} : { signals: [ready] },
+        draft
+          ? {
+              unsentDrafts: [
+                {
+                  billId: "wo-4",
+                  billNumber: 1,
+                  ownerId: "p1",
+                  ownerName: "Ana",
+                  lineCount: 2,
+                  savedAt: new Date(now).toISOString(),
+                },
+              ],
+            }
+          : {},
+      ),
+    ],
+    zones: [zone],
+    useFloorFooter: true,
+    now,
+  });
+  const opened = vi.fn();
+  el.addEventListener("open-table", opened);
+  const row = el.shadowRoot!.querySelector(".floor-job-open")!;
+  row.dispatchEvent(
+    new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+  );
+  const action = page.getByRole("button", { name: "Open the order", exact: true });
+  await expect.element(action, { timeout: 2000 }).toBeVisible();
+  await action.click();
+  expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([
+    draft ? { tableId: "t4", seated: true, draft: true } : { tableId: "t4", seated: true },
+  ]);
+});
+
 it("ticks the minutes of a second job even when collection leads the same table", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(now);

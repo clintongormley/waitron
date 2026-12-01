@@ -400,6 +400,7 @@ describe("pay, then order dessert", () => {
       state: "open",
       name: null,
       displayName: "Table 21",
+      openedAt: (await partyRow(v, partyId)).openedAt,
       openingBillId: tabId,
       outstanding: "0.00",
       billCount: 1,

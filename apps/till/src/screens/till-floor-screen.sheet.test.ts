@@ -342,7 +342,7 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
 
   it("Rotate, Back and Take off call their routes; Change seats asks first", async () => {
     const api = stubApi();
-    const el = await mount([planned("t1", 2, { seats: 6 })], api);
+    const el = await mount([planned("t1", 2, { seats: 6, movedFromSaved: true })], api);
     const refreshes = countRefreshes(el);
 
     await press(el, "t1", "rotate");
@@ -439,7 +439,7 @@ describe("till-floor-screen: the sheet's actions and the room's revision", () =>
     ];
     for (const [action, route, args] of calls) {
       const api = stubApi();
-      const el = await mount([planned("t1", 2, { zoneRevision: 7 })], api);
+      const el = await mount([planned("t1", 2, { zoneRevision: 7, movedFromSaved: true })], api);
       await press(el, "t1", action);
       expect(route(api)).toHaveBeenCalledExactlyOnceWith(...args);
       cleanupWidgets();

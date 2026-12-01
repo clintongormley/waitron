@@ -686,7 +686,12 @@ describe("till-floor-screen: Split tables… on a group", () => {
       const api = { ...stubApi(), backToSavedToday: vi.fn<TillApi["backToSavedToday"]>() };
       api.splitOffToday.mockResolvedValueOnce(answered);
       api.backToSavedToday.mockResolvedValueOnce({ zoneId: "z1", revision: 9 });
-      const el = await mount(groupFloor(), api);
+      const tables = groupFloor().map((table) =>
+        table.id === "bar"
+          ? { ...table, today: { ...table.today!, movedFromSaved: true as const } }
+          : table,
+      );
+      const el = await mount(tables, api);
       send(await openSplit(el, "bar"), "split-joined-confirm", { partIds: ["c5"], seats: 8 });
       await settle(el);
       send(el.shadowRoot!.querySelector("wt-floor-map")!, "wt-table-details", { tableId: "bar" });

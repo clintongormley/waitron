@@ -67,6 +67,8 @@ function row(
   >
     <button
       class="floor-job-open"
+      data-floor-table=${table.id}
+      ?data-floor-draft=${kind === "not-sent"}
       type="button"
       @click=${() => open(table, kind === "not-sent" ? { draft: true } : undefined)}
     >
@@ -116,7 +118,7 @@ function tableCount(
   if (tables.length === 0) return html`<p class="floor-job-count">${label}</p>`;
   return html`<details class="floor-job-tables">
     <summary class="floor-job-count">${label}</summary>
-    <div class="grid">${tables.map(card)}</div>
+    <div class="grid">${repeat(tables, ({ id }) => id, card)}</div>
   </details>`;
 }
 

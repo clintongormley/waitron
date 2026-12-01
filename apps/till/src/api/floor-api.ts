@@ -97,6 +97,7 @@ export interface TableParty {
   kitchenNote: KitchenNoteSnapshot;
   revision: number;
   guestCount: number | null;
+  openedAt?: string;
   state: "open" | "closed";
   /** The name staff gave the party, or null. */
   name: string | null;
@@ -279,6 +280,7 @@ export interface TableToday {
   /** A reset left its change waiting until someone marks it moved. Optional so hand-built fixtures
    * need not say it; the server always does. */
   needsMoving?: boolean;
+  movedFromSaved?: true;
 }
 /** A change to today's floor answers its room's new revision. */
 export interface FloorAnswer {

@@ -1113,11 +1113,15 @@ describe("listTablesWithState (occupancy)", () => {
     await asApp((tx) =>
       addGroupedTabRound(tx, cfg, tabId, [{ menuItemId: coffeeOffer, quantity: "2" }]),
     );
+    const [seatedAt] = await db
+      .select({ openedAt: parties.openedAt })
+      .from(parties)
+      .where(eq(parties.id, partyId));
     const busy = await asApp((tx) => listTablesWithState(tx));
     expect(busy[0]).toMatchObject({
       state: "open-tab",
       hasOpenTab: true,
-      party: expect.objectContaining({ openingBillId: tabId }),
+      party: expect.objectContaining({ openingBillId: tabId, openedAt: seatedAt!.openedAt }),
       tabLineCount: 1,
       tabTotal: "3.00",
       pendingDeliveries: 0,

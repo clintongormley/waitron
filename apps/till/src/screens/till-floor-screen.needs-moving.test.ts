@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { WtButton, WtDialog, WtFloorMap } from "@waitron/ui";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -184,6 +184,18 @@ describe("till-floor-screen: a table that needs moving", () => {
 
     expect(api.markMovedToday).toHaveBeenCalledWith("t3", 6);
     expect(moveDialog(el)).toBeNull();
+  });
+
+  it("Mark moved is the main action in the table menu", async () => {
+    const api = stubApi();
+    const el = await mount([moving("t3", 12)], api);
+    send(mapOf(el), "wt-table-details", { tableId: "t3" });
+    const action = page.getByRole("button", { name: "Mark moved", exact: true });
+    await expect.element(action, { timeout: 2000 }).toBeVisible();
+    await action.click();
+    await settle(el);
+    expect(api.markMovedToday).toHaveBeenCalledExactlyOnceWith("t3", 6);
+    expect(el.shadowRoot!.querySelector("till-table-details-sheet")).toBeNull();
   });
 
   it("Cancel closes the question and sends nothing", async () => {
@@ -405,6 +417,14 @@ describe("till-floor-screen: a table that needs moving", () => {
     expect(card(el, "t3").querySelector("[data-needs-moving]")).not.toBeNull();
     expect(card(el, "t3").querySelector("[data-mark-moved]")).toBeNull();
     expect(card(el, "t3").querySelector("[data-leave-here]")).toBeNull();
+    const opener = page.getByRole("button", { name: "3, Needs moving", exact: true });
+    await expect.element(opener, { timeout: 2000 }).toBeVisible();
+    (opener.element() as HTMLElement).focus();
+    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    await expect
+      .element(page.getByRole("dialog", { name: "Table 3", exact: true }), { timeout: 2000 })
+      .toBeVisible();
+    expect(page.getByRole("button", { name: "Mark moved" }).query()).toBeNull();
   });
 
   it("closes the question once a read no longer has the table needing moving", async () => {

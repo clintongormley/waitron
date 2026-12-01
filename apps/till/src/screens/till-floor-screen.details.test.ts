@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "../i18n/t.js";
-import { userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { clockTime, setLocale } from "../i18n/t.js";
+import { page, userEvent } from "vitest/browser";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  pageAt,
+  PHONE_FONT,
+  resetPage,
+} from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { TillTableDetailsSheet } from "../widgets/table-details-sheet.js";
@@ -109,6 +116,118 @@ afterEach(() => {
 });
 
 describe("till-floor-screen's details sheet", () => {
+  it("shows one line of party details in a bottom sheet with an Open the order button", async () => {
+    const openedAt = "2026-10-10T18:24:00.000Z";
+    const el = await mount([
+      table("t4", {
+        ...seated,
+        label: "4",
+        party: party({ name: "Ana", guestCount: 3, billCount: 2, openedAt }),
+        signals: [{ kind: "bill_requested", requestedAt: openedAt }],
+      }),
+    ]);
+    const opened = vi.fn();
+    el.addEventListener("open-table", opened);
+    const sheet = await askDetails(el, "t4");
+    expect(sheet.shadowRoot!.querySelector("wt-row-actions")?.bottomSheet).toBe(true);
+    const menu = page.getByRole("dialog", { name: "Table 4 · Ana" });
+    await expect.element(menu, { timeout: 2000 }).toBeVisible();
+    expect(sheetText(sheet, "[data-table-summary]")).toBe(
+      `3 guests · €10.00 · 2 bills · seated ${clockTime(new Date(openedAt))}`,
+    );
+    const open = page.getByRole("button", { name: "Open the order", exact: true });
+    const primary = open.element();
+    const style = getComputedStyle(primary);
+    expect
+      .soft([primary.getBoundingClientRect().height, style.fontSize, style.fontWeight])
+      .toEqual([52, "16px", style.getPropertyValue("--wt-font-weight-bold").trim()]);
+    const job = sheet.shadowRoot!.querySelector(".table-menu-jobs")!;
+    const host = sheet.shadowRoot!.querySelector(".table-menu-primary")!;
+    expect(job.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await open.click();
+    expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([
+      { tableId: "t4", seated: true },
+    ]);
+    await el.updateComplete;
+    expect(sheetOf(el)).toBeNull();
+  });
+
+  it("seats from a free table menu and offers Back to saved place only on a moved table", async () => {
+    const free = table("t4", { label: "4" });
+    const el = await mount([free]);
+    el.canChangeToday = true;
+    const sheet = await askDetails(el, "t4");
+    const seat = page.getByRole("button", { name: "Seat a party", exact: true });
+    const back = page.getByRole("button", { name: "Back to saved place", exact: true });
+    await expect.element(seat, { timeout: 2000 }).toBeVisible();
+    expect(back.query()).toBeNull();
+    expect(
+      [...sheet.shadowRoot!.querySelectorAll("wt-menu-row")].map((row) => [row.label, row.value]),
+    ).toEqual([
+      ["Join tables", ""],
+      ["Seats", 4],
+      ["Name", "4"],
+      ["Rotate", ""],
+      ["Take off", ""],
+    ]);
+    el.tables = [{ ...free, today: today({ movedFromSaved: true }) }];
+    await el.updateComplete;
+    await sheet.updateComplete;
+    await expect.element(back, { timeout: 2000 }).toBeVisible();
+    await seat.click();
+    await expect.element(page.getByRole("dialog", { name: "Seat table 4" })).toBeVisible();
+  });
+
+  it("keeps the Spanish summary's facts on one line on a phone", async () => {
+    const phoneFont = await loadPhoneFont();
+    try {
+      await pageAt(390, 844);
+      setLocale("es");
+      const el = await mount([
+        table("t4", {
+          ...seated,
+          label: "4",
+          party: party({
+            name: "Ana",
+            guestCount: 3,
+            billCount: 2,
+            outstanding: "73.20",
+            openedAt: "2026-10-10T18:24:00.000Z",
+          }),
+        }),
+      ]);
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      const sheet = await askDetails(el, "t4");
+      await expect
+        .element(page.getByRole("dialog", { name: "Mesa 4 · Ana" }), { timeout: 2000 })
+        .toBeVisible();
+      const range = document.createRange();
+      range.selectNodeContents(sheet.shadowRoot!.querySelector("[data-table-summary]")!);
+      expect(range.getClientRects()).toHaveLength(1);
+    } finally {
+      document.fonts.delete(phoneFont);
+      setLocale("en");
+      await resetPage();
+    }
+  });
+
+  it("leaves layout edits out of an occupied table's menu", async () => {
+    const el = await mount([
+      table("t4", {
+        ...seated,
+        party: party(),
+        today: today({ movedFromSaved: true }),
+      }),
+    ]);
+    el.canChangeToday = true;
+    const sheet = await askDetails(el, "t4");
+    expect(
+      [...sheet.shadowRoot!.querySelectorAll<HTMLElement>("[data-today-action]")].map(
+        (action) => action.dataset["todayAction"],
+      ),
+    ).toEqual(["join-with"]);
+  });
+
   it("opens the sheet on the map's request, headed as the map draws the table", async () => {
     const el = await mount([
       table("t4", { today: today({ joinId: "j1", joinSeats: 6 }) }),
@@ -248,15 +367,15 @@ describe("till-floor-screen's details sheet", () => {
     }
   });
 
-  it("Close in the sheet closes it, and the request goes no further", async () => {
+  it("Escape closes the sheet, and the request goes no further", async () => {
     const el = await mount([table("t4", { ...seated, party: party() })]);
     const outside = vi.fn();
     document.addEventListener("details-close", outside);
     try {
-      const sheet = await askDetails(el, "t4");
-      sheet.shadowRoot!.querySelector<HTMLElement>("[data-details-close]")!.click();
-      await el.updateComplete;
-      expect(sheetOf(el)).toBeNull();
+      await askDetails(el, "t4");
+      await expect.element(page.getByRole("dialog", { name: /Terrace 4/ })).toBeVisible();
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => sheetOf(el)).toBeNull();
       expect(outside).not.toHaveBeenCalled();
     } finally {
       document.removeEventListener("details-close", outside);
