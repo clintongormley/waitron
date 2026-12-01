@@ -191,6 +191,10 @@ roles before choosing again.
 In **Hardware**, open **Device profiles**. Search for the profile you need, then select its row to
 edit. Use its **⋮** menu to duplicate or delete it.
 
+When adding a profile, choose **POS device** for a till, phone or tablet, or **Prep station
+display** for a kitchen screen. Use **Counter** for a fixed counter or **Waiter** for staff who
+work across the venue.
+
 Choose **What it can do** for actions and screens. Choose one kitchen screen and its stations and zones; every device using the profile inherits it. Open a marked tab to fix its field, then choose **Save**.
 
 In **Printers and card readers**, switch on the equipment this profile can use. To reorder
@@ -204,7 +208,7 @@ another allowed zone or change the profile's department, then try again.
 ## Who can sign in on a device {#device-profile-sign-in}
 
 Open **Device profiles** and edit the profile used by the device. Under **Who can sign in**,
-select its job roles and save. For example, select Waiter for a handheld used by your waiting staff.
+select its job roles and save. For example, select Waiter for a device used by your waiting staff.
 Everyone holding a selected job can sign in; their permissions still decide what they can do.
 Leave every job unticked to let nobody sign in. When you add a profile, it starts with every current
 job selected. Copying a profile keeps its selections. When you add a job later, select it on the

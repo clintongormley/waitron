@@ -17,6 +17,7 @@ const NAME_COLUMNS: Record<string, readonly string[]> = {
   catalogues: ["name"],
   sections: ["internal_name"],
   categories: ["name"],
+  device_profiles: ["name"],
   option_lists: ["name", "kitchen_name"],
   option_labels: ["name", "kitchen_name"],
   extra_lists: ["name", "kitchen_name"],

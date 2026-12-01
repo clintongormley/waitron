@@ -364,7 +364,7 @@ describe("devSetup against a real venue directory", () => {
     );
     expect(profiles).toEqual([
       {
-        name: "Counter",
+        name: "Deli till",
         capabilities: [
           "integrated-card-payment",
           "open-cash-drawer",
@@ -427,17 +427,22 @@ describe("devSetup against a real venue directory", () => {
     ]);
   });
 
-  it("enrols a till, handheld and three kitchen displays via the real enrol path", async () => {
+  it("enrols two POS devices with their scoped profiles and three kitchen displays via the real enrol path", async () => {
     const rows = await readVenue(async (db) => {
       const result = await db.execute<{
         label: string;
         form_factor: string;
+        profile: string;
+        department: string | null;
+        starting_zone: string | null;
         screen: string | null;
         station_names: string | null;
         every_station: number | null;
         every_zone: number | null;
       }>(
-        sql`select d.label, dp.form_factor, dks.key as screen, json_type(dks.value, '$.stationIds') = 'null' as every_station,
+        sql`select d.label, dp.form_factor, dp.name as profile,
+                   department.name as department, zone.name as starting_zone,
+                   dks.key as screen, json_type(dks.value, '$.stationIds') = 'null' as every_station,
                    (select group_concat(name, ',') from (
                       select ks.name from json_each(dks.value, '$.stationIds') s
                       join kitchen_stations ks on ks.id = s.value
@@ -445,6 +450,8 @@ describe("devSetup against a real venue directory", () => {
                    case when dks.key is null then null when dks.key = 'station' then 0 else json_type(dks.value, '$.zoneIds') = 'null' end as every_zone
             from devices d
             join device_profiles dp on dp.id = d.device_profile_id
+            left join departments department on department.id = dp.order_department_id
+            left join floor_zones zone on zone.id = dp.order_starting_zone_id
             left join json_each(dp.kitchen_views) dks on true
             order by d.label`,
       );
@@ -452,16 +459,11 @@ describe("devSetup against a real venue directory", () => {
     });
     expect(rows).toEqual([
       {
-        label: "Counter",
+        label: "Deli till",
         form_factor: "pos",
-        screen: null,
-        every_station: null,
-        station_names: null,
-        every_zone: null,
-      },
-      {
-        label: "Handheld 1",
-        form_factor: "pos",
+        profile: "Deli till",
+        department: "Deli",
+        starting_zone: "Deli counter",
         screen: null,
         every_station: null,
         station_names: null,
@@ -470,6 +472,9 @@ describe("devSetup against a real venue directory", () => {
       {
         label: "Pass",
         form_factor: "kds",
+        profile: "Demo pass",
+        department: null,
+        starting_zone: null,
         screen: "pass",
         every_station: 0,
         station_names: "Deli prep,Kitchen",
@@ -478,6 +483,9 @@ describe("devSetup against a real venue directory", () => {
       {
         label: "Pass display (view only)",
         form_factor: "kds",
+        profile: "Demo pass display",
+        department: null,
+        starting_zone: null,
         screen: "pass_monitor",
         every_station: 1,
         station_names: null,
@@ -486,10 +494,24 @@ describe("devSetup against a real venue directory", () => {
       {
         label: "Station screen",
         form_factor: "kds",
+        profile: "Kitchen",
+        department: null,
+        starting_zone: null,
         screen: "station",
         every_station: 0,
         station_names: "Kitchen",
         every_zone: 0,
+      },
+      {
+        label: "Waiter 1",
+        form_factor: "pos",
+        profile: "Waiter",
+        department: "Restaurant and bar",
+        starting_zone: "Dining room",
+        screen: null,
+        every_station: null,
+        station_names: null,
+        every_zone: null,
       },
     ]);
   });
@@ -501,8 +523,8 @@ describe("devSetup against a real venue directory", () => {
     });
     const printed = DEMO_DEVICE_LINES.join("\n");
     for (const label of labels) expect(printed).toContain(label);
-    expect(printed).toContain("Counter (till)");
-    expect(printed).toContain("Handheld 1 (handheld)");
+    expect(printed).toContain("Deli till");
+    expect(printed).toContain("Waiter 1");
     expect(printed).toContain("Station screen");
     expect(printed).toContain("Pass");
     expect(printed).toContain("Pass display (view only)");

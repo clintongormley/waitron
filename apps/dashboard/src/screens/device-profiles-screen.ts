@@ -55,7 +55,6 @@ import type { StringKey } from "../i18n/strings.js";
 // A local mirror keeps the layouts barrel's database imports out of the browser bundle.
 import {
   CAPABILITY_FLAGS,
-  FORM_FACTORS,
   NAVIGATION_SCREENS,
   PROFILE_ACTIONS,
   PROFILE_SCREENS,
@@ -572,6 +571,8 @@ const FIELD_BY_REASON: Record<string, EditorField> = {
   bad_starting_screen: "startingScreen",
 };
 
+const PROFILE_FORM_FACTORS: readonly FormFactor[] = ["pos", "kds"];
+
 @customElement("dashboard-device-profiles-screen")
 export class DeviceProfilesScreen extends LitElement {
   static override styles = [
@@ -808,7 +809,7 @@ export class DeviceProfilesScreen extends LitElement {
   @state() private editingId: string | null = null;
   @state() private draftName = "";
   @state() private draftCapabilities: CapabilityFlag[] = [];
-  @state() private draftFormFactor: FormFactor = FORM_FACTORS[0];
+  @state() private draftFormFactor: FormFactor = "pos";
   @state() private draftInactivityMinutes: number | null = null;
   @state() private invalidInactivityText: string | null = null;
   #otherInactivityDraft?: Pick<ProfileDraft, "inactivityMinutes" | "invalidInactivityText">;
@@ -1291,7 +1292,7 @@ export class DeviceProfilesScreen extends LitElement {
     this.targetUnavailable = false;
     this.draftName = "";
     this.draftCapabilities = [];
-    this.draftFormFactor = FORM_FACTORS[0];
+    this.draftFormFactor = "pos";
     this.draftInactivityMinutes = null;
     this.invalidInactivityText = null;
     this.#otherInactivityDraft = undefined;
@@ -1528,6 +1529,13 @@ export class DeviceProfilesScreen extends LitElement {
     this.draftName = event.detail.value;
     this.#clearRefusal("name");
     this.#draftScope?.changed();
+  }
+
+  #formFactors(): readonly FormFactor[] {
+    const current = this.#loaded?.formFactor;
+    return current === undefined || PROFILE_FORM_FACTORS.includes(current)
+      ? PROFILE_FORM_FACTORS
+      : [...PROFILE_FORM_FACTORS, current];
   }
 
   #onFormFactor(event: CustomEvent<{ value: string }>): void {
@@ -2458,7 +2466,7 @@ export class DeviceProfilesScreen extends LitElement {
               name="formFactor"
               label=${t("device_profiles.form_factor")}
               search="auto"
-              .options=${FORM_FACTORS.map((ff) => ({
+              .options=${this.#formFactors().map((ff) => ({
                 value: ff,
                 label: t(`device_profiles.form_factor.${ff}` as StringKey),
               }))}

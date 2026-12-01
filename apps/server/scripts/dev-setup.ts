@@ -270,12 +270,12 @@ async function provisionVenue(
 
 /** What `pnpm dev:setup` prints under "Pick a pre-enrolled device"; one entry per enrolled device. */
 export const DEMO_DEVICE_LINES: readonly string[] = [
-  "Counter (till) · Handheld 1 (handheld)",
+  "Deli till · Waiter 1",
   "Station screen · Pass · Pass display (view only)",
 ];
 
 /**
- * Enrol a till, a handheld and three kitchen displays through `enrolDeviceForTest`, which bypasses
+ * Enrol two POS devices and three kitchen displays through `enrolDeviceForTest`, which bypasses
  * the pairing window and number match, so `?dev`'s chooser lists them on first run. Each device is
  * its own transaction: a failure partway leaves the earlier devices enrolled.
  *
@@ -318,9 +318,9 @@ async function seedDemoDevices(
     throw new Error("dev-setup: no default preparation station for the station screen");
   }
 
-  await enrolDeviceForTest(db, cfg, { name: "Counter", profileId: profileFor("counter").id });
+  await enrolDeviceForTest(db, cfg, { name: "Deli till", profileId: profileFor("counter").id });
   await enrolDeviceForTest(db, cfg, {
-    name: "Handheld 1",
+    name: "Waiter 1",
     profileId: profileFor("waiter").id,
   });
 

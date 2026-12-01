@@ -1478,5 +1478,6 @@ emparejado, sigue usando ese dispositivo; pulsa **Elegir otro dispositivo** en l
 pantalla de acceso para cambiarlo. Una pantalla de cocina ofrece la misma opción junto al idioma.
 
 Elige dispositivos distintos en cada pestaña para iniciar y cerrar sesión por separado. Las
-pestañas que eligen el mismo dispositivo comparten su sesión. Usa **Emparejar otro dispositivo**
-si necesitas añadir uno.
+pestañas que eligen el mismo dispositivo comparten su sesión. Para añadir uno, elige
+**Emparejar otro dispositivo** y apruébalo en **Hardware → Dispositivos** con el perfil TPV que
+usará el personal.
