@@ -94,6 +94,7 @@ export const probeTillReload: BrowserCommand<[scenario: Scenario, leave?: Leave]
           ],
           selectedZoneIds: ["counter"],
           startingZoneId: "counter",
+          startingZoneFrom: "profile",
           adjusted: false,
           saved: false,
         }),

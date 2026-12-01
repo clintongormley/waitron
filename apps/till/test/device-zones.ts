@@ -26,6 +26,7 @@ export function deviceZonesFixture(
     zones,
     selectedZoneIds: zones.map((zone) => zone.id),
     startingZoneId: zones[0]?.id ?? null,
+    startingZoneFrom: null,
     adjusted: false,
     saved: false,
   };
@@ -61,6 +62,7 @@ export function deviceZonesFor(menu: {
     zones,
     selectedZoneIds: zones.map((zone) => zone.id),
     startingZoneId: menu.context.zoneId,
+    startingZoneFrom: "profile",
     adjusted: false,
     saved: false,
   };

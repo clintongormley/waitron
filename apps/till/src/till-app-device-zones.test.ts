@@ -69,12 +69,20 @@ const zones: DeviceZoneSelection["zones"] = [
     serviceMode: "table_tab",
   },
 ];
-const selection = (ids: string[], start: string | null, saved = true): DeviceZoneSelection => ({
+const selection = (
+  ids: string[],
+  start: string | null,
+  saved = true,
+  startingZoneFrom: DeviceZoneSelection["startingZoneFrom"] = start !== null && saved
+    ? "device"
+    : null,
+): DeviceZoneSelection => ({
   profileId: "profile",
   snapshot: "scope",
   zones,
   selectedZoneIds: ids,
   startingZoneId: start,
+  startingZoneFrom,
   adjusted: false,
   saved,
 });

@@ -39,6 +39,7 @@ const selection: DeviceZoneSelection = {
   ],
   selectedZoneIds: ["shop", "room"],
   startingZoneId: "room",
+  startingZoneFrom: "device",
 };
 
 it("uses only selected permitted zones in display order and starts on the selected table zone", () => {

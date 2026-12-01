@@ -10,6 +10,7 @@ const selection: DeviceZoneSelection = {
   snapshot: "scope",
   selectedZoneIds: ["bar", "room"],
   startingZoneId: "bar",
+  startingZoneFrom: "device",
   adjusted: false,
   saved: true,
   zones: [
@@ -47,7 +48,13 @@ describe.each(["light", "dark"] as const)("zones dialog a11y (%s)", (theme) => {
               state === "loading"
                 ? null
                 : state === "no-zones"
-                  ? { ...selection, zones: [], selectedZoneIds: [], startingZoneId: null }
+                  ? {
+                      ...selection,
+                      zones: [],
+                      selectedZoneIds: [],
+                      startingZoneId: null,
+                      startingZoneFrom: null,
+                    }
                   : selection,
             loading: state === "loading",
           },
