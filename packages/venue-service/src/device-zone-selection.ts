@@ -108,8 +108,7 @@ export async function readDeviceZoneSelection(
         ? null
         : startingZoneId === stored?.startingZoneId
           ? "device"
-          : startingZoneId === profileScope[0]?.startingZoneId &&
-              startingZoneId === scope.startingZoneId
+          : startingZoneId === profileScope[0]?.startingZoneId
             ? "profile"
             : null,
     adjusted,

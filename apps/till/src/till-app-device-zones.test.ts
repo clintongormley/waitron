@@ -1933,6 +1933,7 @@ describe("a handheld's zones", () => {
       );
       expect(await floorZoneIds(el)).toEqual(["room", "garden"]);
       expect(api.getDeviceZones).toHaveBeenCalledOnce();
+      expect(api.listDefaultZoneOffers).not.toHaveBeenCalled();
     },
   );
 
@@ -2238,6 +2239,10 @@ describe("a handheld's zones", () => {
     expect(counter(el)?.selectedServiceZoneId).toBe("bar");
     expect(counter(el)?.products.map((product) => product.productId)).toEqual(["coffee"]);
     expect(api.listZoneOffers.mock.calls.map(([id]) => id)).toEqual(["bar"]);
+    shell(el).dispatchEvent(new CustomEvent("new-sale", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(shell(el).activeScreen).toBe("counter");
+    expect(counter(el)?.selectedServiceZoneId).toBe("bar");
   });
 
   it("opens an unrestricted till on Floor when it has both floor and counter zones", async () => {

@@ -621,7 +621,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A1761. One kind of staff device, the POS device (owner, 1 December 2026).** Till, phone and
   tablet profiles still need to merge into "POS device" ("Dispositivo TPV"), with layout following
-  screen size and a live connection on each device. The starter "Handheld" profile becomes "Waiter".
+  screen size and a live connection on each device. The live connection follows the box's
+  20-connection qualification (A1761-0). The starter "Handheld" profile becomes "Waiter".
   [Design](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash refunds for card payments still need their
