@@ -38,7 +38,7 @@ Each part aims to reach a pull request in under three hours. Its own plan choose
 | K Online status | `apps/server/src/cloud-api.ts` and the menu editor’s Online tab from piece 3 | 80 code, 85 tests |
 | G retirement | Cloud `packages/remote-access/src/guest-menu.ts`, `packages/account-http/src/guest-menu.ts` and `docs/backlog/guest-menu.md`. Remove the signed actions here and in Waitron’s `packages/contract/src/signing/installation-proof.ts` once neither side needs them. | 80 code, 70 tests |
 
-2026-12-02: Waitron’s `packages/contract` no longer accepts the three signed actions (A1751). Cloud reads them through its pinned copy of that published package, so it accepts them until it moves to a release that carries this change.
+2026-12-02: Waitron’s `packages/contract` no longer accepts the three signed actions (A1751). Cloud reads them through its pinned copy of that published package, so its copy of the reader still accepts them until it moves to a release that carries this change; no Cloud route has handled them since waitron-cloud #1543.
 
 The box tests the allowlist, serving state and photo admission. The test gate checks routing, limits,
 forwarded cache headers and the venue block. The paired test over real HTTPS covers publish, disable,
