@@ -114,13 +114,13 @@ Usa el nombre con el que el local llama de verdad al plato.
 
 Dos nombres opcionales están en **Detalles**:
 
-- Un **nombre para el cliente**, en **En la carta**, con un campo por cada idioma de contenido. Es lo
+- Un **nombre para el cliente**, en **En la carta**, con un campo por cada idioma. Es lo
   que lee el comensal: el ticket y la factura. Un ticket y una factura muestran el nombre para el cliente
-  del idioma predeterminado sea cual sea el idioma en que se imprimen, o el nombre del personal si
-  dejas ese nombre predeterminado en blanco. Un campo regional como **Inglés (Estados Unidos)**
+  del idioma principal sea cual sea el idioma en que se imprimen, o el nombre del personal si
+  dejas ese nombre en blanco. Un campo regional como **Inglés (Estados Unidos)**
   es opcional. Déjalo vacío para usar el inglés o escribe solo las palabras que cambian. Revisa
   los nombres regionales en la pestaña **Vista previa** de la carta. Los nombres regionales no
-  sustituyen al nombre predeterminado en el ticket.
+  sustituyen al nombre en el idioma principal en el ticket.
 - Un **nombre de estación de preparación**, en **Estación de preparación**. Es lo que imprime la comanda de estación y lo que muestran las
   pantallas de estación. Es útil cuando la etiqueta corta que necesita un cocinero no es el nombre con el
   que vendes. Déjalo en blanco y la estación verá el nombre del personal.
@@ -179,8 +179,8 @@ Los campos del producto sin guardar siguen ahí si el guardado anidado falla o l
 ## Elige el orden de plato {#course}
 
 Los locales nuevos en España empiezan con **Bebidas**, **Pica pica**, **Entradas**, **Platos
-principales**, **Postres** y **Café**, en ese orden. Los nombres siguen el idioma del contenido
-inicial. Asigna estos órdenes de plato a tus productos o adapta la lista a tu servicio.
+principales**, **Postres** y **Café**, en ese orden. Los nombres siguen el idioma de
+trabajo. Asigna estos órdenes de plato a tus productos o adapta la lista a tu servicio.
 
 Usa el campo **Orden de plato**, en **Estación de preparación** dentro de **Detalles**, para
 elegir el de los platos nuevos. Se guarda con el producto. En una mesa, organiza los platos en
@@ -565,7 +565,7 @@ opciones**. Elige un elemento para ver lo que puedes cambiar:
   nombres.
 - Una sección: su nombre interno, su nombre para el cliente y su imagen.
 
-Los nombres para el cliente y las descripciones muestran un campo por cada idioma del contenido.
+Los nombres para el cliente y las descripciones muestran un campo por cada idioma.
 Deja el campo vacío para usar el texto que aparece junto a la flecha o escribe el que quieras
 fijar en la carta publicada. Elige o quita una imagen igual que en el editor de productos. Un plato con variantes se cobra al
 precio de cada variante, así que corrige el precio en sus variantes, que su formulario muestra con su precio; corregir el
@@ -638,7 +638,7 @@ están en español. En una mesa a la hora de comer, abre **Menús de mediodía**
 (14 €) o el **Menú especial** (20 €). Prueba el **Solomillo** con 5 € de suplemento en el Menú del día.
 **Ensalada** usa el nombre de estación de preparación **ENSALADA · MENÚ** y una unidad propia,
 **Ración**, abreviada **rac**. **Café de la casa** tiene dos variantes y el nombre de estación de preparación
-**CAFÉ · BAR DE ABAJO**. Los nombres para el cliente conservan los idiomas de contenido del
+**CAFÉ · BAR DE ABAJO**. Los nombres para el cliente conservan los idiomas del
 local, por lo que cambiar los nombres internos no sustituye las palabras del ticket.
 
 Una demostración en Cataluña o las Islas Baleares empieza como **Can Delgado**, con

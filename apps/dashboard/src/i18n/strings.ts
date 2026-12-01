@@ -1001,7 +1001,7 @@ export const en = {
     "1 order at this venue is still in progress in the current receipt language, so it cannot be changed yet.",
   "receipts.language_stored": "By default, receipts print in {stored} until you switch to {fixed}.",
   "receipt_language.warning":
-    "By default, receipts print in {receipt}, which is not one of your content languages. Product names on them print in {default}, the default language.",
+    "By default, receipts print in {receipt}, which is not one of your languages. Product names on them print in {default}, the main language.",
   "nav.translations": "Translations",
   "venue_languages.undo": "Undo",
   "venue_languages.receipt": "Receipts print in",
@@ -2085,7 +2085,7 @@ export const en = {
   "units.selected_one": "1 selected",
   "products.add_product": "Add product",
   "products.add_needs_unit": "Add a unit to add products.",
-  "products.add_needs_language": "Enable a content language to add products.",
+  "products.add_needs_language": "Choose a main language to add products.",
   "receipt.header_subtitle": "Slogan",
   "receipt.footer_message": "Footer message",
   "floor_plan_editor.title": "Floor plan",
@@ -4060,7 +4060,7 @@ export const en = {
   "menus.include_direct_hint":
     "Off: its sections and products appear in this list directly, in their own order.",
   "menus.include_names_required":
-    "Add the folder's customer-facing name in the default content language, or remove all of the folder's customer-facing names.",
+    "Add the folder's customer-facing name in the main language, or remove all of the folder's customer-facing names.",
   "menus.include_image_invalid":
     "The folder's image is not in the library. Choose another, or remove it.",
   "menus.include_color_invalid":
@@ -4423,7 +4423,7 @@ export const en = {
   "menu_patch.needs_correcting": "Needs correcting",
   "menu_patch.fix_items": "Correct the fields marked on {items} to continue.",
   "menu_patch.no_longer_fits":
-    "One of these changes no longer fits the live menu, for example because the venue's content languages changed while you were editing. Nothing was put live. Reload reads the live menu and content languages again and checks each change: it drops each one that does not fit, says how many, and keeps the rest.",
+    "One of these changes no longer fits the live menu, for example because the venue's languages changed while you were editing. Nothing was put live. Reload reads the live menu and languages again and checks each change: it drops each one that does not fit, says how many, and keeps the rest.",
   "menu_patch.products_note":
     "The next normal publish from the products puts the old values back unless you fix the products too.",
   "menu_patch.products_note_declared":
@@ -4435,10 +4435,8 @@ export const en = {
     "Version {liveNumber} went live while you were patching. Reload to patch it instead; changes that still fit are kept.",
   "menu_patch.dropped_one": "1 change no longer fits the live version and was dropped.",
   "menu_patch.dropped_many": "{count} changes no longer fit the live version and were dropped.",
-  "menu_patch.trimmed_one":
-    "1 change lost what was typed in a language removed from the content languages.",
-  "menu_patch.trimmed_many":
-    "{count} changes lost what was typed in a language removed from the content languages.",
+  "menu_patch.trimmed_one": "1 change lost what was typed in a language that was removed.",
+  "menu_patch.trimmed_many": "{count} changes lost what was typed in a language that was removed.",
   "menu_patch.refixed_one":
     "1 change lost the name typed in a language the included folder now sets.",
   "menu_patch.refixed_many":
@@ -6190,7 +6188,7 @@ export const es: Record<StringKey, string> = {
   "receipts.language_stored":
     "Por defecto, los tiques se imprimen en {stored} hasta que cambies a {fixed}.",
   "receipt_language.warning":
-    "Por defecto, los tiques se imprimen en {receipt}, que no es uno de tus idiomas del contenido. Los nombres de los productos salen en {default}, el idioma predeterminado.",
+    "Por defecto, los tiques se imprimen en {receipt}, que no es uno de tus idiomas. Los nombres de los productos salen en {default}, el idioma principal.",
   "nav.translations": "Traducciones",
   "venue_languages.undo": "Deshacer",
   "venue_languages.receipt": "Los tiques se imprimen en",
@@ -7296,7 +7294,7 @@ export const es: Record<StringKey, string> = {
   "units.selected_one": "1 seleccionado",
   "products.add_product": "Añadir producto",
   "products.add_needs_unit": "Añade una unidad para añadir productos.",
-  "products.add_needs_language": "Activa un idioma de contenido para añadir productos.",
+  "products.add_needs_language": "Elige un idioma principal para añadir productos.",
   "receipt.header_subtitle": "Eslogan",
   "receipt.footer_message": "Mensaje de pie",
   "floor_plan_editor.title": "Plano de sala",
@@ -9305,7 +9303,7 @@ export const es: Record<StringKey, string> = {
   "menus.include_direct_hint":
     "Desactivado: sus secciones y productos aparecen directamente en esta lista, en su propio orden.",
   "menus.include_names_required":
-    "Añade el nombre de la carpeta para el cliente en el idioma de contenido predeterminado, o quita todos los nombres de la carpeta para el cliente.",
+    "Añade el nombre de la carpeta para el cliente en el idioma principal, o quita todos los nombres de la carpeta para el cliente.",
   "menus.include_image_invalid":
     "La imagen de la carpeta no está en la biblioteca. Elige otra o quítala.",
   "menus.include_color_invalid": "No se aceptó el color de la carpeta. Elige otro color o ninguno.",
@@ -9675,7 +9673,7 @@ export const es: Record<StringKey, string> = {
   "menu_patch.needs_correcting": "Necesita corrección",
   "menu_patch.fix_items": "Corrige los campos marcados en {items} para continuar.",
   "menu_patch.no_longer_fits":
-    "Una de estas correcciones ya no encaja en la carta publicada, por ejemplo porque los idiomas del contenido del local han cambiado mientras editabas. No se ha publicado nada. Volver a cargar lee de nuevo la carta publicada y los idiomas del contenido y comprueba cada corrección: descarta las que no encajan, dice cuántas y conserva el resto.",
+    "Una de estas correcciones ya no encaja en la carta publicada, por ejemplo porque los idiomas del local han cambiado mientras editabas. No se ha publicado nada. Volver a cargar lee de nuevo la carta publicada y los idiomas y comprueba cada corrección: descarta las que no encajan, dice cuántas y conserva el resto.",
   "menu_patch.products_note":
     "La próxima publicación normal desde los productos vuelve a poner los valores anteriores, salvo que corrijas también los productos.",
   "menu_patch.products_note_declared":
@@ -9688,10 +9686,9 @@ export const es: Record<StringKey, string> = {
   "menu_patch.dropped_one": "1 corrección ya no encaja en la versión publicada y se ha descartado.",
   "menu_patch.dropped_many":
     "{count} correcciones ya no encajan en la versión publicada y se han descartado.",
-  "menu_patch.trimmed_one":
-    "1 corrección ha perdido lo escrito en un idioma que se ha quitado de los idiomas del contenido.",
+  "menu_patch.trimmed_one": "1 corrección ha perdido lo escrito en un idioma que se ha quitado.",
   "menu_patch.trimmed_many":
-    "{count} correcciones han perdido lo escrito en un idioma que se ha quitado de los idiomas del contenido.",
+    "{count} correcciones han perdido lo escrito en un idioma que se ha quitado.",
   "menu_patch.refixed_one":
     "1 corrección ha perdido el nombre escrito en un idioma que ahora fija la carpeta incluida.",
   "menu_patch.refixed_many":

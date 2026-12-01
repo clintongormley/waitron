@@ -1182,7 +1182,7 @@ const droppedNote = (el: MenuPatchDialog) =>
 
 /** The bottom message's sentence saying how many changes a removed language cut, if any. */
 const trimmedNote = (el: MenuPatchDialog) =>
-  /\d+ changes? lost what was typed in a language removed from the content languages\./.exec(
+  /\d+ changes? lost what was typed in a language that was removed\./.exec(
     bottomMessage(el),
   )?.[0] ?? null;
 
@@ -1530,7 +1530,7 @@ it("explains a refusal that names no field shown, at the bottom, and keeps Put l
     ],
     [
       refusal("menu_patch.invalid", { change: 0, field: "target" }),
-      "One of these changes no longer fits the live menu, for example because the venue's content languages changed while you were editing. Nothing was put live. Reload reads the live menu and content languages again and checks each change: it drops each one that does not fit, says how many, and keeps the rest.",
+      "One of these changes no longer fits the live menu, for example because the venue's languages changed while you were editing. Nothing was put live. Reload reads the live menu and languages again and checks each change: it drops each one that does not fit, says how many, and keeps the rest.",
     ],
     [new Error("the box is unreachable"), codeMessage("server.internal")],
   ] as const) {
@@ -1956,9 +1956,7 @@ it("counts as text let go a change typed only in a language the venue's content 
   await el.updateComplete;
   expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
   expect(droppedNote(el)).toBeNull();
-  expect(trimmedNote(el)).toBe(
-    "1 change lost what was typed in a language removed from the content languages.",
-  );
+  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
 });
 
 for (const [width, height] of [
@@ -1980,8 +1978,7 @@ for (const [width, height] of [
       setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
       await el.updateComplete;
       await modal(el).updateComplete;
-      const sentence =
-        "1 change lost what was typed in a language removed from the content languages.";
+      const sentence = "1 change lost what was typed in a language that was removed.";
       const message = modal(el).shadowRoot!.querySelector<HTMLElement>(".footer > .form-message");
       expect(message?.textContent).toContain(sentence);
       const box = message!.getBoundingClientRect();
@@ -2014,9 +2011,7 @@ it("forgets and counts an error in a language the venue switches off", async () 
   await el.updateComplete;
   expect(refusalsIn(el)).toBe("");
   expect(droppedNote(el)).toBeNull();
-  expect(trimmedNote(el)).toBe(
-    "1 change lost what was typed in a language removed from the content languages.",
-  );
+  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
 });
 
 it("shows a refusal for a change the venue's content languages drop while it is being sent", async () => {
@@ -2054,9 +2049,7 @@ it("shows a refusal for a change the venue's content languages drop while it is 
     expect(el.shadowRoot!.querySelector('[data-test="review-step"]')).toBeNull();
     expect(form(el).querySelector("h3")!.textContent!.trim()).toBe("Drinks");
     expect(droppedNote(el)).toBeNull();
-    expect(trimmedNote(el)).toBe(
-      "1 change lost what was typed in a language removed from the content languages.",
-    );
+    expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
     expect(refusalsIn(el)).toBe("");
   } finally {
     window.removeEventListener("unhandledrejection", record);
@@ -2113,9 +2106,7 @@ it("keeps a field's refusal for when the form is back after a read fails during 
     expect(form(el).querySelector("h3")!.textContent!.trim()).toBe("Salad");
     expect(field(el, "wt-input", "kitchen-name").error).toBe("Check this value.");
     expect(refusalsIn(el)).toBe("Correct the fields marked on Salad to continue.");
-    expect(trimmedNote(el)).toBe(
-      "1 change lost what was typed in a language removed from the content languages.",
-    );
+    expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
   } finally {
     window.removeEventListener("unhandledrejection", record);
   }
@@ -2345,9 +2336,7 @@ it("goes back to editing, saying why, when a removed language leaves the review 
   expect(el.shadowRoot!.querySelector('[data-test="review-step"]')).toBeNull();
   expect(footerButton(el, "put-live")).toBeNull();
   expect(form(el).querySelector("h3")!.textContent!.trim()).toBe("Drinks");
-  expect(trimmedNote(el)).toBe(
-    "1 change lost what was typed in a language removed from the content languages.",
-  );
+  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
   expect(el.shadowRoot!.activeElement).toBe(footerButton(el, "close"));
 });
 
@@ -2382,9 +2371,7 @@ it("retires a no-longer-fits refusal once the content languages drop the change 
   expect(el.shadowRoot!.querySelector('[data-test="review-step"]')).toBeNull();
   expect(patchLiveMenu).toHaveBeenCalledTimes(1);
   expect(droppedNote(el)).toBeNull();
-  expect(trimmedNote(el)).toBe(
-    "1 change lost what was typed in a language removed from the content languages.",
-  );
+  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
 });
 
 it("leaves a typed value alone when the version shown is delivered again", async () => {
@@ -2920,9 +2907,7 @@ it("keeps a translated change in the languages the venue keeps, and counts each 
   await el.updateComplete;
   expect(el.changes).toEqual([{ target: soup, field: "description", value: { es: "Caliente" } }]);
   expect(droppedNote(el)).toBeNull();
-  expect(trimmedNote(el)).toBe(
-    "2 changes lost what was typed in a language removed from the content languages.",
-  );
+  expect(trimmedNote(el)).toBe("2 changes lost what was typed in a language that was removed.");
   setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
   await el.updateComplete;
   await pick(el, "Soup");
@@ -3000,9 +2985,7 @@ it("counts a change once however many times it loses wording to a switched-off l
     setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
     await el.updateComplete;
   }
-  expect(trimmedNote(el)).toBe(
-    "1 change lost what was typed in a language removed from the content languages.",
-  );
+  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
 });
 
 /** Soup's description is "Old soup" in English throughout; version 3's Spanish is "Sopa vieja",
@@ -3108,9 +3091,7 @@ it("counts text typed in a language removed while its field fails its own check"
   expect(el.changes).toEqual([]);
   setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
   await el.updateComplete;
-  expect(trimmedNote(el)).toBe(
-    "1 change lost what was typed in a language removed from the content languages.",
-  );
+  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
   setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
   await el.updateComplete;
   expect(field(el, "wt-input", "description-es").value).toBe("Sopa vieja");
@@ -3136,9 +3117,7 @@ it("keeps and stages the valid text of a field whose failing language is removed
   expect(field(el, "wt-input", "description-en").error).toBe("");
   expect(el.changes).toEqual([{ target: soup, field: "description", value: { en: "Hot soup" } }]);
   expect(droppedNote(el)).toBeNull();
-  expect(trimmedNote(el)).toBe(
-    "1 change lost what was typed in a language removed from the content languages.",
-  );
+  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
   expect(refusalsIn(el)).toBe("");
   expect(footerButton(el, "review")!.disabled).toBe(false);
 });
@@ -3184,9 +3163,7 @@ it("judges a field whose failing language was removed against the version shown 
   await type(el, "wt-input", "names-es", "x".repeat(5000));
   setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
   await el.updateComplete;
-  expect(trimmedNote(el)).toBe(
-    "1 change lost what was typed in a language removed from the content languages.",
-  );
+  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
   data.invalidate([{ type: "menu_versions", id: "v-4" }]);
   await vi.waitFor(() => expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu"));
   setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
@@ -3244,9 +3221,7 @@ it("Reload takes menu and languages together, applying neither after a language 
   expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
   expect(currentContentLanguages().languages).toEqual(["es"]);
   expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
-  expect(trimmedNote(el)).toBe(
-    "1 change lost what was typed in a language removed from the content languages.",
-  );
+  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
 });
 
 it("reports losses per event, retaining the notice through automatic zero-loss updates", async () => {

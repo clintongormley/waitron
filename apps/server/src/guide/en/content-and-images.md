@@ -1,10 +1,10 @@
 # Languages and photographs for your menu
 
 You can add French text to a Spanish menu without changing the language of the dashboard
-or your receipts. Start by choosing the languages your content supports, then add translations as
-you need them. Customer-facing translations are optional, including in your default language.
+or your receipts. Start by choosing your languages, then add translations as
+you need them. Customer-facing translations are optional, including in your main language.
 Your products, sections, [extras and options](modifiers.md) and units share these language choices.
-A photo needs a name in your default language when you upload or edit it.
+A photo needs a name in your main language when you upload or edit it.
 
 The regional demo's photograph library keeps customer-language labels. In Catalonia
 and the Balearic Islands, these include **Botifarra amb mongetes de la casa**; in the Valencian
@@ -22,12 +22,12 @@ Choose your screen, receipt and customer-facing languages separately.
 You can rename those items after setup. To change a name from an imported configuration, edit
 that item after setup.
 
-## Choose your content languages {#languages}
+## Choose your languages {#languages}
 
-A new venue starts with its content languages already chosen: the languages Waitron keeps enabled
+A new venue starts with its languages already chosen: the languages Waitron keeps enabled
 for its region, plus English. Spanish stays enabled throughout Spain; your region can add other
-required languages and choose a regional language as the default. For example, a new venue in
-the Valencian Community starts with Valencian as its default, plus Spanish and English.
+required languages and choose a regional language as the main language. For example, a new venue in
+the Valencian Community starts with Valencian as its main language, plus Spanish and English.
 Open **Venue settings → Languages** and choose **Edit**. Choose the **Main language** and use
 **Add language** for the languages your customers can also choose. Review **When you save** for
 the effects on kitchen tickets, new receipts and blank names, then choose **Save**.
@@ -49,13 +49,13 @@ products, variants, options, extras, menus, set menus, sections, included folder
 photos and cancellation and discount reasons. Missing counts and **Translate all** cover the main
 languages.
 
-For example, with Spanish as the default and English alongside, a product whose customer-facing name
+For example, with Spanish as the main language and English alongside, a product whose customer-facing name
 reads **Pan de verano** in Spanish can leave its English one empty while you prepare the translation.
 When you select English in **Preview**, you see **Pan de verano** until you enter **Summer bread**.
 This fallback uses the Spanish text without copying it into the English field, so later Spanish edits
 remain visible where the translation is still missing.
 
-You can change the default while translations or photo names are missing. **Required** means
+You can change the main language while translations or photo names are missing. **Required** means
 the language stays enabled; it does not require you to enter every customer-facing name. With
 staff name **Patatas**, for example, you can save English **Potatoes** while leaving Spanish
 blank. Spanish still has a missing translation, even when a fallback makes the name readable.
@@ -104,7 +104,7 @@ staging the correction in this editor. An out-of-date fix cannot replace your ow
 correction to a staff name takes you to its existing editor. Use **All names** to find corrections
 on items that have no missing translations. When Translate all stops, even part-way through,
 the alerts bell tells you how many suggestions are waiting for review. The
-box asks you to reduce your enabled content languages before starting Translate all if you
+box asks you to reduce your languages before starting Translate all if you
 have more than 20 main languages.
 
 Choose **Remove** beside a language in the Languages window to stop offering it. Its names
@@ -117,18 +117,18 @@ names. Changing the wizard's screen language keeps your selected receipt languag
 In **Venue settings**, open **Languages** and choose **Edit** to set the **Receipt language**.
 You can review and save that choice with your other language changes.
 The card lists the languages staff can choose at the till for a sale or a copy.
-Add Valencian as a content language to offer Valencian at the till alongside your usual receipt
+Add Valencian as a language to offer Valencian at the till alongside your usual receipt
 language.
 
 The receipt's language chooses its headings. Dish names, units and option answers come from the
-names stored with the order, so editing translations or changing the content default does not
-rename the lines on an issued receipt. If the receipt language is not one of your content languages,
+names stored with the order, so editing translations or changing the main language does not
+rename the lines on an issued receipt. If the receipt language is not one of your languages,
 the Languages card shows a note.
 
 Prep station displays,
 orders you retrieve and sales reports keep their recorded names, even if you later remove that
-language from your content settings. The language of Waitron's buttons and screens remains your
-separate interface preference. These content settings
+language. The language of Waitron's buttons and screens remains your
+separate interface preference. These language settings
 also provide the language choices for future online content; they do not create an online ordering
 site.
 
@@ -233,20 +233,8 @@ photograph still blocks deletion while the include shows its sections directly; 
 folder** on to see the photo field. In the same Edit window, choose **Use included menu photo**
 or **Use included menu colour**, then **Save**, to follow the included menu again.
 
-A published menu also holds every photograph its live version includes, even after you remove the
-photograph from a product or section. The library lists that menu by name, followed by
-**(Published menu)**, and its link opens the menu. Publish the menu again without the photograph
-to release it. If the menu also has versions scheduled to go live later, publishing now is
-refused while any of them waits, so cancel them first, as described below. A patch is a version
-too: it holds the photographs it shows, so a patch that takes the photograph off every item in the
-live version also ends the published menu's hold on it, and scheduled versions do not refuse it. See
-[Patch the live menu in an emergency](products.md#patch-live-menu).
-
-A menu with a version scheduled to go live later also holds every photograph that version includes.
-The library lists that menu by name, followed by **(Scheduled menu)**, and its link opens the menu.
-To release the photograph, open the menu's **Preview** tab, choose **Cancel this version** in that
-version's ⋮ under **Scheduled versions**, and confirm. Once the version goes live, it holds the
-photograph as the published menu instead.
+A use marked **(Published menu)** is the menu's live version: publish the menu again without the
+photograph.
 
 A saved receipt logo also keeps a photograph in use. The library lists that use as
 **<department> receipt logo**, and its link opens the department's **Receipts** tab:

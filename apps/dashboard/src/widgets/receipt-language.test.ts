@@ -13,11 +13,11 @@ afterEach(() => {
 it.each([
   [
     "en-GB",
-    "By default, receipts print in French, which is not one of your content languages. Product names on them print in A $& {receipt}, the default language.",
+    "By default, receipts print in French, which is not one of your languages. Product names on them print in A $& {receipt}, the main language.",
   ],
   [
     "es-ES",
-    "Por defecto, los tiques se imprimen en francés, que no es uno de tus idiomas del contenido. Los nombres de los productos salen en A $& {receipt}, el idioma predeterminado.",
+    "Por defecto, los tiques se imprimen en francés, que no es uno de tus idiomas. Los nombres de los productos salen en A $& {receipt}, el idioma principal.",
   ],
 ])("keeps an unnamed default content language literal (%s)", (locale, expected) => {
   setLocale(locale);

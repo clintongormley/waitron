@@ -299,8 +299,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     es: "Revisa los datos de la sección o la posición elegida y vuelve a intentarlo.",
   },
   "menu_section.translation_required": {
-    en: "Add the section's customer-facing name in the default content language, or remove the customer-facing names.",
-    es: "Añade el nombre de la sección para el cliente en el idioma de contenido predeterminado, o quita los nombres para el cliente.",
+    en: "Add the section's customer-facing name in the main language, or remove the customer-facing names.",
+    es: "Añade el nombre de la sección para el cliente en el idioma principal, o quita los nombres para el cliente.",
   },
   "menu_section.member_cycle": {
     en: "A section cannot contain itself, directly or through another section.",
@@ -432,8 +432,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     es: "Elige un idioma reconocido.",
   },
   "content.languages_invalid": {
-    en: "Choose a default from your enabled languages and remove any duplicates.",
-    es: "Elige un idioma predeterminado entre los disponibles y elimina los duplicados.",
+    en: "Choose a main language from your languages and remove any duplicates.",
+    es: "Elige un idioma principal entre tus idiomas y elimina los duplicados.",
   },
   "content.suggestion_job_running": {
     en: "Translate all is already running.",
@@ -444,8 +444,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     es: "Tu cuenta de Waitron Cloud debe aceptar primero que los nombres de la carta se envíen a sus proveedores de traducción.",
   },
   "content.suggestion_languages_limit": {
-    en: "Translate all supports up to 20 content languages. Reduce the enabled languages in Venue settings → Languages and try again.",
-    es: "Traducir todo admite hasta 20 idiomas de contenido. Reduce los idiomas activados en Ajustes del local → Idiomas e inténtalo de nuevo.",
+    en: "Translate all supports up to 20 languages. Reduce the languages customers can choose in Venue settings → Languages and try again.",
+    es: "Traducir todo admite hasta 20 idiomas. Reduce los idiomas que pueden elegir los clientes en Ajustes del local → Idiomas e inténtalo de nuevo.",
   },
   "content.suggestion_limit_reached": {
     en: "This month's translation limit is reached.",
@@ -484,8 +484,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     es: "Introduce texto para cada traducción.",
   },
   "content.translation_required": {
-    en: "Enter the required text in the site's default language.",
-    es: "Introduce el texto obligatorio en el idioma predeterminado del sitio.",
+    en: "Enter the required text in the main language.",
+    es: "Introduce el texto obligatorio en el idioma principal.",
   },
   "content.language_required": {
     en: "Waitron keeps this language enabled for venues in this region, so it cannot be removed.",
@@ -516,8 +516,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     es: "Esa unidad no se puede eliminar porque todavía la usan algunos productos.",
   },
   "unit.translation_required": {
-    en: "Enter the unit's name and abbreviation in the site's default language.",
-    es: "Introduce el nombre y la abreviatura de la unidad en el idioma predeterminado del sitio.",
+    en: "Enter the unit's name and abbreviation in the main language.",
+    es: "Introduce el nombre y la abreviatura de la unidad en el idioma principal.",
   },
   "management_session.required": {
     en: "Please log in to continue",
@@ -1193,8 +1193,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     es: "Esta lista de opciones ya no existe. Actualiza la lista e inténtalo de nuevo.",
   },
   "options.translation_required": {
-    en: "Enter the customer-facing name in the site's default language.",
-    es: "Introduce el nombre para el cliente en el idioma predeterminado del sitio.",
+    en: "Enter the customer-facing name in the main language.",
+    es: "Introduce el nombre para el cliente en el idioma principal.",
   },
   "extras.invalid": {
     en: "Check the extras list's name, its products, the selection limits and the prices.",
@@ -1205,8 +1205,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     es: "Esta lista de extras ya no existe. Actualiza la lista e inténtalo de nuevo.",
   },
   "extras.translation_required": {
-    en: "Enter the customer-facing name in the site's default language.",
-    es: "Introduce el nombre para el cliente en el idioma predeterminado del sitio.",
+    en: "Enter the customer-facing name in the main language.",
+    es: "Introduce el nombre para el cliente en el idioma principal.",
   },
   "extras.product_has_variants": {
     en: "This product has active variants, so it can't be offered as an extra.",

@@ -425,7 +425,7 @@ it("updates the receipt language warning as saved and staged languages change", 
   await expect
     .poll(() => warning()?.textContent?.trim())
     .toBe(
-      "By default, receipts print in Galician, which is not one of your content languages. Product names on them print in Spanish, the default language.",
+      "By default, receipts print in Galician, which is not one of your languages. Product names on them print in Spanish, the main language.",
     );
   expect(warning()?.getAttribute("role")).toBe("note");
   find(el, "[data-test=edit]").click();

@@ -1,10 +1,10 @@
 # Idiomas y fotografías para tu carta
 
 Puedes añadir texto en francés a una carta en español sin cambiar el idioma del panel de gestión ni
-el de tus tickets. Elige primero los idiomas del contenido y añade las traducciones cuando las
-necesites. Los nombres para el cliente son opcionales, también en el idioma predeterminado.
+el de tus tickets. Elige primero tus idiomas y añade las traducciones cuando las
+necesites. Los nombres para el cliente son opcionales, también en el idioma principal.
 Tus productos, secciones, [extras y opciones](modifiers.md) y unidades comparten estos idiomas.
-Una fotografía necesita un nombre en el idioma predeterminado al subirla o editarla.
+Una fotografía necesita un nombre en el idioma principal al subirla o editarla.
 
 La biblioteca de fotografías de demostración conserva los nombres para el cliente.
 En Cataluña y las Islas Baleares incluyen **Botifarra amb mongetes de la casa**; en la Comunitat
@@ -24,12 +24,12 @@ el de los recibos y los idiomas para el cliente.
 Puedes cambiar esos nombres después. Para cambiar un nombre de una configuración importada,
 edita ese elemento después de la configuración.
 
-## Elige los idiomas de tu contenido {#languages}
+## Elige tus idiomas {#languages}
 
 Un local nuevo empieza con los idiomas que Waitron mantiene activados para su región, más el inglés.
 El español se mantiene activado en toda España. La región puede añadir otros idiomas obligatorios y
-establecer uno de ellos como predeterminado. Por ejemplo, un local nuevo en la Comunidad Valenciana
-empieza con el valenciano como predeterminado, además del español y del inglés.
+establecer uno de ellos como principal. Por ejemplo, un local nuevo en la Comunidad Valenciana
+empieza con el valenciano como principal, además del español y del inglés.
 
 Abre **Ajustes del local → Idiomas** y elige **Editar**. Elige el **Idioma principal** y usa
 **Añadir idioma** para los idiomas que también podrán elegir tus clientes. Revisa **Al guardar**
@@ -55,12 +55,12 @@ productos, variantes, opciones, extras, cartas, menús, secciones, carpetas incl
 orden de platos, fotos y motivos de cancelación y descuento. Los recuentos y **Traducir todo**
 abarcan los idiomas principales.
 
-Por ejemplo, con el español como predeterminado y el inglés al lado, puedes guardar **Pan de verano**
+Por ejemplo, con el español como idioma principal y el inglés al lado, puedes guardar **Pan de verano**
 en español y dejar el inglés vacío. Si seleccionas inglés en **Vista previa**, verás **Pan de verano**
 hasta que escribas **Summer bread**. El texto español no se copia al campo inglés, así que sus
 cambios siguen viéndose mientras falte la traducción.
 
-Puedes cambiar el predeterminado aunque falten traducciones o nombres de fotografías.
+Puedes cambiar el idioma principal aunque falten traducciones o nombres de fotografías.
 **Obligatorio** significa que el idioma sigue activado; no te obliga a rellenar todos los nombres
 para el cliente. Con el nombre del personal **Patatas**, puedes guardar **Potatoes** en inglés y
 dejar vacío el español. La traducción española sigue faltando aunque se muestre un nombre alternativo.
@@ -112,7 +112,7 @@ antes de incorporar la corrección al editor. Una corrección desactualizada no 
 cambio tuyo. Una corrección del nombre del personal te lleva a su editor. Usa **Todos los nombres**
 para encontrar correcciones de elementos sin traducciones pendientes. Cuando Traducir todo termina,
 aunque sea a medias, la campana de avisos indica cuántas sugerencias esperan revisión.
-Si tienes más de 20 idiomas principales de contenido activados, la caja te pide reducirlos antes de iniciar
+Si tienes más de 20 idiomas principales, la caja te pide reducirlos antes de iniciar
 Traducir todo.
 
 Elige **Eliminar** junto a un idioma en la ventana de idiomas para dejar de ofrecerlo. Sus nombres
@@ -125,16 +125,16 @@ en el idioma de la pantalla. Cambiar el idioma de la pantalla conserva el idioma
 En **Ajustes del local**, abre **Idiomas** y pulsa **Editar** para elegir el **Idioma del tique**.
 Puedes revisar y guardar esa elección junto con los demás cambios de idioma. La tarjeta muestra
 los idiomas que el personal puede elegir en la caja para una venta o una copia.
-Añade el valenciano como idioma del contenido para ofrecerlo en la caja junto con tu idioma
+Añade el valenciano como idioma para ofrecerlo en la caja junto con tu idioma
 habitual del tique.
 
 El idioma del ticket elige sus encabezados. Los nombres de los platos, las unidades y las respuestas
-proceden del pedido guardado. Editar traducciones o cambiar el predeterminado no cambia los nombres
-de un ticket ya emitido. Si el idioma del ticket no está entre los idiomas del contenido, la
+proceden del pedido guardado. Editar traducciones o cambiar el idioma principal no cambia los nombres
+de un ticket ya emitido. Si el idioma del ticket no está entre tus idiomas, la
 tarjeta Idiomas muestra un aviso.
 
 Las pantallas de estación, los pedidos recuperados y los informes conservan sus nombres registrados,
-aunque elimines ese idioma del contenido. El idioma de los botones y pantallas sigue siendo una
+aunque elimines ese idioma. El idioma de los botones y pantallas sigue siendo una
 preferencia aparte. Estos ajustes también ofrecen los idiomas para futuro contenido en línea;
 no crean un sitio de pedidos en línea.
 
@@ -247,22 +247,8 @@ bloqueando la eliminación mientras la inclusión muestra sus secciones directam
 **Mostrar como carpeta** para ver el campo de la foto. En la misma ventana, elige **Usar la foto de
 la carta incluida** o **Usar el color de la carta incluida** y pulsa **Guardar** para volver a seguir la carta incluida.
 
-Una carta publicada también retiene todas las fotografías que incluye su versión publicada, aunque
-quites la fotografía de un producto o de una sección. La biblioteca muestra esa carta por su nombre,
-seguido de **(Carta publicada)**, y su enlace abre la carta. Vuelve a publicar la carta sin la
-fotografía para liberarla. Si la carta tiene además versiones programadas para entrar en vigor más
-tarde, se rechaza publicar ahora mientras alguna de ellas espera, así que cancélalas primero, como
-se explica más abajo. Una corrección también es una versión: retiene las fotografías que muestra,
-así que una corrección que quita la fotografía de todos los elementos de la versión publicada
-también hace que la carta publicada deje de retenerla, y las versiones programadas no la impiden. Consulta
-[Corrige la carta publicada en una emergencia](products.md#patch-live-menu).
-
-Una carta con una versión programada para entrar en vigor más tarde también retiene todas las
-fotografías que incluye esa versión. La biblioteca muestra esa carta por su nombre, seguido de
-**(Carta programada)**, y su enlace abre la carta. Para liberar la fotografía, abre la pestaña
-**Vista previa** de la carta, elige **Cancelar esta versión** en el ⋮ de esa versión, bajo
-**Versiones programadas**, y confirma. Cuando la versión entra en vigor, retiene la fotografía como
-carta publicada.
+Un uso marcado como **(Carta publicada)** es la versión publicada de la carta: vuelve a publicarla sin
+la fotografía.
 
 Un logotipo de ticket guardado también mantiene en uso una fotografía. La biblioteca muestra ese uso
 como **Logotipo del recibo de <departamento>**, y su enlace abre la pestaña **Recibos** del
