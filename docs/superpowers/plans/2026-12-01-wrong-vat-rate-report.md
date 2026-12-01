@@ -5,26 +5,23 @@
 **Spec:** [2026-11-30-wrong-vat-rate-report-design.md](../specs/2026-11-30-wrong-vat-rate-report-design.md).
 **Approved by the owner 2026-11-30 08:47** (picker "Approve, keep a record (Recommended)": each correction
 stored, the sheet downloads at once and appears in the quarterly corrections workbook, one small new table,
-venues reset; "your marked calls stand as shown"). Recorded in `~/waitron-campaign-l/questions.md:1343`
-(the watcher's relay). Pictures: `~/waitron-campaign-shared/desk/wrong-vat-rate/1-change-window.png` and
+venues reset). Recorded in `~/waitron-campaign-l/questions.md:1343`, the watcher's relay; its words "your
+marked calls stand as shown" are the watcher's, not the owner's. Pictures: `~/waitron-campaign-shared/desk/wrong-vat-rate/1-change-window.png` and
 `2-accountant-sheet.png`. Read on `main` at `a136193739`; every statement about the code below was read
-there, not run. **Nobody has approved this plan yet.** A fresh read of it (1606f1e033) is folded in.
+there, not run. A fresh read of it (1606f1e033) is folded in.
 
-## Questions for the watcher
+**Cleared by the watcher 2026-12-01 02:38 with changes** (`~/waitron-campaign-l/questions.md`, heading
+"WATCHER 2026-12-01 02:38 — A1659"), inside the owner's approved design. Its answers:
 
-1. **Set menus whose price was not divided (D9).** A takeaway set menu's price is divided between its dishes
-   only when their rates differ, so a wine wrongly at 10% inside a menu of 10% food filed the whole price on
-   the set menu's own row. I list such set menus as **check by hand** rows (invoice, day, set menu, its
-   price, no worked-out difference) rather than rebuild the wine's share. Agree?
-2. **Late lines (D4).** The instant download is frozen at the moment of saving; each later period's sheet
-   adds, under the earlier correction, sales of its days issued since and refunds or voids of its lines.
-   Agree?
-3. **A correction saved with the wrong right rate cannot be put right later (D2, D3).** I recommend accepting
-   this as a stated limit: the manager tells the accountant, and the sheet shows who recorded it and when.
-   The alternative is named in D3.
-4. **A divided set menu's dish counts at its filed amount (D7),** which includes its share of the set
-   menu's price. The design said "the amount sold for it", which the code defines without that share.
-   Agree with the departure?
+1. **Set menus whose price was not divided (D9): changed.** Do not leave the product blank: work out its
+   share of the set menu's filed price by the dishes' weights. "Check by hand" only where the weights cannot
+   be read, and the row says so. D9 below is rewritten to this.
+2. **Late lines (D4): agreed.** Later lines and refunds go on the next period's sheet; the instant download
+   stays as it was saved.
+3. **A correction saved with the wrong right rate cannot be put right later (D2, D3): agreed**, as a stated
+   limit.
+4. **A divided set menu's dish counts at its filed amount (D7): agreed** (VAT was filed at the wrong rate on
+   that whole amount). Task 9 corrects the design's wording to match.
 
 ## What a manager gets
 
@@ -48,11 +45,12 @@ lost file would leave VAT undeclared with no way to make it again. The simplest 
 one append-only table and one reader shared by the instant download and the workbook. **True size**
 (estimates): production +800/−20, tests +1,500, guides +12, docs −25, and generated files of about 120–150
 lines (core's rebuild rewrites `packages/db/drizzle/0000_baseline.sql`, `meta/0000_snapshot.json` and
-`meta/_journal.json`). **One PR, nine tasks.** First line: **"Resets every venue: a record of wrong takeaway
-VAT rates and the accountant's report of them (A1659)"**. It lands after any other open PR that rebuilds
-core's starting migration (on a rebase conflict: take main's copy with `git checkout --ours`, rerun the
-rebuild). Lane L; migrations are a risk trigger, so the full review path with two Codex angles; **the owner
-lands it.** Task 8 needs C3 (#4823, not yet on `main`); start the PR after #4823 lands.
+`meta/_journal.json`). **Two PRs, nine tasks** (the watcher, 2026-12-01 02:38). **PR A = Tasks 1–7**, first
+line: **"Resets every venue: a record of wrong takeaway VAT rates and the accountant's report of them
+(A1659)"**; if it runs long, it splits again between Tasks 4 and 5. **PR B = Tasks 8–9**, after C3 (#4823)
+lands. PR A lands after any other open PR that rebuilds core's starting migration (on a rebase conflict: take
+main's copy with `git checkout --ours`, rerun the rebuild). Lane L; migrations are a risk trigger, so the
+full review path with two Codex angles; **the owner lands both.**
 
 ## What the code does today (the facts this plan builds on)
 
@@ -178,18 +176,20 @@ lands it.** Task 8 needs C3 (#4823, not yet on `main`); start the PR after #4823
 - **D8. Short or overpaid.** The last column reads **VAT short** when the block's total difference is zero or
   more, **VAT overpaid** otherwise, with the block's lines signed that way; for overpaid, the block says the
   accountant decides whether to ask for the earlier return to be corrected.
-- **D9. Undivided set menus: check by hand (my call, question 1).** Taken away, a set menu whose dishes all
-  had one rate that day files its whole price on its own row at that rate (`pricing.ts:363-365`), and the
-  dish rows carry only their own surcharges, usually 0.00. A wine wrongly at 10% in a menu of 10% food is
-  exactly that case, so it is not rare. The reader finds a dish row of the product with no `set_menu_part`,
-  follows `sale_line_dishes` to its working line, that line's `set_menu_line_id`, and back through
-  `sale_line_dishes` to the set menu's filed row; when that row's rate is not the right rate, the block lists
-  it as a **check by hand** row: period, meal day, invoice, the set menu's name and its price, with no
-  worked-out VAT, and the block says why. Why not rebuild the wine's share from à la carte prices as
-  `shareSetMenus` does: the share depends on every dish's weight on that bill, the set menu's price after
-  comps, discounts and a free item's share, and the cent moved per band, so the rebuilt figure would not be
-  exact; at the right rate the menu would have been divided, which is the accountant's sum to make. Zero-price
-  dish rows are never listed as lines.
+- **D9. Undivided set menus: the product's share worked out by weight (the watcher's answer to question 1).**
+  Taken away, a set menu whose dishes all had one rate that day files its whole price on its own row at that
+  rate (`pricing.ts:363-365`), and the dish rows carry only their own surcharges, usually 0.00. A wine wrongly
+  at 10% in a menu of 10% food is exactly that case. The reader finds a dish row of the product with no
+  `set_menu_part`, follows `sale_line_dishes` to its working line, that line's `set_menu_line_id`, and back
+  through `sale_line_dishes` to the set menu's filed row; when that row's rate is not the right rate, it reads
+  the weights of that set menu's dishes on that order as `readLineVatRates` does (each working line's
+  `a_la_carte_unit_price`, `apps/server/src/stored-order-lines.ts:133-160`) and divides the set menu's filed
+  gross between them with `shareByWeight`, as `shareSetMenus` does (`pricing.ts:374`). The product's share is
+  its **price charged** for D7's figures (VAT charged = share − `baseFromGross(share, rate charged)`), and the
+  row names the set menu ("share of Menú del día"). **Check by hand** only where a weight cannot be read (a
+  dish's working line with no à la carte price): period, meal day, invoice, the set menu's name and its
+  price, no worked-out VAT, and the row says the weights could not be read. Zero-price dish rows are never
+  listed as lines on their own.
 - **D10. Stated limits.** A deleted product cannot be corrected (`required-product-rows.ts:51-58`); its
   variants are covered only through it. A correction saved with the wrong right rate stays (D2).
 
@@ -212,7 +212,8 @@ lands it.** Task 8 needs C3 (#4823, not yet on `main`); start the PR after #4823
   with different options**, right 21%: 0.17 + 0.17 = 0.34 at the right rate per line, where the €2.00 on the
   invoice would give 0.35. **0.350 kg of cheese, €7.00 at 4%, right 10%:** 0.27 → 0.64, 0.37 short.
   **Overpaid:** €16.00 at 21%, right 10%, 1.33 overpaid. **Undivided set menu:** a €14.00 menu of 10% food
-  with the corrected wine, listed as check by hand.
+  with the corrected wine, its share worked out by the dishes' weights; the same menu with a dish whose
+  weight cannot be read, listed as check by hand.
 
 ## Tasks
 
@@ -255,9 +256,8 @@ rate; one activity row per table row. Run
 Files: `apps/server/src/menu-products-routes.ts:132-149`, `packages/shared` (`ProductTakeawayVatRates` gains
 optional `recordingId`), `apps/server/src/menu-api.takeaway-vat-correction.test.ts` (new). One product:
 today's answer plus `recordingId`; many: 204, or 200 `{ recordingId }` when recorded. Failing tests: a past
-day answers 200 with a `recordingId` and the row names the signed-in person and the clock's instant;
-`clock.unconfirmed` while the time waits, with no row written; `authorization.not_permitted` without
-`menu.manage`; **a takeaway meal of yesterday issued after today's correction keeps yesterday's rate** (model:
+day answers 200 with a `recordingId` and the row names the signed-in person and the clock's instant; **a
+takeaway meal of yesterday issued after today's correction keeps yesterday's rate** (model:
 `apps/server/src/takeaway-vat-rate-at-issue.test.ts:314`). Run
 `pnpm --filter @waitron/server exec vitest run src/menu-api.takeaway-vat-correction.test.ts src/takeaway-vat-rate-at-issue.test.ts`.
 
@@ -281,7 +281,9 @@ Same files. Failing tests: a refund of a listed line appears signed with its cor
 −8.00 row); a receipt made into a full invoice is counted once; a sale voided before the recording is left
 out; a variant's lines sit in their own block; a second correction from an earlier day lists only the new
 days, and a line issued between the two recordings stays with the first (D3); a divided set menu's dish row
-counts at its filed gross; the undivided €14.00 menu appears as a check-by-hand row with no difference.
+counts at its filed gross; the undivided €14.00 menu lists the wine at its share by weight with its
+difference; the same menu with a dish whose weight cannot be read appears as a check-by-hand row with no
+difference.
 Run as Task 4, plus `pnpm exec vitest run scripts/corrective-sums.test.ts`.
 
 ### Task 6: Late lines and periods
@@ -332,6 +334,8 @@ scripts/product-file-size.test.ts`.
   a day before today to record that the rate was wrong; sales from today take the right rate; download the
   report for your accountant. `apps/server/src/guide/en/invoices.md` `{#vat-return}` (line 46) and twin: one
   sentence for the **Wrong VAT rates** sheet.
+- In the spec, correct "counts at the amount sold for it" (`2026-11-30-wrong-vat-rate-report-design.md:85`)
+  to D7's filed amount, its share included.
 - Delete "A report for the accountant: wrong VAT rates" from `docs/backlog.md:342-346` and
   `docs/backlog/fiscal.md:966-981`; repoint `fiscal.md:905` (if #4823 has not removed it) and the spec's
   pointers to the spec.
@@ -369,6 +373,6 @@ scripts/product-file-size.test.ts`.
 - **Wrong figures for the accountant** (not a filing): each D6–D9 case has a test; D10's limits are stated.
 - **The race with C3 (#4823).** Both change `takeaway-vat-change-dialog.ts` (C3 adds `message`),
   `takeaway-vat-rates.ts`, the products guide and `docs/backlog/fiscal.md`, and Task 8 edits C3's new file.
-  Start after #4823 lands; if it is still open when Task 1 starts, Tasks 1–7 can go ahead and Task 8 waits.
+  PR A (Tasks 1–7) does not touch the dialog; PR B (Tasks 8–9) starts after #4823 lands.
 - **Core's starting migration** is rebuilt by other open PRs too: rebuild again after each rebase, never by
   hand.
