@@ -1,3 +1,4 @@
+import { staffCatalogueText } from "@waitron/shared";
 import { WIZARD_LOCALE } from "../country-name.js";
 import { catalogues, en, type StringKey } from "./strings.js";
 
@@ -23,9 +24,8 @@ export function currentLocale(): string {
   return locale;
 }
 
-/** An unknown locale, or one missing the key, degrades to the English text. */
 export function t(key: StringKey, l: string = locale): string {
-  return catalogues[l]?.[key] ?? en[key];
+  return staffCatalogueText(l, (tag) => catalogues[tag]?.[key]) ?? en[key];
 }
 
 export function passwordVisibility(l: string = locale) {

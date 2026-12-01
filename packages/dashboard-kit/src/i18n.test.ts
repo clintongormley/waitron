@@ -26,6 +26,43 @@ it("resolves the region-stripped locale, then English, then the key", () => {
   expect(t("x.missing")).toBe("x.missing"); // unknown key degrades to the key, never undefined
 });
 
+it("merges staged dashboard catalogues and falls back per key from Valencian to Catalan to English", () => {
+  registerCatalogue({
+    en: { "regional.close": "English close label" },
+    es: { "regional.close": "Spanish close label" },
+    "ca-ES": { "regional.first": "Catalan first label" },
+    "ca-ES-valencia": { "regional.first": "Valencian first label" },
+  });
+  registerCatalogue({
+    en: {},
+    es: {},
+    "ca-ES": { "regional.second": "Catalan second label" },
+    "ca-ES-valencia": { "regional.third": "Valencian third label" },
+  });
+  expect(t("regional.first", "ca-ES-valencia")).toBe("Valencian first label");
+  expect(t("regional.first", "ca-ES")).toBe("Catalan first label");
+  expect(t("regional.second", "ca-ES-valencia")).toBe("Catalan second label");
+  expect(t("regional.third", "ca-ES-valencia")).toBe("Valencian third label");
+  expect(t("regional.close", "ca-ES-valencia")).toBe("English close label");
+  expect(t("regional.close", "es-ES")).toBe("Spanish close label");
+});
+
+it("selects the most specific available dashboard name without borrowing a Valencian name for Catalan", () => {
+  const table: NameTable = {
+    booked: {
+      en: "English booking",
+      es: "Spanish booking",
+      "ca-ES": "Catalan booking",
+      "ca-ES-valencia": "Valencian booking",
+    },
+    arrived: { en: "English arrival", es: "Spanish arrival", "ca-ES": "Catalan arrival" },
+    waiting: { en: "English wait", es: "Spanish wait", "ca-ES-valencia": "Valencian wait" },
+  };
+  expect(resolveNameTable(table, "booked", "ca-ES-valencia")).toBe("Valencian booking");
+  expect(resolveNameTable(table, "arrived", "ca-ES-valencia")).toBe("Catalan arrival");
+  expect(resolveNameTable(table, "waiting", "ca-ES")).toBe("English wait");
+});
+
 it("falls back to the English base for a locale with no catalogue", () => {
   expect(t("x.hi", "fr")).toBe("Hi"); // fr has no catalogue -> catalogues.en
 });

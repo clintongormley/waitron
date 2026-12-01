@@ -651,6 +651,12 @@ export { steadyNow } from "./steady-clock.js";
 
 export { matchLanguage, matchLocale, type LocalePreference } from "./language-match.js";
 export {
+  REGIONAL_STAFF_LOCALES,
+  staffCatalogueText,
+  type RegionalStaffLocale,
+  type RegionalStaffText,
+} from "./staff-catalogue.js";
+export {
   fitSetMenus,
   MAX_SET_MENU_AMOUNT_CENTS,
   MAX_SET_MENU_MIXES,
