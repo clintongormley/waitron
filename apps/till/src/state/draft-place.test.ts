@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CurrentOrderRow, CurrentOrders, OrderGroup } from "../api/kitchen-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
+import { placeInGap } from "../screens/draft-drag.js";
 import {
   heldViews,
   lineCourseId,
@@ -244,6 +245,7 @@ describe("placeFor: new dishes", () => {
   });
 });
 
+// Rules 3 and 4 of docs/superpowers/specs/2026-12-01-course-timing-served-design.md.
 describe("placeFor: sent dishes", () => {
   const held = [{ id: "g3", position: 3, courseIds: new Set(["mains"]) }];
   const unservedStarter = () => row("earlier", "starters");
@@ -327,6 +329,52 @@ describe("placeFor: sent dishes", () => {
       ).toEqual(["starters", "desserts"]);
     },
   );
+
+  it("keeps a waiter’s Fire now choice when they add another earlier dish", () => {
+    const product: TillProduct = {
+      id: "dish",
+      name: "Dish",
+      unitPrice: "2.00",
+      pricingUnit: "each",
+      category: null,
+      allergens: null,
+    };
+    const main: OrderLine = { product, courseId: "mains", quantity: "1", place: { kind: "fire" } };
+    const starter: OrderLine = { product, courseId: "starters", quantity: "1" };
+    placeDraftLines(context({ sent: [unservedStarter()] }), new Map([[main, "mains"]]), [
+      main,
+      starter,
+    ]);
+    expect([main.place, starter.place]).toEqual([{ kind: "fire" }, { kind: "fire" }]);
+  });
+
+  it("keeps a new group dropped above a before-anchored course ahead of the same held group", () => {
+    const product: TillProduct = {
+      id: "dish",
+      name: "Dish",
+      unitPrice: "2.00",
+      pricingUnit: "each",
+      category: null,
+      allergens: null,
+    };
+    const store = new DraftStore();
+    store.loadFrom("draft", [
+      { product, courseId: "starters", quantity: "1", place: { kind: "fire" } },
+      {
+        product,
+        courseId: "mains",
+        quantity: "1",
+        place: { kind: "new", slot: 1, beforeGroupId: "g3" },
+      },
+    ]);
+    const groups = [group("g3", 3)];
+    const layout = draftLayout({ lines: store.lines, courses, groups, locale: "en" });
+    placeInGap(store, layout, 1, [0]);
+    expect(sendAllGroups(store.lines, groups, () => true)).toEqual([
+      { release: "hold", indexes: [0], beforeGroupId: "g3" },
+      { release: "hold", indexes: [1], beforeGroupId: "g3" },
+    ]);
+  });
 
   it("joins the table's held Mains", () => {
     expect(placeFor("mains", context({ held, sent: [unservedStarter()] }))).toEqual({

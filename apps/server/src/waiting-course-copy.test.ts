@@ -980,7 +980,7 @@ async function openDraft(partyId: string, billId: string): Promise<string> {
 async function draftLine(
   draftId: string,
   position: number,
-  place: { slot: number; joinGroupId?: string; afterGroupId?: string },
+  place: { slot: number; joinGroupId?: string; afterGroupId?: string; beforeGroupId?: string },
 ): Promise<string> {
   const [line] = await inTx(v, (tx) =>
     tx
@@ -995,6 +995,7 @@ async function draftLine(
         slot: place.slot,
         joinGroupId: place.joinGroupId ?? null,
         afterGroupId: place.afterGroupId ?? null,
+        beforeGroupId: place.beforeGroupId ?? null,
       })
       .returning({ id: orderDraftLines.id }),
   );
@@ -1009,16 +1010,19 @@ function draftLineRows(draftId: string) {
     .orderBy(asc(orderDraftLines.position));
 }
 
-/** Replaces `from` by `to` in the row's two group references. */
-function pointedAt<T extends { joinGroupId: string | null; afterGroupId: string | null }>(
-  row: T,
-  from: string,
-  to: string,
-): T {
+/** Replaces `from` by `to` in the row’s group references. */
+function pointedAt<
+  T extends {
+    joinGroupId: string | null;
+    afterGroupId: string | null;
+    beforeGroupId: string | null;
+  },
+>(row: T, from: string, to: string): T {
   return {
     ...row,
     joinGroupId: row.joinGroupId === from ? to : row.joinGroupId,
     afterGroupId: row.afterGroupId === from ? to : row.afterGroupId,
+    beforeGroupId: row.beforeGroupId === from ? to : row.beforeGroupId,
   };
 }
 
@@ -1030,10 +1034,13 @@ describe("A803 waiting copy: copyHeldGroups and drafts", () => {
     const draftId = await openDraft(a.partyId, a.billId);
     await draftLine(draftId, 1, { slot: 0, joinGroupId: g });
     await draftLine(draftId, 2, { slot: 2, afterGroupId: g });
+    await draftLine(draftId, 3, { slot: 1, beforeGroupId: g });
     const linesBefore = await draftLineRows(draftId);
     expect(
-      linesBefore.filter((row) => row.joinGroupId === g || row.afterGroupId === g),
-    ).toHaveLength(2);
+      linesBefore.filter(
+        (row) => row.joinGroupId === g || row.afterGroupId === g || row.beforeGroupId === g,
+      ),
+    ).toHaveLength(3);
     const b = await otherParty();
 
     const copies = await copy(a.billId, a.partyId, b, [cake.id]);
