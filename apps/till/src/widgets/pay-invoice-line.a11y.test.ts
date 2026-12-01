@@ -9,7 +9,9 @@ const office: PayInvoice = {
   receiptAllowed: true,
 };
 
-const states: [string, PayInvoice | null][] = [
+const states: [string, PayInvoice | null, (string | null)?][] = [
+  ["no full invoice, with the receipt language", null, "ca"],
+  ["printed, with the invoice's language", office, "ca"],
   ["no full invoice: the link", null],
   ["printed, with Receipt instead", office],
   [
@@ -26,10 +28,10 @@ const states: [string, PayInvoice | null][] = [
 afterEach(cleanupWidgets);
 
 describe.each(["light", "dark"] as const)("till-pay-invoice-line a11y (%s theme)", (theme) => {
-  it.each(states)("%s has no violations", async (_, invoice) => {
+  it.each(states)("%s has no violations", async (_, invoice, receiptLanguage = null) => {
     const { host } = await mountWidget<TillPayInvoiceLine>(
       "till-pay-invoice-line",
-      { invoice },
+      { invoice, receiptLanguage },
       theme,
     );
     await expectNoA11yViolations(host);

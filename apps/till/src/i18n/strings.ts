@@ -842,6 +842,8 @@ export const en = {
   "invoice.pay_printed_a4": "Printed on A4",
   "invoice.pay_emailed_to": "Emailed to {address}",
   "invoice.pay_change": "Change",
+  "invoice.pay_receipt_language": "Receipt in {language} · Change",
+  "invoice.pay_invoice_language": "Invoice in {language} · Change",
   "invoice.send_heading": "Send the invoice",
   "invoice.send_print": "Print it",
   "invoice.send_email": "Email it",
@@ -1310,6 +1312,7 @@ export const en = {
   "equipment.scan_not_ours": "That is not a Waitron equipment label",
   "equipment.scan_not_available":
     "That equipment is not available to this device. Choose from the list.",
+  "equipment.show_list": "Show the list",
   "equipment.scan_not_printer": "That label is not for a printer",
   "equipment.scan_not_reader": "That label is not for a card reader",
   "equipment.camera_unavailable": "The camera is not available. Choose from the list.",
@@ -3876,6 +3879,8 @@ export const es: Record<StringKey, string> = {
   "invoice.pay_printed_a4": "Se imprime en A4",
   "invoice.pay_emailed_to": "Se envía a {address}",
   "invoice.pay_change": "Cambiar",
+  "invoice.pay_receipt_language": "Ticket en {language} · Cambiar",
+  "invoice.pay_invoice_language": "Factura en {language} · Cambiar",
   "invoice.send_heading": "Enviar la factura",
   "invoice.send_print": "Imprimirla",
   "invoice.send_email": "Enviarla por correo",
@@ -4324,6 +4329,7 @@ export const es: Record<StringKey, string> = {
   "equipment.scan_not_ours": "Esa no es una etiqueta de equipo de Waitron",
   "equipment.scan_not_available":
     "Ese equipo no está disponible para este dispositivo. Elige de la lista.",
+  "equipment.show_list": "Ver la lista",
   "equipment.scan_not_printer": "Esa etiqueta no es de una impresora",
   "equipment.scan_not_reader": "Esa etiqueta no es de un lector de tarjetas",
   "equipment.camera_unavailable": "La cámara no está disponible. Elige de la lista.",

@@ -3,6 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import { fill, t } from "../i18n/t.js";
+import { receiptLanguageName } from "./receipt-language.js";
 
 /** Where a saved full invoice goes; a printer the caller cannot name is null. `printerId` is the
  * named printer's id, where the caller knows it. */
@@ -27,19 +28,29 @@ function deliveryText(delivery: Exclude<PayInvoiceDelivery, null>): string {
     : fill(t("invoice.pay_printed_on"), { printer: delivery.printer });
 }
 
-/** Pay's choice under its ways to pay; hidden, not removed, while busy, so focus can come back. */
-export function renderPayInvoiceLine(offered: boolean, busy: boolean, invoice: PayInvoice | null) {
-  if (!offered) return nothing;
+/** Pay's choices under its ways to pay; hidden, not removed, while busy, so focus can come back.
+ * `receiptLanguage` is null while the venue offers one receipt language. */
+export function renderPayInvoiceLine(
+  offered: boolean,
+  busy: boolean,
+  invoice: PayInvoice | null,
+  receiptLanguage: string | null,
+) {
+  if (!offered && receiptLanguage === null) return nothing;
   return html`<till-pay-invoice-line
     data-pay-invoice
     ?hidden=${busy}
+    .invoiceOffered=${offered}
     .invoice=${invoice}
+    .receiptLanguage=${receiptLanguage}
   ></till-pay-invoice-line>`;
 }
 
 /**
  * Pay's invoice choice: "Full invoice instead" with none saved, else the saved one's line with
- * Change and, when allowed, "Receipt instead". Raises `pay-choose-invoice` and `pay-receipt-instead`.
+ * Change and, when allowed, "Receipt instead"; under the first, or in the saved one's box, the language
+ * it prints in with Change. Raises `pay-choose-invoice`, `pay-receipt-instead` and
+ * `pay-choose-receipt-language`.
  */
 @customElement("till-pay-invoice-line")
 export class TillPayInvoiceLine extends LitElement {
@@ -70,9 +81,7 @@ export class TillPayInvoiceLine extends LitElement {
       }
 
       .line {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
+        display: grid;
         margin-block-start: var(--wt-space-3);
         padding: calc(var(--wt-space-1) * 1.5);
         padding-inline-start: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
@@ -80,6 +89,18 @@ export class TillPayInvoiceLine extends LitElement {
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-surface);
         font-size: var(--wt-font-size-md);
+      }
+
+      .head {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+      }
+
+      .line .link {
+        justify-self: start;
+        margin-block-start: 0;
+        --wt-button-padding-inline: 0;
       }
 
       .text {
@@ -107,38 +128,65 @@ export class TillPayInvoiceLine extends LitElement {
   ];
 
   @property({ attribute: false }) invoice: PayInvoice | null = null;
+  @property({ type: Boolean }) invoiceOffered = true;
+  /** The language the receipt or invoice prints in; null hides its choice. */
+  @property({ attribute: false }) receiptLanguage: string | null = null;
 
-  #raise(name: "pay-choose-invoice" | "pay-receipt-instead", event: Event) {
+  #raise(
+    name: "pay-choose-invoice" | "pay-receipt-instead" | "pay-choose-receipt-language",
+    event: Event,
+  ) {
     event.stopPropagation();
     this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
+  }
+
+  #language(key: "invoice.pay_receipt_language" | "invoice.pay_invoice_language") {
+    const language = this.receiptLanguage;
+    if (language === null) return nothing;
+    return html`<wt-button
+      class="link"
+      data-pay-receipt-language
+      variant="ghost"
+      @click=${(event: Event) => this.#raise("pay-choose-receipt-language", event)}
+      >${fill(t(key), { language: receiptLanguageName(language) })}</wt-button
+    >`;
   }
 
   override render() {
     const invoice = this.invoice;
     if (invoice === null)
-      return html`<wt-button
-        class="link"
-        data-full-invoice-instead
-        variant="ghost"
-        @click=${(event: Event) => this.#raise("pay-choose-invoice", event)}
-        >${t("invoice.full_instead")}</wt-button
-      >`;
+      return html`${
+        this.invoiceOffered
+          ? html`<wt-button
+              class="link"
+              data-full-invoice-instead
+              variant="ghost"
+              @click=${(event: Event) => this.#raise("pay-choose-invoice", event)}
+              >${t("invoice.full_instead")}</wt-button
+            >`
+          : nothing
+      }${this.#language("invoice.pay_receipt_language")}`;
     return html`<div class="line" data-pay-invoice-line>
-        <p class="text" data-pay-invoice-text>
-          <b>${t("invoice.full")}</b> ·
-          ${invoice.name}${
-            invoice.delivery === null
-              ? nothing
-              : html`<br /><span data-pay-invoice-delivery>${deliveryText(invoice.delivery)}</span>`
-          }
-        </p>
-        <wt-button
-          class="change"
-          data-change-invoice
-          variant="ghost"
-          @click=${(event: Event) => this.#raise("pay-choose-invoice", event)}
-          >${t("invoice.pay_change")}</wt-button
-        >
+        <div class="head">
+          <p class="text" data-pay-invoice-text>
+            <b>${t("invoice.full")}</b> ·
+            ${invoice.name}${
+              invoice.delivery === null
+                ? nothing
+                : html`<br /><span data-pay-invoice-delivery
+                      >${deliveryText(invoice.delivery)}</span
+                    >`
+            }
+          </p>
+          <wt-button
+            class="change"
+            data-change-invoice
+            variant="ghost"
+            @click=${(event: Event) => this.#raise("pay-choose-invoice", event)}
+            >${t("invoice.pay_change")}</wt-button
+          >
+        </div>
+        ${this.#language("invoice.pay_invoice_language")}
       </div>
       ${
         invoice.receiptAllowed

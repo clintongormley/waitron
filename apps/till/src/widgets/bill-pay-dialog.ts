@@ -263,6 +263,8 @@ export class TillBillPayDialog extends LitElement {
   /** Pay offers Full invoice instead, or shows {@link invoice} once one is saved. */
   @property({ type: Boolean }) invoiceChoiceOffered = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
+  /** The language the bill prints in, while the venue offers more than one. */
+  @property({ attribute: false }) receiptLanguage: string | null = null;
   /** The answer to the own-receipt question; null while unanswered. */
   @state() private ownReceipt: boolean | null = null;
   @property({ type: Boolean }) confirmationLocked = false;
@@ -2200,7 +2202,10 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #notice(): TemplateResult | typeof nothing {
-    return payNotice(this.notice);
+    return payNotice(
+      this.notice,
+      this.quiet || this.handheld ? () => this.openEquipmentRow() : undefined,
+    );
   }
 
   #manualCardFields(): TemplateResult {
@@ -2337,7 +2342,12 @@ export class TillBillPayDialog extends LitElement {
    * picked is the whole bill, paid with the bill's own invoice. */
   #invoiceLine() {
     if (this.chosenWay !== "items" || this.#choice().kind === "whole")
-      return renderPayInvoiceLine(this.invoiceChoiceOffered, this.busy, this.invoice);
+      return renderPayInvoiceLine(
+        this.invoiceChoiceOffered,
+        this.busy,
+        this.invoice,
+        this.receiptLanguage,
+      );
     if (!this.invoiceChoiceOffered) return nothing;
     return html`<p data-pay-items-receipt>${t("bill_pay.items_own_receipt")}</p>`;
   }

@@ -4,7 +4,7 @@ import {
   noticesWithTablePrint,
 } from "./state/table-print-status.js";
 import type { TableWarningSnooze } from "./widgets/step-chip.js";
-import type { PaymentSlipAction } from "./widgets/pay-equipment.js";
+import type { PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import { outsideCardValues } from "./widgets/outside-card.js";
 import type { UnreadDiningChoice } from "./widgets/dining-choice.js";
 import { TillLiveConnection, TILL_LIVE_TYPES } from "./api/live-connection.js";
@@ -2623,7 +2623,7 @@ export class TillApp extends LitElement {
    * in the order they were picked only while every choice answers. */
   #equipmentQueue: Promise<unknown> = Promise.resolve();
   #pendingNfc?: EquipmentCode;
-  @state() private nfcNotice: { message: string; tone: "info" | "error" } | null = null;
+  @state() private nfcNotice: PayNotice | null = null;
   readonly #equipmentNfc = new EquipmentNfc(
     (code) => {
       if (code === null) this.nfcNotice = { message: t("equipment.nfc_not_ours"), tone: "error" };
@@ -2664,7 +2664,7 @@ export class TillApp extends LitElement {
   async #pickUpSticker(code: EquipmentCode): Promise<void> {
     const name = stickerName(code, this.deviceEquipment);
     if (name === null) {
-      this.nfcNotice = { message: t("equipment.scan_not_available"), tone: "error" };
+      this.nfcNotice = { message: t("equipment.scan_not_available"), tone: "error", toList: true };
       return;
     }
     // A reader counts now, for the opening auto-pick; a printer clears the fields its answer set.
@@ -9320,10 +9320,31 @@ export class TillApp extends LitElement {
     return shownReceiptLanguage(bill?.receiptLanguage, this.receiptLanguages);
   }
 
+  /** The language Pay's bill prints in, while more than one is offered; a found Counter bill is
+   * not the basket, so it offers none. */
+  #payReceiptLanguage(open: BillPaying): string | null {
+    if (this.receiptLanguages.length < 2) return null;
+    if (open.surface === "table") return this.#billReceiptLanguageShown(open.billId);
+    return open.billId === this.#store.id ? this.#receiptLanguageShown(open.billId) : null;
+  }
+
+  #onPayChooseReceiptLanguage(open: BillPaying): void {
+    if (this.#payReceiptLanguage(open) === null || open.busy) return;
+    if (open.surface !== "table") this.receiptLanguageAsking = { orderId: open.billId };
+    else {
+      const bill = this.partyBills.find((row) => row.workingOrderId === open.billId);
+      if (bill !== undefined) this.#askBillReceiptLanguage(bill.workingOrderId, bill.revision);
+    }
+  }
+
   #onChooseBillReceiptLanguage(event: Event): void {
     const { workingOrderId, revision } = (
       event as CustomEvent<{ workingOrderId: string; revision: number }>
     ).detail;
+    this.#askBillReceiptLanguage(workingOrderId, revision);
+  }
+
+  #askBillReceiptLanguage(workingOrderId: string, revision: number): void {
     const bill = this.partyBills.find((row) => row.workingOrderId === workingOrderId);
     const partyId = this.orderParty?.id;
     if (bill?.revision !== revision || partyId === undefined) return;
@@ -10933,6 +10954,8 @@ export class TillApp extends LitElement {
         .invoiceChoiceOffered=${choice.offered}
         .invoice=${choice.invoice}
         @pay-choose-invoice=${() => this.#onPayChooseInvoice(open)}
+        .receiptLanguage=${this.#payReceiptLanguage(open)}
+        @pay-choose-receipt-language=${() => this.#onPayChooseReceiptLanguage(open)}
         @pay-receipt-instead=${() => void this.#onPayReceiptInstead(open)}
         .itemsBarred=${this.#itemsBarredFor(open)}
         .sentWithoutReceipt=${open.surface === "counter" && open.printed !== true}

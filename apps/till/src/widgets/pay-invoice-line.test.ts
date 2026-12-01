@@ -12,8 +12,11 @@ const office: PayInvoice = {
   receiptAllowed: true,
 };
 
-async function mount(invoice: PayInvoice | null) {
-  const mounted = await mountWidget<TillPayInvoiceLine>("till-pay-invoice-line", { invoice });
+async function mount(invoice: PayInvoice | null, more: Partial<TillPayInvoiceLine> = {}) {
+  const mounted = await mountWidget<TillPayInvoiceLine>("till-pay-invoice-line", {
+    invoice,
+    ...more,
+  });
   const root = mounted.el.shadowRoot!;
   return {
     ...mounted,
@@ -127,6 +130,68 @@ describe("with a full invoice set up", () => {
     el.focus();
     expect(el.shadowRoot!.activeElement).toBe(
       el.shadowRoot!.querySelector("[data-full-invoice-instead]"),
+    );
+  });
+});
+
+describe("the receipt language", () => {
+  const language = (el: TillPayInvoiceLine) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-pay-receipt-language]");
+
+  it("is absent while only one language is offered", async () => {
+    const { el } = await mount(null);
+    expect(language(el)).toBeNull();
+  });
+
+  it("under Full invoice instead, names the language the receipt prints in, and asks for the choice", async () => {
+    const { el, link } = await mount(null, { receiptLanguage: "ca" });
+    const asked = vi.fn();
+    document.body.addEventListener("pay-choose-receipt-language", asked);
+
+    expect(language(el)!.textContent!.trim()).toBe("Receipt in Catalan · Change");
+    expect(language(el)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      link!.getBoundingClientRect().bottom,
+    );
+    await userEvent.click(language(el)!);
+
+    expect(asked).toHaveBeenCalledOnce();
+    document.body.removeEventListener("pay-choose-receipt-language", asked);
+  });
+
+  it("sits inside the saved invoice's box, as the invoice's language", async () => {
+    const { el, line, receipt } = await mount(office, { receiptLanguage: "ca" });
+    expect(line!.contains(language(el))).toBe(true);
+    expect(language(el)!.textContent!.trim()).toBe("Invoice in Catalan · Change");
+    expect(receipt!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      language(el)!.getBoundingClientRect().bottom,
+    );
+  });
+
+  it("shows alone where Full invoice is not offered", async () => {
+    const { el, link } = await mount(null, { receiptLanguage: "ca", invoiceOffered: false });
+    expect(link).toBeNull();
+    expect(language(el)).not.toBeNull();
+  });
+
+  it("says it in Spanish, the language's name in lower case", async () => {
+    setLocale("es");
+    const { el } = await mount(null, { receiptLanguage: "ca" });
+    expect(language(el)!.textContent!.trim()).toBe("Ticket en catalán · Cambiar");
+    el.invoice = office;
+    await el.updateComplete;
+    expect(language(el)!.textContent!.trim()).toBe("Factura en catalán · Cambiar");
+  });
+
+  it("is a primary-coloured link at least a tap high", async () => {
+    const { el, host } = await mount(office, { receiptLanguage: "ca" });
+    host.style.setProperty("--wt-color-primary-text", "rgb(13, 14, 15)");
+    const inner = getComputedStyle(language(el)!.shadowRoot!.querySelector("button")!);
+    expect(inner.color).toBe("rgb(13, 14, 15)");
+    const tap = document.createElement("div");
+    tap.style.height = "var(--wt-tap-min)";
+    host.appendChild(tap);
+    expect(language(el)!.getBoundingClientRect().height).toBeGreaterThanOrEqual(
+      tap.getBoundingClientRect().height,
     );
   });
 });
