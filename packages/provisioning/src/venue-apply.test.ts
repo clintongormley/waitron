@@ -1104,6 +1104,7 @@ describe("applyVenue", () => {
               {
                 name: "Counter",
                 formFactor: "till",
+                starter: null,
                 capabilities: [],
                 inactivityTimeoutSeconds: null,
               },

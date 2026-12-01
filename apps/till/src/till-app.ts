@@ -4039,7 +4039,7 @@ export class TillApp extends LitElement {
         this.#pauseLive();
         this.#live = undefined;
       }
-      if (kind === "handheld") {
+      if (kind === "handheld" || (kind === "pos" && this.smallScreen)) {
         this.handheldMode = true;
       } else if (kind === "kds_station") {
         let show: () => void;
