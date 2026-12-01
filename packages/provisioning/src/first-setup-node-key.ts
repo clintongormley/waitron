@@ -209,6 +209,7 @@ export function createFirstSetupNodeKeys(options: Options) {
             madeBy: null,
             cloudQr: false,
             masterKeyPack: 1,
+            masterKeySince: at.toISOString(),
           });
         });
       });

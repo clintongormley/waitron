@@ -588,13 +588,15 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
         name,
         null,
       ]);
-      expect(await storedMasterKeys()).toMatchObject([{ name }]);
+      const keys = await storedMasterKeys();
+      expect(keys).toMatchObject([{ name }]);
       expect(await readPackRecord(venueDb.db)).toEqual({
         number: pdf.number,
         madeAt: pdf.madeAt,
         madeBy: null,
         cloudQr: false,
         masterKeyPack: pdf.number,
+        masterKeySince: keys[0]!.madeAt.toISOString(),
       });
     },
   );
@@ -633,12 +635,14 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
     expect(retried.status).toBe(200);
     const { recoveryPackPdf } = await retried.json();
     const file = await readRecoveryPackPdf(Buffer.from(recoveryPackPdf, "base64"));
+    const [key] = await storedMasterKeys();
     expect(await readPackRecord(venueDb.db)).toEqual({
       number: file.number,
       madeAt: file.madeAt,
       madeBy: null,
       cloudQr: false,
       masterKeyPack: file.number,
+      masterKeySince: key!.madeAt.toISOString(),
     });
     expect(file.number).toBe(1);
   });

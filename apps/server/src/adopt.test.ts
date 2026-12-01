@@ -285,7 +285,7 @@ describe("adoptFromPrimary (mirror adopt)", () => {
           turns: createTurns(),
           waitingMasterKey: new WaitingMasterKeyHolder(),
           readBoxEnv: async () => ({}),
-          backups: () => ({ schedule: undefined, retention: undefined, recoveryKey: undefined }),
+          backups: () => ({ recoveryKey: undefined }),
           loadFonts: loadRecoveryPackFonts,
           now: () => new Date("2026-11-24T09:00:00.000Z"),
           stateDir,

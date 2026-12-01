@@ -24,7 +24,6 @@ import type { MadeRecoveryPack, RecoveryPackStatus } from "../api/backup-api.js"
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { keepDate } from "./recovery-pack-words.js";
 
 /** A copy of the pack with the current master key typed in, or a new master key and its pack. */
 export type RecoveryPackDialogKind = "pack" | "master-key";
@@ -87,8 +86,6 @@ export class RecoveryPackDialog extends LitElement {
   @state() private step: Step = "form";
   /** A refusal's sentence that names no field, kept until the next press. */
   @state() private refusal = "";
-  /** The status read again after a lost answer; null when unreadable. */
-  @state() private reread: RecoveryPackStatus | null = null;
   @state() private lostMasterKey = false;
   @state() private shown: { key: string; name: string; url: string; number: number } | null = null;
   @state() private used = false;
@@ -130,7 +127,6 @@ export class RecoveryPackDialog extends LitElement {
     this.busy = false;
     this.step = "form";
     this.refusal = "";
-    this.reread = null;
     this.key = "";
     this.keyRefusal = null;
     const { coordinator, scope } = draftScopeFor<Draft>(this, {
@@ -168,11 +164,6 @@ export class RecoveryPackDialog extends LitElement {
     super.disconnectedCallback();
   }
 
-  /** The venue's zone, which the pack's pages are dated in; the browser's until a status names it. */
-  get #zone(): string | undefined {
-    return (this.reread ?? this.status)?.timeZone;
-  }
-
   /** A new master key that is being made or confirmed may yet become the box's key. */
   get #making(): boolean {
     return this.busy && this.kind === "master-key";
@@ -193,7 +184,6 @@ export class RecoveryPackDialog extends LitElement {
     this.busy = false;
     this.step = "form";
     this.refusal = "";
-    this.reread = null;
     this.key = "";
     this.keyRefusal = null;
     this.#unconfirmed = null;
@@ -252,7 +242,7 @@ export class RecoveryPackDialog extends LitElement {
               : codeMessage(code);
         return;
       }
-      this.reread = await this.#readStatus(api, generation);
+      await this.#readStatus(api, generation);
       if (generation !== this.#generation) return;
       this.lostMasterKey = newMasterKey;
       this.step = "lost";
@@ -432,11 +422,7 @@ export class RecoveryPackDialog extends LitElement {
     return html`<div ?hidden=${this.step !== "form"}>
         ${
           this.kind === "master-key"
-            ? html`<p data-test="intro">
-                ${fill("master_key_dialog.text", {
-                  date: keepDate(this.status!.keepOldPackUntil, this.#zone),
-                })}
-              </p>`
+            ? html`<p data-test="intro">${t("master_key_dialog.text")}</p>`
             : html`<p data-test="intro">${t("recovery_pack_dialog.intro")}</p>
                 ${this.#keyField()}`
         }

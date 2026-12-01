@@ -17,6 +17,7 @@ const record = {
   madeBy: null,
   cloudQr: true,
   masterKeyPack: 2,
+  masterKeySince: "2026-11-20T08:00:00.000Z",
 };
 
 describe("the recovery pack record", () => {
@@ -97,6 +98,25 @@ describe("the recovery pack record", () => {
     expect(parse({ ...record, cloudQr: undefined })).toEqual({ ok: false, field: "cloudQr" });
     expect(parse([record])).toEqual({ ok: false, field: "doc" });
     expect(parse(null)).toEqual({ ok: false, field: "doc" });
+  });
+
+  it("refuses a record without the time the current master key took over, or with a garbled one", () => {
+    const parse = RECOVERY_PACK_SETTINGS.parse;
+    const missing: Partial<typeof record> = { ...record };
+    delete missing.masterKeySince;
+    expect(parse(missing)).toEqual({ ok: false, field: "masterKeySince" });
+    for (const masterKeySince of [
+      "",
+      "2026-11-20",
+      "2026-11-20T08:00:00Z",
+      "not a time",
+      null,
+      Date.parse(record.masterKeySince),
+    ])
+      expect(parse({ ...record, masterKeySince }), String(masterKeySince)).toEqual({
+        ok: false,
+        field: "masterKeySince",
+      });
   });
 
   it("refuses to save a record its parse refuses", async () => {

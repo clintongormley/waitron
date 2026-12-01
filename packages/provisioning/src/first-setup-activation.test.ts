@@ -689,12 +689,14 @@ it("retains the caller's legacy key adapter for a module without the recovery-do
 it("publication records recovery pack 1 as the venue's latest, showing the master key", async () => {
   const f = await publicationFixture();
   await f.publish(f.state, f.checked);
+  const masterKey = await readCurrentMasterKey(venue.db);
   expect(await readPackRecord(venue.db)).toEqual({
     number: 1,
-    madeAt: expect.any(String),
+    madeAt: masterKey!.madeAt.toISOString(),
     madeBy: null,
     cloudQr: false,
     masterKeyPack: 1,
+    masterKeySince: masterKey!.madeAt.toISOString(),
   });
 });
 

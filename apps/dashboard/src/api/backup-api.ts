@@ -174,13 +174,11 @@ export interface RecoveryPackStatus {
   latest: null | { number: number; madeAt: string; madeByName: string | null };
   /** Cloud's emergency start is open and the last pack has no Waitron Cloud QR code. */
   cloudMissing: boolean;
-  /** The pack with the earlier master key, named by that key, is kept until `until`. */
-  keep: null | { keyName: string; until: string };
+  /** The pack with the master key before the current one, which took over at `since`. */
+  keep: null | { keyName: string; since: string };
   backupsUseOlderKey: boolean;
   /** The venue's current master key, and the pack that showed it, if one did. */
   masterKey: { name: string; pack: number | null } | null;
-  /** Until when a pack made before now is kept, were a new master key made now. */
-  keepOldPackUntil: string;
   /** The venue's time zone, which the pack's pages are dated in. */
   timeZone: string;
   /** A new master key was made and the box has not yet taken it. */

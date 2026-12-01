@@ -61,7 +61,7 @@ export interface BackupRecoveryPackMakeDeps extends BackupKeyChangeDeps {
   waitingMasterKey: WaitingMasterKeyHolder;
   readBoxEnv: () => Promise<Readonly<Record<string, string | undefined>>>;
   /** What the backup supervisor holds now; the key never leaves the server. */
-  backups: () => Pick<BackupRuntimeStatus, "schedule" | "retention" | "recoveryKey">;
+  backups: () => Pick<BackupRuntimeStatus, "recoveryKey">;
   loadFonts: () => Promise<{ regular: Uint8Array; mono: Uint8Array }>;
   now: () => Date;
   reloadBackups: () => Promise<void>;
@@ -153,10 +153,17 @@ async function readCloudAddress(
   }
 }
 
-/** The typed key, refused unless it is the venue's current master key, as the pack prints it. */
-async function printedMasterKey(tx: Transaction, typed: string): Promise<MadeMasterKey> {
+/** The typed key, refused unless it is the venue's current master key, as the pack prints it,
+ * and when that key was made. */
+async function printedMasterKey(
+  tx: Transaction,
+  typed: string,
+): Promise<{ made: MadeMasterKey; madeAt: Date }> {
   const { bytes, current } = await checkTypedMasterKey(tx, typed);
-  return { masterKey: encodeMasterKeyCode(bytes), masterKeyName: current.name };
+  return {
+    made: { masterKey: encodeMasterKeyCode(bytes), masterKeyName: current.name },
+    madeAt: current.madeAt,
+  };
 }
 
 type MakeInput = {
@@ -178,9 +185,11 @@ async function makePack(
   const { request, madeAt, newMasterKey } = input;
   await authorizeManager(tx, { managementSessionId: input.token, permission: "system.manage" });
   await requireFreshManagementSignIn(tx, input.token);
-  const masterKey =
-    newMasterKey?.made ??
-    (await printedMasterKey(tx, (request as { masterKey: string }).masterKey));
+  const printed =
+    newMasterKey === undefined
+      ? await printedMasterKey(tx, (request as { masterKey: string }).masterKey)
+      : undefined;
+  const masterKey = newMasterKey?.made ?? printed!.made;
   const venue = await readVenue(tx);
   const { number, record: previous, revision } = await nextPackNumber(tx);
   const { pdf, cloudQr } = await drawRecoveryPack(
@@ -192,7 +201,7 @@ async function makePack(
     },
     { cloudAddress: deps.cloud?.isPrimary() ? input.cloudAddress : null, masterKey },
   );
-  if (newMasterKey === undefined)
+  if (printed !== undefined)
     await savePackRecord(
       tx,
       {
@@ -201,6 +210,7 @@ async function makePack(
         madeBy: input.personId,
         cloudQr,
         masterKeyPack: previous?.masterKeyPack ?? number,
+        masterKeySince: previous?.masterKeySince ?? printed.madeAt.toISOString(),
       },
       revision,
     );
@@ -324,7 +334,6 @@ export function mountBackupRecoveryPackMakeApi(
                 .from(persons)
                 .where(eq(persons.id, record.madeBy));
         const loaded = deps.backups();
-        const now = deps.now();
         const currentMasterKey = await readCurrentMasterKey(tx);
         const status = await packStatus({
           record,
@@ -336,9 +345,6 @@ export function mountBackupRecoveryPackMakeApi(
             loaded.recoveryKey !== fileKey,
           masterKey: currentMasterKey,
           readKeyName: (number) => readMasterKeyName(tx, number),
-          retention: loaded.retention,
-          schedule: loaded.schedule,
-          now,
         });
         return {
           ...status,
@@ -408,6 +414,7 @@ export function mountBackupRecoveryPackMakeApi(
         madeBy: waiting.personId,
         cloudQr: waiting.cloudQr,
         masterKeyPack: number,
+        masterKeySince: deps.now().toISOString(),
       });
     });
     holder.forget();

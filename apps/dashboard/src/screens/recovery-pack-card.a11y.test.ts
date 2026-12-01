@@ -19,7 +19,6 @@ const BASE: RecoveryPackStatus = {
   keep: null,
   backupsUseOlderKey: false,
   masterKey: null,
-  keepOldPackUntil: "2026-11-11T12:00:00.000Z",
   timeZone: "Europe/Madrid",
   backupKey: {
     number: 3,
@@ -47,7 +46,7 @@ const STATES: Record<string, RecoveryPackStatus> = {
     ...BASE,
     latest: { ...LATEST, number: 4 },
     masterKey: { name: "2026-11-23 · QZJV", pack: 4 },
-    keep: { keyName: "2026-10-02 · RW7M", until: "2026-12-23T10:00:00.000Z" },
+    keep: { keyName: "2026-10-02 · RW7M", since: "2026-12-23T10:00:00.000Z" },
   },
   "backup key from the old master key": {
     ...BASE,

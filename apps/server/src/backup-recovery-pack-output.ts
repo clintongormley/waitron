@@ -80,7 +80,14 @@ export async function makeMasterKeyRecoveryPack(
     }
     return {
       pdf: Buffer.from(output.pdf).toString("base64"),
-      record: { number, madeAt, madeBy: null, cloudQr: output.cloudQr, masterKeyPack: number },
+      record: {
+        number,
+        madeAt,
+        madeBy: null,
+        cloudQr: output.cloudQr,
+        masterKeyPack: number,
+        masterKeySince: madeAt,
+      },
       revision,
     };
   });

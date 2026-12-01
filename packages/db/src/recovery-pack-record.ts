@@ -9,7 +9,9 @@ import {
 
 /**
  * The venue's latest recovery pack. `masterKeyPack` is the number of the pack that showed the
- * current master key; `cloudQr`, whether the latest pack printed Cloud's emergency-start QR code.
+ * current master key, and `masterKeySince` when that key took over: for a key after the first,
+ * the time of the confirm that took it, not the key's `made_at`. `cloudQr` is whether the latest
+ * pack printed Cloud's emergency-start QR code.
  */
 export interface PackRecord {
   number: number;
@@ -17,9 +19,17 @@ export interface PackRecord {
   madeBy: string | null;
   cloudQr: boolean;
   masterKeyPack: number;
+  masterKeySince: string;
 }
 
-const FIELDS = new Set(["number", "madeAt", "madeBy", "cloudQr", "masterKeyPack"]);
+const FIELDS = new Set([
+  "number",
+  "madeAt",
+  "madeBy",
+  "cloudQr",
+  "masterKeyPack",
+  "masterKeySince",
+]);
 
 function isCount(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 1;
@@ -36,14 +46,21 @@ export const RECOVERY_PACK_SETTINGS = defineSettingsDocument<PackRecord>({
   version: 1,
   // A pack describes the venue that printed it, never one set up from its export.
   transfers: false,
-  defaults: () => ({ number: 0, madeAt: "", madeBy: null, cloudQr: false, masterKeyPack: 0 }),
+  defaults: () => ({
+    number: 0,
+    madeAt: "",
+    madeBy: null,
+    cloudQr: false,
+    masterKeyPack: 0,
+    masterKeySince: "",
+  }),
   // An allow-list, so nothing secret can reach a backup through this document.
   parse(input: unknown): SettingsParse<PackRecord> {
     if (typeof input !== "object" || input === null || Array.isArray(input))
       return { ok: false, field: "doc" };
     const value = input as Record<string, unknown>;
     for (const field of Object.keys(value)) if (!FIELDS.has(field)) return { ok: false, field };
-    const { number, madeAt, madeBy, cloudQr, masterKeyPack } = value;
+    const { number, madeAt, madeBy, cloudQr, masterKeyPack, masterKeySince } = value;
     if (!isCount(number)) return { ok: false, field: "number" };
     if (!isIsoTime(madeAt)) return { ok: false, field: "madeAt" };
     if (madeBy !== null && !(typeof madeBy === "string" && isUuid(madeBy)))
@@ -51,7 +68,8 @@ export const RECOVERY_PACK_SETTINGS = defineSettingsDocument<PackRecord>({
     if (typeof cloudQr !== "boolean") return { ok: false, field: "cloudQr" };
     if (!isCount(masterKeyPack) || masterKeyPack > number)
       return { ok: false, field: "masterKeyPack" };
-    return { ok: true, doc: { number, madeAt, madeBy, cloudQr, masterKeyPack } };
+    if (!isIsoTime(masterKeySince)) return { ok: false, field: "masterKeySince" };
+    return { ok: true, doc: { number, madeAt, madeBy, cloudQr, masterKeyPack, masterKeySince } };
   },
 });
 

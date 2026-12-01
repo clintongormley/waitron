@@ -24,7 +24,6 @@ function status(overrides: Partial<RecoveryPackStatus> = {}): RecoveryPackStatus
     keep: null,
     backupsUseOlderKey: false,
     masterKey: null,
-    keepOldPackUntil: "2026-11-11T12:00:00.000Z",
     timeZone: "Europe/Madrid",
     backupKey: null,
     ...overrides,
@@ -259,25 +258,22 @@ describe("the form", () => {
     [
       "en-GB",
       "Make a new master key?",
-      "Do this only if the master key is lost, or someone who should not have it may have seen it. Backups made before now still need the old key. Keep the old pack until 23 December 2026. The new key is shown once, in a new recovery pack.",
+      "Do this only if the master key is lost, or someone who should not have it may have seen it. Backups made before now still need the old key. Keep the old pack, and every earlier pack, for as long as you keep those backups. The new key is shown once, in a new recovery pack.",
       "Make a new master key",
       "Stop",
     ],
     [
       "es-ES",
       "¿Crear una clave maestra nueva?",
-      "Hazlo solo si la clave maestra se ha perdido o si alguien que no debía ha podido verla. Las copias anteriores siguen necesitando la clave antigua. Guarda el paquete antiguo hasta el 23 de diciembre de 2026. La clave nueva se muestra una sola vez, en un paquete de recuperación nuevo.",
+      "Hazlo solo si la clave maestra se ha perdido o si alguien que no debía ha podido verla. Las copias anteriores siguen necesitando la clave antigua. Guarda el paquete antiguo, y todos los anteriores, mientras guardes esas copias. La clave nueva se muestra una sola vez, en un paquete de recuperación nuevo.",
       "Crear una clave maestra nueva",
       "Parar",
     ],
   ] as const)(
-    "Make a new master key asks first, in %s, with the day to keep the old pack until",
+    "Make a new master key asks first, in %s, to keep the old packs with no end date",
     async (locale, heading, text, make, stop) => {
       setLocale(locale);
-      const { el, dialog, api } = await open({
-        at: status({ keepOldPackUntil: "2026-12-23T12:00:00.000Z" }),
-        kind: "master-key",
-      });
+      const { el, dialog, api } = await open({ at: status(), kind: "master-key" });
       expect(dialog.heading).toBe(heading);
       expect(words(el.shadowRoot!.querySelector("[data-test=intro]"))).toBe(text);
       expect(el.shadowRoot!.querySelector("[data-test=note]")).toBeNull();
@@ -287,22 +283,6 @@ describe("the form", () => {
       expect(button(el, "cancel-pack")!.slot).toBe("cancel");
       expect(el.shadowRoot!.querySelector("input")).toBeNull();
       expect(api.makeRecoveryPack).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    // 00:30 on 24 December at the venue; 23 December in any zone from UTC-11 to UTC+13.
-    ["Pacific/Kiritimati", "2026-12-23T10:30:00.000Z", "24 December 2026"],
-    // 23:30 on 23 December at the venue; 24 December in any zone from UTC to UTC+14.
-    ["Pacific/Pago_Pago", "2026-12-24T10:30:00.000Z", "23 December 2026"],
-  ])(
-    "dates the keep day in the venue's zone (%s), not the browser's",
-    async (timeZone, keepOldPackUntil, day) => {
-      setLocale("en-GB");
-      const { el } = await open({ at: status({ timeZone, keepOldPackUntil }), kind: "master-key" });
-      expect(words(el.shadowRoot!.querySelector("[data-test=intro]"))).toContain(
-        `Keep the old pack until ${day}.`,
-      );
     },
   );
 
@@ -1161,19 +1141,5 @@ describe("the words", () => {
       expect(es[key], key).toBeTruthy();
       expect(es[key], key).not.toBe(en[key]);
     }
-  });
-
-  it("dates the keep day in Spanish on a Spanish screen", async () => {
-    setLocale("es-ES");
-    const { el } = await open({
-      at: status({ keepOldPackUntil: "2026-10-12T12:00:00.000Z" }),
-      kind: "master-key",
-    });
-    expect(words(el.shadowRoot!.querySelector("[data-test=intro]"))).toContain(
-      "12 de octubre de 2026",
-    );
-    expect(el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.heading).toBe(
-      es["master_key_dialog.heading"],
-    );
   });
 });

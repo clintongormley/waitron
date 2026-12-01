@@ -28,7 +28,6 @@ function status(number: number | null): RecoveryPackStatus {
     keep: null,
     backupsUseOlderKey: false,
     masterKey: { name: "2026-11-23 · QZJV", pack: 1 },
-    keepOldPackUntil: "2026-12-23T12:00:00.000Z",
     timeZone: "Europe/Madrid",
     backupKey:
       number === null

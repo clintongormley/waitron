@@ -155,11 +155,7 @@ function fixture(
       turns: options.turns ?? createTurns(),
       waitingMasterKey: new WaitingMasterKeyHolder(),
       readBoxEnv: options.readBoxEnv ?? (async () => ({ ...boxEnv })),
-      backups: () => ({
-        schedule: ARCHIVES.schedule,
-        retention: ARCHIVES.retention,
-        recoveryKey: loadedKey,
-      }),
+      backups: () => ({ recoveryKey: loadedKey }),
       loadFonts: options.loadFonts ?? loadRecoveryPackFonts,
       now: options.now ?? (() => new Date("2026-10-30T09:00:00.000Z")),
       stateDir,
@@ -429,6 +425,7 @@ describe("a made pack", () => {
       madeBy: admin.personId,
       cloudQr: false,
       masterKeyPack: 1,
+      masterKeySince: KEY_MADE.toISOString(),
     });
     const stored = JSON.stringify(saved);
     for (const secret of [KEY, BUCKET.secretAccessKey, heldKey!])
@@ -1074,8 +1071,7 @@ describe("the status route", () => {
     latest: { number: number; madeAt: string; madeByName: string | null } | null;
     cloudMissing: boolean;
     masterKey: { name: string; pack: number | null } | null;
-    keep: { keyName: string; until: string } | null;
-    keepOldPackUntil: string;
+    keep: { keyName: string; since: string } | null;
     backupsUseOlderKey: boolean;
   };
   const read = async (f: ReturnType<typeof fixture>) => {
@@ -1166,32 +1162,68 @@ describe("the status route", () => {
     });
   });
 
-  it("names the day the old pack is kept until if a new master key is made now", async () => {
-    // Daily archives keeping 7: the last one made before now is gone 8 days from now.
-    expect(await read(fixture())).toMatchObject({ keepOldPackUntil: "2026-11-07T09:00:00.000Z" });
-  });
-
-  it("after a new master key gives keep naming the earlier key, until the date worked out from the new key's made_at", async () => {
+  it("after a new master key gives keep naming the earlier key, since the confirm, not the key's making, and still a year later", async () => {
     let at = new Date("2026-10-30T09:00:00.000Z");
     const f = fixture({ now: () => at });
     await (await print(f)).arrayBuffer();
     const earlier = (await readCurrentMasterKey(suite.db))!;
     expect(earlier.number).toBe(1);
+    expect(await record()).toMatchObject({ masterKeySince: KEY_MADE.toISOString() });
     expect((await read(f)).keep).toBeNull();
+    at = new Date("2026-10-31T09:00:00.000Z");
     const made = await f.make(true);
     await made.arrayBuffer();
+    at = new Date("2026-10-31T17:45:00.000Z");
     expect((await f.confirm(made)).status).toBe(204);
-    at = new Date("2026-10-31T09:00:00.000Z");
-    // Daily archives keeping 7: those made with the earlier key are gone 8 days after the change.
-    expect(await read(f)).toMatchObject({
-      latest: { number: 2 },
+    const current = (await readCurrentMasterKey(suite.db))!;
+    expect(current.madeAt.toISOString()).toBe("2026-10-31T09:00:00.000Z");
+    at = new Date("2026-11-01T09:00:00.000Z");
+    const answer = await read(f);
+    expect(answer).toMatchObject({
+      latest: { number: 2, madeAt: "2026-10-31T09:00:00.000Z" },
       cloudMissing: false,
       masterKey: { name: shownMasterKey(made).masterKeyName, pack: 2 },
-      keep: { keyName: earlier.name, until: "2026-11-07T09:00:00.000Z" },
-      keepOldPackUntil: "2026-11-08T09:00:00.000Z",
     });
-    at = new Date("2026-11-07T09:00:00.000Z");
+    expect(answer.keep).toEqual({ keyName: earlier.name, since: "2026-10-31T17:45:00.000Z" });
+    expect(answer).not.toHaveProperty("keepOldPackUntil");
+    at = new Date("2027-11-01T09:00:00.000Z");
+    expect((await read(f)).keep).toEqual({
+      keyName: earlier.name,
+      since: "2026-10-31T17:45:00.000Z",
+    });
+    await (await f.make(shownMasterKey(made).masterKey!)).arrayBuffer();
+    expect(await read(f)).toMatchObject({
+      latest: { number: 3 },
+      keep: { keyName: earlier.name, since: "2026-10-31T17:45:00.000Z" },
+    });
+  });
+
+  it("after a second new master key names the key just before it, since the second confirm", async () => {
+    let at = new Date("2026-10-30T09:00:00.000Z");
+    const f = fixture({ now: () => at });
+    const first = await f.make(true);
+    await first.arrayBuffer();
+    at = new Date("2026-10-30T10:00:00.000Z");
+    expect((await f.confirm(first)).status).toBe(204);
     expect((await read(f)).keep).toBeNull();
+    at = new Date("2026-11-02T09:00:00.000Z");
+    const second = await f.make(true);
+    await second.arrayBuffer();
+    at = new Date("2026-11-02T11:30:00.000Z");
+    expect((await f.confirm(second)).status).toBe(204);
+    expect((await read(f)).keep).toEqual({
+      keyName: shownMasterKey(first).masterKeyName,
+      since: "2026-11-02T11:30:00.000Z",
+    });
+    at = new Date("2026-11-03T09:00:00.000Z");
+    const third = await f.make(true);
+    await third.arrayBuffer();
+    at = new Date("2026-11-03T09:20:00.000Z");
+    expect((await f.confirm(third)).status).toBe(204);
+    expect((await read(f)).keep).toEqual({
+      keyName: shownMasterKey(second).masterKeyName,
+      since: "2026-11-03T09:20:00.000Z",
+    });
   });
 
   it("says no pack has been made, then the Print with its maker, up to date when the backup key changes", async () => {
@@ -1474,11 +1506,12 @@ describe("the venue's pack record", () => {
       madeBy: admin.personId,
       cloudQr: false,
       masterKeyPack: file.number,
+      masterKeySince: KEY_MADE.toISOString(),
     });
     expect(file.number).toBe(1);
   });
 
-  it("a later Print takes the record's next number and keeps the master key's pack", async () => {
+  it("a later Print takes the record's next number and keeps the master key's pack and take-over time", async () => {
     await withTransaction(suite.db, (tx) =>
       savePackRecord(tx, {
         number: 4,
@@ -1486,6 +1519,7 @@ describe("the venue's pack record", () => {
         madeBy: null,
         cloudQr: false,
         masterKeyPack: 2,
+        masterKeySince: "2026-10-12T15:00:00.000Z",
       }),
     );
     const response = await print(fixture({ cloud: cloudPack() }));
@@ -1498,6 +1532,7 @@ describe("the venue's pack record", () => {
       madeBy: admin.personId,
       cloudQr: true,
       masterKeyPack: 2,
+      masterKeySince: "2026-10-12T15:00:00.000Z",
     });
   });
 
@@ -1507,6 +1542,7 @@ describe("the venue's pack record", () => {
     madeBy: null,
     cloudQr: false,
     masterKeyPack: 2,
+    masterKeySince: "2026-10-12T15:00:00.000Z",
   };
 
   it("a new-key make that is never confirmed leaves the record as it was", async () => {
@@ -1534,6 +1570,7 @@ describe("the venue's pack record", () => {
       madeBy: admin.personId,
       cloudQr: true,
       masterKeyPack: 5,
+      masterKeySince: "2026-10-30T09:00:00.000Z",
     });
   });
 
@@ -1621,6 +1658,7 @@ const savedPack = (cloudQr: boolean) =>
       madeBy: admin.personId,
       cloudQr,
       masterKeyPack: 1,
+      masterKeySince: "2026-10-30T09:00:00.000Z",
     }),
   );
 

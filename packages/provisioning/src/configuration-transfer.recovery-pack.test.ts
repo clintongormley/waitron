@@ -34,6 +34,7 @@ it("a configuration export carries no recovery_pack document", async () => {
     madeBy: null,
     cloudQr: false,
     masterKeyPack: 1,
+    masterKeySince: "2026-11-20T10:00:00.000Z",
   };
   await withTransaction(suite.db, (tx) => savePackRecord(tx, record));
   const versions: Record<string, number> = {};
@@ -52,4 +53,5 @@ it("a configuration export carries no recovery_pack document", async () => {
   expect(await readPackRecord(suite.db)).toEqual(record);
   expect(Object.keys(bundle.settings)).not.toContain("recovery_pack");
   expect(JSON.stringify(bundle)).not.toContain("masterKeyPack");
+  expect(JSON.stringify(bundle)).not.toContain("masterKeySince");
 });

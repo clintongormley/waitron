@@ -380,7 +380,7 @@ export class RecoveryPackCard extends LitElement {
               <p>
                 ${fill("recovery_pack.keep", {
                   name: keep.keyName,
-                  date: keepDate(keep.until, status.timeZone),
+                  date: keepDate(keep.since, status.timeZone),
                 })}
               </p>
             </div>`

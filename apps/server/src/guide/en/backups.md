@@ -6,7 +6,7 @@ Use **Backups** in the dashboard to choose where you keep copies and to prepare 
 
 Choose **Print the recovery pack**, type your master key, then choose **Print the recovery pack** and complete the sign-in it asks for. Use **Download PDF** or **Open to print**, then keep the pack locked away, off the box.
 
-If the master key is lost, or someone who should not have it may have seen it, choose **Make a new master key**. Download or print the new pack, then choose **Continue**. Keep the old pack until the date the window gives.
+If the master key is lost, or someone who should not have it may have seen it, choose **Make a new master key**. Download or print the new pack, then choose **Continue**. Keep the old pack, and every earlier pack, for as long as you keep backups made before then.
 
 Check this card after you open emergency start in Cloud or make a new master key. Follow its instructions to print a new pack and keep the older pack it names. For a lost or exposed pack, follow [Common losses](data-protection.md#breach-losses). For emergency start, see [Check emergency start in Cloud](servers.md#cloud-emergency).
 
