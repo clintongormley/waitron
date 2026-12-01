@@ -1292,8 +1292,8 @@ describe("recordCorrection — a restatement", () => {
 
   /**
    * Files a corrective carrying `change`, under the next corrective number, issued `issuedAt`. Its
-   * sale corrects `correctsSaleId` and, with `restatement`, restates `rectifiesSaleId`, as core
-   * stores one; `linked: false` stores neither.
+   * sale corrects `correctsSaleId`, replaces it with `replaces`, and, with `restatement`, restates
+   * `rectifiesSaleId`, as core stores one; `linked: false` stores none of these.
    */
   async function file(
     correction: CorrectionRequest,
@@ -1309,6 +1309,7 @@ describe("recordCorrection — a restatement", () => {
         ? {}
         : {
             correctsSaleId: correction.correctsSaleId,
+            ...(correction.replaces === true && { replacesOriginal: true }),
             ...(restatement !== undefined && {
               restatesSaleId: correction.rectifiesSaleId ?? correction.correctsSaleId,
               restatedTotal: decimalToCents(restatement.restated.total),
@@ -1947,6 +1948,44 @@ describe("recordCorrection — a restatement", () => {
       params: { saleId: ticket, tipoFactura: "F2", reason: "named_version_superseded" },
     });
     expect(await registroCount()).toBe(before);
+  });
+
+  it("files a replacement of a refused receipt a restatement restates, naming the receipt", async () => {
+    const ticket = await ticketOfNine();
+    await suite.db.run(sql`
+      update verifactu_submissions set estado = 'rechazado', codigo_error = '1112'
+      where registro_id in (select id from verifactu_records where sale_id = ${ticket})
+    `);
+    await file(
+      {
+        correctsSaleId: ticket,
+        rectifiesSaleId: ticket,
+        restatement: { replaced: nine, restated: six },
+      },
+      lessThree,
+    );
+    const [ticketRow] = await stored(ticket);
+
+    const replacement = await file({ correctsSaleId: ticket, replaces: true }, nine);
+
+    const [row] = await stored(replacement);
+    expect({
+      tipoFactura: row!.tipo_factura,
+      tipoRectificativa: row!.tipo_rectificativa,
+      facturasRectificadas: row!.facturas_rectificadas,
+    }).toEqual({
+      tipoFactura: "R5",
+      tipoRectificativa: "S",
+      facturasRectificadas: {
+        IDFacturaRectificada: [
+          {
+            IDEmisorFactura: ticketRow!.id_emisor_factura,
+            NumSerieFactura: ticketRow!.num_serie_factura,
+            FechaExpedicionFactura: "01-03-2026",
+          },
+        ],
+      },
+    });
   });
 
   it("refuses a named version it holds no record of", async () => {

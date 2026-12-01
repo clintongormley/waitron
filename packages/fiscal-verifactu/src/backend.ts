@@ -639,7 +639,8 @@ export class VerifactuBackend implements FiscalBackend {
         reason: "named_version_unrelated",
       });
     }
-    if (await restatedElsewhere(tx, namedSaleId, sale.saleId)) {
+    // A replacement names the refused original it replaces, not that invoice's latest version.
+    if (correction.replaces !== true && (await restatedElsewhere(tx, namedSaleId, sale.saleId))) {
       throw new AppError("fiscal.correction_unsupported", {
         ...refused,
         reason: "named_version_superseded",
