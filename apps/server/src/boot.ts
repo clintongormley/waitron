@@ -99,12 +99,7 @@ import {
   readPairLink,
   setSingletonRole,
 } from "@waitron/node-db";
-import {
-  askPeerStatus,
-  readTillMembership,
-  readVenueAuthority,
-  type SilentReason,
-} from "./boot-peer-check.js";
+import { readTillMembership, readVenueAuthority } from "./boot-peer-check.js";
 import { startSpareStore, type SpareStore } from "./spare-store.js";
 import {
   copyNeededLink,
@@ -122,6 +117,7 @@ import { finishPromotedRole } from "./promoted-role.js";
 import {
   recordSupersededAtStart,
   closeSupersededOperation,
+  createMainBoxAsk,
   repairAtStart,
   runStartPeerCheck,
   type StartPeerCheckOutcome,
@@ -433,11 +429,7 @@ import { fiscalReconciliationJob } from "./fiscal-reconciliation.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { adoptFromPrimary, type AdoptDeps } from "./adopt.js";
-import {
-  CheckedAddresses,
-  rememberCheckedAddressesIn,
-  type BoxLookup,
-} from "./mirror-bundle-fetch.js";
+import { rememberCheckedAddressesIn, type BoxLookup } from "./mirror-bundle-fetch.js";
 import { establishNodeIdentity } from "./node-identity.js";
 import { seedTermZeroMembership } from "./membership-seed.js";
 import { writeTradingEnv, type TradingConfig } from "./trading-config.js";
@@ -560,7 +552,6 @@ import {
   type MainSilenceWatch,
 } from "./main-silence-watch.js";
 import { readSelectedCopy, readStagedCopy } from "./handover-copy-selection.js";
-import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import { servingPrimaryNodeId, standingOf } from "@waitron/membership";
 import { readFilingModule } from "./node-config.js";
 import { offeredOperationDescriptionDefault } from "./operation-description-default.js";
@@ -2322,27 +2313,7 @@ async function bootServer(
     );
   }
   await endMirrorViewer(db);
-  let mainAskAuthority: Promise<string | undefined> | undefined;
-  const checkedMain = seams.boxLookup === undefined ? undefined : new CheckedAddresses();
-  const askMainBox = async (mainId: string): Promise<MainAskResult> => {
-    const held = await readNodeMembership(db);
-    const main = held?.body.nodes.find((n) => n.nodeId === mainId);
-    const own = held?.body.nodes.find((n) => n.nodeId === node.nodeId);
-    const authority = await (mainAskAuthority ??= readVenueAuthority(config.stateDir));
-    let reason: SilentReason = "not_established";
-    const answer = await askPeerStatus({
-      sign: (body) => signAsThisBox(peerDeps, "query", body),
-      publicKeyOf: await peerKeyOf(peerDeps, held),
-      ownOrigin: own?.contactUrl || config.managementOrigin,
-      authorityOf: () => authority,
-      lookup: seams.boxLookup,
-      checked: checkedMain,
-      onSilent: (_id, why) => {
-        reason = why;
-      },
-    })({ nodeId: mainId, url: main?.contactUrl ?? "", standing: "serving-primary" });
-    return answer === null ? reason : "answered";
-  };
+  const askMainBox = createMainBoxAsk(peerDeps, config, seams.boxLookup);
   const mainNodeId =
     isMirror && heldMembership !== null ? servingPrimaryNodeId(heldMembership) : undefined;
   // Set once the trading responder starts, which announces a silence found before then.

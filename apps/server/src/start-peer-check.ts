@@ -36,7 +36,8 @@ import { finishInterruptedActivation } from "./handover-activation-repair.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import { abandonHandover, type HandoverRefusal } from "./handover-store.js";
 import type { Logger } from "./logger.js";
-import type { BoxLookup } from "./mirror-bundle-fetch.js";
+import type { MainAskResult } from "./main-silence-watch.js";
+import { CheckedAddresses, type BoxLookup } from "./mirror-bundle-fetch.js";
 import { postMembershipChart } from "./membership-post.js";
 import { firstStartPending } from "./restore-flow.js";
 import { trimTrailingSlashes } from "./trim-trailing-slashes.js";
@@ -166,6 +167,35 @@ export interface StartPeerCheckDeps {
   timeoutMs?: number;
   fetch?: typeof fetch;
   lookup?: BoxLookup;
+}
+
+export function createMainBoxAsk(
+  deps: NodeDeps & { db: Database; ring: KeyRing },
+  config: { stateDir: string; managementOrigin: string },
+  lookup?: BoxLookup,
+): (mainId: string) => Promise<MainAskResult> {
+  const { db, nodeId } = deps;
+  let mainAskAuthority: Promise<string | undefined> | undefined;
+  const checked = lookup === undefined ? undefined : new CheckedAddresses();
+  return async (mainId) => {
+    const held = await readNodeMembership(db);
+    const main = held?.body.nodes.find((n) => n.nodeId === mainId);
+    const own = held?.body.nodes.find((n) => n.nodeId === nodeId);
+    const authority = await (mainAskAuthority ??= readVenueAuthority(config.stateDir));
+    let reason: SilentReason = "not_established";
+    const answer = await askPeerStatus({
+      sign: (body) => signAsThisBox(deps, "query", body),
+      publicKeyOf: await peerKeyOf(deps, held),
+      ownOrigin: own?.contactUrl || config.managementOrigin,
+      authorityOf: () => authority,
+      lookup,
+      checked,
+      onSilent: (_id, why) => {
+        reason = why;
+      },
+    })({ nodeId: mainId, url: main?.contactUrl ?? "", standing: "serving-primary" });
+    return answer === null ? reason : "answered";
+  };
 }
 
 export interface StartPeerCheckOutcome {
