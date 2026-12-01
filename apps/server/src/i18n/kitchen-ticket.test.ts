@@ -1,3 +1,4 @@
+import { kitchenAllergenLabel } from "./kitchen-allergy.js";
 import { describe, expect, it } from "vitest";
 import {
   KITCHEN_TICKET_WORDS,
@@ -47,6 +48,13 @@ describe("A964 frame catalogue", () => {
   ])("selects the installed frame for %s", (locale, key, order) => {
     expect(kitchenLanguageFor(locale)).toBe(key);
     expect(kitchenTicketWords(locale).order).toBe(order);
+  });
+  it("uses the Valencian names for the nut group and its kinds", () => {
+    const declaration = { kinds: ["walnuts"] };
+    expect(kitchenAllergenLabel("nuts", declaration, "ca")).toBe("Fruita seca de clofolla (Nous)");
+    expect(kitchenAllergenLabel("nuts", declaration, "ca-ES-valencia")).toBe(
+      "Fruits de corfa (Anous)",
+    );
   });
   it("uses the Valencian wording for the counter", () => {
     expect(kitchenTicketWords("ca-ES").counter).toBe("(taulell)");

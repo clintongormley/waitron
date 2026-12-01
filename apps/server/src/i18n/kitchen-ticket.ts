@@ -183,7 +183,7 @@ export const KITCHEN_TICKET_WORDS = {
     now: "Orain",
     unnamed: "(izenik gabe)",
     fromPlace: "Jatorria: ",
-    toPlace: "Helmuga: ",
+    toPlace: "Helmuga:  ",
     counter: "(mostradorea)",
     reprint: "BERRINPRIMATUTA {time}",
     group: "TALDEA",

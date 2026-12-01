@@ -46,10 +46,16 @@ describe("A964 venue language", () => {
       expect(rows).toEqual(before.rows);
     });
   });
-  it("uses the wording locale when there is no installed country pack", async () => {
+  it.each([
+    ["es", "es-ES"],
+    ["gl", "gl"],
+  ])("formats %s as %s without an installed country pack", async (language, locale) => {
     await withTransaction(suite.db, async (tx) => {
-      await seedVenueSettings(tx, { defaultContentLanguage: "gl", contentLanguages: ["gl"] });
-      expect(await readKitchenLanguage(tx)).toBe("gl");
+      await seedVenueSettings(tx, {
+        defaultContentLanguage: language,
+        contentLanguages: [language],
+      });
+      expect(await readKitchenLanguage(tx)).toBe(locale);
     });
   });
 });

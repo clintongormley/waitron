@@ -251,6 +251,28 @@ it.each([
   expect(lines).toContain(`** ${label(unaskedMark)} **`);
 });
 
+it("starts both Basque move destinations in the same column", () => {
+  const lines = printedLines(
+    formatMovedSlip(
+      {
+        locale: "eu-ES",
+        stationName: "Grill",
+        fromNumber: "17",
+        toNumber: "18",
+        fromText: "Window 4",
+        toText: "Garden 5",
+        at,
+        items: [item],
+        held: [],
+      },
+      { ...layout, paperWidth: "58mm" },
+      "UTC",
+    ),
+  );
+  expect(lines).toContain("Jatorria: Window 4");
+  expect(lines).toContain("Helmuga:  Garden 5");
+});
+
 describe("the end of a late-send run", () => {
   it("prints no late-run divider on MOVED or note-change slips", () => {
     const items = [
