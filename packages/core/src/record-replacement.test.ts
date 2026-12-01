@@ -22,6 +22,7 @@ import { hashPin, loginWithPin, startManagementSession } from "@waitron/identity
 import { recordCorrection } from "./record-correction.js";
 import { recordReplacement } from "./record-replacement.js";
 import type { RecordReplacementInput } from "./record-replacement.js";
+import { recordReissue } from "./record-reissue.js";
 import { recordSale } from "./record-sale.js";
 import type { RecordSaleInput } from "./record-sale.js";
 import { recordVoid } from "./record-void.js";
@@ -154,6 +155,33 @@ async function sellFull(backend: FiscalBackend, counterparty: Counterparty) {
     counterparty,
     recipientAddress: "2 Main Street, 28013 Madrid, Spain",
   });
+}
+
+/** The credit cancelling the 12.10 ticket when it is made a full invoice for Acme SL. */
+async function creditOfReissue(backend: FiscalBackend): Promise<SaleId> {
+  const { saleId: receiptSaleId } = await sell(backend);
+  const [fullSeries] = await suite.db
+    .insert(invoiceSeries)
+    .values({ nodeId, code: "F", purpose: "full" })
+    .returning({ id: invoiceSeries.id });
+  await suite.db.update(taxpayer).set({ taxpayerDomicile: "8 Tax Street, 28001 Madrid" });
+  const { creditSaleId } = await withTransaction(suite.db, (tx) =>
+    recordReissue(tx, backend, {
+      origin: deviceOrigin(deviceId),
+      nodeId,
+      receiptSaleId,
+      receiptSeriesId: seriesId,
+      fullSeriesId: brandSeriesId(fullSeries!.id),
+      counterparty: { taxId: "12345678Z", legalName: "Acme SL", countryCode: "ES" },
+      recipientAddress: "2 Main Street, 28013 Madrid, Spain",
+      operatorId: supervisorId,
+      clock: steadyClock,
+      locale: "ca-ES",
+      invoiceLocales: ["ca-ES", "es-ES"],
+      operationDescription: "Sale on premises",
+    }),
+  );
+  return creditSaleId;
 }
 
 async function seedFullCorrectiveSeries(): Promise<SeriesId> {
@@ -395,6 +423,54 @@ describe("recordReplacement — the replacement sale", () => {
         vatBreakdown: [{ rate: decimal("21.00"), base: decimal("10.01"), tax: decimal("2.09") }],
       },
     });
+  });
+});
+
+describe("recordReplacement — a credit", () => {
+  it("replaces the credit at its own negative total, VAT split and lines, in the corrective series", async () => {
+    const backend = new FakeFiscalBackend(suite.db);
+    const creditId = await creditOfReissue(backend);
+
+    const { saleId } = await replace(backend, creditId);
+
+    const [row] = await suite.db.select().from(sales).where(eq(sales.id, saleId));
+    expect(row).toMatchObject({
+      total: -1210,
+      vatBreakdown: [{ rate: "21.00", base: "-10.00", tax: "-2.10" }],
+      correctsSaleId: creditId,
+      replacesOriginal: true,
+      creditsSaleId: null,
+      counterpartyTaxId: null,
+      seriesId: rectSeriesId,
+      invoiceNumber: 1,
+    });
+    const creditLines = await suite.db
+      .select()
+      .from(saleLines)
+      .where(eq(saleLines.saleId, creditId));
+    const lines = await suite.db.select().from(saleLines).where(eq(saleLines.saleId, saleId));
+    expect(creditLines).toHaveLength(1);
+    expect(creditLines[0]).toMatchObject({ quantity: -2000, lineTotal: -1000 });
+    expect(lines).toEqual([{ ...creditLines[0], id: lines[0]!.id, saleId, correctsLineId: null }]);
+    const records = await backend.recordsFor(nodeId);
+    expect(records.filter((r) => r.saleId === saleId).map((r) => [r.kind, r.total])).toEqual([
+      ["correction", "-12.10"],
+    ]);
+    expect(await backend.replacementsFor(nodeId)).toEqual([saleId]);
+  });
+
+  it("refuses replacing the credit's replacement with reason credit, using no number", async () => {
+    const backend = new FakeFiscalBackend(suite.db);
+    const creditId = await creditOfReissue(backend);
+    const replacement = await replace(backend, creditId);
+
+    await expect(replace(backend, replacement.saleId)).rejects.toMatchObject({
+      code: "sale.correction_not_admitted",
+      params: { reason: "credit" },
+    });
+    expect(await rectSeriesNext()).toBe(2);
+    expect(await countCorrectives(replacement.saleId)).toBe(0);
+    expect(await countCorrectives(creditId)).toBe(1);
   });
 });
 

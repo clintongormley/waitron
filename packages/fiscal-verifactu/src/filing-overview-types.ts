@@ -100,8 +100,19 @@ export interface FilingCaseView {
    * off (`record-remedy.ts`). */
   cancelledNeverHeld: boolean;
   /** The record's sale is the credit that cancelled a receipt made a full invoice
-   * (`sales.credits_sale_id`), which no corrective invoice corrects or replaces. */
+   * (`sales.credits_sale_id`). No corrective invoice corrects it; only a replacement replaces it,
+   * and only once AEAT holds both that receipt and that full invoice (`receiptAndInvoiceHeld`). */
   receiptCredit: boolean;
+  /** For a credit, AEAT holds both the receipt it cancelled and the full invoice made with it
+   * (`./receipt-and-invoice-held.ts`). */
+  receiptAndInvoiceHeld: boolean;
+  /** AEAT refused every record of this record's sale filed under its invoice identity (each alta
+   * version and any cancellation), none as a duplicate (3000): what a replacement's writer requires
+   * (`refusedEveryRecordOf`, ./backend.ts). */
+  everyFilingRefused: boolean;
+  /** For a credit, the numbers of the receipt it cancelled and of the full invoice made with it;
+   * otherwise null. */
+  creditOf: { receipt: string; invoice: string } | null;
   /** For a full invoice made from a receipt (`sale_reissues`), the number AEAT holds that receipt
    * under; otherwise null. */
   madeFromReceipt: string | null;

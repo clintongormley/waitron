@@ -110,7 +110,10 @@ export interface OrderDetailDto {
     rungBy: string | null;
   }[];
   /** Null unless the bill's receipt was made a full invoice. */
-  reissue: { invoice: { number: string; customer: string }; credit: { number: string } } | null;
+  reissue: {
+    invoice: { number: string; customer: string };
+    credit: { number: string; replacement: string | null };
+  } | null;
   tenders: { method: string; amount: string; tip: string }[];
   payments: {
     method: string;

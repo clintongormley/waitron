@@ -46,7 +46,9 @@ replacement does not print by itself: on a till, open it in **Find a bill** and 
 replacement prints on a receipt printer only: Waitron does not email it or print it on an office
 printer. Only an administrator can
 send either; anyone else can sign in as one from the case. When the refused simplified invoice
-is the credit issued when a receipt was made a full invoice, Fiscal filing offers no replacement:
+is the credit issued when a receipt was made a full invoice, Fiscal filing offers its replacement
+only once AEAT holds that receipt and that full invoice. If AEAT refused the full invoice too, the
+credit can be replaced only once the full invoice is put right; if Waitron cannot put it right,
 your tax adviser decides what to issue.
 
 When AEAT refuses a receipt already cancelled in Waitron, its case stays open beside a

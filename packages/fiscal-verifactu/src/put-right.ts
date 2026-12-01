@@ -15,6 +15,8 @@ export interface PutRightCase {
   cause: FilingCaseView["cause"];
   cancelledNeverHeld?: boolean;
   receiptCredit: boolean;
+  receiptAndInvoiceHeld: boolean;
+  everyFilingRefused: boolean;
   madeFromReceipt: string | null;
   evidence: Pick<FilingCaseView["evidence"], "codigo" | "mensaje">;
   record: Pick<FilingCaseView["record"], "tipoRegistro" | "tipoFactura">;
@@ -60,10 +62,11 @@ export function putRightFor(
     return NOT_YET;
   const none = view.madeFromReceipt === null ? NOT_YET : REISSUED;
   if (code === 1112) {
-    if (view.receiptCredit) return { kind: "none", why: "credit" };
-    if (view.record.tipoFactura === "F2") return { kind: "replacement-invoice" };
-    if (fullInvoiceReplacement)
-      return view.record.tipoFactura === "F1" ? { kind: "replacement-invoice" } : none;
+    const replace: PutRight = view.everyFilingRefused ? { kind: "replacement-invoice" } : none;
+    if (view.receiptCredit)
+      return view.receiptAndInvoiceHeld ? replace : { kind: "none", why: "credit" };
+    if (view.record.tipoFactura === "F2") return replace;
+    if (fullInvoiceReplacement) return view.record.tipoFactura === "F1" ? replace : none;
     if (view.record.tipoFactura === "F1" || view.record.tipoFactura === "F3")
       return view.madeFromReceipt === null ? { kind: "none", why: "full-invoice" } : REISSUED;
     return none;

@@ -311,7 +311,7 @@ describe("a receipt made a full invoice", () => {
     const detail = await detailOf(party.tabId);
     expect(detail.reissue).toEqual({
       invoice: { number: swap.fullInvoice.number, customer: REISSUE_CUSTOMER.legalName },
-      credit: { number: swap.credit.number },
+      credit: { number: swap.credit.number, replacement: null },
     });
     expect(detail.row).toMatchObject({
       total: "9.00",
@@ -325,6 +325,24 @@ describe("a receipt made a full invoice", () => {
 
     const plain = await placedIssuedBill(venue, "Small beer");
     expect((await detailOf(plain)).reissue).toBeNull();
+  });
+
+  it("names the credit's replacement beside the credit", async () => {
+    const party = await seatedWith(venue, "Small beer");
+    const swap = await seedReissuedReceipt(venue, party.tabId);
+    const replacement = await inTx(venue, async (tx) => {
+      const id = await insertCorrective(tx, swap.credit.saleId, { replaces: true });
+      const [row] = await tx
+        .select({ number: sql<string>`${invoiceSeries.code} || '/' || ${sales.invoiceNumber}` })
+        .from(sales)
+        .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+        .where(eq(sales.id, id));
+      return row!.number;
+    });
+    expect((await detailOf(party.tabId)).reissue).toEqual({
+      invoice: { number: swap.fullInvoice.number, customer: REISSUE_CUSTOMER.legalName },
+      credit: { number: swap.credit.number, replacement },
+    });
   });
 });
 

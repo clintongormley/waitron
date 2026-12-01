@@ -1,8 +1,21 @@
-import { and, count, desc, eq, isNotNull, isNull, min, sql, type SQL } from "drizzle-orm";
-import type { Transaction } from "@waitron/db";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  isNotNull,
+  isNull,
+  min,
+  sql,
+  type SQL,
+  type SQLWrapper,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
+import { saleReissues, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
+import { bothHeld } from "./receipt-and-invoice-held.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import { verifactuIdentities } from "./schema/verifactu-identities.js";
 import type { FilingCaseCause } from "./filing-states.js";
@@ -301,6 +314,20 @@ export async function listFilingCases(tx: Transaction): Promise<FilingCaseReport
 
 const openCase = and(isNotNull(cases.caseOpenedAt), isNull(cases.caseResolvedAt));
 
+/** The reissue whose credit is the case's sale, and the one whose full invoice is. */
+const creditReissue = alias(saleReissues, "credit_reissue");
+const madeFrom = alias(saleReissues, "made_from");
+
+/** The invoice number on an alta record of `saleId`'s sale; null when `saleId` is null. */
+function altaNumberOf(saleId: SQLWrapper) {
+  return sql<string | null>`case when ${saleId} is not null then (
+      select numbered.num_serie_factura
+      from verifactu_records numbered indexed by verifactu_records_sale_idx
+      where numbered.sale_id = ${saleId} and numbered.tipo_registro = 'alta'
+      limit 1
+    ) end`;
+}
+
 /**
  * The newest `limit` cases with no resolution yet, newest first (every one when `limit` is null),
  * each with its record, identity and submission, and how many cases are open in all. `recordIds` is the same list as a subquery of
@@ -343,18 +370,27 @@ export async function openFilingCases(tx: Transaction, limit: number | null) {
           select 1 from sales credit
           where credit.id = ${verifactuRecords.saleId} and credit.credits_sale_id is not null
         )`.mapWith(Boolean),
-      madeFromReceipt: sql<string | null>`(
-          select receipt.num_serie_factura
-          from sale_reissues reissue
-          join verifactu_records receipt indexed by verifactu_records_sale_idx
-            on receipt.sale_id = reissue.original_sale_id and receipt.tipo_registro = 'alta'
-          where reissue.invoice_sale_id = ${verifactuRecords.saleId}
-          limit 1
-        )`,
+      receiptAndInvoiceHeld: sql<boolean>`case when ${creditReissue.id} is not null
+          then ${bothHeld(creditReissue)} else 0 end`.mapWith(Boolean),
+      everyFilingRefused: sql<boolean>`not exists (
+          select 1 from verifactu_records filed indexed by verifactu_records_sale_idx
+          left join verifactu_submissions filed_envio on filed_envio.registro_id = filed.id
+          where filed.sale_id = ${verifactuRecords.saleId}
+            and filed.id_emisor_factura = ${verifactuRecords.idEmisorFactura}
+            and filed.num_serie_factura = ${verifactuRecords.numSerieFactura}
+            and filed.fecha_expedicion_factura = ${verifactuRecords.fechaExpedicionFactura}
+            and (filed_envio.estado is not 'rechazado' or filed_envio.codigo_error is null
+              or filed_envio.codigo_error is '3000')
+        )`.mapWith(Boolean),
+      creditReceipt: altaNumberOf(creditReissue.originalSaleId),
+      creditInvoice: altaNumberOf(creditReissue.invoiceSaleId),
+      madeFromReceipt: altaNumberOf(madeFrom.originalSaleId),
     })
     .from(cases)
     .innerJoin(verifactuRecords, eq(verifactuRecords.id, cases.registroId))
     .innerJoin(verifactuIdentities, eq(verifactuIdentities.id, verifactuRecords.sifId))
+    .leftJoin(creditReissue, eq(creditReissue.creditSaleId, verifactuRecords.saleId))
+    .leftJoin(madeFrom, eq(madeFrom.invoiceSaleId, verifactuRecords.saleId))
     .where(openCase)
     .orderBy(desc(cases.caseOpenSeq));
   const listed = limit === null ? query : query.limit(limit);

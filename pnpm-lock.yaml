@@ -1309,6 +1309,9 @@ importers:
       '@waitron/migrations':
         specifier: workspace:*
         version: link:../migrations
+      '@waitron/reporting':
+        specifier: workspace:*
+        version: link:../reporting
       axe-core:
         specifier: ^4.14.1
         version: 4.14.1

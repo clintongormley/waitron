@@ -6,7 +6,6 @@ import {
   previewCorrectionAmounts,
   recordCorrection,
   recordReissue,
-  recordReplacement,
   recordSale,
   type RecordSaleLine,
 } from "@waitron/core";
@@ -20,6 +19,7 @@ import {
   withTransaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { computeDailyClose, computeVatReturn } from "@waitron/reporting";
 import type { TrustedClock } from "@waitron/fiscal";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import type { ModuleRouteContext } from "@waitron/module";
@@ -525,44 +525,110 @@ describe("the receipt refused after the swap (N8)", () => {
   });
 });
 
-describe("a refused credit (N10)", () => {
-  it("refuses recordReplacement of FS/140 refused 1112 as a credit, writing nothing", async () => {
-    const { creditSaleId: fs140 } = await swappedFs123();
-    await refused(fs140);
-    const before = await chain();
+describe("a credit refused 1112 with its full invoice (N10)", () => {
+  /** Every daily close the swap and the replacements could touch, and the year's VAT return. */
+  async function totals() {
+    return withTransaction(suite.db, async (tx) => {
+      const closes = [];
+      for (const businessDay of ["2026-09-30", "2026-10-02", "2026-10-03"]) {
+        closes.push(
+          await computeDailyClose(tx, {
+            businessDay,
+            timeZone: "Europe/Madrid",
+            dayCutover: "05:00",
+            cutoverChanges: [],
+          }),
+        );
+      }
+      const vatReturn = await computeVatReturn(tx, { year: 2026, period: { kind: "year" } });
+      return { closes, vatReturn };
+    });
+  }
 
-    const error = await captureError(() =>
-      withTransaction(suite.db, (tx) =>
-        recordReplacement(tx, backend, {
-          origin: deviceOrigin(node.deviceId),
-          operationDescription: "Sale on premises",
-          nodeId: node.nodeId,
-          seriesId: correctiveSeriesId,
-          correctsSaleId: fs140,
-          operationDate: "2026-09-30",
-          authz: { managementSessionId: token },
-          clock: REPLACED_DAY,
-        }),
-      ),
-    );
+  it("replaces the credit only once AEAT holds the receipt and the full invoice's R4, with an R5 'S' of the credit's negative figures, and refuses correcting that R5", async () => {
+    const { saleId: fs123 } = await sellFs123();
+    const { creditSaleId: fs140, invoiceSaleId: ff12 } = await swap(fs123);
+    await suite.db
+      .update(verifactuSubmissions)
+      .set({ estado: "aceptado" })
+      .where(eq(verifactuSubmissions.registroId, await recordIdOf(fs123)));
+    const fs140Record = await refused(fs140);
+    const ff12Record = await refused(ff12);
+    const before = await chain();
+    const totalsBefore = await totals();
+    expect(totalsBefore.vatReturn).toMatchObject({
+      baseTotal: decimal("8.18"),
+      taxTotal: decimal("0.82"),
+    });
+
+    expect(putRightFor(await filingCase(fs140Record))).toEqual({ kind: "none", why: "credit" });
+    const early = await replaceThroughFilingPage(fs140Record);
+    expect(await early.json()).toEqual({
+      error: { code: "fiscal.remedy_invalid", params: { registroId: fs140Record } },
+    });
+    expect(await chain()).toEqual(before);
+
+    const invoiceAnswer = await replaceThroughFilingPage(ff12Record);
+    const invoiceReplaced = (await invoiceAnswer.json()) as { saleId: string; registroId: string };
+    expect(invoiceAnswer.status, JSON.stringify(invoiceReplaced)).toBe(200);
+    const r4 = await altaOf(invoiceReplaced.saleId);
+    expect({ tipo: r4.TipoFactura, modo: r4.TipoRectificativa }).toEqual({ tipo: "R4", modo: "S" });
+    expect(await totals()).toEqual(totalsBefore);
+    expect(putRightFor(await filingCase(fs140Record))).toEqual({ kind: "none", why: "credit" });
+    await suite.db
+      .update(verifactuSubmissions)
+      .set({ estado: "aceptado" })
+      .where(eq(verifactuSubmissions.registroId, invoiceReplaced.registroId));
+
+    expect(putRightFor(await filingCase(fs140Record))).toEqual({ kind: "replacement-invoice" });
+    const creditAnswer = await replaceThroughFilingPage(fs140Record);
+    const creditReplaced = (await creditAnswer.json()) as { saleId: SaleId };
+    expect(creditAnswer.status, JSON.stringify(creditReplaced)).toBe(200);
+    const credit = await altaOf(fs140);
+    const r5 = await altaOf(creditReplaced.saleId);
+    expect({
+      tipo: r5.TipoFactura,
+      modo: r5.TipoRectificativa,
+      total: r5.ImporteTotal,
+      cuota: r5.CuotaTotal,
+      desglose: r5.Desglose,
+      rectified: r5.ImporteRectificacion,
+      operationDay: r5.FechaOperacion,
+      destinatarios: r5.Destinatarios,
+      names: r5.FacturasRectificadas?.IDFacturaRectificada[0]?.NumSerieFactura,
+    }).toEqual({
+      tipo: "R5",
+      modo: "S",
+      total: "-9.00",
+      cuota: credit.CuotaTotal,
+      desglose: credit.Desglose,
+      rectified: { BaseRectificada: "0.00", CuotaRectificada: "0.00" },
+      operationDay: "30-09-2026",
+      destinatarios: undefined,
+      names: credit.IDFactura.NumSerieFactura,
+    });
+    expect(validate(r5, { now: REPLACED_DAY.now().instant })).toEqual([]);
+    const linesOf = async (saleId: string) =>
+      await suite.db
+        .select({
+          name: saleLines.name,
+          quantity: saleLines.quantity,
+          vatRate: saleLines.vatRate,
+          lineTotal: saleLines.lineTotal,
+          lineGross: saleLines.lineGross,
+        })
+        .from(saleLines)
+        .where(eq(saleLines.saleId, saleId))
+        .orderBy(saleLines.lineNo);
+    expect(await linesOf(creditReplaced.saleId)).toEqual(await linesOf(fs140));
+    expect(await linesOf(fs140)).toHaveLength(2);
+
+    expect(await totals()).toEqual(totalsBefore);
+
+    const error = await captureError(() => giveBack(creditReplaced.saleId, "3.00", CHIPS_BACK));
     expect(error).toMatchObject({
       code: "sale.correction_not_admitted",
       params: { reason: "credit" },
     });
-    expect(await chain()).toEqual(before);
-  });
-
-  it("offers no fix for FS/140 refused 1112, and the Fiscal filing page refuses it with fiscal.remedy_invalid, writing nothing", async () => {
-    const { creditSaleId: fs140 } = await swappedFs123();
-    const fs140Record = await refused(fs140);
-    const before = await chain();
-
-    expect(putRightFor(await filingCase(fs140Record))).toEqual({ kind: "none", why: "credit" });
-
-    const answer = await replaceThroughFilingPage(fs140Record);
-    expect(await answer.json()).toEqual({
-      error: { code: "fiscal.remedy_invalid", params: { registroId: fs140Record } },
-    });
-    expect(await chain()).toEqual(before);
   });
 });

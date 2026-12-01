@@ -2,9 +2,9 @@ import { seriesWithNextNumber } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { recordCorrection, recordSale } from "@waitron/core";
-import { invoiceSeries, sales, saleVoids, taxpayer, withTransaction } from "@waitron/db";
+import { invoiceSeries, saleLines, sales, saleVoids, taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import type { ModuleRouteContext } from "@waitron/module";
@@ -17,12 +17,16 @@ import {
   seriesId,
 } from "@waitron/shared";
 import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
+import { appendCancellation, appendCorrection } from "../test/drain-fixtures.js";
+import { refusedReceiptCredit } from "../test/refused-credit-fixture.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
 import { appendToChain, readChainHead } from "./chain.js";
 import { openFilingCase, listFilingCases } from "./filing-cases.js";
+import { readFilingOverview } from "./filing-overview.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
+import { putRightFor } from "./put-right.js";
 import type { RemedyPolicy } from "./record-remedy.js";
 import { mountRecordRemedies } from "./record-remedy-routes.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
@@ -356,6 +360,44 @@ it("refuses a case AEAT accepted with errors", async () => {
   await refuses(
     { ...body, caseRegistroId: original.caseRegistroId, registroId: original.registroId },
     "fiscal.remedy_invalid",
+  );
+});
+
+it("offers no replacement for an invoice whose earlier version AEAT accepted with errors and whose later version it refused 1112", async () => {
+  const caseOf = async (registroId: string) =>
+    (
+      await withTransaction(suite.db, (tx) => readFilingOverview(tx, { nodeId: null, limit: null }))
+    ).cases.find((each) => each.registroId === registroId)!;
+  expect((await caseOf(body.registroId as string)).everyFilingRefused).toBe(true);
+  const earlier = await refusedOriginal(undefined, {
+    codigo: "1100",
+    estado: "aceptado_con_errores",
+  });
+  const records = await suite.db.select().from(verifactuRecords);
+  const later = await appendCorrection(
+    suite.db,
+    earlier.registroId,
+    Math.max(...records.map((row) => row.secuencia)) + 1,
+  );
+  await withTransaction(suite.db, async (tx) => {
+    await tx
+      .update(verifactuSubmissions)
+      .set({ estado: "rechazado", codigoError: "1112" })
+      .where(eq(verifactuSubmissions.registroId, later));
+    await openFilingCase(tx, {
+      registroId: later,
+      cause: "fiscal.registro_rechazado",
+      evidence: { codigo: 1112, mensaje: null, csv: null },
+      now: TODAY,
+    });
+  });
+  const found = await caseOf(later);
+  expect(found.everyFilingRefused).toBe(false);
+  expect(putRightFor(found)).toEqual({ kind: "none", why: "not-yet" });
+  await refuses(
+    { ...body, caseRegistroId: later, registroId: later, actionKey: "replace-later" },
+    "fiscal.correction_unsupported",
+    409,
   );
 });
 
@@ -697,4 +739,236 @@ it("chains the replacement after a refused original stamped tomorrow, the newest
   expect((await withTransaction(suite.db, (tx) => verifyChain(tx, node.nodeId))).issues).toEqual(
     [],
   );
+});
+
+describe("a receipt's credit refused 1112", () => {
+  const SALE_DAY = new Date("2026-02-28T12:00:00Z");
+
+  /** A receipt of 28 February made a full invoice today; its credit refused 1112 with its case open,
+   * and its full invoice and the receipt left as `invoiceEstado` and `receiptEstado` say. */
+  async function refusedCredit(
+    invoiceEstado: "pendiente" | "rechazado" | "aceptado" | "aceptado_con_errores",
+    { receiptEstado = "aceptado" as "rechazado" | "aceptado" } = {},
+  ) {
+    const found = await withTransaction(suite.db, (tx) =>
+      refusedReceiptCredit(tx, {
+        backend: backend(),
+        node,
+        operatorId: personId,
+        reissueClock: generation.clock,
+        soldAt: SALE_DAY,
+        caseOpenedAt: TODAY,
+        invoiceEstado,
+        receiptEstado,
+      }),
+    );
+    return { ...found, receiptNumber: found.receiptRecord.numSerieFactura };
+  }
+
+  const replaceCredit = (registroId: string) =>
+    send({ ...body, caseRegistroId: registroId, registroId, actionKey: "replace-credit" });
+
+  const refusesCreditReplacement = (registroId: string) =>
+    refuses(
+      { ...body, caseRegistroId: registroId, registroId, actionKey: "replace-credit" },
+      "fiscal.remedy_invalid",
+    );
+
+  const accept = (registroId: string) =>
+    suite.db
+      .update(verifactuSubmissions)
+      .set({ estado: "aceptado" })
+      .where(eq(verifactuSubmissions.registroId, registroId));
+
+  /** Opens the refused full invoice's case and replaces it; the replacement's record id, left
+   * pending. */
+  async function replaceInvoice(invoiceId: string) {
+    await withTransaction(suite.db, (tx) =>
+      openFilingCase(tx, {
+        registroId: invoiceId,
+        cause: "fiscal.registro_rechazado",
+        evidence: { codigo: 1112, mensaje: null, csv: null },
+        now: TODAY,
+      }),
+    );
+    const fixed = await send({
+      ...body,
+      caseRegistroId: invoiceId,
+      registroId: invoiceId,
+      actionKey: "replace-invoice",
+    });
+    expect(fixed.status).toBe(200);
+    return ((await fixed.json()) as { registroId: string }).registroId;
+  }
+
+  /** Appends a cancellation of `registroId` after every record and leaves it accepted. */
+  async function acceptedCancellationOf(registroId: string) {
+    const records = await suite.db.select().from(verifactuRecords);
+    const cancellation = await appendCancellation(
+      suite.db,
+      registroId,
+      Math.max(...records.map((row) => row.secuencia)) + 1,
+    );
+    await accept(cancellation);
+  }
+
+  async function caseOf(registroId: string) {
+    const overview = await withTransaction(suite.db, (tx) =>
+      readFilingOverview(tx, { nodeId: null, limit: null }),
+    );
+    return overview.cases.find((each) => each.registroId === registroId)!;
+  }
+
+  it.each(["rechazado", "pendiente"] as const)(
+    "offers no fix and refuses the replacement while the full invoice is %s, writing nothing",
+    async (invoiceEstado) => {
+      const { credit, invoice, receiptNumber } = await refusedCredit(invoiceEstado);
+      const found = await caseOf(credit.id);
+      expect(found.receiptCredit).toBe(true);
+      expect(found.receiptAndInvoiceHeld).toBe(false);
+      expect(found.creditOf).toEqual({
+        receipt: receiptNumber,
+        invoice: invoice.numSerieFactura,
+      });
+      expect(putRightFor(found)).toEqual({ kind: "none", why: "credit" });
+      await refusesCreditReplacement(credit.id);
+    },
+  );
+
+  it.each(["aceptado", "aceptado_con_errores"] as const)(
+    "replaces the credit with an R5 'S' of its own negative figures and lines once the full invoice is %s",
+    async (invoiceEstado) => {
+      const { credit, creditSaleId } = await refusedCredit(invoiceEstado);
+      const found = await caseOf(credit.id);
+      expect(found.receiptAndInvoiceHeld).toBe(true);
+      expect(putRightFor(found)).toEqual({ kind: "replacement-invoice" });
+
+      const res = await replaceCredit(credit.id);
+      expect(res.status).toBe(200);
+      const result = (await res.json()) as { saleId: string; registroId: string };
+      const [record] = await suite.db
+        .select()
+        .from(verifactuRecords)
+        .where(eq(verifactuRecords.id, result.registroId));
+      expect(record).toMatchObject({
+        tipoFactura: "R5",
+        tipoRectificativa: "S",
+        fechaOperacion: "2026-02-28",
+        importeTotal: "-12.10",
+        cuotaTotal: credit.cuotaTotal,
+        desglose: credit.desglose,
+        importeRectificacion: { BaseRectificada: "0.00", CuotaRectificada: "0.00" },
+        destinatarios: null,
+        facturasRectificadas: {
+          IDFacturaRectificada: [
+            expect.objectContaining({ NumSerieFactura: credit.numSerieFactura }),
+          ],
+        },
+      });
+      expect(credit.importeTotal).toBe("-12.10");
+      const [replacement] = await suite.db.select().from(sales).where(eq(sales.id, result.saleId));
+      expect(replacement).toMatchObject({
+        correctsSaleId: creditSaleId,
+        replacesOriginal: true,
+        supplyDay: "2026-02-28",
+        total: -1210,
+      });
+      const linesOf = async (id: string) =>
+        (await suite.db.select().from(saleLines).where(eq(saleLines.saleId, id))).map(
+          ({ name, quantity, unitPrice, vatRate, lineTotal, lineGross }) => ({
+            name,
+            quantity,
+            unitPrice,
+            vatRate,
+            lineTotal,
+            lineGross,
+          }),
+        );
+      expect(await linesOf(result.saleId)).toEqual(await linesOf(creditSaleId));
+      expect(await linesOf(creditSaleId)).toHaveLength(1);
+    },
+  );
+
+  it("replaces the credit once the full invoice's own replacement is accepted", async () => {
+    const { credit, invoice } = await refusedCredit("rechazado");
+    const invoiceReplacement = await replaceInvoice(invoice.id);
+    expect((await caseOf(credit.id)).receiptAndInvoiceHeld).toBe(false);
+
+    await accept(invoiceReplacement);
+    const found = await caseOf(credit.id);
+    expect(found.receiptAndInvoiceHeld).toBe(true);
+    expect(putRightFor(found)).toEqual({ kind: "replacement-invoice" });
+    expect((await replaceCredit(credit.id)).status).toBe(200);
+  });
+
+  it("offers no fix and refuses the replacement while the receipt is refused, though the full invoice is accepted", async () => {
+    const { credit } = await refusedCredit("aceptado", { receiptEstado: "rechazado" });
+    const found = await caseOf(credit.id);
+    expect(found.receiptAndInvoiceHeld).toBe(false);
+    expect(putRightFor(found)).toEqual({ kind: "none", why: "credit" });
+    await refusesCreditReplacement(credit.id);
+  });
+
+  it("replaces the credit once the refused receipt's own replacement is accepted", async () => {
+    const { credit, receiptRecord } = await refusedCredit("aceptado", {
+      receiptEstado: "rechazado",
+    });
+    await withTransaction(suite.db, (tx) =>
+      openFilingCase(tx, {
+        registroId: receiptRecord.id,
+        cause: "fiscal.registro_rechazado",
+        evidence: { codigo: 1112, mensaje: null, csv: null },
+        now: TODAY,
+      }),
+    );
+    const fixed = await send({
+      ...body,
+      caseRegistroId: receiptRecord.id,
+      registroId: receiptRecord.id,
+      actionKey: "replace-receipt",
+    });
+    expect(fixed.status).toBe(200);
+    const { registroId: receiptReplacement } = (await fixed.json()) as { registroId: string };
+    expect((await caseOf(credit.id)).receiptAndInvoiceHeld).toBe(false);
+
+    await accept(receiptReplacement);
+    const found = await caseOf(credit.id);
+    expect(found.receiptAndInvoiceHeld).toBe(true);
+    expect(putRightFor(found)).toEqual({ kind: "replacement-invoice" });
+    expect((await replaceCredit(credit.id)).status).toBe(200);
+  });
+
+  it("refuses the replacement once the accepted full invoice has a cancellation", async () => {
+    const { credit, invoice } = await refusedCredit("aceptado");
+    await acceptedCancellationOf(invoice.id);
+    const found = await caseOf(credit.id);
+    expect(found.receiptAndInvoiceHeld).toBe(false);
+    expect(putRightFor(found)).toEqual({ kind: "none", why: "credit" });
+    await refusesCreditReplacement(credit.id);
+  });
+
+  it("refuses the replacement once the full invoice's accepted replacement has a cancellation", async () => {
+    const { credit, invoice } = await refusedCredit("rechazado");
+    const invoiceReplacement = await replaceInvoice(invoice.id);
+    await accept(invoiceReplacement);
+    expect((await caseOf(credit.id)).receiptAndInvoiceHeld).toBe(true);
+
+    await acceptedCancellationOf(invoiceReplacement);
+    const found = await caseOf(credit.id);
+    expect(found.receiptAndInvoiceHeld).toBe(false);
+    expect(putRightFor(found)).toEqual({ kind: "none", why: "credit" });
+    await refusesCreditReplacement(credit.id);
+  });
+
+  it("refuses the replacement while the full invoice's newest version is pending, though an earlier one was accepted", async () => {
+    const { credit, invoice } = await refusedCredit("aceptado");
+    const records = await suite.db.select().from(verifactuRecords);
+    await appendCorrection(
+      suite.db,
+      invoice.id,
+      Math.max(...records.map((row) => row.secuencia)) + 1,
+    );
+    expect((await caseOf(credit.id)).receiptAndInvoiceHeld).toBe(false);
+    await refusesCreditReplacement(credit.id);
+  });
 });

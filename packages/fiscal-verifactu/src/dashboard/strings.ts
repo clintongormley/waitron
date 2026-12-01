@@ -307,7 +307,9 @@ const en = {
   "fiscal_filing.put_right.none.set-aside":
     "AEAT never held the invoice this cancels, so there is nothing to send or correct. The case stays open.",
   "fiscal_filing.put_right.none.credit":
-    "This is the credit that cancelled a receipt when it was made a full invoice. Waitron cannot issue a replacement for it with the right date; your tax adviser decides what to issue. The case stays open.",
+    "This is the credit that cancelled receipt {receipt} when it was made full invoice {invoice}. Once the tax agency holds both, replace this credit here; if Waitron cannot put them right, your tax adviser decides.",
+  "fiscal_filing.put_right.none.credit_unnamed":
+    "This is the credit that cancelled a receipt when it was made a full invoice. Once the tax agency holds both the receipt and the full invoice, replace this credit here; if Waitron cannot put them right, your tax adviser decides.",
   "fiscal_filing.put_right.none.reissued":
     "The tax agency refused full invoice {invoice}, made from receipt {receipt}. Waitron cannot put it right; your tax adviser decides what to issue.",
   "fiscal_filing.refused.signed_out": "You are signed out. Sign in again, then send again.",
@@ -723,7 +725,9 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.none.set-aside":
     "La AEAT nunca tuvo la factura que esta anula, así que no hay nada que enviar ni corregir. El caso sigue abierto.",
   "fiscal_filing.put_right.none.credit":
-    "Este es el abono que anuló un tique al convertirlo en factura completa. Waitron no puede emitir un rectificativo que lo sustituya con la fecha correcta; tu asesor fiscal decide qué emitir. El caso sigue abierto.",
+    "Este es el abono que anuló el tique {receipt} al pasarlo a la factura completa {invoice}. Cuando la Agencia Tributaria tenga los dos, sustituye aquí este abono; si Waitron no puede corregirlos, tu asesor fiscal decide.",
+  "fiscal_filing.put_right.none.credit_unnamed":
+    "Este es el abono que anuló un tique al pasarlo a factura completa. Cuando la Agencia Tributaria tenga el tique y la factura, sustituye aquí este abono; si Waitron no puede corregirlos, tu asesor fiscal decide.",
   "fiscal_filing.put_right.none.reissued":
     "La Agencia Tributaria rechazó la factura {invoice}, hecha a partir del tique {receipt}. Waitron no puede corregirla; tu asesor fiscal decide qué emitir.",
   "fiscal_filing.refused.signed_out":

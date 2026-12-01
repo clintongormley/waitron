@@ -201,6 +201,32 @@ describe("the credit", () => {
     expect(await give(creditSaleId, body)).toEqual(refused);
     expect(givenBackCounts()).toEqual(before);
   });
+
+  it("refuses Give back's read on the credit's replacement with reason credit", async () => {
+    const { creditSaleId } = await swapped({ cash: "9.00" });
+    const replacement = await inTx(venue, async (tx) => {
+      await refusedByAeat(tx, creditSaleId);
+      const session = await loginWithPin(tx, {
+        deviceId: venue.deviceId,
+        personId: venue.adminId,
+        pin: "1234",
+      });
+      return recordReplacement(tx, venue.backend, {
+        operationDescription: "Restaurante",
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "corrective")),
+        correctsSaleId: brandSaleId(creditSaleId),
+        authz: { sessionId: session.id },
+        clock: venue.clock,
+      });
+    });
+
+    expect(await readGiveBack(replacement.saleId)).toEqual({
+      status: 409,
+      json: { code: "sale.correction_not_admitted", params: { reason: "credit" } },
+    });
+  });
 });
 
 describe("a correction opened from FF/12 itself", () => {

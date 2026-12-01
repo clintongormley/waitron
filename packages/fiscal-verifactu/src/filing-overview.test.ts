@@ -440,6 +440,9 @@ describe("readFilingOverview", () => {
         "heldBehind",
         "cancelledNeverHeld",
         "receiptCredit",
+        "receiptAndInvoiceHeld",
+        "everyFilingRefused",
+        "creditOf",
         "madeFromReceipt",
       ],
       ".cases[].evidence": ["codigo", "mensaje", "csv"],
@@ -625,7 +628,7 @@ describe("readFilingOverview — an invoice cancelled in Waitron", () => {
 });
 
 describe("readFilingOverview — the credit that cancelled a receipt made a full invoice", () => {
-  it("says which refused record is a receipt's credit, and the page offers it no fix", async () => {
+  it("says which refused record is a receipt's credit, and the page offers it no fix while its full invoice is not held", async () => {
     const seeded = await seedPendingEnvios(suite.db, { count: 1 });
     const [receipt] = seeded.registroIds as [string];
     const [receiptRecord] = await suite.db

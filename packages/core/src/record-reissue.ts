@@ -222,11 +222,11 @@ async function admitReissue(
     refusal(receiptSaleId, reason);
   const asked = await readSale(tx, receiptSaleId);
   if (asked === undefined) throw new AppError("sale.not_found", { saleId: receiptSaleId });
-  if (asked.creditsSaleId !== null) throw refuse("is_credit");
   const receipt =
     asked.replacesOriginal && asked.correctsSaleId !== null
       ? (await readSale(tx, brandSaleId(asked.correctsSaleId)))!
       : asked;
+  if (receipt.creditsSaleId !== null) throw refuse("is_credit");
   if (
     receipt.counterpartyTaxId !== null ||
     receipt.correctsSaleId !== null ||

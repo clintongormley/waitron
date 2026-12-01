@@ -41,6 +41,9 @@ function refused(
     heldBehind: 0,
     cancelledNeverHeld: false,
     receiptCredit: false,
+    receiptAndInvoiceHeld: false,
+    everyFilingRefused: true,
+    creditOf: null,
     madeFromReceipt: null,
   };
 }
@@ -73,17 +76,51 @@ describe("putRightFor, code 1112 (issue date in the future)", () => {
       why: "not-yet",
     });
   });
+  it("offers no replacement for a simplified invoice AEAT once took in an earlier version of", () => {
+    expect(putRightFor({ ...refused(1112), everyFilingRefused: false })).toEqual({
+      kind: "none",
+      why: "not-yet",
+    });
+  });
+  it("offers no replacement for a full invoice AEAT once took in an earlier version of, with full-invoice replacement on", () => {
+    expect(
+      putRightFor(
+        { ...refused(1112, { tipoFactura: "F1" }), everyFilingRefused: false },
+        { fullInvoiceReplacement: true },
+      ),
+    ).toEqual({ kind: "none", why: "not-yet" });
+  });
+  it("offers no replacement for a credit AEAT once took in an earlier version of, though its receipt and full invoice are held", () => {
+    expect(
+      putRightFor({
+        ...refused(1112),
+        receiptCredit: true,
+        receiptAndInvoiceHeld: true,
+        everyFilingRefused: false,
+      }),
+    ).toEqual({ kind: "none", why: "not-yet" });
+  });
   it.each(["R1", "R5"])("offers nothing yet for a refused corrective %s", (tipoFactura) => {
     expect(putRightFor(refused(1112, { tipoFactura }))).toEqual({ kind: "none", why: "not-yet" });
   });
 });
 
 describe("putRightFor, the credit that cancelled a receipt made a full invoice (N10)", () => {
-  it("offers no replacement for a credit refused 1112", () => {
+  it("offers no replacement for a credit refused 1112 while its receipt and full invoice are not both held", () => {
     expect(putRightFor({ ...refused(1112), receiptCredit: true })).toEqual({
       kind: "none",
       why: "credit",
     });
+  });
+  it("offers the replacement for a credit refused 1112 once AEAT holds its receipt and full invoice", () => {
+    expect(
+      putRightFor({ ...refused(1112), receiptCredit: true, receiptAndInvoiceHeld: true }),
+    ).toEqual({ kind: "replacement-invoice" });
+  });
+  it("offers no fix for a credit refused 1105 even once AEAT holds its receipt and full invoice", () => {
+    expect(
+      putRightFor({ ...refused(1105), receiptCredit: true, receiptAndInvoiceHeld: true }),
+    ).toEqual({ kind: "none", why: "not-yet" });
   });
   it("offers the description fix for a credit refused 1100 for its description", () => {
     expect(
