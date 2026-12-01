@@ -593,6 +593,34 @@ describe("a saved Counter order taken over the limit", () => {
     expect(box.orders.get("wo-1")!.lines).toHaveLength(2);
   });
 
+  it("recalled over the limit, held by the box as a full invoice, opens Pay with no refusal", async () => {
+    const box = fakeBox({
+      id: "wo-1",
+      revision: 3,
+      lines: [{ menuItemId: `offer-${product.id}`, quantity: "1.000" }],
+      recipient: {
+        legalName: SPANISH_CUSTOMER.legalName,
+        taxId: SPANISH_CUSTOMER.taxId,
+        address: "1 Main Street",
+        countryCode: "ES",
+      },
+    });
+    const el = await mount(box);
+    emit(counter(el), "retrieve-order", { id: "wo-1" });
+    await flush(el, 6);
+    expect(counter(el).store.total).toBe("30.00");
+
+    await pressPay(el);
+
+    await vi.waitFor(() => expect(payDialog(el)).not.toBeNull());
+    expect(banner(el)?.textContent ?? "").not.toContain(refusalText());
+    expect(invoiceScreen(el)).toBeNull();
+    expect(box.api.parkOrder).not.toHaveBeenCalled();
+    expect(box.orders.get("wo-1")!.recipient).toMatchObject({
+      legalName: SPANISH_CUSTOMER.legalName,
+    });
+  });
+
   it("recalled over the limit with no unsaved change, holds again without a refusal", async () => {
     const box = fakeBox({
       id: "wo-1",

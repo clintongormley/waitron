@@ -6026,9 +6026,9 @@ export class TillApp extends LitElement {
     };
   }
 
-  /** Refuses Pay, Send or Hold of a basket over the limit with no full invoice chosen. For Send and
-   * Hold, `saving`, only a park or update the box would refuse: none for a saved order with no
-   * unsaved change, or one the box holds as a full invoice. */
+  /** Refuses Pay, Send or Hold of a basket over the limit with no full invoice chosen or held by
+   * the box. For Send and Hold, `saving`, also none for a saved order with no unsaved change, as
+   * the box refuses only a park or an update. */
   #refuseOverLimit(saving = false): boolean {
     const id = this.#store.id;
     const refusal = parkInvoice.overLimitRefusal(
@@ -6036,9 +6036,8 @@ export class TillApp extends LitElement {
       this.#store.total,
       this.fullInvoices,
       this.invoiceChoice?.orderId === id ||
-        (saving &&
-          ((this.#store.persisted && !this.#store.dirty) ||
-            this.#storedFullInvoice(id) !== undefined)),
+        this.#storedFullInvoice(id) !== undefined ||
+        (saving && this.#store.persisted && !this.#store.dirty),
     );
     if (refusal !== undefined) this.errorKey = refusal;
     return refusal !== undefined;
