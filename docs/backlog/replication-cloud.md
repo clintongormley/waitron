@@ -290,7 +290,13 @@ that design).
   retires or a manager removes it on Servers (since A1561: once its records came back, or with a
   statement that it was reset or will never be switched on again); an administrator can clear an `evicted` entry. Re-admission must retire the node's
   previous chart entry and delete its live `fiscal.aeat` row. It must retire, not add.
-- **Chart addresses.** A post-setup `WAITRON_MANAGEMENT_ORIGIN` change is not republished.
+- **A1743. The main box keeps a moved spare’s old address.** In an HTTPS check the spare answered
+  on its new port, while the main box’s list kept its old port. The main box’s next start waited
+  for the spare with sales closed. The spare needs to report its new address even while the main
+  waits, and the backup copy needs to follow the new list’s term.
+- **Main box address updates outside an active backup pair.** A main without an active backup
+  stream still leaves its former address in the list. When an active pair exists, other boxes still
+  need to receive the new address.
 - **Restore restart and promotion.** A persistent wiped-state marker and in-process mirror
   promotion remain open. In-process promotion will need to complete any deferred first start or
   raise its failure alert. Role repair from a committed chart is tested by `promoted-role.test.ts`.

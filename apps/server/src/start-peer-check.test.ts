@@ -5,15 +5,17 @@ import { sql } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   nodes,
+  readMembershipTrustSet,
   readNodeMembership,
   withNodeTransaction,
   withTransaction,
   writeNodeMembership,
 } from "@waitron/db";
 import { useVenueDb, type VenueDb } from "@waitron/db/testing/venue-db.js";
-import { loadKeyRing } from "@waitron/credentials";
+import { loadKeyRing, writePairLinkTx } from "@waitron/credentials";
 import { insertHandoverActivationTx, signEnvelope, type HandoverState } from "@waitron/handover";
 import {
+  acceptMembershipDocument,
   generateNodeKeyPair,
   signDocumentBody,
   type MembershipDocumentBody,
@@ -43,6 +45,7 @@ import {
 import {
   mintBoxAuthority,
   startBoxServer,
+  type BoxAnswer,
   type BoxAuthority,
   type BoxServer,
 } from "./testing/box-authority.js";
@@ -839,8 +842,14 @@ describe("the real start check's transport", () => {
   }
 
   /** PEER at `localhost` over HTTPS, serving `x`'s leaf and echoing the box's held chart. */
-  async function httpsPeer(held: () => SignedMembershipDocument): Promise<string> {
+  async function httpsPeer(
+    held: () => SignedMembershipDocument,
+    receive?: (document: SignedMembershipDocument) => BoxAnswer,
+  ): Promise<string> {
     const server = await startBoxServer(x, (req) => {
+      if (req.path === "/api/node/membership" && receive !== undefined) {
+        return receive((JSON.parse(req.body) as { document: SignedMembershipDocument }).document);
+      }
       const nonce = (JSON.parse(req.body) as { body: { nonce: string } }).body.nonce;
       const body: PeerStatusBody = {
         nonce,
@@ -876,6 +885,75 @@ describe("the real start check's transport", () => {
       peers: [{ nodeId: PEER.nodeId, answer: "=", counted: true }],
     });
     expect(servers[0]!.requests).toHaveLength(1);
+  });
+
+  it.each([
+    {
+      name: "opens after a spare a term behind confirms the new chart",
+      term: 1,
+      result: "proceed",
+    },
+    {
+      name: "waits while a spare holds a different chart at the same term",
+      term: 2,
+      result: "wait",
+    },
+  ])("$name", async ({ term, result }) => {
+    let spareChart: SignedMembershipDocument;
+    const url = await httpsPeer(
+      () => spareChart,
+      (document) => {
+        const verdict = acceptMembershipDocument(document, spareChart.body.term, trust, spareChart);
+        if (verdict.accepted) spareChart = verdict.document;
+        return { status: 503, body: "" };
+      },
+    );
+    const b = await box(suite, { peerUrl: url });
+    const spareBefore = b.chart(term, [
+      [b.nodeId, "serving-primary", "https://old.example"],
+      [PEER.nodeId, "serving-secondary", url],
+    ]);
+    const mainBefore = b.chart(2, [
+      [b.nodeId, "serving-primary", OWN_URL],
+      [PEER.nodeId, "serving-secondary", url],
+    ]);
+    spareChart = spareBefore;
+    const trust = await readMembershipTrustSet(suite.db);
+    await writeNodeMembership(suite.db, mainBefore);
+    await withNodeTransaction(suite.node, (tx) =>
+      writePairLinkTx(tx, RING, b.nodeId, {
+        role: "streams",
+        state: "streaming",
+        peerNodeId: PEER.nodeId,
+        peerPublicKey: PEER.publicKey,
+        storeUrl: url,
+        venueId: "venue-1",
+        accessKeyId: "access",
+        secretAccessKey: "secret",
+      }),
+    );
+    const moved = "https://moved.example";
+    const outcome = await runStartPeerCheck({
+      db: suite.db,
+      node: suite.node,
+      ring: RING,
+      nodeId: b.nodeId,
+      stateDir: await holding(x),
+      advertisedOrigin: moved,
+      log: vi.fn(),
+      publishAddress: true,
+    });
+    expect(outcome.result).toBe(result);
+    if (result === "wait") {
+      expect(spareChart).toEqual(spareBefore);
+      expect(await readNodeMembership(suite.db)).toEqual(mainBefore);
+      return;
+    }
+    expect(spareChart.body).toMatchObject({
+      term: 3,
+      nodes: [{ contactUrl: moved }, { contactUrl: url }],
+    });
+    expect(await readNodeMembership(suite.db)).toEqual(spareChart);
   });
 
   it("a peer whose certificate another authority signed is silent, with the reason certificate", async () => {

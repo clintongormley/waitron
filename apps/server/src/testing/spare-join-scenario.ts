@@ -36,6 +36,7 @@ import { startServer, type StartServerSeams, type StartedServer } from "../boot.
 import { DEVICE_COOKIE } from "../device-session.js";
 import { PENDING_ADOPTION_FILE } from "../finish-adoption.js";
 import type { BoxLookup } from "../mirror-bundle-fetch.js";
+import type { MdnsAnswer } from "../mdns.js";
 import { ALL_MODULES } from "../modules.js";
 import { SESSION_COOKIE } from "../till-session.js";
 import type { TradingContext } from "../trading-context.js";
@@ -110,8 +111,8 @@ const SPARE_RESTARTS_AFTER_FIRST_COPY = 2;
 // migrations, provisioning and closes, is a budget nothing here enforces; the health wait is
 // `fetchHealthOk`'s poll budget. S starts five times: setup, the latch start that takes the copy,
 // the start that places it and finishes joining, the mirror's, and once more after the test stops
-// it; M starts four times: first, once it has its bucket copy, in the middle of S's join, and for
-// the start check.
+// it; M starts five times: first, once it has its bucket copy, in the middle of S's join, for
+// the start check, and at its changed address.
 export const BOOT_MS = 30_000;
 const HEALTH_MS = POLL_TRIES * POLL_INTERVAL_MS;
 const UNTIMED_MS = 60_000;
@@ -127,9 +128,10 @@ const SETTINGS_CHECK_MS = 1_000;
 const SETTINGS_RETRY_MS = 2_000;
 // S's request to M for its print agent's token stops after 5 seconds.
 const ENROL_MS = 10_000;
+const ADDRESS_UPDATE_MS = 20_000;
 export const WAIT_POLL_MS = 250;
 export const SPARE_JOIN_SCENARIO_MS =
-  9 * BOOT_MS +
+  10 * BOOT_MS +
   4 * HEALTH_MS +
   4 * SETTINGS_WAIT_MS +
   POINTER_WAIT_MS +
@@ -137,6 +139,7 @@ export const SPARE_JOIN_SCENARIO_MS =
   COPY_WAIT_MS +
   MIRROR_WAIT_MS +
   ENROL_MS +
+  3 * ADDRESS_UPDATE_MS +
   PAIRED_SHUTDOWN_MS +
   UNTIMED_MS;
 
@@ -152,6 +155,7 @@ export const SPARE_JOIN_PHASES = [
   "loopback-only",
   "backup-settings",
   "spare-print-agent",
+  "main-address-change",
   "paired-shutdown",
 ] as const;
 export type SpareJoinPhase = (typeof SPARE_JOIN_PHASES)[number];
@@ -715,9 +719,9 @@ async function runCaptured(fixture: SpareJoinFixture, log: readonly string[]): P
     const migrationsRoot = await copyMigrations(scratch);
     const mainListener = await retainHttpListener();
     retained.push(mainListener);
-    const spareListener = await retainHttpListener();
+    const spareListener = await retainHttpListener("0.0.0.0");
     retained.push(spareListener);
-    const storeListener = await retainHttpListener();
+    const storeListener = await retainHttpListener(spareListener.host);
     retained.push(storeListener);
     const portM = mainListener.port;
     const portS = spareListener.port;
@@ -743,24 +747,52 @@ async function runCaptured(fixture: SpareJoinFixture, log: readonly string[]): P
     });
     const till = await seedCounterTill(dirsM.venue, m);
     // The host's time service is synchronised, so M's start is not held for its time.
-    const boxM = new TestBox(dirsM, portM, boxEnv(dirsM, portM), {
+    const mainSeams: StartServerSeams = {
       boxHost: synchronisedBoxHost(),
       stream: { spawn: shutdown.spawn },
       spareSettings: { checkMs: SETTINGS_CHECK_MS, retryMs: SETTINGS_RETRY_MS },
-    });
+    };
+    const boxM = new TestBox(dirsM, portM, boxEnv(dirsM, portM), mainSeams);
     boxes.push(boxM);
     const dirsS = await boxDirs(scratch, "box-s");
+    const spareAnnouncements: MdnsAnswer[] = [];
+    let delayChart = false;
+    let delayConfirmation = false;
+    let chartDelivered = false;
     const boxS = new TestBox(
       dirsS,
       portS,
       {
         ...boxEnv(dirsS, portS),
         WAITRON_ENV: "preproduction",
+        WAITRON_HTTP_HOST: spareListener.host,
+        WAITRON_BOX_ADDRESSES: "192.0.2.10",
         WAITRON_SPARE_STORE_PORT: String(storeS),
         WAITRON_SPARE_STORE_LOOPBACK_PORT: String(storeLoopbackS),
       },
       // S's copy attempts wait until M has restarted in the middle of S's join.
-      { spareCopy: { hold: copyHold } },
+      {
+        spareCopy: { hold: copyHold },
+        observeApp: (app) => {
+          app.use("/api/node/membership", async (c, next) => {
+            if (delayChart) return c.json({ accepted: false }, 503);
+            await next();
+            if (delayConfirmation && c.res.status === 200) chartDelivered = true;
+          });
+          app.use("/api/node/peer-status", async (c, next) =>
+            delayConfirmation && chartDelivered ? c.body(null, 503) : next(),
+          );
+        },
+        mainSilence: { intervalMs: 1_000, silentAfterMs: 0 },
+        mdnsSocket: () => ({
+          on: () => {},
+          respond: ({ answers }, sent?: unknown) => {
+            spareAnnouncements.push(...answers);
+            if (typeof sent === "function") sent();
+          },
+          destroy: (done) => done?.(),
+        }),
+      },
     );
     boxes.push(boxS);
 
@@ -1033,10 +1065,88 @@ async function runCaptured(fixture: SpareJoinFixture, log: readonly string[]): P
     const pullBody = (await pulled.json()) as { nodeId?: unknown; jobs?: unknown };
     expect(pulled.status, JSON.stringify(pullBody)).toBe(200);
     expect(pullBody).toMatchObject({ nodeId: m.nodeId, jobs: [] });
+    clock.begin("main-address-change");
+    const mainAddress = async () => {
+      const response = await fetch(`${urlS}/api/node/main`, viaM);
+      expect(response.status).toBe(200);
+      return (await response.json()) as { mainUrl: string; silentForMs: number | null };
+    };
+    expect(await mainAddress()).toEqual({ mainUrl: addressM, silentForMs: null });
+    const newListener = await retainHttpListener();
+    retained.push(newListener);
+    const announcementsAtStop = spareAnnouncements.length;
+    await boxM.close();
+    await wait("S to answer for the shared name while M is down", ADDRESS_UPDATE_MS, async () =>
+      spareAnnouncements
+        .slice(announcementsAtStop)
+        .find(({ name, ttl }) => name === BOX_HOSTNAME && ttl > 0),
+    );
+    let answeredSpare = false;
+    const movedBox = new TestBox(dirsM, newListener.port, boxEnv(dirsM, newListener.port), {
+      ...mainSeams,
+      waitingStart: { intervalMs: WAIT_POLL_MS },
+      observeApp: (app) => {
+        app.use("/api/node/peer-status", async (c, next) => {
+          await next();
+          if (c.res.status === 200) answeredSpare = true;
+        });
+      },
+    });
+    boxes.push(movedBox);
+    delayChart = true;
+    adoption = adoptRetainedListeners([newListener]);
+    await boundedStart(movedBox.start(), "M's start on its new address");
+    expect(adoption.adopted.has(newListener.port)).toBe(true);
+    await adoption.bound;
+    adoption.restore();
+    const movedUrl = `https://127.0.0.1:${newListener.port}`;
+    const waiting = await fetch(`${movedUrl}/api/node`, viaM);
+    expect(waiting.status).toBe(200);
+    expect(await mainAddress()).toMatchObject({ mainUrl: addressM });
+    expect(await waiting.json()).toMatchObject({ acceptingSales: false, term: chartM!.term });
+    const logAtConfirmation = logSoFar().length;
+    delayConfirmation = true;
+    delayChart = false;
+    const expectedUrl = `https://${boxHostnameFor(m.nodeId)}:${newListener.port}`;
+    await expect
+      .poll(async () => (await mainAddress()).mainUrl, {
+        timeout: ADDRESS_UPDATE_MS,
+        interval: WAIT_POLL_MS,
+      })
+      .toBe(expectedUrl);
+    await wait("M's signed check to wait for S's confirmation", ADDRESS_UPDATE_MS, async () =>
+      linesSince(logAtConfirmation).find(
+        (line) => line.event === "handover.start_check" && line.result === "wait",
+      ),
+    );
+    expect(await (await fetch(`${urlS}/api/node`, viaM)).json()).toMatchObject({
+      term: chartM!.term + 1,
+    });
+    expect(await (await fetch(`${movedUrl}/api/node`, viaM)).json()).toMatchObject({
+      acceptingSales: false,
+      term: chartM!.term,
+    });
+    delayConfirmation = false;
+    await expect
+      .poll(async () => (await fetch(`${movedUrl}/api/node`, viaM)).json(), {
+        timeout: ADDRESS_UPDATE_MS,
+        interval: WAIT_POLL_MS,
+      })
+      .toMatchObject({ nodeId: m.nodeId, acceptingSales: true, term: chartM!.term + 1 });
+    await wait("M to answer S and S to withdraw the shared name", ADDRESS_UPDATE_MS, async () =>
+      answeredSpare &&
+      spareAnnouncements
+        .slice(announcementsAtStop)
+        .some(({ name, ttl }) => name === BOX_HOSTNAME && ttl === 0)
+        ? true
+        : undefined,
+    );
+    expect(await mainAddress()).toEqual({ mainUrl: expectedUrl, silentForMs: null });
+
     clock.begin("paired-shutdown");
     await shutdown.run({
-      url: urlM,
-      headers: await managementHeaders(urlM, boxM.origin, viaM),
+      url: movedUrl,
+      headers: await managementHeaders(movedUrl, movedBox.origin, viaM),
       firstRowIn,
       via: viaM,
       stateDir: dirsM.state,

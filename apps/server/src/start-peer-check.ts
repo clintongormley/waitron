@@ -31,11 +31,16 @@ import {
   type SilentReason,
   type StartCheckResult,
 } from "./boot-peer-check.js";
+import { proposePrimaryChartAddress } from "./chart-address.js";
 import { finishInterruptedActivation } from "./handover-activation-repair.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import { abandonHandover, type HandoverRefusal } from "./handover-store.js";
 import type { Logger } from "./logger.js";
-import type { BoxLookup } from "./mirror-bundle-fetch.js";
+import type { MainAskResult } from "./main-silence-watch.js";
+import { CheckedAddresses, type BoxLookup } from "./mirror-bundle-fetch.js";
+import { postMembershipChart } from "./membership-post.js";
+import { firstStartPending } from "./restore-flow.js";
+import { trimTrailingSlashes } from "./trim-trailing-slashes.js";
 import { saveVerifiedMembership } from "./node-membership-api.js";
 import "./errors.js";
 
@@ -157,10 +162,40 @@ export interface StartPeerCheckDeps {
   stateDir: string;
   /** Used for this box's own address only when the held chart has no entry for it. */
   advertisedOrigin: string;
+  publishAddress?: boolean;
   log: Logger;
   timeoutMs?: number;
   fetch?: typeof fetch;
   lookup?: BoxLookup;
+}
+
+export function createMainBoxAsk(
+  deps: NodeDeps & { db: Database; ring: KeyRing },
+  config: { stateDir: string; managementOrigin: string },
+  lookup?: BoxLookup,
+): (mainId: string) => Promise<MainAskResult> {
+  const { db, nodeId } = deps;
+  let mainAskAuthority: Promise<string | undefined> | undefined;
+  const checked = lookup === undefined ? undefined : new CheckedAddresses();
+  return async (mainId) => {
+    const held = await readNodeMembership(db);
+    const main = held?.body.nodes.find((n) => n.nodeId === mainId);
+    const own = held?.body.nodes.find((n) => n.nodeId === nodeId);
+    const authority = await (mainAskAuthority ??= readVenueAuthority(config.stateDir));
+    let reason: SilentReason = "not_established";
+    const answer = await askPeerStatus({
+      sign: (body) => signAsThisBox(deps, "query", body),
+      publicKeyOf: await peerKeyOf(deps, held),
+      ownOrigin: own?.contactUrl || config.managementOrigin,
+      authorityOf: () => authority,
+      lookup,
+      checked,
+      onSilent: (_id, why) => {
+        reason = why;
+      },
+    })({ nodeId: mainId, url: main?.contactUrl ?? "", standing: "serving-primary" });
+    return answer === null ? reason : "answered";
+  };
 }
 
 export interface StartPeerCheckOutcome {
@@ -174,6 +209,55 @@ export interface StartPeerCheckOutcome {
 
 /** The start check on a non-mirror box, with the real transport, trust and stores. */
 export async function runStartPeerCheck(deps: StartPeerCheckDeps): Promise<StartPeerCheckOutcome> {
+  const first = await checkStartupPeers(deps);
+  if (first.outcome.result !== "proceed" || !first.outcome.hasCountedPeer || !deps.publishAddress)
+    return first.outcome;
+  if ((await firstStartPending(deps.stateDir)) !== null) return first.outcome;
+  const proposal = await proposePrimaryChartAddress(deps).catch((error: unknown) => {
+    deps.log("warn", "membership.address_refresh_failed", { errorCode: codeOf(error) });
+    return undefined;
+  });
+  if (proposal === undefined) return first.outcome;
+  const { peer, held, document } = proposal;
+  const waiting: StartPeerCheckOutcome = {
+    result: "wait",
+    hasCountedPeer: true,
+    waitingOn: [peer.nodeId],
+    successorNodeId: null,
+  };
+  const ca = await first.authority;
+  const peerChart = first.agreedChart(peer.nodeId);
+  if (
+    ca === undefined ||
+    peerChart === undefined ||
+    (peerChart.body.term >= held.body.term && peerChart.signature !== held.signature)
+  )
+    return waiting;
+  // The spare saves first. If delivery's acknowledgement is lost, its signed status can still
+  // confirm the chart and the ordinary start check can save it here.
+  try {
+    const { accepted, status } = await postMembershipChart(
+      trimTrailingSlashes(peer.contactUrl),
+      document,
+      {
+        ca,
+        lookup: deps.lookup,
+        signal: AbortSignal.timeout(deps.timeoutMs ?? START_CHECK_TIMEOUT_MS),
+      },
+    );
+    if (!accepted) deps.log("warn", "membership.address_refresh_failed", { status });
+  } catch (error) {
+    deps.log("warn", "membership.address_refresh_failed", { errorCode: codeOf(error) });
+  }
+  const second = await checkStartupPeers(deps);
+  if (second.outcome.result !== "proceed") return second.outcome;
+  if (second.agreedChart(peer.nodeId)?.signature !== document.signature) return waiting;
+  return (await readNodeMembership(deps.db))?.signature === document.signature
+    ? second.outcome
+    : waiting;
+}
+
+async function checkStartupPeers(deps: StartPeerCheckDeps) {
   const { db, node, ring, nodeId } = deps;
   const timeoutMs = deps.timeoutMs ?? START_CHECK_TIMEOUT_MS;
   const [held, trustSet, activatedFrom, open] = await Promise.all([
@@ -237,7 +321,7 @@ export async function runStartPeerCheck(deps: StartPeerCheckDeps): Promise<Start
       ...(why === undefined ? {} : { why: why === "no_answer" ? (askWhy.get(id) ?? why) : why }),
     })),
   });
-  return {
+  const outcome: StartPeerCheckOutcome = {
     result,
     ...(answers.some((answer) => answer.counted) ? { hasCountedPeer: true as const } : {}),
     ...(result === "wait"
@@ -247,6 +331,15 @@ export async function runStartPeerCheck(deps: StartPeerCheckDeps): Promise<Start
       result === "superseded"
         ? successorAfterCheck(await readNodeMembership(db), nodeId, answers, (id) => charts.get(id))
         : null,
+  };
+  return {
+    outcome,
+    authority,
+    agreedChart: (id: string) => {
+      const answer = answers.find((entry) => entry.nodeId === id);
+      if (answer?.counted && (answer.answer === "=" || answer.answer === "N"))
+        return charts.get(id);
+    },
   };
 }
 
