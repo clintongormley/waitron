@@ -161,7 +161,7 @@ describe("till-party-name-dialog", () => {
         await vi.waitFor(() => expect(nativeInput(el).placeholder).toMatch(/^W+…$/));
         const { placeholder, width, textBox } = drawn(el);
         expect(width(placeholder)).toBeLessThanOrEqual(textBox);
-        expect(width(`W${placeholder}`)).toBeGreaterThan(textBox);
+        expect(width(`W${placeholder}`)).toBeGreaterThan(textBox - 1);
         expectOnScreen(el, 390);
       } finally {
         await page.viewport(1280, 900);

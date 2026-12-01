@@ -63,6 +63,22 @@ describe("till-held-orders", () => {
     expect(second.matches(":focus")).toBe(true);
   });
 
+  it("returns focus to the chosen parked order's row menu on the floor", async () => {
+    const { el } = await mountWidget<TillHeldOrders>("till-held-orders", {
+      floor: true,
+      orders: [labeledOrder, unlabeledOrder],
+    });
+    const menu = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      'wt-row-actions[data-order-id="wo-2"]',
+    )!;
+    await menu.updateComplete;
+    el.focusMove("wo-2");
+    expect(el.shadowRoot!.activeElement).toBe(menu);
+    expect(menu.shadowRoot!.activeElement).toBe(
+      menu.shadowRoot!.querySelector('button[part="trigger"]'),
+    );
+  });
+
   describe("the numbers an order's dishes were sent to the kitchen under", () => {
     const number = (el: TillHeldOrders) =>
       el.shadowRoot!.querySelector(".summary .number")!.textContent!.replace(/\s+/g, " ").trim();

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { chooseTheme, type WtButton, type WtTextarea } from "@waitron/ui";
+import { chooseTheme, leaveCoordinatorFor, type WtButton, type WtTextarea } from "@waitron/ui";
 import { clockApp, signIn, working } from "../test/clock-app.js";
 import type { TillApi } from "./api/client.js";
 import { cleanupWidgets, pageAt, resetPage } from "./widgets/test-helpers.js";
@@ -192,35 +192,51 @@ it("leaves the build empty until setReportBuild gives it one, then names it in t
   expect(data(preview(after)).client.build).toBe("v1.4.0");
 });
 
-it("shows that the box will retry a confirmed Cloud report", async () => {
-  const sendProblemReport = vi
-    .fn<TillApi["sendProblemReport"]>()
-    .mockResolvedValue({ delivery: "queued" });
-  const { el } = await clockApp({
-    enabled: false,
-    api: {
-      previewProblemReport: async () => ({
-        available: true as const,
-        id: "preview",
-        attachment: '{"version":"1.2.3"}',
-      }),
-      sendProblemReport,
-    },
-  });
-  await signIn(el);
-  await working(el);
-  const shell = el.shadowRoot!.querySelector("till-shell")!;
-  await shell.updateComplete;
-  const menu = shell.shadowRoot!.querySelector("[data-test=more-menu]")!;
-  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-  await userEvent.click(menu.querySelector<WtButton>("[data-report-problem]")!);
-  const dialog = dialogOf(el);
-  await expect
-    .poll(() => dialog.shadowRoot!.querySelector("[data-cloud-preview]")?.textContent)
-    .toBe('{"version":"1.2.3"}');
-  await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>("[data-send]")!);
-  await expect
-    .poll(() => dialog.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
-    .toBe("Saved on this box. It will try sending again.");
-  expect(sendProblemReport.mock.calls[0]?.[0]).toBe("preview");
-});
+it.each([
+  ["", { delivery: "queued" }, "Saved on this box. It will try sending again."],
+  [
+    "The menu froze.",
+    { delivery: "queued", description: "waiting" },
+    "Saved on this box. It will try sending again. Your description is waiting for a manager to send it.",
+  ],
+] as const)(
+  "shows the Cloud report status for description %j",
+  async (description, result, status) => {
+    const sendProblemReport = vi.fn<TillApi["sendProblemReport"]>().mockResolvedValue(result);
+    const { el } = await clockApp({
+      enabled: false,
+      api: {
+        previewProblemReport: async () => ({
+          available: true as const,
+          id: "preview",
+          attachment: '{"version":"1.2.3"}',
+        }),
+        sendProblemReport,
+      },
+    });
+    await signIn(el);
+    await working(el);
+    const shell = el.shadowRoot!.querySelector("till-shell")!;
+    await shell.updateComplete;
+    const menu = shell.shadowRoot!.querySelector("[data-test=more-menu]")!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await userEvent.click(menu.querySelector<WtButton>("[data-report-problem]")!);
+    const dialog = dialogOf(el);
+    await expect
+      .poll(() => dialog.shadowRoot!.querySelector("[data-cloud-preview]")?.textContent)
+      .toBe('{"version":"1.2.3"}');
+    if (description) await editReport(dialog, description);
+    const leave = leaveCoordinatorFor(reportOf(el))!;
+    expect(leave.isDirty()).toBe(Boolean(description));
+    await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>("[data-send]")!);
+    await expect
+      .poll(() => dialog.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
+      .toBe(status);
+    expect(sendProblemReport).toHaveBeenCalledExactlyOnceWith(
+      "preview",
+      expect.any(AbortSignal),
+      ...(description ? [description] : []),
+    );
+    expect(leave.isDirty()).toBe(false);
+  },
+);

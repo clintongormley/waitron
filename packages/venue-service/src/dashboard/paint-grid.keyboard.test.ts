@@ -156,6 +156,68 @@ test("a zone offers only its allowed brushes and stores Closed paint", async () 
   expect(el.days.get("mon")).toEqual([{ periodId: null, startsAt: "23:00", endsAt: "01:00" }]);
 });
 
+test("Cancel discards the chosen period, and Add uses a new choice", async () => {
+  const el = await grid();
+  await open(el, "tue");
+  const startsAt = field(el, "from").value;
+  const endsAt = field(el, "to").value;
+  await pick(el, "period", "Dinner");
+  expect(field(el, "period").value).toBe("dinner");
+  await userEvent.click(action(el, "Cancel"));
+  expect(popup(el)).toBeNull();
+  expect(el.shadowRoot!.activeElement).toBe(day(el, "tue"));
+  expect(el.days.get("tue")).toBeUndefined();
+
+  await open(el, "tue");
+  expect(field(el, "period").value).toBe("lunch");
+  await pick(el, "period", "Dinner");
+  await userEvent.click(action(el, "Add"));
+  expect(el.days.get("tue")).toEqual([{ periodId: "dinner", startsAt, endsAt }]);
+});
+
+test("Enter leaves a day alone when its zone has no periods it can add", async () => {
+  const el = await grid();
+  el.paintable = [];
+  await el.updateComplete;
+  day(el, "mon").focus();
+  await userEvent.keyboard("{Enter}");
+  expect(popup(el)).toBeNull();
+  expect(el.shadowRoot!.activeElement).toBe(day(el, "mon"));
+  expect(el.days.size).toBe(0);
+});
+
+test("leaves edge and empty-day arrows available to the page", async () => {
+  const el = await grid();
+  const seen: string[] = [];
+  el.addEventListener("keydown", (event) => {
+    if (!event.defaultPrevented) seen.push(event.key);
+  });
+  day(el, "mon").focus();
+  await userEvent.keyboard("{ArrowLeft}{ArrowUp}");
+  expect(el.shadowRoot!.activeElement).toBe(day(el, "mon"));
+  day(el, "tue").focus();
+  await userEvent.keyboard("{ArrowRight}{ArrowDown}");
+  expect(el.shadowRoot!.activeElement).toBe(day(el, "tue"));
+  expect(seen).toEqual(["ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown"]);
+});
+
+test("clicking outside Add discards its draft without returning focus to the grid", async () => {
+  const el = await grid();
+  const outside = document.createElement("button");
+  outside.textContent = "Outside";
+  el.after(outside);
+  try {
+    await open(el, "tue");
+    await pick(el, "period", "Dinner");
+    await userEvent.click(outside);
+    await expect.poll(() => el.shadowRoot!.querySelector(".add-hours")).toBeNull();
+    expect(document.activeElement).toBe(outside);
+    expect(el.days.get("tue")).toBeUndefined();
+  } finally {
+    outside.remove();
+  }
+});
+
 test("Shift-arrow moves a block's end, replaces the old span and focuses the joined result", async () => {
   const el = await grid([
     [

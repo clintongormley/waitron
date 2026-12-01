@@ -316,29 +316,34 @@ it("compares staff selections by values and resets when a different period opens
   expect(save(el).disabled).toBe(true);
 });
 
-it("Enter on the native name field submits the changed period", async () => {
-  const el = await mount(true);
-  const writes: unknown[] = [];
-  el.addEventListener("period-save", (e) => writes.push((e as CustomEvent).detail));
-  await change(el, "name", { value: "Dinner" });
-  const control = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
-  await control.updateComplete;
-  control
-    .shadowRoot!.querySelector("input")!
-    .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }));
-  await el.updateComplete;
-  expect(writes).toEqual([
-    {
-      periodId: "p1",
-      input: {
-        name: "Dinner",
-        colour: "blue",
-        menuId: "lunch",
-        staffMenuIds: ["deli"],
+it.each([false, true])(
+  "Enter on the native name field submits the changed period (page: %s)",
+  async (isPage) => {
+    const el = await mount(true, (dialog) => {
+      dialog.page = isPage;
+    });
+    const writes: unknown[] = [];
+    el.addEventListener("period-save", (e) => writes.push((e as CustomEvent).detail));
+    await change(el, "name", { value: "Dinner" });
+    const control = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
+    await control.updateComplete;
+    control
+      .shadowRoot!.querySelector("input")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(writes).toEqual([
+      {
+        periodId: "p1",
+        input: {
+          name: "Dinner",
+          colour: "blue",
+          menuId: "lunch",
+          staffMenuIds: ["deli"],
+        },
       },
-    },
-  ]);
-});
+    ]);
+  },
+);
 
 it("draws Save in the footer and a native click submits the changed period", async () => {
   const el = await mount(true);
@@ -1151,6 +1156,16 @@ it("preserves the saved time of a station hidden by the current menu and routing
   ]);
 });
 
+it("saves At the end by removing the station's last-order override", async () => {
+  const el = await mount(true, lastOrderDraft);
+  await userEvent.click(foldButton(el));
+  const control = field(el, "lastOrders.bar");
+  await userEvent.click(control.shadowRoot!.querySelector<HTMLElement>("[role=combobox]")!);
+  await page.getByRole("option", { name: "At the end", exact: true }).click();
+  expect(control.value).toBe("0");
+  expect(submittedInput(el).lastOrders).toEqual([]);
+});
+
 it("lists last-order times from earliest to latest", async () => {
   const el = await mount(true, lastOrderDraft);
   await userEvent.click(foldButton(el));
@@ -1292,8 +1307,10 @@ it.each(["pending", "refused", "outdated"] as const)(
       expect(fold!.querySelector('[slot="summary"]')).toBeNull();
       await vi.waitFor(() => expect(watches).toHaveLength(2));
       watches[0]![1](choices);
+      watches[0]![2](new Error("old read failed"));
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector('[name="lastOrders.bar"]')).toBeNull();
+      expect(fold!.hasError).toBe(false);
     }
     await change(el, "name", { value: "Early lunch" });
     expect(submittedInput(el)).not.toHaveProperty("lastOrders");

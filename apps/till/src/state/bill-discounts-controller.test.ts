@@ -654,6 +654,23 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       );
     }
 
+    it("says why removal stopped when the box cannot list approvers", async () => {
+      const { removal, ports, controller } = refusedOnce();
+      vi.mocked(removal.api.listApprovers).mockRejectedValueOnce({ code: "connection.failed" });
+      const removed = await controller.remove({
+        discountId: "d-10",
+        removed: "10% removed",
+        counter: false,
+      });
+
+      expect(removed).toBe(false);
+      expect(ports.refused).toHaveBeenCalledExactlyOnceWith({ code: "connection.failed" });
+      expect(ports.removed).not.toHaveBeenCalled();
+      expect(controller.approval).toBeNull();
+      expect(controller.removing).toBeNull();
+      expect(removal.api.removeDiscount).toHaveBeenCalledTimes(1);
+    });
+
     it("asks someone who can approve discounts for their PIN, saying which discount would go over and by how much, then sends the Remove again with it", async () => {
       const { removal, ports, controller } = refusedOnce();
       const detail = { discountId: "d-10", removed: "10% removed", counter: false };

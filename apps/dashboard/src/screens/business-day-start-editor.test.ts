@@ -1130,6 +1130,28 @@ it("offers Retry when a preview fails without naming a field", async () => {
   await flush(el);
   expect(q(el, "[data-test=preview-retry]")).toBeNull();
 });
+
+it("retries a failed preview for the same business-day start", async () => {
+  const previewBusinessDayStart = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockResolvedValue(changeoverPreview(tonight));
+  const { el } = await rig({ previewBusinessDayStart }, dayModel());
+  await click(el, "change");
+  await change(el, "dayCutover", "03:00");
+  await expect.poll(() => q(el, "[data-test=preview-retry]")).toBeTruthy();
+  expect(save(el).disabled).toBe(true);
+
+  await click(el, "preview-retry");
+  await expect.poll(() => q(el, "[data-test=preview]")).toBeTruthy();
+  expect(q(el, "[data-test=preview-retry]")).toBeNull();
+  expect(save(el).disabled).toBe(false);
+  expect(previewBusinessDayStart.mock.calls).toEqual([
+    [{ dayCutover: "03:00", expectedClockRevision: 4 }],
+    [{ dayCutover: "03:00", expectedClockRevision: 4 }],
+  ]);
+});
+
 it("puts Cancel and Save in the dialog's footer, so a long clash list cannot scroll them away", async () => {
   const { el } = await rig();
   await click(el, "change");

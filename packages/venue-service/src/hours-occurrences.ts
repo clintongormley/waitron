@@ -1,5 +1,4 @@
 // Browser-safe: the dashboard loads this, so it must not import `@waitron/reporting`.
-import { addDays } from "./hours-rules.js";
 import type { LocalDate } from "./hours-types.js";
 
 const MINUTE_MS = 60_000;
@@ -42,26 +41,4 @@ export function localTimeOccurrences(date: LocalDate, time: string, timeZone: st
     .filter((instant) => instant + offsetMinutes(instant, timeZone) * MINUTE_MS === wall)
     .sort((a, b) => a - b)
     .map((instant) => new Date(instant));
-}
-
-const CLOCK_TIME = /^\d{2}:\d{2}$/;
-
-/**
- * The opening and closing times of `periods` on `date` that the clock shows twice, each once and
- * in order; a closing after midnight is checked on the next date. A period missing either time is
- * skipped.
- */
-export function repeatedTimes(
-  date: LocalDate,
-  periods: readonly { opensAt: string; closesAt: string }[],
-  timeZone: string,
-): string[] {
-  const times = new Set<string>();
-  for (const { opensAt, closesAt } of periods) {
-    if (!CLOCK_TIME.test(opensAt) || !CLOCK_TIME.test(closesAt)) continue;
-    if (localTimeOccurrences(date, opensAt, timeZone).length > 1) times.add(opensAt);
-    const closingDate = closesAt > opensAt ? date : addDays(date, 1);
-    if (localTimeOccurrences(closingDate, closesAt, timeZone).length > 1) times.add(closesAt);
-  }
-  return [...times];
 }

@@ -906,7 +906,12 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     });
     await userEvent.click(button(el, "document-print-toggle")!);
     await userEvent.click(button(el, "document-invoice")!);
-    expect(button(el, "invoice-printer-read-retry")).not.toBeNull();
+    const reads: unknown[] = [];
+    el.addEventListener("invoice-printer-open", (event) => {
+      reads.push((event as CustomEvent).detail);
+    });
+    await userEvent.click(button(el, "invoice-printer-read-retry")!);
+    expect(reads).toEqual([{ role: "invoice" }]);
     expect(button(el, "print-invoice")!.hasAttribute("disabled")).toBe(false);
     Object.assign(el, { invoicePrinterBlocked: true });
     el.requestUpdate();
