@@ -275,7 +275,7 @@ it("offers only roles that work in the shown area and changes an ineligible sele
   expect(grid(painter).chosen).toBe("sc");
 });
 
-it("offers the staff roles as chips, the first chosen, with + New staff role and How many", async () => {
+it("offers the staff roles as chips, the first chosen, with Add staff role and How many", async () => {
   const { painter } = await mount();
   const chips = [...root(painter).querySelectorAll<HTMLElement>("[data-test^=staff-role-]")];
   expect(chips.map((chip) => chip.textContent!.trim())).toEqual(["Head chef", "Sous chef"]);
@@ -284,7 +284,7 @@ it("offers the staff roles as chips, the first chosen, with + New staff role and
   chips[1]!.click();
   await settle(painter);
   expect(grid(painter).chosen).toBe("sc");
-  expect(byTest(painter, "new-staff-role")!.textContent!.trim()).toBe("+ New staff role");
+  expect(byTest(painter, "new-staff-role")!.textContent!.trim()).toBe("Add staff role");
   const howMany = root(painter).querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
     "wt-number-stepper[name=headcount]",
   )!;
@@ -297,7 +297,7 @@ it("offers the staff roles as chips, the first chosen, with + New staff role and
   expect(howMany.value).toBe("50");
 });
 
-it("+ New staff role opens the staff role dialog beside the frame, and a saved one becomes the chip", async () => {
+it("Add staff role opens the staff role dialog beside the frame, and a saved one becomes the chip", async () => {
   const { painter } = await mount();
   byTest(painter, "new-staff-role")!.click();
   await settle(painter);
@@ -825,7 +825,7 @@ it("speaks Spanish", async () => {
   setLocale("es");
   const { painter } = await mount();
   expect(grid(painter).columns.map(({ label }) => label)).toEqual(["jue 24 dic", "vie 25 dic"]);
-  expect(byTest(painter, "new-staff-role")!.textContent!.trim()).toBe("+ Nuevo rol de personal");
+  expect(byTest(painter, "new-staff-role")!.textContent!.trim()).toBe("Añadir rol de personal");
 });
 
 it("at 1280×900 the grid fills the frame's height under the paint row, still showing the whole day", async () => {

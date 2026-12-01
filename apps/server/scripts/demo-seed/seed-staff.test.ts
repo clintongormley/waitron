@@ -121,6 +121,10 @@ for (const locale of ["en", "es"] as const) {
       locale === "en"
         ? ["Waiter", "Kitchen", "Manager on duty"]
         : Object.values(DEMO_JOB_ROLE_NAMES).map((row) => row.es);
+    const roles = suite.db.all<{ colour: string }>(sql`select colour from staff_roles`);
+    expect(roles).toHaveLength(4);
+    expect(roles.map(({ colour }) => colour)).not.toContain("grey");
+    expect(new Set(roles.map(({ colour }) => colour)).size).toBe(4);
     expect(jobs).toEqual([
       { email: "diego@demo.waitron.local", name: names[1] },
       { email: "javier@demo.waitron.local", name: names[0] },

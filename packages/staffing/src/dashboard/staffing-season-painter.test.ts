@@ -391,17 +391,25 @@ it("offers only roles that work in the shown area and changes an ineligible sele
   expect(grid(painter).chosen).toBe("sc");
 });
 
-it("offers the staff roles as chips, the first chosen, with + New staff role and How many", async () => {
+it("offers the staff roles as chips, the first chosen, with Add staff role and How many", async () => {
   const { painter } = await mount();
   const chips = [...root(painter).querySelectorAll<HTMLElement>("[data-test^=staff-role-]")];
   expect(chips.map((chip) => chip.textContent!.trim())).toEqual(["Head chef", "Sous chef"]);
   expect(chips.map((chip) => chip.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
   expect(grid(painter).chosen).toBe("hc");
   expect(grid(painter).staffRoles).toEqual(STAFF_ROLES);
+  const add = byTest(painter, "new-staff-role")!;
+  const positions = () =>
+    [...chips, add].map((chip) => {
+      const { left, top, width } = chip.getBoundingClientRect();
+      return { left, top, width };
+    });
+  const before = positions();
   chips[1]!.click();
   await settle(painter);
   expect(grid(painter).chosen).toBe("sc");
-  expect(byTest(painter, "new-staff-role")!.textContent!.trim()).toBe("+ New staff role");
+  expect(positions()).toEqual(before);
+  expect(add.textContent!.trim()).toBe("Add staff role");
   const howMany = root(painter).querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
     "wt-number-stepper[name=headcount]",
   )!;
@@ -420,7 +428,7 @@ it("offers the staff roles as chips, the first chosen, with + New staff role and
   expect(grid(painter).headcount).toBe(3);
 });
 
-it("+ New staff role opens the staff role dialog beside the frame, and a saved one becomes the chip", async () => {
+it("Add staff role opens the staff role dialog beside the frame, and a saved one becomes the chip", async () => {
   const { painter } = await mount();
   byTest(painter, "new-staff-role")!.click();
   await settle(painter);
@@ -798,7 +806,7 @@ it("speaks Spanish", async () => {
   const { painter } = await mount();
   expect(frame(painter).heading).toBe("Winter: semana estándar");
   expect(grid(painter).columns[0]!.label).toBe("lunes");
-  expect(byTest(painter, "new-staff-role")!.textContent!.trim()).toBe("+ Nuevo rol de personal");
+  expect(byTest(painter, "new-staff-role")!.textContent!.trim()).toBe("Añadir rol de personal");
   expect(picker(painter).options[2]!.group).toBe("Estaciones de preparación");
 });
 

@@ -1,4 +1,5 @@
 // Browser-safe: the staffing grid edits a day's blocks through these, never in place.
+import { compareNamedLabels } from "@waitron/shared";
 import { blockSpan, minuteOfServiceDay, type StaffingBlock } from "./slots.js";
 
 const STEP_MINUTES = 15;
@@ -120,7 +121,7 @@ export function copyDay<K>(
 
 /** Side-by-side layout: each block's lane and the lane count of its overlap group. Lanes fill by
  *  start, the longer of two that start together first; blocks that only touch do not overlap. */
-export function laneLayout(
+function lanesWithinRole(
   day: readonly StaffingBlock[],
   cutover: string,
 ): { lane: number; lanes: number }[] {
@@ -146,4 +147,36 @@ export function laneLayout(
   }
   close();
   return layout;
+}
+
+/** Each role keeps its own lanes from the first block to the last. */
+export function laneLayout(
+  day: readonly StaffingBlock[],
+  cutover: string,
+  roles: readonly { id: string; name: string }[] = [],
+): { lane: number; lanes: number }[] {
+  const roleNames = new Map(roles.map(({ id, name }) => [id, name]));
+  const byRole = new Map<string, number[]>();
+  for (const [index, { staffRoleId }] of day.entries()) {
+    const group = byRole.get(staffRoleId);
+    if (group === undefined) byRole.set(staffRoleId, [index]);
+    else group.push(index);
+  }
+  const names = [...byRole.keys()].map((id) => ({ id, name: roleNames.get(id) ?? "" }));
+  const positions = day.map(() => 0);
+  let lanes = 0;
+  for (const { id } of names.sort(compareNamedLabels)) {
+    const group = byRole.get(id)!;
+    const places = lanesWithinRole(
+      group.map((index) => day[index]!),
+      cutover,
+    );
+    let width = 0;
+    for (const [index, place] of places.entries()) {
+      positions[group[index]!] = lanes + place.lane;
+      width = Math.max(width, place.lanes);
+    }
+    lanes += width;
+  }
+  return positions.map((lane) => ({ lane, lanes }));
 }

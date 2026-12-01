@@ -180,7 +180,7 @@ export interface PaintRowOptions {
   newStaffRole: () => void;
 }
 
-/** The staff role chips, + New staff role and How many, in the frame's `row` slot. */
+/** The staff role chips, Add staff role and How many, in the frame's `row` slot. */
 export function paintRow(options: PaintRowOptions) {
   const { staffRoles, chosen, headcount, rolesError } = options;
   return sharedPaintRow({

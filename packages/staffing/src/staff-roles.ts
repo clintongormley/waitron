@@ -9,7 +9,12 @@ import {
 import { and, asc, eq, inArray, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import { AppError, compareNamedLabels, createLabelComparator } from "@waitron/shared";
+import {
+  AppError,
+  compareNamedLabels,
+  createLabelComparator,
+  firstUnusedCalendarColour,
+} from "@waitron/shared";
 import { CALENDAR_COLOURS } from "@waitron/venue-service/hours-types";
 import { shifts, staffingBlocks, staffingDays } from "@waitron/workforce";
 import type { CalendarColour, ListedStaffRole, StaffRole } from "./staffing-types.js";
@@ -170,7 +175,14 @@ export async function profilesLeftEmptyBy(
 }
 
 export async function createStarterStaffRole(tx: Transaction, name: string): Promise<string> {
-  const [row] = await tx.insert(staffRoles).values({ name }).returning({ id: staffRoles.id });
+  const visible = await tx
+    .select({ colour: staffRoles.colour })
+    .from(staffRoles)
+    .where(isNull(staffRoles.hiddenAt));
+  const [row] = await tx
+    .insert(staffRoles)
+    .values({ name, colour: firstUnusedCalendarColour(visible) })
+    .returning({ id: staffRoles.id });
   return row!.id;
 }
 

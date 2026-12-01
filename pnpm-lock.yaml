@@ -437,6 +437,9 @@ importers:
       '@waitron/setup':
         specifier: workspace:*
         version: link:../setup
+      '@waitron/staffing':
+        specifier: workspace:*
+        version: link:../../packages/staffing
       '@waitron/verifactu':
         specifier: ^0.2.1
         version: 0.2.1

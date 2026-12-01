@@ -40,9 +40,9 @@ for (const mode of [true, false, "empty", "no-target-job"] as const) {
       await tx.execute(sql`delete from person_staff_roles`);
       await tx.execute(sql`delete from staff_roles`);
       if (!empty)
-        await tx.execute(sql`insert into staff_roles (id, name, hidden_at) values
-        ('source-waiter', 'Waiter', null), ('source-kitchen', 'Kitchen', null),
-        ('source-hidden', 'Retired', '2026-11-01T00:00:00Z')`);
+        await tx.execute(sql`insert into staff_roles (id, name, colour, hidden_at) values
+        ('source-waiter', 'Waiter', 'pink', null), ('source-kitchen', 'Kitchen', 'amber', null),
+        ('source-hidden', 'Retired', 'green', '2026-11-01T00:00:00Z')`);
       if (hasRoles)
         await tx.execute(sql`insert into person_staff_roles (person_id, staff_role_id)
         values (${admin!}, 'source-waiter')`);
@@ -80,12 +80,14 @@ for (const mode of [true, false, "empty", "no-target-job"] as const) {
     const held = targetSuite.db.all<{
       id: string;
       name: string;
-    }>(sql`select r.id, r.name from staff_roles r
+      colour: string;
+    }>(sql`select r.id, r.name, r.colour from staff_roles r
       join person_staff_roles h on h.staff_role_id = r.id join persons p on p.id = h.person_id
       where p.id in (select person_roles.person_id from person_roles join roles on roles.id = person_roles.role_id where roles.built_in_key = 'admin') order by r.name`);
     expect(held.map((r) => r.name)).toEqual(
       empty ? [STARTER_JOB_ROLE_NAMES.Team.es] : hasRoles ? ["Waiter"] : ["Kitchen", "Waiter"],
     );
+    if (!empty) expect(held.map((r) => r.colour)).toEqual(hasRoles ? ["pink"] : ["amber", "pink"]);
     expect(held.every((r) => !r.id.startsWith("source-"))).toBe(true);
     const targetAdmin = targetSuite.db.all<{ id: string }>(
       sql`select id from persons where id in (select person_roles.person_id from person_roles join roles on roles.id = person_roles.role_id where roles.built_in_key = 'admin')`,

@@ -4,11 +4,11 @@ import {
   deviceProfiles,
   deviceProfileAdmissionRoles,
   personStaffRoles,
-  staffRoles,
   withFoldedPersonKeys,
 } from "@waitron/db";
 import { starterName } from "@waitron/country-packs";
 import { DEMO_JOB_ROLE_NAMES } from "@waitron/provisioning";
+import { createStarterStaffRole } from "@waitron/staffing";
 import type { SeedLocale } from "./locale.js";
 import type { Transaction } from "@waitron/db";
 import {
@@ -31,13 +31,11 @@ export async function seedStaff(
   { dataSet, locale = "en" }: SeedStaffInput,
 ): Promise<void> {
   const roles = new Map<string, string>();
-  for (const name of ["Waiter", "Kitchen", "Manager on duty"]) {
-    const [role] = await tx
-      .insert(staffRoles)
-      .values({ name: starterName(DEMO_JOB_ROLE_NAMES, name, locale) })
-      .returning({ id: staffRoles.id });
-    roles.set(name, role!.id);
-  }
+  for (const name of ["Waiter", "Kitchen", "Manager on duty"])
+    roles.set(
+      name,
+      await createStarterStaffRole(tx, starterName(DEMO_JOB_ROLE_NAMES, name, locale)),
+    );
   const pinHash = hashPin(DEMO_PIN);
   for (const person of dataSet.staff) {
     const passwordHash = person.dashboardLogin ? hashPassword(DEMO_DASHBOARD_PASSWORD) : null;

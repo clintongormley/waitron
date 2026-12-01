@@ -307,7 +307,7 @@ export class PaintGrid extends LitElement {
     if (this.#stroke.takeDraggedClick()) return;
     this.selected = { key, startsAt };
     await this.updateComplete;
-    placePopover(this.menu, trigger, false, true);
+    placePopover(this.menu, trigger, false, "side");
     this.menu.querySelector<HTMLElement>("wt-button:not([disabled])")?.focus();
   }
   #closeMenu(): void {

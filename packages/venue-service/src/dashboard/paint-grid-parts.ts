@@ -105,14 +105,13 @@ export function columnMenu(
 /** How far a popover is kept from the window's edges. */
 export const POPOVER_MARGIN = 8;
 
-/** Opens below the trigger at its start, or at its end with `alignEnd`. `flipAbove` tries above or
- *  beside it when the box will not fit. With a toolbar boundary, align to the start and use the
- *  available height below or above. */
+/** Opens under the trigger, with `true` allowing an above or side fallback. Block editors use
+ *  `"side"` to keep their resize edges reachable. With a toolbar boundary, use its available height. */
 export function placePopover(
   popup: HTMLElement,
   trigger: HTMLElement,
   alignEnd: boolean,
-  flipAbove = false,
+  fallback: boolean | "side" = false,
   point?: { x: number; y: number },
   toolbarBottom?: number,
 ): void {
@@ -151,13 +150,20 @@ export function placePopover(
     Math.max(POPOVER_MARGIN, Math.min(top, innerHeight - box.height - POPOVER_MARGIN));
   let left = clampLeft(alignEnd ? anchor.right - box.width : anchor.left);
   let top = clampTop(anchor.bottom);
-  if (flipAbove && anchor.bottom + box.height > innerHeight - POPOVER_MARGIN) {
+  const right = anchor.right + box.width <= innerWidth - POPOVER_MARGIN ? anchor.right : undefined;
+  const start = anchor.left - box.width;
+  const leftSide = start >= POPOVER_MARGIN ? start : undefined;
+  const beside =
+    fallback === "side" && getComputedStyle(trigger).direction === "rtl"
+      ? (leftSide ?? right)
+      : (right ?? leftSide);
+  if (fallback === "side" && beside !== undefined) {
+    left = clampLeft(beside);
+    top = clampTop(anchor.top);
+  } else if (fallback && anchor.bottom + box.height > innerHeight - POPOVER_MARGIN) {
     if (anchor.top - box.height >= POPOVER_MARGIN) top = anchor.top - box.height;
-    else if (anchor.right + box.width <= innerWidth - POPOVER_MARGIN) {
-      left = clampLeft(anchor.right);
-      top = clampTop(anchor.top);
-    } else if (anchor.left - box.width >= POPOVER_MARGIN) {
-      left = clampLeft(anchor.left - box.width);
+    else if (beside !== undefined) {
+      left = clampLeft(beside);
       top = clampTop(anchor.top);
     }
   }

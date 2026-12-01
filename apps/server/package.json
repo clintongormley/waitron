@@ -104,6 +104,7 @@
     "@vitest/coverage-v8": "^4.1.12",
     "@waitron/print-agent-app": "workspace:*",
     "@waitron/setup": "workspace:*",
+    "@waitron/staffing": "workspace:*",
     "@waitron/verifactu": "^0.2.1",
     "esbuild": "^0.28.2",
     "jsqr": "^1.4.0",

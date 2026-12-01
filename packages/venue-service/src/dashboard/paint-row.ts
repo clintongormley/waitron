@@ -109,6 +109,18 @@ export const paintRowStyles = css`
     font: inherit;
     cursor: pointer;
   }
+  .pot-name {
+    display: grid;
+  }
+  .pot-name > span,
+  .pot-name::before {
+    grid-area: 1 / 1;
+  }
+  .pot-name::before {
+    content: attr(data-name);
+    font-weight: var(--wt-font-weight-bold);
+    visibility: hidden;
+  }
   .pot button[aria-pressed="true"] {
     font-weight: var(--wt-font-weight-bold);
   }
@@ -180,7 +192,7 @@ export function paintRow(options: {
                 class=${pot.id === null ? "swatch closed" : "swatch"}
                 data-colour=${pot.colour ?? nothing}
               ></span
-              >${pot.name}
+              ><span class="pot-name" data-name=${pot.name}><span>${pot.name}</span></span>
             </button>
             ${
               pot.edit
