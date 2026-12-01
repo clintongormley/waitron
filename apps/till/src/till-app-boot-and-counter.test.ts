@@ -19,7 +19,7 @@ import {
 } from "@waitron/ui";
 import { FIXTURE_ANSWER } from "@waitron/ui/test/venue-theme-fixture.js";
 import { png } from "@waitron/ui/test/venue-logo-fixture.js";
-import type { ContentLanguages } from "@waitron/shared";
+import { formatMoney, type ContentLanguages } from "@waitron/shared";
 import { BUILD_CHANGED_EVENT, watchBuild } from "@waitron/diagnostics";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -2378,8 +2378,11 @@ describe("till-app simplified-invoice limit", () => {
     emit(c, "confirm-payment", { method: "cash", amount: "4.50" });
     await flush(el);
     expect(said(el)).toBe(
-      "Este pedido supera 3,00 €, el límite de una factura simplificada. Elige Factura completa o quita artículos.",
+      t("sale.order_over_simplified_limit")
+        .replace("{amount}", () => formatMoney("3.00", currentLocale()))
+        .replace(/\s/g, " "),
     );
+    expect(currentLocale()).toBe("es-ES");
     expect(api.recordSale).not.toHaveBeenCalled();
   });
 

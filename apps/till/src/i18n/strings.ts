@@ -2424,7 +2424,7 @@ export const en = {
   "sale.over_simplified_limit":
     "This would take the order over {amount}, the limit for a simplified invoice. Choose Full invoice, or remove items.",
   "sale.order_over_simplified_limit":
-    "This order is over {amount}, the limit for a simplified invoice. Choose Full invoice, or remove items.",
+    "This order is over {amount}, the limit for a simplified invoice. Choose Full invoice to add the customer's details, or remove items.",
   "bill.take_rest": "Take the rest",
   "bill.print": "Print the bill",
   "bill.issued": "Bill issued",
@@ -5420,7 +5420,7 @@ export const es: Record<StringKey, string> = {
   "sale.over_simplified_limit":
     "El pedido pasaría de {amount}, el límite de una factura simplificada. Elige Factura completa o quita artículos.",
   "sale.order_over_simplified_limit":
-    "Este pedido supera {amount}, el límite de una factura simplificada. Elige Factura completa o quita artículos.",
+    "Este pedido supera {amount}, el límite de una factura simplificada. Elige Factura completa para añadir los datos del cliente o quita artículos.",
   "bill.take_rest": "Cobrar el resto",
   "bill.print": "Imprimir la cuenta",
   "bill.issued": "Cuenta emitida",
