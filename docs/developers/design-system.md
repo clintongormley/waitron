@@ -1359,8 +1359,8 @@ Fire group only, and the "newly added line" cases cover a line added after the b
 line revealed as the screen first draws.
 
 **The order foot (till redesign 9a).** At every width, on tills and handhelds alike, the order ends in
-one box, `[data-order-dock]`: the draft bar while the New order has a dish, or side by side only
-while a new row is ticked (never on
+one box, `[data-order-dock]`. In ordinary table service it holds the draft bar while the New order
+has a dish, or side by side only while a new row is ticked (never on
 the set-menu Bill view; at every width the bar is one row of normal-size buttons, 44 px tall, so
 the dock leaves the order its room),
 then the sentence a quiet Pay shows, then the foot
@@ -1432,6 +1432,12 @@ has brought the draft bar up, and a set-menu dish added at 844 × 390 in
 `apps/till/src/till-app-set-menus.test.ts`; each adds from a task of its own, as a tap does (at
 390 × 844 an empty table's row fits without the scroll).
 
+**Pay and send (till redesign 9e).** With new dishes in a pay-first zone, the foot shows **Pay and
+send**. It fills the order column side by side and the space beside **Menu** on a narrow screen.
+Ticking a new dish replaces those buttons with a bin for the ticked dishes. The order has no draft
+bar. The pay-first case in `till-table-order-screen.order-foot.test.ts` checks the narrow foot and
+the whole round passed to Pay.
+
 **The table order side by side (till redesign 12a).** From 720 px of the screen's own width (a
 768 px window, less the page's 24 px padding each side) the table screen is two columns
 (`.screen.columns`, `apps/till/src/screens/order-columns.ts`): the menu, taking the rest, and the
@@ -1455,8 +1461,9 @@ The menu's body and the order pane each scroll on their own, and the screen itse
 scroll, so the foot, and above 500 px tall the head, stay where they are. On a till the column meets the window's right and bottom edges; on a
 handheld it reaches out through the page's padding as the embedded menu sheet does. The foot's
 buttons are 56 px tall (`--wt-field-height`) with `--wt-space-3` under them, where narrow they are
-52. An opened or newly added row stops `--wt-space-2` above the pane's bottom. The draft bar
-(Move to…, Remove, Fire) is drawn in the dock only while at least one new row is ticked, as frames
+52. An opened or newly added row stops `--wt-space-2` above the pane's bottom. In ordinary table
+service the draft bar (Move to…, Remove, Fire) is drawn in the dock only while at least one new row
+is ticked, as frames
 m and s draw no bar and spec §4 brings those actions in with a selection (watcher, 2026-11-30
 12:57); with none ticked the pane reaches down to the foot. A ticked row any part of which showed
 in the pane, and which the arriving bar would cover, is brought back `--wt-space-2` above it
