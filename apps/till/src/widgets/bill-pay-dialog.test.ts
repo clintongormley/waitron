@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { setHelpMode } from "@waitron/ui";
+import { setHelpMode, type WtButton } from "@waitron/ui";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
@@ -2761,7 +2761,7 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
 
   /** A handheld's card confirmation for 20,80 € on Lector 2, Take payment pressed and the send
    * out. */
-  async function sent(over: Partial<TillBillPayDialog> = {}) {
+  async function sent(over: Partial<TillBillPayDialog> = {}, checkMs = 0) {
     const el = await mount({
       handheld: true,
       way: undefined,
@@ -2778,6 +2778,7 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
     vi.useFakeTimers();
     await click(el, "[data-pay-confirm]");
     el.busy = true;
+    await vi.advanceTimersByTimeAsync(checkMs);
     el.readerPaymentInFlight = true;
     await el.updateComplete;
     await waiting(el)?.updateComplete;
@@ -2800,8 +2801,10 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
     ).toBe(false);
   });
 
-  it("counts each second it waits", async () => {
-    const { el } = await sent();
+  it("counts each second from the reader send after a delayed price check", async () => {
+    const { el } = await sent({}, 12_000);
+
+    expect(inWaiting(el, "[data-pay-waiting-since]")).toBe(since("0:00"));
 
     await vi.advanceTimersByTimeAsync(12_000);
     await waiting(el)!.updateComplete;
@@ -2819,7 +2822,7 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
     });
     setLocale("es");
     const { el } = await sent({ readerStop: "ready" });
-    const cancel = button(el, "[data-pay-cancel-reader]");
+    const cancel = root(el).querySelector<WtButton>("[data-pay-cancel-reader]")!;
     await cancel.updateComplete;
     expect(cancel.getBoundingClientRect().bottom).toBeLessThanOrEqual(390);
   });
