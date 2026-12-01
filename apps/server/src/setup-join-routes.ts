@@ -14,6 +14,10 @@ import "./errors.js";
 /** How long after its last state read the page holding a join's handle still counts as open. */
 const JOIN_TAB_LIVE_MS = 15_000;
 
+export function setupJoinConnectionAllowed(c: Context): boolean {
+  return isSecure(c) || isLoopbackHost(requestAddress(c) ?? "");
+}
+
 export function mountSetupJoinRoutes(app: Hono, deps: SetupDeps, log: Logger) {
   // The handle keeps the code on the page that started the join. Only its hash is kept.
   let joinHolder: { handleHash: Buffer; readAt: number } | null = null;
@@ -27,7 +31,7 @@ export function mountSetupJoinRoutes(app: Hono, deps: SetupDeps, log: Logger) {
       : null;
   };
   const refuseJoinElsewhere = (c: Context) => {
-    if (!isSecure(c) && !isLoopbackHost(requestAddress(c) ?? "")) {
+    if (!setupJoinConnectionAllowed(c)) {
       throw new AppError("setup.connection_insecure", {});
     }
     if (!sentFromThisOrigin(c)) throw new AppError("setup.owner_required", {});

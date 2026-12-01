@@ -143,6 +143,7 @@ const joined = (bundle = makeBundle(), identity = STANDBY): JoinedBox => ({
   identity,
   bundle,
   storeUrl: HELLO_STORE_URL,
+  contactUrl: "https://box-aaaa.waitron.local:8443",
 });
 const NO_HOOKS: AdoptHooks = { beforeFirstWrite: async () => {} };
 const RING = loadKeyRing({

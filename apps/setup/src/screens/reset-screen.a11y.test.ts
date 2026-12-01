@@ -17,13 +17,15 @@ describe.each(["light", "dark"] as const)("setup-reset-screen a11y (%s theme)", 
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations with the link to the primary's Servers page", async () => {
+  it("has no violations with the spare address and the primary's Servers link", async () => {
+    const contactUrl = "https://box-5555.waitron.local:8443";
     const { el, host } = await mountWidget<SetupResetScreen>(
       "setup-reset-screen",
-      { serversUrl: "https://waitron.local/servers" },
+      { serversUrl: "https://waitron.local/servers", contactUrl },
       theme,
     );
     expect(el.shadowRoot!.querySelector("[data-test=servers-link]")).not.toBeNull();
+    expect(el.shadowRoot!.textContent).toContain(contactUrl);
     await expectNoA11yViolations(host);
   });
 

@@ -554,7 +554,10 @@ export function mountSetupOperationRoutes(
         beforeFirstWrite: async (environment) => {
           // What the next start takes as this box's environment if the join stops after its stamp
           // and WAITRON_ENV is unset (`withUnfinishedJoinEnvironment`).
-          await operation?.advance("venue_committed", { environment });
+          await operation?.advance("venue_committed", {
+            environment,
+            contactUrl: joined.contactUrl,
+          });
         },
       });
       const contactUrl = labelContactUrl(deps.advertisedOrigin, joined.identity.nodeId);

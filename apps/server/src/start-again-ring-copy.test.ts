@@ -154,6 +154,7 @@ async function joinAsSpare(stateDir: string, venueDir: string): Promise<void> {
           identity,
           bundle,
           storeUrl: spareStoreUrl("https://standby.example", identity.nodeId, 7443),
+          contactUrl: "https://standby.example",
         })),
         adoptJoined: adopt,
         requestRestart: vi.fn(),

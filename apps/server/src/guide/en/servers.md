@@ -61,6 +61,10 @@ check that the spare is connected to the restaurant's network. **Rebuilding the 
 A switch first brings this spare's copy up to date. Check the copy offered on the handover page before switching.
 The bell and **Box status** warn when sending or applying changes is delayed, or the spare cannot be reached for two minutes.
 
+If the spare offers **Reset this box** after an interrupted join, open it and use the address
+shown there to find the matching row on the main box’s **Servers** page. Use **Remove from venue**
+and **Clear from list** as directed on the reset page.
+
 ## Print a QR code for each box {#switch-label}
 
 A new restaurant's box offers its QR code on its **Setup complete** page, and a spare on its own page:

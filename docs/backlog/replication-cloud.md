@@ -195,10 +195,6 @@ controls remain open; no provider work is authorised.
 
 ## Setup replay, incomplete adoption and membership trust
 
-- **Find the spare in Servers after an interrupted join.** Keep the address sent to the main box
-  through the interruption and show it on the reset page. Test that the address identifies the row
-  after a reload (`setup-app.test.ts` checks the Servers link today).
-
 **Still open after A63 (#712):**
 
 - **(i) and (v) Membership trust.** Qualify trust after a recorded removal and while the receiver's
@@ -511,8 +507,8 @@ Slice 3.
 
 ## Bundle: Remaining setup and failover gaps
 
-- **Setup replay, incomplete adoption and membership trust.** Identify the spare's Servers row,
-  decide what it sees when approval is refused and qualify removal and membership trust.
+- **Setup replay, incomplete adoption and membership trust.** Decide what the spare sees when
+  approval is refused and qualify removal and membership trust.
   [Detail](replication-cloud.md#setup-replay-incomplete-adoption-and-membership-trust)
 - **Replication, membership & failover residuals.** The setup-wizard choice, carry-in qualification,
   retirement, re-admission, restore/promotion, certificates and payment qualification remain.

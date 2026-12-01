@@ -35,19 +35,20 @@ afterEach(() => {
 });
 
 describe("setup-reset-screen", () => {
-  it("says what the reset does to this server and that it changes nothing on the primary", async () => {
+  it("says what the reset does to this box and where it may still be listed", async () => {
     const { el } = await mountWidget<SetupResetScreen>("setup-reset-screen", {});
     expect(q(el, "h1")!.textContent!.trim()).toBe("Reset this box");
     const text = el.shadowRoot!.textContent!.replace(/\s+/g, " ");
     expect(text).toContain("half-finished join");
-    expect(text).toContain("Nothing on the primary box is changed");
+    expect(text).toContain("This reset acts on this box alone");
+    expect(text).toContain("The main box may still list this box");
   });
 
   it("says how to take this server off the primary's list", async () => {
     const { el } = await mountWidget<SetupResetScreen>("setup-reset-screen", {});
     const text = el.shadowRoot!.textContent!.replace(/\s+/g, " ");
     expect(text).toContain(
-      "To take it off that list, open the primary's dashboard, then System, then Servers, open this box's row menu and choose Remove from venue, then open the row menu again and choose Clear from list.",
+      "To take it off that list, open the main box's dashboard, then System, then Servers, open this box's row menu and choose Remove from venue, then open the row menu again and choose Clear from list.",
     );
     expect(text).toContain("If its row already says Removed, only Clear from list is needed.");
     expect(text).toContain(
@@ -58,7 +59,7 @@ describe("setup-reset-screen", () => {
   it.each([
     [
       "en-GB",
-      "To take it off that list, open the primary's Servers page and, in this box's row menu, choose Remove from venue, then Clear from list (only Clear from list if the row already says Removed). Do this before you join this box again, or the new join adds a second row that is hard to tell apart from this one, or is refused if the list is full.",
+      "To take it off that list, open the main box's Servers page and, in this box's row menu, choose Remove from venue, then Clear from list (only Clear from list if the row already says Removed). Do this before you join this box again, or the new join adds a second row that is hard to tell apart from this one, or is refused if the list is full.",
       "Servers page",
     ],
     [

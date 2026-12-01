@@ -6,7 +6,12 @@ import { AppError, isAppError } from "@waitron/shared";
 import { createErrorBoundary } from "@waitron/server-kit";
 import { mountSetupSpa } from "./setup-spa.js";
 import type { Logger } from "./logger.js";
-import { type ActiveSetupOperation, type SetupOperationStore } from "./setup-operation.js";
+import {
+  isUnfinishedAdopt,
+  type ActiveSetupOperation,
+  type SetupOperationStore,
+} from "./setup-operation.js";
+import { setupJoinConnectionAllowed } from "./setup-join-routes.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import "./errors.js";
 import type { SetupDeps } from "./setup-api-deps.js";
@@ -174,6 +179,17 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
         ...(cloudSignIn &&
           deps.environment === "preproduction" &&
           (await setupCloudSignInAvailable(c, cloudSignIn, log)) && { cloudSignInAvailable: true }),
+        ...(operation &&
+          isUnfinishedAdopt(operation) &&
+          !setupBusy() &&
+          setupJoinConnectionAllowed(c) && {
+            interruptedAdopt: {
+              contactUrl:
+                typeof operation.data.contactUrl === "string"
+                  ? operation.data.contactUrl
+                  : undefined,
+            },
+          }),
         ...(operationBlocked ? { operationBlocked: true } : {}),
         ...(operation === undefined || operation === null
           ? {}

@@ -159,7 +159,12 @@ beforeAll(async () => {
         persisted = ring;
       },
     },
-    { identity, bundle, storeUrl: spareStoreUrl("https://spare.test", identity.nodeId, 7443) },
+    {
+      identity,
+      bundle,
+      storeUrl: spareStoreUrl("https://spare.test", identity.nodeId, 7443),
+      contactUrl: "https://spare.test",
+    },
     { beforeFirstWrite: async () => {} },
   );
 

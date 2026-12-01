@@ -65,6 +65,11 @@ comprueba que el servidor de reserva esté conectado a la red del restaurante. *
 Al cambiar, primero se pone al día la copia de este servidor de reserva. Comprueba la copia que ofrece la página de traspaso antes de cambiar.
 La campana y **Estado del servidor** avisan si se retrasa el envío o la aplicación de cambios, o si no se puede contactar con el servidor de reserva durante dos minutos.
 
+Si el servidor de reserva ofrece **Restablecer este servidor** tras interrumpirse la unión,
+abre esa pantalla y usa la dirección que muestra para localizar su fila en **Servidores**
+en el servidor principal. Sigue las instrucciones de la pantalla de restablecimiento para
+elegir **Retirar del local** y **Quitar de la lista**.
+
 ## Imprimir un código QR para cada servidor {#switch-label}
 
 El servidor de un restaurante nuevo ofrece su código QR en su página **Configuración completada**, y

@@ -405,6 +405,7 @@ describe("the setup page's join routes", () => {
   const JOINED = {
     identity: { nodeId: "aaaa0000-0000-4000-8000-000000000000" },
     storeUrl: "https://box-aaaa.waitron.local:7600",
+    contactUrl: "https://box-aaaa.waitron.local:8443",
   } as unknown as JoinedBox;
 
   function mountAdopt(deps: Partial<SetupDeps> = {}) {
@@ -505,7 +506,10 @@ describe("the setup page's join routes", () => {
       expect((await post("adopt", { handle })).status).toBe(502);
       const record = await operations.read();
       expect(record).toMatchObject({ kind: "adopt", phase: "venue_committed" });
-      expect(record?.data).toEqual({ environment: "preproduction" });
+      expect(record?.data).toEqual({
+        environment: "preproduction",
+        contactUrl: "https://box-aaaa.waitron.local:8443",
+      });
 
       expect(await refusal(await post("adopt", { handle }))).toEqual({
         status: 409,

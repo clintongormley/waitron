@@ -90,12 +90,13 @@ export type JoinAttemptState =
 
 /**
  * What an approved attempt hands adopt: the identity it joined under, the main box's bundle and the
- * store address its hello sent, which the main box recorded.
+ * addresses its hello sent, which the main box recorded.
  */
 export interface JoinedBox {
   identity: StandbyIdentity;
   bundle: MirrorBundle;
   storeUrl: string;
+  contactUrl: string;
 }
 
 interface Attempt {
@@ -532,7 +533,12 @@ export function createBoxJoinAttempt(deps: BoxJoinAttemptDeps) {
     joined: (): JoinedBox | null =>
       current?.bundle === undefined
         ? null
-        : { identity: current.identity, bundle: current.bundle, storeUrl: current.hello.storeUrl },
+        : {
+            identity: current.identity,
+            bundle: current.bundle,
+            storeUrl: current.hello.storeUrl,
+            contactUrl: current.hello.contactUrl,
+          },
   };
 }
 
