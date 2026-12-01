@@ -461,6 +461,57 @@ it.each(demoSets)("defines two set menus with eligible dishes in $id", (set) => 
   }
 });
 
+function cents(price: string): number {
+  const match = /^(\d+)\.(\d{2})$/.exec(price);
+  expect(match, `price "${price}"`).not.toBeNull();
+  return Number(match![1]) * 100 + Number(match![2]);
+}
+
+it.each(demoSets)("prices every set menu above each dish it accepts on its own in $id", (set) => {
+  const products = [set.menus.restaurant, set.menus.lunch].flatMap((menu) =>
+    menu.categories.flatMap((category) => category.products),
+  );
+  const compared: string[] = [];
+  for (const menu of set.menus.setMenus) {
+    for (const dish of menu.dishes) {
+      const total = cents(menu.price) + cents(dish.surcharge ?? "0.00");
+      const matches = products.filter((product) => product.image === dish.productImage);
+      expect(matches.length, dish.productImage).toBeGreaterThan(0);
+      const prices = matches.flatMap((product) =>
+        product.variants?.length
+          ? product.variants
+              .filter(
+                (variant) =>
+                  !dish.excludedVariants?.includes((variant.staffName ?? variant.customerName).en!),
+              )
+              .map((variant) => ({
+                label: `${dish.productImage} ${(variant.staffName ?? variant.customerName).en}`,
+                price: variant.unitPrice ?? product.unitPrice,
+              }))
+          : [{ label: dish.productImage, price: product.unitPrice }],
+      );
+      for (const override of set.menuPriceOverrides) {
+        if (override.productImage === dish.productImage)
+          prices.push({
+            label: `${dish.productImage} on the ${override.menu} menu`,
+            price: override.grossPrice,
+          });
+      }
+      for (const { label, price } of prices) {
+        compared.push(`${menu.name.en}: ${label}`);
+        expect(
+          total,
+          `${menu.name.en} with ${label} costs ${(total / 100).toFixed(2)}, not more than ${price} alone`,
+        ).toBeGreaterThan(cents(price));
+      }
+    }
+  }
+  expect(compared).toContain("Menu of the day: cafe-solo.png Single coffee");
+  expect(compared).not.toContain("Menu of the day: cafe-solo.png Double coffee");
+  expect(compared).toContain("Special menu: cafe-solo.png Double coffee");
+  expect(compared).toContain("Menu of the day: cana-cerveza.png on the drinks menu");
+});
+
 describe("Casa Delgado VAT rates", () => {
   const sets: CountryDemoData[] = [
     CASA_DELGADO_ES,
