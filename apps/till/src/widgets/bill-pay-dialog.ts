@@ -235,6 +235,7 @@ export class TillBillPayDialog extends LitElement {
   ];
 
   @property({ attribute: false }) panelInset = 0;
+  @property({ attribute: false }) equipmentEndInset = 0;
 
   /** The bill's total, received, reserved and outstanding; null while it is being read. */
   @property({ attribute: false }) balance: BillBalance | null = null;

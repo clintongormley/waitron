@@ -495,6 +495,9 @@ export class TillCounterScreen extends LitElement {
   get orderPaneInset(): number {
     return Math.max(0, this.#orderPane()?.getBoundingClientRect().left ?? 0);
   }
+  get orderSheetInsets() {
+    return orderSheetInsets(this.#orderPane());
+  }
   #orderPane(): Element | null {
     return this.clientWidth < DRAFT_SIDE_BY_SIDE_MIN_WIDTH
       ? null
@@ -803,7 +806,7 @@ export class TillCounterScreen extends LitElement {
             counterTicket
             .counterBack=${this.counterFloor ? this.#backToCounter : undefined}
             .store=${this.store}
-            .readOrderSheetInsets=${() => orderSheetInsets(this.#orderPane())}
+            .readOrderSheetInsets=${() => this.orderSheetInsets}
             .placedPrice=${placedPrice}
             .ungroupedSetMenuPrice=${ungroupedPrice}
             .lineDetails=${true}

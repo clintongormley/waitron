@@ -1,4 +1,6 @@
 import { LitElement, css, html } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
+import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
@@ -21,6 +23,7 @@ export abstract class BottomSheet extends LitElement {
         display: grid;
         grid-template-rows: minmax(0, 1fr);
         place-items: end center;
+        padding-inline-end: var(--sheet-end-inset, 0px);
       }
       wt-full-screen-panel {
         inline-size: 100%;
@@ -91,11 +94,13 @@ export abstract class BottomSheet extends LitElement {
   }
 
   /** The sheet named `name`, with `top` (where a swipe down starts) above `body`. */
-  protected frame(name: string, top: unknown, body: unknown) {
+  protected frame(name: string, top: unknown, body: unknown, insets?: OrderSheetInsets) {
     return html`<wt-dialog
       ${trackDialog()}
       open
       full-screen
+      .panelInset=${insets?.start}
+      style=${styleMap({ "--sheet-end-inset": insets === undefined ? undefined : `${insets.end}px` })}
       aria-label=${name}
       @pointerdown=${(event: PointerEvent) => this.#pressed(event)}
       @pointerup=${(event: PointerEvent) => this.#released(event)}

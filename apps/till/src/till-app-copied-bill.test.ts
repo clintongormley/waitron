@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { setLocale, t } from "./i18n/t.js";
 import { OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
@@ -83,6 +83,32 @@ it("asks before Pay on a bill from the copy, and opens nothing to pay until it i
   expect(api.previewBillPayment).not.toHaveBeenCalled();
   expect(api.takeBillPayment).not.toHaveBeenCalled();
 });
+
+it.each(["table", "counter"] as const)(
+  "puts the copied-bill question over the wide %s order",
+  async (surface) => {
+    await pageAt(1920, 1080);
+    try {
+      const el = surface === "counter" ? await payHeldCounterOrder(true) : (await openMarked()).el;
+      if (surface === "table") await pressPay(el);
+      const pane =
+        surface === "table"
+          ? tableOrder(el).shadowRoot!.querySelector("[data-draft-pane]")!
+          : el
+              .shadowRoot!.querySelector("till-counter-screen")!
+              .shadowRoot!.querySelector(".basket-cell")!;
+      const area = pane.getBoundingClientRect();
+      expect(area.left).toBeGreaterThan(0);
+      await expect.poll(() => sheet(el)).not.toBeNull();
+      const panel = sheet(el)!.shadowRoot!.querySelector("wt-full-screen-panel")!;
+      const box = panel.getBoundingClientRect();
+      expect(box.width).toBeCloseTo(Math.min(576, area.width), 0);
+      expect(box.left + box.right).toBeCloseTo(area.left + area.right, 0);
+    } finally {
+      await resetPage();
+    }
+  },
+);
 
 it("Not paid sends the answer with the bill's revision, then opens the payment", async () => {
   const { el } = await openMarked();

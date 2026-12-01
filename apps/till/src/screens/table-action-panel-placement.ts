@@ -63,17 +63,17 @@ type PaymentPane =
 
 export function payOrderPanePlacement(host: LitElement) {
   const landscapePhone = new MediaQueryController(host, LANDSCAPE_PHONE);
-  return (payment: PaymentPane | null): number => {
-    if (payment === null || landscapePhone.matches) return 0;
+  return (payment: PaymentPane | null): OrderSheetInsets => {
+    if (payment === null || landscapePhone.matches) return { start: 0, end: 0 };
     const root = host.renderRoot;
     if (
       ("surface" in payment && payment.surface === "counter") ||
       ("from" in payment && payment.from === "counter")
     ) {
       const counter = root.querySelector<TillCounterScreen>("till-counter-screen");
-      return counter?.store.id === payment.billId ? counter.orderPaneInset : 0;
+      return counter?.store.id === payment.billId ? counter.orderSheetInsets : { start: 0, end: 0 };
     }
     const table = root.querySelector<TillTableOrderScreen>("till-table-order-screen");
-    return table?.orderId === payment.billId ? table.orderPaneInset : 0;
+    return table?.orderId === payment.billId ? table.orderSheetInsets : { start: 0, end: 0 };
   };
 }

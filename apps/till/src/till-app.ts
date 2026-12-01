@@ -1707,6 +1707,7 @@ export class TillApp extends LitElement {
     api: () => this.api,
     session: () => this.#operatorSession,
     shown: (billId, surface) => this.#shownBill(billId, surface),
+    orderSheetInsets: (billId, surface) => this.#payOrderPanePlacement({ billId, surface }),
     reread: async (billId, surface, outcome) => {
       if (surface === "found") this.findingBill &&= outcome === "normal";
       else if (surface === "table") await this.#loadPartyBills();
@@ -2301,7 +2302,7 @@ export class TillApp extends LitElement {
    * recorded for the order; other refusals may come before it looks. Whole payments keep theirs in
    * `#unansweredWholePayments`. */
   readonly #unansweredSales = new Set<string>();
-  readonly #payOrderPaneInset = payOrderPanePlacement(this);
+  readonly #payOrderPanePlacement = payOrderPanePlacement(this);
   @state() private presentedPaying: PresentedPaying | null = null;
   #presentedPays = 0;
   @state() private findBillBusy = false;
@@ -10848,8 +10849,10 @@ export class TillApp extends LitElement {
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
     const reason = this.#payReaderReason();
     const choice = this.#payInvoiceChoice(open);
+    const insets = this.#payOrderPanePlacement(open);
     return html`<till-bill-pay-dialog
-        .panelInset=${this.#payOrderPaneInset(open)}
+        .panelInset=${insets.start}
+        .equipmentEndInset=${insets.end}
         .quiet=${quiet}
         .billName=${open.counterPayPanel ? (this.#counterBillName() ?? this.#store.label ?? "") : bill === undefined ? "" : billLabel(bill)}
         .openingBack=${open.counterPayPanel ? [t("tab.counter"), counterZone].filter(Boolean).join(" · ") : ""}
@@ -11203,7 +11206,7 @@ export class TillApp extends LitElement {
     const open = this.deferredClosing;
     if (open === null) return nothing;
     return html`<till-deferred-close-dialog
-      .panelInset=${this.#payOrderPaneInset(open)}
+      .panelInset=${this.#payOrderPanePlacement(open).start}
       .open=${true}
       .bill=${deferredView(open)}
       .busy=${open.busy}
@@ -11676,7 +11679,7 @@ export class TillApp extends LitElement {
       !this.#unknownCardOutcome.has(open.billId) &&
       compareDecimal(decimal(bill.outstanding), decimal("0")) > 0;
     return html`<till-presented-pay-dialog
-      .panelInset=${this.#payOrderPaneInset(open)}
+      .panelInset=${this.#payOrderPanePlacement(open).start}
       .sumUpConnected=${this.sumUpConnected}
       .checkTimeOffered=${this.checkTimeOffered}
       .open=${true}
@@ -11768,7 +11771,7 @@ export class TillApp extends LitElement {
     const open = this.billRefunding;
     if (open === null) return nothing;
     return html`<till-bill-refund-dialog
-        .panelInset=${this.#payOrderPaneInset(this.billPaying)}
+        .panelInset=${this.#payOrderPanePlacement(this.billPaying).start}
         .payment=${open.payment}
         .suggested=${open.suggested}
         .pinFreeUpTo=${overpaidOf(this.#billPayingNow(open.payId)?.balance ?? null)}
@@ -20733,7 +20736,7 @@ export class TillApp extends LitElement {
           ? t("tab.counter")
           : (order?.tableHeading ?? ""),
       billName: bill?.name ?? this.#counterBillName() ?? this.#store.label ?? "",
-      panelInset: pay ? this.#payOrderPaneInset(this.billPaying) : orderInset,
+      panelInset: pay ? this.#payOrderPanePlacement(this.billPaying).start : orderInset,
       overPay: pay,
       deliveryOptions: this.invoiceRecipientOptions,
       savedDelivery: this.invoiceRecipientSaved,
