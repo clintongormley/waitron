@@ -197,6 +197,10 @@ interface TipDraft {
   mode: TipMode;
   amount: string;
 }
+function quoteKeyOf(request: TablePayQuoteRequest | null): string {
+  return request === null ? "" : JSON.stringify(request);
+}
+
 function amountKey(value: string): string | { invalid: string } {
   return typedMoney(value) ?? { invalid: value };
 }
@@ -349,6 +353,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private tendered = "";
   @state() private cashTyped = false;
   #cashDue: string | null = null;
+  #methodBeforeCash: Method = "cash";
   #keyRead = false;
   @state() private cardTip = "";
   @state() private externalRef = "";
@@ -1110,7 +1115,7 @@ export class TillBillPayDialog extends LitElement {
     const quote = this.#openingQuote(request);
     if (picking && quote !== null && (quote.preview !== null || quote.cash !== null))
       this.#lastItemsQuote = quote;
-    const key = request === null ? "" : JSON.stringify(request);
+    const key = quoteKeyOf(request);
     if (this.#quoteKey === key) return;
     clearTimeout(this.#quoteTimer);
     const wait = (this.#cashScreen ? this.#keyRead : this.#quoteKey !== "") ? 150 : 0;
@@ -1444,9 +1449,20 @@ export class TillBillPayDialog extends LitElement {
       this.#cashDue = (quote?.preview ?? quote?.cash)?.applied ?? null;
       this.tendered = "";
       this.cashTyped = false;
+      this.#methodBeforeCash = this.method;
     }
     this.method = method;
     this.quietEntry = true;
+    this.#changedDraft();
+  }
+
+  /** Back to Pay drops the cash chosen and the read of it still out. */
+  #leaveCash(): void {
+    this.tendered = "";
+    this.cashTyped = false;
+    this.method = this.#methodBeforeCash;
+    this.quietEntry = false;
+    this.#emit("bill-pay-quote-stale");
     this.#changedDraft();
   }
 
@@ -1475,8 +1491,9 @@ export class TillBillPayDialog extends LitElement {
     }`;
   }
 
-  /** Every figure is the box's. A read refused for anything but short cash, or never answered,
-   * leaves Continue to ask again: a request's refusal never disables the action by itself. */
+  /** Every figure is the box's. A read refused for anything but short cash, or one that failed
+   * without an answer, leaves Continue to ask again: a request's refusal never disables the action
+   * by itself. */
   #cashPay(): TemplateResult {
     const quote = this.#openingQuote();
     const short = cashShort(quote?.refusal);
@@ -1486,14 +1503,14 @@ export class TillBillPayDialog extends LitElement {
     const error = short ? t("bill_pay.tendered_short") : (errors.get("tendered") ?? "");
     const read = (value: string, typed: boolean) => {
       if (!this.isConnected || !this.#active || this.busy) return;
-      const same = value === this.tendered && typed === this.cashTyped;
-      if (same && !failed) return;
-      if (same) this.#quoteKey = "";
+      if (value === this.tendered && typed === this.cashTyped && !failed) return;
+      if (failed) this.#quoteKey = "";
       this.tendered = value;
       this.cashTyped = typed;
       this.#keyRead = typed;
-      // The read for the cash chosen before no longer counts, though the next waits for the keys.
-      this.#emit("bill-pay-quote-stale");
+      // A changed request drops the read out and `updated` sends the new one; the same request,
+      // from a tile or the keys, keeps its read.
+      if (this.#quoteKey !== quoteKeyOf(this.#quoteRequest())) this.#emit("bill-pay-quote-stale");
       this.#feedback.dismiss("refusal");
       this.#changedDraft();
       this.#changed("tendered");
@@ -1510,7 +1527,7 @@ export class TillBillPayDialog extends LitElement {
       notices: this.#notices(this.#heldNotices()),
       busy: this.busy,
       ready,
-      back: () => (this.quietEntry = false),
+      back: () => this.#leaveCash(),
       choose: (amount) => read(amount, false),
       type: (value) => read(value, true),
       proceed: () => {

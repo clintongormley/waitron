@@ -10119,6 +10119,59 @@ describe("till-app: the Cash screen's read of the cash chosen", () => {
     expect(text(inDialog(el, "[data-pay-change] dd"))).toBe(money("10.00"));
   });
 
+  async function keys(el: TillApp, pressed: string[]) {
+    const pad = inDialog(el, "till-numeric-pad")!.shadowRoot!;
+    for (const key of pressed) {
+      pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+      await el.updateComplete;
+    }
+  }
+
+  async function back(el: TillApp) {
+    inDialog(el, "[data-cash-pay] wt-top-bar")!.dispatchEvent(
+      new CustomEvent("wt-back", { bubbles: true, composed: true }),
+    );
+    await el.updateComplete;
+  }
+
+  it("keeps the read of a typed amount when its tile is then tapped for the same cash", async () => {
+    const out = deferred<AllocationPreview>();
+    const previewBillPayment = vi.fn(async (_id: string, ask: BillPaymentAsk) =>
+      ask.method === "cash" ? out.promise : cardFigure,
+    );
+    const { el } = await mountApp({ previewBillPayment });
+    await openCash(el);
+    await keys(el, ["1", "2", "0", ".", "0", "0"]);
+    await expect.poll(() => cashAsks(previewBillPayment)).toEqual(["120.00"]);
+
+    await tap(el, t("bill_pay.cash_exact"));
+    out.resolve(cash("120.00", "0.00"));
+
+    await expect.poll(() => shownChange(el)).toBe(money("0.00"));
+    expect(paymentStart(el)!.disabled).toBe(false);
+  });
+
+  it("forgets the cash read still out when Back is pressed, and Cash then opens clean", async () => {
+    const out = deferred<AllocationPreview>();
+    const previewBillPayment = vi.fn(async (_id: string, ask: BillPaymentAsk) =>
+      ask.method === "cash" ? out.promise : cardFigure,
+    );
+    const { el } = await mountApp({ previewBillPayment });
+    await openCash(el);
+    await tap(el, "€130");
+    await expect.poll(() => cashAsks(previewBillPayment)).toEqual(["130.00"]);
+
+    await back(el);
+    out.reject({ code: "server.internal", status: 500 });
+    await flush(el);
+
+    expect(dialog(el)!.refusal).toBeNull();
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+    await press(el, "[data-quiet-pay-cash]");
+    expect(bottom(el)).toBe("");
+    expect(shownChange(el)).toBe("–");
+  });
+
   it("drops a refusal of the cash chosen before, once other cash is typed", async () => {
     const first = deferred<AllocationPreview>();
     const previewBillPayment = vi.fn(async (_id: string, ask: BillPaymentAsk) => {

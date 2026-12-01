@@ -398,3 +398,23 @@ it("on the Cash screen, counts an amount chosen from a tile as unsaved", async (
 
   expect(unload()).toBe(true);
 });
+
+for (const handheld of [false, true])
+  it(`on the Cash screen${handheld ? " of a handheld" : ""}, Back leaves nothing unsaved`, async () => {
+    const { form } = await mount({ quiet: true, handheld });
+    expect(unload()).toBe(false);
+    await openCash(form);
+
+    [...form.shadowRoot!.querySelectorAll<HTMLElement & { label: string }>("[data-cash-tile]")]
+      .find((tile) => tile.label === "€15")!
+      .click();
+    await form.updateComplete;
+    expect(unload()).toBe(true);
+    form
+      .shadowRoot!.querySelector("[data-cash-pay] wt-top-bar")!
+      .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+    await form.updateComplete;
+
+    expect(form.shadowRoot!.querySelector("[data-cash-pay]")).toBeNull();
+    expect(unload()).toBe(false);
+  });
