@@ -725,23 +725,21 @@ describe("the closed switcher fills its row up to ⋮, as frame af draws it", ()
       const picker = switcher(el)!;
       const chip = box(picker.shadowRoot!.querySelector('[part="trigger"]')!);
       const menu = box(root.querySelector("[data-table-menu]")!);
-      // Side by side the bill has the head's second line to itself (frame m), so
-      // its row is the head's width inside its border and padding.
-      const head = root.querySelector<HTMLElement>(".screen-head")!;
-      const spacing = getComputedStyle(head);
-      const row = el.wide
-        ? {
-            left: box(head).left + head.clientLeft + parseFloat(spacing.paddingLeft),
-            right: box(head).right - parseFloat(spacing.paddingRight),
-          }
-        : box(root.querySelector(".head-actions")!);
+      // Side by side the bill has the head's second line to itself (frame m).
+      const row = root.querySelector(el.wide ? ".screen-head" : ".head-actions")!;
+      const rowBox = box(row);
+      const spacing = getComputedStyle(row);
       const chevron = box(picker.querySelector('[slot="trigger"] .dropdown-box-chevron')!);
       const position = picker.querySelector<HTMLElement>(".bill-switcher-position")!;
 
       expect(position.textContent).toBe("1 of 2");
       expect(menu.left - chip.right).toBe(8);
-      expect(menu.right).toBe(row.right);
-      expect(chip.left).toBe(row.left);
+      expect(menu.right).toBe(
+        rowBox.right - parseFloat(spacing.borderRightWidth) - parseFloat(spacing.paddingRight),
+      );
+      expect(chip.left).toBe(
+        rowBox.left + parseFloat(spacing.borderLeftWidth) + parseFloat(spacing.paddingLeft),
+      );
       expect(chip.right - chevron.right).toBe(
         parseFloat(getComputedStyle(picker).getPropertyValue("--dropdown-box-padding-end")) + 1,
       );

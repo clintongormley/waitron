@@ -1509,7 +1509,8 @@ order opened from Counter, to Counter. The table name opens its menu, with guest
 on the line below. The status band sits across the order column below the bar when the table
 needs attention. The same band appears on phones. The bill box fills its row up to ⋮.
 On phones, the bill row and the order body line up with the warning strip's content, inset by
-`--wt-space-2` from the strip's sides.
+`--wt-space-2` from the strip's sides. The draft rows can use that space when they need it to
+keep their drag grip.
 A kitchen printing problem (`[data-print-problem]`) and a recorded allergy sit under the bill line,
 above a 1 px `--wt-color-border` divider. The allergy's words scroll in their own box past twice
 `--wt-tap-min`. Change stays beside them, so longer notes leave room for the rows and dock.

@@ -230,6 +230,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
 
 const LEAD_WIDTH = css`var(--wt-tap-min)`;
 const GRIP_WIDTH = css`calc(var(--wt-space-6) + var(--wt-space-1))`;
+export const DRAFT_GRIP_MIN_WIDTH = css`315px`;
 
 /** Last in the basket's styles; each rule matches the specificity of the line-details grid it overrides. */
 export const draftRowStyles = css`
@@ -357,10 +358,9 @@ export const draftRowStyles = css`
   :host .draft-row > .draft-row-after {
     grid-column: 1 / -1;
   }
-  /* A phone under 315px wide, where the grip and the tick box would leave a one-word name no line
-     of its own; a held row still drags there. A 320px phone's basket is 320px and keeps its grip,
-     as does the order column beside the menu. */
-  @container (width < 315px) {
+  /* At this width the grip and selection box leave too little room for a one-word name.
+     Holding the row still lets staff drag it. */
+  @container (width < ${DRAFT_GRIP_MIN_WIDTH}) {
     :host .order-lines > .entry.draft-row {
       grid-template-columns: ${LEAD_WIDTH} minmax(0, 1fr) var(--wt-tap-min);
     }
