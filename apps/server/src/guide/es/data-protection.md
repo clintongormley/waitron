@@ -602,16 +602,14 @@ autenticación** y lo vuelve a configurar.
 
 **Un paquete de recuperación perdido.** Todos los paquetes de recuperación contienen
 la clave maestra. Una recuperación necesita la clave maestra junto con
-el acceso a una copia; para sustituirla, mira el final de esta sección. Un paquete hecho en **Copias de seguridad** después de
-configurar la copia en el bucket contiene la clave de acceso y el
-secreto de tu bucket y la clave de cifrado de copias, así que quien lo tenga puede leer toda la copia de la base de datos de tu
-bucket y desbloquear las contraseñas y claves guardadas en ella, incluida la clave que protege los
+el acceso a una copia; para sustituirla, mira el final de esta sección. El paquete no da
+acceso a tu bucket, pero quien lo tenga puede abrir cualquier archivo de copia de seguridad o copia en el
+bucket a la que también pueda llegar, y desbloquear las contraseñas y claves guardadas en ella,
+incluidas las claves de acceso de tu bucket y la clave que protege los
 secretos de la verificación en dos pasos, así que elige también **Restablecer acceso** para cada
 persona que la use. Waitron no permite **Restablecer acceso** para el único administrador activo que pueda entrar al panel,
 que en su lugar abre **Configuración de la cuenta**, elige **Desactivar** junto a **Aplicación de
-autenticación** y lo vuelve a configurar. La clave de cifrado de copias también abre tus copias
-programadas, allí donde esa
-persona pueda llegar a ellas. Revoca las claves de acceso antiguas en tu proveedor del bucket, algo
+autenticación** y lo vuelve a configurar. Revoca las claves de acceso antiguas en tu proveedor del bucket, algo
 que Waitron no puede hacer por ti. Después, en **Copias de seguridad**, elige **Cambiar de bucket**
 e introduce las claves nuevas. Las copias programadas en un bucket
 conservan sus propias claves, que **Cambiar de bucket** no cambia: si usaban las claves antiguas,

@@ -552,13 +552,12 @@ Waitron refuses **Reset login** for the venue's only active admin who can sign i
 settings**, chooses **Disable** beside **Authenticator app**, and sets it up again.
 
 **A lost recovery pack.** Every recovery pack holds the master key.
-A recovery needs the master key alongside access to a copy; to replace it, see the end of this section. A pack made
-on **Backups** after you set up the bucket copy holds your bucket's access
-key and secret and the backup encryption key, so whoever has it can read the whole database copy in your bucket and unlock the passwords and keys
-stored in it, including the key that protects two-factor secrets, so also choose **Reset login** for
+A recovery needs the master key alongside access to a copy; to replace it, see the end of this section. The pack does
+not give access to your bucket, but whoever has it can open any backup file or bucket copy they can also reach,
+and unlock the passwords and keys stored in it, including your bucket's access keys and the key that
+protects two-factor secrets, so also choose **Reset login** for
 each person who uses two-factor sign-in. Waitron refuses **Reset login** for the venue's only active admin who can sign in to the dashboard, who instead opens **Account settings**, chooses **Disable** beside **Authenticator
-app**, and sets it up again. The backup encryption key also opens your scheduled backups,
-wherever that person can reach them. Revoke the old access keys at your bucket provider, which
+app**, and sets it up again. Revoke the old access keys at your bucket provider, which
 Waitron cannot do for you. Then, on **Backups**, choose **Change bucket** and enter the new keys. Scheduled
 backups to a bucket keep their own keys, which **Change bucket** does not change: if they used the
 old keys, also choose **Change destination or schedule**, enter the new keys in **Access key ID**
