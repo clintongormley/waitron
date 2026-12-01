@@ -20,7 +20,9 @@ export function mountCustomerMenu(doc: Document): void {
 
   const page = doc.createElement("customer-menu-page");
   page.standalone = true;
-  page.publicMenuPath = `/${encodeURIComponent(address)}/${encodeURIComponent(menu.language)}`;
+  const languagePath = (language: string) =>
+    `/${encodeURIComponent(address)}/${encodeURIComponent(language)}`;
+  page.publicMenuPath = languagePath(menu.language);
   page.menu = menu;
   page.defaultLanguage = defaultLanguage;
   page.photos = photos;
@@ -34,7 +36,7 @@ export function mountCustomerMenu(doc: Document): void {
     chooser.setAttribute("aria-label", words.text.languages!);
     for (const language of menu.languages) {
       const link = doc.createElement("a");
-      link.href = `/${encodeURIComponent(address)}/${encodeURIComponent(language)}`;
+      link.href = languagePath(language);
       link.hreflang = link.lang = language;
       link.textContent = contentLanguageDisplayName(language, language);
       if (language === menu.language) link.setAttribute("aria-current", "page");
@@ -49,6 +51,13 @@ export function mountCustomerMenu(doc: Document): void {
     summary.setAttribute("aria-label", `${words.text.languages!} · ${label}`);
     summary.textContent = label;
     languages.append(summary, chooser);
+    page.onDishChange = (dishId) => {
+      languages.open = false;
+      const suffix = dishId === undefined ? "" : `/dish/${dishId}`;
+      for (const link of chooser.querySelectorAll("a")) {
+        link.href = languagePath(link.hreflang) + suffix;
+      }
+    };
     page.append(languages);
   }
   main.replaceChildren(page);

@@ -254,10 +254,14 @@ export const customerMenuPageStyles = [
       margin-inline: calc(-1 * var(--menu-padding));
       margin-block-end: var(--wt-space-4);
     }
-    .detail-lead:has(img) .back {
+    .detail-controls {
+      display: flex;
+      align-items: flex-start;
+    }
+    .detail-lead:has(img) .detail-controls {
       position: absolute;
       inset-block-start: var(--menu-padding);
-      inset-inline-start: var(--menu-padding);
+      inset-inline: var(--menu-padding);
     }
     .detail-lead img {
       inline-size: 100%;
@@ -276,7 +280,7 @@ export const customerMenuPageStyles = [
     :host([photos="small"]) .detail-lead img {
       border-radius: var(--wt-radius-md);
     }
-    :host([photos="small"]) .detail-lead:has(img) .back {
+    :host([photos="small"]) .detail-lead:has(img) .detail-controls {
       position: static;
       margin-block-end: var(--wt-space-3);
     }

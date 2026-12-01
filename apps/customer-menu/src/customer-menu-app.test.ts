@@ -1,4 +1,4 @@
-import { afterEach, expect, it, onTestFinished } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import {
   contentLanguageDisplayName,
@@ -128,6 +128,7 @@ it("shares a dish link and returns to the listing that opened it", async () => {
     ],
   });
   const main = openMenu("none", {}, { ...menu, members: [section("Lunch"), section("Dinner")] });
+  expect(history.scrollRestoration).toBe("manual");
   const second = page.getByText("Roast pepper", { exact: true }).nth(1);
   const opener = await second.findElement();
   opener.scrollIntoView({ block: "center" });
@@ -146,10 +147,42 @@ it("shares a dish link and returns to the listing that opened it", async () => {
   expect(scrollY).toBe(top);
   history.forward();
   await expect.poll(() => shadow.activeElement).toBe(await heading.findElement());
+  const stepBack = vi.spyOn(history, "back");
+  onTestFinished(() => stepBack.mockRestore());
   await page.getByRole("button", { name: "Back to menu" }).click();
+  expect(stepBack).toHaveBeenCalledOnce();
   await expect.poll(() => shadow.activeElement).toBe(opener);
   expect(location.pathname).toBe("/lunch/en");
   expect(scrollY).toBe(top);
+});
+
+it("keeps the dish in its language links until the guest returns to the list", async () => {
+  atPath("/lunch/en");
+  openMenu("none", {}, { ...menu, members: [shareableDish] });
+  const dish = page.getByRole("link", { name: "Roast pepper" });
+  const link = await dish.findElement();
+  let handledByBrowser = false;
+  link.addEventListener(
+    "click",
+    (event) => {
+      handledByBrowser = !event.defaultPrevented;
+      event.preventDefault();
+    },
+    { once: true },
+  );
+  link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true }));
+  expect(handledByBrowser).toBe(true);
+  expect(location.pathname).toBe("/lunch/en");
+  await dish.click();
+  const chooser = page.getByText("EN", { exact: true });
+  await expect.element(chooser).toBeVisible();
+  await chooser.click();
+  const spanish = page.getByRole("link", { name: "Español" });
+  await expect.element(spanish).toHaveAttribute("href", `/lunch/es/dish/${dishId}`);
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await expect.element(chooser).toBeVisible();
+  await chooser.click();
+  await expect.element(spanish).toHaveAttribute("href", "/lunch/es");
 });
 
 it("returns to the list heading when Forward reopens a dish filtered out of the list", async () => {
@@ -287,6 +320,10 @@ it.each(["light", "dark"] as const)(
     await expectNoA11yViolations(root);
     await page.getByText("EN", { exact: true }).click();
     await page.getByRole("link", { name: "Roast pepper" }).click();
+    await page.getByText("EN", { exact: true }).click();
+    const dishChooser = page.getByRole("navigation", { name: "Languages" });
+    await expect.element(dishChooser).toBeVisible();
+    expect(dishChooser.element().getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
     await expectNoA11yViolations(root);
     await page.getByRole("button", { name: "Back to menu" }).click();
     await expect.element(heading).toBeVisible();

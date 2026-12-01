@@ -411,16 +411,22 @@ it("serves the menu preview for a stale dish and uses its published photos", asy
     `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/square/5000-5000-100.webp">`,
   );
 
+  const dish = `/lunch/es/dish/${productId}`;
   await withTransaction(suite.db, async (tx) => {
     await tx
       .update(customerMenuStyles)
       .set({ logoImage: photo!.filename })
       .where(eq(customerMenuStyles.isDefault, true));
-    await saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, photos: "none" });
   });
-  const image = `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/display/`;
-  expect((await ask(missing)).body).toContain(image);
-  expect((await ask(`/lunch/en/dish/${productId}`)).body).toContain(image);
+  const image = (kind: string) =>
+    `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/${kind}/`;
+  expect((await ask("/lunch/es")).body).toContain(image("display"));
+  expect((await ask(dish)).body).toContain(image("square"));
+
+  await withTransaction(suite.db, (tx) =>
+    saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, photos: "none" }),
+  );
+  expect((await ask(dish)).body).toContain(image("display"));
 });
 
 it.each([

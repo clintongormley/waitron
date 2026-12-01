@@ -278,6 +278,7 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) menu?: PublicGuestMenu;
   @property({ type: Boolean, reflect: true }) standalone = false;
   @property({ attribute: false }) publicMenuPath?: string;
+  @property({ attribute: false }) onDishChange?: (dishId?: string) => void;
   @property({ attribute: false }) photoSource?: (
     image: string,
     use: "list" | "detail" | "logo",
@@ -425,6 +426,7 @@ export class CustomerMenuPage extends LitElement {
       left: scroller?.scrollLeft ?? 0,
     };
     this.detail = detail;
+    this.onDishChange?.(member.kind === "product" ? member.dishId : undefined);
     if (this.publicMenuPath) this.ownerDocument.title = member.name;
     await this.updateComplete;
     if (this.detail !== detail || !this.isConnected) return;
@@ -452,6 +454,7 @@ export class CustomerMenuPage extends LitElement {
 
   async #closeDetail(detail?: OpenDetail): Promise<void> {
     this.detail = undefined;
+    this.onDishChange?.();
     if (this.publicMenuPath && this.menu) this.ownerDocument.title = this.menu.name;
     await this.updateComplete;
     if (this.detail || !this.isConnected) return;
@@ -687,15 +690,22 @@ export class CustomerMenuPage extends LitElement {
         detail
           ? html`<div class="detail" data-detail>
               <div class="detail-lead">
-                <wt-button
-                  class="back"
-                  variant=${detailImage ? "secondary" : "ghost"}
-                  icon="chevron-left"
-                  lang=${words.language}
-                  aria-label=${words.text.backToMenu!}
-                  @click=${() => this.#returnToMenu(detail)}
-                  >${words.text.menu}</wt-button
-                >
+                <div class="detail-controls">
+                  <wt-button
+                    class="back"
+                    variant=${detailImage ? "secondary" : "ghost"}
+                    icon="chevron-left"
+                    lang=${words.language}
+                    aria-label=${words.text.backToMenu!}
+                    @click=${() => this.#returnToMenu(detail)}
+                    >${words.text.menu}</wt-button
+                  >
+                  ${
+                    detail.member.kind === "product" && detail.member.dishId
+                      ? html`<slot name="header-actions"></slot>`
+                      : nothing
+                  }
+                </div>
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
@@ -711,7 +721,7 @@ export class CustomerMenuPage extends LitElement {
                 ? html`<img class="menu-logo" src=${logo} alt=${menu.name} fetchpriority="high" />`
                 : menu.name
             }</${titleTag}>`}
-            <slot name="header-actions"></slot>
+            ${detail ? nothing : html`<slot name="header-actions"></slot>`}
           </div>
           <search lang=${words.language}>
             <wt-input

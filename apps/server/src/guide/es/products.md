@@ -525,7 +525,7 @@ abre **Código para insertar**, pulsa **Copiar código** y pégalo donde quieras
 Si **En línea** muestra un enlace a **Servicios Cloud**, síguelo para revisar el ajuste que indica el mensaje.
 
 Para compartir un plato, ábrelo en la carta pública y copia la dirección del navegador.
-Pulsa Atrás en el navegador o elige **Carta** para volver a la lista de platos.
+Para compartir el mismo plato en otro idioma, cambia de idioma con el plato abierto y copia la nueva dirección.
 
 Si desactivas una carta en línea o cambias su dirección, sustituye los enlaces y los códigos QR
 impresos que usaban la dirección anterior.
