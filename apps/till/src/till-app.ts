@@ -10958,6 +10958,7 @@ export class TillApp extends LitElement {
         @bill-pay-preview=${(event: CustomEvent<PayRequest>) => void this.#onBillPayPreview(event.detail)}
         @bill-pay-quote=${(event: CustomEvent<TablePayQuoteRequest>) => void this.#onBillPayQuote(event.detail)}
         .readerStop=${stop?.status ?? null}
+        .readerPaymentInFlight=${send?.dialogId === open.id && send.shown.asked.card?.entry === "reader"}
         .readerStopRefusal=${stop?.refusal ?? null}
         @bill-pay-stop=${() => void this.#onBillPayStop()}
         @bill-pay-confirm=${(event: Event) => void this.#onBillPayConfirm(event)}
@@ -11736,6 +11737,7 @@ export class TillApp extends LitElement {
       .open=${true}
       .amount=${bill.outstanding}
       .tableName=${this.#activeTableTitle()}
+      .billName=${billLabel(bill)}
       .takesCash=${this.#takesCash()}
       .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
       .takesReaderCard=${this.capabilities.includes("integrated-card-payment")}

@@ -117,7 +117,7 @@ async function pay(
   balance: Partial<BillBalance>,
   taken: TillBillPayDialog["taken"],
   answer?: string,
-): Promise<void> {
+): Promise<WtTopBar | null> {
   await expect.poll(() => quotes.length).toBeGreaterThan(0);
   el.checkedQuote = {
     request: quotes.at(-1)!,
@@ -133,11 +133,15 @@ async function pay(
   await settle(el);
   expect(confirms).toHaveLength(1);
   el.busy = true;
+  el.readerPaymentInFlight = true;
   await settle(el);
+  const waiting = root(el).querySelector("wt-top-bar");
+  el.readerPaymentInFlight = false;
   el.busy = false;
   el.balance = balanceOf(balance);
   el.taken = taken;
   await settle(el);
+  return waiting;
 }
 
 async function next(el: TillBillPayDialog, quotes: TablePayQuoteRequest[]): Promise<void> {
@@ -148,10 +152,13 @@ async function next(el: TillBillPayDialog, quotes: TablePayQuoteRequest[]): Prom
 }
 
 /** Split equally among 3 and Guest 1's €24.44 paid by card, answered as payment p1. */
-async function firstPaid(el: TillBillPayDialog, quotes: TablePayQuoteRequest[]): Promise<void> {
+async function firstPaid(
+  el: TillBillPayDialog,
+  quotes: TablePayQuoteRequest[],
+): Promise<WtTopBar | null> {
   await choose(el, "share");
   await splitAmong(el, 3);
-  await pay(
+  return pay(
     el,
     quotes,
     "24.44",
@@ -169,8 +176,9 @@ async function started(phone: boolean, over: Partial<TillBillPayDialog> = {}) {
 describe("till-bill-pay-dialog: between guests of Split equally", () => {
   it("on a till, Paid follows Guest 1's share and Next opens Guest 2 with the split kept", async () => {
     const { el, quotes } = await started(false);
-    await firstPaid(el, quotes);
+    const waiting = await firstPaid(el, quotes);
 
+    expect(waiting).toMatchObject({ heading: "Split equally", subtitle: "Bill 1 · Guest 1 of 3" });
     expect(paid(el)).not.toBeNull();
     expect(text(inPaid(el, "[data-pay-next]"))).toBe(`Next: Guest 2 · ${money("24.43")}`);
     await next(el, quotes);
@@ -255,7 +263,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     const { el, quotes } = await started(true);
     await firstPaid(el, quotes);
     await next(el, quotes);
-    await pay(
+    const waiting = await pay(
       el,
       quotes,
       "24.43",
@@ -267,6 +275,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       { change: null, paymentId: "p2" },
     );
 
+    expect(waiting).toMatchObject({ heading: "Split equally", subtitle: "Bill 1 · Guest 2 of 3" });
     const screen = paid(el)!;
     expect([screen.heading, screen.subtitle, screen.backLabel]).toEqual([
       "Paid",

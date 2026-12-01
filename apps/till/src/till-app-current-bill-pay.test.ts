@@ -11,7 +11,6 @@ import {
   flush,
   inDialog,
   paymentStart,
-  choosePayMethod,
   money,
   openDialog,
   openTable,
@@ -129,9 +128,7 @@ it("keeps an unanswered reader request reachable on its original moved bill with
   stream.event("ready");
   await flush(el);
   await openDialog(el, "rest");
-  await choosePayMethod(el, "card");
-  await press(el, "[data-pay-continue]");
-  await press(el, "[data-pay-confirm]");
+  await takeBillPaymentFromDialog(el);
   await vi.waitFor(() => expect(dialog(el)!.confirmationLocked).toBe(true), { timeout: 10_000 });
   const original = takeBillPayment.mock.calls[0];
   const sends = takeBillPayment.mock.calls.length;
@@ -333,9 +330,7 @@ it("does not resolve an unanswered card from a balance read started before the s
   stream.event("ready");
   await flush(el);
   await openDialog(el, "rest");
-  await choosePayMethod(el, "card");
-  await press(el, "[data-pay-continue]");
-  await press(el, "[data-pay-confirm]");
+  await takeBillPaymentFromDialog(el);
   await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalled());
   const request = takeBillPayment.mock.calls[0]![1];
   let answerOld!: (balance: ReturnType<typeof balanceOf>) => void;

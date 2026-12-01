@@ -989,19 +989,17 @@ describe("the pay sheet's NFC button", () => {
     const waiting = () =>
       inDialog(el, "till-card-waiting") as
         (HTMLElement & { updateComplete: Promise<unknown> }) | null;
-    const waitingOn = (reader: string) =>
-      t("bill_pay.waiting_on")
-        .replace("{amount}", () => money("120.00"))
-        .replace("{reader}", () => reader)
-        .replace(/\s+/g, " ");
     await vi.waitFor(() => expect(waiting()).not.toBeNull());
 
     (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
     await flush(el);
     expect(vi.mocked(api.setDeviceEquipment)).toHaveBeenCalledOnce();
     await waiting()!.updateComplete;
-    expect(text(waiting()!.shadowRoot!.querySelector("[data-pay-waiting-on]"))).toBe(
-      waitingOn("Lector 2"),
+    expect(text(waiting()!.shadowRoot!.querySelector("[data-pay-waiting-amount]"))).toBe(
+      money("120.00"),
+    );
+    expect(text(waiting()!.shadowRoot!.querySelector("[data-pay-waiting-reader]"))).toBe(
+      "Lector 2",
     );
     expect(text(inDialog(el, "[data-pay-notice]"))).toBe(
       t("equipment.picked_up").replace("{item}", "Lector 3"),
@@ -1015,9 +1013,7 @@ describe("the pay sheet's NFC button", () => {
     await flush(el);
     expect(waiting()).toBeNull();
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.card_declined"));
-    await vi.waitFor(() =>
-      expect(text(inDialog(el, "[data-quiet-pay-card]"))).toBe(`Charge ${money("120.00")}`),
-    );
+    await vi.waitFor(() => expect(text(inDialog(el, "[data-quiet-pay-card]"))).toBe("Try again"));
     await takeBillPaymentFromDialog(el);
     const sent = takeBillPayment.mock.calls.map(([, request]) => request as BillPaymentRequest);
     expect(sent).toHaveLength(2);

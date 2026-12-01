@@ -6732,6 +6732,7 @@ describe("till-app: a bill payment on the card reader", () => {
     ["requested", "declined", "No payment was taken."],
     ["requested", "received", null],
     ["refused", "declined", null],
+    ["unavailable", "declined", null],
     ["profile-refusal", "declined", null],
     ["request-timeout", "declined", null],
     ["server-error", "declined", null],
@@ -6772,21 +6773,26 @@ describe("till-app: a bill payment on the card reader", () => {
           sent()[0]!.submissionId,
           expect.anything(),
         );
-        expect(inDialog(el, "[data-pay-confirm]")!.disabled).toBe(true);
+        expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
+        expect(inDialog(el, "[data-pay-cancel-reader]")).toBeNull();
         const status = inDialog(el, "[data-pay-stop-status]")!.textContent;
         if (stopOutcome === "profile-refusal") {
           expect(status).toContain(t("card_reader.not_set_up"));
-          expect(inDialog(el, "[data-pay-cancel-reader]")!.disabled).toBe(false);
         } else if (stopError !== undefined) {
           expect(status).toContain(t("bill_pay.stop_unknown"));
-          expect(inDialog(el, "[data-pay-cancel-reader]")!.disabled).toBe(true);
+        } else if (stopOutcome === "unavailable") {
+          expect(status).toContain("You can try cancelling on the reader.");
         } else {
           expect(status).toContain(
             stopOutcome === "requested" ? "Stop requested" : "Could not stop the reader",
           );
         }
-        expect(inDialog(el, "[data-pay-collecting]") !== null).toBe(
-          stopOutcome === "refused" || stopOutcome === "profile-refusal",
+        const waiting = inDialog(el, "till-card-waiting")!;
+        const prompt = waiting.shadowRoot!.querySelector("[data-pay-collecting]");
+        expect(prompt !== null).toBe(
+          stopOutcome === "refused" ||
+            stopOutcome === "unavailable" ||
+            stopOutcome === "profile-refusal",
         );
         expect(inDialog(el, "[data-pay-taken]")).toBeNull();
       } finally {
@@ -6820,6 +6826,7 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(inDialog(el, "[data-pay-taken]")).toBeNull();
     expect(shownBalance(el)).toEqual(balanceShows("120.00", "0.00", "120.00"));
     await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
+    expect(text(inDialog(el, "[data-quiet-pay-card]"))).toBe("Try again");
 
     await takeBillPaymentFromDialog(el);
     expect(sent()).toHaveLength(2);
@@ -7170,12 +7177,14 @@ describe("till-app: a bill payment on the card reader", () => {
     const el = await takeOnReader(
       vi.fn(() => new Promise((_resolve, reject) => (refuse = reject))),
     );
-    expect(text(inDialog(el, "[data-pay-collecting]"))).toBe(t("card.collecting"));
+    const prompt = () =>
+      inDialog(el, "till-card-waiting")?.shadowRoot?.querySelector("[data-pay-collecting]") ?? null;
+    expect(text(prompt())).toBe("Tap or insert the card");
 
     refuse({ code: "device.forbidden_action", status: 403, action: "pay" });
     await flush(el);
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("card_reader.not_set_up"));
-    expect(inDialog(el, "[data-pay-collecting]")).toBeNull();
+    expect(prompt()).toBeNull();
   });
 
   describe("till-app: the charge names the reader the handheld's row shows", () => {

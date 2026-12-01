@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { setHelpMode } from "@waitron/ui";
+import { setHelpMode, type WtButton } from "@waitron/ui";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
@@ -150,6 +150,45 @@ it("keeps the order inset from opening Pay through the payment result", async ()
   expect(panel.fullScreen).toBe(false);
   expect(root(el).querySelector("[data-pay-taken]")).not.toBeNull();
   expect(panel.panelInset).toBe(120);
+});
+
+it.each([false, true])("shows the sent card on wide Pay (Counter: %s)", async (counter) => {
+  await page.viewport(1280, 800);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount({
+    quiet: true,
+    counter,
+    way: "whole",
+    billName: "Bill 1",
+    credited: "The original bill was credited.",
+    panelInset: 490,
+    cardReader: "stripe_terminal",
+    equipment: equipmentWith(SECOND_READER),
+  });
+  const payments = capture(el, "bill-pay-confirm");
+  await showCardQuote(el, "117.00");
+  await userEvent.click(root(el).querySelector("[data-quiet-pay-card]")!);
+  expect(payments).toEqual([{ quote: el.checkedQuote, readerId: "r2" }]);
+  el.busy = true;
+  el.readerPaymentInFlight = true;
+  await el.updateComplete;
+
+  const waiting = root(el).querySelector("till-card-waiting");
+  expect(waiting).not.toBeNull();
+  await waiting!.updateComplete;
+  expect(text(waiting!.shadowRoot!.querySelector("[data-pay-waiting-amount]"))).toBe(
+    money("117.00"),
+  );
+  expect(text(waiting!.shadowRoot!.querySelector("[data-pay-waiting-reader]"))).toBe("Lector 2");
+  expect(root(el).querySelector("wt-dialog")).toMatchObject({ fullScreen: true, panelInset: 490 });
+  expect(root(el).querySelector("wt-top-bar")).toMatchObject({
+    heading: "Whole bill",
+    subtitle: "Bill 1",
+  });
+  expect(text(root(el).querySelector("[data-pay-credited]"))).toBe(
+    "The original bill was credited.",
+  );
+  expect(root(el).querySelector("wt-button, [data-quiet-pay], till-pay-equipment")).toBeNull();
 });
 
 it("keeps Edit tip plain under the pointer and outlined on keyboard focus", async () => {
@@ -2714,11 +2753,6 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
   const waiting = (el: TillBillPayDialog) => root(el).querySelector("till-card-waiting");
   const inWaiting = (el: TillBillPayDialog, selector: string) =>
     text(waiting(el)?.shadowRoot?.querySelector(selector) ?? null);
-  const waitingOn = (reader: string) =>
-    t("bill_pay.waiting_on")
-      .replace("{amount}", () => money("20.80"))
-      .replace("{reader}", () => reader)
-      .replace(/\s+/g, " ");
   const since = (time: string) => t("bill_pay.waiting_since").replace("{time}", time);
 
   afterEach(() => {
@@ -2727,7 +2761,7 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
 
   /** A handheld's card confirmation for 20,80 € on Lector 2, Take payment pressed and the send
    * out. */
-  async function sent(over: Partial<TillBillPayDialog> = {}) {
+  async function sent(over: Partial<TillBillPayDialog> = {}, checkMs = 0) {
     const el = await mount({
       handheld: true,
       way: undefined,
@@ -2744,6 +2778,8 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
     vi.useFakeTimers();
     await click(el, "[data-pay-confirm]");
     el.busy = true;
+    await vi.advanceTimersByTimeAsync(checkMs);
+    el.readerPaymentInFlight = true;
     await el.updateComplete;
     await waiting(el)?.updateComplete;
     return { el, confirmed };
@@ -2753,9 +2789,11 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
     const { el } = await sent();
 
     expect(waiting(el)).not.toBeNull();
-    expect(inWaiting(el, "[data-pay-collecting]")).toBe(t("card.collecting"));
-    expect(inWaiting(el, "[data-pay-waiting-on]")).toBe(waitingOn("Lector 2"));
+    expect(inWaiting(el, "[data-pay-collecting]")).toBe("Tap or insert the card");
+    expect(inWaiting(el, "[data-pay-waiting-amount]")).toBe(money("20.80"));
+    expect(inWaiting(el, "[data-pay-waiting-reader]")).toBe("Lector 2");
     expect(inWaiting(el, "[data-pay-waiting-since]")).toBe(since("0:00"));
+    expect(waiting(el)!.shadowRoot!.textContent).not.toContain("The reader is in charge now");
     expect(root(el).querySelector("wt-button")).toBeNull();
     expect(root(el).querySelector("[data-pay-balance]")).toBeNull();
     expect(root(el).querySelector("till-pay-equipment")).toBeNull();
@@ -2764,8 +2802,10 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
     ).toBe(false);
   });
 
-  it("counts each second it waits", async () => {
-    const { el } = await sent();
+  it("counts each second from the reader send after a delayed price check", async () => {
+    const { el } = await sent({}, 12_000);
+
+    expect(inWaiting(el, "[data-pay-waiting-since]")).toBe(since("0:00"));
 
     await vi.advanceTimersByTimeAsync(12_000);
     await waiting(el)!.updateComplete;
@@ -2775,13 +2815,26 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
     expect(inWaiting(el, "[data-pay-waiting-since]")).toBe(since("1:12"));
   });
 
+  it("keeps Cancel payment visible on a phone held sideways", async () => {
+    await page.viewport(844, 390);
+    onTestFinished(() => {
+      setLocale("en");
+      return page.viewport(414, 896);
+    });
+    setLocale("es");
+    const { el } = await sent({ readerStop: "ready" });
+    const cancel = root(el).querySelector<WtButton>("[data-pay-cancel-reader]")!;
+    await cancel.updateComplete;
+    expect(cancel.getBoundingClientRect().bottom).toBeLessThanOrEqual(390);
+  });
+
   it("keeps naming the reader the payment was sent to when the phone's reader changes", async () => {
     const { el } = await sent();
 
     el.equipment = equipmentWith(THIRD_READER);
     await el.updateComplete;
     await waiting(el)!.updateComplete;
-    expect(inWaiting(el, "[data-pay-waiting-on]")).toBe(waitingOn("Lector 2"));
+    expect(inWaiting(el, "[data-pay-waiting-reader]")).toBe("Lector 2");
   });
 
   it("stops its clock when the send ends, and when the sheet goes", async () => {
@@ -2799,7 +2852,7 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("after a decline, keeps today's words and retries on the phone's reader now, as Try again on Lector 3", async () => {
+  it("after a decline, offers Try again and retries on the phone's reader now", async () => {
     const { el, confirmed } = await sent();
     el.equipment = equipmentWith(THIRD_READER);
     el.busy = false;
@@ -2808,9 +2861,7 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
 
     expect(waiting(el)).toBeNull();
     expect(actions(el).error).toBe(t("bill_pay.card_declined"));
-    expect(text(button(el, "[data-pay-confirm]"))).toBe(
-      t("bill_pay.retry_on_reader").replace("{reader}", () => "Lector 3"),
-    );
+    expect(text(button(el, "[data-pay-confirm]"))).toBe("Try again");
     await click(el, "[data-pay-confirm]");
     expect(confirmed).toEqual([{ readerId: "r2" }, { readerId: "r3" }]);
   });
@@ -2835,9 +2886,10 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
 
     await click(el, "[data-pay-confirm]");
     el.busy = true;
+    el.readerPaymentInFlight = true;
     await el.updateComplete;
     await waiting(el)?.updateComplete;
-    expect(inWaiting(el, "[data-pay-waiting-on]")).toBe(waitingOn("Lector 3"));
+    expect(inWaiting(el, "[data-pay-waiting-reader]")).toBe("Lector 3");
   });
 
   it("a send that gets no answer leaves the panel for the locked confirmation, as today", async () => {

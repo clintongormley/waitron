@@ -301,13 +301,27 @@ describe("till-app: paying a table from a handheld", () => {
   it("shows a changed amount from the Charge check before sending a payment", async () => {
     const before = { ...wholeCard, applied: "117.00", charged: "117.00" };
     const now = { ...wholeCard, applied: "100.00", charged: "100.00" };
-    const previewBillPayment = vi.fn().mockResolvedValueOnce(before).mockResolvedValue(now);
+    let finishCheck!: (preview: typeof now) => void;
+    const checking = new Promise<typeof now>((resolve) => (finishCheck = resolve));
+    const previewBillPayment = vi
+      .fn()
+      .mockResolvedValueOnce(before)
+      .mockReturnValueOnce(checking)
+      .mockResolvedValue(now);
     const { el } = await mountApp(onPhone({ previewBillPayment }));
     await pressPaySheet(el, await openPhoneTable(el));
 
     const charge = () => inDialog(el, "[data-quiet-pay-card]");
     await expect.poll(() => text(charge())).toBe(`Charge ${money("117.00")}`);
     await userEvent.click(charge()!);
+    try {
+      await expect.poll(() => dialog(el)?.busy).toBe(true);
+      expect(inDialog(el, "till-card-waiting")).toBeNull();
+      expect(sent()).toEqual([]);
+    } finally {
+      finishCheck(now);
+      await flush(el);
+    }
     await expect.poll(() => text(charge())).toBe(`Charge ${money("100.00")}`);
     expect(inDialog(el, "wt-form-actions")?.error).toBe(codeMessage("bill.allocation_changed"));
     expect(sent()).toEqual([]);
@@ -716,19 +730,29 @@ describe("a presented bill on a handheld", () => {
       const stop = () => inPresented(el, "[data-pay-cancel-reader]");
       try {
         await expect.poll(stop).not.toBeNull();
-        await userEvent.click(stop()!.shadowRoot!.querySelector("button")!);
+        const button = stop()!.shadowRoot!.querySelector("button")!;
+        const status = inPresented(el, "[data-pay-stop-status]")!;
+        expect(status.textContent).toBe("");
+        if (stopOutcome === "sending") {
+          expect(button.getBoundingClientRect().height).toBe(44);
+          button.focus();
+          await userEvent.keyboard("{Enter}");
+        } else {
+          await userEvent.click(button);
+        }
         await expect
           .poll(() => cancel.mock.calls[0]?.slice(0, 2))
           .toEqual(["wo-4", "table-submission"]);
-        if (stopOutcome === "sending") expect(stop()).toHaveProperty("disabled", true);
-        else
-          await expect
-            .poll(() => text(inPresented(el, "[data-pay-stop-status]")))
-            .toContain(
-              stopOutcome === "requested"
-                ? t("bill_pay.stop_requested")
-                : codeMessage("reader.not_held"),
-            );
+        await expect
+          .poll(() => text(inPresented(el, "[data-pay-stop-status]")))
+          .toContain(
+            stopOutcome === "refused"
+              ? codeMessage("reader.not_held")
+              : t("bill_pay.stop_requested"),
+          );
+        expect(stop()).toBeNull();
+        expect(inPresented(el, "[data-pay-stop-status]")).toBe(status);
+        expect(presented(el)!.shadowRoot!.activeElement).toBe(status);
         expect(presented(el)!.busy).toBe(true);
       } finally {
         resolve(outcome === "captured" ? { outcome, ticket: ticket() } : { outcome });
