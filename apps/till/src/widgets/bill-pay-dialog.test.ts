@@ -4484,6 +4484,54 @@ it("leaves the tiles' own gap under a refusal on Pay, and offers the list where 
   expect(below).toBe(tileGap);
 });
 
+it.each([
+  ["es", 390, 130],
+  ["es", 360, 100],
+  ["en", 375, 100],
+] as const)(
+  "lets a refusal's words run up to Show the list, with no word alone on their last line, in %s at %i px, text at %i per cent",
+  async (locale, width, scale) => {
+    setLocale(locale);
+    await pageAt(width, 844, scale);
+    onTestFinished(resetPage);
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    const el = await mount({
+      quiet: true,
+      handheld: true,
+      way: "whole",
+      notice: { message: t("equipment.scan_not_available"), tone: "error", toList: true },
+    });
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    await el.updateComplete;
+    const notice = root(el).querySelector<HTMLElement>("[data-pay-notice]")!;
+    const words = notice.querySelector("span")!;
+    const list = notice.querySelector<HTMLElement>("[data-pay-notice-list]")!;
+    const range = document.createRange();
+    range.selectNodeContents(list);
+    const gap = parseFloat(getComputedStyle(notice).columnGap);
+    expect(gap).toBeGreaterThan(0);
+    expect(
+      range.getBoundingClientRect().left - words.getBoundingClientRect().right,
+    ).toBeLessThanOrEqual(gap + 1);
+    const tapMin = parseFloat(getComputedStyle(list).getPropertyValue("--wt-tap-min"));
+    expect(tapMin).toBeGreaterThan(0);
+    expect(list.getBoundingClientRect().height).toBeGreaterThanOrEqual(tapMin);
+
+    const node = [...words.childNodes].find((child) => child.nodeType === Node.TEXT_NODE)!;
+    const message = node.textContent!;
+    const lineOf = (from: number, to: number) => {
+      const word = document.createRange();
+      word.setStart(node, from);
+      word.setEnd(node, to);
+      return word.getBoundingClientRect().top;
+    };
+    const last = message.lastIndexOf(" ");
+    const before = message.lastIndexOf(" ", last - 1);
+    expect(lineOf(last + 1, message.length)).toBe(lineOf(before + 1, last));
+  },
+);
+
 it("offers the list beside a refusal only where Pay can show it", async () => {
   await page.viewport(1280, 800);
   const notice = {

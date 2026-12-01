@@ -230,6 +230,36 @@ describe("the receipt language", () => {
     );
   });
 
+  it.each([
+    ["under Full invoice instead", null],
+    ["in the saved invoice's box", office],
+  ] as const)("spaces the dot evenly between the words and Change, %s", async (_, invoice) => {
+    const { el } = await mount(invoice, { receiptLanguage: "ca" });
+    const texts = [...language(el)!.querySelectorAll("span")].flatMap((span) =>
+      [...span.childNodes].filter((node): node is Text => node instanceof Text),
+    );
+    const at = (node: Text, from: number, to: number) => {
+      const range = document.createRange();
+      range.setStart(node, from);
+      range.setEnd(node, to);
+      return range.getBoundingClientRect();
+    };
+    const dotNode = texts.find((node) => node.data.includes("·"))!;
+    const dotAt = dotNode.data.indexOf("·");
+    const dot = at(dotNode, dotAt, dotAt + 1);
+    const wordsNode = texts.find((node) => /\p{L}/u.test(node.data))!;
+    const wordsEnd = wordsNode.data.replace(/[\s·]+$/u, "").length;
+    const words = at(wordsNode, 0, wordsEnd);
+    const label = [...change(el).childNodes].find(
+      (node): node is Text => node instanceof Text && node.data.trim() !== "",
+    )!;
+    const changeText = at(label, 0, label.data.length);
+    const before = dot.left - words.right;
+    const after = changeText.left - dot.right;
+    expect(before).toBeGreaterThan(0);
+    expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
+  });
+
   it("is small muted words with only Change in the primary text colour, a tap high", async () => {
     for (const invoice of [null, office]) {
       const { el, host } = await mount(invoice, { receiptLanguage: "ca" });

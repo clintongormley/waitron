@@ -93,9 +93,13 @@ export const payNoticeStyles = css`
   .pay-notice [data-pay-notice-list] {
     flex: none;
     margin-inline-start: auto;
+    --wt-button-padding-inline: 0;
     --wt-action-text: var(--wt-color-primary-text);
     --wt-action-weight: var(--wt-font-weight-bold);
     --wt-action-border-color: transparent;
+  }
+  .pay-notice.error > span {
+    text-wrap: pretty;
   }
   .pay-notice.error {
     border: 1px solid var(--wt-color-danger);
