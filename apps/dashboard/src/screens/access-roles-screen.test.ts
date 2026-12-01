@@ -278,20 +278,27 @@ it("retains a successful rename when the permission write is refused", async () 
   expect(rename.mock.calls).toEqual([["accounts", "Books", "Accountant"]]);
   expect(save).toHaveBeenCalledTimes(2);
 });
-it("puts a name refusal beside the name and leaves retry available", async () => {
-  const { el } = await mount({
-    createAccessRole: vi.fn().mockRejectedValue({ code: "role.name_taken" }),
-  });
-  q(el, "create").click();
-  await el.updateComplete;
-  change(el, "role-name", "Accountant");
-  await el.updateComplete;
-  q(el, "save").click();
-  await expect
-    .poll(() => (q(el, "role-name") as HTMLElementTagNameMap["wt-input"]).error)
-    .toBeTruthy();
-  expect((q(el, "save") as HTMLElementTagNameMap["wt-button"]).disabled).toBe(false);
-});
+it.each([
+  { action: "create", name: "role-name", submit: "save" },
+  { action: "copy", name: "copy-name", submit: "copy-confirm" },
+])(
+  "puts a name refusal beside the name when using $action and leaves retry available",
+  async ({ action, name, submit }) => {
+    const { el } = await mount({
+      createAccessRole: vi.fn().mockRejectedValue({ code: "role.name_taken" }),
+    });
+    if (action === "copy") await edit(el, "accounts");
+    q(el, action).click();
+    await el.updateComplete;
+    change(el, name, "Accountant");
+    await el.updateComplete;
+    q(el, submit).click();
+    await expect
+      .poll(() => (q(el, name) as HTMLElementTagNameMap["wt-input"]).error)
+      .toBe("That access role name is already in use. Choose another name.");
+    expect((q(el, submit) as HTMLElementTagNameMap["wt-button"]).disabled).toBe(false);
+  },
+);
 it("fits the role detail at phone width", async () => {
   await page.viewport(390, 844);
   try {
