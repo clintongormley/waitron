@@ -49,6 +49,16 @@ beforeEach(async () => {
   });
 });
 
+/** A restatement's sale as core stores one: it corrects and restates `target`, filing `altaFor`'s figures. */
+function restatementOf(target: SaleId) {
+  return {
+    correctsSaleId: target,
+    restatesSaleId: target,
+    restatedTotal: 12345,
+    restatedVatBreakdown: [{ rate: "21.00", base: "102.02", tax: "21.43" }],
+  };
+}
+
 /** Files one alta of a receipt through the chain writer, its submission in `estado` (none when null). */
 async function file(
   options: {
@@ -72,7 +82,9 @@ async function file(
             correctsSaleId: await seedSale(suite.db, node, 5000 + number),
             replacesOriginal: true,
           }
-        : {},
+        : options.byRestatement
+          ? restatementOf(await seedSale(suite.db, node, 5000 + number))
+          : {},
     ));
   const registroId = await withTransaction(suite.db, async (tx) => {
     const pending = altaFor(node, saleId, number, ++second, "preproduction");
