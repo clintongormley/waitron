@@ -349,7 +349,8 @@ y tamaños sin revisar. Revisa los alérgenos de cada tamaño que vendes, o elig
 ninguno de los 14**, guarda y publica la carta.
 
 Con una dieta elegida en **Filtros** de la caja, solo se muestran los platos con esa marca en
-**Dietética**, así que marca **Sin carne** o **Sin pescado** en los platos que correspondan.
+**Dietética**, y las opciones de un menú sin ella aparecen en gris, así que marca **Sin carne** o
+**Sin pescado** en los platos que correspondan, también en los que se ofrecen en menús.
 
 Los datos de compras existentes y los datos registrados de los pedidos siguen disponibles, pero los
 alérgenos y la aptitud dietética de los productos los gestionas en **Productos**.

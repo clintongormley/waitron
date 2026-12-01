@@ -247,8 +247,8 @@ export class TillMenuBrowser extends LitElement {
   @property({ attribute: false }) products: TillProduct[] = [];
   @property({ attribute: false }) filters: MenuFilters = EMPTY_MENU_FILTERS;
 
-  /** This menu's offers before the diet filter. A section it holds and `products` does not is drawn
-   * greyed in its place; unset, such a section is left out. */
+  /** This menu's offers before the menu filter. A section that it or the unfiltered set menus fill,
+   * and the filtered index does not, is drawn greyed in its place. */
   @property({ attribute: false }) unfilteredProducts?: TillProduct[];
 
   /** Every menu the device is served in its zone, in the zone's order, the shown one included. */
@@ -688,7 +688,7 @@ export class TillMenuBrowser extends LitElement {
   }
 
   /** The button for a section or product the index holds, a greyed one for a section only the
-   * unfiltered index holds, else nothing; `opens` is the path a section tile opens. A structural
+   * unfiltered index holds or a set menu the filter rules out, else nothing; `opens` is the path a section tile opens. A structural
    * section is drawn from itself, a section shortcut from the copy it opens. */
   #tile(
     ref: DocumentTile | DocumentMember,

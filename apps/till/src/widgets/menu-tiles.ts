@@ -100,7 +100,7 @@ export function setMenuTile(
     ?disabled=${filtered}
     @click=${onTap ?? nothing}
     ><span class="label">
-      <wt-icon name="menu-section"></wt-icon>
+      <wt-icon name="menu-section" aria-hidden="true"></wt-icon>
       <span class="name">${name}</span>
       ${price === undefined ? nothing : html`<span class="price">${price}</span>`}
       ${filtered ? html`<span class="kind">${t("menu.filtered_out")}</span>` : nothing}

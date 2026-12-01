@@ -324,7 +324,8 @@ hidden too. Review the declarations for each size you sell, or choose **Contains
 save, then publish the menu.
 
 With a diet chosen in the till's **Filter**, only dishes with that tick under **Dietary** are shown,
-so tick **No meat** or **No fish** on the dishes that qualify.
+and a set menu's choices without it are greyed, so tick **No meat** or **No fish** on the dishes that
+qualify, including those offered in set menus.
 
 Existing purchasing data and recorded order facts remain available, but you maintain product
 allergens and dietary suitability in **Products**.

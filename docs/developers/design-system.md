@@ -562,8 +562,8 @@ painted or not, is filled `--wt-color-surface-sunken` with `--wt-color-text` lab
 `wt-button`'s disabled fade, and a painted one keeps its colour only on its left edge, as an inset
 stripe `--wt-space-1` wide edged on the tile's side by a one-pixel `--wt-color-text` line, which
 reaches 3:1 against both the fill and the stripe wherever the stripe alone does not
-([products.md](products.md), _Colour_, has the measurements). A section tile a diet filter
-emptied keeps `wt-button`'s disabled fade instead. Reach for the filled-background idiom only for a colour that is itself the data,
+([products.md](products.md), _Colour_, has the measurements). A section or set-menu tile a
+diet filter emptied keeps `wt-button`'s disabled fade instead. Reach for the filled-background idiom only for a colour that is itself the data,
 never as a shortcut around a `--wt-color-*` token.
 
 **A menu's Device Home Page, on the till and in the dashboard's preview.** The till's menu browser
@@ -584,7 +584,7 @@ preview use painted or neutral tiles with centred names. The owner removed tile 
 on 24 November (“i think we drop the photos, and the icon”). You can still use the till's filter or
 long-press a product for its information. A folder identifies a section and the accessible name
 includes "Section": the outlined `menu-section` icon, `--wt-font-size-xl` (22 px) square in
-`--wt-color-text-muted`, `--wt-space-1` above the name. A section emptied by a diet filter keeps its
+`--wt-color-text-muted`, `--wt-space-1` above the name. A section or set menu emptied by a diet filter keeps its
 notice, and draws its folder at `--wt-font-size-md` with no gap so the notice fits the tile. A
 product tile's name is bold, 15 px below a 720 px viewport and `--wt-font-size-md` from it, where
 the till's tiles are narrower than the drawings; its price is 13 px at `--wt-font-weight-medium`,
