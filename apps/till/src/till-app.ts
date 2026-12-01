@@ -9264,15 +9264,33 @@ export class TillApp extends LitElement {
     this.receiptLanguageChoice = language === undefined ? undefined : { orderId, language, saved };
   }
 
+  async #onReceiptLanguageChosen(event: CustomEvent<ReprintLanguageDetail>): Promise<void> {
+    const asking = this.receiptLanguageAsking;
+    this.receiptLanguageAsking = null;
+    // Pay on this bill takes no payment while its language is saved.
+    const pay = this.billPaying;
+    const holdsPay = pay !== null && !pay.busy && pay.billId === asking?.orderId;
+    if (holdsPay) this.billPaying = { ...pay, busy: true };
+    try {
+      await this.#saveReceiptLanguage(asking, event.detail.language);
+    } finally {
+      const now = holdsPay ? this.#billPayingNow(pay.id) : null;
+      if (now !== null) {
+        this.billPaying = { ...now, busy: false };
+        this.#focusPay();
+      }
+    }
+  }
+
   /**
    * A basket not yet saved keeps the choice until it is sent: inline with a pay, or saved when the
    * order is held or placed. A saved order's choice is saved at once, so a later inline copy of it
    * matches what the server holds and changes nothing there, leaving the basket's revision right.
    */
-  async #onReceiptLanguageChosen(event: CustomEvent<ReprintLanguageDetail>): Promise<void> {
-    const asking = this.receiptLanguageAsking;
-    this.receiptLanguageAsking = null;
-    const { language } = event.detail;
+  async #saveReceiptLanguage(
+    asking: { orderId: string; bill?: AskedBill } | null,
+    language: string,
+  ): Promise<void> {
     if (asking?.bill !== undefined) {
       await this.#saveBillReceiptLanguage(asking.orderId, asking.bill, language);
       return;
@@ -9320,10 +9338,11 @@ export class TillApp extends LitElement {
     return shownReceiptLanguage(bill?.receiptLanguage, this.receiptLanguages);
   }
 
-  /** The language Pay's bill prints in, while more than one is offered; a found Counter bill is
-   * not the basket, so it offers none. */
+  /** The language Pay's bill prints in, while more than one is offered and its receipt is not
+   * printed, after which the box refuses a change; a found Counter bill is not the basket, so it
+   * offers none. */
   #payReceiptLanguage(open: BillPaying): string | null {
-    if (this.receiptLanguages.length < 2) return null;
+    if (this.receiptLanguages.length < 2 || open.printed === true) return null;
     if (open.surface === "table") return this.#billReceiptLanguageShown(open.billId);
     return open.billId === this.#store.id ? this.#receiptLanguageShown(open.billId) : null;
   }

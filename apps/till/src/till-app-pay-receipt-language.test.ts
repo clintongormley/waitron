@@ -133,6 +133,90 @@ describe("Pay's receipt language", () => {
   });
 });
 
+describe("Pay while its bill's language is saved", () => {
+  function held() {
+    let release!: (value: { revision: number }) => void;
+    const save = vi.fn(
+      () => new Promise<{ revision: number }>((resolve) => (release = resolve)),
+    );
+    return { save, release: (revision: number) => release({ revision }) };
+  }
+
+  async function tryCash(el: TillApp): Promise<void> {
+    // A held Pay may draw no cash field to type into; what matters is that nothing is sent.
+    await takeCash(el, { tendered: "30" }).catch(() => undefined);
+    await flush(el, 6);
+  }
+
+  it("on the Counter, takes no payment until the save answers", async () => {
+    const language = held();
+    const { el, api } = await retrievedCounterOrder(null, {
+      ...offered(["es-ES", "ca-ES"]),
+      ...counterPayApi(),
+      setOrderReceiptLanguage: language.save,
+    });
+    await openCounterPay(el);
+    await chooseLanguage(el, "ca-ES");
+    expect(language.save).toHaveBeenCalledOnce();
+    expect(dialog(el)!.busy).toBe(true);
+
+    await tryCash(el);
+    expect(api.takeBillPayment).not.toHaveBeenCalled();
+
+    language.release(4);
+    await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false));
+    await takeCash(el, { tendered: "30" });
+    await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
+  });
+
+  it("on a table's bill, takes no payment until the save answers", async () => {
+    const language = held();
+    const { el, api } = await openTablePay({
+      ...offered(["es-ES", "ca-ES"]),
+      getPartyBills: vi.fn().mockResolvedValue([billOf({ revision: 8 })]),
+      setOrderReceiptLanguage: language.save,
+    });
+    await chooseLanguage(el, "ca-ES");
+    expect(language.save).toHaveBeenCalledOnce();
+    expect(dialog(el)!.busy).toBe(true);
+
+    await tryCash(el);
+    expect(vi.mocked(api.takeBillPayment)).not.toHaveBeenCalled();
+
+    language.release(9);
+    await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false));
+  });
+});
+
+describe("Pay's receipt language on a bill that can no longer change it", () => {
+  it("is not offered once the bill's receipt is printed", async () => {
+    const { el } = await openTablePay({
+      ...offered(["es-ES", "ca-ES"]),
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([billOf({ revision: 8, status: "placed", invoiceNumber: "A-1/405" })]),
+    });
+    await dialog(el)!.updateComplete;
+    await flush(el, 6);
+    expect(languageLink(el)).toBeNull();
+  });
+
+  it("is still offered, alone, where full invoices are off", async () => {
+    const { el } = await openTablePay({
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        fullInvoices: false,
+        receiptLanguages: ["es-ES", "ca-ES"],
+      }),
+      getPartyBills: vi.fn().mockResolvedValue([billOf({ revision: 8 })]),
+    });
+    await vi.waitFor(() => expect(text(languageLink(el))).toBe("Receipt in Spanish · Change"));
+    expect(
+      payInvoiceLine(el)!.shadowRoot!.querySelector("[data-full-invoice-instead]"),
+    ).toBeNull();
+  });
+});
+
 describe("Pay's refusal of a sticker this device cannot use", () => {
   it("offers the list, which opens the device sheet", async () => {
     const { el } = await openTablePay();
