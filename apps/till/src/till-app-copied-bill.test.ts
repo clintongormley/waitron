@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { setLocale, t } from "./i18n/t.js";
+import { OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
 import { en, es, type StringKey } from "./i18n/strings.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillApi } from "./api/client.js";
@@ -452,7 +453,10 @@ it("puts a refusal of the old invoice number under its field", async () => {
   const field = open.shadowRoot!.querySelector<HTMLElement & { value: string; error: string }>(
     "wt-input",
   )!;
-  expect(field.error).toBe(t("copied_bill.number_too_long"));
+  expect(field.error).toBe(`Use at most ${OLD_INVOICE_NUMBER_MAX} characters`);
+  // The limit is the box's own, so the words take it rather than repeating it.
+  expect(en["copied_bill.number_too_long"]).toBe("Use at most {max} characters");
+  expect(es["copied_bill.number_too_long"]).toBe("Usa como máximo {max} caracteres");
   expect(field.value).toBe("T1-000499");
   expect(open.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
 });

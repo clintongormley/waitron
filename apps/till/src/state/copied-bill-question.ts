@@ -1,9 +1,10 @@
+import { OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { askIfPaid, type CopiedBill } from "../widgets/copied-bill-dialog.js";
 
 /** A bill from the copy this box started from, as the answer route expects it read. */
@@ -68,12 +69,14 @@ export async function readCopiedBill(
   };
 }
 
+const max = String(OLD_INVOICE_NUMBER_MAX);
+
 /** What the sheet shows again after `error` refused an answer: a refusal of the old invoice number
  * goes under its field, any other above the choices. */
 function refusedOn(bill: CopiedBill, error: unknown): CopiedBill {
   const { code, field } = (error ?? {}) as { code?: unknown; field?: unknown };
   if (code === "management.request_invalid" && field === "oldInvoiceNumber")
-    return { ...bill, numberError: t("copied_bill.number_too_long") };
+    return { ...bill, numberError: fill(t("copied_bill.number_too_long"), { max }) };
   if (typeof code !== "string") return { ...bill, refusal: t("offline.title") };
   const key = REFUSALS[code];
   return { ...bill, refusal: key === undefined ? codeMessage(code) : t(key) };

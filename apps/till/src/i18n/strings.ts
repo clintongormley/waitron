@@ -1769,7 +1769,7 @@ export const en = {
     "A card refund on this bill is still waiting for the card provider. Check it in the dashboard, under Check card payments, then answer again.",
   "copied_bill.refused_unsent":
     "This bill has dishes not yet sent, so it cannot be closed as paid on the old box. Go back to the bill, send or remove them, then answer again.",
-  "copied_bill.number_too_long": "Use at most 60 characters",
+  "copied_bill.number_too_long": "Use at most {max} characters",
   "discount_check.heading": "Check the discount",
   "discount_check.heading_many": "Check {n} discounts",
   "discount_check.remove": "Remove it",
@@ -4762,7 +4762,7 @@ export const es: Record<StringKey, string> = {
     "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos. Revísala en el panel, en Comprobar pagos con tarjeta, y vuelve a responder.",
   "copied_bill.refused_unsent":
     "Esta cuenta tiene platos sin enviar, así que no se puede cerrar como pagada en el servidor anterior. Vuelve a la cuenta, envía o quita esos platos y vuelve a responder.",
-  "copied_bill.number_too_long": "Usa como máximo 60 caracteres",
+  "copied_bill.number_too_long": "Usa como máximo {max} caracteres",
   "discount_check.heading": "Revisa el descuento",
   "discount_check.heading_many": "Revisa {n} descuentos",
   "discount_check.remove": "Quitarlo",
