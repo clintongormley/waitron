@@ -356,7 +356,7 @@ export async function issueUnpaidInvoice(
 ): Promise<IssuedInvoice> {
   await requireEconomicWrite(tx, cfg, admission);
   const { id, priced, meal, clock, operationDate, language } = invoice;
-  await refuseUnansweredCopiedBill(tx, id);
+  await refuseUnansweredCopiedBill(tx, [id]);
   await backend.refuseNewIssuance(tx, cfg.nodeId);
   const selected = await selectOrderInvoice(tx, backend, cfg, id, meal.total, invoice.choice);
   const operationDescription = await readSaleOperationDescription(tx, cfg, {

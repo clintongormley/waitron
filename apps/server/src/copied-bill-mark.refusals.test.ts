@@ -375,7 +375,7 @@ describe("a marked bill refuses money and invoices until it is answered", () => 
     );
     expect(await statusOf(venue, billId)).toBe("settled");
 
-    await expect(inTx(venue, (tx) => refuseUnansweredCopiedBill(tx, billId))).resolves.toBe(
+    await expect(inTx(venue, (tx) => refuseUnansweredCopiedBill(tx, [billId]))).resolves.toBe(
       undefined,
     );
   });

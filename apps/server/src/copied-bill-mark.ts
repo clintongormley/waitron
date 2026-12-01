@@ -16,7 +16,7 @@ export function isUnansweredCopy(bill: { beforeRestore: boolean; status: BillSta
  * or onto such a bill, whose answer covers the dishes on it. Names the first such bill given. */
 export async function refuseUnansweredCopiedBill(
   tx: Transaction,
-  ...workingOrderIds: string[]
+  workingOrderIds: string[],
 ): Promise<void> {
   const rows = await tx
     .select({

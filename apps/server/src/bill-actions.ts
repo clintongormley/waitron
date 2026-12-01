@@ -183,7 +183,7 @@ export async function mergeCheckedBills(
     invoiceChoice: unknown;
   },
 ): Promise<void> {
-  await refuseUnansweredCopiedBill(tx, fromBillId, intoBillId);
+  await refuseUnansweredCopiedBill(tx, [fromBillId, intoBillId]);
   const invoices = await checkMergeInvoice(tx, intoBillId, fromBillId, known.invoiceChoice);
   await requireBillEditors(tx, [fromBillId, intoBillId], known.operatorId, known.expectedEdits);
   // Before the lines move: their check of the simplified-invoice limit reads the kept invoice type.
@@ -465,7 +465,7 @@ export async function moveCheckedDishes(
     discounts?: DiscountMove;
   },
 ): Promise<string[]> {
-  await refuseUnansweredCopiedBill(tx, fromBillId, toBillId);
+  await refuseUnansweredCopiedBill(tx, [fromBillId, toBillId]);
   const { movedLineIds } = await carveOffLines(tx, cfg, fromBillId, toBillId, transfers, options);
   await bumpRevision(tx, [fromBillId, toBillId]);
   return movedLineIds;
