@@ -1,6 +1,7 @@
 # The box prices a held order so Pay shows its amount under the Undo bar (after till redesign 9c-2)
 
-Status: plan for approval, revised after a fresh read. Written 2026-12-01 against `feat/n-till-order-9c-2-bin-undo` at
+Status: cleared by the watcher on 2026-12-01 at 10:21, with the three defaults below accepted; built on
+`feat/n-till-order-9c-pricing`. Written 2026-12-01 against `feat/n-till-order-9c-2-bin-undo` at
 `28f323fbfd`. Owner decision (2026-12-01 09:36, relayed by the watcher): "The box prices an unsaved order so Pay
 shows the amount at once (about a day, its own PR after 9c-2)." Its own branch, cut from `main` once 9c-2 has landed.
 
@@ -119,7 +120,7 @@ new till route and a new request between till and box, so it takes the full revi
 - `scripts/errors-reachable.test.ts`;
 - the quote cases in `till-api.set-menu-send.test.ts` and `till-api.zone-closed.test.ts`.
 
-## Open points for the owner (recommended default first)
+## Open points (defaults accepted by the watcher, 2026-12-01 10:21)
 
 1. **Pay briefly blank:** for under a second when the bar closes, while the held save lands and its quote returns. Also
    briefly "price unavailable" if a save was already on its way when the removal happened. Both already happen after
