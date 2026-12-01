@@ -342,6 +342,7 @@ export const orderColumnStyles = css`
 
   /* A 0% basis is the content's height where the box holding the screen has no set height. */
   .screen.columns {
+    /* The notice anchors to the order dock even though its status button sits in the top bar. */
     position: relative;
     flex: 1 1 0%;
     min-height: 0;

@@ -1461,7 +1461,8 @@ window because the kitchen may be missing the ticket. The dining choice, bill no
 (`[data-bill-gone]`) and "No allergies" line scroll with the dishes. The allergy line keeps the same
 element as it moves so Change can take focus back after the width crosses 768 px.
 The menu and order pane scroll independently. The bar and dock stay in place from the first row to
-the last. The order column reaches through the page’s padding to the window’s right and bottom edges.
+the last. The wide status notice sits above the dock, at the trailing edge so the dish checkboxes
+stay in reach. The order column reaches through the page’s padding to the window’s right and bottom edges.
 The foot's buttons are 56 px tall (`--wt-field-height`) with `--wt-space-3` under them, where narrow they are
 52. An opened or newly added row stops `--wt-space-2` above the pane's bottom. In ordinary table
 service the draft bar (Move to…, Remove, Fire) is drawn in the dock only while at least one new row

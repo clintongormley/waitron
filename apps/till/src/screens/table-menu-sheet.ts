@@ -9,7 +9,7 @@ registerIcons(DROPDOWN_ICONS);
 
 /** Placed against the nearest positioned box above the screen: the shell's drill box, whose
  * padding box reaches the screen's edges, or its region when the screen is embedded, which stops
- * at the page's padding. Nothing between the screen and that box may be positioned. */
+ * at the page's padding. Nothing between the narrow screen and that box may be positioned. */
 export const tableMenuSheetStyles = [
   menuCoverStyles,
   css`

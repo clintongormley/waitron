@@ -1487,7 +1487,8 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     return { el, switcher, scroller };
   }
 
-  /** Places the menu at the chosen height before testing how its panel opens. */
+  /** A service heading can wrap around long zone or printer names. Set the trigger height
+   * directly so these panel checks do not depend on how fixture text wraps. */
   async function boxScrolledTo(switcher: TillMenuSwitcher, scroller: HTMLElement, top: number) {
     const offset = menuBox(switcher).getBoundingClientRect().top - top;
     scroller.style.paddingBlockStart = `${Math.max(0, -offset)}px`;

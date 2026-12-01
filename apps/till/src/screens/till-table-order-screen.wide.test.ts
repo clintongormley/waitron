@@ -121,6 +121,18 @@ function within(outer: Element, inner: Element | null): boolean {
   return false;
 }
 
+async function expectReadyNoticeAboveDock(el: TillTableOrderScreen): Promise<void> {
+  const status = root(el).querySelector("till-table-status")!;
+  const notice = status.shadowRoot!.querySelector("wt-toast")!;
+  await notice.updateComplete;
+  expect(notice.open).toBe(true);
+  const box = notice.getBoundingClientRect();
+  const dockBox = dock(el).getBoundingClientRect();
+  expect(dockBox.top - box.bottom).toBeCloseTo(token(el, "--wt-space-2"), 0);
+  expect(box.left).toBeGreaterThanOrEqual(dockBox.left);
+  expect(box.right).toBeLessThanOrEqual(dockBox.right);
+}
+
 const party: TableParty = { ...footerParty, guestCount: 2 };
 const seated: TableState = {
   id: "t4",
@@ -255,10 +267,7 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
     const status = root(el).querySelector("till-table-status")!;
     await status.updateComplete;
     expect(status.shadowRoot!.querySelector("[data-status-pin]")?.checkVisibility()).toBe(true);
-    const notice = status.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
-      "[data-flash-notice]",
-    )!;
-    expect(notice.open).toBe(true);
+    await expectReadyNoticeAboveDock(el);
   });
 
   it.each([
@@ -452,6 +461,7 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     await drawn(el);
     expect(el.wide).toBe(true);
     expect(root(el).querySelector("[data-allergy-heading]")).not.toBeNull();
+    await expectReadyNoticeAboveDock(el);
     for (const which of ["pay", "send"] as const) {
       expect(foot(el, which).getBoundingClientRect().bottom, which).toBeLessThanOrEqual(
         window.innerHeight + 0.5,
