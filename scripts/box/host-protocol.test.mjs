@@ -69,6 +69,40 @@ afterEach(() => {
   }
 });
 
+describe("disk master slots", () => {
+  const fields = {
+    boxId: "00000000-0000-4000-8000-000000000001",
+    masterKeyId: "0123456789abcdef",
+    diskKey: "01".repeat(32),
+    retire: false,
+    currentMasterKeyId: null,
+  };
+  const request = (changes = {}, actor = { source: "server" }) =>
+    line("disk.master_slot", JSON.stringify({ ...fields, ...changes, actor }));
+
+  it("accepts a server request and a bare success reply", () => {
+    expect(parseHostRequest(request())).toEqual({
+      ok: true,
+      request: { verb: "disk.master_slot", fields, actor: { source: "server" } },
+    });
+    expect(parseHostReply("disk.master_slot", '{"ok":true}\n')).toEqual({ kind: "ok", value: {} });
+  });
+
+  it("does not give a person access to the slot writer", () => {
+    expect(parseHostRequest(request({}, { source: "person", person: "manager" }))).toEqual({
+      ok: false,
+      reason: "actor_invalid",
+    });
+  });
+
+  it.each([{ boxId: "bad" }, { masterKeyId: "bad" }, { diskKey: "01" }, { retire: "true" }])(
+    "refuses invalid disk fields %j",
+    (changes) => {
+      expect(parseHostRequest(request(changes))).toEqual({ ok: false, reason: "fields_invalid" });
+    },
+  );
+});
+
 describe("the lists", () => {
   it("names the host's verbs and the shell's, apart, and freezes both", () => {
     expect(HOST_VERBS).toEqual([
@@ -79,6 +113,7 @@ describe("the lists", () => {
       "screen.read",
       "screen.set",
       "tag.write",
+      "disk.master_slot",
       "storage.list",
       "storage.release",
     ]);
@@ -149,6 +184,7 @@ describe("the reply value lists", () => {
       "screen.read": [],
       "screen.set": [],
       "tag.write": ["busy", "no_free_token", "header_unreadable", "no_space"],
+      "disk.master_slot": ["busy"],
       "storage.list": ["busy"],
       "storage.release": ["busy"],
     });
@@ -1127,6 +1163,7 @@ const OWN_REASONS = [
   ["screen.read", []],
   ["screen.set", []],
   ["tag.write", ["busy", "no_free_token", "header_unreadable", "no_space"]],
+  ["disk.master_slot", ["busy"]],
   ["storage.list", ["busy"]],
   ["storage.release", ["busy"]],
 ];
@@ -1567,6 +1604,7 @@ const ADAPTER_OF = {
   "screen.read": ["screenRead", { ok: true, start: "dashboard" }],
   "screen.set": ["screenSet", { ok: true, start: "dashboard" }],
   "tag.write": ["tagWrite", { ok: true, tag: "written" }],
+  "disk.master_slot": ["diskMasterSlot", { ok: true }],
   "storage.list": ["storageList", { ok: true, drives: [] }],
   "storage.release": ["storageRelease", { ok: true, released: 0 }],
 };

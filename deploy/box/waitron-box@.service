@@ -9,4 +9,4 @@ ExecStopPost=/usr/local/lib/waitron/waitron-box.sh --restore %i
 StandardInput=socket
 StandardOutput=socket
 StandardError=journal
-RuntimeMaxSec=15
+RuntimeMaxSec=60

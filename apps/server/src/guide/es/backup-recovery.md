@@ -10,6 +10,12 @@ Usa una carpeta para la copia del bucket que no contenga la copia de otro flujo.
 
 Puedes compartir una carpeta de copias entre servidores: cada servidor elimina solo sus propias copias. Tras una restauración, elige una carpeta nueva si quieres conservar todas las copias anteriores, porque el servidor restaurado puede seguir eliminándolas. Waitron deja intactas las copias de otros servidores y los archivos que no reconoce; gestiona esos archivos cuando necesites más espacio.
 
+## Desbloquea tu servidor principal {#disk-unlock}
+
+Si la pantalla del servidor indica **Disco bloqueado**, escribe la clave maestra de tu paquete de recuperación con el teclado conectado. Puedes separar los grupos con espacios. La pantalla muestra los caracteres mientras escribes.
+
+Si no se puede crear una clave nueva al preparar el disco, guarda ambas claves y sigue las indicaciones del mensaje antes de elegir **Volver a intentarlo**.
+
 ## Si otro servidor se ha hecho cargo del local {#replaced-box}
 
 El servidor de sustitución es ahora el principal de tu local. Deja este servidor apagado.

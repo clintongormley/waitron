@@ -712,19 +712,37 @@ describe("the box's systemd units", () => {
     );
   });
 
-  it("run the handler with the request on the socket, its errors in the journal, for at most 15 seconds, and leave no failed instance behind", () => {
+  it("run the handler with the request on the socket, its errors in the journal, for at most 60 seconds, and leave no failed instance behind", () => {
     expect(settings(service())).toEqual(
       expect.arrayContaining([
         "Service/StandardInput=socket",
         "Service/StandardOutput=socket",
         "Service/StandardError=journal",
-        "Service/RuntimeMaxSec=15",
+        "Service/RuntimeMaxSec=60",
         "Service/ExecStart=/usr/local/lib/waitron/waitron-box.sh %i",
         "Service/ExecStopPost=/usr/local/lib/waitron/waitron-box.sh --restore %i",
         "Unit/CollectMode=inactive-or-failed",
       ]),
     );
   });
+});
+
+it("stops a slow ordinary host request and gives disk enrolment its own deadline", () => {
+  const sb = sandbox();
+  const timeout = spawnSync("bash", ["-c", "command -v timeout"], {
+    encoding: "utf8",
+  }).stdout.trim();
+  const wrapper = join(sb.dir, "timeout");
+  writeFileSync(
+    wrapper,
+    `#!/usr/bin/env bash\nprintf '%s' "$3" > "$WB_LOG.deadline"\nexec "${timeout}" "$1" "$2" 0.1s "\${@:4}"\n`,
+    { mode: 0o755 },
+  );
+  sb.env.PATH = `${sb.dir}${delimiter}${sb.env.PATH}`;
+  writeFileSync(sb.paths.tagHost, `setTimeout(() => console.log('{"ok":true}'), 300);`);
+  expect(ask(sb, "tag.write {}\n")).toMatchObject({ status: 124, stdout: "" });
+  expect(readFileSync(`${sb.env.WB_LOG}.deadline`, "utf8")).toBe("14.000s");
+  expect(answer(sb, "disk.master_slot {}")).toEqual({ ok: true });
 });
 
 it("forwards a complete tag over 700 characters while keeping its host lock", () => {
@@ -837,12 +855,11 @@ describe("waitron-box.sh storage requests", () => {
     );
     return received;
   };
-  // A PATH with no node on it: the stubs, bash to run them, and mkdir and readlink, the other
-  // commands the storage path runs.
+  // A PATH with no node on it: the stubs, bash to run them, and the other commands the storage path uses.
   const withoutNode = (sb) => {
     const tools = join(sb.dir, "tools");
     mkdirSync(tools);
-    for (const tool of ["bash", "mkdir", "readlink"]) {
+    for (const tool of ["bash", "mkdir", "readlink", "timeout"]) {
       const found = spawnSync("bash", ["-c", `command -v ${tool}`], { encoding: "utf8" });
       symlinkSync(found.stdout.trim(), join(tools, tool));
     }

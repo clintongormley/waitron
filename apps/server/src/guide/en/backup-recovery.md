@@ -10,6 +10,12 @@ Use a bucket-copy folder that holds no other stream's copy. When Waitron says �
 
 You can share an archive folder between boxes: each box removes only its own backups. After a restore, choose a new folder if you want to keep all previous copies, because the restored box can still remove them. Waitron leaves other boxes’ archives and files it does not recognise alone; manage those files yourself when you need more room.
 
+## Unlock your main box {#disk-unlock}
+
+If the box's own screen says **Disk locked**, type the master key from your recovery pack on the attached keyboard. You can type the groups with spaces. The screen shows the characters as you type.
+
+If making a new key fails while Waitron prepares the disk, keep both keys and follow the message before you choose **Try again**.
+
 ## When another box has taken over {#replaced-box}
 
 The replacement is now your venue’s main box. Leave this box switched off.

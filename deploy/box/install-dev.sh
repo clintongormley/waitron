@@ -93,7 +93,7 @@ serial --unit=0 --speed=115200
 terminal_input serial
 terminal_output serial
 search --no-floppy --fs-uuid --set=root $boot_uuid
-linux /vmlinuz-$kernel root=UUID=$uuid rootfstype=btrfs rootflags=subvol=@rootfs rw console=ttyS0,115200 rd.shell=0 rd.emergency=reboot rd.luks=0 rd.waitron.luks.uuid=$luks_uuid
+linux /vmlinuz-$kernel root=UUID=$uuid rootfstype=btrfs rootflags=subvol=@rootfs rw console=ttyS0,115200 console=tty1 quiet rd.shell=0 rd.emergency=reboot rd.luks=0 rd.waitron.luks.uuid=$luks_uuid
 initrd /initrd.img-$kernel
 boot
 CONFIG

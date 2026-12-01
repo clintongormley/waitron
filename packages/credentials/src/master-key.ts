@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createPublicKey, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import { AppError, isCalendarDate, keySymbols } from "@waitron/shared";
 import "./errors.js";
 import { derive, MASTER_KEY_BYTES, sealingPrivateKey } from "./master-key-derive.js";
@@ -37,6 +37,15 @@ export function backupKey(masterKey: Uint8Array, n: number): Buffer {
     throw new AppError("master_key.derivation_input_invalid", { input: "backup_key_number" });
   }
   return derive(masterKey, `backup-key.${String(n)}`);
+}
+
+export function diskKey(masterKey: Uint8Array, boxId: string): Buffer {
+  const root = derive(masterKey, "disk-root");
+  try {
+    return Buffer.from(hkdfSync("sha256", root, "", `disk.${boxId}`, 32));
+  } finally {
+    root.fill(0);
+  }
 }
 
 /** The sealing pair's public half as SPKI DER. The private half is never returned. */

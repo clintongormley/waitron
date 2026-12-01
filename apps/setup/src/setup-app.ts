@@ -468,6 +468,8 @@ function finishRefusalKey(
   const { code, params } = (error ?? {}) as { code?: unknown; params?: Record<string, unknown> };
   if (code === "setup.clock_step_unsaved") return unsaved;
   if (code === "storage.disk_full") return diskFullKey(params);
+  if (code === "box_host.unavailable") return "shell.disk_master_key.unavailable";
+  if (code === "box_host.busy" || code === "box_host.failed") return "shell.disk_master_key.retry";
   return undefined;
 }
 
@@ -2339,6 +2341,9 @@ export class SetupApp extends LitElement {
         return;
       case "setup.clock_step_unsaved":
       case "storage.disk_full":
+      case "box_host.unavailable":
+      case "box_host.busy":
+      case "box_host.failed":
         this.provisionMessage = say(finishRefusalKey(error, "shell.clock_step_unsaved")!);
         this.provisionCanRetry = true;
         return;

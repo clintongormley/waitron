@@ -3,33 +3,61 @@ import { performance } from "node:perf_hooks";
 import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { inspectEncryptedHostState } from "./disk-start.mjs";
+import { changeDiskMasterSlot, inspectEncryptedHostState, runDiskCommand } from "./disk-start.mjs";
 import { planNameTagWrite, NAME_TAG_METADATA_MAX_BYTES } from "./name-tag.mjs";
 import { parseHostRequest, formatHostReply } from "./host-protocol.mjs";
 
-export function tagCommand({ now = () => performance.now(), exec = execFileSync } = {}) {
-  const deadline = now() + 12_000;
-  return (command, args, input) => {
+function requestDeadline(now, limitMs) {
+  const deadline = now() + limitMs;
+  return () => {
     const remaining = Math.floor(deadline - now());
     if (remaining <= 0) throw new Error("tag deadline");
-    return exec(command, args, {
+    return remaining;
+  };
+}
+
+export function tagCommand({
+  now = () => performance.now(),
+  exec = execFileSync,
+  remainingMs = requestDeadline(now, 12_000),
+} = {}) {
+  return (command, args, input) =>
+    exec(command, args, {
       input,
       encoding: "utf8",
-      timeout: remaining,
+      timeout: remainingMs(),
       maxBuffer: NAME_TAG_METADATA_MAX_BYTES,
       env: { ...process.env, LC_ALL: "C" },
     });
-  };
 }
 
 export async function handleTagWrite(
   line,
-  { run = tagCommand(), inspect = () => inspectEncryptedHostState({ run }) } = {},
+  { run, inspect, disk = {}, now = () => performance.now(), exec } = {},
 ) {
   const answer = (value) => formatHostReply("tag.write", value);
   const refuse = (reason) => answer({ ok: false, reason });
   const parsed = parseHostRequest(line);
   if (!parsed.ok) return refuse(parsed.reason);
+  const changesDisk = parsed.request.verb === "disk.master_slot";
+  const remainingMs = requestDeadline(now, changesDisk ? 50_000 : 12_000);
+  run ??= tagCommand({ exec, remainingMs });
+  inspect ??= () => inspectEncryptedHostState({ run });
+  if (changesDisk) {
+    const answerDisk = (value) => formatHostReply("disk.master_slot", value);
+    try {
+      await changeDiskMasterSlot(parsed.request.fields, {
+        run,
+        inspect,
+        command: (name, args, secret, otherSecret) =>
+          runDiskCommand(name, args, secret, { otherSecret, timeoutMs: remainingMs() }),
+        ...disk,
+      });
+      return answerDisk({ ok: true });
+    } catch {
+      return answerDisk({ ok: false, reason: "host_failed" });
+    }
+  }
   if (parsed.request.verb !== "tag.write") return refuse("unknown_request");
   let device, plan;
   try {

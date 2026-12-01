@@ -49,6 +49,7 @@ import {
   runStagedRestore,
   validateArchiveForStaging,
 } from "./restore-request.js";
+import { readRestoreFlowPhase } from "@waitron/provisioning";
 import { runRestore } from "./restore-command.js";
 import { AppError } from "@waitron/shared";
 const guard = vi.hoisted(() => ({ forbidden: new Set<string>() }));
@@ -356,6 +357,31 @@ it("CLI forwards an archive path through real file validation and preserves refu
 it("default staged archive keeps its payload on a real busy lock, then restores from the file on retry", async () => {
   const f = await fixture();
   const input = await artifact(f);
+  await expect(
+    stageRestoreRequest(
+      f.stateDir,
+      {
+        kind: "archive-file",
+        artifactPath: f.artifactPath,
+        recoveryKey: f.recoveryKey,
+        masterKey: f.masterKey,
+        environment: f.environment,
+      },
+      (candidate, authority) =>
+        validateArchiveForStaging(
+          candidate,
+          {
+            ...f,
+            oldBoxGone: true,
+            now: () => new Date(),
+            enrolRestoreDiskKey: () =>
+              Promise.reject(new AppError("box_host.failed", { reason: "host_failed" })),
+          },
+          authority,
+        ),
+    ),
+  ).rejects.toMatchObject({ code: "box_host.failed" });
+  expect(await readRestoreFlowPhase(f.stateDir)).toBeNull();
   await stageRestoreRequest(
     f.stateDir,
     {

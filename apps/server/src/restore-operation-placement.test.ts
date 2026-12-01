@@ -1,11 +1,12 @@
-import { readVenue } from "@waitron/db";
+import { readVenue, readCurrentMasterKey } from "@waitron/db";
+import { masterKeyId } from "@waitron/credentials";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
@@ -34,6 +35,7 @@ import { withRecoveryKeyOperation } from "./operation-authentication.js";
 import { restoreFromArtifactFile, writeValidated, type PlacementDeps } from "./restore.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { packSealedArchive } from "./testing/master-key-archive.js";
+import { enrolRestoreDiskKey } from "./disk-master-key.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS],
@@ -137,7 +139,19 @@ it("authenticates against the placed database and keeps the scoped authority ali
       return { report: "restored" };
     }),
   );
-  await writeValidated(f.validated, f.deps);
+  const restored = await readCurrentMasterKey(suite.db);
+  const retire = vi.fn().mockRejectedValue(new AppError("box_host.busy", {}));
+  const log = vi.fn();
+  await expect(
+    writeValidated(f.validated, { ...f.deps, log, retireRestoreDiskKey: retire }),
+  ).resolves.toBeUndefined();
+  expect(retire).toHaveBeenCalledExactlyOnceWith(
+    NODE,
+    masterKeyId(restored!.publicKey).toString("hex"),
+  );
+  expect(log).toHaveBeenCalledWith("warn", "restore.disk_slot_retire_failed", {
+    errorCode: "box_host.busy",
+  });
   expect(readOperationAuthority(held!.authority, binding)).toBeUndefined();
   const opened = await openVenueDatabase(f.deps.venueDir);
   try {
@@ -179,6 +193,34 @@ it("the admission check's folder holds the backup's node copy, not an empty node
     await suite.node.run(sql`drop table backup_marker`);
   }
 });
+
+it.each(["superseded key", "host refusal"] as const)(
+  "keeps the previous installation when a local disk backup restore has a %s",
+  async (reason) => {
+    const typed = nodeKey;
+    const correctKey = reason === "host refusal";
+    if (!correctKey) nodeKey = (await mintMasterKey(suite.db)).secret;
+    const f = await fixture(regime(async () => ({ report: "restored" })));
+    const previousIdentity = "previous installation";
+    await writeFile(join(f.deps.stateDir, "trading.env"), previousIdentity);
+    const write = vi.fn(async () => {
+      throw new AppError("box_host.failed", { reason: "host_failed" });
+    });
+    const moving = vi.fn();
+    await expect(
+      writeValidated(f.validated, {
+        ...f.deps,
+        enrolRestoreDiskKey: enrolRestoreDiskKey(write, typed),
+        beforeDatabaseMove: moving,
+      }),
+    ).rejects.toMatchObject({
+      code: correctKey ? "box_host.failed" : "promotion.break_glass_invalid",
+    });
+    expect(write).toHaveBeenCalledTimes(correctKey ? 1 : 0);
+    expect(moving).not.toHaveBeenCalled();
+    expect(await readFile(join(f.deps.stateDir, "trading.env"), "utf8")).toBe(previousIdentity);
+  },
+);
 
 it("refuses a wrong master key before hooks or restored identity are published", async () => {
   let entered = false;

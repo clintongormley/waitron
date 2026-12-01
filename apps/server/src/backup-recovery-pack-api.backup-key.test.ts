@@ -18,7 +18,7 @@ import { openManagementSession } from "@waitron/identity/test/fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ProvisionedNode } from "@waitron/module";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
-import { decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
+import { AppError, decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
 import { decryptBackupFile, readArtifactFileHeader } from "./artifact-cipher-file.js";
 import { mountBackupApi } from "./backup-api.js";
 import { loadBackupSettings, loadRecoveryKey } from "./backup-config.js";
@@ -106,6 +106,7 @@ function fixture(
     readBoxEnv?: () => Promise<Readonly<Record<string, string | undefined>>>;
     /** The key the running backups hold; unknown when absent. */
     backups?: () => { recoveryKey: string | undefined };
+    writeDiskMasterKey?: (boxId: string, key: Uint8Array, retire: boolean) => Promise<void>;
   } = {},
 ) {
   const steps: string[] = [];
@@ -115,6 +116,7 @@ function fixture(
     app,
     {
       waitingMasterKey,
+      writeDiskMasterKey: options.writeDiskMasterKey,
       db: suite.db,
       ring: PACK_RING,
       node,
@@ -180,11 +182,63 @@ const keyFile = async (stateDir: string) =>
   parseEnvFile(await readFile(join(stateDir, "backup.env"), "utf8"));
 
 describe("Make a new master key moves the backup key to N+1 of the new master key", () => {
-  it("confirmation installs key N+1 for the master key printed in the pack", async () => {
+  it.each(["box_host.unavailable", "box_host.busy"] as const)(
+    "keeps the previous key current when its new disk slot answers %s",
+    async (code) => {
+      const stateDir = await stateFolder();
+      const f = fixture(stateDir, {
+        writeDiskMasterKey: async () => {
+          throw new AppError(
+            code,
+            code === "box_host.unavailable"
+              ? { reason: "unsupported", detail: "unknown_request" }
+              : {},
+          );
+        },
+      });
+      const made = await f.make(true);
+      expect(made.status).toBe(200);
+      const answer = await f.confirm(made);
+      expect(answer.status).toBe(409);
+      expect(await answer.json()).toMatchObject({ error: { code } });
+      expect((await readCurrentMasterKey(suite.db))?.publicKey).toEqual(
+        new Uint8Array(sealingPublicKey(OLD_MASTER)),
+      );
+      expect((await keyFile(stateDir)).WAITRON_BACKUP_MASTER_KEY_ID).toBe(
+        masterKeyId(sealingPublicKey(OLD_MASTER)).toString("hex"),
+      );
+    },
+  );
+
+  it("rotates during venue writes and installs backup key N+1 even if old-slot cleanup fails", async () => {
     const stateDir = await stateFolder(3);
-    const f = fixture(stateDir);
+    let release!: () => void;
+    const waitForDisk = new Promise<void>((done) => (release = done));
+    const calls: boolean[] = [];
+    const f = fixture(stateDir, {
+      writeDiskMasterKey: async (_box, _key, retire) => {
+        calls.push(retire);
+        if (!retire) await waitForDisk;
+        if (retire && calls.length === 2) throw new AppError("box_host.busy", {});
+      },
+    });
     const response = await f.make(true);
     expect(response.status).toBe(200);
+    const confirm = f.confirm(response);
+    let attempt: Promise<void> | undefined;
+    try {
+      await vi.waitFor(() => expect(calls).toEqual([false]));
+      let current: Uint8Array | undefined;
+      attempt = withTransaction(suite.db, readCurrentMasterKey).then((row) => {
+        current = row?.publicKey;
+      });
+      const previous = new Uint8Array(sealingPublicKey(OLD_MASTER));
+      await vi.waitFor(() => expect(current).toEqual(previous), { timeout: 500 });
+    } finally {
+      release();
+      await Promise.all([confirm, attempt]);
+    }
+    expect((await confirm).status).toBe(204);
     const next = heldBackupKey(shownBytes(response), 4);
     const shownName = decodeURIComponent(response.headers.get("x-waitron-master-key-name")!);
     const file = await readRecoveryPackPdf(new Uint8Array(await response.arrayBuffer()));
@@ -192,7 +246,6 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
       bucketCode: null,
       masterKey: encodeMasterKeyCode(shownBytes(response)),
     });
-    expect((await f.confirm(response)).status).toBe(204);
     const held = await keyFile(stateDir);
     expect(held).toMatchObject({
       WAITRON_BACKUP_RECOVERY_KEY: next.key,
@@ -209,6 +262,16 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     ).toBe(shownName);
     // The stream is stopped around the write and the sealed copy follows it, as a key change does.
     expect(f.steps).toEqual(["stream stopped", "sealed", "stream started", "backups reloaded"]);
+    expect((await readCurrentMasterKey(suite.db))?.publicKey).toEqual(
+      new Uint8Array(sealingPublicKey(shownBytes(response))),
+    );
+    expect(logs).toContainEqual([
+      "warn",
+      "backup.disk_slot_retire_failed",
+      { errorCode: "box_host.busy" },
+    ]);
+    expect((await f.confirm(response)).status).toBe(204);
+    expect(calls).toEqual([false, true, true]);
   });
 
   it("Print with the master key leaves the backup key as it is", async () => {

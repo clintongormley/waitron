@@ -93,7 +93,7 @@ export interface BoxHostClient {
 
 export const DEFAULT_SOCKET_PATH = "/run/waitron-box/box.sock";
 export const DEFAULT_STATUS_MS = 2_000;
-/** Longer than the host unit's `RuntimeMaxSec=15`, so the host ends a stuck set first. */
+/** The host ends a stuck clock set before the client times out. */
 export const DEFAULT_SET_MS = 20_000;
 /** Short, since a restart is asked in the correction's turn, where a person's confirmation waits;
  * the host may hold its lock past it, so a set just after a timed-out restart can be refused `busy`,
@@ -402,6 +402,13 @@ export type WifiJoin = {
   hidden: boolean;
 };
 export type NameTag = { name: string; live: boolean } | null;
+export type DiskMasterSlot = {
+  boxId: string;
+  masterKeyId: string;
+  diskKey: string | null;
+  retire: boolean;
+  currentMasterKeyId: string | null;
+};
 export type TagOutcome = "written" | "removed" | "unchanged";
 export type NetworkScanRefusal = ProtocolRefusal | "busy" | "no_wifi";
 export type NetworkJoinRefusal = ProtocolRefusal | "busy" | "no_wifi";
@@ -437,6 +444,9 @@ export interface BoxHostRequests {
   ): Promise<HostAnswer<{ start: StartScreen }, ProtocolRefusal>>;
   /** Always sent as the server: the only actor `tag.write` accepts. */
   tagWrite(tag: NameTag): Promise<HostAnswer<{ tag: TagOutcome }, TagWriteRefusal>>;
+  diskMasterSlot?(
+    slot: DiskMasterSlot,
+  ): Promise<HostAnswer<Record<never, never>, ProtocolRefusal | "busy">>;
   storageList(
     actor: HostActor,
   ): Promise<HostAnswer<{ drives: readonly StorageDrive[] }, StorageListRefusal>>;
@@ -446,8 +456,9 @@ export interface BoxHostRequests {
 }
 
 export const DEFAULT_HOST_READ_MS = 5_000;
-/** Longer than the host unit's `RuntimeMaxSec=15` (`deploy/box/waitron-box@.service`). */
+/** Longer than the host script’s 15-second deadline for ordinary changes. */
 export const DEFAULT_HOST_CHANGE_MS = 20_000;
+const DISK_SLOT_CHANGE_MS = 65_000;
 const SHELL_LINE_MAX = 700;
 
 async function request<Value extends object, Refusal extends string>(
@@ -505,6 +516,14 @@ export function boxHostRequests(
     screenRead: (actor) => request(socketPath, "screen.read", {}, actor, readMs),
     screenSet: (set, actor) => request(socketPath, "screen.set", set, actor, changeMs),
     tagWrite: (tag) => request(socketPath, "tag.write", { tag }, { source: "server" }, changeMs),
+    diskMasterSlot: (slot) =>
+      request(
+        socketPath,
+        "disk.master_slot",
+        slot,
+        { source: "server" },
+        deps.changeMs ?? DISK_SLOT_CHANGE_MS,
+      ),
     storageList: (actor) => request(socketPath, "storage.list", {}, actor, changeMs),
     storageRelease: (actor) => request(socketPath, "storage.release", {}, actor, changeMs),
   };

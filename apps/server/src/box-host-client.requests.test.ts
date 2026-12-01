@@ -11,6 +11,8 @@ import {
   type HostActor,
   type WifiJoin,
 } from "./box-host-client.js";
+import { createHostPlaces } from "./box-host-api.js";
+import { diskMasterKeyWriter } from "./disk-master-key.js";
 import { answer, closeFakeBoxHosts, fakeBoxHost, noBoxHostPath } from "./testing/fake-box-host.js";
 
 vi.mock("node:net", async (original) => {
@@ -611,7 +613,7 @@ describe("boxHostRequests(): the USB drive requests", () => {
     { drive: "sdc", fileSystem: "other", readable: false },
   ];
 
-  it("storageList answers drives over one connection, as the server or a person, within the 20 s wait", async () => {
+  it("storageList uses one connection per actor and a shorter deadline than a disk slot", async () => {
     const host = await fakeBoxHost(answer(DRIVES_REPLY));
     const client = boxHostRequests({ socketPath: host.path });
     expect(await client.storageList(SERVER)).toEqual({ available: true, drives: DRIVES });
@@ -631,6 +633,19 @@ describe("boxHostRequests(): the USB drive requests", () => {
       expect(await settled(pending)).toBe(false);
       vi.advanceTimersByTime(1);
       expect(await pending).toEqual({ available: false, reason: "timeout" });
+
+      const write = diskMasterKeyWriter(
+        boxHostRequests({ socketPath: silent.path }),
+        createHostPlaces(),
+      );
+      const disk = write("00000000-0000-4000-8000-000000000001", new Uint8Array(16), false).catch(
+        (error: unknown) => error,
+      );
+      await untilLines(silent, 2);
+      vi.advanceTimersByTime(64_999);
+      expect(await settled(disk)).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(await disk).toMatchObject({ code: "box_host.failed", params: { reason: "timeout" } });
     } finally {
       vi.useRealTimers();
     }
@@ -698,5 +713,24 @@ describe("boxHostRequests(): the USB drive requests", () => {
     const unsupported = { available: false, reason: "unsupported", detail: "unknown_request" };
     expect(await client.storageList(SERVER)).toEqual(unsupported);
     expect(await client.storageRelease(PERSON)).toEqual(unsupported);
+  });
+});
+
+describe("the installed disk master key writer", () => {
+  it("sends only this box's derived key and reports an older host's refusal", async () => {
+    const host = await fakeBoxHost(answer('{"ok":false,"reason":"unknown_request"}\n'));
+    const write = diskMasterKeyWriter(
+      boxHostRequests({ socketPath: host.path }),
+      createHostPlaces(),
+    );
+    const boxId = "00000000-0000-4000-8000-000000000001";
+    const masterKey = Buffer.from("000102030405060708090a0b0c0d0e0f", "hex");
+    await expect(write(boxId, masterKey, false)).rejects.toMatchObject({
+      code: "box_host.unavailable",
+      params: { reason: "unsupported", detail: "unknown_request" },
+    });
+    expect(host.lines).toEqual([
+      'disk.master_slot {"boxId":"00000000-0000-4000-8000-000000000001","masterKeyId":"88286ca83ba00be7","diskKey":"c24a04edcf294d15eb306c26cea4151ef45348cb1a78d4823d4f008aa0f5e9f8","retire":false,"currentMasterKeyId":null,"actor":{"source":"server"}}',
+    ]);
   });
 });

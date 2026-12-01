@@ -63,6 +63,7 @@ import { BOOT_INCOMPLETE, HOLDER_STALLED, recoveryApp } from "./recovery-surface
 import { installShutdownHandlers } from "./run-server.js";
 import { readPreviousStop, type PreviousStop } from "./stop-mark.js";
 import { closeListener } from "./close-listener.js";
+import { restoreDiskHost } from "./disk-master-key.js";
 import { runStagedRestore } from "./restore-request.js";
 import { createStartClockWaiting, type StartClockWaiting } from "./start-clock-waiting.js";
 import { boxHostClient } from "./box-host-client.js";
@@ -698,6 +699,7 @@ async function runAdmittedEntry(
             venueDir: deps.venueDir,
             migrationsRoot,
             log: deps.log,
+            retireRestoreDiskKey: restoreDiskHost(deps.baseEnv).retireRestoreDiskKey,
             recoverySecret: readVariable(deps.baseEnv, "WAITRON_MASTER_KEY"),
             recoveryOperationPath: readVariable(deps.baseEnv, "WAITRON_RECOVERY_OPERATION_FILE"),
             onManagedCloudRestored: async (binding) => {

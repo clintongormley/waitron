@@ -134,8 +134,9 @@ writes stay in memory. The writer takes no device argument. It requires the rig�
 non-source disk, the target’s virtio serial, no mounts or holders and an all-zero disk.
 It writes EFI and boot partitions, then a marked LUKS2 container holding btrfs with separate root,
 images, volumes, logs and host-state areas. The startup image attempts the chip once and extends register 15 before any empty-password
-bootstrap fallback. The first-start service accepts only the three states `diskStartupAction` in
-`scripts/box/disk-start.mjs` names.
+bootstrap fallback. The first-start service accepts bootstrap, completed chip enrolment and an
+opened disk with the expected slots. It counts an enrolled master slot only when a token names
+its slot, box and master key.
 A separate read-only gate holds both Docker’s service and socket until the empty password is gone.
 Startup also checks the mounted filesystem and its encrypted backing before Compose. Disk boots
 use the shipped kernel, startup image and boot arguments. The rig adds observation commands to
@@ -146,8 +147,9 @@ Guest package notices are kept under `/app/third-party`.
 
 Both routes are development rehearsals in QEMU with Secure Boot off. The original
 `recipe-setup` still supplies a temporary startup unit and boots its kernel directly.
-Use only disposable disks with no venue data: a broken seal or interrupted enrollment can cause repeated
-reboots, with no supported recovery in this cut; reinstall the disk.
+Use only disposable disks with no venue data. A disk with an enrolled master slot can use the
+master key on its attached console when the chip refuses. Reinstall a rehearsal disk whose
+initial chip enrolment failed before it could gain a master slot.
 Virtual TPM startup is a development check. Signed boot/Secure Boot, another-stick refusal,
 missing-container/no-console behavior, the failure page, recovery screen and key sheets,
 update resealing, kiosk and physical box/stick/Android qualification remain release gates.

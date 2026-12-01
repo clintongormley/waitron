@@ -1,3 +1,4 @@
+import { DISK_HOST_STATUS } from "./disk-master-key.js";
 import { createErrorBoundary, type Logger } from "@waitron/server-kit";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -13,6 +14,7 @@ const CLOCK_STEP_STATUS: Record<string, ContentfulStatusCode> = {
  * their error boundaries. A code not listed gets the boundary's default 400.
  */
 const PROVISION_STATUS: Record<string, ContentfulStatusCode> = {
+  ...DISK_HOST_STATUS,
   "setup.configuration_outdated": 400,
   "setup.configuration_newer": 400,
   "setup.configuration_parts_differ": 400,

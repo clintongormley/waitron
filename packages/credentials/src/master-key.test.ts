@@ -6,6 +6,7 @@ import {
   authorityKey,
   authorityKeyMatches,
   backupKey,
+  diskKey,
   makeMasterKey,
   masterKeyCheckValue,
   masterKeyDayOf,
@@ -45,6 +46,15 @@ describe("the fixed vectors", () => {
     );
     expect(masterKeyId(sealingPublicKey(fixedKey)).toString("hex")).toBe("88286ca83ba00be7");
     expect(masterKeyName(sealingPublicKey(fixedKey), "2026-11-23")).toBe("2026-11-23 · EG6B");
+  });
+
+  it("derives a different disk key for each box", () => {
+    expect(diskKey(fixedKey, "00000000-0000-4000-8000-000000000001").toString("hex")).toBe(
+      "c24a04edcf294d15eb306c26cea4151ef45348cb1a78d4823d4f008aa0f5e9f8",
+    );
+    expect(diskKey(fixedKey, "00000000-0000-4000-8000-000000000002").toString("hex")).toBe(
+      "a7c5a38a468d62220cd93267ba776fb1d5e66cb8d83b56508d66c834eb023ae6",
+    );
   });
 
   it("backupKey's fixed vectors", () => {
@@ -126,6 +136,7 @@ describe("making a master key", () => {
       "authorityKey",
       "authorityKeyMatches",
       "backupKey",
+      "diskKey",
       "makeMasterKey",
       "masterKeyCheckValue",
       "masterKeyDayOf",

@@ -5,6 +5,7 @@ import { GUIDE_PAGES, guideRoot, readGuide } from "./guide-catalogue.js";
 import { renderGuide } from "./guide-markdown.js";
 
 const sections = [
+  "disk-unlock",
   "replaced-box",
   "interrupted-setup",
   "source",

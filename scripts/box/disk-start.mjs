@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { fileURLToPath } from "node:url";
 import { constants, realpathSync } from "node:fs";
 import * as fs from "node:fs/promises";
@@ -7,8 +8,47 @@ import { randomBytes } from "node:crypto";
 import { diskRecoveryKeyPassphrase } from "./disk-recovery-key.mjs";
 import { HOST_ROOT, createDiskRecoveryStore } from "./disk-key.mjs";
 
+const MASTER_TOKEN = "waitron-master-key";
+const DISK_SLOT = /^(?:[0-9]|[12][0-9]|3[01])$/;
+
+function masterSlotTokens(metadata) {
+  const chipSlots = Object.values(metadata.tokens)
+    .filter((token) => token.type === "systemd-tpm2")
+    .flatMap((token) => token.keyslots);
+  return Object.entries(metadata.tokens).flatMap(([tokenId, token]) => {
+    if (
+      token.type !== MASTER_TOKEN ||
+      !DISK_SLOT.test(tokenId) ||
+      typeof token.boxId !== "string" ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(token.boxId) ||
+      typeof token.masterKeyId !== "string" ||
+      !/^[0-9a-f]{16}$/.test(token.masterKeyId) ||
+      !Array.isArray(token.keyslots) ||
+      token.keyslots.length > 1
+    )
+      return [];
+    const bound = token.keyslots.length === 1;
+    const slot = bound ? token.keyslots[0] : token.slot;
+    if (typeof slot !== "string" || !DISK_SLOT.test(slot) || chipSlots.includes(slot)) return [];
+    return [
+      {
+        tokenId,
+        slot,
+        bound,
+        boxId: token.boxId,
+        masterKeyId: token.masterKeyId,
+        published:
+          Number.isSafeInteger(token.published) && token.published > 0 ? token.published : 0,
+      },
+    ];
+  });
+}
+
+const diskRefused = () =>
+  Object.assign(new Error("disk_start.refused"), { code: "disk_start.refused" });
+
 /**
- * @param {{keySlots:number, tpmSlots:number, emptyPassword:boolean, openedBy:string|null}} state
+ * @param {{keySlots:number, tpmSlots:number, masterSlots?:number, emptyPassword:boolean, openedBy:string|null}} state
  * @returns {'enroll'|'remove-empty'|'ready'}
  */
 export function diskStartupAction(state) {
@@ -19,9 +59,22 @@ export function diskStartupAction(state) {
     state.openedBy === "bootstrap"
   )
     return "enroll";
-  if (state.tpmSlots === 1 && state.openedBy === "chip") {
-    if (state.keySlots === 3 && state.emptyPassword === true) return "remove-empty";
-    if (state.keySlots === 2 && state.emptyPassword === false) return "ready";
+  const masterSlots = state.masterSlots ?? 0;
+  if (state.tpmSlots === 1) {
+    if (
+      state.openedBy === "chip" &&
+      state.keySlots === 3 &&
+      state.emptyPassword === true &&
+      masterSlots === 0
+    )
+      return "remove-empty";
+    if (
+      state.emptyPassword === false &&
+      masterSlots <= 3 &&
+      state.keySlots === 2 + masterSlots &&
+      (state.openedBy === "chip" || (state.openedBy === "master" && masterSlots > 0))
+    )
+      return "ready";
   }
   throw Object.assign(new Error("disk_start.refused"), { code: "disk_start.refused" });
 }
@@ -87,13 +140,13 @@ export async function inspectEncryptedHostState({
  * @param {string} command
  * @param {string[]} args
  * @param {Uint8Array} [secret]
- * @param {{runRoot?:string, statfs?:typeof fs.statfs}} [options]
+ * @param {{runRoot?:string, statfs?:typeof fs.statfs, otherSecret?:Uint8Array, timeoutMs?:number}} [options]
  */
 export async function runDiskCommand(
   command,
   args,
   secret,
-  { runRoot = "/run", statfs = fs.statfs } = {},
+  { runRoot = "/run", statfs = fs.statfs, otherSecret, timeoutMs = 60_000 } = {},
 ) {
   let folder, handle, emptyHandle, failure;
   let answer;
@@ -106,12 +159,12 @@ export async function runDiskCommand(
       const path = `${folder}/passphrase`;
       await fs.writeFile(path, secret, { mode: 0o600, flag: "wx" });
       handle = await fs.open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
-      await fs.writeFile(`${folder}/empty`, "", { mode: 0o600, flag: "wx" });
+      await fs.writeFile(`${folder}/empty`, otherSecret ?? "", { mode: 0o600, flag: "wx" });
       emptyHandle = await fs.open(`${folder}/empty`, constants.O_RDONLY | constants.O_NOFOLLOW);
     }
     const result = spawnSync(command, args, {
       encoding: "utf8",
-      timeout: 60000,
+      timeout: timeoutMs,
       env: { ...process.env, LC_ALL: "C" },
       stdio: handle
         ? ["ignore", "pipe", "pipe", handle.fd, emptyHandle.fd]
@@ -122,6 +175,7 @@ export async function runDiskCommand(
     failure = refused();
   } finally {
     secret?.fill(0);
+    otherSecret?.fill(0);
     try {
       await handle?.close();
       await emptyHandle?.close();
@@ -161,7 +215,13 @@ export async function startDisk({
     const metadata = JSON.parse(
       await checked("cryptsetup", ["luksDump", "--dump-json-metadata", device]),
     );
-    const tokens = Object.values(metadata.tokens).filter((token) => token.type === "systemd-tpm2");
+    const tokens = Object.values(metadata.tokens);
+    const chipTokens = tokens.filter((token) => token.type === "systemd-tpm2");
+    const masterSlots = new Set(
+      masterSlotTokens(metadata)
+        .map(({ slot }) => slot)
+        .filter((slot) => Object.hasOwn(metadata.keyslots, slot)),
+    );
     const secret = new Uint8Array();
     const { status } = await command(
       "cryptsetup",
@@ -171,10 +231,11 @@ export async function startDisk({
     if (status !== 0 && status !== 2) throw refused();
     return {
       keySlots: Object.keys(metadata.keyslots).length,
-      tpmSlots: tokens.length,
+      tpmSlots: chipTokens.length,
+      masterSlots: masterSlots.size,
       emptyPassword: status === 0,
       openedBy: await openedBy(),
-      tpmPcrs: tokens[0]?.["tpm2-pcrs"] ?? [],
+      tpmPcrs: chipTokens[0]?.["tpm2-pcrs"] ?? [],
     };
   };
   const store = createDiskRecoveryStore({ hostRoot, ownerUid, inspectHostState: inspect });
@@ -231,6 +292,167 @@ export async function startDisk({
   return { action: "ready", diskUuid, ...state };
 }
 
+/** @param {Record<string, unknown>} occupied */
+function freeSlot(occupied) {
+  const free = Array.from({ length: 32 }, (_, number) => String(number)).find(
+    (slot) => !Object.hasOwn(occupied, slot),
+  );
+  if (free === undefined) throw diskRefused();
+  return free;
+}
+
+/**
+ * The host holds the name-tag lock while it changes the LUKS header.
+ * @param {{boxId:string, masterKeyId:string, diskKey:string|null, retire:boolean, currentMasterKeyId:string|null}} input
+ */
+export async function changeDiskMasterSlot(
+  { boxId, masterKeyId, diskKey, retire, currentMasterKeyId },
+  {
+    hostRoot = HOST_ROOT,
+    ownerUid = 0,
+    inspect = () => inspectEncryptedHostState({ hostRoot }),
+    command = (name, args, secret, otherSecret) =>
+      runDiskCommand(name, args, secret, { otherSecret }),
+    run,
+  },
+) {
+  const { diskUuid } = await inspect();
+  const device = `/dev/disk/by-uuid/${diskUuid}`;
+  const metadata = JSON.parse(
+    await run("cryptsetup", ["luksDump", "--dump-json-metadata", device]),
+  );
+  const slots = masterSlotTokens(metadata);
+  const occupied = (slot) => Object.hasOwn(metadata.keyslots, slot);
+  const chips = Object.values(metadata.tokens).filter((token) => token.type === "systemd-tpm2");
+  const installerSlots = Object.keys(metadata.keyslots).filter(
+    (slot) => !chips[0]?.keyslots.includes(slot) && !slots.some((master) => master.slot === slot),
+  );
+  if (
+    chips.length !== 1 ||
+    chips[0].keyslots.length !== 1 ||
+    installerSlots.length !== 1 ||
+    slots.length !==
+      Object.values(metadata.tokens).filter((token) => token.type === MASTER_TOKEN).length ||
+    new Set(slots.map(({ slot }) => slot)).size !== slots.length
+  )
+    throw diskRefused();
+  const current = slots.find((slot) => slot.masterKeyId === masterKeyId && slot.boxId === boxId);
+  const latestPublication = Math.max(0, ...slots.map((slot) => slot.published));
+  const checked = async (args, secret, otherSecret) => {
+    try {
+      if ((await command("cryptsetup", args, secret, otherSecret)).status !== 0)
+        throw diskRefused();
+    } finally {
+      secret?.fill(0);
+      otherSecret?.fill(0);
+    }
+  };
+  const verify = (slot, key) =>
+    checked(
+      ["open", "--test-passphrase", "--key-slot", slot, "--key-file", "/proc/self/fd/3", device],
+      diskRecoveryKeyPassphrase(key),
+    );
+  const writeToken = (tokenId, slot, bound, replace, published = 0) =>
+    run(
+      "cryptsetup",
+      [
+        "token",
+        "import",
+        "--token-id",
+        tokenId,
+        ...(replace ? ["--token-replace"] : []),
+        "--json-file",
+        "-",
+        device,
+      ],
+      Buffer.from(
+        JSON.stringify({
+          type: MASTER_TOKEN,
+          keyslots: bound ? [slot] : [],
+          slot,
+          boxId,
+          masterKeyId,
+          ...(published ? { published } : {}),
+        }),
+      ),
+    );
+  const key = diskKey === null ? null : Buffer.from(diskKey, "hex");
+  try {
+    const store = createDiskRecoveryStore({ hostRoot, ownerUid, inspectHostState: inspect });
+    await store.withKey({ diskUuid }, async (installer) => {
+      await verify(installerSlots[0], installer);
+      const removeSlot = async (old) => {
+        if (occupied(old.slot)) {
+          await checked(
+            ["luksKillSlot", "--batch-mode", "--key-file", "/proc/self/fd/3", device, old.slot],
+            diskRecoveryKeyPassphrase(installer),
+          );
+          delete metadata.keyslots[old.slot];
+        }
+        await run("cryptsetup", ["token", "remove", "--token-id", old.tokenId, device]);
+        delete metadata.tokens[old.tokenId];
+      };
+      if (retire) {
+        if (!current?.bound || !occupied(current.slot)) throw diskRefused();
+        if (key !== null) await verify(current.slot, key);
+        // A reset may erase the venue's current key ID before old-slot cleanup can finish.
+        if (current.published === 0 || current.published < latestPublication)
+          await writeToken(current.tokenId, current.slot, true, true, latestPublication + 1);
+        for (const old of slots.filter((slot) => slot.tokenId !== current.tokenId))
+          await removeSlot(old);
+        return;
+      }
+      if (key === null) throw diskRefused();
+      if (current?.bound) {
+        await verify(current.slot, key);
+        return;
+      }
+      const freshSetup = currentMasterKeyId === "fresh-setup";
+      const unknownCurrent = freshSetup || currentMasterKeyId === null;
+      if (!current && slots.length >= (unknownCurrent ? 3 : 2)) {
+        // Setup admits a new box ID before writing a key. With no venue row, either inherited
+        // slot could still be the current one. Only this setup's own candidate can be replaced.
+        const abandoned = slots.find((slot) =>
+          unknownCurrent
+            ? freshSetup && slot.boxId === boxId
+            : slot.masterKeyId !== currentMasterKeyId || slot.boxId !== boxId,
+        );
+        if (abandoned === undefined) throw diskRefused();
+        await removeSlot(abandoned);
+        slots.splice(slots.indexOf(abandoned), 1);
+      }
+      const slot =
+        current?.slot ??
+        freeSlot({
+          ...metadata.keyslots,
+          ...Object.fromEntries(slots.map(({ slot }) => [slot, true])),
+        });
+      const tokenId = current?.tokenId ?? freeSlot(metadata.tokens);
+      // A token cannot bind to a slot that does not exist. Reserve its number before adding it so
+      // a power cut leaves enough information to boot and to retry the same enrolment.
+      if (!current) await writeToken(tokenId, slot, false, false);
+      if (!occupied(slot))
+        await checked(
+          [
+            "luksAddKey",
+            "--new-key-slot",
+            slot,
+            "--key-file",
+            "/proc/self/fd/3",
+            device,
+            "/proc/self/fd/4",
+          ],
+          diskRecoveryKeyPassphrase(installer),
+          diskRecoveryKeyPassphrase(key),
+        );
+      await verify(slot, key);
+      await writeToken(tokenId, slot, true, true, latestPublication + 1);
+    });
+  } finally {
+    key?.fill(0);
+  }
+}
+
 export async function readDiskOpening({ path = "/run/waitron-disk-opened", ownerUid = 0 } = {}) {
   const handle = await fs.open(
     path,
@@ -241,7 +463,9 @@ export async function readDiskOpening({ path = "/run/waitron-disk-opened", owner
     if (!stat.isFile() || stat.uid !== ownerUid || (stat.mode & 0o077) !== 0 || stat.size > 16)
       throw Object.assign(new Error("disk_start.refused"), { code: "disk_start.refused" });
     const text = await handle.readFile("utf8");
-    return text === "chip\n" ? "chip" : text === "bootstrap\n" ? "bootstrap" : null;
+    if (text === "chip\n") return "chip";
+    if (text === "master\n") return "master";
+    return text === "bootstrap\n" ? "bootstrap" : null;
   } finally {
     await handle.close();
   }

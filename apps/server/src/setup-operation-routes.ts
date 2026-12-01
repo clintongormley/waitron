@@ -27,6 +27,7 @@ import { writeBackupKeyOne } from "./backup-key-record.js";
 import type { JoinedBox } from "./box-join-attempt.js";
 import { labelContactUrl } from "./box-name.js";
 import { cloudRestorePointId } from "./cloud-restore-request.js";
+import { writeSetupDiskSlot } from "./disk-master-key.js";
 import { isSecure } from "./encrypted-connection.js";
 import { errnoOf } from "./errno.js";
 import { resolveLoginLocale } from "./login-locale.js";
@@ -383,7 +384,11 @@ export function mountSetupOperationRoutes(
       if (!setupPhaseReached(operation, "publishing")) {
         const madeAt = new Date();
         const masterKey = makeNewMasterKey(madeAt.toISOString().slice(0, 10));
-        const shown = { made: masterKey.made, madeAt: madeAt.toISOString() };
+        const { made } = masterKey;
+        const writeDiskSlot = (retire: boolean) =>
+          writeSetupDiskSlot(deps.writeDiskMasterKey, db, result.nodeId, made.masterKey, retire);
+        await writeDiskSlot(false);
+        const shown = { made, madeAt: madeAt.toISOString() };
         const packLocale =
           resolveLoginLocale(
             c.req.header("X-Waitron-Recovery-Pack-Locale"),
@@ -415,6 +420,9 @@ export function mountSetupOperationRoutes(
         // Last venue.db write: a failure before it leaves no master_keys row.
         madeMasterKey = await saveNewMasterKey(db, masterKey, madeAt, null, pack);
         await operation?.advance("publishing", { ...operation.data, cloudStaffEmailUnavailable });
+        await writeDiskSlot(true).catch((error: unknown) => {
+          log("warn", "setup.disk_slot_retire_failed", { errorCode: codeOf(error) });
+        });
       }
 
       const publicResult = {
@@ -835,7 +843,7 @@ export function mountSetupOperationRoutes(
                 environment: rawEnvironment,
                 ...credentials,
               },
-              { oldBoxGone },
+              { oldBoxGone, ...(deps.writeDiskMasterKey === undefined ? {} : { masterKey }) },
             );
             if (drive && deps.drives !== undefined)
               await releaseDrives({ host: deps.drives.requests, places: deps.drives.places, log });

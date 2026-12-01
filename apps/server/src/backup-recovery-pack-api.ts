@@ -1,7 +1,7 @@
 import { isSecure } from "./encrypted-connection.js";
 import { eq } from "drizzle-orm";
 import type { Context, Hono } from "hono";
-import { masterKeyMatches, type KeyRing } from "@waitron/credentials";
+import { masterKeyId, masterKeyMatches, type KeyRing } from "@waitron/credentials";
 import {
   insertMasterKey,
   readCurrentMasterKey,
@@ -35,6 +35,7 @@ import {
 } from "./backup-key-record.js";
 import { drawRecoveryPack, nextPackNumber } from "./backup-recovery-pack-output.js";
 import { packStatus } from "./backup-recovery-pack-status.js";
+import { DISK_HOST_STATUS, type WriteDiskMasterKey } from "./disk-master-key.js";
 import type { BackupRuntimeStatus } from "./backup-supervisor.js";
 import type { Turns } from "./backup-turns.js";
 import type { Logger } from "./logger.js";
@@ -47,6 +48,7 @@ import type { WaitingMasterKey, WaitingMasterKeyHolder } from "./waiting-master-
 import "./errors.js";
 
 export interface BackupRecoveryPackMakeDeps extends BackupKeyChangeDeps {
+  writeDiskMasterKey?: WriteDiskMasterKey;
   cloud?: {
     connection: Pick<CloudConnection, "status" | "emergency">;
     managementOrigin: string;
@@ -69,6 +71,7 @@ export interface BackupRecoveryPackMakeDeps extends BackupKeyChangeDeps {
 
 const makeRun = createErrorBoundary(
   {
+    ...DISK_HOST_STATUS,
     "management_session.required": 401,
     "management_session.expired": 401,
     "person.suspended": 403,
@@ -349,7 +352,7 @@ export function mountBackupRecoveryPackMakeApi(
 
   /** Takes the waiting key as the venue's master key, and its pack as the venue's latest, once the
    * browser sends back the key its pack showed, and answers whether backups now take its backup
-   * key. A confirm repeated after its answer was lost answers again and writes nothing. */
+   * key. A repeated confirm can finish retiring the previous disk slot. */
   async function confirmNewMasterKey(
     token: string,
     number: number,
@@ -364,7 +367,7 @@ export function mountBackupRecoveryPackMakeApi(
     }
     const waiting = holder.waiting;
     if (waiting === undefined || waiting.pack !== number) {
-      const current = await withTransaction(deps.db, async (tx) => {
+      const confirmed = await withTransaction(deps.db, async (tx) => {
         const { authorizedBy } = await authorizeManager(tx, {
           managementSessionId: token,
           permission: "system.manage",
@@ -379,19 +382,34 @@ export function mountBackupRecoveryPackMakeApi(
           !masterKeyMatches(bytes, current.checkValue)
         )
           invalid("unknown_pack");
-        return current;
+        return { publicKey: current.publicKey, bytes };
       });
-      return backupsTake(current.publicKey);
+      await deps.writeDiskMasterKey?.(nodeId, confirmed.bytes, true);
+      return backupsTake(confirmed.publicKey);
     }
     if (bytes === null || !masterKeyMatches(bytes, waiting.checkValue)) invalid("unknown_pack");
-    await withTransaction(deps.db, async (tx) => {
+    const authorizeWaiting = async (tx: Transaction, touch: boolean) => {
       const { authorizedBy } = await authorizeManager(tx, {
         managementSessionId: token,
         permission: "system.manage",
+        touch,
       });
-      if (waiting.personId !== authorizedBy) invalid("unknown_pack");
       // A tab already closed would never learn that the box took the key.
-      if (signal.aborted) invalid("unknown_pack");
+      if (waiting.personId !== authorizedBy || signal.aborted) invalid("unknown_pack");
+    };
+    if (deps.writeDiskMasterKey !== undefined) {
+      // The backup turns serialize key changes. Disk work must leave the venue write lock free.
+      await authorizeWaiting(deps.db, false);
+      const current = await readCurrentMasterKey(deps.db);
+      await deps.writeDiskMasterKey(
+        nodeId,
+        bytes,
+        false,
+        current === null ? null : masterKeyId(current.publicKey).toString("hex"),
+      );
+    }
+    await withTransaction(deps.db, async (tx) => {
+      await authorizeWaiting(tx, true);
       await insertMasterKey(tx, {
         name: waiting.name,
         checkValue: waiting.checkValue,
@@ -408,7 +426,11 @@ export function mountBackupRecoveryPackMakeApi(
       });
     });
     holder.forget();
-    return takeBackupKey(waiting, bytes);
+    const backupsUseNewKey = await takeBackupKey(waiting, bytes);
+    await deps.writeDiskMasterKey?.(nodeId, bytes, true).catch((error: unknown) => {
+      log("warn", "backup.disk_slot_retire_failed", { errorCode: failure(error) });
+    });
+    return backupsUseNewKey;
   }
 
   async function takeBackupKey(waiting: WaitingMasterKey, masterKey: Uint8Array): Promise<boolean> {

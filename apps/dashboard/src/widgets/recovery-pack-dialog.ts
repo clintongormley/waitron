@@ -96,6 +96,7 @@ export class RecoveryPackDialog extends LitElement {
   @state() private keyRefusal: { keyName: string | null } | null = null;
   /** Counts each message that settles a step, so a repeated one is drawn anew and announced again. */
   @state() private settled = 0;
+  @state() private diskRefusal: "unavailable" | "retry" | undefined;
 
   #generation = 0;
   #sent = false;
@@ -291,7 +292,8 @@ export class RecoveryPackDialog extends LitElement {
       made.masterKey.key,
       confirming.signal,
     );
-    let confirmed = answer !== null;
+    const diskRefusal = typeof answer === "string" ? answer : undefined;
+    let confirmed = answer !== null && diskRefusal === undefined;
     let after: RecoveryPackStatus | null = null;
     if (!confirmed) {
       if (generation !== this.#generation) return;
@@ -307,6 +309,7 @@ export class RecoveryPackDialog extends LitElement {
     if (generation !== this.#generation) return;
     this.#confirming = null;
     this.busy = false;
+    this.diskRefusal = confirmed ? undefined : diskRefusal;
     if (
       !confirmed &&
       after &&
@@ -319,7 +322,7 @@ export class RecoveryPackDialog extends LitElement {
       this.step = "not-kept";
     } else {
       this.backupKeyUnchanged =
-        answer === null
+        answer === null || typeof answer === "string"
           ? after?.backupKey?.fromCurrentMasterKey === false || after?.backupsUseOlderKey === true
           : answer?.backupKeyChanged === false;
       this.shown ??= {
@@ -348,15 +351,18 @@ export class RecoveryPackDialog extends LitElement {
     number: number,
     masterKey: string,
     signal: AbortSignal,
-  ): Promise<{ backupKeyChanged: false } | undefined | null> {
+  ): Promise<{ backupKeyChanged: false } | undefined | null | "unavailable" | "retry"> {
+    let diskRefusal: null | "unavailable" | "retry" = null;
     for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
       try {
         return await api.markRecoveryPackReceived(number, masterKey, signal);
-      } catch {
-        // Tried again once; then the caller decides.
+      } catch (error) {
+        const code = codeOf(error);
+        if (code === "box_host.unavailable") diskRefusal = "unavailable";
+        if (code === "box_host.busy" || code === "box_host.failed") diskRefusal = "retry";
       }
     }
-    return null;
+    return diskRefusal;
   }
 
   /** Hands the card the status only while this dialog session is still open: the card re-reads on close. */
@@ -446,7 +452,7 @@ export class RecoveryPackDialog extends LitElement {
           ? html`${keyed(
               this.settled,
               html`<p class="warning" data-test="not-known" role="alert" tabindex="-1">
-                ${t("recovery_pack_dialog.not_known")}
+                ${t(this.diskRefusal ? `recovery_pack_dialog.disk_host_${this.diskRefusal}` : "recovery_pack_dialog.not_known")}
               </p>`,
             )}
             ${this.#keyBox(this.shown)}`

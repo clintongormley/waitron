@@ -67,6 +67,7 @@ export {
   authorityKey,
   authorityKeyMatches,
   backupKey,
+  diskKey,
   LARGEST_BACKUP_KEY_NUMBER,
   makeMasterKey,
   masterKeyCheckValue,

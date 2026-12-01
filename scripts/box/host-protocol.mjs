@@ -17,6 +17,7 @@ export const HOST_VERBS = Object.freeze([
   "screen.read",
   "screen.set",
   "tag.write",
+  "disk.master_slot",
   "storage.list",
   "storage.release",
 ]);
@@ -62,6 +63,7 @@ const FIELD_KEYS = Object.freeze({
   "screen.read": [],
   "screen.set": ["start"],
   "tag.write": ["tag"],
+  "disk.master_slot": ["boxId", "masterKeyId", "diskKey", "retire", "currentMasterKeyId"],
   "storage.list": [],
   "storage.release": [],
 });
@@ -75,6 +77,7 @@ const ACTOR_SOURCES = Object.freeze({
   "screen.read": ["person", "server"],
   "screen.set": ["person"],
   "tag.write": ["server"],
+  "disk.master_slot": ["server"],
   "storage.list": ["person", "server"],
   "storage.release": ["person", "server"],
 });
@@ -162,6 +165,22 @@ function checkedFields(verb, fields) {
       copy.tag = tag;
       break;
     }
+    case "disk.master_slot":
+      if (
+        typeof copy.boxId !== "string" ||
+        !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(copy.boxId) ||
+        typeof copy.masterKeyId !== "string" ||
+        !/^[0-9a-f]{16}$/.test(copy.masterKeyId) ||
+        (!(copy.diskKey === null && copy.retire === true) &&
+          (typeof copy.diskKey !== "string" || !/^[0-9a-f]{64}$/.test(copy.diskKey))) ||
+        typeof copy.retire !== "boolean" ||
+        (copy.currentMasterKeyId !== null &&
+          copy.currentMasterKeyId !== "fresh-setup" &&
+          (typeof copy.currentMasterKeyId !== "string" ||
+            !/^[0-9a-f]{16}$/.test(copy.currentMasterKeyId)))
+      )
+        return null;
+      break;
   }
   return Object.freeze(copy);
 }
@@ -252,6 +271,7 @@ export const REPLY_REFUSALS = Object.freeze({
   "screen.read": Object.freeze([]),
   "screen.set": Object.freeze([]),
   "tag.write": Object.freeze(["busy", "no_free_token", "header_unreadable", "no_space"]),
+  "disk.master_slot": Object.freeze(["busy"]),
   "storage.list": Object.freeze(["busy"]),
   "storage.release": Object.freeze(["busy"]),
 });
@@ -386,6 +406,7 @@ const REPLY_RULES = Object.freeze({
     const { tag } = reply;
     return TAG_OUTCOMES.includes(/** @type {string} */ (tag)) ? { ok: true, tag } : null;
   },
+  "disk.master_slot": (reply) => (exactRecord(reply, ["ok"]) ? { ok: true } : null),
   "storage.list": (reply) => {
     if (!exactRecord(reply, ["ok", "drives"])) return null;
     const drives = checkedDrives(reply.drives);
@@ -486,6 +507,7 @@ const VERB_ADAPTER = Object.freeze({
   "screen.read": "screenRead",
   "screen.set": "screenSet",
   "tag.write": "tagWrite",
+  "disk.master_slot": "diskMasterSlot",
   "storage.list": "storageList",
   "storage.release": "storageRelease",
 });
@@ -495,7 +517,7 @@ const HOST_FAILED_LINE = '{"ok":false,"reason":"host_failed"}\n';
 /**
  * Each adapter is called as a plain function, never with `this`.
  * @typedef {Record<string, (...args: any[]) => unknown>} HostAdapters  exactly networkRead,
- *   networkScan, networkJoin, networkForget, screenRead, screenSet, tagWrite, storageList,
+ *   networkScan, networkJoin, networkForget, screenRead, screenSet, tagWrite, diskMasterSlot, storageList,
  *   storageRelease and log
  */
 

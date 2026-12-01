@@ -480,6 +480,7 @@ function makeDeps(overrides: Partial<SetupDeps> = {}): {
   const runFiscalTest = vi.fn().mockResolvedValue({ status: "accepted" });
   const assertFiscalReady = vi.fn().mockResolvedValue(undefined);
   const db = {
+    select: () => ({ from: () => ({ orderBy: () => ({ limit: async () => [] }) }) }),
     withWriteLock: async () => {
       calls.push("sealCredential");
     },
@@ -746,6 +747,29 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
       socket.destroy();
       await f.close();
     }
+  });
+
+  it("keeps the setup key private when the installed disk refuses enrolment", async () => {
+    const app = new Hono();
+    let decodedKey: Uint8Array | undefined;
+    const { deps, calls, requestRestart } = makeDeps({
+      installationOrigin: "usb",
+      writeDiskMasterKey: async (_boxId, key) => {
+        expect(key.some((byte) => byte !== 0)).toBe(true);
+        decodedKey = key;
+        throw new AppError("box_host.failed", { reason: "host_failed" });
+      },
+    });
+    mountSetup(app, deps, noopLog);
+    const answer = await postProvision(app, prepareBody());
+    expect(answer.status).toBe(502);
+    expect(await answer.json()).toEqual({
+      error: { code: "box_host.failed", params: { reason: "host_failed" } },
+    });
+    expect(calls).not.toContain("saveMasterKey");
+    expect(calls).not.toContain("persistTrading");
+    expect(requestRestart).not.toHaveBeenCalled();
+    expect(decodedKey?.every((byte) => byte === 0)).toBe(true);
   });
 
   it("refuses a blank Prepare password beside its field without a Cloud binding", async () => {
@@ -4539,15 +4563,24 @@ describe("setup routes — remaining refusals and resumption paths", () => {
       await tick();
     });
 
-    it("stages a restore directly when this box keeps no setup progress", async () => {
+    it.each([false, true])("stages an archive on an installed box: %s", async (installed) => {
       const deps = restoreDeps();
+      if (installed)
+        deps.stageRestore.mockRejectedValue(
+          new AppError("box_host.failed", { reason: "host_failed" }),
+        );
       const app = new Hono();
-      mountSetup(app, deps, noopLog);
-
+      mountSetup(
+        app,
+        {
+          ...deps,
+          ...(installed ? { installationOrigin: "usb", writeDiskMasterKey: async () => {} } : {}),
+        },
+        noopLog,
+      );
       const res = await postRestore(app, Uint8Array.from([4, 5]), "preproduction");
-
-      expect(res.status).toBe(202);
-      expect(await res.json()).toEqual({ restoreStaged: true, restarting: true });
+      expect(res.status).toBe(installed ? 502 : 202);
+      if (!installed) expect(await res.json()).toEqual({ restoreStaged: true, restarting: true });
       expect(deps.stageRestore).toHaveBeenCalledWith(
         {
           kind: "archive-file",
@@ -4557,10 +4590,10 @@ describe("setup routes — remaining refusals and resumption paths", () => {
           masterKey: RESTORE_MASTER_KEY_TEXT,
           environment: "preproduction",
         },
-        { oldBoxGone: false },
+        { oldBoxGone: false, ...(installed ? { masterKey: RESTORE_MASTER_KEY_TEXT } : {}) },
       );
       await tick();
-      expect(deps.requestRestart).toHaveBeenCalledOnce();
+      expect(deps.requestRestart).toHaveBeenCalledTimes(installed ? 0 : 1);
     });
 
     it("answers a repeated restore after a restart without staging it again", async () => {
