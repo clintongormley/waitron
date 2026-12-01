@@ -22,6 +22,7 @@ import {
   parseCustomItemApproval,
 } from "./custom-item-approval.js";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
+import { isEmailDelivery } from "./invoice-choice-delivery.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { sendingCfg } from "./made-here.js";
@@ -327,14 +328,9 @@ export function mountTillWorkingOrderRoutes(
         } | null;
       }>(c);
       const delivery = body.delivery;
-      const emailAvailable =
-        delivery !== null &&
-        typeof delivery === "object" &&
-        "medium" in delivery &&
-        delivery.medium === "email"
-          ? (await withTransaction(deps.db, async (tx) => deps.invoiceEmailAvailable?.(tx))) ===
-            true
-          : false;
+      const emailAvailable = isEmailDelivery(delivery)
+        ? (await withTransaction(deps.db, async (tx) => deps.invoiceEmailAvailable?.(tx))) === true
+        : false;
       const revision = await setOrderInvoiceChoice(
         deps.db,
         deps.backend,

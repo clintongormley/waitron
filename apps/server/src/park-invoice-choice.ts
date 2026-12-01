@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
-import { checkedInvoiceChoiceDelivery } from "./invoice-choice-delivery.js";
+import { checkedInvoiceChoiceDelivery, isEmailDelivery } from "./invoice-choice-delivery.js";
 import type { OriginConfig } from "./trading-context.js";
 
 /** A park's invoice choice, shaped like the invoice-choice route's body. */
@@ -36,12 +36,8 @@ export async function saveParkInvoiceDelivery(
 ): Promise<void> {
   const delivery = choice.delivery;
   if (delivery === undefined) return;
-  const email =
-    delivery !== null &&
-    typeof delivery === "object" &&
-    "medium" in delivery &&
-    delivery.medium === "email";
-  const emailAvailable = email && (await person.invoiceEmailAvailable?.(tx)) === true;
+  const emailAvailable =
+    isEmailDelivery(delivery) && (await person.invoiceEmailAvailable?.(tx)) === true;
   const invoiceDelivery = await checkedInvoiceChoiceDelivery(tx, {
     delivery,
     invoiceType: choice.invoiceType,
