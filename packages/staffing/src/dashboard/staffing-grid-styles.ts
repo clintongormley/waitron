@@ -139,7 +139,12 @@ export const staffingGridStyles = css`
   .guide-label {
     position: relative;
     display: block;
+    inline-size: fit-content;
+    max-inline-size: 100%;
     overflow-wrap: anywhere;
+  }
+  .guide-label[data-covered] {
+    visibility: hidden;
   }
   .guide-department {
     white-space: nowrap;

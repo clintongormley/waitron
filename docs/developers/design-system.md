@@ -3714,7 +3714,7 @@ season, and a date that follows the season reads "Follows the season". Special d
 different business-day starts show a clock scale per column. If a copied block crosses the start
 of a selected date, the chooser stays open, names that date and leaves every selected date alone.
 Behind the staffing blocks, a department's opening periods are faint bands in their own colours.
-Guide labels give way when staffing overlaps their band. A prep station shows the sending ranges of the periods whose
+A guide label is hidden while a staffing block covers any part of it. A prep station shows the sending ranges of the periods whose
 menus route it dishes, ending at the period's end, in one stable lane per sending department. A long
 department name is truncated to one line so it leaves room for the period; the day's accessible
 description keeps every full department name, period and time. Empty department and station

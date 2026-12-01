@@ -372,6 +372,12 @@ test("block placement prefers the end side, then start, then below when neither 
   placePopover(popup, button, false, "side");
   expect(popup.style.left).toBe("32px");
   expect(popup.style.top).toBe("54px");
+
+  popup.style.width = "120px";
+  button.dir = "rtl";
+  placePopover(popup, button, false, "side");
+  expect(popup.style.left).toBe(`${innerWidth / 2 - 140}px`);
+  expect(popup.style.top).toBe("30px");
 });
 
 test("paint chooser fallback layout is positioned, hittable and cancels", async () => {

@@ -128,6 +128,7 @@ export class StaffingGrid extends LitElement {
     anchor: number;
   } | null = null;
   readonly #fade = new OverflowFade(this);
+  readonly #guideResize = new ResizeObserver(() => this.#hideCoveredGuideLabels());
   readonly #stroke = new ColumnStroke(this, {
     includeChangeover: false,
     cutover: (key) => this.#cutover(key),
@@ -190,8 +191,14 @@ export class StaffingGrid extends LitElement {
     return dropped;
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.#guideResize.observe(this);
+  }
+
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.#guideResize.disconnect();
     this.#stopAwaitingRelease();
   }
 
@@ -223,6 +230,41 @@ export class StaffingGrid extends LitElement {
       this.#dropStroke();
       this.#unpick();
       this.#chooser.close(false);
+    }
+  }
+
+  protected override updated(changes: PropertyValues<this>): void {
+    const layoutProperties = [
+      "columns",
+      "cutover",
+      "days",
+      "seasonBlocks",
+      "staffRoles",
+      "guides",
+      "guideKind",
+      "guideDepartmentIds",
+    ] as const;
+    if (layoutProperties.some((property) => changes.has(property))) this.#hideCoveredGuideLabels();
+  }
+
+  #hideCoveredGuideLabels(): void {
+    for (const day of this.renderRoot.querySelectorAll(".day")) {
+      const labels = day.querySelectorAll(".guide-label");
+      if (labels.length === 0) continue;
+      const blocks = [...day.querySelectorAll(".block")].map((block) =>
+        block.getBoundingClientRect(),
+      );
+      const covered = [...labels].map((label) => {
+        const box = label.getBoundingClientRect();
+        return blocks.some(
+          (block) =>
+            block.left < box.right &&
+            block.right > box.left &&
+            block.top < box.bottom &&
+            block.bottom > box.top,
+        );
+      });
+      labels.forEach((label, index) => label.toggleAttribute("data-covered", covered[index]!));
     }
   }
 
@@ -561,30 +603,18 @@ export class StaffingGrid extends LitElement {
           .join("; ")
       : t(this.guideKind === "station" ? "staffing.grid.no_orders" : "staffing.grid.closed");
   }
-  #guide(
-    range: StaffingGuideRange,
-    departments: readonly string[],
-    cutover: string,
-    occupied: readonly { start: number; end: number }[],
-  ) {
+  #guide(range: StaffingGuideRange, departments: readonly string[], cutover: string) {
     const { start, end } = drawnSpan(range, cutover);
     const lanes = this.guideKind === "station" ? Math.max(1, departments.length) : 1;
     const lane = this.guideKind === "station" ? departments.indexOf(range.departmentId) : 0;
-    const covered = occupied.some((block) => block.start < end && block.end > start);
     return html`<div
       class="guide"
       aria-hidden="true"
       data-colour=${range.periodColour}
       style=${styleMap({ top: `${(start / DAY) * 100}%`, height: `${((end - start) / DAY) * 100}%`, "inset-inline-start": `${(lane / lanes) * 100}%`, width: `${100 / lanes}%` })}
     >
-      ${
-        covered
-          ? nothing
-          : html`
-              ${this.guideKind === "station" ? html`<span class="guide-label guide-department">${range.departmentName}</span>` : nothing}
-              <span class="guide-label">${range.periodName} ${range.startsAt}–${range.endsAt}</span>
-            `
-      }
+      ${this.guideKind === "station" ? html`<span class="guide-label guide-department">${range.departmentName}</span>` : nothing}
+      <span class="guide-label">${range.periodName} ${range.startsAt}–${range.endsAt}</span>
     </div>`;
   }
   #preview(column: StaffingColumn, cutover: string) {
@@ -713,7 +743,8 @@ export class StaffingGrid extends LitElement {
       return { column, day, cutover, lanes: laneLayout(day, cutover, this.staffRoles) };
     });
     const widths = days.map(({ lanes }) => {
-      const laneWidth = `var(--wt-tap-min) * ${lanes[0]?.lanes ?? 1} + 1px`;
+      // Keep fractional grid rounding from taking a lane below the touch target after the border.
+      const laneWidth = `var(--wt-tap-min) * ${lanes[0]?.lanes ?? 1} + 2px`;
       const width = `max(var(--wt-space-6) * 4, ${laneWidth})`;
       return perDate ? `calc(${width} + var(--times-width))` : width;
     });
@@ -784,7 +815,6 @@ export class StaffingGrid extends LitElement {
           ${perDate ? nothing : timeRuler(firstStart)}
           ${days.map(({ column, day, cutover, lanes }) => {
             const inherited = this.#value(column.key) === null;
-            const occupied = day.map((block) => drawnSpan(block, cutover));
             const body = html`<div
               class="day"
               role="group"
@@ -806,7 +836,7 @@ export class StaffingGrid extends LitElement {
               <span hidden id=${`guide-description-${column.key}`}
                 >${this.#guideSummary(column.key)}</span
               >
-              ${(this.guides.get(column.key) ?? []).map((range) => this.#guide(range, guideDepartments, cutover, occupied))}
+              ${(this.guides.get(column.key) ?? []).map((range) => this.#guide(range, guideDepartments, cutover))}
               ${!this.guides.get(column.key)?.length ? html`<span class="guide-empty">${this.#guideSummary(column.key)}</span>` : nothing}
               ${day.map((block, index) => this.#block(column, block, index, lanes[index]!, inherited, cutover))}
               ${this.#preview(column, cutover)}

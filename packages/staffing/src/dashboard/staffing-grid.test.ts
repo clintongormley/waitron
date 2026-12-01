@@ -306,6 +306,29 @@ for (const [width, height, scrolls] of [
     }
   });
 
+test("a crowded day keeps three lanes at least as wide as the touch target", async () => {
+  const old = [innerWidth, innerHeight];
+  try {
+    await page.viewport(390, 844);
+    const el = await grid({
+      mon: [],
+      tue: [headChef, sous, { ...headChef, staffRoleId: "dw" }],
+      wed: [],
+      thu: [],
+      fri: [],
+      sat: [],
+      sun: [],
+    });
+    const widths = [...column(el, "tue").querySelectorAll("button.block")].map(
+      (block) => block.getBoundingClientRect().width,
+    );
+    expect(widths).toHaveLength(3);
+    for (const width of widths) expect(width).toBeGreaterThanOrEqual(44);
+  } finally {
+    await page.viewport(old[0]!, old[1]!);
+  }
+});
+
 test("at 390×844 a narrow block shows both its times or neither", async () => {
   const old = [window.innerWidth, window.innerHeight];
   try {
@@ -1476,7 +1499,9 @@ test("guides are drawn faintly behind the blocks, inert, at their times", async 
   );
   const guides = [...column(el, "mon").querySelectorAll<HTMLElement>(".guide")];
   expect(guides).toHaveLength(2);
-  expect(guides[0]!.textContent).not.toContain("Lunch");
+  expect(
+    guides[0]!.querySelector(".guide-label")?.checkVisibility({ visibilityProperty: true }),
+  ).not.toBe(true);
   expect(guides[1]!.textContent).toContain("Dinner");
   const summary = el.shadowRoot!.getElementById("guide-description-mon");
   expect(summary?.textContent).toContain("Lunch");
@@ -1492,6 +1517,22 @@ test("guides are drawn faintly behind the blocks, inert, at their times", async 
   expect(guides[1]!.compareDocumentPosition(block(el, "mon"))).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
+});
+
+test("a late staffing block leaves the period label visible until a block covers its text", async () => {
+  const el = await grid(
+    { mon: [{ ...headChef, startsAt: "15:45", endsAt: "16:00" }] },
+    {
+      guides: new Map([["mon", [{ ...guideIdentity, startsAt: "12:00", endsAt: "16:00" }]]]),
+    },
+  );
+  const label = () => column(el, "mon").querySelector(".guide-label");
+  expect(label()?.textContent?.trim()).toBe("Lunch 12:00–16:00");
+  expect(label()?.checkVisibility({ visibilityProperty: true })).toBe(true);
+
+  el.days = new Map([["mon", [{ ...headChef, startsAt: "12:15", endsAt: "16:00" }]]]);
+  await el.updateComplete;
+  expect(label()?.checkVisibility({ visibilityProperty: true })).toBe(false);
 });
 
 test("read-only: a drag adds nothing, blocks are not buttons, nothing deletes, and no ⋮", async () => {

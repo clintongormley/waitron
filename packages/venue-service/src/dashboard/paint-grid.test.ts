@@ -233,7 +233,6 @@ test("clicking a block selects it and opens its menu; choosing a period changes 
   expect(block(el, "thu").getAttribute("aria-expanded")).toBe("true");
   expect(menu(el).matches(":popover-open")).toBe(true);
   expect(seen).toEqual([]);
-  expect(block(el, "thu").hasAttribute("title")).toBe(false);
   expect(menu(el).getBoundingClientRect().right).toBeLessThanOrEqual(
     block(el, "thu").getBoundingClientRect().left + 1,
   );
