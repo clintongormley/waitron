@@ -135,7 +135,8 @@ function placeAmongGroups(
   });
   const later = firingOrder[laterIndex];
   if (later?.kind === "new") {
-    const { releaseOverride: _, ...position } = later;
+    const position = { ...later };
+    delete position.releaseOverride;
     return { place: position, shift: { from: later.slot } };
   }
   const nextSlot =
