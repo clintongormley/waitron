@@ -9,6 +9,7 @@ import {
 } from "@waitron/db";
 import { AppError, isAppError, readVariable } from "@waitron/shared";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { standingOf } from "@waitron/membership";
 import { DEFAULT_STATE_ROOT } from "./boot.js";
 import { deploymentEnvironment, resolveConfigDir } from "./config.js";
 import { deleteBackupRoomNote } from "./backup-room-note.js";
@@ -22,6 +23,9 @@ import { tryLoadNodeIdentity } from "./node-config.js";
 import "./errors.js";
 
 type Env = NodeJS.ProcessEnv;
+
+const ACCEPT_LOSS_WARNING =
+  "A rejoin with --accept-loss permanently deletes any records still held only on this box.";
 
 /** `close` closes both files: an open handle would hold the directory this command empties. */
 async function openVenue(directory: string): Promise<{ db: Database; close(): Promise<void> }> {
@@ -43,6 +47,7 @@ export async function runRejoin(deps: {
   const extras = rest.filter((a) => a !== "--accept-loss");
   if (cmd !== "rejoin" || extras.length > 0) {
     deps.out("usage: waitron-rejoin rejoin [--accept-loss]");
+    deps.out(ACCEPT_LOSS_WARNING);
     return 2;
   }
 
@@ -153,11 +158,18 @@ export async function runRejoin(deps: {
       );
       return 0;
     } catch (err) {
-      if (err instanceof AppError && err.code.startsWith("rejoin.")) {
-        return reportCode(err.code);
-      }
       // A failed migrate arrives as whatever the driver wrote.
-      return failGeneric();
+      if (!(err instanceof AppError) || !err.code.startsWith("rejoin.")) return failGeneric();
+      const code = reportCode(err.code);
+      if (err.code === "rejoin.loss_not_accepted") {
+        if (held !== null && standingOf(held, cfg.nodeId) === "sell-only") {
+          deps.out(
+            "If this box can receive a reset order, use Servers on the main box to check whether the records have arrived.",
+          );
+        }
+        deps.out(ACCEPT_LOSS_WARNING);
+      }
+      return code;
     } finally {
       // A guard refusal throws before `closePreWipe`, leaving the handle open.
       if (!closed) await opened.close().catch(() => {});

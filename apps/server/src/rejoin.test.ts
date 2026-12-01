@@ -74,23 +74,16 @@ describe("rejoinAsSecondary", () => {
     expect(d.wipeDatabase).not.toHaveBeenCalled();
   });
 
-  it("orders close → wipe and returns the carrier on the happy path", async () => {
-    const calls: string[] = [];
-    const d = makeDeps(heldDoc(NODE_ID, "sell-only"), {
-      closePreWipe: vi.fn(async () => {
-        calls.push("close");
-      }),
-      wipeDatabase: vi.fn(async () => {
-        calls.push("wipe");
-      }),
-    });
+  it("keeps a fenced box intact when the operator has not accepted loss", async () => {
+    const d = makeDeps(heldDoc(NODE_ID, "sell-only"));
 
-    await expect(rejoinAsSecondary(d)).resolves.toEqual({ wiped: true, carrierNodeId: CARRIER_ID });
-    expect(calls).toEqual(["close", "wipe"]);
+    const err = await captureError(() => rejoinAsSecondary(d));
+    expect(isAppError(err) && err.code).toBe("rejoin.loss_not_accepted");
+    expect(d.closePreWipe).not.toHaveBeenCalled();
+    expect(d.wipeDatabase).not.toHaveBeenCalled();
   });
 
   it("--accept-loss proceeds to the wipe on a FENCED box with a carrier", async () => {
-    // It waives no guard, and must not block a rejoin either.
     const calls: string[] = [];
     const d = makeDeps(heldDoc(NODE_ID, "sell-only"), {
       acceptLoss: true,
@@ -130,7 +123,7 @@ describe("rejoinAsSecondary", () => {
     const err = await captureError(() => rejoinAsSecondary(d));
     expect(isAppError(err) && err.code).toBe("rejoin.not_fenced");
 
-    const ok = makeDeps(heldDoc(NODE_ID, "sell-only"));
+    const ok = makeDeps(heldDoc(NODE_ID, "sell-only"), { acceptLoss: true });
     await expect(rejoinAsSecondary(ok)).resolves.toEqual({
       wiped: true,
       carrierNodeId: CARRIER_ID,

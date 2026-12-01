@@ -13,7 +13,6 @@ export interface RejoinDeps {
    * not fenced. */
   readonly held: SignedMembershipDocument | null;
   readonly nodeId: string;
-  /** `--accept-loss` waives nothing: it only logs `rejoin.accept_loss`. Both guards still hold. */
   readonly acceptLoss: boolean;
   /** Called after the last guard and before `wipeDatabase`. */
   readonly closePreWipe: () => Promise<void>;
@@ -28,14 +27,6 @@ export interface RejoinResult {
   readonly carrierNodeId: string;
 }
 
-/**
- * Wipes a fenced returned ex-primary so it can re-adopt as a clean secondary. Both guards refuse
- * before anything irreversible runs.
- *
- * WHAT IS GONE, stated so nobody assumes it: rejoin wipes without confirming that every row this
- * node originated reached the carrier. `not_fenced` is what stops it destroying a live primary's
- * unfiled fiscal rows (CLAUDE.md §5).
- */
 export async function rejoinAsSecondary(deps: RejoinDeps): Promise<RejoinResult> {
   const held = deps.held;
   const standing = held === null ? undefined : standingOf(held, deps.nodeId);
@@ -51,9 +42,11 @@ export async function rejoinAsSecondary(deps: RejoinDeps): Promise<RejoinResult>
     throw new AppError("rejoin.no_carrier", {});
   }
 
-  if (deps.acceptLoss) {
-    deps.log("warn", "rejoin.accept_loss", { carrierNodeId: carrier });
+  // The held chart identifies the serving primary but cannot confirm it received this box's records.
+  if (!deps.acceptLoss) {
+    throw new AppError("rejoin.loss_not_accepted", {});
   }
+  deps.log("warn", "rejoin.accept_loss", { carrierNodeId: carrier });
 
   await deps.closePreWipe();
   await deps.wipeDatabase();
