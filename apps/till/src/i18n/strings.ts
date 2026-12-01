@@ -1728,8 +1728,6 @@ export const en = {
   "table.change_dish_served_void":
     "{dish} has already been served and can no longer be changed. Use Cancel… to take it off the bill.",
   "table.void_line": "Cancel…",
-  "table.void_served": "Cancel served…",
-  "table.comp_served": "Discount served…",
   "table.change_sent": "Change…",
   "table.part_unserved": "{n} not served yet",
   "table.part_served": "{n} served",
@@ -4782,8 +4780,6 @@ export const es: Record<StringKey, string> = {
   "table.change_dish_served_void":
     "{dish} ya se ha servido y no se puede cambiar. Usa Cancelar… para quitarlo de la cuenta.",
   "table.void_line": "Cancelar…",
-  "table.void_served": "Cancelar servido…",
-  "table.comp_served": "Descuento servido…",
   "table.change_sent": "Cambiar…",
   "table.part_unserved": "{n} sin servir aún",
   "table.part_served": "{n} servidos",

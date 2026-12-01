@@ -2094,7 +2094,8 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
 
     async function openFlan(el: TillApp, screen: TillTableOrderScreen) {
       const dialog = await openSentWindow(el, screen, "line-6");
-      expect(dialog.textContent).toContain("Flan");
+      const fields = dialog.querySelector<TillModifierPicker>("[data-sent-change-fields]")!;
+      expect(fields.product!.name).toContain("Flan");
       return dialog;
     }
 
@@ -2112,7 +2113,9 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
           fill(es["table.change_dish_started_void_named"], { dish: "Burger", name: "Grill" }),
         );
       expect(flan.open).toBe(true);
-      expect(flan.textContent).toContain("Flan");
+      expect(
+        flan.querySelector<TillModifierPicker>("[data-sent-change-fields]")!.product!.name,
+      ).toContain("Flan");
       expect(windowSentence(flan) ?? "").toBe("");
     });
 

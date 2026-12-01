@@ -93,7 +93,6 @@ import "../widgets/sent-orders.js";
 import type { SentLineInfo, SentReorderDetail } from "../widgets/sent-orders.js";
 import { byFiringOrder, sentPanel, type SentSlice, waitsForFire } from "../state/sent-panel.js";
 import { type SentWindowCount, partlyServed, sentWindowShare } from "../state/sent-window.js";
-import { sentLineNet } from "../state/sent-window.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
   conjunctionList,
@@ -123,9 +122,7 @@ import {
 import { lineProductName, productName } from "../widgets/product-name.js";
 import { quantityText, servableDishes, serveListed, trimQuantity } from "../widgets/dish-format.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
-import { lineNutrition } from "../widgets/line-nutrition.js";
 import {
-  sentByText,
   sentChoices,
   sentDishSheet,
   sentPartStep,
@@ -161,7 +158,7 @@ import type {
   ModifierConfirmDetail,
   TillModifierPicker,
 } from "../widgets/modifier-picker.js";
-import { deriveExtraSelections, sameExtraSelections } from "../state/held-extras.js";
+import { deriveExtraSelections } from "../state/held-extras.js";
 import { deriveOptionSelections, sameOptionSelections } from "../state/held-options.js";
 import { offeredListsOf } from "../state/order-line.js";
 import type { LineSelection, SelectedExtra } from "../state/working-order.js";
@@ -1096,12 +1093,6 @@ export class TillTableOrderScreen extends LitElement {
       .draft-actions.help-anchor {
         position: relative;
         width: fit-content;
-      }
-
-      .group-sent {
-        margin-inline-end: auto;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
       }
 
       /* No boxes of their own; the pane's gap spaces their parts. */
@@ -3734,10 +3725,11 @@ export class TillTableOrderScreen extends LitElement {
         (action) => this.#askSentPart(pending, action),
       ),
       part:
-        part &&
-        sentPartStep(part, members!, apart!, (served) =>
-          this.#actOnSentLine(pending, served ? `${part}-served` : part),
-        ),
+        part === undefined || apart === undefined
+          ? undefined
+          : sentPartStep(part, members!, apart, (served) =>
+              this.#actOnSentLine(pending, served ? `${part}-served` : part),
+            ),
     });
   }
 
@@ -3771,71 +3763,22 @@ export class TillTableOrderScreen extends LitElement {
       : undefined;
   }
 
-  #sentDetails(
-    row: CurrentOrderRow,
-    extra?: CurrentOrderRow["extras"][number],
-  ): TemplateResult | typeof nothing {
-    const line = this.#sentBillLine(row, extra);
-    if (line === undefined) return nothing;
-    return html`${extra === undefined ? nothing : this.#nutrition(line)}${optionAnswers(line.optionSnapshots, { reads: "staff" }).map((answer) => html`<span class="modifier-answer">${answer}</span>`)}${extra === undefined ? nothing : this.#lineNote(line)}`;
-  }
-
-  /** A price shown in a sent dish's window; `amount` is already its portions'. `part` takes their
-   * part of a whole line's list price, struck through only when the whole line has a price cut. */
-  #sentPrice(
-    row: CurrentOrderRow,
-    amount: Decimal,
-    extra?: CurrentOrderRow["extras"][number],
-    part: (value: Decimal) => Decimal = (value) => value,
-  ): TemplateResult {
-    const line = this.#sentBillLine(row, extra);
-    if (line?.listUnitPriceGross === undefined) return lineTotal(amount, amount);
-    const listed = listedGross({ ...line, quantity: extra?.quantity ?? row.quantity });
-    const cut = compareDecimal(listed, sentLineNet(row, extra)) !== 0;
-    return lineTotal(cut ? part(listed) : amount, amount);
-  }
-
-  /** Whether Change dish would move the bill: another count, or other extras. What the server
-   * charges for what a change adds depends on the dish's kitchen state and adjustments
-   * (`applyLineEdits`), which the window does not know, so it shows no count or Total then. */
-  #sentChangeMovesPrice(
-    selection: Pick<ModifierChangeDetail, "quantity" | "extras">,
-    shown: Decimal,
-    before: LineSelection,
-  ): boolean {
-    if (selection.quantity !== undefined) {
-      try {
-        if (compareDecimal(decimal(selection.quantity), shown) !== 0) return true;
-      } catch {
-        return true;
-      }
-    }
-    return !sameExtraSelections(selection.extras ?? [], before.extras ?? []);
-  }
-
+  /** The Change dish window, opened from a sent dish's Change…; its facts are on the ⋮ sheet. */
   #sentLineDialog(): TemplateResult {
     const pending = this.sentLinePending;
     const members = this.#sentLineMembers();
     const slice = members?.[0];
     const row = slice?.row;
     const count = members?.length ?? 1;
-    // The window speaks for its row's portions; its actions take only `members`.
-    const share = members && sentWindowShare(members, this.#sentTakeBack(members));
     const shownQuantity =
       row === undefined ? "0" : multiplyDecimal(decimal(row.quantity), decimal(String(count)));
     const disabled = this.busy || this.groupCommandBusy;
-    const group = row === undefined ? undefined : this.#sentGroup(row);
-    const servedInPart = share !== undefined && partlyServed(share);
-    const station = this.stations.find((station) => station.id === row?.kitchen?.stationId);
     const changeLines =
       pending === null || members === undefined ? undefined : this.#sentChangeLines(members);
     const seed =
       changeLines === undefined ? undefined : this.#sentChangeSeedFor(pending!, changeLines);
     const change = this.sentChange?.pending === pending ? this.sentChange.detail : undefined;
     const changeReady = change?.savable === true && !disabled;
-    const priceMoves =
-      change?.changed === true &&
-      this.#sentChangeMovesPrice(change, decimal(shownQuantity), seed!.selection);
     const refused =
       this.sentChangeRefused?.pending === pending ? this.sentChangeRefused : undefined;
     const voidable = slice !== undefined && this.#canVoidSent(slice);
@@ -3844,7 +3787,6 @@ export class TillTableOrderScreen extends LitElement {
     const refusedComp = refused !== undefined && compable;
     // More of a weighed dish is weighed on its own, so it goes in the New order.
     const weighed = changeLines !== undefined && (changeLines[0]!.unitPrecision ?? 0) > 0;
-    const status = slice === undefined ? nothing : sentSliceState(slice, this.now);
     return html`<wt-dialog
       ${trackDialog()}
       data-sent-line-dialog
@@ -3858,78 +3800,44 @@ export class TillTableOrderScreen extends LitElement {
       }}
     >
       ${
-        row === undefined
+        seed === undefined
           ? nothing
-          : html`
-              <p class="move-dish">
-                ${row.name}${this.#nutrition(row)}${priceMoves || share === undefined ? nothing : ` ×${quantityText(share.quantity)}`}
-                ${seed === undefined ? this.#sentDetails(row) : nothing}
-                ${allergyMark(this.#allergy()?.snapshot ?? null, { kind: "working", id: row.lineId })}
-              </p>
-              ${lineNutrition(row.nutrition, row.sentAt !== undefined)}
-              ${
-                seed === undefined
-                  ? nothing
-                  : keyed(
-                      seed,
-                      html`<till-modifier-picker
-                        data-sent-change-fields
-                        inline
-                        withNote
-                        lineDetails
-                        ?quantityReadOnly=${weighed}
-                        .minQuantity=${weighed ? undefined : this.#displayQty(shownQuantity)}
-                        .minQuantityMessage=${t("table.change_dish_lower")}
-                        .draftParent=${this}
-                        .product=${seed.product}
-                        .quantity=${this.#displayQty(shownQuantity)}
-                        .initialSelections=${seed.selection}
-                        .restoredSelection=${refused?.selection}
-                        .disabled=${disabled}
-                        @wt-modifier-change=${(event: CustomEvent<ModifierChangeDetail>) => {
-                          event.stopPropagation();
-                          if (pending !== this.sentLinePending) return;
-                          this.sentChange = { pending: pending!, detail: event.detail };
-                          if (event.detail.changed) this.sentChangeOvertaken = null;
-                        }}
-                        @wt-modifier-confirm=${(event: CustomEvent<ModifierConfirmDetail>) => {
-                          event.stopPropagation();
-                          if (!this.#changeSentLine(pending!, event.detail)) event.preventDefault();
-                        }}
-                        ><wt-button
-                          slot="min-quantity-action"
-                          variant="secondary"
-                          data-sent-change-void
-                          ?disabled=${disabled}
-                          @click=${() => this.#actOnSentLine(pending, "void")}
-                          >${t("table.void_line")}</wt-button
-                        ></till-modifier-picker
-                      >`,
-                    )
-              }
-              <div class="total-row">
-                <span>${row.name}</span
-                ><span class="amount" data-sent-line-amount
-                  >${this.#sentPrice(row, share!.dish(row.extras.map((extra) => decimal(extra.netAmount))), undefined, share!.of)}</span
-                >
-              </div>
-              ${row.extras.map((extra) => html`<div class="total-row" data-sent-extra=${extra.lineId}><span>${extra.name} ×${quantityText(extra.quantity)}${this.#sentDetails(row, extra)}</span><span class="amount">${this.#sentPrice(row, share!.of(decimal(extra.netAmount)), extra, share!.of)}</span></div>`)}
-              ${row.note === null || seed !== undefined ? nothing : html`<p>${t("line.note.kitchen")}: ${row.note}</p>`}
-              ${this.#sentCourse(row.courseId, this.currentOrders?.retainedCourses.find((course) => course.id === row.courseId) ?? this.lines.find((line) => line.id === row.lineId && line.lineNo === row.lineNo)?.course)}
-              <p data-sent-line-status>
-                ${station === undefined ? nothing : html`${station.name} · `}${status}
-              </p>
-              ${group === undefined ? nothing : html`<p data-sent-line-origin><span class="group-sent" data-group-sent>${sentByText(group)}</span></p>`}
-              ${servedInPart ? html`<p data-sent-line-served>${servedOfText(share!)}</p>` : nothing}
-              ${
-                priceMoves
-                  ? nothing
-                  : html`<div class="total-row">
-                      <span>${t("label.total")}</span
-                      ><span class="amount">${this.#money(share!.amount)}</span>
-                    </div>`
-              }
-            `
+          : keyed(
+              seed,
+              html`<till-modifier-picker
+                data-sent-change-fields
+                inline
+                withNote
+                lineDetails
+                ?quantityReadOnly=${weighed}
+                .minQuantity=${weighed ? undefined : this.#displayQty(shownQuantity)}
+                .minQuantityMessage=${t("table.change_dish_lower")}
+                .draftParent=${this}
+                .product=${seed.product}
+                .quantity=${this.#displayQty(shownQuantity)}
+                .initialSelections=${seed.selection}
+                .restoredSelection=${refused?.selection}
+                .disabled=${disabled}
+                @wt-modifier-change=${(event: CustomEvent<ModifierChangeDetail>) => {
+                  event.stopPropagation();
+                  if (pending !== this.sentLinePending) return;
+                  this.sentChange = { pending: pending!, detail: event.detail };
+                  if (event.detail.changed) this.sentChangeOvertaken = null;
+                }}
+                @wt-modifier-confirm=${(event: CustomEvent<ModifierConfirmDetail>) => {
+                  event.stopPropagation();
+                  if (!this.#changeSentLine(pending!, event.detail)) event.preventDefault();
+                }}
+                ><wt-button
+                  slot="min-quantity-action"
+                  variant="secondary"
+                  data-sent-change-void
+                  ?disabled=${disabled}
+                  @click=${() => this.#actOnSentLine(pending, "void")}
+                  >${t("table.void_line")}</wt-button
+                ></till-modifier-picker
+              >`,
+            )
       }
       <wt-form-actions
         slot="footer"
@@ -3956,7 +3864,6 @@ export class TillTableOrderScreen extends LitElement {
           >${t("table.submitted_close")}</wt-button
         >
         ${seed === undefined ? nothing : html`<wt-button data-sent-change variant=${changeReady ? "primary" : "secondary"} ?disabled=${!changeReady} @click=${() => this.renderRoot.querySelector<TillModifierPicker>("[data-sent-change-fields]")?.confirm()}>${t("table.change_dish")}</wt-button>`}
-        ${slice?.kind === "fired" && slice.row.released ? html`<wt-button data-sent-line-serve aria-label=${`${t("table.serve")} · ${slice.row.name}`} variant=${disabled ? "secondary" : "primary"} ?disabled=${disabled} @click=${() => this.#serveFromSentLine(pending, false)}>${t("table.serve")}</wt-button>` : nothing}
         ${refusedVoid ? html`<wt-button variant="secondary" data-sent-change-refused-void ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "void")}>${t("table.void_line")}</wt-button>` : nothing}
         ${refusedComp ? html`<wt-button variant="secondary" data-sent-change-refused-comp ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "comp")}>${t("comp.title")}</wt-button>` : nothing}
       </wt-form-actions>

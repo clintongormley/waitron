@@ -11,13 +11,10 @@ import { toDraftLineInput } from "../state/draft-lines.js";
 import { heldViews, placeFor } from "../state/draft-place.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtCombobox, WtDialog, WtRowActions } from "@waitron/ui";
+import type { WtCombobox, WtRowActions } from "@waitron/ui";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import {
-  openSentDish,
-  openSentMore,
-  sentPanelFor,
-} from "./till-table-order-screen.sent.test-helpers.js";
+import { openSentDish, sentPanelFor } from "./till-table-order-screen.sent.test-helpers.js";
+import { sentFacts } from "../../test/open-sent-row.js";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import {
   decimal,
@@ -256,14 +253,7 @@ async function recallControl(el: TillTableOrderScreen, lineNo: number) {
     expect(el.shadowRoot!.querySelector(`[data-recall-line="${lineNo}"]`)).toBeNull();
     return null;
   }
-  const previous = el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]");
-  if (previous?.open) {
-    const closed = new Promise<void>((resolve) =>
-      previous.addEventListener("wt-close", () => resolve(), { once: true }),
-    );
-    previous.closeAfter("saved");
-    await closed;
-  }
+  if (sentIn(el, "[data-sent-more][data-open]") !== null) await userEvent.keyboard("{Escape}");
   el.orderId ??= "wo-4";
   if (el.currentOrders === null || recallFixtures.has(el)) {
     recallFixtures.add(el);
@@ -307,16 +297,18 @@ async function recallControl(el: TillTableOrderScreen, lineNo: number) {
     line.id,
     line.servedAt !== null ? "served" : held?.state === "held" ? "held" : "fired",
   );
-  if (el.shadowRoot!.querySelector("[data-sent-line-dialog] wt-row-actions") !== null)
-    await openSentMore(el);
-  return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    "[data-sent-line-recall]",
-  );
+  return sentIn(el, "[data-sent-line-recall]");
 }
+
+/** In the sent rows' open row, where its ⋮ sheet holds the dish's actions. */
+const sentIn = (el: TillTableOrderScreen, selector: string) =>
+  el
+    .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")
+    ?.shadowRoot!.querySelector<HTMLElement>(`li[data-open] ${selector}`) ?? null;
 
 async function voidControl(el: TillTableOrderScreen, lineNo: number) {
   await recallControl(el, lineNo);
-  return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-sent-line-void]");
+  return sentIn(el, "[data-sent-line-void]");
 }
 
 afterEach(cleanupWidgets);
@@ -676,12 +668,8 @@ describe("till-table-order-screen", () => {
     expect(panel.shadowRoot!.querySelectorAll("[data-fired-line]")).toHaveLength(1);
     expect(panel.shadowRoot!.querySelectorAll("[data-served-line]")).toHaveLength(1);
     expect(panel.shadowRoot!.textContent).toContain(t("table.row_served"));
-    const dialog = el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
-    const closed = new Promise<void>((resolve) =>
-      dialog.addEventListener("wt-close", () => resolve(), { once: true }),
-    );
-    dialog.closeAfter("saved");
-    await closed;
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => sentIn(el, "[data-sent-more][data-open]")).toBeNull();
     expect(el.shadowRoot!.querySelectorAll(".pending-line")).toHaveLength(0);
     expect(el.shadowRoot!.querySelector(".served-line, [data-serve]")).toBeNull();
   });
@@ -872,30 +860,6 @@ describe("till-table-order-screen", () => {
       ]);
     },
   );
-
-  it("shows the authoritative course label of a fired line when all active courses are gone", async () => {
-    const course = {
-      id: "retired",
-      name: "Recorded dessert",
-      displayOrder: 3,
-      fireNowZoneIds: [],
-    };
-    const { el } = await mount({
-      courses: [],
-      lines: [{ ...pendingLine, courseId: course.id, course, firedAt: "2026-10-10T20:00:00Z" }],
-    });
-    el.orderId = "wo-4";
-    el.currentOrders = current({
-      groups: [],
-      reminder: null,
-      ungrouped: [
-        currentRow(pendingLine.id, "Café", pendingLine.quantity, { courseId: course.id }),
-      ],
-    });
-    await el.updateComplete;
-    const dialog = await openSentDish(el, pendingLine.id);
-    expect(dialog.querySelector("[data-sent-course]")?.textContent?.trim()).toBe(course.name);
-  });
 
   it("opens the course picker on Inherit for a round line without an override", async () => {
     const { el } = await mount({ courses });
@@ -2409,7 +2373,7 @@ describe("till-table-order-screen", () => {
         },
       );
 
-      it("keeps the dish ready in its window and retains its ready age", async () => {
+      it("keeps the dish ready in its ⋮ sheet and retains its ready age", async () => {
         const { el, panel } = await mountProgress(
           {
             readyAt: "2026-09-27T10:14:00.000Z",
@@ -2426,9 +2390,7 @@ describe("till-table-order-screen", () => {
         );
         expect(state(panel, "l-beer")).toBe(t("table.row_ready_ago").replace("{n}", "6"));
         await openSentDish(el, "l-beer");
-        expect(text(el.shadowRoot!.querySelector("[data-sent-line-status]")!)).toBe(
-          t("table.group_ready"),
-        );
+        expect(text(sentFacts(panel))).toContain(t("table.group_ready"));
       });
 
       it("a fired dish with no fired time reads Fired", async () => {
@@ -2655,58 +2617,6 @@ describe("till-table-order-screen", () => {
     expect(changed).toEqual([]);
   });
 
-  it("shows a FIRED tab line's course READ-ONLY, offering no editable picker", async () => {
-    // A fired line (firedAt set) is not moved here.
-    const firedWithCourse: TabLine = { ...pendingLine, lineNo: 1, courseId: "postres" };
-    const { el } = await mount({ lines: [firedWithCourse], courses });
-    el.orderId = "wo-4";
-    el.currentOrders = current({
-      groups: [],
-      reminder: null,
-      ungrouped: [
-        currentRow(firedWithCourse.id, "Café", firedWithCourse.quantity, { courseId: "postres" }),
-      ],
-    });
-    await el.updateComplete;
-    const dialog = await openSentDish(el, firedWithCourse.id);
-    expect(dialog.querySelector("wt-combobox")).toBeNull();
-    const stat = dialog.querySelector("[data-sent-course]");
-    expect(stat).not.toBeNull();
-    expect(stat!.textContent).toContain("Postres");
-  });
-
-  it("shows a fired line's course as 'no course' when it has none, and the raw id for a retired course", async () => {
-    const noCourse: TabLine = { ...pendingLine, lineNo: 1, courseId: null };
-    const retired: TabLine = { ...servedLine, lineNo: 2, courseId: "gone" };
-    const { el } = await mount({ lines: [noCourse, retired], courses });
-    el.orderId = "wo-4";
-    el.currentOrders = current({
-      groups: [],
-      reminder: null,
-      ungrouped: [
-        currentRow(noCourse.id, "Café", noCourse.quantity, { courseId: null }),
-        currentRow(retired.id, "Café", retired.quantity, {
-          lineNo: 2,
-          courseId: "gone",
-          servedAt: retired.servedAt,
-          servedQuantity: retired.quantity,
-        }),
-      ],
-    });
-    await el.updateComplete;
-    const dialog = await openSentDish(el, noCourse.id);
-    expect(dialog.querySelector("[data-sent-course]")!.textContent).toContain(
-      t("table.course_none"),
-    );
-    const closed = new Promise<void>((resolve) =>
-      dialog.addEventListener("wt-close", () => resolve(), { once: true }),
-    );
-    await userEvent.click(dialog.querySelector<HTMLElement>("[data-sent-line-close]")!);
-    await closed;
-    const servedDialog = await openSentDish(el, retired.id, "served");
-    expect(servedDialog.querySelector("[data-sent-course]")!.textContent).toContain("gone");
-  });
-
   it("renders no course control at all when the venue has no courses", async () => {
     const { el } = await mount({ lines: [heldLine], courses: [] });
     expect(el.shadowRoot!.querySelector('[data-line-course="3"]')).toBeNull();
@@ -2829,10 +2739,7 @@ describe("till-table-order-screen", () => {
       native.el.addEventListener("fire-held-line", (e) => (captured = e as CustomEvent));
       native.el.addEventListener("send-lines", (e) => legacy.push(e as CustomEvent));
       await openSentDish(native.el, grouped.id, "held");
-      await openSentMore(native.el);
-      await userEvent.click(
-        native.el.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-fire]")!,
-      );
+      await userEvent.click(sentIn(native.el, "[data-sent-line-fire]")!);
       expect(captured).toBeInstanceOf(CustomEvent);
       expect(captured!.composed).toBe(true);
       expect(captured!.bubbles).toBe(true);
@@ -3019,8 +2926,7 @@ describe("till-table-order-screen", () => {
 
     const mountLines = (lines: TabLine[], over: Partial<TillTableOrderScreen> = {}) =>
       mount({ products: [...products, burger], lines, ...over });
-    const changeDish = (el: TillTableOrderScreen) =>
-      el.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-dialog] [data-sent-change]");
+    const changeDish = (el: TillTableOrderScreen) => sentIn(el, "[data-sent-line-change]");
     const editor = (el: TillTableOrderScreen) =>
       [...el.shadowRoot!.querySelectorAll<TillBasket>("till-basket")]
         .map((basket) =>
@@ -3114,7 +3020,7 @@ describe("till-table-order-screen", () => {
     it("offers Cancel in Sent beside Change dish", async () => {
       const { el } = await mountLines([burgerLine]);
       expect(await recallControl(el, 5)).toBeNull();
-      expect(el.shadowRoot!.querySelector("[data-sent-line-void]")).not.toBeNull();
+      expect(sentIn(el, "[data-sent-line-void]")).not.toBeNull();
       expect(changeDish(el)).not.toBeNull();
     });
 
@@ -3169,7 +3075,7 @@ describe("till-table-order-screen", () => {
       for (const lineNo of [5, 6, 9]) {
         expect(await recallControl(el, lineNo)).toBeNull();
         expect(changeDish(el), `line ${lineNo}`).toBeNull();
-        expect(el.shadowRoot!.querySelector("[data-sent-line-void]")).not.toBeNull();
+        expect(sentIn(el, "[data-sent-line-void]")).not.toBeNull();
       }
       await recallControl(el, 7);
       expect(changeDish(el), "line 7").toBeNull();

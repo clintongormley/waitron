@@ -2,15 +2,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { decimal, formatMoney } from "@waitron/shared";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { current } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { dish, extra, recorded } from "./till-table-order-screen.sent-prices.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import type { WtDialog } from "@waitron/ui";
 import { openPartyMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import { openSentDetails } from "../../test/open-sent-row.js";
+import { openSentDetails, sentFacts } from "../../test/open-sent-row.js";
 
 afterEach(async () => {
   cleanupWidgets();
@@ -21,7 +20,7 @@ afterEach(async () => {
 describe.each(["en", "es"] as const)("Served prices %s", (locale) => {
   describe.each(["light", "dark"] as const)("%s", (theme) => {
     it.each([390, 1280])(
-      "keeps original prices readable and the table menu free of Served duplicates at %i",
+      "keeps a served dish's sheet readable and the table menu free of Served duplicates at %i",
       async (width) => {
         setLocale(locale);
         await page.viewport(width, 1200);
@@ -52,30 +51,19 @@ describe.each(["en", "es"] as const)("Served prices %s", (locale) => {
         expect(panel.shadowRoot!.querySelector('[data-served-line="dish"]')!.textContent).toContain(
           "Recorded pizza",
         );
-        await openSentDetails(panel, "dish");
+        const more = await openSentDetails(panel, "dish");
         await el.updateComplete;
-        const dialog = el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
-        await dialog.updateComplete;
-        const original = dialog.querySelector<HTMLElement>("[data-sent-line-amount] s")!;
-        expect(original.checkVisibility()).toBe(true);
-        expect(original.textContent).toBe(formatMoney(decimal("18.00"), currentLocale()));
-        expect(getComputedStyle(original).textDecorationLine).toContain("line-through");
-        expect(dialog.querySelector('[data-sent-extra="extra"] s')!.textContent).toBe(
-          formatMoney(decimal("3.00"), currentLocale()),
+        const sheet = more.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+        expect(sentFacts(panel).getAttribute("price")).toBe(
+          formatMoney(decimal("0.00"), currentLocale()),
         );
-        expect(dialog.querySelector("[data-price-was]")!.textContent!.trim()).toBe(
-          t("table.price_was"),
-        );
-        expect(dialog.getBoundingClientRect().width).toBeLessThanOrEqual(width);
+        expect(sheet.getBoundingClientRect().width).toBeLessThanOrEqual(width);
         await expectNoA11yViolations(host);
         await page.screenshot({
           path: `__screenshots__/a773-served-prices-${locale}-${theme}-${width}.png`,
         });
-        const closed = new Promise<void>((resolve) =>
-          dialog.addEventListener("wt-close", () => resolve(), { once: true }),
-        );
-        await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-close]")!);
-        await closed;
+        await userEvent.keyboard("{Escape}");
+        await expect.poll(() => sheet.checkVisibility()).toBe(false);
         await openPartyMenu(el);
         expect(el.shadowRoot!.querySelector(".served, .served-line")).toBeNull();
         await expectNoA11yViolations(host);

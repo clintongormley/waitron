@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
-import { LeaveController, type WtDialog, type WtRowActions, type WtTextarea } from "@waitron/ui";
+import { LeaveController, type WtDialog, type WtTextarea } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import type { OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
@@ -35,7 +35,7 @@ import {
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import "./till-table-order-screen.js";
 import type { ChangeLineDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
-import { openSentDetails } from "../../test/open-sent-row.js";
+import { openSentChange, openSentDetails, sentFacts } from "../../test/open-sent-row.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -99,7 +99,8 @@ const coffee = (over: Partial<TabLine> = {}) =>
 const q = <T extends HTMLElement = HTMLElement>(el: TillTableOrderScreen, selector: string) =>
   el.shadowRoot!.querySelector<T>(selector);
 
-/** Opens the Sent window of `lineId`, from its wholly served row when `fold` is `served`. */
+/** Opens the ⋮ sheet of `lineId`, from its wholly served row when `fold` is `served`, and taps its
+ * Change…, which opens the Change dish window, where the sheet offers it. */
 async function openRow(
   over: Partial<TillTableOrderScreen>,
   lineId = "l-flan",
@@ -120,8 +121,18 @@ async function openRow(
     expect(panel.shadowRoot!.querySelector(`[data-served-line="${lineId}"]`)).not.toBeNull();
   await openSentDetails(panel, lineId, fold === "served" ? "served" : undefined);
   await el.updateComplete;
-  expect(q<WtDialog>(el, "[data-sent-line-dialog]")!.open).toBe(true);
+  const change = panel.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-change]");
+  if (change !== null) {
+    await userEvent.click(change);
+    await el.updateComplete;
+    expect(q<WtDialog>(el, "[data-sent-line-dialog]")!.open).toBe(true);
+  }
   return el;
+}
+
+/** The open row's ⋮ sheet facts. */
+function facts(el: TillTableOrderScreen): HTMLElement {
+  return sentFacts(el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!);
 }
 
 /** Whether the open window offers Change dish, with the dish's fields inside it. */
@@ -139,6 +150,7 @@ async function offeredFor(
 ) {
   const el = await openRow(over, lineId, fold);
   const shown = offered(el);
+  expect(q<WtDialog>(el, "[data-sent-line-dialog]")!.open).toBe(shown);
   cleanupWidgets();
   return shown;
 }
@@ -368,9 +380,7 @@ it("shows the note only in its field while the dish can be changed", async () =>
     currentOrders: orders,
     lines: [line({ changesAfterSending: "never" })],
   });
-  expect(q(readOnly, "[data-sent-line-dialog]")!.textContent).toContain(
-    `${t("line.note.kitchen")}: warm`,
-  );
+  expect(facts(readOnly).textContent).toContain(`${t("line.note.kitchen")}: warm`);
 });
 
 it("opens a fresh, unchanged window for another row", async () => {
@@ -379,7 +389,7 @@ it("opens a fresh, unchanged window for another row", async () => {
   await userEvent.click(q(el, "[data-sent-line-close]")!);
   await expect.poll(() => q<WtDialog>(el, "[data-sent-line-dialog]")!.open).toBe(false);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
-  await openSentDetails(panel, "l-flan");
+  await openSentChange(panel, "l-flan");
   await el.updateComplete;
   const button = q(el, "[data-sent-change]")!;
   expect(button.hasAttribute("disabled")).toBe(true);
@@ -416,7 +426,7 @@ async function openInApp(lines?: TabLine[], lineId = "l-flan") {
   await resized(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   await panel.updateComplete;
-  await openSentDetails(panel, lineId);
+  await openSentChange(panel, lineId);
   await el.updateComplete;
   const coordinator = app.leave.coordinator;
   const request = coordinator.request.bind(coordinator);
@@ -446,60 +456,6 @@ it("asks once before Close throws a change away, and keeps the change on Keep", 
   await answer("discard");
   await expect.poll(() => dialog.open).toBe(false);
   await expect.poll(() => q(el, "till-modifier-picker")).toBeNull();
-  expect(asked.count).toBe(2);
-});
-
-it.each([
-  ["fire", "fire-held-line"],
-  ["void", "cancel-item"],
-] as const)(
-  "asks before %s throws a change away, and acts only on Discard",
-  async (action, type) => {
-    const { el, asked, answer, dialog } = await openInApp();
-    const events: unknown[] = [];
-    el.addEventListener(type, (event) => events.push((event as CustomEvent).detail));
-    const press = async () => {
-      const more = q(el, "[data-sent-line-dialog] wt-row-actions") as WtRowActions;
-      await more.updateComplete;
-      await userEvent.click(more.shadowRoot!.querySelector<HTMLButtonElement>("button")!);
-      q(el, `[data-sent-line-${action}]`)!.click();
-    };
-    await press();
-    await expect.poll(() => events).toHaveLength(1);
-    await expect.poll(() => dialog.open).toBe(false);
-    expect(asked.count).toBe(0);
-    events.length = 0;
-    const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
-    await openSentDetails(panel, "l-flan");
-    await el.updateComplete;
-    await editNote(el, "warm, no cream");
-    await press();
-    await answer("keep");
-    expect(events).toEqual([]);
-    expect(dialog.open).toBe(true);
-    expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(false);
-    await press();
-    await answer("discard");
-    await expect.poll(() => events).toHaveLength(1);
-    await expect.poll(() => dialog.open).toBe(false);
-    expect(asked.count).toBe(2);
-  },
-);
-
-it("asks before Serve throws a change away, and serves only on Discard", async () => {
-  const { el, asked, answer, dialog } = await openInApp([coffee()], "l-coffee");
-  const serves: unknown[] = [];
-  el.addEventListener("serve-lines", (event) => serves.push((event as CustomEvent).detail));
-  await editNote(el, "warm, no cream");
-  q(el, "[data-sent-line-serve]")!.click();
-  await answer("keep");
-  expect(serves).toEqual([]);
-  expect(dialog.open).toBe(true);
-  expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(false);
-  q(el, "[data-sent-line-serve]")!.click();
-  await answer("discard");
-  await expect.poll(() => serves).toHaveLength(1);
-  await expect.poll(() => dialog.open).toBe(false);
   expect(asked.count).toBe(2);
 });
 
@@ -625,10 +581,10 @@ it("hides the dish's answers above the fields while they can be changed", async 
     }),
   ];
   const el = await openRow({ lines: lines("held-or-waiting"), products: [flan, steakish] });
-  expect(q(el, "[data-sent-line-dialog] .move-dish .modifier-answer")).toBeNull();
+  expect(q(el, "[data-sent-line-dialog]")!.textContent).not.toContain("Rare");
   cleanupWidgets();
   const readOnly = await openRow({ lines: lines("never"), products: [flan, steakish] });
-  expect(q(readOnly, "[data-sent-line-dialog] .move-dish .modifier-answer")).not.toBeNull();
+  expect(facts(readOnly).textContent).toContain("Rare");
 });
 
 it("raises a row of 2 as one save naming both dishes, with the row's new total", async () => {
@@ -688,7 +644,7 @@ it("shows a weighed dish's quantity read-only and sends its note change without 
   await picker.updateComplete;
   expect(picker.shadowRoot!.querySelector('[name="quantity"]')).toBeNull();
   expect(picker.lineDetails).toBe(true);
-  expect(q(el, "[data-sent-line-dialog] .move-dish")!.textContent).toContain("×0.35");
+  expect(facts(el).getAttribute("heading")).toBe("0.35 Flan");
   await editNote(el, "thin slices");
   await pressChange(el);
   expect(seen).toEqual([
@@ -987,55 +943,6 @@ it.each(["en", "es-ES"])(
   },
 );
 
-/** The open window's title count ("×2"), or null when it shows none. */
-function titleCount(el: TillTableOrderScreen): string | null {
-  const title = q(el, "[data-sent-line-dialog] .move-dish")!.textContent!;
-  return /×\S+/.exec(title)?.[0] ?? null;
-}
-
-/** The open window's Total amount, or null when it shows none. */
-function windowTotal(el: TillTableOrderScreen): string | null {
-  const total = [...el.shadowRoot!.querySelectorAll("[data-sent-line-dialog] .total-row")].find(
-    (rowEl) => rowEl.firstElementChild?.textContent?.trim() === t("label.total"),
-  );
-  return total?.querySelector(".amount")?.textContent?.trim() ?? null;
-}
-
-it("shows no count or Total while the fields raise the count, and both again once it is put back", async () => {
-  const el = await openRow({ lines: [line()] });
-  const [count, total] = [titleCount(el), windowTotal(el)];
-  expect(count).toBe("×2");
-  expect(total).not.toBeNull();
-  await setQuantity(el, "3");
-  expect(titleCount(el)).toBeNull();
-  expect(windowTotal(el)).toBeNull();
-  await setQuantity(el, "");
-  expect([titleCount(el), windowTotal(el)]).toEqual([null, null]);
-  await setQuantity(el, "2");
-  expect([titleCount(el), windowTotal(el)]).toEqual([count, total]);
-});
-
-it("keeps the count and Total while only the note or an answer changes, and hides them for an added extra", async () => {
-  const lines = [
-    line({ productId: "burger", menuItemId: "offer-burger", optionSnapshots: [rare] }),
-  ];
-  const withExtras = { ...burger, offeredModifiers: [doneness, extrasList] };
-  const el = await openRow({ lines, products: [flan, withExtras] });
-  const shown = [titleCount(el), windowTotal(el)];
-  expect(shown[1]).not.toBeNull();
-  await editNote(el, "warm, no salt");
-  const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
-  picker.shadowRoot!.querySelector<HTMLElement>("#label-list-cooked-label-medium")!.click();
-  await picker.updateComplete;
-  await el.updateComplete;
-  expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(false);
-  expect([titleCount(el), windowTotal(el)]).toEqual(shown);
-  extraStepButton(picker, "pick-list-extras-p-bacon").click();
-  await picker.updateComplete;
-  await el.updateComplete;
-  expect([titleCount(el), windowTotal(el)]).toEqual([null, null]);
-});
-
 const startedFlan = "The kitchen has already started Flan, so it can't be changed.";
 
 /** The note box's text inside the open window's fields. */
@@ -1125,11 +1032,13 @@ it("drops the refusal and the attempted change once the reopened window closes",
   const { el, answer, dialog } = await openInApp();
   await refuseChange(el);
   await expect.poll(() => dialog.open).toBe(true);
+  const closed = new Promise((resolve) => dialog.addEventListener("wt-close", resolve));
   q(el, "[data-sent-line-close]")!.click();
   await answer("discard");
+  await closed;
   await expect.poll(() => dialog.open).toBe(false);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
-  await openSentDetails(panel, "l-flan");
+  await openSentChange(panel, "l-flan");
   await el.updateComplete;
   await expect.poll(() => dialog.open).toBe(true);
   expect(await noteShown(el)).toBe("warm");
@@ -1170,12 +1079,10 @@ it.each<[string, Partial<TillTableOrderScreen>]>([
   async (_, readOnly) => {
     const el = await openRow({ lines: [line()] });
     await setQuantity(el, "3");
-    expect(titleCount(el)).toBeNull();
     Object.assign(el, readOnly);
     await el.updateComplete;
     expect(q<WtDialog>(el, "[data-sent-line-dialog]")!.open).toBe(true);
     expect(offered(el)).toBe(false);
-    expect(titleCount(el)).toBe("×2");
     expect(footerSentence(el)?.textContent?.trim() ?? "").toBe("");
     Object.assign(el, {
       lines: [line()],
@@ -1188,7 +1095,6 @@ it.each<[string, Partial<TillTableOrderScreen>]>([
     expect(offered(el)).toBe(true);
     await q<TillModifierPicker>(el, "till-modifier-picker")!.updateComplete;
     await el.updateComplete;
-    expect(titleCount(el)).toBe("×2");
     expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(true);
   },
 );
@@ -1343,8 +1249,8 @@ it("moves focus to the count when Change dish is pressed with a lower one", asyn
 });
 
 it.each([
-  ["to serve", null, "Bravas ×3", "€9.00", "1 of 3 served"],
-  ["cancelled", "served", "Bravas ×1", "€3.00", null],
+  ["to serve", null, "3 Bravas", "€9.00", "1 of 3 served"],
+  ["cancelled", "served", "1 Bravas", "€3.00", null],
 ] as const)(
   "speaks in a dish's %s row's window, the dish served and cancelled in part, for that row alone",
   async (_row, fold, heading, total, served) => {
@@ -1364,51 +1270,22 @@ it.each([
       "l-patatas",
       fold,
     );
-    const sheet = q(el, "[data-sent-line-dialog]")!;
-    const words = (node: Element | null) => node?.textContent!.replace(/\s+/g, " ").trim() ?? null;
-    expect(words(sheet.querySelector(".move-dish"))).toBe(heading);
-    const last = [...sheet.querySelectorAll(".total-row")].at(-1)!;
-    expect([...last.children].map(words)).toEqual(["Total", total]);
-    expect(words(sheet.querySelector("[data-sent-line-served]"))).toBe(served);
+    const sheet = facts(el);
+    expect(sheet.getAttribute("heading")).toBe(heading);
+    expect(sheet.getAttribute("price")).toBe(total);
+    const said = sheet.textContent!.replace(/\s+/g, " ");
+    if (served === null) expect(said).not.toMatch(/ of .* served/);
+    else expect(said).toContain(served);
   },
 );
 
-it("heads the Serve window of a dish served and cancelled in part on one line for its row", async () => {
-  const el = await openRow(
-    {
-      currentOrders: current({
-        ungrouped: [
-          row("l-patatas", "Bravas", "4.000", {
-            servedQuantity: "1.000",
-            cancelledQuantity: "1.000",
-            netAmount: "12.00",
-            extras: [],
-          }),
-        ],
-      }),
-    },
-    "l-patatas",
-    null,
-  );
-  const events: unknown[] = [];
-  el.addEventListener("serve-lines", (event) => events.push((event as CustomEvent).detail));
-  await userEvent.click(q(el, "[data-sent-line-serve]")!);
-  await el.updateComplete;
-  const words = (selector: string) => q(el, selector)!.textContent!.replace(/\s+/g, " ").trim();
-  expect(words("[data-serve-dialog] .move-dish")).toBe("Bravas ×3");
-  expect(words("[data-serve-dialog] .serve-so-far")).toBe("1 of 3 served");
-  expect(words("[data-serve-count]")).toBe("2");
-  await userEvent.click(q(el, "[data-serve-confirm]")!);
-  expect(events).toEqual([{ items: [{ lineId: "l-patatas", quantity: "2" }] }]);
-});
-
 it.each([
-  ["an odd cent split in half", "2.000", "1.000", 0, "11.25", [], "€11.25"],
-  ["a weighed half", "1.000", "0.500", 3, "7.49", [], "€7.49"],
-  ["an odd-cent extra", "2.000", "1.000", 0, "13.26", ["2.01"], "€11.25"],
+  ["an odd cent split in half", "2.000", "1.000", 0, "11.25", []],
+  ["a weighed half", "1.000", "0.500", 3, "7.49", []],
+  ["an odd-cent extra", "2.000", "1.000", 0, "13.26", ["2.01"]],
 ] as const)(
   "prices a dish served in part on one line to the cent of its row, with %s",
-  async (_case, quantity, servedQuantity, unitPrecision, netAmount, extras, dish) => {
+  async (_case, quantity, servedQuantity, unitPrecision, netAmount, extras) => {
     const el = await openRow(
       {
         currentOrders: current({
@@ -1432,14 +1309,7 @@ it.each([
       "l-patatas",
       null,
     );
-    const sheet = q(el, "[data-sent-line-dialog]")!;
-    const words = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
-    expect(words(sheet.querySelector("[data-sent-line-amount]")!)).toBe(dish);
-    expect(sheet.querySelector("[data-sent-extra] .amount")?.textContent ?? null).toBe(
-      extras.length === 0 ? null : "€2.01",
-    );
-    const last = [...sheet.querySelectorAll(".total-row")].at(-1)!;
-    expect([...last.children].map(words)).toEqual(["Total", `€${netAmount}`]);
+    expect(facts(el).getAttribute("price")).toBe(`€${netAmount}`);
   },
 );
 
@@ -1468,13 +1338,8 @@ it("adds up a dish's to-serve row's window to its Total, the rest cancelled but 
     "l-patatas",
     null,
   );
-  const sheet = q(el, "[data-sent-line-dialog]")!;
-  const words = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
-  // The row takes €6.63 of €13.27, and the extra €1.01 of €2.01; the dish is the rest.
-  expect(words(sheet.querySelector("[data-sent-line-amount]")!)).toBe("€5.62");
-  expect(words(sheet.querySelector("[data-sent-extra] .amount")!)).toBe("€1.01");
-  const last = [...sheet.querySelectorAll(".total-row")].at(-1)!;
-  expect([...last.children].map(words)).toEqual(["Total", "€6.63"]);
+  // The row takes €6.63 of €13.27.
+  expect(facts(el).getAttribute("price")).toBe("€6.63");
 });
 
 it("localises the sent dish, extras and served quantity", async () => {
@@ -1503,7 +1368,7 @@ it("localises the sent dish, extras and served quantity", async () => {
     "l-weighed",
     null,
   );
-  expect(q(el, "[data-sent-line-dialog] .move-dish")!.textContent).toContain("×0,75");
-  expect(q(el, "[data-sent-extra]")!.textContent).toContain("Sauce ×0,5");
-  expect(q(el, "[data-sent-line-served]")!.textContent).toContain("0,25");
+  expect(facts(el).getAttribute("heading")).toContain("0,75");
+  expect(facts(el).textContent).toContain("Sauce ×0,5");
+  expect(facts(el).textContent).toContain("0,25");
 });

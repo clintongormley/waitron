@@ -17,7 +17,7 @@ import {
   row,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
-import { openSentDetails } from "../../test/open-sent-row.js";
+import { openSentDetails, sentFacts } from "../../test/open-sent-row.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -151,27 +151,41 @@ function capture(el: TillTableOrderScreen, type: string) {
   el.addEventListener(type, (event) => events.push((event as CustomEvent).detail));
   return events;
 }
+/** In the sent rows, where the open row's ⋮ sheet is drawn. */
+const s = (el: TillTableOrderScreen, selector: string) =>
+  el
+    .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
+    .shadowRoot!.querySelector<HTMLElement>(selector)!;
+const facts = (el: TillTableOrderScreen) =>
+  sentFacts(el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!);
+/** Taps `action`'s Cancel… or Discount… in the open row's ⋮ sheet and then its served part. */
+async function servedPart(el: TillTableOrderScreen, action: "void" | "comp") {
+  await userEvent.click(s(el, `[data-sent-line-${action}]`));
+  await el.updateComplete;
+  await expect.poll(() => s(el, '[data-sent-part="served"]')).not.toBeNull();
+  await userEvent.click(s(el, '[data-sent-part="served"]'));
+  await el.updateComplete;
+}
+/** The open row's ⋮ sheet, holding the dish's actions, is open. */
 async function openMore(el: TillTableOrderScreen) {
-  const more = q(el, "[data-sent-line-dialog] wt-row-actions") as WtRowActions;
+  const more = s(el, "li[data-open] [data-sent-more]") as WtRowActions;
   await more.updateComplete;
-  await userEvent.click(more.shadowRoot!.querySelector<HTMLButtonElement>("button")!);
+  expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
 }
 
 it("A803 portion grouping: the sheet of a grouped row shows the group's count and amounts", async () => {
   const el = await openGrouped("held");
-  const sheet = q(el, "[data-sent-line-dialog]");
-  expect(text(sheet.querySelector(".move-dish")!)).toBe("Steak ×2");
-  expect(text(sheet.querySelector("[data-sent-line-amount]")!)).toBe("€19.00");
-  const cells = (row: Element) => [...row.children].map(text);
-  expect(cells(sheet.querySelector('[data-sent-extra="s-1-lime"]')!)).toEqual(["Lime ×2", "€2.00"]);
-  expect(cells([...sheet.querySelectorAll(".total-row")].at(-1)!)).toEqual(["Total", "€21.00"]);
+  const sheet = facts(el);
+  expect(sheet.getAttribute("heading")).toBe("2 Steak");
+  expect(text(sheet)).toContain("Lime ×2");
+  expect(sheet.getAttribute("price")).toBe("€21.00");
 });
 
 it("A803 portion grouping: Move station on a grouped row moves every member", async () => {
   const el = await openGrouped("held");
   const events = capture(el, "move-station");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-station]"));
+  await userEvent.click(s(el, "[data-sent-line-station]"));
   expect(events).toEqual([
     {
       workingOrderId: "wo-4",
@@ -187,7 +201,7 @@ it("Fire now on a grouped row names all three held portions", async () => {
   const el = await openGrouped("held", {}, 3);
   const events = capture(el, "fire-held-line");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-fire]"));
+  await userEvent.click(s(el, "[data-sent-line-fire]"));
   expect(events).toEqual([{ lineId: "s-1", lineIds: ["s-1", "s-2", "s-3"] }]);
 });
 
@@ -195,7 +209,7 @@ it("A803 portion grouping: Cancel… on a grouped row names every member", async
   const el = await openGrouped("fired", {}, 3);
   const events = capture(el, "cancel-item");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-void]"));
+  await userEvent.click(s(el, "[data-sent-line-void]"));
   expect(events).toEqual([{ lineId: "s-1", lineIds: ["s-1", "s-2", "s-3"] }]);
 });
 
@@ -203,7 +217,7 @@ it("A803 portion grouping: Discount… on a grouped row offers the row's total, 
   const el = await openGrouped("fired", {}, 3);
   const events = capture(el, "adjust");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-comp]"));
+  await userEvent.click(s(el, "[data-sent-line-comp]"));
   expect(events).toEqual([
     {
       kind: "comp",
@@ -233,7 +247,7 @@ it.each(["void", "comp"] as const)(
     const el = await openGrouped("fired", {}, 1);
     const events = capture(el, action === "void" ? "cancel-item" : "adjust");
     await openMore(el);
-    await userEvent.click(q(el, `[data-sent-line-${action}]`));
+    await userEvent.click(s(el, `[data-sent-line-${action}]`));
     expect(events).toHaveLength(1);
     const detail = events[0] as { lineIds?: unknown; target?: { lineIds?: unknown } };
     expect(detail).toMatchObject(
@@ -278,70 +292,15 @@ it("A803 portion grouping: two identical unbound one-unit lines show as two rows
   await el.updateComplete;
   const events = capture(el, "cancel-item");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-void]"));
+  await userEvent.click(s(el, "[data-sent-line-void]"));
   expect(events).toEqual([{ lineId: "s-1" }]);
-});
-
-it("A803 portion grouping: serving 2 of a grouped 3 sends the first two members, quantity 1 each", async () => {
-  const el = await openGrouped("fired", {}, 3);
-  const events = capture(el, "serve-lines");
-  await userEvent.click(q(el, "[data-sent-line-serve]"));
-  await el.updateComplete;
-  const dialog = q(el, "[data-serve-dialog]");
-  expect(dialog.hasAttribute("open")).toBe(true);
-  expect(text(dialog.querySelector(".move-dish")!)).toBe("Steak ×3");
-  expect(text(q(el, "[data-serve-count]"))).toBe("3");
-  expect(q(el, "[data-serve-inc]").hasAttribute("disabled")).toBe(true);
-  await userEvent.click(q(el, "[data-serve-dec]"));
-  await el.updateComplete;
-  expect(q(el, "[data-serve-inc]").hasAttribute("disabled")).toBe(false);
-  await userEvent.click(q(el, "[data-serve-confirm]"));
-  expect(events).toEqual([
-    {
-      items: [
-        { lineId: "s-1", quantity: "1" },
-        { lineId: "s-2", quantity: "1" },
-      ],
-    },
-  ]);
-});
-
-it("A803 portion grouping: serving all of a grouped row sends every member", async () => {
-  const el = await openGrouped("fired", {}, 3);
-  const events = capture(el, "serve-lines");
-  await userEvent.click(q(el, "[data-sent-line-serve]"));
-  await el.updateComplete;
-  await userEvent.click(q(el, "[data-serve-confirm]"));
-  expect(events).toEqual([
-    {
-      items: [
-        { lineId: "s-1", quantity: "1" },
-        { lineId: "s-2", quantity: "1" },
-        { lineId: "s-3", quantity: "1" },
-      ],
-    },
-  ]);
-});
-
-it("A803 portion grouping: a grouped serve sends nothing once a member has gone", async () => {
-  const el = await openGrouped("fired", {}, 3);
-  const events = capture(el, "serve-lines");
-  await userEvent.click(q(el, "[data-sent-line-serve]"));
-  await el.updateComplete;
-  await userEvent.click(q(el, "[data-serve-dec]"));
-  const orders = structuredClone(el.currentOrders!);
-  orders.groups[0]!.rows = orders.groups[0]!.rows.filter((each) => each.lineId !== "s-3");
-  el.currentOrders = orders;
-  await el.updateComplete;
-  await userEvent.click(q(el, "[data-serve-confirm]"));
-  expect(events).toEqual([]);
 });
 
 it("A803 portion grouping: Undo served on a grouped row asks how many and takes back the first ones", async () => {
   const el = await openGrouped("served", {}, 3);
   const events = capture(el, "unserve-lines");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-unserve]"));
+  await userEvent.click(s(el, "[data-sent-line-unserve]"));
   await el.updateComplete;
   expect(text(q(el, "[data-serve-count]"))).toBe("3");
   expect(q(el, "[data-serve-dialog] .serve-so-far")).toBeNull();
@@ -369,10 +328,10 @@ it("A803 portion grouping: a served row whose portions became ready at different
     ungrouped: [],
   });
   const el = await openGrouped("served", { currentOrders });
-  expect(text(q(el, "[data-sent-line-dialog] .move-dish"))).toBe("Steak ×2");
+  expect(facts(el).getAttribute("heading")).toBe("2 Steak");
   const events = capture(el, "unserve-lines");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-unserve]"));
+  await userEvent.click(s(el, "[data-sent-line-unserve]"));
   await el.updateComplete;
   await userEvent.click(q(el, "[data-serve-confirm]"));
   expect(events).toEqual([
@@ -425,27 +384,16 @@ it("A803 portion grouping: a part-served row's window is headed with the row's c
   const el = await openPartServed();
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   const rowPrice = text(panel.shadowRoot!.querySelector('[data-fired-line="s-2"] .row-price')!);
-  const sheet = q(el, "[data-sent-line-dialog]");
-  expect(text(sheet.querySelector(".move-dish")!)).toBe("Steak ×3");
-  expect(text(sheet.querySelector("[data-sent-line-amount]")!)).toBe("€28.50");
-  const cells = (row: Element) => [...row.children].map(text);
-  expect(cells(sheet.querySelector('[data-sent-extra="s-2-lime"]')!)).toEqual(["Lime ×2", "€3.00"]);
-  expect(cells([...sheet.querySelectorAll(".total-row")].at(-1)!)).toEqual(["Total", rowPrice]);
+  const sheet = facts(el);
+  expect(sheet.getAttribute("heading")).toBe("3 Steak");
+  expect(text(sheet)).toContain("Lime ×2");
+  expect(sheet.getAttribute("price")).toBe(rowPrice);
   expect(rowPrice).toBe("€31.50");
-  expect(text(sheet.querySelector("[data-sent-line-served]")!)).toBe("1 of 3 served");
+  expect(text(sheet)).toContain("1 of 3 served");
   cleanupWidgets();
 
   const served = await openGrouped("served", {}, 3);
-  expect(text(q(served, "[data-sent-line-dialog] .move-dish"))).toBe("Steak ×3");
-});
-
-it("A803 portion grouping: a part-served row's Serve window is headed with the row's count", async () => {
-  const el = await openPartServed();
-  await userEvent.click(q(el, "[data-sent-line-serve]"));
-  await el.updateComplete;
-  expect(text(q(el, "[data-serve-dialog] .move-dish"))).toBe("Steak ×3");
-  expect(text(q(el, "[data-serve-dialog] .serve-so-far"))).toBe("1 of 3 served");
-  expect(text(q(el, "[data-serve-count]"))).toBe("2");
+  expect(facts(served).getAttribute("heading")).toBe("3 Steak");
 });
 
 it("A803 portion grouping: a part-served row takes back only its served portion and serves only what is left", async () => {
@@ -453,24 +401,8 @@ it("A803 portion grouping: a part-served row takes back only its served portion 
   const undos = capture(el, "unserve-lines");
   const serves = capture(el, "serve-lines");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-unserve]"));
+  await userEvent.click(s(el, "[data-sent-line-unserve]"));
   expect(undos).toEqual([{ items: [{ lineId: "s-1", quantity: "1" }] }]);
-  cleanupWidgets();
-
-  const again = await openPartServed();
-  const served = capture(again, "serve-lines");
-  await userEvent.click(q(again, "[data-sent-line-serve]"));
-  await again.updateComplete;
-  expect(text(q(again, "[data-serve-count]"))).toBe("2");
-  await userEvent.click(q(again, "[data-serve-confirm]"));
-  expect(served).toEqual([
-    {
-      items: [
-        { lineId: "s-2", quantity: "1" },
-        { lineId: "s-3", quantity: "1" },
-      ],
-    },
-  ]);
   expect(serves).toEqual([]);
 });
 
@@ -478,7 +410,7 @@ it("A803 portion grouping: a part-served row's Not served sends nothing once its
   const el = await openPartServed();
   const undos = capture(el, "unserve-lines");
   await openMore(el);
-  const unserve = q(el, "[data-sent-line-unserve]");
+  const unserve = s(el, "[data-sent-line-unserve]");
   const orders = structuredClone(el.currentOrders!);
   orders.groups[0]!.rows.find((each) => each.lineId === "s-1")!.note = "Rare";
   el.lines = el.lines.map((line) => (line.id === "s-1" ? { ...line, note: "Rare" } : line));
@@ -486,8 +418,8 @@ it("A803 portion grouping: a part-served row's Not served sends nothing once its
   unserve.click();
   await el.updateComplete;
   expect(undos).toEqual([]);
-  expect(q(el, "[data-sent-line-unserve]")).toBeNull();
-  expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(true);
+  expect(s(el, "[data-sent-line-unserve]")).toBeNull();
+  expect(s(el, "li[data-open] [data-sent-facts]")).not.toBeNull();
 });
 
 it.each(["open", "settled"] as const)(
@@ -496,8 +428,12 @@ it.each(["open", "settled"] as const)(
     const el = await openPartServed({ bills: [{ ...bill, status }] });
     const events = capture(el, "cancel-item");
     await openMore(el);
-    expect(q(el, "[data-sent-line-unserve]") === null).toBe(status === "settled");
-    await userEvent.click(q(el, "[data-sent-line-void]"));
+    expect(s(el, "[data-sent-line-unserve]") === null).toBe(status === "settled");
+    await userEvent.click(s(el, "[data-sent-line-void]"));
+    if (status === "open") {
+      await el.updateComplete;
+      await userEvent.click(s(el, '[data-sent-part="unserved"]'));
+    }
     expect(events).toEqual([{ lineId: "s-2", lineIds: ["s-2", "s-3"] }]);
   },
 );
@@ -506,17 +442,15 @@ it("A803 portion grouping: a part-served row's window voids and comps its served
   const el = await openPartServed();
   const cancels = capture(el, "cancel-item");
   await openMore(el);
-  expect(text(q(el, "[data-sent-line-void-served]"))).toBe("Cancel served…");
-  await userEvent.click(q(el, "[data-sent-line-void-served]"));
+  await servedPart(el, "void");
   expect(cancels).toEqual([{ lineId: "s-1" }]);
-  expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
+  expect(s(el, "li[data-open] [data-sent-facts]")).toBeNull();
   cleanupWidgets();
 
   const again = await openPartServed();
   const comps = capture(again, "adjust");
   await openMore(again);
-  expect(text(q(again, "[data-sent-line-comp-served]"))).toBe("Discount served…");
-  await userEvent.click(q(again, "[data-sent-line-comp-served]"));
+  await servedPart(again, "comp");
   expect(comps).toEqual([
     {
       kind: "comp",
@@ -530,14 +464,14 @@ it("A803 portion grouping: two served portions of a part-served row are voided a
   const el = await openPartServed({}, 2);
   const cancels = capture(el, "cancel-item");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-void-served]"));
+  await servedPart(el, "void");
   expect(cancels).toEqual([{ lineId: "s-1", lineIds: ["s-1", "s-2"] }]);
   cleanupWidgets();
 
   const again = await openPartServed({}, 2);
   const comps = capture(again, "adjust");
   await openMore(again);
-  await userEvent.click(q(again, "[data-sent-line-comp-served]"));
+  await servedPart(again, "comp");
   expect(comps).toEqual([
     {
       kind: "comp",
@@ -549,9 +483,10 @@ it("A803 portion grouping: two served portions of a part-served row are voided a
 it("A803 portion grouping: a paid part-served row offers no Cancel… or Discount… of its served portion", async () => {
   const el = await openPartServed({ bills: [{ ...bill, status: "settled" }] });
   await openMore(el);
-  expect(q(el, "[data-sent-line-void]")).not.toBeNull();
-  expect(q(el, "[data-sent-line-void-served]")).toBeNull();
-  expect(q(el, "[data-sent-line-comp-served]")).toBeNull();
+  expect(s(el, "[data-sent-line-void]")).not.toBeNull();
+  await userEvent.click(s(el, "[data-sent-line-void]"));
+  await el.updateComplete;
+  expect(s(el, "[data-sent-part]")).toBeNull();
 });
 
 it.each(["paid", "another dish"] as const)(
@@ -561,8 +496,10 @@ it.each(["paid", "another dish"] as const)(
       const el = await openPartServed();
       const events = capture(el, action === "void" ? "cancel-item" : "adjust");
       await openMore(el);
-      const button = q(el, `[data-sent-line-${action}-served]`);
-      expect(button).not.toBeNull();
+      await userEvent.click(s(el, `[data-sent-line-${action}]`));
+      await el.updateComplete;
+      await expect.poll(() => s(el, '[data-sent-part="served"]')).not.toBeNull();
+      const button = s(el, '[data-sent-part="served"]');
       const orders = structuredClone(el.currentOrders!);
       if (change === "paid") {
         for (const each of orders.groups[0]!.rows) each.billStatus = "settled";
@@ -581,9 +518,10 @@ it.each(["paid", "another dish"] as const)(
 );
 
 it("A803 portion grouping: a grouped sheet sends nothing once its members stop matching", async () => {
-  const el = await openGrouped("fired");
-  const events = capture(el, "serve-lines");
-  const serve = q(el, "[data-sent-line-serve]");
+  const el = await openGrouped("served");
+  const events = capture(el, "unserve-lines");
+  await openMore(el);
+  const serve = s(el, "[data-sent-line-unserve]");
   const orders = structuredClone(el.currentOrders!);
   orders.groups[0]!.rows.find((each) => each.lineId === "s-2")!.note = "Rare";
   el.lines = el.lines.map((line) => (line.id === "s-2" ? { ...line, note: "Rare" } : line));
@@ -591,13 +529,14 @@ it("A803 portion grouping: a grouped sheet sends nothing once its members stop m
   serve.click();
   await el.updateComplete;
   expect(events).toEqual([]);
-  expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
+  expect(s(el, "li[data-open] [data-sent-facts]")).toBeNull();
 });
 
 it("A803 portion grouping: a grouped sheet sends nothing once one of its members is gone", async () => {
-  const el = await openGrouped("fired");
-  const events = capture(el, "serve-lines");
-  const serve = q(el, "[data-sent-line-serve]");
+  const el = await openGrouped("served");
+  const events = capture(el, "unserve-lines");
+  await openMore(el);
+  const serve = s(el, "[data-sent-line-unserve]");
   const orders = structuredClone(el.currentOrders!);
   orders.groups[0]!.rows = orders.groups[0]!.rows.filter((each) => each.lineId !== "s-2");
   el.lines = el.lines.filter((line) => line.id !== "s-2" && line.id !== "s-2-lime");
@@ -605,21 +544,18 @@ it("A803 portion grouping: a grouped sheet sends nothing once one of its members
   serve.click();
   await el.updateComplete;
   expect(events).toEqual([]);
-  expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
+  expect(s(el, "li[data-open] [data-sent-facts]")).toBeNull();
 });
 
-/** Opens the grouped row's how-many dialog for three portions, changes the Current orders read
- * with `change`, then confirms two. */
-async function serveTwoAfter(
-  kind: "fired" | "served",
+/** Opens the grouped served row's Undo served how-many dialog for three portions, changes the
+ * Current orders read with `change`, then confirms two. */
+async function unserveTwoAfter(
   change: (rows: CurrentOrderRow[], el: TillTableOrderScreen) => void,
 ) {
-  const el = await openGrouped(kind, {}, 3);
-  const events = capture(el, kind === "served" ? "unserve-lines" : "serve-lines");
-  if (kind === "served") {
-    await openMore(el);
-    await userEvent.click(q(el, "[data-sent-line-unserve]"));
-  } else await userEvent.click(q(el, "[data-sent-line-serve]"));
+  const el = await openGrouped("served", {}, 3);
+  const events = capture(el, "unserve-lines");
+  await openMore(el);
+  await userEvent.click(s(el, "[data-sent-line-unserve]"));
   await el.updateComplete;
   await userEvent.click(q(el, "[data-serve-dec]"));
   const orders = structuredClone(el.currentOrders!);
@@ -630,24 +566,8 @@ async function serveTwoAfter(
   return events;
 }
 
-it("A803 portion grouping: a grouped serve sends nothing once one of its portions is served elsewhere", async () => {
-  for (const lineId of ["s-1", "s-3"]) {
-    const events = await serveTwoAfter("fired", (rows) => {
-      Object.assign(
-        rows.find((each) => each.lineId === lineId)!,
-        {
-          servedQuantity: "1.000",
-          servedAt,
-        },
-      );
-    });
-    expect(events).toEqual([]);
-    cleanupWidgets();
-  }
-});
-
 it("A803 portion grouping: a grouped Undo served sends nothing once the bill is closed", async () => {
-  const events = await serveTwoAfter("served", (rows) => {
+  const events = await unserveTwoAfter((rows) => {
     for (const each of rows) each.billStatus = "settled";
   });
   expect(events).toEqual([]);
@@ -664,10 +584,10 @@ it("A803 portion grouping: Discount… on a grouped row cancelled with its charg
     ungrouped: [],
   });
   const el = await openGrouped("served", { currentOrders });
-  expect(text(q(el, "[data-sent-line-dialog]"))).toContain("Cancelled, charged");
+  expect(text(facts(el))).toContain("Cancelled, charged");
   const events = capture(el, "adjust");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-comp]"));
+  await userEvent.click(s(el, "[data-sent-line-comp]"));
   expect(events).toEqual([
     {
       kind: "comp",

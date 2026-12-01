@@ -23,8 +23,9 @@ import {
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import {
+  openSentChange,
   openSentDetails,
-  sentDetailsButton,
+  sentFacts,
   sentServeButton,
   serveSentRow,
 } from "../../test/open-sent-row.js";
@@ -115,10 +116,8 @@ it("opens a sent dish’s More sheet over the order on a wide till and a phone",
     const { el } = await sent();
     el.style.width = "100%";
     await resized(el);
-    const openSheet = async () => {
-      const option = await sentDetailsButton(panel(el), "l-flan");
-      return option.closest("wt-row-actions")!.shadowRoot!.querySelector('[part="sheet"]')!;
-    };
+    const openSheet = async () =>
+      (await openSentDetails(panel(el), "l-flan")).shadowRoot!.querySelector('[part="sheet"]')!;
     const expectedStart = find(el, "[data-draft-pane]").getBoundingClientRect().left;
     expect(expectedStart).toBeGreaterThan(0);
     const wide = (await openSheet()).getBoundingClientRect();
@@ -574,50 +573,46 @@ it("keeps every sent section drawn when the same bill starts a new visit", async
   expect(panel(el).shadowRoot!.querySelector('[aria-expanded="true"], [data-open]')).toBeNull();
 });
 
-it("opens sent information as read-only recorded dish, extra and note prices at a Not allowed station", async () => {
-  const flanLine: TabLine = {
-    changesAfterSending: "never",
-    id: "l-flan",
-    name: "Flan",
-    lineNo: 1,
-    groupId: "g3",
-    productId: flan.id,
-    quantity: "2.000",
-    unitPrecision: 0,
-    unitPriceGross: "2.00",
-    servedAt: null,
-    courseId: null,
-    sentAt: null,
-    firedAt: null,
-    state: "queued",
-    note: "warm",
-    listId: null,
-    menuItemId: flan.menuItemId!,
-    parentProductId: null,
-    stationId: null,
-    movable: false,
-  };
+/** The bill line behind the held Flan row, at a station that allows no change after sending. */
+const flanLine: TabLine = {
+  changesAfterSending: "never",
+  id: "l-flan",
+  name: "Flan",
+  lineNo: 1,
+  groupId: "g3",
+  productId: flan.id,
+  quantity: "2.000",
+  unitPrecision: 0,
+  unitPriceGross: "2.00",
+  servedAt: null,
+  courseId: null,
+  sentAt: null,
+  firedAt: null,
+  state: "queued",
+  note: "warm",
+  listId: null,
+  menuItemId: flan.menuItemId!,
+  parentProductId: null,
+  stationId: null,
+  movable: false,
+};
+
+it("a dish at a Not allowed station opens its ⋮ sheet read-only, with no Change…", async () => {
   const { el } = await sent({ lines: [flanLine], bills: [partyBill("wo-4", 1, "10.00")] });
   const events = collect(el, "serve-lines");
   await details(el, "l-flan");
-  const dialog = find(el, "[data-sent-line-dialog]");
-  expect(dialog.hasAttribute("open")).toBe(true);
-  expect(dialog.textContent).toContain("Flan ×2");
-  expect(dialog.querySelector("[data-sent-line-amount]")!.textContent).toContain("4.00");
-  expect(dialog.querySelector('[data-sent-extra="l-cream"]')!.textContent).toContain("2.00");
+  expect(sentFacts(panel(el)).getAttribute("heading")).toBe("2 Flan");
+  expect(inside(el, "[data-sent-line-change]")).toBeNull();
+  expect(find(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
   expect(
-    dialog.querySelector(
-      "input,textarea,wt-input,wt-combobox,till-modifier-picker,[data-sent-change],[data-sent-line-serve]",
+    find(el, "[data-sent-line-dialog]").querySelector(
+      "input,textarea,wt-input,wt-combobox,till-modifier-picker,[data-sent-change]",
     ),
   ).toBeNull();
-  expect(find(el, "[data-sent-line-close]").textContent!.trim()).toBe("Close");
-  await userEvent.click(find(el, "[data-sent-line-close]"));
-  await el.updateComplete;
-  expect(dialog.hasAttribute("open")).toBe(false);
   expect(events).toEqual([]);
 });
 
-it("a fired line's information opens the existing partial-serving choice with its active remainder", async () => {
+it("a fired line's ⋮ sheet shows its note", async () => {
   const { el } = await sent({
     currentOrders: current({
       groups: [],
@@ -632,26 +627,21 @@ it("a fired line's information opens the existing partial-serving choice with it
       ],
     }),
   });
-  const events = collect(el, "serve-lines");
   await details(el, "dish");
-  expect(find(el, "[data-sent-line-dialog]").textContent).toContain("no salt");
-  await userEvent.click(find(el, "[data-sent-line-serve]"));
-  await el.updateComplete;
-  expect(find(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
-  expect(find(el, "[data-serve-dialog]").hasAttribute("open")).toBe(true);
-  expect(find(el, "[data-serve-count]").textContent!.trim()).toBe("3");
-  await userEvent.click(find(el, "[data-serve-dec]"));
-  await el.updateComplete;
-  await userEvent.click(find(el, "[data-serve-confirm]"));
-  await el.updateComplete;
-  expect(events.map((e) => e.detail)).toEqual([{ items: [{ lineId: "dish", quantity: "2" }] }]);
+  expect(sentFacts(panel(el)).textContent).toContain("no salt");
 });
 
 it("closing a sent dish's window after the screen narrows gives focus to the menu sheet over the dish", async () => {
-  const { el } = await sent();
-  await details(el, "l-salad");
+  const { el } = await sent({
+    lines: [{ ...flanLine, changesAfterSending: "held-or-waiting" }],
+    bills: [partyBill("wo-4", 1, "10.00")],
+  });
+  await openSentChange(panel(el), "l-flan");
+  await el.updateComplete;
+  expect(find(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(true);
   el.style.width = "390px";
   await resized(el);
+  await showView(el, "menu", { scripted: true });
   expect(find(el, "[data-draft-pane]").checkVisibility()).toBe(false);
   await userEvent.click(find(el, "[data-sent-line-close]"));
   await el.updateComplete;
@@ -662,12 +652,10 @@ it("offers Not served for the served slice and reuses its partial quantity choic
   const { el } = await sent();
   const events = collect(el, "unserve-lines");
   await details(el, "l-salad");
-  expect(find(el, "[data-sent-line-serve]")).toBeNull();
-  expect(find(el, "[data-sent-line-unserve]")).not.toBeNull();
-  await userEvent.click(find(el, "[data-sent-line-close]"));
-  await el.updateComplete;
+  expect(inside(el, "[data-sent-line-unserve]")).not.toBeNull();
+  await userEvent.keyboard("{Escape}");
   await details(el, "l-croq");
-  find(el, "[data-sent-line-unserve]").click();
+  inside(el, "[data-sent-line-unserve]").click();
   await el.updateComplete;
   expect(find(el, "[data-serve-count]").textContent!.trim()).toBe("2");
   await userEvent.click(find(el, "[data-serve-dec]"));
@@ -686,17 +674,21 @@ it("keeps a charged cancellation read-only with no service action", async () => 
     }),
   });
   await details(el, "cancelled");
-  expect(find(el, "[data-sent-line-dialog]").textContent).toContain("Cancelled, charged");
-  expect(root(el).querySelector("[data-sent-line-serve],[data-sent-line-unserve]")).toBeNull();
+  expect(sentFacts(panel(el)).textContent).toContain("Cancelled, charged");
+  expect(
+    panel(el).shadowRoot!.querySelector(
+      "li[data-open] :is([data-sent-serve],[data-sent-line-unserve])",
+    ),
+  ).toBeNull();
 });
 
 it.each(["busy", "groupCommandBusy", "serviceVisit", "api", "row-gone", "bill"] as const)(
-  "a retained information action cannot serve after %s changes",
+  "a retained Undo served cannot take a dish back after %s changes",
   async (change) => {
     const { el } = await sent();
-    const events = collect(el, "serve-lines");
-    await details(el, "l-beer");
-    const serve = find(el, "[data-sent-line-serve]");
+    const events = collect(el, "unserve-lines");
+    await details(el, "l-salad");
+    const serve = inside(el, "[data-sent-line-unserve]");
     if (change === "busy") el.busy = true;
     if (change === "groupCommandBusy") el.groupCommandBusy = true;
     if (change === "serviceVisit") el.serviceVisit++;
@@ -710,13 +702,13 @@ it.each(["busy", "groupCommandBusy", "serviceVisit", "api", "row-gone", "bill"] 
   },
 );
 
-it.each(["busy", "command", "api", "visit", "party", "unread", "served-elsewhere"] as const)(
-  "the partial-serving confirmation refuses after %s",
+it.each(["busy", "command", "api", "visit", "party", "unread", "unserved-elsewhere"] as const)(
+  "Undo served's how-many confirmation refuses after %s",
   async (change) => {
     const { el } = await sent();
-    const events = collect(el, "serve-lines");
+    const events = collect(el, "unserve-lines");
     await details(el, "l-croq");
-    await userEvent.click(find(el, "[data-sent-line-serve]"));
+    await userEvent.click(inside(el, "[data-sent-line-unserve]"));
     await el.updateComplete;
     const confirm = find(el, "[data-serve-confirm]");
     if (change === "busy") el.busy = true;
@@ -728,14 +720,12 @@ it.each(["busy", "command", "api", "visit", "party", "unread", "served-elsewhere
       el.currentOrders = null;
       el.currentOrdersUnread = true;
     }
-    if (change === "served-elsewhere")
+    if (change === "unserved-elsewhere")
       el.currentOrders = current({
         groups: current().groups.map((g) => ({
           ...g,
           rows: g.rows.map((r) =>
-            r.lineId === "l-croq"
-              ? { ...r, servedQuantity: "4.000", servedAt: "2026-09-28T20:15:00Z" }
-              : r,
+            r.lineId === "l-croq" ? { ...r, servedQuantity: "0.000", servedAt: null } : r,
           ),
         })),
       });

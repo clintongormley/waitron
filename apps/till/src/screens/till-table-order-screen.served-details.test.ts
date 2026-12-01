@@ -4,7 +4,8 @@ import { setLocale } from "../i18n/t.js";
 import { mount } from "./till-table-order-screen.test-helpers.js";
 import { current, row } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { dish, extra, recorded } from "./till-table-order-screen.sent-prices.test-helpers.js";
-import { openSentDish } from "./till-table-order-screen.sent.test-helpers.js";
+import { openSentDish, sentPanelFor } from "./till-table-order-screen.sent.test-helpers.js";
+import { sentFacts } from "../../test/open-sent-row.js";
 
 import { partyBill } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { bill as setMenuBill } from "../../test/set-menu-widgets.js";
@@ -25,7 +26,7 @@ afterEach(() => {
   setLocale("en");
 });
 
-it("keeps served dish and extra option answers, notes and extra nutrition in the native dish window", async () => {
+it("keeps a served dish's option answers and note in its ⋮ sheet, read as staff read them", async () => {
   setLocale("en");
   const { el } = await mount({
     lines: [
@@ -52,26 +53,18 @@ it("keeps served dish and extra option answers, notes and extra nutrition in the
       ],
     }),
   });
-  const dialog = await openSentDish(el, "dish", "served");
-  expect(dialog.textContent).toContain("Recorded when sent");
-  const picked = [...dialog.querySelectorAll(".modifier-answer")].map((el) =>
-    el.textContent!.trim(),
-  );
-  expect(picked).toEqual(["Staff cut: Staff sliced", "Staff cut: Staff sliced"]);
-  expect(dialog.textContent).toContain("Dish note");
-  const extraRow = dialog.querySelector('[data-sent-extra="extra"]')!;
-  expect(extraRow.textContent).toContain("Extra note");
-  expect(extraRow.querySelector('[name="allergen-milk"]')).not.toBeNull();
-  expect(dialog.textContent).not.toContain("Customer sliced");
-  expect(dialog.textContent).not.toContain("Kitchen sliced");
+  await openSentDish(el, "dish", "served");
+  const panel = await sentPanelFor(el);
+  const said = () => sentFacts(panel).textContent!.replace(/\s+/g, " ");
+  expect(said()).toContain("Staff cut: Staff sliced");
+  expect(said()).toContain("Dish note");
+  expect(said()).not.toContain("Customer sliced");
+  expect(said()).not.toContain("Kitchen sliced");
   el.lines = el.lines.map((line) => ({ ...line, id: `other-${line.id}` }));
   await el.updateComplete;
-  expect(dialog.querySelector(".modifier-answer")).toBeNull();
-  expect(dialog.querySelector('[data-sent-extra="extra"]')!.textContent).not.toContain(
-    "Extra note",
-  );
-  expect(dialog.querySelector('[data-sent-extra="extra"] [name="allergen-milk"]')).toBeNull();
-  expect(dialog.textContent).toContain("Dish note");
+  await panel.updateComplete;
+  expect(said()).not.toContain("Staff sliced");
+  expect(said()).toContain("Dish note");
 });
 
 it("closes a grouped Sent detail when its dishes move to different types of set menu", async () => {
@@ -102,9 +95,10 @@ it("closes a grouped Sent detail when its dishes move to different types of set 
       ),
     }),
   });
-  const dialog = await openSentDish(el, "soup-1");
-  const native = dialog.shadowRoot!.querySelector("dialog")!;
-  expect(native.open).toBe(true);
+  await openSentDish(el, "soup-1");
+  const panel = await sentPanelFor(el);
+  const facts = () => panel.shadowRoot!.querySelector("li[data-open] [data-sent-facts]");
+  expect(facts()).not.toBeNull();
   el.bills = [
     {
       ...bill,
@@ -115,6 +109,6 @@ it("closes a grouped Sent detail when its dishes move to different types of set 
     },
   ];
   await el.updateComplete;
-  await dialog.updateComplete;
-  expect(native.open).toBe(false);
+  await panel.updateComplete;
+  expect(facts()).toBeNull();
 });

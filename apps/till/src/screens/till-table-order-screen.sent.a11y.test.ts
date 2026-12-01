@@ -9,7 +9,7 @@ import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/
 import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { beer, flan, menuOf, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
-import { openSentDetails, sentDetailsButton } from "../../test/open-sent-row.js";
+import { openSentChange, openSentDetails, openSentRow } from "../../test/open-sent-row.js";
 
 afterEach(async () => {
   cleanupWidgets();
@@ -62,7 +62,7 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
       await showView(el, "order", { ifShown: true });
       const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
       await panel.updateComplete;
-      await openSentDetails(panel, "l-flan");
+      await openSentChange(panel, "l-flan");
       await el.updateComplete;
       const dialog = el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
       await dialog.updateComplete;
@@ -164,37 +164,28 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
           element: pane,
           path: `__screenshots__/a773-sent-integrated-${locale}-${theme}-${width}-panel.png`,
         });
-        const details = await sentDetailsButton(panel, "l-croq");
         const opened = [
-          ...details
-            .closest("li")!
-            .querySelectorAll<HTMLElement>(
-              "[data-sent-serve], [data-sent-more], [data-sent-details]",
-            ),
+          ...(await openSentRow(panel, "l-croq")).querySelectorAll<HTMLElement>(
+            ":is([data-sent-serve], [data-sent-more]):not([data-sent-more] *)",
+          ),
         ];
         expect(opened.map((control) => control.localName)).toEqual([
           "wt-button",
           "wt-button",
           "wt-row-actions",
-          "button",
         ]);
         for (const button of opened) {
           expect(button.checkVisibility()).toBe(true);
           expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         }
-        await userEvent.click(details);
-        await panel.updateComplete;
+        const more = await openSentDetails(panel, "l-croq");
         await el.updateComplete;
-        const dialog = el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
-        await dialog.updateComplete;
-        const native = dialog.shadowRoot!.querySelector<HTMLDialogElement>("dialog")!;
-        const close = el.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-close]")!;
-        const serve = el.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-serve]")!;
-        expect(native.open).toBe(true);
-        expect(close.checkVisibility()).toBe(true);
-        expect(close.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-        expect(serve.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-        expect(close.textContent!.trim()).toBe(locale === "es" ? "Cerrar" : "Close");
+        const native = more.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+        const unserve = panel.shadowRoot!.querySelector<HTMLElement>(
+          "li[data-open] [data-sent-line-unserve]",
+        )!;
+        expect(native.checkVisibility()).toBe(true);
+        expect(unserve.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         expect(native.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
         expect(native.getBoundingClientRect().right).toBeLessThanOrEqual(width);
         await expectNoA11yViolations(host);
@@ -202,13 +193,13 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
           element: native,
           path: `__screenshots__/a773-sent-integrated-${locale}-${theme}-${width}-line.png`,
         });
-        await userEvent.click(serve);
+        await userEvent.click(unserve);
         await el.updateComplete;
         const partial = el.shadowRoot!.querySelector<WtDialog>("[data-serve-dialog]")!;
         await partial.updateComplete;
         expect(partial.open).toBe(true);
         const calls: unknown[] = [];
-        el.addEventListener("serve-lines", (event) => calls.push((event as CustomEvent).detail));
+        el.addEventListener("unserve-lines", (event) => calls.push((event as CustomEvent).detail));
         await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-serve-dec]")!);
         await el.updateComplete;
         await expectNoA11yViolations(host);

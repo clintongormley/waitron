@@ -76,6 +76,27 @@ export async function openSentDetails(
   return more;
 }
 
+/** The open ⋮ sheet's facts (`wt-dish-facts`), after `openSentDetails`: its `heading`, `price` and
+ * `caption` attributes and its text are what the sheet says about the dish. */
+export function sentFacts(panel: LitElement): HTMLElement {
+  const facts = panel.shadowRoot!.querySelector<HTMLElement>("[data-sent-facts]");
+  expect(facts, "the ⋮ sheet shows the dish's facts").not.toBeNull();
+  return facts!;
+}
+
+/** Opens `lineId`'s ⋮ sheet and taps its Change…, which opens the Change dish window. */
+export async function openSentChange(
+  panel: LitElement,
+  lineId: string,
+  kind?: SentRowKind,
+): Promise<void> {
+  await openSentDetails(panel, lineId, kind);
+  const change = panel.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-change]");
+  expect(change, `Change… for ${lineId} is offered`).not.toBeNull();
+  await userEvent.click(change!);
+  await panel.updateComplete;
+}
+
 /** The open row's Serve button of `serve`'s kind, after opening `lineId`'s row. */
 export async function sentServeButton(
   panel: LitElement,

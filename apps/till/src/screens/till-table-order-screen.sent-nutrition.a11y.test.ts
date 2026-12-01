@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtDialog } from "@waitron/ui";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -94,21 +93,22 @@ describe.each(["en", "es"] as const)("stored nutrition on the table in %s", (loc
         element: panel,
         path: `__screenshots__/a773-sent-nutrition-${locale}-${theme}-${width}.png`,
       });
-      await openSentDetails(panel, "l-flan", "held");
-      await el.updateComplete;
-      const dialog = el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
-      await dialog.updateComplete;
-      const icon = dialog.querySelector('wt-icon[name="allergen-gluten"]')!;
+      const flan = panel.shadowRoot!.querySelector('[data-held-line="l-flan"]')!;
+      const icon = flan.querySelector('wt-icon[name="allergen-gluten"]')!;
       expect(icon.getAttribute("role")).toBe("img");
       expect(icon.getAttribute("aria-label")).toMatch(locale === "en" ? /rye/i : /centeno/i);
-      expect(dialog.querySelector('wt-icon[name="diet-kosher"]')).not.toBeNull();
-      const nutrition = dialog.querySelector("[data-line-nutrition]");
-      expect(nutrition).not.toBeNull();
-      expect(nutrition!.textContent).toMatch(locale === "en" ? /rye/i : /centeno/i);
-      expect(nutrition!.textContent).toContain("Kosher");
+      expect(flan.querySelector('wt-icon[name="diet-kosher"]')).not.toBeNull();
+      const more = await openSentDetails(panel, "l-flan", "held");
+      await el.updateComplete;
+      const pills = [
+        ...panel.shadowRoot!.querySelectorAll("li[data-open] [data-sent-allergen]"),
+      ].map((pill) => pill.textContent!);
+      expect(pills.join(" ")).toMatch(locale === "en" ? /rye/i : /centeno/i);
+      expect(pills).toContain("Kosher");
       await expectNoA11yViolations(host);
-      await userEvent.click(dialog.querySelector<HTMLElement>("[data-sent-line-close]")!);
-      await expect.poll(() => dialog.open).toBe(false);
+      await userEvent.keyboard("{Escape}");
+      const sheet = more.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+      await expect.poll(() => sheet.checkVisibility()).toBe(false);
     });
   });
 });

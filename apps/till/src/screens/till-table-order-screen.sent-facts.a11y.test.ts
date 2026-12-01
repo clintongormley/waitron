@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtDialog } from "@waitron/ui";
+import type { LitElement } from "lit";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -16,7 +16,7 @@ import {
 import { resized } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import "../till-app.js";
-import { openSentDetails } from "../../test/open-sent-row.js";
+import { openSentDetails, sentFacts } from "../../test/open-sent-row.js";
 
 afterEach(async () => {
   cleanupWidgets();
@@ -62,11 +62,11 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
             hourCycle: "h23",
           }).format(new Date(kind === "fired" ? sentAt : heldAt));
           const id = kind === "fired" ? "l-croq" : "l-flan";
-          await openSentDetails(panel, id);
+          const more = await openSentDetails(panel, id);
           await el.updateComplete;
-          const dialog = el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
-          await dialog.updateComplete;
-          const origin = dialog.querySelector<HTMLElement>("[data-sent-line-origin]")!;
+          const facts = sentFacts(panel) as LitElement;
+          await facts.updateComplete;
+          const origin = facts.shadowRoot!.querySelector<HTMLElement>('[part="caption"]')!;
           const words = origin.textContent!.replace(/\s+/g, " ").trim();
           expect(words).toBe(
             kind === "fired"
@@ -80,32 +80,34 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
           expect(origin.checkVisibility()).toBe(true);
           expect(origin.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
           expect(origin.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-          const served = dialog.querySelector("[data-sent-line-served]");
+          const said = facts.textContent!.replace(/\s+/g, " ");
+          const servedOf = t("table.row_served_of");
           if (kind === "fired") {
-            expect(served!.textContent!.trim()).toBe(
-              t("table.row_served_of").replace("{served}", "2").replace("{quantity}", "4"),
-            );
+            expect(said).toContain(servedOf.replace("{served}", "2").replace("{quantity}", "4"));
           } else {
-            expect(served).toBeNull();
-            expect(dialog.textContent).toContain("no sugar");
-            expect(dialog.querySelector("[data-sent-line-serve]")).toBeNull();
+            const between = servedOf.slice(
+              servedOf.indexOf("{served}") + "{served}".length,
+              servedOf.indexOf("{quantity}"),
+            );
+            expect(said).not.toContain(between);
+            expect(said).toContain("no sugar");
+            expect(panel.shadowRoot!.querySelector("li[data-open] [data-sent-serve]")).toBeNull();
           }
-          const close = dialog.querySelector<HTMLElement>("[data-sent-line-close]")!;
-          expect(close.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+          const action = panel.shadowRoot!.querySelector<HTMLElement>(
+            "li[data-open] [data-sent-action]",
+          )!;
+          expect(action.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
           expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
           await expectNoA11yViolations(host);
-          const native = dialog.shadowRoot!.querySelector<HTMLDialogElement>("dialog")!;
-          expect(native.open).toBe(true);
+          const native = more.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+          expect(native.checkVisibility()).toBe(true);
           expect(native.getBoundingClientRect().width).toBeGreaterThan(0);
           await page.screenshot({
             element: native,
             path: `__screenshots__/a773-sent-facts-${locale}-${theme}-${width}-${kind}.png`,
           });
-          const closed = new Promise<void>((resolve) =>
-            dialog.addEventListener("wt-close", () => resolve(), { once: true }),
-          );
-          await userEvent.click(close);
-          await closed;
+          await userEvent.keyboard("{Escape}");
+          await expect.poll(() => native.checkVisibility()).toBe(false);
           await el.updateComplete;
         }
       },
