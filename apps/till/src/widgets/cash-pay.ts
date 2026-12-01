@@ -83,6 +83,16 @@ export function cashTipChoice({
 }
 
 export const cashPayStyles = css`
+  /* Frame ah 3's column: three 118 px keys and their two gaps, with the page margin either side. */
+  .cash-pay {
+    --wt-cash-pay-column: calc(
+      3 * (2 * var(--wt-tap-min) + var(--wt-space-6) - var(--wt-space-1) / 2) + 2 *
+        (var(--wt-space-2) - var(--wt-space-1) / 2)
+    );
+    max-inline-size: calc(var(--wt-cash-pay-column) + 2 * var(--wt-space-3));
+    margin-inline: auto;
+  }
+
   .cash-pay-figures {
     display: flex;
     flex-direction: column;
@@ -90,7 +100,7 @@ export const cashPayStyles = css`
 
   .cash-typed {
     display: block;
-    margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-4);
+    margin: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3);
     padding: var(--wt-space-2);
     border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
     border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
@@ -106,6 +116,10 @@ export const cashPayStyles = css`
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--wt-space-2);
     padding: var(--wt-space-2) var(--wt-space-3);
+  }
+
+  .cash-tiles wt-choice-tile::part(button) {
+    border-radius: calc(var(--wt-radius-md) + var(--wt-field-line-width-active));
   }
 
   .cash-tiles wt-choice-tile::part(label) {
@@ -128,11 +142,12 @@ export const cashPayStyles = css`
     border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
     background: var(--wt-color-surface-lifted);
     font-size: var(--wt-text-control-font-size);
+    line-height: 1.35;
   }
 
   .cash-change strong {
     font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1));
-    font-weight: var(--wt-font-weight-bold);
+    font-weight: bolder;
     font-variant-numeric: tabular-nums;
   }
 
@@ -148,12 +163,18 @@ export const cashPayStyles = css`
     padding-inline: var(--wt-space-4);
   }
 
+  .cash-pay-footer wt-foot-button-bar {
+    --wt-foot-action-font-size: var(--wt-text-control-font-size);
+  }
+
   .cash-pay till-numeric-pad {
-    padding: calc(var(--wt-space-2) - var(--wt-space-1) / 2) var(--wt-space-3);
+    inline-size: calc(100% - 2 * var(--wt-space-3));
+    padding-block: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
   }
 
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {
     .cash-pay {
+      max-inline-size: none;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: start;

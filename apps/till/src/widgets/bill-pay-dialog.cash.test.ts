@@ -524,3 +524,69 @@ it("draws its foot from its own styles, outside Pay", async () => {
     "0px",
   );
 });
+
+/** Edges of the tiles, the change, the typed field and the keypad's keys, as frame ah 3 draws them. */
+async function cashColumn(el: TillBillPayDialog) {
+  const seen = reads(el);
+  await openCash(el, seen);
+  await pressKeys(el, ["1", "0", "0"]);
+  const box = (node: Element) => node.getBoundingClientRect();
+  const tiles = [...root(el).querySelectorAll("[data-cash-tile]")].map(box);
+  const keys = [...find(el, "till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]")].map(
+    box,
+  );
+  const edges = (boxes: DOMRect[]) => ({
+    left: Math.min(...boxes.map((each) => each.left)),
+    right: Math.max(...boxes.map((each) => each.right)),
+  });
+  return {
+    tiles: edges(tiles),
+    change: edges([box(find(el, "[data-cash-change]")!)]),
+    typed: edges([box(find(el, "[data-cash-typed]")!)]),
+    keys: edges(keys),
+    keyWidth: keys[0]!.width,
+  };
+}
+
+it("lines the keypad's keys and the typed amount up with the tiles on a phone", async () => {
+  await page.viewport(390, 844);
+  onTestFinished(() => page.viewport(414, 896));
+  const column = await cashColumn(await mount());
+
+  expect(column.tiles).toEqual({ left: 12, right: 378 });
+  expect(column.change).toEqual(column.tiles);
+  expect(column.typed).toEqual(column.tiles);
+  expect(column.keys).toEqual(column.tiles);
+  expect(column.keyWidth).toBe(118);
+});
+
+it("keeps the cash column a phone's width in the middle of a till's screen", async () => {
+  await page.viewport(1024, 768);
+  onTestFinished(() => page.viewport(414, 896));
+  const column = await cashColumn(await mount());
+
+  expect(column.tiles).toEqual({ left: 329, right: 695 });
+  expect(column.change).toEqual(column.tiles);
+  expect(column.typed).toEqual(column.tiles);
+  expect(column.keys).toEqual(column.tiles);
+});
+
+it("draws the tiles, the change and Continue as frame ah 3 does", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  tile(el, "€90")!.click();
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90.00" });
+  await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "9.48") });
+  const part = (host: Element, name: string) =>
+    host.shadowRoot!.querySelector(`[part~="${name}"]`)!;
+
+  for (const each of root(el).querySelectorAll("[data-cash-tile]")) {
+    expect(getComputedStyle(part(each, "button")).borderRadius).toBe("10px");
+  }
+  const change = find(el, "[data-cash-change]")!;
+  expect(change.getBoundingClientRect().height).toBeCloseTo(59.1, 1);
+  expect(getComputedStyle(change.querySelector("strong")!).fontWeight).toBe("700");
+  const label = part(foot(el), "button");
+  expect(getComputedStyle(label).fontSize).toBe("16px");
+});
