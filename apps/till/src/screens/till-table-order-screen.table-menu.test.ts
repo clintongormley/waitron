@@ -1516,6 +1516,13 @@ describe("A1760: Close this bill on an empty bill", () => {
     expect(billActionsOf(el).items).not.toContain("Close this bill");
   });
 
+  it("is not offered while a bill with a total is still loading its dishes, and Move dishes stays", async () => {
+    const el = await mountScreen({ bills: [other, partyBill("wo-2", 2, "7.50")], lines: [] });
+
+    expect(billActionsOf(el).items).not.toContain("Close this bill");
+    expect(billActionsOf(el).items).toContain("Move dishes");
+  });
+
   it("is not offered while the bill's draft holds a dish, and Move dishes stays", async () => {
     const draftStore = new DraftStore();
     draftStore.appendLines([{ product: beer, quantity: "1" }]);
