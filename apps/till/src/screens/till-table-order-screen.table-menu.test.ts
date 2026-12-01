@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget, panelBackButton } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  panelBackButton,
+  resetPage,
+} from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -326,7 +332,7 @@ describe("Table and bill actions", () => {
   });
 
   it("keeps a wide sheet on the order side while dimming the whole display", async () => {
-    await page.viewport(390, 844);
+    await pageAt(390, 844);
     try {
       const el = await mountScreen();
       const sheet = partyMenu(el);
@@ -346,26 +352,13 @@ describe("Table and bill actions", () => {
       ] as const) {
         await page.viewport(width, height);
         await expect.poll(() => edges(order())[0]).toBeGreaterThan(0);
-        await expect
-          .poll(() => {
-            const box = popup.getBoundingClientRect();
-            const areaStart = order().getBoundingClientRect().left;
-            return [
-              Math.round(box.width),
-              Math.round(box.left + box.width / 2),
-              Math.round(areaStart),
-            ];
-          })
-          .toEqual([
-            Math.min(576, width - edges(order())[0]),
-            Math.round((order().getBoundingClientRect().left + width) / 2),
-            edges(order())[0],
-          ]);
+        await expect.poll(() => edges(popup)).toEqual(edges(order()));
         expect(edges(backdrop)).toEqual([0, width]);
       }
       await page.viewport(390, 844);
       await expect.poll(() => edges(popup)).toEqual([0, 390]);
     } finally {
+      await resetPage();
       await page.viewport(1280, 900);
     }
   });

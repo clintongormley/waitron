@@ -1,3 +1,5 @@
+import { styleMap } from "lit/directives/style-map.js";
+import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -22,7 +24,7 @@ import { trackDialog } from "./track-dialog.js";
  */
 export interface DishOptionsPanelProps {
   open: boolean;
-  orderPaneInset: number;
+  orderSheetInsets?: OrderSheetInsets;
   heading: string;
   subtitle: string;
   beforeClose: ((reason: LeaveReason) => Promise<boolean>) | undefined;
@@ -62,6 +64,7 @@ export const dishOptionsPanelStyles = [
       display: grid;
       grid-template-rows: minmax(0, 1fr);
       align-items: end;
+      padding-inline-end: var(--dish-options-end-inset);
     }
 
     .dish-options-panel[rising] {
@@ -178,13 +181,15 @@ export const noteOnOneLine = (note: string) => note.replace(/\s*[\r\n]+\s*/g, "/
 
 /** The note's `maxlength` matches the server's 200-character note limit. */
 export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
-  const rising = props.orderPaneInset > 0;
+  const { start, end } = props.orderSheetInsets ?? { start: 0, end: 0 };
+  const rising = start > 0;
   return html`<wt-dialog
     ${trackDialog()}
     .open=${props.open}
     .fullScreen=${true}
-    .panelInset=${props.orderPaneInset}
+    .panelInset=${start}
     ?data-order-sheet=${rising}
+    style=${styleMap({ "--dish-options-end-inset": rising ? `${end}px` : undefined })}
     .beforeClose=${props.beforeClose}
     .ariaLabel=${props.heading}
     @wt-close=${props.onClosed}

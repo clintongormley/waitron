@@ -1430,8 +1430,10 @@ export class TillTableOrderScreen extends LitElement {
   /** The screen is at least {@link DRAFT_SIDE_BY_SIDE_MIN_WIDTH} wide. */
   @property({ type: Boolean, reflect: true }) wide = false;
   get orderPaneInset(): number {
-    const pane = this.wide ? this.renderRoot.querySelector("[data-draft-pane]") : null;
-    return Math.max(0, pane?.getBoundingClientRect().left ?? 0);
+    return Math.max(0, this.#orderPane()?.getBoundingClientRect().left ?? 0);
+  }
+  #orderPane(): Element | null {
+    return this.wide ? this.renderRoot.querySelector("[data-draft-pane]") : null;
   }
   /** Below that width, which of browsing and the order is shown. */
   @state() private view: "menu" | "order" = "menu";
@@ -6708,7 +6710,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #placeOrderPanels(): void {
-    placeOrderPanels(this.renderRoot, () => this.orderPaneInset);
+    placeOrderPanels(this.renderRoot, () => this.#orderPane());
   }
 
   get billPanelPartyName(): string {

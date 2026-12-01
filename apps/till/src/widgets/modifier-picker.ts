@@ -35,6 +35,7 @@ import {
   soldByTheUnit,
   unitName,
 } from "./product-name.js";
+import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import { renderPanelNutrition, renderRecordedGroups } from "./dish-options-recorded.js";
 import { allowsAllergenChoice, EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
@@ -237,7 +238,7 @@ export class TillModifierPicker extends LitElement {
   @property({ attribute: false }) courseChoices: readonly ComboboxOption[] = [];
   @property({ type: Boolean }) disabled = false;
   @property({ type: Boolean }) lineDetails = false;
-  @property({ attribute: false }) orderPaneInset = 0;
+  @property({ attribute: false }) orderSheetInsets?: OrderSheetInsets;
   /** With {@link lineDetails}, the line's quantity is neither drawn nor sent. */
   @property({ type: Boolean }) quantityReadOnly = false;
   /** With {@link lineDetails}, the lowest quantity Save accepts; below it the field shows
@@ -884,7 +885,7 @@ export class TillModifierPicker extends LitElement {
     const price = adding ? productTilePrice(this.product) : rowUnitPrice(this.#selectedProduct);
     return renderDishOptionsPanel({
       open: this.active,
-      orderPaneInset: this.orderPaneInset,
+      orderSheetInsets: this.orderSheetInsets,
       heading: adding ? productName(this.product) : lineProductName(this.#selectedProduct),
       subtitle: this.setMenuDish
         ? setMenuDishSubtitle(this.product)

@@ -11,7 +11,7 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
 import { billNoteMenu } from "./bill-note-menu.js";
 import { basketStyles } from "./basket-styles.js";
-import { placeOrderSheet } from "../screens/table-action-panel-placement.js";
+import { placeOrderSheet, type OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import type { ModifierConfirmDetail, StagedRemoval } from "./modifier-picker.js";
 import type { ProductAllergens } from "@waitron/shared";
 import {
@@ -509,27 +509,27 @@ export class TillBasket extends LitElement {
   }
 
   @property({ type: Boolean }) hideKitchenNote = false;
-  @property({ attribute: false }) readBillNoteMenuInset?: () => number;
+  @property({ attribute: false }) readOrderSheetInsets?: () => OrderSheetInsets;
 
   readonly #placeOrderPanels = () => {
-    const inset = this.readBillNoteMenuInset?.();
-    if (inset === undefined) return;
-    placeOrderSheet(this.renderRoot.querySelector("wt-row-actions"), inset);
+    const insets = this.readOrderSheetInsets?.();
+    if (insets === undefined) return;
+    placeOrderSheet(this.renderRoot.querySelector("wt-row-actions"), insets);
     const editor = this.renderRoot.querySelector("till-order-kitchen-note");
-    if (editor?.editorOpen) editor.panelInset = inset;
+    if (editor?.editorOpen) editor.panelInset = insets.start;
     const dish = this.renderRoot.querySelector("till-modifier-picker");
-    if (dish) dish.orderPaneInset = inset;
+    if (dish) dish.orderSheetInsets = insets;
   };
 
   #kitchenNote(billLabel: string, busy: boolean) {
     if (this.hideKitchenNote) return nothing;
     const store = this.store;
-    const readMenuInset = this.readBillNoteMenuInset;
+    const readInsets = this.readOrderSheetInsets;
     return html`<till-order-kitchen-note
       .billLabel=${billLabel}
-      .readPanelInset=${readMenuInset}
+      .readPanelInset=${readInsets && (() => readInsets().start)}
       .focusMenu=${
-        readMenuInset ? () => this.renderRoot.querySelector("wt-row-actions")?.focus() : undefined
+        readInsets ? () => this.renderRoot.querySelector("wt-row-actions")?.focus() : undefined
       }
       .scopeKey=${store.kitchenNoteScopeKey}
       .note=${store.kitchenNote}
@@ -560,7 +560,7 @@ export class TillBasket extends LitElement {
     const store = this.store;
     const lines = store.lines;
     const busy = store.sending || store.editsLocked || this.orderInFlight;
-    const billLabel = this.readBillNoteMenuInset
+    const billLabel = this.readOrderSheetInsets
       ? store.label || t("floor.unsent_bill_unnumbered")
       : "";
     const kitchenNote = this.#kitchenNote(billLabel, busy);
@@ -864,7 +864,7 @@ export class TillBasket extends LitElement {
               .draftParent=${this.draftParent}
               .product=${this.#modifierProduct}
               .lineDetails=${true}
-              .orderPaneInset=${this.readBillNoteMenuInset?.() ?? 0}
+              .orderSheetInsets=${this.readOrderSheetInsets?.()}
               .withNote=${true}
               .focusNote=${this.#modifierNote}
               .readOnly=${this.#lineReadOnly(this.modifierLine)}

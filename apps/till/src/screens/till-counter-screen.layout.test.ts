@@ -590,12 +590,13 @@ it.each([
     await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-open-options]")!);
     const picker = inShadow(basket, "till-modifier-picker");
     const menu = inShadow(basket, "wt-row-actions");
-    const orderStart =
-      width === 390 ? 0 : inShadow(el, ".basket-cell").getBoundingClientRect().left;
+    const order = inShadow(el, ".basket-cell").getBoundingClientRect();
+    const area = width === 390 ? { left: 0, right: width } : order;
+    if (width > 390) expect(area.right).toBeLessThan(width);
     const checkPlacement = (sheet: Element) => {
       const box = sheet.getBoundingClientRect();
       expect(box.width).toBe(sheetWidth);
-      expect(box.left + box.width / 2).toBeCloseTo((orderStart + width) / 2, 0);
+      expect(box.left + box.width / 2).toBeCloseTo((area.left + area.right) / 2, 0);
     };
     checkPlacement(inShadow(picker, "wt-full-screen-panel"));
     await userEvent.keyboard("{Escape}");

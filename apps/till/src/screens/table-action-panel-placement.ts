@@ -16,13 +16,27 @@ export const dockedPayPanelStyles = css`
   }
 `;
 
-export function placeOrderSheet(sheet: HTMLElement | null, inset: number): void {
-  sheet?.style.setProperty("--wt-row-actions-sheet-inline-inset", `${inset}px 0px`);
+export interface OrderSheetInsets {
+  start: number;
+  end: number;
+}
+
+export function orderSheetInsets(pane: Element | null): OrderSheetInsets {
+  if (pane === null) return { start: 0, end: 0 };
+  const { left, right } = pane.getBoundingClientRect();
+  return {
+    start: Math.max(0, left),
+    end: Math.max(0, document.documentElement.clientWidth - right),
+  };
+}
+
+export function placeOrderSheet(sheet: HTMLElement | null, { start, end }: OrderSheetInsets): void {
+  sheet?.style.setProperty("--wt-row-actions-sheet-inline-inset", `${start}px ${end}px`);
 }
 
 export function placeOrderPanels(
   root: HTMLElement | DocumentFragment,
-  readInset: () => number,
+  readPane: () => Element | null,
 ): void {
   const sheet =
     root.querySelector<HTMLElement>(".table-action-sheet[data-open]") ??
@@ -35,11 +49,11 @@ export function placeOrderPanels(
     "[data-table-action-dialog], [data-bill-print-panel]",
   );
   if (sheet === null && panels.length === 0 && actions.length === 0) return;
-  const inset = readInset();
+  const insets = orderSheetInsets(readPane());
   for (const action of actions)
-    action.style.setProperty("--wt-dialog-inset-inline-start", `${inset}px`);
-  placeOrderSheet(sheet, inset);
-  for (const panel of panels) panel.panelInset = inset;
+    action.style.setProperty("--wt-dialog-inset-inline-start", `${insets.start}px`);
+  placeOrderSheet(sheet, insets);
+  for (const panel of panels) panel.panelInset = insets.start;
 }
 
 type PaymentPane =

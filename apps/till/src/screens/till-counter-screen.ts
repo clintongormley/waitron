@@ -83,7 +83,7 @@ import { heldRefusal } from "../state/held-refusal.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
 import type { CollectCardDetail, CardOutcome, CardProvider } from "../widgets/tender-pay.js";
-import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH } from "./table-action-panel-placement.js";
+import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH, orderSheetInsets } from "./table-action-panel-placement.js";
 
 @customElement("till-counter-screen")
 export class TillCounterScreen extends LitElement {
@@ -493,12 +493,12 @@ export class TillCounterScreen extends LitElement {
   }
 
   get orderPaneInset(): number {
+    return Math.max(0, this.#orderPane()?.getBoundingClientRect().left ?? 0);
+  }
+  #orderPane(): Element | null {
     return this.clientWidth < DRAFT_SIDE_BY_SIDE_MIN_WIDTH
-      ? 0
-      : Math.max(
-          0,
-          this.renderRoot.querySelector(".basket-cell")?.getBoundingClientRect().left ?? 0,
-        );
+      ? null
+      : this.renderRoot.querySelector(".basket-cell");
   }
 
   readonly #paneResize = new ResizeObserver(() => {
@@ -803,7 +803,7 @@ export class TillCounterScreen extends LitElement {
             counterTicket
             .counterBack=${this.counterFloor ? this.#backToCounter : undefined}
             .store=${this.store}
-            .readBillNoteMenuInset=${() => this.orderPaneInset}
+            .readOrderSheetInsets=${() => orderSheetInsets(this.#orderPane())}
             .placedPrice=${placedPrice}
             .ungroupedSetMenuPrice=${ungroupedPrice}
             .lineDetails=${true}
