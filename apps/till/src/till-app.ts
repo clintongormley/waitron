@@ -392,6 +392,7 @@ import * as payInvoice from "./state/pay-invoice-choice.js";
 import * as nothingToPay from "./state/counter-nothing-to-pay.js";
 import { localStorageOrNull } from "./state/local-storage.js";
 import { PayInvoicePrinter } from "./state/pay-invoice-printer.js";
+import { OverLimitChoice, overLimitError, withoutOverLimit } from "./state/park-invoice-choice.js";
 import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
 import { definitelyRefused, withinLimit } from "./state/write-answer.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
@@ -1622,7 +1623,7 @@ export class TillApp extends LitElement {
           ? "menu.last_orders_ended"
           : refusal.code === "extras.invalid"
             ? "held.extra_blocks_raise"
-            : { overLimit: refusal.limit };
+            : overLimitError(refusal.limit, this.#store, this.fullInvoices);
     });
   }
 
@@ -2540,6 +2541,10 @@ export class TillApp extends LitElement {
   @state() private receiptLanguages: string[] = [];
   @state() private fullInvoices = false;
   #simplifiedInvoiceLimit: string | null = null;
+  readonly #overLimit = new OverLimitChoice(this.#store, () => ({
+    choice: this.invoiceChoice,
+    limit: this.#simplifiedInvoiceLimit,
+  }));
   /** The counter basket's receipt language: the one staff chose, or the one stored with a retrieved
    * order. `saved` is false while the server does not hold it yet. With none, or one naming another
    * order, the basket prints in the venue's. */
@@ -7402,6 +7407,8 @@ export class TillApp extends LitElement {
     const payload = this.#basketPayload();
     const sent = lines.flatMap((wire, index) => portionWireLines(rows[index]!, wire));
     try {
+      const early = () => this.#saveInvoiceChoice(id, this.#counterExpectedEdit(id));
+      if (!(await this.#overLimit.saveFirst(id, early, movedOn))) return false;
       const saved = await this.api.updateWorkingOrder(id, {
         expectedEdit: this.#counterExpectedEdit(id),
         lines: sent,
@@ -7642,7 +7649,7 @@ export class TillApp extends LitElement {
             return;
           }
         } else {
-          const parked = await api.parkOrder({
+          const parked = await this.#overLimit.park(api, {
             id,
             lines,
             label,
@@ -8685,7 +8692,7 @@ export class TillApp extends LitElement {
           this.#store.markChoiceSaved(saved.revision);
         }
       } else {
-        await this.api.parkOrder({
+        await this.#overLimit.park(this.api, {
           id,
           lines,
           label,
@@ -9332,14 +9339,15 @@ export class TillApp extends LitElement {
   }
 
   /** Saves this till's invoice choice for the order, once the basket has been saved; answers the
-   * revision the save reached, or undefined when this till holds no choice for the order. */
+   * revision the save reached, or undefined when this till holds no choice for the order, or one
+   * the order's park or the save before its update already sent. */
   async #saveInvoiceChoice(
     id: string,
     expectedEdit: BillEditExpected | null,
     api = this.api,
   ): Promise<number | undefined> {
     const choice = this.invoiceChoice;
-    if (choice?.orderId !== id) return undefined;
+    if (choice?.orderId !== id || this.#overLimit.carried(choice)) return undefined;
     const saved = await api.setOrderInvoiceChoice(id, {
       revision: this.#store.revision,
       ...choice.invoice,
@@ -20724,6 +20732,7 @@ export class TillApp extends LitElement {
           this.invoiceChoice = { orderId: id, invoice: detail };
           this.#rememberAddress(id, form.confirmedAddress);
           this.#store.allowFullInvoiceFor(id);
+          this.errorKey = withoutOverLimit(this.errorKey);
         }
         this.invoiceRecipientOpen = false;
         this.invoiceRecipientOrderId = undefined;
@@ -21457,7 +21466,7 @@ export class TillApp extends LitElement {
     this.sendingTender = "pay";
     try {
       if (!this.#store.persisted) {
-        await this.api.parkOrder({
+        await this.#overLimit.park(this.api, {
           id,
           lines: this.#currentSaleLines(),
           label: this.#store.label,

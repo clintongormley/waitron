@@ -465,6 +465,19 @@ export class TillApi extends FindBillApi {
     lateSend?: LateSend;
     closedZoneId?: string;
     customItemApproval?: CustomItemApproval;
+    /** The customer an order over the simplified-invoice limit is opened with. */
+    invoiceChoice?: {
+      invoiceType: "F1";
+      recipient: {
+        taxId: string;
+        legalName: string;
+        address: string;
+        countryCode: string;
+        identifierType?: RecipientIdentifierType;
+        identifierCountryCode?: string;
+      };
+      delivery?: InvoiceDeliveryChoice;
+    };
   }): Promise<{
     id: string;
     orderNumber: number;

@@ -483,7 +483,38 @@ export class TillCounterScreen extends LitElement {
               : "";
   }
 
+  #refusedFrom?: { store: WorkingOrderStore; stop: () => void };
+
+  /** On a phone the open menu covers the till's refusal and its Full invoice button, which the
+   * till draws beside this screen. */
+  #listenRefused(): void {
+    if (this.#refusedFrom?.store === this.store) return;
+    this.#refusedFrom?.stop();
+    this.#refusedFrom = {
+      store: this.store,
+      stop: this.store.on("refused", (payload) => {
+        const refusal = payload as BasketRefusal;
+        if (
+          this.menuOpen &&
+          refusal.code === "sale.total_exceeds_simplified_limit" &&
+          refusal.customItem !== true
+        )
+          void this.#showMenu(false).then(() =>
+            (this.getRootNode() as ParentNode)
+              .querySelector("[data-over-limit-full-invoice]")
+              ?.scrollIntoView({ block: "nearest" }),
+          );
+      }),
+    };
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.store !== undefined) this.#listenRefused();
+  }
+
   override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("store")) this.#listenRefused();
     if (changed.has("counterFloor") || changed.has("selectedServiceZoneId"))
       this.floorBasket = false;
     if (changed.has("counterFloor") || changed.has("selectedServiceZoneId") || changed.has("stage"))
@@ -517,6 +548,8 @@ export class TillCounterScreen extends LitElement {
 
   override disconnectedCallback(): void {
     this.#paneResize.disconnect();
+    this.#refusedFrom?.stop();
+    this.#refusedFrom = undefined;
     this.#closeCustomItem();
     this.#closeCustomItemPin();
     super.disconnectedCallback();
