@@ -41,7 +41,10 @@ export interface ZoneSalePolicy {
   zoneId: string;
   paidWhen: PaidWhen | null;
   collectionNumber: CollectionNumber | null;
-  effective: Omit<DepartmentSalePolicy, "departmentId" | "dining" | "diningStartsAs">;
+  tablePayFirst?: boolean;
+  effective: Omit<DepartmentSalePolicy, "departmentId" | "dining" | "diningStartsAs"> & {
+    tablePayFirst?: boolean;
+  };
 }
 export interface DepartmentSettingsInput extends Pick<
   DepartmentSalePolicy,

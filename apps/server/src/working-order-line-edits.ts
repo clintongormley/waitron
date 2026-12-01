@@ -15,6 +15,7 @@ import {
 } from "@waitron/db";
 import type { ClosedZoneConfirmation, TicketAllergyCopy } from "@waitron/module";
 import {
+  AppError,
   compareDecimal,
   decimal,
   subtractDecimal,
@@ -231,6 +232,16 @@ export async function applyLineEdits(
           confirmation: plan.customItemConfirmation,
         },
   );
+  if (
+    context?.tablePayFirst === true &&
+    (pricedAs.some((line) => line.kind === "line" && line.kitchen !== "none") ||
+      changes.some(
+        ({ parent, quantity, copies }) =>
+          kitchenStateOf(parent) === "hold" &&
+          (copies > 0 || compareDecimal(quantity, parent.quantity) > 0),
+      ))
+  )
+    throw new AppError("bill.pay_before_send", {});
   let chargesUnchanged = preparedChargesUnchanged;
   // `readEditableOrder` read these in this transaction; a dish that holds no discount and whose
   // extras hold none has nothing to park, carry or ask about, so the steps below skip it.

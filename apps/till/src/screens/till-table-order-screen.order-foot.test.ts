@@ -92,6 +92,52 @@ async function submitted(el: TillTableOrderScreen, button: HTMLElement) {
 }
 
 describe("the order foot's Send", () => {
+  it("offers one Pay and send action for the whole draft in a pay-first table zone", async () => {
+    const { el } = await inWindow(
+      390,
+      844,
+      [
+        { product: beer, quantity: "1" },
+        { product: flan, quantity: "1", place: { kind: "new", slot: 1 } },
+      ],
+      { tablePayFirst: true, takesPayment: true, party: footerParty, bills: [footerBill] },
+    );
+    const root = el.shadowRoot!;
+    const pay = foot(el, "pay")!;
+    expect(foot(el, "send")).toBeNull();
+    expect(root.querySelector('[data-draft-action="fire-selected"]')).toBeNull();
+    expect(root.querySelector("[data-draft-move]")).toBeNull();
+    expect.soft(words(root.querySelector("#draft-title")!)).toBe("New · Not sent");
+    expect.soft(root.querySelector("[data-draft-group-name]")).toBeNull();
+    expect.soft(root.querySelector("[data-draft-remove]")).toBeNull();
+    const menu = foot(el, "menu")!;
+    expect
+      .soft(pay.getBoundingClientRect().left - menu.getBoundingClientRect().right)
+      .toBeLessThan(20);
+    expect
+      .soft(dockOf(el).getBoundingClientRect().right - pay.getBoundingClientRect().right)
+      .toBeLessThan(20);
+    const check = root.querySelector<HTMLElement>('[data-draft-select="0"]')!;
+    await userEvent.click(check);
+    expect(root.querySelectorAll("[data-draft-remove]")).toHaveLength(1);
+    expect(root.querySelector('[data-draft-action="fire-selected"]')).toBeNull();
+    const remove = root.querySelector<HTMLElement>("[data-draft-remove]")!;
+    expect.soft(remove.getAttribute("aria-label")).toBe("Remove 1");
+    await expect
+      .poll(() =>
+        remove.shadowRoot?.querySelector("wt-icon")?.shadowRoot?.querySelector("svg path"),
+      )
+      .toBeTruthy();
+    expect.soft(foot(el, "pay")).toBeNull();
+    await userEvent.click(check);
+    expect(words(foot(el, "pay")!)).toContain("Pay and send");
+    const round = (await submitted(el, foot(el, "pay")!))!;
+    expect(round.detail).toMatchObject({
+      intent: "pay-and-send",
+      groups: [{ release: "fire", lineIndexes: [0, 1] }],
+    });
+  });
+
   it("sends every dish of the New order, a held group held", async () => {
     const lines = [
       { product: beer, quantity: "2", place: { kind: "fire" as const } },

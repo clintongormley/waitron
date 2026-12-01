@@ -1,6 +1,6 @@
 import { withIssuanceTransaction } from "@waitron/core";
 import { workingOrders, parties, withTransaction, workingOrderLines, products } from "@waitron/db";
-import type { PinThrottle } from "@waitron/identity";
+import { authorize, type PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, readJsonBody, requireUuidParam } from "@waitron/server-kit";
 import { AppError, thousandthsToDecimal } from "@waitron/shared";
 import { inArray, asc, eq } from "drizzle-orm";
@@ -309,8 +309,11 @@ export function mountTillDraftRoutes(
       const partyId = requireDraftPartyParam(c.req.param("id"));
       const draftId = requireDraftParam(c.req.param("did"));
       const body = asObject(await readRawJsonBody<unknown>(c));
+      const intent = body.intent;
+      if (intent !== undefined && intent !== "pay-and-send") throw invalid("intent");
       const input: SubmitDraftInput = {
         ...groupCommand(personId, body),
+        intent,
         ...allergyCommand(body),
         expectedEdit: parseBillEditExpected(body.expectedEdit),
         draftRevision: requireRevision(body.draftRevision, "draftRevision"),
@@ -327,6 +330,8 @@ export function mountTillDraftRoutes(
           async (tx) => {
             await requireEconomicWrite(tx, deps.cfg, deps.admission);
             await checkZones(tx, session, [{ partyId }]);
+            if (intent === "pay-and-send")
+              await authorize(tx, { sessionId: session.sessionId, permission: "payment.take" });
             const result = await submitDraft(
               tx,
               sendCfg,

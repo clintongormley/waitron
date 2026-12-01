@@ -1101,6 +1101,7 @@ describe("the service area of a moved bill", () => {
       zoneId: v.tables.zoneId,
       departmentId: diningRoomDepartment,
       serviceMode: "table_tab",
+      tablePayFirst: false,
     });
     expect(await lineRows(placed)).toEqual(
       linesBefore.map((line) => ({ ...line, groupId: lastGroupOf(anna.partyId) })),

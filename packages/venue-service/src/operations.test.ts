@@ -920,6 +920,7 @@ describe("venue service routing", () => {
         zoneId: zone,
         departmentId: department.id,
         serviceMode: "prepay",
+        tablePayFirst: false,
       });
       const visible = await listZoneOffers(tx, zone);
       expect(visible.defaultMenuId).toBe(menu.id);
@@ -1000,6 +1001,7 @@ describe("venue service routing", () => {
         zoneId: zone,
         departmentId: department.id,
         serviceMode: "prepay",
+        tablePayFirst: false,
       });
     });
   });
@@ -2053,6 +2055,7 @@ it.each(["prepay", "ticket_then_pay"] as const)(
         zoneId: venue.barZone,
         departmentId: venue.barId,
         serviceMode: paidWhen,
+        tablePayFirst: false,
       });
       const moved = await openOrder(tx, venue, 2);
       await recordOrderServiceContext(tx, moved, venue.diningZone);
@@ -2061,6 +2064,7 @@ it.each(["prepay", "ticket_then_pay"] as const)(
         zoneId: venue.barZone,
         departmentId: venue.barId,
         serviceMode: paidWhen,
+        tablePayFirst: false,
       });
     });
   },
@@ -2142,6 +2146,7 @@ describe("retired and moved zones", () => {
       zoneId: venue.barZone,
       departmentId: venue.barId,
       serviceMode: "prepay",
+      tablePayFirst: false,
     });
     expect(
       (
@@ -2257,6 +2262,7 @@ describe("order service context", () => {
         zoneId: venue.barZone,
         departmentId: venue.barId,
         serviceMode: "prepay",
+        tablePayFirst: false,
       });
       const snapshot = await tx.execute<{ department_id: string; department_name: string }>(sql`
         select offer_department_id as department_id, department_name from working_order_lines
@@ -2280,6 +2286,7 @@ describe("order service context", () => {
         zoneId: venue.barZone,
         departmentId: venue.barId,
         serviceMode: "ticket_then_pay",
+        tablePayFirst: false,
       });
     });
   });
@@ -3533,11 +3540,13 @@ describe("combined settings operations", () => {
           orderStart: null,
           paidWhen: null,
           collectionNumber: null,
+          tablePayFirst: false,
           effective: {
             orderStart: "counter",
             paidWhen: "prepay",
             collectionNumber: "none",
             printTradingName: true,
+            tablePayFirst: false,
           },
         },
       ]);
@@ -3559,11 +3568,13 @@ describe("combined settings operations", () => {
             orderStart: null,
             paidWhen: null,
             collectionNumber: null,
+            tablePayFirst: false,
             effective: {
               orderStart: "counter",
               paidWhen: "prepay",
               collectionNumber: "none",
               printTradingName: true,
+              tablePayFirst: false,
             },
           },
         ],

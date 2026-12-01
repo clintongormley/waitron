@@ -233,6 +233,8 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "bill.presented": 409,
   "bill.paid": 409,
   "bill.other_party": 409,
+  "bill.pay_before_send": 409,
+  "bill.pay_or_remove_before_move": 409,
   "bill.not_at_table": 409,
   "bill.left_unpaid": 409,
   "bill.not_issued": 409,

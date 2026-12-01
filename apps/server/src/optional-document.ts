@@ -34,26 +34,34 @@ export function reportOptionalDocumentFailure(event: OptionalDocumentDiagnostic)
  * Only a body failure whose savepoint was rolled back may be omitted; when the engine ended the
  * transaction the store throws a different error, and that one escapes.
  */
+export async function withRecoverableWrite<T, R>(
+  tx: Transaction,
+  body: () => Promise<T>,
+  recover: (error: unknown) => R,
+): Promise<T | R> {
+  let failure: { error: unknown } | undefined;
+  try {
+    return await tx.transaction(async () => {
+      try {
+        return await body();
+      } catch (error) {
+        failure = { error };
+        throw error;
+      }
+    });
+  } catch (error) {
+    if (failure === undefined || error !== failure.error) throw error;
+    return recover(error);
+  }
+}
+
 export async function optionalDocument<T>(
   tx: Transaction,
   operation: OptionalDocumentDiagnostic["operation"],
   id: string,
   body: () => Promise<T>,
 ): Promise<T | undefined> {
-  let failed = false;
-  let bodyError: unknown;
-  try {
-    return await tx.transaction(async () => {
-      try {
-        return await body();
-      } catch (error) {
-        failed = true;
-        bodyError = error;
-        throw error;
-      }
-    });
-  } catch (error) {
-    if (!failed || error !== bodyError) throw error;
+  return withRecoverableWrite(tx, body, (error) => {
     reportOptionalDocumentFailure({
       ...(isPaymentSlip(operation) ? { operation, workingOrderId: id } : { operation, saleId: id }),
       code: error instanceof AppError ? error.code : "receipt.document_failed",
@@ -64,5 +72,5 @@ export async function optionalDocument<T>(
         : {}),
     });
     return undefined;
-  }
+  });
 }

@@ -79,6 +79,7 @@ export interface FloorZone {
   layoutDue: { setId: string; revision: number; periodName: string | null } | null;
   /** Null for a zone with no service policy. */
   serviceMode: ServiceZoneSummary["serviceMode"] | null;
+  tablePayFirst?: boolean;
 }
 /**
  * The party seated at a table (`TableState.party`). `outstanding` is what the party's open and placed

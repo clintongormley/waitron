@@ -380,10 +380,15 @@ const rows = (el: TillApp) =>
   draft(el).lines.map((line) => `${line.product.name} ×${line.quantity}`);
 const retainedCandidate = (el: TillApp) => tableOrder(el)!.retainedDraft;
 
-async function signIn(el: TillApp, personId = "p1", displayName = "Ana"): Promise<void> {
+async function signIn(
+  el: TillApp,
+  personId = "p1",
+  displayName = "Ana",
+  permissions: string[] = [],
+): Promise<void> {
   server.personId = personId;
   server.personName = displayName;
-  emit(lock(el), "logged-in", { personId, displayName, permissions: [] });
+  emit(lock(el), "logged-in", { personId, displayName, permissions });
   await flush(el);
 }
 
@@ -396,9 +401,13 @@ async function revealFloorCard(el: TillApp, narrow: boolean): Promise<HTMLButton
   return card;
 }
 
-async function openTable(el: TillApp, tableId = "t4"): Promise<TillTableOrderScreen> {
+async function openTable(
+  el: TillApp,
+  tableId = "t4",
+  permissions?: string[],
+): Promise<TillTableOrderScreen> {
   await flush(el);
-  await signIn(el);
+  await signIn(el, "p1", "Ana", permissions);
   emit(shell(el), "screen-select", { screen: "floor" });
   await flush(el);
   emit(floor(el)!, "open-table", { tableId, seated: true });
@@ -2978,6 +2987,52 @@ describe("till-app: sending the draft", () => {
     expect(api.listDrafts.mock.calls.length).toBe(reads + 1);
     expect(banner(el)!.textContent).toContain(t("table.round_unconfirmed"));
     expect(rows(el)).toEqual(["Beer ×1", "Steak ×1"]);
+  });
+
+  it("retries a lost Pay and send reply, reads the saved bill, and closes Pay at the same seat", async () => {
+    const submitDraft = vi
+      .fn(async (...args: Parameters<DraftServer["apply"]>) => ({
+        ...server.apply(...args),
+        groups: [],
+      }))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { el } = await mountApp({
+      listZones: vi.fn().mockResolvedValue([
+        {
+          id: "z1",
+          name: "Dining room",
+          displayOrder: 0,
+          active: true,
+          serviceMode: "table_tab",
+          tablePayFirst: true,
+        },
+      ]),
+      submitDraft,
+    });
+    const order = await openTable(el, "t4", ["payment.take"]);
+    await tap(el, "Beer");
+    await showView(order, "order", { ifShown: true });
+    await flush(el);
+    const pay = order.shadowRoot!.querySelector<HTMLElement>(
+      '[data-order-foot-bar] [data-foot="pay"]',
+    )!;
+    expect(pay.textContent).toContain("Pay and send");
+    api.getTabLines.mockClear();
+    await userEvent.click(pay);
+    const sheet = () => el.shadowRoot!.querySelector("till-bill-pay-dialog");
+    await expect.poll(sheet, { timeout: 5000 }).not.toBeNull();
+    expect(submitDraft).toHaveBeenCalledTimes(2);
+    expect(submitDraft.mock.calls[0]![2]).toMatchObject({ intent: "pay-and-send" });
+    expect(submitDraft.mock.calls[1]).toEqual(submitDraft.mock.calls[0]);
+    expect(api.getTabLines).toHaveBeenCalledWith("wo-4");
+    expect(api.getTabLines.mock.invocationCallOrder[0]).toBeGreaterThan(
+      submitDraft.mock.invocationCallOrder[1]!,
+    );
+    emit(sheet()!, "bill-pay-close");
+    await flush(el);
+    expect(sheet()).toBeNull();
+    expect(tableOrder(el)!.activeTableId).toBe("t4");
+    expect(rows(el)).toEqual([]);
   });
 
   it("shows the draft as the server holds it after a reply that never came", async () => {

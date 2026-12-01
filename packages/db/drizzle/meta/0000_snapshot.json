@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d83ec048-4e53-4250-a55d-2cc0f8149e1b",
+  "id": "78a04e9a-20b8-4481-a8a8-2b84fa555616",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -4563,6 +4563,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "table_pay_first": {
+          "name": "table_pay_first",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "today_business_day": {
           "name": "today_business_day",

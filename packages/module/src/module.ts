@@ -177,6 +177,7 @@ export interface OrderServiceContext {
   readonly zoneId: string;
   readonly departmentId: string;
   readonly serviceMode: ServiceMode;
+  readonly tablePayFirst?: boolean;
 }
 
 /** A line's record of being sent after its period; `agreed` is false where the send asked nobody. */
@@ -199,6 +200,7 @@ export interface EffectiveSalePolicy {
 }
 
 export interface ServiceZoneSummary {
+  readonly tablePayFirst?: boolean;
   readonly id: string;
   readonly name: string;
   readonly departmentId: string;

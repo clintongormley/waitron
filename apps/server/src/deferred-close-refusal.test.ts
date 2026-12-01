@@ -23,6 +23,7 @@ import { readDeferredClosure } from "./deferred-close.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { readOrderRevision } from "./working-order-context.js";
+import { insertTabRound, priceTabRound } from "./working-order-open.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import {
   abandonHeldOrder,
@@ -30,9 +31,16 @@ import {
   setOrderInvoiceChoice,
   setOrderReceiptLanguage,
 } from "./testing/order-writer-fixture.js";
-import { inTx, seatedWith, send, tendersOfBill, type Answer } from "./testing/bill-venue.js";
+import {
+  cashPayment,
+  inTx,
+  seatedWith,
+  send,
+  tendersOfBill,
+  withTablePayFirst,
+  type Answer,
+} from "./testing/bill-venue.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { cashPayment } from "./testing/bill-venue.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { seedReturnedCardSale } from "./testing/returned-sale.js";
 import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
@@ -279,6 +287,22 @@ async function payPartAndGiveBack(
 }
 
 describe("closeBillDeferredTx refuses, before writing anything", () => {
+  it("keeps a pay-first table round open when staff try to close it as Pay later", async () => {
+    const { venue } = t;
+    const { partyId, tabId } = await seatedWith(venue);
+    await withTablePayFirst(venue, async () => {
+      await inTx(venue, async (tx) => {
+        const round = await priceTabRound(tx, venue.cfg, tabId, [
+          { menuItemId: venue.offerFor("Steak"), quantity: "1" },
+        ]);
+        await insertTabRound(tx, venue.cfg, round, round.rows);
+      });
+      const request = await t.requestFor(tabId, "25.00", partyId);
+      const declined = await refusedWithNothingWritten(() => t.close(request));
+      expect(declined.code).toBe("bill.pay_before_send");
+    });
+  });
+
   it("a stopped disk, whether the route saw it or the state notes it", async () => {
     const billId = await t.counterOrder("placed");
     const request = await counterRequest(billId);

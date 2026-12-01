@@ -632,6 +632,13 @@ const en = {
   "venue.operation_description_hint": "Sent to the tax agency; not printed",
   "venue.on_receipt": "On the receipt",
   "venue.order_start": "How orders start",
+  "venue.table_pay_first": "Pay before sending",
+  "venue.table_pay_first_hint":
+    "Dishes go to the kitchen once the bill is paid. Use Finish table to free the seats.",
+  "venue.table_payment_waiting":
+    "{tableName} has dishes waiting for payment. Pay the bill to send them to the kitchen, or remove those dishes, then switch this off.",
+  "venue.bill_payment_waiting":
+    "Bill {orderNumber} has dishes waiting for payment. Pay it to send them to the kitchen, or remove those dishes, then switch this off.",
   "venue.table_service": "Table service",
   "venue.counter_service": "Counter service",
   "venue.counter_paid_when": "When counter service is used",
@@ -1756,6 +1763,13 @@ const es: Record<keyof typeof en, string> = {
   "venue.operation_description_hint": "Se envía a Hacienda; no se imprime",
   "venue.on_receipt": "En el recibo",
   "venue.order_start": "Cómo empiezan los pedidos",
+  "venue.table_pay_first": "Cobrar antes de enviar",
+  "venue.table_pay_first_hint":
+    "Los platos se envían a cocina al cobrar la cuenta. Pulsa Cerrar mesa para liberar los sitios.",
+  "venue.table_payment_waiting":
+    "La mesa {tableName} tiene platos pendientes de cobro. Cobra la cuenta para enviarlos a cocina, o retíralos, y luego desactiva esta opción.",
+  "venue.bill_payment_waiting":
+    "La cuenta {orderNumber} tiene platos pendientes de cobro. Cóbrala para enviarlos a cocina, o retíralos, y luego desactiva esta opción.",
   "venue.table_service": "Servicio de mesa",
   "venue.counter_service": "Servicio en mostrador",
   "venue.counter_paid_when": "Cuando se usa el servicio en mostrador",

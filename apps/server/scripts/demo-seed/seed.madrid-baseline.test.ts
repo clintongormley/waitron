@@ -2384,6 +2384,13 @@ for (const locale of ["en", "es"] as const) {
           },
         },
       ]);
+      const floorZones = expected[phase].tables.floor_zones!;
+      floorZones.columns.splice(
+        floorZones.columns.findIndex((column) => column.name === "collection_number") + 1,
+        0,
+        { name: "table_pay_first", type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
+      );
+      for (const row of Object.values(floorZones.rows)) row.table_pay_first = 0;
       const department = expected[phase].tables.departments!;
       const policyColumns = department.columns.splice(-7);
       department.columns.splice(

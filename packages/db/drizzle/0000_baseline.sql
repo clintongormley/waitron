@@ -676,6 +676,7 @@ CREATE TABLE `floor_zones` (
 	`order_start` text,
 	`paid_when` text,
 	`collection_number` text,
+	`table_pay_first` integer DEFAULT false NOT NULL,
 	`today_business_day` text,
 	`today_revision` integer DEFAULT 0 NOT NULL,
 	`today_set_id` text,

@@ -171,8 +171,8 @@ export function mountTillTableRoutes(
         const ids = visible.map((zone) => zone.id);
         if (ids.length === 0) return [];
         const at = deps.clock.now().instant;
-        const modes = new Map(
-          (await VENUE_SERVICE.listServiceZones(tx)).map((zone) => [zone.id, zone.serviceMode]),
+        const policies = new Map(
+          (await VENUE_SERVICE.listServiceZones(tx)).map((zone) => [zone.id, zone]),
         );
         const day = await VENUE_SERVICE.readServiceDay(tx, at);
         const states = await VENUE_SERVICE.readZoneClosingStates(tx, ids, at, day);
@@ -183,11 +183,12 @@ export function mountTillTableRoutes(
           return {
             ...zone,
             closed: state.closed,
-            closesAt: modes.has(zone.id) ? state.closesAt : null,
+            closesAt: policies.has(zone.id) ? state.closesAt : null,
             hasPlan: layout.planned,
             layoutSetName: layout.recordedSetName,
             layoutDue: layoutOffer(layout),
-            serviceMode: modes.get(zone.id) ?? null,
+            serviceMode: policies.get(zone.id)?.serviceMode ?? null,
+            ...(policies.get(zone.id)?.tablePayFirst === true ? { tablePayFirst: true } : {}),
           };
         });
       });

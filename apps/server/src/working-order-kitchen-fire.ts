@@ -382,7 +382,11 @@ export async function insertSplitExtras(
  * holding no ticket item. A held dish that goes to a station holds one; a
  * no-preparation dish is stamped sent when it fires, so one still held is returned.
  */
-export async function unsentDishLines(tx: Transaction, orderId: string): Promise<FireableLine[]> {
+export async function unsentDishLines(
+  tx: Transaction,
+  orderId: string,
+  scope?: "ungrouped",
+): Promise<FireableLine[]> {
   const lines = await tx
     .select(fireableLineColumns)
     .from(workingOrderLines)
@@ -392,6 +396,7 @@ export async function unsentDishLines(tx: Transaction, orderId: string): Promise
         eq(workingOrderLines.workingOrderId, orderId),
         isNull(workingOrderLines.sentAt),
         isNull(ticketItems.id),
+        scope === "ungrouped" ? isNull(workingOrderLines.groupId) : undefined,
       ),
     )
     .orderBy(workingOrderLines.lineNo);
@@ -423,6 +428,8 @@ export async function fireLines(
   lines: (FireableLine & { hold?: boolean; release?: boolean })[],
   options: {
     unroutable?: "skip";
+    checkOnly?: boolean;
+    paymentRelease?: boolean;
     keepStations?: ReadonlyMap<string, string>;
     keepAllergies?: ReadonlyMap<string, TicketAllergyCopy>;
     routing?: RoutingOnce;
@@ -480,6 +487,11 @@ export async function fireLines(
     ),
   );
   const serviceContext = await VENUE_SERVICE.findOrderContext(tx, orderId);
+  if (serviceContext?.tablePayFirst === true && !options.checkOnly && !options.paymentRelease) {
+    const picked = new Set(lines.map(({ id }) => id));
+    if ((await unsentDishLines(tx, orderId, "ungrouped")).some(({ id }) => picked.has(id)))
+      throw new AppError("bill.pay_before_send", {});
+  }
   // A parked line can acquire its agreement after the caller has read the dishes to fire.
   const storedById = new Map(chosenRows.map((row) => [row.id, row]));
   const makers = await makersByLine(
@@ -546,7 +558,7 @@ export async function fireLines(
       stationId: noReplacement[0]!.stationId,
       productIds: noReplacement.map((line) => line.productId),
     });
-  if (lines.length === 0) return unrouted;
+  if (options.checkOnly || lines.length === 0) return unrouted;
 
   const madeHere = await readMadeHereStations(tx, cfg.sendingDeviceId);
 
@@ -847,6 +859,7 @@ export async function heldNoRouteLines(
         isNotNull(workingOrderLines.productId),
         isNull(workingOrderLines.sentAt),
         isNull(ticketItems.id),
+        serviceContext?.tablePayFirst === true ? isNotNull(workingOrderLines.groupId) : undefined,
         inScope,
       ),
     );

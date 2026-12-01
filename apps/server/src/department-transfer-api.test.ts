@@ -312,6 +312,7 @@ describe("department transfer till writes", () => {
       zoneId: f.bz,
       departmentId: f.b,
       serviceMode: "table_tab",
+      tablePayFirst: false,
     });
     expect((await state(f.tab)).tab!.revision).toBe(1);
     const duplicate = await post(f.desk.cookie, resolutionPath(id, "accept"), {

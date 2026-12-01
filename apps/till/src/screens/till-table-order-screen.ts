@@ -336,6 +336,7 @@ export { DRAFT_SIDE_BY_SIDE_MIN_WIDTH };
 
 /** Group `lineIndexes` refer to `sent`, which may be only part of `store.lines`. */
 export interface SubmitDraftDetail {
+  intent?: "pay-and-send";
   lines: GroupLine[];
   groups: (DraftGroup & Pick<SubmitGroup, "joinGroupId" | "afterGroupId">)[];
   joinGroupId?: string;
@@ -1176,6 +1177,13 @@ export class TillTableOrderScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
+      .draft-title[data-pay-first] {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        letter-spacing: var(--wt-letter-spacing-caps);
+        text-transform: uppercase;
+      }
+
       .other-draft {
         display: flex;
         flex-direction: column;
@@ -1265,6 +1273,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ type: Boolean }) orderingAllowed = true;
   /** Send, Fire, moving and changing New order lines; unset, they follow `orderingAllowed`. */
   @property({ attribute: false }) draftActionsAllowed?: boolean;
+  @property({ type: Boolean }) tablePayFirst = false;
   @property({ attribute: false }) productSelectable?: (product: TillProduct) => boolean;
   @property() departmentName = "";
   @property({ attribute: false })
@@ -2126,6 +2135,7 @@ export class TillTableOrderScreen extends LitElement {
   #canDragDraft(store: WorkingOrderStore): boolean {
     return (
       this.isConnected &&
+      !this.tablePayFirst &&
       store === this.#draftStore &&
       !store.editsLocked &&
       !store.sending &&
@@ -3240,7 +3250,14 @@ export class TillTableOrderScreen extends LitElement {
         <div class="set-menu-courses" ?hidden=${this.#showingSetMenuBill}>
           ${this.#sentOrders()}
           <div class="draft-head">
-            <h2 class="draft-title" id="draft-title" tabindex="-1">${t("table.draft_title")}</h2>
+            <h2
+              class="draft-title"
+              id="draft-title"
+              tabindex="-1"
+              ?data-pay-first=${this.tablePayFirst}
+            >
+              ${t(this.tablePayFirst ? "table.draft_not_sent" : "table.draft_title")}
+            </h2>
           </div>
           ${this.#roundControl(draft)} ${this.#otherDraftPanels(draft)}
           ${this.#retainedDraftPanel()}
@@ -3264,7 +3281,8 @@ export class TillTableOrderScreen extends LitElement {
   #orderDock(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     const pays = this.#footPays();
     if (draft === null && !pays) return nothing;
-    const barDue = draft !== null && !this.#showingSetMenuBill && draft.lineCount > 0;
+    const barDue =
+      draft !== null && !this.tablePayFirst && !this.#showingSetMenuBill && draft.lineCount > 0;
     const bar =
       barDue && (!this.wide || draft.lines.some((line) => this.#selected.has(line)))
         ? this.#draftBar(draft)
@@ -3300,19 +3318,36 @@ export class TillTableOrderScreen extends LitElement {
 
   /** `sendHelp` while the bar that carries Send's help is not drawn (side by side, nothing ticked). */
   #foot(store: WorkingOrderStore | null, pays: boolean, sendHelp: boolean): TemplateResult {
+    const payAndSend = this.tablePayFirst && store !== null && store.lineCount > 0;
+    const selecting =
+      payAndSend &&
+      !this.#showingSetMenuBill &&
+      store.lines.some((line) => this.#selected.has(line));
     return renderOrderFoot({
       help: sendHelp ? this.#sendHelp() : undefined,
-      menu: store !== null && !this.wide,
-      payAmount: pays ? this.#payEstimate(store) : null,
+      menu: store !== null && !this.wide && !selecting,
+      extraAction: selecting ? this.#draftRemoveButton(store) : nothing,
+      payAndSend,
+      payAmount:
+        !selecting && (payAndSend ? this.#payOffered() : pays) ? this.#payEstimate(store) : null,
       payAmountPending: this.#payQuoteOut(store),
-      payDisabled: this.busy,
+      payDisabled:
+        this.busy ||
+        (payAndSend &&
+          (!this.takesPayment ||
+            this.#draftActionsBusy(store) ||
+            !store.lines.every((line) => this.#draftSendable(line)))),
       sendCount:
-        store === null
+        store === null || this.tablePayFirst
           ? null
           : newOrderItems(store.lines.filter((line) => this.#draftSendable(line))),
       sendDisabled: store !== null && this.#sendAllDisabled(store),
       onMenu: () => void this.#showMenu(),
       onPay: () => {
+        if (payAndSend) {
+          this.#submitArrangement(store, false);
+          return;
+        }
         if (this.#payQuoteOut(store)) this.#draftPreview.askAgain();
         this.openPay();
       },
@@ -3392,6 +3427,7 @@ export class TillTableOrderScreen extends LitElement {
       }
       ${this.currentOrders === null ? this.#sentFallback() : nothing}
       <till-sent-orders
+        .tablePayFirst=${this.tablePayFirst}
         .allergy=${this.#allergy()?.snapshot ?? null}
         .unprintedLineIds=${this.#unprintedLineIds}
         .lines=${this.lines}
@@ -3450,9 +3486,16 @@ export class TillTableOrderScreen extends LitElement {
   #sentFallback(): TemplateResult | typeof nothing {
     const { groups } = this.#dishGroupsFor({ ...this.#dishSources(), setMenus: undefined });
     if (groups.length === 0) return nothing;
+    const waiting =
+      this.tablePayFirst &&
+      groups.some(({ members }) =>
+        members.some(
+          (line) => line.groupId === null && line.sentAt === null && line.state === null,
+        ),
+      );
     // Bill lines lack partial serving quantities, so this fallback offers no actions.
     return html`<section class="sent-fallback" data-sent-fallback>
-      <h2>${t("table.sent_title")}</h2>
+      <h2>${t(waiting ? "table.saved_dishes" : "table.sent_title")}</h2>
       <ul>
         ${groups.map(({ members, extras }) => {
           const { 0: dish, length: count } = members;
@@ -4557,7 +4600,9 @@ export class TillTableOrderScreen extends LitElement {
 
   #draftLayout(store: WorkingOrderStore): LayoutGroup[] {
     return draftLayout({
-      lines: store.lines,
+      lines: this.tablePayFirst
+        ? store.lines.map((line) => ({ ...line, place: { kind: "fire" } }))
+        : store.lines,
       courses: this.courses,
       groups: this.groups,
       locale: currentLocale(),
@@ -4584,16 +4629,20 @@ export class TillTableOrderScreen extends LitElement {
           const { name, mark, markLabel } = names.get(group.key)!;
           return html`${group.kind === "fire" ? nothing : html`<div class="draft-drop-gap" data-draft-gap=${group.key} aria-hidden="true"></div>`}
             <section class="draft-group" data-draft-group=${group.key} aria-label=${name}>
-              <wt-course-heading
-                level="3"
-                mark=${mark}
-                mark-label=${markLabel}
-                data-draft-group-name
-                data-draft-drag-heading=${group.kind === "new" ? group.key : nothing}
-                @contextmenu=${group.kind === "new" ? preventTouchContextMenu : nothing}
-                ?data-draft-dragging=${this.draftDragging && this.#draftPress?.group?.key === group.key}
-                >${name}</wt-course-heading
-              >
+              ${
+                this.tablePayFirst
+                  ? nothing
+                  : html`<wt-course-heading
+                      level="3"
+                      mark=${mark}
+                      mark-label=${markLabel}
+                      data-draft-group-name
+                      data-draft-drag-heading=${group.kind === "new" ? group.key : nothing}
+                      @contextmenu=${group.kind === "new" ? preventTouchContextMenu : nothing}
+                      ?data-draft-dragging=${this.draftDragging && this.#draftPress?.group?.key === group.key}
+                      >${name}</wt-course-heading
+                    >`
+              }
               <div class="draft-group-rows">
                 ${repeat(
                   group.sections,
@@ -4810,21 +4859,26 @@ export class TillTableOrderScreen extends LitElement {
       store.sending ||
       store.editsLocked ||
       this.groupCommandBusy ||
-      !(this.draftActionsAllowed ?? this.orderingAllowed)
+      !(this.draftActionsAllowed ?? this.orderingAllowed) ||
+      (this.tablePayFirst && (selectedOnly || !this.takesPayment || !this.#payOffered()))
     )
       return false;
     const lines = this.#draftLayout(store).flatMap((group) =>
       group.sections.flatMap((section) => section.indexes.map((index) => store.lines[index]!)),
     );
     const sendable = (index: number) => this.#draftSendable(lines[index]!);
-    const groups = selectedOnly
-      ? fireGroups(lines, this.#selectedIndexes(lines), sendable)
-      : sendAllGroups(lines, this.groups, sendable);
+    if (this.tablePayFirst && !lines.every((line) => this.#draftSendable(line))) return false;
+    const groups = this.tablePayFirst
+      ? [{ release: "fire" as const, indexes: lines.map((_, index) => index) }]
+      : selectedOnly
+        ? fireGroups(lines, this.#selectedIndexes(lines), sendable)
+        : sendAllGroups(lines, this.groups, sendable);
     const indexes = groups.flatMap((group) => group.indexes);
     if (indexes.length === 0) return false;
     const sent = indexes.map((index) => lines[index]!);
     const positions = new Map(indexes.map((index, position) => [index, position]));
     const detail: SubmitDraftDetail = {
+      ...(this.tablePayFirst ? { intent: "pay-and-send" } : {}),
       lines: sent.map((line) => ({
         ...toWireProductIdentity(line.product),
         quantity: line.quantity,
@@ -4910,13 +4964,16 @@ export class TillTableOrderScreen extends LitElement {
   #draftRemoveButton(store: WorkingOrderStore): TemplateResult {
     const removable = () =>
       store.lines.filter((line) => this.#selected.has(line) && this.#canEditDraftLine(store, line));
-    const disabled = removable().length === 0;
+    const count = removable().length;
     return html`<wt-button
       data-draft-remove
-      variant=${disabled ? "secondary" : "primary"}
-      ?disabled=${disabled}
+      ?data-selected-bin=${this.tablePayFirst}
+      icon=${this.tablePayFirst ? "menu-delete" : nothing}
+      aria-label=${this.tablePayFirst ? fill(t("table.remove_selected"), { n: String(count) }) : nothing}
+      variant=${this.tablePayFirst || count === 0 ? "secondary" : "primary"}
+      ?disabled=${count === 0}
       @click=${() => void this.#removeDraftLines(store, removable())}
-      >${t("action.remove")}</wt-button
+      >${this.tablePayFirst ? nothing : t("action.remove")}</wt-button
     >`;
   }
 

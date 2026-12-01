@@ -105,6 +105,16 @@ it("names the dishes a paid order could not send to the station", () => {
   );
 });
 
+it("tells staff to check allergies when a paid order could not be sent", () => {
+  const params = { dishes: "Steak", orderNumber: 42, allergyUnanswered: true };
+  expect(alertMessage("route.dish_not_sent", params, "en")).toContain(
+    "Check with the guests about allergies",
+  );
+  expect(alertMessage("route.dish_not_sent", params, "es")).toContain(
+    "Consulta con los clientes si tienen alergias",
+  );
+});
+
 it("explains a release into a closed station in English and Spanish", () => {
   const params = {
     station: "Upstairs bar",

@@ -314,6 +314,7 @@ export async function clearServiceDeleteSettings(
       orderStart: null,
       paidWhen: null,
       collectionNumber: null,
+      tablePayFirst: false,
     })
     .where(inArray(floorZones.id, selected.zoneIds));
   if (selected.departmentId !== null) {

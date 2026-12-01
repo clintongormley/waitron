@@ -38,6 +38,7 @@ import {
   statusOf,
   tartaByReaderBody,
   type BillVenue,
+  withTablePayFirst,
 } from "./testing/bill-venue.js";
 import type { Logger } from "./logger.js";
 import { lineIdOf } from "./testing/adjustment-venue.js";
@@ -436,6 +437,31 @@ async function discardColleagueDraft(billId: string, draft: Draft) {
 }
 
 describe("A1515 pay for items on the card reader", () => {
+  it("releases only the paid dish from a pay-first table bill after the card is captured", async () => {
+    const sourceId = await coffeeAndTarta();
+    const stamps = (id: string) =>
+      inTx(venue, (tx) =>
+        tx
+          .select({ sentAt: workingOrderLines.sentAt })
+          .from(workingOrderLines)
+          .where(eq(workingOrderLines.workingOrderId, id)),
+      );
+    await withTablePayFirst(venue, async () => {
+      const { answer, release, newBill } = await heldTartaPayment(sourceId);
+      try {
+        expect(await stamps(newBill)).toEqual([{ sentAt: null }]);
+      } finally {
+        release();
+      }
+      expect(await answer).toMatchObject({
+        status: 200,
+        json: { payment: { outcome: "received" } },
+      });
+      expect(await stamps(newBill)).toEqual([{ sentAt: expect.any(String) }]);
+      expect(await stamps(sourceId)).toEqual([{ sentAt: null }]);
+    });
+  });
+
   it("a captured card issues the new bill's ticket", async () => {
     const sourceId = await coffeeAndTarta();
 

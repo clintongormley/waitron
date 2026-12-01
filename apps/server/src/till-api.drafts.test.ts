@@ -5,7 +5,7 @@ import { firstOpenBillOf } from "./testing/party-bill-of.js";
 import { observedGroupSender } from "./testing/group-composition-fixture.js";
 import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   billPayments,
   devices,
@@ -15,6 +15,7 @@ import {
   orderGroups,
   parties,
   products,
+  printJobs,
   serviceCommands,
   ticketItems,
   withTransaction,
@@ -34,6 +35,7 @@ import {
   provisionBillVenue,
   send as rawGroupSend,
   type BillVenue,
+  withTablePayFirst,
 } from "./testing/bill-venue.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import "./errors.js";
@@ -1120,6 +1122,135 @@ describe("POST /api/parties/:id/drafts/:did/take-over", () => {
 });
 
 describe("POST /api/parties/:id/drafts/:did/submit", () => {
+  it("saves the entire pay-and-send round without giving the kitchen any dishes before payment", async () => {
+    await withTablePayFirst(venue, async () => {
+      const party = await seated();
+      const draft = await newDraft(admin, party.partyId, [dish("Octopus"), dish("Croquettes")]);
+      const path = `/api/parties/${party.partyId}/drafts/${draft.id}/submit`;
+      const body = await submitBody(party.partyId, draft);
+      const stage = () => admin("POST", path, { ...body, intent: "pay-and-send" });
+      const jobs = () => inTx(venue, (tx) => tx.select({ id: printJobs.id }).from(printJobs));
+      const before = await jobs();
+
+      expect(await admin("POST", path, body)).toMatchObject({
+        status: 409,
+        json: { code: "bill.pay_before_send" },
+      });
+      const staged = await stage();
+      expect(staged.status).toBe(200);
+      expect(staged.json).toMatchObject({ tabId: party.tabId, groups: [], draft: null });
+      const savedLines = () =>
+        venue.db.all<{ sentAt: string | null; ticket: string | null }>(sql`
+        select l.group_id as groupId, l.sent_at as sentAt, t.id as ticket
+          from working_order_lines l left join ticket_items t on t.working_order_line_id = l.id
+          where l.working_order_id = ${party.tabId} order by l.line_no`);
+      const lines = savedLines();
+      expect(lines).toEqual([
+        { groupId: null, sentAt: null, ticket: null },
+        { groupId: null, sentAt: null, ticket: null },
+      ]);
+      expect(await jobs()).toEqual(before);
+      expect((await stage()).json).toEqual(staged.json);
+      const billPath = `/api/working-orders/${party.tabId}`;
+      expect(
+        await admin("POST", `${billPath}/place`, {
+          expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)),
+        }),
+      ).toMatchObject({ status: 409, json: { code: "bill.pay_before_send" } });
+
+      const pay = (payment: Record<string, unknown>) =>
+        rawGroupSend(venue.app, adminCookie, "POST", `${billPath}/payments`, {
+          tip: "0.00",
+          ...payment,
+        });
+      const calls = venue.card.collectCalls.length;
+      venue.card.failNextCollect();
+      const answerCard = venue.card.holdNextCollect();
+      const card = pay({
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "30.00",
+        method: "card",
+        entry: "reader",
+        applied: "30.00",
+      });
+      try {
+        await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(calls + 1));
+        expect(savedLines()).toEqual(lines);
+      } finally {
+        answerCard();
+        await card;
+      }
+      expect((await card).json).toMatchObject({ outcome: "declined" });
+      expect(savedLines()).toEqual(lines);
+
+      const [octopus] = await inTx(venue, (tx) =>
+        tx.select({ id: products.id }).from(products).where(eq(products.name, "Octopus")),
+      );
+      const productId = octopus!.id;
+      const cash = {
+        submissionId: randomUUID(),
+        kind: "share",
+        shareOf: 1,
+        method: "cash",
+        tendered: "20.00",
+        applied: "20.00",
+      };
+      const payCash = () => pay(cash);
+      const part = await pay({
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "10.00",
+        method: "cash",
+        tendered: "10.00",
+        applied: "10.00",
+      });
+      expect(part.json).toMatchObject({ outcome: "received", balance: { outstanding: "20.00" } });
+      expect(savedLines()).toEqual(lines);
+
+      const setProductActive = (active: boolean) =>
+        inTx(venue, (tx) => tx.update(products).set({ active }).where(eq(products.id, productId)));
+      await setProductActive(false);
+      try {
+        expect(await payCash()).toMatchObject({
+          status: 409,
+          json: { code: "product.unavailable", params: { productId } },
+        });
+        expect(savedLines()).toEqual(lines);
+      } finally {
+        await setProductActive(true);
+      }
+      const paid = await payCash();
+      expect(paid.json).toMatchObject({ outcome: "received", invoice: { total: "30.00" } });
+      expect(await payCash()).toEqual(paid);
+      const sent = { sentAt: expect.any(String), ticket: expect.any(String) };
+      expect(savedLines().map(({ sentAt, ticket }) => ({ sentAt, ticket }))).toEqual([sent, sent]);
+      expect(venue.db.all(sql`select state from parties where id = ${party.partyId}`)).toEqual([
+        { state: "open" },
+      ]);
+      const partyAction = async (action: string, fields: Record<string, unknown> = {}) =>
+        admin("POST", `/api/parties/${party.partyId}/${action}`, {
+          expectedPartyRevision: await revisionOf(party.partyId),
+          ...fields,
+        });
+      const next = await partyAction("bills");
+      expect(next.status).toBe(200);
+      expect(next.json.billId).toEqual(expect.any(String));
+      expect(next.json.billId).not.toBe(party.tabId);
+      const finish = () => partyAction("finish");
+      const unserved = await finish();
+      expect(unserved).toMatchObject({ status: 409, json: { code: "party.unserved_dishes" } });
+      const { dishes } = unserved.json.params as { dishes: { lineId: string; quantity: string }[] };
+      expect(dishes).toHaveLength(2);
+      const served = await partyAction("served", {
+        submissionId: randomUUID(),
+        items: dishes.map(({ lineId, quantity }) => ({ lineId, quantity })),
+      });
+      expect(served.status).toBe(200);
+      expect(await finish()).toMatchObject({ status: 200, json: { state: "closed" } });
+    });
+  });
+
   it("sends the named lines as groups, answers the groups and the draft left, and replays a retry with the first answer", async () => {
     const party = await seated();
     const annas = await newDraft(anna, party.partyId, [dish("Small beer"), dish("Octopus")]);

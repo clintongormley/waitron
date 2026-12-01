@@ -947,6 +947,8 @@ declare module "@waitron/shared" {
     /**
      * Reopen bill and Move dishes to another table require a bill in a table party.
      */
+    "bill.pay_before_send": Record<string, never>;
+    "bill.pay_or_remove_before_move": Record<string, never>;
     "bill.not_at_table": { workingOrderId: string };
     /** Reopen bill refuses a bill its party left without paying: its guests have gone. */
     "bill.left_unpaid": { workingOrderId: string };
@@ -2131,6 +2133,7 @@ declare module "@waitron/shared" {
       workingOrderId: string;
       orderNumber: number;
       orderLabel: string | null;
+      allergyUnanswered?: true;
     };
     /** Raised by the release alert for held work left at a closed station. */
     "route.released_at_closed_station": {

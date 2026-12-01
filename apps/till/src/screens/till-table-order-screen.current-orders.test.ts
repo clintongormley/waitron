@@ -111,6 +111,29 @@ function capture(el: TillTableOrderScreen, type: string): CustomEvent[] {
 }
 
 describe("Current orders and Sent service", () => {
+  it("shows a table round as waiting for payment until it is sent", async () => {
+    const waiting = row("l-waiting", "Bravas", "1.000", {
+      released: false,
+      firedAt: null,
+      kitchen: null,
+    });
+    const snapshot = { ...current(), groups: [], ungrouped: [waiting] };
+    const { el } = await mountSent({ tablePayFirst: true, currentOrders: snapshot });
+    expect(text(sq(el, "[data-section-title]")!)).toContain("Waiting for payment");
+    expect(text(sq(el, "[data-sent-panel] > h2")!)).toBe("Saved dishes");
+    const waitingSection = sq(el, "[data-section-title]")!.closest("section")!;
+    expect(text(waitingSection)).toContain("Bravas");
+    expect.soft(text(waitingSection)).not.toContain(t("table.group_held"));
+    expect.soft(waitingSection.querySelector("[data-serve-all]")).toBeNull();
+
+    el.currentOrders = { ...snapshot, ungrouped: [row("l-waiting", "Bravas", "1.000")] };
+    await el.updateComplete;
+    await sentPanelFor(el);
+    expect(text(sq(el, "[data-section-title]")!)).not.toContain("Waiting for payment");
+    expect(sq(el, "[data-serve-all]")).not.toBeNull();
+    expect(text(sq(el, "[data-sent-panel] > h2")!)).toBe(t("table.sent_title"));
+  });
+
   it("keeps held groups in sequence and separates this bill's fired and served rows", async () => {
     const { el } = await mountSent();
     const panel = await sentPanelFor(el);

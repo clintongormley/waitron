@@ -30,6 +30,7 @@ export const floorZones = table(
     orderStart: orderStart("order_start"),
     paidWhen: paidWhen("paid_when"),
     collectionNumber: collectionNumber("collection_number"),
+    tablePayFirst: flag("table_pay_first").notNull().default(false),
     todayBusinessDay: day("today_business_day"),
     todayRevision: count("today_revision").notNull().default(0),
     todaySetId: id("today_set_id").references((): AnySQLiteColumn => floorPlanSets.id),

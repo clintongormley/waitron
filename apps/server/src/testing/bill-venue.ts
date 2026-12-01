@@ -23,6 +23,7 @@ import { eq, sql } from "drizzle-orm";
 import {
   devices as deviceRows,
   billPayments,
+  floorZones,
   sales,
   tenders,
   withTransaction,
@@ -463,6 +464,19 @@ export async function cashPayment(
 
 export function inTx<T>(venue: BillVenue, fn: (tx: Transaction) => Promise<T>): Promise<T> {
   return withTransaction(venue.db, fn);
+}
+
+export async function withTablePayFirst(venue: BillVenue, run: () => Promise<void>): Promise<void> {
+  const set = (tablePayFirst: boolean) =>
+    inTx(venue, (tx) =>
+      tx.update(floorZones).set({ tablePayFirst }).where(eq(floorZones.id, venue.zoneId)),
+    );
+  await set(true);
+  try {
+    await run();
+  } finally {
+    await set(false);
+  }
 }
 
 /** The revision of the party the bill belongs to, as a bill route is sent it. */

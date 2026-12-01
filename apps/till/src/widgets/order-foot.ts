@@ -16,6 +16,7 @@ export interface OrderFoot {
   readonly payLoading?: boolean;
   readonly counter?: boolean;
   readonly extraAction?: TemplateResult | typeof nothing;
+  readonly payAndSend?: boolean;
   /** The dishes Send will send; with none it reads "Send", quiet and disabled; `null` draws no
    * Send. */
   readonly sendCount: number | null;
@@ -40,8 +41,20 @@ export const orderFootStyles = css`
   }
 
   .foot-bar .send,
+  .foot-bar [data-pay-and-send],
   [data-counter-order-foot]:not(:has([data-foot="send"])) [data-foot="pay"] {
     flex: 1 1 auto;
+  }
+
+  .foot-bar [data-selected-bin] {
+    inline-size: calc(var(--wt-tap-min) + var(--wt-space-2));
+    --wt-action-padding: 0;
+    --wt-action-border-color: var(--wt-color-danger);
+    --wt-action-text: var(--wt-color-danger);
+  }
+
+  .foot-bar [data-selected-bin]::part(button) {
+    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
   }
 
   .foot-bar [data-foot="menu"] {
@@ -128,12 +141,17 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
             data-foot="pay"
             data-pay-sheet
             ?data-counter-pay=${foot.counter}
-            variant=${foot.payPrimary && (!payOff || foot.payLoading) ? "primary" : "secondary"}
+            ?data-pay-and-send=${foot.payAndSend}
+            variant=${
+              (foot.payPrimary || foot.payAndSend) && (!payOff || foot.payLoading)
+                ? "primary"
+                : "secondary"
+            }
             .loading=${foot.payLoading === true}
             .disabled=${busy || payOff}
             @click=${run(() => foot.onPay?.(), payOff)}
             ><span class="pay-label"
-              >${t("action.pay")}
+              >${t(foot.payAndSend ? "action.pay_and_send" : "action.pay")}
               <span
                 class=${held ? "foot-amount-held" : "foot-amount"}
                 aria-hidden=${held ? "true" : nothing}

@@ -101,6 +101,8 @@ export async function placeOrder(
         // Placing changes no line's quantity, course or note, so the lines read now are the ones fired.
         // Read before the stamp below. A bill moved here from a table has dishes already sent.
         const lines = await unsentDishLines(tx, id);
+        if (serviceContext?.tablePayFirst === true && lines.length > 0)
+          throw new AppError("bill.pay_before_send", {});
         await assertSendable(
           tx,
           lines.map((line) => line.id),

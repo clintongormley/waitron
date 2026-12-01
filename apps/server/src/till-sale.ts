@@ -10,7 +10,14 @@ import { cardOf } from "./card-details.js";
 import { readReceiptPayments } from "./receipt-payments.js";
 import { replayPrepayMadeHere, storePrepayMadeHere } from "./made-here.js";
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
-import { AppError, centsToDecimal, saleId as brandSaleId, subtractDecimal } from "@waitron/shared";
+import {
+  AppError,
+  centsToDecimal,
+  diskFullIn,
+  isAppError,
+  saleId as brandSaleId,
+  subtractDecimal,
+} from "@waitron/shared";
 import {
   billPayments,
   invoiceSeries,
@@ -46,6 +53,7 @@ type TillSaleDeps = BaseTillSaleDeps & {
 };
 import { type DiskFullState } from "./disk-full-state.js";
 import { type DishesNotSent } from "./dish-not-sent-alert.js";
+import { withRecoverableWrite } from "./optional-document.js";
 import { readIssuedSales, type IssuedSale } from "./sale-due.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { readReceiptOrder } from "./receipt-order.js";
@@ -433,6 +441,7 @@ export async function fireDishesAtPayment(
   partyId?: string | null,
 ): Promise<DishesNotSent | null> {
   const serviceContext = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
+  if (serviceContext?.tablePayFirst === true) return releasePaidTableRound(tx, cfg, workingOrderId);
   if ((serviceContext?.serviceMode ?? "prepay") !== "prepay") {
     if (!paysAfterSending(serviceContext?.serviceMode)) return null;
     const party =
@@ -454,6 +463,50 @@ export async function fireDishesAtPayment(
     routing,
   });
   await storePrepayMadeHere(tx, workingOrderId, [...(cfg.madeHereSink ?? [])]);
+  return unrouted.length === 0 ? null : { productIds: unrouted.map((line) => line.productId!) };
+}
+
+/** Keep an already recorded payment if a kitchen refusal rolls back the release. */
+export async function releasePaidTableRound(
+  tx: Transaction,
+  cfg: TradingContext,
+  workingOrderId: string,
+): Promise<DishesNotSent | null> {
+  const lines = await unsentDishLines(tx, workingOrderId, "ungrouped");
+  if (lines.length === 0) return null;
+  const madeHereSink = new Set<string>();
+  const outcome = await withRecoverableWrite(
+    tx,
+    async () => {
+      const routing = routingOnce(tx, new Date());
+      await lateUnsentDishes(tx, workingOrderId, lines, "mark", routing);
+      const unrouted = await fireLines(
+        tx,
+        { ...cfg, madeHereSink },
+        workingOrderId,
+        lines.map((line) => ({ ...line, release: true })),
+        { routing, paymentRelease: true, unroutable: "skip" },
+      );
+      return { unrouted };
+    },
+    (error): { notSent: DishesNotSent } => {
+      if (
+        !isAppError(error) ||
+        diskFullIn(error) ||
+        !["station.no_default", "allergy.unanswered"].includes(error.code)
+      )
+        throw error;
+      return {
+        notSent: {
+          productIds: lines.flatMap(({ productId }) => (productId === null ? [] : [productId])),
+          ...(error.code === "allergy.unanswered" ? { allergyUnanswered: true } : {}),
+        },
+      };
+    },
+  );
+  if ("notSent" in outcome) return outcome.notSent;
+  for (const id of madeHereSink) cfg.madeHereSink?.add(id);
+  const { unrouted } = outcome;
   return unrouted.length === 0 ? null : { productIds: unrouted.map((line) => line.productId!) };
 }
 

@@ -34,9 +34,8 @@ export interface SentRowView {
   /** Whether the row's button reads expanded, when not whether it is open: an unfolding row's
    * dishes showing under it. */
   expanded?: boolean;
-  /** Set while the opened box's own line says the row's state, which the dish's line then leaves
-   * out. */
-  stateInBox?: boolean;
+  /** The state is already shown in the section heading or the opened row. */
+  hideState?: boolean;
   /** Set on an unfolded row's portion: its id. */
   portion?: string;
   /** The discounts on the row's dish and its extras, drawn under it and below the opened row's
@@ -69,7 +68,7 @@ export function sentStateWords(
  * open. */
 function stateText(view: SentRowView): TemplateResult | string | undefined {
   const heldPortion = view.portion !== undefined && view.row.state === "held";
-  if ((view.row.state === view.heading && !heldPortion) || view.stateInBox === true)
+  if ((view.row.state === view.heading && !heldPortion) || view.hideState === true)
     return undefined;
   return sentRowStateWords(view.row, view.now, view.heldNow);
 }

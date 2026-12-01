@@ -249,6 +249,7 @@ describe("stringifyMasked", () => {
     closedZoneName: "M***a S***r",
     closedMenuPeriodName: "M***a S***r",
     layoutName: "M***a S***r",
+    tableName: "M***a S***r",
     dishes: "M***a S***r",
   };
 
@@ -257,6 +258,12 @@ describe("stringifyMasked", () => {
     expect(stringifyMasked({ [key]: "Martha Spencer" })).toBe(
       `{"${key}":"${MARTHA_SPENCER_UNDER[key]}"}`,
     );
+  });
+
+  it("masks the table name in a payment-waiting refusal", () => {
+    const params = { tableName: "Martha Spencer", orderNumber: 4 };
+    const line = stringifyMasked({ code: "zone.table_payment_waiting", params });
+    expect(JSON.parse(line).params).toEqual({ tableName: "M***a S***r", orderNumber: 4 });
   });
 
   it("masks names in a closed-zone refusal, including the ended period", () => {

@@ -690,6 +690,14 @@ async function adoptZone(
   options: { takesOrders: boolean; zoneConfirmation?: ClosedZoneConfirmation },
 ): Promise<void> {
   const previous = await VENUE_SERVICE.findOrderContext(tx, billId);
+  const target = await VENUE_SERVICE.resolveZoneContext(tx, zoneId);
+  if (
+    previous?.tablePayFirst === true &&
+    target.tablePayFirst !== true &&
+    (await unsentDishLines(tx, billId, "ungrouped")).length > 0
+  ) {
+    throw new AppError("bill.pay_or_remove_before_move", {});
+  }
   if (options.takesOrders && previous?.zoneId !== zoneId)
     await VENUE_SERVICE.assertZoneTakesNewOrders(tx, zoneId, new Date(), options.zoneConfirmation);
   if (previous === null) {
@@ -700,8 +708,10 @@ async function adoptZone(
   // Within table service a later course's dishes wait for their course. `fireLines` judges the
   // earliest course from this bill's ticket items and the lines it is given, and a no-preparation
   // dish leaves no ticket item, so it would send one waiting for a later course.
-  if (!(await moveWouldSend(tx, billId, zoneId, previous?.serviceMode ?? "prepay"))) return;
+  if (previous?.serviceMode === "table_tab" || target.serviceMode !== "table_tab") return;
   const unsent = await unsentDishLines(tx, billId);
+  if (target.tablePayFirst === true && unsent.length > 0)
+    throw new AppError("bill.pay_before_send", {});
   await assertSendable(
     tx,
     unsent.map((line) => line.id),
@@ -719,6 +729,10 @@ export async function moveWouldSend(
 ): Promise<boolean> {
   const sourceMode =
     previousMode ?? (await VENUE_SERVICE.findOrderContext(tx, billId))?.serviceMode ?? "prepay";
-  const targetMode = (await VENUE_SERVICE.resolveZoneContext(tx, toZoneId)).serviceMode;
-  return sourceMode !== "table_tab" && targetMode === "table_tab";
+  const target = await VENUE_SERVICE.resolveZoneContext(tx, toZoneId);
+  return (
+    sourceMode !== "table_tab" &&
+    target.serviceMode === "table_tab" &&
+    target.tablePayFirst !== true
+  );
 }

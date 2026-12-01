@@ -625,6 +625,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "This bill was recorded as left unpaid: its guests have gone",
     es: "Esta cuenta se registró como no pagada: los clientes se han ido",
   },
+  "bill.pay_before_send": {
+    en: "This zone sends dishes after payment. Use Pay and send to take payment for the order.",
+    es: "En esta zona, los platos se envían después del cobro. Usa Cobrar y enviar para cobrar el pedido.",
+  },
+  "bill.pay_or_remove_before_move": {
+    en: "These dishes wait for payment before the kitchen gets them. Pay to send them to the kitchen, or remove them, then move the bill.",
+    es: "Estos platos no llegan a la cocina hasta que se cobran. Cóbralos para enviarlos a cocina, o retíralos, y luego mueve la cuenta.",
+  },
   "bill.not_at_table": {
     en: "This bill is not at a table",
     es: "Esta cuenta no es de una mesa",

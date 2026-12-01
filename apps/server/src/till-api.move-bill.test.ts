@@ -12,8 +12,8 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { refunds as refundRows, saleLines, sales } from "@waitron/db";
-import { parkOrder } from "./working-order-open.js";
+import { floorZones, refunds as refundRows, saleLines, sales } from "@waitron/db";
+import { insertTabRound, parkOrder, priceTabRound } from "./working-order-open.js";
 import { createTable } from "./testing/live-table.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import {
@@ -173,6 +173,35 @@ function linesNamed(billId: string): string[] {
     )
     .map((row) => row.name);
 }
+
+it("keeps an unpaid pay-first round at its seat when moved to ordinary table service", async () => {
+  const party = await seatedWith(venue);
+  const to = await inTx(venue, async (tx) => {
+    const source = await priceTabRound(tx, venue.cfg, party.tabId, [
+      {
+        menuItemId: venue.offerFor("Croquettes"),
+        quantity: "1",
+      },
+    ]);
+    await insertTabRound(tx, venue.cfg, source, source.rows);
+    await tx.update(floorZones).set({ tablePayFirst: true }).where(eq(floorZones.id, venue.zoneId));
+    const zone = await seedZone(tx, { name: "Ordinary table service" });
+    await tx.update(floorZones).set({ orderStart: "table" }).where(eq(floorZones.id, zone.id));
+    return createTable(tx, { label: "Move destination", zoneId: zone.id });
+  });
+  try {
+    expect(await moveTo(party.tabId, to.id)).toMatchObject({
+      status: 409,
+      json: { code: "bill.pay_or_remove_before_move" },
+    });
+    expect(partyOfBill(party.tabId)).toBe(party.partyId);
+    expect(holderOf(to.id)).toBeNull();
+  } finally {
+    await inTx(venue, (tx) =>
+      tx.update(floorZones).set({ tablePayFirst: false }).where(eq(floorZones.id, venue.zoneId)),
+    );
+  }
+});
 
 function partyOfBill(billId: string): string | null {
   return venue.db.all<{ party_id: string | null }>(
