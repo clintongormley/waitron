@@ -1,4 +1,4 @@
-import { compareDecimal, decimal } from "@waitron/shared";
+import { compareDecimal, decimal, type Decimal } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.js";
 import type { CounterError } from "./counter-error.js";
@@ -15,21 +15,23 @@ export interface HeldInvoiceChoice {
 
 type ParkRequest = Parameters<TillApi["parkOrder"]>[0];
 
-/** An add refused for the limit: on an empty basket there is nothing to remove, so it offers Full
- * invoice instead. */
-export function overLimitError(
-  limit: string,
-  store: WorkingOrderStore,
+/** The refusal Pay, Send and Hold show for a Counter basket over `limit` with no full-invoice
+ * choice, which the box would refuse; undefined when the basket may go on. */
+export function overLimitRefusal(
+  limit: string | null,
+  total: Decimal,
   fullInvoices: boolean,
-): Extract<CounterError, { overLimit: string }> {
-  return store.lineCount === 0 && fullInvoices
-    ? { overLimit: limit, fullInvoice: true }
-    : { overLimit: limit };
+  chosen: boolean,
+): Extract<CounterError, { orderOverLimit: string }> | undefined {
+  if (limit === null || chosen || compareDecimal(total, decimal(limit)) <= 0) return undefined;
+  return fullInvoices ? { orderOverLimit: limit, fullInvoice: true } : { orderOverLimit: limit };
 }
 
 /** `error`, unless it is an over-limit refusal, which a chosen full invoice answers. */
 export function withoutOverLimit(error: CounterError | undefined): CounterError | undefined {
-  return typeof error === "object" && "overLimit" in error ? undefined : error;
+  return typeof error === "object" && ("overLimit" in error || "orderOverLimit" in error)
+    ? undefined
+    : error;
 }
 
 /** The box refuses a Counter order over the simplified-invoice limit that reaches it without its

@@ -31,19 +31,26 @@ store code that becomes unreachable: `#limit`, `#fullInvoiceOrderId`, `allowFull
 calls (`till-app.ts:11268 :20961`), `#passesLimit` and its five calls, the over-limit
 `BasketRefusal`, and its branches in the refused handler (`till-app.ts:1850-1864`) and the custom
 item window (`till-counter-screen.ts:487-497`). The box stays the backstop
-(`working-order-open.ts:321`, `working-order-line-edits.ts:797`); no server change. (2) At Pay, the
-form opens as today; no new words. (3) Goes from this branch: the banner button
-(`counter-error-message.ts`), `fullInvoice` on `CounterError`, the phone-menu listener and
-`customItemFullInvoice` (`till-counter-screen.ts`), the custom item window's button,
-`overLimitText`'s key argument, `sale.over_simplified_limit_empty` (EN, ES), `overLimitError` and
-`withoutOverLimit`. Stays: the server park change, `OverLimitChoice` (the park carrying the customer,
-the save before a saved basket's update, the lost answers), their tests and the end-to-end case.
+(`working-order-open.ts:321`, `working-order-line-edits.ts:797`); no server change. (2) Pay, Send
+and Hold on a Counter basket over the limit with no full-invoice choice show a refusal and save
+nothing: EN "This order is over {amount}, the limit for a simplified invoice. Choose Full invoice,
+or remove items." ES "Este pedido supera {amount}, el límite de una factura simplificada. Elige
+Factura completa o quita artículos." (`sale.order_over_simplified_limit`, replacing
+`sale.over_simplified_limit_empty`). With full invoices on it carries the banner's **Full invoice**
+button, which opens the customer form; after **Use full invoice** staff are back on the Counter and
+press **Pay** again. (3) Goes from this branch: the phone-menu listener and `customItemFullInvoice`
+(`till-counter-screen.ts`), the custom item window's button, and `overLimitError` (replaced by
+`overLimitRefusal`). Stays: the banner button, `withoutOverLimit`, the server park change,
+`OverLimitChoice` (the park carrying the customer, the save before a saved basket's update, the
+lost answers), their tests and the end-to-end case.
 
 **Tests.** Failing first, in `till-app-over-limit-walkup.test.ts`: (a) a €30 tap on an empty basket
-adds one line; Pay opens the form and parks nothing; Use full invoice, Pay: one park with the
-customer, Pay window open; (b) the same with a €5 item already in; (c) a custom item over the limit
-goes in; (d) if question 3 is yes, Hold over the limit opens the form and parks nothing. Rewritten
-to start from Pay's form: Back (nothing parked) and the two lost-answer cases. Deleted: the Spanish
+adds one line; Pay shows the refusal with Full invoice and parks nothing; Full invoice, the form,
+Use full invoice, Pay again: one park with the customer, Pay window open; (b) the same with a €5
+item already in; (c) a custom item over the limit goes in (`till-app-counter-custom-item.test.ts`);
+(d) Hold and Send over the limit show the refusal and save nothing; (e) with full invoices off the
+item goes in and Pay shows the refusal without a button, saving nothing. Rewritten to start from
+Pay's refusal: Back (nothing parked) and the two lost-answer cases. Deleted: the Spanish
 banner, both phone cases, "old words, no button", the custom item file's two new cases, and the
 `overLimitError`/`withoutOverLimit` cases. Earlier tests of the add-time refusal go with the code,
 or become "goes in, Pay asks": `working-order.test.ts` (the limit cases, `:780 :2337 :2346`),
@@ -55,7 +62,8 @@ or become "goes in, Pay asks": `working-order.test.ts` (the limit cases, `:780 :
 main); server unchanged; tests about −300. `till-app.ts` is 25,201 lines (`wc -l`, cap 25,250) and
 loses about 10. Pictures: the banner shots go; new ones show the dish in and Pay's form.
 
-**Questions for the watcher**
+**Questions for the watcher** (cleared at 12:23: Q1 the refusal at Pay with Full invoice, as built;
+Q2 press Pay again; Q3 yes, Send and Hold refuse too; Q4 every Counter basket; tables unchanged)
 1. At Pay, open the form straight away (recommended: Pay does this today, no new words, one tap
    fewer) or first show a refusal with Full invoice, as in the pictures? That needs new words, since
    "would take the order over" is wrong once it is over. EN "This order is over {amount}, the limit

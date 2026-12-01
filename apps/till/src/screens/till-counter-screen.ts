@@ -17,7 +17,7 @@ import {
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, floorChipStyles, menuGrid, menuTileStyles } from "@waitron/ui";
-import { currentLocale, overLimitText, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -78,10 +78,9 @@ import type {
   TillProduct,
   TillZoneMenu,
 } from "../api/menu-api.js";
-import type { BasketRefusal, OrderLine, WorkingOrderStore } from "../state/working-order.js";
+import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { draftFamilyHeader, draftSplitArrow, splitDraftLine } from "../widgets/draft-portions.js";
 import { heldRefusal } from "../state/held-refusal.js";
-import { overLimitError } from "../state/park-invoice-choice.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
 import type { CollectCardDetail, CardOutcome, CardProvider } from "../widgets/tender-pay.js";
@@ -95,22 +94,6 @@ export class TillCounterScreen extends LitElement {
     new StoreChangeController(this, () => this.store);
     this.addEventListener("custom-item-open", () => this.#onCustomItemTap());
     new MenuCover(this);
-    // On a phone the open menu covers the till's refusal and the Full invoice button it carries.
-    new StoreChangeController(
-      this,
-      () => this.store,
-      "refused",
-      (payload) => {
-        const refusal = payload as BasketRefusal;
-        if (
-          this.menuOpen &&
-          refusal.code === "sale.total_exceeds_simplified_limit" &&
-          refusal.customItem !== true &&
-          overLimitError(refusal.limit, this.store, this.fullInvoices).fullInvoice === true
-        )
-          void this.#showMenu(false);
-      },
-    );
   }
 
   static override styles = [
@@ -313,7 +296,6 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) takeawayVatRates: readonly string[] = [];
   @state() private customItemOpen = false;
   @state() private customItemRefusal = "";
-  @state() private customItemFullInvoice = false;
   /** A pay, place or hold of {@link store}'s order is out; see the basket's own. */
   @property({ type: Boolean }) orderInFlight = false;
   @property({ attribute: false }) products: TillProduct[] = [];
@@ -477,36 +459,20 @@ export class TillCounterScreen extends LitElement {
   #addCustomItem(event: CustomEvent<CustomItemDetail>): void {
     if (!this.customItemOpen) return event.preventDefault();
     const { name, unitPriceGross, takeawayRateBp, makeAt } = event.detail;
-    let refusal: BasketRefusal | undefined;
-    const stopListening = this.store.on("refused", (payload) => {
-      refusal = payload as BasketRefusal;
-    });
     const added = this.store.addCustomItem({ name, unitPriceGross, takeawayRateBp }, makeAt);
-    stopListening();
     if (added) {
       if (this.#customItemPin !== undefined) this.store.customItemApproval = this.#customItemPin;
       this.#closeCustomItem();
       return;
     }
     event.preventDefault();
-    const overLimit =
-      refusal?.code === "sale.total_exceeds_simplified_limit"
-        ? overLimitError(refusal.limit, this.store, this.fullInvoices)
-        : undefined;
-    this.customItemFullInvoice = overLimit?.fullInvoice === true;
-    this.customItemRefusal =
-      overLimit !== undefined
-        ? overLimitText(
-            overLimit.overLimit,
-            overLimit.fullInvoice ? "sale.over_simplified_limit_empty" : undefined,
-          )
-        : this.store.editsHeld
-          ? t(heldRefusal(this.store))
-          : this.store.sending
-            ? t("custom_item.order_sending")
-            : this.store.editsLocked
-              ? t("basket.edits_paused")
-              : "";
+    this.customItemRefusal = this.store.editsHeld
+      ? t(heldRefusal(this.store))
+      : this.store.sending
+        ? t("custom_item.order_sending")
+        : this.store.editsLocked
+          ? t("basket.edits_paused")
+          : "";
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -551,7 +517,6 @@ export class TillCounterScreen extends LitElement {
   #closeCustomItem(): void {
     this.customItemOpen = false;
     this.customItemRefusal = "";
-    this.customItemFullInvoice = false;
     this.#customItemPin = undefined;
   }
 
@@ -667,15 +632,10 @@ export class TillCounterScreen extends LitElement {
       .stations=${this.makeAtStations.filter((station) => station.active)}
       .rates=${this.takeawayVatRates}
       .refusal=${this.customItemRefusal}
-      .fullInvoice=${this.customItemFullInvoice}
       .eatHereSwitch=${this.#diningShown()?.switchable === true}
       @custom-item-add=${(event: CustomEvent<CustomItemDetail>) => this.#addCustomItem(event)}
-      @custom-item-edit=${() => {
-        this.customItemRefusal = "";
-        this.customItemFullInvoice = false;
-      }}
+      @custom-item-edit=${() => (this.customItemRefusal = "")}
       @custom-item-cancel=${() => this.#closeCustomItem()}
-      @choose-invoice=${() => this.#closeCustomItem()}
     ></till-custom-item-dialog>`;
   }
 

@@ -1612,18 +1612,9 @@ export class TillApp extends LitElement {
     });
     this.#store.on("refused", (payload) => {
       const refusal = payload as BasketRefusal;
-      if (
-        (refusal.code === "sale.total_exceeds_simplified_limit" && refusal.customItem) ||
-        (refusal.code === "menu_period.not_running" &&
-          !this.#deviceZoneAllows(this.counterServiceZoneId))
-      )
-        return;
-      this.errorKey =
-        refusal.code === "menu_period.not_running"
-          ? "menu.last_orders_ended"
-          : refusal.code === "extras.invalid"
-            ? "held.extra_blocks_raise"
-            : parkInvoice.overLimitError(refusal.limit, this.#store, this.fullInvoices);
+      if (refusal.code === "extras.invalid") this.errorKey = "held.extra_blocks_raise";
+      else if (this.#deviceZoneAllows(this.counterServiceZoneId))
+        this.errorKey = "menu.last_orders_ended";
     });
   }
 
@@ -6035,16 +6026,18 @@ export class TillApp extends LitElement {
     };
   }
 
-  #askInvoiceRecipientForLargeBill(): boolean {
-    if (
-      !this.fullInvoices ||
-      this.#simplifiedInvoiceLimit === null ||
-      compareDecimal(this.#store.total, decimal(this.#simplifiedInvoiceLimit)) <= 0 ||
-      this.invoiceChoice?.orderId === this.#store.id
-    )
-      return false;
-    this.#askInvoiceRecipientForOrder();
-    return true;
+  /** Refuses Pay, Send or Hold of a basket over the limit with no full invoice chosen; for Send
+   * and Hold `boxHolds` also lets one through whose saved order the box holds as a full invoice. */
+  #refuseOverLimit(boxHolds = false): boolean {
+    const id = this.#store.id;
+    const refusal = parkInvoice.overLimitRefusal(
+      this.#simplifiedInvoiceLimit,
+      this.#store.total,
+      this.fullInvoices,
+      this.invoiceChoice?.orderId === id || (boxHolds && this.#storedFullInvoice(id) !== undefined),
+    );
+    if (refusal !== undefined) this.errorKey = refusal;
+    return refusal !== undefined;
   }
 
   #askInvoiceRecipientForOrder(tender?: HTMLElement): void {
@@ -6137,7 +6130,7 @@ export class TillApp extends LitElement {
       return;
     }
     const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
-    if (this.#askInvoiceRecipientForLargeBill()) return;
+    if (this.#refuseOverLimit()) return;
     const form =
       sourceForm ??
       (event
@@ -6364,7 +6357,7 @@ export class TillApp extends LitElement {
     const storedChoice = this.#counterStoredInvoice;
     const savedFullInvoice =
       placed && storedChoice?.orderId === this.#store.id && storedChoice.invoiceType === "F1";
-    if (!savedFullInvoice && this.#askInvoiceRecipientForLargeBill()) return;
+    if (!savedFullInvoice && this.#refuseOverLimit()) return;
     const choice =
       !toF2 && this.invoiceChoice?.orderId === this.#store.id ? this.invoiceChoice : undefined;
     if (placed && choice !== undefined && choice.saved !== true) {
@@ -7578,7 +7571,7 @@ export class TillApp extends LitElement {
     lateSend?: LateSend,
     closedZoneId?: string,
   ): Promise<void> {
-    if (this.placing || this.#refuseUnreadBasket(false)) return;
+    if (this.placing || this.#refuseUnreadBasket(false) || this.#refuseOverLimit(true)) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onPlaceOrder(false, false, false, confirmed, zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
@@ -8629,7 +8622,7 @@ export class TillApp extends LitElement {
     lateSend?: LateSend,
     closedZoneId?: string,
   ): Promise<void> {
-    if (this.parking) return;
+    if (this.parking || this.#refuseOverLimit(true)) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onParkOrder(event, false, confirmed, zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
@@ -10370,7 +10363,6 @@ export class TillApp extends LitElement {
     this.takeawayVatRates = till.takeawayVatRates ?? [];
     // A server too old to send it sets no limit.
     this.#simplifiedInvoiceLimit = till.simplifiedInvoiceLimit ?? null;
-    this.#store.simplifiedInvoiceLimit = this.#simplifiedInvoiceLimit;
     // A server too old to send it counts as off.
     this.fullInvoices = till.fullInvoices === true;
     this.activeReaders = till.activeReaders ?? [];
@@ -11114,7 +11106,6 @@ export class TillApp extends LitElement {
       this.#store.markChoiceSaved(revision!);
       reached = false;
       this.#rememberAddress(id, form.confirmedAddress);
-      this.#store.allowFullInvoiceFor(id);
       this.invoiceRecipientRefusal = this.invoiceRecipientRefusalField = "";
       if (!complete()) return;
       this.invoiceRecipientOpen = false;
@@ -20731,7 +20722,6 @@ export class TillApp extends LitElement {
         if (this.invoiceRecipientOrderId === id) {
           this.invoiceChoice = { orderId: id, invoice: detail };
           this.#rememberAddress(id, form.confirmedAddress);
-          this.#store.allowFullInvoiceFor(id);
           this.errorKey = parkInvoice.withoutOverLimit(this.errorKey);
         }
         this.invoiceRecipientOpen = false;
@@ -21449,7 +21439,7 @@ export class TillApp extends LitElement {
       (this.#store.lines.length === 0 && this.#basketPaidInPart() === undefined)
     )
       return;
-    if (this.#askInvoiceRecipientForLargeBill()) return;
+    if (this.#refuseOverLimit()) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onCounterBillPay(event, false, confirmed ?? lateSend, zoneId);
     if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;

@@ -2362,7 +2362,7 @@ describe("till-app simplified-invoice limit", () => {
   /** The banner's words, with the no-break space a formatted amount carries read as a space. */
   const said = (el: TillApp) => banner(el)!.textContent!.replace(/\s/g, " ");
 
-  it("refuses a line that would take the basket past the limit, saying so in its own words", async () => {
+  it("takes a line past the limit, and Pay refuses the basket in its own words, sending nothing", async () => {
     const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(limitedTill) });
     const c = await toCounter(el);
     c.store.addProduct(c.products[0]!, "2");
@@ -2371,14 +2371,19 @@ describe("till-app simplified-invoice limit", () => {
 
     c.store.addProduct(c.products[0]!, "1");
     await el.updateComplete;
-    expect(c.store.total).toBe("3.00");
-    expect(c.store.lines).toHaveLength(1);
+    expect(c.store.total).toBe("4.50");
+    expect(c.store.lines).toHaveLength(2);
+    expect(banner(el)).toBeNull();
+
+    emit(c, "confirm-payment", { method: "cash", amount: "4.50" });
+    await flush(el);
     expect(said(el)).toBe(
-      "El pedido pasaría de 3,00 €, el límite de una factura simplificada. Elige Factura completa o quita artículos.",
+      "Este pedido supera 3,00 €, el límite de una factura simplificada. Elige Factura completa o quita artículos.",
     );
+    expect(api.recordSale).not.toHaveBeenCalled();
   });
 
-  it("refuses raising a line's quantity past the limit from the basket's own button", async () => {
+  it("raises a line's quantity past the limit from the basket's own button", async () => {
     const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(limitedTill) });
     const c = await toCounter(el);
     c.store.addProduct(c.products[0]!, "2");
@@ -2390,11 +2395,11 @@ describe("till-app simplified-invoice limit", () => {
     await stepper.updateComplete;
     stepper.shadowRoot!.querySelector<HTMLButtonElement>('[data-step="1"]')!.click();
     await flush(el);
-    expect(c.store.lines[0]!.quantity).toBe("2");
-    expect(said(el)).toContain("3,00 €");
+    expect(c.store.lines[0]!.quantity).toBe("3");
+    expect(banner(el)).toBeNull();
   });
 
-  it("with full invoices off, choosing Full invoice opens no dialog and the basket still refuses past the limit", async () => {
+  it("with full invoices off, choosing Full invoice opens no dialog and Pay still refuses past the limit", async () => {
     const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(limitedTill) });
     const c = await toCounter(el);
     c.store.addProduct(c.products[0]!, "2");
@@ -2405,12 +2410,14 @@ describe("till-app simplified-invoice limit", () => {
     expect(api.getInvoiceDeliveryOptions).not.toHaveBeenCalled();
 
     c.store.addProduct(c.products[0]!, "1");
+    emit(c, "confirm-payment", { method: "cash", amount: "4.50" });
     await flush(el);
-    expect(c.store.total).toBe("3.00");
+    expect(c.store.total).toBe("4.50");
     expect(said(el)).toContain("3,00 €");
+    expect(api.recordSale).not.toHaveBeenCalled();
   });
 
-  it("with full invoices off, paying a loaded basket over the limit asks for no recipient and sends the sale", async () => {
+  it("with full invoices off, paying a loaded basket over the limit asks for no recipient and sends nothing", async () => {
     const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(limitedTill) });
     const c = await toCounter(el);
     c.store.loadFrom("large", [{ product: c.products[0]!, quantity: "2001" }]);
@@ -2421,7 +2428,9 @@ describe("till-app simplified-invoice limit", () => {
     await flush(el);
     await flush(el);
     expect(invoiceScreen(el)).toBeNull();
-    expect(api.recordSale).toHaveBeenCalledTimes(1);
+    expect(said(el)).toContain("3,00 €");
+    expect(banner(el)!.querySelector("[data-over-limit-full-invoice]")).toBeNull();
+    expect(api.recordSale).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -2445,7 +2454,7 @@ describe("till-app simplified-invoice limit", () => {
     },
   );
 
-  it("lets a named full-invoice basket grow past the limit without releasing the next basket", async () => {
+  it("lets a named full-invoice basket be paid past the limit without releasing the next basket", async () => {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({ ...limitedTill, fullInvoices: true }),
     });
@@ -2468,16 +2477,21 @@ describe("till-app simplified-invoice limit", () => {
     await flush(el);
     expect(c.store.total).toBe("4.50");
     expect(banner(el)).toBeNull();
+    emit(c, "confirm-payment", { method: "cash", amount: "4.50" });
+    await flush(el);
+    expect(banner(el)?.textContent ?? "").not.toContain("3,00");
 
     c.store.clear();
     c.store.addProduct(c.products[0]!, "2");
     c.store.addProduct(c.products[0]!, "1");
     await flush(el);
-    expect(c.store.total).toBe("3.00");
+    expect(c.store.total).toBe("4.50");
+    emit(c, "confirm-payment", { method: "cash", amount: "4.50" });
+    await flush(el);
     expect(said(el)).toContain("3,00 €");
   });
 
-  it("asks for a recipient over the server's limit, not over €3,000", async () => {
+  it("refuses, offering Full invoice, over the server's limit, not over €3,000", async () => {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({ ...limitedTill, fullInvoices: true }),
     });
@@ -2489,7 +2503,9 @@ describe("till-app simplified-invoice limit", () => {
     emit(c, "confirm-payment", { method: "cash", amount: "4.50" });
     await flush(el);
     await flush(el);
-    expect(invoiceScreen(el)).not.toBeNull();
+    expect(said(el)).toContain("3,00 €");
+    expect(banner(el)!.querySelector("[data-over-limit-full-invoice]")).not.toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
     expect(api.recordSale).not.toHaveBeenCalled();
   });
 

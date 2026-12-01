@@ -774,20 +774,6 @@ describe("WorkingOrderStore", () => {
     });
 
     it.each(swaps("1"))(
-      "%s refuses it when the new variant's price passes the limit, changing nothing",
-      (_, change) => {
-        const { s, refusals, changes } = watched("1");
-        s.simplifiedInvoiceLimit = "2.00";
-        expect(change(s)).toBe(false);
-        expect(refusals).toEqual([{ code: "sale.total_exceeds_simplified_limit", limit: "2.00" }]);
-        expect(s.lines[0]!.product).toEqual(small);
-        expect(s.total).toBe("1.50");
-        expect(s.dirty).toBe(false);
-        expect(changes).toEqual([]);
-      },
-    );
-
-    it.each(swaps("1"))(
       "%s refuses it while the line's menu cannot be ordered from, changing nothing",
       (_, change) => {
         const { s, refusals, changes } = watched("1");
@@ -2031,90 +2017,6 @@ describe("WorkingOrderStore.lockEdits", () => {
   });
 });
 
-describe("WorkingOrderStore — the simplified-invoice limit", () => {
-  // 1,000.00 a unit, so three make 3,000.00 and the limit below sits 10.00 above that.
-  const banquet: TillProduct = {
-    ...coffee,
-    id: "banquete",
-    name: "Banquete",
-    unitPrice: "1000.00",
-  };
-  const extra: SelectedExtra = {
-    listId: "l",
-    productId: "salsa",
-    name: "Salsa",
-    price: "5.01",
-    quantity: 2,
-  };
-
-  function limited(): { store: WorkingOrderStore; refusals: unknown[] } {
-    const store = new WorkingOrderStore();
-    store.simplifiedInvoiceLimit = "3010.00";
-    const refusals: unknown[] = [];
-    store.on("refused", (payload) => refusals.push(payload));
-    return { store, refusals };
-  }
-
-  const refusal = { code: "sale.total_exceeds_simplified_limit", limit: "3010.00" };
-
-  it("adds a line up to the limit, and refuses one past it, leaving the basket as it was", () => {
-    const { store, refusals } = limited();
-    store.addProduct(banquet, "3");
-    store.addProduct({ ...coffee, unitPrice: "10.00" }, "1");
-    expect(store.total).toBe("3010.00");
-    expect(refusals).toEqual([]);
-
-    const changes: unknown[] = [];
-    store.subscribe(() => changes.push(true));
-    store.addProduct(coffee, "1");
-    expect(store.total).toBe("3010.00");
-    expect(store.lines).toHaveLength(2);
-    expect(store.dirty).toBe(true);
-    expect(changes).toEqual([]);
-    expect(refusals).toEqual([refusal]);
-  });
-
-  it("refuses a merged add or a raised quantity that would pass the limit", () => {
-    const { store, refusals } = limited();
-    store.addMerging(banquet, "3");
-    store.addMerging(banquet, "1");
-    expect(store.lines[0]!.quantity).toBe("3");
-    store.setLineQuantity(0, "4");
-    expect(store.lines[0]!.quantity).toBe("3");
-    expect(refusals).toEqual([refusal, refusal]);
-  });
-
-  it("refuses extras that would take a line past the limit", () => {
-    const { store, refusals } = limited();
-    store.addProduct(banquet, "3");
-    // Two picks of 5.01 on each of three dishes: 30.06 more.
-    expect(
-      store.setLineDetails(0, { quantity: "3", note: "", selection: { extras: [extra] } }),
-    ).toBe(false);
-    expect(store.lines[0]!.extras).toBeUndefined();
-    expect(refusals).toEqual([refusal]);
-  });
-
-  it("lets a basket already past the limit be made smaller, but not bigger", () => {
-    const { store, refusals } = limited();
-    store.loadFrom("held", [{ product: banquet, quantity: "4" }]);
-    store.setLineQuantity(0, "5");
-    expect(store.lines[0]!.quantity).toBe("4");
-    store.setLineQuantity(0, "3");
-    expect(store.lines[0]!.quantity).toBe("3");
-    expect(refusals).toEqual([refusal]);
-  });
-
-  it("refuses nothing while no limit is set", () => {
-    const store = new WorkingOrderStore();
-    const refusals: unknown[] = [];
-    store.on("refused", (payload) => refusals.push(payload));
-    store.addProduct(banquet, "9");
-    expect(store.total).toBe("9000.00");
-    expect(refusals).toEqual([]);
-  });
-});
-
 describe("whole-order kitchen note", () => {
   it("tracks note edits separately from saved lines and their locked prices", () => {
     const store = new WorkingOrderStore();
@@ -2406,29 +2308,6 @@ describe("WorkingOrderStore.addCustomItem", () => {
     store.sending = true;
     expect(store.addCustomItem(cake, null)).toBe(false);
     expect(store.lines).toHaveLength(1);
-  });
-
-  it("is refused past the simplified-invoice limit, leaving the basket as it was", () => {
-    const store = new WorkingOrderStore();
-    store.simplifiedInvoiceLimit = "10.00";
-    const refused: unknown[] = [];
-    store.on("refused", (payload) => refused.push(payload));
-    store.addCustomItem(cake, null);
-    expect(store.lines).toEqual([]);
-    expect(refused).toMatchObject([{ code: "sale.total_exceeds_simplified_limit" }]);
-  });
-  it("marks its limit refusal as the window's, and a raise of the line as nobody's", () => {
-    const store = new WorkingOrderStore();
-    store.simplifiedInvoiceLimit = "20.00";
-    const refused: unknown[] = [];
-    store.on("refused", (payload) => refused.push(payload));
-    store.addCustomItem(cake, null);
-    store.addCustomItem(cake, null);
-    store.setLineQuantity(0, "2");
-    expect(refused).toEqual([
-      { code: "sale.total_exceeds_simplified_limit", limit: "20.00", customItem: true },
-      { code: "sale.total_exceeds_simplified_limit", limit: "20.00" },
-    ]);
   });
 });
 

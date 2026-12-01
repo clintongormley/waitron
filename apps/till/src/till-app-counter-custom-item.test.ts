@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
 import type { WtCombobox } from "@waitron/ui";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
@@ -16,7 +15,7 @@ import {
   startCounterBasket,
 } from "./widgets/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
-import { currentLocale, overLimitText, setLocale, t } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import {
   emit,
@@ -30,8 +29,6 @@ import {
   text,
   till,
 } from "../test/bill-pay-app.js";
-import { SPANISH_CUSTOMER, fill, useFullInvoice } from "../test/invoice-choice-requests-app.js";
-import { invoiceScreen } from "../test/invoice-screen.js";
 
 const KITCHEN: Station = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -140,27 +137,6 @@ async function pressAdd(el: TillApp, dialog: TillCustomItemDialog): Promise<void
 }
 
 const cake = { name: "Birthday cake", unitPriceGross: "12.50", takeawayRateBp: null };
-
-/** A €10 simplified-invoice limit, with full invoices on. */
-const fullInvoiceApp = () =>
-  counterApp({
-    api: {
-      getTill: vi.fn().mockResolvedValue({
-        ...till,
-        takeawayVat: true,
-        takeawayVatRates: RATES,
-        fullInvoices: true,
-        simplifiedInvoiceLimit: "10.00",
-      }),
-      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
-        printers: [],
-        emailAvailable: false,
-        emailNeedsReceiptContact: false,
-      }),
-    },
-  });
-const fullInvoiceIn = (dialog: TillCustomItemDialog) =>
-  dialog.shadowRoot!.querySelector<HTMLElement>("[data-over-limit-full-invoice]");
 
 const APPROVERS = [
   { personId: "m-1", displayName: "Marta" },
@@ -387,85 +363,26 @@ describe("when the Counter may not take the custom item", () => {
     release();
   });
 
-  it("over the simplified-invoice limit says so in the window only, and clears it on the next change", async () => {
+  it("over the simplified-invoice limit goes in, as Pay is where the limit is checked", async () => {
     const { el, counter } = await counterApp({
       api: {
         getTill: vi.fn().mockResolvedValue({
           ...till,
           takeawayVat: true,
           takeawayVatRates: RATES,
+          fullInvoices: true,
           simplifiedInvoiceLimit: "10.00",
         }),
       },
     });
     const dialog = await openWindow(el, counter());
     await fillIn(el, dialog, { name: "Birthday cake", price: "12.50" });
-    const actions = () => dialog.shadowRoot!.querySelector("wt-form-actions")!;
 
-    expect(counter().store.lines).toEqual([]);
-    expect(windowOf(counter())).toBe(dialog);
-    expect(actions().error).toBe(overLimitText("10.00"));
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
-
-    const name = dialog
-      .shadowRoot!.querySelector('wt-input[name="name"]')!
-      .shadowRoot!.querySelector("input")!;
-    name.value = "Birthday cake!";
-    name.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await flush(el);
-    expect(actions().error).toBe("");
-
-    await pressAdd(el, dialog);
-    expect(actions().error).toBe(overLimitText("10.00"));
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
-    expect(fullInvoiceIn(dialog)).toBeNull();
-  });
-
-  it("over the limit on an empty basket with full invoices on, says to choose Full invoice and offers it, until the next change", async () => {
-    const { el, counter } = await fullInvoiceApp();
-    const dialog = await openWindow(el, counter());
-    await fillIn(el, dialog, { name: "Birthday cake", price: "12.50" });
-
-    expect(counter().store.lines).toEqual([]);
-    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-      overLimitText("10.00", "sale.over_simplified_limit_empty"),
+    expect(windowOf(counter())).toBeNull();
+    expect(counter().store.lines.map((line) => [line.product.name, line.product.unitPrice])).toEqual(
+      [["Birthday cake", "12.50"]],
     );
-    expect(fullInvoiceIn(dialog)!.textContent!.trim()).toBe(t("invoice.full"));
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
-
-    await fillIn(el, dialog, { name: "!", price: "" }, false);
-    expect(fullInvoiceIn(dialog)).toBeNull();
-  });
-
-  it("its Full invoice closes the window and opens the customer form; after Use full invoice the item goes in", async () => {
-    const { el, counter } = await fullInvoiceApp();
-    const dialog = await openWindow(el, counter());
-    await fillIn(el, dialog, { name: "Birthday cake", price: "12.50" });
-
-    await userEvent.click(fullInvoiceIn(dialog)!);
-    await flush(el);
-    expect(windowOf(counter())).toBeNull();
-    await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
-    const form = invoiceScreen(el)!;
-    await form.updateComplete;
-    await fill(form, SPANISH_CUSTOMER);
-    await useFullInvoice(el, form);
-    expect(invoiceScreen(el)).toBeNull();
-
-    await fillIn(el, await openWindow(el, counter()), { name: "Birthday cake", price: "12.50" });
-    expect(windowOf(counter())).toBeNull();
-    expect(counter().store.lines.map((line) => line.product.name)).toEqual(["Birthday cake"]);
-  });
-
-  it("over the limit with an item already in the basket, keeps the words about removing items and offers no Full invoice", async () => {
-    const { el, counter } = await fullInvoiceApp();
-    await fillIn(el, await openWindow(el, counter()), { name: "Candles", price: "5" });
-    expect(counter().store.lineCount).toBe(1);
-    const dialog = await openWindow(el, counter());
-    await fillIn(el, dialog, { name: "Birthday cake", price: "12.50" });
-
-    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(overLimitText("10.00"));
-    expect(fullInvoiceIn(dialog)).toBeNull();
   });
 
   it("closes the window when the Counter moves on to collecting", async () => {

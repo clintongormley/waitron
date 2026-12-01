@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { decimal } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
-import { OverLimitChoice, overLimitError, withoutOverLimit } from "./park-invoice-choice.js";
+import { OverLimitChoice, overLimitRefusal, withoutOverLimit } from "./park-invoice-choice.js";
 import type { HeldInvoiceChoice } from "./park-invoice-choice.js";
 import { WorkingOrderStore } from "./working-order.js";
 
@@ -27,8 +28,6 @@ function choiceFor(store: WorkingOrderStore, legalName: string): HeldInvoiceChoi
 
 function overLimitBasket() {
   const store = new WorkingOrderStore();
-  store.simplifiedInvoiceLimit = "20.00";
-  store.allowFullInvoiceFor(store.id);
   store.addProduct(lunch, "1");
   return store;
 }
@@ -336,16 +335,24 @@ describe("OverLimitChoice.saveFirst after a save whose answer may have been lost
 });
 
 describe("the over-limit refusal", () => {
-  it("offers Full invoice only on an empty basket with full invoices on", () => {
-    const empty = new WorkingOrderStore();
-    const holding = overLimitBasket();
-    expect(overLimitError("20.00", empty, true)).toEqual({ overLimit: "20.00", fullInvoice: true });
-    expect(overLimitError("20.00", empty, false)).toEqual({ overLimit: "20.00" });
-    expect(overLimitError("20.00", holding, true)).toEqual({ overLimit: "20.00" });
+  it("refuses a total past the limit with no choice, offering Full invoice only with full invoices on", () => {
+    const past = decimal("20.01");
+    expect(overLimitRefusal("20.00", past, true, false)).toEqual({
+      orderOverLimit: "20.00",
+      fullInvoice: true,
+    });
+    expect(overLimitRefusal("20.00", past, false, false)).toEqual({ orderOverLimit: "20.00" });
   });
 
-  it("is cleared by a chosen full invoice; other messages are kept", () => {
-    expect(withoutOverLimit({ overLimit: "20.00", fullInvoice: true })).toBeUndefined();
+  it("refuses nothing at the limit, with no limit, or with a full invoice chosen", () => {
+    expect(overLimitRefusal("20.00", decimal("20.00"), true, false)).toBeUndefined();
+    expect(overLimitRefusal(null, decimal("9000.00"), true, false)).toBeUndefined();
+    expect(overLimitRefusal("20.00", decimal("20.01"), true, true)).toBeUndefined();
+  });
+
+  it("is cleared by a chosen full invoice, whether Pay's or the box's; other messages are kept", () => {
+    expect(withoutOverLimit({ orderOverLimit: "20.00", fullInvoice: true })).toBeUndefined();
+    expect(withoutOverLimit({ overLimit: "20.00" })).toBeUndefined();
     expect(withoutOverLimit("place.error")).toBe("place.error");
     expect(withoutOverLimit(undefined)).toBeUndefined();
   });

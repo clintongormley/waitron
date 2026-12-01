@@ -275,44 +275,57 @@ async function fillCustomer(el: TillApp, name = SPANISH_CUSTOMER.legalName) {
   return form;
 }
 
-describe("an over-limit walk-up on an empty basket", () => {
-  it("refuses the item with a Full invoice button; after Use full invoice one tap adds one line, and Pay opens with one park carrying the customer", async () => {
-    const box = fakeBox();
-    const el = await mount(box);
+/** The refusal Pay, Send and Hold show for a Counter basket over the limit, in the current
+ * language. */
+const refusalText = () =>
+  t("sale.order_over_simplified_limit").replace("{amount}", () =>
+    formatMoney(LIMIT, currentLocale()),
+  );
 
-    await tap(el);
-    expect(counter(el).store.lineCount).toBe(0);
-    expect(banner(el)!.textContent).toContain(
-      t("sale.over_simplified_limit_empty").replace("{amount}", () =>
-        formatMoney(LIMIT, currentLocale()),
-      ),
-    );
-    await userEvent.click(bannerButton(el)!);
-    await useFullInvoice(el, await fillCustomer(el));
+describe("an over-limit walk-up at the Counter", () => {
+  it.each([
+    ["on an empty basket", []],
+    ["with an item already in", [small]],
+  ] as const)(
+    "%s, the dish goes in; Pay shows the refusal with Full invoice and saves nothing; Full invoice, the form and Pay save the basket once, with the customer",
+    async (_, before) => {
+      const box = fakeBox();
+      const el = await mount(box);
+      for (const dish of before) await tap(el, dish);
+      await tap(el);
+      expect(counter(el).store.lineCount).toBe(before.length + 1);
+      expect(banner(el)).toBeNull();
 
-    expect(invoiceScreen(el)).toBeNull();
-    expect(banner(el)).toBeNull();
-    expect(counter(el).store.lineCount).toBe(0);
-    await tap(el);
-    expect(counter(el).store.lines.map((line) => line.quantity)).toEqual(["1"]);
+      await pressPay(el);
+      expect(banner(el)!.textContent).toContain(refusalText());
+      expect(bannerButton(el)!.textContent!.trim()).toBe(t("invoice.full"));
+      expect(invoiceScreen(el)).toBeNull();
+      expect(payDialog(el)).toBeNull();
+      expect(box.api.parkOrder).not.toHaveBeenCalled();
 
-    await pressPay(el);
-    await vi.waitFor(() => expect(payDialog(el)).not.toBeNull());
-    expect(box.api.parkOrder).toHaveBeenCalledTimes(1);
-    expect(box.api.parkOrder.mock.calls[0]![0]).toMatchObject({
-      invoiceChoice: {
-        invoiceType: "F1",
-        recipient: { taxId: SPANISH_CUSTOMER.taxId, legalName: SPANISH_CUSTOMER.legalName },
-      },
-    });
-    expect(box.api.setOrderInvoiceChoice).not.toHaveBeenCalled();
-  });
+      await userEvent.click(bannerButton(el)!);
+      await useFullInvoice(el, await fillCustomer(el));
+      expect(invoiceScreen(el)).toBeNull();
+      expect(banner(el)).toBeNull();
+      expect(box.api.parkOrder).not.toHaveBeenCalled();
+
+      await pressPay(el);
+      await vi.waitFor(() => expect(payDialog(el)).not.toBeNull());
+      expect(box.api.parkOrder).toHaveBeenCalledTimes(1);
+      expect(box.api.parkOrder.mock.calls[0]![0]).toMatchObject({
+        invoiceChoice: {
+          invoiceType: "F1",
+          recipient: { taxId: SPANISH_CUSTOMER.taxId, legalName: SPANISH_CUSTOMER.legalName },
+        },
+      });
+      expect(box.api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+      expect([...box.orders.values()]).toHaveLength(1);
+      expect([...box.orders.values()][0]!.lines).toHaveLength(before.length + 1);
+    },
+  );
 
   it("says so in Spanish, with the button in Spanish", async () => {
-    const english =
-      t("sale.over_simplified_limit_empty").replace("{amount}", () =>
-        formatMoney(LIMIT, currentLocale()),
-      ) + t("invoice.full");
+    const english = refusalText() + t("invoice.full");
     const el = await mount(fakeBox());
     setLocale("es-ES");
     el.requestUpdate();
@@ -320,18 +333,17 @@ describe("an over-limit walk-up on an empty basket", () => {
     await startCounterBasket(el);
     await flush(el);
     await tap(el);
-    const spanish =
-      t("sale.over_simplified_limit_empty").replace("{amount}", () =>
-        formatMoney(LIMIT, currentLocale()),
-      ) + t("invoice.full");
+    await pressPay(el);
+    const spanish = refusalText() + t("invoice.full");
     expect(spanish).not.toBe(english);
     expect(banner(el)!.textContent!.replace(/\s+/g, " ").trim()).toBe(spanish.replace(/\s+/g, " "));
   });
 
-  it("adds nothing when the form is left with Back", async () => {
+  it("saves nothing when the form is left with Back, and Pay refuses again", async () => {
     const box = fakeBox();
     const el = await mount(box);
     await tap(el);
+    await pressPay(el);
     await userEvent.click(bannerButton(el)!);
     await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
     await invoiceScreen(el)!.updateComplete;
@@ -339,32 +351,71 @@ describe("an over-limit walk-up on an empty basket", () => {
     await flush(el);
 
     expect(invoiceScreen(el)).toBeNull();
-    expect(counter(el).store.lineCount).toBe(0);
-    await tap(el);
-    expect(counter(el).store.lineCount).toBe(0);
+    expect(counter(el).store.lineCount).toBe(1);
+    await pressPay(el);
+    expect(banner(el)!.textContent).toContain(refusalText());
+    expect(payDialog(el)).toBeNull();
+    expect(box.api.parkOrder).not.toHaveBeenCalled();
+    expect(box.api.setOrderInvoiceChoice).not.toHaveBeenCalled();
   });
 
-  it("keeps the old words, and no button, when the basket already holds items", async () => {
+  it("with full invoices off, the dish goes in and Pay shows the refusal without a button, saving nothing", async () => {
     const box = fakeBox();
+    box.api.getTill.mockResolvedValue({ ...till, fullInvoices: false, simplifiedInvoiceLimit: LIMIT });
     const el = await mount(box);
-    await tap(el, small);
     await tap(el);
     expect(counter(el).store.lineCount).toBe(1);
-    expect(banner(el)!.textContent).toContain(
-      t("sale.over_simplified_limit").replace("{amount}", () =>
-        formatMoney(LIMIT, currentLocale()),
-      ),
-    );
+
+    await pressPay(el);
+    expect(banner(el)!.textContent!.trim()).toBe(refusalText());
     expect(bannerButton(el)).toBeNull();
+    expect(payDialog(el)).toBeNull();
+    expect(box.api.parkOrder).not.toHaveBeenCalled();
+  });
+
+  it("Hold shows the same refusal and parks nothing", async () => {
+    const box = fakeBox();
+    const el = await mount(box);
+    await tap(el);
+
+    emit(counter(el), "park-order", {});
+    await flush(el, 6);
+
+    expect(banner(el)!.textContent).toContain(refusalText());
+    expect(bannerButton(el)).not.toBeNull();
+    expect(box.api.parkOrder).not.toHaveBeenCalled();
+    expect(counter(el).store.lineCount).toBe(1);
+  });
+
+  it("Send shows the same refusal and sends nothing", async () => {
+    const box = fakeBox();
+    box.api.getTill.mockResolvedValue({
+      ...till,
+      orderFlow: "ticket_then_pay",
+      fullInvoices: true,
+      simplifiedInvoiceLimit: LIMIT,
+    });
+    const placeOrder = vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 7, revision: 1 });
+    const el = await mount({ api: { ...box.api, placeOrder } });
+    await tap(el);
+
+    emit(counter(el), "place-order");
+    await flush(el, 6);
+
+    expect(banner(el)!.textContent).toContain(refusalText());
+    expect(bannerButton(el)).not.toBeNull();
+    expect(placeOrder).not.toHaveBeenCalled();
+    expect(box.api.parkOrder).not.toHaveBeenCalled();
+    expect(counter(el).store.lineCount).toBe(1);
   });
 
   it("after a park whose answer was lost and a changed customer, saves the new customer", async () => {
     const box = fakeBox();
     const el = await mount(box);
     await tap(el);
+    await pressPay(el);
     await userEvent.click(bannerButton(el)!);
     await useFullInvoice(el, await fillCustomer(el, "First Customer"));
-    await tap(el);
     box.loseNextAnswer();
     await pressPay(el);
     expect(payDialog(el)).toBeNull();
@@ -388,9 +439,9 @@ describe("an over-limit walk-up on an empty basket", () => {
     const box = fakeBox();
     const el = await mount(box);
     await tap(el);
+    await pressPay(el);
     await userEvent.click(bannerButton(el)!);
     await useFullInvoice(el, await fillCustomer(el, "First Customer"));
-    await tap(el);
     box.loseNextAnswer();
     await pressPay(el);
     expect(payDialog(el)).toBeNull();
@@ -417,60 +468,6 @@ describe("an over-limit walk-up on an empty basket", () => {
     await vi.waitFor(() => expect(payDialog(el)).not.toBeNull());
     expect(box.api.parkOrder.mock.calls[0]![0]).not.toHaveProperty("invoiceChoice");
     expect(box.api.setOrderInvoiceChoice).toHaveBeenCalledTimes(1);
-  });
-
-  it("at phone width, closes the open menu so the refusal's Full invoice is what a tap at its centre reaches", async () => {
-    await page.viewport(390, 844);
-    try {
-      const el = await mount(fakeBox());
-      await tender(el).updateComplete;
-      await userEvent.click(
-        tender(el).shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!,
-      );
-      await flush(el);
-      await tap(el);
-
-      await vi.waitFor(() => expect(bannerButton(el)).not.toBeNull());
-      await flush(el);
-      const button = bannerButton(el)!;
-      const box = button.getBoundingClientRect();
-      const x = box.left + box.width / 2;
-      const y = box.top + box.height / 2;
-      let hit: Element | null = document.elementFromPoint(x, y);
-      while (
-        hit?.shadowRoot?.elementFromPoint(x, y) &&
-        hit.shadowRoot.elementFromPoint(x, y) !== hit
-      )
-        hit = hit.shadowRoot.elementFromPoint(x, y);
-      expect(button === hit || button.contains(hit) || button.shadowRoot!.contains(hit)).toBe(true);
-    } finally {
-      await page.viewport(1280, 800);
-    }
-  });
-
-  it("at phone width, keeps the menu open when the basket already holds items, as that refusal offers nothing to tap", async () => {
-    await page.viewport(390, 844);
-    try {
-      const el = await mount(fakeBox());
-      await tender(el).updateComplete;
-      await userEvent.click(
-        tender(el).shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!,
-      );
-      await flush(el);
-      await tap(el, small);
-      const sheet = counter(el).shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet]")!;
-      expect(sheet.hidden).toBe(false);
-      await tap(el);
-      await flush(el);
-
-      expect(counter(el).store.lineCount).toBe(1);
-      expect(banner(el)).not.toBeNull();
-      expect(bannerButton(el)).toBeNull();
-      expect(sheet.isConnected && !sheet.hidden).toBe(true);
-      expect(sheet.getBoundingClientRect().height).toBeGreaterThan(0);
-    } finally {
-      await page.viewport(1280, 800);
-    }
   });
 });
 

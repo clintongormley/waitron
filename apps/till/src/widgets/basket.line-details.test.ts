@@ -397,9 +397,9 @@ it("A738 applies quantity and note together to the same unsent line", async () =
   expect(pickerOf(el)).toBeNull();
 });
 
-it("A738 an invoice-limit refusal leaves quantity and note together unchanged", async () => {
+it("A738 a refused raise leaves quantity and note together unchanged", async () => {
   const { el, store, line } = await opening();
-  store.simplifiedInvoiceLimit = "15";
+  store.canSelectProduct = () => false;
   el.openLineDetails(line);
   await el.updateComplete;
   const picker = pickerOf(el)!;
@@ -421,7 +421,7 @@ it("A738 an invoice-limit refusal leaves quantity and note together unchanged", 
   expect(
     picker.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(".confirm")!.disabled,
   ).toBe(false);
-  store.allowFullInvoiceFor(store.id);
+  store.canSelectProduct = undefined;
   await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!);
   expect(line.quantity).toBe("4");
   expect(line.note).toBe("Changed");

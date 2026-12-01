@@ -1140,10 +1140,10 @@ it("saves a variant changed on a reopened line into the line, its price and its 
   expect(shown).toContain(formatMoney("2.50", currentLocale()));
 });
 
-it("keeps the picker open on its changed variant when the new price passes the limit", async () => {
+it("keeps the picker open on its changed variant when the change is refused", async () => {
   const store = new WorkingOrderStore();
-  store.simplifiedInvoiceLimit = "2.00";
   store.addProduct(productAsVariant(sizedCoffee, sizes[0]!), "1");
+  store.canSelectProduct = () => false;
   const refusals: unknown[] = [];
   store.on("refused", (value) => refusals.push(value));
   const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
@@ -1153,7 +1153,7 @@ it("keeps the picker open on its changed variant when the new price passes the l
   picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
   await el.updateComplete;
   await picker.updateComplete;
-  expect(refusals).toEqual([{ code: "sale.total_exceeds_simplified_limit", limit: "2.00" }]);
+  expect(refusals).toEqual([{ code: "menu_period.not_running" }]);
   expect(el.shadowRoot!.querySelector("till-modifier-picker")).toBe(picker);
   expect(choiceSelected(variantTile(picker, "v-large"))).toBe(true);
   expect(store.lines[0]!.product.variantId).toBe("v-small");
