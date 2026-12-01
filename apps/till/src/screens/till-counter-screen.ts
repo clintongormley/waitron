@@ -313,6 +313,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) takeawayVatRates: readonly string[] = [];
   @state() private customItemOpen = false;
   @state() private customItemRefusal = "";
+  @state() private customItemFullInvoice = false;
   /** A pay, place or hold of {@link store}'s order is out; see the basket's own. */
   @property({ type: Boolean }) orderInFlight = false;
   @property({ attribute: false }) products: TillProduct[] = [];
@@ -488,9 +489,17 @@ export class TillCounterScreen extends LitElement {
       return;
     }
     event.preventDefault();
-    this.customItemRefusal =
+    const overLimit =
       refusal?.code === "sale.total_exceeds_simplified_limit"
-        ? overLimitText(refusal.limit)
+        ? overLimitError(refusal.limit, this.store, this.fullInvoices)
+        : undefined;
+    this.customItemFullInvoice = overLimit?.fullInvoice === true;
+    this.customItemRefusal =
+      overLimit !== undefined
+        ? overLimitText(
+            overLimit.overLimit,
+            overLimit.fullInvoice ? "sale.over_simplified_limit_empty" : undefined,
+          )
         : this.store.editsHeld
           ? t(heldRefusal(this.store))
           : this.store.sending
@@ -542,6 +551,7 @@ export class TillCounterScreen extends LitElement {
   #closeCustomItem(): void {
     this.customItemOpen = false;
     this.customItemRefusal = "";
+    this.customItemFullInvoice = false;
     this.#customItemPin = undefined;
   }
 
@@ -657,10 +667,15 @@ export class TillCounterScreen extends LitElement {
       .stations=${this.makeAtStations.filter((station) => station.active)}
       .rates=${this.takeawayVatRates}
       .refusal=${this.customItemRefusal}
+      .fullInvoice=${this.customItemFullInvoice}
       .eatHereSwitch=${this.#diningShown()?.switchable === true}
       @custom-item-add=${(event: CustomEvent<CustomItemDetail>) => this.#addCustomItem(event)}
-      @custom-item-edit=${() => (this.customItemRefusal = "")}
+      @custom-item-edit=${() => {
+        this.customItemRefusal = "";
+        this.customItemFullInvoice = false;
+      }}
       @custom-item-cancel=${() => this.#closeCustomItem()}
+      @choose-invoice=${() => this.#closeCustomItem()}
     ></till-custom-item-dialog>`;
   }
 

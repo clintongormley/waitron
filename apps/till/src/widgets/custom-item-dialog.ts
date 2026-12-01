@@ -21,6 +21,7 @@ import type { Station } from "../api/kitchen-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { percentText } from "../state/discount-check-words.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
+import { chooseFullInvoice } from "./counter-error-message.js";
 import { trackDialog } from "./track-dialog.js";
 import "./numeric-pad.js";
 
@@ -114,6 +115,9 @@ export class TillCustomItemDialog extends LitElement {
   @property({ attribute: false }) rates: readonly string[] = [];
   /** Why the parent refused the last Add, shown above the buttons until a field changes. */
   @property() refusal = "";
+  /** Whether {@link refusal} offers Full invoice: an empty basket over the limit has no item to
+   * remove. */
+  @property({ type: Boolean, attribute: "full-invoice" }) fullInvoice = false;
   /** Whether the order can be switched to eaten here, named when there is no takeaway rate. */
   @property({ type: Boolean, attribute: "eat-here-switch" }) eatHereSwitch = false;
 
@@ -347,6 +351,17 @@ export class TillCustomItemDialog extends LitElement {
         </div>
       </div>
       <wt-form-actions slot="footer" .error=${footer}>
+        ${
+          this.fullInvoice && footer === this.refusal && this.refusal !== ""
+            ? html`<wt-button
+                slot="secondary"
+                variant="secondary"
+                data-over-limit-full-invoice
+                @click=${chooseFullInvoice}
+                >${t("invoice.full")}</wt-button
+              >`
+            : nothing
+        }
         <wt-button
           slot="cancel"
           data-custom-cancel
