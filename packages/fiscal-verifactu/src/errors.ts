@@ -329,9 +329,18 @@ declare module "@waitron/shared" {
      * (an `R5`). A full invoice's replacement is an `R4` (AEAT's FAQ: «Cuando se haya consignado
      * erróneamente algún dato no monetario de la factura»;
      * docs/compliance/research/2026-11-06-adviser-clock.md); that a wrong date is such a detail is
-     * Waitron's reading. `tipoFactura` is the original's type.
+     * Waitron's reading. `tipoFactura` is the original's type. Thrown with `reason:
+     * "restated_figures_invalid"` by `restatementFields` (./restatement-record.ts) for a
+     * restatement whose restated figures are not the replaced ones plus the change, are not above
+     * zero, or hold a negative base or VAT; `reason: "replaced_figures_differ"` is for a
+     * restatement whose replaced figures are not those last filed.
      */
-    "fiscal.correction_unsupported": { saleId: string; tipoFactura: string; replaces?: true };
+    "fiscal.correction_unsupported": {
+      saleId: string;
+      tipoFactura: string;
+      replaces?: true;
+      reason?: "restated_figures_invalid" | "replaced_figures_differ";
+    };
 
     /** Invalid identity with a non-ES postal country and neither document field supplied. */
     "fiscal.foreign_recipient_unsupported": { countryCode: string };
