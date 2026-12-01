@@ -392,7 +392,7 @@ import * as payInvoice from "./state/pay-invoice-choice.js";
 import * as nothingToPay from "./state/counter-nothing-to-pay.js";
 import { localStorageOrNull } from "./state/local-storage.js";
 import { PayInvoicePrinter } from "./state/pay-invoice-printer.js";
-import { OverLimitChoice, overLimitError, withoutOverLimit } from "./state/park-invoice-choice.js";
+import * as parkInvoice from "./state/park-invoice-choice.js";
 import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
 import { definitelyRefused, withinLimit } from "./state/write-answer.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
@@ -1623,7 +1623,7 @@ export class TillApp extends LitElement {
           ? "menu.last_orders_ended"
           : refusal.code === "extras.invalid"
             ? "held.extra_blocks_raise"
-            : overLimitError(refusal.limit, this.#store, this.fullInvoices);
+            : parkInvoice.overLimitError(refusal.limit, this.#store, this.fullInvoices);
     });
   }
 
@@ -2541,9 +2541,10 @@ export class TillApp extends LitElement {
   @state() private receiptLanguages: string[] = [];
   @state() private fullInvoices = false;
   #simplifiedInvoiceLimit: string | null = null;
-  readonly #overLimit = new OverLimitChoice(this.#store, () => ({
+  readonly #overLimit = new parkInvoice.OverLimitChoice(this.#store, () => ({
     choice: this.invoiceChoice,
     limit: this.#simplifiedInvoiceLimit,
+    stored: this.#counterStoredInvoice,
   }));
   /** The counter basket's receipt language: the one staff chose, or the one stored with a retrieved
    * order. `saved` is false while the server does not hold it yet. With none, or one naming another
@@ -2965,7 +2966,7 @@ export class TillApp extends LitElement {
   @state() private invoiceRecipientRememberedAddress?: RememberedAddress;
   #rememberedAddress?: { orderId: string; address: RememberedAddress };
   @state() private invoiceRecipientReading = false;
-  private invoiceChoice?: { orderId: string; invoice: InvoiceRecipientDetail; saved?: true };
+  private invoiceChoice?: parkInvoice.HeldInvoiceChoice;
   /** The invoice type, customer and delivery stored on the Counter order last read into the basket,
    * which {@link invoiceChoice} does not hold for an order this till did not set it on. */
   #counterStoredInvoice?: ReturnType<typeof storedInvoiceOf>;
@@ -7408,7 +7409,7 @@ export class TillApp extends LitElement {
     const sent = lines.flatMap((wire, index) => portionWireLines(rows[index]!, wire));
     try {
       const early = () => this.#saveInvoiceChoice(id, this.#counterExpectedEdit(id));
-      if (!(await this.#overLimit.saveFirst(id, early, movedOn))) return false;
+      if (!(await this.#overLimit.saveFirst(this.api, id, early, movedOn))) return false;
       const saved = await this.api.updateWorkingOrder(id, {
         expectedEdit: this.#counterExpectedEdit(id),
         lines: sent,
@@ -9338,9 +9339,8 @@ export class TillApp extends LitElement {
     if (outOfDate) await this.#loadPartyBills();
   }
 
-  /** Saves this till's invoice choice for the order, once the basket has been saved; answers the
-   * revision the save reached, or undefined when this till holds no choice for the order, or one
-   * the order's park or the save before its update already sent. */
+  /** Saves this till's invoice choice for the order once the basket is saved; answers the revision
+   * reached, or undefined when it holds none for the order or the park or early save sent it. */
   async #saveInvoiceChoice(
     id: string,
     expectedEdit: BillEditExpected | null,
@@ -20732,7 +20732,7 @@ export class TillApp extends LitElement {
           this.invoiceChoice = { orderId: id, invoice: detail };
           this.#rememberAddress(id, form.confirmedAddress);
           this.#store.allowFullInvoiceFor(id);
-          this.errorKey = withoutOverLimit(this.errorKey);
+          this.errorKey = parkInvoice.withoutOverLimit(this.errorKey);
         }
         this.invoiceRecipientOpen = false;
         this.invoiceRecipientOrderId = undefined;

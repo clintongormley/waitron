@@ -43,7 +43,7 @@ describe("OverLimitChoice.park", () => {
   it("marks a later park's choice saved after an earlier park was refused outright, which opened nothing", async () => {
     const store = overLimitBasket();
     let choice = choiceFor(store, "First");
-    const parks = new OverLimitChoice(store, () => ({ choice, limit: "20.00" }));
+    const parks = new OverLimitChoice(store, () => ({ choice, limit: "20.00", stored: undefined }));
     const parkOrder = vi
       .fn()
       .mockRejectedValueOnce({ code: "invoice.recipient_invalid", status: 400 })
@@ -62,11 +62,37 @@ describe("OverLimitChoice.park", () => {
     expect(choice.saved).toBe(true);
   });
 
+  it("marks the carried choice saved, so Pay does not send it again, when the box opened the order with it", async () => {
+    const store = overLimitBasket();
+    const choice = choiceFor(store, "Guest");
+    const parks = new OverLimitChoice(store, () => ({ choice, limit: "20.00", stored: undefined }));
+    const parkOrder = vi.fn().mockResolvedValue({ id: store.id, orderNumber: 1 });
+
+    await parks.park({ parkOrder } as unknown as TillApi, request(store));
+
+    expect(parkOrder.mock.calls[0]![0]).toMatchObject({ invoiceChoice: choice.invoice });
+    expect(choice.saved).toBe(true);
+    expect(parks.carried(choice)).toBe(true);
+  });
+
+  it("leaves the carried choice unsaved when the box replays an earlier park, so Pay's own save sends it", async () => {
+    const store = overLimitBasket();
+    const choice = choiceFor(store, "Second");
+    const parks = new OverLimitChoice(store, () => ({ choice, limit: "20.00", stored: undefined }));
+    const parkOrder = vi.fn().mockResolvedValue({ id: store.id, orderNumber: 1, replayed: true });
+
+    await parks.park({ parkOrder } as unknown as TillApi, request(store));
+
+    expect(parkOrder.mock.calls[0]![0]).toMatchObject({ invoiceChoice: choice.invoice });
+    expect(choice.saved).toBeUndefined();
+    expect(parks.carried(choice)).toBe(false);
+  });
+
   it("carries no choice, and marks none, at or below the limit", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(lunch, "1");
     const choice = choiceFor(store, "Guest");
-    const parks = new OverLimitChoice(store, () => ({ choice, limit: "30.00" }));
+    const parks = new OverLimitChoice(store, () => ({ choice, limit: "30.00", stored: undefined }));
     const parkOrder = vi.fn().mockResolvedValue({ id: store.id, orderNumber: 1 });
 
     await parks.park({ parkOrder } as unknown as TillApi, request(store));
@@ -80,10 +106,11 @@ describe("OverLimitChoice.saveFirst", () => {
   it("answers false, and leaves the revision, when the basket moved on during the save", async () => {
     const store = overLimitBasket();
     const choice = choiceFor(store, "Guest");
-    const parks = new OverLimitChoice(store, () => ({ choice, limit: "20.00" }));
+    const parks = new OverLimitChoice(store, () => ({ choice, limit: "20.00", stored: undefined }));
 
     expect(
       await parks.saveFirst(
+        {} as TillApi,
         store.id,
         async () => 4,
         () => true,
@@ -96,10 +123,136 @@ describe("OverLimitChoice.saveFirst", () => {
     const store = overLimitBasket();
     const choice: HeldInvoiceChoice = { ...choiceFor(store, "Guest"), saved: true };
     const save = vi.fn();
-    const parks = new OverLimitChoice(store, () => ({ choice, limit: "20.00" }));
+    const parks = new OverLimitChoice(store, () => ({ choice, limit: "20.00", stored: undefined }));
 
-    expect(await parks.saveFirst(store.id, save, () => false)).toBe(true);
+    expect(await parks.saveFirst({} as TillApi, store.id, save, () => false)).toBe(true);
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe("OverLimitChoice.saveFirst after a save whose answer may have been lost", () => {
+  const lost = new TypeError("Failed to fetch");
+  const outOfDate = { code: "working_order.out_of_date", status: 409 };
+
+  function savedAt3(legalName = "Guest") {
+    const store = overLimitBasket();
+    store.markSaved(3);
+    const choice = choiceFor(store, legalName);
+    return { store, choice };
+  }
+
+  it.each([
+    ["no answer came", lost],
+    ["the box answered that the order had moved on", outOfDate],
+  ])(
+    "carries on at the box's revision when %s and the box holds this customer one revision on",
+    async (_, refusal) => {
+      const { store, choice } = savedAt3();
+      const parks = new OverLimitChoice(store, () => ({
+        choice,
+        limit: "20.00",
+        stored: { orderId: store.id, invoiceType: "F2" as const },
+      }));
+      const retrieveWorkingOrder = vi
+        .fn()
+        .mockResolvedValue({ revision: 4, invoiceType: "F1", recipient: choice.invoice.recipient });
+
+      const answer = await parks.saveFirst(
+        { retrieveWorkingOrder } as unknown as TillApi,
+        store.id,
+        () => Promise.reject(refusal),
+        () => false,
+      );
+
+      expect(answer).toBe(true);
+      expect(store.revision).toBe(4);
+      expect(choice.saved).toBeUndefined();
+      expect(parks.carried(choice)).toBe(false);
+    },
+  );
+
+  it.each([
+    ["the box is two revisions on", { revision: 5 }, undefined],
+    ["the box holds another customer", { recipient: { legalName: "Other" } }, undefined],
+    ["the box held this customer already when last read", {}, "Guest"],
+  ])("throws the save's error, revision unchanged, when %s", async (_, read, storedName) => {
+    const { store, choice } = savedAt3();
+    const parks = new OverLimitChoice(store, () => ({
+      choice,
+      limit: "20.00",
+      stored: {
+        orderId: store.id,
+        invoiceType: storedName === undefined ? ("F2" as const) : ("F1" as const),
+        recipient:
+          storedName === undefined ? null : { ...choice.invoice.recipient, legalName: storedName },
+      },
+    }));
+    const order = { revision: 4, invoiceType: "F1", recipient: choice.invoice.recipient };
+    const retrieveWorkingOrder = vi.fn().mockResolvedValue({
+      ...order,
+      ...read,
+      recipient: { ...order.recipient, ...(read as { recipient?: object }).recipient },
+    });
+
+    await expect(
+      parks.saveFirst(
+        { retrieveWorkingOrder } as unknown as TillApi,
+        store.id,
+        () => Promise.reject(lost),
+        () => false,
+      ),
+    ).rejects.toBe(lost);
+    expect(store.revision).toBe(3);
+  });
+
+  it("throws the save's error when the box cannot be read, and reads nothing after a plain refusal", async () => {
+    const { store, choice } = savedAt3();
+    const parks = new OverLimitChoice(store, () => ({ choice, limit: "20.00", stored: undefined }));
+    const retrieveWorkingOrder = vi.fn().mockRejectedValue(lost);
+    const api = { retrieveWorkingOrder } as unknown as TillApi;
+    const refused = { code: "invoice.recipient_invalid", status: 400 };
+
+    await expect(
+      parks.saveFirst(
+        api,
+        store.id,
+        () => Promise.reject(outOfDate),
+        () => false,
+      ),
+    ).rejects.toBe(outOfDate);
+    retrieveWorkingOrder.mockClear();
+    await expect(
+      parks.saveFirst(
+        api,
+        store.id,
+        () => Promise.reject(refused),
+        () => false,
+      ),
+    ).rejects.toBe(refused);
+    expect(retrieveWorkingOrder).not.toHaveBeenCalled();
+    expect(store.revision).toBe(3);
+  });
+
+  it("answers false, revision unchanged, when the basket moved on while the box was read", async () => {
+    const { store, choice } = savedAt3();
+    const parks = new OverLimitChoice(store, () => ({
+      choice,
+      limit: "20.00",
+      stored: { orderId: store.id, invoiceType: "F2" as const },
+    }));
+    const retrieveWorkingOrder = vi
+      .fn()
+      .mockResolvedValue({ revision: 4, invoiceType: "F1", recipient: choice.invoice.recipient });
+
+    expect(
+      await parks.saveFirst(
+        { retrieveWorkingOrder } as unknown as TillApi,
+        store.id,
+        () => Promise.reject(lost),
+        () => true,
+      ),
+    ).toBe(false);
+    expect(store.revision).toBe(3);
   });
 });
 

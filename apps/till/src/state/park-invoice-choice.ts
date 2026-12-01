@@ -4,6 +4,7 @@ import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.j
 import type { CounterError } from "./counter-error.js";
 import type { WorkingOrderStore } from "./working-order.js";
 import { definitelyRefused } from "./write-answer.js";
+import type { StoredInvoice } from "./held-invoice.js";
 
 /** This till's full-invoice choice for a Counter order; `saved` once the box holds it. */
 export interface HeldInvoiceChoice {
@@ -35,9 +36,6 @@ export function withoutOverLimit(error: CounterError | undefined): CounterError 
  * customer, so a basket over the limit takes this till's unsaved full-invoice choice with it: in
  * its park, or saved ahead of an update of a saved order. Below the limit nothing changes. */
 export class OverLimitChoice {
-  /** Per order, what its first park whose answer never came carried (null: no choice). The box
-   * answers a later park of the order with that one's order and ignores what the later one carries. */
-  readonly #unanswered = new Map<string, HeldInvoiceChoice | null>();
   /** Choices a park or {@link saveFirst} saved, which a later save of the same choice skips. */
   readonly #carried = new WeakSet<HeldInvoiceChoice>();
 
@@ -46,6 +44,8 @@ export class OverLimitChoice {
     private readonly facts: () => {
       choice: HeldInvoiceChoice | undefined;
       limit: string | null;
+      /** What the box held when the basket's order was last read. */
+      stored: (StoredInvoice & { orderId: string }) | undefined;
     },
   ) {}
 
@@ -59,45 +59,75 @@ export class OverLimitChoice {
       : undefined;
   }
 
-  /** Parks `request`, carrying the choice when the basket is over the limit, and marks saved only
-   * the choice the order was opened with. */
+  /** Parks `request`, carrying the choice when the basket is over the limit. A replay holds what
+   * the earlier park carried, so the choice stays unsaved for the ordinary save to send. */
   async park(api: TillApi, request: ParkRequest): ReturnType<TillApi["parkOrder"]> {
     const carried = this.#unsaved(request.id);
-    try {
-      const parked = await api.parkOrder(
-        carried === undefined ? request : { ...request, invoiceChoice: carried.invoice },
-      );
-      const opened = this.#unanswered.has(request.id) ? this.#unanswered.get(request.id) : carried;
-      this.#unanswered.delete(request.id);
-      if (carried !== undefined && opened === carried) {
-        carried.saved = true;
-        this.#carried.add(carried);
-      }
-      return parked;
-    } catch (error) {
-      if (!definitelyRefused(error) && !this.#unanswered.has(request.id))
-        this.#unanswered.set(request.id, carried ?? null);
-      throw error;
+    const parked = await api.parkOrder(
+      carried === undefined ? request : { ...request, invoiceChoice: carried.invoice },
+    );
+    if (carried !== undefined && parked.replayed !== true) {
+      carried.saved = true;
+      this.#carried.add(carried);
     }
+    return parked;
   }
 
   /** Before an update takes a saved order over the limit, saves the choice with `save`; false when
    * the basket moved on meanwhile. */
   async saveFirst(
+    api: TillApi,
     orderId: string,
     save: () => Promise<number | undefined>,
     movedOn: () => boolean,
   ): Promise<boolean> {
     const choice = this.#unsaved(orderId);
     if (choice === undefined) return true;
-    const revision = await save();
-    this.#carried.add(choice);
+    const before = this.store.revision;
+    let revision: number | undefined;
+    try {
+      revision = await save();
+      this.#carried.add(choice);
+    } catch (error) {
+      revision = await this.#landed(api, orderId, choice, before, error);
+      if (revision === undefined) throw error;
+    }
     if (movedOn()) return false;
     if (revision !== undefined) this.store.markChoiceSaved(revision);
     return true;
   }
 
+  /** The box's revision when a save whose answer was lost, or refused as out of date, may have
+   * landed: the box is one revision on and names this customer where it did not before. That one
+   * write then set only the customer, so the update may follow it; the choice stays unsaved so the
+   * ordinary save sends it whole. */
+  async #landed(
+    api: TillApi,
+    orderId: string,
+    choice: HeldInvoiceChoice,
+    before: number,
+    error: unknown,
+  ): Promise<number | undefined> {
+    const code = (error as { code?: unknown } | null | undefined)?.code;
+    if (definitelyRefused(error) && code !== "working_order.out_of_date") return undefined;
+    const stored = this.facts().stored;
+    if (stored?.orderId !== orderId || names(stored, choice)) return undefined;
+    const order = await api.retrieveWorkingOrder(orderId).catch(() => undefined);
+    return order?.revision === before + 1 && names(order, choice) ? order.revision : undefined;
+  }
+
+  /** Pay sends its choice each time it opens, even one another path saved (the two-Pay-windows case
+   * in till-app-counter-payment-window.test.ts); it skips only one the park or early save sent. */
   carried(choice: HeldInvoiceChoice): boolean {
     return this.#carried.has(choice);
   }
+}
+
+function names(held: StoredInvoice, choice: HeldInvoiceChoice): boolean {
+  const { taxId, legalName } = choice.invoice.recipient;
+  return (
+    held.invoiceType === "F1" &&
+    held.recipient?.taxId === taxId &&
+    held.recipient.legalName === legalName
+  );
 }

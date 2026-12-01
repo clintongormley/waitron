@@ -77,7 +77,7 @@ interface Stored {
   id: string;
   revision: number;
   lines: { menuItemId: string; quantity: string }[];
-  recipient: { legalName: string } | null;
+  recipient: { legalName: string; taxId: string; address: string; countryCode: string } | null;
 }
 
 const priceOf = (menuItemId: string) =>
@@ -87,10 +87,12 @@ const totalOf = (lines: readonly { menuItemId: string; quantity: string }[]) =>
 const over = { code: "sale.total_exceeds_simplified_limit", limit: LIMIT, status: 409 };
 
 /** The box's side: a park, an update and a choice save each refused as the box refuses them. A
- * park of an order it already holds answers that order and ignores the new body. */
+ * park of an order it already holds answers that order as a replay and ignores the new body. */
 function fakeBox(held?: Stored) {
   const orders = new Map<string, Stored>(held === undefined ? [] : [[held.id, held]]);
   let lostAnswers = 0;
+  let lostChoiceAnswers = 0;
+  let readsFail = false;
   const outOfDate = { code: "working_order.out_of_date", status: 409 };
   const dishOf = (line: { menuItemId: string; quantity: string }, index: number) => {
     const dish = line.menuItemId === `offer-${small.id}` ? small : product;
@@ -113,6 +115,8 @@ function fakeBox(held?: Stored) {
   const box = {
     orders,
     loseNextAnswer: () => lostAnswers++,
+    loseNextChoiceAnswer: () => lostChoiceAnswers++,
+    failReads: (fail: boolean) => (readsFail = fail),
     api: {
       getTill: vi
         .fn()
@@ -128,9 +132,10 @@ function fakeBox(held?: Stored) {
         async (request: {
           id: string;
           lines: { menuItemId: string; quantity: string }[];
-          invoiceChoice?: { recipient: { legalName: string } };
+          invoiceChoice?: { recipient: NonNullable<Stored["recipient"]> };
         }) => {
-          if (!orders.has(request.id)) {
+          const replayed = orders.has(request.id);
+          if (!replayed) {
             if (totalOf(request.lines) > Number(LIMIT) && request.invoiceChoice === undefined)
               throw over;
             orders.set(request.id, {
@@ -144,7 +149,12 @@ function fakeBox(held?: Stored) {
             lostAnswers--;
             throw new TypeError("Failed to fetch");
           }
-          return { id: request.id, orderNumber: 7, serviceMode: "prepay" };
+          return {
+            id: request.id,
+            orderNumber: 7,
+            serviceMode: "prepay",
+            ...(replayed ? { replayed: true } : {}),
+          };
         },
       ),
       updateWorkingOrder: vi.fn(
@@ -161,17 +171,24 @@ function fakeBox(held?: Stored) {
         },
       ),
       setOrderInvoiceChoice: vi.fn(
-        async (id: string, request: { revision: number; recipient: { legalName: string } }) => {
+        async (id: string, request: { revision: number; recipient: Stored["recipient"] }) => {
           const order = orders.get(id)!;
           if (request.revision !== order.revision) throw outOfDate;
           order.recipient = request.recipient;
           order.revision++;
+          if (lostChoiceAnswers > 0) {
+            lostChoiceAnswers--;
+            throw new TypeError("Failed to fetch");
+          }
           return { revision: order.revision };
         },
       ),
       retrieveWorkingOrder: vi.fn(async (id: string) => {
+        if (readsFail) throw new TypeError("Failed to fetch");
         const order = orders.get(id)!;
         return {
+          invoiceType: order.recipient === null ? "F2" : "F1",
+          ...(order.recipient === null ? {} : { recipient: order.recipient }),
           zoneId: null,
           serviceMode: "prepay",
           id,
@@ -360,6 +377,26 @@ describe("an over-limit walk-up on an empty basket", () => {
     expect([...box.orders.values()][0]!.recipient).toMatchObject({ legalName: "Second Customer" });
   });
 
+  it("after a park whose answer was lost, Pay again leaves the box holding the same customer", async () => {
+    const box = fakeBox();
+    const el = await mount(box);
+    await tap(el);
+    await userEvent.click(bannerButton(el)!);
+    await useFullInvoice(el, await fillCustomer(el, "First Customer"));
+    await tap(el);
+    box.loseNextAnswer();
+    await pressPay(el);
+    expect(payDialog(el)).toBeNull();
+
+    await pressPay(el);
+
+    await vi.waitFor(() => expect(payDialog(el)).not.toBeNull());
+    expect(box.api.parkOrder).toHaveBeenCalledTimes(2);
+    expect([...box.orders.values()][0]!.recipient).toMatchObject({ legalName: "First Customer" });
+    for (const [, saved] of box.api.setOrderInvoiceChoice.mock.calls)
+      expect(saved).toMatchObject({ recipient: { legalName: "First Customer" } });
+  });
+
   it("below the limit, the park carries no customer and the separate save still runs", async () => {
     const box = fakeBox();
     const el = await mount(box);
@@ -435,6 +472,67 @@ describe("a saved Counter order taken over the limit", () => {
       recipient: { legalName: SPANISH_CUSTOMER.legalName },
     });
     expect(box.orders.get("wo-1")!.lines).toHaveLength(2);
+  });
+
+  it("when the answer to the save before the update is lost, Pay still opens with both items and the customer", async () => {
+    const box = fakeBox({
+      id: "wo-1",
+      revision: 3,
+      lines: [{ menuItemId: `offer-${small.id}`, quantity: "1.000" }],
+      recipient: null,
+    });
+    const el = await mount(box);
+    emit(counter(el), "retrieve-order", { id: "wo-1" });
+    await flush(el, 6);
+    await userEvent.click(
+      tender(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!,
+    );
+    await useFullInvoice(el, await fillCustomer(el));
+    await tap(el);
+    box.loseNextChoiceAnswer();
+
+    await pressPay(el);
+
+    await vi.waitFor(() => expect(payDialog(el)).not.toBeNull());
+    expect(box.api.updateWorkingOrder).toHaveBeenCalledTimes(1);
+    expect(box.orders.get("wo-1")!.lines).toHaveLength(2);
+    expect(box.orders.get("wo-1")!.recipient).toMatchObject({
+      legalName: SPANISH_CUSTOMER.legalName,
+    });
+    expect(banner(el)).toBeNull();
+  });
+
+  it("when that answer is lost and the box cannot be read, Pay pressed again keeps the item just added", async () => {
+    const box = fakeBox({
+      id: "wo-1",
+      revision: 3,
+      lines: [{ menuItemId: `offer-${small.id}`, quantity: "1.000" }],
+      recipient: null,
+    });
+    const el = await mount(box);
+    emit(counter(el), "retrieve-order", { id: "wo-1" });
+    await flush(el, 6);
+    await userEvent.click(
+      tender(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!,
+    );
+    await useFullInvoice(el, await fillCustomer(el));
+    await tap(el);
+    box.loseNextChoiceAnswer();
+    box.failReads(true);
+    await pressPay(el);
+    expect(payDialog(el)).toBeNull();
+    expect(box.orders.get("wo-1")!.revision).toBe(4);
+    box.failReads(false);
+
+    await pressPay(el);
+
+    await vi.waitFor(() => expect(payDialog(el)).not.toBeNull());
+    expect(counter(el).store.lineCount).toBe(2);
+    expect(box.orders.get("wo-1")!.lines).toHaveLength(2);
+    expect(box.orders.get("wo-1")!.recipient).toMatchObject({
+      legalName: SPANISH_CUSTOMER.legalName,
+    });
+    expect(banner(el)?.textContent ?? "").not.toContain(t("held.changed_elsewhere"));
   });
 
   it("recalled, given Full invoice and taken over the limit, holds again", async () => {
