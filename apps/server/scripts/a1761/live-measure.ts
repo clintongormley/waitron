@@ -347,10 +347,10 @@ function buildReport(input: {
       result: verdict(cpuB - cpuA <= LIMITS.cpuPp),
     },
     {
-      measure: `Summed heartbeat time per 15 s cycle, max over B idle (ms; ${beats.cycles} whole cycles, ${beats.beats} heartbeats)`,
+      measure: `Summed heartbeat time per 15 s cycle, including the keepalive write, max over B idle (ms; ${beats.cycles} whole cycles, ${beats.beats} heartbeats)`,
       value: round(heartbeatMax),
-      limit: `≤ ${LIMITS.heartbeatMs}`,
-      result: verdict(beats.cycles > 0 && heartbeatMax <= LIMITS.heartbeatMs),
+      limit: "—",
+      result: "info",
     },
     {
       measure: `Publication delay, A sales: max ${delayA.maxMs} / p95 ${delayA.p95Ms} / p50 ${delayA.p50Ms} ms over ${delayA.count} publishes; B sales: max ${delayB.maxMs} / p95 ${delayB.p95Ms} / p50 ${delayB.p50Ms} ms over ${delayB.count}; increase of the max (ms)`,
@@ -365,7 +365,7 @@ function buildReport(input: {
       result: verdict(minChanges >= bSales!.sales),
     },
   ];
-  const overall = rows.every((row) => row.result === "PASS") ? "PASS" : "FAIL";
+  const overall = rows.every((row) => row.result !== "FAIL") ? "PASS" : "FAIL";
   const header = {
     commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
     cpu: `${cpus()[0]?.model ?? "unknown"} × ${cpus().length}`,
@@ -394,6 +394,7 @@ function buildReport(input: {
     ...rows.map((row) => `| ${row.measure} | ${row.value} | ${row.limit} | ${row.result} |`),
     "",
     `A row over its limit shows FAIL, and any FAIL makes the first line read "overall FAIL".`,
+    "The heartbeat row is information only: the session-check limit (summed time of the checks ≤ 20 ms) is judged by the `checks` subcommand.",
     "",
   ].join("\n");
   return { json: { header, rows, overall, changesPerStream: input.changesPerStream }, markdown };
