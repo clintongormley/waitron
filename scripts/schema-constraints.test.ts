@@ -425,6 +425,7 @@ const EXPECTED_UNIQUE_INDEXES = [
   "product_modifiers_product_option_uq",
   "product_takeaway_vat_rates_product_day_key",
   "product_takeaway_vat_rates_product_first_key",
+  "takeaway_vat_corrections_product_recording_seq_key",
   "products_parent_id_key",
   "purchase_invoices_supplier_number_key",
   "verifactu_identities_activo_uq",

@@ -7,9 +7,10 @@ import {
   FOREIGN_KEY_VIOLATION,
   isRefusal,
   products,
+  UNIQUE_VIOLATION,
 } from "../../index.js";
 import type { Database } from "../../index.js";
-import { checkFailed, triggerRaised } from "../../constraint-target.js";
+import { checkFailed, refusalOn, triggerRaised } from "../../constraint-target.js";
 import { seedPerson } from "../../testing/seed.js";
 import { useVenueDb } from "../../testing/venue-db.js";
 
@@ -82,6 +83,26 @@ describe("takeaway_vat_corrections", () => {
     expect(insert({ productId, recordedBy, recordingSeq: 1 })).toHaveLength(1);
   });
 
+  it("refuses a second row of one product with the same recording number", async () => {
+    const productId = await product();
+    const other = await product();
+    const recordedBy = await seedPerson(db);
+    expect(insert({ productId, recordedBy, recordingSeq: 7 })).toHaveLength(1);
+
+    const error = await captureError(async () =>
+      insert({ productId, recordedBy, recordingSeq: 7, rate: 1000 }),
+    );
+
+    expect(
+      refusalOn(error, UNIQUE_VIOLATION, {
+        table: "takeaway_vat_corrections",
+        columns: ["product_id", "recording_seq"],
+      }),
+    ).toBe(true);
+    expect(insert({ productId: other, recordedBy, recordingSeq: 7 })).toHaveLength(1);
+    expect(insert({ productId, recordedBy, recordingSeq: 8 })).toHaveLength(1);
+  });
+
   it("refuses a rate above 100% or below 0%", async () => {
     const productId = await product();
     const recordedBy = await seedPerson(db);
@@ -89,8 +110,8 @@ describe("takeaway_vat_corrections", () => {
       const error = await captureError(async () => insert({ productId, recordedBy, rate }));
       expect(checkFailed(error, "takeaway_vat_corrections_rate_ck")).toBe(true);
     }
-    expect(insert({ productId, recordedBy, rate: 0 })).toHaveLength(1);
-    expect(insert({ productId, recordedBy, rate: 10000 })).toHaveLength(1);
+    expect(insert({ productId, recordedBy, rate: 0, recordingSeq: 1 })).toHaveLength(1);
+    expect(insert({ productId, recordedBy, rate: 10000, recordingSeq: 2 })).toHaveLength(1);
   });
 
   it("refuses a day that is not spelled yyyy-mm-dd", async () => {

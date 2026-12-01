@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index } from "drizzle-orm/sqlite-core";
+import { check, foreignKey, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { persons } from "../identity/persons.js";
 import { products } from "../menus.js";
 import { count, day, id, newId, rate, table, tsString } from "../columns.js";
@@ -52,6 +52,9 @@ export const takeawayVatCorrections = table(
     index("takeaway_vat_corrections_recording_idx").on(t.recordingId),
     index("takeaway_vat_corrections_recorded_on_idx").on(t.recordedOn),
     index("takeaway_vat_corrections_recording_seq_idx").on(t.recordingSeq),
-    index("takeaway_vat_corrections_product_recording_seq_idx").on(t.productId, t.recordingSeq),
+    uniqueIndex("takeaway_vat_corrections_product_recording_seq_key").on(
+      t.productId,
+      t.recordingSeq,
+    ),
   ],
 );

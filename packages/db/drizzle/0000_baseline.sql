@@ -2445,7 +2445,7 @@ CREATE TABLE `takeaway_vat_corrections` (
 CREATE INDEX `takeaway_vat_corrections_recording_idx` ON `takeaway_vat_corrections` (`recording_id`);--> statement-breakpoint
 CREATE INDEX `takeaway_vat_corrections_recorded_on_idx` ON `takeaway_vat_corrections` (`recorded_on`);--> statement-breakpoint
 CREATE INDEX `takeaway_vat_corrections_recording_seq_idx` ON `takeaway_vat_corrections` (`recording_seq`);--> statement-breakpoint
-CREATE INDEX `takeaway_vat_corrections_product_recording_seq_idx` ON `takeaway_vat_corrections` (`product_id`,`recording_seq`);--> statement-breakpoint
+CREATE UNIQUE INDEX `takeaway_vat_corrections_product_recording_seq_key` ON `takeaway_vat_corrections` (`product_id`,`recording_seq`);--> statement-breakpoint
 CREATE TABLE `adjustment_reasons` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,

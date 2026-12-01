@@ -120,8 +120,8 @@ full review path with two Codex angles; **the owner lands both.**
   repeat an instant or go back); `product_id` (FK `products`, restrict); `starts_on` (day); `rate`
   (basis points, CHECK 0–10000); `recorded_on` (the venue's day it was saved); `recorded_at` (the clock
   instant, `toISOString()`, the spelling of `sales.issued_at`, so the two compare as text); `recorded_by` (FK
-  `persons`, restrict); CHECK `starts_on < recorded_on`; indexes on `recorded_on` and
-  `(product_id, recording_seq)`. Why: it is something that happened, keyed by who and when, like
+  `persons`, restrict); CHECK `starts_on < recorded_on`; an index on `recorded_on` and a
+  unique index on `(product_id, recording_seq)`. Why: it is something that happened, keyed by who and when, like
   `activity_log`; core's set because its product table is core's; append-only because of D2. **One row per
   product it covers:** the product, plus **every variant of it without rows of its own, deleted or not**,
   read straight from `products` and `product_takeaway_vat_rates` (never `readLiveProductRows`, which refuses
