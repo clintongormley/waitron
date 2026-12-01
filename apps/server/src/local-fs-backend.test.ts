@@ -134,6 +134,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
 /** Never cancelled. */
 const call = { signal: new AbortController().signal };
+const readNamesMock = vi.mocked<(path: string) => Promise<string[]>>(readdir);
 
 afterEach(() => {
   hooks.during = undefined;
@@ -256,7 +257,7 @@ describe("LocalFsBackend", () => {
     const later = new Date("2026-01-01T00:01:00Z");
     await utimes(join(dir, older), earlier, earlier);
     await utimes(join(dir, newer), later, later);
-    vi.mocked(readdir).mockResolvedValueOnce([older, newer]);
+    readNamesMock.mockResolvedValueOnce([older, newer]);
     const listed = await be.list("waitron-", call);
     expect(listed.map((o) => o.key)).toEqual([newer, older]);
     expect(listed[0].size).toBe(3);
@@ -271,7 +272,7 @@ describe("LocalFsBackend", () => {
     const mtime = new Date("2026-01-01T00:00:00Z");
     await utimes(join(dir, first), mtime, mtime);
     await utimes(join(dir, second), mtime, mtime);
-    vi.mocked(readdir).mockResolvedValueOnce([first, second]);
+    readNamesMock.mockResolvedValueOnce([first, second]);
 
     expect((await be.list("waitron-", call)).map(({ key }) => key)).toEqual([second, first]);
   });
