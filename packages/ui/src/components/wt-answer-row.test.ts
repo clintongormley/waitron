@@ -145,7 +145,6 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     };
     const muted = read("--wt-color-text-muted");
     const text = read("--wt-color-text");
-    const primaryText = read("--wt-color-primary-text");
 
     host.style.setProperty("--wt-color-border", "rgb(1, 2, 3)");
     host.style.setProperty("--wt-color-surface-sunken", "rgb(4, 5, 6)");
@@ -185,7 +184,8 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
       "8px",
       "9999px",
     ]);
-    expect(getComputedStyle(part(el, "check")!).color).toBe(primaryText);
+    host.style.setProperty("--wt-color-primary", "rgb(10, 11, 12)");
+    expect(getComputedStyle(part(el, "check")!).color).toBe("rgb(10, 11, 12)");
   });
 
   it("draws a danger answer's label in the danger colour", async () => {

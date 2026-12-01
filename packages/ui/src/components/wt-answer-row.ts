@@ -83,7 +83,7 @@ export class WtAnswerRow extends LitElement {
         ${sheetPillStyles}
       }
       [part~="check"] {
-        color: var(--wt-color-primary-text);
+        color: var(--wt-color-primary);
       }
       [part~="spinner"] {
         color: var(--wt-color-text-muted);
