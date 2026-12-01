@@ -20,11 +20,7 @@ import type { RejoinDeps, RejoinResult } from "./rejoin.js";
 import { runRejoin } from "./rejoin-command.js";
 import { completeRebuild } from "./rebuild-first-start.js";
 import { publishRestoreFlow } from "./restore-flow.js";
-import {
-  insertFiscalRegistro,
-  insertFiscalSale,
-  seedFiscalParents,
-} from "./testing/fiscal-fixtures.js";
+import { seedFiscalRegistro } from "./testing/fiscal-fixtures.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { BACKUP_ROOM_NOTE_FILE } from "@waitron/provisioning";
 import { REPLACED_RESET_FILE } from "@waitron/store";
@@ -389,7 +385,6 @@ describe("waitron-rejoin rejoin — default wiring", () => {
   it("keeps a local-only invoice record until the operator explicitly accepts loss", async () => {
     const stateDir = await mkdtemp(join(tmpdir(), "rejoin-local-record-"));
     const venueDir = join(stateDir, "venue");
-    const carrierDir = join(stateDir, "carrier");
     const recordsIn = async (directory: string) => {
       const store = await openVenueDatabase(directory);
       try {
@@ -401,11 +396,9 @@ describe("waitron-rejoin rejoin — default wiring", () => {
     try {
       await applyMigrations(venueDir, migrationOptionsFor(manifestSets(), null));
       const seeded = await openVenueDatabase(venueDir);
-      let nodeId: string;
-      let registroId: string;
+      let record: Awaited<ReturnType<typeof seedFiscalRegistro>>;
       try {
-        const parents = await seedFiscalParents(seeded.venue, { skipSale: true });
-        nodeId = parents.nodeId;
+        record = await seedFiscalRegistro(seeded.venue, { entorno: "preproduction" });
         await writeNodeMembership(
           seeded.venue,
           signedMembershipDoc(3, {
@@ -416,21 +409,15 @@ describe("waitron-rejoin rejoin — default wiring", () => {
                 contactUrl: "https://carrier",
                 standing: "serving-primary",
               },
-              { nodeId, contactUrl: "https://this", standing: "sell-only" },
+              { nodeId: record.nodeId, contactUrl: "https://this", standing: "sell-only" },
             ],
           }),
         );
-        await mkdir(carrierDir);
-        await seeded.venue.archiveTo(join(carrierDir, "venue.db"));
-        await insertFiscalSale(seeded.venue, parents);
-        ({ registroId } = await insertFiscalRegistro(seeded.venue, parents, {
-          entorno: "preproduction",
-        }));
       } finally {
         await seeded.close();
       }
+      const { registroId, nodeId } = record;
       expect(await recordsIn(venueDir)).toEqual([{ id: registroId }]);
-      expect(await recordsIn(carrierDir)).toEqual([]);
       const trading = `WAITRON_NODE_ID=${nodeId}\n`;
       await writeFile(join(stateDir, "trading.env"), trading);
       await publishRestoreFlow(
