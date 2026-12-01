@@ -1102,7 +1102,8 @@ Android Chrome controls are UNVERIFIED / NOT RUN; historical constraint failure 
   offer during the quiet window and rolls back a failed candidate. Box status shows the latest
   completed offered install or rollback. Administrators can save, pause or clear the installation
   window in Box status. Still open are the first signed publication, first live offer, physical
-  test-box upgrade, automatic timer activation and paired upgrades.
+  test-box upgrade, automatic timer activation and paired upgrades. The installed-upgrade rehearsal
+  follows the [two-prerelease plan](superpowers/plans/2026-12-01-a950-branch-prerelease-rehearsal.md).
   Paired upgrades also bring two-box venues the change of software producer (A993), which is built for single boxes first (owner, 2026-11-22).
   The password-checked go-back must refuse an upgrade that changed the software producer once its new fiscal installation has opened (A993 plan, decision 2): the old version would write that installation's first record under the old producer.
   Before enabling scheduled installs, measure the timer, download and trial and use the measured preparation time to set the minimum window.
