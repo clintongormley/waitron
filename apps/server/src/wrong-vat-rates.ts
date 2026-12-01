@@ -4,7 +4,6 @@ import {
   correctivesOf,
   persons,
   products,
-  readVenue,
   saleLines,
   sales,
   takeawayVatCorrections,
@@ -21,19 +20,15 @@ import {
 import {
   addDay,
   addDecimal,
-  AppError,
   basisPointsToDecimal,
-  classifySavedTimeZone,
   compareDecimal,
   isZeroDecimal,
-  localCalendarDate,
   MONEY_SCALE,
   negateDecimal,
   rawCentsToDecimal,
   shareByWeight,
   subtractDecimal,
   thousandthsToDecimal,
-  timeZoneOffsetMinutes,
   toScale,
   type Decimal,
 } from "@waitron/shared";
@@ -192,6 +187,7 @@ interface SoldRow {
   setMenuRole: string | null;
   setMenuPart: number | null;
   voidedAt: string | null;
+  voidDay: string | null;
 }
 
 type Window = { startsOn: string; recordedOn: string };
@@ -235,7 +231,8 @@ function soldRows(
       ser.code as seriesCode, s.invoice_number as number,
       sl.id as lineId, sl.line_no as lineNo, sl.product_id as productId, sl.quantity as quantity,
       sl.vat_rate as vatRate, cast(sl.line_total as text) as lineTotal,
-      cast(sl.line_gross as text) as lineGross, sl.set_menu_role as setMenuRole, sl.set_menu_part as setMenuPart, v.voided_at as voidedAt
+      cast(sl.line_gross as text) as lineGross, sl.set_menu_role as setMenuRole, sl.set_menu_part as setMenuPart, v.voided_at as voidedAt,
+      ${issueDay(sql`v.voided_at`)} as voidDay
     from seeds x
     join sales s on s.id = x.id
     join invoice_series ser on ser.id = s.series_id
@@ -249,23 +246,6 @@ function soldRows(
       and (sl.line_gross is null or sl.line_gross <> 0
         or (sl.set_menu_role = 'dish' and sl.set_menu_part is null))
       and sl.product_id in (select value from json_each(${JSON.stringify([...new Set(productIds)])}))`);
-}
-
-/** The venue's calendar day at each of `instants`, worked out as `venueDateAt` (`@waitron/menu`) works
- * out one. */
-async function venueDaysAt(
-  tx: Transaction,
-  instants: readonly string[],
-): Promise<Map<string, string>> {
-  if (instants.length === 0) return new Map();
-  const zone = classifySavedTimeZone((await readVenue(tx)).timeZone);
-  if (zone.kind !== "valid") throw new AppError("venue.time_zone_invalid", { reason: zone.kind });
-  return new Map(
-    instants.map((instant) => {
-      const at = new Date(instant);
-      return [instant, localCalendarDate(at, timeZoneOffsetMinutes(zone.timeZone, at))];
-    }),
-  );
 }
 
 /** A dish row's part of a set menu filed whole at one rate; `share` is null, and the row is checked by
@@ -571,10 +551,6 @@ export async function readWrongVatRates(
     ]),
   ]);
   const shares = setMenuShares(menuRows);
-  const voidDays = await venueDaysAt(
-    tx,
-    sold.flatMap((row) => (row.voidedAt === null ? [] : [row.voidedAt])),
-  );
   const ownersOf = new Map<string, Owner[]>();
   const lastSeq = corrections.reduce((most, row) => Math.max(most, row.recordingSeq), 0);
   for (const owner of await owners(tx, productIds, lastSeq)) {
@@ -660,11 +636,10 @@ export async function readWrongVatRates(
         });
         roots.set(row.saleId, row);
         if (row.voidedAt !== null) {
-          const voidDay = voidDays.get(row.voidedAt)!;
           entries.push({
-            day: voidDay,
+            day: row.voidDay!,
             issuedAt: row.voidedAt,
-            issueDay: voidDay,
+            issueDay: row.voidDay!,
             row,
             line: voidOf(line),
           });

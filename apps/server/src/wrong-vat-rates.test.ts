@@ -62,6 +62,7 @@ import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { parkOrder } from "./working-order-open.js";
 import { readWrongVatRates } from "./wrong-vat-rates.js";
+import { computeVatCorrections } from "@waitron/reporting";
 import { renderWrongVatRatesWorkbook } from "./corrections-report.js";
 import { worksheetText, worksheetRows } from "./testing/xlsx-rows.js";
 import {
@@ -1708,7 +1709,7 @@ describe("readWrongVatRates, found since it was recorded", () => {
     ]);
   });
 
-  it("lists a void made at 00:40 on 1 Oct in Madrid under the fourth quarter, leaving the third quarter's sheet as it was, though its winter sale's offset dates it 30 Sep", async () => {
+  it("lists a void made at 00:40 on 1 Oct in Madrid on the quarter's sheet where the VAT corrections put it, dated in its winter sale's offset (D7)", async () => {
     const s = await shop();
     await sell(s, "2026-03-10T12:00:00.000Z", "takeaway", [{ productId: s.wine, quantity: "1" }]);
     const sold = await soldAt(s, "2026-03-10T12:00:00.000Z", s.wine);
@@ -1716,12 +1717,6 @@ describe("readWrongVatRates, found since it was recorded", () => {
       ...recordedInThirdQuarter,
       startsOn: "2026-03-01",
     });
-    const thirdBefore = await quarter(s.venue, 2026, 3);
-    expect(thirdBefore[0]!.periods.flatMap((period) => period.lines)).toMatchObject([
-      { mealDay: "2026-03-10", priceCharged: "8.00" },
-    ]);
-    expect(await quarter(s.venue, 2026, 4)).toEqual([]);
-
     vi.setSystemTime(new Date("2026-09-30T22:40:00.000Z"));
     try {
       await voidSale(s, sold.saleId);
@@ -1729,12 +1724,27 @@ describe("readWrongVatRates, found since it was recorded", () => {
       vi.useRealTimers();
     }
 
-    expect(await quarter(s.venue, 2026, 3)).toEqual(thirdBefore);
-    const fourth = await quarter(s.venue, 2026, 4);
-    expect(fourth.map((block) => block.recordingId)).toEqual([recordingId]);
-    expect(fourth[0]!.found.flatMap((period) => period.lines)).toMatchObject([
-      { period: "2026-1T", mealDay: "2026-03-10", priceCharged: "-8.00", voided: true },
+    const quarterOf = (q: 3 | 4) =>
+      inTx(s.venue, async (tx) => ({
+        voids: (
+          await computeVatCorrections(tx, { year: 2026, period: { kind: "quarter", quarter: q } })
+        ).rows.filter((row) => row.kind === "void" && row.belongsTo === "2026-1T"),
+        found: (
+          await readWrongVatRates(tx, { year: 2026, period: { kind: "quarter", quarter: q } })
+        ).flatMap((block) =>
+          block.found.flatMap((period) =>
+            period.lines.map((line) => ({ recordingId: block.recordingId, ...line })),
+          ),
+        ),
+      }));
+    const third = await quarterOf(3);
+    const fourth = await quarterOf(4);
+
+    expect(third.voids).toMatchObject([{ madeDay: "2026-09-30" }]);
+    expect(third.found).toMatchObject([
+      { recordingId, period: "2026-1T", priceCharged: "-8.00", voided: true },
     ]);
+    expect(fourth).toEqual({ voids: [], found: [] });
   });
 
   it("reads a sheet of 251 corrections with different first days, as it reads 250", async () => {
