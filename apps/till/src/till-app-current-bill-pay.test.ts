@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, quantityButton } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { setLocale, t } from "./i18n/t.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import type { TillApi } from "./api/client.js";
-import { takenOf } from "../test/bill-pay-app.js";
 import {
   balanceOf,
   billOf,
@@ -33,6 +32,9 @@ import {
   showBillFooter,
   equipmentWith,
   SECOND_READER,
+  payDishStepper,
+  pressPayDish,
+  takenOf,
 } from "../test/bill-pay-app.js";
 
 const readerTill = {
@@ -214,9 +216,10 @@ it.each(["live", "fallback"])(
       await flush(el);
     }
     await openDialog(el, "items");
-    expect(dialog(el)!.shadowRoot!.querySelectorAll('input[name="line"]')).toHaveLength(1);
-    await press(el, 'input[name="line"][value="1"]');
-    await press(el, '[data-units-more="1"]');
+    expect(dialog(el)!.shadowRoot!.querySelectorAll("wt-dish-pick-row")).toHaveLength(1);
+    await pressPayDish(el, 1);
+    quantityButton(payDishStepper(dialog(el)!, 1)).click();
+    await flush(el);
     await type(el, "tendered", "10");
     getTabLines.mockResolvedValue({ lines: portions.slice(1), revision: 1 });
     getBillBalance.mockResolvedValue(balanceOf({ total: "33.00", outstanding: "33.00" }));
@@ -233,7 +236,7 @@ it.each(["live", "fallback"])(
       2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
     ]);
     expect(dialog(el)!.balance!.outstanding).toBe("33.00");
-    expect(text(inDialog(el, '[data-units="2"]'))).toBe("1");
+    expect(payDishStepper(dialog(el)!, 2).value).toBe(1);
     await press(el, "[data-pay-continue]");
     expect(previewItemPayment.mock.calls.at(-1)?.[1]).toMatchObject({
       picks: [{ lineId: "line-2" }],
@@ -257,7 +260,7 @@ it.each(["en", "es"])(
     await openTable(el);
     await openDialog(el, "items");
     setLocale(locale);
-    await press(el, 'input[name="line"][value="1"]');
+    await pressPayDish(el, 1);
     await type(el, "tendered", "10");
     getTabLines.mockResolvedValue({ lines: [], revision: 1 });
     await press(el, "[data-pay-continue]");
@@ -285,7 +288,7 @@ it("keeps a submitted preview intact, then shows refreshed items when staff go B
   stream.event("ready");
   await flush(el);
   await openDialog(el, "items");
-  await press(el, 'input[name="line"][value="1"]');
+  await pressPayDish(el, 1);
   await type(el, "tendered", "50");
   await press(el, "[data-pay-continue]");
   const asked = dialog(el)!.asked;

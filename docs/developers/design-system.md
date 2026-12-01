@@ -7916,7 +7916,10 @@ Table bills open a full-screen Pay panel from the foot. To pay leads with the am
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are
 stacked choices with a hint each and a help-mode badge linked to the payment guide. Choosing
 Items leaves just its selected row above the dishes. Press that row again to return to the four
-choices with Whole bill selected. Charge is a
+choices with Whole bill selected. Tap a dish to pick one portion. Its `wt-dish-pick-row` shows the
+picked portion amount alongside a `wt-stepper` when there is more than one portion to choose from.
+With no dishes picked, To pay shows a muted zero. While the box prices a change to the pick, To pay
+keeps the previous amount muted and Charge and Cash wait for the new price. Charge is a
 large, filled action for a reader. Card takes its place, with the same icon, when a separate
 machine is the device’s only card option. Otherwise Other card machine is a text action when
 offered. Cash is large and is filled when it is the only permitted tender. On a phone held sideways,

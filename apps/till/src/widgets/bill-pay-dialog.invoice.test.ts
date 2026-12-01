@@ -1,3 +1,4 @@
+import { payDishCheckbox } from "../../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -113,9 +114,7 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
       lines: [dish(1), dish(2)],
     });
     const pickLine = async (lineNo: number) => {
-      el.shadowRoot!.querySelector<HTMLInputElement>(
-        `input[name="line"][value="${lineNo}"]`,
-      )!.click();
+      payDishCheckbox(el, lineNo).click();
       await el.updateComplete;
     };
     const ownReceipt = () => el.shadowRoot!.querySelector("[data-pay-items-receipt]");

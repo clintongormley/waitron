@@ -21,6 +21,7 @@ export class WtAmountBlock extends LitElement {
 
       strong {
         display: block;
+        min-block-size: 1lh;
         overflow-wrap: anywhere;
         color: var(--wt-color-text);
         font-size: var(--wt-font-size-payment-amount);

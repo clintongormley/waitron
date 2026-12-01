@@ -6,7 +6,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import "./bill-pay-dialog.js";
-import { splitAmong } from "../../test/bill-pay-app.js";
+import { payDishCheckbox, splitAmong } from "../../test/bill-pay-app.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { TillPaidScreen } from "./paid-screen.js";
@@ -577,7 +577,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       await choose(el, way);
       if (way === "share") await splitAmong(el, 3);
       else if (way === "items") {
-        root(el).querySelector<HTMLInputElement>('input[name="line"][value="1"]')!.click();
+        payDishCheckbox(el, 1).click();
         await settle(el);
       } else {
         const input = root(el)

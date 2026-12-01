@@ -2510,7 +2510,7 @@ export const en = {
   "bill_pay.items_barred_found":
     "From Find a bill, a printed table bill is paid with An amount, Split equally or Whole bill.",
   "bill_pay.items_required": "Choose at least one item",
-  "bill_pay.units": "How many",
+  "bill_pay.paying_portions": "Paying",
   "bill_pay.amount": "Amount",
   "bill_pay.amount_invalid": "Enter an amount above zero, such as 20 or 20.50",
   "bill_pay.people": "People still to pay",
@@ -5507,7 +5507,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_barred_found":
     "Desde Buscar cuenta, una cuenta de mesa impresa se paga con Una cantidad, Dividir a partes iguales o Toda la cuenta.",
   "bill_pay.items_required": "Elige al menos un artículo",
-  "bill_pay.units": "Cuántos",
+  "bill_pay.paying_portions": "A pagar",
   "bill_pay.amount": "Importe",
   "bill_pay.amount_invalid": "Introduce un importe mayor que cero, como 20 o 20,50",
   "bill_pay.people": "Personas que faltan por pagar",

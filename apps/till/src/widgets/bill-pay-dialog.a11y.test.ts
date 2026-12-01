@@ -12,7 +12,7 @@ import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./bill-pay-dialog.js";
 import { pendingCard } from "../../test/bill-pay-fixtures.js";
-import { splitAmong } from "../../test/bill-pay-app.js";
+import { payDishCheckbox, splitAmong } from "../../test/bill-pay-app.js";
 import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { PayLine, PayRequest, TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { AllocationPreview, BillBalance, BillPaymentView } from "../api/payments-api.js";
@@ -367,7 +367,8 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
 
   it("has no violations choosing items, with the units of a line", async () => {
     const { el, host } = await mount();
-    await pressed(el, 'input[name="line"][value="2"]');
+    payDishCheckbox(el, 2).click();
+    await el.updateComplete;
     await expectNoA11yViolations(host);
   });
 
@@ -415,7 +416,8 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
 
   it("has no violations confirming cash, leaving part of the change as a tip that is too much", async () => {
     const { el, host } = await mount();
-    await pressed(el, 'input[name="line"][value="1"]');
+    payDishCheckbox(el, 1).click();
+    await el.updateComplete;
     await typed(el, "tendered", "50");
     await previewed(el, {
       kind: "allocated",
@@ -492,7 +494,8 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
   /** A cash confirmation for the paella that got no answer, locked as A773-1's app locks it. */
   async function lockedConfirmation() {
     const mounted = await mount();
-    await pressed(mounted.el, 'input[name="line"][value="1"]');
+    payDishCheckbox(mounted.el, 1).click();
+    await mounted.el.updateComplete;
     await typed(mounted.el, "tendered", "40");
     await previewed(mounted.el, {
       kind: "allocated",

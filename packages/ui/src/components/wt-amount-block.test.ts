@@ -28,3 +28,14 @@ test("paints formatted amounts using the payment display and muted text tokens",
       .trim(),
   ).toBe("€80.52");
 });
+
+test("reserves one amount line when the formatted value is empty", async () => {
+  const element = await mount(`<wt-amount-block><span>€0.00</span></wt-amount-block>`);
+  const value = element.querySelector("span")!;
+  const amount = element.shadowRoot!.querySelector("[part=amount]")!;
+  const height = amount.getBoundingClientRect().height;
+  expect(height).toBeGreaterThan(0);
+
+  value.textContent = "";
+  expect(amount.getBoundingClientRect().height).toBe(height);
+});

@@ -34,6 +34,7 @@ import {
   till,
   type,
   vino,
+  pressPayDish,
 } from "../test/bill-pay-app.js";
 import { cancelReason, cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import {
@@ -122,7 +123,7 @@ const creditedNotice = (shown: string) =>
 async function chooseItems(el: TillApp, lineNos: number[]): Promise<void> {
   await openTable(el);
   await openDialog(el, "items");
-  for (const lineNo of lineNos) await press(el, `input[name="line"][value="${lineNo}"]`);
+  for (const lineNo of lineNos) await pressPayDish(el, lineNo);
 }
 
 /** Pay > Items on the printed bill wo-4: its Pay opens the Pay window. */
@@ -135,7 +136,7 @@ async function choosePrintedItems(el: TillApp, lineNos: number[]): Promise<void>
   order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
   await flush(el);
   await choosePayWay(el, "items");
-  for (const lineNo of lineNos) await press(el, `input[name="line"][value="${lineNo}"]`);
+  for (const lineNo of lineNos) await pressPayDish(el, lineNo);
 }
 
 beforeEach(() => {
@@ -304,8 +305,8 @@ describe("till-app: Pay for items on a bill of their own", () => {
       })),
     });
     await flush(el);
-    await press(el, 'input[name="line"][value="4"]');
-    await press(el, 'input[name="line"][value="5"]');
+    await pressPayDish(el, 4);
+    await pressPayDish(el, 5);
     await type(el, "tendered", "50");
     await takeBillPaymentFromDialog(el);
     expect(api.payForItems).toHaveBeenCalledOnce();
@@ -740,9 +741,9 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(windowCredited(el)).toBeNull();
     expect(inDialog(el, "#lines-error")).toBeNull();
     expect(
-      [...dialog(el)!.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="line"]')]
+      [...dialog(el)!.shadowRoot!.querySelectorAll("wt-dish-pick-row")]
         .filter((box) => box.checked)
-        .map((box) => box.value),
+        .map((row) => row.dataset.payLine),
     ).toEqual(["6", "7"]);
   });
 
@@ -778,7 +779,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(tableOrder(el).billBalance).toEqual(reopened);
     expect(dialog(el)!.balance).toEqual(reopened);
     expect(vi.mocked(api.getTabLines).mock.calls).toContainEqual(["wo-5"]);
-    await press(el, 'input[name="line"][value="4"]');
+    await pressPayDish(el, 4);
     await press(el, "[data-pay-continue]");
     expect(vi.mocked(api.previewItemPayment).mock.calls.at(-1)![0]).toBe("wo-5");
   });
@@ -887,9 +888,9 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
   });
 
   const ticked = (el: TillApp) =>
-    [...dialog(el)!.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="line"]')]
+    [...dialog(el)!.shadowRoot!.querySelectorAll("wt-dish-pick-row")]
       .filter((box) => box.checked)
-      .map((box) => box.value);
+      .map((row) => row.dataset.payLine);
 
   it("a declined card on a printed bill says only that it was declined, and the dishes are chosen again", async () => {
     const el = await declinedOnPrinted(bill120, [4, 5]);
@@ -897,7 +898,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(formError(el)).toBe(t("bill_pay.card_declined"));
     expect(inDialog(el, "#lines-error")).toBeNull();
     expect(ticked(el)).toEqual([]);
-    await press(el, 'input[name="line"][value="7"]');
+    await pressPayDish(el, 7);
     await press(el, "[data-pay-continue]");
     expect(vi.mocked(api.previewItemPayment).mock.calls.at(-1)).toEqual([
       "wo-5",
@@ -1273,8 +1274,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       })),
     });
     await flush(el);
-    await press(el, 'input[name="line"][value="4"]');
-    await press(el, 'input[name="line"][value="5"]');
+    await pressPayDish(el, 4);
+    await pressPayDish(el, 5);
     await choosePayMethod(el, "card");
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     await takeBillPaymentFromDialog(el);
@@ -1342,8 +1343,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       })),
     });
     await flush(el);
-    await press(el, 'input[name="line"][value="4"]');
-    await press(el, 'input[name="line"][value="5"]');
+    await pressPayDish(el, 4);
+    await pressPayDish(el, 5);
     await choosePayMethod(el, "card");
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     await takeBillPaymentFromDialog(el);
@@ -1495,7 +1496,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await flush(el);
       await choosePayWay(el, "items");
       const first = dialog(el)!.lines[0]!;
-      await press(el, `input[name="line"][value="${first.lineNo}"]`);
+      await pressPayDish(el, first.lineNo);
       return first.lineId;
     }
 
