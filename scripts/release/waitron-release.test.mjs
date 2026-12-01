@@ -384,6 +384,65 @@ describe("maintenance release CLI", () => {
     expect(result.prompts).toEqual([]);
   });
 
+  const prerelease = "1.2.0-alpha.3";
+  const prereleaseAnswers = {
+    ...answers,
+    "git rev-parse --abbrev-ref HEAD": `release/${prerelease}\n`,
+    "git ls-remote --tags origin refs/tags/v*": `${OTHER_SHA}\trefs/tags/v1.2.0-alpha.1\n${HEAD_SHA}\trefs/tags/v1.2.0-alpha.2\n`,
+    [`git tag --merged ${HEAD_SHA} --list v*`]: "v1.2.0-alpha.1\nv1.2.0-alpha.2\n",
+    [`git tag --points-at ${HEAD_SHA} --list v*`]: "v1.2.0-alpha.2\n",
+  };
+
+  const sibling = "8b30997c7562581b658a9f64239c333ecc3a7843";
+  const missingLatestPrerelease = {
+    ...prereleaseAnswers,
+    "git ls-remote --tags origin refs/tags/v*": `${OTHER_SHA}\trefs/tags/v1.2.0-alpha.1\n${sibling}\trefs/tags/v1.2.0-alpha.2\n`,
+    [`git merge-base --all ${HEAD_SHA} origin/main`]: `${OTHER_SHA}\n`,
+    [`git tag --merged ${HEAD_SHA} --list v*`]: "v1.2.0-alpha.1\n",
+    [`git tag --points-at ${OTHER_SHA} --list v*`]: "v1.2.0-alpha.1\n",
+    [`git tag --points-at ${HEAD_SHA} --list v*`]: "",
+  };
+
+  it("prepares a maintenance prerelease from the latest lower prerelease when there is no stable release", async () => {
+    const result = await prepare({ base, version: prerelease, answers: prereleaseAnswers });
+    expect(result.error).toBeUndefined();
+    expect(result.calls.at(-1).slice(0, 5)).toEqual(["gh", "pr", "create", "--base", base]);
+  });
+
+  it("refuses to prepare a maintenance prerelease if only an older prerelease is in its history", async () => {
+    const result = await prepare({
+      base,
+      version: prerelease,
+      answers: missingLatestPrerelease,
+    });
+    expect(result.error?.message).toContain("latest lower release v1.2.0-alpha.2");
+    expect(result.prompts).toEqual([]);
+  });
+
+  it("uses the lower stable release when preparing a prerelease after a stable release", async () => {
+    const version = "1.2.1-alpha.2";
+    const result = await prepare({
+      base,
+      version,
+      answers: {
+        ...answers,
+        "git rev-parse --abbrev-ref HEAD": `release/${version}\n`,
+        "git ls-remote --tags origin refs/tags/v*": `${HEAD_SHA}\trefs/tags/v1.2.0\n${OTHER_SHA}\trefs/tags/v1.2.1-alpha.1\n`,
+      },
+    });
+    expect(result.error).toBeUndefined();
+  });
+
+  it("still requires a lower stable release to prepare a stable maintenance release", async () => {
+    const result = await prepare({
+      base,
+      version,
+      answers: { ...prereleaseAnswers, "git rev-parse --abbrev-ref HEAD": `release/${version}\n` },
+    });
+    expect(result.error?.message).toContain("latest lower stable release");
+    expect(result.prompts).toEqual([]);
+  });
+
   it.each([
     ["no rules", "[]"],
     ["an unavailable API", new Error("GitHub unavailable")],
@@ -425,6 +484,21 @@ describe("maintenance release CLI", () => {
     const { run, calls } = fakeRun({ ...answers, "git rev-parse --abbrev-ref HEAD": `${base}\n` });
     await expect(tagRelease({ version, run })).rejects.toThrow("still points at a commit of main");
     expect(calls.some(([file, command]) => file === "git" && command === "push")).toBe(false);
+  });
+
+  it("rechecks the latest lower prerelease before tagging when there is no stable release", async () => {
+    const { run, calls } = fakeRun({
+      ...missingLatestPrerelease,
+      "git rev-parse --abbrev-ref HEAD": `${base}\n`,
+    });
+    await expect(tagRelease({ version: prerelease, run })).rejects.toThrow(
+      "latest lower release v1.2.0-alpha.2",
+    );
+    expect(
+      calls.some(
+        ([file, command, option]) => file === "git" && command === "tag" && option === "-a",
+      ),
+    ).toBe(false);
   });
 
   it("rechecks the latest lower stable release before tagging", async () => {
