@@ -1,7 +1,7 @@
 import { html, type TemplateResult } from "lit";
 import type { WtRowActions } from "@waitron/ui";
 import "./device-sheet.js";
-import type { DeviceSheetPick, TillDeviceSheet } from "./device-sheet.js";
+import type { DeviceSheetPick, SheetInvoicePrinter, TillDeviceSheet } from "./device-sheet.js";
 import { type PayEquipmentPick, type PayNotice, printerWarning } from "./pay-equipment.js";
 import type { DeviceEquipment, EquipmentRole } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
@@ -21,6 +21,7 @@ export interface PayDeviceSheetHost extends HTMLElement {
   readonly readerReason: string | null;
   readonly readerHint: string | null;
   readonly fixedReader: FixedReader | null;
+  readonly invoicePrinter: SheetInvoicePrinter | null;
 }
 
 function emit<T>(host: HTMLElement, type: string, detail: T): void {
@@ -30,6 +31,7 @@ function emit<T>(host: HTMLElement, type: string, detail: T): void {
 /**
  * Pay's device button, on a phone or a till. Its picks leave `host` as the folded row's events, so the app
  * sends them the same way: a list pick as `pay-equipment-pick`, a sticker as `pay-equipment-sticker`.
+ * An Invoice printer pick leaves as `pay-invoice-printer`, and each opening as `pay-device-sheet-open`.
  */
 export function payDeviceSheet(
   host: PayDeviceSheetHost,
@@ -54,7 +56,15 @@ export function payDeviceSheet(
     .readerReason=${host.readerReason}
     .readerHint=${host.readerHint}
     .fixedReader=${host.fixedReader}
-    @device-sheet-toggle=${(event: CustomEvent<{ open: boolean }>) => toggled(event.detail.open)}
+    .invoicePrinter=${host.invoicePrinter}
+    @device-sheet-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+      toggled(event.detail.open);
+      if (event.detail.open) emit(host, "pay-device-sheet-open", {});
+    }}
+    @device-sheet-invoice-pick=${(event: CustomEvent<{ value: string }>) => {
+      event.stopPropagation();
+      emit(host, "pay-invoice-printer", event.detail);
+    }}
     @device-sheet-nfc=${(event: Event) => {
       event.stopPropagation();
       emit(host, "pay-equipment-nfc", {});

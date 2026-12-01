@@ -391,6 +391,7 @@ import type { PayInvoice } from "./widgets/pay-invoice-line.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import * as nothingToPay from "./state/counter-nothing-to-pay.js";
 import { localStorageOrNull } from "./state/local-storage.js";
+import { PayInvoicePrinter } from "./state/pay-invoice-printer.js";
 import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
 import { definitelyRefused, withinLimit } from "./state/write-answer.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
@@ -10902,10 +10903,12 @@ export class TillApp extends LitElement {
         .equipmentBusy=${this.equipmentBusy}
         .equipmentSaving=${this.payEquipmentSaving}
         .equipmentErrors=${this.payEquipmentErrors}
+        .invoicePrinter=${this.#payPrinter.sheet(open, this.handheldMode)}
+        @pay-device-sheet-open=${() => void this.#payPrinter.read(open.billId)}
+        @pay-invoice-printer=${(event: CustomEvent<{ value: string }>) => void this.#payPrinter.pick(event.detail.value)}
         @pay-equipment-pick=${(event: CustomEvent<PayEquipmentPick>) =>
           void this.#onPayEquipmentPick(event.detail)}
-        @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) =>
-          void this.#pickUpSticker(event.detail)}
+        @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) => void this.#payPrinter.sticker(event.detail)}
         @pay-equipment-nfc=${() => this.#askNfc()}
         @bill-pay-preview=${(event: CustomEvent<PayRequest>) => void this.#onBillPayPreview(event.detail)}
         @bill-pay-quote=${(event: CustomEvent<TablePayQuoteRequest>) => void this.#onBillPayQuote(event.detail)}
@@ -11003,6 +11006,39 @@ export class TillApp extends LitElement {
       printsReceipts: this.#mayPrintReceipt,
     });
   }
+
+  readonly #payPrinter = new PayInvoicePrinter({
+    api: () => this.api,
+    paying: () => this.billPaying,
+    payingNow: (id) => this.#billPayingNow(id),
+    invoice: (open) => this.#payInvoiceChoice(open).invoice,
+    facts: () => this.#payInvoiceFacts(),
+    target: (open) => {
+      const table = open.surface === "table";
+      const bill = this.partyBills.find((row) => row.workingOrderId === open.billId);
+      const revision = table ? bill?.revision : this.#store.revision;
+      const edit = table
+        ? this.#billChoiceEdit(open.billId)
+        : this.#counterExpectedEdit(open.billId);
+      return revision === undefined || (table && edit === null)
+        ? null
+        : { revision, expectedEdit: edit };
+    },
+    saved: (open, session, revision, invoice) => {
+      if (open.surface !== "counter" || this.#hasLeftCounterOrder(open.billId, session)) return;
+      this.#store.markChoiceSaved(revision);
+      this.invoiceChoice = { orderId: open.billId, invoice, saved: true };
+    },
+    readOptions: (billId) => this.#readInvoiceDeliveryOptions(billId),
+    readPay: (open) => this.#readPayInvoiceOrder(open),
+    session: () => this.#operatorSession,
+    error: (message) => this.#setPayEquipmentError("invoice", message),
+    saving: (update) => (this.payEquipmentSaving = update(this.payEquipmentSaving)),
+    equipment: () => this.deviceEquipment,
+    pickDevice: (id) => this.#onPayEquipmentPick({ role: "invoice", id, takeOver: false }),
+    pickUpSticker: (code) => this.#pickUpSticker(code),
+    changed: () => this.requestUpdate(),
+  });
 
   #payInvoiceFacts() {
     return {

@@ -867,6 +867,8 @@ export const en = {
   "invoice.email_invalid": "Enter an email address such as name@example.com.",
   "invoice.delivery_printer_changed":
     "This device can no longer print invoices on that printer. Choose another, then Use full invoice again.",
+  "invoice.printer_gone":
+    "This device can no longer print invoices on that printer. Choose another.",
   "tender.card_ref": "Operation number (optional)",
   "tender.operation_number": "Operation number",
   "tender.outside_source": "Card taken on (optional)",
@@ -3893,6 +3895,8 @@ export const es: Record<StringKey, string> = {
   "invoice.email_invalid": "Introduce un correo electrónico como nombre@ejemplo.com.",
   "invoice.delivery_printer_changed":
     "Este dispositivo ya no puede imprimir facturas en esa impresora. Elige otra y pulsa de nuevo Usar factura completa.",
+  "invoice.printer_gone":
+    "Este dispositivo ya no puede imprimir facturas en esa impresora. Elige otra.",
   "tender.card_ref": "Número de operación (opcional)",
   "tender.operation_number": "Número de operación",
   "tender.outside_source": "Tarjeta cobrada en (opcional)",
