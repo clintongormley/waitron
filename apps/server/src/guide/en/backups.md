@@ -10,6 +10,12 @@ If the master key is lost, or someone who should not have it may have seen it, c
 
 Check this card after you open emergency start in Cloud or make a new master key. Follow its instructions to print a new pack and keep the older packs it asks you to keep. For a lost or exposed pack, follow [Common losses](data-protection.md#breach-losses). For emergency start, see [Check emergency start in Cloud](servers.md#cloud-emergency).
 
+## Check a backup {#check-a-backup}
+
+Check that you have the key you need before the box fails. On the **Recovery pack** card, choose **Check a backup**, enter the master key and choose **Check the backup**. The box checks the newest scheduled backup in your configured folder or archive bucket. The card shows the date of the last successful check and the key you used.
+
+If the backup needs an older key, use the pack with the key shown in the message. If the backup's secrets did not open, choose **Make a new master key**, then check again after the next backup, or choose **Report a problem**.
+
 ## Configuration export {#configuration-export}
 
 To reuse your setup for a new venue, enter and confirm an export passphrase of at least 12 characters, then choose **Download configuration export**. Keep the downloaded file and its passphrase somewhere safe. To recover this venue from a backup instead, follow [Recover from backup](backup-recovery.md#source).

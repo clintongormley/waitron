@@ -63,6 +63,7 @@ import { DashboardQueries } from "./api/query-controller.js";
 import { createSessionEpoch, type SessionEpoch } from "./session-signals.js";
 import { consumePermissionReturn, PermissionContinuation } from "./permission-continuation.js";
 import { diag } from "./diagnostics.js";
+import type { DashboardProblemReport } from "./problem-report.js";
 import "./problem-report.js";
 import { signalAcceptedPasskeys } from "./passkey-signals.js";
 import type { StringKey } from "./i18n/strings.js";
@@ -3876,6 +3877,10 @@ export class DashboardApp extends LitElement {
           .onboardingIntent=${this.onboardingIntent}
           @admin-sign-in=${() => void this.#onLogout()}
           @wt-alert-go-to=${this.#onAlertGoTo}
+          @backup-problem-report=${(event: CustomEvent<HTMLElement>) =>
+            this.renderRoot
+              .querySelector<DashboardProblemReport>("dashboard-problem-report")
+              ?.show(event.detail)}
         ></dashboard-backup-screen>`;
       case "servers":
         return html`<dashboard-servers-screen

@@ -41,10 +41,9 @@ export class DashboardProblemReport extends LitElement {
     new LocaleChangeController(this);
   }
 
-  private show(event: Event): void {
-    event.stopPropagation();
+  show(opener: HTMLElement): void {
     if (this.snapshot) return;
-    this.opener = event.currentTarget as HTMLElement;
+    this.opener = opener;
     const choice = currentThemeChoice(),
       agent = navigator.userAgent;
     this.snapshot = captureClientReport({
@@ -145,7 +144,10 @@ export class DashboardProblemReport extends LitElement {
         shape="round"
         aria-label=${t("problem_report.title")}
         title=${t("problem_report.title")}
-        @click=${this.show}
+        @click=${(event: Event) => {
+          event.stopPropagation();
+          this.show(event.currentTarget as HTMLElement);
+        }}
         ><wt-icon name="report-problem" size="lg"></wt-icon
       ></wt-button>
       <wt-report-dialog

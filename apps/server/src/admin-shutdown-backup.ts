@@ -21,13 +21,17 @@ type RehearsalInput = Omit<ValidationFileDeps, "artifactPath" | "stagingDir"> & 
   log: Logger;
 };
 
-async function shutdownScratch(stateDir: string): Promise<string> {
+export async function makeBackupReadScratch(stateDir: string, prefix: string): Promise<string> {
   const staging = join(stateDir, RESTORE_STAGING_DIR);
   await mkdir(staging, { recursive: true, mode: 0o700 });
-  return mkdtemp(join(staging, "shutdown-"));
+  return mkdtemp(join(staging, prefix));
 }
 
-async function requireSpace(root: string, neededBytes: number, statfs?: Statfs): Promise<void> {
+export async function requireBackupReadSpace(
+  root: string,
+  neededBytes: number,
+  statfs?: Statfs,
+): Promise<void> {
   const availableBytes = await freeBytes(root, statfs);
   if (availableBytes === null || availableBytes < neededBytes)
     throw new AppError("backup.staging_space_low", {
@@ -69,12 +73,12 @@ export async function rehearseShutdownBackup(
   const { signal } = input;
   for (const [index, backend] of archive.backends.entries()) {
     signal.throwIfAborted();
-    const root = await shutdownScratch(input.stateDir);
+    const root = await makeBackupReadScratch(input.stateDir, "shutdown-");
     try {
       // The first read also needs space for decryption and extraction during the rehearsal.
       const neededBytes =
         index === 0 ? 2 * (archive.bytes + archive.plaintextBytes) : archive.bytes;
-      await requireSpace(root, START_FREE_SPACE_FLOOR + neededBytes, input.statfs);
+      await requireBackupReadSpace(root, START_FREE_SPACE_FLOOR + neededBytes, input.statfs);
       const artifactPath = join(root, "saved");
       await withDestinationCall(signal, input.destinationTimeoutMs, (call) =>
         backend.getFile(archive.key, artifactPath, call),
@@ -101,14 +105,18 @@ export async function prepareShutdownDownload(
   input: RehearsalInput,
 ): Promise<ShutdownArchive> {
   input.signal.throwIfAborted();
-  const root = await shutdownScratch(input.stateDir);
+  const root = await makeBackupReadScratch(input.stateDir, "shutdown-");
   const path = join(root, name);
   const remove = () => rm(root, { recursive: true, force: true });
   try {
     const plaintextBytes = await capture(path);
     const { size: bytes } = await stat(path);
     if (bytes > MAX_ARCHIVE_UPLOAD_BYTES) throw new AppError("restore.archive_resource_limit", {});
-    await requireSpace(root, START_FREE_SPACE_FLOOR + bytes + 2 * plaintextBytes, input.statfs);
+    await requireBackupReadSpace(
+      root,
+      START_FREE_SPACE_FLOOR + bytes + 2 * plaintextBytes,
+      input.statfs,
+    );
     const rehearsal = await mkdtemp(join(root, "rehearsal-"));
     try {
       await checkAndPlace(path, rehearsal, input);

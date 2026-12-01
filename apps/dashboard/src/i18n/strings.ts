@@ -1840,6 +1840,18 @@ export const en = {
   "recovery_pack.backup_key_none": "None yet",
   "recovery_pack.backup_key_old_master_key":
     "Backups still use a backup key from the old master key. Change the backup key.",
+  "backup_check.heading": "Check a backup",
+  "backup_check.intro": "Type the master key to check the newest backup. Nothing is restored.",
+  "backup_check.submit": "Check the backup",
+  "backup_check.working": "Checking the backup…",
+  "backup_check.success": "The backup made on {date} opens with the master key.",
+  "backup_check.no_archive": "There is no backup yet. Check again after the first backup.",
+  "backup_check.older_key":
+    "The newest backup needs the master key dated {keyName}. Type that key, or check again after the next backup.",
+  "backup_check.secrets":
+    "The backup's secrets did not open. Make a new master key, then check again after the next backup.",
+  "backup_check.wrong_key": "This master key did not open the backup. Check it and type it again.",
+  "backup_check.last": "Last checked with the master key",
   "recovery_pack.change_backup_key": "Change the backup key",
   "backup_key_dialog.text":
     "New backups will use backup key {number}. A box you removed can't read them. Older backups still open with your master key.",
@@ -7058,6 +7070,21 @@ export const es: Record<StringKey, string> = {
   "recovery_pack.backup_key_none": "Ninguna todavía",
   "recovery_pack.backup_key_old_master_key":
     "Las copias siguen usando la clave de las copias hecha con la clave maestra anterior. Cambia la clave de las copias.",
+  "backup_check.heading": "Comprobar una copia",
+  "backup_check.intro":
+    "Escribe la clave maestra para comprobar la copia más reciente. No se restaura nada.",
+  "backup_check.submit": "Comprobar la copia",
+  "backup_check.working": "Comprobando la copia…",
+  "backup_check.success": "La copia del {date} se abre con la clave maestra.",
+  "backup_check.no_archive":
+    "Todavía no hay ninguna copia. Vuelve a comprobarlo después de la primera copia.",
+  "backup_check.older_key":
+    "La copia más reciente necesita la clave maestra del {keyName}. Escribe esa clave o vuelve a comprobarlo después de la próxima copia.",
+  "backup_check.secrets":
+    "Los secretos de la copia no se abrieron. Crea una clave maestra nueva y vuelve a comprobarlo después de la próxima copia.",
+  "backup_check.wrong_key":
+    "Esta clave maestra no abrió la copia. Compruébala y vuelve a escribirla.",
+  "backup_check.last": "Última comprobación con la clave maestra",
   "recovery_pack.change_backup_key": "Cambiar la clave de las copias",
   "backup_key_dialog.text":
     "Las copias nuevas usarán la clave de las copias número {number}. Un servidor que hayas quitado no podrá leerlas. Las copias anteriores se siguen abriendo con tu clave maestra.",

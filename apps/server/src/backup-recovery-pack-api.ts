@@ -4,10 +4,13 @@ import type { Context, Hono } from "hono";
 import { masterKeyId, masterKeyMatches, type KeyRing } from "@waitron/credentials";
 import {
   insertMasterKey,
+  readActivityForSubject,
   readCurrentMasterKey,
   readMasterKeyName,
   readPackRecord,
+  readSettings,
   readVenue,
+  recordActivity,
   savePackRecord,
   withTransaction,
   type Database,
@@ -23,6 +26,8 @@ import {
   requireManagementSession,
 } from "@waitron/server-kit";
 import { AppError, decodeMasterKeyCode, encodeMasterKeyCode, isAppError } from "@waitron/shared";
+import { checkBackupMasterKey, type BackupCheckConfig } from "./backup-master-key-check.js";
+import { BACKUP_SETTINGS } from "./backup-settings-document.js";
 import { errnoOf } from "./errno.js";
 import { inTurn } from "./attempt-turns.js";
 import { loadRecoveryKey, readHeldKey } from "./backup-config.js";
@@ -49,6 +54,7 @@ import "./errors.js";
 
 export interface BackupRecoveryPackMakeDeps extends BackupKeyChangeDeps {
   writeDiskMasterKey?: WriteDiskMasterKey;
+  backupCheck?: BackupCheckConfig;
   cloud?: {
     connection: Pick<CloudConnection, "status" | "emergency">;
     managementOrigin: string;
@@ -81,6 +87,13 @@ const makeRun = createErrorBoundary(
     "recovery.pack_invalid": 400,
     "promotion.break_glass_invalid": 403,
     "recovery.rate_limited": 429,
+    "backup.check_no_archive": 404,
+    "backup.check_older_key": 403,
+    "backup.check_secrets_unopenable": 422,
+    "backup.staging_space_low": 507,
+    "restore.archive_resource_limit": 507,
+    "backup.archive_invalid": 422,
+    "backup.destination_cancelled": 409,
     "management.request_invalid": 400,
     "password.invalid": 401,
     "password.throttled": 429,
@@ -300,6 +313,65 @@ export function mountBackupRecoveryPackMakeApi(
     });
   });
 
+  const backupCheck = deps.backupCheck;
+  let checking = false;
+  if (backupCheck !== undefined)
+    app.post("/api/backup/check", (c) => {
+      c.header("Cache-Control", "no-store");
+      return makeRun(c, log, async () => {
+        requireSecurePackRequest(c);
+        const token = requireManagementSession(c);
+        const actor = {
+          managementSessionId: token,
+          permission: "system.manage",
+          touch: false,
+        } as const;
+        await authorizeManager(deps.db, actor);
+        const { personId } = await requireFreshManagementSignIn(deps.db, token);
+        const body = await readRawJsonBody<unknown>(c);
+        if (body === null || typeof body !== "object" || Object.keys(body).length !== 1)
+          invalid("shape");
+        const { masterKey } = body as { masterKey?: unknown };
+        if (typeof masterKey !== "string") invalid("shape");
+        return typedKeyAdmission.withAdmission(async () => {
+          if (checking) throw new AppError("recovery.rate_limited", {});
+          try {
+            decodeMasterKeyCode(masterKey);
+          } catch (error) {
+            if (!isAppError(error)) throw error;
+            throw new AppError("promotion.break_glass_invalid", {});
+          }
+          checking = true;
+          const signal = c.req.raw.signal;
+          try {
+            const { archiveAt, keyName } = await checkBackupMasterKey({
+              ...backupCheck,
+              nodeId,
+              db: deps.db,
+              ring: deps.ring,
+              stateDir: deps.stateDir,
+              masterKey,
+              signal,
+            });
+            await withTransaction(deps.db, async (tx) => {
+              await authorizeManager(tx, actor);
+              if (signal.aborted) throw new AppError("backup.destination_cancelled", {});
+              await recordActivity(tx, {
+                kind: "backup.master_key_checked",
+                subjectId: nodeId,
+                personId,
+                at: deps.now(),
+                data: { archiveAt, keyName },
+              });
+            });
+            return c.json({ archiveAt });
+          } finally {
+            checking = false;
+          }
+        });
+      });
+    });
+
   app.get("/api/backup/recovery-pack", (c) => {
     c.header("Cache-Control", "no-store");
     return makeRun(c, log, async () => {
@@ -339,8 +411,24 @@ export function mountBackupRecoveryPackMakeApi(
           masterKey: currentMasterKey,
           readKeyName: (number) => readMasterKeyName(tx, number),
         });
+        const { doc } = await readSettings(tx, BACKUP_SETTINGS);
+        const checks = await readActivityForSubject(
+          tx,
+          { kind: "node", id: nodeId },
+          {
+            kinds: ["backup.master_key_checked"],
+          },
+        );
+        const last = checks.at(-1);
+        const lastBackupCheck =
+          last?.kind === "backup.master_key_checked" &&
+          last.at.getTime() >= deps.now().getTime() - 30 * 86400000
+            ? { at: last.at.toISOString(), keyName: last.data.keyName }
+            : null;
         return {
           ...status,
+          canCheckBackup: backupCheck !== undefined && (doc.archive?.destinations.length ?? 0) > 0,
+          lastBackupCheck,
           timeZone: knownZone((await readVenue(tx)).timeZone),
           backupKey: backupKeyFacts(env, currentMasterKey?.publicKey ?? null),
           ...(holder.waiting === undefined ? {} : { newKeyWaiting: true }),
