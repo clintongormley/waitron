@@ -2338,8 +2338,8 @@ export class TillBillPayDialog extends LitElement {
     </fieldset>`;
   }
 
-  /** Pay for items puts the items on a bill of their own, which always gets a receipt; every item
-   * picked is the whole bill, paid with the bill's own invoice. */
+  /** Pay for items puts the items on a bill of their own, which always gets a receipt, printed in
+   * this bill's language; every item picked is the whole bill, paid with the bill's own invoice. */
   #invoiceLine() {
     if (this.chosenWay !== "items" || this.#choice().kind === "whole")
       return renderPayInvoiceLine(
@@ -2348,8 +2348,9 @@ export class TillBillPayDialog extends LitElement {
         this.invoice,
         this.receiptLanguage,
       );
-    if (!this.invoiceChoiceOffered) return nothing;
-    return html`<p data-pay-items-receipt>${t("bill_pay.items_own_receipt")}</p>`;
+    const language = renderPayInvoiceLine(false, this.busy, null, this.receiptLanguage);
+    if (!this.invoiceChoiceOffered) return language;
+    return html`<p data-pay-items-receipt>${t("bill_pay.items_own_receipt")}</p>${language}`;
   }
 
   #itemsReceiptWarning(preview: AllocationPreview): TemplateResult | typeof nothing {
