@@ -169,3 +169,23 @@ describe("direct course and send editing observations", () => {
     },
   );
 });
+
+it("answers a copied bill's question with its revision and editing observation", async () => {
+  const fetch = vi.fn(async () => Response.json({ revision: 6 }));
+  const expectedEdit = { billId: "bill-2", editorVersion: 7, draftId: null, draftRevision: null };
+  const request = {
+    expectedRevision: 5,
+    expectedEdit,
+    answer: "paid_on_old_box" as const,
+    oldInvoiceNumber: "T1-000415",
+  };
+  expect(await new TillApi("", fetch).answerCopiedBill("bill-2", request)).toEqual({
+    revision: 6,
+  });
+  expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/working-orders/bill-2/copied-bill-answer", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(request),
+  });
+});

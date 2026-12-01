@@ -175,6 +175,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "That department has no usable receiving desk. It can be chosen in the dashboard, under Departments and zones, in the department's Transfers.",
     es: "Ese departamento no tiene un mostrador receptor disponible. Se puede elegir en el panel, en Departamentos y zonas, en los Traslados del departamento.",
   },
+  "copied_bill.unanswered": {
+    en: "This bill came from the copy this box started from. Answer “Has this table paid?” on it, then try again.",
+    es: "Esta cuenta viene de la copia con la que arrancó este servidor. Responde a «¿Ha pagado esta mesa?» en ella y vuelve a intentarlo.",
+  },
+  "copied_bill.not_marked": {
+    en: "This bill no longer needs that answer: another till has answered it, or it is closed. Go back to the bill.",
+    es: "Esta cuenta ya no necesita esa respuesta: otra caja la ha respondido o está cerrada. Vuelve a la cuenta.",
+  },
   "working_order.out_of_date": {
     en: "Someone else changed this order. Reload it and make your change again",
     es: "Otra persona ha cambiado este pedido. Vuelve a cargarlo y repite el cambio",

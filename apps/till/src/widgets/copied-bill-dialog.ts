@@ -1,4 +1,4 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { baseStyles, submitOnEnter } from "@waitron/ui";
@@ -12,6 +12,8 @@ import { trackDialog } from "./track-dialog.js";
 export interface CopiedBill {
   label: string;
   invoiceNumber?: string;
+  /** What the box said to the last answer sent, shown above the choices. */
+  refusal?: string;
 }
 
 export type CopiedBillAnswer =
@@ -92,6 +94,9 @@ export class TillCopiedBillDialog extends LitElement {
         color: var(--wt-color-text);
         font-size: var(--wt-font-size-md);
         line-height: 1.45;
+      }
+      .refusal {
+        color: var(--wt-color-danger);
       }
       wt-input {
         margin-block-end: var(--wt-space-3);
@@ -261,6 +266,11 @@ export class TillCopiedBillDialog extends LitElement {
       <wt-full-screen-panel rising body-label=${name}>
         <section>
           <div class="top"><h2 data-copied-heading>${heading}</h2></div>
+          ${
+            this.bill.refusal === undefined
+              ? nothing
+              : html`<p class="refusal" role="alert">${this.bill.refusal}</p>`
+          }
           ${this.step === "question" ? this.#question() : this.#numberStep()}
         </section>
       </wt-full-screen-panel>

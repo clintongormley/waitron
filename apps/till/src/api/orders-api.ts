@@ -418,6 +418,17 @@ export class OrdersApi extends FloorApi {
   async abandonWorkingOrder(id: string, expectedEdit: BillEditExpected | null): Promise<void> {
     await this.#request<void>(`/api/working-orders/${id}`, "DELETE", { expectedEdit });
   }
+  /** Answer "Has this table paid?" for a bill copied from the old box →
+   * `POST /api/working-orders/:id/copied-bill-answer`. */
+  answerCopiedBill(
+    id: string,
+    request: {
+      expectedRevision: number;
+      expectedEdit: BillEditExpected | null;
+    } & ({ answer: "normal" } | { answer: "paid_on_old_box"; oldInvoiceNumber: string | null }),
+  ): Promise<{ revision: number }> {
+    return this.#request(`/api/working-orders/${id}/copied-bill-answer`, "POST", request);
+  }
   /**
    * Place a working order → `POST /api/working-orders/:id/place` (`open → placed`): freezes its
    * composition and opens its amendment log. An identical retry returns the saved placed result,
