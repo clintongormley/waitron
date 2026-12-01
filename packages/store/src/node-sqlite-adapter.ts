@@ -153,7 +153,7 @@ export function adaptNodeSqlite(connections: Connections) {
      *
      * A nested level whose transaction the engine ended throws an error of its own, never the
      * object its body threw: a caller that tells "my body's failure, already undone" from "the
-     * transaction around me is gone" by comparing the two (`apps/server/src/optional-document.ts`)
+     * transaction around me is gone" by comparing the two (`packages/db/src/recoverable-write.ts`)
      * would otherwise read the second as the first. The outermost level throws the recorded
      * failure.
      *

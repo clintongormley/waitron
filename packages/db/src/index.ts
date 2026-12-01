@@ -313,6 +313,7 @@ export {
   type TableNames,
 } from "./party-table-labels.js";
 export { withNodeTransaction, withTransaction, withVenueAndNodeTransaction } from "./tenancy.js";
+export { withRecoverableWrite } from "./recoverable-write.js";
 export { isRefusal, isUniqueViolation } from "./unique-violation.js";
 export {
   checkFailed,

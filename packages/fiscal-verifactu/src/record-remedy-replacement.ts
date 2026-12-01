@@ -1,7 +1,7 @@
 import "./errors.js";
 import { eq } from "drizzle-orm";
 import { recordReplacement } from "@waitron/core";
-import { readLiveSeriesIdTx, type Transaction } from "@waitron/db";
+import { readLiveSeriesIdTx, withRecoverableWrite, type Transaction } from "@waitron/db";
 import type { ModuleRouteContext } from "@waitron/module";
 import type { Logger } from "@waitron/server-kit";
 import { AppError, isCalendarDate, jobOrigin, localCalendarDate, seriesId } from "@waitron/shared";
@@ -18,32 +18,6 @@ function operationDateInvalid(): never {
 function operationDateOf(value: unknown): string {
   if (typeof value !== "string" || !isCalendarDate(value)) operationDateInvalid();
   return value;
-}
-
-/**
- * Runs a host seat in a savepoint, so a throw undoes only what the seat wrote, never the filing.
- * Only the seat's own error is contained, as in the server's `withRecoverableWrite`: any other
- * error leaving the savepoint escapes.
- */
-async function hostSeat<T>(
-  tx: Transaction,
-  seat: () => Promise<T>,
-  failed: (error: unknown) => T,
-): Promise<T> {
-  let thrown: { error: unknown } | undefined;
-  try {
-    return await tx.transaction(async () => {
-      try {
-        return await seat();
-      } catch (error) {
-        thrown = { error };
-        throw error;
-      }
-    });
-  } catch (error) {
-    if (thrown === undefined || error !== thrown.error) throw error;
-    return failed(error);
-  }
 }
 
 const errorCode = (error: unknown) => (error instanceof AppError ? error.code : null);
@@ -96,7 +70,7 @@ export async function applyReplacementInvoiceRequest(
       ...(sendReplacement !== undefined && {
         async afterIssue(tx, { saleId, personId, target }) {
           if (target.tipoFactura !== "F1") return;
-          await hostSeat(
+          await withRecoverableWrite(
             tx,
             () => sendReplacement(tx, { saleId, personId }),
             (error) =>
@@ -149,7 +123,7 @@ export async function applyReplacementInvoiceRequest(
     .where(eq(verifactuRecords.id, registroId));
   const sent =
     original?.tipoFactura === "F1"
-      ? await hostSeat(
+      ? await withRecoverableWrite(
           tx,
           () => replacementSent(tx, result.saleId),
           (error) => {
