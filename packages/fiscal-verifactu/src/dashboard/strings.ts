@@ -295,9 +295,9 @@ const en = {
   "fiscal_filing.put_right.replace.send": "Send the replacement",
   "fiscal_filing.put_right.replace.send_full": "Send the replacement",
   "fiscal_filing.put_right.replace.issued":
-    "Replacement issued. To print its original, open it on a till in Find a bill and choose Reprint. Later prints are copies.",
+    "Replacement issued. To print its original, open it on a till in Find a bill. Later prints are copies.",
   "fiscal_filing.put_right.replace.issued_full":
-    "Replacement issued. To print its original, open it on a till in Find a bill and choose Reprint. Later prints are copies.",
+    "Replacement issued. To print it or email it, open it on a till in Find a bill.",
   "fiscal_filing.put_right.none.not-yet":
     "Waitron cannot put this one right yet. The case stays open.",
   "fiscal_filing.put_right.none.full-invoice":
@@ -713,9 +713,9 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.send": "Enviar el rectificativo",
   "fiscal_filing.put_right.replace.send_full": "Enviar la factura rectificativa",
   "fiscal_filing.put_right.replace.issued":
-    "Rectificativo emitido. Para imprimir su original, ábrelo en una caja en Buscar cuenta y elige Reimprimir. Las impresiones siguientes son copias.",
+    "Rectificativo emitido. Para imprimir su original, ábrelo en una caja en Buscar cuenta. Las impresiones siguientes son copias.",
   "fiscal_filing.put_right.replace.issued_full":
-    "Factura rectificativa emitida. Para imprimir su original, ábrela en una caja en Buscar cuenta y elige Reimprimir. Las impresiones siguientes son copias.",
+    "Factura rectificativa emitida. Para imprimirla o enviarla por correo, ábrela en una caja en Buscar cuenta.",
   "fiscal_filing.put_right.none.not-yet":
     "Waitron todavía no puede corregir este caso. El caso sigue abierto.",
   "fiscal_filing.put_right.none.full-invoice":

@@ -183,9 +183,8 @@ export async function readInvoiceDeliveryState(
 }
 
 /**
- * How `saleId`'s original went out ({@link originalWent}), read also for a sale not delivered as a
- * full invoice, so a replacement's emails and printed originals count. Null when there is no such
- * sale or no attempt.
+ * How `saleId`'s original went out ({@link originalWent}). Null when there is no such sale or no
+ * attempt.
  */
 export async function readOriginalWay(
   tx: Transaction,

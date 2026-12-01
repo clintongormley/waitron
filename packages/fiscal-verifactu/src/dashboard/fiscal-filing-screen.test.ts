@@ -1601,11 +1601,11 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
     for (const [language, words] of [
       [
         "en",
-        "Replacement issued. To print its original, open it on a till in Find a bill and choose Reprint. Later prints are copies.",
+        "Replacement issued. To print its original, open it on a till in Find a bill. Later prints are copies.",
       ],
       [
         "es",
-        "Rectificativo emitido. Para imprimir su original, ábrelo en una caja en Buscar cuenta y elige Reimprimir. Las impresiones siguientes son copias.",
+        "Rectificativo emitido. Para imprimir su original, ábrelo en una caja en Buscar cuenta. Las impresiones siguientes son copias.",
       ],
     ] as const) {
       setLocale(language);
@@ -1823,7 +1823,7 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
     await vi.waitFor(() => expect(details).toHaveProperty("open", false));
     await vi.waitFor(() =>
       expect(text(screen, "[data-test=replacement-issued]")).toBe(
-        "Factura rectificativa emitida. Para imprimir su original, ábrela en una caja en Buscar cuenta y elige Reimprimir. Las impresiones siguientes son copias.",
+        "Factura rectificativa emitida. Para imprimirla o enviarla por correo, ábrela en una caja en Buscar cuenta.",
       ),
     );
   });
