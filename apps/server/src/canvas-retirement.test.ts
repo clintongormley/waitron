@@ -31,6 +31,7 @@ describe("canvas retirement on a fresh venue", () => {
       "id",
       "name",
       "form_factor",
+      "starter",
       "capabilities",
       "inactivity_timeout_seconds",
       "starting_screen",
@@ -71,6 +72,6 @@ describe("canvas retirement on a fresh venue", () => {
       .select()
       .from(deviceProfiles)
       .where(eq(deviceProfiles.id, profileId));
-    expect(profile).toMatchObject({ name: "Renamed counter", formFactor: "till" });
+    expect(profile).toMatchObject({ name: "Renamed counter", formFactor: "pos" });
   });
 });

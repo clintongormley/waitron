@@ -741,7 +741,7 @@ describe("the till's Spanish uses one word per thing (design §7.18)", () => {
   const dropped: [RegExp, ReadonlySet<string>][] = [
     [/(?<!\p{L})recibos?(?!\p{L})/iu, NONE],
     [/(?<!\p{L})comandas?(?!\p{L})/iu, KITCHEN_STATION_COMANDA_KEYS],
-    [/(?<!\p{L})tpv(?!\p{L})/iu, NONE],
+    [/(?<!\p{L})tpv(?!\p{L})/iu, new Set(["device.type.pos"])],
     [/(?<!\p{L})terminal(es)?(?!\p{L})(?! de camarero| de mano)/iu, NONE],
     [/intentar de nuevo/iu, NONE],
     [/(?<!\p{L})(vuelve|volver) a consultar/iu, NONE],

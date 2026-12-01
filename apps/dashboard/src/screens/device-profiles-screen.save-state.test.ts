@@ -491,7 +491,7 @@ describe("the device profile editor's Save", () => {
       "Waiter",
 
       [],
-      "till",
+      "pos",
       null,
       { receiptPrinterIds: [], paymentSlipPrinterIds: [] },
       { departmentId: "d1", allowedZoneIds: null, startingZoneId: "z1" },

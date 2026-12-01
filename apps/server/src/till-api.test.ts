@@ -181,7 +181,7 @@ describe("requireSession (validates an OPEN session for protected routes)", () =
       deviceId: sessionDeviceId,
       device: {
         deviceId: sessionDeviceId,
-        formFactor: "till",
+        formFactor: "pos",
         label: rows[0]!.label,
         deviceProfileId: rows[0]!.device_profile_id,
         capabilities: [...CAPABILITY_FLAGS],
