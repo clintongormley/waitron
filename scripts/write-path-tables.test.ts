@@ -57,8 +57,11 @@ const REPO_ROOT = join(import.meta.dirname, "..");
  *                                                registered-address routes.
  *   `packages/db/src/node-identity.ts`           stamps a node's public key, from the setup-mode
  *                                                provision route.
- *   `packages/db/src/reserved-identity.ts`       writes a standby's dormant node row, from the boot
- *                                                adoption worker.
+ *   `packages/db/src/reserved-identity.ts`       writes dormant node rows for spare join and replaces
+ *                                                invoice series for restore. The dormant series
+ *                                                writer also serves the standby test fixture.
+ *   `packages/fiscal-verifactu/src/allocation.ts` retires and opens series in one activation.
+ *   `packages/provisioning/src/venue-apply.ts`   creates series at setup without a module series owner.
  *   `packages/db/src/deployment.ts`              stamps the environment.
  *   `packages/node-db/src/box.ts`                writes each box column group and sweeps abandoned
  *                                                rows. Its signing writer and sweep are public;
