@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, formatWholeEuros } from "@waitron/shared";
 import { baseStyles, formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -269,11 +269,6 @@ export class TillWaiterFloat extends LitElement {
   #entry(withdrawal: boolean) {
     const hint = withdrawal ? "" : t("drawer_close.blind_note");
     const label = t(withdrawal ? "drawer_entry.amount" : "waiter_float.count_amount");
-    const currency = new Intl.NumberFormat(currentLocale(), {
-      style: "currency",
-      currency: "EUR",
-      maximumFractionDigits: 0,
-    });
     return html` ${withdrawal ? nothing : html`<p class="note">${t("waiter_float.count_note")}</p>`}
       <div
         data-float-focus
@@ -294,7 +289,7 @@ export class TillWaiterFloat extends LitElement {
                 (amount) =>
                   html`<wt-choice-tile
                     check-position="hidden"
-                    .label=${currency.format(Number(amount))}
+                    .label=${formatWholeEuros(amount, currentLocale())}
                     .selected=${this.quick === amount}
                     .disabled=${this.busy}
                     @click=${() => this.#choose(amount)}

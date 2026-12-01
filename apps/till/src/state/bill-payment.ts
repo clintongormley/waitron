@@ -57,7 +57,9 @@ export const PAYMENT_STATES: Record<BillPaymentView["state"], StringKey> = {
   declined: "bill_pay.state_declined",
 };
 
-const TYPED_AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
+/** The most whole digits a typed amount takes. */
+export const TYPED_WHOLE_DIGITS = 9;
+const TYPED_AMOUNT = new RegExp(`^\\d{1,${TYPED_WHOLE_DIGITS}}(\\.\\d{1,2})?$`);
 
 export function typedAmount(value: string): string | null {
   const typed = parseDecimalInput(value);
@@ -265,6 +267,14 @@ export const REASON_MAX = 500;
  * the permission an `authorization.not_permitted` names.
  * A request that `changes` the bill and got no answer is `network`, as it may have been made.
  */
+/** The box found the cash handed over, or the tip left from it, too little for the payment. */
+export function cashShort(refusal: PayRefusal | null | undefined): boolean {
+  return (
+    refusal?.code === "management.request_invalid" &&
+    (refusal.field === "tendered" || refusal.field === "addedTip")
+  );
+}
+
 export function refusalOf(error: unknown, changes = true): PayRefusal {
   if (changes && isNetworkFailure(error)) return { code: "network" };
   const refused = error as {

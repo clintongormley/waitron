@@ -1,10 +1,16 @@
 const formatters = new Map<string, Intl.NumberFormat>();
+const wholeFormatters = new Map<string, Intl.NumberFormat>();
 
-function euroFormatter(locale: string): Intl.NumberFormat {
-  let formatter = formatters.get(locale);
+function euroFormatter(locale: string, whole = false): Intl.NumberFormat {
+  const cache = whole ? wholeFormatters : formatters;
+  let formatter = cache.get(locale);
   if (formatter === undefined) {
-    formatter = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
-    formatters.set(locale, formatter);
+    formatter = new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: "EUR",
+      ...(whole ? { maximumFractionDigits: 0 } : {}),
+    });
+    cache.set(locale, formatter);
   }
   return formatter;
 }
@@ -17,6 +23,12 @@ function euroFormatter(locale: string): Intl.NumberFormat {
 export function formatMoney(value: string, locale: string): string {
   const formatter = euroFormatter(locale);
   return formatter.format(Number(value));
+}
+
+/** A whole number of euros as `locale` writes them, with no cents: "85.00" is "€85" in English.
+ * For display only; a fraction is rounded. */
+export function formatWholeEuros(value: string, locale: string): string {
+  return euroFormatter(locale, true).format(Number(value));
 }
 
 export interface CurrencySymbol {
