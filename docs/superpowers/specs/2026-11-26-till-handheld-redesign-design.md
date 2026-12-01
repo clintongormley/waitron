@@ -1152,6 +1152,12 @@ opens for that table**, never in the floor read. (A call made in the write-up.)
   with Handed over; owner: "it's probably more whose orders are ready"), then a large **New order**,
   then the counter's **open orders** (paid and in the kitchen, sent and not yet paid where the zone
   prepares first, waiting, parked). No map.
+- **Built as drawn (owner, 2026-12-01, "yes", looking at today's Counter):** today's Counter shows
+  only New order and "Open orders", and a paid order waiting to be handed over sits inside the list
+  with Handed over only once opened. Frame `ad` 1's **To do** section goes above New order: one job
+  row per order to collect, kitchen to chase or guest wanting to pay, each with its coloured edge
+  and its one action (Collected, Pay); the frame's Map/List switch does not apply (no map, above).
+  With nothing open, one muted line under New order: "No orders yet. They'll appear here."
 - **Counter delivery to a table is dropped for now** (owner, 2026-11-26: "drop it for now, keep this
   solution in the backlog in case we need it in the future"). Today a counter order reaches a table
   only through a department transfer the other department accepts, choosing the table

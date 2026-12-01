@@ -53,7 +53,8 @@ pictures and the 9d plan still say "Comp…" and "Void…"; build the words belo
 
 ## Non-goals
 
-- New dishes (not yet sent). Their opened row (7a) and options screen (PR 11) are separate.
+- New dishes (not yet sent), except their discount (§3's last paragraph). Their opened row (7a) and
+  options screen (PR 11) are separate.
 - The bill's ⋮ menu and its choices (§6: full screens with Back).
 - Changing what the box does, except the one recall route in 4. No other server route, request body or fiscal path changes (**my call**; if
   the builder finds one is needed, that is a deviation to raise, not to absorb).
@@ -151,6 +152,15 @@ The sheet steps in place (a Back arrow at its top returns to the ⋮ sheet):
 - "Dish and extras" against a single extra (`comp.whole_dish`) stays where today's window offers it,
   as a row in this step (**my call**: phone 4 does not draw it; it is kept, not dropped).
 - The till's own word stays "Discount…" (the 29 November decision).
+
+**Every discount on the till uses this sheet (owner, 1 December, later the same day: "yes").** On
+a Counter the owner met the two other ways in to `till-adjustment-dialog`
+(`apps/till/src/widgets/adjustment-dialog.ts`): **Discount…** on a dish still in the basket, and
+**Discount the bill** ("Discount the whole bill"). Both take this decision's sheet too: the reason
+first, then Free / % / € with quick amounts and the one button that says what happens. For a dish
+not yet sent there is no How many step when its count is 1; for the whole bill the button reads
+"Take 20% off the bill · −€4.20" and "Dish and extras" does not apply. This narrows the first
+non-goal: new dishes stay out of scope except for their discount.
 
 ### 4. Change… takes the dish back to New order (owner)
 
