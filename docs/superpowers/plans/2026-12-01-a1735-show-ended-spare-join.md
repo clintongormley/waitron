@@ -20,3 +20,7 @@ The watcher’s 09:10 instruction puts the notice and Servers link in the first 
 ## Verify and land
 
 Run the changed server and setup test files and guide checks. Capture the built screen at phone and desktop widths in English and Spanish, in both themes, for Lane P. Run two Claude reviews and land after Lane P and current-head CI clear the branch. Estimate 120 production lines and 105 test lines for detection and the notice, plus the chosen recovery. The existing refusal screen runs before adoption. Allow up to the lane’s three-hour limit to open the PR once recovery is settled.
+
+**Recovery decision, 1 December at 11:52.** The owner chose option 2, recorded in Lane D’s
+questions. Start again clears the ended spare join and its local setup state after the existing
+checks. Setup then opens for a new code. The notice remains the first pull request.

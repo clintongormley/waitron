@@ -361,7 +361,11 @@ import {
   stageStreamRestore,
   validateArchiveForStaging,
 } from "./restore-request.js";
-import { stageResetRequest } from "./reset-request.js";
+import {
+  canResetRemovedSpare,
+  stageRemovedSpareReset,
+  stageResetRequest,
+} from "./reset-request.js";
 import { mountRemovedSparePage } from "./removed-spare-page.js";
 import { boundObjectStore } from "./bounded-store.js";
 import { RESTORE_STAGING_DIR } from "./restore-staging-dirs.js";
@@ -452,7 +456,13 @@ import {
 } from "./mdns.js";
 import { countAsOwnAddresses, type MdnsQuerySocket } from "./box-lookup.js";
 import { ownInterfaceAddresses, requestProvenFromBox } from "./request-from-box.js";
-import { BOX_HOSTNAME, BOX_LEAF_HOSTNAMES, boxHostnameFor, leafHostnamesFor } from "./box-name.js";
+import {
+  BOX_HOSTNAME,
+  BOX_LEAF_HOSTNAMES,
+  boxHostnameFor,
+  leafHostnamesFor,
+  labelContactUrl,
+} from "./box-name.js";
 import { createJobRunner } from "./job-runner.js";
 import { menuActivationJob } from "./menu-activation.js";
 import { owedReceiptJob } from "./owed-receipts.js";
@@ -1878,6 +1888,15 @@ async function bootServer(
       mountRemovedSparePage(app, {
         removed: () => copyStatus?.copy === "removed",
         mainOrigin: main.originUrl,
+        ownOrigin: labelContactUrl(config.managementOrigin, ownNodeId).contactUrl,
+        stage: async () => {
+          if (!(await canResetRemovedSpare(config.stateDir, db, store.node, ownNodeId)))
+            return false;
+          await stageRemovedSpareReset(config.stateDir, ownNodeId);
+          return true;
+        },
+        restart,
+        log,
       });
     const firstCopy =
       latchStore &&

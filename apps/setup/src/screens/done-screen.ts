@@ -145,6 +145,9 @@ export class SetupDoneScreen extends LitElement {
       }
       .tasks .join-ended-help {
         color: var(--wt-color-text);
+      }
+      .tasks .join-ended-help,
+      .tasks .join-ended-restart {
         margin-block-start: var(--wt-space-3);
       }
       .clock dl {
@@ -737,8 +740,13 @@ export class SetupDoneScreen extends LitElement {
                 ${
                   ended
                     ? html`<p class="join-ended-help" data-test="join-ended-help">
-                        ${this.#serversLink(t("done.joining.ended_help"))}
-                      </p>`
+                          ${this.#serversLink(t("done.joining.ended_help"))}
+                        </p>
+                        <p class="join-ended-restart">
+                          <a href=${`/join-ended/start-again?lang=${currentLocale()}`}
+                            >${t("connect.start_again")}</a
+                          >
+                        </p>`
                     : nothing
                 }
               `,

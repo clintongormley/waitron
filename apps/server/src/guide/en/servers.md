@@ -60,7 +60,8 @@ and restarts as the spare. Its page asks you to print its [QR code](servers.md#s
 attach it to the box.
 
 If the new box says **The main box removed this box**, open **System → Servers** on the main box
-and sign in. If its row still says **Removed**, choose **Clear from list**.
+and sign in. If its row still says **Removed**, choose **Clear from list**. On the new box, choose
+**Start again** and confirm. After it restarts, open its setup page to ask for a new code.
 
 On the main box, open **System → Servers** and find the **Main box** and **Spare box** rows. On the spare's row, check its delay in seconds and **Last copy received**.
 Keep both boxes switched on. If the copy is more than a minute behind or **Freshness unknown** stays on screen,
