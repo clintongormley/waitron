@@ -440,6 +440,31 @@ describe("an over-limit walk-up on an empty basket", () => {
       await page.viewport(1280, 800);
     }
   });
+
+  it("at phone width, keeps the menu open when the basket already holds items, as that refusal offers nothing to tap", async () => {
+    await page.viewport(390, 844);
+    try {
+      const el = await mount(fakeBox());
+      await tender(el).updateComplete;
+      await userEvent.click(
+        tender(el).shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!,
+      );
+      await flush(el);
+      await tap(el, small);
+      const sheet = counter(el).shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet]")!;
+      expect(sheet.hidden).toBe(false);
+      await tap(el);
+      await flush(el);
+
+      expect(counter(el).store.lineCount).toBe(1);
+      expect(banner(el)).not.toBeNull();
+      expect(bannerButton(el)).toBeNull();
+      expect(sheet.isConnected && !sheet.hidden).toBe(true);
+      expect(sheet.getBoundingClientRect().height).toBeGreaterThan(0);
+    } finally {
+      await page.viewport(1280, 800);
+    }
+  });
 });
 
 describe("a saved Counter order taken over the limit", () => {

@@ -1,4 +1,5 @@
 import { html, type TemplateResult } from "lit";
+import { ref } from "lit/directives/ref.js";
 import { formatMoney } from "@waitron/shared";
 import type { TillZoneMenu } from "../api/menu-api.js";
 import type { TableState } from "../api/floor-api.js";
@@ -20,6 +21,19 @@ const EXCESS_WORDS = {
   send: "bill.received_exceeds_total_send_excess",
   merge: "bill.received_exceeds_total_merge_excess",
 } as const satisfies Record<ExcessCause, StringKey>;
+
+/** Asks the till to open its customer form, for an add refused for the limit on an empty basket. */
+export const chooseFullInvoice = (event: Event): void => {
+  event.currentTarget!.dispatchEvent(
+    new CustomEvent("choose-invoice", { bubbles: true, composed: true }),
+  );
+};
+
+/** A frame later, once a phone's Counter menu that covered the banner has closed. */
+const bringIntoView = (button?: Element): void => {
+  if (button !== undefined)
+    requestAnimationFrame(() => button.scrollIntoView({ block: "nearest" }));
+};
 
 export function errorText(
   error: CounterError,
@@ -130,10 +144,8 @@ export function errorText(
               variant="secondary"
               size="sm"
               data-over-limit-full-invoice
-              @click=${(event: Event) =>
-                event.currentTarget!.dispatchEvent(
-                  new CustomEvent("choose-invoice", { bubbles: true, composed: true }),
-                )}
+              ${ref(bringIntoView)}
+              @click=${chooseFullInvoice}
               >${t("invoice.full")}</wt-button
             ></span
           >`

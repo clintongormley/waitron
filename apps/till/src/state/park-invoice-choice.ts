@@ -21,7 +21,7 @@ export function overLimitError(
   limit: string,
   store: WorkingOrderStore,
   fullInvoices: boolean,
-): CounterError {
+): Extract<CounterError, { overLimit: string }> {
   return store.lineCount === 0 && fullInvoices
     ? { overLimit: limit, fullInvoice: true }
     : { overLimit: limit };
