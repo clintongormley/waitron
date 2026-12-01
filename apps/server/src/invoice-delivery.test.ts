@@ -1738,14 +1738,14 @@ describe("invoice email automatic retries", () => {
         printJobId: job.jobId,
       });
     });
+    const claimAt = new Date("2026-12-01T00:00:00.000Z");
+    const printJobId = delivery.printJobId!;
     await suite.db
       .update(printJobs)
-      .set({ status: "printing", claimedBy: agent!.id })
-      .where(eq(printJobs.id, delivery.printJobId!));
-    await dueAtStart(delivery.id);
-    const printJobId = delivery.printJobId!;
+      .set({ status: "printing", claimedBy: agent!.id, createdAt: claimAt.toISOString() })
+      .where(eq(printJobs.id, printJobId));
     const claim = await withTransaction(suite.db, (tx) =>
-      claimInvoiceReceipt(tx, printJobId, agent!.id, new Date("2026-12-01T00:00:00.000Z")),
+      claimInvoiceReceipt(tx, printJobId, agent!.id, claimAt),
     );
     await withTransaction(suite.db, (tx) =>
       reportInvoiceDelivery(
