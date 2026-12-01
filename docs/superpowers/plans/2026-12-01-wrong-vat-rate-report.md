@@ -190,6 +190,17 @@ full review path with two Codex angles; **the owner lands both.**
   dish's working line with no à la carte price): period, meal day, invoice, the set menu's name and its
   price, no worked-out VAT, and the row says the weights could not be read. Zero-price dish rows are never
   listed as lines on their own.
+- **D9a. The set menu's filed row is found by name (watcher, 2026-12-01 06:25).** D9's way back does not
+  exist: on a real takeaway Lunch menu sale only the three dish rows have `sale_line_dishes` links; the filed
+  set-menu row has none, and its `product_id`, `menu_id` and `menu_version_id` are null (the build's dump of
+  that sale's `sale_lines` joined to `sale_line_dishes` and `working_order_lines`). So the reader takes the
+  filed `set_menu` rows of the same sale with the set menu's name and no `set_menu_part`, and uses them only
+  when they agree on the price per menu and the rate, the price splitting evenly per menu; anything else is
+  **check by hand** with the sale listed. A give-back of such a set-menu row is listed as check by hand.
+  No issue-time link is added (it would touch every sale and the kitchen and portion readers). "Agree"
+  rather than "exactly one row": two identical menus on one bill file as two rows (asked of the watcher,
+  2026-12-01 07:4x). Check by hand where a weight cannot be read is not built: issue refuses a weighed dish
+  with no price (`apps/server/src/line-vat-rates.ts:66-67`).
 - **D11. A correction is asked for explicitly (watcher, 2026-12-01 04:55).** The request carries
   `correction: true`; without it a day before today is refused as before. With it, a day on or after today
   is refused with the same day error. Why: D2 makes a correction permanent, and a page loaded before the
