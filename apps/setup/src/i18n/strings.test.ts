@@ -94,3 +94,12 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     expect(t("restore.heading", locale)).toBe(t("role.restore.heading", locale));
   },
 );
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "names the action to go back when the main box answers in %s",
+  (locale) => {
+    expect(t("handover.emergency.main_answering_body", locale)).toContain(
+      t("handover.emergency.leave", locale),
+    );
+  },
+);

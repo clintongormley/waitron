@@ -618,6 +618,7 @@ export const handoverValencia = {
   "handover.emergency.servers": "Obri la pàgina Servidors del servidor principal antic",
   "handover.emergency.missingTailAccepted": "Accepte que hi pot faltar l’activitat més recent.",
   "handover.emergency.declare": "Passa a este servidor",
+  "handover.emergency.leave": "Torna arrere",
   "handover.emergency.controlled_link": "Obri el traspàs pendent",
   "handover.emergency.code_expired":
     "És possible que el codi de l’aplicació d’autenticació haja caducat. Introduïx el codi actual i torna-ho a provar.",
@@ -659,6 +660,8 @@ export const handoverValencia = {
     "S’estan aplicant els canvis que este servidor ja ha rebut del principal",
   "handover.emergency.keep_open":
     "Mantín esta pàgina oberta. El servidor es pot reiniciar. La pàgina continuarà automàticament.",
+  "handover.emergency.switching_body":
+    "El canvi s’ha registrat i encara no ha acabat. Inicia sessió per a acabar-lo.",
   "handover.emergency.switching_to": "S’està passant a este servidor",
   "handover.emergency.step_switch": "Canvi registrat: este servidor pren el relleu del local",
   "handover.emergency.keep_open_restart":

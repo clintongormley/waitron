@@ -339,7 +339,8 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
     "El servidor s’està incorporant. Espera que el servidor principal enviï la còpia de les dades del restaurant.",
   "done.joining.copy_restoring":
     "El servidor s’està incorporant. Es copien les dades del restaurant des del servidor principal, que continua fent vendes.",
-  "done.joining.copy_ready": "La còpia s’ha completat i el servidor s’està reiniciant.",
+  "done.joining.copy_ready":
+    "El servidor s’està incorporant. La còpia s’ha completat i el servidor s’està reiniciant.",
   "done.joining.ended_heading": "El servidor principal ha retirat aquest servidor",
   "done.joining.ended_status":
     "Algú ha triat «Treu del local» al servidor principal abans que arribés la primera còpia de les dades del restaurant. Aquest servidor ha deixat d’esperar i no serà el servidor de reserva.",
@@ -369,6 +370,7 @@ export const finishValencia = {
   "provisioning.keep_open": "Mantín esta pàgina oberta.",
   "provisioning.trust_help_before":
     "Si el navegador mostra un avís de certificat o esta pàgina no es connecta,",
+  "provisioning.trust_help_link": "obri l’ajuda sobre el certificat i la connexió",
   "provisioning.trust_help_after":
     "en una pestanya nova. Les dades que has introduït es mantenen en esta pestanya fins que la tanques o la tornes a carregar.",
   "provisioning.reset": "Restablix este servidor",
@@ -405,6 +407,7 @@ export const finishValencia = {
     "El servidor no ha acceptat la clau mestra que conserva esta pàgina. Obri qualsevol pàgina del servidor en un mòbil, ordinador o caixa de la xarxa del local i introduïx-hi la clau mestra de la còpia seleccionada.",
   "done.clock.unanswered":
     "La pàgina no ha pogut obtindre les dos hores del servidor. Els botons Confirma l’hora i Este dispositiu continuen desactivats. Mantín la pàgina oberta. Ho tornarà a demanar automàticament.",
+  "done.description.server": "La pàgina del servidor té un botó per a tornar-lo a iniciar.",
   "done.devices.intro": "Cada dispositiu es reconnecta segons com el vas configurar:",
   "done.devices.ip":
     "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a /setup/trust en este servidor, escaneja el codi QR i torna a configurar el dispositiu.",

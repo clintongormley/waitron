@@ -515,8 +515,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.field.bucket": "Nom del contenidor",
   "restore_bucket.field.region": "Regió",
   "restore_bucket.field.prefix": "Carpeta",
-  "restore_bucket.field.accessKeyId": "Identificador de la clau d’accés",
-  "restore_bucket.field.secretAccessKey": "Clau d’accés secreta",
+  "restore_bucket.field.accessKeyId": "Identificador de la clau",
+  "restore_bucket.field.secretAccessKey": "Clau secreta",
   "restore_bucket.endpoint_hint": "Per a serveis diferents d’Amazon S3",
   "restore_bucket.choose_folder":
     "Aquesta carpeta conté diverses còpies. Tria la carpeta que feia servir el servidor antic.",
