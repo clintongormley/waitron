@@ -29,6 +29,9 @@ interface SavedMenu {
   readonly id: string;
   readonly offerId: string;
   readonly discountId: string | null;
+  /** Holds a discount the bill gives it: among groupings equal in price and in dishes kept in
+   * place, the search prefers one keeping more such rows, of any set-menu kind (spec 6.7). */
+  readonly discounted?: boolean;
 }
 
 interface SavedDish {
@@ -89,6 +92,7 @@ const PLACEMENT_LIMIT = 300;
 const REFINEMENT_WORK_LIMIT = 16_000;
 const REFINEMENTS_PER_MIX = 300;
 const FALLBACK_LIMIT = 100;
+const SWAP_WORK_LIMIT = 8_000_000;
 
 function byId(a: { readonly id: string }, b: { readonly id: string }): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
@@ -277,13 +281,17 @@ export function groupSetMenus(input: SetMenuGroupingInput): SetMenuGrouping {
       (ranked.get(b.id)?.saving ?? 0) - (ranked.get(a.id)?.saving ?? 0) ||
       byId(a, b),
   );
+  const discountedRows = saved.filter(({ discounted }) => discounted === true);
+  const savedCount = (id: string) => ranked.get(id)?.count ?? 0;
+  const stayedOut = dishes.filter(({ id }) => oldPlace.get(id) === null).length;
+  let swaps = 0;
   const optionsFor = (menu: SavedMenu) => byType.get(menu.offerId) ?? [];
   const grantOf = (option: number) => choices[option]!.discount?.id ?? null;
 
-  function candidates(counts: readonly number[]): Menu[] {
+  function candidates(counts: readonly number[], order: readonly SavedMenu[]): Menu[] {
     const remaining = [...counts];
     const chosen = new Map<string, SavedMenu[]>();
-    for (const menu of saved) {
+    for (const menu of order) {
       const prior = chosen.get(menu.offerId) ?? [];
       if (prior.length >= optionsFor(menu).reduce((sum, i) => sum + counts[i]!, 0)) continue;
       prior.push(menu);
@@ -408,6 +416,7 @@ export function groupSetMenus(input: SetMenuGroupingInput): SetMenuGrouping {
     return [
       candidate.totalCents,
       -retained,
+      -candidate.setMenus.filter(({ id }) => oldMenu.get(id)?.discounted === true).length,
       -candidate.setMenus.filter(({ id }) => oldMenu.has(id)).length,
       -candidate.setMenus.filter(
         ({ id, discountId }) => discountId !== null && oldMenu.get(id)?.discountId === discountId,
@@ -633,8 +642,17 @@ export function groupSetMenus(input: SetMenuGroupingInput): SetMenuGrouping {
   let unfinishedFloor = Infinity;
   // A placement solve can compare every eligible portion with every occupied menu.
   const refinementLimit = Math.min(1000, Math.floor(REFINEMENT_WORK_LIMIT / eligibleCount ** 2));
+  // A swap solve's work grows faster than the square of eligible portions, slower than the cube.
+  const swapLimit = Math.floor(SWAP_WORK_LIMIT / eligibleCount ** 2.5);
 
-  function refine(menus: readonly Menu[], priceFloor: number): boolean {
+  function refine(
+    menus: readonly Menu[],
+    priceFloor: number,
+  ): {
+    readonly finished: boolean;
+    readonly first: SetMenuGrouping;
+    readonly placed: readonly (Assignment | undefined)[];
+  } {
     const layout = menuPlacement(menus);
     const percentCount = menus.filter(({ option }) => choices[option]!.round).length;
     const special = (arc: Arc): boolean => {
@@ -659,7 +677,8 @@ export function groupSetMenus(input: SetMenuGroupingInput): SetMenuGrouping {
         consider(materialize(menus, assign(menus, layout, { pins: saved })));
       }
     }
-    if (candidate.totalCents <= priceFloor || priceFloor > best.totalCents) return true;
+    if (candidate.totalCents <= priceFloor || priceFloor > best.totalCents)
+      return { finished: true, first: candidate, placed: first };
 
     const pending = layout.matches.flatMap((matches, i) => {
       const options = matches.filter(special);
@@ -689,9 +708,68 @@ export function groupSetMenus(input: SetMenuGroupingInput): SetMenuGrouping {
       fixed[item.i] = undefined;
       return true;
     }
-    return pending.length === 0 || visit(0);
+    return { finished: pending.length === 0 || visit(0), first: candidate, placed: first };
   }
 
+  // A saved row's kept-dish count is only an estimate, since the cheapest grouping may leave one
+  // of its dishes out, so the discount is weighed by trying each swap rather than by ranking rows.
+  // A swap is solved only when its rows' saved dishes, with those saved outside any set menu, are
+  // at least as many as the dishes now kept in place, since fewer could not tie; swapping a row
+  // none of whose saved dishes remain for another such row only renames it, so its dishes stay put
+  // unsolved. The dishes-kept check assumes a swap cannot lower the price, which a rounded percentage
+  // or a fixed amount larger than the set price can, so `rounds` turns it off; a rename never
+  // changes the placement.
+  function keepDiscounted(
+    menus: readonly Menu[],
+    first: SetMenuGrouping,
+    firstPlaced: readonly (Assignment | undefined)[],
+    rounds: boolean,
+  ): void {
+    let current = menus;
+    let placed = firstPlaced;
+    let currentScore = score(first);
+    const swappable = () => {
+      const chosen = new Set(current.map(({ id }) => id));
+      const reach = current.reduce((sum, { id }) => sum + savedCount(id), stayedOut);
+      return current.flatMap((menu, at) =>
+        oldMenu.get(menu.id)?.discounted === true
+          ? []
+          : discountedRows
+              .filter(
+                ({ id, offerId }) =>
+                  !chosen.has(id) &&
+                  offerId === choices[menu.option]!.offer.id &&
+                  (rounds || reach - savedCount(menu.id) + savedCount(id) >= -currentScore[1]!),
+              )
+              .map(({ id }) => ({ at, id })),
+      );
+    };
+    let options = swappable();
+    for (let index = 0; index < options.length; index++) {
+      const { at, id } = options[index]!;
+      const renamed = savedCount(current[at]!.id) === 0 && savedCount(id) === 0;
+      if (!renamed && swaps++ >= swapLimit) continue;
+      const next = current.map((kept, i) => (i === at ? { id, option: kept.option } : kept));
+      const nextPlaced = renamed ? placed : assign(next, menuPlacement(next));
+      const result = materialize(next, nextPlaced);
+      const nextScore = score(result);
+      const differs = nextScore.findIndex((value, i) => value !== currentScore[i]);
+      if (differs < 0 || nextScore[differs]! > currentScore[differs]!) continue;
+      consider(result);
+      current = next;
+      placed = nextPlaced;
+      currentScore = nextScore;
+      options = swappable();
+      index = -1;
+    }
+  }
+
+  const tried: {
+    menus: readonly Menu[];
+    first: SetMenuGrouping;
+    placed: readonly (Assignment | undefined)[];
+    rounds: boolean;
+  }[] = [];
   const finished = searchMixVectors({
     offerCount: choices.length,
     pairOffer: pairs.map(({ choice }) => choice),
@@ -711,12 +789,52 @@ export function groupSetMenus(input: SetMenuGroupingInput): SetMenuGrouping {
     },
     accept: ({ counts, cost }) => {
       solves++;
-      const menus = candidates(counts);
+      const menus = candidates(counts, saved);
+      if (menus.length === 0) return;
       const floor = Math.ceil(cost / SCALE) + extras + constant;
-      if (menus.length > 0 && !refine(menus, floor))
-        unfinishedFloor = Math.min(unfinishedFloor, floor);
+      const { finished, first, placed } = refine(menus, floor);
+      if (!finished) unfinishedFloor = Math.min(unfinishedFloor, floor);
+      const rounds = menus.some(
+        ({ option }) => choices[option]!.round || choices[option]!.allowance > 0,
+      );
+      if (rounds || first.totalCents === best.totalCents)
+        tried.push({ menus, first, placed, rounds });
     },
   });
+  // The solve limit is shared by every grouping tried, so swaps wait for the search to end and run
+  // only on groupings as cheap as the final best (or any whose price a swap could lower), those
+  // keeping most dishes in place first. After swapLimit solves no more are tried, so a discount
+  // may then lose a tie it could have won.
+  const ranks = new Map(tried.map((grouping) => [grouping, score(grouping.first)]));
+  const byRank = (a: (typeof tried)[number], b: (typeof tried)[number]) => {
+    const [left, right] = [ranks.get(a)!, ranks.get(b)!];
+    const differs = left.findIndex((value, i) => value !== right[i]);
+    return differs < 0 ? 0 : left[differs]! - right[differs]!;
+  };
+  // A grouping can keep in place at most the saved dishes of the saved rows that fit its menus.
+  const savedByKind = new Map<string, number[]>();
+  for (const { id, offerId } of oldMenu.values()) {
+    const counts = savedByKind.get(offerId) ?? [];
+    counts.push(savedCount(id));
+    savedByKind.set(offerId, counts);
+  }
+  for (const counts of savedByKind.values()) counts.sort((a, b) => b - a);
+  const reachOf = (menus: readonly Menu[]) => {
+    const places = new Map<string, number>();
+    for (const { option } of menus) {
+      const kind = choices[option]!.offer.id;
+      places.set(kind, (places.get(kind) ?? 0) + 1);
+    }
+    let reach = stayedOut;
+    for (const [kind, count] of places)
+      for (const saved of (savedByKind.get(kind) ?? []).slice(0, count)) reach += saved;
+    return reach;
+  };
+  const cheapest = best.totalCents;
+  for (const { menus, first, placed, rounds } of tried
+    .filter(({ first, rounds }) => rounds || first.totalCents === cheapest)
+    .sort(byRank))
+    if (rounds || reachOf(menus) >= -bestScore[1]!) keepDiscounted(menus, first, placed, rounds);
   const exact = finished && unfinishedFloor >= best.totalCents;
   if (exact) {
     if (pins.some((pin) => pin !== undefined) && discounts.length > 0) {

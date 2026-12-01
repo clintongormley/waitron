@@ -11,7 +11,6 @@ import {
 import {
   activityLog,
   products,
-  sales,
   workingOrderLines,
   workingOrders,
   type Transaction,
@@ -20,8 +19,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
-import { storedOrderTotal } from "./stored-order-lines.js";
-import { discountRowsHeldOn } from "./testing/bill-discounts.js";
+import { billDiscountReads, salesOf } from "./testing/bill-discounts.js";
 import { cashPayment, send } from "./testing/bill-venue.js";
 import { republishMenus } from "./testing/publish-menu.js";
 import {
@@ -91,11 +89,7 @@ async function preview(billId: string, body: Record<string, unknown>) {
 const percent = (percentBp: number) => ({ action: "discount_percent", percentBp });
 const amount = (value: string) => ({ action: "discount_amount", amount: value });
 
-const shown = (billId: string) => inTx(venue, (tx) => storedOrderTotal(tx, billId));
-
-function held(billId: string) {
-  return inTx(venue, (tx) => discountRowsHeldOn(tx, billId));
-}
+const { held, shown } = billDiscountReads(() => venue);
 
 /** What a refused give must leave alone: the held rows, the revision and the activity log. */
 async function untouched(billId: string) {
@@ -109,12 +103,6 @@ async function untouched(billId: string) {
         .where(and(eq(activityLog.kind, "discount.given"), eq(activityLog.subjectId, billId))),
     ),
   };
-}
-
-function saleTotals(billId: string) {
-  return inTx(venue, (tx) =>
-    tx.select({ total: sales.total }).from(sales).where(eq(sales.workingOrderId, billId)),
-  );
 }
 
 const asksTheReason = (limit: Record<string, unknown>) => ({
@@ -367,7 +355,7 @@ describe("bound portions with a measured extra the till ordered (plan A1621 PR 7
     expect(await shown(billId)).toBe("22.51");
 
     expect((await cashPayment(venue, venue.cookie.staff, billId, "22.51")).status).toBe(200);
-    expect(await saleTotals(billId)).toEqual([{ total: 2251 }]);
+    expect(await salesOf(venue, billId)).toEqual([{ total: 2251 }]);
   });
 });
 
@@ -425,7 +413,7 @@ describe("bound portions with a measured extra (plan A1621 PR 7a, Tests)", () =>
     });
 
     expect((await cashPayment(venue, venue.cookie.staff, billId, "4.47")).status).toBe(200);
-    expect(await saleTotals(billId)).toEqual([{ total: 447 }]);
+    expect(await salesOf(venue, billId)).toEqual([{ total: 447 }]);
   });
 
   it("takes the further 4.47 whole", async () => {

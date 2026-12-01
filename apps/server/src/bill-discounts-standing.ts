@@ -37,20 +37,43 @@ export function askedPosition(
   return Math.max(0, ...held.map(({ position }) => position)) + 1;
 }
 
-/** `bill` without the discount `replaces` names and every row given together with it, and the
- * position the new discount takes. */
+/** What a discount the comp window holds is given on: the whole bill, or a set-menu row. */
+export type AskedTarget = { kind: "bill" } | { kind: "set_menu"; lineId: string };
+
+const WHOLE_BILL: AskedTarget = { kind: "bill" };
+
+/**
+ * What a discount on `target` replaces among `held`. `named` is the row `replaces` names when a
+ * discount on `target` may name it (on a set menu, only one given on that set menu), else the one
+ * given on its set menu (one discount per set menu, spec 6.7). `rows` are the one `replaces` names
+ * and, on a set menu, every one given on it, each with every row given together with it.
+ */
+export function replacedBy(
+  held: Iterable<PendingDiscount>,
+  replaces: string | undefined,
+  target: AskedTarget,
+): { named: PendingDiscount | undefined; rows: PendingDiscount[] } {
+  const all = [...held];
+  const onTarget = (row: PendingDiscount) =>
+    target.kind === "set_menu" && row.setMenuLineId === target.lineId;
+  const named =
+    all.find((row) => row.id === replaces && (target.kind === "bill" || onTarget(row))) ??
+    all.find(onTarget);
+  const groups = new Set(
+    all
+      .filter((row) => row.id === replaces || onTarget(row))
+      .map(({ givenTogether }) => givenTogether),
+  );
+  return { named, rows: all.filter(({ givenTogether }) => groups.has(givenTogether)) };
+}
+
+/** `bill` without the discounts {@link replacedBy} names, and the position the new one takes. */
 function withoutReplaced(
   bill: HeldBill,
   replaces: string | undefined,
+  target: AskedTarget,
 ): { bill: HeldBill; position: number } {
-  const replaced = replaces === undefined ? undefined : bill.held.get(replaces);
-  const gone = new Set(
-    replaced === undefined
-      ? []
-      : [...bill.held.values()]
-          .filter(({ givenTogether }) => givenTogether === replaced.givenTogether)
-          .map(({ id }) => id),
-  );
+  const gone = new Set(replacedBy(bill.held.values(), replaces, target).rows.map(({ id }) => id));
   const position = askedPosition(
     bill.input.discounts,
     bill.input.discounts.filter(({ id }) => gone.has(id)),
@@ -81,10 +104,10 @@ async function heldOn(tx: Transaction, orderId: string): Promise<HeldBill> {
   };
 }
 
-/** `bill` holding the whole-bill discount `ask` asks, under the id {@link ASKED}, in place of the
- * one it replaces. */
-export function withAsked(bill: HeldBill, ask: AdjustmentAsk): HeldBill {
-  const { bill: standing, position } = withoutReplaced(bill, ask.replacesDiscountId);
+/** `bill` holding the discount `ask` asks on `target`, under the id {@link ASKED}, in place of the
+ * ones it replaces. */
+export function withAsked(bill: HeldBill, ask: AdjustmentAsk, target: AskedTarget): HeldBill {
+  const { bill: standing, position } = withoutReplaced(bill, ask.replacesDiscountId, target);
   const amount = ask.action === "discount_amount" ? decimalToCents(ask.amount!) : null;
   const asked = {
     givenTogether: ASKED,
@@ -101,8 +124,8 @@ export function withAsked(bill: HeldBill, ask: AdjustmentAsk): HeldBill {
         ...standing.input.discounts,
         {
           id: ASKED,
-          target: { kind: "bill" },
-          action: ask.action as "discount_percent" | "discount_amount",
+          target,
+          action: ask.action as Exclude<AdjustmentAsk["action"], "cancel">,
           percentBp: ask.action === "discount_percent" ? ask.percentBp! : null,
           amount,
           origin: "given",
@@ -152,7 +175,7 @@ export async function readHeldTakes(
   reasonId: string,
   replaces: string | undefined,
 ): Promise<HeldTakes> {
-  const { bill } = withoutReplaced(await heldOn(tx, orderId), replaces);
+  const { bill } = withoutReplaced(await heldOn(tx, orderId), replaces, WHOLE_BILL);
   if (bill.input.discounts.length === 0) {
     return {
       all: 0,
@@ -172,7 +195,7 @@ export async function readHeldTakes(
   };
 }
 
-/** A line a whole-bill discount moves in the working-out: what it takes off the line, and the
+/** A line a held discount moves in the working-out: what it takes off the line, and the
  * rows it leaves the line at. */
 export interface AskedLine {
   lineId: string;
@@ -181,15 +204,18 @@ export interface AskedLine {
 }
 
 /**
- * A whole-bill discount as the held discounts' working-out (`workOutHeldBill`) gives it. Its
- * {@link HeldTakes} figures are the other held discounts', worked out with it among them; its
- * `rowsLeft` counts it too.
+ * A discount on the whole bill or a set menu as the held discounts' working-out
+ * (`workOutHeldBill`) gives it. Its {@link HeldTakes} figures are the other held discounts', worked
+ * out with it among them; its `rowsLeft` counts it too.
  */
 export interface AskedDiscount extends HeldTakes {
   /** The bill's shown total now. */
   now: Decimal;
-  /** The shown total without the discount it replaces: the bill the discount is given on. */
+  /** What it is given on, the discounts it replaces gone: on the whole bill, the shown total; on a
+   * set menu, what the set menu and the dishes it covers cost once the discounts before it. */
   standing: Decimal;
+  /** Whether it takes all of what it is given on: on the whole bill, leaves the bill at nothing. */
+  takesAll: boolean;
   /** The shown total once it is held. */
   after: Decimal;
   /** What it takes itself, where it stands. */
@@ -222,32 +248,60 @@ function linesMovedBy(bill: HeldBill, worked: WorkedBill, mine: WorkedBillDiscou
   }));
 }
 
-/** {@link AskedDiscount} for the whole-bill discount `ask` asks, worked out where it would stand,
- * the discount it replaces gone. */
-export async function workOutAsked(tx: Transaction, ask: AdjustmentAsk): Promise<AskedDiscount> {
+/** {@link AskedDiscount} for the discount `ask` asks on `target`, worked out where it would stand,
+ * the discounts it replaces gone. */
+export async function workOutAsked(
+  tx: Transaction,
+  ask: AdjustmentAsk,
+  target: AskedTarget,
+): Promise<AskedDiscount> {
   const { total: now, discounts } = await storedOrderFigures(tx, ask.orderId);
   const lines = decimalToCents(now) + (discounts?.worked.takes ?? 0);
-  const bill = withAsked(await heldOn(tx, ask.orderId), ask);
+  const bill = withAsked(await heldOn(tx, ask.orderId), ask, target);
   return heldAsAsked(bill, ASKED, lines, now);
 }
 
-/** {@link AskedDiscount} for `id`, a whole-bill discount `bill` holds, where it stands among the
- * others: `lines` is what the bill's lines come to before any held discount, in cents, and `now`
- * its shown total. */
+/** What the set-menu discount `id`, which `bill` holds, is given on: what Free in its place takes. */
+function setMenuStanding(bill: HeldBill, id: string): number {
+  const free = {
+    ...bill,
+    input: {
+      ...bill.input,
+      discounts: bill.input.discounts.map((discount) =>
+        discount.id === id
+          ? { ...discount, action: "comp" as const, percentBp: null, amount: null }
+          : discount,
+      ),
+    },
+  };
+  return workOutHeldBill(free).discounts.find((discount) => discount.id === id)!.takes;
+}
+
+/** What the discounts `bill` holds other than `id` take off it, in cents. */
+function othersTake(bill: HeldBill, id: string): number {
+  const others = withoutRows(bill, new Set([id]));
+  return others.input.discounts.length === 0 ? 0 : workOutHeldBill(others).takes;
+}
+
+/** {@link AskedDiscount} for `id`, a discount on the whole bill or a set menu that `bill` holds,
+ * where it stands among the others: `lines` is what the bill's lines come to before any held
+ * discount, in cents, and `now` its shown total. */
 export function heldAsAsked(
   bill: HeldBill,
   id: string,
   lines: number,
   now: Decimal,
 ): AskedDiscount {
-  const others = withoutRows(bill, new Set([id]));
-  const standing = others.input.discounts.length === 0 ? 0 : workOutHeldBill(others).takes;
   const worked = workOutHeldBill(bill);
   const mine = worked.discounts.find((discount) => discount.id === id)!;
   const { reasonId } = bill.held.get(id)!;
+  const onSetMenu =
+    bill.input.discounts.find((discount) => discount.id === id)!.target.kind === "set_menu";
+  const standing = onSetMenu ? setMenuStanding(bill, id) : lines - othersTake(bill, id);
   return {
     now,
-    standing: centsToDecimal(lines - standing),
+    standing: centsToDecimal(standing),
+    takesAll: onSetMenu ? mine.takes === standing : worked.takes === lines,
     after: centsToDecimal(lines - worked.takes),
     takes: centsToDecimal(mine.takes),
     cutDown: mine.holds === "cut_down",
@@ -261,9 +315,9 @@ export function heldAsAsked(
   };
 }
 
-/** Refuses `adjustment.exceeds_amount`, naming `standing` as available, an amount above the bill
- * it is given on (spec 6.3) or one the bill could not take whole with it held. The preview and
- * the save both judge an amount here, so they refuse alike. */
+/** Refuses `adjustment.exceeds_amount`, naming `standing` as available, an amount above what it
+ * is given on (spec 6.3) or one the bill could not take whole with it held. The preview and the
+ * save both judge an amount here, so they refuse alike. */
 export function refuseExceedingAmount(asked: AskedDiscount, ask: AdjustmentAsk): void {
   if (ask.action !== "discount_amount") return;
   if (!asked.cutDown && compareDecimal(ask.amount!, asked.standing) <= 0) return;

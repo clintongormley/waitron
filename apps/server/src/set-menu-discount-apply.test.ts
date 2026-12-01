@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   adjustmentEndings,
@@ -144,8 +144,10 @@ async function previewThenApply(billId: string, lineId: string | null, terms: Te
   );
   expect({ rows: await specRows(spec, billId), endings: await endings() }).toEqual(before);
   const { adjustmentIds } = await apply(ask);
-  // A whole-bill discount is held on the bill; its record is written with the invoice's lines.
-  if (lineId === null) await crystallised(venue, billId);
+  expect(adjustmentIds).toEqual([]);
+  // A comp or discount on the whole bill or a set menu is held on the bill; its record is written
+  // with the invoice's lines.
+  await crystallised(venue, billId);
   const records = await venue.db
     .select({
       id: adjustments.id,
@@ -155,10 +157,13 @@ async function previewThenApply(billId: string, lineId: string | null, terms: Te
     })
     .from(adjustments)
     .where(
-      lineId === null
-        ? and(eq(adjustments.workingOrderId, billId), isNull(adjustments.lineId))
-        : eq(adjustments.id, adjustmentIds[0]!),
-    );
+      and(
+        eq(adjustments.workingOrderId, billId),
+        lineId === null ? isNull(adjustments.lineId) : eq(adjustments.lineId, lineId),
+      ),
+    )
+    .orderBy(desc(sql`${adjustments}.rowid`))
+    .limit(1);
   expect(records).toHaveLength(1);
   const { id, ...figures } = records[0]!;
   return { preview, record: figures, id };
@@ -205,7 +210,7 @@ it("leaves a Soup's Bread charged when its Daily is discounted", async () => {
   expect(preview.billTotal.after).toBe("14.10");
 });
 
-it("replaces a Daily's 10% with 20%: the preview says so and writes nothing, the apply ends the 10%", async () => {
+it("replaces a Daily's 10%, written as its invoice writes it, with 20%: the preview says so and writes nothing, the apply ends the 10%", async () => {
   const { tabId } = await billOf(["Soup", "Hake"]);
   const daily = await dailyOf(tabId);
   const first = await previewThenApply(tabId, daily, percent(1000));
@@ -319,6 +324,7 @@ describe("a whole-bill comp or discount on a bill whose Daily holds 10% previews
   ])("$name", async ({ terms }) => {
     const { tabId } = await billOf(["Soup", "Sirloin"]);
     await apply(await askFor(tabId, await dailyOf(tabId), percent(1000)));
+    await crystallised(venue, tabId);
     expect(await total(tabId)).toBe(1710);
 
     const { preview, record } = await previewThenApply(tabId, null, terms);
@@ -348,6 +354,7 @@ it("previews a Daily's Free replaced by 10.00 off under the same reason as its a
     operatorId: WAITER,
   });
   await apply(await under(FREE));
+  await crystallised(venue, tabId);
   expect(await total(tabId)).toBe(0);
 
   const ask = await under(off("10.00"));
@@ -356,6 +363,7 @@ it("previews a Daily's Free replaced by 10.00 off under the same reason as its a
   );
   expect(preview).toMatchObject({ replaces: { action: "comp" }, needsApproval: null });
   await apply(ask);
+  await crystallised(venue, tabId);
 
   expect(await total(tabId)).toBe(400);
   expect(preview.billTotal.after).toBe("4.00");

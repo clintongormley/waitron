@@ -303,6 +303,22 @@ describe("planBillGrouping", () => {
     expect(plan.deletes).toEqual([]);
   });
 
+  it("hands the calculation the saved set-menu rows the bill's discounts are on as discounted (D16)", () => {
+    const lines = [
+      placed(dish("soup", 1, "soup"), "menu-a", 0),
+      placed(dish("hake", 2, "hake"), "menu-a", 1),
+      menuRow("menu-a", 3),
+      placed(dish("soup-2", 4, "soup"), "menu-b", 0),
+      menuRow("menu-b", 5),
+    ];
+    const calculate = vi.fn(groupSetMenus);
+    planBillGrouping(lines, none, [daily], ids(), calculate, new Set(["menu-b"]));
+    expect(calculate.mock.calls[0]![0].previous!.setMenus).toEqual([
+      { id: "menu-a", offerId: "daily:v1-hash", discountId: null },
+      { id: "menu-b", offerId: "daily:v1-hash", discountId: null, discounted: true },
+    ]);
+  });
+
   it("numbers each new set-menu row after the bill's highest line, in its dishes' order", () => {
     const lines = [
       dish("soup-1", 1, "soup"),

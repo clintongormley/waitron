@@ -262,6 +262,12 @@ transferred to a new bill, the 10% discount goes with them").
 attaches to the set menu the destination's grouping forms from those dishes, if one of that type
 holds them; otherwise it is flagged there (**watcher's proposal**, carrying over plan D51).
 
+_2026-12-01 (builder's call, A1621 7b; spec silent): when the set menu the grouping forms there
+already holds a discount of its own, or two arriving discounts' set menus become one, the set menu
+keeps one: a discount already on the destination's row, else the one whose row the grouping kept.
+Each other is kept, taking nothing, and asked about, as when its set menu breaks up (6.6, 6.7).
+Pinned by `apps/server/src/set-menu-discount-arriving.test.ts`._
+
 ### 6.5 What the bill shows before the invoice
 
 The total shown is the stored lines (set menus worked out, at their undiscounted prices) less what
@@ -342,9 +348,12 @@ says so (**watcher's proposal**).
 ### 6.7 Set menus
 
 - The grouping runs on undiscounted prices and never looks at discounts, except that a dish with
-  its own discount stays out of it (spec of 24 Nov §6) and, between equally cheap answers, the one
-  that keeps a discounted set-menu row is preferred, so a discount is not lost for no saving
-  (**watcher's proposal**).
+  its own discount stays out of it (spec of 24 Nov §6) and, between answers equally cheap and
+  keeping as many dishes where they were, the one that keeps a discounted set-menu row is preferred,
+  so a discount is not lost for no saving (**watcher's proposal**). Keeping dishes where they were
+  comes first; a discounted row decides only between groupings that keep as many dishes where they
+  were, even when that puts another diner's dish under its discount (**watcher**, 1 December, lane B
+  `questions.md`, 05:47 and 07:58).
 - Nothing freezes a set menu because of a discount any more. Freezing by a cancel that kept its
   charge, and by a service cancellation, stays (`set-menu-freeze.ts:25-40`).
 - A whole-bill discount is shared at the invoice over what each line is charged, so a dish charged

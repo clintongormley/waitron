@@ -6,7 +6,13 @@ import {
   computeAdjustmentReport,
   createAdjustmentReason,
 } from "@waitron/adjustments";
-import { adjustmentLines, kitchenCourses, products, type Transaction } from "@waitron/db";
+import {
+  adjustmentLines,
+  adjustments,
+  kitchenCourses,
+  products,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   addProducts,
@@ -34,7 +40,7 @@ import { getHeldOrder } from "./working-order-held-read.js";
 import { parkOrder } from "./working-order-open.js";
 import { updateHeldOrder, updateOrderLine } from "./working-order-held-write.js";
 import { REASONS } from "./testing/adjustment-venue.js";
-import { crystallised } from "./testing/bill-discounts.js";
+import { billDiscountReads, crystallised } from "./testing/bill-discounts.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
@@ -239,6 +245,8 @@ async function billOf(lines: readonly Line[]): Promise<Bill> {
 }
 
 const rows = (billId: string) => specRows(spec, billId);
+
+const { held, shown, askedAbout } = billDiscountReads(() => venue);
 
 async function total(billId: string) {
   return (await rows(billId)).reduce((sum, { lineTotal }) => sum + lineTotal, 0);
@@ -471,18 +479,25 @@ it("keeps a Free given on the Bread alone in the report once the Bread is remove
 
 it("keeps a Daily's 50% when its Sirloin is given a Sauce (D49)", async () => {
   const { tabId } = await billOf([dish("Soup"), dish("Sirloin")]);
-  const given = await give(tabId, (await rowOf(tabId, "Daily menu")).id, percent(5000));
-  expect(await total(tabId)).toBe(950);
+  const daily = await rowOf(tabId, "Daily menu");
+  await give(tabId, daily.id, percent(5000));
+  const [given] = await held(tabId);
+  expect(await shown(tabId)).toBe("9.50");
 
   await editLine(tabId, (await rowOf(tabId, "Sirloin")).lineNo, { extras: [sauce] });
 
   expect(await endingsOn(tabId)).toEqual([]);
+  expect(await held(tabId)).toMatchObject([{ id: given!.id, setMenuLineId: daily.id }]);
+  expect(await askedAbout(tabId)).toBeNull();
+  expect(await shown(tabId)).toBe("11.50");
+  await crystallised(venue, tabId);
   const [standing] = await venue.db
     .select({ reduction: adjustmentLines.reduction })
     .from(adjustmentLines)
+    .innerJoin(adjustments, eq(adjustments.id, adjustmentLines.adjustmentId))
     .where(
       and(
-        eq(adjustmentLines.adjustmentId, given),
+        eq(adjustments.workingOrderId, tabId),
         eq(adjustmentLines.lineId, (await rowOf(tabId, "Sirloin")).id),
       ),
     );
@@ -636,11 +651,12 @@ it("ends nothing when a basket save names another menu item in a discounted dish
   expect(await priced(tabId)).toEqual([{ what: "Soup", price: 600 }]);
 });
 
-it("takes a Daily's 50% off when a basket save names its Rice pot at another variant", async () => {
+it("keeps a Daily's 50%, its Daily kept, when a basket save names its Rice pot at another variant", async () => {
   const { tabId } = await billOf([dish("Soup"), ricePotOf(ricePot.half)]);
   const daily = await rowOf(tabId, "Daily menu");
-  const given = await give(tabId, daily.id, percent(5000));
-  expect(await total(tabId)).toBe(700);
+  await give(tabId, daily.id, percent(5000));
+  const [given] = await held(tabId);
+  expect(await shown(tabId)).toBe("7.00");
   const soup = await rowOf(tabId, "Soup");
   const half = await rowOf(tabId, "Rice pot");
 
@@ -649,11 +665,14 @@ it("takes a Daily's 50% off when a basket save names its Rice pot at another var
     { workingOrderLineId: half.id, ...ricePotOf(ricePot.full) },
   ]);
 
-  expect(await endingsOn(tabId)).toEqual([
-    { adjustmentId: given, why: "variant_changed", dishName: "Rice pot", lineId: null },
-  ]);
+  expect(await endingsOn(tabId)).toEqual([]);
   expect(await rowOf(tabId, "Rice pot")).toMatchObject({ productId: ricePot.full });
-  expect(await total(tabId)).toBe(1400);
+  expect((await rowOf(tabId, "Daily menu")).id).toBe(daily.id);
+  expect(await held(tabId)).toMatchObject([{ id: given!.id, setMenuLineId: daily.id }]);
+  expect(await askedAbout(tabId)).toBeNull();
+  expect(await shown(tabId)).toBe("7.00");
+  await crystallised(venue, tabId);
+  expect(await total(tabId)).toBe(700);
 });
 
 it("takes only the cancelled Sea bass's share of a row's 5.00 off", async () => {

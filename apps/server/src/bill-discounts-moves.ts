@@ -69,6 +69,8 @@ export interface MovedLines {
 export interface ArrivingSetMenu {
   id: string;
   setMenuId: string;
+  /** The row it was on before the move; null when it had lost its row. */
+  setMenuLineId: string | null;
   dishIds: string[];
 }
 
@@ -151,6 +153,7 @@ export async function setMenuDiscountsArriving(
   return held.map(({ id, setMenuId, setMenuLineId }) => ({
     id,
     setMenuId: setMenuId!,
+    setMenuLineId,
     dishIds: (setMenuLineId === null ? undefined : placed.get(setMenuLineId)) ?? [],
   }));
 }
@@ -171,7 +174,10 @@ async function setMenuRowsOf(tx: Transaction, billId: string): Promise<Map<strin
 
 /**
  * Each of `arriving` on `toBillId`, on the row of its set menu its grouping now places every one of
- * its dishes in, or on no row when there is none (spec 6.4, 6.7).
+ * its dishes in, or on no row when there is none (spec 6.4, 6.7). A set menu carries one discount
+ * of its own (spec 6.7): a row already holding one keeps it, and one arriving still on its own row
+ * goes before the others, so of two set menus the grouping made one of, the one whose row it kept
+ * keeps its discount. The others go on no row, as when their set menu breaks up.
  */
 async function placeArriving(
   tx: Transaction,
@@ -180,9 +186,22 @@ async function placeArriving(
   destination: readonly BillDiscountLine[],
   menuRows: ReadonlyMap<string, string>,
 ): Promise<void> {
-  for (const { id, setMenuId, dishIds } of arriving) {
-    const rowId = rowHoldingEvery(destination, menuRows, setMenuId, dishIds);
-    await placeSetMenuDiscount(tx, id, toBillId, rowId);
+  const arrivingIds = new Set(arriving.map(({ id }) => id));
+  const holding = new Set(
+    (await readPendingDiscounts(tx, [toBillId])).flatMap(({ id, lineId, setMenuLineId }) =>
+      lineId === null && setMenuLineId !== null && !arrivingIds.has(id) ? [setMenuLineId] : [],
+    ),
+  );
+  const rows = arriving.map((discount) => ({
+    discount,
+    rowId: rowHoldingEvery(destination, menuRows, discount.setMenuId, discount.dishIds),
+  }));
+  const onOwnRow = ({ discount, rowId }: (typeof rows)[number]) =>
+    rowId !== null && rowId === discount.setMenuLineId ? 0 : 1;
+  for (const { discount, rowId } of rows.sort((a, b) => onOwnRow(a) - onOwnRow(b))) {
+    const free = rowId !== null && !holding.has(rowId) ? rowId : null;
+    if (free !== null) holding.add(free);
+    await placeSetMenuDiscount(tx, discount.id, toBillId, free);
   }
 }
 

@@ -2,22 +2,14 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { adjustments } from "@waitron/adjustments";
-import {
-  activityLog,
-  billPayments,
-  parties,
-  sales,
-  workingOrders,
-  type Transaction,
-} from "@waitron/db";
+import { activityLog, billPayments, parties, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { TrustedClock } from "@waitron/fiscal";
 import { applyAdjustment } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readOrderRevision } from "./working-order-context.js";
-import { storedOrderTotal } from "./stored-order-lines.js";
-import { discountRowsHeldOn } from "./testing/bill-discounts.js";
+import { billDiscountReads, salesOf } from "./testing/bill-discounts.js";
 import { cancelItemForTest } from "./testing/cancel-line.js";
 import { cashPayment, send } from "./testing/bill-venue.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
@@ -93,7 +85,7 @@ async function preview(billId: string, body: Record<string, unknown>) {
 
 const tenPercent = { action: "discount_percent", percentBp: 1000 };
 
-const shown = (billId: string) => inTx(venue, (tx) => storedOrderTotal(tx, billId));
+const { held, shown } = billDiscountReads(() => venue);
 
 async function lineTotals(billId: string) {
   return (await rowsOf(venue, billId)).map(({ name, unitPriceGross, lineTotal }) => [
@@ -101,10 +93,6 @@ async function lineTotals(billId: string) {
     unitPriceGross,
     lineTotal,
   ]);
-}
-
-function held(billId: string) {
-  return inTx(venue, (tx: Transaction) => discountRowsHeldOn(tx, billId));
 }
 
 function recorded(billId: string) {
@@ -119,12 +107,6 @@ function recorded(billId: string) {
 async function payInCash(billId: string) {
   const due = await shown(billId);
   return cashPayment(venue, venue.cookie.staff, billId, due);
-}
-
-function saleTotals(billId: string) {
-  return inTx(venue, (tx) =>
-    tx.select({ total: sales.total }).from(sales).where(eq(sales.workingOrderId, billId)),
-  );
 }
 
 describe("a whole-bill discount held on the bill", () => {
@@ -150,7 +132,7 @@ describe("a whole-bill discount held on the bill", () => {
     expect(await shown(billId)).toBe("46.80");
 
     expect((await payInCash(billId)).status).toBe(200);
-    expect(await saleTotals(billId)).toEqual([{ total: 4680 }]);
+    expect(await salesOf(venue, billId)).toEqual([{ total: 4680 }]);
     expect(await recorded(billId)).toEqual([{ reduction: 520, percentBp: 1000 }]);
     expect(await held(billId)).toEqual([]);
   });
@@ -277,7 +259,7 @@ describe("a whole-bill discount held on the bill", () => {
       code: "adjustment.no_longer_applies",
       params: { discounts: [{ why: "cut_down", action: "discount_amount", amount: "10.00" }] },
     });
-    expect(await saleTotals(billId)).toEqual([]);
+    expect(await salesOf(venue, billId)).toEqual([]);
   });
 
   it("refuses an amount above the bill's shown total, and one the bill could not take whole, writing nothing", async () => {

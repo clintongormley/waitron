@@ -17,7 +17,7 @@ import { parkOrder } from "./working-order-open.js";
 import { markServed } from "./working-order-serving.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
-import { holdDiscount } from "./testing/bill-discounts.js";
+import { crystallised, discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, ensureOperator, reasonIdOf } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
@@ -380,7 +380,7 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     expect(await totalOf(bill.tabId)).toBe("2.00");
   });
 
-  it("prices a dish with no comp of its own out of a comped Daily, the comp coming off: the Soup left at 6.00 (D18, D50)", async () => {
+  it("prices a dish with no comp of its own out of a comped Daily: the Soup left at 6.00 (D18, D50)", async () => {
     const bill = await seatedBill("Soup", "Hake");
     await compSpecLine(spec, bill.tabId, await specLineId(spec, bill.tabId, "Daily menu"));
     expect(await totalOf(bill.tabId)).toBe("0.00");
@@ -395,7 +395,7 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     ]);
   });
 
-  it("keeps a comped Daily at its stored price when it is chosen", async () => {
+  it("takes a comped Daily with its comp when it is chosen", async () => {
     const bill = await seatedBill("Soup", "Hake");
     await compSpecLine(spec, bill.tabId, await specLineId(spec, bill.tabId, "Daily menu"));
     const water = await sendWater(bill);
@@ -758,6 +758,16 @@ describe("Pay for items of every dish", () => {
       code: "bill.all_items_chosen",
       params: { workingOrderId: bill.tabId },
     });
+    expect((await specGrouping(spec, elsewhere)).rows).toEqual([
+      { what: "Soup", price: 0, in: "Daily menu 1" },
+      { what: "Hake", price: 0, in: "Daily menu 1" },
+      { what: "Daily menu 1", price: 1400 },
+    ]);
+    expect(await inTx(venue, (tx) => discountRowsHeldOn(tx, elsewhere))).toMatchObject([
+      { action: "comp", setMenuLineId: await specLineId(spec, elsewhere, "Daily menu") },
+    ]);
+    expect(await inTx(venue, (tx) => storedOrderTotal(tx, elsewhere))).toBe("0.00");
+    await crystallised(venue, elsewhere);
     expect((await specGrouping(spec, elsewhere)).rows).toEqual([
       { what: "Soup", price: 0, in: "Daily menu 1" },
       { what: "Hake", price: 0, in: "Daily menu 1" },

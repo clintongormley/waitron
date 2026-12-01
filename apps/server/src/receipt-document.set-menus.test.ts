@@ -12,6 +12,7 @@ import { applyAdjustment } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
+import { regroupBills } from "./set-menu-regroup.js";
 import { crystallised } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
@@ -431,7 +432,9 @@ it("after a set menu leaves the bill, a reprint by sale id prints each discount 
     tx.delete(workingOrderLines).where(eq(workingOrderLines.id, dailies[2]!)),
   );
   await compLine(bill.tabId, firstSpecial!, 1000);
-  // Added after the discount, which works out the bill's set menus and would drop the empty ones.
+  await crystallised(venue, bill.tabId);
+  await inTx(venue, (tx) => regroupBills(tx, [bill.tabId]));
+  // Added after the bill's set menus are worked out, which would drop the empty ones.
   await addEmptySpecSetMenus(spec, bill.tabId, spec.special);
   await addEmptySpecSetMenus(spec, bill.tabId, spec.daily, 2);
   const lines = await specRows(spec, bill.tabId);

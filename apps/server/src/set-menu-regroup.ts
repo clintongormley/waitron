@@ -1,5 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
+  billDiscounts,
   insertInChunks,
   newId,
   nowIso,
@@ -147,19 +148,48 @@ export async function saveBillGrouping(
   return writeBillGrouping(tx, billId, bill!.setMenusExact, copies, calculate);
 }
 
+/** Which of `lines`' set-menu rows a held discount is given on. */
+async function discountedSetMenus(
+  tx: Transaction,
+  lines: readonly GroupingLine[],
+): Promise<Set<string>> {
+  const lineIds = lines.flatMap(({ id, setMenuRole }) => (setMenuRole === "set_menu" ? [id] : []));
+  if (lineIds.length === 0) return new Set();
+  const rows = await tx
+    .select({ setMenuLineId: billDiscounts.setMenuLineId })
+    .from(billDiscounts)
+    .where(
+      inArray(
+        billDiscounts.setMenuLineId,
+        sql`(select value from json_each(${JSON.stringify(lineIds)}))`,
+      ),
+    );
+  return new Set(rows.map(({ setMenuLineId }) => setMenuLineId!));
+}
+
+/** How {@link regroupBills} would group `lines` over `copies`. `discounted: false` leaves out which
+ * saved rows hold a discount, which orders only groupings equal in price. */
 export async function planGrouping(
   tx: Transaction,
   lines: readonly GroupingLine[],
   copies: readonly GroupingCopy[],
   calculate?: Calculate,
   ending?: Ending,
+  { discounted = true }: { discounted?: boolean } = {},
 ): Promise<GroupingPlan> {
   const sources = await frozenLineIdSources(
     tx,
     lines.map(({ id }) => id),
     ending,
   );
-  return planBillGrouping(lines, frozenLinesOf(lines, sources), copies, newId, calculate);
+  return planBillGrouping(
+    lines,
+    frozenLinesOf(lines, sources),
+    copies,
+    newId,
+    calculate,
+    discounted ? await discountedSetMenus(tx, lines) : undefined,
+  );
 }
 
 /** Whether `row` is a share of a bill (D8) held on a line `dishesOf` names. */
@@ -551,7 +581,8 @@ async function planDrop(
   ending?: Ending,
 ): Promise<number> {
   if (groupsNothing(lines, copies)) return 0;
-  return dropOf(lines, await planGrouping(tx, lines, copies, undefined, ending));
+  const plan = await planGrouping(tx, lines, copies, undefined, ending, { discounted: false });
+  return dropOf(lines, plan);
 }
 
 /** By how much, in cents, `plan` lowers the total of `lines`. */

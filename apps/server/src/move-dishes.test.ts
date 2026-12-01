@@ -67,6 +67,7 @@ import { freezeBillLine } from "./testing/set-menu-bill-fixture.js";
 import { readLineCancellations } from "./line-service-state.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
+import { crystallised, discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { releaseDeliveries } from "./delivery-release.js";
 import "./errors.js";
 
@@ -1286,16 +1287,31 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
         rows: [
           { what: "Soup", price: 0, in: "Daily menu 1" },
           { what: "Hake", price: 0, in: "Daily menu 1" },
-          { what: "Daily menu 1", price: 0 },
+          { what: "Daily menu 1", price: 1400 },
         ],
-        total: 0,
+        total: 1400,
       });
+      const [free] = await inTx(spec.venue, (tx) => discountRowsHeldOn(tx, p.bill1));
+      expect(await inTx(spec.venue, (tx) => storedOrderTotal(tx, p.bill1))).toBe("0.00");
 
       await refusedUnchanged(p, ["Soup", "Hake"], choiceRequired(p));
       await moveNamed(p, ["Soup", "Hake"], KEEP_ACME);
 
       expect(await specGrouping(spec, p.bill1)).toEqual(NONE);
       expect(await specGrouping(spec, p.bill2)).toEqual(comped);
+      expect(await inTx(spec.venue, (tx) => discountRowsHeldOn(tx, p.bill2))).toMatchObject([
+        { id: free!.id, setMenuLineId: await specLineId(spec, p.bill2, "Daily menu") },
+      ]);
+      expect(await inTx(spec.venue, (tx) => storedOrderTotal(tx, p.bill2))).toBe("0.00");
+      await crystallised(spec.venue, p.bill2);
+      expect(await specGrouping(spec, p.bill2)).toEqual({
+        rows: [
+          { what: "Soup", price: 0, in: "Daily menu 1" },
+          { what: "Hake", price: 0, in: "Daily menu 1" },
+          { what: "Daily menu 1", price: 0 },
+        ],
+        total: 0,
+      });
       expect(await invoiceOf(spec.venue, p.bill2)).toMatchObject(invoiceTo(ACME));
     });
 

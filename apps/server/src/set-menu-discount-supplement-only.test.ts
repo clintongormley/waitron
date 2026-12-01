@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { adjustmentEndings, createAdjustmentReason } from "@waitron/adjustments";
 import { adjustments } from "@waitron/db";
@@ -14,6 +14,7 @@ import { insertPartyBill } from "./parties.js";
 import { payForItems, previewPayForItems } from "./pay-for-items.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { REASONS } from "./testing/adjustment-venue.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
 import { cancelReasonId, ensureOperator } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
@@ -134,7 +135,17 @@ async function previewThenApply(billId: string, lineId: string, terms: Terms) {
       venue.cfg.locale,
     ),
   );
-  return { preview, id: adjustmentIds[0]! };
+  expect(adjustmentIds).toEqual([]);
+  // A set menu's comp or discount is held on the bill; its record is written with the invoice's
+  // lines.
+  await crystallised(venue, billId);
+  const [written] = await venue.db
+    .select({ id: adjustments.id })
+    .from(adjustments)
+    .where(and(eq(adjustments.workingOrderId, billId), eq(adjustments.lineId, lineId)))
+    .orderBy(desc(sql`${adjustments}.rowid`))
+    .limit(1);
+  return { preview, id: written!.id };
 }
 
 async function otherBill(bill: Bill): Promise<Bill> {
