@@ -38,19 +38,18 @@ save's shape (`toDraftLineInput`, `apps/till/src/state/draft-lines.ts:19`). It a
   The route passes `passive: true`, with one line at the route saying why: the quote records no "last seen" time for
   the device, as its GET twin does (`till-session.ts:224-240`). The other `passive: true` routes I checked are all GETs.
   The check that a change came from the box's own page already covers the route (`app.use("*", …)`, `boot.ts:1316`).
-- **Shared line step.** In `order-drafts.ts`, move how the save turns an incoming line into a stored one (the set-menu
-  fallback and `allowStale`, `:387-400`) into one helper. `saveDraft` and the new `readGivenDraftRound` both call it.
-  `readGivenDraftRound` does the following, refusing with `management.request_invalid` and `field: "lines.N.<name>"`:
+- **Line step.** `readGivenDraftRound` compares each given line with the saved line of the same id directly; `saveDraft`
+  is unchanged. It does the following, refusing with `management.request_invalid` and `field: "lines.N.<name>"` (a
+  missing list: `lines`; a set menu's line at other than one portion: `quantity`, the save's own field):
   - parses with `parseDraftLines` (`:1147`);
   - reads the open draft as `readDraftRound` does (`:286-296`);
   - refuses a line with no id, an id the draft does not hold, or an id named twice (as the save does, `:381-386`);
   - refuses a line whose menu item, variant, menu version or set menu differs from its stored line, so only quantity,
-    options, extras, note and course can differ. A strange body therefore never reaches `offers.get(…)!`
-    (`set-menu-draft-preview.ts:53`) to answer 500;
+    options, extras, note and course can differ;
   - runs `requireCourses` (`:1196`), because a course change keeps the line's id.
 
   It skips the save's checks on places, which pricing flattens anyway (`shapeDraftRound`, `:341-348`), and its zone,
-  set-menu and not-sold-separately checks. Every line's dish matches a stored line that passed those checks at its
+  set-menu offer and not-sold-separately checks (it does run the save's one-portion rule for a set menu's line). Every line's dish matches a stored line that passed those checks at its
   save, and pricing refuses whatever it cannot price. It then runs the second half of `readDraftRound` (`:298-320`),
   moved into one function both use. `readDraftPreview` takes an optional round in place of its call at `:27`.
 - **Nothing is written.** Quote mode skips pricing's only write, `confirmLateDishes` (`working-order-pricing.ts:657-660`).

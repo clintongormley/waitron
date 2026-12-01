@@ -194,7 +194,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | PUT  /api/parties/:id/drafts                            | party                  | refuses PUT /api/parties/:id/drafts                  |
  * | GET  /api/parties/:id/split-sources                     | party                  | refuses GET /api/parties/:id/split-sources           |
  * | GET  /api/parties/:id/bills/:billId/draft-preview       | party                  | refuses GET /api/parties/:id/bills/:billId/draft-preview |
- * | POST /api/parties/:id/bills/:billId/draft-preview       | party, before the body's shape and lines | refuses POST /api/parties/:id/bills/:billId/draft-preview; "lets the Deli quote lines on its own bill"; "checks a quote's zone before its body's shape" |
+ * | POST /api/parties/:id/bills/:billId/draft-preview       | party, before the body's shape and lines | refuses POST /api/parties/:id/bills/:billId/draft-preview; "lets the Deli quote lines on its own bill..."; "checks a quote's zone before its body's shape" |
  * | GET /api/parties/:id/lines/:lineId/cancellation; POST /api/parties/:id/lines/:lineId/cancel-item | party, current profile inside the transaction | line-cancel-api.test.ts: "checks the party zone for %s and admits it once allowed" |
  * | GET /api/working-orders/:id/lines/:lineId/cancellation; POST /api/working-orders/:id/lines/:lineId/cancel-item | bill, current profile inside the transaction | line-cancel-api.test.ts: "checks Counter take-orders, admission and zone for %s before acting" |
  * | GET /api/make-now/cancellations | retained line's bill or the void event's source bill, current profile inside the transaction | line-cancel-api.test.ts: "returns only visible full voids for Make now" |
