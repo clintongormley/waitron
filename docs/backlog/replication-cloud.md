@@ -201,10 +201,9 @@ controls remain open; no provider work is authorised.
   chart is stale. A box that starts without a saved chart has no signed peer to ask. A former spare
   removed while away can still start selling if its stale chart makes the peer optional and the peer
   refuses its signed question with `handover.peer_unknown`.
-- **(vii) Removal and promotion before the main box records the spare.** Keep the spare's storage
-  unreachable from the main box, start the spare, remove it before the main box records its node
-  row, then let it post its chart and try promotion. Measure what both running boxes answer,
-  what they report to staff, and whether either can sell (A1731).
+- **A spare removed before its first copy still reports that it is waiting.** The main box marks it
+  removed while the spare's `/api/box/status` stays pending with its copy waiting. Decide how the
+  spare should tell the person at setup that the main box ended the join.
 
 ## Fiscal-certificate distribution
 
@@ -509,8 +508,8 @@ Slice 3.
 
 ## Bundle: Remaining setup and failover gaps
 
-- **Setup replay, incomplete adoption and membership trust.** Decide what the spare sees when
-  approval is refused and qualify removal and membership trust.
+- **Setup replay, incomplete adoption and membership trust.** Qualify trust in a stale chart and
+  decide what the spare should show when the main box removes it before its first copy.
   [Detail](replication-cloud.md#setup-replay-incomplete-adoption-and-membership-trust)
 - **Replication, membership & failover residuals.** The setup-wizard choice, carry-in qualification,
   retirement, re-admission, restore/promotion, certificates and payment qualification remain.
@@ -560,6 +559,16 @@ Slice 3.
   [Detail](replication-cloud.md#a1276-after-two-promotions-a-box-can-refuse-the-main-boxs-chart)
 
 ## Decisions and deliberate limits
+
+**Removal before a spare's first copy (A1731).** With the spare's store unreachable, the running main
+box accepted Remove without declarations, marked the spare removed and deleted the pending link.
+`boot.joining-spare-answers.test.ts` records a cash sale before and after the removal and checks that
+no spare row appeared. The spare's emergency-switch preview and payment requests both returned 404
+before and after removal. Its status stayed pending, and the main box logged the removal without a
+new dashboard alert in the rehearsal. The spare had no chart in either read. The chart sender only
+starts on the full boot path (`postChartToSource` in `apps/server/src/boot.ts`, source read).
+`spare-join.test.ts` checks that a successful storage probe also leaves a removed link gone, with
+no spare row and no copy restart.
 
 **A spare can retry from its placed copy when the signed digest identifies it.** Opening with a
 different SQLite version can prevent that match. A damaged retained file can also stop the start

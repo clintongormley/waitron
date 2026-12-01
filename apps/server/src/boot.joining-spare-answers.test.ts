@@ -1,4 +1,5 @@
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
+import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -10,6 +11,7 @@ import {
   insertReservedNodeTx,
   nodes,
   readNodeMembership,
+  readTaxpayer,
   stampDeployment,
   withTransaction,
   writeNodeMembership,
@@ -20,9 +22,12 @@ import { openManagementSession } from "@waitron/identity/test/fixtures.js";
 import { endorseKey } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { emptyDrainResult } from "@waitron/fiscal";
+import { seedNamedFixtureSif } from "@waitron/fiscal-verifactu/test/sif-fixture.js";
 import { enabledModules } from "@waitron/module";
-import { readNodeMode } from "@waitron/node-db";
+import { readNodeMode, readPairLink } from "@waitron/node-db";
 import { planVenue } from "@waitron/provisioning";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { nodeId } from "@waitron/shared";
 import { applyAllocatedTestVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { adoptFromPrimary } from "./adopt.js";
 import type { StartedServer } from "./boot.js";
@@ -41,6 +46,8 @@ import {
   type RetainedHttpListener,
 } from "./testing/retained-http-listener.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
+import { firstRowIn, seedCounterTill } from "./testing/spare-join-scenario.js";
+import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { collectJoin, mirrorBundleApp } from "./testing/veri-factu-join.js";
 
 vi.mock("@hono/node-server", async () => {
@@ -77,7 +84,7 @@ vi.mock("./peer-status-api.js", async (importOriginal) => {
   };
 });
 
-const { startServer, startConfiguredServer } = ephemeralServerFixture();
+const { startServer, startConfiguredServer, httpPort } = ephemeralServerFixture();
 
 const KEY_ENV = {
   WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 0x7).toString("base64"),
@@ -126,19 +133,15 @@ function fakeVersitygw(): string {
   return bin;
 }
 
-/**
- * A main box, and a spare joined to it through the real bundle route and the real
- * `adoptFromPrimary`, as probe P35 built them. The spare's `nodes` row is written on the main box as
- * the join step will write it (Task 6.2), so the main box counts the spare.
- */
-async function joinedPair() {
+/** Starts from the real join bundle. A recorded spare counts as a peer on the main box's restart. */
+async function joinedPair({ recordSpare = true } = {}) {
   await writeModuleConfig(mainBox.db, { overrides: new Map([["fiscal-verifactu", false]]) }, null);
   const modules = enabledModules(ALL_MODULES, await readModuleConfig(mainBox.db));
   const venue = await applyAllocatedTestVenue(
     planVenue(
       {
         country: "ES",
-        taxId: "81000001K",
+        taxId: "50000000R",
         legalName: "Two Boxes SL",
         name: "Main box",
         fiscalTerritory: "ES-common",
@@ -242,17 +245,19 @@ async function joinedPair() {
   )!.contactUrl;
   expect(await readPendingAdoption(spareState)).not.toBeNull();
 
-  const [main] = await mainBox.db.select().from(nodes).where(eq(nodes.id, mainId));
-  await withTransaction(mainBox.db, (tx) =>
-    insertReservedNodeTx(tx, {
-      id: spareId,
-      name: `${main!.name} (standby)`,
-      filingModule: main!.filingModule,
-      taxModule: main!.taxModule,
-      publicKey: standby.publicKey,
-      endorsement: endorseKey(spareId, standby.publicKey, mainId, mainKey),
-    }),
-  );
+  if (recordSpare) {
+    const [main] = await mainBox.db.select().from(nodes).where(eq(nodes.id, mainId));
+    await withTransaction(mainBox.db, (tx) =>
+      insertReservedNodeTx(tx, {
+        id: spareId,
+        name: `${main!.name} (standby)`,
+        filingModule: main!.filingModule,
+        taxModule: main!.taxModule,
+        publicKey: standby.publicKey,
+        endorsement: endorseKey(spareId, standby.publicKey, mainId, mainKey),
+      }),
+    );
+  }
 
   // The main box starts under the filing module its node was set up with, as
   // `boot.start-check.test.ts`'s main box does.
@@ -260,6 +265,7 @@ async function joinedPair() {
 
   const venueDirOf = (db: typeof mainBox.db) =>
     dirname(db.all<{ file: string }>(sql`pragma database_list`)[0]!.file);
+  const mainVenueDir = venueDirOf(mainBox.db);
   const versitygw = fakeVersitygw();
 
   /** The spare's real start over its files: `pending-adoption.json` makes it the latch start. */
@@ -306,13 +312,14 @@ async function joinedPair() {
   };
 
   /** The main box's real start; returns it and its `handover.start_check` lines. */
-  const startMain = async () => {
+  const startMain = async (seams?: Parameters<typeof startServer>[2]) => {
     const env = {
       ...KEY_ENV,
       WAITRON_HTTP_LANDING_PORT: "0",
       WAITRON_MANAGEMENT_ORIGIN: "https://dashboard.example",
       WAITRON_STATE_DIR: mainState,
-      WAITRON_VENUE_DIR: venueDirOf(mainBox.db),
+      WAITRON_VENUE_DIR: mainVenueDir,
+      WAITRON_LOG_DIR: join(mainState, "logs"),
       WAITRON_NODE_ID: mainId,
       WAITRON_MIGRATIONS_DIR: migrationsRoot,
       WAITRON_ENV: "preproduction",
@@ -334,7 +341,7 @@ async function joinedPair() {
     }) as typeof process.stdout.write;
     let server: StartedServer;
     try {
-      server = await startServer(env, env);
+      server = await startServer(env, env, seams);
       running.push(server);
     } finally {
       process.stdout.write = original;
@@ -350,10 +357,95 @@ async function joinedPair() {
     await server.close();
   };
 
-  return { spareId, startSpare, startMain, closeMain };
+  return {
+    mainId,
+    spareId,
+    mainVenueDir,
+    startSpare,
+    startMain,
+    closeMain,
+    managerCookie: `${MANAGEMENT_COOKIE}=${session.token}`,
+  };
 }
 
 describe("a main box whose spare is still joining (D19)", () => {
+  it("removes a joining spare before its row is recorded", async () => {
+    const pair = await joinedPair({ recordSpare: false });
+    await withTransaction(mainBox.db, async (tx) =>
+      seedNamedFixtureSif(tx, {
+        nodeId: nodeId(pair.mainId),
+        taxpayerNif: (await readTaxpayer(tx))!.taxId,
+        softwareId: "W1",
+        installationIdentity: "1",
+      }),
+    );
+    const till = await seedCounterTill(pair.mainVenueDir, { nodeId: pair.mainId });
+    await pair.startSpare();
+    await pair.startMain({
+      boxHost: synchronisedBoxHost(),
+      boxLookup: async () => ({ addresses: ["127.0.0.1"], remembered: false }),
+    });
+    const base = `http://127.0.0.1:${httpPort()}`;
+    const manager = { cookie: pair.managerCookie };
+    const spareRow = () =>
+      firstRowIn(pair.mainVenueDir, "select id from nodes where id = ?", pair.spareId);
+    const pairLink = () => readPairLink(mainBox.node, pair.mainId);
+    expect(await pairLink()).toMatchObject({ peerNodeId: pair.spareId, state: "pending" });
+    expect(spareRow()).toBeUndefined();
+
+    const cashSale = async () => {
+      const id = randomUUID();
+      const path = `/api/working-orders/${id}/payments`;
+      const body = JSON.stringify({
+        dining: "eat_in",
+        submissionId: id,
+        kind: "share",
+        shareOf: 1,
+        method: "cash",
+        tendered: "5.00",
+        basket: { zoneId: till.zoneId, lines: [{ menuItemId: till.menuItemId, quantity: "1" }] },
+      });
+      const sold = await fetch(`${base}${path}`, {
+        method: "POST",
+        body,
+        headers: { "content-type": "application/json", cookie: till.cookie },
+      });
+      expect(sold.status, await sold.text()).toBe(200);
+      expect(
+        firstRowIn(pair.mainVenueDir, "select id from sales where working_order_id = ?", id),
+      ).toBeDefined();
+    };
+    await vi.waitFor(
+      async () => {
+        const log = await readFile(join(mainState, "logs", "waitron.log"), "utf8");
+        expect(log).toContain('"event":"spare.store_probe_refused"');
+      },
+      { timeout: 10_000 },
+    );
+    await cashSale();
+
+    const removed = await fetch(`${base}/management-api/servers/${pair.spareId}/remove`, {
+      method: "POST",
+      body: "{}",
+      headers: {
+        ...manager,
+        origin: "https://dashboard.example",
+        "content-type": "application/json",
+      },
+    });
+    expect(removed.status).toBe(200);
+    const answer: unknown = await removed.json();
+    expect(answer).toMatchObject({ removed: true });
+    expect(await pairLink()).toBeNull();
+    expect(spareRow()).toBeUndefined();
+    expect(
+      (await readNodeMembership(mainBox.db))?.body.nodes.find(
+        ({ nodeId }) => nodeId === pair.spareId,
+      )?.standing,
+    ).toBe("evicted");
+    await cashSale();
+  }, 120_000);
+
   it("a main box restarted while its spare is still joining starts without waiting", async () => {
     const pair = await joinedPair();
     await pair.startSpare();

@@ -374,7 +374,10 @@ interface CounterTill {
  * One product offered at a counter, one staff member and one enrolled till signed in by PIN, written
  * into M's database before M starts.
  */
-async function seedCounterTill(venueDir: string, box: { nodeId: string }): Promise<CounterTill> {
+export async function seedCounterTill(
+  venueDir: string,
+  box: { nodeId: string },
+): Promise<CounterTill> {
   const store = await openVenueDatabase(venueDir);
   try {
     const db = store.venue;
