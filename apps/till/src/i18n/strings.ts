@@ -1629,7 +1629,6 @@ export const en = {
   "seat.confirm": "Seat",
   // Table-ordering screen
   "table.title": "Table order",
-  "table.back": "Back to floor",
   "table.loading": "Loading…",
   "table.sent_title": "Sent",
   "table.saved_dishes": "Saved dishes",
@@ -4604,7 +4603,6 @@ export const es: Record<StringKey, string> = {
     "Escribe un número entero de comensales entre 1 y 999, o déjalo vacío",
   "seat.confirm": "Sentar",
   "table.title": "Pedido",
-  "table.back": "Volver a la sala",
   "table.loading": "Cargando…",
   "table.sent_title": "Enviado",
   "table.saved_dishes": "Platos guardados",

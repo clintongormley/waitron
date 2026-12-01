@@ -34,6 +34,7 @@ import { WorkingOrderStore } from "./state/working-order.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import {
+  orderBackButton,
   draftRow,
   draftRowLabel,
   draftRows,
@@ -448,7 +449,7 @@ async function act(el: TillApp, kind: string): Promise<void> {
 }
 
 async function back(el: TillApp): Promise<void> {
-  tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-back]")!.click();
+  orderBackButton(tableOrder(el)!).click();
   await flush(el);
 }
 
@@ -1403,8 +1404,11 @@ describe("till-app: a table's draft is kept on the server", () => {
     expect(api.submitDraft).not.toHaveBeenCalled();
   });
 
-  it("A738 asks before leaving a staged table line for Counter and Keep retains the draft", async () => {
-    const { el } = await mountApp();
+  it.each(["counter", "floor"])("asks before leaving a staged line for %s", async (destination) => {
+    const handheld = destination === "floor";
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue(till(handheld ? "phone-portrait" : drillFormFactor)),
+    });
     const order = await openTable(el);
     await tap(el, "Beer");
     const store = draft(el);
@@ -1414,7 +1418,11 @@ describe("till-app: a table's draft is kept on the server", () => {
     await userEvent.fill(note, "No onions");
     await picker.updateComplete;
     const bar = shell(el) as import("./widgets/till-shell.js").TillShell;
-    emit(bar, "screen-select", { screen: "counter", counterFloor: true });
+    const leave = () => {
+      if (handheld) orderBackButton(order).click();
+      else emit(bar, "screen-select", { screen: "counter", counterFloor: true });
+    };
+    leave();
     await flush(el);
     const warning =
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-unsaved-changes"]>(
@@ -1422,7 +1430,7 @@ describe("till-app: a table's draft is kept on the server", () => {
       )!;
     await warning.updateComplete;
     expect(warning.open).toBe(true);
-    expect(bar.activeScreen).not.toBe("counter");
+    expect(bar.activeScreen).not.toBe(destination);
     emit(warning, "wt-unsaved-choice", { decision: "keep" });
     await flush(el);
     expect(tableOrder(el)).toBe(order);
@@ -1431,12 +1439,12 @@ describe("till-app: a table's draft is kept on the server", () => {
     expect(store.lines.map((line) => [line.product.name, line.quantity, line.note])).toEqual([
       ["Beer", "1", undefined],
     ]);
-    emit(bar, "screen-select", { screen: "counter", counterFloor: true });
+    leave();
     await flush(el);
     expect(warning.open).toBe(true);
     emit(warning, "wt-unsaved-choice", { decision: "discard" });
     await flush(el, 6);
-    expect(bar.activeScreen).toBe("counter");
+    expect(bar.activeScreen).toBe(destination);
     expect(tableOrder(el)).toBeNull();
     expect(store.lines.map((line) => [line.product.name, line.quantity, line.note])).toEqual([
       ["Beer", "1", undefined],
@@ -1736,7 +1744,7 @@ describe("till-app: switching the device's profile with a table order open", () 
     el.shadowRoot!.querySelector<TillProfileDialog>("till-profile-dialog");
 
   async function askToSwitch(el: TillApp): Promise<void> {
-    shell(el).shadowRoot!.querySelector<HTMLElement>("wt-button.profile")!.click();
+    emit(shell(el), "open-profile");
     await flush(el);
     emit(profileDialog(el)!, "profile-switch", { profileId: "pr-bar" });
     await flush(el, 6);

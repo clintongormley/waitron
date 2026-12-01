@@ -1629,9 +1629,6 @@ export class TillShell extends LitElement {
 
   override render(): TemplateResult {
     const hasDrill = this.floorKitchenOpen || this.drillNodes?.length > 0;
-    const phoneApprovalOpen =
-      this.phone &&
-      this.drillNodes?.some((node) => node.localName === "till-hours-approval-screen");
     const floor = this.querySelector<TillFloorScreen>(":scope > till-floor-screen");
     const handheld = kindOfFormFactor(this.formFactor) === "handheld";
     const showFooter = !hasDrill && !this.#barless();
@@ -1675,7 +1672,9 @@ export class TillShell extends LitElement {
           counterFooter ||
           startingFooter ||
           this.floorKitchenOpen ||
-          phoneApprovalOpen
+          this.hasAttribute("data-order-edge") ||
+          (this.phone &&
+            this.drillNodes?.some((node) => node.localName === "till-hours-approval-screen"))
             ? this.#drawsCorner()
               ? html`<div class="language-corner">
                   ${this.canChooseDevice ? html`<wt-button data-switch-device variant="secondary" @click=${() => this.#emit("switch-device")}>${t("device.switch")}</wt-button>` : nothing}

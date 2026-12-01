@@ -146,6 +146,12 @@ export async function mount(over: Partial<TillTableOrderScreen> = {}) {
   });
 }
 
+export const orderBackButton = (el: TillTableOrderScreen) =>
+  el
+    .shadowRoot!.querySelector("wt-top-bar[data-order-top-bar]")!
+    .shadowRoot!.querySelector("wt-button")!
+    .shadowRoot!.querySelector("button")!;
+
 export const browser = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!;
 export const store = (el: TillTableOrderScreen) => el.draftStore!;

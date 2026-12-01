@@ -14,7 +14,7 @@ import { TillApp } from "./till-app.js";
 import { codeMessage } from "./i18n/codes.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
-import { leaveMenuSheet } from "./screens/till-table-order-screen.test-helpers.js";
+import { leaveMenuSheet, orderBackButton } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillBasket } from "./widgets/basket.js";
 import type { TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
@@ -1960,11 +1960,7 @@ it.each(["phone-portrait", "tablet-landscape"] as const)(
     );
     const late = deferred<TableState[]>();
     vi.mocked(api.getTablesState).mockReturnValueOnce(late.promise);
-    const primary = () =>
-      el
-        .shadowRoot!.querySelector("till-shell")!
-        .shadowRoot!.querySelectorAll<HTMLButtonElement>(".tab");
-    await userEvent.click(primary()[0]!);
+    await userEvent.click(orderBackButton(tableScreen(el)));
     await flush(el);
     expect(location.pathname).toBe("/till/tabs/floor/zone/zone-counter");
     const toOrder = new Promise<void>((done) =>

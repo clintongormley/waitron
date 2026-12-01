@@ -12,6 +12,7 @@ import {
   inWideShell,
   leaveMenuSheet,
   menuOf,
+  resized,
 } from "./till-table-order-screen.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
 
@@ -189,6 +190,33 @@ describe("Table and bill actions", () => {
     }
   });
 
+  it("keeps the chevron within the trigger when a joined table's name is too long", async () => {
+    const before = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    try {
+      setLocale("es");
+      const el = await mountScreen();
+      const longName = "Long table name ".repeat(8).trim();
+      el.tables = [{ ...table("t4", twoTables), today: { name: longName } as TableState["today"] }];
+      await el.updateComplete;
+      const menu = partyMenu(el);
+      const trigger = menu.shadowRoot!.querySelector("button")!;
+      const icon = menu.querySelector('[slot="trigger"] wt-icon')!.getBoundingClientRect();
+      const bar = el.shadowRoot!.querySelector("wt-top-bar");
+      const bounds = bar?.shadowRoot?.querySelector(".title")?.getBoundingClientRect();
+      expect(trigger.getAttribute("aria-label")).toBe(longName);
+      expect(trigger.getBoundingClientRect().height).toBeLessThan(56);
+      expect(bounds).toBeDefined();
+      expect(icon.right).toBeLessThanOrEqual(bounds!.right);
+      const middle = (box: DOMRect) => box.left + box.width / 2;
+      const subtitle = bar!.shadowRoot!.querySelector("[part=subtitle]")!.getBoundingClientRect();
+      expect(middle(bounds!)).toBeCloseTo(middle(bar!.getBoundingClientRect()), 0);
+      expect(middle(subtitle)).toBeCloseTo(middle(bounds!), 0);
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+
   it("measures the order edge only for a panel that needs it", async () => {
     await page.viewport(1280, 900);
     const el = await mountScreen();
@@ -261,8 +289,13 @@ describe("Table and bill actions", () => {
       const trigger = sheet.shadowRoot!.querySelector("button")!;
       expect(trigger.getAttribute("aria-label")).toBe("Table 5");
       expect(textOf(sheet.querySelector('[slot="trigger"]')!)).toBe("Table 5");
-      expect(textOf(sheet.nextElementSibling!)).toBe("3 guests · Garcia");
+      expect(
+        textOf(
+          el.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("[part=subtitle]")!,
+        ),
+      ).toBe("3 guests · Garcia");
       expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(getComputedStyle(trigger).fontSize).toBe("17px");
 
       await userEvent.click(trigger);
       await commands.parkPointer();
@@ -275,6 +308,17 @@ describe("Table and bill actions", () => {
       expect(title.getBoundingClientRect().left).toBeGreaterThan(0);
       await userEvent.keyboard("{Escape}");
       expect(focusOnMenu(el, sheet)).toBe(true);
+      expect(trigger.matches(":focus-visible")).toBe(true);
+      const clip = el
+        .shadowRoot!.querySelector("wt-top-bar")!
+        .shadowRoot!.querySelector(".title")!
+        .getBoundingClientRect();
+      const button = trigger.getBoundingClientRect();
+      const { outlineWidth, outlineOffset } = getComputedStyle(trigger);
+      expect(parseFloat(outlineWidth)).toBeGreaterThan(0);
+      const extension = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+      expect(button.top - extension).toBeGreaterThanOrEqual(clip.top);
+      expect(button.bottom + extension).toBeLessThanOrEqual(clip.bottom);
       await expect.poll(() => getComputedStyle(title).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     } finally {
       await page.viewport(1280, 900);
@@ -333,7 +377,11 @@ describe("Table and bill actions", () => {
     const sheet = partyMenu(el);
     const trigger = sheet.shadowRoot!.querySelector("button")!;
     expect(trigger.getAttribute("aria-label")).toBe("Terrace long");
-    expect(textOf(sheet.nextElementSibling!)).toBe("3 guests");
+    expect(
+      textOf(
+        el.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("[part=subtitle]")!,
+      ),
+    ).toBe("3 guests");
     await userEvent.click(trigger);
     await expect.element(page.getByRole("dialog", { name: "Terrace long" })).toBeVisible();
   });
@@ -373,6 +421,53 @@ describe("Table and bill actions", () => {
 
     await userEvent.click(trigger);
     expect(control.checked).toBe(true);
+  });
+
+  it("keeps the bill controls still and allergy Change uncovered by the phone's bill-request notice", async () => {
+    const before = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    try {
+      const el = await mountScreen({ requested: true });
+      el.allergyView = {
+        partyId: twoTables.id,
+        snapshot: {
+          answer: "none",
+          revision: 1,
+          changedAt: null,
+          changedBy: null,
+          guests: [],
+          ticks: [],
+        },
+        dishes: [],
+      };
+      await resized(el);
+      expect(el.wide).toBe(false);
+      const actions = el.shadowRoot!.querySelector(".head-actions")!;
+      const status = el.shadowRoot!.querySelector("till-table-status")!.shadowRoot!;
+      const notice = status.querySelector<HTMLElementTagNameMap["wt-toast"]>("wt-toast")!;
+      await notice.updateComplete;
+      expect(notice.open).toBe(true);
+      const controls = actions.querySelector(".head-bill-controls")!;
+      const allergy = el.shadowRoot!.querySelector("[data-allergy-heading]")!;
+      const change = allergy.querySelector("[data-allergy-change]")!;
+      expect(change.checkVisibility()).toBe(true);
+      expect(notice.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        allergy.getBoundingClientRect().bottom + 7.5,
+      );
+      expect(notice.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+      const top = controls.getBoundingClientRect().top;
+      const noticeTop = notice.getBoundingClientRect().top;
+      const border = getComputedStyle(notice.shadowRoot!.querySelector('[part="toast"]')!);
+      expect(border.borderInlineStartColor).toBe(border.borderInlineEndColor);
+
+      await userEvent.click(notice.shadowRoot!.querySelector("button")!);
+      await notice.updateComplete;
+      expect(notice.open).toBe(false);
+      expect(controls.getBoundingClientRect().top).toBe(top);
+      expect(noticeTop).toBeGreaterThanOrEqual(controls.getBoundingClientRect().bottom);
+    } finally {
+      await page.viewport(...before);
+    }
   });
 
   it.each([false, true])(

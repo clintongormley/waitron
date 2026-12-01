@@ -1,6 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { TableState } from "../api/floor-api.js";
-import { fill, t } from "../i18n/t.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
+import { countText, t } from "../i18n/t.js";
 import type { FirstReadView } from "../state/first-read.js";
 import { detailsHeading } from "../state/floor-today.js";
 import {
@@ -18,10 +19,6 @@ export const tableOrderLoadingStyles = [
 
     .loading-screen:not([data-embedded]) {
       min-block-size: 100dvh;
-    }
-
-    .loading-screen > :is(.head, .head-actions) {
-      padding-inline: var(--wt-space-4);
     }
 
     .loading-screen:has(> .loading-foot):not([data-embedded]) {
@@ -57,7 +54,8 @@ export function tableOrderLoading({
   retry,
   embedded,
   orderId,
-  backButton,
+  backLabel,
+  back,
   wide,
 }: {
   table: TableState | undefined;
@@ -67,7 +65,8 @@ export function tableOrderLoading({
   retry: (() => void) | undefined;
   embedded: boolean;
   orderId: string | undefined;
-  backButton: TemplateResult | typeof nothing;
+  backLabel: string;
+  back(): void;
   wide: boolean;
 }): TemplateResult {
   const guests = table?.party?.guestCount;
@@ -92,24 +91,15 @@ export function tableOrderLoading({
       aria-label=${t("table.title")}
       aria-busy=${menuRead === undefined && (orderRead === "quiet" || orderRead === "placeholder") ? "true" : nothing}
     >
-      ${
-        embedded
-          ? nothing
-          : html`<header class="head">
-              <h1 class="title">${t("table.title")}</h1>
-            </header>`
-      }
-      <div class="head-actions">
-        ${backButton}
-        ${
-          table === undefined
-            ? nothing
-            : html`<div data-opening-table>
-                <strong>${detailsHeading(table, table.today?.joinName ?? null)}</strong>
-                ${guests == null ? nothing : fill(t("table.menu_guests"), { n: String(guests) })}
-              </div>`
-        }
-      </div>
+      ${embedded ? nothing : html`<h1 class="order-screen-heading">${t("table.title")}</h1>`}
+      <wt-top-bar
+        data-order-top-bar
+        ?data-beside=${wide}
+        .heading=${table === undefined ? t("table.title") : detailsHeading(table, table.today?.joinName ?? null)}
+        .subtitle=${guests == null ? "" : countText(guests, "table.menu_guests", "table.menu_guest")}
+        .backLabel=${backLabel}
+        @wt-back=${back}
+      ></wt-top-bar>
       ${
         wide
           ? html`<div class="ordering side-by-side">

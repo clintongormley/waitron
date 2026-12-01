@@ -4817,6 +4817,7 @@ describe("department transfers across operator lifetimes", () => {
       const { el } = await mountApp(desk.calls);
       await signIn(el);
       if (source === "table-order") {
+        await openTransfers(el);
         Object.assign(el, {
           activeTabId: "party-tab",
           drill: { kind: "table-order" },
@@ -4856,7 +4857,8 @@ describe("department transfers across operator lifetimes", () => {
           source === "table-order" ? "till-table-order-screen" : "till-counter-screen",
         ),
       ).not.toBeNull();
-      await openTransfers(el);
+      if (source === "Counter") await openTransfers(el);
+      else expect(shell(el)!.shadowRoot!.querySelector('[data-test="more-menu"]')).toBeNull();
       expect(transferRoot(el)?.querySelector("[data-request-transfer]")).toBeNull();
       expect(
         transferRoot(el)?.querySelector("[data-incoming=request-1] [data-view]"),
@@ -5379,10 +5381,10 @@ describe("department transfers across operator lifetimes", () => {
     await signIn(el);
     const c = counter(el)!;
     c.store.addProduct(c.products[0]!, "2");
+    await openTransfers(el);
     Object.assign(el, { activeTabId: "tab-1", drill: { kind: "table-order" } });
     el.requestUpdate();
     await flush(el);
-    await openTransfers(el);
     const beforeLists = list.mock.calls.length;
     const beforeFloor = floor.mock.calls.length;
     accepted = true;
@@ -7478,7 +7480,10 @@ for (const locale of ["en-GB", "es-ES"] as const)
               expect(floor.shadowRoot!.querySelector("till-counter-waiting")).not.toBeNull();
             }
             const shellRoot = shell(el)!.shadowRoot!;
-            if (view.formFactor === "kds") {
+            if (view.screen === "order" || view.name === "till-order") {
+              expect(shellRoot.querySelector("header")).toBeNull();
+              expect(screen!.shadowRoot!.querySelector("[data-order-top-bar]")).not.toBeNull();
+            } else if (view.formFactor === "kds") {
               expect(shellRoot.querySelector("header")).toBeNull();
             } else if (
               (width < 800 || view.formFactor !== "till") &&

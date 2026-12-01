@@ -132,9 +132,15 @@ it("a sent row opened upright is brought back above the bar when the handheld tu
   await resized(el);
   // Sideways the screen is side by side, and the order scrolls in its own pane.
   expect(el.wide).toBe(true);
-  await scrollSettled(pane(el));
-  expect(sentRow(el, n).hasAttribute("data-open")).toBe(true);
-  expectAboveBar(el, pane(el), sentRow(el, n));
+  const order = pane(el);
+  await scrollSettled(order);
+  const row = sentRow(el, n);
+  expect(row.hasAttribute("data-open")).toBe(true);
+  expect(row.querySelectorAll("[data-sent-serve]").length).toBeGreaterThan(0);
+  expect(order.scrollTop).toBeGreaterThan(0);
+  const box = row.getBoundingClientRect();
+  expect(box.top).toBeGreaterThanOrEqual(order.getBoundingClientRect().top + order.clientTop);
+  expect(barTop(el) - box.bottom).toBeGreaterThanOrEqual(gapOf(el, "--wt-space-1") - 0.5);
 });
 
 it("a sent row with nothing to serve, opened low, brings its box's foot above the bar", async () => {
@@ -172,14 +178,8 @@ it("a sent row of several dishes, opened low, brings its box and its rows of one
   );
 });
 
-// At 844 × 270 the screen is wide in a window under 500 px tall: the order column's pane runs from
-// the column's top, with the head as its first part, which scrolls away with the rows, to its dock, holds about one row,
-// and an opened sent box is taller than it. At 390 × 390 the screen is narrow and shows the strip
-// below.
-describe("on a handheld turned sideways, with the strip the app leaves above the bar", () => {
-  // In the app at 390 px tall the top bar ends 69 px down and, narrow, the order shows about 175 px
-  // above the dock (till-app-order-dock-messages.test.ts).
-  const head = 69;
+describe("on a handheld with room for about one row above the dock", () => {
+  const narrowInset = 69;
   // Whether a long line fits the strip turns on the font, so every case here measures in one.
   let face: FontFace;
   beforeEach(async () => {
@@ -198,13 +198,13 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
   );
   const visibleTop = (host: HTMLElement) => host.getBoundingClientRect().top + host.clientTop;
 
-  /** Side by side, the pane runs from the column's top to the dock and holds at least one whole
+  /** Side by side, the pane runs from the header to the dock and holds at least one whole
    * closed row; it returns the pane's box. */
   function expectPaneHoldsARow(el: TillTableOrderScreen, closed: number): DOMRect {
     const area = pane(el).getBoundingClientRect();
-    const column = el.shadowRoot!.querySelector(".screen.columns")!.getBoundingClientRect();
+    const header = el.shadowRoot!.querySelector("[data-order-top-bar]")!.getBoundingClientRect();
     const dock = el.shadowRoot!.querySelector("[data-order-dock]")!.getBoundingClientRect();
-    expect(Math.abs(area.top - column.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(area.top - header.bottom)).toBeLessThanOrEqual(1);
     expect(Math.abs(area.bottom - dock.top)).toBeLessThanOrEqual(1);
     const rowHeight = sentRow(el, closed).getBoundingClientRect().height;
     expect(rowHeight).toBeGreaterThan(0);
@@ -236,7 +236,7 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
         width,
         height,
         width >= 720 ? noted : notedNarrow,
-        head,
+        width >= 720 ? 0 : narrowInset,
         PHONE_FONT,
       );
       const n = 4;
@@ -296,7 +296,13 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
   ])(
     "at %i × %i a sent row of several dishes, opened low, shows its rows of one as far as fit, its box's top at the area's top",
     async (width, height) => {
-      const { el, host } = await onOrder(width, height, withGroup(4), head, PHONE_FONT);
+      const { el, host } = await onOrder(
+        width,
+        height,
+        withGroup(4),
+        width >= 720 ? 0 : narrowInset,
+        PHONE_FONT,
+      );
       const n = 4;
       expect(el.wide).toBe(width >= 720);
       // The pane's height here allows for the draft bar, which side by side comes with a tick.
@@ -326,7 +332,13 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
   ])(
     "at %i × %i a one-line sent dish, opened low, brings its whole box above the bar, its foot clear of it, or side by side its line into the pane",
     async (width, height) => {
-      const { el, host } = await onOrder(width, height, dishes, head, PHONE_FONT);
+      const { el, host } = await onOrder(
+        width,
+        height,
+        dishes,
+        width >= 720 ? 0 : narrowInset,
+        PHONE_FONT,
+      );
       const n = 4;
       expect(el.wide).toBe(width >= 720);
       // The pane's height here allows for the draft bar, which side by side comes with a tick.
@@ -357,7 +369,7 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
           }
         : {}),
     }));
-    const { el, host } = await onOrder(844, 270, tall, head, PHONE_FONT);
+    const { el, host } = await onOrder(844, 270, tall, 0, PHONE_FONT);
     const n = 4;
     await lastShowing(el, host, n);
     await open(el, host, n);

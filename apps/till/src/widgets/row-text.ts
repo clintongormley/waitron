@@ -178,8 +178,10 @@ export function revealOpenBox(
   below?: Element,
 ): void {
   const page = scroller === document.scrollingElement;
-  const top = areaTop(scroller);
-  const foot = page ? innerHeight : top + scroller.clientHeight;
+  const areaStart = areaTop(scroller);
+  const top =
+    areaStart + (Number.parseFloat(getComputedStyle(scroller).scrollPaddingBlockStart) || 0);
+  const foot = page ? innerHeight : areaStart + scroller.clientHeight;
   const limit = foot - Number.parseFloat(getComputedStyle(aim).scrollMarginBlockEnd);
   const whole = box.getBoundingClientRect();
   const tall = whole.height > limit - top;

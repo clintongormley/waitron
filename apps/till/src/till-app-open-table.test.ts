@@ -26,6 +26,7 @@ import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import { setLocale, t } from "./i18n/t.js";
 import { DRAFT_SAVE_DELAY_MS } from "./state/draft-sync.js";
 import {
+  orderBackButton,
   leaveMenuSheet,
   resized,
   shownView,
@@ -346,7 +347,7 @@ async function openTable(el: TillApp, tableId = "t4"): Promise<TillTableOrderScr
 }
 
 async function back(el: TillApp): Promise<void> {
-  tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-back]")!.click();
+  orderBackButton(tableOrder(el)!).click();
   await flush(el);
 }
 
@@ -1675,9 +1676,11 @@ describe("A768 the order screen shows at once", () => {
     await flush(el, 1);
     expect(tableOrder(el)!.loading).toBe(true);
     expect(loadingLine(el)).not.toBeNull();
-    const heading = tableOrder(el)!.shadowRoot!.querySelector("[data-opening-table]");
-    expect(heading?.textContent ?? "").toContain("Table 4");
-    expect(heading?.textContent ?? "").toContain("2 guests");
+    const bar = tableOrder(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
+      "wt-top-bar[data-order-top-bar]",
+    );
+    expect(bar?.heading).toBe("Table 4");
+    expect(bar?.subtitle).toBe("2 guests");
     lines.resolve({ lines: [], revision: 0 });
     drafts.resolve();
     await flush(el);

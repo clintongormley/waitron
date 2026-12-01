@@ -427,10 +427,10 @@ async function expectBarWholeAboveFoot(el: TillTableOrderScreen, host: HTMLEleme
     .shadowRoot!.querySelector("[data-sent-section] wt-course-heading")!
     .getBoundingClientRect();
   const orderTop = box("[data-draft-pane]").top;
-  expect(orderTop, "the order's top").toBeGreaterThanOrEqual(area.top - 1);
-  expect(orderTop, "the order's top").toBeLessThanOrEqual(area.top + 1);
+  const headerBottom = box("[data-order-top-bar]").bottom;
+  expect(Math.abs(orderTop - headerBottom), "the order starts below Back").toBeLessThanOrEqual(1);
   expect(firstHeading.height, "first sent heading").toBeGreaterThan(0);
-  expect(firstHeading.top, "first sent heading").toBeGreaterThanOrEqual(area.top);
+  expect(firstHeading.top, "first sent heading").toBeGreaterThanOrEqual(headerBottom);
   expect(firstHeading.bottom, "first sent heading").toBeLessThanOrEqual(box(".draft-bar").top + 1);
 
   expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);

@@ -1,4 +1,4 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -14,6 +14,10 @@ export type TablePartyAction =
 
 interface TablePartyMenuOptions {
   heading: string;
+  inert: boolean;
+  status: TemplateResult | typeof nothing;
+  backLabel: string;
+  back(): void;
   party: TableParty | null;
   allergy: PartyAllergyRead | null;
   kitchenNote: string | null | undefined;
@@ -88,8 +92,15 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
             </span>
           </wt-menu-row>
         </button>`;
-  return html`<div class="party-menu-header">
+  return html`<wt-top-bar
+    data-order-top-bar
+    ?inert=${options.inert}
+    .backLabel=${options.backLabel}
+    .subtitle=${subtitle}
+    @wt-back=${options.back}
+  >
     <wt-row-actions
+      slot="title"
       class="party-menu table-action-sheet"
       data-party-menu
       data-move-split
@@ -107,7 +118,10 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
         if (control !== null) control.checked = requested;
       }}
     >
-      <span slot="trigger">${heading}<wt-icon name="chevron-down"></wt-icon></span>
+      <span slot="trigger">
+        <span class="party-menu-name">${heading}</span>
+        <wt-icon name="chevron-down"></wt-icon>
+      </span>
       <div data-table-menu-table>
         ${
           party === null
@@ -147,35 +161,41 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
             >`
       }
     </wt-row-actions>
-    ${subtitle ? html`<p class="party-menu-subtitle">${subtitle}</p>` : nothing}
-  </div>`;
+    ${options.status}
+  </wt-top-bar>`;
 }
 
 export const tablePartyMenuStyles = css`
-  .party-menu-header {
-    align-self: start;
-    max-width: 100%;
-    padding-inline: var(--wt-space-2);
-  }
   .party-menu {
     --wt-menu-sheet-heading-padding-top: calc(var(--wt-space-1) - var(--wt-field-line-width));
-    max-width: 100%;
+    display: block;
+    max-inline-size: 100%;
   }
   ${orderSheetInsetStyles}
   .party-menu::part(trigger) {
-    max-width: 100%;
-    font-size: var(--wt-menu-row-label-size);
+    display: flex;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: var(--wt-tap-min);
+    font-size: calc((var(--wt-menu-row-label-size) + var(--wt-font-size-lg)) / 2);
     font-weight: var(--wt-font-weight-bold);
-    padding-inline: 0;
-    overflow-wrap: anywhere;
+    padding: 0;
+  }
+  .party-menu::part(trigger):focus-visible {
+    outline-offset: calc(-1 * var(--wt-focus-offset));
   }
   .party-menu [slot="trigger"] {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: var(--wt-space-1);
-    min-height: var(--wt-space-6);
-    padding: var(--wt-space-1) var(--wt-space-2);
+    min-inline-size: 0;
+    padding: var(--wt-space-1);
     border-radius: var(--wt-radius-md);
+  }
+  .party-menu-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .party-menu:is([data-open], :hover) [slot="trigger"] {
     background: var(--wt-color-surface-lifted);
@@ -185,12 +205,6 @@ export const tablePartyMenuStyles = css`
     width: var(--wt-space-4);
     height: var(--wt-space-4);
     transform: scaleY(0.75);
-  }
-  .party-menu-subtitle {
-    margin: 0 var(--wt-space-2);
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-    overflow-wrap: anywhere;
   }
   .kitchen-note-value {
     display: flex;

@@ -337,15 +337,13 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     },
   );
 
-  it("keeps the shell's header and notices above it and usable, the screen's head and dock inert", async () => {
+  it("keeps the shell notice usable and the order's controls inert behind the menu sheet", async () => {
     const { shell, el, notice } = await inShell();
-    const header = shell.shadowRoot!.querySelector<HTMLElement>("header")!;
-    for (const kept of [header, notice]) {
-      expect(kept.closest("[inert]")).toBeNull();
-      expect(covers(kept, hitAt(kept))).toBe(true);
-    }
+    expect(shell.shadowRoot!.querySelector("header.head")).toBeNull();
+    expect(notice.closest("[inert]")).toBeNull();
+    expect(covers(notice, hitAt(notice))).toBe(true);
     const root = el.shadowRoot!;
-    for (const part of ["[data-back]", ".head-actions", "[data-party-menu]"]) {
+    for (const part of ["[data-order-top-bar]", ".head-actions", "[data-party-menu]"]) {
       const found = root.querySelector<HTMLElement>(part)!;
       expect(found.closest("[inert]"), part).not.toBeNull();
       expect(covers(sheet(el)!, hitAt(found)), part).toBe(true);
@@ -1489,10 +1487,13 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     return { el, switcher, scroller };
   }
 
-  /** Gives the sheet room to scroll the box up to `top`, and scrolls it there. */
+  /** A service heading can wrap around long zone or printer names. Set the trigger height
+   * directly so these panel checks do not depend on how fixture text wraps. */
   async function boxScrolledTo(switcher: TillMenuSwitcher, scroller: HTMLElement, top: number) {
+    const offset = menuBox(switcher).getBoundingClientRect().top - top;
+    scroller.style.paddingBlockStart = `${Math.max(0, -offset)}px`;
     scroller.style.paddingBlockEnd = `${innerHeight}px`;
-    scroller.scrollTop += menuBox(switcher).getBoundingClientRect().top - top;
+    scroller.scrollTop += Math.max(0, offset);
     await new Promise((done) => requestAnimationFrame(() => done(null)));
     // A scroll offset is whole pixels, so the box lands within a pixel of a fractional `top`.
     expect(Math.abs(menuBox(switcher).getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
@@ -1587,6 +1588,8 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     const { el, switcher, scroller } = await onItsSide();
     expect(sheet(el)).toBeNull();
     scroller.style.paddingBlockEnd = `${innerHeight}px`;
+    const lower = innerHeight - 80 - menuBox(switcher).getBoundingClientRect().bottom;
+    scroller.style.paddingBlockStart = `${Math.max(0, lower)}px`;
     const start = menuBox(switcher).getBoundingClientRect();
     await openMenuBox(switcher);
     await nextFrame();
@@ -1698,10 +1701,10 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     // As on the first opening after the box is drawn, the panel has no width of its own yet.
     panel.style.removeProperty("width");
     await openWithRoom(el, switcher, scroller, unwrapped + 2);
-    expect(menuBox(switcher).getBoundingClientRect().top).toBeCloseTo(
-      scroller.getBoundingClientRect().top + token(el, "--wt-space-2"),
-      0,
-    );
+    const expectedTop = scroller.getBoundingClientRect().top + token(el, "--wt-space-2");
+    expect(
+      Math.abs(menuBox(switcher).getBoundingClientRect().top - expectedTop),
+    ).toBeLessThanOrEqual(1);
   });
 
   // The menu column's scroll is set by the screen's `::part(body)` rule, which a plain inline

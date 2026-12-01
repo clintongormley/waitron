@@ -121,6 +121,18 @@ function within(outer: Element, inner: Element | null): boolean {
   return false;
 }
 
+async function expectReadyNoticeAboveDock(el: TillTableOrderScreen): Promise<void> {
+  const status = root(el).querySelector("till-table-status")!;
+  const notice = status.shadowRoot!.querySelector("wt-toast")!;
+  await notice.updateComplete;
+  expect(notice.open).toBe(true);
+  const box = notice.getBoundingClientRect();
+  const dockBox = dock(el).getBoundingClientRect();
+  expect(Math.abs(dockBox.top - box.bottom - token(el, "--wt-space-2"))).toBeLessThan(1.01);
+  expect(box.left).toBeGreaterThanOrEqual(dockBox.left);
+  expect(dockBox.right - box.right).toBeCloseTo(token(el, "--wt-space-3"), 0);
+}
+
 const party: TableParty = { ...footerParty, guestCount: 2 };
 const seated: TableState = {
   id: "t4",
@@ -255,10 +267,7 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
     const status = root(el).querySelector("till-table-status")!;
     await status.updateComplete;
     expect(status.shadowRoot!.querySelector("[data-status-pin]")?.checkVisibility()).toBe(true);
-    const notice = status.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
-      "[data-flash-notice]",
-    )!;
-    expect(notice.open).toBe(true);
+    await expectReadyNoticeAboveDock(el);
   });
 
   it.each([
@@ -452,6 +461,7 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     await drawn(el);
     expect(el.wide).toBe(true);
     expect(root(el).querySelector("[data-allergy-heading]")).not.toBeNull();
+    await expectReadyNoticeAboveDock(el);
     for (const which of ["pay", "send"] as const) {
       expect(foot(el, which).getBoundingClientRect().bottom, which).toBeLessThanOrEqual(
         window.innerHeight + 0.5,
@@ -460,7 +470,7 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     }
   });
 
-  it("at 844 × 390 scrolls the table's name away with the rows, the menu's search staying put, and ends on the order's last part whole a small space above the dock", async () => {
+  it("at 844 × 390 keeps the table name and menu search in reach while the order scrolls to its last part whole above the dock", async () => {
     const { el } = await inWideShell(844, 390, { ...kind, ...shortOrder(6) });
     await drawn(el);
     const name = root(el).querySelector("[data-party-menu]")!;
@@ -478,12 +488,12 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     await scrollSettled(scroller);
     await resized(el);
     expect(rowTop - draftRow(el, 0)!.getBoundingClientRect().top).toBeCloseTo(40, 0);
-    expect(nameTop - name.getBoundingClientRect().top).toBeCloseTo(40, 0);
+    expect(name.getBoundingClientRect().top).toBeCloseTo(nameTop, 0);
     scroller.scrollTop = scroller.scrollHeight;
     await scrollSettled(scroller);
     await resized(el);
     const column = scroller.getBoundingClientRect();
-    expect(name.getBoundingClientRect().bottom).toBeLessThanOrEqual(column.top + 1);
+    expect(name.getBoundingClientRect().top).toBeCloseTo(nameTop, 0);
     expect(search.getBoundingClientRect().top).toBe(searchTop);
     const last = [...scroller.children]
       .filter((child) => child.getBoundingClientRect().height > 0)
@@ -497,7 +507,7 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     expect(dock(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight + 0.5);
   });
 
-  it("at 844 × 390 a real wheel over the order's head scrolls the order, the head going up with the rows", async () => {
+  it("at 844 × 390 a real wheel over the bill controls scrolls them with the rows and keeps the table name in reach", async () => {
     const { el } = await inWideShell(844, 390, { ...kind, ...shortOrder(6) });
     await drawn(el);
     const scroller = pane(el);
@@ -513,7 +523,10 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     await scrollSettled(scroller);
     const moved = scroller.scrollTop;
     expect(rowTop - draftRow(el, 0)!.getBoundingClientRect().top).toBeCloseTo(moved, 0);
-    expect(nameTop - name.getBoundingClientRect().top).toBeCloseTo(moved, 0);
+    expect(
+      head.top - root(el).querySelector(".screen-head")!.getBoundingClientRect().top,
+    ).toBeCloseTo(moved, 0);
+    expect(name.getBoundingClientRect().top).toBeCloseTo(nameTop, 0);
   });
 
   it("at 844 × 390 draws a long allergy note whole, and a real wheel over its words scrolls the order", async () => {
@@ -546,7 +559,7 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
       await page.viewport(844, height);
       await resized(el);
       await el.updateComplete;
-      expect(within(pane(el), name), `${height}`).toBe(height < 500);
+      expect(within(pane(el), name), `${height}`).toBe(false);
       expect(root(el).querySelector("[data-party-menu]"), `${height}`).toBe(name);
       expect(name.matches(":focus"), `${height}`).toBe(true);
     }
@@ -748,7 +761,13 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
       await drawn(el);
       await document.fonts.ready;
       const head = headOf(el);
-      const name = box(root(el).querySelector(".party-menu-header")!);
+      const bar = box(root(el).querySelector("[data-order-top-bar]")!);
+      const names = root(el).querySelectorAll("[data-party-menu]");
+      expect(names).toHaveLength(1);
+      const name = box(names[0]!);
+      expect(bar.left).toBeCloseTo(box(head).left, 0);
+      expect(bar.right).toBeCloseTo(box(head).right, 0);
+      expect(bar.bottom).toBeCloseTo(box(head).top, 0);
       const status = root(el).querySelector("till-table-status")!;
       await status.updateComplete;
       const pin = box(status.shadowRoot!.querySelector("[data-status-pin]")!);
@@ -760,18 +779,20 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
       expect(pin.top, "pin under the name's top").toBeLessThan(name.bottom);
       expect(pin.bottom, "pin above the name's bottom").toBeGreaterThan(name.top);
       expect(pin.left).toBeGreaterThan(name.left);
-      expect(pin.right).toBeCloseTo(right, 0);
+      expect(pin.right).toBeLessThanOrEqual(bar.right);
+      expect(pin.width).toBeCloseTo(token(el, "--wt-tap-min"), 0);
+      expect(pin.height).toBeCloseTo(pin.width, 0);
       // The next line: the bill box from the line's start to 8 px before ⋮, ⋮ at its end.
       expect(chip.top).toBeGreaterThanOrEqual(Math.max(name.bottom, pin.bottom) - 0.5);
       expect(menu.top).toBeLessThan(chip.bottom);
       expect(chip.left).toBeCloseTo(left, 0);
       expect(menu.left - chip.right).toBeCloseTo(8, 0);
       expect(menu.right).toBeCloseTo(right, 0);
-      expect(box(head).height).toBeLessThanOrEqual(HEAD_MOST);
+      expect(box(head).bottom - bar.top).toBeLessThanOrEqual(HEAD_MOST);
     },
   );
 
-  it("at 1280 × 800 keeps the name and the bill lines staying put as the order scrolls, the no-allergy line and the dining and back controls moving with the rows", async () => {
+  it("at 1280 × 800 keeps Back, the name and the bill controls in place while the no-allergy line scrolls with the rows", async () => {
     const long = dishesOf(24);
     const { el } = await inWideShell(1280, 800, {
       handheld,
@@ -782,29 +803,27 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
       allergyView: answeredNone,
     });
     await drawn(el);
-    const back = root(el).querySelector("[data-back]");
-    // A till's "Back to floor" leaves a table opened from Counter on Counter, where the header's
-    // Floor goes to the floor, so it stays; a handheld draws none.
-    expect(back !== null).toBe(!handheld);
+    const back = root(el)
+      .querySelector("wt-top-bar[data-order-top-bar]")!
+      .shadowRoot!.querySelector("wt-button")!;
     const staying = [
+      back,
       root(el).querySelector("[data-party-menu]")!,
       root(el).querySelector("[data-bill-switcher]")!,
     ];
-    const moving = [root(el).querySelector("[data-allergy-heading]")!, ...(back ? [back] : [])];
+    const moving = root(el).querySelector("[data-allergy-heading]")!;
     const scroller = pane(el);
     // The order does not open at its top; this case starts there.
     scroller.scrollTop = 0;
     await scrollSettled(scroller);
-    const before = [...staying, ...moving].map((node) => box(node).top);
+    const before = staying.map((node) => box(node).top);
+    const allergyTop = box(moving).top;
     expect(scroller.scrollHeight - scroller.clientHeight).toBeGreaterThan(200);
     scroller.scrollTop = 100;
     await scrollSettled(scroller);
-    const after = [...staying, ...moving].map((node) => box(node).top);
+    const after = staying.map((node) => box(node).top);
     staying.forEach((_, n) => expect(after[n], `staying ${n}`).toBeCloseTo(before[n]!, 0));
-    moving.forEach((_, n) => {
-      const at = staying.length + n;
-      expect(before[at]! - after[at]!, `moving ${n}`).toBeCloseTo(100, 0);
-    });
+    expect(allergyTop - box(moving).top).toBeCloseTo(100, 0);
   });
 
   /** The top of the order pane, scrolled to its top, and the top of the first thing drawn in it,
@@ -823,7 +842,7 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
   }
 
   it.runIf(handheld)(
-    "at 1280 × 800 an order lead with no dining choice and no Back to floor leaves no space at the top of the rows",
+    "at 1280 × 800 an order lead with no dining choice leaves no space at the top of the rows",
     async () => {
       const { el } = await inWideShell(1280, 800, { handheld, ...paying(), tables: [quiet] });
       await drawn(el);
@@ -1132,8 +1151,8 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
   );
 
   it.each([
-    [1280, 800, 5, "en"],
-    [1280, 800, 5, "es"],
+    [1280, 800, 7, "en"],
+    [1280, 800, 7, "es"],
     [844, 390, 1, "en"],
     [844, 390, 1, "es"],
   ] as const)(
@@ -1312,7 +1331,7 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
     const priced = partyBill("wo-4", 1, "47.00", { setMenus: setMenuState });
     const fresh = dishesOf(2);
     const { el } = await inWideShell(1280, 800, {
-      ...order(6, 0),
+      ...order(9, 0),
       products: fresh,
       menus: menuOf(fresh),
       bills: [plain],
@@ -1401,7 +1420,7 @@ describe("an opening side by side whose wait is let go late", () => {
     el.loading = true;
     el.orderId = "wo-5";
     await el.updateComplete;
-    Object.assign(el, tableOf(3, 12, "B"), { loading: false });
+    Object.assign(el, tableOf(9, 12, "B"), { loading: false });
     await drawn(el);
     const writes = scrollWrites(pane(el));
     releases[0]!();

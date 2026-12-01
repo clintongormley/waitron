@@ -209,7 +209,7 @@ for (const kind of ["counter", "table"] as const)
                   },
                   theme,
                 )
-              : await mountTable({ ...shared, embedded: true });
+              : await mountTable({ ...shared, embedded: true, activeTableId: "t4" });
           const screen = mounted.el;
           const { el: shell, host } = await mountWidget<TillShell>(
             "till-shell",
@@ -302,17 +302,23 @@ for (const kind of ["counter", "table"] as const)
           const more =
             shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
               '[data-test="more-menu"]',
-            )!;
-          await more.updateComplete;
-          const menuIcon = more.shadowRoot!.querySelector("wt-icon")!;
-          await menuIcon.updateComplete;
-          expect(
-            menuIcon.shadowRoot!.querySelector("path"),
-            "the actual app's More icon must be painted",
-          ).not.toBeNull();
-          const moreBox = more.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-          expect(moreBox.left).toBeGreaterThanOrEqual(0);
-          expect(moreBox.right).toBeLessThanOrEqual(width);
+            );
+          if (kind === "table") {
+            expect(more).toBeNull();
+            expect(screen.shadowRoot!.querySelector("[data-order-top-bar]")).not.toBeNull();
+          } else {
+            expect(more).not.toBeNull();
+            await more!.updateComplete;
+            const menuIcon = more!.shadowRoot!.querySelector("wt-icon")!;
+            await menuIcon.updateComplete;
+            expect(
+              menuIcon.shadowRoot!.querySelector("path"),
+              "the actual app's More icon must be painted",
+            ).not.toBeNull();
+            const moreBox = more!.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+            expect(moreBox.left).toBeGreaterThanOrEqual(0);
+            expect(moreBox.right).toBeLessThanOrEqual(width);
+          }
           await page.screenshot({
             path: `__screenshots__/a738-last-added/${kind}-${locale}-${theme}-${width}.png`,
             element: host,
@@ -329,13 +335,17 @@ for (const kind of ["counter", "table"] as const)
               element: host,
             });
           };
-          await userEvent.click(more.shadowRoot!.querySelector("button")!);
-          expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
-          await capture("more");
-          await userEvent.keyboard("{Escape}");
-          await expect
-            .poll(() => more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
-            .toBe(false);
+          if (more !== null) {
+            await userEvent.click(more.shadowRoot!.querySelector("button")!);
+            expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(
+              true,
+            );
+            await capture("more");
+            await userEvent.keyboard("{Escape}");
+            await expect
+              .poll(() => more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
+              .toBe(false);
+          }
 
           if (narrowCounter) await showCounterMenu(screen);
           const filter =

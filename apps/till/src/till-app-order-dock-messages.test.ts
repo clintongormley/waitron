@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
+import { deviceZonesFixture } from "../test/device-zones.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import type { CurrentOrders } from "./api/kitchen-api.js";
 import type { TillProduct } from "./api/menu-api.js";
 import type { TillApp } from "./till-app.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
+import { scrollAreaOf } from "./widgets/row-text.js";
 import { setLocale, t } from "./i18n/t.js";
 import {
+  orderBackButton,
   orderScroller,
   resized,
   scrollSettled,
@@ -17,11 +20,13 @@ import { loadPhoneFont, PHONE_FONT, textRects } from "./widgets/test-helpers.js"
 import {
   emit,
   flush,
+  floor,
   mountApp,
   openPartyTable,
   shell,
   till,
   tableOrder,
+  toFloor,
 } from "../test/party-app-fixture.js";
 
 const dish: TillProduct = {
@@ -193,6 +198,59 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
   });
 });
 
+describe("the table order top bar", () => {
+  it.each([
+    [390, "phone-portrait", "Floor"],
+    [1280, "till", "Floor"],
+    [1280, "till", "Counter"],
+  ] as const)(
+    "on %i (%s), fits the order and returns to %s",
+    async (width, formFactor, destination) => {
+      const before = [innerWidth, innerHeight] as const;
+      await page.viewport(width, width === 390 ? 844 : 800);
+      try {
+        const { el, host } = await mountApp({
+          getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+          getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["bar"], ["z1"])),
+        });
+        asPage(host, el);
+        const floorScreen = await toFloor(el);
+        const fromCounter = destination === "Counter";
+        if (fromCounter) emit(shell(el), "screen-select", { screen: "counter" });
+        await flush(el);
+        const counter = el.shadowRoot!.querySelector("till-counter-screen");
+        emit(fromCounter ? counter! : floorScreen, "open-table", { tableId: "t4", seated: true });
+        await flush(el);
+        const order = tableOrder(el)!;
+        await resized(order);
+        const root = order.shadowRoot!;
+        const bar = root.querySelector("wt-top-bar")!;
+        expect(shell(el).shadowRoot!.querySelector("header.head")).toBeNull();
+        expect(root.querySelector("h1")?.textContent ?? null).toBe(
+          width === 390 ? null : "Table order",
+        );
+        const header = bar.getBoundingClientRect();
+        const pane = root.querySelector("[data-draft-pane]")!.getBoundingClientRect();
+        expect(header.height).toBeCloseTo(56, 0);
+        if (width === 390) expect(header.top).toBeCloseTo(0, 0);
+        expect(header.left).toBeCloseTo(width === 390 ? 0 : pane.left, 0);
+        expect(header.right).toBeCloseTo(width, 0);
+
+        const back = bar.shadowRoot!.querySelector("wt-button")!;
+        expect(back.textContent?.trim()).toBe(destination);
+        expect(getComputedStyle(back.querySelector('[part="back-label"]')!).fontSize).toBe("15px");
+        await userEvent.click(back);
+        await expect.poll(() => tableOrder(el)).toBeNull();
+        expect(
+          fromCounter ? el.shadowRoot!.querySelector("till-counter-screen") : floor(el),
+        ).not.toBeNull();
+      } finally {
+        await page.viewport(...before);
+      }
+    },
+  );
+});
+
 const sentRows = (count: number): CurrentOrders => ({
   ...orders,
   groups: [
@@ -231,7 +289,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
   async function sideways(locale: "en" | "es", withDish = true, width = 844) {
     await page.viewport(width, 390);
     font = await loadPhoneFont();
-    const { el } = await mountApp({
+    const { el, host } = await mountApp({
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
       getDeviceIdentity: vi
         .fn()
@@ -259,7 +317,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
       await resized(tableOrder(el)!);
     }
     const root = tableOrder(el)!.shadowRoot!;
-    if (!withDish) return { el, root, buttons: [], tops: () => [] };
+    if (!withDish) return { el, host, root, buttons: [], tops: () => [] };
     // Side by side the draft bar comes with a ticked row, and the order may open scrolled; these
     // cases read the order from its top with the bar up.
     await tickedForBarWhenWide(tableOrder(el)!);
@@ -274,7 +332,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     );
     const buttons = DRAFT_BUTTONS.map((selector) => root.querySelector<HTMLElement>(selector)!);
     const tops = () => buttons.map((button) => button.getBoundingClientRect().top);
-    return { el, root, buttons, tops };
+    return { el, host, root, buttons, tops };
   }
 
   const oldWidth = innerWidth,
@@ -286,10 +344,60 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     await page.viewport(oldWidth, oldHeight);
   });
 
+  it("keeps Change for No allergies clear of the foot on Bill 1 of 2", async () => {
+    const { el, host, root } = await sideways("en");
+    asPage(host, el);
+    const order = tableOrder(el)!;
+    await resized(order);
+    await expect.poll(() => order.allergyView?.snapshot.answer).toBe("none");
+    const scroller = order.assignedSlot!.parentElement!;
+    await scrollSettled(scroller);
+    scroller.scrollTop = 0;
+    await resized(order);
+    expect(scroller.scrollTop).toBe(0);
+    const change = root.querySelector<HTMLElement>("[data-allergy-change]")!;
+    const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
+    const bill = root.querySelector(".head-bill-controls")!.textContent!;
+    expect(bill).toContain("1 of 2");
+    expect(bill).toContain("€19.00");
+    const box = change.getBoundingClientRect();
+    expect(box.bottom).toBeLessThanOrEqual(dock.getBoundingClientRect().top);
+    expect(
+      within(deepestAt(box.left + box.width / 2, box.bottom - 4), change),
+      "Change takes a tap near the bottom of the button",
+    ).toBe(true);
+    await userEvent.click(change);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-party-allergy-dialog")?.mode)
+      .toBe("edit");
+  });
+
+  it("opens sideways with the bill picker, its menu and allergy Change in reach", async () => {
+    const { el, host, root } = await sideways("en", false);
+    asPage(host, el);
+    const order = tableOrder(el)!;
+    await resized(order);
+    await expect.poll(() => order.allergyView?.snapshot.answer).toBe("none");
+    const scroller = order.assignedSlot!.parentElement!;
+    await scrollSettled(scroller);
+    const change = root.querySelector<HTMLElement>("[data-allergy-change]")!;
+    const bill = root.querySelector(".head-bill-controls")!;
+    expect(bill.textContent).toContain("1 of 2");
+    expect(bill.textContent).toContain("€14.00");
+    for (const control of [...bill.children, change]) {
+      const box = control.getBoundingClientRect();
+      expect(within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), control)).toBe(
+        true,
+      );
+    }
+  });
+
   /** The height of the order's area between the top bar and the dock, narrow. */
   function roomAboveDock(el: TillApp, dock: HTMLElement): number {
     const body = shell(el).shadowRoot!.querySelector<HTMLElement>("main.body")!;
-    const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
+    const header = tableOrder(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
+      "wt-top-bar[data-order-top-bar]",
+    )!;
     expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
     return (
       dock.getBoundingClientRect().top -
@@ -540,6 +648,70 @@ describe("the order's dock reaches the window's edges", () => {
   });
 
   // A handheld shows the order as a tab of the shell; a till opens it over the tab.
+  it("shows Back when a handheld opens an order with twelve sent dishes", async () => {
+    await page.viewport(390, 844);
+    const { el, host } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      readCurrentOrders: vi.fn(async () => sentRows(12)),
+    });
+    asPage(host, el);
+    const order = await openPartyTable(el);
+    await resized(order);
+    expect(orderRows(order)).toHaveLength(12);
+    expect(orderBackIsReachable(order)).toBe(true);
+  });
+
+  it("keeps the menu search available while staff read the end of a long till order", async () => {
+    await page.viewport(1280, 800);
+    const { el, host } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "till" }),
+      readCurrentOrders: vi.fn(async () => sentRows(30)),
+    });
+    asPage(host, el);
+    const order = await openPartyTable(el);
+    await resized(order);
+    const rows = orderRows(order);
+    expect(rows).toHaveLength(30);
+    const scroller = scrollAreaOf(rows[0]!) as HTMLElement;
+    scroller.scrollTop = scroller.scrollHeight;
+    await resized(order);
+    expect(scroller.scrollTop).toBeGreaterThan(0);
+
+    const search = order
+      .shadowRoot!.querySelector("till-menu-browser")!
+      .shadowRoot!.querySelector('wt-input[name="menu-search"]')!;
+    const box = search.getBoundingClientRect();
+    expect(within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), search)).toBe(
+      true,
+    );
+  });
+
+  it("keeps a sent dish's name below Back when opening its long note", async () => {
+    await page.viewport(844, 390);
+    const current = sentRows(12);
+    current.groups[0]!.rows[0]!.note = "Please keep the dressing on the side. ".repeat(28);
+    const { el, host } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      readCurrentOrders: vi.fn(async () => current),
+    });
+    asPage(host, el);
+    const order = await openPartyTable(el);
+    await resized(order);
+    const header = order.shadowRoot!.querySelector("[data-order-top-bar]")!;
+    const scroller = order.assignedSlot!.parentElement!;
+    const row = orderRows(order).find((button) => button.textContent?.includes("dressing"))!;
+    const name = row.querySelector(".row-name")!;
+    scroller.scrollTop +=
+      name.getBoundingClientRect().top - header.getBoundingClientRect().bottom - 12;
+
+    await userEvent.click(name);
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    await scrollSettled(scroller);
+    expect(name.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      header.getBoundingClientRect().bottom - 0.5,
+    );
+  });
+
   it.each([
     [390, 844, "phone-portrait"],
     [844, 390, "phone-portrait"],
@@ -551,7 +723,7 @@ describe("the order's dock reaches the window's edges", () => {
       await page.viewport(width, height);
       const { el, host } = await mountApp({
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
-        readCurrentOrders: vi.fn(async () => sentRows(16)),
+        readCurrentOrders: vi.fn(async () => sentRows(30)),
       });
       asPage(host, el);
       const order = await openPartyTable(el);
@@ -608,6 +780,7 @@ describe("the order's dock reaches the window's edges", () => {
         }
       }
       expect(scroller.scrollTop).toBeGreaterThan(0);
+      expect(orderBackIsReachable(order), "Back is in reach at the end of the order").toBe(true);
       expect(shell(el).getAttribute("data-order-edge")).toBe(
         formFactor === "till" ? "drill" : "body",
       );
@@ -618,6 +791,13 @@ describe("the order's dock reaches the window's edges", () => {
     },
   );
 });
+
+function orderBackIsReachable(order: NonNullable<ReturnType<typeof tableOrder>>): boolean {
+  const back = orderBackButton(order);
+  const box = back.getBoundingClientRect();
+  const control = (back.getRootNode() as ShadowRoot).host;
+  return within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), control);
+}
 
 /** The order's rows as drawn, the sent ones and then the New order's, through the shadow roots that
  * draw them. */
@@ -689,7 +869,9 @@ describe("the order's last dish scrolls clear of its dock", () => {
       const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
       const scroller = orderScroller(order, order.assignedSlot!.parentElement!);
       expect(scroller === order.assignedSlot!.parentElement).toBe(width < 720);
-      const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
+      const header = root.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
+        "wt-top-bar[data-order-top-bar]",
+      )!;
 
       scroller.scrollTop = scroller.scrollHeight;
       await resized(order);
@@ -797,7 +979,9 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
       expect(row.checkVisibility()).toBe(true);
       const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
       expect(dock.querySelector(".draft-bar") !== null).toBe(!order.wide || start === "second");
-      const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
+      const header = root.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
+        "wt-top-bar[data-order-top-bar]",
+      )!;
       const box = row.getBoundingClientRect();
       const dockTop = dock.getBoundingClientRect().top;
       expect(box.bottom).toBeLessThanOrEqual(dockTop + 0.5);

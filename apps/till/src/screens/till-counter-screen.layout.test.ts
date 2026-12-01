@@ -549,12 +549,15 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   await expect
     .poll(() => {
       const area = scroller.getBoundingClientRect();
-      return Math.max(
-        top.getBoundingClientRect().bottom - row.getBoundingClientRect().top,
-        options.getBoundingClientRect().bottom - area.bottom,
-      );
+      return {
+        headingOverlap: Math.max(
+          0,
+          top.getBoundingClientRect().bottom - row.getBoundingClientRect().top - 1,
+        ),
+        optionsOverflow: Math.max(0, options.getBoundingClientRect().bottom - area.bottom - 1),
+      };
     })
-    .toBeLessThanOrEqual(1);
+    .toEqual({ headingOverlap: 0, optionsOverflow: 0 });
   expect(
     inShadow(
       screen.shadowRoot!.querySelector("till-tender-pay"),

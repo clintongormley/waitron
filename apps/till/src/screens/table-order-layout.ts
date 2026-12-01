@@ -27,6 +27,35 @@ export const orderLayoutStyles = css`
     --order-end-reach: calc(var(--screen-inline) + var(--wt-screen-edge, 0px));
   }
 
+  [data-order-top-bar] {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+    margin-block-start: calc(-1 * var(--wt-space-4));
+    margin-inline: calc(-1 * var(--order-end-reach));
+  }
+
+  .loading-screen [data-beside] {
+    align-self: flex-end;
+    inline-size: var(--order-column-width);
+    margin-inline-start: 0;
+  }
+
+  [data-order-top-bar]::part(back-label) {
+    font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
+  }
+
+  /* Reserve the Back button's room on both sides, so a long name and its subtitle stay centred. */
+  [data-order-top-bar]::part(heading) {
+    max-inline-size: calc(100cqi - 2 * (var(--wt-tap-min) + var(--wt-space-6) + var(--wt-space-5)));
+  }
+
+  /* The subtitle shares the bottom of the table name's tap area. */
+  [data-order-top-bar]:has(> [slot="title"])::part(subtitle) {
+    margin-block-start: calc(-1 * var(--wt-space-2));
+    pointer-events: none;
+  }
+
   .layout > .ordering {
     align-self: stretch;
   }

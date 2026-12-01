@@ -1455,25 +1455,22 @@ the whole round passed to Pay.
 768 px window, less the page's 24 px padding each side) the table screen is two columns
 (`.screen.columns`, `apps/till/src/screens/order-columns.ts`): the menu, taking the rest, and the
 order column, 420 px wide, or 400 px when the window is upright (`--order-column-width`). The order
-column holds, from the top, its head (under 500 px tall, the first part of the order pane; below), the order pane and the dock. The head is frame m's two
-lines, the table's name with the status pin at its end, then the bill box filling its line up to ⋮,
-and under them a kitchen printing problem (`[data-print-problem]`), a band across the column, then
-a recorded allergy, with a 1 px `--wt-color-border` line across the column under the head (no
-"Table order" title). The allergy's words are at most twice `--wt-tap-min` tall there and scroll in
-their own box past that, Change staying beside them, so a long guest note (up to 2,000 characters)
-leaves the order pane a row's room and Pay and Send inside the window at 844 × 500. While its words
-scroll the box is a tab stop (`AllergyTabStop`), as WebKit does not make it one; under 500 px tall,
-where the head scrolls with the rows, the words are not bounded. A printing problem stays in view because the kitchen may not have the ticket
-(watcher, 2026-11-30 19:54). Everything else the narrow head holds leads the order pane, above the
-sent rows and the New order, and scrolls with them: the dining choice, a till's Back to floor, the bill notice (`[data-bill-gone]`)
-and the "No allergies" line (watcher, 2026-11-30
-12:57). A till keeps Back to floor because it is not the header's Floor: a table opened from
-Counter goes back to Counter. The allergy line is one element moved between the head and the pane,
-so a Change that opened the allergy editor can take focus back after the window crosses 768 px.
-The menu's body and the order pane each scroll on their own, and the screen itself does not
-scroll, so the foot, and above 500 px tall the head, stay where they are. On a till the column meets the window's right and bottom edges; on a
-handheld it reaches out through the page's padding as the embedded menu sheet does. The foot's
-buttons are 56 px tall (`--wt-field-height`) with `--wt-space-3` under them, where narrow they are
+column starts with the 56 px order bar, flush with the top edge. Back returns to Floor or, if the
+order opened from Counter, to Counter. The table name opens its menu, with guests and party name
+on the line below. The status pin is a 44 px button at the bar’s trailing edge. It shows the status
+icon or the table’s colour and opens table details. The bill box fills its row up to ⋮.
+A kitchen printing problem (`[data-print-problem]`) and a recorded allergy sit under the bill line,
+above a 1 px `--wt-color-border` divider. The allergy's words scroll in their own box past twice
+`--wt-tap-min`. Change stays beside them, so longer notes leave room for the rows and dock.
+`AllergyTabStop` makes the box a tab stop while it scrolls. A printing problem stays in view on a tall
+window because the kitchen may be missing the ticket. The dining choice, bill notice
+(`[data-bill-gone]`) and "No allergies" line scroll with the dishes. The allergy line keeps the same
+element as it moves so Change can take focus back after the width crosses 768 px.
+The menu and order pane scroll independently. The bar and dock stay in place from the first row to
+the last. The wide status notice sits above the dock, at the trailing edge so the dish checkboxes
+stay in reach. On a narrow phone the status notice opens below allergy Change. The order column
+reaches through the page’s padding to the window’s right and bottom edges.
+The foot's buttons are 56 px tall (`--wt-field-height`) with `--wt-space-3` under them, where narrow they are
 52. An opened or newly added row stops `--wt-space-2` above the pane's bottom. In ordinary table
 service the draft bar (Move to…, Remove, Fire) is drawn in the dock only while at least one new row
 is ticked, as frames
@@ -1493,19 +1490,15 @@ rows by course and then by name, so that row need not be its last. With no new r
 order's top, or, under 500 px tall, on the last sent row a small space above the dock (watcher,
 2026-11-30 20:04). While the table's first read is out, the loading screen draws the order column at
 the same `--order-column-width`, with the same 1 px divider, so the column's edge stays put when
-the order arrives. In a window under
-500 px tall (a phone on its side) the head is drawn inside the order pane as its first part, so it
-is in the same scroll area as the rows and scrolls away with them however the scroll starts, while
-the dock with Pay and Send stays at the foot and the menu stays put (watcher, 2026-11-30). The head
-is one element wherever it is drawn; moving it closes a `wt-row-actions` menu open in it and drops
-focus inside it,
-and `ShortWindow` in `order-columns.ts`, which follows the window's height, reopens that menu and
-puts the focus back. `.layout` and
+the order arrives. In a window under 500 px tall the bill controls, printing problem and any
+recorded allergy are the first part of the order pane and scroll with the rows. The allergy's words
+are shown in full there. `ShortWindow` reopens a bill menu or restores focus when its controls move
+between the top of the column and the scroll area. `.layout` and
 `.ordering` draw no box of their own, so the menu and the order stay the same elements when the
 width crosses. Guards: `till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts
 the real `till-shell` on a till and on a tablet in landscape, and checks the column's width and
-edges at 1280 × 800 and 800 × 1280, the 767 and 768 px windows, the head staying in place with the
-order scrolled, the head's two lines at 1280 × 800 in English and Spanish (with the line under them, at most 126 px,
+edges at 1280 × 800 and 800 × 1280, the 767 and 768 px windows, the bar staying in place with the
+order scrolled, the bar and bill line at 1280 × 800 in English and Spanish (with the line under them, at most 126 px,
 against frame m's about 122), the printing problem pinned under the bill line across the column and
 the line under the head, what stays and what scrolls with the rows, the gap under an opened last row at 1280 × 800 and 844 × 390 and under an added
 dish at 1280 × 800 and 800 × 1280 (and at 844 × 390, with a row ticked and without), the draft bar
@@ -1526,7 +1519,7 @@ added dish staying whole above the dock at 1280 × 800 when the bill gains set m
 screen's order column's width, divider and far edge at 1280 × 800 and 800 × 1280 and its left
 edge matching the loaded column's, the foot's button
 heights at 1280 × 800 and 390 × 844, a tap on Pay and Send at 1280 × 800, 800 × 1280 and
-844 × 390, a real mouse wheel over the head at 844 × 390 moving the rows and the head together, and
+844 × 390, a real mouse wheel over the bill controls at 844 × 390 moving those controls with the rows, and
 focus on the table's name kept as the window's height crosses 500 px; the table menu kept open as a
 390 × 844 window turns to 844 × 390 is checked in `till-table-order-screen.table-menu.test.ts`, and
 the badge on Send with nothing ticked, moving to Fire with a tick, at 1280 px with the screen mounted

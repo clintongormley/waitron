@@ -59,6 +59,12 @@ export class TillTableStatus extends LitElement {
         cursor: pointer;
       }
 
+      :host([compact]) .status-pin {
+        inline-size: var(--wt-tap-min);
+        justify-content: center;
+        padding: 0;
+      }
+
       .swatch {
         width: var(--wt-space-3);
         height: var(--wt-space-3);
@@ -66,16 +72,23 @@ export class TillTableStatus extends LitElement {
         border-radius: var(--wt-radius-sm);
       }
 
-      /* The equipment toast's place (till-app.ts): over the page, so it moves nothing. */
       .flash-notice {
-        position: fixed;
-        inset-inline: var(--wt-space-3);
-        top: calc(var(--wt-space-3) + env(safe-area-inset-top));
-        z-index: 10;
+        position: absolute;
+        inset-inline: auto var(--order-status-notice-side, 0px);
+        inline-size: var(--order-status-notice-width, 100%);
+        max-inline-size: var(--order-status-notice-max, 100%);
+        inset-block-start: var(--order-status-notice-start, calc(100% + var(--wt-space-2)));
+        inset-block-end: var(--order-status-notice-end, auto);
+        z-index: 1;
+      }
+
+      .flash-notice::part(toast) {
+        border-inline-start: var(--wt-field-line-width) solid var(--wt-color-border);
       }
     `,
   ];
 
+  @property({ type: Boolean }) compact = false;
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) party: TableParty | null = null;
 
@@ -140,8 +153,12 @@ export class TillTableStatus extends LitElement {
         aria-label=${t("table.status_pin").replace("{status}", () => text)}
         @click=${() => this.#setOpen(party.id)}
       >
-        <span class="swatch" data-fill=${fill} aria-hidden="true"></span>
-        <wt-icon name=${icon!} size="sm"></wt-icon> ${text}
+        ${
+          this.compact && icon !== null
+            ? nothing
+            : html`<span class="swatch" data-fill=${fill} aria-hidden="true"></span>`
+        }
+        <wt-icon name=${icon!} size="sm"></wt-icon> ${this.compact ? nothing : text}
       </button>
       <wt-toast
         class="flash-notice"

@@ -635,9 +635,9 @@ from **Waiting** when the guest comes to pay. On a narrow screen, **Menu** opens
 ## Get back to your tables with unsent dishes {#unsent-tables}
 
 On a narrow Floor, tap a table on **Map** or its **Not sent** row in **List** to reopen your
-unsent dishes. Look for **✎** at the top when the room is off screen, when the dishes are saved
-only on this device or when Floor could not refresh. Your open order also has a shortcut. On a
-wide handheld Floor, use **✎** to return to any table where you have unsent dishes.
+unsent dishes. Look for **✎** at the top of Floor when the room is off screen, when the dishes are saved
+only on this device or when Floor could not refresh. On a wide handheld Floor, use **✎** to
+return to any table where you have unsent dishes.
 
 ## Open the Floor or menu when the box is slow {#floor-first-read}
 
@@ -759,6 +759,11 @@ it on screen.
 
 With a keyboard, press Enter to open the switcher, use Up and Down to reach a bill, then press
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.
+
+If the menu is open on a handheld, tap **Order** first. Tap **Floor** at the top of the order to go
+back. If you opened it from Counter, tap **Counter**.
+On the Floor, use **Not sent** or a table shortcut to pick up another draft. The order shows the
+table name, guest count and party name at the top.
 
 Tap the table name for actions that affect everyone at the table. You can check **Allergies**,
 change **Guests** or **Name the party**, and turn **Bill requested** on or off. Use **Move to another

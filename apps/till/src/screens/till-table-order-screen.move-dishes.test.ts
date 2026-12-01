@@ -17,7 +17,7 @@ import type { OrderGroup, TabLine } from "../api/kitchen-api.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import type { TillPortionPicker } from "../widgets/portion-picker.js";
 import { DraftStore } from "../state/draft-sync.js";
-import { resized } from "./till-table-order-screen.test-helpers.js";
+import { orderBackButton, resized } from "./till-table-order-screen.test-helpers.js";
 
 function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine {
   return {
@@ -544,7 +544,7 @@ describe("A803 move dishes panel", () => {
       expect(panel(el)).toBeNull();
       expect(ready).toBeTypeOf("function");
       if (outcome === "Back") {
-        await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-back]")!);
+        await userEvent.click(orderBackButton(el));
       } else if (outcome === "bill change") {
         el.orderId = "wo-1";
         await el.updateComplete;

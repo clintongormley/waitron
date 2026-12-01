@@ -147,7 +147,7 @@ export class WtTopBar extends LitElement {
                 >`
         }
       </div>
-      <h2>
+      <h2 part="heading">
         <span class="title"><slot name="title">${this.heading}</slot></span>
         ${subtitle === "" ? nothing : html`<span class="subtitle" part="subtitle">${subtitle}</span>`}
       </h2>

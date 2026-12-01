@@ -336,11 +336,10 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
       await new Promise((resolve) => setTimeout(resolve, 500));
 
       expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);
-      const area = host.getBoundingClientRect();
       expect(viewToggles()).toEqual([]);
       const top = draftPane(el)!.getBoundingClientRect();
-      expect(top.top).toBeGreaterThanOrEqual(area.top - 1);
-      expect(top.top).toBeLessThanOrEqual(area.top + 1);
+      const bar = el.shadowRoot!.querySelector("[data-order-top-bar]")!.getBoundingClientRect();
+      expect(Math.abs(top.top - bar.bottom)).toBeLessThanOrEqual(1);
     },
   );
 

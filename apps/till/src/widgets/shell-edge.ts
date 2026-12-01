@@ -4,6 +4,15 @@ import { css } from "lit";
  * screen does too, and the screen pads itself back by --wt-screen-edge. A sticky box stops at its
  * scroller's padding, so that box has none. */
 export const shellEdgeStyles = css`
+  :host([data-order-edge]) .shell {
+    margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
+  }
+
+  :host([data-order-edge="body"]) .body,
+  :host([data-order-edge="drill"]) .drill {
+    scroll-padding-block-start: calc(var(--wt-tap-min) + var(--wt-space-3));
+  }
+
   :host([data-order-edge="body"]) .body {
     margin: 0 calc(-1 * var(--wt-page-padding, 0px)) calc(-1 * var(--wt-page-padding, 0px));
     --wt-screen-edge: var(--wt-page-padding, 0px);
