@@ -3,11 +3,10 @@
 The seven pull requests follow
 [the approved design and visual contract](../specs/2026-12-01-printers-page-design.md), §1–3. The
 A1776 entry in `~/waitron-campaign-e/queue.md` records the owner’s “go” in waitron-e7 on 1 December
-and the individual owner calls. The watcher’s 19:16 handover in `~/waitron-campaign-e/questions.md`
-assigns Lane E the single plan and the §3 split. The driver verifies and signs off the plan, obtains
-the Claude plan read, then asks for watcher clearance under `PLAN FOR APPROVAL`. Build starts after
-watcher clearance. The queue names the visual reviews and authorises Lane E to land each slice after
-those reviews.
+and the individual owner calls. The watcher assigned the item to Lane E at 19:16 and confirmed that
+design record at 19:38 in `~/waitron-campaign-e/questions.md`. Claude reviewed and reread the plan.
+The watcher clears the plan before the build and the queue names the visual reviews for each slice
+before landing.
 
 ## Shared build and finish requirements
 
@@ -40,6 +39,10 @@ those reviews.
   usual push hook and current-head CI provide their own checks. Keep each slice within three hours
   to open its PR, and take material changes or growth beyond the runbook’s threshold back to the
   watcher. Update live backlog wording only when the slice changes the behaviour it describes.
+  Update `scripts/dashboard-client-split.json` when a slice exports a new type from
+  `printing-api.ts`. Rough move estimates from the current rendering blocks are 80 lines in PR1, 180
+  in PR2, 60 in PR3, 150 in PR4, 80 in PR5, 300 in PR6 and 240 in PR7. Count each on both sides of
+  the diff.
 
 ## PR 1 · Explain failures and name the printouts
 
@@ -61,11 +64,14 @@ those reviews.
   readable EN/ES wording, including `restart`, `timeout`, disabled, deleted, moved, switched,
   superseded receipt and drawer outcomes. Use the existing page failure mapping for office jobs and
   the safe catch-all for an unknown reason on either surface.
-- Stamp nullable `lastFailedAt` on the same accepted failure write. PR2 needs the result time to
-  order it against successful deliveries. A retry already overwrites `claimedAt` before it has any
-  result while `lastError` survives. Even on the first attempt a dropped or late report can arrive
-  in a different minute. `nextAttemptAt` disappears at exhaustion. Use the same classifier in the
-  catch in `runtime.ts`. `demo-printer.ts` claims and reports success through `invoice-print.ts`.
+- Save the reason and server result time in one nullable `lastDeliveryFailure` field in
+  `print-jobs.ts`. Only `reportPrintJob` and the accepted invoice claim write record it. PR2 orders
+  it against `deliveredAt` on the same clock. A retry overwrites `claimedAt` before it has a result,
+  and exhaustion clears `nextAttemptAt`. Server actions can replace `lastError` with their own
+  reason, such as a move, so reading that field for connection status would lose the last delivery
+  result. Moves, deletes, restarts, claim timeouts and drawer expiry leave the delivery result
+  alone. Use the same classifier in the catch in `runtime.ts`. `demo-printer.ts` claims and reports
+  success through `invoice-print.ts`.
 - In `packages/db/src/schema/print-jobs.ts` and `packages/printing/src/outbox.ts`, add nullable enum
   `printoutKind` and copy it on `resendPrintJob`. Stamp unlinked jobs at their enqueue calls in
   `payment-slip-print.ts`, `receipt-print.ts` (collection), `print-printers-routes.ts` (tests and
@@ -105,14 +111,13 @@ those reviews.
 **Decisions 1–12 and 31. About 330 product lines and 210 test lines.**
 
 - Extend `apps/server/src/printer-job-summaries.ts` and its receipt and opt-in A4 consumers in
-  `print-printers-routes.ts` and `page-printers-api.ts`. Compare reported document failures with
-  deliveries by their result times and choose a deterministic winner on a tie. A queued job has no
-  result. A drawer pulse cannot prove printing recovered. Reuse `print-job-trouble.ts` for jobs
-  still unresolved after a later print and surface that count separately from current connection
-  status. Its alert keeps warning about a missing printout after another job prints, while decisions
-  7–8 use the latest result to say if the printer can print now. Retain the no-N+1 query shape and
-  keep the count independent of the queue page. Reuse `readSendingPagePrinters` and
-  `pagePrinterHold` for current office holds and keep old holds out of the result.
+  `print-printers-routes.ts` and `page-printers-api.ts`. Compare accepted document results by their
+  server result times and choose a deterministic winner on a tie. Use `could_not_connect`,
+  `connection_refused` and `stopped_answering` as the network connection failures. A queued job has
+  no result. A drawer pulse cannot prove printing recovered. Reuse `readSendingPagePrinters` and
+  `pagePrinterHold` for current office holds. Keep the existing `printersInTrouble` alert for
+  unresolved jobs, even when a later print restores connection status. Use the existing waiting
+  total in the Status cell.
 - Use `print-api.ts`’s fresh `visibleAt` evidence for a USB or Bluetooth printer and give the
   receipt list the reporting agent IDs. Keep this inventory distinct from the scan and paired lists,
   which serve Add. Keep the network status inferred from the latest outcome, as the queue records
@@ -126,21 +131,21 @@ those reviews.
   current `printer-profiles` and `printer-stations` reads to group the roles, including combined
   receipt and slip names only for the same profiles. Use local visibility or the latest delivery to
   show the connection wording from the spec. Sort attention rows first and wire the link to
-  `wt-data-table.chooseFilter` on Status. Use red for lost connection, amber for a live hold, and
-  the spec’s grey and green states. If another delivery failure is the only result, use the existing
-  plain failure wording as an amber status. An explicit switch-off is grey. Show the unresolved
-  count when a printer is working again. In `printers-screen.ts` and `i18n/strings.ts`, set the
-  Printers title and lead, move Add beside the title and order the tabs. Keep the no-active-agent
-  default and direct tab links. Put Name and Status first and use the table’s empty state.
+  `wt-data-table.chooseFilter` on Status. Use the spec’s red, amber, grey and green states. The
+  watcher choice below settles the catch-all failure. In `printers-screen.ts` and `i18n/strings.ts`,
+  set the Printers title and lead, move Add beside the title and order the tabs. Keep the
+  no-active-agent default and direct tab links. Put Name and Status first and use the table’s empty
+  state.
 - **Red then green.** In server `print-api.test.ts`, `page-printers-api.test.ts` and
   `print-api.printer-wiring.test.ts`, test a recent retry failure on an older job after a newer job
-  printed, the next successful print clearing the warning, expired local reports, and an A4 hold
-  disappearing when the job ends. Assert an unrelated print clears the connection warning while the
-  unprinted ticket remains counted. A drawer pulse leaves the connection warning in place. Use the
-  real-agent cases in `print-agent-e2e.test.ts` and `page-print-agent-e2e.test.ts` for receipt and
-  office qualification. In dashboard `printers-screen.test.ts`, `printers-screen.search.test.ts` and
-  `printers-screen.a11y.test.ts`, assert the explicit tab beats the default, Add is reachable from
-  all tabs at 390 px, the two first columns fit, the attention link selects red and amber, and
+  printed, a move of the latest failed job leaving that connection warning in place, the next
+  successful print clearing it, expired local reports, and an A4 hold disappearing when the job
+  ends. Assert an unrelated print clears the connection warning while the existing alert still
+  counts the earlier unprinted ticket. A drawer pulse leaves the connection warning in place. Use
+  the real-agent cases in `print-agent-e2e.test.ts` and `page-print-agent-e2e.test.ts` for receipt
+  and office qualification. In dashboard `printers-screen.test.ts`, `printers-screen.search.test.ts`
+  and `printers-screen.a11y.test.ts`, assert the explicit tab beats the default, Add is reachable
+  from all tabs at 390 px, the two first columns fit, the attention link selects red and amber, and
   assignment and connection names come from different fixtures. Keep saved table preferences for
   columns that still exist.
 - **Finish.** Staff can find a printer that needs attention and see its use and connection without
@@ -151,40 +156,42 @@ those reviews.
 
 ## PR 3 · Move the jobs that can print elsewhere
 
-**Decisions 15–17. About 290 product lines and 235 test lines.**
+**Decisions 15–17. About 330 product lines and 255 test lines.**
 
-- In `apps/server/src/print-jobs-routes.ts`, group candidates from the full waiting set, before
-  dashboard search, filters and completed-job pagination. Use `isStuckJob` and `reprintRule` from
-  `print-job-reprint.ts`, including current payload, original reservation and target width checks.
-  Omit jobs that can only print on their own printer and say how many were left out. Offer the
-  intersection of other eligible targets. The row action needs `canResend` and a nonempty
-  `reprintPrinterIds` plus a stuck or failed state. Keep completed-copy and own-printer actions in
-  their existing menus and preview.
+- In `apps/server/src/print-jobs-routes.ts`, group candidates before dashboard search, filters and
+  paging. The watcher confirmed frame p4’s three-job move at 19:38. Use PR2’s latest connection
+  failure as unreachable evidence for waiting network jobs and retain `isStuckJob` for other
+  printers. Include an exhausted job shown in that network group if `print-job-trouble.ts` still
+  finds it unresolved and no replacement exists. Reuse `reprintRule` and current payload, original
+  reservation and target width checks. Omit own-only jobs and say how many were left out. Offer the
+  intersection of other eligible targets. Keep the row action for movable stuck or failed jobs and
+  completed-copy and own-printer actions in their existing places.
 - Add `POST /management-api/print-jobs/move-stuck` to that module with `sourcePrinterId`,
-  `targetPrinterId` and the `jobIds` in the offer. Use `hardware.manage` and the existing
-  transaction. Recheck the target, take one current visibility snapshot and select the
-  still-eligible members of the submitted IDs. Skip jobs already claimed, moved, or otherwise no
-  longer eligible. Jobs arriving since the offer remain queued until staff choose them. Call
-  `reprintJobOn` in queue order. End a waiting job before queuing its replacement and stop the
-  transaction if `endMovedPrintJob` unexpectedly fails. Return moved and skipped counts and retain
-  rollback for an unexpected write failure. Preserve receipt re-layout, ticket centring, original
-  and copy rules, invoice claim ownership, transport retries and drawer rules.
+  `targetPrinterId` and the `jobIds` in the offer. Use `hardware.manage` and its existing
+  transaction. Recheck the target and offered members with current reachability and job state. Leave
+  newly arrived, already moved and in-flight jobs on their current paths. Call `reprintJobOn` in
+  queue order. End each waiting job before queuing its replacement. An exhausted job uses the
+  existing failed-job resend. Use `withRecoverableWrite` from `optional-document.ts` for each job so
+  a named eligibility refusal such as `print_job.not_resendable` undoes that job’s partial writes
+  and counts as skipped. An unexpected end or storage failure aborts the transaction. Preserve
+  original and copy rules, invoice claim ownership, transport retries and drawer rules.
 - Extend `apps/dashboard/src/screens/printer-queue-view.ts` in place. Reuse
   `widgets/print-job-reprint-dialog.ts` for the target picker and add the call to
-  `api/printing-api.ts` and `scripts/dashboard-client-split.json`. Keep the row button before the
-  pinned menu and retain the printer filter. After a successful write, close the picker and show
-  moved and skipped counts even if the passive refresh fails.
+  `api/printing-api.ts`. Keep the row button before the pinned menu and retain the printer filter.
+  After a successful write, close the picker and show moved and skipped counts even if the passive
+  refresh fails.
 - **Red then green.** In `print-job-reprint.test.ts` and `print-api.test.ts`, move a kitchen ticket
   and an original together, checking print width and original marking. Cover the own-only omission,
-  target intersection, more than 100 waiting rows and separate completed pages. Show that a claimed
-  job and a new arrival stay on the original printer while eligible offered jobs move. Check that
-  repeating the same request cannot move the same job twice and that an unexpected second write
-  failure rolls back the first. In `print-job-reprint-dialog.test.ts` and `printers-screen.test.ts`,
-  verify the offered count and target on a filtered page, skipped counts on success and missing
-  actions for ineligible jobs.
+  target intersection, more than 100 waiting rows and separate completed pages. Use a failed
+  connection with two waiting jobs and an unresolved exhausted job. Assert all three move, a later
+  success clears network move eligibility, and an exhausted job with a replacement stays out. Assert
+  a claimed job and a new arrival stay on the original printer while offered eligible jobs move.
+  Assert an original blocked by email stays intact while the other jobs move, a repeated request
+  cannot move the same job twice and an unexpected second write failure rolls back the first. In
+  `print-job-reprint-dialog.test.ts` and `printers-screen.test.ts`, verify offered counts and
+  targets on a filtered page, skipped counts on success and absent actions for ineligible jobs.
 - **Finish.** Staff can move one eligible failed job or the shown set of stuck jobs in one action.
-  Compare p4 and update `print-queue` in both guides. The watcher decision below determines the
-  network case.
+  Compare p4 and update `print-queue` in both guides.
 
 ## PR 4 · Explain Print agents and the printers they reach
 
@@ -328,15 +335,10 @@ guide.**
   office qualification and re-layout backlog items open. Edit only current backlog wording made
   stale by a delivered slice.
 
-## Watcher decision on the network case
+## Watcher choice before PR 2
 
-Should all three jobs in frame p4 move in the one action? Today `isStuckJob` in
-`print-job-reprint.ts` uses `seen`, which in `print-api.ts` stays true for network printers. The
-exhausted job can already be resent individually. The two waiting jobs cannot move today. Recommend
-using PR2’s latest connection failure for waiting network jobs, with `isStuckJob` as the existing
-rule for other printers. Include an exhausted job shown in that failure only while the existing
-trouble logic says its printout remains unresolved and there is no replacement already in the queue.
-Use the existing failed-job resend path for it and the same end-before-enqueue rule for waiting
-jobs. Claims and retries keep their current rules. If the watcher keeps today’s reachability
-definition for moves, show the group on a disabled or unseen source and offer the existing
-individual action on the exhausted network job.
+The approved list names connection failures and current holds. A send can also fail with the
+catch-all reason, including the first time a printer tries to print. Recommend a single amber
+**Printing failed** status for that case, with Spanish **Error de impresión**. Keep the existing
+alert and queue for unresolved jobs after the printer starts working again. The watcher can settle
+the catch-all wording before PR 2.
