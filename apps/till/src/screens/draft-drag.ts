@@ -5,7 +5,7 @@ import {
   releasePageCursor,
   scrollAncestors,
 } from "@waitron/ui/src/reorder-table.js";
-import type { LitElement } from "lit";
+import type { LitElement, ReactiveController } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { LayoutGroup } from "../state/draft-layout.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
@@ -48,7 +48,7 @@ type DropTarget =
 const WINDOW_EVENTS = ["pointermove", "pointerup", "pointercancel"] as const;
 
 /** Taking a new dish by its grip, or holding its row or tick box, and dropping it elsewhere. */
-export class DraftDrag {
+export class DraftDrag implements ReactiveController {
   readonly #host: LitElement;
   readonly #screen: DraftDragScreen;
   readonly #lift = new DraftLift();
@@ -64,6 +64,7 @@ export class DraftDrag {
   constructor(host: LitElement, screen: DraftDragScreen) {
     this.#host = host;
     this.#screen = screen;
+    host.addController(this);
   }
 
   get dragging(): boolean {
@@ -80,7 +81,7 @@ export class DraftDrag {
     this.#host.requestUpdate();
   }
 
-  connect(): void {
+  hostConnected(): void {
     this.#host.addEventListener("pointerdown", this.#pressDraft, true);
     this.#host.addEventListener("click", this.#draftClick, true);
     this.#host.addEventListener("keydown", this.#draftKey, true);
@@ -100,7 +101,7 @@ export class DraftDrag {
     });
   }
 
-  disconnect(): void {
+  hostDisconnected(): void {
     this.#host.removeEventListener("pointerdown", this.#pressDraft, true);
     this.#host.removeEventListener("click", this.#draftClick, true);
     this.#host.removeEventListener("keydown", this.#draftKey, true);

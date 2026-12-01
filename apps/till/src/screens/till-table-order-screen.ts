@@ -1925,7 +1925,6 @@ export class TillTableOrderScreen extends LitElement {
     this.#stopCoveredReturns = returnCoveredFocusToSheet(this.renderRoot as ShadowRoot);
     this.addEventListener("weighing-change", this.#onWeighing);
     this.#dockHeard = this.parentNode ?? undefined;
-    this.#drag.connect();
     this.requestUpdate();
     this.#watchDraft();
     this.#measure(this.getBoundingClientRect().width);
@@ -1955,7 +1954,6 @@ export class TillTableOrderScreen extends LitElement {
     this.#stopOrderRead = undefined;
     this.#stopCoveredReturns?.();
     this.removeEventListener("weighing-change", this.#onWeighing);
-    this.#drag.disconnect();
     this.draftMoveStore = null;
     this.#draftMoveOpening = undefined;
     super.disconnectedCallback();

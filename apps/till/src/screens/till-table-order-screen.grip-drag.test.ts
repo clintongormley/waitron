@@ -181,6 +181,22 @@ it("an unfolded dish's portion has its own grip, its fold header none, and moves
   );
 });
 
+it("a screen taken out of the page mid-drag ends the drag, and put back, drags again", async () => {
+  const { el, host, draft } = await open();
+  const at = point(q(el, '[data-draft-select="2"]'));
+  await take(el, 0, at);
+  el.remove();
+  expect(el.shadowRoot!.querySelector("[data-draft-lift]")).toBeNull();
+  await release(el, at);
+  expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
+  host.append(el);
+  await el.updateComplete;
+  await baskets(el);
+  await take(el, 0, point(q(el, '[data-draft-select="2"]')));
+  await release(el, point(q(el, '[data-draft-select="2"]')));
+  expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 2 });
+});
+
 // The still-current check itself is tested once, by the held drag's matrix in the drag tests.
 it("a grip drag moves nothing when the screen turns busy before the drop", async () => {
   const { el, draft } = await open();
