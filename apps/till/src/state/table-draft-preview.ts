@@ -74,18 +74,13 @@ export class TableDraftPreview {
    * revision has not moved, it reads.
    */
   #owed = false;
+  #unavailable = false;
   quote?: DraftPreview;
 
   constructor(private readonly changed: () => void) {}
 
   get unavailable(): boolean {
-    return (
-      this.#current !== undefined &&
-      this.#retried === this.#current &&
-      this.quote === undefined &&
-      this.#reading === undefined &&
-      this.#timer === undefined
-    );
+    return this.#unavailable;
   }
 
   follow(next?: Authority): void {
@@ -102,6 +97,7 @@ export class TableDraftPreview {
       return;
     this.#current = next;
     this.quote = undefined;
+    this.#unavailable = false;
     clearTimeout(this.#timer);
     this.#timer = undefined;
     this.#owed = false;
@@ -117,7 +113,8 @@ export class TableDraftPreview {
   }
 
   async #read(target: Authority): Promise<void> {
-    const wasUnavailable = this.unavailable;
+    const wasUnavailable = this.#unavailable;
+    this.#unavailable = false;
     const abort = new AbortController();
     this.#reading = abort;
     if (wasUnavailable) this.changed();
@@ -151,7 +148,15 @@ export class TableDraftPreview {
       if (this.#current !== undefined && this.#current !== target) void this.#read(this.#current);
       else {
         this.#payOwed();
-        if (this.unavailable) this.changed();
+        if (
+          this.#current === target &&
+          this.quote === undefined &&
+          this.#reading === undefined &&
+          this.#timer === undefined
+        ) {
+          this.#unavailable = true;
+          this.changed();
+        }
       }
     }
   }

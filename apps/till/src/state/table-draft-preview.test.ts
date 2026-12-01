@@ -42,18 +42,19 @@ it("discards a returned price for a different draft revision and uses the next m
   const matching = Promise.resolve({ ...quote, draftRevision: 5, total: "16.00" });
   vi.spyOn(api, "getDraftPreview").mockReturnValueOnce(wrong).mockReturnValueOnce(matching);
 
-  const notified = vi.fn();
-  const preview = new TableDraftPreview(notified);
+  const seenTotals: (string | undefined)[] = [];
+  const preview = new TableDraftPreview(() => seenTotals.push(preview.quote?.total));
   preview.follow(draftPreviewAuthority({ ...source, api }));
   await wrong;
   expect(preview.quote).toBeUndefined();
-  expect(notified).not.toHaveBeenCalled();
+  expect(preview.unavailable).toBe(true);
+  expect(seenTotals).toEqual([undefined]);
 
   const edit = { ...source.edit, draftRevision: 5 };
   preview.follow(draftPreviewAuthority({ ...source, api, edit, routingRevision: 5 }));
   await matching;
   expect(preview.quote?.total).toBe("16.00");
-  expect(notified).toHaveBeenCalledOnce();
+  expect(seenTotals).toEqual([undefined, "16.00"]);
 });
 
 const quoted: DraftPreview = {
@@ -116,18 +117,31 @@ it(
 );
 
 it(
-  "asks the box only once more on its own when it refuses twice",
+  "reports pricing unavailable only after the retry fails and clears it when asked again",
   withFakeTimers(async () => {
     const api = new TillApi();
     const reads = boxReads(api);
-    const preview = new TableDraftPreview(() => {});
+    const availabilityChanges: boolean[] = [];
+    const preview = new TableDraftPreview(() => availabilityChanges.push(preview.unavailable));
     preview.follow(draftPreviewAuthority({ ...source, api }));
     reads[0]!.refuse();
-    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS);
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS - 1);
+    expect(preview.unavailable).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(preview.unavailable).toBe(false);
     reads[1]!.refuse();
     await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS * 10);
     expect(reads).toHaveLength(2);
     expect(preview.quote).toBeUndefined();
+    expect(preview.unavailable).toBe(true);
+    expect(availabilityChanges).toEqual([true]);
+
+    preview.askAgain();
+    expect(preview.unavailable).toBe(false);
+    expect(availabilityChanges).toEqual([true, false]);
+    reads[2]!.answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(preview.quote?.total).toBe("16.00");
   }),
 );
 
