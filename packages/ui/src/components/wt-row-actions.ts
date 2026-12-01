@@ -165,6 +165,7 @@ export class WtRowActions extends LitElement {
       }
       :host([bottom-sheet][data-sheet-panel]) [popover]:is(:popover-open, .\\:popover-open) {
         place-items: center;
+        box-shadow: none;
       }
       :host([data-sheet-panel]) .actions {
         inline-size: var(--wt-menu-sheet-panel-width);
@@ -194,9 +195,8 @@ export class WtRowActions extends LitElement {
       :host([bottom-sheet][sheet-variant="menu"]) ::slotted([data-sheet-group]) {
         ${menuSheetGroupStyles}
       }
-      :host([bottom-sheet][sheet-variant="menu"])
-        ::slotted([data-sheet-group]:is([data-sheet-group] + *)) {
-        margin-block-start: var(--wt-space-2);
+      :host([bottom-sheet][sheet-variant="menu"]) ::slotted([data-sheet-group]:not(:last-child)) {
+        margin-block-end: var(--wt-space-2);
       }
       :host([bottom-sheet][sheet-variant="menu"]) h2,
       :host([bottom-sheet][sheet-variant="menu"]) ::slotted([data-sheet-heading]) {

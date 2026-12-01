@@ -768,6 +768,7 @@ it.each([
         expect(gutter.backgroundColor).toBe(getComputedStyle(footer).backgroundColor);
       } else {
         expect(getComputedStyle(popup).overflow).toBe("hidden");
+        expect(getComputedStyle(popup).boxShadow).toBe("none");
         expect(getComputedStyle(popup, "::after").content).toBe("none");
         expect(getComputedStyle(sheet).boxShadow).not.toBe("none");
         expect(getComputedStyle(popup.querySelector('[part="rows"]')!).paddingBottom).not.toBe(
