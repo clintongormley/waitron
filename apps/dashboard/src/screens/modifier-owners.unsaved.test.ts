@@ -1,12 +1,12 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
-import { LeaveController, registerIcons } from "@waitron/ui";
+import { LeaveController, registerIcons, type WtCombobox } from "@waitron/ui";
 import type { DashboardApi, ExtraListInput, OptionListInput } from "../api/client.js";
 import type { ProductEditor } from "../widgets/product-editor.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import "./modifiers-screen.js";
 import "./products-screen.js";
 
@@ -109,6 +109,44 @@ async function question(app: ModifierOwnersApp) {
   return q;
 }
 
+it.each(["", "Parent draft"])(
+  "discards only the new product on Escape with extras name %j",
+  async (name) => {
+    setLocale("en-GB");
+    const { el: app } = await mountWidget<ModifierOwnersApp>("modifier-owners-leave-test-app", {
+      api: api({ listCategories: async () => [] }),
+    });
+    const screen = app.shadowRoot!.querySelector("dashboard-modifiers-screen")!;
+    await userEvent.click(page.getByRole("button", { name: t("extras.add") }).first());
+    const form = screen.shadowRoot!.querySelector("dashboard-extra-list-form")!;
+    if (name) await field(form, "name", name);
+    const picker = form.shadowRoot!.querySelector('wt-combobox[name="add-product"]')!;
+    const trigger = picker.shadowRoot!.querySelector("button")!;
+    await userEvent.click(page.elementLocator(trigger));
+    await expect.element(page.getByRole("option", { name: "New product…" })).toBeVisible();
+    await userEvent.click(page.getByRole("option", { name: "New product…" }));
+    const editor = () =>
+      screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor");
+    await vi.waitFor(() => expect(editor()?.open).toBe(true));
+    const product = editor()!;
+    await field(product, "name", "Child draft");
+    expect(app.leave.coordinator.isDirty([form])).toBe(true);
+    const closed = dialogClosed(product.shadowRoot!.querySelector("wt-modal")!);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(async () => expect((await question(app)).open).toBe(true));
+    (await question(app))
+      .shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!
+      .click();
+    await closed;
+    expect(form.open).toBe(true);
+    expect(app.leave.coordinator.isDirty([form])).toBe(Boolean(name));
+    expect(
+      form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="name"]')!.value,
+    ).toBe(name);
+    await vi.waitFor(() => expect(picker.shadowRoot!.activeElement).toBe(trigger));
+  },
+);
+
 for (const kind of ["extras", "options"] as const) {
   for (const related of [false, true]) {
     it(`${related ? "Related" : "Library"} ${kind} commits its write before refresh refusal`, async () => {
@@ -194,6 +232,11 @@ for (const kind of ["extras", "options"] as const) {
         kind === "extras" ? "dashboard-extra-list-form" : "dashboard-option-list-form",
       )!;
       await form.updateComplete;
+      if (related && kind === "extras") {
+        expect(
+          form.shadowRoot!.querySelector<WtCombobox>('[name="add-product"]')!.options,
+        ).not.toContainEqual(expect.objectContaining({ action: true }));
+      }
       await field(form, "name", " Saved list ");
       if (related) {
         form.shadowRoot!.querySelector("wt-switch")!.dispatchEvent(

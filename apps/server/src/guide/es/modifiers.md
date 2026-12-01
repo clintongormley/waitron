@@ -9,10 +9,13 @@ Abre **Extras** y pulsa **Añadir lista de extras** para ofrecer productos que q
 separado. Abre **Opciones** y pulsa **Añadir lista de opciones** para las elecciones que cocina
 necesita ver.
 
-Usa **Extras** para lo que un comensal añade a un plato. Cada elemento de una lista de extras nombra
-un producto que ya has creado y toma de él sus nombres, su IVA, sus alérgenos, sus etiquetas
-dietéticas y su foto. Si un producto tiene variantes activas, elige en el selector la variante
-concreta, por ejemplo **Vino (Copa)**. En el elemento fijas las
+Usa **Extras** para lo que un comensal añade a un plato. En **Añadir un producto**, elige uno que ya
+exista o selecciona **Nuevo producto…** para crearlo mientras editas la lista. Guarda el producto
+para añadirlo al borrador y luego guarda la lista. El producto empieza fuera de todas las cartas.
+Si tiene variantes activas, elige la que quieres añadir, por ejemplo **Vino (Copa)**.
+
+Cada elemento toma del producto sus nombres, su IVA, sus alérgenos, sus etiquetas dietéticas y su
+foto. En el elemento fijas las
 condiciones de la oferta: **Cantidad máxima**, cuántas veces puede elegirse para un plato (1
 significa "una o ninguna"); **Preseleccionado**, si empieza elegido; y **Precio**, lo
 que cuesta cada selección. Pulsa − de 2 a 1 y después hasta dejar la casilla vacía para quitar el
@@ -24,6 +27,8 @@ precio para fijarlo para esta porción o deja el campo en blanco para usar el im
 según el precio del producto. En **Número de selecciones**, deja **Selecciones mínimas** en blanco
 para que la lista sea opcional. Deja **Selecciones máximas** en blanco para que aparezca **Sin
 límite**. Usa − y + o escribe un número. Pulsa − en 1 para borrar un límite.
+Para mover un extra, arrastra el asa a la izquierda de su nombre, o enfoca el asa y usa las flechas
+arriba y abajo.
 
 Usa **Opciones** cuando el comensal elige exactamente una opción, como una taza o un vaso. Una opción
 solo lleva nombres: no tiene precio, ni IVA, ni alérgenos. Cada opción tiene su propio interruptor

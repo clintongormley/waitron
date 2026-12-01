@@ -341,7 +341,7 @@ it("marks a typed zero as an override and returns to the inherited price when cl
 });
 
 it.each([390, 310])(
-  "lays out whole and measured extras as two-line cards at %ipx",
+  "keeps the quantity, portion and price fields clear of one another at %ipx",
   async (frame) => {
     const width = innerWidth;
     const height = innerHeight;
@@ -349,7 +349,12 @@ it.each([390, 310])(
     onTestFinished(() => page.viewport(width, height));
     const { el } = await mount({
       value: { ...addons, items: [addons.items[0]!, { ...addons.items[1]!, portion: "0.250" }] },
-      products: [products[0]!, product({ ...products[1]!, unitId: KG.id, unit: KG })],
+      products: [
+        frame === 310
+          ? product({ unit: { ...products[0]!.unit!, staffAbbreviation: "bottle" } })
+          : products[0]!,
+        product({ ...products[1]!, unitId: KG.id, unit: KG }),
+      ],
     });
     const wrap = el.shadowRoot!.querySelector<HTMLElement>(".table-wrap")!;
     expect(wrap.scrollWidth).toBe(wrap.clientWidth);
@@ -361,16 +366,26 @@ it.each([390, 310])(
       .toBeVisible();
     const box = (row: Element, tag: string) => row.querySelector(tag)!.getBoundingClientRect();
     const price = box(whole!, "wt-price-input");
+    const wholeQuantity = box(whole!, "wt-number-stepper");
+    if (frame === 310) expect(price.height).toBeGreaterThan(wholeQuantity.height);
     expect(box(whole!, "wt-switch").bottom).toBeLessThanOrEqual(price.top);
+    expect(wholeQuantity.top).toBe(price.top);
+    expect(wholeQuantity.right).toBeLessThan(price.left);
     const measuredPrice = box(measured!, "wt-price-input");
     expect(measuredPrice.left).toBeCloseTo(price.left, 0);
     expect(measuredPrice.right).toBeCloseTo(price.right, 0);
-    expect(box(measured!, 'wt-input[name$="-portion"]').right).toBeLessThanOrEqual(
-      measuredPrice.left,
-    );
-    expect(box(measured!, "wt-number-stepper").right).toBeLessThanOrEqual(
-      box(measured!, 'wt-input[name$="-portion"]').left,
-    );
+    const quantity = box(measured!, "wt-number-stepper");
+    const portion = box(measured!, 'wt-input[name$="-portion"]');
+    expect(quantity.top).toBe(measuredPrice.top);
+    if (frame === 390) {
+      expect(portion.top).toBe(measuredPrice.top);
+      expect(quantity.right).toBeLessThanOrEqual(portion.left);
+      expect(portion.right).toBeLessThanOrEqual(measuredPrice.left);
+      const quantityLabel = measured!.querySelector("td:nth-child(3) .card-label")!;
+      expect(firstLine(quantityLabel).right).toBeLessThanOrEqual(portion.left);
+    } else {
+      expect(portion.top).toBeGreaterThanOrEqual(measuredPrice.bottom);
+    }
     whole!.querySelector<HTMLElement>(".handle")!.focus();
     for (const control of ["wt-switch", "wt-button", "wt-number-stepper"]) {
       await userEvent.keyboard("{Tab}");
@@ -1256,6 +1271,17 @@ it("focuses the kitchen field when a refusal naming it arrives, leaving the name
   expect(kitchen.shadowRoot!.activeElement).toBe(kitchen.shadowRoot!.querySelector("input"));
 });
 
+it("draws a thin divider between the product choices and New product", async () => {
+  const { el } = await mount({ canCreateProduct: true });
+  await openPicker(el);
+  const product = page.getByRole("option", { name: "Fried egg" });
+  const create = page.getByRole("option", { name: "New product…" });
+  await expect.element(create).toBeVisible();
+  expect(getComputedStyle(product.element()).borderBlockStartWidth).toBe("0px");
+  expect(getComputedStyle(create.element()).borderBlockStartWidth).toBe("1px");
+  expect(getComputedStyle(create.element()).borderBlockStartStyle).toBe("solid");
+});
+
 it("puts the minimum and maximum choices side by side as clearable steppers from 1, showing None and No limit while empty", async () => {
   const { el } = await mount({ value: addons });
   const row = el.shadowRoot!.querySelector('[data-test="picks-row"]')!;
@@ -1534,13 +1560,14 @@ it.each([
   },
 );
 
-it("stacks the two choices steppers on a phone and sets them side by side on a wide screen", async () => {
+it("keeps the choices steppers together wherever both fit", async () => {
   const width = window.innerWidth,
     height = window.innerHeight;
   try {
     for (const [w, sideBySide] of [
       [1280, true],
-      [390, false],
+      [390, true],
+      [240, false],
     ] as const) {
       await page.viewport(w, 844);
       expect(window.innerWidth).toBe(w);
@@ -1587,6 +1614,20 @@ it.each([
         preselected.getBoundingClientRect().width + 8,
       );
     else {
+      const name = cells[1]!.querySelector('[data-test="item-0-product"]')!;
+      const firstField = cells[2]!.querySelector("wt-number-stepper")!;
+      const price = cells[5]!.querySelector("wt-price-input")!;
+      const nameEdge = name.getBoundingClientRect().left;
+      expect(nameEdge).toBeGreaterThanOrEqual(handle.getBoundingClientRect().right);
+      expect(firstField.getBoundingClientRect().left, "quantity aligns with the name").toBe(
+        nameEdge,
+      );
+      expect(price.getBoundingClientRect().left, "price follows quantity").toBeGreaterThan(
+        firstField.getBoundingClientRect().right,
+      );
+      expect(price.getBoundingClientRect().top, "price sits beside quantity").toBeLessThan(
+        firstField.getBoundingClientRect().bottom,
+      );
       const label = cells[3]!.querySelector(".card-label")!;
       expect(label.checkVisibility()).toBe(true);
       expect(label.getBoundingClientRect().left).toBeGreaterThanOrEqual(
@@ -2868,6 +2909,14 @@ it.each([
         iconMiddle >= line.top && iconMiddle <= line.bottom,
         JSON.stringify({ icon: box, line }),
       ).toBe(true);
+      if (frame === 390) {
+        for (const selector of ["wt-switch", "wt-button"] as const) {
+          const control = row.querySelector(selector)!.getBoundingClientRect();
+          const middle = (control.top + control.bottom) / 2;
+          expect.soft(middle, selector).toBeGreaterThanOrEqual(line.top);
+          expect.soft(middle, selector).toBeLessThanOrEqual(line.bottom);
+        }
+      }
       expect({ width: handleBox.width >= 44, height: handleBox.height >= 44 }).toEqual({
         width: true,
         height: true,

@@ -1,6 +1,6 @@
 import { nothing, type LitElement } from "lit";
 import type { CategorySummary } from "../api/catalog-api.js";
-import type { DashboardApi, Product } from "../api/client.js";
+import type { DashboardApi, Product, ProductEditorValue } from "../api/client.js";
 import type { MenuSettingsAnswer } from "../api/menu-api.js";
 import type { ContentLanguages } from "@waitron/shared";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -16,21 +16,28 @@ type Lookups = Pick<ProductEditorChoices, "units" | "courses" | "extraLists" | "
 
 interface Effects {
   api(): DashboardApi;
-  canExport(): boolean;
+  canExport?(): boolean;
+  canReadCourses?(): boolean;
   products(): Product[];
-  categories(): CategorySummary[];
-  settings(): MenuSettingsAnswer | null;
+  categories?(): CategorySummary[];
+  settings?(): MenuSettingsAnswer | null;
   languages(): ContentLanguages | null;
   showError(message: string | null): void;
-  reportRefusal(name: string, error: unknown): void;
-  refreshProducts(): Promise<void>;
-  returnFocusTo(path: string[], photo: boolean): void;
-  windowClosed(): void;
+  reportRefusal?(name: string, error: unknown): void;
+  refreshProducts(
+    product: ProductEditorValue,
+    created: boolean,
+    current: () => boolean,
+  ): Promise<void>;
+  draftParent?(): object | undefined;
+  returnFocusTo?(path: string[], photo: boolean): void;
+  windowClosed?(): void;
 }
 
 export class MenuStructureProductEditor {
   readonly #dialog: ProductEditorDialog;
   #lookup: Lookups = { units: [], courses: [], extraLists: [], optionLists: [] };
+  #newChoices?: { categories: CategorySummary[]; menuSettings: MenuSettingsAnswer };
   #target: StructureProductEdit | null = null;
   #returning = false;
 
@@ -41,11 +48,14 @@ export class MenuStructureProductEditor {
     this.#dialog = new ProductEditorDialog(host, {
       api: effects.api,
       canExport: effects.canExport,
+      canReadCourses: effects.canReadCourses,
       choices: () => this.#choices(),
       clearError: () => effects.showError(null),
       readError: (error) => effects.showError(codeMessage(codeOf(error))),
+      draftParent: effects.draftParent,
       opened: () => {
-        if (this.#target) effects.returnFocusTo(this.#target.path, this.#target.field === "image");
+        if (this.#target)
+          effects.returnFocusTo?.(this.#target.path, this.#target.field === "image");
       },
       closed: (alreadyClosed) => {
         this.#target = null;
@@ -55,7 +65,7 @@ export class MenuStructureProductEditor {
       afterClose: () => this.#afterClose(),
       saved: effects.refreshProducts,
       lateRefused: (product, error) => {
-        if (product !== null) effects.reportRefusal(product.name, error);
+        if (product !== null) effects.reportRefusal?.(product.name, error);
       },
       changeChoices: async (kind, current) => {
         const api = this.#background();
@@ -86,10 +96,34 @@ export class MenuStructureProductEditor {
     return {
       ...this.#lookup,
       products: this.effects.products(),
-      categories: this.effects.categories(),
-      menuSettings: this.effects.settings(),
+      categories: this.#newChoices?.categories ?? this.effects.categories?.() ?? [],
+      menuSettings: this.#newChoices?.menuSettings ?? this.effects.settings?.() ?? null,
       contentLanguages: this.effects.languages(),
     };
+  }
+
+  async #readLookups(): Promise<Lookups> {
+    const api = this.#background();
+    const [units, courses, extraLists, optionLists] = await Promise.all([
+      api.listUnits(),
+      this.effects.canReadCourses?.() === false ? [] : api.listCourses(),
+      api.listExtraLists(),
+      api.listOptionLists(),
+    ]);
+    return { units, courses, extraLists, optionLists };
+  }
+
+  async openNew(current: () => boolean): Promise<void> {
+    const api = this.#background();
+    const [lookups, categories, menuSettings] = await Promise.all([
+      this.#readLookups(),
+      api.listCategories(),
+      api.getMenuSettings(),
+    ]);
+    if (!current()) return;
+    this.#lookup = lookups;
+    this.#newChoices = { categories, menuSettings };
+    this.#dialog.openNew(null);
   }
 
   open(target: StructureProductEdit): void {
@@ -97,14 +131,8 @@ export class MenuStructureProductEditor {
     this.#returning = false;
     void this.#dialog.openExisting(target.productId, target.field, {
       prepare: async (current) => {
-        const api = this.#background();
-        const [units, courses, extraLists, optionLists] = await Promise.all([
-          api.listUnits(),
-          api.listCourses(),
-          api.listExtraLists(),
-          api.listOptionLists(),
-        ]);
-        if (current()) this.#lookup = { units, courses, extraLists, optionLists };
+        const lookups = await this.#readLookups();
+        if (current()) this.#lookup = lookups;
       },
     });
   }
@@ -126,7 +154,7 @@ export class MenuStructureProductEditor {
   #afterClose(): void {
     if (!this.#returning) return;
     this.#returning = false;
-    this.effects.windowClosed();
+    this.effects.windowClosed?.();
   }
 
   render(active: boolean) {

@@ -3763,6 +3763,7 @@ export class DashboardApp extends LitElement {
           html`<dashboard-modifiers-screen
             .api=${this.api}
             .kind=${this.screen}
+            .canReadCourses=${this.#sessionPermissions.includes("venue.view")}
           ></dashboard-modifiers-screen>`,
         )}`;
       case "menus":

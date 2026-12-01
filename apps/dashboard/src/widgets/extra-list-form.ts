@@ -45,6 +45,7 @@ import {
 import type { ExtraList, ExtraListInput, Product } from "../api/client.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { extraProductChoices, type ExtraProductChoice } from "./extra-product-choices.js";
+import { extraListFormPhoneStyles } from "./extra-list-form-phone.styles.js";
 
 const decreaseLabel = (label: string) => fill("action.decrease", { label });
 const increaseLabel = (label: string) => fill("action.increase", { label });
@@ -101,10 +102,13 @@ export class ExtraListForm extends LitElement {
         text-transform: uppercase;
       }
       .picks-row {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, max-content));
+        display: flex;
+        flex-wrap: wrap;
         gap: var(--wt-space-3);
         align-items: start;
+      }
+      .picks-row > wt-number-stepper {
+        max-inline-size: 100%;
       }
       .required,
       .error {
@@ -130,6 +134,9 @@ export class ExtraListForm extends LitElement {
       }
       .picker {
         flex: 1 1 var(--wt-cell-name-max-width);
+      }
+      .picker::part(action-option) {
+        border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
       }
       table {
         --remove-button-width: max(
@@ -201,100 +208,8 @@ export class ExtraListForm extends LitElement {
       .card-label {
         display: none;
       }
-      @container (max-width: 30rem) {
-        .picks-row {
-          grid-template-columns: minmax(0, 1fr);
-        }
-        table,
-        tbody {
-          display: block;
-          min-width: 0;
-        }
-        colgroup,
-        thead,
-        .fixed-portion {
-          display: none;
-        }
-        tbody tr {
-          --price-width: calc(var(--wt-price-field-width) + var(--wt-space-6));
-          display: grid;
-          reading-flow: grid-rows;
-          grid-template-columns:
-            var(--wt-tap-min) minmax(0, 1fr) minmax(0, 1fr)
-            calc(var(--price-width) - var(--remove-button-width) - var(--wt-space-2))
-            var(--remove-button-width);
-          gap: var(--wt-space-1) var(--wt-space-2);
-          align-items: end;
-          padding-block: var(--wt-space-1) var(--wt-space-3);
-          border-block-end: 1px solid var(--wt-color-border);
-        }
-        .table-wrap tbody td {
-          display: block;
-          width: auto;
-          min-width: 0;
-          white-space: normal;
-          padding: 0;
-          border: 0;
-        }
-        .card-label {
-          display: block;
-          margin-block-end: var(--wt-space-1);
-          color: var(--wt-color-text-muted);
-          font-size: var(--wt-font-size-sm);
-        }
-        .table-wrap tbody td:first-child {
-          grid-area: 1 / 1;
-          align-self: start;
-        }
-        .table-wrap tbody td:nth-child(2) {
-          grid-area: 1 / 2;
-          align-self: start;
-          padding-block-start: calc((var(--wt-tap-min) - 1lh) / 2);
-          font-weight: var(--wt-font-weight-bold);
-        }
-        .table-wrap tbody td:nth-child(3) {
-          grid-area: 2 / 1 / 3 / 3;
-        }
-        .table-wrap tbody td:nth-child(4) {
-          grid-area: 1 / 3 / 2 / 5;
-          display: flex;
-          align-items: center;
-          justify-content: end;
-          align-self: center;
-          gap: var(--wt-space-2);
-        }
-        .table-wrap tbody td:nth-child(4) .card-label {
-          margin: 0;
-        }
-        .table-wrap tbody td:nth-child(5) {
-          grid-area: 2 / 3;
-        }
-        .table-wrap tbody td:nth-child(6) {
-          grid-area: 2 / 4 / 3 / 6;
-        }
-        .table-wrap tbody td:nth-child(6) .card-label {
-          text-align: end;
-        }
-        .table-wrap tbody td:last-child {
-          grid-area: 1 / 5;
-          align-self: center;
-        }
-        wt-price-input {
-          --wt-space-3: var(--wt-space-2);
-          inline-size: var(--price-width);
-        }
-        wt-price-input::part(amount) {
-          width: calc(var(--wt-space-6) * 3 + var(--wt-space-4));
-          min-width: 0;
-        }
-        wt-price-input::part(unit) {
-          flex: 1 1 0;
-          min-width: 0;
-          padding-inline: 0;
-          overflow-wrap: anywhere;
-        }
-      }
     `,
+    extraListFormPhoneStyles,
   ];
 
   @property({ type: Boolean }) open = false;
@@ -306,6 +221,11 @@ export class ExtraListForm extends LitElement {
   };
   @property({ attribute: false }) value: ExtraList | null = null;
   @property({ attribute: false }) products: Product[] = [];
+  @property({ type: Boolean }) canCreateProduct = false;
+  @property({ type: Boolean }) creatingProduct = false;
+  @property({ attribute: false }) productPickerError = "";
+  @property({ attribute: false }) productPickerHint = "";
+  @property({ type: Boolean }) retryProducts = false;
   /** The server's refusal, keyed by the field path `parseExtraListInput` reports. */
   @property({ attribute: false }) fieldErrors: Record<string, string> = {};
   @state() private name = "";
@@ -619,7 +539,11 @@ export class ExtraListForm extends LitElement {
     );
   }
 
-  #addItem(productId: string): void {
+  focusProductPicker(): void {
+    this.shadowRoot!.querySelector<HTMLElement>('wt-combobox[name="add-product"]')?.focus();
+  }
+
+  addProduct(productId: string): void {
     if (this.busy || !productId) return;
     this.#editItems(() => {
       // An item is given its id HERE, not by the server. `writeItems` deletes every item of the
@@ -1049,7 +973,7 @@ export class ExtraListForm extends LitElement {
           data-test="add-product"
           preserve-order
           label=${t("extras.product")}
-          placeholder=${t("extras.choose_product")}
+          placeholder=${this.productPickerHint ? "" : t("extras.choose_product")}
           searchPlaceholder=${t("extras.search_product")}
           noResultsLabel=${
             offered.length === 0 && this.products.length > 0
@@ -1057,20 +981,50 @@ export class ExtraListForm extends LitElement {
               : t("extras.no_products_found")
           }
           .disabled=${this.busy}
-          .options=${offered.map((product) => ({
-            value: product.id,
-            label: product.name,
-            ...(this.#hasActiveVariant(product.id)
-              ? { disabled: true, description: t("extras.has_variants") }
-              : {}),
-          }))}
+          .error=${this.productPickerError}
+          .hint=${this.productPickerHint}
+          .options=${[
+            ...offered.map((product) => ({
+              value: product.id,
+              label: product.name,
+              ...(this.#hasActiveVariant(product.id)
+                ? { disabled: true, description: t("extras.has_variants") }
+                : {}),
+            })),
+            ...(this.canCreateProduct
+              ? [
+                  {
+                    value: "new-product",
+                    label: t("extras.new_product"),
+                    action: true,
+                    primary: true,
+                    disabled: this.creatingProduct,
+                  },
+                ]
+              : []),
+          ]}
           .value=${""}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             event.stopPropagation();
-            this.#addItem(event.detail.value);
+            this.addProduct(event.detail.value);
+            this.dispatchEvent(new Event("product-picked"));
             (event.currentTarget as HTMLElementTagNameMap["wt-combobox"]).value = "";
           }}
+          @wt-combobox-action=${(event: Event) => {
+            event.stopPropagation();
+            this.dispatchEvent(new Event("new-product"));
+          }}
         ></wt-combobox>
+        ${
+          this.retryProducts
+            ? html`<wt-button
+                variant="secondary"
+                data-test="retry-products"
+                @click=${() => this.dispatchEvent(new Event("retry-products"))}
+                >${t("content_languages.retry")}</wt-button
+              >`
+            : nothing
+        }
       </div>`;
   }
 

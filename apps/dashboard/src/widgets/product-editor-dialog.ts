@@ -54,6 +54,8 @@ export interface ProductEditorChoices {
 interface Effects {
   api(): DashboardApi;
   choices(): ProductEditorChoices;
+  draftParent?(): object | undefined;
+  canReadCourses?(): boolean;
   /** Whether the person holds `report.export`. */
   canExport?(): boolean;
   clearError(): void;
@@ -416,7 +418,7 @@ export class ProductEditorDialog implements ReactiveController {
   #submitExtraList = (event: CustomEvent<{ value: ExtraListInput }>): void => {
     event.stopPropagation();
     const editing = this.#editingList?.kind === "extras" ? this.#editingList.value : null;
-    const form = this.host.shadowRoot!.querySelector("dashboard-extra-list-form")!;
+    const form = event.currentTarget as HTMLElementTagNameMap["dashboard-extra-list-form"];
     void this.#submitChild(
       async () =>
         editing
@@ -431,7 +433,7 @@ export class ProductEditorDialog implements ReactiveController {
   ): void => {
     event.stopPropagation();
     const editing = this.#editingList?.kind === "options" ? this.#editingList.value : null;
-    const form = this.host.shadowRoot!.querySelector("dashboard-option-list-form")!;
+    const form = event.currentTarget as HTMLElementTagNameMap["dashboard-option-list-form"];
     void this.#submitChild(
       async () =>
         editing
@@ -476,6 +478,8 @@ export class ProductEditorDialog implements ReactiveController {
       <dashboard-product-editor
         @wt-close=${(event: Event) => this.#afterClose(event)}
         .open=${this.open}
+        .draftParent=${this.effects.draftParent?.()}
+        .canReadCourses=${this.effects.canReadCourses?.() ?? true}
         .busy=${busy}
         .childOpen=${this.#child.kind !== null}
         .locales=${locales}
@@ -575,6 +579,7 @@ export class ProductEditorDialog implements ReactiveController {
         // rather than offering a field in a guessed language.
         choices.contentLanguages
           ? html`<dashboard-extra-list-form
+                data-product-related
                 .draftParent=${this.#editor() ?? undefined}
                 .open=${this.#child.kind === "extras"}
                 .busy=${this.#child.busy}
@@ -586,6 +591,7 @@ export class ProductEditorDialog implements ReactiveController {
                 @wt-cancel=${() => this.#cancelChild("extras")}
               ></dashboard-extra-list-form>
               <dashboard-option-list-form
+                data-product-related
                 .draftParent=${this.#editor() ?? undefined}
                 .open=${this.#child.kind === "options"}
                 .busy=${this.#child.busy}
@@ -642,8 +648,8 @@ export function knowsEditorProduct(products: Product[], productId: string): bool
 const CHILD_FORMS: Partial<Record<ProductChildKind, string>> = {
   categories: "dashboard-category-create-form",
   unit: "dashboard-unit-form",
-  extras: "dashboard-extra-list-form",
-  options: "dashboard-option-list-form",
+  extras: "dashboard-extra-list-form[data-product-related]",
+  options: "dashboard-option-list-form[data-product-related]",
 };
 
 interface ChildRefusals {
