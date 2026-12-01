@@ -948,6 +948,8 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
       const box = await removedSpare();
       await mkdir(join(box.stateDir, "records"));
       await writeFile(join(box.stateDir, "records", "existing"), "previous recovery");
+      await mkdir(join(box.stateDir, "disk-root"));
+      await writeFile(join(box.stateDir, "disk-root", "1234567890abcdef"), "old root");
       const { served, reset } = await start(box);
       expect(served).toEqual([]);
       expect(reset).toHaveBeenCalledOnce();
@@ -962,6 +964,7 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
         "backup.env",
         "flows/setup/operation.json",
         "records/set-aside",
+        "disk-root",
       ]) {
         expect(existsSync(join(box.stateDir, file)), file).toBe(false);
       }

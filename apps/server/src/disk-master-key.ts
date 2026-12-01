@@ -1,7 +1,11 @@
-import { diskKey, masterKeyId, masterKeyMatches, sealingPublicKey } from "@waitron/credentials";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { diskKey, diskRoot, masterKeyId, masterKeyMatches } from "@waitron/credentials";
 import { readCurrentMasterKey, readCurrentMasterKeyCheck, type Database } from "@waitron/db";
 import { AppError, decodeMasterKeyCode, readVariable } from "@waitron/shared";
-import { openBackupQuery } from "@waitron/store";
+import { DISK_ROOT_DIR, openBackupQuery } from "@waitron/store";
+import { errnoOf } from "./errno.js";
+import { diskKeyId, pruneDiskRoots, restoreDiskRoot, saveDiskRoot } from "./disk-root.js";
 import { isDevMode } from "./config.js";
 import { wrongMasterKey } from "./operation-authentication.js";
 import { readCopyNode, type ValidatedArtifact } from "./restore.js";
@@ -38,7 +42,7 @@ export function diskMasterKeyWriter(host: BoxHostRequests, places: HostPlaces): 
     try {
       await askDiskSlot(host, places, {
         boxId,
-        masterKeyId: masterKeyId(sealingPublicKey(masterKey)).toString("hex"),
+        masterKeyId: diskKeyId(masterKey),
         diskKey: key.toString("hex"),
         retire,
         currentMasterKeyId,
@@ -47,6 +51,33 @@ export function diskMasterKeyWriter(host: BoxHostRequests, places: HostPlaces): 
       key.fill(0);
     }
   };
+}
+
+export async function repairDiskRoot(
+  stateDir: string,
+  write: WriteDiskMasterKey | undefined,
+  boxId: string,
+  code: string,
+): Promise<void> {
+  const bytes = decodeMasterKeyCode(code);
+  try {
+    const id = diskKeyId(bytes);
+    const held = await readFile(join(stateDir, DISK_ROOT_DIR, id)).catch((error: unknown) => {
+      if (errnoOf(error) !== "ENOENT") throw error;
+      return null;
+    });
+    if (held !== null) {
+      const expected = diskRoot(bytes);
+      const matches = held.equals(expected);
+      held.fill(0);
+      expected.fill(0);
+      if (matches) return;
+    }
+    await write?.(boxId, bytes, false, id);
+    await saveDiskRoot(stateDir, bytes);
+  } finally {
+    bytes.fill(0);
+  }
 }
 
 export type RetireRestoreDiskKey = (boxId: string, keyId: string) => Promise<void>;
@@ -67,27 +98,29 @@ export function restoreDiskHost(env: Readonly<Record<string, string | undefined>
   return { write: diskMasterKeyWriter(host, places), retireRestoreDiskKey };
 }
 
-export async function writeSetupDiskSlot(
+export function setupDiskSlotWriter(
   write: WriteDiskMasterKey | undefined,
+  stateDir: string,
   db: Database,
-  boxId: string,
-  code: string,
-  retire: boolean,
-): Promise<void> {
-  if (write === undefined) return;
-  const current = retire ? null : await readCurrentMasterKey(db);
-  const previous =
-    current === null
-      ? retire
-        ? null
-        : "fresh-setup"
-      : masterKeyId(current.publicKey).toString("hex");
-  const bytes = decodeMasterKeyCode(code);
-  try {
-    await write(boxId, bytes, retire, previous);
-  } finally {
-    bytes.fill(0);
-  }
+) {
+  return async (boxId: string, code: string, retire: boolean): Promise<void> => {
+    if (write === undefined) return;
+    const current = retire ? null : await readCurrentMasterKey(db);
+    const previous =
+      current === null
+        ? retire
+          ? null
+          : "fresh-setup"
+        : masterKeyId(current.publicKey).toString("hex");
+    const bytes = decodeMasterKeyCode(code);
+    try {
+      await write(boxId, bytes, retire, previous);
+      if (retire) await pruneDiskRoots(stateDir, diskKeyId(bytes));
+      else await saveDiskRoot(stateDir, bytes);
+    } finally {
+      bytes.fill(0);
+    }
+  };
 }
 
 export function enrolRestoreDiskKey(write: WriteDiskMasterKey | undefined, masterKey?: string) {
@@ -106,6 +139,7 @@ export function enrolRestoreDiskKey(write: WriteDiskMasterKey | undefined, maste
         await opened.close();
       }
       await write(boxId, bytes, false);
+      return restoreDiskRoot(bytes);
     } finally {
       bytes.fill(0);
     }

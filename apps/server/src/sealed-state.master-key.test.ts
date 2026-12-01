@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   backupKey,
+  diskRoot,
   makeMasterKey,
   masterKeyId,
   packetMasterKeyId,
@@ -71,6 +72,9 @@ describe("the sealed row opens with the master key and with nothing the box hold
     await mintMasterKey(suite.db, { bytes: master });
     const held = heldBackupKey(master);
     await writeBackupKey(stateDir, held);
+    const root = diskRoot(master);
+    await mkdir(join(stateDir, "disk-root"));
+    await writeFile(join(stateDir, "disk-root", held.masterKeyId), root);
 
     expect(await refresher().refresh()).toBe("sealed");
     const sealed = (await row())!;
@@ -78,6 +82,7 @@ describe("the sealed row opens with the master key and with nothing the box hold
     expect(packetMasterKeyId(sealed).toString("hex")).toBe(held.masterKeyId);
     const opened = unsealNodeState(sealed, master);
     expect(opened.map((e) => e.name)).toContain("secrets/backup.env");
+    expect(opened.some((entry) => Buffer.from(entry.bytes).includes(root))).toBe(false);
 
     // Every value the box's own files hold, as text and decoded, whole and cut to a master key's
     // length; the backup key's bytes too.

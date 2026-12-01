@@ -17,6 +17,8 @@ import { hasOperationalVenue, readTaxpayerIdentities } from "@waitron/provisioni
 import { codeOf } from "@waitron/server-kit";
 import {
   BACKUP_ENV_FILE,
+  DISK_ROOT_DIR,
+  RESTORE_DISK_ROOT_FILE,
   NODE_FILE,
   PAIR_COPY_DIR,
   PAIR_STORE_DIR,
@@ -239,6 +241,8 @@ export async function removeJoinedTls(stateDir: string): Promise<void> {
 }
 
 async function clearJoinedSetup(stateDir: string): Promise<void> {
+  await rm(join(stateDir, DISK_ROOT_DIR), { recursive: true, force: true });
+  await rm(join(stateDir, RESTORE_DISK_ROOT_FILE), { force: true });
   // The joined authority, vault key and backup settings can belong to the main box.
   if (await joinedAnotherBox(stateDir)) {
     await rm(join(stateDir, TLS_REPAIR_FLOW_DIR), { recursive: true, force: true });

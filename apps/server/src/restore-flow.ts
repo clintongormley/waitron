@@ -6,7 +6,14 @@ import { randomUUID } from "node:crypto";
 import { lstat, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { readRestoreFlowPhase, type RestoreFlowPhase } from "@waitron/provisioning";
-import { FLOWS_DIR, RESTORE_FLOW_DIR, SCRATCH_DIR, VENUE_FILE } from "@waitron/store";
+import {
+  DISK_ROOT_DIR,
+  FLOWS_DIR,
+  RESTORE_FLOW_DIR,
+  RESTORE_FLOW_STAGING_PREFIX,
+  SCRATCH_DIR,
+  VENUE_FILE,
+} from "@waitron/store";
 import { mkdirDurable, syncFolderHolding, writeFileDurable } from "./fs-atomic.js";
 import type { RebuildSource } from "./rebuild-first-start.js";
 
@@ -26,6 +33,7 @@ const ATTACHMENTS = [
   "placement.db",
   "node-key",
   "admin-verifiers",
+  DISK_ROOT_DIR,
 ] as const;
 export type RestoreAttachment = (typeof ATTACHMENTS)[number];
 
@@ -47,7 +55,7 @@ export async function publishRestoreFlow(
   record: RestoreFlowRecord,
   attach: (dir: string) => Promise<void>,
 ): Promise<void> {
-  const staged = join(stateDir, SCRATCH_DIR, `restore-flow-${randomUUID()}`);
+  const staged = join(stateDir, SCRATCH_DIR, `${RESTORE_FLOW_STAGING_PREFIX}${randomUUID()}`);
   await mkdirDurable(staged, 0o700);
   try {
     // Attachment writers flush their files before the record can publish them.
@@ -85,7 +93,11 @@ export async function dropAttachments(stateDir: string): Promise<void> {
 export async function endRestoreFlow(stateDir: string): Promise<void> {
   await mkdirDurable(join(stateDir, SCRATCH_DIR), 0o700);
   const flow = join(stateDir, RESTORE_FLOW_DIR);
-  const discarded = join(stateDir, SCRATCH_DIR, `restore-flow-ended-${randomUUID()}`);
+  const discarded = join(
+    stateDir,
+    SCRATCH_DIR,
+    `${RESTORE_FLOW_STAGING_PREFIX}ended-${randomUUID()}`,
+  );
   try {
     await rename(flow, discarded);
   } catch (error) {

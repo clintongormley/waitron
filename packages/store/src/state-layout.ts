@@ -47,9 +47,12 @@ export const RESET_REQUEST_FILE = "reset-request.json";
 export const REPLACED_RESET_FILE = "replaced-reset.json";
 export const PENDING_ADOPTION_FILE = "pending-adoption.json";
 export const RECOVERY_LOCK_FILE = "recovery.lock";
+export const DISK_ROOT_DIR = "disk-root";
 export const FLOWS_DIR = "flows";
 export const SETUP_FLOW_DIR = "flows/setup";
 export const RESTORE_FLOW_DIR = "flows/restore";
+export const RESTORE_DISK_ROOT_FILE = `${RESTORE_FLOW_DIR}/${DISK_ROOT_DIR}`;
+export const RESTORE_FLOW_STAGING_PREFIX = "restore-flow-";
 export const SCRATCH_DIR = "scratch";
 export const SPARE_FOLLOW_DIR = `${SCRATCH_DIR}/spare-follow`;
 export const TAX_OFFICE_DOWNLOADS_DIR = `${SCRATCH_DIR}/tax-office`;
@@ -112,6 +115,13 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
     kind: "prefix",
     reset: "deleted",
     why: "An isolated preproduction fiscal test retains its chain across restarts.",
+  },
+  {
+    name: DISK_ROOT_DIR,
+    backup: { exclude: "The disk root can open the venue's disks." },
+    kind: "folder",
+    reset: "deleted",
+    why: "Holds the root used to enrol each box's master-key disk slot.",
   },
   {
     name: FLOWS_DIR,

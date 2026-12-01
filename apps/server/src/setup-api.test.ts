@@ -1,6 +1,6 @@
 import { TEST_BUCKET, TEST_MASTER_KEY } from "../test/bucket-restore-command.js";
 import { useSetupStateDir } from "./testing/setup-state-dir.js";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { receiveSetupArchive } from "./setup-archive-upload.js";
 import { backupArchiveKey } from "./backup-keys.js";
 import { receiveRestoreArchive } from "./drive-backup-files.js";
@@ -25,6 +25,7 @@ import { verifyPassword, verifyPin } from "@waitron/identity";
 import type { Database } from "@waitron/db";
 import {
   backupKey,
+  diskRoot,
   makeMasterKey,
   masterKeyId,
   sealingPublicKey,
@@ -747,6 +748,27 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
       socket.destroy();
       await f.close();
     }
+  });
+
+  it("saves the disk root for the master key shown after installed setup", async () => {
+    const app = new Hono();
+    const slots: boolean[] = [];
+    const { deps } = makeDeps({
+      installationOrigin: "usb",
+      writeDiskMasterKey: async (_box, _key, retire) => {
+        slots.push(retire);
+      },
+    });
+    mountSetup(app, deps, noopLog);
+    const answer = await postProvision(app, prepareBody());
+    expect(answer.status).toBe(200);
+    const bytes = decodeMasterKeyCode((await answer.json()).masterKey);
+    const folder = join(deps.stateDir!, "disk-root");
+    const file = join(folder, masterKeyId(sealingPublicKey(bytes)).toString("hex"));
+    expect(await readFile(file)).toEqual(diskRoot(bytes));
+    expect((await stat(folder)).mode & 0o777).toBe(0o700);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    expect(slots).toEqual([false, true]);
   });
 
   it("keeps the setup key private when the installed disk refuses enrolment", async () => {

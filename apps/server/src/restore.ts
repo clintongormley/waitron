@@ -19,6 +19,7 @@ import { dirname, join, posix } from "node:path";
 import { eq } from "drizzle-orm";
 import { masterKeyId } from "@waitron/credentials";
 import type { RetireRestoreDiskKey } from "./disk-master-key.js";
+import { pruneDiskRoots, publishRestoreDiskRoot, readStagedDiskRoot } from "./disk-root.js";
 import { AppError, isAppError, nodeId as brandNodeId, readVariable } from "@waitron/shared";
 import {
   insertNodeSeriesTx,
@@ -143,7 +144,8 @@ export interface RestoreDeps extends ValidationDeps {
   readonly checkSourceLive?: (validated: ValidatedArtifact) => Promise<void>;
   readonly withModuleOperations?: RestoreOperationRunner;
   readonly beforeDatabaseMove?: () => Promise<void>;
-  readonly enrolRestoreDiskKey?: (copy: ValidatedArtifact) => Promise<void>;
+  readonly enrolRestoreDiskKey?: (copy: ValidatedArtifact) => Promise<Buffer | void>;
+  readonly useStagedDiskRoot?: boolean;
   readonly retireRestoreDiskKey?: RetireRestoreDiskKey;
   readonly log: Logger;
 }
@@ -419,7 +421,11 @@ async function checkArchiveDestinations(
  * box as it was. Placing the database is the point of no return for the box's files: after it a
  * failure keeps the placed database with the box's identity set aside.
  */
-async function placeValidated(validated: ValidatedArtifact, deps: PlacementDeps): Promise<void> {
+async function placeValidated(
+  validated: ValidatedArtifact,
+  deps: PlacementDeps,
+  diskRoot: Buffer | void,
+): Promise<void> {
   const { log } = deps;
   // Before the identity is set aside, so a refusal here leaves it where it was.
   await removeReplacedResetMarker(deps.stateDir);
@@ -462,11 +468,10 @@ async function placeValidated(validated: ValidatedArtifact, deps: PlacementDeps)
     try {
       const node = await resolveArtifactNode(opened.db, validated.secretEntries);
       const masterKey = await readCurrentMasterKey(opened.db);
-      if (deps.retireRestoreDiskKey !== undefined && masterKey !== null)
-        restoredDiskKey = {
-          boxId: node.nodeId,
-          keyId: masterKeyId(masterKey.publicKey).toString("hex"),
-        };
+      const keyId =
+        masterKey === null ? undefined : masterKeyId(masterKey.publicKey).toString("hex");
+      if (keyId !== undefined && deps.retireRestoreDiskKey !== undefined)
+        restoredDiskKey = { boxId: node.nodeId, keyId };
       const name = masterKey?.name;
       if (name?.trim()) log("info", "restore.recovery_key_selected", { name });
       await runRestoreHooks({
@@ -477,6 +482,7 @@ async function placeValidated(validated: ValidatedArtifact, deps: PlacementDeps)
         log,
         withModuleOperations: deps.withModuleOperations,
       });
+      if (diskRoot !== undefined) await publishRestoreDiskRoot(deps.stateDir, keyId, diskRoot);
     } finally {
       await opened.close();
     }
@@ -486,14 +492,17 @@ async function placeValidated(validated: ValidatedArtifact, deps: PlacementDeps)
   }
   await staged.publish();
   await staged.finish();
-  if (restoredDiskKey !== undefined)
-    await deps
-      .retireRestoreDiskKey?.(restoredDiskKey.boxId, restoredDiskKey.keyId)
-      .catch((error: unknown) => {
-        log("warn", "restore.disk_slot_retire_failed", {
-          errorCode: isAppError(error) ? error.code : "unknown",
-        });
+  if (restoredDiskKey !== undefined) {
+    const { boxId, keyId } = restoredDiskKey;
+    try {
+      await deps.retireRestoreDiskKey?.(boxId, keyId);
+      if (diskRoot !== undefined) await pruneDiskRoots(deps.stateDir, keyId);
+    } catch (error) {
+      log("warn", "restore.disk_slot_retire_failed", {
+        errorCode: isAppError(error) ? error.code : "unknown",
       });
+    }
+  }
 }
 
 /**
@@ -508,6 +517,7 @@ export async function writeValidated(
 ): Promise<void> {
   const lock = await (deps.lockVenue ?? lockRestoreTarget)(deps.venueDir);
   let admissionDirectory: string | undefined;
+  let diskRoot: Buffer | void = undefined;
   let admitted = validated;
   try {
     await assertVenueFirstSetupAllowed(deps.venueDir, deps.stateDir);
@@ -552,16 +562,20 @@ export async function writeValidated(
         ));
     const clearFirstStart = deps.clearFirstStart ?? (() => endRestoreFlow(deps.stateDir));
     if (!deps.skipSecrets && deps.recordFirstStart === undefined) await access(deps.stateDir);
-    if (!deps.skipSecrets) await deps.enrolRestoreDiskKey?.(admitted);
+    if (!deps.skipSecrets)
+      diskRoot = deps.useStagedDiskRoot
+        ? await readStagedDiskRoot(deps.stateDir)
+        : await deps.enrolRestoreDiskKey?.(admitted);
     try {
       if (!deps.skipSecrets) await recordFirstStart(deps.rebuildSource ?? "archive");
-      await placeValidated(admitted, deps);
+      await placeValidated(admitted, deps, diskRoot);
     } catch (error) {
       if (!deps.skipSecrets) await clearFirstStart();
       throw error;
     }
     if (!deps.skipSecrets) await clearReplacementMark(deps.stateDir);
   } finally {
+    diskRoot?.fill(0);
     try {
       if (admissionDirectory !== undefined)
         await rm(admissionDirectory, { recursive: true, force: true });

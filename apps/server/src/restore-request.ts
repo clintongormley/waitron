@@ -9,6 +9,7 @@ import {
   type BackupQuery,
   SCRATCH_DIR,
   RESTORE_FLOW_DIR,
+  DISK_ROOT_DIR,
   SETUP_OPERATION_FILE,
   VENUE_FILE,
   NODE_FILE,
@@ -252,6 +253,7 @@ export type RestoreRequest = ArchiveRequest | StreamRestoreRequest;
 /** What staging's checks read from the copy being restored. */
 export interface StagingChecks {
   openedRecovery?: OpenedArchiveRecovery;
+  diskRoot?: Buffer | void;
   adminVerifiers: readonly string[];
   /** The copy's current master key's name, staged beside its key so the clock page can name it. */
   masterKeyName: string | null;
@@ -313,69 +315,77 @@ export async function stageRestoreRequest<R extends RestoreRequest>(
   if (context !== undefined && (secret === undefined || recoveryOperation === undefined))
     invalidRecoveryContext();
   const checked = await validate?.(request, authority);
-  const keyName = secret === undefined ? null : (checked?.masterKeyName ?? null);
-  if (secret !== undefined && recoveryOperation !== undefined) {
-    assertSource(recoveryOperation, await archiveId());
-  }
-  const snapshot = await checkSnapshot();
-  if (request.kind === "archive-file") request.signal?.throwIfAborted();
-  await publishRestoreFlow(
-    stateDir,
-    {
-      version: 1,
-      phase: "staged",
-      request: {
-        version: snapshot ? 2 : 1,
-        environment: request.environment,
-        ...(request.kind === "stream"
-          ? { kind: "stream" }
-          : request.managedCloud === undefined
+  try {
+    const keyName = secret === undefined ? null : (checked?.masterKeyName ?? null);
+    if (secret !== undefined && recoveryOperation !== undefined) {
+      assertSource(recoveryOperation, await archiveId());
+    }
+    const snapshot = await checkSnapshot();
+    if (request.kind === "archive-file") request.signal?.throwIfAborted();
+    await publishRestoreFlow(
+      stateDir,
+      {
+        version: 1,
+        phase: "staged",
+        request: {
+          version: snapshot ? 2 : 1,
+          environment: request.environment,
+          ...(request.kind === "stream"
+            ? { kind: "stream" }
+            : request.managedCloud === undefined
+              ? {}
+              : { managedCloud: request.managedCloud }),
+          ...(recoveryOperation === undefined ? {} : { recoveryOperation }),
+          ...(secret === undefined ? {} : { nodeRecoveryKey: true }),
+          ...(keyName === null ? {} : { masterKeyName: keyName }),
+          ...(context === undefined ? {} : { recoveryContext: context }),
+          ...(snapshot === undefined
             ? {}
-            : { managedCloud: request.managedCloud }),
-        ...(recoveryOperation === undefined ? {} : { recoveryOperation }),
-        ...(secret === undefined ? {} : { nodeRecoveryKey: true }),
-        ...(keyName === null ? {} : { masterKeyName: keyName }),
-        ...(context === undefined ? {} : { recoveryContext: context }),
-        ...(snapshot === undefined
-          ? {}
-          : {
-              snapshotVerification: snapshot.verification,
-              snapshotRequestKey: snapshot.publicKey,
-            }),
+            : {
+                snapshotVerification: snapshot.verification,
+                snapshotRequestKey: snapshot.publicKey,
+              }),
+        },
       },
-    },
-    async (dir) => {
-      if (request.kind === "stream") {
-        await rename(request.databasePath, join(dir, STREAM_DB));
-        await chmod(join(dir, STREAM_DB), 0o600);
-        await flushPath(join(dir, STREAM_DB));
-        await writeFileDurable(join(dir, STREAM_ENTRIES), packArchive(request.entries), 0o600);
-      } else {
-        if (request.kind === "archive-file") {
-          request.signal?.throwIfAborted();
-          await rename(request.artifactPath, join(dir, ARTIFACT));
-          await chmod(join(dir, ARTIFACT), 0o600);
-          await flushPath(join(dir, ARTIFACT));
-          await syncFolderHolding(request.artifactPath);
-        } else await writeFileDurable(join(dir, ARTIFACT), request.artifact, 0o600);
-        await writeFileDurable(join(dir, KEY), request.recoveryKey, 0o600);
-        if (checked?.openedRecovery !== undefined) {
-          const { sourceId, entries } = checked.openedRecovery;
-          await writeFileDurable(
-            join(dir, STREAM_ENTRIES),
-            packArchive([{ name: "source-id", bytes: Buffer.from(sourceId) }, ...entries]),
-            0o600,
-          );
+      async (dir) => {
+        if (request.kind === "stream") {
+          await rename(request.databasePath, join(dir, STREAM_DB));
+          await chmod(join(dir, STREAM_DB), 0o600);
+          await flushPath(join(dir, STREAM_DB));
+          await writeFileDurable(join(dir, STREAM_ENTRIES), packArchive(request.entries), 0o600);
+        } else {
+          if (request.kind === "archive-file") {
+            request.signal?.throwIfAborted();
+            await rename(request.artifactPath, join(dir, ARTIFACT));
+            await chmod(join(dir, ARTIFACT), 0o600);
+            await flushPath(join(dir, ARTIFACT));
+            await syncFolderHolding(request.artifactPath);
+          } else await writeFileDurable(join(dir, ARTIFACT), request.artifact, 0o600);
+          await writeFileDurable(join(dir, KEY), request.recoveryKey, 0o600);
+          if (checked?.openedRecovery !== undefined) {
+            const { sourceId, entries } = checked.openedRecovery;
+            await writeFileDurable(
+              join(dir, STREAM_ENTRIES),
+              packArchive([{ name: "source-id", bytes: Buffer.from(sourceId) }, ...entries]),
+              0o600,
+            );
+          }
         }
-      }
-      await writeFileDurable(
-        join(dir, "admin-verifiers"),
-        JSON.stringify(checked?.adminVerifiers ?? []),
-        0o600,
-      );
-      if (secret !== undefined) await writeFileDurable(join(dir, NODE_KEY), secret, 0o600);
-    },
-  );
+        await writeFileDurable(
+          join(dir, "admin-verifiers"),
+          JSON.stringify(checked?.adminVerifiers ?? []),
+          0o600,
+        );
+        if (secret !== undefined) await writeFileDurable(join(dir, NODE_KEY), secret, 0o600);
+        if (checked?.diskRoot !== undefined)
+          await writeFileDurable(join(dir, DISK_ROOT_DIR), checked.diskRoot, 0o600, {
+            exactMode: true,
+          });
+      },
+    );
+  } finally {
+    checked?.diskRoot?.fill(0);
+  }
 }
 
 /**
@@ -423,8 +433,8 @@ export async function stageStreamRestore(
         try {
           const checks = await readStagingChecks(validated.databasePath);
           deps.signal?.throwIfAborted();
-          await deps.enrolRestoreDiskKey?.(validated);
-          return checks;
+          const diskRoot = await deps.enrolRestoreDiskKey?.(validated);
+          return { ...checks, diskRoot };
         } finally {
           await validated.discard();
         }
@@ -683,6 +693,7 @@ async function runHeld(
     }
   }
   const common = {
+    useStagedDiskRoot: !marker.managedCloud,
     venueDir: deps.venueDir,
     stateDir: deps.stateDir,
     stagingDir: join(deps.stateDir, RESTORE_STAGING_DIR),
@@ -847,8 +858,10 @@ export async function validateArchiveForStaging(
     await refuseIfArchiveSourceLive({ ...deps, validated });
     const checks = await readStagingChecks(validated.databasePath, authority);
     if (candidate.kind === "archive-file") candidate.signal?.throwIfAborted();
-    if (!candidate.managedCloud) await deps.enrolRestoreDiskKey?.(validated);
-    return { ...checks, openedRecovery: validated.openedRecovery };
+    const diskRoot = candidate.managedCloud
+      ? undefined
+      : await deps.enrolRestoreDiskKey?.(validated);
+    return { ...checks, openedRecovery: validated.openedRecovery, diskRoot };
   } finally {
     await validated.discard();
   }

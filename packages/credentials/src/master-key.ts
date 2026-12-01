@@ -39,10 +39,18 @@ export function backupKey(masterKey: Uint8Array, n: number): Buffer {
   return derive(masterKey, `backup-key.${String(n)}`);
 }
 
+export function diskRoot(masterKey: Uint8Array): Buffer {
+  return derive(masterKey, "disk-root");
+}
+
+export function diskKeyFromRoot(root: Uint8Array, boxId: string): Buffer {
+  return Buffer.from(hkdfSync("sha256", root, "", `disk.${boxId}`, 32));
+}
+
 export function diskKey(masterKey: Uint8Array, boxId: string): Buffer {
-  const root = derive(masterKey, "disk-root");
+  const root = diskRoot(masterKey);
   try {
-    return Buffer.from(hkdfSync("sha256", root, "", `disk.${boxId}`, 32));
+    return diskKeyFromRoot(root, boxId);
   } finally {
     root.fill(0);
   }
