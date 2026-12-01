@@ -1,4 +1,4 @@
-import { afterEach, describe, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import { cleanup, host } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import type { WtStepSheet } from "./wt-step-sheet.js";
@@ -13,6 +13,7 @@ async function openThemed(attributes: string, theme: "light" | "dark") {
   )) as WtStepSheet;
   el.open = true;
   await el.updateComplete;
+  return el;
 }
 
 describe.each(["light", "dark"] as const)("wt-step-sheet a11y (%s theme)", (theme) => {
@@ -28,6 +29,14 @@ describe.each(["light", "dark"] as const)("wt-step-sheet a11y (%s theme)", (them
 
   test("busy", async () => {
     await openThemed("busy", theme);
+    await expectNoA11yViolations(host);
+  });
+
+  test("closed again", async () => {
+    const el = await openThemed('back-label="Void 1 Croquettes"', theme);
+    el.open = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="layer"]')!.matches(":popover-open")).toBe(false);
     await expectNoA11yViolations(host);
   });
 });
