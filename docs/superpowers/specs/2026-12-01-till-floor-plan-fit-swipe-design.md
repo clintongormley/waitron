@@ -77,6 +77,10 @@ The till's other screens (an order, the counter) are out of scope.
   a swipe changes zone.
 - A swipe starting on a table never changes zone.
 - Swipe passes over All zones and counters; those are chosen from the zone sheet.
+- **The Left and Right arrow keys do the same** (owner: "when we page left and right on the floor
+  plans on the till, allow to use the left and right arrow keys as well") while no table and no text
+  field has focus. With a table focused, the arrows keep moving between tables as today
+  (`#moveFocus`, `packages/ui/src/components/wt-floor-map.ts:835`).
 - Small dots above the bottom bar show how many zones there are and which is open (my call), drawn
   only with two or more zones.
 - The map slides with the finger and the next zone slides in; with reduced motion it changes at
@@ -259,7 +263,8 @@ handheld's header), and their Spanish twins.
 - Layout: the bottom bar at 390, 800 and 1280 px, on the handheld and till profiles; no zone chips.
 - Fit: the map box fills the space; the fitted scale is the largest that shows every table, capped;
   pinch, wheel and keyboard cannot go below it.
-- Swipe: changes zone at the fit, pans when zoomed, never from a table, skips All zones and
+- Swipe and keys: Left/Right change zone with no table or field focused, and move between tables
+  with one focused; a swipe changes zone at the fit, pans when zoomed, never from a table, skips All zones and
   counters, stops at each end; dots match.
 - Overview: one card per chosen zone, a tap opens it, the action list beside it.
 - Drag: a mouse drag moves at once; a touch hold lifts at once and moves after the shortened hold;
