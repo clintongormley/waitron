@@ -137,12 +137,14 @@ export class AddDatesCalendar extends LitElement {
       td[data-holiday] button[aria-pressed="true"] {
         color: var(--wt-color-holiday-text);
       }
-      td[data-holiday] button[aria-pressed="true"]::before {
-        background: linear-gradient(
-          45deg,
-          var(--wt-color-surface) 55%,
-          var(--wt-color-palette-red) 55%
-        );
+      @media (forced-colors: none) {
+        td[data-holiday] button[aria-pressed="true"]::before {
+          background: linear-gradient(
+            45deg,
+            var(--wt-color-surface) 55%,
+            var(--wt-color-palette-red) 55%
+          );
+        }
       }
       td[data-holiday] button[aria-pressed="true"] span {
         display: inline-block;

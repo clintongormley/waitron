@@ -1281,7 +1281,7 @@ it("starts a new dated day on the phone with room for its grid and no early erro
     painter.shadowRoot!.append(probe);
     expect(getComputedStyle(heading).color).toBe(getComputedStyle(probe).color);
     probe.remove();
-    expect(getComputedStyle(heading, "::before").content).toBe('"*"');
+    expect(getComputedStyle(heading, "::before").content).toBe('"*" / ""');
     tick(painter, "2026-12-14").click();
     await settle(painter);
     expect(details.open).toBe(false);

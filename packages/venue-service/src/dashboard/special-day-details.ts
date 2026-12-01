@@ -30,7 +30,7 @@ export const specialDayDetailsStyles = css`
     color: var(--wt-color-text-muted);
   }
   wt-disclosure[data-missing-name]::part(heading)::before {
-    content: "*";
+    content: "*" / "";
     margin-inline-end: var(--wt-space-1);
     color: var(--wt-color-danger);
   }
