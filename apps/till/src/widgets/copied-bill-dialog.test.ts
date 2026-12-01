@@ -143,13 +143,39 @@ describe("askIfPaid", () => {
     expect(again.one<Input>("wt-input").value).toBe("T1-000499");
     expect(again.one<Input>("wt-input").error).toBe("Use at most 60 characters");
     expect(again.sheet.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
-    expect(again.one<Button>("[data-copied-close]").disabled).toBe(true);
+    expect(again.one<Button>("[data-copied-close]").disabled).toBe(false);
 
     await type(again.one<Input>("wt-input"), "T1-000500");
     await again.sheet.updateComplete;
     expect(again.one<Input>("wt-input").error).toBe("");
     expect(again.one<Button>("[data-copied-close]").disabled).toBe(false);
   });
+
+  it.each([
+    ["question", "[data-copied-normal]"],
+    ["number", "[data-copied-close]"],
+  ] as const)(
+    "on the %s step, draws a refusal naming no field on its own line just above the buttons",
+    async (step, first) => {
+      const { sheet, one } = await ask({
+        label: "Table 9",
+        step,
+        refusal: "This bill has received payments.",
+      });
+      const said = sheet.shadowRoot!.querySelector<HTMLElement>('[role="alert"]')!;
+      expect(text(said)).toBe("This bill has received payments.");
+      expect(said.nextElementSibling).toBe(one(first));
+      expect(said.compareDocumentPosition(one("[data-copied-body]"))).toBe(
+        Node.DOCUMENT_POSITION_PRECEDING,
+      );
+      expect(said.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        one(first).getBoundingClientRect().top,
+      );
+      expect(said.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        one("[data-copied-body]").getBoundingClientRect().bottom,
+      );
+    },
+  );
 
   it("hands back no number when the number step never opened", async () => {
     const { press, reply } = await ask();

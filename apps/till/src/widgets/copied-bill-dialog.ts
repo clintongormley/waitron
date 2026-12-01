@@ -1,7 +1,8 @@
-import { css, html, nothing, type PropertyValues } from "lit";
+import { css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { submitOnEnter } from "@waitron/ui";
+import { OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
+import { formMessage, formMessageStyles, submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
 import type { CopiedBillAnswer } from "../api/order-types.js";
 import { t } from "../i18n/t.js";
@@ -10,7 +11,7 @@ import { BottomSheet } from "./bottom-sheet.js";
 export interface CopiedBill {
   label: string;
   invoiceNumber?: string;
-  /** What the box said to the last answer sent, shown above the choices. */
+  /** What the box said to the last answer sent, shown just above the buttons. */
   refusal?: string;
   /** Where the last answer sent left the sheet: its step, the number typed, and what the box said
    * of that number, shown under the field. */
@@ -24,9 +25,6 @@ export interface CopiedBillReply {
   answer: CopiedBillAnswer;
   number?: string;
 }
-
-/** The answer route's `OLD_INVOICE_NUMBER_MAX` (apps/server/src/copied-bill-answer.ts). */
-const OLD_INVOICE_NUMBER_MAX = 60;
 
 /**
  * Asks whether a bill from the copy this box started from was paid on the old box, over `host`.
@@ -66,6 +64,7 @@ export function askIfPaid(
 export class TillCopiedBillDialog extends BottomSheet {
   static override styles = [
     ...BottomSheet.styles,
+    formMessageStyles,
     css`
       section {
         gap: var(--wt-space-2);
@@ -79,9 +78,6 @@ export class TillCopiedBillDialog extends BottomSheet {
         color: var(--wt-color-text);
         font-size: var(--wt-font-size-md);
         line-height: 1.45;
-      }
-      .refusal {
-        color: var(--wt-color-danger);
       }
       wt-input {
         margin-block-end: var(--wt-space-3);
@@ -149,11 +145,13 @@ export class TillCopiedBillDialog extends BottomSheet {
 
   #closePaid(): void {
     const typed = this.number.trim();
-    if (typed !== "") this.#answer({ answer: "paid_on_old_box", oldInvoiceNumber: typed });
+    if (typed !== "" && typed.length <= OLD_INVOICE_NUMBER_MAX)
+      this.#answer({ answer: "paid_on_old_box", oldInvoiceNumber: typed });
   }
 
   #question() {
     return html`<p data-copied-body>${t("copied_bill.body")}</p>
+      ${formMessage(this.bill.refusal ?? "")}
       <wt-button
         class="action"
         data-copied-normal
@@ -174,7 +172,8 @@ export class TillCopiedBillDialog extends BottomSheet {
   }
 
   #numberStep() {
-    const ready = this.number.trim() !== "" && this.numberError === "";
+    const typed = this.number.trim();
+    const ready = typed !== "" && typed.length <= OLD_INVOICE_NUMBER_MAX;
     return html`<p data-copied-body>${t("copied_bill.number_body")}</p>
       <wt-input
         name="oldInvoiceNumber"
@@ -191,6 +190,7 @@ export class TillCopiedBillDialog extends BottomSheet {
         @keydown=${(event: KeyboardEvent) =>
           submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-copied-close]"))}
       ></wt-input>
+      ${formMessage(this.bill.refusal ?? "")}
       <wt-button
         class="action"
         data-copied-close
@@ -217,12 +217,7 @@ export class TillCopiedBillDialog extends BottomSheet {
     return this.frame(
       name,
       html`<h2 data-copied-heading>${heading}</h2>`,
-      html`${
-        this.bill.refusal === undefined
-          ? nothing
-          : html`<p class="refusal" role="alert">${this.bill.refusal}</p>`
-      }
-      ${this.step === "question" ? this.#question() : this.#numberStep()}`,
+      this.step === "question" ? this.#question() : this.#numberStep(),
     );
   }
 }
