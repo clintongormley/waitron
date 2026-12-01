@@ -87,6 +87,7 @@ export class WtCourseHeading extends LitElement {
       .mark.held {
         background: var(--wt-color-surface-sunken);
         color: var(--wt-color-text);
+        box-shadow: inset 0 0 0 var(--wt-field-line-width) var(--wt-color-field-line);
       }
 
       .mark wt-icon {

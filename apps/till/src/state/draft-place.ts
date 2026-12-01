@@ -91,27 +91,31 @@ function placeAmongGroups(
     ...newPlaces.filter((place) => !anchors.has(place.beforeGroupId ?? place.afterGroupId ?? "")),
   );
 
-  const matches = firingOrder.find(
-    (place) => (hold || place.kind === "new") && groups.get(keyOf(place))!.courseIds.has(courseId),
-  );
+  const matches = firingOrder.find((place) => groups.get(keyOf(place))!.courseIds.has(courseId));
   if (matches !== undefined) return { place: { ...matches } };
   if (!hold) return { place: { kind: "fire" } };
 
   const courseRank = rank(ctx.courses, courseId);
-  const later = firingOrder.find((place) => {
+  const laterIndex = firingOrder.findIndex((place) => {
     const { courseIds } = groups.get(keyOf(place))!;
     return [...courseIds].some((id) => {
       const existingRank = rank(ctx.courses, id);
       return existingRank > courseRank && (place.kind === "new" || Number.isFinite(existingRank));
     });
   });
+  const later = firingOrder[laterIndex];
   if (later?.kind === "new") return { place: { ...later }, shift: { from: later.slot } };
+  const nextSlot =
+    later === undefined
+      ? undefined
+      : firingOrder.slice(laterIndex + 1).find((place) => place.kind === "new")?.slot;
   return {
     place: {
       kind: "new",
-      slot: (newPlaces.at(-1)?.slot ?? 0) + 1,
+      slot: nextSlot ?? (newPlaces.at(-1)?.slot ?? 0) + 1,
       ...(later === undefined ? {} : { beforeGroupId: later.groupId }),
     },
+    ...(nextSlot === undefined ? {} : { shift: { from: nextSlot } }),
   };
 }
 

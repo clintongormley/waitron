@@ -4068,7 +4068,7 @@ describe("till-app: how long a send may take", () => {
   });
 });
 
-describe("till-app: a later addition is decided from the table's own groups", () => {
+describe("till-app: course placement follows what the table has ordered", () => {
   const placementCourses = [
     { id: "drinks", name: "Drinks", displayOrder: 0, fireNowZoneIds: ["z1"] },
     { id: "mains", name: "Mains", displayOrder: 1, fireNowZoneIds: [] },
@@ -4208,7 +4208,7 @@ describe("till-app: a later addition is decided from the table's own groups", ()
     },
   );
 
-  it("sends the saved first-order arrangement with its acquired bill observation", async () => {
+  it("sends the saved draft arrangement with its acquired bill observation", async () => {
     const { el } = await placementApp(false);
     await tap(el, "Flan");
     await tap(el, "Beer");

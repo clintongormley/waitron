@@ -4,6 +4,7 @@ import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import {
   heldViews,
+  lineCourseId,
   placeDraftLines,
   placeFor,
   samePlace,
@@ -30,7 +31,7 @@ const context = (changes: Partial<PlaceContext> = {}): PlaceContext => ({
   ...changes,
 });
 
-describe("placeFor: the first order", () => {
+describe("placeFor: new dishes", () => {
   const starters = { courseId: "starters", place: { kind: "fire" } } as const;
 
   it("uses the current table's department choices only for a new placement", () => {
@@ -283,8 +284,59 @@ describe("placeFor: sent dishes", () => {
     ).toEqual({ place: { kind: "new", slot: 1, beforeGroupId: "desserts" } });
   });
 
+  it.each([
+    ["desserts", "starters"],
+    ["starters", "desserts"],
+  ] as const)(
+    "shows new Starters before Desserts around held Mains when adding %s then %s",
+    (first, second) => {
+      const drink = { id: "drinks", name: "Drinks", displayOrder: 0, fireNowZoneIds: ["service"] };
+      const store = new DraftStore();
+      store.placer = (courseId) =>
+        placeFor(
+          courseId,
+          context({
+            courses: [drink, ...courses],
+            zoneId: "service",
+            held,
+            sent: [row("drink", drink.id)],
+            placed: store.lines.map((line) => ({
+              courseId: lineCourseId(line),
+              place: line.place!,
+            })),
+          }),
+        );
+      for (const id of [first, second])
+        store.addProduct(
+          {
+            id,
+            name: id,
+            courseId: id,
+            unitPrice: "2.00",
+            pricingUnit: "each",
+            category: null,
+            allergens: null,
+          },
+          "1",
+        );
+      const groups = [{ ...group("g3", 3), courseIds: ["mains"] }];
+      expect(
+        draftLayout({ lines: store.lines, courses, groups, locale: "en" }).flatMap((entry) =>
+          entry.sections.map((section) => section.course?.id),
+        ),
+      ).toEqual(["starters", "desserts"]);
+    },
+  );
+
   it("joins the table's held Mains", () => {
     expect(placeFor("mains", context({ held, sent: [unservedStarter()] }))).toEqual({
+      place: { kind: "join", groupId: "g3" },
+    });
+  });
+
+  it("joins the held Mains after every earlier dish is served", () => {
+    const sent = [{ ...unservedStarter(), servedQuantity: "1" }, unservedMain()];
+    expect(placeFor("mains", context({ held, sent }))).toEqual({
       place: { kind: "join", groupId: "g3" },
     });
   });

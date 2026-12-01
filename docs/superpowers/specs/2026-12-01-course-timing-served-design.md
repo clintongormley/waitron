@@ -28,16 +28,17 @@ order in which dishes are tapped in makes no difference (A773 §2, kept).
 1. **A course set to Fire now, any time, or a dish with no course:** sends now. It never makes
    another course wait.
 2. **A course set to Fire now:** sends now.
-3. **A course set to one of the Hold choices** waits while the table has any unserved dish from an
-   earlier course. That counts:
+3. **A course set to one of the Hold choices** first joins the earliest held group of its course,
+   even if the earlier dishes are served (owner, 2026-12-01 16:04, “agreed”). Otherwise it waits
+   while the table has any unserved dish from an earlier course. That counts:
    - dishes of an earlier course already sent and not yet all served (whether still held or fired);
    - dishes of an earlier course in this same new order.
 
    "Earlier course" means a course before it in course order that is not set to Fire now, any time.
-   A dish whose whole quantity was cancelled does not count (builder's call). While it waits it joins
-   the first group that already holds its course, in firing order; otherwise it gets a new held group
-   in course order (A773 §2's joining and ordering, kept).
-4. **Once every earlier-course dish has been served**, or the table has none, a held course sends now.
+   A dish whose whole quantity was cancelled does not count (builder's call). A course that waits
+   gets a held group in course order (A773 §2's ordering, kept).
+4. **Once every earlier-course dish has been served**, or the table has none, a Hold course with no
+   matching held group sends now.
 5. **Moving a dish by hand always wins.** The waiter can still move any dish to send now.
 
 The first order and later orders follow this same rule. A773 §2's separate "later addition" rule and
@@ -51,6 +52,7 @@ its "first order" test (the table has no group yet) go away for placement.
 | drinks sent | pica pica, mains | sends now: pica pica · held: Mains (the Table 3 case) |
 | starters sent, not all served | mains | held: Mains |
 | starters all served | mains | sends now |
+| starters all served, mains still held | another main | joins held Mains |
 | mains held or sent, not all served | 2 desserts | held: Desserts |
 | mains all served | 2 desserts | sends now |
 | mains all served | croquetas, 2 desserts | sends now: croquetas · held: Desserts |
