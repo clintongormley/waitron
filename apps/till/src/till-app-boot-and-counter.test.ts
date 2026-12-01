@@ -246,7 +246,7 @@ function fakeSessionActivity() {
 
 async function mountApp(overrides: Record<string, unknown> = {}, props: Partial<TillApp> = {}) {
   api = stubApi(overrides);
-  return mountWidget<TillApp>("till-app", { api, ...props });
+  return mountWidget<TillApp>("till-app", { api, smallScreen: false, ...props });
 }
 
 async function flush(el: TillApp): Promise<void> {
@@ -264,6 +264,7 @@ const shell = (el: TillApp) =>
   el.shadowRoot!.querySelector<
     HTMLElement & {
       activeScreen?: string;
+      formFactor?: string;
       loadLocales?: () => Promise<unknown>;
       showCounter: boolean;
       counterZones: readonly { id: string; name: string }[];
@@ -311,6 +312,45 @@ afterEach(() => {
   cleanupWidgets();
   localStorage.removeItem("waitron.makeNow.till-dev");
   history.replaceState(null, "", initialUrl);
+});
+
+describe("the POS presentation", () => {
+  it.each([
+    { width: 844, height: 390, expected: "phone-portrait" },
+    { width: 1180, height: 820, expected: "till" },
+    { width: 820, height: 1180, expected: "till" },
+    { smallScreen: true, width: 1180, height: 820, expected: "phone-portrait" },
+    { smallScreen: false, width: 844, height: 390, expected: "till" },
+  ])(
+    "opens Counter with the $expected layout on a $width × $height screen",
+    async ({ width, height, smallScreen, expected }) => {
+      const screenWidth = vi.spyOn(window.screen, "width", "get").mockReturnValue(width);
+      const screenHeight = vi.spyOn(window.screen, "height", "get").mockReturnValue(height);
+      onTestFinished(() => {
+        screenWidth.mockRestore();
+        screenHeight.mockRestore();
+      });
+      const { el } = await mountApp(
+        {
+          getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
+          getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, [], null)),
+          listZoneOffers: vi
+            .fn()
+            .mockResolvedValue(
+              zoneOffers({ menus: [defaultMenu], products: [coffee] }, "zone-counter"),
+            ),
+          getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "till-dev", formFactor: "pos" }),
+        },
+        { smallScreen },
+      );
+      await toCounter(el);
+      await vi.waitFor(() => expect(counter(el)).not.toBeNull());
+      expect(shell(el)!.formFactor).toBe(expected);
+      expect(Boolean(shell(el)!.shadowRoot!.querySelector(".till-strip"))).toBe(
+        expected === "till",
+      );
+    },
+  );
 });
 
 describe("till-app session activity", () => {

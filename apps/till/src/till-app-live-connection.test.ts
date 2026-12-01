@@ -56,6 +56,24 @@ it.each(["staff_roles", "person_staff_roles"])(
   },
 );
 
+it("a POS device receives live changes on the staff lock screen", async () => {
+  const stream = liveReadFixture();
+  const { el } = await mountApp({
+    getTill: vi.fn().mockResolvedValue(till("pos")),
+    getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "till-dev", formFactor: "pos" }),
+    readLiveEvents: stream.read,
+  });
+  await vi.waitFor(() => expect(stream.reads.at(-1)?.types ?? []).toContain("staff_roles"));
+  stream.event("ready");
+  api.listStaff!.mockResolvedValue([{ personId: "new-waiter", displayName: "New waiter" }]);
+  stream.event("change", '[{"type":"staff_roles"}]');
+  await vi.waitFor(() =>
+    expect(
+      lock(el)!.shadowRoot!.querySelector('[data-person="new-waiter"]')?.textContent,
+    ).toContain("New waiter"),
+  );
+});
+
 it("the till quiets one-box probes on ready and resumes them when its device connection stops", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   const stream = liveReadFixture();

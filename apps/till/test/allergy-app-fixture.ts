@@ -17,7 +17,7 @@ import type { TillFloorScreen } from "../src/screens/till-floor-screen.js";
 import type { TillTableOrderScreen } from "../src/screens/till-table-order-screen.js";
 import type { TillMenuBrowser } from "../src/widgets/menu-browser.js";
 import type { TillPartyAllergyDialog } from "../src/widgets/party-allergy-dialog.js";
-import type { FormFactor, CapabilityFlag } from "../src/layout.js";
+import type { FormFactor, WireFormFactor, CapabilityFlag } from "../src/layout.js";
 import type { TillApi } from "../src/api/client.js";
 import type { TableParty, TableState } from "../src/api/floor-api.js";
 import type { TillMenuOffer, ZoneOffers } from "../src/api/menu-api.js";
@@ -167,7 +167,7 @@ export const table7 = table(
 
 export const drillFormFactor: FormFactor = "till";
 
-export function till(formFactor: FormFactor) {
+export function till(formFactor: WireFormFactor) {
   return {
     locale: "en",
     invoiceLocale: "es-ES",
@@ -287,6 +287,7 @@ export async function mountApp(
     "till-app",
     {
       api: api as unknown as TillApi,
+      smallScreen: false,
       ...(sessionActivity ? { sessionActivity } : {}),
     },
     theme,

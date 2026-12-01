@@ -1,7 +1,7 @@
 import type { CloudAddressOperation, CloudAddressReply } from "@waitron/country-packs";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/module";
 import type { ReportDialogCloud } from "@waitron/ui/src/components/wt-report-dialog.js";
-import type { FormFactor, CapabilityFlag, NavigationScreen } from "../layout.js";
+import type { WireFormFactor, CapabilityFlag, NavigationScreen } from "../layout.js";
 import { MenuApi } from "./menu-api.js";
 import type { HeldChart } from "./server-router.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
@@ -43,7 +43,7 @@ export interface TillInfo {
   /** Whether the venue has saved a SumUp connection, including without a reader. */
   sumUpConnected?: boolean;
   tipsEnabled: boolean;
-  formFactor: FormFactor;
+  formFactor: WireFormFactor;
   /** The CALLING device's capability set from its profile; `[]` for a no-profile or cookieless request. */
   capabilities: CapabilityFlag[];
   /**
@@ -134,14 +134,12 @@ export interface DeviceJoinStatus {
   status: "pending" | "approved" | "not_approved";
 }
 /**
- * `GET /api/device/me` success — the enrolled device's own NON-SECRET identity, read on boot to choose
- * which shell the till boots into (via {@link kindOfFormFactor}). `formFactor` is a plain `string`, not
- * a union: the client branches only on the values it knows, so a new server form factor never breaks
- * an older client.
+ * `GET /api/device/me` success — the enrolled device's own identity, read on boot.
+ * The stored form factor decides whether the device opens a live connection.
  */
 export interface DeviceIdentity {
   deviceId: string;
-  formFactor: string;
+  formFactor: WireFormFactor;
   name: string;
   /** A kitchen display runs the first available one. */
   kitchenScreens: ResolvedKitchenScreen[];

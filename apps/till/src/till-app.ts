@@ -670,7 +670,7 @@ import {
   mergeInvoiceQuestion,
   type MergeInvoiceQuestion,
 } from "./state/merge-invoice.js";
-import { kindOfFormFactor, LIVE_STREAM_KINDS } from "./layout.js";
+import { kindOfFormFactor, LIVE_STREAM_KINDS, presentationOf, isSmallScreen } from "./layout.js";
 import {
   type KitchenScreenNotice,
   kitchenDisplayScreen,
@@ -1134,6 +1134,7 @@ export class TillApp extends LitElement {
     await this.#refreshList("waiting", "refresh.waiting", TABLE_REQUEST_LIMIT_MS, replaced);
   }
 
+  smallScreen: boolean | undefined;
   #deviceKind: DeviceKind = "till";
 
   /** `router` can be set after `connectedCallback`, so both it and `willUpdate` subscribe; a doubled
@@ -10423,10 +10424,8 @@ export class TillApp extends LitElement {
       asked < (this.#pendingProfileSetup?.asked ?? this.#profileSetupApplied)
     )
       return;
-    if (this.operatorName === "" && !this.#loginPending) {
-      this.#applyProfileSetup(till, asked);
-      return;
-    }
+    if (this.operatorName === "" && !this.#loginPending)
+      return this.#applyProfileSetup(till, asked);
     this.#pendingProfileSetup = { till, asked };
     this.#reconcileProfileSetup();
   }
@@ -10479,7 +10478,8 @@ export class TillApp extends LitElement {
     this.#profileSetupApplied = asked;
     if ((this.#pendingProfileSetup?.asked ?? 0) <= asked) this.#pendingProfileSetup = undefined;
     this.#clockingAvailable = till.clockingAvailable === true;
-    this.formFactor = till.formFactor;
+    this.smallScreen ??= isSmallScreen(screen);
+    this.formFactor = presentationOf(till.formFactor, this.smallScreen);
     this.capabilities = till.capabilities;
     this.#inactivityTimeoutSeconds = till.inactivityTimeoutSeconds ?? null;
     this.#startingScreen = till.startingScreen ?? null;
