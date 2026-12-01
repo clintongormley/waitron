@@ -362,7 +362,8 @@ export class TillTenderPay extends LitElement {
   @property({ type: Boolean }) parks = true;
   /** False at a table, where the bill's own Full invoice is drawn instead of this one. */
   @property({ type: Boolean }) invoices = true;
-  /** What the guest pays when the basket's lines are not the whole of it (a set menu's price). */
+  /** The bill's whole total, set-menu prices included, before any part payment. Full invoice is
+   * left out of a basket with items when this is 0.00; unset, the basket's own total is used. */
   @property({ attribute: false }) billTotal?: Decimal;
   /** Cash and Card are drawn quiet but stay enabled; a tap dispatches `pay-quiet-tap` and starts
    * nothing, so the screen can say why. */
