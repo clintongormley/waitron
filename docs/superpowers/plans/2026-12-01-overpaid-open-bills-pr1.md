@@ -6,13 +6,10 @@ Main includes Till Give money back #4300 (`787644b5f502530bffab35ea875ef270376b1
 cleanup #4344 (`c19dad836f1cdad2b678941a0b148291003332ca`), and A1515-1 PR 2 #4280
 (`584f5fc894bb4694af4b30ed0237d8b672fffedf`).
 
-## What staff get
-
 A cancel, discount, held-order edit, move or split may leave an uninvoiced bill with extra money.
 The existing balance shows zero due and the extra to give back or keep as a tip, as in drawings 1
-and 5. Sending more dishes can use the extra. The bill must still cover its remaining advances
-(payments with their own receipt). Staff can cancel every dish, but cannot move the last dish
-off a bill that still holds money. Card payments and refunds in progress still block edits.
+and 5. More dishes can use the extra. The bill must cover its advances (payments with their own
+receipt). Cancelling to empty is allowed. Moving the last dish off a bill holding money is refused.
 
 ## Server work
 
@@ -21,23 +18,27 @@ off a bill that still holds money. Card payments and refunds in progress still b
   and held discounts in `working-order-{removal,line-edits,open}.ts`, `set-menu-dish-release.ts`
   and `bill-discounts-give.ts`. Keep the bill ID and exact shortfall in `bill.below_advances`.
 - In `adjustments-apply.ts`, check the proposed effective total in preview and the same rule on
-  write. Reuse the calculated whole-bill total or the existing rolled-back write probe where held
-  discounts make the preview's line total insufficient. Keep the recorded cancel reduction.
+  write. Use `plan.asked.after` for a whole-bill discount. For a line edit with held discounts,
+  use `withWriteUndone` around the existing line writes and read `storedOrderTotal`. Keep the
+  recorded cancel reduction. A1621 D12 retires the discount list with the cancel refusal.
 - In `bill-actions.ts`, `table-actions.ts` and `working-order-transfer.ts`, check edited sources
-  and existing destinations after regrouping and discount sharing in the same transaction. Keep
-  the final-dish refusal on item moves and loose splits, including when a draft remains. Reuse the
-  existing money-held check and preserve the named-source response the till uses. Share the
-  advance check with `pay-for-items.ts`, preserving its distinct all-items and printed-bill paths.
+  and existing destinations after regrouping and discount sharing. Read `takesEveryDish` before
+  the move, including a loose split leaving a draft. After the in-flight and advance checks,
+  refuse an emptied source as `bill.received_exceeds_total {workingOrderId, excess}` for plain
+  applied money or `bill.payments_received {workingOrderId}` for a tip-only balance. Reuse the
+  advance check in `pay-for-items.ts` and keep its all-items refusal.
 - Keep payment-in-progress checks, refund and settlement paths, and the existing payment and
-  closing limits. A bill that still has extra money files nothing on the edit. The bill can
-  settle through the existing refund, tip or exact-payment path. Use the existing advance
-  refusal. Move and Split may show a generic refusal until PR 4 adds edit-specific wording.
+  closing limits. A bill that still has extra money files nothing on the edit. The existing
+  refund, tip and exact-payment paths settle it. Move and Split may show a generic advance
+  refusal until PR 4 adds edit-specific wording and retires the obsolete cancel prompt.
 
 ## Test first
 
 - `bill-overpaid.test.ts` and `bill-payments-api.test.ts` cover an edit leaving extra and no
   invoice, a later exact settlement filing once, and cancelling to empty, refunding, then
-  finishing with no filing. Keep the existing in-flight refusal and reservation assertions.
+  finishing with no filing. Move the reservation assertion to a balance read. Run the existing
+  pending-payment and refund cases for each affected write guard. Add only missing cases for a
+  distinct guard, with the refusal code and no changed rows.
 - `adjustments-bill-payments.test.ts`, `bill-discounts-{api,give}.test.ts` and
   `advance-money.test.ts` compare preview and write. Cancel the €12 dish on a €20 bill with
   €5 held off and €5 paid. A plain payment leaves €2 extra. An advance refuses by €2 and the
@@ -46,12 +47,15 @@ off a bill that still holds money. Card payments and refunds in progress still b
   Hake on a €14 Daily with €10 paid and keep Soup at €6 with €4 extra. Keep the D24 reduction.
 - `move-dishes.test.ts`, `party-table-actions.test.ts` and
   `reopen-with-advance.bill-actions.test.ts` cover a partial move, last-dish refusal and
-  rollback when a source or destination drops below its advance. Reconcile other old refusal
-  assertions by caller, keeping the pending-payment and whole-bill move controls.
+  rollback below an advance. Run the declined-card put-back in `pay-for-items.card.test.ts`
+  with a remaining advance, and pin the Counter checkout rollback in `bill-payments-api.test.ts`.
+  Reconcile the 17 files referencing the old error by caller, keeping whole-bill move controls.
 
-Run the affected server files and typecheck. With both files untouched, run
+Run the affected server files and typecheck. With both fiscal suites untouched, run
 `pnpm --filter @waitron/fiscal-verifactu exec vitest run src/write-path.e2e.test.ts src/inmutabilidad.test.ts`.
-Estimate +120/−80 production lines and +220–320/−120–200 test lines. Update `docs/backlog.md`
-and leave day close, cash for card and new till controls to PRs 2–4. This slice uses the existing
-schema and filing paths. Build after Claude’s plan read and watcher clearance. Two Claude run-it
-reviews, a fresh read of fixes and exact-head CI precede the owner’s landing. Relay D25 to Lane B.
+Estimate +120/−80 production lines and +250–360/−140–230 test lines. Update `docs/backlog.md`.
+PRs 2–4 cover day close, cash for card and till controls. PR 1 reuses the schema and filing paths.
+Day close currently skips an overpaid bill without issuing a receipt or alert. Proposed release
+order is PRs 1 and 2 together at venues, pending the watcher’s decision. Build after clearance.
+Two Claude run-it reviews, a fresh read of fixes and exact-head CI precede the owner’s landing.
+Relay D25 to Lane B.
