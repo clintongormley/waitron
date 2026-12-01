@@ -9,7 +9,7 @@ import type {
   StartAgainSummary,
 } from "./api/first-setup-types.js";
 import "./screens/initial-setup-screen.js";
-import { initialOwnerStrings } from "./screens/initial-owner-strings.js";
+import { initialOwnerWords } from "./screens/initial-owner-strings.js";
 import {
   LeaveController,
   ThemeChoiceController,
@@ -1701,7 +1701,7 @@ export class SetupApp extends LitElement {
 
   #frozenDetailsWords(): Message {
     const words = carriesOn(this.#firstSession) ? "scopeCarryOn" : "scope";
-    return () => initialOwnerStrings[setupLocale()][words];
+    return () => initialOwnerWords(currentLocale())[words];
   }
 
   #afterFirstOwner(): void {
@@ -1789,7 +1789,7 @@ export class SetupApp extends LitElement {
       this.screen = "first-owner";
       this.firstOwnerError = key
         ? say(key)
-        : () => initialOwnerStrings[setupLocale()].carryOnFailed;
+        : () => initialOwnerWords(currentLocale()).carryOnFailed;
       return;
     }
     if (!current()) return;
@@ -1897,11 +1897,11 @@ export class SetupApp extends LitElement {
   #describeFirstError(error: unknown): Message {
     const key =
       finishRefusalKey(error, "shell.first_setup.clock_step_unsaved") ?? firstSetupErrorKey(error);
-    return key ? say(key) : () => initialOwnerStrings[setupLocale()].error;
+    return key ? say(key) : () => initialOwnerWords(currentLocale()).error;
   }
   #describeRepairError(error: unknown): Message {
     const key = repairErrorKey(error);
-    return key ? say(key) : () => initialOwnerStrings[setupLocale()].error;
+    return key ? say(key) : () => initialOwnerWords(currentLocale()).error;
   }
   #firstResolutionSnapshot(): FirstSetupResolutionSnapshot {
     const inspection = this.firstInspection;
@@ -2001,7 +2001,7 @@ export class SetupApp extends LitElement {
       // inspection changed after the page read them.
       if (refusal === "kept-records" || code === "setup.attempt_conflict") {
         this.#closeWipe();
-        this.firstWipeError = () => initialOwnerStrings[setupLocale()].heldChanged;
+        this.firstWipeError = () => initialOwnerWords(currentLocale()).heldChanged;
         void this.#focusAfterUpdate(
           this.firstWipeKind === "recover" ? "recover-backup" : "start-again",
         );
@@ -2035,7 +2035,7 @@ export class SetupApp extends LitElement {
       // the refusal of this page or its connection, which says nothing about deleting.
       const refusal = stopNotAccepted(code) ? undefined : wipeRefusal(error);
       if (code === "setup.attempt_conflict") {
-        this.firstWipeError = () => initialOwnerStrings[setupLocale()].heldChanged;
+        this.firstWipeError = () => initialOwnerWords(currentLocale()).heldChanged;
         void this.#focusAfterUpdate(
           this.firstWipeKind === "recover" ? "recover-backup" : "start-again",
         );
@@ -2048,7 +2048,7 @@ export class SetupApp extends LitElement {
     }
   }
   #describeStopError(error: unknown): Message {
-    const strings = () => initialOwnerStrings[setupLocale()];
+    const strings = () => initialOwnerWords(currentLocale());
     if (stopNotAccepted((error as { code?: unknown } | null)?.code))
       return () => strings().stopNotAccepted;
     const key = repairErrorKey(error);
@@ -2057,7 +2057,7 @@ export class SetupApp extends LitElement {
   /** On the stop path the only request before the confirmation is the read, so no stop was sent. */
   #describeStopReadError(error: unknown): Message {
     const key = repairErrorKey(error);
-    return key ? say(key) : () => initialOwnerStrings[setupLocale()].stopReadUnanswered;
+    return key ? say(key) : () => initialOwnerWords(currentLocale()).stopReadUnanswered;
   }
   #cancelWipe(): void {
     if (this.firstOwnerBusy) return;
@@ -3019,7 +3019,7 @@ export class SetupApp extends LitElement {
   }
 
   #renderFirstOwner(): TemplateResult {
-    const t = initialOwnerStrings[setupLocale()];
+    const t = initialOwnerWords(currentLocale());
     const restarting = this.firstRestarting || this.firstStopped;
     const state = this.#firstSession?.state;
     const missing = this.firstInspection?.database === "missing";

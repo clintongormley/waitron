@@ -1,13 +1,14 @@
 import { expect, it } from "vitest";
 import {
   catalogues as setupCatalogues,
-  commonEn as setupCommonEnglish,
   en as setupEnglish,
   es as setupSpanish,
 } from "../apps/setup/src/i18n/strings.js";
-import { shellEn as setupShellEnglish } from "../apps/setup/src/i18n/strings/shell.js";
-import { startEn as setupStartEnglish } from "../apps/setup/src/i18n/strings/start.js";
-import { venueEn as setupVenueEnglish } from "../apps/setup/src/i18n/strings/venue.js";
+import {
+  initialOwnerStrings,
+  initialOwnerValencia,
+  initialOwnerWords,
+} from "../apps/setup/src/screens/initial-owner-strings.js";
 import { en as tillEnglish, es as tillSpanish } from "../apps/till/src/i18n/strings.js";
 
 type Strings = Readonly<Record<string, string>>;
@@ -15,15 +16,16 @@ type Strings = Readonly<Record<string, string>>;
 const topics: { name: string; english: Strings; base: Strings; overrides?: Strings }[] = [
   { name: "Spanish setup", english: setupEnglish, base: setupSpanish },
   {
-    name: "Catalan and Valencian setup shell, start and venue",
-    english: {
-      ...setupCommonEnglish,
-      ...setupShellEnglish,
-      ...setupStartEnglish,
-      ...setupVenueEnglish,
-    },
+    name: "Catalan and Valencian setup",
+    english: setupEnglish,
     base: setupCatalogues["ca-ES"],
     overrides: setupCatalogues["ca-ES-valencia"],
+  },
+  {
+    name: "Catalan and Valencian first-owner setup",
+    english: initialOwnerStrings.en,
+    base: initialOwnerWords("ca-ES"),
+    overrides: initialOwnerValencia,
   },
   {
     name: "Spanish till order counts",

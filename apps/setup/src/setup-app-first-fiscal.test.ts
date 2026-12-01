@@ -129,6 +129,38 @@ async function importAsNewTaxpayer(app: SetupApp) {
 const claims = <T extends { path: string }>(requests: T[]) =>
   requests.filter((r) => r.path.endsWith("/claim"));
 
+it.each([
+  ["ca-ES", "Torna a connectar per comprovar el resultat desat. No repeteixis l’activació."],
+  [
+    "ca-ES-valencia",
+    "Torna a connectar per a comprovar el resultat guardat. No repetisques l’activació.",
+  ],
+])("asks the first owner to reconnect after a refused claim in %s", async (locale, words) => {
+  let claimed = false;
+  const { app } = await mount({
+    intercept(path) {
+      if (path.endsWith("/claim")) {
+        claimed = true;
+        return sameTaxIdRefusal();
+      }
+      if (claimed && path.endsWith("/first-setup/status")) return Response.json({ claimed: true });
+    },
+  });
+  const previous = currentLocale();
+  try {
+    await screen(app, "mode");
+    setLocale(locale);
+    await importAsNewTaxpayer(app);
+    const owner = await screen(app, "first-owner");
+    await expect.poll(() => ownerWords(owner)).toBe(words);
+    expect(owner.querySelector("[data-test=reconnect-first]")?.textContent?.trim()).toBe(
+      "Torna a connectar",
+    );
+  } finally {
+    setLocale(previous);
+  }
+});
+
 it("sends a venue detail the claim refuses back under the field it names, and Next claims again", async () => {
   let refusals = 0;
   const { app, requests } = await mount({
