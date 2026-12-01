@@ -635,6 +635,9 @@ async function tableWithSetMenus(overrides: Record<string, unknown> = {}) {
   const { el } = await mountApp({
     listZoneOffers: vi.fn(async () => zone),
     getPartyBills,
+    previewDraftLines: vi.fn(async () => {
+      throw new Error("no held removal to price");
+    }),
     ...overrides,
   });
   const screen = await openTable(el);

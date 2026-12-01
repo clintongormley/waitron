@@ -216,6 +216,9 @@ async function screenWithNewBeer(
       lines: [],
     };
   });
+  const previewDraftLines = vi.fn(async () => {
+    throw new Error("no held removal to price");
+  });
   const { el } = await mount({
     lines,
     revision: 4,
@@ -227,7 +230,7 @@ async function screenWithNewBeer(
     groups: [orderGroup("g1", 1, "fired")],
     currentOrders: sent,
     now,
-    api: { getDraftPreview } as unknown as TillApi,
+    api: { getDraftPreview, previewDraftLines } as unknown as TillApi,
     billEdit: { billId: "wo-4", editorVersion: 0, draftId: "draft-1", draftRevision: 2 },
     routingRevision: 2,
     canSettle,

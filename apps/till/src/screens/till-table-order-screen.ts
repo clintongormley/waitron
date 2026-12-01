@@ -1776,6 +1776,7 @@ export class TillTableOrderScreen extends LitElement {
             edit: this.billEdit,
             routingRevision: this.routingRevision,
             others: this.otherDrafts,
+            held: this.#undo.held,
           })
         : undefined,
     );
