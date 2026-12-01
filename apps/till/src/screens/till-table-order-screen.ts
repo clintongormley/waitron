@@ -63,12 +63,10 @@ import {
   formatDecimalInput,
   formMessage,
   formMessageStyles,
-  Gestures,
   inNumberOrder,
   leaveCoordinatorFor,
   preventTouchContextMenu,
 } from "@waitron/ui";
-import { pointerElementsAt, scrollAncestors } from "@waitron/ui/src/reorder-table.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import {
@@ -129,7 +127,7 @@ import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { lineNutrition } from "../widgets/line-nutrition.js";
 import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "../state/order-line.js";
 import "../widgets/basket.js";
-import { draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";
+import { draftGrip, draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";
 import {
   draftFamilyHeader,
   draftSplitArrow,
@@ -138,6 +136,8 @@ import {
 } from "../widgets/draft-portions.js";
 import { OpenDraftRow, draftSlotStyles } from "../widgets/draft-row-open.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
+import { DraftDrag, placeInGap } from "./draft-drag.js";
+import { draftNewCourse, draftNewCourseStyles } from "./draft-lift.js";
 import "../widgets/last-added.js";
 import "../widgets/menu-browser.js";
 import "../widgets/tender-pay.js";
@@ -716,6 +716,7 @@ export class TillTableOrderScreen extends LitElement {
     dishDetailsWindowStyles,
     floorChipStyles,
     draftSlotStyles,
+    draftNewCourseStyles,
     css`
       .split-lines {
         display: flex;
@@ -1071,23 +1072,9 @@ export class TillTableOrderScreen extends LitElement {
         flex-direction: column;
       }
 
-      .draft-row-select,
-      [data-draft-drag-heading] {
+      .draft-row-select {
         touch-action: none;
         user-select: none;
-      }
-
-      [data-draft-dragging] {
-        outline: 2px solid var(--wt-color-primary);
-        outline-offset: 2px;
-      }
-
-      .draft-drop-gap {
-        min-height: var(--wt-space-3);
-      }
-
-      [data-draft-drag-active] .draft-drop-gap {
-        border-block-end: 2px dashed var(--wt-color-primary);
       }
 
       [data-move-price-preview] p {
@@ -1865,7 +1852,7 @@ export class TillTableOrderScreen extends LitElement {
     if (this.#watchedDraft !== undefined && this.#watchedDraft.store === store) return;
     this.#watchedDraft?.stop();
     this.#draftEpoch++;
-    this.#endDraftDrag();
+    this.#drag.end();
     this.#cancelAutomaticRouting();
     this.#routingChecked = undefined;
     this.#selected = new WeakSet();
@@ -1882,7 +1869,7 @@ export class TillTableOrderScreen extends LitElement {
       store,
       stop: store.subscribe(() => {
         this.#draftEpoch++;
-        this.#endDraftDrag();
+        this.#drag.end();
         this.#cancelAutomaticRouting();
         if (store.sending) {
           this.draftMoveStore = null;
@@ -1940,21 +1927,6 @@ export class TillTableOrderScreen extends LitElement {
     this.#stopCoveredReturns = returnCoveredFocusToSheet(this.renderRoot as ShadowRoot);
     this.addEventListener("weighing-change", this.#onWeighing);
     this.#dockHeard = this.parentNode ?? undefined;
-    this.addEventListener("pointerdown", this.#pressDraft, true);
-    this.addEventListener("click", this.#draftClick, true);
-    this.addEventListener("keydown", this.#draftKey, true);
-    this.#draftGestures = new Gestures(this, {
-      holdStart: () => {
-        if (this.#draftPressCurrent()) {
-          this.#suppressDraftClick = true;
-          this.draftDragging = true;
-        }
-      },
-      holdDrop: ({ x, y }) => this.#dropDraft(x, y),
-      longPress: () => this.#openHeldDraftLine(),
-      pan: ({ dy }) => this.#panDraft(dy),
-      cancel: () => this.#endDraftDrag(),
-    });
     this.requestUpdate();
     this.#watchDraft();
     this.#measure(this.getBoundingClientRect().width);
@@ -1984,12 +1956,6 @@ export class TillTableOrderScreen extends LitElement {
     this.#stopOrderRead = undefined;
     this.#stopCoveredReturns?.();
     this.removeEventListener("weighing-change", this.#onWeighing);
-    this.removeEventListener("pointerdown", this.#pressDraft, true);
-    this.removeEventListener("click", this.#draftClick, true);
-    this.removeEventListener("keydown", this.#draftKey, true);
-    this.#draftGestures?.disconnect();
-    this.#draftGestures = undefined;
-    this.#endDraftDrag();
     this.draftMoveStore = null;
     this.#draftMoveOpening = undefined;
     super.disconnectedCallback();
@@ -2052,7 +2018,6 @@ export class TillTableOrderScreen extends LitElement {
   /** The draft lines the waiter checked, by the line's object identity, which a store keeps until the
    * line leaves it. */
   #selected = new WeakSet<OrderLine>();
-  #draftGestures?: Gestures;
   readonly #openRow = new OpenDraftRow(
     this,
     () => this.groupCommandBusy,
@@ -2060,19 +2025,17 @@ export class TillTableOrderScreen extends LitElement {
     () => (this.wide && this.renderRoot.querySelector("[data-draft-pane]")) || scrollAreaOf(this),
   );
   #draftEpoch = 0;
-  @state() private draftDragging = false;
-  #suppressDraftClick = false;
-  #draftPress?: {
-    store: WorkingOrderStore;
-    lines: readonly OrderLine[];
-    chosen: readonly OrderLine[];
-    generation: number;
-    control: HTMLElement;
-    group: LayoutGroup | undefined;
-    api: TillApi | undefined;
-    scope: string;
-    groups: string;
-  };
+  readonly #drag = new DraftDrag(this, {
+    store: () => this.#draftStore,
+    layout: (store) => this.#draftLayout(store),
+    selected: (line) => this.#selected.has(line),
+    api: () => this.api,
+    canDrag: (store) => this.#canDragDraft(store),
+    scope: () => this.#draftArrangementScope(),
+    groups: () => this.#draftDragGroups(),
+    heldGroup: (id) => this.groups.some((group) => group.id === id && group.state === "held"),
+    closeOpenRow: () => this.#openRow.close(),
+  });
 
   #draftArrangementScope(): string {
     const edit = this.billEdit;
@@ -2091,49 +2054,6 @@ export class TillTableOrderScreen extends LitElement {
     ]);
   }
 
-  readonly #pressDraft = (event: PointerEvent): void => {
-    this.#endDraftDrag();
-    this.#suppressDraftClick = false;
-    if (event.button !== 0) return;
-    const store = this.#draftStore;
-    if (store === null) return;
-    const path = event.composedPath();
-    if (path.some((node) => node instanceof HTMLElement && node.localName === "wt-row-actions"))
-      return;
-    const control = path.find(
-      (node): node is HTMLElement =>
-        node instanceof HTMLElement &&
-        (node.hasAttribute("data-draft-select") ||
-          node.hasAttribute("data-draft-row") ||
-          node.hasAttribute("data-draft-drag-heading")),
-    );
-    if (control === undefined) return;
-    const group = this.#draftLayout(store).find(
-      (group) => group.key === control.dataset.draftDragHeading,
-    );
-    const line = store.lines[Number(control.dataset.draftSelect ?? control.dataset.draftRow)];
-    const chosen =
-      group === undefined
-        ? line === undefined
-          ? []
-          : this.#selected.has(line)
-            ? store.lines.filter((candidate) => this.#selected.has(candidate))
-            : [line]
-        : group.sections.flatMap(({ indexes }) => indexes.map((index) => store.lines[index]!));
-    if (chosen.length === 0) return;
-    this.#draftPress = {
-      store,
-      lines: [...store.lines],
-      chosen,
-      generation: store.loadGeneration,
-      control,
-      group,
-      api: this.api,
-      scope: this.#draftArrangementScope(),
-      groups: this.#draftDragGroups(),
-    };
-  };
-
   #canDragDraft(store: WorkingOrderStore): boolean {
     return (
       this.isConnected &&
@@ -2148,161 +2068,6 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  #draftPressCurrent(): boolean {
-    const press = this.#draftPress;
-    return (
-      press !== undefined &&
-      this.#canDragDraft(press.store) &&
-      press.api === this.api &&
-      press.scope === this.#draftArrangementScope() &&
-      press.groups === this.#draftDragGroups() &&
-      press.generation === press.store.loadGeneration &&
-      press.lines.length === press.store.lines.length &&
-      press.lines.every((line, index) => line === press.store.lines[index])
-    );
-  }
-
-  readonly #draftClick = (event: MouseEvent): void => {
-    if (!this.#suppressDraftClick) return;
-    if (
-      event
-        .composedPath()
-        .some(
-          (node) =>
-            node instanceof HTMLElement &&
-            (node.hasAttribute("data-draft-select") || node.hasAttribute("data-draft-row")),
-        )
-    ) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }
-  };
-
-  readonly #draftKey = (event: KeyboardEvent): void => {
-    this.#suppressDraftClick = false;
-    if (event.key === "Escape") this.#endDraftDrag();
-  };
-
-  #endDraftDrag(): void {
-    this.#draftPress = undefined;
-    this.draftDragging = false;
-  }
-
-  #panDraft(dy: number): void {
-    const press = this.#draftPress;
-    if (press === undefined) return;
-    this.#suppressDraftClick = true;
-    for (const target of [...scrollAncestors(press.control).slice(1), document.scrollingElement]) {
-      if (!(target instanceof HTMLElement)) continue;
-      if (
-        target !== document.scrollingElement &&
-        !/auto|scroll/.test(getComputedStyle(target).overflowY)
-      )
-        continue;
-      const before = target.scrollTop;
-      target.scrollTop -= dy;
-      if (target.scrollTop !== before) break;
-    }
-  }
-
-  #openHeldDraftLine(): void {
-    const press = this.#draftPress;
-    if (press !== undefined && press.group === undefined && this.#draftPressCurrent()) {
-      const index = Number(press.control.dataset.draftSelect ?? press.control.dataset.draftRow);
-      [...this.renderRoot.querySelectorAll<TillBasket>("till-basket")]
-        .find((basket) => basket.lineIndexes?.includes(index))
-        ?.openLineDetails(press.store.lines[index]!);
-      this.#openRow.close();
-      this.#suppressDraftClick = true;
-    }
-    this.#endDraftDrag();
-  }
-
-  #dropDraft(x: number, y: number): void {
-    const press = this.#draftPress;
-    if (press === undefined || !this.draftDragging || !this.#draftPressCurrent()) {
-      this.#endDraftDrag();
-      return;
-    }
-    const path = pointerElementsAt(x, y);
-    if (!path.includes(this)) {
-      this.#endDraftDrag();
-      return;
-    }
-    const gap = path.find((node) => node.hasAttribute("data-draft-gap")) as HTMLElement | undefined;
-    const target = path.find((node) => node.hasAttribute("data-draft-group")) as
-      HTMLElement | undefined;
-    const held = path.find((node) => node.hasAttribute("data-held-group")) as
-      HTMLElement | undefined;
-    const layout = this.#draftLayout(press.store);
-    const group = layout.find((group) => group.key === target?.dataset.draftGroup);
-    const indexes = press.chosen.map((line) => press.store.lines.indexOf(line));
-    if (press.group !== undefined) {
-      const slots = layout.filter((group) => group.kind === "new");
-      const from = slots.findIndex((group) => group.key === press.group!.key);
-      let to = slots.findIndex((entry) => entry.key === group?.key);
-      if (to >= 0 && target !== undefined) {
-        const rect = target.querySelector("[data-draft-group-name]")!.getBoundingClientRect();
-        if (y >= rect.y + rect.height / 2) to++;
-      } else if (gap !== undefined) {
-        to =
-          gap.dataset.draftGap === "end"
-            ? slots.length
-            : slots.findIndex((entry) => entry.key === gap.dataset.draftGap);
-      }
-      if (to >= 0 && from >= 0) {
-        to -= from < to ? 1 : 0;
-        if (slots[to] !== undefined) press.store.moveSlot(press.group.slot!, slots[to]!.slot!);
-      }
-    } else if (gap !== undefined) {
-      const next =
-        gap.dataset.draftGap === "end"
-          ? layout.length
-          : layout.findIndex((group) => group.key === gap.dataset.draftGap);
-      if (next >= 0) this.#placeInGap(press.store, layout, next, indexes);
-    } else if (group !== undefined && !group.invalidTarget) {
-      const place = press.store.lines[group.sections[0]!.indexes[0]!]!.place ?? { kind: "fire" };
-      press.store.setLinePlaces(indexes, place);
-    } else if (
-      held !== undefined &&
-      this.groups.some((group) => group.id === held.dataset.heldGroup && group.state === "held")
-    ) {
-      press.store.setLinePlaces(indexes, { kind: "join", groupId: held.dataset.heldGroup! });
-    }
-    this.#endDraftDrag();
-  }
-
-  /** Puts the lines in a new held group in the gap before `layout[next]`, or at the end. */
-  #placeInGap(
-    store: WorkingOrderStore,
-    layout: readonly LayoutGroup[],
-    next: number,
-    indexes: number[],
-  ): void {
-    const previous = layout[next - 1];
-    const first = layout[next];
-    const sourcePlace =
-      previous === undefined ? undefined : store.lines[previous.sections[0]!.indexes[0]!]!.place;
-    const afterGroupId =
-      previous?.kind === "join"
-        ? previous.groupId!
-        : sourcePlace?.kind === "new"
-          ? sourcePlace.afterGroupId
-          : undefined;
-    const slot =
-      previous?.kind === "new"
-        ? previous.slot! + 1
-        : previous?.kind === "join"
-          ? Math.max(0, ...layout.map((group) => group.slot ?? 0)) + 1
-          : first?.kind === "new"
-            ? first.slot!
-            : 1;
-    store.setLinePlaces(
-      indexes,
-      { kind: "new", slot, ...(afterGroupId === undefined ? {} : { afterGroupId }) },
-      { from: slot },
-    );
-  }
   #routingRows = new WeakMap<
     OrderLine,
     { row: DeadEndAnswer["deadEnds"][number]; stations: DeadEndAnswer["stations"] }
@@ -2470,7 +2235,7 @@ export class TillTableOrderScreen extends LitElement {
     if (this.sentChangeOvertaken !== this.sentLinePending) this.sentChangeOvertaken = null;
     this.#watchDraft();
     this.#refreshKept();
-    if (this.#draftPress !== undefined && !this.#draftPressCurrent()) this.#endDraftDrag();
+    if (this.#drag.press !== undefined && !this.#drag.current()) this.#drag.end();
     const move = this.#draftMoveOpening;
     if (
       move !== undefined &&
@@ -4619,66 +4384,58 @@ export class TillTableOrderScreen extends LitElement {
   #draftSections(store: WorkingOrderStore): TemplateResult {
     const layout = this.#draftLayout(store);
     const names = this.#draftNames(store, layout);
-    return html`<div
-      class="draft-sections"
-      data-draft-sections
-      ?data-draft-drag-active=${this.draftDragging}
-    >
+    return html`<div class="draft-sections" data-draft-sections>
       ${repeat(
         layout,
         (group) => group.key,
         (group) => {
           const { name, mark, markLabel } = names.get(group.key)!;
-          return html`${group.kind === "fire" ? nothing : html`<div class="draft-drop-gap" data-draft-gap=${group.key} aria-hidden="true"></div>`}
-            <section class="draft-group" data-draft-group=${group.key} aria-label=${name}>
-              ${
-                this.tablePayFirst
-                  ? nothing
-                  : html`<wt-course-heading
-                      level="3"
-                      mark=${mark}
-                      mark-label=${markLabel}
-                      data-draft-group-name
-                      data-draft-drag-heading=${group.kind === "new" ? group.key : nothing}
-                      @contextmenu=${group.kind === "new" ? preventTouchContextMenu : nothing}
-                      ?data-draft-dragging=${this.draftDragging && this.#draftPress?.group?.key === group.key}
-                      >${name}</wt-course-heading
-                    >`
-              }
-              <div class="draft-group-rows">
-                ${repeat(
-                  group.sections,
-                  (section) => section.course?.id ?? "",
-                  (section) =>
-                    html`<section
-                      class="draft-section"
-                      data-draft-section=${section.course?.id ?? ""}
+          return html`<section class="draft-group" data-draft-group=${group.key} aria-label=${name}>
+            ${
+              this.tablePayFirst
+                ? nothing
+                : html`<wt-course-heading
+                    level="3"
+                    mark=${mark}
+                    mark-label=${markLabel}
+                    data-draft-group-name
+                    >${name}</wt-course-heading
+                  >`
+            }
+            <div class="draft-group-rows">
+              ${repeat(
+                group.sections,
+                (section) => section.course?.id ?? "",
+                (section) =>
+                  html`<section
+                    class="draft-section"
+                    data-draft-section=${section.course?.id ?? ""}
+                  >
+                    <till-basket
+                      .hideKitchenNote=${true}
+                      .lineDetails=${true}
+                      .compactRows=${true}
+                      .draftParent=${this}
+                      .courses=${this.courses}
+                      .orderInFlight=${this.groupCommandBusy}
+                      .openedLine=${this.#openRow.line(store)}
+                      .draggedLines=${this.#drag.dragging ? this.#drag.press?.chosen : undefined}
+                      stacked
+                      .store=${store}
+                      .revealAdded=${this.wide || this.view === "order"}
+                      @reveal-added=${this.#sizeDockBeforeReveal}
+                      .lineIndexes=${section.indexes}
+                      .coursePrices=${this.#setMenuDisplay?.draft}
                     >
-                      <till-basket
-                        .hideKitchenNote=${true}
-                        .lineDetails=${true}
-                        .compactRows=${true}
-                        .draftParent=${this}
-                        .courses=${this.courses}
-                        .orderInFlight=${this.groupCommandBusy}
-                        .openedLine=${this.#openRow.line(store)}
-                        .draggedLines=${this.draftDragging && this.#draftPress?.group === undefined ? this.#draftPress?.chosen : undefined}
-                        stacked
-                        .store=${store}
-                        .revealAdded=${this.wide || this.view === "order"}
-                        @reveal-added=${this.#sizeDockBeforeReveal}
-                        .lineIndexes=${section.indexes}
-                        .coursePrices=${this.#setMenuDisplay?.draft}
-                      >
-                        ${section.indexes.map((index) => this.#draftLine(store, store.lines[index]!, index))}
-                      </till-basket>
-                    </section>`,
-                )}
-              </div>
-            </section>`;
+                      ${section.indexes.map((index) => this.#draftLine(store, store.lines[index]!, index))}
+                    </till-basket>
+                  </section>`,
+              )}
+            </div>
+          </section>`;
         },
       )}
-      <div class="draft-drop-gap" data-draft-gap="end" aria-hidden="true"></div>
+      ${this.tablePayFirst ? nothing : draftNewCourse()}
     </div>`;
   }
 
@@ -4705,6 +4462,7 @@ export class TillTableOrderScreen extends LitElement {
     const marked = mark === nothing ? nothing : html`<span slot=${`mark-${index}`}>${mark}</span>`;
     if (store.editsLocked) return marked;
     return html`${draftFamilyHeader(store, line, index, current, () => this.#foldDraftFamily(store, line))}
+      ${this.tablePayFirst ? nothing : draftGrip(index)}
       <button
         slot=${`lead-${index}`}
         type="button"
@@ -5018,7 +4776,7 @@ export class TillTableOrderScreen extends LitElement {
       return;
     if (target === "new") {
       const layout = this.#draftLayout(store);
-      this.#placeInGap(store, layout, layout.length, indexes);
+      placeInGap(store, layout, layout.length, indexes);
     } else {
       if (target.kind === "join" && !this.#heldGroupIds?.has(target.groupId)) return;
       if (

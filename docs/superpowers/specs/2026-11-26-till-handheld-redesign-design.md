@@ -1409,7 +1409,8 @@ How to read it:
   the pictures only imitate them. A warning or danger tint means today's.
 - **Icons** are `wt-icon` names. Already registered: `hamburger` (☰), `kebab` (⋮), `close`, `plus`,
   `minus`, `check`, `chevron-down`, `menu-section` (a menu folder) and `floor-plan-rotate` (the turn
-  handle), and for the grip `column-grip`, the drag handle `wt-data-table` registers. An icon
+  handle), and for the grip `column-grip`, the drag handle `wt-data-table` registers (since 9c-1b, 2026-12-01, in `wt-icon.ts`'s
+  shared set). An icon
   marked **new** has no name yet: it is added once, in `packages/ui`, with the shape given. **No row in a list or menu starts with an icon**
   unless its line below says so; the `menu-*` icons are not used on these screens.
 

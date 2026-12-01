@@ -5,15 +5,16 @@ import type { TillBasket } from "../widgets/basket.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, touchContextMenu } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
-import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
+import { current, groups } from "./till-table-order-screen.current-orders.test-helpers.js";
 import {
-  beer,
-  flan,
-  mount,
-  orderPane,
-  resized,
-  showView,
-} from "./till-table-order-screen.test-helpers.js";
+  hold,
+  open,
+  places,
+  point,
+  pointer,
+  q,
+} from "./till-table-order-screen.drag.test-helpers.js";
+import { orderPane, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 
@@ -27,60 +28,7 @@ afterEach(() => {
   setLocale("en");
 });
 
-async function open() {
-  const draft = new DraftStore();
-  draft.loadFrom("draft", [
-    { product: beer, quantity: "2", place: { kind: "fire" } },
-    { product: flan, quantity: "1", place: { kind: "new", slot: 1 } },
-    {
-      product: { ...flan, id: "pie", name: "Pie" },
-      quantity: "1",
-      place: { kind: "new", slot: 2 },
-    },
-    {
-      product: { ...flan, id: "cake", name: "Cake" },
-      quantity: "1",
-      place: { kind: "join", groupId: "g3" },
-    },
-  ]);
-  const { el, host } = await mount({ draftStore: draft, currentOrders: current(), groups, now });
-  el.style.width = "1280px";
-  await resized(el);
-  for (const basket of el.shadowRoot!.querySelectorAll<TillBasket>("till-basket"))
-    await basket.updateComplete;
-  return { el, host, draft };
-}
-const q = (el: TillTableOrderScreen, selector: string) =>
-  el.shadowRoot!.querySelector<HTMLElement>(selector)!;
 const lead = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-select="${index}"]`);
-function point(target: HTMLElement) {
-  const box = target.getBoundingClientRect();
-  expect(box.width).toBeGreaterThan(0);
-  expect(box.height).toBeGreaterThan(0);
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-function pointer(target: EventTarget, type: string, at: { x: number; y: number }, id = 71) {
-  target.dispatchEvent(
-    new PointerEvent(type, {
-      bubbles: true,
-      composed: true,
-      cancelable: true,
-      pointerId: id,
-      pointerType: "touch",
-      button: 0,
-      buttons: type === "pointerup" ? 0 : 1,
-      clientX: at.x,
-      clientY: at.y,
-    }),
-  );
-}
-async function hold(target: HTMLElement) {
-  const at = point(target);
-  vi.useFakeTimers();
-  pointer(target, "pointerdown", at);
-  await vi.advanceTimersByTimeAsync(500);
-  return at;
-}
 async function drop(el: TillTableOrderScreen, target: HTMLElement, destination: HTMLElement) {
   await hold(target);
   const at = point(destination);
@@ -90,7 +38,6 @@ async function drop(el: TillTableOrderScreen, target: HTMLElement, destination: 
   vi.useRealTimers();
   await el.updateComplete;
 }
-const places = (draft: DraftStore) => draft.lines.map((line) => line.place);
 
 it("Move creates a group after its joined held group beyond existing new slots", async () => {
   const { el, draft } = await open();
@@ -116,8 +63,8 @@ it("Move creates a group after its joined held group beyond existing new slots",
   ]);
 });
 
-it.each(['[data-draft-select="0"]', '[data-draft-drag-heading="new:1"]'])(
-  "keeps the browser menu off the draft hold target %s",
+it.each(['[data-draft-select="0"]', '[data-draft-grip="0"]'])(
+  "keeps the browser menu off the draft press target %s",
   async (selector) => {
     const { el } = await open();
     expect(touchContextMenu(q(el, selector))).toBe(true);
@@ -135,7 +82,11 @@ it("a held row shows that it is ready to drag before moving", async () => {
   await basket.updateComplete;
   const row = basket.shadowRoot!.querySelector('[data-draft-row="0"]')!.closest(".entry")!;
   expect(row.hasAttribute("data-draft-dragging")).toBe(true);
+  expect(getComputedStyle(row).borderTopStyle).toBe("dashed");
+  expect(q(el, "[data-draft-lift]")).not.toBeNull();
   pointer(window, "pointercancel", at);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-draft-lift]")).toBeNull();
 });
 
 async function openMoveTo(el: TillTableOrderScreen, ...rows: number[]) {
@@ -295,83 +246,15 @@ it("dragging an unselected row leaves the selected row where it was", async () =
   expect(draft.lines[1]!.place).toEqual({ kind: "new", slot: 1 });
 });
 
-it("a group gap inserts a nonempty group there and shifts the later slots", async () => {
+it("+ New course after a join keeps its held anchor on the new group", async () => {
   const { el, draft } = await open();
-  const gap = q(el, '[data-draft-gap="new:2"]');
-  expect(gap).not.toBeNull();
-  await drop(el, lead(el, 0), gap);
-  expect(places(draft)).toEqual([
-    { kind: "new", slot: 2 },
-    { kind: "new", slot: 1 },
-    { kind: "new", slot: 3 },
-    { kind: "join", groupId: "g3" },
-  ]);
-});
-
-it("a gap after a join preserves its held anchor on the new group", async () => {
-  const { el, draft } = await open();
-  const gap = q(el, '[data-draft-gap="end"]');
+  const gap = q(el, "[data-draft-new-course]");
   expect(gap).not.toBeNull();
   gap.scrollIntoView({ block: "center" });
   const { x, y } = point(gap);
-  expect(el.shadowRoot!.elementFromPoint(x, y)).toBe(gap);
+  expect(gap.contains(el.shadowRoot!.elementFromPoint(x, y))).toBe(true);
   await drop(el, lead(el, 0), gap);
   expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 3, afterGroupId: "g3" });
-});
-
-it("holding a new heading and dropping after another reorders its entire slot", async () => {
-  const { el, draft } = await open();
-  const source = q(el, '[data-draft-group="new:1"] [data-draft-group-name]');
-  const target = q(el, '[data-draft-group="new:2"] [data-draft-group-name]');
-  await hold(source);
-  const box = target.getBoundingClientRect();
-  const at = { x: box.x + box.width / 2, y: box.bottom - 2 };
-  pointer(window, "pointermove", at);
-  pointer(window, "pointerup", at);
-  vi.useRealTimers();
-  await el.updateComplete;
-  expect(draft.lines[1]!.place).toEqual({ kind: "new", slot: 2 });
-  expect(draft.lines[2]!.place).toEqual({ kind: "new", slot: 1 });
-  expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
-});
-
-it.each(["first", "last"] as const)(
-  "a new heading dropped on the %s gap moves its whole group without empty slots",
-  async (destination) => {
-    const { el, draft } = await open();
-    draft.setLinePlaces([0], { kind: "new", slot: destination === "first" ? 2 : 1 });
-    await el.updateComplete;
-    const source = destination === "first" ? "new:2" : "new:1";
-    const gap = destination === "first" ? "new:1" : "end";
-    // The sent rows above can push the end gap under the sticky draft bar: bring it into view,
-    // as staff would, and drop only where it is the element hit.
-    const target = q(el, `[data-draft-gap="${gap}"]`);
-    target.scrollIntoView({ block: "center" });
-    const { x, y } = point(target);
-    expect(el.shadowRoot!.elementFromPoint(x, y)).toBe(target);
-    await drop(el, q(el, `[data-draft-group="${source}"] [data-draft-group-name]`), target);
-    expect(places(draft)).toEqual([
-      { kind: "new", slot: destination === "first" ? 1 : 2 },
-      { kind: "new", slot: 2 },
-      { kind: "new", slot: 1 },
-      { kind: "join", groupId: "g3" },
-    ]);
-    expect(draft.lines.map((line) => line.quantity)).toEqual(["2", "1", "1", "1"]);
-  },
-);
-
-it("a row dropped on the first gap inserts before the first held group when Fire now is empty", async () => {
-  const { el, draft } = await open();
-  draft.setLinePlaces([0], { kind: "new", slot: 2 });
-  await el.updateComplete;
-  await drop(el, lead(el, 3), q(el, '[data-draft-gap="new:1"]'));
-  expect(places(draft)).toEqual([
-    { kind: "new", slot: 3 },
-    { kind: "new", slot: 2 },
-    { kind: "new", slot: 3 },
-    { kind: "new", slot: 1 },
-  ]);
-  expect(draft.lines.map((line) => line.quantity)).toEqual(["2", "1", "1", "1"]);
 });
 
 it("a row dropped directly on a sent held group joins it without sending the draft", async () => {

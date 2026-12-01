@@ -72,7 +72,7 @@ it.each(ICONS)("registers %s", async (name) => {
   expect(path!.getAttribute("d") ?? "").not.toBe("");
 });
 
-it.each(["search", "card", "cash", "undo", "close", "pencil"])(
+it.each(["search", "card", "cash", "undo", "close", "pencil", "column-grip"])(
   "registers the shared %s icon",
   async (name) => {
     const icon = await mount(`<wt-icon name="${name}"></wt-icon>`);

@@ -136,6 +136,7 @@ registerIcons({
   undo: "M5.48 9.85L2.15 6.52A0.73 0.73 0 0 1 3.19 5.48L6.52 8.81A0.73 0.73 0 0 1 5.48 9.85ZM2.15 5.48L5.48 2.15A0.73 0.73 0 0 1 6.52 3.19L3.19 6.52A0.73 0.73 0 0 1 2.15 5.48ZM2.67 5.27L10 5.27A0.73 0.73 0 0 1 10 6.73L2.67 6.73A0.73 0.73 0 0 1 2.67 5.27ZM10 5.27A4.07 4.07 0 0 1 10 13.4L10 11.93A2.6 2.6 0 0 0 10 6.73ZM10 13.4L8.67 13.4A0.73 0.73 0 0 1 8.67 11.93L10 11.93A0.73 0.73 0 0 1 10 13.4Z",
   // Material Symbols Outlined "edit", Copyright Google, Apache-2.0: the menus' menu-edit path.
   pencil: MENU_ICONS["menu-edit"]!,
+  "column-grip": "M5 2h2v2H5z M9 2h2v2H9z M5 7h2v2H5z M9 7h2v2H9z M5 12h2v2H5z M9 12h2v2H9z",
   // An outline: the outside clockwise, the inside the other way round, so the inside stays empty.
   "menu-section":
     "M1.4 5A1.93 1.93 0 0 1 3.33 3.07H6.25L7.58 4.4H12.67A1.93 1.93 0 0 1 14.6 6.33V11.33A1.93 1.93 0 0 1 12.67 13.27H3.33A1.93 1.93 0 0 1 1.4 11.33ZM2.6 5V11.33A0.73 0.73 0 0 0 3.33 12.07H12.67A0.73 0.73 0 0 0 13.4 11.33V6.33A0.73 0.73 0 0 0 12.67 5.6H7.09L5.75 4.27H3.33A0.73 0.73 0 0 0 2.6 5Z",

@@ -598,7 +598,7 @@ describe("New order: compact rows", () => {
     expect(names).toEqual(["Select · Beer ×1", "Select · Beer ×2", "Select · Beer ×2 · No ice"]);
   });
 
-  it("outlines the whole held row, not its selection box, and still moves it when dragged", async () => {
+  it("turns the whole held row into its slot, not its selection box, and still moves it when dragged", async () => {
     const draft = new DraftStore();
     draft.loadFrom("draft", [
       { product: beer, quantity: "1", place: { kind: "fire" } },
@@ -612,7 +612,7 @@ describe("New order: compact rows", () => {
     await hold(row);
     await el.updateComplete;
     await basketOf(el, 1).updateComplete;
-    expect(getComputedStyle(entry).outlineStyle).not.toBe("none");
+    expect(getComputedStyle(entry).borderTopStyle).toBe("dashed");
     expect(getComputedStyle(select).outlineStyle).toBe("none");
     const at = point(group(el, "fire")!.querySelector<HTMLElement>("[data-draft-group-name]")!);
     pointer(window, "pointermove", at);
