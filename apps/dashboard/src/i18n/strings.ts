@@ -950,7 +950,7 @@ export const en = {
   "extras.new_product_load":
     "The product editor couldn't be loaded. Choose New product to try again.",
   "extras.new_product_reload": "The product was saved. Try again to load it.",
-  "extras.new_product_variant": "Choose a variant of the new product to add it.",
+  "extras.new_product_variant": "Choose a variant of the new product.",
   "extras.search_product": "Search products",
   "extras.no_products_found": "No products match your search.",
   "extras.all_products_listed": "Every product is already on the list.",
@@ -6160,7 +6160,7 @@ export const es: Record<StringKey, string> = {
   "extras.new_product_load":
     "No se pudo cargar el editor. Elige Nuevo producto para volver a intentarlo.",
   "extras.new_product_reload": "El producto se ha guardado. Vuelve a intentarlo para cargarlo.",
-  "extras.new_product_variant": "Elige una variante del nuevo producto para añadirla.",
+  "extras.new_product_variant": "Elige una variante del nuevo producto.",
   "extras.search_product": "Buscar productos",
   "extras.no_products_found": "Ningún producto coincide con tu búsqueda.",
   "extras.all_products_listed": "Todos los productos ya están en la lista.",

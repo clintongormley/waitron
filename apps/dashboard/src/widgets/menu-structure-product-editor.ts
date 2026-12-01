@@ -78,7 +78,7 @@ export class MenuStructureProductEditor {
         } else if (kind === "options") {
           const lists = await api.listOptionLists();
           if (current()) this.#lookup.optionLists = lists;
-        } else if (effects.canReadCourses?.() !== false) {
+        } else {
           const courses = await api.listCourses();
           if (current()) this.#lookup.courses = courses;
         }

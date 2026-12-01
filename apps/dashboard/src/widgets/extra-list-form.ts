@@ -1058,7 +1058,7 @@ export class ExtraListForm extends LitElement {
           data-test="add-product"
           preserve-order
           label=${t("extras.product")}
-          placeholder=${t("extras.choose_product")}
+          placeholder=${this.productPickerHint ? "" : t("extras.choose_product")}
           searchPlaceholder=${t("extras.search_product")}
           noResultsLabel=${
             offered.length === 0 && this.products.length > 0

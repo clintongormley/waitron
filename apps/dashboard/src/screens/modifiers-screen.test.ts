@@ -1266,6 +1266,7 @@ it("returns to the picker to choose a variant of the saved product", async () =>
   saveExtraDraft(productForm);
   const picker = form.shadowRoot!.querySelector<WtCombobox>('[name="add-product"]')!;
   await vi.waitFor(() => expect(picker.hint).toMatch(/choose a variant/i));
+  expect(picker.shadowRoot!.querySelector('[part="value"]')!.textContent!.trim()).toBe(picker.hint);
   expect(picker.error).toBe("");
   expect(form.shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(2);
   expect(picker.shadowRoot!.activeElement).toBe(picker.shadowRoot!.querySelector("button"));
@@ -1274,6 +1275,7 @@ it("returns to the picker to choose a variant of the saved product", async () =>
   await vi.waitFor(() =>
     expect(form.shadowRoot!.querySelector("tbody")!.textContent).toContain("Juice (Small)"),
   );
+  expect(picker.hint).toBe("");
 });
 
 it("keeps the original extras draft open when saving a list from the new product", async () => {
