@@ -1104,6 +1104,7 @@ async function runCaptured(fixture: SpareJoinFixture, log: readonly string[]): P
     expect(waiting.status).toBe(200);
     expect(await mainAddress()).toMatchObject({ mainUrl: addressM });
     expect(await waiting.json()).toMatchObject({ acceptingSales: false, term: chartM!.term });
+    const logAtConfirmation = logSoFar().length;
     delayConfirmation = true;
     delayChart = false;
     const expectedUrl = `https://${boxHostnameFor(m.nodeId)}:${newListener.port}`;
@@ -1113,6 +1114,11 @@ async function runCaptured(fixture: SpareJoinFixture, log: readonly string[]): P
         interval: WAIT_POLL_MS,
       })
       .toBe(expectedUrl);
+    await wait("M's signed check to wait for S's confirmation", ADDRESS_UPDATE_MS, async () =>
+      linesSince(logAtConfirmation).find(
+        (line) => line.event === "handover.start_check" && line.result === "wait",
+      ),
+    );
     expect(await (await fetch(`${urlS}/api/node`, viaM)).json()).toMatchObject({
       term: chartM!.term + 1,
     });
