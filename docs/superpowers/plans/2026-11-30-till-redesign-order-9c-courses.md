@@ -46,7 +46,7 @@ at 1 and the draft bar's Remove get the same bar.
     `--wt-color-primary-text`, weight 600.
 - **Bin**, `bi` 2 `.bindrop`: 72 tall, margins 10/12/22, radius 14, 2px dashed danger on
   `--wt-color-tab-danger-tint`, danger 16 bold. `.hot` is solid with an inset 2px. `.r.lift.over`
-  has a red outline and opacity .92. Its icon is `menu-delete`, as the opened row's bin
+  has a red outline and opacity .92 (2026-12-01, watcher: fully opaque over the box, so the row beneath does not show through). Its icon is `menu-delete`, as the opened row's bin
   (`wt-stepper.ts:258`).
 - **Undo bar**, `bi` 3 `.toast`: 12 in, 10 above the dock, 52 tall, radius 10, `--wt-color-text`
   fill, surface text 15, **Undo** 15 bold and 44 tall, `--wt-shadow-2`.

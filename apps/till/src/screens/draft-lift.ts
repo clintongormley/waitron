@@ -8,9 +8,6 @@ const LIFT_STYLES = css`
     z-index: 3;
     pointer-events: none;
   }
-  :host([over]) {
-    opacity: 0.92;
-  }
   .order-lines {
     display: grid;
   }

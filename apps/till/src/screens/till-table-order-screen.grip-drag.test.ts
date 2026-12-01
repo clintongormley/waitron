@@ -473,6 +473,16 @@ it("lifts the newest dish on the plain row surface, its quantity straight after 
   pointer(window, "pointercancel", point(lift));
 });
 
+/** The alpha of a computed colour: 1 unless it is `transparent` or carries an alpha part. */
+function colourAlpha(colour: string): number {
+  if (colour === "transparent") return 0;
+  const rgba = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(colour);
+  if (rgba) return Number(rgba[1]);
+  const slash = /\/\s*([\d.]+)(%?)\s*\)$/.exec(colour);
+  if (slash) return slash[2] === "%" ? Number(slash[1]) / 100 : Number(slash[1]);
+  return 1;
+}
+
 it.each([
   { tablePayFirst: true, drawn: false },
   { tablePayFirst: false, drawn: true },
@@ -526,7 +536,9 @@ it.each([
     expect(bin.hasAttribute("hot")).toBe(true);
     expect(getComputedStyle(bin).borderTopStyle).toBe("solid");
     expect(lift.hasAttribute("over")).toBe(true);
-    expect(getComputedStyle(lift).opacity).toBe("0.92");
+    expect(getComputedStyle(lift).opacity).toBe("1");
+    const copyRow = lift.shadowRoot!.querySelector<HTMLElement>(".entry.draft-row")!;
+    expect(colourAlpha(getComputedStyle(copyRow).backgroundColor)).toBe(1);
     await release(el, at);
     expect(draft.lines.map((line) => line.product.name)).toEqual(["Flan", "Pie", "Cake"]);
     expect(dock.querySelector("till-drag-bin")).toBeNull();
