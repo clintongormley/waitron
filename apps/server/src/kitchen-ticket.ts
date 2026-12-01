@@ -16,9 +16,13 @@ import {
 import type { TicketGrouping } from "@waitron/shared";
 import type { KitchenAllergyBlock, KitchenNoteChange } from "@waitron/module";
 import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
-import { KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
+import { kitchenAllergenLabel, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
 import { KITCHEN_LATE_SEND_WORDS } from "./i18n/kitchen-late-send.js";
-import { kitchenLanguageFor as ticketLanguage, kitchenTicketWords } from "./i18n/kitchen-ticket.js";
+import {
+  kitchenLanguageFor as ticketLanguage,
+  kitchenTicketWords,
+  type KitchenLanguage,
+} from "./i18n/kitchen-ticket.js";
 
 interface KitchenNoteHeading {
   text: string;
@@ -100,8 +104,15 @@ export type KitchenTicket = {
 /** `combined` prints identical entries as one `N x`, `separate` prints one entry per unit. */
 export type KitchenTicketGrouping = TicketGrouping;
 
+function allergyLabels(block: KitchenAllergyBlock, language: KitchenLanguage) {
+  if (language === "en" || language === "es") return block.labels[language];
+  const words = (recorded: KitchenAllergyBlock["allergens"]) =>
+    Object.entries(recorded).map(([code, entry]) => kitchenAllergenLabel(code, entry, language));
+  return { avoids: words(block.allergens), clashes: words(block.clashes) };
+}
+
 /** Entries with equal keys print identically, quantity aside: the note is compared as it prints. */
-function entryKey(item: KitchenTicketItem): string {
+function entryKey(item: KitchenTicketItem, language: KitchenLanguage): string {
   return JSON.stringify([
     item.name,
     item.unit ?? "",
@@ -123,15 +134,20 @@ function entryKey(item: KitchenTicketItem): string {
           item.allergy.note === null ? "" : cleanOrderNote(item.allergy.note),
           [item.allergy.labels.en.avoids, item.allergy.labels.en.clashes],
           [item.allergy.labels.es.avoids, item.allergy.labels.es.clashes],
+          ...(language === "en" || language === "es"
+            ? []
+            : [allergyLabels(item.allergy, language)]),
         ],
   ]);
 }
 
 /** The key `item` merges under with entries that print identically, or `undefined` when it never
  * merges: printed as sold, or not a whole number. */
-export function mergeKey(item: KitchenTicketItem): string | undefined {
+export function mergeKey(item: KitchenTicketItem, locale: string): string | undefined {
   const thousandths = stringToThousandths(String(item.qty));
-  return item.printedAsSold !== true && thousandths % 1000 === 0 ? entryKey(item) : undefined;
+  return item.printedAsSold !== true && thousandths % 1000 === 0
+    ? entryKey(item, ticketLanguage(locale))
+    : undefined;
 }
 
 /**
@@ -143,6 +159,7 @@ export function mergeKey(item: KitchenTicketItem): string | undefined {
 export function arrangeTicketItems(
   items: readonly KitchenTicketItem[],
   grouping: KitchenTicketGrouping,
+  locale = "en",
 ): KitchenTicketItem[] {
   const count = (item: KitchenTicketItem) => stringToThousandths(String(item.qty));
   const countable = (item: KitchenTicketItem, thousandths: number) =>
@@ -161,7 +178,7 @@ export function arrangeTicketItems(
   const byKey = new Map<string, { item: KitchenTicketItem; thousandths: number }>();
   for (const item of items) {
     const thousandths = count(item);
-    const key = mergeKey(item);
+    const key = mergeKey(item, locale);
     const same = key === undefined ? undefined : byKey.get(key);
     if (same !== undefined) {
       same.thousandths += thousandths;
@@ -220,7 +237,7 @@ function emitAllergy(
   if (block == null) return;
   const language = ticketLanguage(locale);
   const packet = KITCHEN_ALLERGY_WORDS[language];
-  const labels = block.labels[language];
+  const labels = allergyLabels(block, language);
   const text = (value: string): void => {
     for (const line of wrapText(prepareText(`  ${cleanOrderNote(value)}`), columns, 2))
       b.line(line);
@@ -645,7 +662,8 @@ export function formatCorrectionSlip(
     slip.kind === "ALLERGY CHANGED" || slip.kind === "ALLERGY REMOVED"
       ? { ...slip.item, allergy: slip.allergyBlock }
       : slip.item;
-  const items = slip.grouping === undefined ? [item] : arrangeTicketItems([item], slip.grouping);
+  const items =
+    slip.grouping === undefined ? [item] : arrangeTicketItems([item], slip.grouping, slip.locale);
   if (item.group !== undefined) emitGroup(b, item, items, columns, slip.locale);
   for (const entry of items) emitItem(b, entry, columns, slip.locale, sign);
   if (slip.kind === "EXTRA CANCELLED") {

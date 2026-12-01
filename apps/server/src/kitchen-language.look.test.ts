@@ -28,8 +28,10 @@ const layouts = [
 const at = new Date(2026, 9, 29, 13, 24);
 
 describe("A964 paper layout", () => {
-  for (const language of ["en", "es"] as const) {
-    it.each(layouts)(
+  for (const language of ["en", "es", "ca", "ca-ES-valencia", "gl", "eu"] as const) {
+    const regional = language !== "en" && language !== "es";
+    const papers = regional ? layouts.filter(({ paperWidth }) => paperWidth === "58mm") : layouts;
+    it.each(papers)(
       `${language} renders complete papers at $paperWidth $resolution`,
       async (layout) => {
         const w = kitchenTicketWords(language);
@@ -53,6 +55,7 @@ describe("A964 paper layout", () => {
           note: "No salt and keep both portions together",
           group: 3,
           allergy,
+          ...(regional ? { afterPeriod: "Lunch" } : {}),
         };
         const head = {
           locale: language,
@@ -175,6 +178,11 @@ describe("A964 paper layout", () => {
           expect(preview.truncated, fixture.name).toBe(false);
           expect(preview.widthDots, fixture.name).toBe(layout.width);
           expect(preview.columns).toBe(layout.paperWidth === "58mm" ? 30 : 42);
+          if (regional) {
+            expect(preview.text, fixture.name).not.toContain("?");
+            if (fixture.name === "regular-allergy")
+              expect(preview.text.split("\n")[0]).toMatch(/^!!! .+ !!!$/);
+          }
           for (const line of preview.text.split("\n"))
             expect(line.length, fixture.name + ": " + line).toBeLessThanOrEqual(preview.columns);
           const normalized = preview.text.replace(/\s+/g, " ");

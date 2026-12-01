@@ -64,7 +64,7 @@ it("reads area wording and saves content and receipt languages in one revision",
     content: spanish,
     contentRules: { required: ["es"], official: ["es", "ca", "ca-ES-valencia", "gl", "eu"] },
     requiredNote: { area: { en: "Spain" } },
-    kitchenLanguages: ["en", "es"],
+    kitchenLanguages: ["en", "es", "ca", "ca-ES-valencia", "gl", "eu"],
   });
 
   const saved = await write({ ...change, receiptLanguage: { expected: "es-ES", value: "gl-ES" } });
@@ -117,6 +117,23 @@ it("reports the kitchen wording before and after the first saved content languag
   expect(saved.status).toBe(200);
   expect((await saved.json()).kitchenLanguage).toBe("es");
   expect(await withTransaction(suite.db, readKitchenLanguage)).toBe("es-ES");
+});
+
+it.each([
+  ["ca", "ca-ES"],
+  ["ca-ES-valencia", "ca-ES-valencia"],
+  ["gl", "gl-ES"],
+  ["eu", "eu-ES"],
+])("reports %s after saving it as the main content language", async (language, locale) => {
+  const saved = await write({
+    content: {
+      expected: spanish,
+      value: { defaultLanguage: language, languages: [language, "es"] },
+    },
+  });
+  expect(saved.status).toBe(200);
+  expect((await saved.json()).kitchenLanguage).toBe(language);
+  expect(await withTransaction(suite.db, readKitchenLanguage)).toBe(locale);
 });
 
 it("answers the explanation and enforces the required languages from the same area", async () => {

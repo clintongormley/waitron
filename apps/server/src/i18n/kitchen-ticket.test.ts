@@ -1,10 +1,10 @@
+import { kitchenAllergenLabel } from "./kitchen-allergy.js";
 import { describe, expect, it } from "vitest";
 import {
   KITCHEN_TICKET_WORDS,
   kitchenLanguageFor,
   kitchenTicketWords,
   type KitchenLanguage,
-  type KitchenTicketWords,
 } from "./kitchen-ticket.js";
 
 describe("A964 frame catalogue", () => {
@@ -12,13 +12,10 @@ describe("A964 frame catalogue", () => {
     expect(kitchenLanguageFor(locale)).toBe("es");
     expect(kitchenTicketWords(locale)).toBe(KITCHEN_TICKET_WORDS.es);
   });
-  it.each(["en", "en-GB", "de-DE", "ca-ES-valencia", "", "esperanto"])(
-    "falls back to English for %s",
-    (locale) => {
-      expect(kitchenLanguageFor(locale)).toBe("en");
-      expect(kitchenTicketWords(locale)).toBe(KITCHEN_TICKET_WORDS.en);
-    },
-  );
+  it.each(["en", "en-GB", "de-DE", "", "esperanto"])("falls back to English for %s", (locale) => {
+    expect(kitchenLanguageFor(locale)).toBe("en");
+    expect(kitchenTicketWords(locale)).toBe(KITCHEN_TICKET_WORDS.en);
+  });
   it.each(
     (Object.keys(KITCHEN_TICKET_WORDS) as KitchenLanguage[]).filter(
       (language) => language !== "en",
@@ -43,17 +40,24 @@ describe("A964 frame catalogue", () => {
   it("names the cancelled hold in Spanish", () => {
     expect(kitchenTicketWords("es").holdCancelled).toBe("RETENCIÓN LEVANTADA");
   });
-  it("chooses a language added to the ticket words without any other change", () => {
-    const catalogue = KITCHEN_TICKET_WORDS as Record<string, KitchenTicketWords>;
-    const catalan = { ...KITCHEN_TICKET_WORDS.en, order: "Comanda" };
-    catalogue.ca = catalan;
-    try {
-      expect(kitchenLanguageFor("ca-ES")).toBe("ca");
-      expect(kitchenTicketWords("ca-ES-valencia")).toBe(catalan);
-      expect(kitchenLanguageFor("es-ES")).toBe("es");
-      expect(kitchenLanguageFor("fr-FR")).toBe("en");
-    } finally {
-      delete catalogue.ca;
-    }
+  it.each([
+    ["ca-ES", "ca", "Comanda"],
+    ["ca-ES-valencia", "ca-ES-valencia", "Comanda"],
+    ["gl-ES", "gl", "Pedido"],
+    ["eu-ES", "eu", "Eskaera"],
+  ])("selects the installed frame for %s", (locale, key, order) => {
+    expect(kitchenLanguageFor(locale)).toBe(key);
+    expect(kitchenTicketWords(locale).order).toBe(order);
+  });
+  it("uses the Valencian names for the nut group and its kinds", () => {
+    const declaration = { kinds: ["walnuts"] };
+    expect(kitchenAllergenLabel("nuts", declaration, "ca")).toBe("Fruita seca de clofolla (Nous)");
+    expect(kitchenAllergenLabel("nuts", declaration, "ca-ES-valencia")).toBe(
+      "Fruits de corfa (Anous)",
+    );
+  });
+  it("uses the Valencian wording for the counter", () => {
+    expect(kitchenTicketWords("ca-ES").counter).toBe("(taulell)");
+    expect(kitchenTicketWords("ca-ES-valencia").counter).toBe("(mostrador)");
   });
 });
