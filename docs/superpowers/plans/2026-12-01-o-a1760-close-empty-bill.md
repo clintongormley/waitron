@@ -1,0 +1,156 @@
+# A1760: close an empty table bill from its ⋮, and the bill sheet on a wide till
+
+Status: PLAN FOR APPROVAL. Lane O, worktree `waitron-fix-o-a1760-close-empty-bill`, branch
+`fix/o-a1760-close-empty-bill`, from main 73c5db9ae1.
+
+## Fiscal finding (run, not read)
+
+**Experiment.** A throwaway server test (deleted, never committed) on `useVenueDb` with
+`provisionAdjustmentVenue`, driving the till's real routes. It seated a table, sent one Water, and
+cancelled it through `POST /api/parties/:id/lines/:lineId/cancel-item` with
+`outcome: "remove_charge"` and the dish not started (the till's "No, not started → Remove"). Around
+each step it counted the rows of every one of the venue's 170 tables and diffed them.
+
+**What a failing probe would print, written down first:** a change in `sales`, `verifactu_records`
+or `invoice_series` after the cancel, or a 200 from a €0 payment on the emptied bill. **A control
+in the other direction:** paying a separate one-dish bill in cash. The first run's control printed
+an empty diff although a record was filed: the counter was blind (a JavaScript escape turned the
+table filter into "no tables"). After the fix the control printed
+`sales 0 -> 1, verifactu_records 0 -> 1, verifactu_submissions 0 -> 1, bill_payments 0 -> 1, …`.
+
+**What it printed:**
+
+| Step                                                       | Answer                                         | Rows that changed                                                                                                                  |
+| ---------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Cancel, charge removed                                     | 200                                            | `working_order_lines` −1, `ticket_items` −1, kitchen VOID slip and notice. **No sale, record or payment; `invoice_series` unchanged** |
+| Bill afterwards                                            | `status: open`, 0 lines                        |                                                                                                                                    |
+| Pay €0 as the till does (`kind: contribution`, 0.00)       | 400 `sale.empty_basket`                        | none                                                                                                                               |
+| Pay a share of nothing                                     | 409 `bill.nothing_outstanding`                 | none                                                                                                                               |
+| Print the bill (`end-meal`)                                | 409 `bill.nothing_outstanding`                 | none                                                                                                                               |
+| Finish table                                               | 200 `closed`; bill `abandoned`, party `closed` | `party_tables` −1, `service_commands` +1; no fiscal row                                                                            |
+| Contrast: dish started, cancel keeping its charge          | 200; bill keeps its line, €2.00                | an adjustment; then Finish table answers 409 `party.bill_outstanding`                                                              |
+
+A stack trace put on the refusal showed where the €0 payment stops: `closeZeroBillIn` →
+`issueWhenFullyPaid` → `priceStoredOrderForIssuance` → `toStoredLines`
+(`apps/server/src/stored-order-lines.ts:196-198`), which refuses a bill with no stored line. A €0
+receipt (A1697, #4819) is for a bill that still holds dishes, all free; an emptied bill has no
+line to put on one.
+
+**Decision: (b) file nothing, just close it.** Removing the charge filed nothing and took no
+invoice number, so closing has nothing to correct, and it cannot issue a receipt anyway. Two
+existing actions already mark a bill with no lines `abandoned` and file nothing: Finish table
+(`apps/server/src/party-close.ts:62-65`, `:130-136`) and Merge bills, once it has moved the lines
+away (`apps/server/src/bill-actions.ts:128-129`, `:206-209`). Closing is refused once anything was
+paid on the bill, even money given back, and on a `placed` or `settled` bill (`requireUntouched`,
+`bill-actions.ts:79-86`). I did not run an open bill that holds a filed sale but no payment; I
+believe none exists. Even then, closing changes only the bill's own status, never a sale or a
+record. **This change issues and files nothing,
+so the lane lands it.**
+
+Finish table already closes the owner's Table 3 today: it was the party's only bill, and Finish
+table (table name → bottom of the sheet) answered `closed` in the probe. What was missing is a way
+in from the bill's ⋮, and any way at all for an empty bill beside other bills, except merging it.
+
+## Server
+
+- New `apps/server/src/bill-close.ts`, `closeEmptyBill(tx, cfg, billId, command)`. **The bill's
+  own checks come first, on every path:** `requireEconomicWrite`; `guardPathParty` with
+  `bump: false` (party revision checked, `bill-actions.ts:100-113`); `requireUntouched` (only
+  `open`, no payment row of any kind, `bill-actions.ts:79-86`); a line count of 0, or the new
+  `bill.not_empty { workingOrderId }`; and other tills' drafts, through `requireBillEditors` and
+  `assertBillHasNoUnsent`, as `requirePartyClosingEdits` does (`party-close.ts:115-117`). Then:
+  - If no other bill of the party's family is anything but `abandoned`, it calls `finishTable`
+    (`party-close.ts:48`), which checks and moves on the party revision itself and marks the bill
+    `abandoned`. It answers `{ state: "closed" }`. The checks must come first: `finishTable` alone
+    finishes a party whose only bill is paid (`billOwes`, `party-close.ts:187-195`), which this
+    row must refuse.
+  - Otherwise it moves the party revision on, sets `status: "abandoned"`, and calls
+    `withdrawPendingDepartmentTransfers` and `bumpRevision` as merge does
+    (`bill-actions.ts:205-210`). It answers `{ state: "bill_closed" }`.
+- Route `POST /api/bills/:id/close` in `apps/server/src/till-bill-move-routes.ts`, built like
+  merge (`:137-176`): `requireSession(…, { action: "take-orders" })`, `checkZones` on the bill, and
+  a body of `expectedPartyRevision`, `partyId` and `expectedEdits`.
+- **Permission:** the device's `take-orders` and no personal permission, the same as Merge bills
+  (`till-bill-move-routes.ts:139`) and Finish table (`till-table-routes.ts:275`).
+- **No activity_log entry:** neither of those writes one. No `recordActivity` in
+  `party-close.ts` or `bill-actions.ts`, and Finish table's run changed no `activity_log` row.
+
+## Till
+
+- Row **Close this bill** / **Cerrar esta cuenta** (`table.action_close_bill`) at the end of the
+  bill's ⋮ (`#billActions`, `apps/till/src/screens/till-table-order-screen.ts:6677`). It appears
+  only when the shown bill is `open`, has `hasPayments` false, a total of 0, no sent line
+  (`this.lines.length === 0`) and an empty draft. No confirming step: Finish table has none.
+- The screen is at 7,249 of its 7,250-line cap (`scripts/product-file-size-limits.json:34`), so
+  `#compBill` (`:2792-2810`) moves to `table-bill-controls.ts` first, making room. No cap is raised.
+- `FloorApi.closeBill` in `apps/till/src/api/floor-api.ts`. The handler in `till-app.ts` (122
+  lines of room) follows `#onMergeBills` (`:18556`). On `closed`, it goes on as
+  `#onFinishTable` does (`#onTableClosed`). On `bill_closed`, it re-reads the party's bills and
+  shows `billToShow(undefined, bills)` (`apps/till/src/state/bill-state.ts:196`), which skips
+  abandoned bills. Its refusals go to the existing handling of `party.out_of_date`, `draft.*` and
+  `bill.payments_received`. `bill.not_empty` gets EN/ES wording: "Dishes were added to this bill.
+  Close it once they are moved or cancelled." / "Se han añadido platos a esta cuenta. Ciérrala
+  cuando los hayas movido o cancelado."
+
+## The sheet on a wide till (measured in Chromium, throwaway browser test, deleted)
+
+The bill's ⋮ sheet is the shared `wt-row-actions` bottom sheet
+(`packages/ui/src/components/wt-row-actions.ts`, styles in `menu-sheet-styles.ts`). Its row list
+scrolls (`menuSheetRowsStyles`, `overflow-y: auto`). The till wraps the rows in a second scroller
+of its own (`.bill-menu [data-table-menu-bill]`, `table-bill-controls.ts:365-370`, from #4495).
+
+- At 1024×768 in the real `till-shell` with this bill's five rows, nothing was cut. The last row
+  ended at 744 px, above the 24 px bottom gap. **I could not reproduce the owner's cut at that
+  size.**
+- At 1024×300, the inner scroller took over. Rows shrank from 52 to 44 px, the last row was cut at
+  the scroller's edge (264–308 against a 276 edge), and the outer list reported nothing to scroll.
+  The rows do scroll, but only inside the till's own box.
+- With the inner scroller switched off in the same run, rows kept 52 px, the shared list
+  scrolled, and the last row came whole into view above the gap (224–276 of 300).
+
+**Fix (in the till, not the shared sheet, which already scrolls):** drop `overflow-y` and
+`overscroll-behavior` from `.bill-menu [data-table-menu-bill]`, so the shared sheet's list does
+the scrolling.
+
+## Tests (TDD; what fails if the behaviour is deleted)
+
+Server, `apps/server/src/bill-close.test.ts`, on `provisionAdjustmentVenue`:
+
+1. A bill of two emptied by Remove → 200 `bill_closed`, bill `abandoned`, party open, other bill
+   untouched, and `sales`/`verifactu_records`/`invoice_series` unchanged. Fails with no route (404),
+   or if closing files anything.
+2. The party's only bill → `closed`, party `closed`, `party_tables` gone.
+3. A kept-charge bill → `bill.not_empty`, still `open`.
+4. A party's only bill, paid → `bill.paid`, and the party is still open. Fails if the
+   last-bill path runs before the bill's checks.
+5. Another till's unsent dish on it → `bill.unsent_dishes`.
+6. A stale party revision → `party.out_of_date`.
+7. Route inventories: `ordering("POST", …/close)` in `till-api.profile-actions.test.ts` (refusing
+   case), a 401 row in `till-device-proof.test.ts`, and a zone row with a refusing case in
+   `till-api.profile-zones.test.ts`.
+
+Till:
+
+8. In `till-table-order-screen.table-menu.test.ts`: the row shows on an empty open bill, and not
+   with a line, a draft, a payment, or on a `placed` bill.
+9. In `till-app-table-service.test.ts`: the event calls `closeBill`. `closed` leaves the table and
+   `bill_closed` shows the next bill.
+10. Sheet: at a short window, rows keep their height and the last row scrolls whole into view.
+    Fails if the inner scroller returns (rows shrink to 44 px).
+
+## Guide, backlog, size
+
+- Guide, `table-service.md`, after the ⋮ paragraph (EN `:797-800`; ES `:848-852`): "A bill with
+  nothing on it and nothing paid offers **Close this bill**. If it is the table's only bill, the
+  table finishes." / "Una cuenta sin platos ni pagos ofrece **Cerrar esta cuenta**. Si es la única
+  cuenta de la mesa, la mesa se cierra."
+- `docs/backlog.md`: no change. No entry names this, and the item lives in lane O's queue.
+- Size: about 70 product lines on the server and 60 in the till, net of the `#compBill` move.
+  About 180 test lines on the server and 120 in the till.
+
+## Open question for the watcher
+
+The owner's cut row at 1024×768 did not reproduce: five rows fit with room to spare. Was the
+till's window shorter than its screen (browser bars), or was a notice lying over the sheet's
+bottom? **Default:** ship the scroller fix above, which is right at any height, and ask the owner
+for a picture only if the cut comes back.
