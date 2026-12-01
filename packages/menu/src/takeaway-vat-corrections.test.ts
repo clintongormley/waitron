@@ -7,6 +7,7 @@ import {
   productTakeawayVatRates,
   takeawayVatCorrections,
   withTransaction,
+  type Database,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -40,23 +41,43 @@ function correct(
   from: string,
   rate: string,
   personId: string,
-  extra: { seen?: string | null } = {},
+  extra: { seen?: string | null; correction?: boolean } = {},
+  tx?: Transaction,
 ) {
-  return app((tx) =>
-    scheduleTakeawayVatRates(tx, ids, from, rate, { today: TODAY, personId, at: AT, ...extra }),
-  );
+  const write = (t: Transaction) =>
+    scheduleTakeawayVatRates(t, ids, from, rate, {
+      today: TODAY,
+      personId,
+      at: AT,
+      correction: true,
+      ...extra,
+    });
+  return tx === undefined ? app(write) : write(tx);
 }
 
-async function rowsOf(productId: string) {
-  return suite.db
+/** What a refused call left in its own transaction: a refusal through `app` rolls back, which
+ * would hide a write made before the check. */
+async function writtenIn(tx: Transaction, productId: string) {
+  return {
+    rates: await rowsOf(productId, tx),
+    corrections: await corrections(tx),
+    activity: await tx
+      .select({ id: activityLog.id })
+      .from(activityLog)
+      .where(eq(activityLog.kind, "product.takeaway_vat_corrected")),
+  };
+}
+
+async function rowsOf(productId: string, db: Database | Transaction = suite.db) {
+  return db
     .select({ startsOn: productTakeawayVatRates.startsOn, rate: productTakeawayVatRates.rate })
     .from(productTakeawayVatRates)
     .where(eq(productTakeawayVatRates.productId, productId))
     .orderBy(asc(productTakeawayVatRates.startsOn));
 }
 
-async function corrections() {
-  return suite.db
+async function corrections(db: Database | Transaction = suite.db) {
+  return db
     .select({
       recordingId: takeawayVatCorrections.recordingId,
       productId: takeawayVatCorrections.productId,
@@ -180,19 +201,60 @@ describe("scheduleTakeawayVatRates with a day before today", () => {
       code: "product.invalid",
       params: { field: "productIds" },
     });
-    await expect(correct([parent], TODAY, "4.00", person, { seen: null })).rejects.toMatchObject({
+    await expect(
+      correct([parent], TODAY, "4.00", person, { seen: null, correction: false }),
+    ).rejects.toMatchObject({
       code: "product.invalid",
       params: { field: "takeawayVatFrom" },
     });
   });
 
-  it("records nothing for today or a later day", async () => {
+  it("refuses a day before today that is not a correction, writing nothing", async () => {
     await spanishVenue();
     const id = await product();
     const person = await seedPerson(suite.db);
     await seedTakeawayVatRate(suite.db, id, { rate: 1000 });
-    expect(await correct([id], TODAY, "21.00", person)).toBeNull();
-    expect(await correct([id], "2026-12-05", "4.00", person)).toBeNull();
+    const left = await app(async (tx) => {
+      await expect(
+        correct([id], "2026-11-28", "21.00", person, { correction: false }, tx),
+      ).rejects.toMatchObject({ code: "product.invalid", params: { field: "takeawayVatFrom" } });
+      return writtenIn(tx, id);
+    });
+    expect(left).toEqual({
+      rates: [{ startsOn: null, rate: 1000 }],
+      corrections: [],
+      activity: [],
+    });
+  });
+
+  it("refuses a correction from today or a later day, writing nothing", async () => {
+    await spanishVenue();
+    const id = await product();
+    const person = await seedPerson(suite.db);
+    await seedTakeawayVatRate(suite.db, id, { rate: 1000 });
+    for (const from of [TODAY, "2026-12-05"]) {
+      const left = await app(async (tx) => {
+        await expect(correct([id], from, "21.00", person, {}, tx)).rejects.toMatchObject({
+          code: "product.invalid",
+          params: { field: "takeawayVatFrom" },
+        });
+        return writtenIn(tx, id);
+      });
+      expect(left).toEqual({
+        rates: [{ startsOn: null, rate: 1000 }],
+        corrections: [],
+        activity: [],
+      });
+    }
+  });
+
+  it("records nothing for today or a later day that is not a correction", async () => {
+    await spanishVenue();
+    const id = await product();
+    const person = await seedPerson(suite.db);
+    await seedTakeawayVatRate(suite.db, id, { rate: 1000 });
+    expect(await correct([id], TODAY, "21.00", person, { correction: false })).toBeNull();
+    expect(await correct([id], "2026-12-05", "4.00", person, { correction: false })).toBeNull();
     expect(await corrections()).toEqual([]);
     expect(
       await suite.db

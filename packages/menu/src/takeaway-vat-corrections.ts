@@ -3,12 +3,13 @@ import {
   newId,
   products,
   productTakeawayVatRates,
-  recordActivity,
+  recordActivities,
+  statementChunks,
   takeawayVatCorrections,
   type Transaction,
 } from "@waitron/db";
 import { stringToBasisPoints } from "@waitron/shared";
-import { batches, oneBoundList } from "./batches.js";
+import { oneBoundList } from "./batches.js";
 
 export interface TakeawayVatCorrection {
   readonly from: string;
@@ -43,25 +44,26 @@ export async function recordTakeawayVatCorrection(
   const recordingId = newId();
   const recordedAt = at.toISOString();
   const basisPoints = stringToBasisPoints(rate);
-  for (const batch of batches(covered))
-    await tx.insert(takeawayVatCorrections).values(
-      batch.map((productId) => ({
-        recordingId,
-        productId,
-        startsOn: from,
-        rate: basisPoints,
-        recordedOn: today,
-        recordedAt,
-        recordedBy: personId,
-      })),
-    );
-  for (const productId of covered)
-    await recordActivity(tx, {
-      kind: "product.takeaway_vat_corrected",
+  const rows = covered.map((productId) => ({
+    recordingId,
+    productId,
+    startsOn: from,
+    rate: basisPoints,
+    recordedOn: today,
+    recordedAt,
+    recordedBy: personId,
+  }));
+  for (const chunk of statementChunks(takeawayVatCorrections, rows))
+    await tx.insert(takeawayVatCorrections).values(chunk);
+  await recordActivities(
+    tx,
+    covered.map((productId) => ({
+      kind: "product.takeaway_vat_corrected" as const,
       subjectId: productId,
       personId,
       data: { from, rate, recordingId },
       at,
-    });
+    })),
+  );
   return recordingId;
 }

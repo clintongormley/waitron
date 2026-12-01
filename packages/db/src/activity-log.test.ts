@@ -5,6 +5,7 @@ import { SQLiteSelectBase } from "drizzle-orm/sqlite-core/query-builders/select"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   pruneActivityLog,
+  recordActivities,
   recordActivity,
   readActivityForSubject,
   readActivityForPerson,
@@ -198,6 +199,49 @@ describe("activity log", () => {
     expect((await suite.db.select().from(activityLog)).map((row) => [row.id, row.at])).toEqual([
       [entry.id, at],
     ]);
+  });
+  it("records many entries in statements bounded by the bound-value limit, each with its kind's subject kind", async () => {
+    const subjects = Array.from({ length: 5000 }, (_, i) => `node-${i}`);
+    const inserts = await withTransaction(suite.db, async (tx) => {
+      const insert = vi.spyOn(tx, "insert");
+      await recordActivities(
+        tx,
+        subjects.map((subjectId) => ({
+          kind: "membership.node_cleared" as const,
+          subjectId,
+          personId: actor,
+          data: { term: 3 },
+          at,
+        })),
+      );
+      return insert.mock.calls.length;
+    });
+    expect(inserts).toBeGreaterThan(1);
+    const rows = await suite.db.select().from(activityLog);
+    expect(rows).toHaveLength(subjects.length);
+    expect(new Set(rows.map((row) => row.id)).size).toBe(subjects.length);
+    expect(rows.map((row) => row.subjectId).sort()).toEqual(subjects.slice().sort());
+    expect(rows[0]).toEqual({
+      id: expect.any(String),
+      at,
+      kind: "membership.node_cleared",
+      subjectKind: "node",
+      subjectId: rows[0]!.subjectId,
+      personId: actor,
+      deviceId: null,
+      data: { term: 3 },
+    });
+  });
+  it("records many entries stamped with the server clock and writes nothing for none", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: at });
+    await withTransaction(suite.db, (tx) => recordActivities(tx, []));
+    expect(await suite.db.select().from(activityLog)).toEqual([]);
+    await withTransaction(suite.db, (tx) =>
+      recordActivities(tx, [
+        { kind: "membership.node_cleared", subjectId: "node", personId: null, data: { term: 3 } },
+      ]),
+    );
+    expect((await suite.db.select().from(activityLog)).map((row) => row.at)).toEqual([at]);
   });
   it("records the time it is given", async () => {
     const time = new Date("2026-01-01T00:00:00.000Z");

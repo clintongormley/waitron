@@ -229,12 +229,14 @@ async function writeRateFrom(
 /**
  * From `from` on, each of `productIds` is at `rate`, one of the area's pickable rates, as
  * {@link setTakeawayVatRateFrom} writes it, all or none in one transaction; rows on other days stay.
- * A `from` before `today` is a correction: the rate is written from `today`, never from `from`,
- * which would re-rate earlier meals not yet issued, and `from` is kept only by
- * {@link recordTakeawayVatCorrection}, whose recording id is returned; null otherwise.
+ * With `correction`, `from` must be before `today`: the rate is written from `today`, never from
+ * `from`, which would re-rate earlier meals not yet issued, and `from` is kept only by
+ * {@link recordTakeawayVatCorrection}, whose recording id is returned; null otherwise. Without it a
+ * day before `today` is refused, so a page that read its day before the venue's midnight cannot
+ * record a correction by accident.
  * Refused as `product.not_found` (a hidden product included), `product.deleted`, `product.invalid`
  * on `productIds` for a variant following its product, on `takeawayVatFrom` for a day off the
- * calendar, and on `seen` unless it comes with exactly one product. `seen` is the rate of the
+ * calendar or on the wrong side of `today`, and on `seen` unless it comes with exactly one product. `seen` is the rate of the
  * change the editor showed on `from`, or null for none: a different row there is refused as
  * `product.takeaway_vat_change_gone` (`changed`); it is not compared for a correction, whose row
  * lands on `today`. Without it a row on `from` is replaced. With `seen`, `today` is refused on
@@ -251,17 +253,17 @@ export async function scheduleTakeawayVatRates(
     seen,
     personId,
     at,
-  }: { today: string; seen?: string | null; personId: string; at: Date },
+    correction,
+  }: { today: string; seen?: string | null; personId: string; at: Date; correction: boolean },
 ): Promise<string | null> {
   const ids = [...new Set(productIds)];
   if (seen !== undefined && ids.length !== 1)
     throw new AppError("product.invalid", { field: "seen" });
   const found = await readLiveProductRows(tx, ids);
   checkStartDay(from);
-  if (seen !== undefined && from === today)
+  if (correction !== from < today || (seen !== undefined && from === today))
     throw new AppError("product.invalid", { field: "takeawayVatFrom" });
-  const correcting = from < today;
-  const day = correcting ? today : from;
+  const day = correction ? today : from;
   checkPickableTakeawayVatRate(rate, await readVenueVatRates(tx));
   const own = await readOwnTakeawayVatSchedules(tx, ids);
   const writes = found.map(({ id, parentId }) => {
@@ -269,7 +271,7 @@ export async function scheduleTakeawayVatRates(
     if (parentId !== null && rows.length === 0)
       throw new AppError("product.invalid", { field: "productIds" });
     if (
-      !correcting &&
+      !correction &&
       seen !== undefined &&
       !sameRate(rows.find((row) => row.from === from)?.rate, seen)
     )
@@ -295,7 +297,7 @@ export async function scheduleTakeawayVatRates(
       );
   for (const batch of batches(writes.flatMap((write) => write.inserts)))
     await tx.insert(productTakeawayVatRates).values(batch);
-  return correcting
+  return correction
     ? recordTakeawayVatCorrection(tx, ids, { from, rate, today, personId, at })
     : null;
 }

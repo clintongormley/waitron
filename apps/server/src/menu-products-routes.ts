@@ -105,6 +105,14 @@ function seenField(
   return seen === null ? null : wellFormedRate(seen, "seen");
 }
 
+function correctionField(body: Record<string, unknown>): boolean {
+  const { correction } = body;
+  if (correction === undefined) return false;
+  if (typeof correction !== "boolean")
+    throw new AppError("management.request_invalid", { field: "correction" });
+  return correction;
+}
+
 export function mountMenuProductAvailabilityRoutes(
   app: Hono,
   deps: Pick<MenuApiDeps, "clock" | "clockUnconfirmed">,
@@ -137,6 +145,7 @@ export function mountMenuProductAvailabilityRoutes(
       const rate = stringField(body.rate, "rate");
       const from = stringField(body.from, "from");
       const seen = seenField(body, ids);
+      const correction = correctionField(body);
       const answer = await gated(c, session, async (tx, personId) => {
         const at = deps.clock.now().instant;
         const today = await takeawayVatDay(tx, deps, at);
@@ -144,6 +153,7 @@ export function mountMenuProductAvailabilityRoutes(
           today,
           personId,
           at,
+          correction,
           ...(seen === undefined ? {} : { seen }),
         });
         return ids.length === 1 ? readTakeawayVatRatesOf(tx, ids[0]!, today) : null;

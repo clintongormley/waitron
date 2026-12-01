@@ -571,7 +571,12 @@ describe("scheduleTakeawayVatRates", () => {
     seen?: string | null,
     tx?: Transaction,
   ) => {
-    const recorder = { today, personId: "no-correction-recorded", at: new Date() };
+    const recorder = {
+      today,
+      personId: "no-correction-recorded",
+      at: new Date(),
+      correction: false,
+    };
     const options = seen === undefined ? recorder : { ...recorder, seen };
     return tx === undefined
       ? app((t) => scheduleTakeawayVatRates(t, ids, from, rate, options))
@@ -617,6 +622,7 @@ describe("scheduleTakeawayVatRates", () => {
         today,
         personId: "no-correction-recorded",
         at: new Date(),
+        correction: false,
       });
       return {
         productReads: productReads.reads(),
@@ -686,11 +692,11 @@ describe("scheduleTakeawayVatRates", () => {
     ]);
   });
 
-  it("refuses a day off the calendar, and a rate outside the pick list", async () => {
+  it("refuses a day before today, or off the calendar, and a rate outside the pick list", async () => {
     await spanishVenue();
     const id = await product();
     await seedTakeawayVatRate(suite.db, id, { rate: 400 });
-    for (const from of IMPOSSIBLE_DAYS)
+    for (const from of [MONDAY, ...IMPOSSIBLE_DAYS])
       await expect(schedule([id], from, "21.00")).rejects.toMatchObject({
         code: "product.invalid",
         params: { field: "takeawayVatFrom" },

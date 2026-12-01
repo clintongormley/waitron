@@ -7,6 +7,7 @@ import {
   type ActivitySubjectKind,
 } from "./activity-kinds.js";
 import type { Database, Transaction } from "./client.js";
+import { insertInChunks } from "./insert-in-chunks.js";
 import { newId } from "./schema/columns.js";
 import { activityLog } from "./schema/activity-log.js";
 import { persons } from "./schema/identity/persons.js";
@@ -51,6 +52,29 @@ export async function recordActivity<K extends ActivityKind>(
     .from(activityLog)
     .where(eq(activityLog.id, id));
   return original!;
+}
+
+/** {@link recordActivity} for many entries at once, in as few statements as the bound-value limit
+ * allows. Entries take no explicit id: one replayed by id goes through {@link recordActivity}. */
+export async function recordActivities<K extends ActivityKind>(
+  tx: Transaction,
+  entries: readonly Omit<ActivityInput<K>, "id">[],
+): Promise<void> {
+  const now = new Date();
+  await insertInChunks(
+    tx,
+    activityLog,
+    entries.map((entry) => ({
+      id: newId(),
+      kind: entry.kind,
+      subjectKind: ACTIVITY_KINDS[entry.kind].subject,
+      subjectId: entry.subjectId,
+      personId: entry.personId,
+      deviceId: entry.deviceId ?? null,
+      data: entry.data,
+      at: entry.at ?? now,
+    })),
+  );
 }
 
 export async function pruneActivityLog(

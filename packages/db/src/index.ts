@@ -509,6 +509,7 @@ export type {
 } from "./activity-kinds.js";
 export {
   pruneActivityLog,
+  recordActivities,
   recordActivity,
   readActivityForSubject,
   readActivityForPerson,
