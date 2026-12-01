@@ -1083,6 +1083,16 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
     return mounted;
   }
 
+  it("has no violations refusing a sticker this device cannot use, with Show the list", async () => {
+    const { el, host } = await mount({
+      quiet: true,
+      way: "whole",
+      notice: { message: t("equipment.scan_not_available"), tone: "error", toList: true },
+    });
+    expect(el.shadowRoot!.querySelector("[data-pay-notice] [data-pay-notice-list]")).not.toBeNull();
+    await expectNoA11yViolations(host);
+  });
+
   it("has no violations on a handheld saying an earlier card was not charged", async () => {
     const { host } = await lateNotice();
     await expectNoA11yViolations(host);
