@@ -13,12 +13,15 @@ import {
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { listFilingCases, openFilingCase } from "@waitron/fiscal-verifactu/src/filing-cases.js";
 import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
 import { mountRecordRemedies } from "@waitron/fiscal-verifactu/src/record-remedy-routes.js";
 import { FULL_INVOICE_REPLACEMENT } from "@waitron/fiscal-verifactu/src/record-remedy.js";
-import { verifactuRecords } from "@waitron/fiscal-verifactu/src/schema/verifactu-records.js";
-import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { remedyRequestBody } from "@waitron/fiscal-verifactu/test/remedy-request.js";
+import {
+  caseEventOutcome,
+  refusedWithCaseOpen,
+} from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { enqueuePrintJob } from "@waitron/printing";
@@ -111,27 +114,13 @@ async function deliveredOriginal(
 }
 
 /** `saleId`'s full invoice record, refused by AEAT as dated in the future, with its case open. */
-async function refused(saleId: string) {
-  return inTx(venue, async (tx) => {
-    const [record] = await tx
-      .select({ id: verifactuRecords.id, date: verifactuRecords.fechaExpedicionFactura })
-      .from(verifactuRecords)
-      .where(eq(verifactuRecords.saleId, saleId));
-    await refusedByAeat(tx, saleId);
-    await openFilingCase(tx, {
-      registroId: record!.id,
-      cause: "fiscal.registro_rechazado",
-      evidence: { codigo: 1112, mensaje: null, csv: null },
-      now: new Date(),
-    });
-    return record!;
-  });
-}
+const refused = (saleId: string) =>
+  inTx(venue, (tx) => refusedWithCaseOpen(tx, saleId, new Date()));
 
 /** Puts `record` right with a replacement under `actionKey`, on a box whose invoice email is
  * `mail` (absent: it has none). */
 async function putRight(
-  record: { id: string; date: string },
+  record: { recordId: string; issuedOn: string },
   mail?: () => Promise<boolean>,
   actionKey = randomUUID(),
 ) {
@@ -158,16 +147,18 @@ async function putRight(
     "POST",
     "/management-api/fiscal-records/remedy",
     {
-      kind: "replacement-invoice",
-      caseRegistroId: record.id,
-      registroId: record.id,
-      actionKey,
-      reason: "AEAT refused the invoice for a future date",
-      operationDate: record.date,
+      ...remedyRequestBody({
+        kind: "replacement-invoice",
+        caseRecordId: record.recordId,
+        recordId: record.recordId,
+        actionKey,
+        reason: "AEAT refused the invoice for a future date",
+      }),
+      operationDate: record.issuedOn,
     },
   );
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-  return answer.json as { saleId: string; registroId: string; sent: "email" | null };
+  return answer.json as { saleId: string; sent: "email" | null };
 }
 
 const mailWorks = () => Promise.resolve(true);
@@ -321,16 +312,15 @@ describe("a full invoice's replacement filed by Put this right", () => {
     onTestFinished(() => {
       fault.readWayOf = false;
     });
-    const answer = await putRight(record, mailWorks);
+    const actionKey = randomUUID();
+    const answer = await putRight(record, mailWorks, actionKey);
     fault.readWayOf = false;
     expect(answer.sent).toBeNull();
-    const [filed] = await venue.db
-      .select({ tipoFactura: verifactuRecords.tipoFactura })
-      .from(verifactuRecords)
-      .where(eq(verifactuRecords.id, answer.registroId));
-    expect(filed).toEqual({ tipoFactura: "R4" });
-    const cases = await withTransaction(venue.db, (tx) => listFilingCases(tx));
-    expect(cases.find((item) => item.registroId === record.id)?.events.length).toBeGreaterThan(0);
+    expect(filedInvoiceOf(venue.db, answer.saleId).kind).toBe("R4");
+    expect(await withTransaction(venue.db, (tx) => caseEventOutcome(tx, actionKey))).toEqual({
+      kind: "resolved",
+      remedySaleId: answer.saleId,
+    });
     expect(await deliveriesOf(answer.saleId)).toEqual([
       {
         requestKey: `replacement:${answer.saleId}`,

@@ -6,6 +6,7 @@ import { jobOrigin, saleId as brandSaleId } from "@waitron/shared";
 import type { NodeId, SeriesId } from "@waitron/shared";
 import type { RegistroAlta, VerifactuClient } from "@waitron/verifactu";
 import { appendToChain } from "../src/chain.js";
+import { caseEventByActionKey, openFilingCase } from "../src/filing-cases.js";
 import { decodeRegistroRow, fromRegistroRow } from "../src/registro-row.js";
 import { verifactuRecords } from "../src/schema/verifactu-records.js";
 import { verifactuSubmissions } from "../src/schema/verifactu-submissions.js";
@@ -113,6 +114,44 @@ export async function refusedByAeat(
     update verifactu_submissions set estado = 'rechazado', codigo_error = ${code}
     where registro_id in (select id from verifactu_records where sale_id = ${saleId})
   `);
+}
+
+/** The one record of `saleId`, refused by AEAT as dated in the future (`1112`) with its case
+ * opened at `now`: its id and issue day, for suites outside this package that may not name its
+ * Spanish columns. */
+export async function refusedWithCaseOpen(
+  tx: Transaction,
+  saleId: string,
+  now: Date,
+): Promise<{ recordId: string; issuedOn: string }> {
+  const [record] = await tx
+    .select({ recordId: verifactuRecords.id, issuedOn: verifactuRecords.fechaExpedicionFactura })
+    .from(verifactuRecords)
+    .where(eq(verifactuRecords.saleId, saleId));
+  await refusedByAeat(tx, saleId);
+  await openFilingCase(tx, {
+    registroId: record!.recordId,
+    cause: "fiscal.registro_rechazado",
+    evidence: { codigo: 1112, mensaje: null, csv: null },
+    now,
+  });
+  return record!;
+}
+
+/** The kind of the case event `actionKey` recorded, and the sale whose record it names as its
+ * remedy (null for none), for suites outside this package that may not name its Spanish columns. */
+export async function caseEventOutcome(
+  tx: Transaction,
+  actionKey: string,
+): Promise<{ kind: "resolved" | "note"; remedySaleId: string | null } | undefined> {
+  const event = await caseEventByActionKey(tx, actionKey);
+  if (event === undefined) return undefined;
+  if (event.remedyRegistroId === null) return { kind: event.kind, remedySaleId: null };
+  const [remedy] = await tx
+    .select({ saleId: verifactuRecords.saleId })
+    .from(verifactuRecords)
+    .where(eq(verifactuRecords.id, event.remedyRegistroId));
+  return { kind: event.kind, remedySaleId: remedy!.saleId };
 }
 
 /** Leaves every record of `saleId` held from sending (`detenido`), as a drain pass holds a chain
