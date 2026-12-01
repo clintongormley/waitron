@@ -59,7 +59,7 @@ export function closeBillOnNextDay(venue: BillVenue, billId: string) {
 /** What the order's sale stored, printed and filed, and the VAT rate of each of its lines. */
 export async function filedFor(venue: BillVenue, orderId: string) {
   const [sale] = await venue.db
-    .select({ id: sales.id, supplyDay: sales.supplyDay })
+    .select({ id: sales.id, issuedAt: sales.issuedAt, supplyDay: sales.supplyDay })
     .from(sales)
     .where(eq(sales.workingOrderId, orderId));
   const ticket = await withTransaction(venue.db, (tx) =>
@@ -74,7 +74,7 @@ export async function filedFor(venue: BillVenue, orderId: string) {
       .from(saleLines)
       .where(eq(saleLines.saleId, sale!.id))
   ).map((line) => line.rate);
-  return { supplyDay: sale!.supplyDay, ticket, record: record!, rates };
+  return { supplyDay: sale!.supplyDay, issuedAt: sale!.issuedAt, ticket, record: record!, rates };
 }
 
 /** A pending card bill payment whose provider row captured it, each row dated as given: the card

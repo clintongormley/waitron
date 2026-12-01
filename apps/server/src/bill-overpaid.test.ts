@@ -15,7 +15,6 @@ import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
 import { numberBill } from "./testing/bill-identities.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
-import { saveDraftForTest as saveDraft } from "./testing/draft-command-fixture.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { zeroBillHoldingMoney } from "./testing/zero-bill-holding-money.js";
@@ -219,6 +218,14 @@ function keepAsTip(billId: string, overpaid: string, submissionId: string = rand
   );
 }
 
+function settledAtOf(billId: string) {
+  return venue.db
+    .select({ at: workingOrders.settledAt })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, billId))
+    .get()?.at;
+}
+
 /** A give-back by the signed-in waiter, who may take payments but not give refunds, with no PIN. */
 function giveBack(
   billId: string,
@@ -243,7 +250,7 @@ function giveBack(
   );
 }
 
-async function sendDish(partyId: string, billId: string, menuItemId: string) {
+async function saveDish(partyId: string, billId: string, menuItemId: string) {
   const saved = await send(venue.app, venue.cookie, "PUT", `/api/parties/${partyId}/drafts`, {
     billId,
     draftId: null,
@@ -252,7 +259,11 @@ async function sendDish(partyId: string, billId: string, menuItemId: string) {
     lines: [{ menuItemId, quantity: "1" }],
   });
   expect(saved.status, JSON.stringify(saved.json)).toBe(200);
-  const draft = saved.json.draft as { id: string; revision: number; lines: { id: string }[] };
+  return saved.json.draft as { id: string; revision: number; lines: { id: string }[] };
+}
+
+async function sendDish(partyId: string, billId: string, menuItemId: string) {
+  const draft = await saveDish(partyId, billId, menuItemId);
   return send(
     venue.app,
     venue.cookie,
@@ -483,24 +494,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
 
   it("only lets a manager give back the extra on an issued day-close bill", async () => {
     const { partyId, billId, paymentId } = await overpaidBill("cash", false, ["15.00"], "1.00");
-    await inTx(venue, (tx) =>
-      saveDraft(tx, partyId, venue.operatorId, {
-        billId,
-        draftId: null,
-        revision: 0,
-        lines: [
-          {
-            menuItemId: venue.offerFor("Tarta"),
-            quantity: "1",
-            options: [],
-            extras: [],
-            note: null,
-            courseId: null,
-            makeAt: null,
-          },
-        ],
-      }),
-    );
+    await saveDish(partyId, billId, venue.offerFor("Tarta"));
     const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
     if (outcome.kind !== "issued") throw new Error(`Expected to issue, got ${outcome.kind}`);
     const at = new Date(closedAt.getTime() + 60_000).toISOString();
@@ -528,13 +522,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
       },
     );
     const submissionId = randomUUID();
-    const drawers = () =>
-      venue.db
-        .select({ id: printJobs.id })
-        .from(printJobs)
-        .where(eq(printJobs.kind, "drawer"))
-        .all();
-    const before = drawers().length;
+    const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
+    const before = await drawers();
     await printingReceipts(true, async () => {
       const done = await giveBack(billId, paymentId, "3.00", submissionId, manager);
       expect(done).toMatchObject({
@@ -543,24 +532,12 @@ describe("A1515 a bill left owing less than it was paid", () => {
       });
       expect(await giveBack(billId, paymentId, "3.00", submissionId)).toEqual(done);
     });
-    expect(drawers()).toHaveLength(before + 1);
+    expect(await drawers()).toBe(before + 1);
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
     expect(await tendersOfBill(venue, billId)).toMatchObject([{ amount: 1100, tip: 100 }]);
     expect(fiscalRecordCount(venue, billId)).toBe(1);
-    expect(
-      venue.db
-        .select({ settledAt: workingOrders.settledAt })
-        .from(workingOrders)
-        .where(eq(workingOrders.id, billId))
-        .get(),
-    ).toEqual({ settledAt: at });
-    expect(
-      venue.db
-        .select({ kind: printJobs.kind })
-        .from(printJobs)
-        .where(eq(printJobs.saleId, outcome.saleId))
-        .all(),
-    ).toEqual([]);
+    expect(settledAtOf(billId)).toBe(at);
+    expect(await venue.db.$count(printJobs, eq(printJobs.saleId, outcome.saleId))).toBe(0);
   });
 
   it("keeps the existing refund refusal on an issued day-close bill that still owes money", async () => {
@@ -595,13 +572,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(fiscalRecordCount(venue, billId)).toBe(1);
     expect(await invoicesOf(billId)).toEqual(["0.00"]);
     expect(await tendersOfBill(venue, billId)).toEqual([]);
-    expect(
-      venue.db
-        .select({ settledAt: workingOrders.settledAt })
-        .from(workingOrders)
-        .where(eq(workingOrders.id, billId))
-        .get(),
-    ).toEqual({ settledAt: at });
+    expect(settledAtOf(billId)).toBe(at);
   });
 
   it("a waiter gives back the excess of a card keyed on a separate terminal with no approver's PIN", async () => {

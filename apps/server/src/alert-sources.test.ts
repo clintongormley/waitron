@@ -67,11 +67,13 @@ import {
 import type { BackupStatus } from "./backup-status.js";
 import {
   provisionBillVenue,
+  refundCashAsManager,
   seatedHeldWith,
   seatedWith,
-  send,
   strandedPending,
+  takeCashContribution,
 } from "./testing/bill-venue.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
 import { closeBillOnNextDay, clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { createTable } from "./testing/live-table.js";
 import { deleteCardReader } from "./card-reader-delete.js";
@@ -90,7 +92,7 @@ describe("overpaid table bills after closing time", () => {
 
   it("shows issued and unissued bills, with the amount still held after refunds", async () => {
     const venue = await provisionBillVenue(suite.db);
-    const served = await seatedWith(venue, "Croquettes");
+    const served = await seatedWith(venue, "Croquettes", "Croquettes");
     const held = await seatedHeldWith(venue, "Croquettes");
     const empty = await seatedWith(venue);
     const pending = await seatedWith(venue, "Croquettes");
@@ -109,31 +111,32 @@ describe("overpaid table bills after closing time", () => {
     ] as const) {
       await suite.db.update(diningTables).set({ label }).where(eq(diningTables.id, table.tableId));
     }
-    const addCash = async (billId: string, applied: number) => {
-      const [row] = await suite.db
-        .insert(billPayments)
-        .values({
-          workingOrderId: billId,
-          submissionId: randomUUID(),
-          fingerprint: "alert fixture",
-          source: "device",
-          deviceId: venue.deviceId,
-          requestedBy: venue.operatorId,
-          kind: "contribution",
-          method: "cash",
-          state: "received",
-          receivedAt: new Date().toISOString(),
-          applied,
-          tendered: applied,
-          tip: 0,
-        })
-        .returning({ id: billPayments.id });
-      return row!.id;
-    };
-    const paymentId = await addCash(served.tabId, 1500);
-    await addCash(held.tabId, 1500);
-    await addCash(empty.tabId, 500);
-    await addCash(pending.tabId, 500);
+    const paymentId = await takeCashContribution(venue, served.tabId, "15.00");
+    expect(await cancelItemHttp(suite.db, venue.app, venue.cookie, served.tabId, 1)).toMatchObject({
+      status: 200,
+    });
+    await takeCashContribution(venue, pending.tabId, "5.00");
+    const heldAmounts = [
+      [held.tabId, 1500],
+      [empty.tabId, 500],
+    ] as const;
+    await suite.db.insert(billPayments).values(
+      heldAmounts.map(([billId, applied]): typeof billPayments.$inferInsert => ({
+        workingOrderId: billId,
+        submissionId: randomUUID(),
+        fingerprint: "alert fixture",
+        source: "device",
+        deviceId: venue.deviceId,
+        requestedBy: venue.operatorId,
+        kind: "contribution",
+        method: "cash",
+        state: "received",
+        receivedAt: new Date().toISOString(),
+        applied,
+        tendered: applied,
+        tip: 0,
+      })),
+    );
     await strandedPending(venue, pending.tabId, 1500);
 
     const source = overpaidBillAlertSource();
@@ -145,11 +148,6 @@ describe("overpaid table bills after closing time", () => {
     expect(await read(new Date())).toEqual([]);
     const { closedAt, outcome } = await closeBillOnNextDay(venue, served.tabId);
     expect(outcome).toMatchObject({ kind: "issued" });
-    expect((await closeBillOnNextDay(venue, held.tabId)).outcome).toMatchObject({
-      kind: "left_open",
-      reason: "dish_not_made",
-    });
-    expect((await closeBillOnNextDay(venue, empty.tabId)).outcome).toEqual({ kind: "not_due" });
     const at = new Date(closedAt.getTime() + 60_000);
     const issued = (amount: string) => ({
       key: `bill.refund_due:${served.tabId}`,
@@ -161,29 +159,17 @@ describe("overpaid table bills after closing time", () => {
       code: "bill.refund_due_open",
       params: { table: `Table ${i + 8}`, amount: "5.00" },
     }));
-    expect(await read(at)).toEqual(expect.arrayContaining([issued("5.00"), ...unissued]));
-    expect(await read(at)).toHaveLength(3);
+    const initial = await read(at);
+    expect(initial).toEqual(expect.arrayContaining([issued("5.00"), ...unissued]));
+    expect(initial).toHaveLength(3);
 
-    const app = venue.appAt(clockAtIso(at.toISOString()));
-    const giveBack = (appliedAmount: string) =>
-      send(
-        app,
-        venue.cookie,
-        "POST",
-        `/api/working-orders/${served.tabId}/payments/${paymentId}/refunds`,
-        {
-          submissionId: randomUUID(),
-          appliedAmount,
-          tipAmount: "0.00",
-          reason: "Extra",
-          override: { personId: venue.adminId, pin: "1234" },
-        },
-      );
-    expect((await giveBack("2.00")).status).toBe(200);
+    const refundVenue = { ...venue, app: venue.appAt(clockAtIso(at.toISOString())) };
+    await refundCashAsManager(refundVenue, served.tabId, paymentId, "2.00");
     expect(await read(at)).toContainEqual(issued("3.00"));
-    expect((await giveBack("3.00")).status).toBe(200);
-    expect(await read(at)).toEqual(expect.arrayContaining(unissued));
-    expect(await read(at)).toHaveLength(2);
+    await refundCashAsManager(refundVenue, served.tabId, paymentId, "3.00");
+    const afterRefunds = await read(at);
+    expect(afterRefunds).toEqual(expect.arrayContaining(unissued));
+    expect(afterRefunds).toHaveLength(2);
   });
 });
 

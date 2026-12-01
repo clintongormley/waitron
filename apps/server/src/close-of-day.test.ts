@@ -180,7 +180,9 @@ function recordSources(billId: string) {
     .all();
 }
 
-function countOf(table: typeof printJobs | typeof ticketItems | typeof invoiceDeliveries) {
+function countOf(
+  table: typeof printJobs | typeof ticketItems | typeof invoiceDeliveries | typeof refunds,
+) {
   return venue.db.all<{ n: number }>(sql`select count(*) as n from ${table}`)[0]!.n;
 }
 
@@ -489,9 +491,7 @@ describe("issueBillAtClose", () => {
         await insertPayment(billId, "received", 3500);
       }
       const jobs = countOf(printJobs);
-      const refundCount = () =>
-        venue.db.all<{ n: number }>(sql`select count(*) as n from ${refunds}`)[0]!.n;
-      const beforeRefunds = refundCount();
+      const beforeRefunds = countOf(refunds);
 
       expect(await close(billId)).toMatchObject({ kind: "issued" });
       expect(await close(billId)).toEqual({ kind: "not_due" });
@@ -501,14 +501,10 @@ describe("issueBillAtClose", () => {
       expect(fiscalRecordCount(venue, billId)).toBe(1);
       expect(await statusOf(venue, billId)).toBe("placed");
       expect(owedOn(billId)).toBe(total === 0 ? "-15.00" : "-5.00");
-      expect(
-        await venue.db
-          .select()
-          .from(saleSettlements)
-          .where(eq(saleSettlements.saleId, issued[0]!.id)),
-      ).toEqual([]);
+      const saleId = issued[0]!.id;
+      expect(await venue.db.$count(saleSettlements, eq(saleSettlements.saleId, saleId))).toBe(0);
       expect(countOf(printJobs)).toBe(jobs);
-      expect(refundCount()).toBe(beforeRefunds);
+      expect(countOf(refunds)).toBe(beforeRefunds);
     },
   );
 

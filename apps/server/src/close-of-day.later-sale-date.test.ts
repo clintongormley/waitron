@@ -1,11 +1,15 @@
-import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { readVenueClock, sales, withTransaction } from "@waitron/db";
+import { readVenueClock, withTransaction } from "@waitron/db";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
-import { provisionBillVenue, seatedWith, send, type BillVenue } from "./testing/bill-venue.js";
+import {
+  provisionBillVenue,
+  seatedWith,
+  takeCashContribution,
+  type BillVenue,
+} from "./testing/bill-venue.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { clockAtIso as clockAt, filedFor } from "./testing/later-sale-date-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -101,31 +105,14 @@ describe("a close-of-day ticket's sale date", () => {
     const venue = await provisionBillVenue(suite.db);
     const billId = await mondayBill(venue, "Croquettes", "Croquettes");
     const app = venue.appAt(clockAt(MON_2200));
-    const paid = await send(app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
-      submissionId: randomUUID(),
-      kind: "contribution",
-      amount: "15.00",
-      method: "cash",
-      tendered: "15.00",
-      applied: "15.00",
-      tip: "0.00",
-    });
-    expect(paid.status).toBe(200);
+    await takeCashContribution({ ...venue, app }, billId, "15.00");
     expect(await cancelItemHttp(venue.db, app, venue.cookie, billId, 1)).toMatchObject({
       status: 200,
     });
 
     expect((await closeAt(venue, billId, THU_1200, THU_0500)).kind).toBe("issued");
-    expect((await filedFor(venue, billId)).record).toEqual({
-      operationDate: "2026-03-17",
-      issueDate: "2026-03-19",
-    });
-    expect(
-      venue.db
-        .select({ issuedAt: sales.issuedAt })
-        .from(sales)
-        .where(eq(sales.workingOrderId, billId))
-        .get(),
-    ).toEqual({ issuedAt: THU_1200 });
+    const { record, issuedAt } = await filedFor(venue, billId);
+    expect(record).toEqual({ operationDate: "2026-03-17", issueDate: "2026-03-19" });
+    expect(issuedAt).toBe(THU_1200);
   });
 });

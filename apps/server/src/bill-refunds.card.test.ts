@@ -324,9 +324,8 @@ it("settles an issued day-close bill only when recovery confirms its card refund
   });
   const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
   expect(outcome).toMatchObject({ kind: "issued" });
-  const drawers = () =>
-    venue.db.select({ id: printJobs.id }).from(printJobs).where(eq(printJobs.kind, "drawer")).all();
-  const before = drawers();
+  const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
+  const before = await drawers();
   venue.card.scriptNextRefund({ made: "completed", answer: LOST });
 
   const askedAt = new Date(closedAt.getTime() + 60_000).toISOString();
@@ -355,7 +354,7 @@ it("settles an issued day-close bill only when recovery confirms its card refund
   ).toEqual({ status: "settled", settledAt: recoveredAt });
   expect(await tendersOfBill(venue, billId)).toMatchObject([{ method: "card", amount: 1000 }]);
   expect(fiscalRecordCount(venue, billId)).toBe(1);
-  expect(drawers()).toEqual(before);
+  expect(await drawers()).toBe(before);
 });
 
 describe("the evidence table (design §6b)", () => {
