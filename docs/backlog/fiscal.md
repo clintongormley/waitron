@@ -286,8 +286,8 @@ corrects by differences. A1642 PR 1a adds the `sales` columns and database rules
 restatement and lets the fiscal backend's `recordCorrection` carry one; nothing in the product files one yet.
 A1642 PR 1a2 makes the database and core refuse any corrective of a corrective other than of a
 replacement. A1642 PR 1b lets core's `recordCorrection` store such a restatement and hand it to the fiscal
-backend when its caller asks for one; no route asks yet, and the Veri\*Factu backend refuses one until
-PR 1c._
+backend when its caller asks for one; no route asks yet. A1642 PR 1c lets the Veri\*Factu backend file
+it as a substitution naming the latest version._
 
 <a id="a231-full-invoices-at-the-till--gated-implementation-landed-2026-10-06"></a>
 
