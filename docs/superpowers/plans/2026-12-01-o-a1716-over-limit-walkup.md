@@ -2,9 +2,10 @@
 
 ## Owner's change, 2026-12-01 09:32: the refusal comes at Pay
 
-Owner, as the watcher relayed it (not recorded where I can read it): "The refusal to come before
-paying rather than before adding an item". This replaces the empty-basket and phone bullets of
-"What staff see" and questions 1 and 3 at the end.
+Owner, 2026-12-01 09:32, recorded in `~/waitron-campaign-shared/desk/done/20261201-0610-O-4842-land.md`
+under "Answer": "The refusal to come before paying rather than before adding an item". Everything
+below this section is the earlier round's plan, built around refusing at add time; where it
+disagrees with this section, this section holds.
 
 **Should this exist?** Yes: staff build a walk-up basket over the limit like any other, and are
 stopped only when they pay. Simplest version: the Counter stops refusing at add time; Pay already
@@ -50,9 +51,9 @@ Use full invoice, Pay again: one park with the customer, Pay window open; (b) th
 item already in; (c) a custom item over the limit goes in (`till-app-counter-custom-item.test.ts`);
 (d) Hold and Send over the limit show the refusal and save nothing; (e) with full invoices off the
 item goes in and Pay shows the refusal without a button, saving nothing. Rewritten to start from
-Pay's refusal: Back (nothing parked) and the two lost-answer cases. Deleted: the Spanish
-banner, both phone cases, "old words, no button", the custom item file's two new cases, and the
-`overLimitError`/`withoutOverLimit` cases. Earlier tests of the add-time refusal go with the code,
+Pay's refusal: the Spanish case, Back (nothing parked) and the two lost-answer cases. Deleted:
+both phone cases, "old words, no button", the custom item file's two new cases, and the
+`overLimitError` cases. Earlier tests of the add-time refusal go with the code,
 or become "goes in, Pay asks": `working-order.test.ts` (the limit cases, `:780 :2337 :2346`),
 `working-order.line-details.test.ts:189`, `basket.test.ts:1143`, `basket.line-details.test.ts:400`,
 `draft-sync.test.ts:1682`, `till-app-boot-and-counter.test.ts:2331 :2347 :2363 :2414 :2480`,

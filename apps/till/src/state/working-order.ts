@@ -678,7 +678,7 @@ export class WorkingOrderStore {
     this.emit("changed");
   }
 
-  /** Validate the whole line before changing it, so a refused total cannot save only its note. */
+  /** Validate the whole line before changing it, so a refused raise cannot save only its note. */
   setLineDetails(
     index: number,
     update: {

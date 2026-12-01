@@ -22,7 +22,7 @@ export function parseParkInvoiceChoice(value: unknown): ParkInvoiceChoice | unde
   if (invoiceType !== "F1" && invoiceType !== "F2") {
     throw new AppError("management.request_invalid", { field: "invoiceType" });
   }
-  // As the invoice-choice route refuses it (working-order-invoice.ts:154).
+  // As `setOrderInvoiceChoice` refuses it.
   if (invoiceType === "F2" && recipient !== null) {
     throw new AppError("management.request_invalid", { field: "recipient" });
   }

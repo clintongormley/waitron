@@ -1003,7 +1003,7 @@ describe("parkOrder concurrent replay", () => {
     const { cfg, coffee, zoneId } = await setupVenue();
     // With a fresh id, both park calls try an insert. The second
     // collides on `working_orders`' primary key and `parkOrder`'s duplicate-key catch returns the
-    // winner's committed `{ id, orderNumber }`. The catch re-throws anything `isUniqueViolation` fails
+    // winner's committed order, marked `replayed`. The catch re-throws anything `isUniqueViolation` fails
     // to classify, so an unrecognised refusal would surface here as a rejection.
     const id = randomUUID();
     const lines = [{ menuItemId: coffee.menuItemId, quantity: "1" }];

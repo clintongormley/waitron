@@ -71,8 +71,9 @@ import {
  * Carries NO price of any kind: the server prices from the zone's menu offers.
  *
  * `id` is client-supplied and held stable across a retry, which makes park IDEMPOTENT: a re-sent
- * park collides on `working_orders.id` and replays the existing OPEN order's result. A colliding id
- * whose row is no longer `open` is an id reuse, not a retry, and is re-thrown.
+ * park that collides on `working_orders.id`, or carries an `invoiceChoice` and fails for any reason,
+ * replays the existing OPEN order's result, marked `replayed`. An id whose row is no longer `open`
+ * is an id reuse, not a retry, and the error is re-thrown.
  *
  * `operatorId` is credited with the order's lines (`working_order_lines.credited_to`).
  */

@@ -102,7 +102,8 @@ export class OverLimitChoice {
   /** The box's revision when a save whose answer was lost, or refused as out of date, may have
    * landed: the order last read did not hold this choice, and the box now holds it, as {@link names}
    * compares, exactly one revision on. The update then sent at that revision is refused if the
-   * box's revision has moved since this read (apps/server/src/working-order-edit-state.ts:224).
+   * box's revision has moved since this read (`requireEditableOrder`,
+   * `apps/server/src/working-order-edit-state.ts`).
    * The choice stays unsaved so the ordinary save sends it whole. */
   async #landed(
     api: TillApi,
