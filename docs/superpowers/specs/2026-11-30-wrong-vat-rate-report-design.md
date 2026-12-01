@@ -13,10 +13,9 @@ since that date." Asked whether to land #4645 and queue this: "Land it, queue th
 The rules it builds on are the owner's answers of 18 November to question 5 of the
 [adviser sheet](../../compliance/2026-11-19-adviser-meeting.md): a rate set too low, "it should be
 per invoice line. but we should just produce a corrections report which goes to the accountant"; a
-rate set too high, "Again, we just produce a correction report which goes to the accountant". The
-backlog keeps them under "A report for the accountant: wrong VAT rates" in
-[fiscal.md](../../backlog/fiscal.md): customers' tickets stay as they are, nothing goes to AEAT, and
-the VAT owed is worked out per invoice line treating the price charged as including the right rate.
+rate set too high, "Again, we just produce a correction report which goes to the accountant".
+Customers' tickets stay as they are, nothing goes to AEAT, and the VAT owed is worked out per
+invoice line treating the price charged as including the right rate.
 
 ## What a manager can do once it is built
 
@@ -82,8 +81,8 @@ above or from what is built.
 - **Which lines.** Sale lines of the product, on takeaway orders, whose meal day falls from the
   chosen day up to and including the day of the correction, charged a rate other than the right one.
   A variant that takes its product's rate is included; a variant with a rate of its own is corrected
-  on its own **(my call)**. A takeaway set menu's dish row counts at the amount sold for it, as the
-  reports already read a divided set menu. Custom items cannot be edited, so they never appear.
+  on its own **(my call)**. A divided set menu's dish row counts at its filed amount, its share of the
+  set menu's price included, because that is the amount whose VAT was filed at the wrong rate. Custom items cannot be edited, so they never appear.
 - **Refunds and other corrections** of an affected line are listed too, with their own sign, so the
   totals match what was finally charged **(my call)**.
 - **Per line.** VAT charged is what was filed for the line. VAT at the right rate is the price
@@ -113,5 +112,5 @@ VAT-RATES C2 (#4742), which adds the **Change takeaway VAT** window; C3 for the 
 
 ## Non-goals
 
-Charging customers the difference (the law bars it, LIVA 89.Tres.1.º, as the backlog entry records);
+Charging customers the difference (the law bars it, LIVA 89.Tres.1.º);
 filing anything with AEAT; a dine-in correction; changing past tickets or invoices.

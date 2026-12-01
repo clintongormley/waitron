@@ -69,6 +69,9 @@ to zero on bills opened in the period. Each row represents one dish or whole bil
 on a bill, so a dish taken off the bill is not listed. The estimated cost is the menu price without VAT less the department's estimated margin,
 and stays blank when the department has none.
 
+The **Wrong VAT rates** sheet lists the takeaway sales charged a rate later
+[recorded as wrong](products.md#vat), with the VAT short or overpaid on each.
+
 Set a department's margin in **Departments and zones**: open the department and fill in
 **Estimated margin (%)** on its **Details** tab. The workbook uses the margins saved when you
 download it, so changing one also changes the estimates for earlier periods.

@@ -60,6 +60,12 @@ comidas de días anteriores conservan el tipo que tenían. Para cambiar el tipo 
 posterior, elige **Cambiar desde…**; el cambio se muestra bajo el tipo hasta que empieza. No hace
 falta publicar la carta.
 
+Si un tipo estaba mal, elige **Cambiar desde…** (o **Cambiar el IVA para llevar** en la lista), el
+tipo correcto y el día anterior a hoy desde el que debía aplicarse. Las ventas desde hoy llevan el
+tipo correcto; los tiques ya emitidos se quedan como están y no se envía nada a la AEAT. Después de
+guardar, elige **Descargar el informe** y entrégalo a tu gestor; también está en el libro de
+correcciones de la pantalla [Modelo 303](invoices.md#vat-return).
+
 ## Decide cómo se vende un producto {#selling}
 
 **Disponible**, bajo Nombre, dice si el producto está a la venta. **Pedir por separado**, en

@@ -189,8 +189,6 @@ export class TakeawayVatChangeDialog extends LitElement {
       : fill("takeaway_vat_change.past_note", words);
   }
 
-  /** The server refusing a From this dialog accepted means the venue's day has moved past
-   * `earliest`, so naming `earliest` would name a day no later than the one refused. */
   #fromRefusalWords(refusal: unknown): string {
     if (this.#isPast())
       return this.earliest !== null && this.today !== null && this.earliest <= this.today

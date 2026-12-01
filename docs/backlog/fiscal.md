@@ -942,23 +942,6 @@ Also open, from before A802:
   the invoice: a −12.00 corrective whose lines came to −12.10 was accepted (from `e56323007c`, #982;
   the runs in the [A802 slice 3 plan](../superpowers/plans/2026-11-10-a802-correction-history.md)).
 
-## A report for the accountant: wrong VAT rates
-
-Settled by the owner's decisions D6 and D12 of 2026-11-16, after the tax adviser's answers 1.12 and
-1.13 ([what they change](../compliance/2026-11-15-adviser-answers.md), Parts B6 and B13), then
-kept and widened by the owner's answers of 18 November (owner, 2026-11-18, question 5 of
-the [19 November sheet](../compliance/2026-11-19-adviser-meeting.md)); the adviser is still to confirm the details. Waitron files nothing itself:
-each case goes on a report for the accountant, who decides what to file.
-
-- **A VAT rate set too low** (question 5). Customers' tickets stay as they are and nothing goes to
-  AEAT: the law bars charging customers the difference (LIVA 89.Tres.1.º). The VAT owed is worked
-  out per invoice line, treating the price charged as including the right rate, and the product's
-  rate is corrected for future sales.
-- **A VAT rate set too high** (question 5): "we just produce a correction report which goes to
-  the accountant", who decides whether to ask for the earlier return to be corrected.
-- A wrong rate is corrected on the product from the day of the edit; meals of earlier days keep the rate they had
-  ([developer guide](../developers/products.md#what-a-sold-line-freezes)).
-
 ## "No tax (0%)" is an open fiscal question, and it must be answered before the first live filing
 
 The 2026-10-09 research found the only 0% rate in the VAT Law is art. 91.Cuatro, goods
