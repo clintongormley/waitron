@@ -232,6 +232,8 @@ export const floorTableMenuStyles = css`
     margin-block-start: var(--wt-space-1);
   }
   .floor-table-menu [data-today-action] {
+    display: block;
+    inline-size: 100%;
     background: transparent;
     border: 0;
     color: inherit;

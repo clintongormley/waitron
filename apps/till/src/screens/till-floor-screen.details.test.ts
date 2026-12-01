@@ -184,7 +184,11 @@ describe("till-floor-screen's details sheet", () => {
     const actions = [...sheet.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-row-choice]")];
     const first = actions[0]!.getBoundingClientRect();
     expect(first.width).toBeGreaterThan(300);
-    expect.soft(getComputedStyle(actions[0]!.parentElement!).borderBlockStartWidth).toBe("1px");
+    const layout = sheet
+      .shadowRoot!.querySelector('[data-today-action="join-with"]')!
+      .getBoundingClientRect();
+    expect(layout.left).toBeCloseTo(first.left);
+    expect(layout.right).toBeCloseTo(first.right);
     expect(actions[1]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(first.bottom);
     el.canChangeToday = false;
     await el.updateComplete;

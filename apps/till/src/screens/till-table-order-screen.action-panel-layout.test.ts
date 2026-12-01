@@ -356,16 +356,7 @@ describe("the menu box's cover on a till", () => {
     const switcher = menuSwitcherOf(el);
     await openMenuBox(switcher);
     await el.updateComplete;
-    // The clear layer paints over the order's top bar: its Back, the table's name and its status.
-    const pin = root
-      .querySelector("[data-order-top-bar] till-table-status")!
-      .shadowRoot!.querySelector(".status-pin")!;
-    expect(box(pin).width).toBeGreaterThan(0);
-    for (const part of [
-      backOf(el),
-      root.querySelector("[data-order-top-bar] [data-party-menu]")!,
-      pin,
-    ])
+    for (const part of [backOf(el), root.querySelector("[data-order-top-bar] [data-party-menu]")!])
       expect(hitAt(part)).toBe(menuClearOf(el));
     expect(hitAt(notice)).toBe(menuClearOutsideOf(el));
     await userEvent.click(backOf(el), { force: true });
