@@ -26,6 +26,7 @@ import type {
   GroupCommand,
   CustomItemApproval,
   CustomItemRate,
+  CopiedBillAnswer,
 } from "./order-types.js";
 import type { TillSaleResult, BillParty } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
@@ -425,7 +426,7 @@ export class OrdersApi extends FloorApi {
     request: {
       expectedRevision: number;
       expectedEdit: BillEditExpected | null;
-    } & ({ answer: "normal" } | { answer: "paid_on_old_box"; oldInvoiceNumber: string | null }),
+    } & CopiedBillAnswer,
   ): Promise<{ revision: number }> {
     return this.#request(`/api/working-orders/${id}/copied-bill-answer`, "POST", request);
   }

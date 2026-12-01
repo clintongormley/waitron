@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
+import type { CopiedBillAnswer } from "../api/order-types.js";
 import { t } from "../i18n/t.js";
 import { BottomSheet } from "./bottom-sheet.js";
 
@@ -17,9 +18,6 @@ export interface CopiedBill {
   number?: string;
   numberError?: string;
 }
-
-export type CopiedBillAnswer =
-  { answer: "normal" } | { answer: "paid_on_old_box"; oldInvoiceNumber: string | null };
 
 /** The answer, and the number field's text once its step has opened. */
 export interface CopiedBillReply {

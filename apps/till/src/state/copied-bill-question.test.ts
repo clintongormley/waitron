@@ -1,0 +1,76 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { TillApi } from "../api/client.js";
+import { setLocale } from "../i18n/t.js";
+import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { CopiedBillQuestion, type CopiedBillHost, type ShownBill } from "./copied-bill-question.js";
+
+beforeEach(() => setLocale("en"));
+afterEach(cleanupWidgets);
+
+const unanswered = { code: "copied_bill.unanswered", status: 409, workingOrderId: "wo-4" };
+
+async function question(api: Partial<Record<keyof TillApi, unknown>>, shown: ShownBill) {
+  const { el } = await mountWidget<HTMLDivElement>("div", {});
+  const host = {
+    api: () => api as unknown as TillApi,
+    session: () => 1,
+    shown: vi.fn(() => shown),
+    reread: vi.fn(async () => {}),
+    settled: vi.fn(),
+    say: vi.fn(),
+  } satisfies CopiedBillHost;
+  const asking = new CopiedBillQuestion(el, host);
+  const sheet = () => el.querySelector("till-copied-bill-dialog");
+  return { asking, host, sheet };
+}
+
+it("asks of the bill a refusal names when this till holds no edit state for it, reading it from the box", async () => {
+  const retrieveWorkingOrder = vi.fn().mockResolvedValue({
+    id: "wo-4",
+    revision: 9,
+    expectedEdit: null,
+    label: null,
+    orderNumber: 12,
+    fromCopy: true,
+  });
+  const { asking, host, sheet } = await question(
+    { retrieveWorkingOrder },
+    { fromCopy: false, label: "Bill 1" },
+  );
+
+  expect(asking.refused(unanswered, "wo-other")).toBe(true);
+
+  await vi.waitFor(() => expect(sheet()).not.toBeNull());
+  expect(retrieveWorkingOrder).toHaveBeenCalledWith("wo-4");
+  expect(host.shown).toHaveBeenCalledWith("wo-4", "table");
+  expect(sheet()!.bill).toEqual({ label: "Bill 1" });
+  expect(host.say).not.toHaveBeenCalled();
+});
+
+it("says the box's refusal when the bill read after it no longer needs asking", async () => {
+  const retrieveWorkingOrder = vi.fn().mockResolvedValue({ id: "wo-4", revision: 9 });
+  const { asking, host, sheet } = await question({ retrieveWorkingOrder }, { fromCopy: false });
+
+  asking.refused(unanswered);
+
+  await vi.waitFor(() => expect(host.say).toHaveBeenCalledWith({ code: "copied_bill.unanswered" }));
+  expect(sheet()).toBeNull();
+});
+
+it("says the bill could not be read again when the read after a refusal fails", async () => {
+  const retrieveWorkingOrder = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+  const { asking, host, sheet } = await question({ retrieveWorkingOrder }, { fromCopy: false });
+
+  asking.refused(unanswered);
+
+  await vi.waitFor(() => expect(host.say).toHaveBeenCalledWith("held.reread_failed"));
+  expect(sheet()).toBeNull();
+});
+
+it("leaves any other refusal, and one naming no bill, to the screen", async () => {
+  const { asking, host } = await question({}, { fromCopy: true });
+
+  expect(asking.refused({ code: "bill.paid", workingOrderId: "wo-4" }, "wo-4")).toBe(false);
+  expect(asking.refused({ code: "copied_bill.unanswered" })).toBe(false);
+  expect(host.shown).not.toHaveBeenCalled();
+});
