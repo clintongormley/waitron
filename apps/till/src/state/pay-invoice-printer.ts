@@ -6,6 +6,7 @@ import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "../api/invoi
 import type { BillEditExpected } from "../api/order-types.js";
 import { t } from "../i18n/t.js";
 import { invoiceRefusalOf } from "../screens/invoice-details-view.js";
+import type { TillBillPayDialog } from "../widgets/bill-pay-dialog.js";
 import type { SheetInvoicePrinter } from "../widgets/device-sheet.js";
 import type { InvoiceRecipient } from "../widgets/invoice-details-fields.js";
 import type { PayInvoice } from "../widgets/pay-invoice-line.js";
@@ -153,8 +154,10 @@ export class PayInvoicePrinter implements ReactiveController {
   async sticker(code: EquipmentCode): Promise<void> {
     const open = this.till.paying();
     const read = this.#read;
+    const pay = this.host.shadowRoot?.querySelector<TillBillPayDialog>("till-bill-pay-dialog");
     const listed =
       code.kind === "printer" &&
+      (pay?.invoicePrinter ?? null) !== null &&
       read !== null &&
       read.billId === open?.billId &&
       rowDelivery(read.options, code.id) !== undefined;
