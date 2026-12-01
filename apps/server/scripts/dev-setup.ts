@@ -497,7 +497,7 @@ async function main(): Promise<void> {
   const serverPort =
     readVariable(process.env, "WAITRON_HTTP_PORT")?.trim() ||
     readVariable(result.env, "WAITRON_HTTP_PORT");
-  console.log(`  till       http://localhost:${tillPort}/till/`);
+  console.log(`  till       http://localhost:${tillPort}/pos/`);
   console.log(`  dashboard  http://localhost:${dashboardPort}/`);
   console.log(
     `  server     localhost:${serverPort}   (HTTP fresh; HTTPS with a preserved box leaf)`,
@@ -512,11 +512,11 @@ async function main(): Promise<void> {
   console.log(`  dashboard login (owner):       ${DEMO_ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
   for (const line of masterKeySummaryLines(result)) console.log(line);
   console.log("");
-  console.log(`  Pick a pre-enrolled device at http://localhost:${tillPort}/till/?dev`);
+  console.log(`  Pick a pre-enrolled device at http://localhost:${tillPort}/pos/?dev`);
   for (const line of DEMO_DEVICE_LINES) console.log(`    ${line}`);
   console.log("");
   console.log(
-    `  Or knock from a FRESH browser at http://localhost:${tillPort}/till/ — dev mode accepts it at once`,
+    `  Or knock from a FRESH browser at http://localhost:${tillPort}/pos/ — dev mode accepts it at once`,
   );
   console.log("  as a till.");
   const salesDays = resolveSalesDays();

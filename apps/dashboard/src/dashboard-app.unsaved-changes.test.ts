@@ -809,7 +809,7 @@ it.each(["same-app", "device"] as const)(
     const bar = m.app.shadowRoot!.querySelector("wt-demo-bar")!;
     await bar.updateComplete;
     const link = bar.shadowRoot!.querySelector<HTMLAnchorElement>(
-      destination === "device" ? 'a[href="/till/"]' : 'a[href="/email"]',
+      destination === "device" ? 'a[href="/pos/"]' : 'a[href="/email"]',
     )!;
     expect(link).not.toBeNull();
     let browserDefault = false;

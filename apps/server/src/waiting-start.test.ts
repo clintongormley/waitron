@@ -977,23 +977,23 @@ describe("the waiting start", () => {
 
     it("carries the till destination through a refused sign-in and the successful carry-on", async () => {
       const waiting = await h.app().request(
-        "https://box.test/till/tabs/counter?view=all",
+        "https://box.test/pos/tabs/counter?view=all",
         {
           headers: { "accept-language": "en-GB", accept: "text/html" },
         },
         tls(),
       );
-      expect(await waiting.text()).toContain('name="returnTo" value="/till/tabs/counter?view=all"');
-      const fields = { ...ADMIN, ...BOTH, returnTo: "/till/tabs/counter?view=all" };
+      expect(await waiting.text()).toContain('name="returnTo" value="/pos/tabs/counter?view=all"');
+      const fields = { ...ADMIN, ...BOTH, returnTo: "/pos/tabs/counter?view=all" };
       const refused = await post({ ...fields, password: "incorrectPass1" });
       expect(refused.status).toBe(401);
-      expect(await refused.text()).toContain('name="returnTo" value="/till/tabs/counter?view=all"');
+      expect(await refused.text()).toContain('name="returnTo" value="/pos/tabs/counter?view=all"');
       const answer = await post(fields);
       expect(answer.status).toBe(200);
       expectLogoPage(
         await answer.text(),
         "This box is carrying on as the main box",
-        "/till/tabs/counter?view=all",
+        "/pos/tabs/counter?view=all",
       );
       expect(await h.waiting.ended).toEqual({ kind: "carried-on" });
     });
@@ -1003,7 +1003,7 @@ describe("the waiting start", () => {
         ...ADMIN,
         password: "incorrectPass1",
         ...BOTH,
-        returnTo: "//elsewhere.example/till/",
+        returnTo: "//elsewhere.example/pos/",
       });
       expect(response.status).toBe(401);
       const html = await response.text();
@@ -1611,7 +1611,7 @@ describe("the waiting start", () => {
         };
 
         it("a refused passkey answer draws the waiting page with the refusal above the passkey button, keeping the till destination", async () => {
-          const till = "/till/tabs/counter?view=all";
+          const till = "/pos/tabs/counter?view=all";
           const opened = await (
             await h
               .app()
@@ -1741,7 +1741,7 @@ describe("the waiting start", () => {
       });
 
       it("a refused download keeps the till destination the page was opened at", async () => {
-        const till = "/till/tabs/counter?view=all";
+        const till = "/pos/tabs/counter?view=all";
         const kept = `name="returnTo" value="${escapeHtml(till)}"`;
         const opened = await (
           await h
@@ -1768,7 +1768,7 @@ describe("the waiting start", () => {
         const outside = await download({
           ...ADMIN,
           password: "notThePassword",
-          returnTo: "//elsewhere.example/till/",
+          returnTo: "//elsewhere.example/pos/",
         });
         expect(outside.status).toBe(401);
         const outsideHtml = await outside.text();

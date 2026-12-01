@@ -19,6 +19,7 @@ export function devPort(variable: string, fallback: number): number {
 }
 
 export function devCrossAppLinks(app: "till" | "dashboard" | "setup"): Plugin {
+  const appPath = app === "till" ? "/pos" : `/${app}`;
   return {
     name: "waitron-dev-cross-app-links",
     apply: "serve",
@@ -27,7 +28,7 @@ export function devCrossAppLinks(app: "till" | "dashboard" | "setup"): Plugin {
         const url = request.url ?? "";
         const pathname = url.split("?")[0]!;
         const destination =
-          app !== "till" && /^\/till(?:\/|$)/.test(pathname)
+          app !== "till" && /^\/pos(?:\/|$)/.test(pathname)
             ? devPort("WAITRON_TILL_VITE_PORT", 5190)
             : app !== "dashboard" && isDashboardPath(pathname)
               ? devPort("WAITRON_DASHBOARD_VITE_PORT", 5191)
@@ -35,7 +36,7 @@ export function devCrossAppLinks(app: "till" | "dashboard" | "setup"): Plugin {
         if (destination !== undefined) {
           response.writeHead(302, { location: `http://localhost:${destination}${url}` });
           response.end();
-        } else if (app !== "dashboard" && pathname === `/${app}`) {
+        } else if (app !== "dashboard" && pathname === appPath) {
           response.writeHead(302, { location: `${pathname}/${url.slice(pathname.length)}` });
           response.end();
         } else if (app === "setup" && pathname.startsWith("/handover/")) {

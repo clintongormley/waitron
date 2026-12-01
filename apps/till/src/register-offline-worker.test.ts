@@ -5,7 +5,7 @@ import { registerOfflineWorker } from "./register-offline-worker.js";
 it("registers the built till worker within the till path", async () => {
   const register = vi.fn();
   await registerOfflineWorker({ built: true, secure: true, nav: { serviceWorker: { register } } });
-  expect(register).toHaveBeenCalledWith("/till/offline-worker.js", { scope: "/till/" });
+  expect(register).toHaveBeenCalledWith("/pos/offline-worker.js", { scope: "/pos/" });
 });
 
 it.each([

@@ -1,6 +1,6 @@
 # Servers
 
-Open the box’s address for the dashboard, or add `/till/` to open the till. Update any older till bookmark or home-screen shortcut to end in `/till/`. Your enrolled browser keeps its device sign-in.
+Open the box’s address for the dashboard, or add `/pos/` to open the till. Update saved till bookmarks and add your home-screen shortcut again from the new address. Your enrolled browser keeps its device sign-in.
 
 On an Android phone or tablet the page may first say it cannot be found; when Chrome then asks
 whether it can reach devices on your local network, allow it. A VPN switched on in the device, such

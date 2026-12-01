@@ -675,7 +675,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           expect(page.status).toBe(200);
           expect(await page.text()).toContain(NOT_SET_UP_WORDS.en);
           const connection = await fetch(
-            `http://127.0.0.1:${landing.port}/setup/connection?lang=es&app=till`,
+            `http://127.0.0.1:${landing.port}/setup/connection?lang=es&app=pos`,
           );
           expect(connection.status).toBe(200);
           expect(await connection.text()).toContain(NOT_SET_UP_WORDS.es);

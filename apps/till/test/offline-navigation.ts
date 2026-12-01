@@ -23,7 +23,7 @@ export const probeOfflineNavigation: BrowserCommand<
     }
     const url = new URL(request.url!, "http://localhost");
     response.setHeader("Cache-Control", "no-cache");
-    if (url.pathname === "/till/offline-worker.js") {
+    if (url.pathname === "/pos/offline-worker.js") {
       response.writeHead(script ? 200 : 404, { "Content-Type": "text/javascript" });
       response.end(script);
       return;
@@ -33,7 +33,7 @@ export const probeOfflineNavigation: BrowserCommand<
       response.writeHead(302, { Location: `http://localhost:${port}/primary` }).end();
       return;
     }
-    if (url.pathname === "/till/tabs/redirect") {
+    if (url.pathname === "/pos/tabs/redirect") {
       response.writeHead(302, { Location: "/primary" }).end();
       return;
     }
@@ -68,7 +68,7 @@ export const probeOfflineNavigation: BrowserCommand<
     await subject.goto(entry);
     await subject.evaluate(async () => {
       try {
-        await navigator.serviceWorker.register("/till/offline-worker.js");
+        await navigator.serviceWorker.register("/pos/offline-worker.js");
         await navigator.serviceWorker.ready;
       } catch {
         // A missing worker should reach the same offline navigation check.
@@ -142,7 +142,7 @@ export const probeOfflineNavigation: BrowserCommand<
     state = "upgrade";
     const refused = (await subject.reload())?.status();
     state = "updated";
-    await subject.goto(origin + "/till/tabs/redirect");
+    await subject.goto(origin + "/pos/tabs/redirect");
     return {
       heading,
       paragraphs,

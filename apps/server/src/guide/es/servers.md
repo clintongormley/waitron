@@ -1,6 +1,6 @@
 # Servidores
 
-Abre la dirección del servidor para entrar al panel de gestión, o añade `/till/` para abrir la caja. Actualiza los marcadores y accesos directos antiguos de la caja para que terminen en `/till/`. El navegador conserva su registro como dispositivo.
+Abre la dirección del servidor para entrar al panel de gestión, o añade `/pos/` para abrir la caja. Actualiza los marcadores de la caja y vuelve a añadir el acceso directo a la pantalla de inicio desde la nueva dirección. El navegador conserva su registro como dispositivo.
 
 En un teléfono o una tableta Android, la página puede decir primero que no se encuentra; cuando
 Chrome pregunte si puede acceder a los dispositivos de tu red local, permítelo. Una VPN activada en

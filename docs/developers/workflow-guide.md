@@ -302,7 +302,7 @@ slot _k_ serves the till, dashboard, setup, server and print agent on 5190, 5191
 9110 plus 100 × _k_, so the second slot is 5290, 5291, 5292, 8180 and 9210.
 
 Open the dashboard at `/` on its port and the setup wizard at `/setup/` on its port.
-On their own ports, `/till` and `/setup` without the closing slash go to the address with it.
+On their own ports, `/pos` and `/setup` without the closing slash go to the address with it.
 An existing cross-app link redirects you to that app's own port, where its API and live-reload
 requests use that app's development server. For example, `curl -I http://localhost:5290/devices` returns `302` with
 `Location: http://localhost:5291/devices`. The `WAITRON_*_VITE_PORT` values select
@@ -312,7 +312,7 @@ your stack's destinations. The deployed setup build keeps its relative base.
 on. In the computer's Chrome open `chrome://inspect/#devices`, choose **Port forwarding**, add port
 `5190` with address `localhost:5190`, tick **Enable port forwarding** and choose **Done**
 ([Chrome's instructions](https://developer.chrome.com/docs/devtools/remote-debugging/local-server)). Then open
-`http://localhost:5190/till/` in Chrome on the phone. Keep the `/till/` path: the bare address
+`http://localhost:5190/pos/` in Chrome on the phone. Keep the `/pos/` path: the bare address
 redirects to the dashboard's port, which is not forwarded. On another slot, use that slot's till
 port (`wa-wt ls` shows it) in both the forwarding rule and the phone's address.
 

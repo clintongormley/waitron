@@ -381,7 +381,7 @@ describe("startup zone admission", () => {
       const startPage = await fetch(`${url}/`, { headers: { accept: "text/html" } });
       expect(startPage.status).toBe(200);
       expect(await startPage.text()).toContain("Dashboard fixture");
-      const till = await fetch(`${url}/till/`, { headers: { accept: "text/html" } });
+      const till = await fetch(`${url}/pos/`, { headers: { accept: "text/html" } });
       expect(till.status).toBe(409);
       expect((await till.json()).error.code).toBe("venue.time_zone_not_ready");
       const asset = await fetch(`${url}/account?token=synthetic`, {

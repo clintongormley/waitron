@@ -1374,12 +1374,12 @@ it("a line added while a zone read is pending keeps the original zone and price"
 });
 
 it("a hidden history destination resolves to the selected Floor rather than Counter", async () => {
-  history.replaceState(null, "", "/till/tabs/counter");
+  history.replaceState(null, "", "/pos/tabs/counter");
   const { el, api } = await mount(selection(["garden"], "garden"));
   expect(counter(el)).toBeNull();
   expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
   expect(api.setServiceZone).not.toHaveBeenCalled();
-  expect(location.pathname).toBe("/till/tabs/floor");
+  expect(location.pathname).toBe("/pos/tabs/floor");
 });
 
 it.each(["device_profile.no_service_zone", "service_zone.default_missing"])(
@@ -1729,7 +1729,7 @@ it("browser Back restores its accepted URL on Keep and discards settings without
       composed: true,
     }),
   );
-  await vi.waitFor(() => expect(location.pathname).toBe("/till/tabs/floor"));
+  await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/floor"));
   expect(push).toHaveBeenCalledOnce();
   const dialog = await openZones(el);
   await userEvent.click(
@@ -1739,14 +1739,14 @@ it("browser Back restores its accepted URL on Keep and discards settings without
   );
   history.back();
   await chooseUnsaved(el, "keep");
-  expect(location.pathname).toBe("/till/tabs/floor");
+  expect(location.pathname).toBe("/pos/tabs/floor");
   expect(
     dialog.shadowRoot!.querySelector<HTMLInputElement>('input[name="starting-zone"][value="room"]')!
       .checked,
   ).toBe(true);
   history.back();
   await chooseUnsaved(el, "discard");
-  await vi.waitFor(() => expect(location.pathname).toBe("/till/tabs/counter"));
+  await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/counter"));
   expect(
     dialog.shadowRoot!.querySelector<HTMLInputElement>('input[name="starting-zone"][value="bar"]')!
       .checked,
@@ -2064,7 +2064,7 @@ describe("a handheld's zones", () => {
           ).toBeVisible();
         });
         expect(api.listZoneOffers).toHaveBeenCalledWith("bar");
-        expect(location.pathname).toBe("/till/tabs/counter/zone/bar");
+        expect(location.pathname).toBe("/pos/tabs/counter/zone/bar");
         expect(zoneChooser(el)?.label).toBe("Bar");
         expect(page.getByRole("heading", { name: "Bar", exact: true }).query()).toBeNull();
         expect(shell(el).shadowRoot!.querySelector('[role="tablist"]')).toBeNull();
@@ -2094,7 +2094,7 @@ describe("a handheld's zones", () => {
           ).toBe("true");
         } else {
           expect(await activeTab(el)).toBe(previous);
-          expect(location.pathname).toBe(`/till/tabs/floor/zone/${previous}`);
+          expect(location.pathname).toBe(`/pos/tabs/floor/zone/${previous}`);
         }
       } finally {
         await resetPage();
@@ -2154,7 +2154,7 @@ describe("a handheld's zones", () => {
     offers.resolve(zoneOffers("bar"));
     await new Promise<void>((done) => requestAnimationFrame(() => done()));
     expect(counter(el)).toBeNull();
-    expect(location.pathname).toBe("/till/tabs/floor/zone/garden");
+    expect(location.pathname).toBe("/pos/tabs/floor/zone/garden");
   });
 
   it("the zone chooser opens the zones dialog and a save narrows the Floor", async () => {
@@ -2258,7 +2258,7 @@ describe("a handheld's zones", () => {
       expect(await activeTab(el)).toBe("room");
     });
     it.each(handhelds)("unsaved, with a URL zone, opens on it (%s)", async (formFactor) => {
-      history.replaceState(null, "", "/till/tabs/floor/zone/room");
+      history.replaceState(null, "", "/pos/tabs/floor/zone/room");
       const { el } = await mountHandheld(selection(all, "garden", false), formFactor);
       expect(await activeTab(el)).toBe("room");
     });
@@ -2275,7 +2275,7 @@ describe("a handheld's zones", () => {
     it.each(handhelds)(
       "saved, opens on its Opens first zone over a URL zone (%s)",
       async (formFactor) => {
-        history.replaceState(null, "", "/till/tabs/floor/zone/room");
+        history.replaceState(null, "", "/pos/tabs/floor/zone/room");
         const { el } = await mountHandheld(selection(all, "shop", true), formFactor);
         await expect
           .element(page.getByRole("button", { name: "New order", exact: true }))
@@ -2284,7 +2284,7 @@ describe("a handheld's zones", () => {
       },
     );
     it.each(["shop", "", "bar"])("restores only a selected Counter address (%s)", async (zone) => {
-      history.replaceState(null, "", `/till/tabs/counter${zone ? `/zone/${zone}` : ""}`);
+      history.replaceState(null, "", `/pos/tabs/counter${zone ? `/zone/${zone}` : ""}`);
       const { el } = await mountHandheld(selection(["shop", "room"], "room"));
       if (zone === "shop") {
         await expect
@@ -2708,7 +2708,7 @@ describe("a handheld's zones", () => {
         await tapFloor(el);
         await expect.element(job()).toBeVisible();
         expect(zoneChooser(el)?.label).toBe("All zones");
-        expect(location.pathname).toBe("/till/tabs/floor/zone/room");
+        expect(location.pathname).toBe("/pos/tabs/floor/zone/room");
         const more =
           shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
             "[data-test=more-menu]",
@@ -2764,7 +2764,7 @@ describe("a handheld's zones", () => {
       await openFromBar(el, "table-garden");
       await tapFloor(el);
       expect(await activeTab(el)).toBe("garden");
-      expect(location.pathname).toBe("/till/tabs/floor/zone/garden");
+      expect(location.pathname).toBe("/pos/tabs/floor/zone/garden");
     });
 
     it("beats a saved Opens first once a table has been opened", async () => {
@@ -2909,7 +2909,7 @@ describe("a handheld's zones", () => {
         await showZone(el, "room");
         await el.updateComplete;
         expect(await activeTab(el)).toBe("room");
-        expect(location.pathname).toBe("/till/tabs/floor/zone/room");
+        expect(location.pathname).toBe("/pos/tabs/floor/zone/room");
       },
     );
 
@@ -2933,7 +2933,7 @@ describe("a handheld's zones", () => {
         await vi.waitFor(() => expect(floor(el)).not.toBe(before));
         await floor(el).updateComplete;
         expect(await activeTab(el)).toBe("room");
-        expect(location.pathname).toBe("/till/tabs/floor/zone/room");
+        expect(location.pathname).toBe("/pos/tabs/floor/zone/room");
       },
     );
 
@@ -2951,12 +2951,12 @@ describe("a handheld's zones", () => {
       history.back();
       await back;
       await vi.waitFor(() => expect(activeTab(el)).resolves.toBe("garden"));
-      expect(location.pathname).toBe("/till/tabs/floor/zone/garden");
+      expect(location.pathname).toBe("/pos/tabs/floor/zone/garden");
       const forward = moved();
       history.forward();
       await forward;
       await vi.waitFor(() => expect(activeTab(el)).resolves.toBe("room"));
-      expect(location.pathname).toBe("/till/tabs/floor/zone/room");
+      expect(location.pathname).toBe("/pos/tabs/floor/zone/room");
     });
 
     it("Back from the table onto the Floor opens the table's zone, and the address names it", async () => {
@@ -2970,7 +2970,7 @@ describe("a handheld's zones", () => {
       await back;
       await vi.waitFor(() => expect(orderScreen(el)).toBeNull());
       expect(await activeTab(el)).toBe("garden");
-      expect(location.pathname).toBe("/till/tabs/floor/zone/garden");
+      expect(location.pathname).toBe("/pos/tabs/floor/zone/garden");
     });
 
     it("selecting the current zone again keeps it after returning from a table", async () => {
@@ -2981,7 +2981,7 @@ describe("a handheld's zones", () => {
       await showZone(el, "room");
       await el.updateComplete;
       expect(await activeTab(el)).toBe("room");
-      expect(location.pathname).toBe("/till/tabs/floor/zone/room");
+      expect(location.pathname).toBe("/pos/tabs/floor/zone/room");
     });
 
     it("opens on the table's zone when the zone choice could not be read", async () => {
@@ -3747,7 +3747,7 @@ describe("a handheld's zones", () => {
         await userEvent.keyboard("{Escape}");
         await userEvent.click(cue()!);
         expect(await activeTab(el)).toBe("garden");
-        expect(location.pathname).toBe("/till/tabs/floor/zone/garden");
+        expect(location.pathname).toBe("/pos/tabs/floor/zone/garden");
         expect(cue()?.querySelector("span")?.textContent?.trim()).toMatch(
           /^Room · Collect from Bar \d+ min$/,
         );

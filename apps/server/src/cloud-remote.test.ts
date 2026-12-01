@@ -182,7 +182,7 @@ it("the staff entrance forwards dashboard requests and marks their source remote
   }
   for (const path of [
     "/",
-    "/till/tabs",
+    "/pos/tabs",
     "/setup",
     "/setup-api/provision",
     "/recovery",
@@ -574,7 +574,7 @@ it("serves dashboard pages and assets directly, never arbitrary main-app root ha
     expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
     for (const [method, path] of [
       ["POST", "/account"],
-      ["GET", "/till/"],
+      ["GET", "/pos/"],
       ["GET", "/assets/missing.js"],
       ["GET", "/sw-probe.js"],
     ])

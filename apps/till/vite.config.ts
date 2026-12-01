@@ -34,6 +34,7 @@ const BRAND_PRIMARY_HEX = lightPrimary();
 // Emitted rather than placed in `publicDir`, which is the brand directory shared with the other
 // front-ends.
 function webManifest(): PluginOption {
+  const manifestPath = "/pos/manifest.webmanifest";
   const json = JSON.stringify(buildManifest(BRAND_PRIMARY_HEX), null, 2);
   return {
     name: "waitron-webmanifest",
@@ -43,11 +44,11 @@ function webManifest(): PluginOption {
     transformIndexHtml(html) {
       return html.replace(
         "</head>",
-        `  <meta name="theme-color" content="${BRAND_PRIMARY_HEX}" />\n  </head>`,
+        `  <link rel="manifest" href="${manifestPath}" />\n    <meta name="theme-color" content="${BRAND_PRIMARY_HEX}" />\n  </head>`,
       );
     },
     configureServer(server) {
-      server.middlewares.use("/till/manifest.webmanifest", (_req, res) => {
+      server.middlewares.use(manifestPath, (_req, res) => {
         res.setHeader("Content-Type", "application/manifest+json");
         res.end(json);
       });
@@ -102,7 +103,7 @@ function tillOfflineWorker(): PluginOption {
 }
 
 export default defineConfig({
-  base: "/till/",
+  base: "/pos/",
   plugins: [
     devCrossAppLinks("till"),
     devLoopbackTwin(),

@@ -525,7 +525,7 @@ export function restrictedPageRoute(deps: RestrictedPageDeps): (app: Hono) => vo
   return (app) => {
     app.get("*", async (c, next) => {
       const path = c.req.path;
-      if (path !== "/till" && !path.startsWith("/till/") && !isDashboardPath(path)) return next();
+      if (path !== "/pos" && !path.startsWith("/pos/") && !isDashboardPath(path)) return next();
       return restrictedPageAnswer(deps, c, 200);
     });
   };

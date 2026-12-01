@@ -167,7 +167,7 @@ describe("setup-done-screen", () => {
       "en-GB",
       [
         ["Dashboard", "/", "Set up your menu, staff, devices and settings, and see your sales."],
-        ["Till", "/till/", "Take orders and payments."],
+        ["Till", "/pos/", "Take orders and payments."],
         [
           "Email inbox",
           "/email",
@@ -183,7 +183,7 @@ describe("setup-done-screen", () => {
           "/",
           "Configura la carta, el personal, los dispositivos y los ajustes, y consulta tus ventas.",
         ],
-        ["Caja", "/till/", "Toma pedidos y cobra."],
+        ["Caja", "/pos/", "Toma pedidos y cobra."],
         [
           "Bandeja de correo",
           "/email",
@@ -1092,7 +1092,7 @@ describe("setup-done-screen", () => {
     const el = await mountDone(() => new Promise(() => {}));
     const links = el.shadowRoot!.querySelector("[data-test=links]")!;
     const hrefs = [...links.querySelectorAll("wt-choice-row")].map((row) => row.href);
-    expect(hrefs).toEqual(["/", "/till/"]);
+    expect(hrefs).toEqual(["/", "/pos/"]);
   });
 
   it("does not promise trading mode on the mirror path", async () => {
@@ -1343,7 +1343,7 @@ describe("setup-done-screen layout", () => {
     expect(q(el, "[data-test=links]")!.classList.contains("choices")).toBe(true);
     expect(rows.map((row) => [row.heading, row.href])).toEqual([
       ["Dashboard", "/"],
-      ["Till", "/till/"],
+      ["Till", "/pos/"],
       ["Email inbox", "/email"],
     ]);
     expect(rows.every((row) => row.textContent!.trim().length > 0)).toBe(true);
@@ -1355,7 +1355,7 @@ describe("setup-done-screen layout", () => {
     const hrefOf = (test: string) =>
       el.shadowRoot!.querySelector<HTMLElement & { href: string }>(`[data-test=${test}]`)?.href;
     expect(["link-till", "link-dashboard", "link-email"].map(hrefOf)).toEqual([
-      "/till/",
+      "/pos/",
       "/",
       "/email",
     ]);

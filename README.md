@@ -83,7 +83,7 @@ starts all three processes in parallel:
 
 | Process   | Default URL                                     |
 | --------- | ----------------------------------------------- |
-| Till      | http://localhost:5190/till/                     |
+| Till      | http://localhost:5190/pos/                      |
 | Dashboard | http://localhost:5191/                          |
 | Server    | http://localhost:8080 or https://localhost:8080 |
 

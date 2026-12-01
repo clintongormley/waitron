@@ -9,7 +9,7 @@ export async function registerOfflineWorker({
 } = {}): Promise<void> {
   if (!built || !secure) return;
   try {
-    await nav.serviceWorker?.register("/till/offline-worker.js", { scope: "/till/" });
+    await nav.serviceWorker?.register("/pos/offline-worker.js", { scope: "/pos/" });
   } catch {
     // The till still opens in browsers that refuse worker registration.
   }
