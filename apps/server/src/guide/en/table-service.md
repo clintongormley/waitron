@@ -851,7 +851,7 @@ A bill still open when the business day ends gets its receipt then, without prin
 payment with **Pay**, or record an unpaid departure. A bill with dishes held or not yet sent stays
 open. A bill with a refund under way on a payment that has its own ticket stays open until that
 refund is finished or cancelled. A bill this box found open after an emergency switch or a restore
-stays open: ask the guests whether they have paid before you take payment with **Pay**.
+stays open until you [answer **Has this table paid?**](table-service.md#copied-bill) for it.
 
 To find a bill issued when the business day ended, choose the day it opened in **Sales & takings**.
 For tax reporting, use [VAT return (modelo 303)](invoices.md#vat-return). The dates recorded on invoices can place a
@@ -911,6 +911,24 @@ When a guest has already paid part of the bill with
 taken off by its ticket number, date and amount.
 
 Take payment with **Pay** as usual, in one go or in parts.
+
+## Answer "Has this table paid?" {#copied-bill}
+
+After an emergency switch or a restore, this box starts from a copy of the old box's data. A bill
+that was open in that copy may have been paid on the old box afterwards, so before you take payment,
+print, reopen or close one of those bills, the till asks **Has this table paid?** Ask the guests,
+then choose an answer. **Back to the bill** answers nothing, and the till asks again next time.
+
+- **Not paid: treat as a normal bill** makes it an ordinary bill again. Take payment with **Pay** as
+  usual.
+- **Paid on the old box** asks for the **Invoice number** on the guests' receipt, already filled
+  in when the bill was printed before the switch. Choose **Close as paid on the old box**, or
+  **Not known** if the guests have no receipt. Waitron closes the bill without taking a payment or
+  issuing a new receipt.
+
+If the guests paid only part of the bill on the old box, choose **Not paid**. Then, in **Pay**,
+record what they paid there by hand, cash as **Cash** and a card as a payment on
+[another card machine](table-service.md#outside-card), and take the rest as usual.
 
 ## A card-payment check failed {#card-check-failed}
 
