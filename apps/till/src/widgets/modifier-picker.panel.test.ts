@@ -116,6 +116,73 @@ const sirloin: TillProduct = {
   offeredModifiers: [doneness, sauce, sides],
 };
 
+/** Enough choices to scroll the body on a 1080-high screen. */
+const longList: TillProduct = {
+  ...sirloin,
+  offeredModifiers: [
+    doneness,
+    ...Array.from({ length: 8 }, (_, n): OfferedModifier => ({
+      kind: "extras",
+      id: `side-${n}`,
+      name: `Side ${n}`,
+      customerName: { es: `Side ${n} on the menu` },
+      kitchenName: `Side ${n} KDS`,
+      minPicks: 0,
+      maxPicks: 2,
+      items: [
+        item(`chips-${n}`, "Chips", "0.00"),
+        item(`salad-${n}`, "Salad", "2.00"),
+        item(`rice-${n}`, "Rice", "1.00"),
+      ],
+    })),
+  ],
+};
+
+/** A length as Chromium resolves it inside the picker. */
+function px(picker: TillModifierPicker, length: string): number {
+  const probe = document.createElement("div");
+  probe.style.width = length;
+  picker.shadowRoot!.append(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  return width;
+}
+
+/**
+ * Gives the panel's scrolling body a classic scrollbar's 16 px and returns the room it takes. This
+ * headless Chromium hides scrollbars: a `::-webkit-scrollbar` width takes room only where a gutter
+ * is kept for it, so `scrollbar-gutter: stable` stands in for a list long enough to scroll; without
+ * it, the width stands in for a classic scrollbar on a list that does not scroll.
+ */
+function classicScrollbar(picker: TillModifierPicker, scrolling = true): number {
+  const panel = picker.shadowRoot!.querySelector("wt-full-screen-panel")!;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(
+    `${scrolling ? ".body { scrollbar-gutter: stable; }" : ""} .body::-webkit-scrollbar { width: 16px; }`,
+  );
+  panel.shadowRoot!.adoptedStyleSheets = [...panel.shadowRoot!.adoptedStyleSheets, sheet];
+  const body = panel.shadowRoot!.querySelector<HTMLElement>(".body")!;
+  if (scrolling) expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+  else expect(body.scrollHeight).toBe(body.clientHeight);
+  return body.offsetWidth - body.clientWidth;
+}
+
+/** The first row of tiles, the note, and the foot's first and last controls. */
+function columnEdges(picker: TillModifierPicker) {
+  const root = picker.shadowRoot!;
+  const row = [...root.querySelector(".choice-tiles")!.children].map((child) =>
+    child.getBoundingClientRect(),
+  );
+  const controls = [...root.querySelector(".dish-options-foot")!.children]
+    .map((child) => child.getBoundingClientRect())
+    .filter((box) => box.width > 0);
+  return {
+    tiles: { left: row[0]!.left, right: row[1]!.right },
+    note: root.querySelector('wt-input[data-test="line-note"]')!.getBoundingClientRect(),
+    foot: { left: controls[0]!.left, right: controls.at(-1)!.right },
+  };
+}
+
 class PanelHost extends LitElement {
   readonly leave = new LeaveController(this);
   product: TillProduct = sirloin;
@@ -510,43 +577,90 @@ describe("the dish options panel while adding", () => {
   });
 
   it.each([
-    [390, 844],
-    [1920, 1080],
+    [390, 844, false],
+    [1920, 1080, false],
+    [1920, 1080, true],
   ])(
-    "at %i × %i, lines the tiles, the note and the foot's buttons up in one column, centred and no wider than a form",
-    async (width, height) => {
+    "at %i × %i (a scrollbar taking room: %s), lines the tiles, the note and the foot's controls up in one column, centred and no wider than a form",
+    async (width, height, scrollbar) => {
       await pageAt(width, height);
-      const { picker } = await mount();
-      const token = (name: string) => getComputedStyle(picker).getPropertyValue(name).trim();
-      expect(token("--wt-form-max-width")).toMatch(/^\d+rem$/);
-      expect(token("--wt-space-3")).toMatch(/^\d+px$/);
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const { picker } = await mount(longList);
+      if (scrollbar) expect(classicScrollbar(picker)).toBeGreaterThan(0);
       const column =
-        Math.min(width, parseFloat(token("--wt-form-max-width")) * rem) -
-        2 * parseFloat(token("--wt-space-3"));
+        Math.min(width, px(picker, "var(--wt-form-max-width)")) -
+        2 * px(picker, "var(--wt-space-3)");
 
-      const row = [...picker.shadowRoot!.querySelectorAll(".choice-tiles")[0]!.children].map(
-        (child) => child.getBoundingClientRect(),
-      );
-      const tiles = {
-        left: row[0]!.left,
-        right: row[1]!.right,
-        width: row[1]!.right - row[0]!.left,
-      };
-      const note = picker
-        .shadowRoot!.querySelector('wt-input[data-test="line-note"]')!
-        .getBoundingClientRect();
-      const actions = picker
-        .shadowRoot!.querySelector(".dish-options-foot")!
-        .shadowRoot!.querySelector(".actions")!
-        .getBoundingClientRect();
+      const { tiles, note, foot } = columnEdges(picker);
+      const panel = picker.shadowRoot!.querySelector("wt-full-screen-panel")!;
 
-      expect(tiles.width).toBeCloseTo(column, 0);
-      expect(tiles.left + tiles.width / 2).toBeCloseTo(width / 2, 0);
-      for (const edges of [note, actions]) {
+      expect(panel.getBoundingClientRect().width).toBe(width);
+      expect(tiles.right - tiles.left).toBeCloseTo(column, 0);
+      expect((tiles.left + tiles.right) / 2).toBeCloseTo(width / 2, 0);
+      for (const edges of [note, foot]) {
         expect(edges.left).toBeCloseTo(tiles.left, 0);
         expect(edges.right).toBeCloseTo(tiles.right, 0);
       }
+    },
+  );
+
+  it("on a phone beside a scrollbar taking room, starts the tiles, the note and the foot's controls at one edge, and the scrollbar shortens only the body's end", async () => {
+    await pageAt(390, 844);
+    const { picker } = await mount(longList);
+    const room = classicScrollbar(picker);
+    expect(room).toBeGreaterThan(0);
+    const side = px(picker, "var(--wt-space-3)");
+
+    const { tiles, note, foot } = columnEdges(picker);
+
+    for (const edges of [tiles, note, foot]) expect(edges.left).toBeCloseTo(side, 0);
+    for (const edges of [tiles, note]) expect(edges.right).toBeCloseTo(390 - room - side, 0);
+    expect(foot.right).toBeCloseTo(390 - side, 0);
+  });
+
+  it.each([
+    [390, 844],
+    [1920, 1080],
+  ])(
+    "at %i × %i, a list too short to scroll keeps its whole column beside a classic scrollbar",
+    async (width, height) => {
+      await pageAt(width, height);
+      const { picker } = await mount();
+      expect(classicScrollbar(picker, false)).toBe(0);
+      const column =
+        Math.min(width, px(picker, "var(--wt-form-max-width)")) -
+        2 * px(picker, "var(--wt-space-3)");
+
+      const { tiles, note, foot } = columnEdges(picker);
+
+      expect(tiles.right - tiles.left).toBeCloseTo(column, 0);
+      expect((tiles.left + tiles.right) / 2).toBeCloseTo(width / 2, 0);
+      for (const edges of [note, foot]) {
+        expect(edges.left).toBeCloseTo(tiles.left, 0);
+        expect(edges.right).toBeCloseTo(tiles.right, 0);
+      }
+    },
+  );
+
+  it.each([false, true])(
+    "docked in a 420 px column beside the menu (a scrollbar taking room: %s), keeps the panel the column's width and its 12 px sides",
+    async (scrollbar) => {
+      await pageAt(1280, 800);
+      const { picker, dialog } = await mount(longList);
+      dialog.panelInset = 1280 - 420;
+      await dialog.updateComplete;
+      const room = scrollbar ? classicScrollbar(picker) : 0;
+      const panel = picker
+        .shadowRoot!.querySelector("wt-full-screen-panel")!
+        .getBoundingClientRect();
+      const side = px(picker, "var(--wt-space-3)");
+
+      const { tiles, note, foot } = columnEdges(picker);
+
+      expect(panel.left).toBeCloseTo(1280 - 420, 0);
+      expect(panel.width).toBeCloseTo(420, 0);
+      for (const edges of [tiles, note, foot]) expect(edges.left).toBeCloseTo(panel.left + side, 0);
+      for (const edges of [tiles, note]) expect(edges.right).toBeCloseTo(1280 - room - side, 0);
+      expect(foot.right).toBeCloseTo(1280 - side, 0);
     },
   );
 
@@ -579,4 +693,32 @@ describe("the dish options panel while adding", () => {
       expect(host.submitted).toEqual([]);
     });
   });
+});
+
+it("on an opened row, keeps the message asking to correct the fields in the same column as the note and the foot's controls, beside a scrollbar taking room", async () => {
+  await pageAt(1920, 1080);
+  const { el: picker } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+    product: longList,
+    quantity: "1.5",
+    lineDetails: true,
+    withNote: true,
+    initialSelections: {},
+  });
+  expect(classicScrollbar(picker)).toBeGreaterThan(0);
+  picker
+    .shadowRoot!.querySelector('[name="quantity"]')!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0" } }));
+  await picker.updateComplete;
+  add(picker).click();
+  await picker.updateComplete;
+  const message = picker
+    .shadowRoot!.querySelector(".dish-options-error .form-message")!
+    .getBoundingClientRect();
+  const { tiles, note, foot } = columnEdges(picker);
+
+  expect((tiles.left + tiles.right) / 2).toBeCloseTo(1920 / 2, 0);
+  for (const edges of [message, note, foot]) {
+    expect(edges.left).toBeCloseTo(tiles.left, 0);
+    expect(edges.right).toBeCloseTo(tiles.right, 0);
+  }
 });

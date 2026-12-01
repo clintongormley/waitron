@@ -53,17 +53,20 @@ export const dishOptionsPanelStyles = [
   dishOptionsRecordedStyles,
   formMessageStyles,
   css`
-    /* On a screen wider than a form, the choices, the note and the foot's buttons keep to one
-       centred column of form width. The edge is a padding, so the percentage reads the panel's
-       width wherever it is used. */
+    /* On a screen wider than a form, the choices, the note, the message and the foot's controls
+       keep to one centred column of form width. The body and the foot both measure from the
+       panel's width, not the scrolling body's, so a scrollbar that takes room shortens only the
+       body's end. */
     .dish-options-panel {
-      --dish-options-edge: calc(max(0%, (100% - var(--wt-form-max-width)) / 2) + var(--wt-space-3));
+      container-type: inline-size;
+      --dish-options-margin: max(0px, (100cqi - var(--wt-form-max-width)) / 2);
+      --dish-options-edge: calc(var(--dish-options-margin) + var(--wt-space-3));
     }
 
     .dish-options-body {
       --wt-dish-note-height: calc(var(--wt-tap-min) + var(--wt-space-2));
       max-inline-size: var(--wt-form-max-width);
-      margin-inline: auto;
+      margin-inline-start: var(--dish-options-margin);
     }
 
     /* A field the keyboard brings into view stops this far above the foot rather than against it. */
@@ -78,7 +81,7 @@ export const dishOptionsPanelStyles = [
       --wt-tap-min: var(--wt-dish-note-height);
     }
 
-    /* Frame f 1's foot: 4 above the buttons, 22 below, 12 inside the column's sides, and a soft shadow above
+    /* Frame f 1's foot: 4 above the buttons, 22 below, 12 at the sides, and a soft shadow above
        instead of a line, from the shadow colour the menu sheet's edge already uses. */
     .dish-options-foot {
       --wt-foot-padding-inline: var(--dish-options-edge);
