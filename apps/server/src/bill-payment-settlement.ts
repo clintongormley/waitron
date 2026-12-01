@@ -162,8 +162,9 @@ export async function issueAdvanceIfOwed(
 }
 type IssueOptions = {
   moneyMoved?: boolean;
-  /** Completes a card payment already under way, which issues a copied bill still awaiting staff's
-   * answer: that payment's money has moved. Nothing else does. */
+  /** A card payment taken before a switch or restore was received here, so its money has moved:
+   * a copied bill still awaiting staff's answer is issued all the same. Passed only where that
+   * payment is received: on its own bill, and on the bill Pay for items held for it. */
   paymentUnderWay?: true;
   /** Nobody is there to answer for a discount that no longer holds, or the money has already gone
    * back in a refund, so it is written as it stands (plan A1621 D6). `moneyMoved` implies it, and
@@ -729,11 +730,12 @@ async function putItemsBack(
   if (!moved) await issueHeldSource(tx, deps, cfg, failed, items.sourceId);
 }
 /**
- * Issues the bill Pay for items held back for `payment` if its own payments now cover it, the same
- * way whether that payment was received or failed: as {@link issueHeldBill}, under the source's own
- * latest payment, whose money its invoice settles, else `payment`'s device and person. With money
- * moved, so an advance's correction opened while the card was collected makes the invoice wait
- * (closing it issues the bill) rather than undo a card already captured.
+ * Issues the bill Pay for items held back for `payment` if its own payments now cover it, as
+ * {@link issueHeldBill}: under the source's own latest payment, whose money its invoice settles,
+ * else `payment`'s device and person. With money moved, so an advance's correction opened while the
+ * card was collected makes the invoice wait (closing it issues the bill) rather than undo a card
+ * already captured. A copied source still awaiting staff's answer is issued only when `payment` was
+ * received.
  */
 async function issueHeldSource(
   tx: Transaction,
@@ -748,7 +750,7 @@ async function issueHeldSource(
     { ...cfg, origin: storedDeviceOrigin(payment) },
     sourceId,
     payment.requestedBy,
-    { paymentUnderWay: true },
+    payment.state === "received" ? { paymentUnderWay: true } : {},
   );
 }
 /** {@link putItemsBack}'s move, true when it moved the items. */

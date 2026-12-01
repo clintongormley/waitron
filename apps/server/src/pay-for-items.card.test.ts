@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import {
@@ -1139,6 +1139,28 @@ describe("A1515 pay for items on the card reader", () => {
     expect(await statusOf(venue, sourceId)).toBe("settled");
     expect(await invoiceCount(sourceId)).toBe(1);
     expect(await invoiceCount(newBill)).toBe(0);
+  });
+
+  it("a refused put-back leaves a copied source unissued, as no money moved", async () => {
+    const sourceId = await coffeeAndTarta();
+    await contribute(sourceId, "3.00");
+    const { newBill } = await stuckThenFailed(sourceId);
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({ beforeRestore: true })
+        .where(inArray(workingOrders.id, [sourceId, newBill])),
+    );
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await settle({ ...venue.cfg, simplifiedInvoiceLimit: decimal("20.00") }).finally(() =>
+      warn.mockRestore(),
+    );
+
+    expect(await paymentRows(venue, newBill)).toMatchObject([{ state: "failed" }]);
+    expect(await lineTotals(newBill)).toEqual(["18.00"]);
+    expect(await invoiceCount(sourceId)).toBe(0);
+    expect(await statusOf(venue, sourceId)).toBe("open");
   });
 
   it("a later payment on the items' own bill that fails moves nothing back", async () => {
