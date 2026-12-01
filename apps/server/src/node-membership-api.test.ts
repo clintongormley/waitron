@@ -165,6 +165,36 @@ describe("POST /api/node/membership", () => {
     expect(await readNodeMembership(db)).toEqual(held);
   });
 
+  it("refuses the held chart's body signed by a different trusted box", async () => {
+    const { app, self, held } = await boxes();
+    const key = await readNodeIdentityKey(suite.node, RING, self);
+    const signedAgain = {
+      ...held,
+      signerNodeId: self,
+      signature: signDocumentBody(held.body, key),
+    };
+    expect(await hand(app, { document: signedAgain })).toEqual({
+      status: 200,
+      body: { accepted: false },
+    });
+  });
+
+  it("refuses a repeat whose signer was removed by the held chart", async () => {
+    const { app, self, peer, peerSigner } = await boxes();
+    const retirement = chart(5, peerSigner, [
+      [self, "serving-primary"],
+      [peer, "evicted"],
+    ]);
+    expect(await hand(app, { document: retirement })).toEqual({
+      status: 200,
+      body: { accepted: true },
+    });
+    expect(await hand(app, { document: retirement })).toEqual({
+      status: 200,
+      body: { accepted: false },
+    });
+  });
+
   it("a chart from a signer that a transaction committing while the request waits evicts is not held", async () => {
     const { app, self, peer, peerSigner, stepDown, db } = await boxes();
     const selfSigner = {
@@ -326,13 +356,8 @@ describe("POST /api/node/membership", () => {
       [peer, "serving-primary"],
     ]);
     expect((await hand(app, { document: fencing })).status).toBe(500);
-    const reordered = {
-      endorsements: fencing.endorsements,
-      signature: fencing.signature,
-      signerNodeId: fencing.signerNodeId,
-      body: fencing.body,
-    };
-    expect(await hand(app, { document: reordered })).toEqual({
+    const { signature, ...rest } = fencing;
+    expect(await hand(app, { document: { signature, ...rest } })).toEqual({
       status: 200,
       body: { accepted: true },
     });

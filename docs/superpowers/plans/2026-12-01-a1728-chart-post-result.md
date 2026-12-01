@@ -1,6 +1,6 @@
 # Distinguish a refused chart from one the old box already holds
 
-The new main box currently logs the same warning for both replies. The finish line is a distinct answer for a verified repeat, so the log tells an operator whether the old box held the chart or refused it. The watcher assigned [the spare's wait-loop backlog entry](../../backlog/replication-cloud.md#bundle-the-spares-wait-loop-back-off-reasons-stop-signals) on 1 December at 05:55 in Lane D's `queue.md` and `questions.md`, with “Plan first, with the answer's shape for me to rule on.”
+The new main box currently logs the same warning for both replies. The finish line is a distinct answer for a verified repeat, so the log tells an operator whether the old box held the chart or refused it. The watcher assigned the chart reply from the spare's wait-loop backlog bundle on 1 December at 05:55 in Lane D's `queue.md` and `questions.md`, with “Plan first, with the answer's shape for me to rule on.”
 
 ## Reply cleared by the watcher
 

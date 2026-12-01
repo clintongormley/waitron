@@ -59,9 +59,9 @@ export function saveVerifiedMembership(
 }
 
 /**
- * `POST /api/node/membership` acknowledges a verified chart just saved or already held, so a
- * repeat can confirm delivery. If the held chart fences a selling box, the post can repair a
- * stepdown that failed after the chart was saved.
+ * `POST /api/node/membership` acknowledges a chart just saved or already held if it verifies
+ * against current trust. If the held chart fences a selling box, a repeat can repair a stepdown
+ * that failed after the chart was saved.
  */
 export function mountNodeMembershipApi(app: Hono, deps: NodeMembershipApiDeps, log: Logger): void {
   const run = createErrorBoundary({}, "node-membership.failed");
