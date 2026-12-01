@@ -402,6 +402,7 @@ const ROUTES: readonly Row[] = [
     forbidden("close-deferred"),
     {},
   ],
+  ordering("POST", `/api/working-orders/${id}/copied-bill-answer`),
   ordering("POST", `/api/tables/${id}/seat`),
   ordering("POST", `/api/tables/${id}/today/move`),
   ordering("POST", `/api/tables/${id}/today/rotate`),

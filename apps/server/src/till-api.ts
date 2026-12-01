@@ -29,6 +29,7 @@ import { mountGiveBackApi } from "./give-back-api.js";
 import { mountInvoiceCorrectionApi } from "./invoice-correction-api.js";
 import { mountDrawerApi } from "./drawer-api.js";
 import { mountDeferredCloseApi } from "./deferred-close-api.js";
+import { mountCopiedBillAnswerApi } from "./copied-bill-answer-api.js";
 // Side-effect only: loads this host's errors.ts augmentation.
 import "./errors.js";
 import { mountGatedWhileDiskFull } from "./disk-full-gate.js";
@@ -158,6 +159,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
   mountGiveBackApi(app, deps, log, pinThrottle);
   mountFullInvoiceReissueApi(app, deps, log);
   mountDeferredCloseApi(app, deps, log, run);
+  mountCopiedBillAnswerApi(app, deps, log, run);
   mountDrawerApi(app, deps, log, run);
 
   mountTillSessionRoutes(app, deps, log, pinThrottle);

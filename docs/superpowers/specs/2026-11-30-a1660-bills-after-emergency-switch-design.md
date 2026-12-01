@@ -73,7 +73,7 @@ then 5, the newest fiscal ground, last. Frame 1 (Pay refused, naming the old inv
 owner chose that a bill the old box sold closes by itself (14:03).
 
 **Piece 2, what the database must allow.** Today a printed bill's mark may be set but never cleared
-(`packages/db/triggers/core.sql:1088`). C5's answer treats printed bills as normal, so the rule gains
+(`working_orders_enforce_transition` in `packages/db/triggers/core.sql`; 2026-11-30, piece 2a added the clearing branch). C5's answer treats printed bills as normal, so the rule gains
 that branch. A printed bill whose receipt reached the copy already holds that receipt, so once
 treated as normal, payment on it settles that receipt as on any printed bill. This is how the page
 reads the code; piece 2's plan checks it by running it.

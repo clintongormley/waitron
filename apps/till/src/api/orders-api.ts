@@ -84,6 +84,9 @@ export interface CounterWaitingOrder {
   formerNumbers?: number[];
   /** Only on a settled order closed as a deferred payment. */
   closedDeferred?: true;
+  /** Only on an open or placed order copied from the old box (an emergency switch or a restore)
+   * that can still be answered "Has this table paid?". */
+  fromCopy?: true;
 }
 /**
  * One row of `GET /api/working-orders` — an open bill, a party's bill included. `total` is the GROSS
@@ -160,6 +163,9 @@ export interface HeldOrder {
   invoiceDelivery?: InvoiceDeliveryChoice;
   /** Only on a placed order whose invoice is issued. */
   invoiced?: true;
+  /** Only on an open or placed order copied from the old box (an emergency switch or a restore)
+   * that can still be answered "Has this table paid?". */
+  fromCopy?: true;
   /** The order's own way, whatever its department now says. */
   dining: Dining;
   diningChoice: DiningChoice;

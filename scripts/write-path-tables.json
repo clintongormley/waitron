@@ -18,6 +18,7 @@
     "packages/provisioning/src/venue-apply.ts"
   ],
   "activity_log": ["packages/db/src/activity-log.ts"],
+  "copied_bill_answers": ["apps/server/src/copied-bill-answer.ts"],
   "invoice_corrections": ["apps/server/src/invoice-corrections.ts"],
   "invoice_series": [
     "packages/db/src/reserved-identity.ts",

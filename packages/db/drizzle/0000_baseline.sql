@@ -1430,6 +1430,23 @@ CREATE TABLE `bill_advances` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `bill_advances_bill_payment_key` ON `bill_advances` (`bill_payment_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `bill_advances_advance_sale_key` ON `bill_advances` (`advance_sale_id`);--> statement-breakpoint
+CREATE TABLE `copied_bill_answers` (
+	`id` text PRIMARY KEY NOT NULL,
+	`working_order_id` text NOT NULL,
+	`bill_revision` integer NOT NULL,
+	`answer` text NOT NULL,
+	`old_invoice_number` text,
+	`sale_id` text,
+	`person_id` text NOT NULL,
+	`answered_at` text NOT NULL,
+	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "copied_bill_answers_answer_ck" CHECK("copied_bill_answers"."answer" in ('normal', 'paid_on_old_box')),
+	CONSTRAINT "copied_bill_answers_old_invoice_ck" CHECK("copied_bill_answers"."answer" = 'paid_on_old_box' or ("copied_bill_answers"."old_invoice_number" is null and "copied_bill_answers"."sale_id" is null))
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `copied_bill_answers_bill_revision_key` ON `copied_bill_answers` (`working_order_id`,`bill_revision`);--> statement-breakpoint
 CREATE TABLE `sale_lines` (
 	`id` text PRIMARY KEY NOT NULL,
 	`sale_id` text NOT NULL,
@@ -4162,6 +4179,46 @@ BEGIN
     OR (old.status = 'placed' AND new.status = 'placed'
         AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND old.before_restore = 0 AND new.before_restore = 1
+        AND new.trusted_opened_at IS old.trusted_opened_at
+        AND new.id IS old.id
+        AND new.source IS old.source
+        AND new.device_id IS old.device_id
+        AND new.node_id IS old.node_id
+        AND new.order_number IS old.order_number
+        AND new.label IS old.label
+        AND new.opened_at IS old.opened_at
+        AND new.settled_at IS old.settled_at
+        AND new.delivery_table_id IS old.delivery_table_id
+        AND new.delivery_table_label IS old.delivery_table_label
+        AND new.collected_at IS old.collected_at
+        AND new.revision IS old.revision
+        AND new.invoice_type IS old.invoice_type
+        AND new.recipient_tax_id IS old.recipient_tax_id
+        AND new.recipient_legal_name IS old.recipient_legal_name
+        AND new.recipient_address IS old.recipient_address
+        AND new.recipient_country_code IS old.recipient_country_code
+        AND new.recipient_identifier_type IS old.recipient_identifier_type
+        AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
+        AND new.invoice_delivery IS old.invoice_delivery
+        AND new.receipt_locale IS old.receipt_locale
+        AND new.items_paid_from IS old.items_paid_from
+        AND new.set_menus_exact IS old.set_menus_exact
+        AND new.reopened_from IS old.reopened_from
+        AND new.party_id IS old.party_id
+        AND new.bill_number IS old.bill_number
+        AND new.bill_name IS old.bill_name
+        AND new.editor_id IS old.editor_id
+        AND new.editor_version IS old.editor_version
+        AND new.dining IS old.dining
+        AND new.zone_id IS old.zone_id
+        AND new.department_id IS old.department_id
+        AND new.service_mode IS old.service_mode)
+    OR (old.status = 'placed' AND new.status = 'placed'
+        AND new.kitchen_ticketed IS old.kitchen_ticketed
+        AND old.before_restore = 1 AND new.before_restore = 0
+        AND EXISTS (SELECT 1 FROM copied_bill_answers
+                    WHERE working_order_id = old.id AND bill_revision = old.revision
+                      AND answer = 'normal')
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.id IS old.id
         AND new.source IS old.source

@@ -78,7 +78,8 @@ by the answers):
   - **The core columns** the guard in `apps/server/src/personal-data-actions.coverage.test.ts`
     lists as not in the download yet: the actors in `sales`, `invoice_corrections`,
     `invoice_deliveries`, `invoice_pdf_downloads`, `unpaid_departures`, `deferred_closures`,
-    `device_invoice_save_operations`, `document_delivery_requests` and `document_page_reprints`.
+    `device_invoice_save_operations`, `document_delivery_requests`, `document_page_reprints` and
+    `copied_bill_answers`.
     The guard also lists `master_keys.made_by`, and `recovery_packs.made_by`, a table nothing
     writes since A1323 PR 9a and PR 9b removes. The maker of the venue's last recovery pack is the
     `madeBy` person id in the `recovery_pack` settings document, where the guard does not look. Its

@@ -167,6 +167,9 @@ export interface PartyBill {
   billName: string | null;
   status: "open" | "placed" | "settled" | "abandoned";
   leftUnpaid?: boolean;
+  /** An open or placed bill copied from the old box (an emergency switch or a restore) that can
+   * still be answered "Has this table paid?"; absent on every other bill. */
+  fromCopy?: true;
   total: string;
   outstanding: string;
   overpaid?: string;

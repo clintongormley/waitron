@@ -225,6 +225,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/working-orders/:id/overpaid/keep-as-tip       | order                  | refuses POST .../overpaid/keep-as-tip                |
  * | POST /api/working-orders/:id/close-deferred          | order, inside the write | refuses POST .../close-deferred                  |
  * | GET  /api/working-orders/:id/deferred-closure           | order                  | refuses GET .../deferred-closure                     |
+ * | POST /api/working-orders/:id/copied-bill-answer      | order, inside the write | refuses POST .../copied-bill-answer              |
  * | POST /api/working-orders/:id/adjustments, /preview      | order                  | refuses POST .../adjustments, /preview               |
  * | DELETE /api/working-orders/:id/discounts/:discountId    | order                  | refuses DELETE .../discounts/:discountId; "lets the Deli remove a discount on its own order" |
  * | GET  /api/invoices/lookup                               | list, by order zone    | "shows a Deli invoice to the Deli ...", "fills ... twenty Deli invoices ..." |
@@ -1389,6 +1390,13 @@ const ROUTES: readonly Row[] = [
       delivery: null,
       partyFinish: null,
     }),
+    deliOrderZone,
+  ],
+  [
+    "POST /api/working-orders/:id/copied-bill-answer",
+    "POST",
+    (x) => `/api/working-orders/${x.deliOrder}/copied-bill-answer`,
+    () => ({ expectedRevision: 0, expectedEdit: null, answer: "normal" }),
     deliOrderZone,
   ],
   [

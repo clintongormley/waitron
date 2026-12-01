@@ -2,7 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: **PLAN FOR APPROVAL** (lane B, 30 November 2026). Two pull requests, 2a then 2b; the owner
+Status: **cleared by the watcher** (lane B `questions.md`, "WATCHER 2026-11-30 16:53"); 2a built,
+see "As built" under PR 2a. Two pull requests, 2a then 2b; the owner
 lands both (they decide that no invoice is issued). 2a changes the database: **every venue resets**.
 
 **Goal:** Before staff take payment on a bill the box copied from before an emergency switch or a
@@ -10,7 +11,7 @@ restore, the till asks "Has this table paid?". **Not paid: treat as a normal bil
 mark. **Paid on the old box** ends the bill with no new invoice, keeping the old invoice number (or
 "Not known"), who answered and when, for piece 4's list for the accountant.
 
-**Architecture:** One new append-only table holds one answer per bill. The box gets one till route
+**Architecture:** One new append-only table holds the answers. The box gets one till route
 that records the answer and either clears the mark (`working_orders.before_restore`) or ends the bill
 as `abandoned`. The database refuses clearing the mark on a printed bill unless that answer row
 exists. The till reads a `fromCopy` flag on each bill and asks before Pay. The box refuses, until the
@@ -95,6 +96,19 @@ the owner's C1, C3, C4 and C5). Picture: frame 2 of
 ## PR 2a — the box: the answer table, the database rule and the route
 
 Branch `feat/b-a1660-2a-copied-bill-answer`. Lands alone: the route and flag have no caller yet.
+
+**As built (2026-11-30), where it differs from the tasks below:**
+- The table is in its own file, `packages/db/src/schema/copied-bill-answers.ts`. It has an `id`
+  primary key and a `bill_revision` column, unique with `working_order_id`. The mark-clearing
+  branch asks for a `normal` answer whose `bill_revision` equals the bill's current revision.
+  Reason: a later restore or switch marks an answered bill again, and the single-key table refused
+  its second answer (found by the pre-merge run-it review).
+- `answerCopiedBill` takes `cfg: OriginConfig`. It uses `refuseBillPaymentInFlight`, because
+  `refusePaymentInFlight` looks only at open bills.
+- `fromCopy` is sent only on open or placed bills that carry the mark.
+- Task 2a.3 step 5 was dropped.
+- Until 2b lands, a bill printed on this box while marked keeps that receipt. A later
+  "paid on the old box" answer then records the receipt as the old box's (decision 4).
 
 ### Task 2a.1: The `copied_bill_answers` table and the printed-bill rule
 
@@ -358,4 +372,4 @@ design's 800–1,000: the fresh read found five more actions that can invoice a 
 (Print bill, Left unpaid, Close as paid later after a restore, Reopen bill, Pay for items' preview),
 and 2b.1 covers them.
 Approval: the owner's answers relayed in `~/waitron-campaign-b/questions.md` 14:03–14:21; pieces 2–4
-cleared to plan by the watcher at 14:57 and 14:59. This plan is not approved yet.
+cleared to plan by the watcher at 14:57 and 14:59.
