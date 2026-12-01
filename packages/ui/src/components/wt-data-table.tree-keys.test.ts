@@ -84,7 +84,7 @@ test("Down and Up move between the rows shown, skipping a closed branch's rows",
   expect(focusedRow(el)).toBe("desserts");
 });
 
-test("Up and Down skip the column heading row between a branch and its first child", async () => {
+test("Arrow keys skip the column heading row between a branch and its first child", async () => {
   const el = await tree({
     columns: [{ key: "name", label: "Name", cell: (row) => row.name }],
     sortKey: undefined,
@@ -97,6 +97,10 @@ test("Up and Down skip the column heading row between a branch and its first chi
   await userEvent.keyboard("{ArrowDown}");
   expect(focusedRow(el)).toBe("coffee");
   await userEvent.keyboard("{ArrowUp}");
+  expect(focusedRow(el)).toBe("menu");
+  await userEvent.keyboard("{ArrowRight}");
+  expect(focusedRow(el)).toBe("coffee");
+  await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
   expect(focusedRow(el)).toBe("menu");
 });
 

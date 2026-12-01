@@ -184,6 +184,12 @@ it("moves the desktop and phone Now marks when the passive minute read returns",
       );
     expect(desktopMarks()).toEqual(["period:p1", "period:p3"]);
     expect(phoneMarks()).toEqual(["Lunch", "All day"]);
+    expect(getComputedStyle(grid.shadowRoot!.querySelector("[part=now]")!, "::before").width).toBe(
+      "4px",
+    );
+    await page.viewport(390, 844);
+    const phoneMark = el.shadowRoot!.querySelector(".phone-period [part=now]")!;
+    expect(getComputedStyle(phoneMark.closest(".phone-period")!, "::before").width).toBe("4px");
     data.departments[0]!.runningPeriodId = "p2";
     data.departments[2]!.runningPeriodId = null;
     await vi.advanceTimersByTimeAsync(60_000);
@@ -234,6 +240,7 @@ it("M3: department rows are group headings, bold on a shaded band across every c
     600,
   );
   expect(cell(grid, "department:kiosk", "period")!.textContent).toContain("No periods");
+  expect(cell(grid, "department:kiosk", "period")!.textContent).toContain("Closed now");
   expect(
     grid.shadowRoot!.querySelector('tr[data-row-key="department:kiosk"]')?.nextElementSibling,
   ).toBeNull();
@@ -880,6 +887,30 @@ it.each(
     }
   },
 );
+
+it("keeps the standard season chips in two lines beside a running period at desktop width", async () => {
+  const data = withWinterHours();
+  data.departments[0]!.runningPeriodId = "p1";
+  const seasons = ["Spring", "Summer", "Autumn", "Winter"].map((name) => ({
+    id: name.toLowerCase(),
+    name,
+  }));
+  const el = await mount(
+    answering(
+      () => data,
+      () => [{ periodId: "p1", seasons, specialDays: [] }],
+      withTables,
+    ),
+  );
+  el.style.inlineSize = "948px";
+  const grid = await loaded(el);
+  const chips = () => [...cell(grid, "period:p1", "paintedIn")!.querySelectorAll("a")];
+  await expect.poll(() => chips().length).toBe(4);
+  expect(new Set(chips().map((chip) => chip.getBoundingClientRect().top)).size).toBeLessThanOrEqual(
+    2,
+  );
+  expect(grid.scrollWidth).toBe(grid.clientWidth);
+});
 
 /** As the server lists them: Bar has no zone with a table, so it is absent. */
 function withTables(): PeriodFloorPlans {

@@ -836,9 +836,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
   /** Part names for every cell of a row, so a screen can style one kind of row's cells, a group
    * heading row's band for one. */
   @property({ attribute: false }) rowCellParts?: (row: Row) => string;
-  /** Tree rows with only a heading and pinned controls can use the empty columns for their heading. */
   /** Follow each matching tree row with static column headings in place of the top header. */
   @property({ attribute: false }) rowRepeatsHeadings?: (row: Row) => boolean;
+  /** Tree rows with only a heading and pinned controls can use the empty columns for their heading. */
   @property({ attribute: false }) rowSpansUnpinnedColumns?: (
     row: Row,
     columns: readonly DataTableColumn<Row>[],

@@ -147,6 +147,11 @@ export const periodsListStyles = css`
   wt-data-table::part(chips) {
     max-inline-size: calc(1.25 * var(--wt-cell-name-max-width));
   }
+  @container (width >= 900px) {
+    wt-data-table::part(chips) {
+      min-inline-size: calc(var(--wt-cell-name-max-width) + var(--wt-space-2));
+    }
+  }
   wt-data-table::part(chip),
   [part~="chip"] {
     display: inline-flex;
