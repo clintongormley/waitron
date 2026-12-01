@@ -6,7 +6,14 @@
  *
  * `esc()` has no bold, so ASCII markers stand in for emphasis.
  */
-import { esc, prepareText, wrapText, type EscSetting } from "@waitron/printing";
+import {
+  esc,
+  prepareText,
+  wrapText,
+  type EscBuilder,
+  type EscSetting,
+  type TextGrid,
+} from "@waitron/printing";
 import {
   conjunctionList,
   partyTablesName,
@@ -23,6 +30,8 @@ import {
   kitchenTicketWords,
   type KitchenLanguage,
 } from "./i18n/kitchen-ticket.js";
+
+type KitchenTicketBuilder = EscBuilder & { readonly grid: TextGrid };
 
 interface KitchenNoteHeading {
   text: string;
@@ -229,7 +238,7 @@ function emitKitchenNote(
 }
 
 function emitAllergy(
-  b: ReturnType<typeof esc>,
+  b: KitchenTicketBuilder,
   block: KitchenAllergyBlock | null | undefined,
   columns: number,
   locale: string,
@@ -253,7 +262,7 @@ function emitAllergy(
     );
 }
 
-function emitMarkedHeading(b: ReturnType<typeof esc>, heading: string, indent = 0): void {
+function emitMarkedHeading(b: KitchenTicketBuilder, heading: string, indent = 0): void {
   const { columns } = b.grid;
   // Fit the closing mark and the end of its word together before wrapping can split either.
   const text = prepareText(heading)
@@ -271,7 +280,7 @@ function emitMarkedHeading(b: ReturnType<typeof esc>, heading: string, indent = 
 }
 
 function emitAllergyHeading(
-  b: ReturnType<typeof esc>,
+  b: KitchenTicketBuilder,
   items: readonly KitchenTicketItem[],
   locale: string,
 ): void {
@@ -280,7 +289,7 @@ function emitAllergyHeading(
 }
 
 function emitItem(
-  b: ReturnType<typeof esc>,
+  b: KitchenTicketBuilder,
   item: KitchenTicketItem,
   columns: number,
   locale: string,
@@ -386,7 +395,7 @@ function wrapCue(text: string, stations: readonly string[], columns: number): st
 }
 
 function emitLateMark(
-  b: ReturnType<typeof esc>,
+  b: KitchenTicketBuilder,
   item: KitchenTicketItem & { afterPeriod: string },
   locale: string,
 ): void {
@@ -401,7 +410,7 @@ function emitLateMark(
 
 /** MOVED and note-change slips describe a change, so carry no late-send marks or boundaries. */
 function emitGrouped(
-  b: ReturnType<typeof esc>,
+  b: KitchenTicketBuilder,
   items: readonly KitchenTicketItem[],
   columns: number,
   current: KitchenTicketItem | undefined,
