@@ -1230,6 +1230,7 @@ export class TillBillPayDialog extends LitElement {
         html`${this.#heldNotices()}
         ${!this.handheld && this.cardReader === "simulator" ? this.#simulationFields() : nothing}`,
         !this.rowOpen,
+        true,
       )}
       ${
         this.quietEntry
@@ -1454,9 +1455,13 @@ export class TillBillPayDialog extends LitElement {
   }
 
   /** What Pay's screens say over their own content; `between` goes before a sticker's notice. */
-  #notices(between: TemplateResult | typeof nothing = nothing, notice = true): TemplateResult {
+  #notices(
+    between: TemplateResult | typeof nothing = nothing,
+    notice = true,
+    withList = false,
+  ): TemplateResult {
     return html`${this.#credited()} ${this.#captureWarning()} ${this.#refundNotice()} ${between}
-    ${notice ? this.#notice() : nothing}`;
+    ${notice ? this.#notice(withList) : nothing}`;
   }
 
   /** A handheld's card still in progress, and money the bill holds for cards in progress. */
@@ -2183,7 +2188,7 @@ export class TillBillPayDialog extends LitElement {
    * shows only a sticker's notice there. */
   #equipmentRow(cardRequired: boolean): TemplateResult | typeof nothing {
     if (!this.handheld) return this.#notice();
-    return html`${this.#notice()}<till-pay-equipment
+    return html`${this.#notice(true)}<till-pay-equipment
         .equipment=${this.equipment}
         .cardRequired=${cardRequired}
         .open=${this.rowOpen}
@@ -2201,11 +2206,10 @@ export class TillBillPayDialog extends LitElement {
       ></till-pay-equipment>`;
   }
 
-  #notice(): TemplateResult | typeof nothing {
-    return payNotice(
-      this.notice,
-      this.quiet || this.handheld ? () => this.openEquipmentRow() : undefined,
-    );
+  /** `withList` where the list it links to is drawn: the opening Pay's device sheet, or the
+   * handheld's equipment row. */
+  #notice(withList = false): TemplateResult | typeof nothing {
+    return payNotice(this.notice, withList ? () => this.openEquipmentRow() : undefined);
   }
 
   #manualCardFields(): TemplateResult {

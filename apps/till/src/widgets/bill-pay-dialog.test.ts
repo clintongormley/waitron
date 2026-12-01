@@ -4483,3 +4483,34 @@ it("leaves the tiles' own gap under a refusal on Pay, and offers the list where 
   const below = tiles[0]!.getBoundingClientRect().top - notice.getBoundingClientRect().bottom;
   expect(below).toBe(tileGap);
 });
+
+it("offers the list beside a refusal only where Pay can show it", async () => {
+  await page.viewport(1280, 800);
+  const notice = { message: t("equipment.scan_not_available"), tone: "error", toList: true } as const;
+  const link = (el: TillBillPayDialog) =>
+    root(el).querySelector<HTMLElement>("[data-pay-notice] [data-pay-notice-list]");
+  const sheetOpen = (el: TillBillPayDialog) =>
+    root(el)
+      .querySelector("till-device-sheet")
+      ?.shadowRoot?.querySelector("wt-row-actions")
+      ?.shadowRoot?.querySelector('[part="trigger"]')
+      ?.getAttribute("aria-expanded") === "true";
+
+  const opening = await mount({ quiet: true, way: "whole", notice });
+  expect(text(link(opening))).toBe(t("equipment.show_list"));
+  await userEvent.click(link(opening)!);
+  await expect.poll(() => sheetOpen(opening)).toBe(true);
+  cleanupWidgets();
+
+  const confirming = await mount({
+    quiet: true,
+    way: "whole",
+    asked: { choice: { kind: "whole" }, pay: { method: "cash", tendered: "150" } },
+    preview: cashPreview("120.00", "30.00"),
+    notice,
+  });
+  expect(root(confirming).querySelector("[data-pay-confirm]")).not.toBeNull();
+  expect(root(confirming).querySelector("till-device-sheet")).toBeNull();
+  expect(text(root(confirming).querySelector("[data-pay-notice]"))).toContain(notice.message);
+  expect(link(confirming)).toBeNull();
+});
