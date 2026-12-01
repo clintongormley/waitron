@@ -1,13 +1,14 @@
 import { formatInvoiceNumber } from "@waitron/core";
-import type { VatCorrections } from "@waitron/reporting";
+import type { LiquidationPeriod, VatCorrections } from "@waitron/reporting";
 import { toScale, type Decimal } from "@waitron/shared";
 import type { FreeItem } from "./free-items.js";
 import { CORRECTIONS_REPORT_WORDS } from "./i18n/corrections-report.js";
 import { numeric, renderWorkbook, type Cell, type WorkbookSheet } from "./xlsx-workbook.js";
-import type {
-  WrongVatRateBlock,
-  WrongVatRateFigures,
-  WrongVatRatePeriod,
+import {
+  RECORDING_PERIOD_KIND,
+  type WrongVatRateBlock,
+  type WrongVatRateFigures,
+  type WrongVatRatePeriod,
 } from "./wrong-vat-rates.js";
 
 type Words = (typeof CORRECTIONS_REPORT_WORDS)["en" | "es"];
@@ -52,14 +53,14 @@ function wrongTable(
           ? null
           : line.setMenu.name +
             (line.setMenu.price === null ? "" : words.wrongMenuPrice(line.setMenu.price));
-      const note =
-        "checkByHand" in line
-          ? words.wrongCheckByHand(menu!)
+      const notes = [
+        ...(line.voided ? [words.wrongVoided] : []),
+        ...("checkByHand" in line
+          ? [words.wrongCheckByHand(menu!)]
           : menu !== null
-            ? words.wrongShare(menu)
-            : line.voided
-              ? words.wrongVoided
-              : undefined;
+            ? [words.wrongShare(menu)]
+            : []),
+      ];
       rows.push([
         line.period,
         line.mealDay,
@@ -72,7 +73,7 @@ function wrongTable(
         right,
         atRight,
         difference,
-        note,
+        notes.length === 0 ? undefined : notes.join(". "),
       ]);
     }
     const bold = (value: Decimal): Cell => ({ number: toScale(value, 2), bold: true });
@@ -98,7 +99,7 @@ function wrongTable(
 export function wrongVatRatesSheet(
   blocks: readonly WrongVatRateBlock[],
   language: "en" | "es",
-  periodKind: "quarter" | "month",
+  periodKind: LiquidationPeriod["kind"],
 ): WorkbookSheet {
   const words = CORRECTIONS_REPORT_WORDS[language];
   const periodHeading = periodKind === "quarter" ? words.wrongQuarter : words.wrongMonth;
@@ -120,12 +121,12 @@ export function wrongVatRatesSheet(
           charged:
             block.ratesCharged.length === 0
               ? null
-              : block.ratesCharged.map((rate) => percent(words, rate)).join(words.wrongAnd),
+              : words.wrongRates(block.ratesCharged.map((rate) => percent(words, rate))),
           right,
           startsOn: dayText(words, block.startsOn),
           recordedOn: dayText(words, block.recordedOn),
           recordedBy: block.recordedBy,
-          salesFrom: dayText(words, block.recordedOn, false),
+          rateFrom: dayText(words, block.recordedOn, false),
         }),
       ],
       [
@@ -134,10 +135,12 @@ export function wrongVatRatesSheet(
           : `${words.wrongDirection[block.direction]} ${words.wrongBasis}`,
       ],
     );
-    if (block.periods.length > 0)
-      rows.push(...wrongTable(words, block, block.periods, periodHeading));
+    if (block.periods.length > 0) {
+      for (const row of wrongTable(words, block, block.periods, periodHeading)) rows.push(row);
+    }
     if (block.found.length > 0) {
-      rows.push([words.wrongFound], ...wrongTable(words, block, block.found, periodHeading));
+      rows.push([words.wrongFound]);
+      for (const row of wrongTable(words, block, block.found, periodHeading)) rows.push(row);
     }
   }
   return { name: words.wrongSheet, rows };
@@ -148,7 +151,7 @@ export function renderWrongVatRatesWorkbook(
   blocks: readonly WrongVatRateBlock[],
   language: "en" | "es",
 ): Promise<Uint8Array<ArrayBuffer>> {
-  return renderWorkbook([wrongVatRatesSheet(blocks, language, "quarter")]);
+  return renderWorkbook([wrongVatRatesSheet(blocks, language, RECORDING_PERIOD_KIND)]);
 }
 
 export function renderCorrectionsWorkbook(
@@ -156,6 +159,7 @@ export function renderCorrectionsWorkbook(
   free: readonly FreeItem[],
   language: "en" | "es",
   wrong: readonly WrongVatRateBlock[],
+  periodKind: LiquidationPeriod["kind"],
 ): Promise<Uint8Array<ArrayBuffer>> {
   const words = CORRECTIONS_REPORT_WORDS[language];
   const summary: Cell[][] =
@@ -202,6 +206,6 @@ export function renderCorrectionsWorkbook(
     { name: words.summarySheet, rows: [words.summaryColumns, ...summary] },
     { name: words.rowsSheet, rows: [words.rowColumns, ...rows] },
     { name: words.freeSheet, rows: [words.freeColumns, ...given] },
-    wrongVatRatesSheet(wrong, language, corrections.madeIn.endsWith("T") ? "quarter" : "month"),
+    wrongVatRatesSheet(wrong, language, periodKind),
   ]);
 }

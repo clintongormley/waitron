@@ -348,7 +348,13 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
         }),
       );
       return c.body(
-        await renderCorrectionsWorkbook(corrections, free, toLanguage(deps.venueLocale), wrong),
+        await renderCorrectionsWorkbook(
+          corrections,
+          free,
+          toLanguage(deps.venueLocale),
+          wrong,
+          period.kind,
+        ),
         200,
         workbookDownloadHeaders(`corrections-${corrections.madeIn}.xlsx`),
       );

@@ -2,7 +2,11 @@ import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { VatCorrections } from "@waitron/reporting";
 import { decimal } from "@waitron/shared";
-import { renderCorrectionsWorkbook, renderWrongVatRatesWorkbook } from "./corrections-report.js";
+import {
+  renderCorrectionsWorkbook,
+  renderWrongVatRatesWorkbook,
+  wrongVatRatesSheet,
+} from "./corrections-report.js";
 import type { FreeItem } from "./free-items.js";
 import { CORRECTIONS_REPORT_WORDS } from "./i18n/corrections-report.js";
 import { row, worksheetRows } from "./testing/xlsx-rows.js";
@@ -22,8 +26,11 @@ async function sheets(
   language: "en" | "es",
   free: FreeItem[] = [],
   wrong: WrongVatRateBlock[] = [],
+  periodKind: "quarter" | "month" = "quarter",
 ): Promise<{ workbook: string; summary: string; rows: string; free: string; wrong: string }> {
-  const files = unzipSync(await renderCorrectionsWorkbook(corrections, free, language, wrong));
+  const files = unzipSync(
+    await renderCorrectionsWorkbook(corrections, free, language, wrong, periodKind),
+  );
   return {
     workbook: strFromU8(files["xl/workbook.xml"]!),
     summary: strFromU8(files["xl/worksheets/sheet1.xml"]!),
@@ -359,7 +366,7 @@ describe("the Wrong VAT rates sheet", () => {
     expect(worksheetRows(sheet)).toEqual([
       ["Wrong takeaway VAT rate — Bottle of house red"],
       [
-        "Charged 10%; should have been 21% from 15 Sep 2026. Recorded 29 Nov 2026 by Ana Garcia; sales from 29 Nov take 21%.",
+        "Charged 10%; should have been 21% from 15 Sep 2026. Recorded 29 Nov 2026 by Ana Garcia; the product&apos;s rate was set to 21% from 29 Nov.",
       ],
       [
         "Rate too low: the VAT short is owed. Customers&apos; tickets stay as they were and nothing was sent to AEAT. Each line is worked out treating the price charged as including the right rate.",
@@ -411,7 +418,7 @@ describe("the Wrong VAT rates sheet", () => {
     expect(rows[11]![1]).toBe(words.wrongLines(5));
   });
 
-  it("heads an overpaid block's last column VAT overpaid and says the accountant decides on the earlier return", async () => {
+  it("heads an overpaid block's last column VAT overpaid and says the accountant decides on a return already filed", async () => {
     const overpaid: WrongVatRateBlock = {
       ...PICTURE,
       rightRate: decimal("10.00"),
@@ -421,15 +428,37 @@ describe("the Wrong VAT rates sheet", () => {
     };
     const rows = worksheetRows((await wrongSheet([overpaid], "en")).sheet);
     expect(rows[1]![0]).toBe(
-      "Charged 4% and 21%; should have been 10% from 15 Sep 2026. Recorded 29 Nov 2026 by Ana Garcia; sales from 29 Nov take 10%.",
+      "Charged 4% and 21%; should have been 10% from 15 Sep 2026. Recorded 29 Nov 2026 by Ana Garcia; the product&apos;s rate was set to 10% from 29 Nov.",
     );
     expect(rows[2]![0]).toBe(
-      "Rate too high: the VAT overpaid was declared in an earlier return, and your accountant decides whether to ask for that return to be corrected. Customers&apos; tickets stay as they were and nothing was sent to AEAT. Each line is worked out treating the price charged as including the right rate.",
+      "Rate too high: if the VAT overpaid was declared in a return already filed, your accountant decides whether to ask for that return to be corrected. Customers&apos; tickets stay as they were and nothing was sent to AEAT. Each line is worked out treating the price charged as including the right rate.",
     );
     expect(rows[3]![10]).toBe("VAT overpaid");
   });
 
-  it("names a variant in the title and shows a weighed quantity, a set menu share and a void in their rows", async () => {
+  it("names three rates charged with a comma before the last", async () => {
+    const block: WrongVatRateBlock = {
+      ...PICTURE,
+      ratesCharged: [decimal("4.00"), decimal("10.00"), decimal("21.00")],
+    };
+    expect(worksheetRows((await wrongSheet([block], "en")).sheet)[1]![0]).toMatch(
+      /^Charged 4%, 10% and 21%; should have been 21% /,
+    );
+  });
+
+  it("lays out a block of 150,000 lines listed and found", () => {
+    const many = Array.from({ length: 150_000 }, () => PICTURE.periods[0]!.lines[0]!);
+    const period = { period: "2026-3T", lines: many, totals: PICTURE.periods[0]!.totals };
+    const sheet = wrongVatRatesSheet(
+      [{ ...PICTURE, periods: [period], found: [period] }],
+      "en",
+      "quarter",
+    );
+    // Title, two plain lines; heading, lines, total; found heading; heading, lines, total.
+    expect(sheet.rows).toHaveLength(3 + 150_002 + 1 + 150_002);
+  });
+
+  it("names a variant in the title and shows a weighed quantity, a set menu share, a void and a set menu share's void in their rows", async () => {
     const block: WrongVatRateBlock = {
       ...PICTURE,
       variant: "Magnum",
@@ -450,6 +479,17 @@ describe("the Wrong VAT rates sheet", () => {
               "-1.000",
               ["-2.28", "-0.21", "-0.40", "-0.19"],
               {
+                voided: true,
+              },
+            ),
+            line(
+              "2026-4T",
+              "2026-11-03",
+              ["T", 2],
+              "-1.000",
+              ["-2.28", "-0.21", "-0.40", "-0.19"],
+              {
+                setMenu: { name: "Lunch menu", price: decimal("14.00") },
                 voided: true,
               },
             ),
@@ -488,7 +528,8 @@ describe("the Wrong VAT rates sheet", () => {
       "Share of Lunch menu (set menu 14.00)",
     ]);
     expect(rows[6]![11]).toBe("Invoice voided");
-    expect(rows[7]![1]).toBe("3 lines");
+    expect(rows[7]![11]).toBe("Invoice voided. Share of Lunch menu (set menu 14.00)");
+    expect(rows[8]![1]).toBe("4 lines");
   });
 
   it("lists a check-by-hand row with its identifying cells and no figures, out of the totals", async () => {
@@ -526,6 +567,21 @@ describe("the Wrong VAT rates sheet", () => {
               setMenu: { name: "Lunch menu", price: decimal("14.00") },
               checkByHand: true,
             },
+            {
+              period: "2026-4T",
+              mealDay: "2026-11-03",
+              invoice: { seriesCode: "T", number: 2 },
+              corrects: null,
+              quantity: decimal("-1.000"),
+              rateCharged: null,
+              priceCharged: null,
+              vatCharged: null,
+              vatAtRightRate: null,
+              difference: null,
+              setMenu: { name: "Lunch menu", price: null },
+              checkByHand: true,
+              voided: true,
+            },
           ],
           totals: figures("0.00", "0.00", "0.00", "0.00"),
         },
@@ -560,9 +616,10 @@ describe("the Wrong VAT rates sheet", () => {
       "",
       "Check by hand: share of Lunch menu (set menu 14.00)",
     ]);
-    expect(rows[6]).toEqual([
+    expect(rows[6]![11]).toBe("Invoice voided. Check by hand: share of Lunch menu");
+    expect(rows[7]).toEqual([
       "2026-4T",
-      "2 lines",
+      "3 lines",
       "",
       "",
       "",
@@ -588,7 +645,7 @@ describe("a Wrong VAT rates block with no lines", () => {
     expect(worksheetRows((await wrongSheet([empty], "en")).sheet)).toEqual([
       ["Wrong takeaway VAT rate — Bottle of house red"],
       [
-        "Should have been 21% from 15 Sep 2026. Recorded 29 Nov 2026 by Ana Garcia; sales from 29 Nov take 21%.",
+        "Should have been 21% from 15 Sep 2026. Recorded 29 Nov 2026 by Ana Garcia; the product&apos;s rate was set to 21% from 29 Nov.",
       ],
       ["No takeaway sales were charged another rate on these days"],
     ]);
@@ -635,7 +692,13 @@ describe("the Wrong VAT rates sheet of the corrections workbook", () => {
         },
       ],
     };
-    const { wrong } = await sheets({ ...LATE, madeIn: "2026-12" }, "en", [], [PICTURE, earlier]);
+    const { wrong } = await sheets(
+      { ...LATE, madeIn: "2026-12" },
+      "en",
+      [],
+      [PICTURE, earlier],
+      "month",
+    );
     const rows = worksheetRows(wrong);
     expect(rows.slice(0, 12)).toEqual(
       worksheetRows((await wrongSheet([PICTURE], "en")).sheet).map((cells, index) =>

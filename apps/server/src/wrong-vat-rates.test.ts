@@ -1984,7 +1984,7 @@ describe("readWrongVatRates through the sheet", () => {
 
     expect(rows[0]).toEqual(["Wrong takeaway VAT rate — Bottle of house red"]);
     expect(rows[1]![0]).toMatch(
-      /^Charged 10%; should have been 21% from 15 Sep 2026\. Recorded 29 Nov 2026 by .+; sales from 29 Nov take 21%\.$/,
+      /^Charged 10%; should have been 21% from 15 Sep 2026\. Recorded 29 Nov 2026 by .+; the product&apos;s rate was set to 21% from 29 Nov\.$/,
     );
     expect(rows[2]![0]).toMatch(/^Rate too low: the VAT short is owed\. /);
     expect(rows[3]![10]).toBe("VAT short");

@@ -30,6 +30,7 @@ describe("the Given free sheet's Spanish wording", () => {
         [item({}), item({ adjustmentId: "b", item: null, quantity: null, kind: "discount" })],
         "es",
         [],
+        "quarter",
       ),
     );
     expect(strFromU8(files["xl/workbook.xml"]!)).toContain('<sheet name="Invitaciones"');
@@ -58,7 +59,7 @@ describe("the Given free sheet's Spanish wording", () => {
     expect(CORRECTIONS_REPORT_WORDS.en.wrongSheet).toBe("Wrong VAT rates");
   });
 
-  it("writes a Wrong VAT rates block in Spanish: no rate charged yet, a set menu share and one to check by hand", async () => {
+  it("writes a Wrong VAT rates block in Spanish: no rate charged yet, a set menu share, one to check by hand and the voids of both", async () => {
     const amounts = {
       priceCharged: decimal("2.28"),
       vatCharged: decimal("0.21"),
@@ -107,6 +108,29 @@ describe("the Given free sheet's Spanish wording", () => {
                     setMenu: { name: "Menú", price: null },
                     checkByHand: true,
                   },
+                  {
+                    ...about,
+                    quantity: decimal("-1.000"),
+                    priceCharged: decimal("-2.28"),
+                    vatCharged: decimal("-0.21"),
+                    vatAtRightRate: decimal("-0.40"),
+                    difference: decimal("-0.19"),
+                    rateCharged: decimal("10.00"),
+                    setMenu: { name: "Menú", price: decimal("14.00") },
+                    voided: true,
+                  },
+                  {
+                    ...about,
+                    quantity: decimal("-1.000"),
+                    rateCharged: null,
+                    priceCharged: null,
+                    vatCharged: null,
+                    vatAtRightRate: null,
+                    difference: null,
+                    setMenu: { name: "Menú", price: null },
+                    checkByHand: true,
+                    voided: true,
+                  },
                 ],
                 totals: amounts,
               },
@@ -123,10 +147,10 @@ describe("the Given free sheet's Spanish wording", () => {
     expect(rows.slice(0, 3)).toEqual([
       ["Tipo de IVA para llevar erróneo — Limonada"],
       [
-        "Debía ser el 5,5 % desde el 15 sep 2026. Registrado el 29 nov 2026 por Ana; las ventas desde el 29 nov llevan el 5,5 %.",
+        "Debía ser el 5,5 % desde el 15 sep 2026. Registrado el 29 nov 2026 por Ana; el tipo del producto pasó a ser el 5,5 % desde el 29 nov.",
       ],
       [
-        "Tipo demasiado alto: el IVA pagado de más se declaró en una autoliquidación anterior, y su asesor decide si pide que se rectifique. Los tiques de los clientes quedan como estaban y no se envió nada a la AEAT. Cada línea se calcula tomando el precio cobrado como si incluyera el tipo correcto.",
+        "Tipo demasiado alto: si el IVA pagado de más se declaró en una autoliquidación ya presentada, su asesor decide si pide que se rectifique. Los tiques de los clientes quedan como estaban y no se envió nada a la AEAT. Cada línea se calcula tomando el precio cobrado como si incluyera el tipo correcto.",
       ],
     ]);
     expect(rows[3]).toEqual([
@@ -145,7 +169,9 @@ describe("the Given free sheet's Spanish wording", () => {
     ]);
     expect(rows[4]![11]).toBe("Parte de Menú (menú 14,00)");
     expect(rows[5]![11]).toBe("Revisar a mano: parte de Menú");
-    expect(rows[6]![1]).toBe("2 líneas");
+    expect(rows[6]![11]).toBe("Factura anulada. Parte de Menú (menú 14,00)");
+    expect(rows[7]![11]).toBe("Factura anulada. Revisar a mano: parte de Menú");
+    expect(rows[8]![1]).toBe("4 líneas");
   });
 
   it("says in Spanish that no takeaway sale was charged another rate", () => {
@@ -155,7 +181,10 @@ describe("the Given free sheet's Spanish wording", () => {
     expect(CORRECTIONS_REPORT_WORDS.es.wrongNote).toBe("Nota");
   });
 
-  it("names two rates charged in Spanish as el 4 % y el 21 %", async () => {
+  it.each([
+    [["4.00", "21.00"], "el 4 % y el 21 %"],
+    [["4.00", "10.00", "21.00"], "el 4 %, el 10 % y el 21 %"],
+  ])("names the rates charged %j in Spanish as %s", async (charged, named) => {
     const none = {
       priceCharged: decimal("0.00"),
       vatCharged: decimal("0.00"),
@@ -176,7 +205,7 @@ describe("the Given free sheet's Spanish wording", () => {
             startsOn: "2026-09-15",
             recordedOn: "2026-11-29",
             recordedAt: "2026-11-29T10:00:00.000Z",
-            ratesCharged: [decimal("4.00"), decimal("21.00")],
+            ratesCharged: charged.map((rate) => decimal(rate)),
             periods: [],
             totals: none,
             found: [],
@@ -187,7 +216,7 @@ describe("the Given free sheet's Spanish wording", () => {
       ),
     );
     expect(worksheetRows(strFromU8(files["xl/worksheets/sheet1.xml"]!))[1]).toEqual([
-      "Se cobró el 4 % y el 21 %; debía ser el 10 % desde el 15 sep 2026. Registrado el 29 nov 2026 por Ana; las ventas desde el 29 nov llevan el 10 %.",
+      `Se cobró ${named}; debía ser el 10 % desde el 15 sep 2026. Registrado el 29 nov 2026 por Ana; el tipo del producto pasó a ser el 10 % desde el 29 nov.`,
     ]);
   });
 });

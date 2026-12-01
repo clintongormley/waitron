@@ -6,8 +6,12 @@ export interface WrongVatStory {
   startsOn: string;
   recordedOn: string;
   recordedBy: string;
-  salesFrom: string;
+  rateFrom: string;
 }
+
+/** `items` as a list read out: commas between them and `and` before the last. */
+const listed = (items: readonly string[], and: string): string =>
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")}${and}${items.at(-1)}`;
 
 export const CORRECTIONS_REPORT_WORDS = {
   en: {
@@ -76,13 +80,13 @@ export const CORRECTIONS_REPORT_WORDS = {
       "Dec",
     ],
     wrongPercent: (rate: string) => `${rate}%`,
-    wrongAnd: " and ",
+    wrongRates: (rates: readonly string[]) => listed(rates, " and "),
     wrongStory: (story: WrongVatStory) =>
-      `${story.charged === null ? "Should" : `Charged ${story.charged}; should`} have been ${story.right} from ${story.startsOn}. Recorded ${story.recordedOn} by ${story.recordedBy}; sales from ${story.salesFrom} take ${story.right}.`,
+      `${story.charged === null ? "Should" : `Charged ${story.charged}; should`} have been ${story.right} from ${story.startsOn}. Recorded ${story.recordedOn} by ${story.recordedBy}; the product's rate was set to ${story.right} from ${story.rateFrom}.`,
     wrongDirection: {
       short: "Rate too low: the VAT short is owed.",
       overpaid:
-        "Rate too high: the VAT overpaid was declared in an earlier return, and your accountant decides whether to ask for that return to be corrected.",
+        "Rate too high: if the VAT overpaid was declared in a return already filed, your accountant decides whether to ask for that return to be corrected.",
     },
     wrongBasis:
       "Customers' tickets stay as they were and nothing was sent to AEAT. Each line is worked out treating the price charged as including the right rate.",
@@ -176,13 +180,17 @@ export const CORRECTIONS_REPORT_WORDS = {
       "dic",
     ],
     wrongPercent: (rate: string) => `${rate.replace(".", ",")} %`,
-    wrongAnd: " y el ",
+    wrongRates: (rates: readonly string[]) =>
+      listed(
+        rates.map((rate) => `el ${rate}`),
+        " y ",
+      ),
     wrongStory: (story: WrongVatStory) =>
-      `${story.charged === null ? "Debía" : `Se cobró el ${story.charged}; debía`} ser el ${story.right} desde el ${story.startsOn}. Registrado el ${story.recordedOn} por ${story.recordedBy}; las ventas desde el ${story.salesFrom} llevan el ${story.right}.`,
+      `${story.charged === null ? "Debía" : `Se cobró ${story.charged}; debía`} ser el ${story.right} desde el ${story.startsOn}. Registrado el ${story.recordedOn} por ${story.recordedBy}; el tipo del producto pasó a ser el ${story.right} desde el ${story.rateFrom}.`,
     wrongDirection: {
       short: "Tipo demasiado bajo: se debe el IVA que falta.",
       overpaid:
-        "Tipo demasiado alto: el IVA pagado de más se declaró en una autoliquidación anterior, y su asesor decide si pide que se rectifique.",
+        "Tipo demasiado alto: si el IVA pagado de más se declaró en una autoliquidación ya presentada, su asesor decide si pide que se rectifique.",
     },
     wrongBasis:
       "Los tiques de los clientes quedan como estaban y no se envió nada a la AEAT. Cada línea se calcula tomando el precio cobrado como si incluyera el tipo correcto.",
