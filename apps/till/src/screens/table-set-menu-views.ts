@@ -70,6 +70,7 @@ export function tableSetMenuRows(
   }
   return html`<till-set-menu-bill-view
     .bill=${bill}
+    .pending=${!bill?.menus.length}
     .courseNames=${courseNames}
     .compMenu=${compMenu}
     .busy=${busy}
