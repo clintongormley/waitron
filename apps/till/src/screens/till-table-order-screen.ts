@@ -217,8 +217,6 @@ import {
 import { DraftUndo, undoBar, undoBarStyles } from "./draft-undo.js";
 import "../widgets/party-name-dialog.js";
 import "../widgets/party-guests-dialog.js";
-import "../widgets/table-status.js";
-import type { TillTableStatus } from "../widgets/table-status.js";
 import type { PartyNameDetail } from "../widgets/party-name-dialog.js";
 import "../widgets/bill-name-dialog.js";
 import type { BillNameDetail } from "../widgets/bill-name-dialog.js";
@@ -260,13 +258,7 @@ import {
   type SubmitGroup,
 } from "../state/draft-layout.js";
 import { billRequestOf } from "../state/table-signals.js";
-import {
-  detailsHeading,
-  groupName,
-  mergeMembersOf,
-  seatsGuests,
-  shownName as tableShownName,
-} from "../state/floor-today.js";
+import { detailsHeading, seatsGuests, shownName as tableShownName } from "../state/floor-today.js";
 import type { AdjustKind, AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
 import "../widgets/dead-ends-section.js";
@@ -331,7 +323,14 @@ import {
 } from "./table-order-sources.js";
 import { orderFootStyles, renderOrderFoot } from "../widgets/order-foot.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
-import { tablePartyMenu, tablePartyMenuStyles, type TablePartyAction } from "./table-party-menu.js";
+import {
+  orderMenuTable,
+  orderTableHeading,
+  tablePartyMenu,
+  tablePartyMenuStyles,
+  TableMenuPin,
+  type TablePartyAction,
+} from "./table-party-menu.js";
 import {
   beingPaidNotice,
   billMoneyNoticeStyles,
@@ -2938,8 +2937,8 @@ export class TillTableOrderScreen extends LitElement {
     this.#headBox.inert = sheetUp;
     render(
       html`<div class="head-actions">
-          ${columns ? nothing : this.#tableStatus()} ${this.#billControls()}
-          ${columns ? nothing : this.#headControls()}
+          ${columns ? nothing : this.#tableMenuPin.render(this.tables, this.party)}
+          ${this.#billControls()} ${columns ? nothing : this.#headControls()}
         </div>
         ${sheetUp ? nothing : columns ? this.#printProblem() : this.#notices()}
         ${columns && !this.#allergyRecorded() ? nothing : this.#allergyLine()}`,
@@ -3178,9 +3177,8 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #stillToPay(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
-    const shownId = this.orderId ?? undefined;
     const estimate = this.#payEstimate(draft);
-    if (this.party === null || !stillToPayShows(this.bills, shownId, estimate)) return nothing;
+    if (this.party === null || !stillToPayShows(this.bills, this.orderId, estimate)) return nothing;
     const owed = this.#tableOwes(draft);
     return html`<div class="total-row" data-order-summary data-party-outstanding-row>
       <span class="label">${t("table.still_to_pay")}</span>
@@ -6614,7 +6612,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #fromMenu(event: Event, choose: () => void): void {
     if (!this.#actionControlCurrent(event)) return;
-    this.#tableMenuPin = null;
+    this.#tableMenuPin.clear();
     const opener = (event.currentTarget as HTMLElement).closest("[data-party-menu]")
       ? "[data-party-menu]"
       : "[data-table-menu]";
@@ -6728,20 +6726,8 @@ export class TillTableOrderScreen extends LitElement {
     return this.party?.name ?? this.tableHeading;
   }
 
-  #headingTable(): TableState | undefined {
-    return (
-      this.tables.find((row) => row.id === this.activeTableId) ??
-      this.tables.find((row) => row.id === this.party?.tableIds[0])
-    );
-  }
-
   get tableHeading(): string {
-    const table = this.#headingTable();
-    const joinedName =
-      table?.today?.joinId == null ? null : groupName(mergeMembersOf(this.tables, table));
-    return table
-      ? detailsHeading(table, joinedName)
-      : (this.party?.displayName ?? t("table.actions_title"));
+    return orderTableHeading(this.tables, this.activeTableId, this.party);
   }
 
   #kitchenNoteEditor(draft: WorkingOrderStore | null): TemplateResult {
@@ -6763,40 +6749,15 @@ export class TillTableOrderScreen extends LitElement {
     ></till-order-kitchen-note>`;
   }
 
-  #tableMenuPin: TillTableStatus | null = null;
-
-  #openTableMenuFromPin(event: Event): void {
-    event.stopPropagation();
-    const menu =
-      this.renderRoot.querySelector<HTMLElementTagNameMap["wt-row-actions"]>("[data-party-menu]");
-    if (menu === null || menu.hasAttribute("data-open")) return;
-    this.#tableMenuPin = event.currentTarget as TillTableStatus;
-    menu.show();
-  }
-
-  #tableMenuClosed(menu: HTMLElement): void {
-    const pin = this.#tableMenuPin;
-    this.#tableMenuPin = null;
-    if ((this.renderRoot as ShadowRoot).activeElement === menu) pin?.focus();
-  }
-
-  #tableStatus(compact = false): TemplateResult {
-    return html`<till-table-status
-      slot=${compact ? "action" : nothing}
-      ?compact=${compact}
-      .tables=${this.tables}
-      .party=${this.party}
-      @table-menu-open=${this.#openTableMenuFromPin}
-    ></till-table-status>`;
-  }
+  readonly #tableMenuPin = new TableMenuPin(() => this.renderRoot as ShadowRoot);
 
   #orderTopBar(inert: boolean, columns: boolean): TemplateResult {
     const party = this.party;
-    const table = this.#headingTable();
+    const table = orderMenuTable(this.tables, this.activeTableId, party);
     return tablePartyMenu({
       heading: this.tableHeading,
       inert,
-      status: columns ? this.#tableStatus(true) : nothing,
+      status: columns ? this.#tableMenuPin.render(this.tables, party, true) : nothing,
       backLabel: t(this.backLabelKey),
       back: () => this.#back(),
       party,
@@ -6809,13 +6770,13 @@ export class TillTableOrderScreen extends LitElement {
       commandBusy: this.groupCommandBusy,
       choose: (event, action) => this.#fromMenu(event, () => this.#chooseTableAction(action)),
       place: () => this.#placeOrderPanels(),
-      closed: (menu) => this.#tableMenuClosed(menu),
+      closed: (menu) => this.#tableMenuPin.closed(menu),
       requestBill: (requested) => {
-        this.#tableMenuPin = null;
+        this.#tableMenuPin.clear();
         this.#dispatch("request-bill", { requested });
       },
       finish: () => {
-        this.#tableMenuPin = null;
+        this.#tableMenuPin.clear();
         this.#dispatch("finish-table", {});
       },
     });

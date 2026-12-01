@@ -4,7 +4,9 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { countText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { savedNameUnder } from "../state/floor-today.js";
+import { detailsHeading, groupName, mergeMembersOf, savedNameUnder } from "../state/floor-today.js";
+import "../widgets/table-status.js";
+import type { TillTableStatus } from "../widgets/table-status.js";
 import {
   floorMenuHeading,
   floorTableHeader,
@@ -22,6 +24,64 @@ import {
 
 export type TablePartyAction =
   "allergy" | "kitchen-note" | "guests" | "name" | "move" | "join" | "split-table";
+
+export function orderMenuTable(
+  tables: readonly TableState[],
+  activeTableId: string | undefined,
+  party: TableParty | null,
+): TableState | undefined {
+  return (
+    tables.find((row) => row.id === activeTableId) ??
+    tables.find((row) => row.id === party?.tableIds[0])
+  );
+}
+
+export function orderTableHeading(
+  tables: readonly TableState[],
+  activeTableId: string | undefined,
+  party: TableParty | null,
+): string {
+  const table = orderMenuTable(tables, activeTableId, party);
+  const joinedName = table?.today?.joinId == null ? null : groupName(mergeMembersOf(tables, table));
+  return table
+    ? detailsHeading(table, joinedName)
+    : (party?.displayName ?? t("table.actions_title"));
+}
+
+export class TableMenuPin {
+  #opener: TillTableStatus | null = null;
+
+  constructor(private readonly root: () => ShadowRoot) {}
+
+  readonly #open = (event: Event): void => {
+    event.stopPropagation();
+    const menu =
+      this.root().querySelector<HTMLElementTagNameMap["wt-row-actions"]>("[data-party-menu]");
+    if (menu === null || menu.hasAttribute("data-open")) return;
+    this.#opener = event.currentTarget as TillTableStatus;
+    menu.show();
+  };
+
+  clear(): void {
+    this.#opener = null;
+  }
+
+  closed(menu: HTMLElement): void {
+    const opener = this.#opener;
+    this.clear();
+    if (this.root().activeElement === menu) opener?.focus();
+  }
+
+  render(tables: TableState[], party: TableParty | null, compact = false): TemplateResult {
+    return html`<till-table-status
+      slot=${compact ? "action" : nothing}
+      ?compact=${compact}
+      .tables=${tables}
+      .party=${party}
+      @table-menu-open=${this.#open}
+    ></till-table-status>`;
+  }
+}
 
 interface TablePartyMenuOptions {
   heading: string;
