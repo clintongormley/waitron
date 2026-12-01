@@ -36,7 +36,7 @@ export function placeOrderSheet(sheet: HTMLElement | null, { start, end }: Order
 
 export function placeOrderPanels(
   root: HTMLElement | DocumentFragment,
-  readPane: () => Element | null,
+  readInsets: () => OrderSheetInsets,
 ): void {
   const sheet =
     root.querySelector<HTMLElement>(".table-action-sheet[data-open]") ??
@@ -49,7 +49,7 @@ export function placeOrderPanels(
     "[data-table-action-dialog], [data-bill-print-panel]",
   );
   if (sheet === null && panels.length === 0 && actions.length === 0) return;
-  const insets = orderSheetInsets(readPane());
+  const insets = readInsets();
   for (const action of actions)
     action.style.setProperty("--wt-dialog-inset-inline-start", `${insets.start}px`);
   placeOrderSheet(sheet, insets);
