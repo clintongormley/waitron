@@ -16,7 +16,10 @@ import { stationShowModel, type ShowStation, type StationShow } from "./station-
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 
 const hosts: HTMLElement[] = [];
-beforeEach(() => setLocale("en"));
+beforeEach(async () => {
+  setLocale("en");
+  await page.viewport(1280, 800);
+});
 afterEach(() => commands.parkPointer());
 afterEach(() => {
   for (const host of hosts.splice(0)) host.remove();
@@ -664,6 +667,13 @@ describe("Opening hours month", () => {
       const el = await mount(monthModel(), { departmentId });
       frame.append(el);
       await el.updateComplete;
+      expect(
+        [...root(el).querySelectorAll("td[data-date]")].map((day) => day.getAttribute("data-date")),
+      ).toEqual(
+        monthModel()
+          .days.filter((day) => day.inMonth)
+          .map((day) => day.date),
+      );
       expect(el.scrollWidth).toBeLessThanOrEqual(390);
       for (const part of el.shadowRoot!.querySelectorAll<HTMLElement>("table, .head, .sub, .day"))
         expect(part.getBoundingClientRect().right).toBeLessThanOrEqual(
@@ -694,6 +704,53 @@ describe("Opening hours month", () => {
   const whole = (node: HTMLElement) =>
     node.scrollWidth <= node.clientWidth + 0.5 && node.scrollHeight <= node.clientHeight + 0.5;
 
+  it("puts the date tag beside stacked bars in chronological rows on a phone", async () => {
+    const el = await mountAt(PHONE, monthModel(), { mark: { date: "2026-12-30", minute: 300 } });
+    const day = cell(el, "2026-12-30");
+    const tag = day.querySelector<HTMLElement>(".top")!;
+    const tracks = [...day.querySelectorAll<HTMLElement>(".track")];
+    expect(drawn(tag)).toBe("Wed 30 Today");
+    expect(getComputedStyle(tag).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    expect(day.getBoundingClientRect().top).toBeGreaterThan(
+      cell(el, "2026-12-29").getBoundingClientRect().bottom,
+    );
+    expect(tracks[0]!.getBoundingClientRect().left).toBeGreaterThan(
+      tag.getBoundingClientRect().right,
+    );
+    expect(tracks[1]!.getBoundingClientRect().top).toBeGreaterThan(
+      tracks[0]!.getBoundingClientRect().bottom,
+    );
+    expect(day.querySelectorAll(".now-mark")).toHaveLength(2);
+  });
+
+  it("moves one date at a time and keeps the selected checkbox on a phone", async () => {
+    const change = (date: LocalDate, checked: boolean) => {
+      el.selection = { ...el.selection!, dates: checked ? [date] : [] };
+    };
+    const el = await mountAt(PHONE, monthModel({ today: "2026-11-30" }), {
+      selection: { dates: [], change, add: () => undefined },
+    });
+    const tick = (date: LocalDate) => cell(el, date).querySelector<HTMLInputElement>("input")!;
+    expect(tick("2026-12-01").tabIndex).toBe(0);
+    tick("2026-12-01").focus();
+    await userEvent.keyboard("{ArrowDown} ");
+    await el.updateComplete;
+    expect(root(el).activeElement).toBe(tick("2026-12-02"));
+    expect(tick("2026-12-02").checked).toBe(true);
+    await userEvent.keyboard("{ArrowUp}{ArrowUp}");
+    await el.updateComplete;
+    expect(root(el).activeElement).toBe(tick("2026-12-01"));
+    expect(tick("2026-12-02").checked).toBe(true);
+  });
+
+  it("keeps focus on a date that is still drawn after the Month changes layout", async () => {
+    const el = await mountAt(DESKTOP);
+    dayButton(el, "2026-12-09").focus();
+    el.parentElement!.style.width = `${PHONE}px`;
+    await expect.poll(() => cell(el, "2026-11-30")).toBeNull();
+    expect(root(el).activeElement).toBe(dayButton(el, "2026-12-09"));
+  });
+
   it("marks today with a ring and a mark that is never cut off, at a phone's width and a desktop's", async () => {
     for (const locale of ["en", "es"] as const)
       for (const width of [PHONE, DESKTOP]) {
@@ -710,20 +767,9 @@ describe("Opening hours month", () => {
           locale === "en" ? "Today" : VENUE_SERVICE_STRINGS.es["hours.today"],
         );
         const box = marker.getBoundingClientRect();
-        if (width === DESKTOP) {
-          expect(box.width, `${locale} ${width}`).toBeGreaterThan(1);
-          expect(whole(marker), `${locale} ${width}`).toBe(true);
-          expect(box.right).toBeLessThanOrEqual(today.getBoundingClientRect().right + 0.5);
-        } else {
-          // Too narrow for the word: it is kept for a screen reader, and the number is marked.
-          expect(box.width, `${locale} ${width}`).toBeLessThanOrEqual(1);
-          const number = cell(el, "2026-12-30").querySelector<HTMLElement>(
-            '[data-test="date-heading"]',
-          )!;
-          expect(getComputedStyle(number).backgroundColor).not.toBe(
-            getComputedStyle(today).backgroundColor,
-          );
-        }
+        expect(box.width, `${locale} ${width}`).toBeGreaterThan(1);
+        expect(whole(marker), `${locale} ${width}`).toBe(true);
+        expect(box.right).toBeLessThanOrEqual(today.getBoundingClientRect().right + 0.5);
       }
   });
 
@@ -1242,12 +1288,20 @@ it.each([390, 1280])("names department rows and offers Show all at %s pixels", a
   await page.viewport(width, 1000);
   const el = await mount(monthModel(), { stations: STATIONS });
   expect(show(el).options.map(({ value }) => value)).toContain("show:all");
-  const day = cell(el, width === 390 ? "2026-12-01" : "2026-11-30");
-  expect(
-    [...day.querySelectorAll('[data-test="row-name"]')]
-      .filter((name) => name.checkVisibility({ visibilityProperty: true }))
-      .map(text),
-  ).toEqual(["Restaurant", "Bar"]);
+  if (width === 390) {
+    expect(text(testId(el, "rows"))).toBe("Top bar: Restaurant · Bottom: Bar");
+    expect(cell(el, "2026-12-01").querySelector('[data-test="row-name"]')).toBeNull();
+    el.departmentId = "bar";
+    await el.updateComplete;
+    expect(text(testId(el, "rows"))).toBe("Bar");
+  } else {
+    const day = cell(el, "2026-11-30");
+    expect(
+      [...day.querySelectorAll('[data-test="row-name"]')]
+        .filter((name) => name.checkVisibility({ visibilityProperty: true }))
+        .map(text),
+    ).toEqual(["Restaurant", "Bar"]);
+  }
 });
 it.each([390, 1280])(
   "keeps one Closed on an all-day closed station date at %s pixels",
@@ -1294,11 +1348,19 @@ it.each([1280, 390].flatMap((width) => ["light", "dark"].map((theme) => ({ width
     expect(getComputedStyle(mark).backgroundColor).toBe(getComputedStyle(surface).backgroundColor);
     expect(getComputedStyle(mark).borderTopColor).not.toBe(getComputedStyle(mark).backgroundColor);
     surface.remove();
-    expect(mark.hasAttribute("data-joins-previous")).toBe(true);
-    expect(mark.hasAttribute("data-joins-next")).toBe(true);
-    expect(
-      Math.abs(mark.getBoundingClientRect().right - run("2026-12-20").getBoundingClientRect().left),
-    ).toBeLessThanOrEqual(1);
+    expect(mark.hasAttribute("data-joins-previous")).toBe(width === 1280);
+    expect(mark.hasAttribute("data-joins-next")).toBe(width === 1280);
+    if (width === 1280) {
+      expect(
+        Math.abs(
+          mark.getBoundingClientRect().right - run("2026-12-20").getBoundingClientRect().left,
+        ),
+      ).toBeLessThanOrEqual(1);
+    } else {
+      expect(mark.getBoundingClientRect().right).toBeLessThanOrEqual(
+        cell(el, "2026-12-19").getBoundingClientRect().right,
+      );
+    }
     expect(run("2026-12-20").hasAttribute("data-joins-next")).toBe(false);
     expect(run("2026-12-21").hasAttribute("data-joins-previous")).toBe(false);
     expect(run("2026-12-21").hasAttribute("data-joins-next")).toBe(false);

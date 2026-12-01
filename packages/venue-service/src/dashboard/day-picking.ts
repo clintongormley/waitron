@@ -25,6 +25,8 @@ export interface DayPickerOptions {
   dragOnTouch?: boolean;
   /** Allows independent dates beside the anchored run. */
   multiple?: boolean;
+  /** A vertically stacked calendar moves one day per arrow press. */
+  singleColumn?(): boolean;
   /** The long press, in milliseconds. Default 500. */
   holdMs?: number;
   /** A click, a tap, Space. */
@@ -409,9 +411,11 @@ export class DayPicker implements ReactiveController {
     const nativeTick = tickBox(day.button);
     const step = ARROWS[event.key];
     if (step !== undefined) {
-      event.preventDefault();
-      const next = addDays(date, step);
+      const singleColumn = this.#options.singleColumn?.();
+      const next = addDays(date, singleColumn ? Math.sign(step) : step);
       const button = this.#options.button(next);
+      if (singleColumn && button === null) return;
+      event.preventDefault();
       if (button === null) return;
       this.#focus = next;
       button.focus();

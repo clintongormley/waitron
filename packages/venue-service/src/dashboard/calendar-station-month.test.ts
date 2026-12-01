@@ -365,6 +365,7 @@ describe("A725 Calendar station month, migrated from Times", () => {
   });
 
   it("steps to the next month and reads that month's whole weeks for the station", async () => {
+    await page.viewport(1280, 800);
     const { el, calls } = await mount({ stationId: "grill" });
     await drawn(el, "2026-12-01", "grill").not.toBeNull();
     monthRoot(el)!.querySelector<HTMLElement>('[data-test="next-month"]')!.click();
@@ -711,7 +712,7 @@ it("keeps station row names and empty labels readable on a phone", async () => {
   const { el } = await mount({ show: "stations" });
   await drawn(el, "2026-12-01", "grill").not.toBeNull();
   expect(text(monthRoot(el)!.querySelector('[data-test="rows"]'))).toBe(
-    "Rows: Grill · Kitchen · Pass",
+    "Top bar: Grill · Kitchen · Bottom: Pass",
   );
   for (const label of monthRoot(el)!.querySelectorAll<HTMLElement>(".empty-track"))
     expect(label.scrollWidth, label.textContent).toBeLessThanOrEqual(label.clientWidth);
@@ -728,22 +729,16 @@ it("Month Show all keeps station colours beside time-only department rows", asyn
   expect(station.getAttribute("data-colour")).toBe("red");
 });
 
-it("keeps a long station name available on the Month row", async () => {
+it("keeps a long station name readable in the phone Month's row order", async () => {
   await page.viewport(390, 900);
   const h = harness();
   const long = "Kitchen for the restaurant and takeaway";
   h.state.stations = STATIONS.map((row) => (row.id === "kitchen" ? { ...row, name: long } : row));
   const { el } = await mount({ show: "stations" }, h);
   await drawn(el, "2026-12-01", "kitchen").not.toBeNull();
-  const heading = cell(el, "2026-12-01")!
-    .querySelector<HTMLElement>('[data-row="kitchen"]')!
-    .closest<HTMLElement>(".named-track")!;
-  expect(heading.title).toBe(long);
-  const text = heading.querySelector<HTMLElement>(".row-name")!;
-  expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
-  expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(
-    heading.getBoundingClientRect().right,
-  );
+  const rows = monthRoot(el)!.querySelector<HTMLElement>('[data-test="rows"]')!;
+  expect(text(rows)).toBe(`Top bar: Grill · ${long} · Bottom: Pass`);
+  expect(rows.scrollWidth).toBeLessThanOrEqual(rows.clientWidth);
 });
 
 it.each(["all", "stations"])(

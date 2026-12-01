@@ -1,6 +1,6 @@
 import { nowMark, nowMarkStyles, type NowMark } from "./calendar-now.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -69,6 +69,7 @@ export interface CalendarDaysOpen {
 
 /** A Monday, so its week names the columns Monday first. */
 const A_MONDAY = "2024-01-01";
+const MONTH_LIST_WIDTH = 600;
 
 interface Row {
   station?: boolean;
@@ -94,7 +95,6 @@ export class OpeningHoursMonthView extends LitElement {
       :host {
         display: block;
         min-width: 0;
-        container: month / inline-size;
       }
       .head {
         display: flex;
@@ -272,6 +272,15 @@ export class OpeningHoursMonthView extends LitElement {
         margin-inline-end: var(--wt-space-1);
         vertical-align: middle;
       }
+      .phone-rows {
+        margin: var(--wt-space-2) 0;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        overflow-wrap: anywhere;
+      }
+      .phone-rows strong {
+        color: var(--wt-color-text);
+      }
       .named-track .empty-track {
         overflow-wrap: anywhere;
         height: auto;
@@ -285,61 +294,72 @@ export class OpeningHoursMonthView extends LitElement {
         background: var(--period-fill);
       }
       .day-names {
-        display: contents;
+        display: flex;
+        gap: var(--wt-space-1);
+        min-block-size: 1lh;
       }
-      @container month (width >= 560px) {
-        .day-names {
-          display: flex;
-          gap: var(--wt-space-1);
-          min-block-size: 1lh;
-        }
-        .day-names .name {
-          display: block;
-          min-inline-size: 0;
-          white-space: nowrap;
-          text-overflow: ellipsis;
-        }
-        .day-names .word {
-          display: inline;
-        }
-        td:not(:first-child) .row-name {
-          visibility: hidden;
-        }
-        tr:has(.empty-track) .track-wrap {
-          min-block-size: 1lh;
-        }
-        .named-track .empty-track {
-          height: 1lh;
-          white-space: nowrap;
-          text-overflow: ellipsis;
-        }
+      .day-names .name {
+        display: block;
+        min-inline-size: 0;
+        white-space: nowrap;
+        text-overflow: ellipsis;
       }
-      @container month (width < 560px) {
-        .special-run[data-joins-next] {
-          inset-inline-end: calc(-1 * var(--wt-space-1) / 2);
-        }
-        table {
-          border-spacing: calc(var(--wt-space-1) / 2);
-        }
-        .day {
-          padding: var(--wt-space-1) calc(var(--wt-space-1) / 4);
-        }
-        .top {
-          flex-wrap: wrap;
-        }
-        .day[aria-current="date"] .date {
-          padding: 0 calc(var(--wt-space-1) / 2);
-          border-radius: var(--wt-radius-sm);
-          background: var(--wt-color-primary);
-          color: var(--wt-color-on-primary);
-        }
-        .today {
-          ${visuallyHiddenStyles}
-        }
-        .name,
-        .no-orders {
-          -webkit-line-clamp: 6;
-        }
+      .day-names .word {
+        display: inline;
+      }
+      td:not(:first-child) .row-name {
+        visibility: hidden;
+      }
+      .desktop-month tr:has(.empty-track) .track-wrap {
+        min-block-size: 1lh;
+      }
+      .desktop-month .named-track .empty-track {
+        height: 1lh;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .phone-month {
+        border-spacing: 0 var(--wt-space-2);
+      }
+      .phone-month .day {
+        display: grid;
+        grid-template-columns: calc(var(--wt-tap-min) + var(--wt-space-5)) minmax(0, 1fr);
+        align-items: center;
+        gap: var(--wt-space-2);
+        min-height: var(--wt-tap-min);
+        padding: var(--wt-space-2);
+        border-block-start-width: var(--wt-field-line-width);
+      }
+      .phone-month td[data-tint] .day {
+        border-block-start-color: var(--calendar-tick-outline, var(--wt-color-border));
+      }
+      .phone-month .top {
+        display: block;
+        padding: var(--wt-space-1) var(--wt-space-2);
+        border-radius: var(--wt-radius-sm);
+        background: var(--season-tint, var(--wt-color-surface));
+        color: var(--season-on-tint, var(--wt-color-text));
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .phone-month .today {
+        display: block;
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        color: var(--wt-color-text-muted);
+        font-weight: var(--wt-font-weight-normal);
+      }
+      .phone-month .day-hours {
+        display: grid;
+        gap: var(--wt-space-1);
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .phone-month .calendar-tick .day-hours {
+        padding-inline-end: var(--wt-space-5);
+      }
+      .phone-month .name {
+        display: block;
       }
     `,
   ];
@@ -363,10 +383,19 @@ export class OpeningHoursMonthView extends LitElement {
   /** The station Show shows, drawn in place of `model`'s departments; its rows read as orders. */
   @property({ attribute: false }) station?: StationShow;
   @property() show: CalendarShow = "";
+  @state() private narrow = false;
+  #layoutFrame = 0;
+  #resizes = new ResizeObserver(([entry]) => {
+    const narrow = entry!.contentRect.width < MONTH_LIST_WIDTH;
+    cancelAnimationFrame(this.#layoutFrame);
+    // The new layout changes the height the observer is delivering.
+    this.#layoutFrame = requestAnimationFrame(() => this.#setLayout(narrow));
+  });
   #dayPicker = new DayPicker(this, {
     button: (date) => this.#dayButton(date),
     canPick: () => !this.readOnly && (!this.station || !!this.selection),
     multiple: true,
+    singleColumn: () => this.narrow,
     ranged: (run) => this.selection?.add(run),
     choose: (date, _trigger, point) =>
       this.#emit<CalendarDayOpen>("calendar-day-open", {
@@ -377,6 +406,34 @@ export class OpeningHoursMonthView extends LitElement {
     open: (date, _run, _trigger, dates) =>
       this.#emit<CalendarDaysOpen>("calendar-days-open", { date, dates }),
   });
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.narrow = this.clientWidth < MONTH_LIST_WIDTH;
+    this.#resizes.observe(this);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#resizes.disconnect();
+    cancelAnimationFrame(this.#layoutFrame);
+  }
+
+  #setLayout(narrow: boolean): void {
+    if (this.narrow === narrow) return;
+    const before = this.shadowRoot?.activeElement?.closest<HTMLElement>("td[data-date]");
+    this.narrow = narrow;
+    if (before)
+      void this.updateComplete.then(() => {
+        const active = (this.getRootNode() as Document | ShadowRoot).activeElement;
+        if (active && active !== this && active !== document.body) return;
+        const date = before.dataset.date!;
+        (
+          this.#dayButton(date) ??
+          this.renderRoot.querySelector<HTMLElement>('td :is(button, input)[tabindex="0"]')
+        )?.focus();
+      });
+  }
 
   protected override willUpdate(changes: PropertyValues<this>): void {
     if (changes.has("selection")) this.#dayPicker.clear();
@@ -479,50 +536,56 @@ export class OpeningHoursMonthView extends LitElement {
       year: "numeric",
     });
     const more = isToday || lines.length > 0;
-    const body = html`<span class="top">
-        <span class="visually-hidden">${around.before}</span>
-        <span class="date" data-test="date-heading">${Number(day.date.slice(8))}</span>
-        <span class="visually-hidden">${around.after}${more || unseen ? ", " : ""}</span>
-        ${isToday ? html`<span class="today" data-test="today">${t("hours.today")}</span>` : nothing}
-      </span>
-      <span class="day-names">${nameLines}</span>
-      ${
-        none && !day.closedAllDay
-          ? html`<span class="no-orders" data-test="no-orders">${t("month.no_orders")}</span>`
-          : nothing
-      }
-      ${(none ? [] : rows).map((row) => {
-        const track = html`<span
-          class="track ${row.station && !row.ranges.length ? "empty-track" : ""}"
-          data-row=${row.key}
-          aria-hidden="true"
-        >
-          ${row.station && !row.ranges.length && !day.closedAllDay ? t("month.no_orders") : nothing}
-          ${row.ranges.map((range) => {
-            const period = names.period(range.periodId ?? "");
-            return html`<span
-              class="segment"
-              data-colour=${period.colour ?? nothing}
-              title=${format("day.open_range", { start: range.startsAt, end: range.endsAt })}
-              style=${place(range)}
-            ></span>`;
-          })}
-        </span>`;
-        return html`<span class="named-track" title=${row.name} aria-hidden="true">
-          <span class="row-name" data-test="row-name"
-            >${row.station ? stationIcon() : nothing}${row.name}</span
-          >
-          <span class="track-wrap">${track}${nowMark(this.mark, day)}</span>
-        </span>`;
-      })}
-      ${
-        !unseen || none
-          ? nothing
-          : html`<span class="visually-hidden">${more ? ", " : ""}${unseen}</span>`
-      }`;
+    const dateTag = html`<span class="top">
+      <span class="visually-hidden">${around.before}</span>
+      ${this.narrow ? html`<span aria-hidden="true">${formatWeekday(day.date, "short")} </span>` : nothing}
+      <span class="date" data-test="date-heading">${Number(day.date.slice(8))}</span>
+      <span class="visually-hidden">${around.after}${more || unseen ? ", " : ""}</span>
+      ${isToday ? html`<span class="today" data-test="today">${t("hours.today")}</span>` : nothing}
+    </span>`;
+    const hours = html`${this.narrow ? nameLines : html`<span class="day-names">${nameLines}</span>`}
+    ${
+      none && !day.closedAllDay
+        ? html`<span class="no-orders" data-test="no-orders">${t("month.no_orders")}</span>`
+        : nothing
+    }
+    ${(none ? [] : rows).map((row) => {
+      const track = html`<span
+        class="track ${row.station && !row.ranges.length ? "empty-track" : ""}"
+        data-row=${row.key}
+        aria-hidden="true"
+      >
+        ${row.station && !row.ranges.length && !day.closedAllDay ? t("month.no_orders") : nothing}
+        ${row.ranges.map((range) => {
+          const period = names.period(range.periodId ?? "");
+          return html`<span
+            class="segment"
+            data-colour=${period.colour ?? nothing}
+            title=${format("day.open_range", { start: range.startsAt, end: range.endsAt })}
+            style=${place(range)}
+          ></span>`;
+        })}
+      </span>`;
+      return html`<span class="named-track" title=${row.name} aria-hidden="true">
+        ${
+          this.narrow
+            ? nothing
+            : html`<span class="row-name" data-test="row-name"
+                >${row.station ? stationIcon() : nothing}${row.name}</span
+              >`
+        }
+        <span class="track-wrap">${track}${nowMark(this.mark, day)}</span>
+      </span>`;
+    })}
+    ${
+      !unseen || none
+        ? nothing
+        : html`<span class="visually-hidden">${more ? ", " : ""}${unseen}</span>`
+    }`;
+    const body = html`${dateTag}${this.narrow ? html`<span class="day-hours">${hours}</span>` : hours}`;
     const index = model.days.indexOf(day);
     const joins = (other: Day | undefined) =>
-      Boolean(day.specialDay && day.specialDay.id === other?.specialDay?.id);
+      !this.narrow && Boolean(day.specialDay && day.specialDay.id === other?.specialDay?.id);
     return html`<td
       data-date=${day.date}
       data-tint=${(day.seasonId && tints.get(day.seasonId)) || nothing}
@@ -578,7 +641,7 @@ export class OpeningHoursMonthView extends LitElement {
     );
     return html`<div class="head" data-calendar-toolbar>
         ${step(-1, "previous-month", "month.previous", "‹")}
-        ${fixedTitle(html`<h2 data-test="month" aria-live="polite">${title(shown)}</h2>`, titles)}
+        ${fixedTitle(html`<h2 id="month-title" data-test="month" aria-live="polite">${title(shown)}</h2>`, titles)}
         ${step(1, "next-month", "month.next", "›")}
         <wt-button
           variant="secondary"
@@ -616,7 +679,7 @@ export class OpeningHoursMonthView extends LitElement {
       return this.#grid(model, chosen, names);
     if (station.state === "loading") return nothing;
     return html`${
-      this.show
+      this.show && !this.narrow
         ? html`<p class="rows" data-test="rows">
             ${t("month.rows")}
             ${station.departments.map((row, index) => html`${index ? " · " : ""}${row.station ? stationIcon() : nothing}${row.name}`)}
@@ -642,41 +705,72 @@ export class OpeningHoursMonthView extends LitElement {
 
   #grid(model: OpeningHoursMonth, chosen: string, names: MonthNames) {
     const tints = seasonTints(model.seasons);
+    const days = this.narrow ? model.days.filter((day) => day.inMonth) : model.days;
     const stop =
       [this.#dayPicker.focusDate, this.civilToday ?? model.today].find(
-        (date): date is LocalDate => date != null && model.days.some((day) => day.date === date),
-      ) ?? model.days.find((day) => day.inMonth)!.date;
+        (date): date is LocalDate => date != null && days.some((day) => day.date === date),
+      ) ?? days.find((day) => day.inMonth)!.date;
     const on = this.#dayPicker.handlers;
-    const weeks = Array.from({ length: model.days.length / 7 }, (_, row) =>
-      model.days.slice(row * 7, row * 7 + 7),
-    );
-    return html` <table
-      class="picking"
-      @pointerdown=${on?.pointerdown}
-      @click=${on?.click}
-      @dblclick=${on?.dblclick}
-      @keydown=${on?.keydown}
-      @contextmenu=${on?.contextmenu}
-    >
-      <thead>
-        <tr>
-          ${Array.from({ length: 7 }, (_, index) => {
-            const date = addDays(A_MONDAY, index);
-            return html`<th scope="col" data-test="weekday" abbr=${formatWeekday(date, "long")}>
-              ${formatWeekday(date, "short")}
-            </th>`;
-          })}
-        </tr>
-      </thead>
-      <tbody>
-        ${weeks.map(
-          (week) =>
-            html`<tr>
-              ${week.map((day) => this.#cell(day, model, chosen, tints, names, stop))}
-            </tr>`,
-        )}
-      </tbody>
-    </table>`;
+    const rows = this.narrow
+      ? days.map((day) => [day])
+      : Array.from({ length: days.length / 7 }, (_, row) => days.slice(row * 7, row * 7 + 7));
+    return html`${this.narrow ? this.#rowOrder(this.#rows(days[0]!, chosen, names)) : nothing}
+      <table
+        class=${this.narrow ? "picking phone-month" : "picking desktop-month"}
+        role=${this.narrow ? "grid" : nothing}
+        aria-labelledby=${this.narrow ? "month-title" : nothing}
+        @pointerdown=${on?.pointerdown}
+        @click=${on?.click}
+        @dblclick=${on?.dblclick}
+        @keydown=${on?.keydown}
+        @contextmenu=${on?.contextmenu}
+      >
+        ${
+          this.narrow
+            ? nothing
+            : html`<thead>
+                <tr>
+                  ${Array.from({ length: 7 }, (_, index) => {
+                    const date = addDays(A_MONDAY, index);
+                    return html`<th
+                      scope="col"
+                      data-test="weekday"
+                      abbr=${formatWeekday(date, "long")}
+                    >
+                      ${formatWeekday(date, "short")}
+                    </th>`;
+                  })}
+                </tr>
+              </thead>`
+        }
+        <tbody>
+          ${rows.map(
+            (row) =>
+              html`<tr>
+                ${row.map((day) => this.#cell(day, model, chosen, tints, names, stop))}
+              </tr>`,
+          )}
+        </tbody>
+      </table>`;
+  }
+
+  #rowOrder(rows: readonly Row[]) {
+    if (!rows.length) return nothing;
+    return html`<p class="rows phone-rows" data-test="rows">
+      ${rows.map(
+        (row, i) =>
+          html`${i ? " · " : ""}${
+              rows.length === 1
+                ? nothing
+                : i === 0
+                  ? t("month.top_bar")
+                  : i === rows.length - 1
+                    ? t("month.bottom_bar")
+                    : nothing
+            }
+            ${row.station ? stationIcon() : nothing}<strong>${row.name}</strong>`,
+      )}
+    </p>`;
   }
 }
 

@@ -6299,7 +6299,7 @@ Opening hours' Year.
   name gives the holiday's name beside the special day's; the grid itself shows only the marks,
   and the day box only the special day's name.
 - **Month.** `/view/month/month/<yyyy-mm>` (`opening-hours-month.ts`); with no month, the month
-  holding the venue's today. It draws the whole Monday-to-Sunday weeks covering the month, the
+  holding the venue's today. At 600 px of Calendar width or wider, it draws the whole Monday-to-Sunday weeks covering the month, the
   neighbouring months' dates faint, and each date heading carries only the day's number (the
   column heading names the weekday) and a Today marker. Each date shows its special day's name
   and its public holiday's name, the holiday's in red and given once when the two are the same
@@ -6333,15 +6333,17 @@ Opening hours' Year.
   Each station draws one named row in its saved colour. Its bar joins overlapping or touching
   ranges on the day's scale and leaves gaps between separate stretches. Its labels give the times.
   A date with no station hours reads Closed once in a single-station view. An all-day closed date
-  uses its name's Closed. Month names each row inside its date. Rows grow to fit the tallest date
-  in their week.
+  uses its name's Closed. Below 600 px of Calendar width, Month shows only dates in that month,
+  one date per row, with the weekday, date and Today label on a season-tinted tag. The track names
+  above the dates follow Show, and Up and Down move one date. At wider widths, rows grow to fit the
+  tallest date in their week, and Up and Down move seven dates.
   A pending station-only read draws no dates; a failed station read shows an alert.
   Show all keeps loaded department rows while its station batch is pending or refused.
   A failed station-list read leaves department choices available. The explanation remains beneath
   Show while stations are offered; both management pages remain available in the sidebar.
   Station dates open the day box but cannot select a run for an hours edit.
   Special dates carry solid purple runs in place of their season line, with opaque surface-colour
-  gaps, joining only adjacent dates of the same special-day id within one week.
+  gaps, joining only adjacent dates of the same special-day id within one week in the wide layout.
 - **Week.** `/view/week[/department/<id>|/station/<id>][/week/<yyyy-mm-dd>]` (`opening-hours-week.ts`) draws,
   when the Week itself is 560 px wide or more, the Monday-to-Sunday week holding the `week` date,
   which need not be a Monday. A missing, malformed
