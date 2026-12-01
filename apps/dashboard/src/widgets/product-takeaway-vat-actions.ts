@@ -102,8 +102,7 @@ export class ProductTakeawayVatActions {
       );
       return;
     }
-    // A live update can move a product into or out of a selected category while the dialog is
-    // open; Save sends only the products the dialog has shown.
+    // A live update can move a product into or out of a selected category while the dialog is open.
     if (!sameProducts(chosen.ids, opened.ids)) {
       this.#chosen = chosen;
       this.#selectionChanged = true;

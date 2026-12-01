@@ -2881,7 +2881,7 @@ selecting. Pressing it again clears the selection and leaves the mode.
 While selecting, show a separate bar directly below Search, above the table body. Put the live
 selected count, Move to…, **Mark available**, **Mark unavailable**, **Change takeaway VAT** (only
 where the venue's area charges takeaway VAT), Delete and Done in that bar. Enable the availability
-actions and Change takeaway VAT when the selection includes any products. Either action applies in
+actions and Change takeaway VAT when the selection includes any products. Each of these actions applies in
 one request to the ticked products and those in ticked categories and their subcategories, even
 when search or filters hide them. The selected count says how many ticks search or filters hide.
 At phone width, put the count and Done on the first line and the action buttons below it.

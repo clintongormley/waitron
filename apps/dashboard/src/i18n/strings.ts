@@ -3036,7 +3036,7 @@ export const en = {
   "takeaway_vat_change.deleted": "No takeaway VAT was changed: {name} was deleted.",
   "takeaway_vat_change.refused": "No takeaway VAT was changed. {reason}",
   "takeaway_vat_change.selection_changed":
-    "The selected products changed while this window was open, so no takeaway VAT was changed. Check them and press Save again.",
+    "The selected products changed while this window was open, so no takeaway VAT was changed. What is shown here is up to date; choose Save to try again.",
   "takeaway_vat_change.selection_empty":
     "No takeaway VAT was changed: the selection no longer holds any product.",
   "editor.rate_percent": "{rate}%",
@@ -8287,7 +8287,7 @@ export const es: Record<StringKey, string> = {
   "takeaway_vat_change.deleted": "No se cambió ningún IVA para llevar: {name} se eliminó.",
   "takeaway_vat_change.refused": "No se cambió ningún IVA para llevar. {reason}",
   "takeaway_vat_change.selection_changed":
-    "Los productos seleccionados cambiaron mientras la ventana estaba abierta, así que no se cambió ningún IVA para llevar. Revísalos y vuelve a pulsar Guardar.",
+    "Los productos seleccionados cambiaron mientras la ventana estaba abierta, así que no se cambió ningún IVA para llevar. Lo que se muestra aquí está actualizado; elige Guardar para volver a intentarlo.",
   "takeaway_vat_change.selection_empty":
     "No se cambió ningún IVA para llevar: la selección ya no contiene ningún producto.",
   "editor.rate_percent": "{rate} %",

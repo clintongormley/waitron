@@ -6401,7 +6401,7 @@ it("words the saved takeaway VAT notice again when the language changes", async 
   );
 });
 
-it("names a selected product's unavailable variant with its own rate, which keeps it if switched back on", async () => {
+it("names a selected product's unavailable variant with its own rate, which keeps it when marked available again", async () => {
   const { el, api } = await mountTakeawayVat({
     products: [
       {
@@ -6503,7 +6503,7 @@ it("sends nothing when a list update changes the selected products while the cha
   expect(vat.open).toBe(true);
   expect(vat.busy).toBe(false);
   expect(takeawayVatBottom(vat)).toBe(
-    "The selected products changed while this window was open, so no takeaway VAT was changed. Check them and press Save again.",
+    "The selected products changed while this window was open, so no takeaway VAT was changed. What is shown here is up to date; choose Save to try again.",
   );
   expect(takeawayVatText(vat, "takeaway-vat-subject")).toBe("2 products");
   expect(takeawayVatText(vat, "takeaway-vat-note")).toBe(
