@@ -45,6 +45,7 @@ import {
 import type { ExtraList, ExtraListInput, Product } from "../api/client.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { extraProductChoices, type ExtraProductChoice } from "./extra-product-choices.js";
+import { extraListFormPhoneStyles } from "./extra-list-form-phone.styles.js";
 
 const decreaseLabel = (label: string) => fill("action.decrease", { label });
 const increaseLabel = (label: string) => fill("action.increase", { label });
@@ -207,120 +208,8 @@ export class ExtraListForm extends LitElement {
       .card-label {
         display: none;
       }
-      @container (max-width: 30rem) {
-        table,
-        tbody {
-          display: block;
-          min-width: 0;
-        }
-        colgroup,
-        thead,
-        .fixed-portion {
-          display: none;
-        }
-        tbody tr {
-          --price-width: calc(var(--wt-price-field-width) + var(--wt-space-6));
-          display: grid;
-          reading-flow: grid-rows;
-          grid-template-columns:
-            var(--wt-tap-min) minmax(var(--wt-stepper-field-width), 1fr) minmax(0, max-content)
-            var(--remove-button-width);
-          gap: var(--wt-space-1) var(--wt-space-2);
-          align-items: end;
-          padding-block: var(--wt-space-1) var(--wt-space-3);
-          border-block-end: 1px solid var(--wt-color-border);
-        }
-        .table-wrap tbody td {
-          display: block;
-          width: auto;
-          min-width: 0;
-          white-space: normal;
-          padding: 0;
-          border: 0;
-        }
-        .card-label {
-          display: block;
-          margin-block-end: var(--wt-space-1);
-          color: var(--wt-color-text-muted);
-          font-size: var(--wt-font-size-sm);
-        }
-        .table-wrap tbody td:first-child {
-          grid-area: 1 / 1 / 4;
-          align-self: start;
-        }
-        .table-wrap tbody td:nth-child(2) {
-          grid-area: 1 / 2;
-          align-self: start;
-          padding-block-start: calc((var(--wt-tap-min) - 1lh) / 2);
-          font-weight: var(--wt-font-weight-bold);
-        }
-        .table-wrap tbody td:nth-child(3) {
-          grid-area: 2 / 2;
-        }
-        .table-wrap tbody tr:has(wt-input) td:nth-child(3) .card-label {
-          max-inline-size: var(--wt-stepper-field-width);
-        }
-        .table-wrap tbody td:nth-child(4) {
-          grid-area: 1 / 3;
-          display: flex;
-          align-items: center;
-          justify-content: end;
-          align-self: start;
-          min-block-size: var(--wt-tap-min);
-          gap: var(--wt-space-2);
-        }
-        .table-wrap tbody td:nth-child(4) .card-label {
-          margin: 0;
-          overflow-wrap: anywhere;
-        }
-        .table-wrap tbody td:nth-child(4) wt-switch {
-          flex-shrink: 0;
-        }
-        .table-wrap tbody td:nth-child(5) {
-          grid-area: 2 / 2 / 3 / 5;
-          contain: inline-size;
-          margin-inline-start: calc(var(--wt-stepper-field-width) + var(--wt-space-2));
-          margin-inline-end: calc(var(--price-width) + var(--wt-space-2));
-        }
-        .table-wrap tbody td:nth-child(5):not(:has(wt-input)) {
-          display: none;
-        }
-        .table-wrap tbody td:nth-child(6) {
-          grid-area: 2 / 2 / 3 / 5;
-          justify-self: end;
-          inline-size: var(--price-width);
-          max-inline-size: calc(100% - var(--wt-stepper-field-width) - var(--wt-space-2));
-        }
-        .table-wrap tbody td:nth-child(6) .card-label {
-          text-align: end;
-        }
-        .table-wrap tbody td:last-child {
-          grid-area: 1 / 4;
-          align-self: start;
-        }
-        wt-price-input {
-          --wt-space-3: var(--wt-space-2);
-          inline-size: 100%;
-        }
-        wt-price-input::part(amount) {
-          width: calc(var(--wt-space-6) * 3 + var(--wt-space-4));
-          min-width: 0;
-        }
-        wt-price-input::part(unit) {
-          flex: 1 1 0;
-          min-width: 0;
-          padding-inline: 0;
-          overflow-wrap: anywhere;
-        }
-      }
-      @container (max-width: 350px) {
-        .table-wrap tbody td:nth-child(5) {
-          grid-area: 3 / 2 / 4 / 5;
-          max-inline-size: var(--price-width);
-          margin-inline: 0;
-        }
-      }
     `,
+    extraListFormPhoneStyles,
   ];
 
   @property({ type: Boolean }) open = false;
