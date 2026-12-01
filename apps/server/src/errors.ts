@@ -266,6 +266,7 @@ declare module "@waitron/shared" {
      * refuses to start rather than sell beside the main box.
      */
     "node.state_missing": Record<string, never>;
+    "node.membership_missing": Record<string, never>;
     /**
      * This box's node.db records an emergency copy of the venue that has not been activated (its
      * role is still `mirror`), or this start names another node id than the copy's, or none, so an

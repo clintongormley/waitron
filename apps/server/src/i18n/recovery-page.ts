@@ -319,6 +319,18 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
         "Instala una versión de Waitron que indique el mismo productor que las facturas de este servidor. Una versión con un productor nuevo abre su nueva instalación fiscal por sí sola cuando se instala como actualización.",
     },
   },
+  "node.membership_missing": {
+    "en-GB": {
+      title: "This box has lost its list of boxes",
+      action:
+        "The missing list points to a fault in Waitron or this box’s storage. If another box is already serving as the main box, keep taking sales there and check this box’s entry on the Servers page. Use “Retry a normal boot” to check the list again. This box stays out of sales and tax filing while the list is missing.",
+    },
+    "es-ES": {
+      title: "Este servidor ha perdido su lista de servidores",
+      action:
+        "La falta de la lista indica un fallo en Waitron o en el almacenamiento de este servidor. Si otro servidor ya funciona como servidor principal, sigue cobrando allí y comprueba la ficha de este servidor en Servidores. Pulsa «Reintentar un arranque normal» para volver a comprobar la lista. Mientras falte, este servidor no tramita ventas ni envía registros a Hacienda.",
+    },
+  },
   "node.state_missing": {
     "en-GB": {
       title: "This box has lost its record of which box it is",

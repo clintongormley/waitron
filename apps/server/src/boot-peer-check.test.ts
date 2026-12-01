@@ -1027,6 +1027,35 @@ describe("checkPeersAtStart with real signatures — charts that disagree at one
       [OLD, "serving-secondary"],
     ]);
 
+  it.each([
+    ["older chart", bySpare(fencing(2))],
+    [
+      "same-term chart without a successor",
+      bySpare(
+        chart(3, [
+          [SELF, "evicted"],
+          [SPARE, "serving-secondary"],
+        ]),
+      ),
+    ],
+    ["unverified chart", signedBy(SPARE, generateNodeKeyPair().privateKey, fencing(4))],
+    ["chart that still lists this box as primary", bySpare(serving(4))],
+  ] as const)(
+    "a %s from the till route supplies neither a stop nor agreement",
+    async (_, incoming) => {
+      const held = bySelf(serving(3));
+      const persist = vi.fn(async () => {});
+      const readRefusalChart = vi.fn(async () => incoming);
+      const check = {
+        ...deps({ held, accept: persistingAccept({ held, trustSet, persist }) }),
+        readRefusalChart,
+      };
+      expect(await checkPeersAtStart(check)).toBe("wait");
+      expect(readRefusalChart).toHaveBeenCalledOnce();
+      expect(persist).not.toHaveBeenCalled();
+    },
+  );
+
   async function run(
     held: SignedMembershipDocument,
     spareChart: SignedMembershipDocument,

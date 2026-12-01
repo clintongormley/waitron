@@ -11,6 +11,7 @@ import {
 } from "@waitron/db";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { createPinThrottle } from "@waitron/identity";
 import { endorseKey, type NodeStanding } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { pinPrimaryKeyTx, readHandoverRestriction, writeMirrorLink } from "@waitron/node-db";
@@ -35,6 +36,8 @@ import {
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { retainHttpListener } from "./testing/retained-http-listener.js";
+import { deps as tillDeps } from "./testing/till-api.test-support.js";
+import { mountTillSessionRoutes } from "./till-session-routes.js";
 
 vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
@@ -57,7 +60,11 @@ const boxCaPem = mintSelfSignedServerCert({
   now: new Date(),
 }).caCertPem;
 
-async function linkedBoxes(held: boolean, takeover = false) {
+async function linkedBoxes(
+  held: boolean,
+  peerState:
+    "same" | "takeover" | "removed" | "removed-at-held-term" | "removed-without-successor" = "same",
+) {
   beforeServerStarts();
   await seedVenue(returning.db, { name: "Returning box venue", invoiceLocales: ["en"] });
   await seedModuleSettings(returning.db, { "fiscal-none": false });
@@ -82,12 +89,13 @@ async function linkedBoxes(held: boolean, takeover = false) {
   );
   const endorsement = endorseKey(RETURNING, returningPublic, ORIGINAL, originalPrivate);
 
+  await seedVenue(original.db, { name: "Original box venue", invoiceLocales: ["en"] });
   const app = new Hono();
   const requests: { method: string; path: string; status: number; body?: unknown }[] = [];
   app.use("*", async (c, next) => {
     await next();
     const { method, path } = c.req;
-    if (path !== SIGNED_REQUEST.path && path !== "/management-api/membership") return;
+    if (![SIGNED_REQUEST.path, "/management-api/membership", "/api/till"].includes(path)) return;
     requests.push({
       method,
       path,
@@ -99,7 +107,9 @@ async function linkedBoxes(held: boolean, takeover = false) {
     "127.0.0.1",
     createServer(getRequestListener(app.fetch)),
   );
-  onTestFinished(() => listener.close());
+  onTestFinished(async () => {
+    if (listener.server.listening) await listener.close();
+  });
   const peerUrl = `http://${listener.host}:${listener.port}`;
   const log = () => {};
   mountPeerStatusApi(app, { db: original.db, node: original.node, nodeId: ORIGINAL, ring }, log);
@@ -117,9 +127,16 @@ async function linkedBoxes(held: boolean, takeover = false) {
     ring,
   );
 
+  mountTillSessionRoutes(app, tillDeps(original.db), log, createPinThrottle());
+
   const chart = (term: number, serving: string) => {
-    const standing = (id: string): NodeStanding =>
-      id === serving ? "serving-primary" : "sell-only";
+    const removed = serving === ORIGINAL && peerState.startsWith("removed");
+    const standing = (id: string): NodeStanding => {
+      if (id === RETURNING && removed) return "evicted";
+      if (id === ORIGINAL && removed && peerState === "removed-without-successor")
+        return "serving-secondary";
+      return id === serving ? "serving-primary" : "sell-only";
+    };
     const privateKey = serving === RETURNING ? returningPrivate : originalPrivate;
     const publicKey = serving === RETURNING ? returningPublic : originalPublic;
     return {
@@ -135,9 +152,14 @@ async function linkedBoxes(held: boolean, takeover = false) {
     };
   };
   if (held) await writeNodeMembership(returning.db, chart(1, RETURNING));
-  await writeNodeMembership(original.db, takeover ? chart(2, ORIGINAL) : chart(1, RETURNING));
+  await writeNodeMembership(
+    original.db,
+    peerState === "same"
+      ? chart(1, RETURNING)
+      : chart(peerState === "removed-at-held-term" ? 1 : 2, ORIGINAL),
+  );
   await writeMirrorLink(returning.node, RETURNING, {
-    originUrl: takeover ? STALE_LINK : peerUrl,
+    originUrl: peerState === "takeover" ? STALE_LINK : peerUrl,
     boxHostname: "original.example.test",
     boxCaPem,
     originNodeId: ORIGINAL,
@@ -145,7 +167,7 @@ async function linkedBoxes(held: boolean, takeover = false) {
 
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-reconcile-"));
   onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
-  return { requests, stateDir };
+  return { requests, stateDir, closePeer: listener.close };
 }
 
 async function withReturningBox(stateDir: string, visit: () => Promise<void>): Promise<void> {
@@ -172,19 +194,58 @@ it("a promoted spare with an unchanged chart starts after the signed check alone
   expect(requests).toEqual([SIGNED_REQUEST]);
 }, 60_000);
 
-it("a box with a saved link and no chart starts without a membership request", async () => {
+it("a box with a saved link and no chart refuses to start", async () => {
   const { requests, stateDir } = await linkedBoxes(false);
-  await withReturningBox(stateDir, async () => {
-    const response = await fetch(`http://127.0.0.1:${httpPort()}/api/node`);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ acceptingSales: true });
+  await expect(withReturningBox(stateDir, async () => {})).rejects.toMatchObject({
+    code: "node.membership_missing",
   });
   expect(await readNodeMembership(returning.db)).toBeNull();
   expect(requests).toEqual([]);
 }, 60_000);
 
+it.each([
+  ["removed", 2, ORIGINAL],
+  ["removed-without-successor", 2, null],
+  ["removed-at-held-term", 1, ORIGINAL],
+] as const)(
+  "a returning box stays out of sales across restart when its signed chart says %s",
+  async (peerState, term, successor) => {
+    const { requests, stateDir, closePeer } = await linkedBoxes(true, peerState);
+    const heldBefore = await readNodeMembership(returning.db);
+    const refusesSales = async () => {
+      const response = await fetch(`http://127.0.0.1:${httpPort()}/api/node`);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ acceptingSales: false });
+    };
+    await withReturningBox(stateDir, refusesSales);
+    const chart = await readNodeMembership(original.db);
+    expect(requests).toEqual([
+      { method: "POST", path: SIGNED_REQUEST.path, status: 401 },
+      {
+        method: "GET",
+        path: "/api/till",
+        status: 200,
+        body: expect.objectContaining({ membership: chart }),
+      },
+    ]);
+    expect(await readNodeMembership(returning.db)).toEqual(term === 1 ? heldBefore : chart);
+    expect(await readHandoverRestriction(returning.node, RETURNING)).toEqual(
+      successor === null
+        ? null
+        : expect.objectContaining({
+            kind: "superseded",
+            successorNodeId: successor,
+            membershipTerm: term,
+          }),
+    );
+    await closePeer();
+    await withReturningBox(stateDir, refusesSales);
+  },
+  60_000,
+);
+
 it("a restored box asks the address in its chart and records a takeover before it can sell", async () => {
-  const { requests, stateDir } = await linkedBoxes(true, true);
+  const { requests, stateDir } = await linkedBoxes(true, "takeover");
   await ensureBoxSecrets({
     stateDir,
     hostnames: ["waitron.local", "localhost"],
