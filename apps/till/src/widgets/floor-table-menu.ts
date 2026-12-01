@@ -69,13 +69,23 @@ export function floorMenuHeading(table: TableState, heading: string): string {
   return name && name !== heading ? `${heading} · ${name}` : heading;
 }
 
-export async function readFloorTableOwes(api: TillApi, partyId: string, signal: AbortSignal) {
-  const bills = await api.getPartyBills(partyId, { signal });
+export async function readFloorTableOwes(
+  api: TillApi,
+  party: TableParty,
+  saveWasPending: boolean,
+  signal: AbortSignal,
+) {
+  const bills = await api.getPartyBills(party.id, { signal });
   const unpaid = bills.filter((bill) => owing(bill) && !bill.leftUnpaid);
   const bill = unpaid[0];
-  if (unpaid.length !== 1 || bill?.status !== "open" || signal.aborted)
+  if (
+    unpaid.length !== 1 ||
+    bill?.status !== "open" ||
+    signal.aborted ||
+    (!saveWasPending && !party.unsentDrafts.some(({ billId }) => billId === bill.workingOrderId))
+  )
     return tableStillToPay(bills, undefined, "0");
-  const quote = await api.getDraftPreview(partyId, bill.workingOrderId, { signal });
+  const quote = await api.getDraftPreview(party.id, bill.workingOrderId, { signal });
   if (quote.billId !== bill.workingOrderId || quote.billRevision !== bill.revision)
     return undefined;
   const adds = unsentAdds(bill, decimal(bill.total), [], quote.total);

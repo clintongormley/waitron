@@ -23189,7 +23189,8 @@ export class TillApp extends LitElement {
   };
 
   #flushDraftForFloor(): Promise<boolean> {
-    const partyId = this.#draftSync?.partyId;
+    const sync = this.#draftSync;
+    const partyId = sync?.ownEditWaiting ? sync.partyId : undefined;
     const done = this.#flushDraft(true).finally(() => {
       if (partyId !== undefined && this.#floorDraftSaves.get(partyId)?.done === done)
         this.#floorDraftSaves.delete(partyId);

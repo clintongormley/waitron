@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -7,6 +7,7 @@ import { en, es } from "../i18n/strings.js";
 import { paidWords, partyPaid, type TillTableDetailsSheet } from "./table-details-sheet.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { noOrderWarning } from "../../test/table-warning.js";
+import { stubApi, tabBill } from "../../test/party-app-fixture.js";
 
 afterEach(cleanupWidgets);
 afterEach(() => setLocale("en"));
@@ -78,6 +79,50 @@ const lines = (el: TillTableDetailsSheet) =>
   );
 
 describe("till-table-details-sheet", () => {
+  it("uses the bill amount without a draft preview when Floor shows no draft", async () => {
+    const getDraftPreview = vi.fn();
+    const el = await mount({
+      table: table({ ...seated, party: party({ outstanding: "36.50" }) }),
+      api: stubApi({
+        getPartyBills: async () => [{ ...tabBill, total: "38.50", outstanding: "38.50" }],
+        getDraftPreview,
+      }),
+    });
+    await expect.poll(() => text(el, "[data-table-summary]")).toContain("€38.50");
+    expect(getDraftPreview).not.toHaveBeenCalled();
+  });
+
+  it("keeps the saved Floor amount when a draft price uses another bill revision", async () => {
+    const bill = { ...tabBill, total: "38.50", outstanding: "38.50" };
+    const getDraftPreview = vi.fn(async () => ({
+      billId: bill.workingOrderId,
+      billRevision: bill.revision + 1,
+      total: "44.00",
+    }));
+    const el = await mount({
+      table: table({
+        ...seated,
+        party: party({
+          outstanding: "38.50",
+          unsentDrafts: [
+            {
+              billId: bill.workingOrderId,
+              billNumber: 1,
+              ownerId: "clerk",
+              ownerName: "Cashier",
+              lineCount: 1,
+              savedAt: "2026-10-10T18:24:00.000Z",
+            },
+          ],
+        }),
+      }),
+      api: stubApi({ getPartyBills: async () => [bill], getDraftPreview }),
+    });
+    await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce());
+    await el.updateComplete;
+    expect(text(el, "[data-table-summary]")).toContain("€38.50");
+  });
+
   it("labels Split tables… in English and Spanish", async () => {
     const long = table({
       id: "long",

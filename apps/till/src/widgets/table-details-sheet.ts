@@ -228,7 +228,7 @@ export class TillTableDetailsSheet extends LitElement {
 
   #allergyRead?: { api: TillApi; partyId: string; abort: AbortController };
   #allergy: PartyAllergyRead | null = null;
-  #amountRead?: { api: TillApi; partyId: string; savedAmount: string; abort: AbortController };
+  #amountRead?: { api: TillApi; party: TableParty; draftKey: string; abort: AbortController };
   #outstanding?: string;
 
   #actionsParty(): TableParty | null {
@@ -261,26 +261,35 @@ export class TillTableDetailsSheet extends LitElement {
   #followAmount(): void {
     const party = this.table?.party;
     const api = this.api;
-    const current = this.#amountRead;
-    if (current !== undefined && current.partyId === party?.id && current.api === api) {
-      if (current.savedAmount !== party.outstanding) {
-        current.abort.abort();
-        this.#outstanding = undefined;
-      }
+    if (party == null || api === undefined) {
+      this.#clearAmount();
       return;
     }
+    const draftKey = party.unsentDrafts
+      .map(({ billId, savedAt, lineCount }) => `${billId}/${savedAt}/${lineCount}`)
+      .sort()
+      .join(",");
+    const current = this.#amountRead;
+    if (
+      current?.api === api &&
+      current.party.id === party.id &&
+      current.party.outstanding === party.outstanding &&
+      current.party.billCount === party.billCount &&
+      current.draftKey === draftKey
+    )
+      return;
     this.#clearAmount();
-    if (party == null || api === undefined) return;
     const abort = new AbortController();
-    this.#amountRead = { api, partyId: party.id, savedAmount: party.outstanding, abort };
-    void this.#readAmount(api, party.id, abort.signal);
+    this.#amountRead = { api, party, draftKey, abort };
+    void this.#readAmount(api, party, abort.signal);
   }
 
-  async #readAmount(api: TillApi, partyId: string, signal: AbortSignal): Promise<void> {
+  async #readAmount(api: TillApi, party: TableParty, signal: AbortSignal): Promise<void> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS, signal);
     try {
-      if ((await this.pendingDraftSave?.(partyId)) === false || limit.signal.aborted) return;
-      const outstanding = await readFloorTableOwes(api, partyId, limit.signal);
+      const save = this.pendingDraftSave?.(party.id);
+      if ((await save) === false || limit.signal.aborted) return;
+      const outstanding = await readFloorTableOwes(api, party, save !== undefined, limit.signal);
       if (!limit.signal.aborted) {
         this.#outstanding = outstanding;
         this.requestUpdate();
