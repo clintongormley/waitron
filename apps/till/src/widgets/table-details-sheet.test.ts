@@ -668,7 +668,11 @@ describe("till-table-details-sheet", () => {
 
     it("puts the first-order warning and its Snooze on their own strip beneath Forgotten", async () => {
       const el = await mount({
-        table: { ...warned, timingBand: "forgotten" },
+        table: {
+          ...warned,
+          timingBand: "forgotten",
+          signals: [warned.signals[0]!, { kind: "long_wait", band: "forgotten" }],
+        },
         canSnoozeWarnings: true,
         now,
       });
@@ -683,6 +687,11 @@ describe("till-table-details-sheet", () => {
         ["Take the order · 5 min", "Snooze 5 min"],
       ]);
       expect(find(el, '[data-chip="table-warning"]')).toBeNull();
+      expect(find(el, '[data-chip="long-wait"]')).toBeNull();
+
+      el.table = { ...el.table!, readyToServe: 1 };
+      await el.updateComplete;
+      expect(text(el, '[data-chip="long-wait"]')).toBe("Forgotten");
     });
 
     it("shows the warning to a device that cannot snooze it", async () => {
