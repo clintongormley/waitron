@@ -20,6 +20,8 @@ export interface OrderFoot {
    * Send. */
   readonly sendCount: number | null;
   readonly sendDisabled?: boolean;
+  /** A help badge drawn after the buttons, for the screen to hang where it wants. */
+  readonly help?: TemplateResult;
   readonly busy?: boolean;
   readonly onMenu: () => void;
   readonly onPay?: () => void;
@@ -155,6 +157,6 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
                 : t("table.foot_send").replace("{n}", String(foot.sendCount))
             }</wt-button
           >`
-    }
+    }${foot.help ?? nothing}
   </wt-foot-button-bar>`;
 }

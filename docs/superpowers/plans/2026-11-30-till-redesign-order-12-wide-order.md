@@ -104,7 +104,10 @@ search rows (§5 and §8 say tiles).
    a handheld it takes the sheet's embedded placement (`:31–34`), reaching the page's padding.
 3. **The head** keeps its look, except two things `m` drops: the “Table order” title is not drawn
    at wide (the handheld path already draws none), and nor is the status pin (Q5). The pin's
-   once-per-party flash notice (`widgets/table-status.ts:146`) stays.
+   once-per-party flash notice (`widgets/table-status.ts:146`) stays. (2026-11-30, watcher 12:57:
+   the status pin stays, at the end of the name line, as frame m draws it; later fixes changed where
+   the order opens and pinned a printing problem, see `docs/developers/design-system.md`, "The table
+   order side by side".)
 4. **The foot.** 9a's `.order-dock.beside`, its 2/5 width and the 3:2 shares leave
    `table-order-layout.ts`. At wide the foot's buttons are 56 tall, as `m` draws them
    (`--wt-foot-action-height: var(--wt-field-height)`, which is 56, `structure.css:40`). Its

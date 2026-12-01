@@ -113,6 +113,48 @@ export function scrollAreaOf(element: Element): Element {
   return scroller ?? document.scrollingElement ?? document.documentElement;
 }
 
+/** Scrolls `row` into view, again when that scroll ends, and again whenever what sits above it
+ * in its scroll area grows or shrinks, while the row still scrolls in the same area, until a person
+ * touches or scrolls the area or 1.5 s pass. What sits above a dish just added can still change
+ * after the reveal (the box's price of the New order brings back the set-menu switch), and neither Chromium's smooth scroll nor scroll anchoring
+ * follows the row: a smooth scroll can end where it first aimed, and anchoring holds a part above
+ * the change in place. Revealing a row already shown moves nothing. */
+export function revealAddedRow(row: HTMLElement, current: () => boolean): void {
+  const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+  const reveal = () => row.scrollIntoView({ block: "nearest", inline: "nearest", behavior });
+  const area = scrollAreaOf(row);
+  const target = area === document.scrollingElement ? document : area;
+  const touches = ["wheel", "touchstart", "pointerdown", "keydown"];
+  const placeOf = () => row.getBoundingClientRect().top - areaTop(area) + area.scrollTop;
+  const listen = (on: boolean) => {
+    const change = on ? "addEventListener" : "removeEventListener";
+    target[change]("scrollend", settle);
+    for (const kind of touches) target[change](kind, stop, { passive: true });
+  };
+  const still = () => current() && scrollAreaOf(row) === area;
+  function stop() {
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    listen(false);
+  }
+  function settle() {
+    target.removeEventListener("scrollend", settle);
+    if (still()) reveal();
+  }
+  let place = placeOf();
+  function follow() {
+    if (!current() || !row.isConnected) return stop();
+    const now = placeOf();
+    if (Math.abs(now - place) > 0.5 && still()) reveal();
+    place = now;
+    frame = requestAnimationFrame(follow);
+  }
+  const timer = setTimeout(stop, 1500);
+  let frame = requestAnimationFrame(follow);
+  listen(true);
+  reveal();
+}
+
 /** Where what `scroller` shows starts, in the viewport. */
 export function areaTop(scroller: Element): number {
   return scroller === document.scrollingElement

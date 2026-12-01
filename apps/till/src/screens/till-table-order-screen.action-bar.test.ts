@@ -17,11 +17,13 @@ import {
   beer,
   menuOf,
   mount,
+  orderScroller,
   resized,
   scrollSettled,
   showView,
   shownView,
   tap,
+  tickedForBarWhenWide,
 } from "./till-table-order-screen.test-helpers.js";
 import { storedDish } from "./till-table-order-screen.sent-fallback.test-helpers.js";
 import {
@@ -65,13 +67,18 @@ async function orderedInWindow(
   height: number,
   over: Partial<TillTableOrderScreen> = {},
   ordered = dishes,
+  { tickFirst = false } = {},
 ) {
   const { el, host } = await mount({ products: dishes, menus: menuOf(dishes), ...over });
   host.style.width = `${width}px`;
   host.style.height = `${height}px`;
   host.style.overflowY = "auto";
   await resized(el);
-  for (const dish of ordered) await tap(el, dish.name);
+  for (const [n, dish] of ordered.entries()) {
+    await tap(el, dish.name);
+    // Side by side the draft bar is drawn once a row is ticked.
+    if (n === 0 && tickFirst) await tickedForBarWhenWide(el);
+  }
   return { el, host };
 }
 
@@ -111,15 +118,18 @@ function drawnFaded(part: Element): boolean {
 
 describe("till-table-order-screen: the unsent order's action bar stays in the window", () => {
   it("keeps the foot's Send on screen without scrolling at 1024 × 768, with a long order beside the menu", async () => {
-    const { el, host } = await orderedInWindow(1024, 768);
+    const { el, host } = await orderedInWindow(1024, 768, {}, dishes, { tickFirst: true });
     await linesRendered(el);
-    // The last tap's smooth reveal of the newest line scrolls the window; it ends before the
-    // window is put back at its top.
-    await scrollSettled(host);
-    host.scrollTop = 0;
-    await scrollSettled(host);
+    const scroller = orderScroller(el, host);
+    expect(scroller).not.toBe(host);
+    // The last tap's smooth reveal of the newest line scrolls the order; it ends before the
+    // order is put back at its top.
+    await scrollSettled(scroller);
+    scroller.scrollTop = 0;
+    await scrollSettled(scroller);
 
-    expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);
+    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+    expect(scroller.scrollTop).toBe(0);
     expect(host.scrollTop).toBe(0);
     expectInside(el.shadowRoot!.querySelector('[data-draft-action="send-all"]')!, host);
   });
@@ -143,9 +153,12 @@ describe("till-table-order-screen: the unsent order's action bar stays in the wi
     );
     await sentExpanded(el);
     await linesRendered(el);
-    host.scrollTop = 0;
+    const scroller = orderScroller(el, host);
+    expect(scroller).not.toBe(host);
+    scroller.scrollTop = 0;
 
-    expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);
+    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+    expect(host.scrollTop).toBe(0);
     expectInside(el.shadowRoot!.querySelector('[data-draft-action="send-all"]')!, host);
   });
 
@@ -171,6 +184,7 @@ describe("till-table-order-screen: the unsent order's action bar stays in the wi
       768,
       { currentOrders: longSent },
       dishes.slice(0, 2),
+      { tickFirst: true },
     );
     await linesRendered(el);
     const root = el.shadowRoot!;
@@ -302,16 +316,20 @@ function expectClearOfBar(el: TillTableOrderScreen, host: HTMLElement): void {
 
 describe("till-table-order-screen: a newly added line is not hidden behind the action bar", () => {
   it("shows the newest line above the bar at 1024 × 768 when it is added below the window's foot", async () => {
-    const { el, host } = await orderedInWindow(1024, 768);
+    const { el, host } = await orderedInWindow(1024, 768, {}, dishes, { tickFirst: true });
     await linesRendered(el);
-    await scrollSettled(host);
+    const scroller = orderScroller(el, host);
+    expect(scroller).not.toBe(host);
+    await scrollSettled(scroller);
 
-    expect(host.scrollTop).toBeGreaterThan(0);
-    expectClearOfBar(el, host);
+    expect(scroller.scrollTop).toBeGreaterThan(0);
+    expectClearOfBar(el, scroller);
   });
 
   it("shows the newest line above the bar after the bar grows while drawn", async () => {
-    const { el, host } = await orderedInWindow(1024, 768, {}, dishes.slice(0, -1));
+    const { el, host } = await orderedInWindow(1024, 768, {}, dishes.slice(0, -1), {
+      tickFirst: true,
+    });
     const bar = el.shadowRoot!.querySelector(".draft-bar")!;
     const before = bar.getBoundingClientRect().height;
     // Stands in for the bar's buttons wrapping onto another row: the bar's padding reads this.
@@ -321,10 +339,12 @@ describe("till-table-order-screen: a newly added line is not hidden behind the a
 
     await tap(el, dishes.at(-1)!.name);
     await linesRendered(el);
-    await scrollSettled(host);
+    const scroller = orderScroller(el, host);
+    expect(scroller).not.toBe(host);
+    await scrollSettled(scroller);
 
-    expect(host.scrollTop).toBeGreaterThan(0);
-    expectClearOfBar(el, host);
+    expect(scroller.scrollTop).toBeGreaterThan(0);
+    expectClearOfBar(el, scroller);
   });
 });
 

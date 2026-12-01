@@ -13,6 +13,7 @@ import {
   resized,
   showView,
   store,
+  tickedForBarWhenWide,
 } from "./till-table-order-screen.test-helpers.js";
 
 let locale = currentLocale();
@@ -30,7 +31,11 @@ afterEach(async () => {
   await page.viewport(viewport.width, viewport.height);
 });
 
-async function mountWithLines(over: Partial<TillTableOrderScreen> = {}, theme?: "light" | "dark") {
+async function mountWithLines(
+  over: Partial<TillTableOrderScreen> = {},
+  theme?: "light" | "dark",
+  ticked = true,
+) {
   const mounted = await mount(over);
   if (theme !== undefined) mounted.host.setAttribute("data-theme", theme);
   // The till's shell sets the badge's size; a screen mounted alone takes the dashboard's.
@@ -42,6 +47,7 @@ async function mountWithLines(over: Partial<TillTableOrderScreen> = {}, theme?: 
   await mounted.el.updateComplete;
   await resized(mounted.el);
   await showView(mounted.el, "order", { ifShown: true });
+  if (ticked) await tickedForBarWhenWide(mounted.el);
   return mounted;
 }
 
@@ -141,6 +147,40 @@ describe("Order's help badge on Fire", () => {
     expect(getComputedStyle(tip).display).toBe("none");
   });
 
+  it("side by side with no row ticked, so no Fire, the badge hangs on the foot's Send instead", async () => {
+    const { el } = await mountWithLines({}, undefined, false);
+    expect(el.wide).toBe(true);
+    expect(el.shadowRoot!.querySelector(".draft-bar")).toBeNull();
+    const tip = await helpOn(el);
+    expect(tip.textContent).toBe(helpEn["help.order.send"]);
+    expect(tip.closest("[data-order-foot-bar]")).not.toBeNull();
+    const send = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!;
+    const at = tip.getBoundingClientRect();
+    const corner = send.getBoundingClientRect();
+    expect(at.width).toBeGreaterThan(0);
+    expect(Math.abs(at.left + at.width / 2 - corner.right)).toBeLessThanOrEqual(at.width / 2);
+    expect(at.top + at.height / 2).toBeCloseTo(
+      el.shadowRoot!.querySelector("[data-order-foot-bar]")!.getBoundingClientRect().top,
+      0,
+    );
+    expect(at.right).toBeLessThanOrEqual(window.innerWidth);
+    await userEvent.click(tip.shadowRoot!.querySelector("button")!);
+    expect(isOpen(tip)).toBe(true);
+  });
+
+  it("side by side, ticking a row moves the badge from the foot to Fire, one badge at a time", async () => {
+    const { el } = await mountWithLines({}, undefined, false);
+    setHelpMode(true);
+    const badges = () =>
+      el.shadowRoot!.querySelectorAll(
+        `wt-help-tooltip[aria-label="${helpBadgeLabel(t("table.draft_actions"))}"]`,
+      );
+    expect(badges()).toHaveLength(1);
+    await tickedForBarWhenWide(el);
+    expect(badges()).toHaveLength(1);
+    expect(badges()[0]!.closest(".draft-actions")).not.toBeNull();
+  });
+
   it("the handheld's embedded Order screen shows it too, inside the window", async () => {
     await page.viewport(390, 844);
     const { el } = await mountWithLines({ embedded: true, handheld: true });
@@ -156,6 +196,13 @@ describe.each(["light", "dark"] as const)("Order's help badge a11y (%s theme)", 
   it.each([390, 1280])("Fire with help on at %i px has no violations", async (width) => {
     await page.viewport(width, 900);
     const { el, host } = await mountWithLines({}, theme);
+    const tip = await helpOn(el);
+    expect(tip.getBoundingClientRect().width).toBeGreaterThan(0);
+    await expectNoA11yViolations(host);
+  });
+
+  it("the foot's badge side by side with no row ticked has no violations", async () => {
+    const { el, host } = await mountWithLines({}, theme, false);
     const tip = await helpOn(el);
     expect(tip.getBoundingClientRect().width).toBeGreaterThan(0);
     await expectNoA11yViolations(host);

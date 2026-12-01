@@ -84,6 +84,8 @@ async function press(el: TillTableOrderScreen, action: string): Promise<void> {
   if (action === "fire-all") {
     for (const button of el.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-select]"))
       button.click();
+    // Side by side Fire is drawn once the ticks are.
+    await el.updateComplete;
   }
   const next = action === "fire-all" || action === "send-selected" ? "fire-selected" : action;
   el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-action="${next}"]`)!.click();

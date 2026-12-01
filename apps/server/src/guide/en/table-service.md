@@ -659,8 +659,11 @@ has a pill: **sends now** goes to the kitchen when you send, and **held · fire 
 you fire it. On the first order, Mains on its own sends now. With Drinks, Mains set to Hold is held.
 To have it prepared with the drinks, tick its dishes, tap **Move to…** and choose the course that
 sends now. **+ New course** holds the ticked dishes in a new course. After you send
-everything, a handheld stays on the table until you tap **Floor**. On a screen 720 px wide or more, such as a tablet's, the
-menu and the order sit side by side.
+everything, a handheld stays on the table until you tap **Floor**.
+
+On a wider screen, such as a till's or a tablet's, the order sits in its own column to the right of
+the menu. **Move to…**, **Remove** and **Fire** appear above **Pay** and **Send** once you tick a
+dish in **New order**.
 
 On a phone or tablet, to move a dish in **New order**, press its row until the outline appears.
 Keep your finger down, drag to the heading of the course you want, then lift your finger.

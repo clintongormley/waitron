@@ -702,9 +702,11 @@ espera hasta que lo marches. En el primer pedido, los Platos principales solos s
 también Bebidas, los principales configurados para esperar quedan en espera. Para que se preparen
 con las bebidas, marca sus platos, pulsa **Mover a…** y elige el orden del plato que sale ya.
 **+ Nuevo orden del plato** deja los platos marcados en espera en un orden del plato nuevo.
-Después de enviarlo todo, el terminal de camarero se queda en la mesa hasta que tocas **Sala**. En una
-pantalla de 720 px de ancho o más, como la de una tableta, la carta y el pedido aparecen uno junto
-al otro.
+Después de enviarlo todo, el terminal de camarero se queda en la mesa hasta que tocas **Sala**.
+
+En una pantalla más ancha, como la de una caja o una tableta, el pedido ocupa su propia columna a la
+derecha de la carta. **Mover a…**, **Quitar** y **Marchar** aparecen encima de **Cobrar** y
+**Enviar** en cuanto marcas un plato de **Nuevo pedido**.
 
 En un móvil o una tableta, para mover un plato de **Nuevo pedido**, mantén pulsada su fila
 hasta que aparezca el contorno. Sin levantar el dedo, arrástralo al título del orden del plato que quieras y

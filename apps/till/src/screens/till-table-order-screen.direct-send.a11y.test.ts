@@ -30,13 +30,30 @@ describe.each(["en", "es"] as const)("direct actions %s", (locale) => {
       host.style.width = "100%";
       await resized(el);
       if (width === 390) await showView(el, "order");
-      const fire = el.shadowRoot!.querySelector<WtButton>('[data-draft-action="fire-selected"]')!;
-      const send = el.shadowRoot!.querySelector<WtButton>('[data-draft-action="send-all"]')!;
-      const move = el.shadowRoot!.querySelector<WtButton>("[data-draft-move]")!;
+      const button = (selector: string) => el.shadowRoot!.querySelector<WtButton>(selector);
+      const ticked = async () => {
+        await userEvent.click(
+          el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="1"]')!,
+        );
+        await el.updateComplete;
+      };
+      // Side by side the bar comes in with the first ticked row.
+      expect(el.wide).toBe(width === 1280);
+      if (el.wide) {
+        expect(button('[data-draft-action="fire-selected"]')).toBeNull();
+        expect(button("[data-draft-move]")).toBeNull();
+        await expectNoA11yViolations(host);
+        await ticked();
+      }
+      const fire = button('[data-draft-action="fire-selected"]')!;
+      const send = button('[data-draft-action="send-all"]')!;
+      const move = button("[data-draft-move]")!;
       await Promise.all([fire.updateComplete, send.updateComplete, move.updateComplete]);
-      expect(fire.shadowRoot!.querySelector("button")!.disabled).toBe(true);
-      expect(fill(fire)).toBe(fill(move));
-      expect(fill(send)).not.toBe(fill(move));
+      if (!el.wide) {
+        expect(fire.shadowRoot!.querySelector("button")!.disabled).toBe(true);
+        expect(fill(fire)).toBe(fill(move));
+        expect(fill(send)).not.toBe(fill(move));
+      }
       expect(send.textContent!.trim()).toBe(locale === "en" ? "Send 3" : "Enviar 3");
       expect(fire.textContent!.trim()).toBe(locale === "en" ? "Fire" : "Marchar");
       for (const button of [fire, send, move]) {
@@ -48,8 +65,7 @@ describe.each(["en", "es"] as const)("direct actions %s", (locale) => {
       }
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       await expectNoA11yViolations(host);
-      await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="1"]')!);
-      await el.updateComplete;
+      if (!el.wide) await ticked();
       await Promise.all([fire.updateComplete, move.updateComplete]);
       expect(fire.shadowRoot!.querySelector("button")!.disabled).toBe(false);
       expect(fill(fire)).toBe(fill(send));

@@ -697,20 +697,21 @@ describe("New order: compact rows", () => {
     await el.updateComplete;
     expect(draft.lines.map((line) => line.product.name)).toEqual(["Flan"]);
     expect(root(el).querySelectorAll('[data-draft-select][aria-checked="true"]')).toHaveLength(0);
-    expect(remove(el)!.disabled).toBe(true);
+    // Side by side the bar leaves with the last ticked row.
+    expect(el.wide).toBe(true);
+    expect(remove(el)).toBeNull();
   });
 
-  it("keeps Remove quiet and disabled while no row is selected", async () => {
+  it("draws no Remove side by side while no row is selected, and a ready one once one is", async () => {
     const { el } = await wide();
     const draft = store(el);
     draft.addProduct(beer, "1");
     await rowOf(el, 0);
-    expect(remove(el)!.disabled).toBe(true);
-    expect(remove(el)!.variant).toBe("secondary");
-    remove(el)!.click();
-    await el.updateComplete;
+    expect(el.wide).toBe(true);
+    expect(remove(el)).toBeNull();
     expect(draft.lines).toHaveLength(1);
     await selectRow(el, 0);
+    expect(remove(el)!.disabled).toBe(false);
     expect(remove(el)!.variant).toBe("primary");
   });
 

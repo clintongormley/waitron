@@ -6,7 +6,13 @@ import type { TillProduct } from "./api/menu-api.js";
 import type { TillApp } from "./till-app.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import { setLocale, t } from "./i18n/t.js";
-import { resized, scrollSettled } from "./screens/till-table-order-screen.test-helpers.js";
+import {
+  orderScroller,
+  resized,
+  scrollSettled,
+  showView,
+  tickedForBarWhenWide,
+} from "./screens/till-table-order-screen.test-helpers.js";
 import { loadPhoneFont, PHONE_FONT, textRects } from "./widgets/test-helpers.js";
 import {
   emit,
@@ -121,17 +127,21 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
         .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
         .store.addProduct(dish, "1");
       await flush(el);
+      // Side by side the draft bar comes with a ticked row.
+      await resized(order);
+      expect(order.wide).toBe(width >= 768);
+      await tickedForBarWhenWide(order);
+      await flush(el);
       emit(order, "serve-lines", { items: [{ lineId: "line-1", quantity: "1" }] });
       await expect.poll(() => toast(el, "served").open).toBe(true);
       await flush(el);
 
       const dock = order.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
-      const dockTop = dock.getBoundingClientRect().top;
+      // --wt-space-2 above the dock's top, once the shell has the dock's height the add gave it.
       await expect
-        .poll(() => toastBox(el, "served").bottom <= dock.getBoundingClientRect().top)
-        .toBe(true);
-      // --wt-space-2 above the dock's top.
-      expect(Math.abs(dockTop - 8 - toastBox(el, "served").bottom)).toBeLessThanOrEqual(1);
+        .poll(() => Math.abs(dock.getBoundingClientRect().top - 8 - toastBox(el, "served").bottom))
+        .toBeLessThanOrEqual(1);
+      const dockTop = dock.getBoundingClientRect().top;
       for (const selector of [
         '[data-foot="pay"]',
         '[data-foot="send"]',
@@ -145,6 +155,18 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
           within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), button),
           selector,
         ).toBe(true);
+      }
+      if (order.wide) {
+        // Unticked, the bar leaves and the message follows the dock's top down.
+        order.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!.click();
+        await flush(el);
+        expect(order.shadowRoot!.querySelector(".draft-bar")).toBeNull();
+        expect(dock.getBoundingClientRect().top).toBeGreaterThan(dockTop + 40);
+        await expect
+          .poll(() =>
+            Math.abs(dock.getBoundingClientRect().top - 8 - toastBox(el, "served").bottom),
+          )
+          .toBeLessThanOrEqual(1);
       }
 
       emit(shell(el), "screen-select", { screen: "floor" });
@@ -204,9 +226,10 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
   let font: FontFace | undefined;
 
   /** An 844 × 390 handheld showing a draft beside the menu in `locale`, drawn in a phone's font;
-   * `withDish` false leaves the New order empty, the table holding only sent dishes. */
-  async function sideways(locale: "en" | "es", withDish = true) {
-    await page.viewport(844, 390);
+   * `withDish` false leaves the New order empty, the table holding only sent dishes. At a `width`
+   * under 720 the screen is narrow and shows Order. */
+  async function sideways(locale: "en" | "es", withDish = true, width = 844) {
+    await page.viewport(width, 390);
     font = await loadPhoneFont();
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
@@ -225,12 +248,27 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     await flush(el);
 
     // The language change draws the app afresh, and the new screen lays itself out after.
+    const docked = width >= 720 ? ".columns .order-dock" : "[data-order-dock]";
     await expect
-      .poll(() => tableOrder(el)?.shadowRoot?.querySelector(".order-dock.beside") ?? null)
+      .poll(() => tableOrder(el)?.shadowRoot?.querySelector(docked) ?? null)
       .not.toBeNull();
     await resized(tableOrder(el)!);
+    expect(tableOrder(el)!.wide).toBe(width >= 720);
+    if (width < 720) {
+      await showView(tableOrder(el)!, "order", { ifShown: true, scripted: true });
+      await resized(tableOrder(el)!);
+    }
     const root = tableOrder(el)!.shadowRoot!;
     if (!withDish) return { el, root, buttons: [], tops: () => [] };
+    // Side by side the draft bar comes with a ticked row, and the order may open scrolled; these
+    // cases read the order from its top with the bar up.
+    await tickedForBarWhenWide(tableOrder(el)!);
+    const pane = root.querySelector<HTMLElement>("[data-draft-pane]")!;
+    if (tableOrder(el)!.wide) {
+      pane.scrollTop = 0;
+      await scrollSettled(pane);
+      await resized(tableOrder(el)!);
+    }
     expect(root.querySelector('[data-draft-action="fire-selected"]')!.textContent!.trim()).toBe(
       t("table.group_fire"),
     );
@@ -248,7 +286,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     await page.viewport(oldWidth, oldHeight);
   });
 
-  /** The height of the order's area between the top bar and the dock. */
+  /** The height of the order's area between the top bar and the dock, narrow. */
   function roomAboveDock(el: TillApp, dock: HTMLElement): number {
     const body = shell(el).shadowRoot!.querySelector<HTMLElement>("main.body")!;
     const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
@@ -259,20 +297,57 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     );
   }
 
+  /** Side by side in a window under 500 px tall, with the order at its top: the order's own pane
+   * runs from the column's top to the dock with the column's head as its first part; the space
+   * between the head's bottom and the dock is at least one closed sent row's height; the pane is at
+   * least 150 px tall, room for an opened one-line sent dish once the head has scrolled away; and
+   * the shell's body does not scroll. */
+  function expectWholeRowAboveDock(el: TillApp, root: ShadowRoot, dock: HTMLElement): void {
+    const body = shell(el).shadowRoot!.querySelector<HTMLElement>("main.body")!;
+    expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight + 1);
+    const paneElement = root.querySelector<HTMLElement>("[data-draft-pane]")!;
+    const pane = paneElement.getBoundingClientRect();
+    expect(paneElement.scrollTop).toBe(0);
+    const headElement = root.querySelector(".screen-head")!;
+    expect(headElement.parentElement).toBe(paneElement);
+    const head = headElement.getBoundingClientRect();
+    const row = root
+      .querySelector("till-sent-orders")!
+      .shadowRoot!.querySelector("[data-sent-row]")!
+      .closest("li")!
+      .getBoundingClientRect();
+    expect(row.height).toBeGreaterThan(0);
+    expect(Math.abs(pane.top - head.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(dock.getBoundingClientRect().top - pane.bottom)).toBeLessThanOrEqual(1);
+    expect(dock.getBoundingClientRect().top - head.bottom).toBeGreaterThanOrEqual(row.height);
+    // An opened one-line sent dish is 108 px tall.
+    expect(pane.height).toBeGreaterThanOrEqual(150);
+  }
+
   it.each(["en", "es"] as const)(
-    "in %s the draft bar's three buttons share one row, leaving room for an opened sent dish",
+    "in %s the draft bar's three buttons share one row, leaving a sent row's room under the order's head and an opened sent dish's once it scrolls away",
     async (locale) => {
       const { el, root, tops } = await sideways(locale);
       const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
       expect(dock.getBoundingClientRect().height).toBeGreaterThan(0);
       expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
+      expectWholeRowAboveDock(el, root, dock);
+    },
+  );
+
+  it.each(["en", "es"] as const)(
+    "in %s, narrow at 700 × 390 with a dish unsent, Order leaves room above the dock for an opened sent dish",
+    async (locale) => {
+      const { el, root } = await sideways(locale, true, 700);
+      const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
+      expect(root.querySelector(".draft-bar")).not.toBeNull();
       // An opened one-line sent dish is 108 px tall.
       expect(roomAboveDock(el, dock)).toBeGreaterThanOrEqual(150);
     },
   );
 
   it.each(["en", "es"] as const)(
-    "in %s with only sent dishes, the dock is the foot alone, leaving room for an opened sent dish",
+    "in %s with only sent dishes, the dock is the foot alone, leaving a sent row's room under the order's head and an opened sent dish's once it scrolls away",
     async (locale) => {
       const { el, root } = await sideways(locale, false);
       expect(root.querySelector(".draft-bar")).toBeNull();
@@ -280,6 +355,16 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
         expect(root.querySelector(selector), selector).toBeNull();
       const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
       expect(dock.querySelector('[data-foot="send"]')).not.toBeNull();
+      expectWholeRowAboveDock(el, root, dock);
+    },
+  );
+
+  it.each(["en", "es"] as const)(
+    "in %s, narrow at 700 × 390 with only sent dishes, Order leaves room above the dock for an opened sent dish",
+    async (locale) => {
+      const { el, root } = await sideways(locale, false, 700);
+      expect(root.querySelector(".draft-bar")).toBeNull();
+      const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
       expect(roomAboveDock(el, dock)).toBeGreaterThanOrEqual(150);
     },
   );
@@ -288,8 +373,8 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     const { root, buttons, tops } = await sideways("es");
     for (const button of buttons) {
       const shadow = button.shadowRoot!;
-      // At 0.15 em the bar, Fire at the normal button size, still holds every label whole.
-      shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, lettersWiderBy("0.2em")];
+      // In the 420 px order column the bar still holds every label whole at 0.3 em.
+      shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, lettersWiderBy("0.4em")];
     }
     expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
     // A label broken between its words shows the widened labels did not fit the row whole.
@@ -474,9 +559,17 @@ describe("the order's dock reaches the window's edges", () => {
         .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
         .store.addProduct(dish, "1");
       await flush(el);
+      // Side by side the draft bar comes with a ticked row.
+      await resized(order);
+      expect(order.wide).toBe(width >= 768);
+      await tickedForBarWhenWide(order);
       await resized(order);
       const dock = order.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
-      const scroller = order.assignedSlot!.parentElement!;
+      const outer = order.assignedSlot!.parentElement!;
+      // Side by side the order scrolls in its own pane, and the shell's box does not scroll.
+      const scroller = orderScroller(order, outer);
+      expect(scroller === outer).toBe(width < 720);
+      if (width >= 720) expect(outer.scrollHeight).toBeLessThanOrEqual(outer.clientHeight + 1);
       for (const top of [0, scroller.scrollHeight]) {
         scroller.scrollTop = top;
         await resized(order);
@@ -587,12 +680,15 @@ describe("the order's last dish scrolls clear of its dock", () => {
       const order = tableOrder(el)!;
       await resized(order);
       const root = order.shadowRoot!;
-      expect(root.querySelector(".draft-bar") !== null).toBe(kind === "unsent");
+      // Side by side the draft bar comes only with a ticked row.
+      expect(order.wide).toBe(width >= 768);
+      expect(root.querySelector(".draft-bar") !== null).toBe(kind === "unsent" && !order.wide);
       const rows = orderRows(order);
       expect(rows).toHaveLength(1);
       const row = rows[0]!;
       const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
-      const scroller = order.assignedSlot!.parentElement!;
+      const scroller = orderScroller(order, order.assignedSlot!.parentElement!);
+      expect(scroller === order.assignedSlot!.parentElement).toBe(width < 720);
       const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
 
       scroller.scrollTop = scroller.scrollHeight;
@@ -668,10 +764,15 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
         .not.toBeNull();
       const order = tableOrder(el)!;
       const store = order.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!.store;
-      const scroller = order.assignedSlot!.parentElement!;
+      await resized(order);
+      // Side by side the order scrolls in its own column, above the dock.
+      const scroller = orderScroller(order, order.assignedSlot!.parentElement!);
+      expect(scroller === order.assignedSlot!.parentElement).toBe(width < 720);
       if (start === "second") {
         store.addProduct(croquettes, "1");
         await flush(el);
+        // Side by side the draft bar comes up with a tick.
+        await tickedForBarWhenWide(order);
         await resized(order);
         await scrollSettled(scroller);
       }
@@ -695,7 +796,7 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
       const row = rows.find((candidate) => candidate.textContent?.includes(dish.name))!;
       expect(row.checkVisibility()).toBe(true);
       const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
-      expect(dock.querySelector(".draft-bar")).not.toBeNull();
+      expect(dock.querySelector(".draft-bar") !== null).toBe(!order.wide || start === "second");
       const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
       const box = row.getBoundingClientRect();
       const dockTop = dock.getBoundingClientRect().top;
@@ -703,11 +804,17 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
       expect(box.top).toBeGreaterThanOrEqual(
         Math.max(header.getBoundingClientRect().bottom, scroller.getBoundingClientRect().top) - 0.5,
       );
-      // Reading higher up, the list moves only far enough to show the dish, not to its top.
-      if (start === "reading")
-        expect(row.closest(".entry")!.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(
-          dockTop - 1,
-        );
+      // Reading higher up, the list moves only far enough to show the dish, not to its top: in the
+      // order's own column, to `--wt-space-2` above the dock, as the column's other reveals do.
+      if (start === "reading") {
+        const entryBottom = row.closest(".entry")!.getBoundingClientRect().bottom;
+        if (width < 720) expect(entryBottom).toBeGreaterThanOrEqual(dockTop - 1);
+        else
+          expect(dockTop - entryBottom).toBeCloseTo(
+            parseFloat(getComputedStyle(order).getPropertyValue("--wt-space-2")),
+            0,
+          );
+      }
     },
   );
 });

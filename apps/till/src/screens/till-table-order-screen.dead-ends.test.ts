@@ -12,6 +12,7 @@ import {
   openDraftLine,
   resized,
   store,
+  tickedForBarWhenWide,
 } from "./till-table-order-screen.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
@@ -154,10 +155,15 @@ it.each(["light", "dark"] as const)(
     await el.updateComplete;
     await send(el).updateComplete;
     const quietFill = buttonFill(send(el));
-    const move =
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-draft-move]")!;
-    await move.updateComplete;
-    expect(quietFill).toBe(buttonFill(move));
+    // Side by side the bar comes in with a ticked row; Fire is quiet
+    // there, as Send is, while the ticked dish has no station.
+    await tickedForBarWhenWide(el);
+    const quiet = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      el.wide ? '[data-draft-action="fire-selected"]' : "[data-draft-move]",
+    )!;
+    await quiet.updateComplete;
+    expect(quiet.disabled).toBe(true);
+    expect(quietFill).toBe(buttonFill(quiet));
     expect(send(el).disabled).toBe(true);
     expect(send(el).getAttribute("variant")).toBe("secondary");
     await openDraftLine(el, 0);

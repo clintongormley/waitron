@@ -787,7 +787,9 @@ it("shows a set-menu dish just added whole above the dock at 844 × 390, with no
       .shadowRoot!.querySelector<HTMLElement>("[data-draft-row]")!;
     expect(row.checkVisibility()).toBe(true);
     const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
-    expect(dock.querySelector(".draft-bar")).not.toBeNull();
+    // Side by side the draft bar comes only with a ticked row.
+    expect(screen.wide).toBe(true);
+    expect(dock.querySelector(".draft-bar")).toBeNull();
     const { top, bottom } = row.getBoundingClientRect();
     expect(bottom).toBeLessThanOrEqual(dock.getBoundingClientRect().top + 0.5);
     expect(top).toBeGreaterThanOrEqual(scroller.getBoundingClientRect().top - 0.5);

@@ -13,7 +13,13 @@ import { setMenuProduct } from "../widgets/product-pick.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import type { AdjustDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
-import { draftRow, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import {
+  draftRow,
+  mount,
+  resized,
+  showView,
+  tickedForBarWhenWide,
+} from "./till-table-order-screen.test-helpers.js";
 
 afterEach(cleanupWidgets);
 
@@ -185,13 +191,21 @@ it.each([
       draftStore: draft,
       setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
     });
+    let reported = 0;
+    el.addEventListener("order-dock-resized", (event) => {
+      reported = (event as CustomEvent<number>).detail;
+    });
     host.style.width = `${width}px`;
     await resized(el);
     await showView(el, "order", { ifShown: true });
+    await tickedForBarWhenWide(el);
     const root = el.shadowRoot!;
     const order = page.elementLocator(el);
     const dock = () => root.querySelector<HTMLElement>("[data-order-dock]")!;
-    const dockSize = () => dock().parentElement!.style.getPropertyValue("--order-dock-size");
+    const kept = () => dock().parentElement!.style.getPropertyValue("--order-dock-size");
+    // Side by side the dock is under the order, so the rows keep no room for it; the app is still
+    // told its height.
+    const dockSize = () => (el.wide ? `${reported}px` : kept());
     const drawnSize = () => `${Math.ceil(dock().getBoundingClientRect().height)}px`;
     const allBar = [
       "[data-draft-move]",
@@ -202,6 +216,7 @@ it.each([
     const sendOne = () => order.getByRole("button", { name: "Send 1", exact: true });
     expect(barControls()).toEqual(allBar);
     await expect.poll(dockSize).toBe(drawnSize());
+    expect(kept()).toBe(el.wide ? "0px" : drawnSize());
     const withBar = dockSize();
 
     await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));

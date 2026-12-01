@@ -78,10 +78,13 @@ it("The foot's Send immediately submits this bill's displayed arrangement, inclu
 
 it("Fire sends only ticked dishes immediately and keeps the foot's Send available", async () => {
   const { el, draft, submissions } = await arranged();
-  expect(action(el, "fire-selected").disabled).toBe(true);
-  expect(action(el, "fire-selected").variant).toBe("secondary");
+  // Side by side Fire comes in with the first ticked row.
+  expect(el.wide).toBe(true);
+  expect(action(el, "fire-selected")).toBeNull();
   await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
   await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="2"]')!);
+  expect(action(el, "fire-selected").disabled).toBe(false);
+  expect(action(el, "fire-selected").variant).toBe("primary");
   expect(action(el, "send-all").disabled).toBe(false);
   expect(action(el, "fire-selected").textContent!.trim()).toBe("Fire");
   await userEvent.click(action(el, "fire-selected"));
@@ -169,8 +172,14 @@ it("keeps the same direct actions when an outbox starts after earlier food was s
   el.addEventListener("submit-draft", (event) =>
     submissions.push((event as CustomEvent<SubmitDraftDetail>).detail),
   );
+  // Side by side Fire comes in with the first ticked row.
+  expect(el.wide).toBe(true);
+  expect(root(el).querySelectorAll("[data-draft-action]")).toHaveLength(1);
+  expect(action(el, "fire-selected")).toBeNull();
+  const tick = root(el).querySelector<HTMLElement>('[data-draft-select="0"]')!;
+  await userEvent.click(tick);
   expect(root(el).querySelectorAll("[data-draft-action]")).toHaveLength(2);
-  expect(action(el, "fire-selected").disabled).toBe(true);
+  await userEvent.click(tick);
   expect(root(el).querySelector("[data-destination-choice]")).toBeNull();
   await userEvent.click(action(el, "send-all"));
   expect(submissions).toHaveLength(1);
@@ -191,6 +200,8 @@ it("The foot's Send still sends every eligible row when only one row is ticked",
 
 it("does not submit even a forged click when every row is blocked", async () => {
   const { el, draft, submissions } = await arranged();
+  for (const index of [0, 1, 2])
+    await userEvent.click(root(el).querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!);
   draft.setBlocked(["unavailable", "period_ended", "unavailable"]);
   await el.updateComplete;
   for (const kind of ["send-all", "fire-selected"]) {

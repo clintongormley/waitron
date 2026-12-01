@@ -334,9 +334,11 @@ describe("A803 no tab panel", () => {
     await resized(el);
     const head = [
       ...el.shadowRoot!.querySelectorAll<HTMLElement>(
-        ".head-actions > :not(.head-bill-controls), .head-bill-controls > *",
+        ".head-actions > :not(.head-bill-controls), .head-bill-controls > *, .order-lead > *",
       ),
     ];
+    // Side by side, Back to floor leads the order's rows and scrolls with them.
+    expect(q(el, "[data-draft-pane] [data-back]") !== null).toBe(el.wide);
     expect(
       head.map((node) =>
         node.hasAttribute("data-bill-switcher")

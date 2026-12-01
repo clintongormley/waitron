@@ -1,4 +1,5 @@
 /** Fixtures and steps shared by the table screen's drafting and order-view suites. */
+import { expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { t } from "../i18n/t.js";
 import type { TillBasket } from "../widgets/basket.js";
@@ -10,6 +11,9 @@ import { DraftStore } from "../state/draft-sync.js";
 import type { OfferedModifier } from "../api/client.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { TillMenuBrowser } from "../widgets/menu-browser.js";
+import "../widgets/till-shell.js";
+import type { TillShell } from "../widgets/till-shell.js";
+import type { FormFactor } from "../layout.js";
 
 export const beer: TillProduct = {
   id: "beer",
@@ -301,6 +305,23 @@ export function menuSheetBody(el: HTMLElement): HTMLElement | null {
   );
 }
 
+/** The side-by-side menu column's scroller, or null where the menu is not side by side. */
+export function wideMenuBody(el: TillTableOrderScreen): HTMLElement | null {
+  return (
+    el
+      .shadowRoot!.querySelector(".columns [data-browsing]:not([hidden])")
+      ?.shadowRoot?.querySelector<HTMLElement>(".body") ?? null
+  );
+}
+
+/** The side-by-side order's own scroller, under its head and above its dock. */
+export const orderPane = (el: TillTableOrderScreen) =>
+  el.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
+
+/** What the order scrolls in: side by side its own pane, narrow `host`. */
+export const orderScroller = (el: TillTableOrderScreen, host: HTMLElement) =>
+  el.wide ? orderPane(el) : host;
+
 /** Goes to Order while the menu sheet covers the screen's head; does nothing elsewhere. */
 export async function leaveMenuSheet(el: TillTableOrderScreen): Promise<void> {
   if (shownView(el) === "menu") await showView(el, "order");
@@ -329,4 +350,64 @@ export async function lastAddedCount(root: ParentNode): Promise<string> {
   const stepper = lastAddedStepper(root) as HTMLElement & { updateComplete: Promise<unknown> };
   await stepper.updateComplete;
   return stepper.shadowRoot!.querySelector(".count")!.textContent!.trim();
+}
+
+/** The page's padding `index.html` gives the till. */
+export const PAGE_PADDING = 24;
+
+/**
+ * The screen in the real `till-shell` filling a `width` × `height` window with the page's padding:
+ * as a till opens a table, in the shell's drill box, or, `handheld`, as a tablet's Order tab, inside
+ * the shell's body and `embedded`, as a tablet unless `formFactor` names another handheld.
+ */
+export async function inWideShell(
+  width: number,
+  height: number,
+  {
+    handheld = false,
+    formFactor,
+    ...over
+  }: Partial<TillTableOrderScreen> & { handheld?: boolean; formFactor?: FormFactor } = {},
+) {
+  await page.viewport(width, height);
+  const { el: shell, host } = await mountWidget<TillShell>("till-shell", {
+    formFactor: formFactor ?? (handheld ? "tablet-landscape" : "till"),
+    operatorName: "Ana",
+  });
+  Object.assign(host.style, {
+    position: "fixed",
+    inset: "0",
+    boxSizing: "border-box",
+    padding: `${PAGE_PADDING}px`,
+  });
+  host.style.setProperty("--wt-page-padding", `${PAGE_PADDING}px`);
+  shell.style.height = "100%";
+  const offered = over.products ?? products;
+  const el = document.createElement("till-table-order-screen") as TillTableOrderScreen;
+  Object.assign(el, {
+    products: offered,
+    menus: menuOf(offered),
+    lines: [],
+    orderId: "wo-4",
+    draftStore: new DraftStore(),
+    ...(handheld ? { embedded: true } : { slot: "drill" }),
+    ...over,
+  });
+  shell.append(el);
+  await shell.updateComplete;
+  await resized(el);
+  await shell.updateComplete;
+  await resized(el);
+  const region = shell.shadowRoot!.querySelector<HTMLElement>(".region")!;
+  return { shell, el, host, region };
+}
+
+/** Side by side the draft bar is drawn only while a new row is ticked (watcher, 2026-11-30 12:57),
+ * so a case about the bar ticks line `index` there first; narrow, the bar is always drawn and
+ * nothing is ticked. */
+export async function tickedForBarWhenWide(el: TillTableOrderScreen, index = 0): Promise<void> {
+  if (!el.wide) return;
+  el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!.click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".draft-bar")).not.toBeNull();
 }

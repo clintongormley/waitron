@@ -5,7 +5,14 @@ import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import {
+  beer,
+  flan,
+  mount,
+  resized,
+  showView,
+  tickedForBarWhenWide,
+} from "./till-table-order-screen.test-helpers.js";
 import {
   current,
   currentGroup,
@@ -122,6 +129,7 @@ it.each([1280, 844])(
     await resized(el);
     el.draftStore!.addProduct(beer, "1");
     await el.updateComplete;
+    await tickedForBarWhenWide(el);
     await resized(el);
     const pane = find(el, "[data-draft-pane]");
     const divider =
