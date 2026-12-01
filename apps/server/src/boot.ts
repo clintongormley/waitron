@@ -188,6 +188,7 @@ import {
   type ServerConfig,
 } from "./config.js";
 import { refuseUnreleasedBuild } from "./release-check.js";
+import { replacementDelivery } from "./replacement-delivery.js";
 import { assertDeploymentMatches } from "./deployment-guard.js";
 import { createDeploymentHolders } from "./deployment-holders.js";
 import { promoteMirrorToPrimary, type PromoteRunResult } from "./promote.js";
@@ -3421,6 +3422,7 @@ async function bootServer(
       awaitingCertificate: () => awaitingFiscalCert.current,
       wake: wakeFiscalDrain,
     },
+    ...replacementDelivery({ invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn }),
   };
   mountReturnRecordsApi(
     app,

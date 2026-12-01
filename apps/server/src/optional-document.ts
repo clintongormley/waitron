@@ -6,6 +6,7 @@ type SaleDocument =
   | "enqueueCorrectiveReceipt"
   | "sendFiledCorrective"
   | "readSentCorrective"
+  | "sendFiledReplacement"
   | "reserveStagedInvoiceDelivery"
   | "refreshWaitingOriginal"
   | "deliverReissue";
