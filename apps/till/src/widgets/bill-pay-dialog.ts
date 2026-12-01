@@ -1526,7 +1526,7 @@ export class TillBillPayDialog extends LitElement {
       typed: this.cashTyped,
       change: quote?.preview?.change ?? null,
       error,
-      bottom: error || this.#bottomMessage(errors),
+      bottom: this.#bottomMessage(short ? new Map([...errors, ["tendered", error]]) : errors),
       recovery: recoveryLink(this.#shownRefusal),
       notices: this.#notices(this.#heldNotices()),
       busy: this.busy,

@@ -195,7 +195,7 @@ it("types an amount in place of the chosen one and reads it once", async () => {
   expect(find(el, "[data-cash-typed]")).toBeNull();
 });
 
-it("says the cash is short beside it and above the foot, and keeps the foot disabled", async () => {
+it("says the cash is short beside it once, asks above the foot to correct it, and keeps the foot disabled", async () => {
   const el = await mount();
   const seen = reads(el);
   await openCash(el, seen);
@@ -208,9 +208,35 @@ it("says the cash is short beside it and above the foot, and keeps the foot disa
 
   expect(text(find(el, "[data-cash-error]"))).toBe(t("bill_pay.tendered_short"));
   expect(find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error).toBe(
-    t("bill_pay.tendered_short"),
+    t("form.fix_fields"),
   );
   expect(foot(el).disabled).toBe(true);
+});
+
+it("keeps every key whole above the foot on a till while the cash is short", async () => {
+  await page.viewport(1024, 768);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await pressKeys(el, ["5", "0"]);
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "50" });
+  await answer(el, seen.at(-1)!, {
+    cash: cardFigure("80.52"),
+    refusal: { code: "management.request_invalid", field: "tendered" },
+  });
+  await el.updateComplete;
+
+  const footTop = find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
+  const keys = [...find(el, "till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]")];
+  const lowest = Math.max(...keys.map((key) => key.getBoundingClientRect().bottom));
+  expect(lowest).toBeLessThanOrEqual(footTop);
+  const message = find(el, "[data-cash-pay] wt-form-actions")!.shadowRoot!.querySelector(
+    "[data-error]",
+  )!;
+  expect(message.getBoundingClientRect().left).toBe(
+    find(el, "[data-cash-tile]")!.getBoundingClientRect().left,
+  );
 });
 
 it("shows the new amount to pay when the bill grew under the chosen cash", async () => {

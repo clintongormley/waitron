@@ -84,11 +84,15 @@ export function cashTipChoice({
 
 export const cashPayStyles = css`
   /* Frame ah 3's column: three 118 px keys and their two gaps, with the page margin either side. */
-  .cash-pay {
+  .cash-pay,
+  .cash-pay-footer {
     --wt-cash-pay-column: calc(
       3 * (2 * var(--wt-tap-min) + var(--wt-space-6) - var(--wt-space-1) / 2) + 2 *
         (var(--wt-space-2) - var(--wt-space-1) / 2)
     );
+  }
+
+  .cash-pay {
     max-inline-size: calc(var(--wt-cash-pay-column) + 2 * var(--wt-space-3));
     margin-inline: auto;
   }
@@ -160,7 +164,16 @@ export const cashPayStyles = css`
   }
 
   .cash-pay-footer > wt-form-actions {
-    padding-inline: var(--wt-space-4);
+    max-inline-size: calc(var(--wt-cash-pay-column) + 2 * var(--wt-space-3));
+    margin-inline: auto;
+    padding-inline: var(--wt-space-3);
+    padding-block-end: 0;
+  }
+
+  /* The message's line comes out of the foot's bottom margin, so on a till's 768 px the keypad's
+     bottom row stays above the foot. */
+  .cash-pay-footer:has(> wt-form-actions:not([data-actions-empty])) wt-foot-button-bar {
+    --wt-foot-padding-bottom: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
   }
 
   .cash-pay-footer wt-foot-button-bar {
@@ -178,6 +191,10 @@ export const cashPayStyles = css`
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: start;
+    }
+
+    .cash-pay-footer > wt-form-actions {
+      max-inline-size: none;
     }
   }
 `;

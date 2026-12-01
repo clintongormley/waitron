@@ -10211,7 +10211,7 @@ describe("till-app: the Cash screen's read of the cash chosen", () => {
     expect(shownChange(el)).toBe("–");
     expect(paymentStart(el)!.disabled).toBe(true);
     expect(cashError(el)).toBe(t("bill_pay.tendered_short"));
-    expect(bottom(el)).toBe(t("bill_pay.tendered_short"));
+    expect(bottom(el)).toBe(t("form.fix_fields"));
     expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
   });
 
