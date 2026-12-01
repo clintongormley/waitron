@@ -771,7 +771,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "venue.error.series_codes": "Fes servir un codi diferent per a cada sèrie de factures.",
   "venue.fix_fields": "Cal corregir els camps marcats abans de continuar.",
 
-  "venue.locale.es_es": "Castellà (Espanya)",
+  "venue.locale.es_es": "Castellà (España)",
   "venue.locale.ca_es": "Català",
   "venue.locale.ca_es_valencia": "Valencià",
   "venue.locale.gl_es": "Gallec (Galego)",

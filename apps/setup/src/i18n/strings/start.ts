@@ -496,7 +496,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
     "El servidor ja no conserva les credencials d’administració. Torna a introduir la contrasenya i el PIN per continuar.",
   "cloud_sign_in.heading": "Connecta’t a Waitron Cloud",
   "cloud_sign_in.copy":
-    "Inicia sessió o crea un compte. Waitron connectarà el servidor quan desis el local.",
+    "Inicia sessió o crea un compte. Waitron connectarà el servidor quan guardis el local.",
   "cloud_sign_in.sign_in": "Inicia sessió a Waitron Cloud",
   "cloud_sign_in.skip": "Omet",
   "cloud_sign_in.error":
