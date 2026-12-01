@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { ProductBrowser } from "./product-browser.js";
@@ -354,7 +355,7 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
     await expectNoA11yViolations(host);
   });
 
-  it.each(["button", "dialog"] as const)(
+  it.each(["button", "dialog", "past day", "recorded notice"] as const)(
     "renders Change takeaway VAT's %s accessibly",
     async (state) => {
       const { el, host } = await mountWidget<ProductBrowser>(
@@ -388,7 +389,10 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
             },
             ...PRODUCTS.slice(0, 3),
           ],
-          api: {} as DashboardApi,
+          api: {
+            correctTakeawayVatRates: vi.fn().mockResolvedValue({ recordingId: "rec-1" }),
+          } as unknown as DashboardApi,
+          canExport: true,
           categories: [],
           takeawayVat: true,
           vatRates: ["4.00", "10.00", "21.00"],
@@ -411,13 +415,35 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
         '[data-test="change-takeaway-vat"]',
       )!;
       expect(button.disabled).toBe(false);
-      if (state === "dialog") {
+      if (state !== "button") {
         await userEvent.click(button);
         const dialog = el.shadowRoot!.querySelector("dashboard-takeaway-vat-change-dialog")!;
         await vi.waitFor(() => expect(dialog.open).toBe(true));
         await dialog.updateComplete;
         expect(dialog.shadowRoot!.querySelector('[data-test="takeaway-vat-note"]')).not.toBeNull();
-        await dialog.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+        if (state !== "dialog") {
+          await chooseOption(dialog.shadowRoot!.querySelector("wt-combobox")!, "21.00");
+          dialog.shadowRoot!.querySelector("wt-input[name=takeawayVatFrom]")!.dispatchEvent(
+            new CustomEvent("wt-change", {
+              detail: { value: "2026-09-15" },
+              bubbles: true,
+              composed: true,
+            }),
+          );
+          await dialog.updateComplete;
+          expect(
+            dialog.shadowRoot!.querySelector('[data-test="takeaway-vat-past-note"]'),
+          ).not.toBeNull();
+        }
+        if (state === "recorded notice") {
+          await userEvent.click(
+            dialog.shadowRoot!.querySelector<HTMLElement>('[data-test="takeaway-vat-save"]')!,
+          );
+          await vi.waitFor(() => expect(dialog.open).toBe(false));
+          const notice = el.shadowRoot!.querySelector("wt-toast")!;
+          await vi.waitFor(() => expect(notice.shadowRoot!.querySelector(".toast")).not.toBeNull());
+          expect(notice.querySelector('[data-test="takeaway-vat-download-report"]')).not.toBeNull();
+        } else await dialog.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
       }
       await expectNoA11yViolations(host);
     },

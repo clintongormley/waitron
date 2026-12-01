@@ -521,6 +521,7 @@ export class ProductsScreen extends LitElement {
         .takeawayVat=${this.menuSettings?.takeawayVat ?? false}
         .vatRates=${this.menuSettings?.vatRates ?? []}
         .takeawayVatToday=${this.menuSettings?.takeawayVatToday ?? null}
+        .canExport=${this.canExport}
         @add-product=${(event: CustomEvent<{ categoryId: string | null }>) => {
           event.stopPropagation();
           const { categoryId } = event.detail;

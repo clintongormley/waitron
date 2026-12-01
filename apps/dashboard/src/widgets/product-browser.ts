@@ -146,6 +146,7 @@ export class ProductBrowser extends LitElement {
   @property({ attribute: false }) takeawayVat = false;
   @property({ attribute: false }) vatRates: string[] = [];
   @property({ attribute: false }) takeawayVatToday: string | null = null;
+  @property({ attribute: false }) canExport = false;
   @state() private search = "";
   @state() private hiddenSave: { id: string; name: string } | null = null;
   @state() private nameDraft: CategoryNameDraft | null = null;
@@ -1051,6 +1052,7 @@ export class ProductBrowser extends LitElement {
     return html`${productAvailabilityFeedback(this.#availability.refusal)}${productBatchNotice(
         batchNotice,
         this.#dismissBatchNotice,
+        this.#takeawayVatActions.noticeAction(batchNotice),
       )}<dashboard-product-list
         .view=${this.view}
         .availabilityPending=${this.#availability.pending}

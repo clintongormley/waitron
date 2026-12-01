@@ -233,6 +233,19 @@ export class CatalogApi extends MenuApi {
       correction: true,
     });
   }
+  /** As `correctTakeawayVatRate`, for several products under one recording. */
+  correctTakeawayVatRates(
+    productIds: string[],
+    rate: string,
+    from: string,
+  ): Promise<{ recordingId: string }> {
+    return this.#request("/management-api/products/takeaway-vat", "PUT", {
+      productIds,
+      rate,
+      from,
+      correction: true,
+    });
+  }
   /** Sends no `seen`: a change already set on `from` is replaced. */
   async scheduleTakeawayVatRates(productIds: string[], rate: string, from: string): Promise<void> {
     await this.#request("/management-api/products/takeaway-vat", "PUT", {

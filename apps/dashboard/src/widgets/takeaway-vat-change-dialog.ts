@@ -81,6 +81,8 @@ export class TakeawayVatChangeDialog extends LitElement {
   /** The first day a change already set starts after today, named in the past-day note. */
   @property({ attribute: false }) until: string | null = null;
   @property() note = "";
+  /** Drawn before `note` unless the day is before today, when the past-day note replaces it. */
+  @property() sameDayNote = "";
   /** The error the host's request was refused with; null clears it. The host sets `busy` in its
    * `takeaway-vat-save` listener, before the request, so a second press sends nothing. */
   @property({ attribute: false }) refusal: unknown = null;
@@ -190,7 +192,10 @@ export class TakeawayVatChangeDialog extends LitElement {
   /** The server refusing a From this dialog accepted means the venue's day has moved past
    * `earliest`, so naming `earliest` would name a day no later than the one refused. */
   #fromRefusalWords(refusal: unknown): string {
-    if (this.#isPast()) return t("takeaway_vat_change.today_refused");
+    if (this.#isPast())
+      return this.earliest !== null && this.today !== null && this.earliest <= this.today
+        ? t("takeaway_vat_change.no_longer_past")
+        : t("takeaway_vat_change.today_refused");
     return codeOf(refusal) === "product.invalid" &&
       this.earliest &&
       this.draft.from >= this.earliest
@@ -293,6 +298,7 @@ export class TakeawayVatChangeDialog extends LitElement {
     );
     const disabled = this.#disabled();
     const pastNote = this.#pastNote();
+    const note = [this.#isPast() ? "" : this.sameDayNote, this.note].filter(Boolean).join(" ");
     const action = saveActionState(this.#scope);
     return html`<wt-dialog
       heading=${t("takeaway_vat_change.heading")}
@@ -343,7 +349,7 @@ export class TakeawayVatChangeDialog extends LitElement {
                 ?disabled=${this.busy}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change(event, "from")}
               ></wt-input>
-              ${this.note ? html`<p data-test="takeaway-vat-note">${this.note}</p>` : nothing}
+              ${note ? html`<p data-test="takeaway-vat-note">${note}</p>` : nothing}
               ${
                 pastNote
                   ? html`<wt-banner

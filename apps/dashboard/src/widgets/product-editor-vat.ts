@@ -289,7 +289,7 @@ export class TakeawayVatSchedule {
     try {
       const file = await api.downloadWrongVatRates(recorded.recordingId);
       if (generation === this.#generation)
-        saveFile(file.blob, file.fileName ?? `wrong-vat-rates-${recorded.from}.xlsx`);
+        saveFile(file.blob, file.fileName ?? "wrong-vat-rates.xlsx");
     } catch (error) {
       if (generation === this.#generation) this.#downloadRefusal = error;
     } finally {
@@ -305,7 +305,7 @@ export class TakeawayVatSchedule {
     if (!recorded) return nothing;
     const refusal = this.#downloadRefusal;
     return html`<div class="takeaway-vat-recorded" data-test="takeaway-vat-recorded">
-      <p data-test="takeaway-vat-recorded-text">
+      <p role="status" data-test="takeaway-vat-recorded-text">
         ${fill("editor.takeaway_vat_recorded", {
           rate: vatRateText(recorded.rate),
           day: formatCalendarDay(recorded.from, currentLocale()),

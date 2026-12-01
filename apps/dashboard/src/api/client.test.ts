@@ -859,6 +859,26 @@ describe("DashboardApi", () => {
     ]);
   });
 
+  it("records several products' takeaway VAT correction in one request and answers the recording's id", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ recordingId: "rec-2" }));
+    const api = new DashboardApi("", fetchImpl);
+    await expect(api.correctTakeawayVatRates(["p1", "p2"], "21.00", "2026-09-15")).resolves.toEqual(
+      { recordingId: "rec-2" },
+    );
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
+      [
+        "/management-api/products/takeaway-vat",
+        "PUT",
+        JSON.stringify({
+          productIds: ["p1", "p2"],
+          rate: "21.00",
+          from: "2026-09-15",
+          correction: true,
+        }),
+      ],
+    ]);
+  });
+
   it("changes several products' takeaway VAT in one request naming no rate seen", async () => {
     const fetchImpl = vi
       .fn()

@@ -81,7 +81,9 @@ export function productAvailabilityFeedback(refusal: ProductAvailabilityRefusal 
 export function productBatchNotice(
   notice: ProductBatchNotice | null,
   dismiss: (event: Event) => void,
+  action: unknown = nothing,
 ) {
+  const kept = notice !== null && "recordingId" in notice;
   const result = notice !== null && ("words" in notice ? !notice.refused : !("error" in notice));
   const message =
     notice === null
@@ -99,13 +101,14 @@ export function productBatchNotice(
     data-test="batch-availability-notice"
     popover="manual"
     tone=${result ? "info" : "error"}
-    .duration=${result ? 8000 : 0}
+    .duration=${result && !kept ? 8000 : 0}
     .held=${result}
     .open=${notice !== null}
     .message=${message}
     close-label=${t("action.close")}
     @wt-close=${dismiss}
-  ></wt-toast>`;
+    >${action}</wt-toast
+  >`;
 }
 
 export function clearProductSearch(clear: () => void, slot?: string) {

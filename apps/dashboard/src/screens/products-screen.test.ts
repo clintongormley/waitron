@@ -4501,6 +4501,15 @@ describe("menu-screen", () => {
   });
 });
 
+it.each([true, false])("hands report.export (%s) to the product list", async (canExport) => {
+  const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", {
+    api: stubApi(),
+    canExport,
+  });
+  await flush(el);
+  expect(list(el).canExport).toBe(canExport);
+});
+
 it("reads and writes the opened category in the address", async () => {
   history.replaceState(null, "", "/products/category/c1");
   const push = vi.spyOn(history, "pushState");

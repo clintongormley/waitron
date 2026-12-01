@@ -3020,6 +3020,8 @@ export const en = {
   "takeaway_vat_change.later_day": "Choose a later day.",
   "takeaway_vat_change.today_refused":
     "Today's rate is the one above. Choose an earlier or a later day.",
+  "takeaway_vat_change.no_longer_past":
+    "That day is no longer before today. Choose an earlier or a later day.",
   "takeaway_vat_change.past_note":
     "{day} is before today. Sales from today take {rate}. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since {since} go on a report for your accountant.",
   "takeaway_vat_change.past_note_until":
@@ -8266,6 +8268,8 @@ export const es: Record<StringKey, string> = {
   "takeaway_vat_change.later_day": "Elige un día posterior.",
   "takeaway_vat_change.today_refused":
     "El tipo de hoy es el de arriba. Elige un día anterior o posterior.",
+  "takeaway_vat_change.no_longer_past":
+    "Ese día ya no es anterior a hoy. Elige un día anterior o posterior.",
   "takeaway_vat_change.past_note":
     "El {day} es anterior a hoy. Las ventas desde hoy llevan el {rate}. Los tiques ya emitidos se quedan como están y no se envía nada a la AEAT: las ventas para llevar cobradas con otro tipo desde el {since} van a un informe para tu gestor.",
   "takeaway_vat_change.past_note_until":

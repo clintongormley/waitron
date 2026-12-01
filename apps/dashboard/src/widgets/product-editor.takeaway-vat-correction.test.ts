@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import type { WtBanner, WtButton, WtCombobox, WtInput } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -173,6 +173,30 @@ it("downloads the report of the recording the answer named", async () => {
   expect(createObjectURL).toHaveBeenCalledWith(FILE);
   expect(names).toEqual(["wrong-vat-rates-2026-11-29.xlsx"]);
   expect(recordedLine(el)).toBe(RECORDED);
+});
+
+it("announces the recorded line and names a report the answer leaves unnamed without a day", async () => {
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  const { el } = await mount(
+    fakeApi({ downloadWrongVatRates: vi.fn().mockResolvedValue({ blob: FILE, fileName: null }) }),
+  );
+  await record(el);
+  expect(
+    el.shadowRoot!.querySelector("[data-test=takeaway-vat-recorded-text]")!.getAttribute("role"),
+  ).toBe("status");
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:report");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  const names: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    names.push(this.download);
+  });
+  downloadButton(el)!.click();
+  await settled(el);
+  expect(names).toEqual(["wrong-vat-rates.xlsx"]);
 });
 
 it("shows the button busy while the report downloads and sends no second request", async () => {
