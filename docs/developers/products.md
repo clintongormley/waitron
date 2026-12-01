@@ -93,8 +93,7 @@ already *sold* — see below.
 ## Filling missing customer names together
 
 When several items lack the same language, open its missing count from Translations.
-Missing in starts with that language, and the same editor lets you edit the other enabled languages,
-regional versions aside, beside it. You enter customer-facing text without changing staff or prep station names. With English
+Missing in starts with that language. You enter customer-facing text without changing staff or prep station names. With English
 as the main language, you can save Spanish “Limonada para clientes” and leave English blank. Each
 missing language remains reported until you enter its own text; a fallback hint does not fill it.
 

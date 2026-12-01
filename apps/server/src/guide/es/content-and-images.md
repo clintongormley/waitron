@@ -112,8 +112,6 @@ antes de incorporar la corrección al editor. Una corrección desactualizada no 
 cambio tuyo. Una corrección del nombre del personal te lleva a su editor. Usa **Todos los nombres**
 para encontrar correcciones de elementos sin traducciones pendientes. Cuando Traducir todo termina,
 aunque sea a medias, la campana de avisos indica cuántas sugerencias esperan revisión.
-Si tienes más de 20 idiomas, la caja te pide reducirlos antes de iniciar
-Traducir todo.
 
 Elige **Eliminar** junto a un idioma en la ventana de idiomas para dejar de ofrecerlo. Sus nombres
 quedan guardados y podrás volver a usarlos si lo añades de nuevo. Para eliminar el idioma
@@ -266,5 +264,5 @@ tema, elige **Quitar** junto a la imagen y guarda.
 
 El logotipo de un estilo de carta para clientes también mantiene en uso una fotografía. La biblioteca
 muestra ese uso como **Logotipo del estilo de carta <estilo>**, y su enlace abre **Cartas**: abre una
-carta que use ese estilo, entra en **Carta para clientes**, elige **Cambiar…** en **Estilo**, pulsa
+carta, entra en **Carta para clientes**, elige **Cambiar…** en **Estilo**, elige ese estilo, pulsa
 **Quitar** junto al logotipo y luego **Guardar estilo**.

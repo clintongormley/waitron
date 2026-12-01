@@ -103,9 +103,7 @@ A spelling correction waits for **Use fix**. Selecting it checks the latest save
 staging the correction in this editor. An out-of-date fix cannot replace your own edit, and a
 correction to a staff name takes you to its existing editor. Use **All names** to find corrections
 on items that have no missing translations. When Translate all stops, even part-way through,
-the alerts bell tells you how many suggestions are waiting for review. The
-box asks you to reduce your languages before starting Translate all if you
-have more than 20 languages.
+the alerts bell tells you how many suggestions are waiting for review.
 
 Choose **Remove** beside a language in the Languages window to stop offering it. Its names
 stay saved, ready to use when you add the language again. To remove the main language, choose
@@ -249,6 +247,6 @@ for dark screens, and its link opens **Appearance**: edit that theme, choose **R
 picture, and save.
 
 A customer menu style's logo keeps a photograph in use too. The library lists that use as
-**Customer menu style <style> logo**, and its link opens **Menus**: open a menu that uses that
-style, go to **Customer menu**, choose **Change…** in **Style**, choose **Remove** beside the logo,
-then **Save style**.
+**Customer menu style <style> logo**, and its link opens **Menus**: open a menu, go to
+**Customer menu**, choose **Change…** in **Style**, pick that style, choose **Remove** beside the
+logo, then **Save style**.
