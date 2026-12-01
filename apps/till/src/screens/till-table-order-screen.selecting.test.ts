@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtSelectingHeader } from "@waitron/ui";
+import type { WtDialog, WtSelectingHeader } from "@waitron/ui";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { TableParty } from "../api/floor-api.js";
 import type { TillBasket } from "../widgets/basket.js";
@@ -17,7 +17,7 @@ import {
 } from "./till-table-order-screen.drag.test-helpers.js";
 import { beer, flan, mount, showView } from "./till-table-order-screen.test-helpers.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
-import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 
 beforeEach(async () => {
   setLocale("en");
@@ -274,3 +274,179 @@ it.each(["cancel", "escape", "untick", "bill", "lock"] as const)(
     if (end !== "lock") expect(el.shadowRoot!.querySelector("[data-order-top-bar]")).not.toBeNull();
   },
 );
+
+const foot = (el: TillTableOrderScreen) => q(el, "[data-selection-foot]");
+const footButton = (el: TillTableOrderScreen, hook: string) =>
+  foot(el).querySelector<HTMLElementTagNameMap["wt-button"]>(`[${hook}]`)!;
+const bin = (el: TillTableOrderScreen) => footButton(el, "data-selected-bin");
+const move = (el: TillTableOrderScreen) => footButton(el, "data-draft-move");
+const sendThese = (el: TillTableOrderScreen) => footButton(el, 'data-draft-action="fire-selected"');
+const undoBar = (el: TillTableOrderScreen) => q(el, "[data-undo-bar]");
+
+/** Selects Flan (new 1) by a hold and Pie (new 2) by a tap: two dishes. */
+async function selectTwo(el: TillTableOrderScreen) {
+  await holdRow(el, 1);
+  await userEvent.click(rowButton(el, 2));
+  await el.updateComplete;
+  await baskets(el);
+  expect(ticked(el)).toEqual([1, 2]);
+}
+
+it("while selecting, the foot is the bin, Move and Send these with dish counts, in place of the draft bar and the foot", async () => {
+  await page.viewport(390, 844);
+  const { el } = await open("390px");
+  await showView(el, "order", { ifShown: true });
+  await baskets(el);
+  expect(q(el, "[data-order-foot-bar]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-selection-foot]")).toBeNull();
+  await holdRow(el, 0);
+  expect(foot(el).parentElement).toBe(q(el, "[data-order-dock]"));
+  expect(bin(el).getAttribute("aria-label")).toBe("Remove 2");
+  expect(move(el).textContent!.trim()).toBe("Move");
+  expect(sendThese(el).textContent!.trim()).toBe("Send these 2 now");
+  for (const button of [bin(el), move(el), sendThese(el)]) expect(button.disabled).toBe(false);
+  expect(el.shadowRoot!.querySelector("[data-order-foot-bar]")).toBeNull();
+  expect(el.shadowRoot!.querySelector(".draft-bar")).toBeNull();
+  expect(el.shadowRoot!.querySelector('[data-foot="menu"]')).toBeNull();
+  expect(el.shadowRoot!.querySelector('[data-draft-action="send-all"]')).toBeNull();
+  await userEvent.click(rowButton(el, 1));
+  await el.updateComplete;
+  expect(bin(el).getAttribute("aria-label")).toBe("Remove 3");
+  expect(sendThese(el).textContent!.trim()).toBe("Send these 3 now");
+});
+
+it("Send these sends exactly the ticked dishes as one fire group; the ticks stay until they leave the draft", async () => {
+  const { el, draft } = await open();
+  const submissions: SubmitDraftDetail[] = [];
+  el.addEventListener("submit-draft", (event) =>
+    submissions.push((event as CustomEvent<SubmitDraftDetail>).detail),
+  );
+  await selectTwo(el);
+  const [flanLine, pieLine] = [draft.lines[1]!, draft.lines[2]!];
+  await userEvent.click(sendThese(el));
+  expect(submissions).toHaveLength(1);
+  expect(submissions[0]!.sent).toEqual([flanLine, pieLine]);
+  expect(submissions[0]!.groups).toEqual([{ release: "fire", lineIndexes: [0, 1] }]);
+  // While the send is under way the ticks stay and the foot is greyed.
+  draft.sending = true;
+  await el.updateComplete;
+  await baskets(el);
+  expect(header(el).open).toBe(true);
+  expect(ticked(el)).toEqual([1, 2]);
+  for (const button of [bin(el), move(el), sendThese(el)]) expect(button.disabled).toBe(true);
+  draft.sending = false;
+  draft.removeLines([flanLine, pieLine]);
+  await el.updateComplete;
+  await baskets(el);
+  expect(header(el).open).toBe(false);
+  expect(ticked(el)).toEqual([]);
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "#draft-title"));
+});
+
+it("when nothing is sent (the allergy question closed), the same rows stay ticked", async () => {
+  const { el, draft } = await open();
+  await selectTwo(el);
+  await userEvent.click(sendThese(el));
+  draft.sending = true;
+  await el.updateComplete;
+  draft.sending = false;
+  await el.updateComplete;
+  await baskets(el);
+  expect(header(el).open).toBe(true);
+  expect(ticked(el)).toEqual([1, 2]);
+  expect(sendThese(el).disabled).toBe(false);
+});
+
+it("the bin removes the ticked dishes with no dialog, offers Undo and ends selecting", async () => {
+  const { el, draft } = await open();
+  const [beerLine, cakeLine] = [draft.lines[0]!, draft.lines[3]!];
+  await selectTwo(el);
+  await userEvent.click(bin(el));
+  await el.updateComplete;
+  await baskets(el);
+  expect(draft.lines).toEqual([beerLine, cakeLine]);
+  expect(el.shadowRoot!.querySelector("wt-dialog[open]")).toBeNull();
+  expect(undoBar(el).getAttribute("message")).toBe("2 dishes removed");
+  expect(undoBar(el).querySelector("[data-undo]")!.textContent).toBe("Undo");
+  expect(header(el).open).toBe(false);
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "#draft-title"));
+});
+
+it("Move moves every ticked dish, keeping the same line objects, and ends selecting; closing it keeps selecting", async () => {
+  const { el, draft } = await open();
+  const before = [...draft.lines];
+  await selectTwo(el);
+  await userEvent.click(move(el));
+  await el.updateComplete;
+  const dialog = q(el, "[data-draft-move-dialog]") as WtDialog;
+  expect(dialog.open).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  await el.updateComplete;
+  expect(dialog.open).toBe(false);
+  expect(header(el).open).toBe(true);
+  expect(ticked(el)).toEqual([1, 2]);
+  await userEvent.click(move(el));
+  await el.updateComplete;
+  await userEvent.click(q(el, '[data-draft-move-to="fire"]'));
+  await el.updateComplete;
+  await baskets(el);
+  expect(draft.lines.every((line, index) => line === before[index])).toBe(true);
+  expect(places(draft)).toEqual([
+    { kind: "fire" },
+    { kind: "fire" },
+    { kind: "fire" },
+    { kind: "join", groupId: "g3" },
+  ]);
+  expect(header(el).open).toBe(false);
+  expect(ticked(el)).toEqual([]);
+});
+
+it("a bill print in progress greys the foot and keeps the ticks", async () => {
+  const { el } = await open();
+  await selectTwo(el);
+  el.busy = true;
+  await el.updateComplete;
+  await baskets(el);
+  for (const button of [bin(el), move(el), sendThese(el)]) expect(button.disabled).toBe(true);
+  expect(header(el).open).toBe(true);
+  expect(ticked(el)).toEqual([1, 2]);
+  el.busy = false;
+  await el.updateComplete;
+  for (const button of [bin(el), move(el), sendThese(el)]) expect(button.disabled).toBe(false);
+});
+
+it("a device zone that does not allow draft actions greys all three", async () => {
+  const { el } = await open();
+  await selectTwo(el);
+  el.draftActionsAllowed = false;
+  await el.updateComplete;
+  for (const button of [bin(el), move(el), sendThese(el)]) expect(button.disabled).toBe(true);
+});
+
+it("at 390×844 the foot and the Undo bar are both whole, and a tap at Undo lands on Undo", async () => {
+  await page.viewport(390, 844);
+  const { el } = await open("390px");
+  await showView(el, "order", { ifShown: true });
+  await baskets(el);
+  await holdRow(el, 0);
+  await userEvent.click(rowButton(el, 1));
+  await el.updateComplete;
+  await userEvent.click(bin(el));
+  await el.updateComplete;
+  await holdRow(el, 0);
+  const undo = undoBar(el).querySelector<HTMLElement>("[data-undo]")!;
+  for (const part of [undoBar(el), foot(el)]) {
+    const box = part.getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(844);
+    expect(box.right).toBeLessThanOrEqual(390);
+  }
+  expect(undoBar(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    foot(el).getBoundingClientRect().top,
+  );
+  const box = undo.getBoundingClientRect();
+  const at = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  expect(el.shadowRoot!.elementFromPoint(at.x, at.y)).toBe(undo);
+});

@@ -138,6 +138,7 @@ import { OpenDraftRow, draftSlotStyles } from "../widgets/draft-row-open.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftDrag, placeInGap } from "./draft-drag.js";
 import { DraftSelecting, selectingHeaderStyles } from "./draft-selecting.js";
+import { renderSelectionFoot } from "../widgets/selection-foot.js";
 import { OrderSelection } from "../state/order-selection.js";
 import "@waitron/ui/src/components/wt-selecting-header.js";
 import { draftNewCourse, draftNewCourseStyles } from "./draft-lift.js";
@@ -2034,7 +2035,10 @@ export class TillTableOrderScreen extends LitElement {
   /** Selecting ends when its rows can no longer be chosen from: a lock, the Menu view on a phone,
    * the set-menu Bill view, or the ticked dishes gone. */
   #endSelectingIfShut(): void {
-    if (!this.#selecting.active) return;
+    if (!this.#selecting.active) {
+      this.#selectionSent = false;
+      return;
+    }
     const store = this.#draftStore;
     if (store !== null) this.#selected.prune(store.lines);
     if (
@@ -2043,8 +2047,12 @@ export class TillTableOrderScreen extends LitElement {
       this.#showingSetMenuBill ||
       (!this.wide && this.view === "menu") ||
       this.#selected.size === 0
-    )
+    ) {
+      const sent = this.#selectionSent && this.#selected.size === 0;
       this.#selecting.end();
+      this.#selectionSent = false;
+      if (sent) void this.#focusDraftTitle();
+    }
   }
 
   #draftArrangementScope(): string {
@@ -3066,10 +3074,42 @@ export class TillTableOrderScreen extends LitElement {
       ${
         this.#drag.dragging
           ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
-          : html`${bar} ${this.#payUnsent()} ${this.#foot(draft, pays, barDue && bar === nothing)}`
+          : draft !== null && this.#selecting.active
+            ? this.#selectionFoot(draft)
+            : html`${bar} ${this.#payUnsent()} ${this.#foot(draft, pays, barDue && bar === nothing)}`
       }
     </div>`;
   }
+
+  #selectionFoot(store: WorkingOrderStore): TemplateResult {
+    const counts = this.#selected.counts(
+      store.lines,
+      (line) => this.#canEditDraftLine(store, line),
+      (line) => this.#draftSendable(line),
+    );
+    const off = this.busy || this.#draftActionsBusy(store);
+    return renderSelectionFoot({
+      removeCount: counts.remove,
+      sendCount: counts.send,
+      removeDisabled: off || counts.remove === 0,
+      moveDisabled: off || !this.#canDragDraft(store),
+      sendDisabled: off || counts.send === 0,
+      onRemove: () => {
+        const lines = this.#selected
+          .ticked(store.lines)
+          .filter((line) => this.#canEditDraftLine(store, line));
+        this.#selecting.end();
+        void this.#removeDraftLines(store, lines);
+      },
+      onMove: () => this.#openDraftMove(store),
+      onSend: () => {
+        if (this.#submitArrangement(store, true)) this.#selectionSent = true;
+      },
+    });
+  }
+
+  /** Set by Send these: when its ticked dishes leave the draft, focus goes to the order's heading. */
+  #selectionSent = false;
 
   #footPays(): boolean {
     return this.#payOffered() && this.#paysOnSheet(this.#shownBill);
@@ -4732,18 +4772,22 @@ export class TillTableOrderScreen extends LitElement {
       variant=${disabled ? "secondary" : "primary"}
       ?disabled=${disabled}
       @click=${() => {
-        if (disabled || !this.#canDragDraft(store)) return;
-        this.#draftMoveOpening = {
-          scope: this.#draftArrangementScope(),
-          groups: this.#draftDragGroups(),
-          api: this.api,
-          epoch: this.#draftEpoch,
-          selected: store.lines.filter((line) => this.#selected.has(line)),
-        };
-        this.draftMoveStore = store;
+        if (!disabled) this.#openDraftMove(store);
       }}
       >${t("table.move_selected")}</wt-button
     >`;
+  }
+
+  #openDraftMove(store: WorkingOrderStore): void {
+    if (!this.#canDragDraft(store)) return;
+    this.#draftMoveOpening = {
+      scope: this.#draftArrangementScope(),
+      groups: this.#draftDragGroups(),
+      api: this.api,
+      epoch: this.#draftEpoch,
+      selected: store.lines.filter((line) => this.#selected.has(line)),
+    };
+    this.draftMoveStore = store;
   }
 
   #draftRemoveButton(store: WorkingOrderStore): TemplateResult {
@@ -4843,6 +4887,7 @@ export class TillTableOrderScreen extends LitElement {
     }
     this.draftMoveStore = null;
     this.#draftMoveOpening = undefined;
+    if (this.#selecting.active) this.#selecting.end();
   }
 
   #draftMoveDialog(store: WorkingOrderStore): TemplateResult {

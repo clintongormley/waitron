@@ -686,8 +686,9 @@ Tick a dish in **New order** to see **Move**, **Remove** and **Fire** above the 
 buttons. On a wider screen, the order sits in its own column to the right of the menu.
 
 On a phone or tablet, to move a dish in **New order**, take its row by the dots at its left edge
-(where a row has none, press and hold it) and drag it onto another course, onto a held course already sent, or onto **+ New course** at the
-end, then lift your finger. The course under your finger lights up.
+and drag it onto another course, onto a held course already sent, or onto **+ New course** at the
+end, then lift your finger. The course under your finger lights up. Hold a dish to choose some, then send just those now, move
+them or remove them.
 
 Tap the menu's name at the top of the menu to see which period is on now and which comes next, and
 to switch between the menus on now. A menu whose period is not on is not listed. Scroll past the

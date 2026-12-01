@@ -142,7 +142,14 @@ export class DraftSelecting implements ReactiveController {
   };
 
   readonly #key = (event: KeyboardEvent): void => {
-    if (this.#active && event.key === "Escape" && !event.defaultPrevented) this.#cancel();
+    // Escape in a window (Move's choice, say) closes only that window.
+    if (
+      this.#active &&
+      event.key === "Escape" &&
+      !event.defaultPrevented &&
+      !event.composedPath().some((node) => node instanceof HTMLDialogElement)
+    )
+      this.#cancel();
   };
 
   /** Cancel and Escape: focus goes back to the first ticked row. */
