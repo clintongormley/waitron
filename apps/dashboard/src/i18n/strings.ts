@@ -1801,8 +1801,6 @@ export const en = {
     "Too many recovery requests are running or have arrived recently. Wait a minute and try again, or choose Cancel.",
   "recovery_pack_dialog.lost_new_key":
     "The new master key did not reach this browser, so the box kept the current one.",
-  "recovery_pack_dialog.lost_new_key_named":
-    "The current master key is on recovery pack {number}, made on {date}, which this box never saw arrive.",
   "recovery_pack_dialog.lost_new_key_choices":
     "Make a new master key tries again. Stop closes this window.",
   "recovery_pack_dialog.not_kept":
@@ -1821,24 +1819,12 @@ export const en = {
   "recovery_pack.none": "No recovery pack has been made on this box.",
   "recovery_pack.up_to_date": "Recovery pack {number}, made on {date} by {name}, is up to date.",
   "recovery_pack.up_to_date_unnamed": "Recovery pack {number}, made on {date}, is up to date.",
-  "recovery_pack.out_of_date": "Recovery pack {number}, made on {date}, is out of date.",
+  "recovery_pack.keep":
+    "Keep the pack with master key {name} until {date}, and for as long as you keep your own copies of older backups.",
   "recovery_pack.out_of_date_cloud":
     "Recovery pack {number}, made on {date}, is out of date: it has no Waitron Cloud QR code.",
-  "recovery_pack.incomplete":
-    "Recovery pack {number}, made on {date}, is incomplete: a page could not be drawn, and that page says why.",
-  "recovery_pack.offered_at_setup":
-    "Offered as a PDF at the end of setup on {date}. If you did not keep it, make a new master key.",
-  "recovery_pack.not_received":
-    "Recovery pack {number}, made on {date}: the box was never told it arrived. If you do not have it, print the recovery pack.",
-  "recovery_pack.not_received_no_master_key":
-    "Recovery pack {number}, made on {date}: the box was never told it arrived. If you do not have it, make a new master key.",
-  "recovery_pack.master_key_not_received":
-    "The current master key is on recovery pack {number}, made on {date}, but the box was never told that pack {number} arrived. If you do not have pack {number}, choose {option}.",
-  "recovery_pack.reason.cloud_missing": "The pack has no Waitron Cloud QR code.",
   "recovery_pack.make_new": "Print the recovery pack.",
   "recovery_pack.make_new_master_key": "Make a new master key.",
-  "recovery_pack.make_new_once_fixed": "Print the recovery pack once the cause is fixed.",
-  "recovery_pack.make_new_master_key_once_fixed": "Make a new master key once the cause is fixed.",
   "recovery_pack.older_key":
     "The box's backups still use the backup key from before the last change, because the box could not load the new settings.",
   "recovery_pack.row.last": "Last pack",
@@ -7003,8 +6989,6 @@ export const es: Record<StringKey, string> = {
     "Hay demasiadas solicitudes de recuperación en curso o recientes. Espera un minuto e inténtalo de nuevo, o elige Cancelar.",
   "recovery_pack_dialog.lost_new_key":
     "La clave maestra nueva no llegó a este navegador, así que el servidor sigue con la actual.",
-  "recovery_pack_dialog.lost_new_key_named":
-    "La clave maestra actual está en el paquete de recuperación {number}, hecho el {date}, que este servidor nunca vio llegar.",
   "recovery_pack_dialog.lost_new_key_choices":
     "Crear una clave maestra nueva lo vuelve a intentar. Parar cierra esta ventana.",
   "recovery_pack_dialog.not_kept":
@@ -7026,27 +7010,12 @@ export const es: Record<StringKey, string> = {
     "El paquete de recuperación {number}, hecho el {date} por {name}, está al día.",
   "recovery_pack.up_to_date_unnamed":
     "El paquete de recuperación {number}, hecho el {date}, está al día.",
-  "recovery_pack.out_of_date":
-    "El paquete de recuperación {number}, hecho el {date}, está desactualizado.",
+  "recovery_pack.keep":
+    "Guarda el paquete con la clave maestra {name} hasta el {date}, y mientras guardes por tu cuenta copias antiguas.",
   "recovery_pack.out_of_date_cloud":
     "El paquete de recuperación {number}, hecho el {date}, no está al día: no tiene el código QR de Waitron Cloud.",
-  "recovery_pack.incomplete":
-    "El paquete de recuperación {number}, hecho el {date}, está incompleto: no se pudo dibujar una página, y esa página explica por qué.",
-  "recovery_pack.offered_at_setup":
-    "Se ofreció como PDF al terminar la configuración el {date}. Si no lo guardaste, crea una clave maestra nueva.",
-  "recovery_pack.not_received":
-    "El paquete de recuperación {number}, hecho el {date}: el servidor nunca recibió la confirmación de que llegó. Si no lo tienes, imprime el paquete de recuperación.",
-  "recovery_pack.not_received_no_master_key":
-    "El paquete de recuperación {number}, hecho el {date}: el servidor nunca recibió la confirmación de que llegó. Si no lo tienes, crea una clave maestra nueva.",
-  "recovery_pack.master_key_not_received":
-    "La clave maestra actual está en el paquete de recuperación {number}, hecho el {date}, pero el servidor nunca recibió la confirmación de que el paquete {number} llegó. Si no tienes el paquete {number}, elige {option}.",
-  "recovery_pack.reason.cloud_missing": "El paquete no tiene el código QR de Waitron Cloud.",
   "recovery_pack.make_new": "Imprime el paquete de recuperación.",
   "recovery_pack.make_new_master_key": "Crea una clave maestra nueva.",
-  "recovery_pack.make_new_once_fixed":
-    "Imprime el paquete de recuperación cuando se haya resuelto la causa.",
-  "recovery_pack.make_new_master_key_once_fixed":
-    "Crea una clave maestra nueva cuando se haya resuelto la causa.",
   "recovery_pack.older_key":
     "Las copias del servidor siguen usando la clave de las copias anterior al último cambio, porque el servidor no pudo cargar los ajustes nuevos.",
   "recovery_pack.row.last": "Último paquete",

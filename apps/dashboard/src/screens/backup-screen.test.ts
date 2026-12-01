@@ -228,10 +228,8 @@ function stubApi(
 const NO_PACK: RecoveryPackStatus = {
   latest: null,
   upToDate: false,
-  incomplete: false,
-  unreceived: null,
-  reasons: [],
-  keep: [],
+  cloudMissing: false,
+  keep: null,
   backupsUseOlderKey: false,
   masterKey: null,
   keepOldPackUntil: "2026-11-11T12:00:00.000Z",
@@ -244,8 +242,6 @@ const PACK_UP_TO_DATE: RecoveryPackStatus = {
     number: 1,
     madeAt: "2026-10-12T10:00:00.000Z",
     madeByName: "Marta Puig",
-    received: true,
-    parts: [{ part: "bucket", state: "not-set-up" }],
   },
   upToDate: true,
   masterKey: { name: "2026-10-12 · QZJV", pack: 1 },
@@ -253,7 +249,7 @@ const PACK_UP_TO_DATE: RecoveryPackStatus = {
 const PACK_OUT_OF_DATE: RecoveryPackStatus = {
   ...PACK_UP_TO_DATE,
   upToDate: false,
-  reasons: [{ part: "bucket", kind: "set_up_after" }],
+  cloudMissing: true,
 };
 
 const panelOf = (el: BackupScreen) =>
@@ -2188,7 +2184,7 @@ describe("the recovery pack card after the screen's own writes", () => {
       .trim();
   const reads = (api: DashboardApi) => vi.mocked(api.getRecoveryPackStatus).mock.calls.length;
 
-  it("turns to out of date after the bucket copy's Save, where the kit used to appear", async () => {
+  it("reads the card again after the bucket copy's Save, where the kit used to appear", async () => {
     const api = stubApi({ saveStreamSettings: vi.fn().mockResolvedValue(STREAM_ON) });
     vi.mocked(api.getRecoveryPackStatus).mockResolvedValue(PACK_UP_TO_DATE);
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {

@@ -507,7 +507,7 @@ it("refreshes the bucket copy's settings every ten seconds and on backup documen
 it("reads the recovery-pack status on pack, master key, maker, backup and time-zone changes, and on its timer", () => {
   const query = dashboardQuery(new DashboardApi("", vi.fn()), "getRecoveryPackStatus", []);
   expect(query.dependencies.map(({ type }) => type)).toEqual([
-    "recovery_packs",
+    "settings.recovery_pack",
     "master_keys",
     "persons",
     "backup_status",

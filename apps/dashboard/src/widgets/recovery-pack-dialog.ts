@@ -24,17 +24,16 @@ import type { MadeRecoveryPack, RecoveryPackStatus } from "../api/backup-api.js"
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { keepDate, packDate } from "./recovery-pack-words.js";
+import { keepDate } from "./recovery-pack-words.js";
 
 /** A copy of the pack with the current master key typed in, or a new master key and its pack. */
 export type RecoveryPackDialogKind = "pack" | "master-key";
 
-/** The detail of `recovery-pack-made`: the pack's PDF, and whether the box has it marked received. */
+/** The detail of `recovery-pack-made`: the pack's PDF. */
 export interface RecoveryPackMade {
   pdf: Blob;
   number: number;
   madeAt: string;
-  received: boolean;
 }
 
 /** A refusal envelope carries the status the box answered with; a lost answer has none. */
@@ -267,18 +266,18 @@ export class RecoveryPackDialog extends LitElement {
       await this.#confirm(api, generation, this.#unconfirmed);
       return;
     }
-    if (!this.#handOver(api, made, false)) return;
+    if (!this.#handOver(api, made)) return;
     if (generation !== this.#generation) return;
     this.#dialog()?.closeAfter("security");
-    this.#close(false);
+    this.#close();
   }
 
   /** A change of API invalidates the result, even if Lit has yet to close the dialog. */
-  #handOver(api: this["api"], made: MadeRecoveryPack, received: boolean): boolean {
+  #handOver(api: this["api"], made: MadeRecoveryPack): boolean {
     if (api !== this.api) return false;
     this.dispatchEvent(
       new CustomEvent<RecoveryPackMade>("recovery-pack-made", {
-        detail: { pdf: made.pdf, number: made.number, madeAt: made.madeAt, received },
+        detail: { pdf: made.pdf, number: made.number, madeAt: made.madeAt },
         bubbles: true,
         composed: true,
       }),
@@ -311,7 +310,7 @@ export class RecoveryPackDialog extends LitElement {
     }
     if (confirmed) {
       this.#unconfirmed = null;
-      this.#handOver(api, made, true);
+      this.#handOver(api, made);
     }
     if (generation !== this.#generation) return;
     this.#confirming = null;
@@ -526,19 +525,8 @@ export class RecoveryPackDialog extends LitElement {
         <p>${t("recovery_pack_dialog.lost")}</p>
         <p>${t("recovery_pack_dialog.lost_choices")}</p>
       </div>`;
-    const unreceived = this.reread?.unreceived;
     return html`<div data-test="lost" role="alert" tabindex="-1">
-      <p>
-        ${t("recovery_pack_dialog.lost_new_key")}
-        ${
-          unreceived?.holdsCurrentMasterKey
-            ? fill("recovery_pack_dialog.lost_new_key_named", {
-                number: String(unreceived.number),
-                date: packDate(unreceived.madeAt, this.#zone),
-              })
-            : nothing
-        }
-      </p>
+      <p>${t("recovery_pack_dialog.lost_new_key")}</p>
       <p>${t("recovery_pack_dialog.lost_new_key_choices")}</p>
     </div>`;
   }

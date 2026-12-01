@@ -28,10 +28,8 @@ afterEach(() => {
 const STATUS: RecoveryPackStatus = {
   latest: null,
   upToDate: false,
-  incomplete: false,
-  unreceived: null,
-  reasons: [],
-  keep: [],
+  cloudMissing: false,
+  keep: null,
   backupsUseOlderKey: false,
   masterKey: null,
   keepOldPackUntil: "2026-11-11T12:00:00.000Z",

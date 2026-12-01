@@ -457,7 +457,7 @@ export const QUERY_DEPENDENCIES = {
   // Its answer ages with time and reads the box's key files, the running backups' key and Cloud's
   // emergency state, none of which send an event, so its timer stays.
   getRecoveryPackStatus: [
-    "recovery_packs",
+    "settings.recovery_pack",
     "master_keys",
     "persons",
     "backup_status",
