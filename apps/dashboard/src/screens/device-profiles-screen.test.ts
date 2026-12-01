@@ -390,7 +390,7 @@ describe("device-profiles-screen list mode", () => {
     await table!.updateComplete;
     expect(table!.columns.map(({ label }) => label)).toEqual([
       "Name",
-      "Form factor",
+      "Device type",
       "Where it serves",
       "Capabilities",
       "Actions",
@@ -799,14 +799,17 @@ describe("device-profiles-screen editor form", () => {
   });
 
   it.each([
-    ["en-GB", "POS device", "Prep station display"],
-    ["es-ES", "Dispositivo TPV", "Pantalla de estación"],
-  ])("offers the two device kinds on a new profile in %s", async (locale, pos, prep) => {
+    ["en-GB", "Device type", "POS device", "Prep station display"],
+    ["es-ES", "Tipo de dispositivo", "Dispositivo TPV", "Pantalla de estación"],
+  ])("offers the two device kinds on a new profile in %s", async (locale, label, pos, prep) => {
     setLocale(locale);
     const el = await mount(stubApi());
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    const columnLabel = table.columns.find(({ key }) => key === "formFactor")?.label;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
     await el.updateComplete;
     const field = el.shadowRoot!.querySelector<Combobox>("[data-test=profile-form-factor]")!;
+    expect([columnLabel, field.label]).toEqual([label, label]);
     expect(field.options.map(({ value, label }) => ({ value, label }))).toEqual([
       { value: "pos", label: pos },
       { value: "kds", label: prep },
