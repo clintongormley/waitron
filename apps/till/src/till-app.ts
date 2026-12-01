@@ -24736,6 +24736,9 @@ export class TillApp extends LitElement {
           .open=${this.nfcNotice !== null && !this.#paySheetOpen()}
           .message=${this.nfcNotice?.message ?? ""}
           close-label=${t("equipment.close")}
+          @wt-activate=${() => {
+            if (this.nfcNotice?.toList === true) void this.#onOpenEquipment();
+          }}
           @wt-close=${() => (this.nfcNotice = null)}
         ></wt-toast>
         ${
