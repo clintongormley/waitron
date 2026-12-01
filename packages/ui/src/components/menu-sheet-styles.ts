@@ -111,3 +111,21 @@ export const sheetEnterStyles = css`
     translate: 0 var(--wt-space-4);
   }
 `;
+
+/** A small sunken pill inside a sheet: a dish's allergen, an answer's mark. */
+export const sheetPillStyles = css`
+  padding: calc(var(--wt-space-1) / 2) var(--wt-space-2);
+  border-radius: var(--wt-radius-full);
+  background: var(--wt-color-surface-sunken);
+  color: var(--wt-color-text);
+  font-size: var(--wt-font-size-sm);
+  font-weight: var(--wt-font-weight-bold);
+`;
+
+/** Inside `@media (forced-colors: active)`, where the pill's fill is not drawn; the edge's width
+ * comes off the padding, so the pill keeps its size. */
+export const sheetPillForcedEdgeStyles = css`
+  border: var(--wt-field-line-width) solid CanvasText;
+  padding: calc(var(--wt-space-1) / 2 - var(--wt-field-line-width))
+    calc(var(--wt-space-2) - var(--wt-field-line-width));
+`;

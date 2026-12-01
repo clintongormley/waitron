@@ -1,0 +1,152 @@
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import { baseStyles, disabledStyles } from "../base-styles.js";
+import { sheetPillForcedEdgeStyles, sheetPillStyles } from "./menu-sheet-styles.js";
+import "./wt-spinner.js";
+
+/** One answer in a step sheet: the whole row is one button named by its label, description, mark
+ * and amount. It fires the native `click`; while `busy` or `disabled` no click gets through. The
+ * current answer is `aria-current`, not `aria-pressed`: picking another answer moves it, a tap
+ * never toggles it off. */
+@customElement("wt-answer-row")
+export class WtAnswerRow extends LitElement {
+  static override shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true };
+
+  static override styles = [
+    baseStyles,
+    css`
+      :host {
+        display: block;
+      }
+      button {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: calc(var(--wt-space-1) / 2) var(--wt-space-3);
+        box-sizing: border-box;
+        width: 100%;
+        min-height: calc(var(--wt-tap-min) + var(--wt-space-4));
+        margin: 0;
+        padding: var(--wt-space-2) var(--wt-menu-row-padding-start);
+        border: 0;
+        border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+        background: transparent;
+        color: var(--wt-color-text);
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+      }
+      button:not(:disabled):is(:hover, :active) {
+        background: var(--wt-color-field-fill);
+      }
+      button:disabled {
+        ${disabledStyles}
+      }
+      button[aria-busy="true"] {
+        cursor: progress;
+      }
+      button:focus-visible {
+        outline: var(--wt-focus-ring);
+        outline-offset: calc(-1 * var(--wt-focus-offset));
+      }
+      [part~="label"] {
+        grid-column: 1;
+        font-size: var(--wt-menu-row-label-size);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      :host([tone="danger"]) [part~="label"] {
+        color: var(--wt-color-danger);
+      }
+      [part~="description"] {
+        grid-column: 1;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+      [part~="end"] {
+        display: flex;
+        grid-row: 1 / span 2;
+        grid-column: 2;
+        align-items: center;
+        gap: var(--wt-space-2);
+      }
+      [part~="amount"] {
+        font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
+        font-variant-numeric: tabular-nums;
+      }
+      [part~="mark"] {
+        ${sheetPillStyles}
+      }
+      [part~="check"] {
+        color: var(--wt-color-primary-text);
+        font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      [part~="spinner"] {
+        color: var(--wt-color-text-muted);
+      }
+      @media (forced-colors: active) {
+        [part~="mark"] {
+          ${sheetPillForcedEdgeStyles}
+        }
+      }
+    `,
+  ];
+
+  @property() label = "";
+  @property() description = "";
+  @property() amount = "";
+  @property() mark = "";
+  @property({ type: Boolean, reflect: true }) current = false;
+  @property({ type: Boolean, reflect: true }) busy = false;
+  @property({ type: Boolean, reflect: true }) disabled = false;
+  @property({ reflect: true }) tone: "danger" | "" = "";
+
+  constructor() {
+    super();
+    // While capturing at the host, so neither a tap, a key nor the host's own click() reaches the
+    // page while busy.
+    this.addEventListener(
+      "click",
+      (event) => {
+        if (!this.busy && !this.disabled) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      },
+      { capture: true },
+    );
+  }
+
+  override render() {
+    const hasEnd = this.amount || this.mark || this.current || this.busy;
+    return html`<button
+      type="button"
+      ?disabled=${this.disabled}
+      aria-current=${this.current ? "true" : nothing}
+      aria-busy=${this.busy ? "true" : nothing}
+    >
+      <span part="label">${this.label}</span>
+      ${this.description ? html`<span part="description">${this.description}</span>` : nothing}
+      ${
+        hasEnd
+          ? html`<span part="end">
+              ${this.mark ? html`<span part="mark">${this.mark}</span>` : nothing}
+              ${this.amount ? html`<span part="amount">${this.amount}</span>` : nothing}
+              ${
+                this.busy
+                  ? html`<wt-spinner part="spinner" decorative></wt-spinner>`
+                  : this.current
+                    ? html`<span part="check" aria-hidden="true">✓</span>`
+                    : nothing
+              }
+            </span>`
+          : nothing
+      }
+    </button>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "wt-answer-row": WtAnswerRow;
+  }
+}
