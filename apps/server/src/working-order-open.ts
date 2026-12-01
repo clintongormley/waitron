@@ -163,9 +163,6 @@ export async function createOpenOrder(
   }
   const recipient =
     choice?.invoiceType === "F1" ? checkedInvoiceRecipient(choice, choice.recipient) : null;
-  if (recipient === null && choice?.recipient !== undefined && choice.recipient !== null) {
-    throw new AppError("management.request_invalid", { field: "recipient" });
-  }
   const deliveryTableId = placement.deliveryTableId ?? null;
   let effectiveZoneId = placement.zoneId;
   let copiedDining: Dining | undefined;
@@ -358,7 +355,8 @@ export async function parkOrder(
       return { id: req.id, orderNumber, serviceMode };
     });
   } catch (error) {
-    // A re-sent choice can be refused before the insert collides, and still replays.
+    // A park carrying a choice that fails for any reason replays an open order holding its id; it
+    // writes nothing.
     if (!isUniqueViolation(error) && req.invoiceChoice === undefined) {
       throw error;
     }

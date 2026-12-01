@@ -990,6 +990,24 @@ describe("parking a basket over the limit with a full-invoice customer", () => {
       400,
       { code: "management.request_invalid", params: { field: "invoiceType" } },
     ],
+    [
+      "a simplified choice without a customer key",
+      { invoiceType: "F2" },
+      400,
+      { code: "management.request_invalid", params: { field: "recipient" } },
+    ],
+    [
+      "a simplified choice naming a customer",
+      { invoiceType: "F2", recipient: customer },
+      400,
+      { code: "management.request_invalid", params: { field: "recipient" } },
+    ],
+    [
+      "a full invoice without a customer key",
+      { invoiceType: "F1" },
+      400,
+      { code: "invoice.recipient_invalid", params: { field: "taxId" } },
+    ],
   ])("refuses %s and writes no order", async (_name, invoiceChoice, status, json) => {
     const id = randomUUID();
     const before = { ...written(), orders: count("working_orders") };
@@ -1019,7 +1037,7 @@ describe("parking a basket over the limit with a full-invoice customer", () => {
   it.each([
     ["a customer the box refuses", { invoiceType: "F1", recipient: { ...customer, taxId: " " } }],
     [
-      "a printer this till cannot choose",
+      "a printer this till cannot choose, which the replay ignores",
       {
         invoiceType: "F1",
         recipient: customer,
@@ -1039,6 +1057,29 @@ describe("parking a basket over the limit with a full-invoice customer", () => {
     const again = await park(id, invoiceChoice);
     expect(again).toEqual({ status: 200, json: { ...first.json, replayed: true } });
     expect(await storedChoice(id)).toEqual(saved);
+    expect(orderRow(id)).toEqual({ status: "open", revision: 0 });
+    expect({ ...written(), orders: count("working_orders") }).toEqual(before);
+  });
+
+  it("refuses a re-sent park without a choice that fails before its insert, though the id is open", async () => {
+    const id = randomUUID();
+    const first = await park(id, { invoiceType: "F1", recipient: customer });
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const before = { ...written(), orders: count("working_orders") };
+    const unknown = randomUUID();
+    const again = await send(limited, venue.cookie, "POST", "/api/working-orders", {
+      dining: "eat_in",
+      id,
+      lines: [{ menuItemId: unknown, quantity: "1" }],
+      zoneId: counter.zoneId,
+    });
+    expect(again).toEqual({
+      status: 400,
+      json: {
+        code: "service_zone.offer_not_allowed",
+        params: { menuItemId: unknown, zoneId: counter.zoneId },
+      },
+    });
     expect(orderRow(id)).toEqual({ status: "open", revision: 0 });
     expect({ ...written(), orders: count("working_orders") }).toEqual(before);
   });
