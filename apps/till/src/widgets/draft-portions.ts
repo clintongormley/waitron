@@ -1,6 +1,7 @@
-import { addDecimal, decimal } from "@waitron/shared";
+import { addDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import { type TemplateResult, html, nothing } from "lit";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
+import { draftLinePrice } from "../state/draft-layout.js";
 import { takesExtras } from "../state/order-line.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { quantityText } from "./dish-format.js";
@@ -31,23 +32,28 @@ export function draftFamilyHeader(
 ): TemplateResult | typeof nothing {
   const family = store.splitFamily(line);
   if (family?.[0] !== line) return nothing;
-  const name = html`<span
-    >${lineProductName(line.product)}
-    ×${quantityText(family.reduce((total, member) => addDecimal(total, decimal(member.quantity)), decimal("0")))}</span
-  >`;
+  const count = quantityText(
+    family.reduce((total, member) => addDecimal(total, decimal(member.quantity)), decimal("0")),
+  );
   if (selecting !== undefined)
     return html`<button
       type="button"
       slot=${`before-${index}`}
-      class="option draft-family-header"
+      class="draft-family-row"
       data-fold-draft-family
       data-draft-family=${index}
       role="checkbox"
       aria-checked=${selecting.ticked}
       @click=${selecting.toggle}
     >
-      ${draftSelectBox(selecting.ticked)} ${name}
+      <span class="draft-family-tick">${draftSelectBox(selecting.ticked)}</span>
+      <span class="row-qty">${count}</span>
+      <span class="row-name">${lineProductName(line.product)}</span>
+      <span class="row-price"
+        >${formatMoney(sumDecimals(family.map((member) => draftLinePrice(member))), currentLocale())}</span
+      >
     </button>`;
+  const name = html`<span>${lineProductName(line.product)} ×${count}</span>`;
   return html`<button
     type="button"
     slot=${`before-${index}`}

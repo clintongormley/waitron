@@ -480,8 +480,7 @@ export const draftRowSlotStyles = css`
     justify-items: start;
     padding-inline-start: var(--wt-space-2);
   }
-  .draft-row-select[slot^="grip-"] .draft-select-box:not([data-ticked]),
-  .draft-family-header .draft-select-box:not([data-ticked]) {
+  .draft-row-select[slot^="grip-"] .draft-select-box:not([data-ticked]) {
     border-color: var(--wt-color-border);
   }
   .draft-row-split {
@@ -511,5 +510,60 @@ export const draftRowSlotStyles = css`
   }
   .draft-row-split wt-icon {
     color: var(--wt-color-text-muted);
+  }
+  /* Selecting: an unfolded dish's own row laid out as a row of the basket, its box in the grip's
+     column and its total where the rows' prices end (frame af 3). */
+  .draft-family-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns:
+      ${GRIP_WIDTH} minmax(calc(var(--wt-space-5) + var(--wt-space-1)), max-content)
+      minmax(0, 1fr) auto var(--wt-tap-min);
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--wt-color-surface);
+    box-shadow: inset 0 -1px 0 var(--wt-color-border);
+    color: var(--wt-color-text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .draft-family-row[aria-checked="true"] {
+    background: var(--wt-color-surface-lifted);
+  }
+  .draft-family-row:focus-visible {
+    outline: var(--wt-focus-ring);
+    outline-offset: calc(-1 * var(--wt-focus-offset));
+  }
+  .draft-family-tick {
+    display: grid;
+    padding-inline-start: var(--wt-space-2);
+  }
+  .draft-family-row .draft-select-box:not([data-ticked]) {
+    border-color: var(--wt-color-border);
+  }
+  .draft-family-row .row-qty,
+  .draft-family-row .row-name {
+    font-size: var(--wt-font-size-lg);
+  }
+  .draft-family-row .row-qty {
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .draft-family-row .row-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: var(--wt-font-weight-medium);
+  }
+  .draft-family-row .row-price {
+    margin-inline-start: var(--wt-space-2);
+    font-size: var(--wt-font-size-md);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 `;

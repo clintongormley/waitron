@@ -786,6 +786,9 @@ export class TillTableOrderScreen extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-4);
       }
+      .screen .screen-head:not(:has(> :not(.allergy-line), > .allergy-line > *)) {
+        display: none;
+      }
 
       .screen {
         --screen-inline: var(--wt-space-4);
@@ -4476,7 +4479,7 @@ export class TillTableOrderScreen extends LitElement {
           </section>`;
         },
       )}
-      ${this.tablePayFirst ? nothing : draftNewCourse()}
+      ${this.tablePayFirst || this.#selecting.active ? nothing : draftNewCourse()}
     </div>`;
   }
 

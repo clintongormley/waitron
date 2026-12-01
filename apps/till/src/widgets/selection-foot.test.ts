@@ -87,6 +87,19 @@ it("outlines the bin and draws its icon in the danger colour", async () => {
   expect(getComputedStyle(buttons(el)[2]!).flexGrow).toBe("1");
 });
 
+it("at 390×844 the bin, Move and Send these are level and one height, the bin square with a 22 px icon", async () => {
+  await page.viewport(390, 844);
+  const { el } = await mountWidget<TestSelectionFoot>("test-selection-foot", {});
+  const [bin, move, send] = buttons(el).map((b) => inner(b).getBoundingClientRect());
+  for (const other of [move!, send!]) {
+    expect(bin!.top).toBe(other.top);
+    expect(bin!.bottom).toBe(other.bottom);
+  }
+  expect(bin!.width).toBe(bin!.height);
+  const icon = inner(buttons(el)[0]!).querySelector("wt-icon")!.getBoundingClientRect();
+  expect([icon.width, icon.height]).toEqual([22, 22]);
+});
+
 it("greys each button by its own flag, and a greyed button does nothing", async () => {
   const { el } = await mountWidget<TestSelectionFoot>("test-selection-foot", {
     removeDisabled: true,

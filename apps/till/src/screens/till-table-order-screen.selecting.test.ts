@@ -15,7 +15,7 @@ import {
   pointer,
   q,
 } from "./till-table-order-screen.drag.test-helpers.js";
-import { beer, flan, mount, showView } from "./till-table-order-screen.test-helpers.js";
+import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
 import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -217,6 +217,63 @@ it("ticking an unfolded dish's own row ticks each of its single rows", async () 
   expect(family.getAttribute("aria-checked")).toBe("true");
   expect(status(el)).toBe("4 selected");
   expect(draft.lines).toHaveLength(4);
+});
+
+it("at 390×844 an unfolded dish's own row is a plain row while selecting: its box in the rows' column, then count, name and total", async () => {
+  await page.viewport(390, 844);
+  const { el } = await mount();
+  el.style.width = "390px";
+  await resized(el);
+  const draft = el.draftStore!;
+  draft.addProduct(flan, "1");
+  draft.addProduct(beer, "3");
+  await el.updateComplete;
+  await showView(el, "order", { ifShown: true });
+  q(el, '[data-split-draft-line="1"]').click();
+  await el.updateComplete;
+  await baskets(el);
+  await holdRow(el, 0);
+  const family = q(el, "[data-fold-draft-family]");
+  const plainBox = box(el, 0).querySelector(".draft-select-box")!.getBoundingClientRect();
+  const familyBox = family.querySelector(".draft-select-box")!.getBoundingClientRect();
+  expect(familyBox.left).toBe(plainBox.left);
+  for (const single of [1, 2, 3])
+    expect(box(el, single).querySelector(".draft-select-box")!.getBoundingClientRect().left).toBe(
+      plainBox.left,
+    );
+  const row = family.getBoundingClientRect();
+  const plain = entry(el, 0).getBoundingClientRect();
+  expect([row.left, row.width]).toEqual([plain.left, plain.width]);
+  expect(getComputedStyle(family).borderTopWidth).toBe("0px");
+  expect(family.querySelector(".row-qty")!.textContent!.trim()).toBe("3");
+  expect(family.querySelector(".row-name")!.textContent!.trim()).toBe("Beer");
+  expect(family.querySelector(".row-price")!.textContent!.trim()).toBe("€9.00");
+  const [qty, name, price] = [".row-qty", ".row-name", ".row-price"].map((cell) =>
+    family.querySelector(cell)!.getBoundingClientRect(),
+  );
+  const [plainQty, plainName, plainPrice] = [".row-qty", ".row-name", ".row-price"].map((cell) =>
+    rowButton(el, 0).querySelector(cell)!.getBoundingClientRect(),
+  );
+  expect([qty!.left, name!.left, price!.right]).toEqual([
+    plainQty!.left,
+    plainName!.left,
+    plainPrice!.right,
+  ]);
+});
+
+it("at 390×844 with nothing for the head to show, the order starts under the header with no empty band, and New course is not drawn while selecting", async () => {
+  await page.viewport(390, 844);
+  const { el } = await open("390px");
+  await showView(el, "order", { ifShown: true });
+  await baskets(el);
+  expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).not.toBeNull();
+  await holdRow(el, 0);
+  scrollAreaOf(el).scrollTop = 0;
+  const gap = parseFloat(getComputedStyle(q(el, ".screen")).rowGap);
+  expect(
+    q(el, ".layout").getBoundingClientRect().top - header(el).getBoundingClientRect().bottom,
+  ).toBe(gap);
+  expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).toBeNull();
 });
 
 it("a grip drag moves one row and never starts selecting, nor does a hold on the grip", async () => {
