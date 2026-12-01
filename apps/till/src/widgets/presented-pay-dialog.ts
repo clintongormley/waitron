@@ -482,7 +482,7 @@ export class TillPresentedPayDialog extends LitElement {
             ? t("bill_pay.take")
             : this.shownRefusal?.code === "declined"
               ? t("bill_pay.retry")
-              : readerButtonLabel(reader.name, this.#money(this.amount), false)
+              : readerButtonLabel(reader.name, this.#money(this.amount))
         }
       </wt-button>
     </wt-form-actions>`;

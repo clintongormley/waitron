@@ -6788,7 +6788,12 @@ describe("till-app: a bill payment on the card reader", () => {
           );
         }
         const waiting = inDialog(el, "till-card-waiting")!;
-        expect(waiting.shadowRoot!.querySelector("[data-pay-collecting]")).toBeNull();
+        const prompt = waiting.shadowRoot!.querySelector("[data-pay-collecting]");
+        expect(prompt !== null).toBe(
+          stopOutcome === "refused" ||
+            stopOutcome === "unavailable" ||
+            stopOutcome === "profile-refusal",
+        );
         expect(inDialog(el, "[data-pay-taken]")).toBeNull();
       } finally {
         settle(

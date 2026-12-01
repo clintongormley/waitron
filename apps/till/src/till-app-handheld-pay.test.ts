@@ -280,13 +280,27 @@ describe("till-app: paying a table from a handheld", () => {
   it("shows a changed amount from the Charge check before sending a payment", async () => {
     const before = { ...wholeCard, applied: "117.00", charged: "117.00" };
     const now = { ...wholeCard, applied: "100.00", charged: "100.00" };
-    const previewBillPayment = vi.fn().mockResolvedValueOnce(before).mockResolvedValue(now);
+    let finishCheck!: (preview: typeof now) => void;
+    const checking = new Promise<typeof now>((resolve) => (finishCheck = resolve));
+    const previewBillPayment = vi
+      .fn()
+      .mockResolvedValueOnce(before)
+      .mockReturnValueOnce(checking)
+      .mockResolvedValue(now);
     const { el } = await mountApp(onPhone({ previewBillPayment }));
     await pressPaySheet(el, await openPhoneTable(el));
 
     const charge = () => inDialog(el, "[data-quiet-pay-card]");
     await expect.poll(() => text(charge())).toBe(`Charge ${money("117.00")}`);
     await userEvent.click(charge()!);
+    try {
+      await expect.poll(() => dialog(el)?.busy).toBe(true);
+      expect(inDialog(el, "till-card-waiting")).toBeNull();
+      expect(sent()).toEqual([]);
+    } finally {
+      finishCheck(now);
+      await flush(el);
+    }
     await expect.poll(() => text(charge())).toBe(`Charge ${money("100.00")}`);
     expect(inDialog(el, "wt-form-actions")?.error).toBe(codeMessage("bill.allocation_changed"));
     expect(sent()).toEqual([]);

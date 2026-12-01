@@ -1232,6 +1232,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
     await previewed(el, shareOf3);
     await pressed(el, "[data-pay-confirm]");
     el.busy = true;
+    el.readerPaymentInFlight = true;
     await el.updateComplete;
     if (state === "declined") {
       el.busy = false;
@@ -1468,6 +1469,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
         await previewed(mounted.el, shareOf3);
         await pressed(mounted.el, "[data-pay-confirm]");
         mounted.el.busy = true;
+        mounted.el.readerPaymentInFlight = true;
         await mounted.el.updateComplete;
         expect(mounted.el.shadowRoot!.querySelector("till-card-waiting")).not.toBeNull();
         return mounted;

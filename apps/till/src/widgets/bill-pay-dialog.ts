@@ -265,6 +265,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) refunded: RefundNotice | null = null;
   @property({ type: Boolean }) showsRefundAcknowledgment = false;
   @property({ type: Boolean }) busy = false;
+  @property({ attribute: false }) readerPaymentInFlight = false;
   @property({ type: Boolean }) sumUpConnected = false;
   @property({ attribute: false }) readerStop: BillReaderStopStatus | null = null;
   @property({ attribute: false }) readerStopRefusal: PayRefusal | null = null;
@@ -614,6 +615,8 @@ export class TillBillPayDialog extends LitElement {
     if (wanted && !this.#rowWanted) this.openEquipmentRow();
     this.#rowWanted = wanted;
     if (changed.has("busy") && !this.busy) this.#sent = null;
+    if (changed.has("readerPaymentInFlight") && this.readerPaymentInFlight && this.#sent !== null)
+      this.#sent.at = Date.now();
     if (changed.has("busy") && this.busy) {
       if (this.#entryBaseline) this.#entry?.commit(this.#entryBaseline);
       if (this.#tipBaseline) this.#tip?.commit(this.#tipBaseline);
@@ -1440,13 +1443,22 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #cardWaiting(): TemplateResult | null {
-    if (!this.busy || this.confirmationLocked || this.#sent === null) return null;
+    if (
+      !this.busy ||
+      !this.readerPaymentInFlight ||
+      this.confirmationLocked ||
+      this.#sent === null ||
+      this.showsRefundAcknowledgment ||
+      this.scanning
+    )
+      return null;
     const guest = this.chosenWay === "share" ? shareTitle(this.#run, Number(this.people)) : "";
     return cardWaitingView(this.#sent, {
       heading: t(`bill_pay.way_${this.chosenWay}`),
       subtitle: [this.billName, guest].filter(Boolean).join(" · "),
       notice: this.notice,
       stop: this.#stopControl(),
+      credited: this.credited,
     });
   }
 
@@ -2351,11 +2363,9 @@ export class TillBillPayDialog extends LitElement {
             ? t("bill_pay.recheck")
             : reader === null
               ? t("bill_pay.take")
-              : readerButtonLabel(
-                  reader.name,
-                  this.#money(preview.charged!),
-                  this.#shownRefusal?.code === "declined",
-                )
+              : this.#shownRefusal?.code === "declined"
+                ? t("bill_pay.retry")
+                : readerButtonLabel(reader.name, this.#money(preview.charged!))
         }
       </wt-button>
     </wt-form-actions>`;

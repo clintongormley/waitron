@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, registerIcons } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -11,6 +11,11 @@ import { currentLocale, t } from "../i18n/t.js";
 import { payNotice, type PayNotice } from "./pay-equipment.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import type { BillReaderStopOutcome } from "../api/payments-api.js";
+
+registerIcons({
+  "reader-card":
+    "M3.5 4h9A1.5 1.5 0 0 1 14 5.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 10.5v-5A1.5 1.5 0 0 1 3.5 4ZM3.25 6.75h9.5V5.5a.25.25 0 0 0-.25-.25h-9a.25.25 0 0 0-.25.25Zm0 1.25v2.5a.25.25 0 0 0 .25.25h9a.25.25 0 0 0 .25-.25V8Z",
+});
 
 export type BillReaderStopStatus = BillReaderStopOutcome | "ready" | "sending";
 
@@ -97,6 +102,13 @@ export const cardWaitingStyles = css`
   .reader-waiting-stop wt-button::part(button) {
     font-weight: var(--wt-font-weight-bold);
   }
+
+  .reader-waiting-content .credited {
+    align-self: stretch;
+    margin: 0;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
 `;
 
 function waitingStop(stop: ReaderStopControl): TemplateResult {
@@ -135,11 +147,13 @@ export function cardWaitingView(
     subtitle,
     notice,
     stop,
+    credited,
   }: {
     heading: string;
     subtitle: string;
     notice: PayNotice | null;
     stop?: ReaderStopControl;
+    credited?: string | null;
   },
 ): TemplateResult {
   return html`<wt-full-screen-panel class="reader-waiting" body-label=${heading}>
@@ -149,9 +163,10 @@ export function cardWaitingView(
         .amount=${formatMoney(sent.amount, currentLocale())}
         .reader=${sent.readerName}
         .since=${sent.at}
-        .promptForCard=${stop === undefined || stop.status === "ready"}
+        .promptForCard=${!readerStopPending(stop?.status)}
       ></till-card-waiting>
       ${stop === undefined ? nothing : waitingStop(stop)} ${payNotice(notice)}
+      ${credited == null ? nothing : html`<p class="credited" role="status" data-pay-credited>${credited}</p>`}
     </div>
   </wt-full-screen-panel>`;
 }
@@ -231,6 +246,19 @@ export class TillCardWaiting extends LitElement {
 
       .note {
         font-size: var(--wt-card-waiting-note-size);
+        text-wrap: balance;
+      }
+
+      @media (orientation: landscape) and (max-height: 480px) {
+        .panel {
+          grid-template-columns: auto minmax(0, 1fr);
+          column-gap: var(--wt-space-5);
+        }
+
+        .indicator {
+          grid-area: 1 / 1 / span 3;
+          align-self: center;
+        }
       }
 
       p {
@@ -265,7 +293,7 @@ export class TillCardWaiting extends LitElement {
     return html`<div class="panel" data-pay-waiting>
       <div class="indicator" aria-hidden="true">
         <wt-spinner decorative></wt-spinner>
-        <wt-icon name="pay-card"></wt-icon>
+        <wt-icon name="reader-card"></wt-icon>
       </div>
       <div role="status">
         ${
