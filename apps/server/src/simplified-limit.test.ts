@@ -943,8 +943,8 @@ describe("parking a basket over the limit with a full-invoice customer", () => {
     [
       "a simplified choice",
       { invoiceType: "F2", recipient: null },
-      409,
-      { ...REFUSED, params: { total: "3000.01", limit: "3000.00" } },
+      400,
+      { code: "management.request_invalid", params: { field: "invoiceType" } },
     ],
     [
       "a full invoice without a customer",
@@ -989,18 +989,6 @@ describe("parking a basket over the limit with a full-invoice customer", () => {
       { recipient: null },
       400,
       { code: "management.request_invalid", params: { field: "invoiceType" } },
-    ],
-    [
-      "a simplified choice without a customer key",
-      { invoiceType: "F2" },
-      400,
-      { code: "management.request_invalid", params: { field: "recipient" } },
-    ],
-    [
-      "a simplified choice naming a customer",
-      { invoiceType: "F2", recipient: customer },
-      400,
-      { code: "management.request_invalid", params: { field: "recipient" } },
     ],
     [
       "a full invoice without a customer key",

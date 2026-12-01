@@ -1,31 +1,25 @@
 import "./errors.js";
 import { eq } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
-import { AppError } from "@waitron/shared";
+import { invalid } from "./bill-allocation.js";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import { checkedInvoiceChoiceDelivery, isEmailDelivery } from "./invoice-choice-delivery.js";
 import type { OriginConfig } from "./trading-context.js";
 
-/** A park's invoice choice, shaped like the invoice-choice route's body. */
+/** A park's invoice choice: a full invoice, shaped like the invoice-choice route's body. */
 export interface ParkInvoiceChoice {
-  invoiceType: "F1" | "F2";
+  invoiceType: "F1";
   recipient: unknown;
   delivery?: unknown;
 }
 
 export function parseParkInvoiceChoice(value: unknown): ParkInvoiceChoice | undefined {
   if (value === undefined) return undefined;
-  if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    throw new AppError("management.request_invalid", { field: "invoiceChoice" });
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw invalid("invoiceChoice");
   }
   const { invoiceType, recipient, delivery } = value as Record<string, unknown>;
-  if (invoiceType !== "F1" && invoiceType !== "F2") {
-    throw new AppError("management.request_invalid", { field: "invoiceType" });
-  }
-  // As `setOrderInvoiceChoice` refuses it.
-  if (invoiceType === "F2" && recipient !== null) {
-    throw new AppError("management.request_invalid", { field: "recipient" });
-  }
+  if (invoiceType !== "F1") throw invalid("invoiceType");
   return { invoiceType, recipient, delivery };
 }
 
