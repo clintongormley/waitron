@@ -1,6 +1,11 @@
 import { html, type TemplateResult } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
 import type { Station } from "../api/kitchen-api.js";
 import { t } from "../i18n/t.js";
+import {
+  type OrderSheetInsets,
+  orderSheetPlacement,
+} from "../screens/table-action-panel-placement.js";
 import type { DishMove } from "../state/station-move-types.js";
 import { moveRefusalText } from "./station-choice-dialog.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
@@ -13,6 +18,8 @@ export interface MoveStationSheetView {
   /** Back to the dish's ⋮ sheet. */
   back: () => void;
   dismiss: () => void;
+  /** The order column's, so the sheet opens where the dish's ⋮ sheet was. */
+  insets: OrderSheetInsets;
 }
 
 /** A table's sent dish moving station: the stations as answers, the one making it now ticked; one
@@ -22,6 +29,7 @@ export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
   return html`<wt-step-sheet
     data-move-station-sheet
     open
+    style=${styleMap(orderSheetPlacement(view.insets))}
     heading=${t("table.move_station_heading")}
     back-label=${open.name}
     ?busy=${open.busy}

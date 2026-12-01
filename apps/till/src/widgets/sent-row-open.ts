@@ -9,6 +9,10 @@ import {
   type WtRowActions,
   actionChoiceStyles,
 } from "@waitron/ui/src/components/wt-row-actions.js";
+import {
+  menuSheetBackIconStyles,
+  menuSheetBackStyles,
+} from "@waitron/ui/src/components/menu-sheet-styles.js";
 import { OPEN_INSET, OPEN_LEAD, openRowBox } from "./row-text.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -421,8 +425,18 @@ export const sentOpenStyles = css`
   hr + [data-sent-action] {
     border-block-start: 0;
   }
+  .sent-part-back {
+    ${menuSheetBackStyles}
+  }
+  .sent-part-back > wt-icon {
+    ${menuSheetBackIconStyles}
+  }
+  /* This tree's own strong rule would otherwise win over the facts' slotted weight. */
+  [data-sent-facts] strong {
+    font-weight: var(--wt-font-weight-medium);
+  }
   [data-sent-action][data-tone="danger"],
-  [data-sent-action][data-tone="danger"] > wt-icon {
+  [data-sent-action][data-tone="danger"] > :is(wt-icon, wt-menu-row) {
     color: var(--wt-color-danger);
   }
   /* A sideways phone's or an upright till's box: Serve 12 in Spanish wraps unless the buttons

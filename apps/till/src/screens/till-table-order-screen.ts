@@ -3721,8 +3721,12 @@ export class TillTableOrderScreen extends LitElement {
       part:
         part === undefined || apart === undefined
           ? undefined
-          : sentPartStep(part, members!, apart, (served) =>
-              this.#actOnSentLine(pending, served ? `${part}-served` : part),
+          : sentPartStep(
+              part,
+              members!,
+              apart,
+              (served) => this.#actOnSentLine(pending, served ? `${part}-served` : part),
+              () => this.#askSentPart(pending, undefined, `[data-sent-line-${part}]`),
             ),
     });
   }
@@ -3732,13 +3736,19 @@ export class TillTableOrderScreen extends LitElement {
     this.sentWindow = pending;
   }
 
-  #askSentPart(pending: NonNullable<typeof this.sentLinePending>, action: "void" | "comp"): void {
+  /** Asks which part `action` takes, or with none goes back to the dish's actions; then focuses
+   * `focus` in the open row. */
+  #askSentPart(
+    pending: NonNullable<typeof this.sentLinePending>,
+    action: "void" | "comp" | undefined,
+    focus = "[data-sent-part]",
+  ): void {
     if (pending !== this.sentLinePending || this.busy || this.groupCommandBusy) return;
-    this.sentPart = { pending, action };
+    this.sentPart = action === undefined ? null : { pending, action };
     void this.updateComplete.then(async () => {
       const panel = this.renderRoot.querySelector<LitElement>("till-sent-orders");
       await panel?.updateComplete;
-      panel?.shadowRoot?.querySelector<HTMLElement>("[data-sent-part]")?.focus();
+      panel?.shadowRoot?.querySelector<HTMLElement>(`li[data-open] ${focus}`)?.focus();
     });
   }
 

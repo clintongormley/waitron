@@ -94,6 +94,33 @@ export const menuSheetHeadingStyles = css`
   text-transform: uppercase;
 `;
 
+/** A step's Back button: a chevron, then what the step is about. */
+export const menuSheetBackStyles = css`
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: calc(var(--wt-space-1) * 1.5);
+  width: auto;
+  min-height: var(--wt-tap-min);
+  margin: 0;
+  padding: var(--wt-space-2) calc(var(--wt-space-3) + var(--wt-space-1) / 2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--wt-color-primary-text);
+  font: inherit;
+  font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
+  font-weight: var(--wt-font-weight-bold);
+  text-align: start;
+  cursor: pointer;
+`;
+
+/** For the Back button's chevron `wt-icon`. */
+export const menuSheetBackIconStyles = css`
+  /* The chevron's stroke ends at 11.6 of its 16-unit box; the gap starts there. */
+  margin-inline-end: calc(var(--wt-font-size-sm) * (11.6 / 16 - 1));
+  color: inherit;
+`;
+
 /** Inside `@media (forced-colors: active)`, where the sheet's shadow is not drawn. */
 export const menuSheetForcedEdgeStyles = css`
   border-block-start: var(--wt-field-line-width) solid CanvasText;

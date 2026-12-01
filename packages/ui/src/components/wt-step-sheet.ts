@@ -4,6 +4,8 @@ import { baseStyles } from "../base-styles.js";
 import { drawnElements, isTabbable, tabbables } from "../tabbable.js";
 import "./wt-icon.js";
 import {
+  menuSheetBackIconStyles,
+  menuSheetBackStyles,
   menuSheetForcedEdgeStyles,
   menuSheetHandleStyles,
   menuSheetHeadingStyles,
@@ -56,26 +58,10 @@ export class WtStepSheet extends LitElement {
         ${menuSheetHeadingStyles}
       }
       .back {
-        display: flex;
-        align-items: center;
-        align-self: start;
-        gap: calc(var(--wt-space-1) * 1.5);
-        min-height: var(--wt-tap-min);
-        margin: 0;
-        padding: var(--wt-space-2) calc(var(--wt-space-3) + var(--wt-space-1) / 2) 0;
-        border: 0;
-        background: transparent;
-        color: var(--wt-color-primary-text);
-        font: inherit;
-        font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
-        font-weight: var(--wt-font-weight-bold);
-        text-align: start;
-        cursor: pointer;
+        ${menuSheetBackStyles}
       }
       .back wt-icon {
-        /* The chevron's stroke ends at 11.6 of its 16-unit box; the gap starts there. */
-        margin-inline-end: calc(var(--wt-font-size-sm) * (11.6 / 16 - 1));
-        color: inherit;
+        ${menuSheetBackIconStyles}
       }
       .back:focus-visible {
         outline: var(--wt-focus-ring);

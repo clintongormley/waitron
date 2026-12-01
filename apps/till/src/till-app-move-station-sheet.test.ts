@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import type { WtAnswerRow, WtStepSheet } from "@waitron/ui";
 import { flush, mountApp, openPartyTable, tabLine } from "../test/party-app-fixture.js";
 import { openSentDetails } from "../test/open-sent-row.js";
@@ -44,7 +44,7 @@ const orders = {
   ],
 };
 
-async function tableWithSentWine(overrides: Record<string, unknown> = {}) {
+async function tableWithSentWine(overrides: Record<string, unknown> = {}, width = 1280) {
   const moveDishStation = vi.fn().mockResolvedValue({
     revision: 2,
     stationId: "bar",
@@ -58,7 +58,7 @@ async function tableWithSentWine(overrides: Record<string, unknown> = {}) {
     ...overrides,
   });
   const screen = await openPartyTable(el);
-  screen.style.width = "1280px";
+  screen.style.width = `${width}px`;
   await flush(el);
   return { el, screen, moveDishStation };
 }
@@ -89,7 +89,34 @@ async function openStationSheet(el: TillApp) {
   return stationSheet(el)!;
 }
 
+afterEach(() => page.viewport(1280, 900));
+
+const box = (sheet: Element) => {
+  const { left, right, width } = sheet.getBoundingClientRect();
+  return { left, right, width };
+};
+
 describe("a table's sent dish moves station in a step sheet", () => {
+  it.each([390, 1280])("opens where the dish's ⋮ sheet was at %i wide", async (width) => {
+    await page.viewport(width, 800);
+    const { el } = await tableWithSentWine({}, width);
+    await openSentDetails(panelOf(el), "line-1");
+    await flush(el);
+    const more = panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]")!;
+    const dish = box(more.shadowRoot!.querySelector("[part='sheet']")!);
+    await userEvent.click(
+      panelOf(el).shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!,
+    );
+    await expect.poll(() => stationSheet(el)?.open).toBe(true);
+    await stationSheet(el)!.updateComplete;
+    const step = box(stationSheet(el)!.shadowRoot!.querySelector("[part='sheet']")!);
+    if (width === 390) expect(dish).toEqual({ left: 0, right: 390, width: 390 });
+    else expect(dish.width).toBeLessThan(width / 2);
+    expect(Math.abs(step.left - dish.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(step.right - dish.right)).toBeLessThanOrEqual(1);
+    expect(Math.abs(step.width - dish.width)).toBeLessThanOrEqual(1);
+  });
+
   it("lists the stations, the current one marked as making it now, under the step's heading", async () => {
     const { el } = await tableWithSentWine();
     const sheet = await openStationSheet(el);

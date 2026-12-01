@@ -44,6 +44,8 @@ export interface SentPartStep {
   unserved: string;
   served: string;
   pick: (served: boolean) => void;
+  /** Back to the dish's actions, the sheet staying open. */
+  back: () => void;
 }
 
 export interface SentDishSheetView {
@@ -174,11 +176,26 @@ function parts(view: SentDishSheetView, part: SentPartStep): TemplateResult {
     ></wt-answer-row>`;
 }
 
+/** The which-part step's Back, named for the action the step belongs to. */
+function partBack(part: SentPartStep): TemplateResult {
+  return html`<button
+    type="button"
+    class="sent-part-back"
+    data-sent-part-back
+    data-keep-open
+    @click=${part.back}
+  >
+    <wt-icon name="chevron-left" size="sm" aria-hidden="true"></wt-icon
+    ><span>${t(CHOICES[part.action].words)}</span>
+  </button>`;
+}
+
 /** An opened sent row's More sheet: the dish's facts, then the actions the screen offers for it,
  * Cancel… last after a divider; or, once Cancel… or Discount… on a partly served row is tapped,
  * which part it takes. */
 export function sentDishSheet(view: SentDishSheetView): TemplateResult {
-  if (view.part !== undefined) return html`${facts(view)}${parts(view, view.part)}`;
+  if (view.part !== undefined)
+    return html`${partBack(view.part)}${facts(view)}${parts(view, view.part)}`;
   const ordinary = ORDER.flatMap((action) =>
     view.choices.filter((each) => each.action === action).map((each) => choice(view, each)),
   );
@@ -257,6 +274,7 @@ export function sentPartStep(
   unserved: readonly SentSlice[],
   served: readonly SentSlice[],
   pick: (served: boolean) => void,
+  back: () => void,
 ): SentPartStep {
   const count = (some: readonly SentSlice[]) => quantityText(sentWindowShare(some).quantity);
   const done = count(served);
@@ -265,5 +283,6 @@ export function sentPartStep(
     unserved: t("table.part_unserved").replace("{n}", count(unserved)),
     served: done === "1" ? t("table.part_served_one") : t("table.part_served").replace("{n}", done),
     pick,
+    back,
   };
 }

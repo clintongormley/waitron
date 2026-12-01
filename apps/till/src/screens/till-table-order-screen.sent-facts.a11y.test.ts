@@ -93,6 +93,33 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
             expect(said).toContain("no sugar");
             expect(panel.shadowRoot!.querySelector("li[data-open] [data-sent-serve]")).toBeNull();
           }
+          const token = (property: string) => {
+            const probe = host.appendChild(document.createElement("span"));
+            probe.style.cssText = property;
+            const style = getComputedStyle(probe);
+            const value = { color: style.color, weight: style.fontWeight };
+            probe.remove();
+            return value;
+          };
+          const cancel = panel.shadowRoot!.querySelector<HTMLElement>(
+            "li[data-open] [data-sent-line-void]",
+          )!;
+          const cancelRow = cancel.querySelector<LitElement>("wt-menu-row")!;
+          await cancelRow.updateComplete;
+          const danger = token("color: var(--wt-color-danger)").color;
+          expect(getComputedStyle(cancelRow.shadowRoot!.querySelector(".label")!).color).toBe(
+            danger,
+          );
+          expect(getComputedStyle(cancel.querySelector("wt-icon")!).color).toBe(danger);
+          if (kind === "held") {
+            const label = facts.querySelector("strong")!;
+            expect(label.textContent).toBe(t("line.note.kitchen") + ":");
+            expect(getComputedStyle(label).fontWeight).toBe(
+              token("font-weight: var(--wt-font-weight-medium)").weight,
+            );
+            expect(getComputedStyle(label).fontWeight).toBe("500");
+            expect(getComputedStyle(label).color).toBe(token("color: var(--wt-color-text)").color);
+          }
           const action = panel.shadowRoot!.querySelector<HTMLElement>(
             "li[data-open] [data-sent-action]",
           )!;

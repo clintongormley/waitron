@@ -4,9 +4,9 @@ import type { WtAnswerRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
 import { es } from "../i18n/strings.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, expectNoA11yViolations } from "../widgets/test-helpers.js";
 import { mount, resized } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
@@ -709,3 +709,49 @@ it("a retained which-part answer sends nothing once the sheet has closed", async
   await el.updateComplete;
   expect(events).toEqual([]);
 });
+
+it.each([
+  ["void", "table.void_line"],
+  ["comp", "comp.title"],
+] as const)(
+  "the which-part step under %s… is headed by a Back to the dish's actions, first in tab order",
+  async (action, words) => {
+    const el = await openPartServed();
+    await userEvent.click(inSheet(el, `[data-sent-line-${action}]`)!);
+    await expect.poll(() => parts(el)).toHaveLength(2);
+    const back = inSheet(el, "[data-sent-part-back]")!;
+    expect(back).not.toBeNull();
+    expect(back.localName).toBe("button");
+    expect(back.textContent!.trim()).toBe(t(words));
+    expect(back.querySelector("wt-icon")!.getAttribute("name")).toBe("chevron-left");
+    const more = s(el, "li[data-open] [data-sent-more]");
+    const controls = [...more.querySelectorAll("button, wt-answer-row")];
+    expect(controls[0]).toBe(back);
+    const probe = el.parentElement!.appendChild(document.createElement("span"));
+    probe.style.color = "var(--wt-color-primary-text)";
+    const look = getComputedStyle(back);
+    expect([
+      look.color,
+      look.fontSize,
+      look.fontWeight,
+      look.paddingTop,
+      look.paddingInlineStart,
+      look.paddingInlineEnd,
+      look.paddingBottom,
+      look.columnGap,
+    ]).toEqual([getComputedStyle(probe).color, "15px", "600", "8px", "14px", "14px", "0px", "6px"]);
+    probe.remove();
+    for (const theme of ["light", "dark"] as const) {
+      el.parentElement!.setAttribute("data-theme", theme);
+      await expectNoA11yViolations(el.parentElement!);
+    }
+    await userEvent.click(back);
+    await el.updateComplete;
+    await expect.poll(() => parts(el)).toEqual([]);
+    expect(sheetOpen(el)).toBe(true);
+    expect(inSheet(el, "[data-sent-part-back]")).toBeNull();
+    const choice = inSheet(el, `[data-sent-line-${action}]`)!;
+    expect(choice).not.toBeNull();
+    await expect.poll(() => choice.matches(":focus")).toBe(true);
+  },
+);

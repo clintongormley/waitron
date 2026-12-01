@@ -24111,6 +24111,10 @@ export class TillApp extends LitElement {
         dismiss: () => {
           if (this.movingStation === open) this.movingStation = null;
         },
+        insets: this.renderRoot.querySelector("till-table-order-screen")?.orderSheetInsets ?? {
+          start: 0,
+          end: 0,
+        },
       });
     return html`<till-station-choice-dialog
       mode="move"
