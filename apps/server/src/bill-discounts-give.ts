@@ -6,6 +6,8 @@ import {
   insertPendingDiscount,
   policySnapshotOf,
   readPendingDiscounts,
+  type PendingDiscount,
+  type WorkedBill,
 } from "@waitron/adjustments";
 import {
   recordActivity,
@@ -27,22 +29,25 @@ import {
   sumDecimals,
   type Decimal,
 } from "@waitron/shared";
-import { readRows, type Row } from "./adjustment-rows.js";
+import type { Row } from "./adjustment-rows.js";
 import type {
   AdjustmentArgs,
   AdjustmentAsk,
   AdjustmentPreview,
   Plan,
 } from "./adjustments-apply.js";
+import type { Change } from "./adjustment-reprice.js";
 import { invalid, money } from "./bill-allocation.js";
-import { readHeldBillDiscounts } from "./bill-discounts-read.js";
+import { readHeldBillDiscounts, type HeldBill } from "./bill-discounts-read.js";
 import {
   askedPosition,
+  linesLeft,
   linesMovedBy,
   replacedBy,
   workOutAsked,
   type AskedLine,
   type AskedTarget,
+  type HeldTakes,
 } from "./bill-discounts-standing.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { bumpPartyRevision, partyOfOrder } from "./parties.js";
@@ -50,7 +55,7 @@ import { setMenuRowOf, type Replaced } from "./set-menu-adjustment.js";
 import { withPlacedOrderOpenForDiscounts } from "./sent-order-open.js";
 import { refuseAdjustedTotal, releaseDishes } from "./set-menu-dish-release.js";
 import { regroupBills, takesSetMenus } from "./set-menu-regroup.js";
-import { assertTabOpen, storedOrderTotal } from "./stored-order-lines.js";
+import { assertTabOpen, priceStoredOrder, storedOrderTotal } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
@@ -172,16 +177,15 @@ export async function heldDiscountBillRevision(tx: Transaction, orderId: string)
   return order.revision;
 }
 
-/** Deletes the discounts held on `orderId` that one given on `target` replaces
- * ({@link replacedBy}), answering the id of the one it names and the position the new discount
- * takes. {@link discountableRevision} has refused a `replaces` naming none it may. */
+/** Deletes the discounts among `held`, those held on the bill, that one given on `target`
+ * replaces ({@link replacedBy}), answering the id of the one it names and the position the new
+ * discount takes. {@link discountableRevision} has refused a `replaces` naming none it may. */
 async function deleteReplaced(
   tx: Transaction,
-  orderId: string,
+  held: readonly PendingDiscount[],
   replaces: string | undefined,
   target: HeldTarget,
 ): Promise<{ replaced: string | null; position: number; onDish: boolean }> {
-  const held = await readPendingDiscounts(tx, [orderId]);
   const { named, rows: gone } = replacedBy(held, replaces, target);
   await deletePendingDiscounts(
     tx,
@@ -194,19 +198,28 @@ async function deleteReplaced(
   };
 }
 
+/** What {@link giveHeldDiscount} reads of the plan it gives. */
+export type GivingPlan = Pick<
+  Plan,
+  "reason" | "reasonName" | "maxBillComp" | "asked" | "released" | "portions" | "line" | "carve"
+>;
+
 /** The lines a discount on a dish is held on, first written out of their set menus at their a la
  * carte prices where `plan` releases them: the dish, the portions `plan` takes of a till row, or
- * the part `plan` covers, split off with its extras. */
+ * the part `plan` covers, split off with its extras; `carvedTo` names each line split off by the
+ * line it came from. */
 async function heldDishLines(
   tx: Transaction,
   cfg: TradingContext,
   orderId: string,
-  plan: Plan,
-): Promise<string[]> {
+  plan: GivingPlan,
+): Promise<{ lineIds: string[]; carvedTo: Map<string, string> }> {
   await releaseDishes(tx, plan.released);
-  if (plan.portions !== null) return plan.portions.map(({ id }) => id);
+  if (plan.portions !== null) {
+    return { lineIds: plan.portions.map(({ id }) => id), carvedTo: new Map() };
+  }
   const dishId = plan.line!.id;
-  if (plan.carve === null) return [dishId];
+  if (plan.carve === null) return { lineIds: [dishId], carvedTo: new Map() };
   const carved = await splitLinesWithinOrder(
     tx,
     cfg,
@@ -214,7 +227,8 @@ async function heldDishLines(
     [{ lineNo: plan.carve.lineNo, quantity: thousandthsToDecimal(plan.carve.quantity) }],
     { splitExtras: true },
   );
-  return [carved.get(dishId)!.id];
+  const carvedTo = new Map([...carved].map(([from, { id }]) => [from, id]));
+  return { lineIds: [carvedTo.get(dishId)!], carvedTo };
 }
 
 /** Refuses `adjustment.exceeds_amount` an amount on a dish that the held discounts worked out
@@ -228,50 +242,186 @@ function refuseCutDown(ask: AdjustmentAsk, cutDown: boolean, takes: Decimal): vo
   });
 }
 
-/**
- * The bill's shown total now and once the discount on a dish `plan` judged is held, what it takes
- * and what it takes off each line, for the comp window. Worked out without writing where the dish
- * keeps its set menu and its line whole; null,
- * for its lines alone to give it, where neither held discounts nor set menus can tell the part
- * split off from the rest; else, and on a till row, given, read and undone.
- */
-export async function heldDishTotal(
+/** A comp or discount {@link holdDiscount} held: its row, the one it replaced, every row it holds
+ * (one per portion), what they take in cents, the bill worked out with them, and each line split
+ * off for it by the line it came from. */
+interface Held {
+  discountId: string;
+  replaced: string | null;
+  ids: ReadonlySet<string>;
+  takes: number;
+  bill: HeldBill;
+  worked: WorkedBill;
+  carvedTo: ReadonlyMap<string, string>;
+}
+
+/** The amount and reason a discount given by `args` under `plan` records. */
+function givenTerms(args: AdjustmentAsk, plan: GivingPlan) {
+  return {
+    action: args.action as Exclude<AdjustmentAsk["action"], "cancel">,
+    amount: args.action === "discount_amount" ? toScale(args.amount!, MONEY_SCALE) : undefined,
+    reason: {
+      reasonId: plan.reason.id,
+      reasonName: plan.reasonName,
+      policySnapshot: policySnapshotOf(plan.reason, { maxBillComp: plan.maxBillComp }),
+    },
+  };
+}
+
+/** Holds the discount {@link giveHeldDiscount} gives, with its refusals, and nothing else: `held`
+ * is what the bill holds before it. */
+async function holdDiscount(
   tx: Transaction,
   cfg: TradingContext,
+  args: AdjustmentAsk,
+  plan: GivingPlan,
+  target: HeldTarget,
+  opts: {
+    before: Decimal | null;
+    approvedBy: string | null;
+    held: readonly PendingDiscount[];
+    at: Date | undefined;
+  },
+): Promise<Held> {
+  const { orderId } = args;
+  const { action, amount, reason } = givenTerms(args, plan);
+  const { replaced, position, onDish } = await deleteReplaced(
+    tx,
+    opts.held,
+    args.replacesDiscountId,
+    target,
+  );
+  const {
+    lineIds: [lineId = null, ...portions],
+    carvedTo,
+  } =
+    target.kind === "line"
+      ? await heldDishLines(tx, cfg, orderId, plan)
+      : { lineIds: [], carvedTo: new Map<string, string>() };
+  const discountId = await insertPendingDiscount(tx, {
+    ...(lineId === null ? { workingOrderId: orderId } : { lineId }),
+    ...(target.kind === "set_menu"
+      ? { setMenuLineId: target.lineId, setMenuId: target.setMenuId, setMenuName: target.name }
+      : {}),
+    action,
+    percentBp: args.action === "discount_percent" ? args.percentBp! : null,
+    amount: amount === undefined ? null : decimalToCents(amount),
+    origin: "given",
+    givenTogether: randomUUID(),
+    position,
+    ...reason,
+    requestedBy: args.operatorId,
+    approvedBy: opts.approvedBy,
+    note: args.note,
+    givenAt: (opts.at ?? new Date()).toISOString(),
+  });
+  // One row per portion, an amount shared over them as a split line's is (plan A1621 D10).
+  const copies = await copyPendingDiscountsToParts(
+    tx,
+    portions.map((to) => ({ from: lineId!, to })),
+    new Set([discountId]),
+  );
+  // A dish whose own discount was replaced can rejoin a set menu; a placed bill is opened for it
+  // while it holds the new discount.
+  if (lineId !== null || onDish) {
+    await withPlacedOrderOpenForDiscounts(tx, orderId, () => regroupBills(tx, [orderId]));
+  }
+  const ids = new Set([discountId, ...copies.map(({ id }) => id)]);
+  const { bill, worked } = await readHeldBillDiscounts(tx, orderId);
+  let takes = 0;
+  let cutDown = false;
+  for (const discount of worked.discounts) {
+    if (!ids.has(discount.id)) continue;
+    takes += discount.takes;
+    cutDown ||= discount.holds === "cut_down";
+  }
+  if (takes === 0) throw new AppError("adjustment.no_reduction", { workingOrderId: orderId });
+  if (plan.asked === null) {
+    refuseCutDown(args, cutDown, centsToDecimal(takes));
+    await refuseAdjustedTotal(tx, cfg, orderId, opts.before);
+  } else {
+    await refuseBelowAdvances(tx, orderId, async () => plan.asked!.after);
+  }
+  return { discountId, replaced, ids, takes, bill: bill!, worked, carvedTo };
+}
+
+/** The bill's shown total once `given` is held, read on a bill with no sale. */
+async function shownWith(tx: Transaction, orderId: string, given: Held): Promise<Decimal> {
+  const lines = (await priceStoredOrder(tx, orderId)).total;
+  return centsToDecimal(decimalToCents(lines) - given.worked.takes);
+}
+
+/**
+ * What the discount on a dish that `plan` judged takes once held, for the comp window and its
+ * limits: the bill's shown total now and after, what it takes off each line the window names, and
+ * the rows the held discounts leave each line at with it among them (`rowsLeft`, each of the
+ * plan's rows found on the line `partOf` names). Worked out without writing where the dish keeps
+ * its set menu and its line whole; else given, read and undone, with the save's refusals. Null
+ * where the bill holds no discount and no set menu and the dish is no till row, so its own lines
+ * show what it takes; "untried" where it must be given and there is no `cfg` to write with.
+ */
+export async function heldDishFigures(
+  tx: Transaction,
+  cfg: TradingContext | null,
   ask: AdjustmentAsk,
-  plan: Plan,
-): Promise<HeldDishFigures | null> {
-  const target = plan.held!;
+  plan: GivingPlan & Pick<Plan, "changes" | "rows">,
+  target: Extract<HeldTarget, { kind: "line" }>,
+): Promise<HeldDishFigures | "untried" | null> {
+  const rowOf = new Map(plan.rows.map((row) => [row.id, row]));
   const row = plan.portions !== null;
   if (!row && plan.carve === null && plan.released.length === 0) {
-    const asked = await workOutAsked(tx, ask, { kind: "line", lineId: plan.line!.id });
+    const asked = await workOutAsked(tx, ask, { kind: "line", lineId: target.lineId });
     refuseCutDown(ask, asked.cutDown, asked.takes);
     return {
       before: asked.now,
       after: asked.after,
       takes: asked.takes,
-      lines: previewLines(plan, asked.lines, plan.rows),
+      lines: previewLines(plan.changes, asked.lines, (id) => rowOf.get(id)!),
+      rowsLeft: asked.rowsLeft,
+      partOf: (id) => id,
     };
   }
+  const held = await readPendingDiscounts(tx, [ask.orderId]);
   if (
     !row &&
-    (await readPendingDiscounts(tx, [ask.orderId])).length === 0 &&
+    held.length === 0 &&
     !plan.rows.some(({ setMenuRole }) => setMenuRole !== null) &&
     !(await takesSetMenus(tx, ask.orderId))
   ) {
     return null;
   }
-  const figures = await givenAndUndone(tx, cfg, ask, plan, target);
-  return { ...figures, lines: figures.lines! };
+  if (cfg === null) return "untried";
+  const before = await storedOrderTotal(tx, ask.orderId);
+  return withWriteUndone(tx, async () => {
+    const given = await holdDiscount(tx, cfg, ask, plan, target, {
+      before: cfg.simplifiedInvoiceLimit === null ? null : before,
+      approvedBy: null,
+      held,
+      at: undefined,
+    });
+    const from = new Map([...given.carvedTo].map(([was, now]) => [now, was]));
+    const moved = given.worked.discounts
+      .filter(({ id }) => given.ids.has(id))
+      .flatMap((one) => linesMovedBy(given.bill, given.worked, one));
+    return {
+      before,
+      after: await shownWith(tx, ask.orderId, given),
+      takes: centsToDecimal(given.takes),
+      lines: previewLines(plan.changes, moved, (id) => rowOf.get(from.get(id) ?? id)!),
+      ...linesLeft(given.bill, given.worked),
+      partOf: (id) => given.carvedTo.get(id) ?? id,
+    };
+  });
 }
 
-/** {@link heldDishTotal}'s figures: the shown totals, what the discount takes and what it takes
- * off each line the comp window names. */
+/** {@link heldDishFigures}' figures. */
 export interface HeldDishFigures {
   before: Decimal;
   after: Decimal;
   takes: Decimal;
   lines: AdjustmentPreview["lines"];
+  rowsLeft: HeldTakes["rowsLeft"];
+  partOf: (rowId: string) => string;
 }
 
 /** Which of a dish's discount's lines `row` is: the dish, or one of its extras by product. */
@@ -282,18 +432,22 @@ function previewKey(row: Row): string {
 }
 
 /**
- * What the dish's discount `plan` judged takes off each line, as `moved` (the working-out's lines,
- * `rows` naming each) gives it, named as `plan.changes` names them: one line, or a till row's
- * first portion and each of its extras for all the row's portions together.
+ * What the dish's discount takes off each line, as `moved` (the working-out's lines, `rowOf`
+ * naming the row each is or was split from) gives it, named as `changes` names them: one line, or
+ * a till row's first portion and each of its extras for all the row's portions together.
  */
 function previewLines(
-  plan: Plan,
+  changes: readonly Change[],
   moved: readonly AskedLine[],
-  rows: readonly Row[],
+  rowOf: (lineId: string) => Row,
 ): AdjustmentPreview["lines"] {
-  const rowOf = new Map(rows.map((row) => [row.id, row]));
-  return plan.changes.map(({ row }) => {
-    const mine = moved.filter(({ lineId }) => previewKey(rowOf.get(lineId)!) === previewKey(row));
+  const byKey = new Map<string, AskedLine[]>();
+  for (const line of moved) {
+    const key = previewKey(rowOf(line.lineId));
+    byKey.set(key, [...(byKey.get(key) ?? []), line]);
+  }
+  return changes.map(({ row }) => {
+    const mine = byKey.get(previewKey(row)) ?? [];
     const priced: { quantity: Decimal; unitGross: Decimal }[] = [];
     for (const one of mine.flatMap(({ rows: after }) => after)) {
       const same = priced.find(({ unitGross }) => compareDecimal(unitGross, one.unitGross) === 0);
@@ -319,41 +473,25 @@ export async function replacingDishTotal(
   tx: Transaction,
   cfg: TradingContext,
   ask: AdjustmentAsk,
-  plan: Plan,
+  plan: GivingPlan & Pick<Plan, "held">,
 ): Promise<{ before: Decimal; after: Decimal; takes: Decimal } | null> {
   const target = plan.held;
   if (target == null || target.kind === "line" || ask.replacesDiscountId === undefined) return null;
   const held = await readPendingDiscounts(tx, [ask.orderId]);
   const { rows } = replacedBy(held, ask.replacesDiscountId, target);
   if (!rows.some(({ lineId }) => lineId !== null)) return null;
-  return givenAndUndone(tx, cfg, ask, plan, target);
-}
-
-/** The bill's shown totals before and once `plan`'s discount is given on `target`, what it takes,
- * and on a dish what it takes off each line, given, read and undone. */
-async function givenAndUndone(
-  tx: Transaction,
-  cfg: TradingContext,
-  ask: AdjustmentAsk,
-  plan: Plan,
-  target: HeldTarget,
-): Promise<Omit<HeldDishFigures, "lines"> & { lines?: AdjustmentPreview["lines"] }> {
   const before = await storedOrderTotal(tx, ask.orderId);
-  const held = new Set((await readPendingDiscounts(tx, [ask.orderId])).map(({ id }) => id));
   return withWriteUndone(tx, async () => {
-    const args = { ...ask, submissionId: randomUUID() };
-    await giveHeldDiscount(tx, cfg, args, plan, target, null, null, undefined, undefined);
-    const { bill, worked } = await readHeldBillDiscounts(tx, ask.orderId);
-    const given = worked.discounts.filter(({ id }) => !held.has(id));
-    const takes = centsToDecimal(given.reduce((sum, discount) => sum + discount.takes, 0));
-    const after = await storedOrderTotal(tx, ask.orderId);
-    if (target.kind !== "line") return { before, after, takes };
-    const moved = given.flatMap((one) => linesMovedBy(bill!, worked, one));
+    const given = await holdDiscount(tx, cfg, ask, plan, target, {
+      before: null,
+      approvedBy: null,
+      held,
+      at: undefined,
+    });
     return {
       before,
-      after,
-      takes,
-      lines: previewLines(plan, moved, await readRows(tx, ask.orderId)),
+      after: await shownWith(tx, ask.orderId, given),
+      takes: centsToDecimal(given.takes),
     };
   });
 }
@@ -373,76 +511,25 @@ export async function giveHeldDiscount(
   tx: Transaction,
   cfg: TradingContext,
   args: AdjustmentArgs,
-  plan: Plan,
+  plan: GivingPlan,
   target: HeldTarget,
-  before: Decimal | null,
-  approvedBy: string | null,
-  attendance: OrderAttendance | undefined,
-  complete: (() => Promise<TillSaleResult | null>) | undefined,
+  opts: {
+    before: Decimal | null;
+    approvedBy: string | null;
+    attendance?: OrderAttendance;
+    complete?: () => Promise<TillSaleResult | null>;
+  },
 ): Promise<{ adjustmentIds: string[]; revision: number; invoice?: TillSaleResult }> {
   const { orderId } = args;
-  const action = args.action as Exclude<AdjustmentArgs["action"], "cancel">;
-  const { replaced, position, onDish } = await deleteReplaced(
-    tx,
-    orderId,
-    args.replacesDiscountId,
-    target,
-  );
-  const [lineId = null, ...portions] =
-    target.kind === "line" ? await heldDishLines(tx, cfg, orderId, plan) : [];
+  const { attendance, approvedBy } = opts;
   const at = attendance?.clock.now().instant;
-  const amount = args.action === "discount_amount" ? toScale(args.amount!, MONEY_SCALE) : undefined;
-  const reason = {
-    reasonId: plan.reason.id,
-    reasonName: plan.reasonName,
-    policySnapshot: policySnapshotOf(plan.reason, { maxBillComp: plan.maxBillComp }),
-  };
-  const discountId = await insertPendingDiscount(tx, {
-    ...(lineId === null ? { workingOrderId: orderId } : { lineId }),
-    ...(target.kind === "set_menu"
-      ? { setMenuLineId: target.lineId, setMenuId: target.setMenuId, setMenuName: target.name }
-      : {}),
-    action,
-    percentBp: args.action === "discount_percent" ? args.percentBp! : null,
-    amount: amount === undefined ? null : decimalToCents(amount),
-    origin: "given",
-    givenTogether: randomUUID(),
-    position,
-    ...reason,
-    requestedBy: args.operatorId,
+  const given = await holdDiscount(tx, cfg, args, plan, target, {
+    before: opts.before,
     approvedBy,
-    note: args.note,
-    givenAt: (at ?? new Date()).toISOString(),
+    held: await readPendingDiscounts(tx, [orderId]),
+    at,
   });
-  // One row per portion, an amount shared over them as a split line's is (plan A1621 D10).
-  const copies = await copyPendingDiscountsToParts(
-    tx,
-    portions.map((to) => ({ from: lineId!, to })),
-    new Set([discountId]),
-  );
-  // A dish whose own discount was replaced can rejoin a set menu; a placed bill is opened for it
-  // while it holds the new discount.
-  if (lineId !== null || onDish) {
-    await withPlacedOrderOpenForDiscounts(tx, orderId, () => regroupBills(tx, [orderId]));
-  }
-  const given = new Set([discountId, ...copies.map(({ id }) => id)]);
-  const worked = (await readHeldBillDiscounts(tx, orderId)).worked.discounts
-    .filter(({ id }) => given.has(id))
-    .reduce(
-      (sum, { takes, holds }) => ({
-        takes: sum.takes + takes,
-        cutDown: sum.cutDown || holds === "cut_down",
-      }),
-      { takes: 0, cutDown: false },
-    );
-  if (worked.takes === 0)
-    throw new AppError("adjustment.no_reduction", { workingOrderId: orderId });
-  if (plan.asked === null) {
-    refuseCutDown(args, worked.cutDown, centsToDecimal(worked.takes));
-    await refuseAdjustedTotal(tx, cfg, orderId, before);
-  } else {
-    await refuseBelowAdvances(tx, orderId, async () => plan.asked!.after);
-  }
+  const { action, amount, reason } = givenTerms(args, plan);
   await tx
     .update(workingOrders)
     .set({ revision: sql`${workingOrders.revision} + 1` })
@@ -455,7 +542,7 @@ export async function giveHeldDiscount(
     subjectId: orderId,
     personId: args.operatorId,
     data: {
-      discountId,
+      discountId: given.discountId,
       on:
         target.kind === "bill"
           ? { kind: "bill", targetName: null }
@@ -463,12 +550,12 @@ export async function giveHeldDiscount(
       action,
       percentBp: args.action === "discount_percent" ? args.percentBp! : null,
       amount: amount === undefined ? null : money(amount),
-      takes: centsToDecimal(worked.takes),
+      takes: centsToDecimal(given.takes),
       reasonId: reason.reasonId,
       reasonName: reason.reasonName,
       requestedBy: args.operatorId,
       approvedBy,
-      replaces: replaced,
+      replaces: given.replaced,
     },
   });
   const revision = await readOrderRevision(tx, orderId);
@@ -483,6 +570,6 @@ export async function giveHeldDiscount(
       at?.toISOString(),
     );
   }
-  const invoice = await complete?.();
+  const invoice = await opts.complete?.();
   return { adjustmentIds: [], revision, ...(invoice == null ? {} : { invoice }) };
 }

@@ -155,7 +155,7 @@ export interface HeldTakes {
 }
 
 /** What `bill`'s discounts, worked out as `worked`, leave its lines at. */
-function linesLeft(bill: HeldBill, worked: WorkedBill): Pick<HeldTakes, "rowsLeft"> {
+export function linesLeft(bill: HeldBill, worked: WorkedBill): Pick<HeldTakes, "rowsLeft"> {
   const left = new Map<string, { quantity: number; total: number }[]>();
   for (const { lines } of worked.discounts) {
     for (const { lineId, rows } of lines) left.set(lineId, rows);

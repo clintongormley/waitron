@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { adjustments } from "@waitron/adjustments";
-import { activityLog, workingOrders } from "@waitron/db";
+import { adjustments, createAdjustmentReason } from "@waitron/adjustments";
+import { activityLog, workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import type { ExtraSelection } from "@waitron/shared";
+import { decimal, type ExtraSelection } from "@waitron/shared";
+import { applyAdjustment, previewAdjustment } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
 import { billDiscountReads, salesOf } from "./testing/bill-discounts.js";
 import { cashPayment, send } from "./testing/bill-venue.js";
@@ -14,6 +15,7 @@ import {
   inTx,
   PINS,
   provisionAdjustmentVenue,
+  REASONS,
   rowsOf,
   type AdjustmentVenue,
   type RoundLine,
@@ -324,6 +326,25 @@ describe("the comp window's figures where the dish is split at giving", () => {
     expect((await give(billId, ask)).status).toBe(200);
     expect(await shown(billId)).toBe("14.13");
   });
+
+  it("previews 10% off 3 of 5 beers holding 10% as the 0.90 it takes, not the older 10% moved with them", async () => {
+    const { billId, dishId } = await billOf([{ name: "Draught beer", quantity: "5" }], {
+      shape: "grouped",
+    });
+    expect((await give(billId, { ...tenPercent, lineId: dishId })).status).toBe(200);
+    const ask = { ...tenPercent, lineId: dishId, quantity: "3" };
+
+    const previewed = await preview(billId, ask);
+
+    expect(previewed.json).toMatchObject({
+      billTotal: { before: "15.03", after: "14.13" },
+      reduction: "0.90",
+      lines: [{ reduction: "0.90" }],
+    });
+    expect(await held(billId)).toHaveLength(1);
+    expect((await give(billId, ask)).status).toBe(200);
+    expect(await shown(billId)).toBe("14.13");
+  });
 });
 
 describe("a bill whose order is added to after a dish's discount", () => {
@@ -491,5 +512,136 @@ describe("a till row of several portions", () => {
       { lineId: burgers[1], amount: 250 },
     ]);
     expect(await shown(billId)).toBe("18.99");
+  });
+});
+
+describe("the comp window judges a dish's discount by what holding it takes", () => {
+  /** A reason like Guest complaint whose discounts on a bill may come to `maxAmount`. */
+  const reasonUpTo = (maxAmount: string) =>
+    inTx(
+      venue,
+      async (tx) =>
+        (
+          await createAdjustmentReason(tx, {
+            ...REASONS.complaint,
+            name: `Up to ${maxAmount} ${randomUUID()}`,
+            names: {},
+            maxAmount: decimal(maxAmount),
+          })
+        ).id,
+    );
+
+  /** A bill of `quantity` `name`s as one till row of portions, and the row as the till names it. */
+  async function rowOf(name: string, quantity: string) {
+    const { billId } = await billOf([{ name, quantity }]);
+    const portions = (await rowsOf(venue, billId)).map(({ id }) => id);
+    return { billId, portions, row: { lineId: portions[0], lineIds: portions } };
+  }
+
+  it("asks for a PIN for 50% off three 3.33 Croquettes under a 5.00 limit, as it takes 5.01", async () => {
+    const reasonId = await reasonUpTo("5.00");
+    const { billId, row } = await rowOf("Croquettes", "3");
+    const ask = { action: "discount_percent", percentBp: 5000, reasonId, ...row };
+
+    const previewed = await preview(billId, ask);
+
+    expect(previewed.json).toMatchObject({
+      reduction: "5.01",
+      billTotal: { before: "9.99", after: "4.98" },
+      needsApproval: { by: "limit", limit: { kind: "reason", amount: "5.00" } },
+    });
+    expect((await give(billId, ask)).json).toMatchObject({ code: "adjustment.approval_required" });
+    expect(await held(billId)).toEqual([]);
+  });
+
+  it("lets 10% off three 3.33 Croquettes through under a 0.99 limit, as it takes 0.99", async () => {
+    const reasonId = await reasonUpTo("0.99");
+    const { billId, row } = await rowOf("Croquettes", "3");
+    const ask = { ...tenPercent, reasonId, ...row };
+
+    const previewed = await preview(billId, ask);
+
+    expect(previewed.json).toMatchObject({ reduction: "0.99", needsApproval: null });
+    expect((await give(billId, ask)).status).toBe(200);
+    expect(await shown(billId)).toBe("9.00");
+  });
+
+  it("lets 10.00 off a row of fifteen 30.00 Bottles bring a bill over the 400.00 simplified-invoice ceiling down, in the preview as in the save", async () => {
+    const { billId, row } = await rowOf("Bottle", "15");
+    const cfg = { ...venue.cfg, simplifiedInvoiceLimit: decimal("400.00") };
+    const asked = {
+      ...(await body(billId, {})),
+      action: "discount_amount" as const,
+      amount: decimal("10.00"),
+      lineId: row.lineId!,
+      lineIds: row.lineIds as string[],
+      orderId: billId,
+      operatorId: venue.staffId,
+    };
+    const previewed = await inTx(venue, (tx) =>
+      previewAdjustment(tx, cfg, asked, venue.venueLocale),
+    );
+    expect(previewed.billTotal).toEqual({ before: "450.00", after: "440.00" });
+    await inTx(venue, (tx) =>
+      applyAdjustment(
+        tx,
+        cfg,
+        { ...asked, submissionId: randomUUID(), admission: testTradingAdmission() },
+        venue.venueLocale,
+      ),
+    );
+    expect(await shown(billId)).toBe("440.00");
+  });
+});
+
+describe("a bound dish whose own discount would refile its extras higher, through the comp window", () => {
+  /** Two Pizzas as one row of bound portions at 1.00, each with 0.333 kg of Olives at 1.01 a
+   * kilo: as `bill-discounts-filing.test.ts` has them, where 0.5% off one Pizza would refile the
+   * Olives of both higher, so it takes nothing. */
+  async function boundPizzas() {
+    const { billId } = await billOf([{ name: "Pizza", quantity: "2", olives: 1 }]);
+    await inTx(venue, async (tx) => {
+      await tx
+        .update(workingOrderLines)
+        .set({ unitPriceGross: 100, lineTotal: 100 })
+        .where(
+          and(eq(workingOrderLines.workingOrderId, billId), eq(workingOrderLines.name, "Pizza")),
+        );
+      await tx
+        .update(workingOrderLines)
+        .set({ quantity: 333, unitPrecision: 3, unitPriceGross: 101, lineTotal: 34 })
+        .where(
+          and(eq(workingOrderLines.workingOrderId, billId), eq(workingOrderLines.name, "Olives")),
+        );
+    });
+    const pizzas = (await rowsOf(venue, billId))
+      .filter(({ parentLineId }) => parentLineId === null)
+      .map(({ id }) => id);
+    expect(pizzas).toHaveLength(2);
+    expect(await shown(billId)).toBe("2.67");
+    return { billId, pizzas };
+  }
+
+  it("refuses 0.5% off one Pizza, which takes nothing, in the preview as in the save", async () => {
+    const { billId, pizzas } = await boundPizzas();
+    const ask = { action: "discount_percent", percentBp: 50, lineId: pizzas[0] };
+    const refusal = { code: "adjustment.no_reduction" };
+
+    expect((await preview(billId, ask)).json).toMatchObject(refusal);
+    expect((await give(billId, ask)).json).toMatchObject(refusal);
+    expect(await held(billId)).toEqual([]);
+  });
+
+  it("previews 50% off one Pizza as the bill then shows, and the invoice falls by it", async () => {
+    const { billId, pizzas } = await boundPizzas();
+    const ask = { action: "discount_percent", percentBp: 5000, lineId: pizzas[0] };
+
+    const previewed = await preview(billId, ask);
+    expect((await give(billId, ask)).status).toBe(200);
+
+    const after = await shown(billId);
+    expect(previewed.json).toMatchObject({ billTotal: { before: "2.67", after } });
+    expect((await payInCash(billId)).status).toBe(200);
+    expect(await salesOf(venue, billId)).toEqual([{ total: Math.round(Number(after) * 100) }]);
   });
 });

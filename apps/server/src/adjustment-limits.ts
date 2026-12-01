@@ -25,7 +25,7 @@ import {
 } from "@waitron/shared";
 import { familyAt, listValue, type Row } from "./adjustment-rows.js";
 import type { Carve, Change, Repriced } from "./adjustment-reprice.js";
-import { readHeldTakes, type AskedDiscount } from "./bill-discounts-standing.js";
+import { readHeldTakes, type AskedDiscount, type HeldTakes } from "./bill-discounts-standing.js";
 
 const ZERO = decimal("0");
 
@@ -62,6 +62,11 @@ export interface CompAsk {
   /** A discount on the whole bill or a set menu as the held discounts' working-out gives it,
    * `reduction` what it takes itself; null on a dish or an extra. */
   asked: AskedDiscount | null;
+  /** For a dish's discount held on the bill, the rows the held discounts leave each line at with
+   * this one among them, and the line each of the request's rows is on once it is given: its floor
+   * is read there rather than on the request's own prices. Null for anything else, and where the
+   * dish's own lines show what it takes. */
+  heldDish: (Pick<HeldTakes, "rowsLeft"> & { partOf: (rowId: string) => string }) | null;
   /** Runs `read` on the bill as the request on a line writes it, the write then undone; `partOf`
    * names the line each part of a row is on. Called only under a percentage limit below 100% on a
    * bill holding a discount. Null on the whole bill, and where nothing may be written, as outside a
@@ -92,7 +97,7 @@ export async function compRequestOf(
   // At 100% no dish is below its floor: nothing off it passes its list price.
   const floorBites = reason.maxPercentBp !== null && reason.maxPercentBp < 10000;
   // A dish's own discount is written before the held whole-bill ones are worked out (spec 7.2).
-  const trial = floorBites && ask.asked === null && held.holdsAny;
+  const trial = floorBites && ask.asked === null && ask.heldDish === null && held.holdsAny;
   const floorUntried = trial && ask.afterWrite === null;
   const written =
     !trial || ask.afterWrite === null
@@ -104,6 +109,12 @@ export async function compRequestOf(
   const leftAt = (left: { quantity: number; total: number }[]) =>
     left.map(({ quantity, total }) => ({ quantity, after: centsToDecimal(total) }));
   const afterOf: AfterOf = (row, priced) => {
+    if (ask.heldDish !== null) {
+      // Holding a discount writes no price, so every part of the row is on one line, whole.
+      const quantity = sum(priced.map((part) => part.quantity));
+      const left = ask.heldDish.rowsLeft(ask.heldDish.partOf(row.id), quantity);
+      return left === null ? [{ quantity, after: lineGross(row, quantity) }] : leftAt(left);
+    }
     if (ask.asked !== null) {
       const whole = held.rowsLeft(row.id, sum(priced.map(({ quantity }) => quantity)));
       if (whole !== null) return leftAt(whole);

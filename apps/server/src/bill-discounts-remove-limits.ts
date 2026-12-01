@@ -116,6 +116,7 @@ export async function removalPastLimits(
       note: held.note,
       replaces: undefined,
       asked,
+      heldDish: null,
       afterWrite: null,
     });
     const verdict = evaluateComp(reason, req);
