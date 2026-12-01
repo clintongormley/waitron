@@ -1583,17 +1583,19 @@ sibling of the sheet rather than its child so the rising sheet's translate canno
 sheet (the light veil above, not the scrim) from 6 px under the box to its foot; the box and its panel
 stay unveiled, and a tap on the cover only closes the
 panel. A wheel turned over the cover closes the panel and scrolls the nearest scrolling box
-between the menu box and the menu area, or the Counter's menu cell (`[data-menu-scroll]`), which
-scrolls the menu around it. Where there is such a box, a finger or pen swiped on the cover by more than 10 px
-closes the panel and scrolls that box as far as the finger moves, and a touch that moves less is a
-tap. Where there is none, as on a table's screen at till width, the browser scrolls the swipe itself,
-in the boxes around the cover. Beside the order on a table, and on the Counter at till width, the same cover veils only the menu column
+between the menu box and the menu area (the sheet's body, or a table's menu column beside the
+order), or the Counter's menu cell (`[data-menu-scroll]`), which scrolls the menu around it. Where
+there is such a box, a finger or pen swiped on the cover by more than 10 px closes the panel and
+scrolls that box as far as the finger moves, and a touch that moves less is a tap. Beside the order on a table, and on the Counter at till width, the same cover veils only the menu column
 (`[data-menu-area]`, which the phone's sheet also carries), from 6 px under the box down to the foot
-of what the window shows of the box the menu scrolls in (`data-menu-cover-to-foot`), whatever the
-column's own height. Beside the order on a table, and on the Counter at till width, two clear
+of what the window shows of the nearest box around the column that clips it
+(`data-menu-cover-to-foot`), whatever the column's own height: the Counter's column is only as tall
+as its tiles, inside a menu cell that scrolls, while a table's runs the screen's full height. Beside the order on a table, and on the Counter at till width, two clear
 layers sit under the cover, `[data-menu-clear]` over the
 screen and `[data-menu-clear-outside]` fixed over the window, so the first tap on Pay or on the shell's header or notices only closes the panel; a toast fixed
-over the page still takes its own tap. Guards: `widgets/menu-switcher.test.ts`,
+over the page still takes its own tap. A wheel or a swipe over `[data-menu-clear]`, such as over a
+table's order or the Counter's basket, closes the panel and scrolls the nearest scrolling box under
+it, as the cover does the menu. Guards: `widgets/menu-switcher.test.ts`,
 `widgets/menu-switcher.a11y.test.ts`, `state/menu-period.test.ts`, and the "menu box's panel and
 cover in the sheet" cases in `screens/till-table-order-screen.menu-sheet.test.ts`, and
 `screens/till-table-order-screen.menu-cover.a11y.test.ts`, the "menu box's cover on a till" cases in

@@ -210,7 +210,10 @@ clear layer.**
      or Counter) and closes on that element's `scroll`. (Dated note, 2026-11-30, A1624-2: on a
      table the column does not scroll; the panel closes on the screen's scroll box. Counter's
      `.menu-cell` still scrolls at till width, and there a wheel over Counter's cover closes the
-     panel and scrolls it.)
+     panel and scrolls it.) (Dated note, 2026-12-01, A1624-2: since main's till redesign 12a,
+     #4790, a table's menu column beside the order scrolls its own body and the screen does not
+     scroll, so there the panel closes on the column's scroll, and a wheel or swipe over the cover
+     closes it and scrolls the column, as on the Counter.)
    - **A tap on the cover** lands outside the popover, which closes it by itself
      (`popover="auto"`), and the cover stops the tap from reaching a tile.
 8. **Wording**, `apps/till/src/i18n/strings.ts`: "No menu on" / "Ninguna carta"; "Now" / "Ahora";
@@ -288,6 +291,12 @@ clear layer.**
   `.menu-cell`, holding that sheet. At phone width the Counter's menu rises as that sheet over an
   inert basket, and its cover veils the sheet as on the table screen; the basket no longer stacks
   under the menu.)
+  (Dated note, 2026-12-01, A1624-2: since main's till redesign 12a, #4790, a table's menu column
+  runs the screen's full height and the screen does not scroll. So on a table the cover ends at the
+  column's own foot, which the `data-menu-cover-to-foot` rule also gives, and no scroll box around
+  `[data-menu-clear]` scrolls, unlike the two notes of 2026-11-30 above. A wheel or swipe over
+  `[data-menu-clear]` now closes the panel and scrolls the nearest scrolling box under it: a
+  table's order, or the Counter's basket.)
 - **Tests whose expectation the owner's decision reverses.** One menu now draws the box:
   `till-counter-screen.test.ts:204` and `:236`, `till-table-order-screen.test.ts:5834` and
   `service-periods.a11y.test.ts:142` change from "absent" to "present, named".
