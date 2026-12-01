@@ -427,6 +427,29 @@ describe("wt-language-chooser", () => {
     expect(codeTextOf(el)).toBe("EU");
   });
 
+  it.each([
+    ["ca-ES", "Català", "CA"],
+    ["ca-ES-valencia", "Valencià", "VA"],
+  ])(
+    "names a staged %s on the trigger while keeping the offered choices",
+    async (active, label, short) => {
+      const el = await mountChooser({ active });
+      await triggerOf(el).updateComplete;
+      await expect.element(page.elementLocator(innerTriggerOf(el))).toHaveAccessibleName(label);
+      expect(nameOf(el)).toBe(label);
+      expect(codeTextOf(el)).toBe(short);
+      expect(hiddenNameOf(el).textContent!.trim()).toBe(label);
+
+      await open(el);
+      const options = menuOf(el)!.querySelectorAll('[role="menuitemradio"]');
+      expect([...options].map((option) => option.textContent!.trim())).toEqual([
+        "Español",
+        "English",
+      ]);
+      expect(nameOf(el)).toBe(label);
+    },
+  );
+
   it.each(["light", "dark"] as const)(
     "keeps a hovered choice visible against the %s popup",
     async (theme) => {

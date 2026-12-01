@@ -943,7 +943,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 - **Regional languages** (bundle of 3, size L, needs the owner). C125, the staff screens in every
   official language, is off hold (owner, 2026-11-08). Stage 4 fills the staff catalogues and extends
   the kitchen notice display contract for regional labels with its first reader,
-  `apps/till/src/widgets/kitchen-allergy-block.ts`. The [Catalan and Valencian rollout plan](superpowers/plans/2026-12-01-c125-4a-regional-staff.md) stages copy and guide checks before the language choices appear. Setup still needs restore, handover, finish and module wording. [Detail](backlog/languages.md#bundle-regional-languages)
+  `apps/till/src/widgets/kitchen-allergy-block.ts`. The [Catalan and Valencian rollout plan](superpowers/plans/2026-12-01-c125-4a-regional-staff.md) stages copy and guide checks before the language choices appear. Setup still needs first-owner and in-progress setup wording, plus restore, handover, finish and module wording. [Detail](backlog/languages.md#bundle-regional-languages)
   The [C125 spec](superpowers/specs/2026-11-30-c125-regional-languages.md) records the owner’s
   release order and the receipt wording evidence.
 

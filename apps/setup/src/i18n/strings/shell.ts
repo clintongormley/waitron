@@ -462,35 +462,35 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.first_setup.owner_required":
     "El servidor ja no permet continuar la configuració des d’aquesta pàgina.",
   "shell.first_setup.attempt_conflict":
-    "Hi ha un altre intent de configuració en curs per a aquest local.",
+    "Ja hi ha un altre intent de configuració en curs per al mateix local.",
   "shell.first_setup.attempt_uncertain":
-    "És possible que la configuració d’aquest servidor ja hagi fet servir la sèrie de facturació. Per això, el servidor no la repeteix ni la substitueix.",
+    "La configuració del servidor pot haver fet servir la sèrie de facturació. Per això, al servidor no es pot repetir ni substituir la configuració.",
   "shell.setup_not_accepted":
-    "El servidor no ha acceptat la sol·licitud d’aquesta pàgina. No s’ha fet cap canvi. Si tornes a carregar la pàgina, la configuració tornarà a començar des de la primera pantalla i es perdrà el que hi has escrit.",
+    "El servidor ha rebutjat la sol·licitud de la pàgina. No s’ha fet cap canvi. Si tornes a carregar la pàgina, la configuració tornarà a començar des de la primera pantalla i es perdrà el que hi has escrit.",
   "shell.setup_conflict":
-    "El servidor té una altra configuració en curs i no ha pogut fer aquesta operació. Torna a carregar la pàgina per veure en quin punt és la configuració i què pots fer ara.",
+    "El servidor té una altra configuració en curs i no ha pogut completar l’operació. Torna a carregar la pàgina. Podràs veure l’estat de la configuració i què pots fer ara.",
   "shell.provisioning.first_setup_held":
-    "El servidor té una configuració inicial inacabada. Mentre hi sigui, no en pot iniciar cap altra. Torna a carregar la pàgina per veure la configuració i què hi pots fer.",
+    "El servidor té una configuració inicial inacabada que impedeix iniciar-ne una altra. Torna a carregar la pàgina per veure la configuració i les opcions disponibles.",
   "shell.restore.first_setup_held":
-    "El servidor té una configuració inicial inacabada. Mentre hi sigui, no pot restaurar cap còpia. Torna a carregar la pàgina per veure la configuració i què hi pots fer.",
+    "El servidor té una configuració inicial inacabada i ara no pot restaurar cap còpia. Torna a carregar la pàgina per veure la configuració i les opcions disponibles.",
   "shell.reset.first_setup_held":
-    "El servidor té una configuració inicial inacabada. Mentre hi sigui, no es pot restablir. Torna a carregar la pàgina per veure la configuració i què hi pots fer.",
+    "El servidor té una configuració inicial inacabada i ara no es pot restablir. Torna a carregar la pàgina per veure la configuració i les opcions disponibles.",
   "shell.first_setup.attempt_invalid":
-    "Waitron no pot llegir o desar part de les dades d’aquesta configuració i el pas no pot continuar. Torna a carregar la pàgina o prem Torna a connectar si hi apareix. Si el missatge torna a sortir, obre l’adreça de la pàgina en una pestanya nova, que no farà servir la còpia d’aquesta pestanya. Si tens les opcions Torna a començar o Recupera una còpia de seguretat, et demanaran confirmació abans de suprimir res.",
+    "Waitron no pot llegir o conservar part de les dades de la configuració i el pas no pot continuar. Torna a carregar la pàgina o prem Torna a connectar si hi apareix. Si el missatge torna a sortir, obre l’adreça de la pàgina en una pestanya nova, que no farà servir la còpia de la pestanya actual. Si tens les opcions Torna a començar o Recupera una còpia de seguretat, et demanaran confirmació abans de suprimir res.",
   "shell.first_setup.start_again_incomplete":
     "S’ha interromput la supressió. Torna a carregar la pàgina per continuar.",
   "shell.first_setup.disk_full":
-    "El disc del servidor és ple i Waitron no pot desar res. Reinicia el servidor. En arrencar, suprimeix registres antics i informes d’errors per fer lloc. Després, torna-ho a provar. Si el disc continua ple, Waitron no pot alliberar més espai tot sol. Si reinstal·les Waitron, el servidor comença de zero i perds tot el que hi havia, incloses les vendes, tret que després restauris una còpia de seguretat.",
+    "El disc del servidor és ple i Waitron no pot guardar res. Reinicia el servidor. En arrencar, elimina registres antics i informes d’errors per fer lloc. Després, torna-ho a provar. Si el disc continua ple, Waitron no pot alliberar més espai tot sol. Si reinstal·les Waitron, el servidor comença de zero i perds tot el que hi havia, incloses les vendes. Només ho podràs recuperar restaurant una còpia de seguretat.",
   "shell.first_setup.disk_full_restart_unknown":
-    "El disc del servidor és ple i Waitron no pot desar res. Si reinstal·les Waitron, el servidor comença de zero i perds tot el que hi havia, incloses les vendes, tret que després restauris una còpia de seguretat.",
+    "El disc del servidor és ple i Waitron no pot guardar res. Si reinstal·les Waitron, el servidor comença de zero i perds tot el que hi havia, incloses les vendes. Només ho podràs recuperar restaurant una còpia de seguretat.",
   "shell.first_setup.series_minute_taken":
     "No s’ha pogut crear la sèrie de facturació perquè el minut triat per a la configuració ja consta als registres del servidor. És un error de Waitron.",
   "shell.first_setup.configuration_unreadable":
-    "El servidor ja no pot llegir el fitxer de configuració que has importat. Torna a exportar-lo des del servidor d’origen, torna a configurar aquest servidor i importa-hi el fitxer nou.",
+    "El servidor ja no pot llegir el fitxer de configuració que has importat. Torna a exportar-lo des del servidor d’origen, refés la configuració i importa el fitxer nou.",
   "shell.first_setup.clock_step_unsaved":
-    "L’hora del servidor s’ha ajustat des d’aquest dispositiu, però el servidor no ha pogut desar el registre del canvi. Encara no es pot completar la configuració. Torna a connectar i a activar aquest servidor. Primer intentarà desar el registre.",
+    "Has ajustat l’hora del servidor des del dispositiu, però el servidor no ha pogut registrar el canvi. Encara no es pot completar la configuració. Torna a connectar i a activar el servidor. Primer intentarà registrar el canvi.",
   "shell.clock_step_unsaved":
-    "L’hora del servidor s’ha ajustat des d’aquest dispositiu, però el servidor no ha pogut desar el registre del canvi. Encara no es pot acabar l’operació. Torna-ho a provar. El servidor intentarà desar el registre primer.",
+    "Has ajustat l’hora del servidor des del dispositiu, però el servidor no ha pogut registrar el canvi. Encara no es pot acabar l’operació. Torna-ho a provar. El servidor intentarà registrar el canvi primer.",
 
   "shell.document_title": "Waitron — configura el teu servidor",
   "shell.reload": "Torna a carregar",
@@ -509,20 +509,21 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.connection.provision_secure":
     "La configuració necessita una connexió segura per mostrar-te la clau mestra. Segueix les instruccions de més amunt abans de continuar.",
   "shell.connection.unreachable":
-    "No s’ha pogut contactar amb el servidor. Comprova que tingui corrent i que el dispositiu estigui connectat a la xarxa.",
+    "No s’ha pogut contactar amb el servidor. Comprova l’alimentació del servidor i la connexió del dispositiu a la xarxa.",
 
   "shell.not_ready": "El servidor encara no està a punt. Espera un moment i torna-ho a provar.",
   "shell.operation_conflict":
-    "El servidor té dades de configuració desades que no coincideixen amb aquesta sol·licitud. No ha fet l’operació.",
+    "Les dades de configuració que conserva el servidor no coincideixen amb les de la sol·licitud. El servidor no ha fet l’operació.",
   "shell.already_provisioning": "El servidor ja s’està configurant.",
   "shell.already_provisioned": "El servidor ja està configurat.",
 
   "shell.venue_error.territory_country_mismatch":
     "El país ha de coincidir amb el territori fiscal.",
   "shell.venue_error.invalid_locales": "Tria la llengua dels tiquets.",
-  "shell.venue_error.regime_not_implemented": "Aquest territori fiscal encara no és compatible.",
+  "shell.venue_error.regime_not_implemented":
+    "El territori fiscal indicat encara no és compatible.",
   "shell.venue_error.other":
-    "S’han rebutjat les dades del local. Revisa-les i corregeix-les. ({code})",
+    "S’han rebutjat les dades del local. Revisa-les i fes les correccions necessàries. ({code})",
 
   "shell.review.request_invalid":
     "El servidor ha rebutjat les dades. Revisa-les i torna a activar el servidor.",
@@ -537,31 +538,31 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "No s’ha pogut fer la prova fiscal. Comprova la connexió i torna-ho a provar.",
 
   "shell.provision.usb_demo_refused":
-    "La demostració no està disponible en aquest servidor. Torna a carregar la pàgina per tornar a la configuració i tria Prepara el teu restaurant, Inicia un restaurant nou o Uneix-te a un restaurant o recupera’l.",
+    "La demostració no està disponible al servidor. Torna a carregar la pàgina per tornar a la configuració i tria Prepara el teu restaurant, Inicia un restaurant nou o Uneix-te a un restaurant o recupera’l.",
   "shell.provision.throwaway_refused":
-    "Aquest servidor està marcat per a producció. No ofereix Demostració ni Prepara el teu restaurant. Torna a carregar la pàgina per triar una altra opció.",
+    "El servidor està marcat per a producció. No ofereix Demostració ni Prepara el teu restaurant. Torna a carregar la pàgina per triar una altra opció.",
 
   "shell.disk_master_key.unavailable":
-    "El servidor no ha pogut preparar el disc per a la clau mestra. Comprova que tingui la versió actual de Waitron i torna-ho a provar.",
+    "El servidor no ha pogut preparar el disc per a la clau mestra. Comprova que el servidor fa servir la versió actual de Waitron i torna-ho a provar.",
   "shell.disk_master_key.retry":
     "El servidor no ha pogut preparar el disc per a la clau mestra. Espera un moment i torna-ho a provar.",
   "shell.provision.failed":
-    "No s’ha pogut activar el servidor. Comprova que estigui encès i que el dispositiu estigui connectat a la seva xarxa. Després, torna-ho a provar. Si veus un avís de certificat, consulta l’ajuda de més avall.",
+    "No s’ha pogut activar el servidor. Comprova l’alimentació del servidor i la connexió del dispositiu a la xarxa del servidor. Després, torna-ho a provar. Si veus un avís de certificat, consulta l’ajuda de més avall.",
 
   "shell.adopt.vault_not_empty":
-    "Aquest servidor ja té claus desades per a altres serveis. Si l’uneixes, aquestes claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi. Si tornes a començar en aquest servidor, es desaran a part o se suprimiran les claus juntament amb la resta de fitxers del restaurant. Si vols conservar les claus, deixa el servidor tal com està.",
+    "El servidor ja conserva claus per a altres serveis. Si l’uneixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi. Si tornes a començar en el servidor, es guardaran a part o se suprimiran les claus juntament amb la resta de fitxers del restaurant. Si vols conservar les claus, deixa el servidor tal com està.",
   "shell.adopt.vault_key_differs":
-    "El valor del paràmetre WAITRON_CREDENTIALS_KEY d’aquest servidor no coincideix amb el del servidor principal. Si s’hi unís, no podria obrir les claus desades. No s’ha fet cap canvi. Treu el paràmetre WAITRON_CREDENTIALS_KEY d’aquest servidor o fes-lo coincidir amb el del principal. Després, reinicia el servidor i torna a provar d’unir-lo.",
+    "Els dos servidors tenen un valor diferent per al paràmetre WAITRON_CREDENTIALS_KEY. Després de la unió, el servidor en configuració no podria obrir les claus que conserva. No s’ha fet cap canvi. Treu el paràmetre WAITRON_CREDENTIALS_KEY del servidor en configuració o fes-lo coincidir amb el del principal. Després, reinicia el servidor en configuració i torna a provar d’unir-lo.",
   "shell.adopt.setting_missing":
-    "A aquest servidor li falta el paràmetre {variable}, que necessita per arrencar després d’unir-se al principal. No s’ha fet cap canvi. Defineix {variable} en aquest servidor, reinicia’l i torna a provar d’unir-lo.",
+    "Falta el paràmetre {variable} al servidor en configuració, que el necessita per arrencar després d’unir-se al principal. No s’ha fet cap canvi. Configura {variable} al servidor, reinicia’l i torna a provar d’unir-lo.",
   "shell.adopt.setting_unusable":
-    "Aquest servidor té un valor de {variable} que li impediria arrencar després d’unir-se al principal. No s’ha fet cap canvi. Corregeix {variable} en aquest servidor, reinicia’l i torna a provar d’unir-lo.",
+    "Amb el valor de {variable}, el servidor en configuració no podria arrencar després d’unir-se al principal. No s’ha fet cap canvi. Canvia {variable} al servidor, reinicia’l i torna a provar d’unir-lo.",
   "shell.adopt.unreleased_build":
-    "Aquesta versió de Waitron encara no s’ha publicat i no pot gestionar vendes reals. El servidor principal sí que està destinat a vendes reals. No s’ha fet cap canvi. Instal·la una versió publicada en aquest servidor i torna a provar d’unir-lo.",
+    "La versió instal·lada de Waitron encara no s’ha publicat i no pot gestionar vendes reals. El servidor principal sí que està destinat a vendes reals. No s’ha fet cap canvi. Instal·la una versió publicada al servidor en configuració i torna a provar d’unir-lo.",
   "shell.adopt.environment_mismatch":
-    "El paràmetre WAITRON_ENV d’aquest servidor indica un mode diferent del del servidor principal. Un és per a vendes reals i l’altre, per a proves. No s’ha fet cap canvi. Treu WAITRON_ENV d’aquest servidor o fes-lo coincidir amb el mode del principal. Després, reinicia el servidor i torna a provar d’unir-lo.",
+    "El paràmetre WAITRON_ENV té un valor diferent en cada servidor. Un mode és per a vendes reals i l’altre, per a proves. No s’ha fet cap canvi. Treu WAITRON_ENV del servidor en configuració o fes-lo coincidir amb el mode del principal. Després, reinicia el servidor en configuració i torna a provar d’unir-lo.",
   "shell.adopt.generic":
-    "El servidor no s’ha pogut unir ara mateix. Comprova que estigui encès i connectat i torna-ho a provar.",
+    "El servidor no s’ha pogut unir ara mateix. Comprova l’alimentació i la connexió del servidor i torna-ho a provar.",
   "shell.adopt.incomplete":
     "Un intent anterior d’unir aquest servidor a un restaurant es va aturar a mig fer i el va deixar mig configurat. No es pot completar. L’opció Restableix aquest servidor esborra el que va deixar l’intent i torna a la primera pàgina de la configuració. Si el servidor apareix a la pàgina Servidors del principal, tria Treu del local a la fila corresponent i després Treu de la llista.",
 
@@ -570,18 +571,18 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.reset.resetting":
     "El servidor s’està restablint i es reiniciarà. Espera un minut i torna a carregar la pàgina per començar la configuració. Si quan proves d’unir-lo et diu que l’intent anterior es va aturar a mig fer, el restabliment no s’ha fet. Torna a prémer Restableix aquest servidor.",
   "shell.reset.unavailable":
-    "No hi ha cap unió a mig fer per restablir en aquest servidor. Torna a carregar la pàgina per començar la configuració.",
+    "No hi ha cap unió a mig fer per restablir en el servidor. Torna a carregar la pàgina per començar la configuració.",
 
   "shell.restore.upload_interrupted":
-    "S’ha perdut la connexió amb el servidor abans d’acabar. Deixa aquesta pàgina oberta i torna-ho a provar.",
+    "S’ha perdut la connexió amb el servidor abans d’acabar. Deixa la pàgina oberta i torna-ho a provar.",
   "shell.restore.archive_resource_limit":
     "El servidor no pot copiar o obrir la còpia dins els límits de mida i espai lliure, o no ha pogut mesurar l’espai lliure. Allibera espai al disc o tria una còpia més petita i torna-ho a provar.",
   "shell.restore.drive_file_unreadable":
-    "No s’ha pogut llegir el fitxer de còpia de seguretat. Comprova que la memòria USB o la unitat encara estigui connectada al servidor i prem Torna a cercar.",
+    "No s’ha pogut llegir el fitxer de còpia de seguretat. Comprova la connexió de la memòria USB o la unitat al servidor i prem Torna a cercar.",
   "shell.restore.staging_failed":
-    "No s’ha pogut preparar la còpia de seguretat. Comprova la connexió i torna-ho a provar. Si encara hi ha una restauració anterior desada, s’executarà quan el servidor arrenqui. Tria una altra restauració per substituir-la.",
+    "No s’ha pogut preparar la còpia de seguretat. Comprova la connexió i torna-ho a provar. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per substituir-la.",
   "shell.restore.staging_failed_code":
-    "No s’ha pogut preparar la còpia de seguretat. Revisa el fitxer, la clau i l’entorn. ({code}) Si encara hi ha una restauració anterior desada, s’executarà quan el servidor arrenqui. Tria una altra restauració per substituir-la.",
+    "No s’ha pogut preparar la còpia de seguretat. Revisa el fitxer, la clau i l’entorn. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per substituir-la.",
   "shell.restore.administrator_password_missing":
     "La còpia no té cap compte d’administració actiu amb contrasenya. Tria una altra còpia.",
   "shell.restore.environment_mismatch": "La còpia prové de l’altre entorn. Tria l’entorn d’origen.",
@@ -590,16 +591,16 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.restore.manifest_unsupported":
     "La còpia de seguretat té un format no admès. Instal·la una versió de Waitron compatible i torna-ho a provar.",
   "shell.restore.other_version":
-    "Una altra versió de Waitron ha creat aquest fitxer. La versió d’aquest servidor no el pot restaurar. Instal·la-hi la versió d’origen i torna-ho a provar o tria un altre fitxer.",
+    "El fitxer prové d’una altra versió de Waitron i la versió instal·lada al servidor no el pot restaurar. Instal·la-hi la versió d’origen i torna-ho a provar o tria un altre fitxer.",
 
   "shell.bucket.no_answer":
-    "No s’ha pogut restaurar la còpia. Comprova la connexió i torna-ho a provar. Si encara hi ha una restauració anterior desada, s’executarà quan el servidor arrenqui. Tria una altra restauració per substituir-la.",
+    "No s’ha pogut restaurar la còpia. Comprova la connexió i torna-ho a provar. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per substituir-la.",
   "shell.bucket.refused_code":
-    "No s’ha pogut restaurar la còpia. ({code}) Si encara hi ha una restauració anterior desada, s’executarà quan el servidor arrenqui. Tria una altra restauració per substituir-la.",
+    "No s’ha pogut restaurar la còpia. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per substituir-la.",
   "shell.bucket.unopenable":
     "No s’ha pogut obrir la còpia del contenidor. Comprova la clau mestra o tria Restaura des d’una còpia de seguretat per fer servir un fitxer.",
   "shell.bucket.other_version":
-    "Una altra versió de Waitron ha creat la còpia del contenidor. La versió d’aquest servidor no la pot restaurar. Instal·la-hi la versió d’origen i torna-ho a provar o tria una altra còpia.",
+    "La còpia del contenidor prové d’una altra versió de Waitron i la versió instal·lada al servidor no la pot restaurar. Instal·la-hi la versió d’origen i torna-ho a provar o tria una altra còpia.",
   "shell.bucket.copy_changed":
     "La còpia del contenidor ha canviat després de la revisió. Revisa-la un altre cop abans de restaurar-la.",
   "shell.bucket.key_or_access":
@@ -613,25 +614,25 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.bucket.pointer_invalid":
     "El registre de la còpia més recent del contenidor està malmès i no permet reconstruir-la. No s’ha fet cap canvi.",
   "shell.bucket.integrity_failed":
-    "La còpia baixada no ha superat les comprovacions. Torna-ho a provar o tria una altra còpia de seguretat. No s’ha fet cap canvi al servidor.",
+    "La còpia descarregada no ha superat les comprovacions. Torna-ho a provar o tria una altra còpia de seguretat. No s’ha fet cap canvi al servidor.",
   "shell.bucket.state_missing":
     "La còpia del contenidor no conté la configuració bloquejada del servidor antic. No es pot fer servir per reconstruir el servidor.",
   "shell.bucket.identity_unknown":
     "La còpia del contenidor no indica a quina empresa pertany i no es pot restaurar. No s’ha fet cap canvi al servidor.",
   "shell.bucket.restore_failed":
-    "No s’ha pogut baixar la còpia del contenidor. Comprova que el servidor tingui accés a internet i que el contenidor encara existeixi. Torna-ho a provar.",
+    "No s’ha pogut descarregar la còpia del contenidor. Comprova la connexió del servidor a internet i que el contenidor encara existeix. Torna-ho a provar.",
   "shell.bucket.request_failed":
     "El contenidor no ha respost o ha denegat l’accés. Comprova la connexió i les claus d’accés del contenidor, i torna-ho a provar.",
   "shell.bucket.disk_full":
-    "El disc del servidor s’ha omplert mentre es baixava la còpia. No s’ha fet cap canvi al servidor. Allibera espai i torna-ho a provar.",
+    "El disc del servidor s’ha omplert durant la descàrrega de la còpia. No s’ha fet cap canvi al servidor. Allibera espai i torna-ho a provar.",
   "shell.bucket.environment_mismatch": "La còpia prové de l’altre entorn. Tria l’entorn d’origen.",
   "shell.bucket.already_provisioning":
-    "El servidor ja s’està configurant. Espera que acabi i torna a carregar aquesta pàgina.",
+    "El servidor ja s’està configurant. Espera fins al final i torna a carregar la pàgina.",
   "shell.bucket.request_invalid":
     "El servidor ha rebutjat les dades. Revisa-les i torna-ho a provar.",
 
   "shell.cloud.other_version":
-    "Una altra versió de Waitron ha creat la instantània. La versió d’aquest servidor no la pot restaurar. Instal·la-hi la versió d’origen i torna-ho a provar o tria una altra còpia.",
+    "La instantània prové d’una altra versió de Waitron i la versió instal·lada al servidor no la pot restaurar. Instal·la-hi la versió d’origen i torna-ho a provar o tria una altra còpia.",
   "shell.cloud.unopenable":
     "No s’ha pogut obrir la instantània. Està malmesa o no es pot obrir amb la clau de xifratge que Waitron Cloud en conserva.",
   "shell.cloud.environment_mismatch":
@@ -639,14 +640,14 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.cloud.unavailable":
     "La recuperació des de Cloud no està disponible. Comprova la connexió o si la sol·licitud ha caducat, i torna-ho a provar.",
   "shell.cloud.restore_unavailable":
-    "La recuperació des de Cloud no està disponible. Comprova la connexió o si la sol·licitud ha caducat, i torna-ho a provar. Si encara hi ha una restauració anterior desada, s’executarà quan el servidor arrenqui. Tria una altra restauració per substituir-la.",
+    "La recuperació des de Cloud no està disponible. Comprova la connexió o si la sol·licitud ha caducat, i torna-ho a provar. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per substituir-la.",
   "shell.cloud.request_invalid":
     "El servidor ha rebutjat les dades. Revisa-les i torna-ho a provar.",
 
   "shell.configuration.outdated":
     "El fitxer de configuració té un format antic. Torna a exportar-lo des d’un servidor actualitzat.",
   "shell.configuration.newer":
-    "El fitxer prové d’una versió més nova de Waitron. Actualitza el programari d’aquest servidor i torna a carregar el fitxer.",
+    "El fitxer prové d’una versió més nova de Waitron. Actualitza el programari del servidor i torna a carregar el fitxer.",
   "shell.configuration.passphrase_invalid":
     "La frase de pas no obre el fitxer exportat. Comprova-la i torna-ho a provar.",
   "shell.configuration.counter_tables":
@@ -654,17 +655,17 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.configuration.could_not_open":
     "No s’ha pogut obrir el fitxer de configuració. Comprova el fitxer i la frase de pas.",
   "shell.configuration.unreadable":
-    "Waitron no pot llegir aquest fitxer com a configuració exportada. Torna a exportar-lo des del servidor d’origen i carrega el fitxer nou.",
+    "Waitron no pot llegir el fitxer com a configuració exportada. Torna a exportar-lo des del servidor d’origen i carrega el fitxer nou.",
   "shell.configuration.category_name_taken":
     "Hi ha dues categories amb el nom «{name}» al mateix lloc del fitxer exportat. Canvia el nom d’una al restaurant d’origen, torna a exportar la configuració i carrega el fitxer nou.",
   "shell.configuration.product_name_taken":
     "Hi ha dos productes o variants actius amb el nom «{name}» al fitxer exportat. Canvia el nom d’un al restaurant d’origen, torna a exportar la configuració i carrega el fitxer nou.",
   "shell.configuration.privacy_notice_url_invalid":
-    "L’adreça web de l’avís de privadesa del fitxer exportat no és vàlida per a Waitron. Corregeix-la a la targeta Privadesa de la configuració del local al servidor d’origen, torna a exportar i carrega el fitxer nou.",
+    "L’adreça web de l’avís de privadesa del fitxer exportat no és vàlida per a Waitron. Canvia-la a la targeta Privadesa de la configuració del local al servidor d’origen, torna a exportar i carrega el fitxer nou.",
   "shell.configuration.privacy_notice_url_too_long":
     "L’adreça web de l’avís de privadesa del fitxer exportat és massa llarga per a Waitron. Escurça-la a la targeta Privadesa de la configuració del local al servidor d’origen, torna a exportar i carrega el fitxer nou.",
   "shell.configuration.privacy_email_invalid":
-    "L’adreça electrònica de privadesa del fitxer exportat no és vàlida per a Waitron. Corregeix-la a la targeta Privadesa de la configuració del local al servidor d’origen, torna a exportar i carrega el fitxer nou.",
+    "L’adreça electrònica de privadesa del fitxer exportat no és vàlida per a Waitron. Canvia-la a la targeta Privadesa de la configuració del local al servidor d’origen, torna a exportar i carrega el fitxer nou.",
   "shell.configuration.privacy_email_too_long":
     "L’adreça electrònica de privadesa del fitxer exportat és massa llarga per a Waitron. Escurça-la a la targeta Privadesa de la configuració del local al servidor d’origen, torna a exportar i carrega el fitxer nou.",
 };
@@ -679,8 +680,57 @@ export const shellValencia = {
     "No s’ha pogut preparar la descàrrega. Torna-ho a provar.",
   "shell.first_setup.owner_required":
     "El servidor ja no permet continuar la configuració des d’esta pàgina.",
+  "shell.provisioning.first_setup_held":
+    "El servidor té una configuració inicial inacabada que impedix iniciar-ne una altra. Torna a carregar la pàgina per a veure la configuració i les opcions disponibles.",
+  "shell.restore.first_setup_held":
+    "El servidor té una configuració inicial inacabada i ara no pot restaurar cap còpia. Torna a carregar la pàgina per a veure la configuració i les opcions disponibles.",
+  "shell.reset.first_setup_held":
+    "El servidor té una configuració inicial inacabada i ara no es pot restablir. Torna a carregar la pàgina per a veure la configuració i les opcions disponibles.",
+  "shell.first_setup.start_again_incomplete":
+    "S’ha interromput la supressió. Torna a carregar la pàgina per a continuar.",
+  "shell.first_setup.disk_full":
+    "El disc del servidor és ple i Waitron no pot guardar res. Reinicia el servidor. En arrencar, elimina registres antics i informes d’errors per a fer lloc. Després, torna-ho a provar. Si el disc continua ple, Waitron no pot alliberar més espai tot sol. Si reinstal·les Waitron, el servidor comença de zero i perds tot el que hi havia, incloses les vendes. Només ho podràs recuperar restaurant una còpia de seguretat.",
+  "shell.reload_open_till": "Torna a carregar per a obrir la caixa",
+  "shell.connection.already_set_up":
+    "El servidor ja està configurat. Torna a carregar la pàgina per a obrir-lo.",
   "shell.connection.server_problem":
     "El servidor ha detectat un problema. Torna-ho a provar d’ací a un moment.",
+  "shell.connection.provision_secure":
+    "La configuració necessita una connexió segura per a mostrar-te la clau mestra. Seguix les instruccions de més amunt abans de continuar.",
+  "shell.operation_conflict":
+    "Les dades de configuració que conserva el servidor no coincidixen amb les de la sol·licitud. El servidor no ha fet l’operació.",
   "shell.fiscal_test.required":
     "Fes una prova fiscal que s’accepte abans d’activar l’entorn de producció.",
+  "shell.provision.usb_demo_refused":
+    "La demostració no està disponible al servidor. Torna a carregar la pàgina per a tornar a la configuració i tria Prepara el teu restaurant, Inicia un restaurant nou o Unix-te a un restaurant o recupera’l.",
+  "shell.provision.throwaway_refused":
+    "El servidor està marcat per a producció. No oferix Demostració ni Prepara el teu restaurant. Torna a carregar la pàgina per a triar una altra opció.",
+  "shell.adopt.setting_missing":
+    "Falta el paràmetre {variable} al servidor en configuració, que el necessita per a arrencar després d’unir-se al principal. No s’ha fet cap canvi. Configura {variable} al servidor, reinicia’l i torna a provar d’unir-lo.",
+  "shell.adopt.incomplete":
+    "Un intent anterior d’unir este servidor a un restaurant es va parar a mitjan procés i el va deixar mig configurat. No es pot completar. L’opció Restablix este servidor esborra el que va deixar l’intent i torna a la primera pàgina de la configuració. Si el servidor apareix a la pàgina Servidors del principal, tria Treu del local a la fila corresponent i després Treu de la llista.",
+  "shell.reset.resetting":
+    "El servidor s’està restablint i es reiniciarà. Espera un minut i torna a carregar la pàgina per a començar la configuració. Si el nou intent d’unir el servidor indica que l’anterior es va parar a mitjan procés, el restabliment no s’ha fet. Torna a prémer Restablix este servidor.",
+  "shell.reset.unavailable":
+    "No hi ha cap unió a mig fer per a restablir en el servidor. Torna a carregar la pàgina per a començar la configuració.",
+  "shell.restore.staging_failed":
+    "No s’ha pogut preparar la còpia de seguretat. Comprova la connexió i torna-ho a provar. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per a substituir-la.",
+  "shell.restore.staging_failed_code":
+    "No s’ha pogut preparar la còpia de seguretat. Revisa el fitxer, la clau i l’entorn. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per a substituir-la.",
+  "shell.bucket.no_answer":
+    "No s’ha pogut restaurar la còpia. Comprova la connexió i torna-ho a provar. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per a substituir-la.",
+  "shell.bucket.refused_code":
+    "No s’ha pogut restaurar la còpia. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per a substituir-la.",
+  "shell.bucket.unopenable":
+    "No s’ha pogut obrir la còpia del contenidor. Comprova la clau mestra o tria Restaura des d’una còpia de seguretat per a fer servir un fitxer.",
+  "shell.bucket.key_or_access":
+    "El contenidor ha rebutjat la còpia. Comprova les claus d’accés i fes servir la clau mestra d’esta còpia de seguretat.",
+  "shell.bucket.state_missing":
+    "La còpia del contenidor no conté la configuració bloquejada del servidor antic. No es pot fer servir per a reconstruir el servidor.",
+  "shell.bucket.restore_failed":
+    "No s’ha pogut descarregar la còpia del contenidor. Comprova la connexió del servidor a internet i que el contenidor encara existix. Torna-ho a provar.",
+  "shell.cloud.environment_mismatch":
+    "La instantània no prové d’un local en preparació ni d’un de demostració. Cloud només pot restaurar estos locals.",
+  "shell.cloud.restore_unavailable":
+    "La recuperació des de Cloud no està disponible. Comprova la connexió o si la sol·licitud ha caducat, i torna-ho a provar. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor. Tria una altra restauració per a substituir-la.",
 } satisfies Partial<typeof shellCa>;
