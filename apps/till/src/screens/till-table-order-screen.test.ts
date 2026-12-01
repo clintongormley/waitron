@@ -2756,7 +2756,7 @@ describe("till-table-order-screen", () => {
       parentProductId: null,
     };
 
-    it("keeps extras without separate actions and offers Void on their dish in Sent", async () => {
+    it("keeps extras without separate actions and offers Cancel on their dish in Sent", async () => {
       const { el } = await mount({ lines: [pendingLine, childLine], courses });
       expect(await recallControl(el, 1)).toBeNull();
       expect(el.shadowRoot!.querySelector('[data-send-line="2"]')).toBeNull();
@@ -2767,7 +2767,7 @@ describe("till-table-order-screen", () => {
       expect(el.shadowRoot!.querySelector('[data-line-course-static="2"]')).toBeNull();
     });
 
-    it("offers Void on the no-preparation dish rather than a separate action on its queued extra", async () => {
+    it("offers Cancel on the no-preparation dish rather than a separate action on its queued extra", async () => {
       const dish: TabLine = {
         ...pendingLine,
         sentAt: pendingLine.sentAt,
@@ -2896,7 +2896,7 @@ describe("till-table-order-screen", () => {
       expect(el.shadowRoot!.querySelector('[data-group-fire="g-held"]')).toBeNull();
     });
 
-    it("offers Void rather than Recall in Sent for a started line", async () => {
+    it("offers Cancel rather than Recall in Sent for a started line", async () => {
       const { el } = await mount({ lines: [preparingLine], courses });
       const cancel = await voidControl(el, 1);
       expect(cancel).not.toBeNull();
@@ -2904,7 +2904,7 @@ describe("till-table-order-screen", () => {
       expect(await recallControl(el, 1)).toBeNull();
     });
 
-    it("offers Void rather than Recall in Sent for a ready line", async () => {
+    it("offers Cancel rather than Recall in Sent for a ready line", async () => {
       const { el } = await mount({ lines: [readyLine], courses });
       expect(await voidControl(el, 1)).not.toBeNull();
       expect(await recallControl(el, 1)).toBeNull();
@@ -3122,7 +3122,7 @@ describe("till-table-order-screen", () => {
       return seen;
     }
 
-    it("offers Void in Sent beside Change dish", async () => {
+    it("offers Cancel in Sent beside Change dish", async () => {
       const { el } = await mountLines([burgerLine]);
       expect(await recallControl(el, 5)).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-sent-line-void]")).not.toBeNull();
@@ -3137,7 +3137,7 @@ describe("till-table-order-screen", () => {
       }
     });
 
-    it("offers Void in Sent on a held-again line", async () => {
+    it("offers Cancel in Sent on a held-again line", async () => {
       const { el } = await mountLines([freshLine]);
       expect(await voidControl(el, 6)).not.toBeNull();
     });
@@ -3151,7 +3151,7 @@ describe("till-table-order-screen", () => {
       expect(editor(el)).toBeNull();
     });
 
-    it("offers Void and Change dish but no Recall on a line the kitchen has started", async () => {
+    it("offers Cancel and Change dish but no Recall on a line the kitchen has started", async () => {
       const { el } = await mountLines([preparingBurger, readyBurger]);
       for (const lineNo of [9, 10]) {
         expect(await voidControl(el, lineNo)).not.toBeNull();
@@ -3170,7 +3170,7 @@ describe("till-table-order-screen", () => {
       expect(changeDish(el), "line 6").toBeNull();
     });
 
-    it("at a Not allowed station, Sent offers Void and neither Change nor Recall", async () => {
+    it("at a Not allowed station, Sent offers Cancel and neither Change nor Recall", async () => {
       const { el } = await mountLines(
         [burgerLine, freshLine, noRouteLine, preparingBurger].map((line) => ({
           ...line,

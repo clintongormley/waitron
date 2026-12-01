@@ -709,7 +709,7 @@ it("shows a weighed dish's quantity read-only and sends its note change without 
   ]);
 });
 
-/** The quantity field's own message, and whether the field shows the host's Void… beside it. */
+/** The quantity field's own message, and whether the field shows the host's Cancel… beside it. */
 function quantityField(el: TillTableOrderScreen) {
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
   const field = picker.shadowRoot!.querySelector<HTMLElement & { error: string }>(
@@ -724,7 +724,7 @@ function quantityField(el: TillTableOrderScreen) {
   };
 }
 
-it("refuses a lower total at its field, with Void… beside it, which asks before opening Void for the row", async () => {
+it("refuses a lower total at its field, with Cancel… beside it, which asks before opening Cancel for the row", async () => {
   setLocale("es");
   const { el, answer, dialog } = await openInApp();
   const seen = changes(el);
@@ -757,7 +757,7 @@ it("refuses a lower total at its field, with Void… beside it, which asks befor
   expect(seen).toEqual([]);
 });
 
-it("refuses a fraction below the lowest total as a quantity the dish cannot take, with no Void… beside it", async () => {
+it("refuses a fraction below the lowest total as a quantity the dish cannot take, with no Cancel… beside it", async () => {
   const el = await openRow({ lines: [line()] });
   const seen = changes(el);
   await setQuantity(el, "1.5");
@@ -827,7 +827,7 @@ it("shows the dish's choices as tiles, chosen as the sent dish holds them", asyn
   expect(extraCount(picker, "pick-list-extras-p-bacon")).toBe(1);
 });
 
-it("sends a tile's change in the dish's patch, and keeps the minimum and Void below the count", async () => {
+it("sends a tile's change in the dish's patch, and keeps the minimum and Cancel below the count", async () => {
   const withExtras = { ...burger, offeredModifiers: [doneness, extrasList] };
   const lines = [burgerLine({ optionSnapshots: [rare] })];
   const el = await openRow({ lines, products: [flan, withExtras], revision: 9, billEdit });

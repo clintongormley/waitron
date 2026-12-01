@@ -1,7 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { bill, daily, seaBass, special } from "../../test/set-menu-widgets.js";
+import type { PendingDiscountView } from "@waitron/shared";
+import type { TillApi } from "../api/client.js";
+import type { DraftPreview } from "../api/drafts-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
+import type { TillBillDiscountRow } from "../widgets/bill-discount-row.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -308,10 +312,10 @@ const dailyLine = (id: string, lineNo: number): TabLine => ({
   parentProductId: null,
 });
 
-async function savedMenuRows(status: "open" | "placed") {
+async function savedMenuRows(status: "open" | "placed", discounts: PendingDiscountView[] = []) {
   const { el } = await mount({
     party: switcherParty,
-    bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill, status })],
+    bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill, status, discounts })],
     lines: [dailyLine("daily-1", 1), dailyLine("daily-2", 2)],
     setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
   });
@@ -321,7 +325,7 @@ async function savedMenuRows(status: "open" | "placed") {
   await rows.updateComplete;
   const seen: AdjustDetail[] = [];
   el.addEventListener("adjust", (event) => seen.push((event as CustomEvent<AdjustDetail>).detail));
-  return { rows, seen };
+  return { el, rows, seen };
 }
 
 it("comps one saved set-menu row from Bill", async () => {
@@ -337,8 +341,223 @@ it("comps one saved set-menu row from Bill", async () => {
   ]);
 });
 
-it("shows the Menu row without Comp when the bill can no longer be adjusted", async () => {
+it("shows the Menu row without Discount… when the bill can no longer be adjusted", async () => {
   const { rows } = await savedMenuRows("placed");
   expect(rows.shadowRoot!.querySelector("details[data-bill-menu]")).not.toBeNull();
   expect(rows.shadowRoot!.querySelector("[data-comp-menu]")).toBeNull();
+});
+
+const menuDiscount = (
+  id: string,
+  lineId: string | null,
+  over: Partial<PendingDiscountView> = {},
+): PendingDiscountView => ({
+  id,
+  target: { kind: "set_menu", lineId },
+  action: "discount_percent",
+  percentBp: 1000,
+  amount: null,
+  takes: "1.40",
+  holds: "yes",
+  origin: "given",
+  reasonName: "Regular",
+  ...over,
+});
+
+/** Every discount row the screen draws, in its own tree and the Bill view's. */
+async function discountRows(el: TillTableOrderScreen) {
+  const view = el.shadowRoot!.querySelector("till-set-menu-bill-view");
+  const rows = [
+    ...el.shadowRoot!.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row"),
+    ...(view?.shadowRoot?.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row") ?? []),
+  ];
+  await Promise.all(rows.map((row) => row.updateComplete));
+  return rows;
+}
+const labelOf = (row: TillBillDiscountRow) =>
+  row.shadowRoot!.querySelector("[data-discount-label]")!.textContent!.trim();
+
+it("draws a set menu's discount once in Bill, under its set menu, and a gone set menu's at Bill's foot, marked", async () => {
+  const { el, rows: view } = await savedMenuRows("open", [
+    menuDiscount("d-menu", "daily-2"),
+    menuDiscount("d-gone", null, { holds: "set_menu_gone", takes: "0.00" }),
+  ]);
+  const rows = await discountRows(el);
+
+  expect(rows.map((row) => row.discount.id).sort()).toEqual(["d-gone", "d-menu"]);
+  const menu = view.shadowRoot!.querySelectorAll("details[data-bill-menu]")[1]!;
+  const under = menu.nextElementSibling as TillBillDiscountRow;
+  expect(under.discount.id).toBe("d-menu");
+  expect(labelOf(under)).toBe("10%");
+  const gone = rows.find((row) => row.discount.id === "d-gone")!;
+  expect(gone.closest("[data-bill-discounts]")).not.toBeNull();
+  expect(labelOf(gone)).toBe("10% · Set menu");
+  expect(gone.shadowRoot!.querySelector("[data-discount-mark]")!.textContent!.trim()).toBe(
+    "No longer applies",
+  );
+});
+
+it("draws a set menu's discount once in Courses, at the bill's foot by its set menu", async () => {
+  const { el } = await mount({
+    party: switcherParty,
+    bills: [
+      partyBill("wo-4", 1, "47.00", {
+        setMenus: bill,
+        discounts: [menuDiscount("d-menu", "daily-2")],
+      }),
+    ],
+    lines: [dailyLine("daily-1", 1), dailyLine("daily-2", 2)],
+    setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
+  });
+  await showView(el, "order", { ifShown: true });
+  const rows = await discountRows(el);
+
+  expect(rows.map((row) => row.discount.id)).toEqual(["d-menu"]);
+  expect(rows[0]!.closest("[data-bill-discounts]")).not.toBeNull();
+  expect(labelOf(rows[0]!)).toBe("10% · Daily menu");
+});
+
+const dishDiscount = (id: string, lineId: string, takes: string): PendingDiscountView => ({
+  ...menuDiscount(id, null),
+  target: { kind: "line", lineId },
+  action: "discount_amount",
+  percentBp: null,
+  amount: takes,
+  takes,
+});
+const savedDish = (id: string, lineNo: number, name: string, over: Partial<TabLine> = {}) => ({
+  ...dailyLine(id, lineNo),
+  name,
+  productId: id,
+  unitPriceGross: "5.00",
+  ...over,
+});
+
+/** The discount rows a person can see, wherever the screen draws them. */
+async function visibleDiscountRows(el: TillTableOrderScreen) {
+  const roots = [
+    el.shadowRoot!,
+    ...["till-set-menu-bill-view", "till-sent-orders", "till-basket"].flatMap((tag) =>
+      [...el.shadowRoot!.querySelectorAll(tag)].map((host) => host.shadowRoot!),
+    ),
+  ];
+  const rows = roots.flatMap((root) => [
+    ...root.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row"),
+  ]);
+  await Promise.all(rows.map((row) => row.updateComplete));
+  return rows.filter((row) => row.checkVisibility());
+}
+
+it("draws a dish's and an extra's discount once in Bill, by the dish they are on, and once in Courses", async () => {
+  const { el } = await mount({
+    party: switcherParty,
+    bills: [
+      partyBill("wo-4", 1, "47.00", {
+        setMenus: bill,
+        discounts: [
+          dishDiscount("d-sirloin", "sent-sirloin", "2.00"),
+          dishDiscount("d-burger", "burger", "1.00"),
+          dishDiscount("d-bacon", "bacon", "0.50"),
+        ],
+      }),
+    ],
+    lines: [
+      dailyLine("daily-1", 1),
+      dailyLine("daily-2", 2),
+      savedDish("sent-sirloin", 4, "Sirloin"),
+      savedDish("burger", 5, "Burger", { unitPriceGross: "12.00" }),
+      savedDish("bacon", 6, "Bacon", { parentLineNo: 5, listId: "extras", unitPriceGross: "1.50" }),
+    ],
+    setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
+  });
+  await showView(el, "order", { ifShown: true });
+  const ids = (rows: TillBillDiscountRow[]) => rows.map((row) => row.discount.id).sort();
+
+  expect(ids(await visibleDiscountRows(el))).toEqual(["d-bacon", "d-burger", "d-sirloin"]);
+
+  await userEvent.click(page.elementLocator(el).getByRole("button", { name: "Bill", exact: true }));
+  const view = el.shadowRoot!.querySelector("till-set-menu-bill-view")!;
+  await view.updateComplete;
+  const rows = await visibleDiscountRows(el);
+  expect(ids(rows)).toEqual(["d-bacon", "d-burger", "d-sirloin"]);
+  expect(rows.every((row) => view.shadowRoot!.contains(row))).toBe(true);
+  const byId = (id: string) => rows.find((row) => row.discount.id === id)!;
+  const sirloinMenu = [...view.shadowRoot!.querySelectorAll("details[data-bill-menu]")].find(
+    (menu) => menu.textContent!.includes("Sirloin"),
+  );
+  expect(byId("d-sirloin").previousElementSibling).toBe(sirloinMenu);
+  expect(labelOf(byId("d-sirloin"))).toBe("Discount €2.00 · Sirloin");
+  const burger = [...view.shadowRoot!.querySelectorAll("[data-bill-dish]")].find((row) =>
+    row.textContent!.includes("Burger"),
+  );
+  expect(burger!.nextElementSibling).toBe(byId("d-burger"));
+  expect(labelOf(byId("d-burger"))).toBe("Discount €1.00");
+  expect(labelOf(byId("d-bacon"))).toBe("Discount €0.50 · Bacon");
+});
+
+it("shows in Bill what the box's quote takes off for each discount, and whether it holds, beside the quote's Total", async () => {
+  const draft = new WorkingOrderStore();
+  draft.appendLines([seaBass]);
+  const quote: DraftPreview = {
+    billId: "wo-4",
+    billRevision: 4,
+    draftId: "draft-1",
+    draftRevision: 2,
+    exact: true,
+    total: "18.00",
+    discounts: [
+      { id: "d-menu", deduction: "2.00", holds: "yes" },
+      { id: "d-bill", deduction: "0.60", holds: "cut_down" },
+    ],
+    menus: [{ key: "daily-2", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" }],
+    copies: [{ setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms }],
+    lines: [
+      {
+        draftLineId: "fresh-sea-bass",
+        portion: 0,
+        quantity: "1",
+        charge: "6.60",
+        setMenu: null,
+        extras: [],
+      },
+    ],
+  };
+  const getDraftPreview = vi.fn(async () => quote);
+  const { el } = await mount({
+    party: { ...switcherParty, openingBillId: "wo-4" },
+    revision: 4,
+    bills: [
+      partyBill("wo-4", 1, "47.00", {
+        revision: 4,
+        setMenus: bill,
+        discounts: [
+          menuDiscount("d-menu", "daily-2"),
+          { ...menuDiscount("d-bill", null), target: { kind: "bill" }, takes: "1.00" },
+        ],
+      }),
+    ],
+    lines: [dailyLine("daily-1", 1), dailyLine("daily-2", 2)],
+    draftStore: draft,
+    setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
+    api: { getDraftPreview } as unknown as TillApi,
+    billEdit: { billId: "wo-4", editorVersion: 0, draftId: "draft-1", draftRevision: 2 },
+    routingRevision: 2,
+  });
+  await showView(el, "order", { ifShown: true });
+  await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalled());
+  await userEvent.click(page.elementLocator(el).getByRole("button", { name: "Bill", exact: true }));
+  const view = el.shadowRoot!.querySelector("till-set-menu-bill-view")!;
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.querySelector(".total .amount")!.textContent).toBe("€18.00"),
+  );
+  const rows = await visibleDiscountRows(el);
+  const amountOf = (id: string) =>
+    rows
+      .find((row) => row.discount.id === id)!
+      .shadowRoot!.querySelector("[data-discount-amount]")!
+      .textContent!.trim();
+
+  expect(amountOf("d-menu")).toBe("−€2.00");
+  expect(amountOf("d-bill")).toBe("−€0.60");
+  expect(rows.find((row) => row.discount.id === "d-bill")!.hasAttribute("marked")).toBe(true);
 });

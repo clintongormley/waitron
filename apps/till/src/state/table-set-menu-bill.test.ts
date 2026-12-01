@@ -33,6 +33,7 @@ it("joins the box's portions to their own draft lines and counts each charged ex
     draftRevision: 4,
     exact: true,
     total: "24.00",
+    discounts: [],
     menus: [{ key: "menu-1", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" }],
     copies: [{ setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms }],
     lines: [
@@ -97,6 +98,7 @@ describe("a row split between a set menu and its own price", () => {
       draftRevision: 4,
       exact: true,
       total: "22.00",
+      discounts: [],
       menus: [{ key: "menu-1", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" }],
       copies: [
         { setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms },
@@ -158,6 +160,7 @@ it("assigns the charged cancellation to its own portions and share of the Bill t
     ["Bravas", 3, 9, false],
     ["Bravas", 1, 3, true],
   ]);
+  expect(display.other.map(({ lineIds }) => lineIds)).toEqual([["bravas"], []]);
 });
 
 const sentDish = (id: string, lineNo: number, unitPriceGross: string): TabLine => ({
@@ -214,6 +217,7 @@ it("rises by the total with the New order less the saved total, or by the New or
     draftRevision: 4,
     exact: true,
     total: "26.50",
+    discounts: [],
     menus: [{ key: "menu-1", setMenuId: special.menuId, menuVersionId: "lunch", charge: "19.00" }],
     copies: [
       { setMenuId: special.menuId, versionId: "lunch", name: special.name, terms: special.terms },
@@ -254,6 +258,7 @@ const newMenuQuote = (total: string, lines: DraftPreviewLine[]): DraftPreview =>
   draftRevision: 4,
   exact: true,
   total,
+  discounts: [],
   menus: [{ key: "menu-new", setMenuId: daily.menuId, menuVersionId: "lunch", charge: total }],
   copies: [{ setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms }],
   lines,

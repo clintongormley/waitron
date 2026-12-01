@@ -87,10 +87,10 @@ describe.each(["en", "es"] as const)("Sent dish actions in %s", (locale) => {
           kind === "held"
             ? locale === "es"
               ? ["Marchar ya", "Cambiar de estación…", "Descuento…", "Cancelar…"]
-              : ["Fire now", "Move to station…", "Comp…", "Void…"]
+              : ["Fire now", "Move to station…", "Discount…", "Cancel…"]
             : locale === "es"
               ? ["Deshacer servido", "Cancelar…"]
-              : ["Undo served", "Void…"],
+              : ["Undo served", "Cancel…"],
         );
         for (const action of actions) {
           expect(action.checkVisibility()).toBe(true);

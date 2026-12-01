@@ -200,6 +200,8 @@ import {
   type RemoveDiscountDetail,
 } from "./widgets/bill-discount-row.js";
 import { discountApproval, discountsCheck } from "./widgets/discounts-check-dialog.js";
+import { changedDishQuestion } from "./widgets/changed-dish-dialog.js";
+import { ChangedDishQuestion, type ChangedDishRequest } from "./state/changed-dish-question.js";
 import { checkWording, type CheckWording } from "./state/discount-check-words.js";
 import { cancelBelowPaidView, listedDiscountsOf, paidOn } from "./state/cancel-below-paid.js";
 import { confirmsTicket, isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
@@ -225,7 +227,7 @@ import {
   wholeTabErrorOf,
 } from "./state/sale-refusals.js";
 import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
-import type { KitchenNoteSnapshot } from "./api/order-types.js";
+import type { ChangedDishAnswer, KitchenNoteSnapshot } from "./api/order-types.js";
 import { MAIN_SILENT_MS, NO_BOX_ANSWERING, type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import { trimQuantity } from "./widgets/dish-format.js";
@@ -1938,6 +1940,20 @@ export class TillApp extends LitElement {
     placed: (counter) => counter && this.stage === "collect",
   });
   readonly #counterDiscounts = billDiscountsViews();
+  readonly #changedDish = new ChangedDishQuestion(this);
+
+  /** Asks about a refused counter save's or payment's amount off a dish whose price it changed. */
+  #askChangedDish(error: unknown, request: ChangedDishRequest["request"], resend: () => unknown) {
+    const [id, visit, session] = [
+      this.#store.id,
+      this.#store.loadGeneration,
+      this.#operatorSession,
+    ];
+    const current = () =>
+      !this.#hasLeftCounterOrder(id, session) && visit === this.#store.loadGeneration;
+    const held = () => this.#discountsOn(id, true);
+    return this.#changedDish.ask(error, { request, resend, current, held });
+  }
 
   /** The pending discounts on `billId` as last read: the counter's order, or one of the party's bills. */
   #discountsOn(billId: string | undefined, counter: boolean): readonly PendingDiscountView[] {
@@ -6308,9 +6324,10 @@ export class TillApp extends LitElement {
     let recheck = false;
     let inactiveChoice = false;
     let paid = false;
+    const answers = this.#changedDish.taken();
     const edit =
       this.#store.persisted && this.#store.dirty
-        ? { revision: this.#store.revision, label: this.#store.label }
+        ? { revision: this.#store.revision, label: this.#store.label, ...answers }
         : undefined;
     try {
       const basket = await this.#counterPaymentLines(lines, basketLines, edit !== undefined);
@@ -6360,6 +6377,7 @@ export class TillApp extends LitElement {
       // filed.
       const unknown = reachedFiscal && this.#saleSendEnded(id, error);
       if (session !== this.#operatorSession || basketVisit !== this.#store.loadGeneration) return;
+      if (this.#askChangedDish(error, "pay", () => retry(lateSend))) return;
       if (
         tender.method === "card" &&
         (error as { code?: string }).code === "bill.tip_not_allowed"
@@ -6533,9 +6551,10 @@ export class TillApp extends LitElement {
     let recheck = false;
     let inactiveChoice = false;
     let paid = false;
+    const answers = this.#changedDish.taken();
     const edit =
       this.#store.persisted && this.#store.dirty
-        ? { revision: this.#store.revision, label: this.#store.label }
+        ? { revision: this.#store.revision, label: this.#store.label, ...answers }
         : undefined;
     try {
       const basket = await this.#counterPaymentLines(lines, basketLines, edit !== undefined);
@@ -6640,6 +6659,7 @@ export class TillApp extends LitElement {
       // `apps/server/src/till-sale.ts`), which is what `sale.refused`'s refund sentence is for.
       const unknown = reachedFiscal && this.#saleSendEnded(id, error);
       if (session !== this.#operatorSession || basketVisit !== this.#store.loadGeneration) return;
+      if (this.#askChangedDish(error, "pay", () => retry(lateSend))) return;
       const heldByCard = this.#store.editsHeldFor === "card_unanswered";
       if (
         askCounterClosedZone(
@@ -7553,7 +7573,9 @@ export class TillApp extends LitElement {
         ...(lateSend === undefined ? {} : { lateSend }),
         ...(closedZoneId === undefined ? {} : { closedZoneId }),
         ...this.#customItemApproval(),
+        ...this.#changedDish.taken(),
       });
+      this.#changedDish.done();
       if (movedOn()) return false;
       this.#store.markSaved(saved.revision);
       this.#commitBasket(payload);
@@ -7839,6 +7861,7 @@ export class TillApp extends LitElement {
         else this.#releasePlaceEditLock();
       }
       if (!isNetworkFailure(error)) this.#unconfirmedPlace = undefined;
+      if (this.#askChangedDish(error, "save", () => retry(lateSend))) return;
       if (askCounterClosedZone(error, this.#presentLateSend, basketLines, retry, current)) return;
       const stored = storedLateSendAsked(error, basketLines);
       const asked = stored === undefined ? lateSendAsked(error, basketLines) : undefined;
@@ -8854,6 +8877,7 @@ export class TillApp extends LitElement {
       parked = true;
     } catch (error) {
       if (session !== this.#operatorSession) return;
+      if (this.#askChangedDish(error, "save", () => retry(lateSend))) return;
       if (askCounterClosedZone(error, this.#presentLateSend, basketLines, retry, current, "save"))
         return;
       const asked = lateSendAsked(error, basketLines);
@@ -16533,6 +16557,7 @@ export class TillApp extends LitElement {
     let outcome:
       | { saved: { revision: number; party: BillParty; invoice?: TillSaleResult } }
       | { error: unknown };
+    const answers = this.#changedDish.take();
     try {
       outcome = {
         saved: await composition.api.updateOrderLine(
@@ -16542,7 +16567,11 @@ export class TillApp extends LitElement {
           revision,
           change.expectedEdit,
           lateSend,
-          ...(closedZoneId === undefined ? [] : ([closedZoneId] as const)),
+          ...((answers !== undefined
+            ? [closedZoneId, answers]
+            : closedZoneId === undefined
+              ? []
+              : [closedZoneId]) as [string?, ChangedDishAnswer[]?]),
         ),
       };
     } catch (error) {
@@ -16563,6 +16592,7 @@ export class TillApp extends LitElement {
       return;
     }
     if ("saved" in outcome) {
+      this.#changedDish.done();
       if (this.activeTabId !== orderId) return;
       this.#noteBillParty(outcome.saved.party);
       this.tabRevision = outcome.saved.revision;
@@ -16574,6 +16604,10 @@ export class TillApp extends LitElement {
       return;
     }
     const code = (outcome.error as { code?: string } | undefined)?.code;
+    const resend = () => this.#onChangeLine(event, lateSend, closedZoneId);
+    const current = () => identity() && !left();
+    const held = () => this.#discountsOn(orderId, false);
+    if (this.#changedDish.ask(outcome.error, { request: "change", resend, current, held })) return;
     if (
       !left() &&
       (await this.#recoverSettlingEdit(
@@ -21079,6 +21113,7 @@ export class TillApp extends LitElement {
     this.receiptLanguageAsking = null;
     this.#closeAdjust();
     this.#billDiscounts.reset();
+    this.#changedDish.reset();
     this.#closeBillPaying();
     this.deferredClosing = null;
     this.#closePresented();
@@ -21689,6 +21724,7 @@ export class TillApp extends LitElement {
         return;
     } catch (error) {
       refused = true;
+      if (this.#askChangedDish(error, "pay", () => retry(lateSend))) return;
       if (!this.#hasLeftCounterOrder(id, session)) {
         if (
           askCounterClosedZone(
@@ -24788,9 +24824,10 @@ export class TillApp extends LitElement {
         }
         ${this.#renderCancelItem()} ${this.#renderFinishTable()} ${this.#renderAdjusting()}
         ${discountsCheck(this.adjusting === null ? this.#billDiscounts.check : null)}
-        ${discountApproval(this.#billDiscounts)} ${this.#renderBillPaying()}
-        ${this.#renderDeferredClosing()} ${this.#renderPresentedPaying()} ${this.#renderDeparting()}
-        ${this.#renderGiveBack()} ${this.#renderCancelCrediting()}
+        ${changedDishQuestion(this.#changedDish.view)} ${discountApproval(this.#billDiscounts)}
+        ${this.#renderBillPaying()} ${this.#renderDeferredClosing()}
+        ${this.#renderPresentedPaying()} ${this.#renderDeparting()} ${this.#renderGiveBack()}
+        ${this.#renderCancelCrediting()}
         ${
           this.settlementDocument === null
             ? nothing

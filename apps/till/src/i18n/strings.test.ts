@@ -70,6 +70,9 @@ describe("the Spanish strings call a restaurant menu a carta", () => {
       .filter(([, text]) => menuWord.test(text.replace(/\{[^}]*\}/g, "")))
       .map(([key]) => key);
     expect(saysMenu.sort()).toEqual([
+      "adjust.replaces_amount",
+      "adjust.replaces_free",
+      "adjust.replaces_percent",
       "bill_discount.set_menu",
       "bill_pay.items_set_menu_adjusted",
       "bill_pay.items_set_menu_dish",
@@ -277,7 +280,7 @@ describe("the advice for a whole payment refused while an unanswered bill paymen
   );
 });
 
-describe("the till's comp words follow the Comp window's (design D10)", () => {
+describe("the till's comp words follow the Discount window's (design D10)", () => {
   // Weaker than its name: its word checks read only the keys starting with one of COMP_PREFIXES,
   // and table.discount_bill, of the catalogue in strings.ts, so a till string inviting someone to
   // an account is not refused; codes.ts is not read.
@@ -297,7 +300,7 @@ describe("the till's comp words follow the Comp window's (design D10)", () => {
   it.each([
     ["en", en],
     ["es", es],
-  ])("titles the bill's comp with the Comp window's word (%s)", (_, strings) => {
+  ])("titles the bill's comp with the Discount window's word (%s)", (_, strings) => {
     const word = strings["comp.title"].replace(/…$/, "");
     expect(strings["table.discount_bill"].startsWith(word)).toBe(true);
     expect(strings["adjust.discount_bill_title"].startsWith(word)).toBe(true);
@@ -341,6 +344,9 @@ describe("a discount button's longer name holds the words it shows", () => {
     const pairs = [
       ["discount_check.remove_named", "discount_check.remove"],
       ["discount_check.replace_named", "discount_check.replace"],
+      ["discount_check.keep_named", "discount_check.keep"],
+      ["discount_check.change_amount_named", "discount_check.change_amount"],
+      ["discount_check.remove_whole_named", "discount_check.remove_whole"],
       ["bill_discount.remove_named", "action.remove"],
       ["bill_discount.remove_dish", "action.remove"],
     ] as const satisfies readonly (readonly [StringKey, StringKey])[];

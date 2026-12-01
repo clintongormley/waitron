@@ -82,6 +82,43 @@ it("Remove on the table's foot sends the discount's id with the bill's revision,
   expect(said(bar(el))).toBe("10% removed");
 });
 
+it("Remove under a table's dish sends that dish's own discount, drawn by its value", async () => {
+  const onPaella: PendingDiscountView = {
+    ...tenPercent,
+    id: "d-paella",
+    target: { kind: "line", lineId: "line-1" },
+    takes: "4.00",
+  };
+  const api = stubApi({
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValueOnce([billOf({ discounts: [onPaella], total: "116.00" })])
+      .mockResolvedValue([billOf()]),
+    getTabLines: vi.fn().mockResolvedValue({ lines: bill120, revision: 0 }),
+    removeDiscount: vi.fn().mockResolvedValue({ revision: 1, party: { id: "v1", revision: 4 } }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const order = await openTable(el);
+  const row = order.shadowRoot!.querySelector<TillBillDiscountRow>(
+    '[data-sent-fallback-line="line-1"] > till-bill-discount-row',
+  )!;
+  await row.updateComplete;
+  expect(row.label).toBe("10%");
+  expect(footRows(order.shadowRoot!)).toEqual([]);
+
+  removeOf(row).click();
+  await flush(el, 6);
+
+  expect(api.removeDiscount).toHaveBeenCalledExactlyOnceWith(
+    "wo-4",
+    "d-paella",
+    expect.objectContaining({ expectedRevision: 0 }),
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  );
+  await bar(el).updateComplete;
+  expect(said(bar(el))).toBe("The Paella's discount removed");
+});
+
 it("a refused Remove says the code's words and keeps the discount", async () => {
   const api = stubApi({
     getPartyBills: vi

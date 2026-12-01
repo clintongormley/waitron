@@ -9,6 +9,8 @@ import {
   type TillBillDiscountRow,
   discountFoot,
   discountsUnder,
+  dishAndExtraLineIds,
+  setMenuDiscountsUnder,
 } from "./bill-discount-row.js";
 import { cleanupWidgets, tokenColour } from "./test-helpers.js";
 
@@ -138,6 +140,16 @@ describe("the bill's foot", () => {
     expect(rows.map((row) => row.discount.id)).toEqual(["d-eur"]);
   });
 
+  it("labels a whole-bill discount's share on a dish the surface does not draw as under a dish, naming the dish, and a dish's own discount by its value", async () => {
+    const own: PendingDiscountView = { ...burgerShare, id: "d-own", origin: "given" };
+    const rows = await drawn(discountFoot(view([burgerShare, own]), [], new Set()));
+
+    expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
+      "Discount · Burger",
+      "Discount €1.20 · Burger",
+    ]);
+  });
+
   it("draws nothing, not even its heading, for a bill with no discount on the bill", async () => {
     const rows = await drawn(discountFoot(view([burgerShare])));
 
@@ -237,6 +249,57 @@ describe("under a dish", () => {
     });
   });
 
+  it("labels a dish's own discount by its value, as the foot labels one, and a moved share Discount; Remove names the dish", async () => {
+    const own = (over: Partial<PendingDiscountView>): PendingDiscountView => ({
+      ...burgerShare,
+      origin: "given",
+      ...over,
+    });
+    const rows = await drawn(
+      discountsUnder(
+        view([
+          own({ id: "d-pc", action: "discount_percent", percentBp: 1000, amount: null }),
+          own({ id: "d-two", amount: "2.00", takes: "2.00" }),
+          own({ id: "d-free", action: "comp", amount: null, takes: "14.50" }),
+          burgerShare,
+        ]),
+        ["burger"],
+        true,
+      ),
+    );
+    const heard = vi.fn();
+    host.addEventListener("remove-discount", (event) =>
+      heard((event as CustomEvent<RemoveDiscountDetail>).detail),
+    );
+
+    expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
+      "10%",
+      "Discount €2.00",
+      "Free",
+      "Discount",
+    ]);
+    expect(remove(rows[1]!).getAttribute("aria-label")).toBe("Remove the Burger's discount");
+    remove(rows[1]!).click();
+    expect(heard).toHaveBeenCalledExactlyOnceWith({
+      discountId: "d-two",
+      removed: "The Burger's discount removed",
+      counter: false,
+    });
+  });
+
+  it("marks a dish's own discount bigger than the dish with the dish's words, keeping its label", async () => {
+    const [row] = await drawn(
+      discountsUnder(
+        view([{ ...burgerShare, origin: "given", holds: "cut_down" }]),
+        ["burger"],
+        false,
+      ),
+    );
+
+    expect(text(row!, "[data-discount-label]")).toBe("Discount €1.20");
+    expect(text(row!, "[data-discount-mark]")).toBe("More than the dish's price");
+  });
+
   it("draws nothing under a dish no discount is on", async () => {
     const rows = await drawn(discountsUnder(view([burgerShare, tenEuros]), ["hake"], true));
 
@@ -260,6 +323,68 @@ describe("under a dish", () => {
     expect(getComputedStyle(inRow(loud!, "[data-discount-amount]")!).color).toBe(
       tokenColour(loud!.shadowRoot!, "--wt-color-text"),
     );
+  });
+});
+
+describe("under a set menu", () => {
+  const gone: PendingDiscountView = {
+    ...menuHalf,
+    id: "d-gone",
+    target: { kind: "set_menu", lineId: null },
+    holds: "set_menu_gone",
+    takes: "0.00",
+  };
+  const elsewhere: PendingDiscountView = {
+    ...menuHalf,
+    id: "d-elsewhere",
+    target: { kind: "set_menu", lineId: "menu-9" },
+  };
+
+  it("draws a set menu's discount by its value alone, with a Remove naming the set menu", async () => {
+    const rows = await drawn(
+      setMenuDiscountsUnder(
+        view([menuHalf, tenPercent, burgerShare, gone]),
+        "menu-1",
+        "Lunch menu",
+      ),
+    );
+    const heard = vi.fn();
+    host.addEventListener("remove-discount", (event) =>
+      heard((event as CustomEvent<RemoveDiscountDetail>).detail),
+    );
+
+    expect(rows.map((row) => row.discount.id)).toEqual(["d-menu"]);
+    expect(rows[0]!.form).toBe("dish");
+    expect(text(rows[0]!, "[data-discount-label]")).toBe("50%");
+    expect(text(rows[0]!, "[data-discount-amount]")).toBe("−€5.50");
+    expect(remove(rows[0]!).getAttribute("aria-label")).toBe("Remove the Lunch menu's discount");
+    remove(rows[0]!).click();
+    expect(heard).toHaveBeenCalledExactlyOnceWith({
+      discountId: "d-menu",
+      removed: "The Lunch menu's discount removed",
+      counter: false,
+    });
+  });
+
+  it("leaves out of the foot a set menu's discount the surface draws under its set menu, keeping the bill's, a gone one and one on a set menu it does not draw", async () => {
+    const rows = await drawn(
+      discountFoot(view([menuHalf, tenPercent, gone, elsewhere]), ["menu-1"]),
+    );
+
+    expect(rows.map((row) => row.discount.id)).toEqual(["d-10", "d-gone", "d-elsewhere"]);
+    expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
+      "10%",
+      "50% · Set menu",
+      "50% · Set menu",
+    ]);
+    expect(text(rows[1]!, "[data-discount-mark]")).toBe("No longer applies");
+  });
+
+  it("draws no Discounts heading when every discount sits under its set menu", async () => {
+    const rows = await drawn(discountFoot(view([menuHalf, burgerShare]), ["menu-1"]));
+
+    expect(rows).toEqual([]);
+    expect(host.querySelector("wt-course-heading")).toBeNull();
   });
 });
 
@@ -294,5 +419,24 @@ describe("tokens", () => {
     expect(mark.fontSize).toBe(tokens["--wt-font-size-sm"]);
     const button = getComputedStyle(remove(marked!).shadowRoot!.querySelector("button")!);
     expect(button.backgroundColor).toBe(tokens["--wt-color-surface"]);
+  });
+});
+
+it("gives an extra's row its pick on every dish the row stands for, and the dish's row any extra line no row draws", () => {
+  const bacon = { productId: "bacon", listId: "extras" };
+  expect(
+    dishAndExtraLineIds(
+      ["burger-1", "burger-2"],
+      [
+        { id: "bacon-1", ...bacon },
+        { id: "gone-1", productId: "gone", listId: "extras" },
+        { id: "bacon-2", ...bacon },
+      ],
+      [bacon],
+    ),
+  ).toEqual({
+    dish: ["burger-1", "burger-2", "gone-1"],
+    extras: [["bacon-1", "bacon-2"]],
+    unclaimed: ["gone-1"],
   });
 });

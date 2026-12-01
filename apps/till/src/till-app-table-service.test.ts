@@ -1921,7 +1921,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     dialog.shadowRoot!.querySelector<HTMLElement>(".footer > .form-message")?.textContent?.trim();
 
   it.each(["es", "en"] as const)(
-    "shows a started item's refusal inside its window, as it was left, with Void… and Comp… (%s)",
+    "shows a started item's refusal inside its window, as it was left, with Cancel… and Discount… (%s)",
     async (language) => {
       const stationName = language === "en" ? "Grill" : undefined;
       const { el, screen, dialog } = await openBurgerWindow(
@@ -3154,7 +3154,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     ],
     [
       "en-GB",
-      "Burger has already been served and can no longer be changed. Use Void… to take it off the bill.",
+      "Burger has already been served and can no longer be changed. Use Cancel… to take it off the bill.",
     ],
   ])(
     "in %s, says a served dish cannot be changed and how to take it off, and reloads the line's actions",

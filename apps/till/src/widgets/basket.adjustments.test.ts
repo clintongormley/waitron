@@ -11,7 +11,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { AdjustDetail } from "../screens/till-table-order-screen.js";
 
-// A stored counter order in the basket offers Cancel and Comp… on its dishes and extras, and Comp the
+// A stored counter order in the basket offers Cancel and Discount… on its dishes and extras, and Discount the
 // bill, from the server's own listing of its lines (B11c).
 
 const product = (id: string, name: string, unitPrice: string): TillProduct => ({
@@ -377,7 +377,7 @@ describe("till-basket: a stored counter order", () => {
     expect(all(el, "[data-cancel-line]")).toBe(1);
   });
 
-  it("offers one Comp… on every dish, and the bill's comp once", async () => {
+  it("offers one Discount… on every dish, and the bill's discount once", async () => {
     const el = await mount(storedOrder());
 
     expect(all(el, "[data-comp-line]")).toBe(3);

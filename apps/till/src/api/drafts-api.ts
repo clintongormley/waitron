@@ -1,5 +1,11 @@
 import type { AllergyPatch } from "@waitron/module";
-import type { OptionSelection, ExtraSelection, Dining, ServedSetMenuCopy } from "@waitron/shared";
+import type {
+  OptionSelection,
+  ExtraSelection,
+  Dining,
+  PendingDiscountView,
+  ServedSetMenuCopy,
+} from "@waitron/shared";
 import type { TillCourse } from "./device-session-api.js";
 import type {
   GroupLine,
@@ -125,6 +131,13 @@ export interface PartyDraftSnapshot {
   billEdits: BillEditState[];
 }
 
+/** What a quote of the bill says one of its discounts takes off, and whether it holds. */
+export interface QuotedDiscount {
+  id: string;
+  deduction: string;
+  holds: PendingDiscountView["holds"];
+}
+
 export interface DraftPreview {
   billId: string;
   billRevision: number;
@@ -132,6 +145,8 @@ export interface DraftPreview {
   draftRevision: number | null;
   exact: boolean;
   total: string;
+  /** What each of the bill's discounts takes off with the draft sent; `total` takes them off. */
+  discounts: QuotedDiscount[];
   menus: { key: string; setMenuId: string; menuVersionId: string; charge: string }[];
   copies: {
     setMenuId: string;

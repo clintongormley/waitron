@@ -6,7 +6,7 @@ import type { BillEditExpected } from "../api/order-types.js";
 import type { AdjustmentPreview, BillParty } from "../api/payments-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { CounterError } from "./counter-error.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { AdjustDetail } from "../screens/till-table-order-screen.js";
@@ -18,12 +18,18 @@ import {
   checkWording,
   checkWords,
   discountsOf,
-  money,
   type CheckWording,
   type NoLongerApplies,
 } from "./discount-check-words.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 import { APPROVER_REFUSALS } from "./late-send.js";
+import {
+  pastLimitsOf,
+  pastLimitWords,
+  refusedPastLimits,
+  type PastLimits,
+  type PastLimitWording,
+} from "./past-limit-words.js";
 
 /** The bill a Remove acts on, as the screen showing it held it when Remove was pressed. */
 export interface DiscountRemoval {
@@ -58,7 +64,7 @@ export interface BillDiscountsPorts {
   held(counter: boolean): readonly PendingDiscountView[];
   /** That bill's lines, as last read. */
   lines(counter: boolean): readonly TabLine[];
-  /** Opens the comp window as its own Comp or Discount would. */
+  /** Opens the comp window as its own Discount… would. */
   openComp(detail: AdjustDetail): void;
   /** False while the comp window cannot open on that bill; absent, it can. */
   canReplace?(counter: boolean): boolean;
@@ -101,60 +107,21 @@ const refusalOf = (error: unknown): RemoveRefusal => {
     : { code: code ?? "server.internal" };
 };
 
-/** A reason whose held discounts a change would take past its limits, as the box names it. */
-interface PastLimit {
-  discountId: string;
-  takes: string;
-  over: string | null;
-}
-
-/** What the box says a change would take past its limits: reasons, and the bill's limit. */
-interface PastLimits {
-  discounts?: PastLimit[];
-  billLimit?: string;
-}
-
-/** What `named`, a refusal or a preview's `pastLimits`, says a change takes past its limits;
- * null when it names nothing. */
-function pastLimitsOf(named: unknown): PastLimits | null {
-  const { discounts, billLimit } = (named ?? {}) as { discounts?: unknown; billLimit?: unknown };
-  const listed = Array.isArray(discounts) && discounts.length > 0;
-  if (!listed && typeof billLimit !== "string") return null;
-  return {
-    ...(listed ? { discounts: discounts as PastLimit[] } : {}),
-    ...(typeof billLimit === "string" ? { billLimit } : {}),
-  };
-}
-
-const refusedPastLimits = (error: unknown) =>
-  (error as { code?: unknown } | null | undefined)?.code === "adjustment.approval_required"
-    ? pastLimitsOf(error)
-    : null;
-
-/** What a PIN step says of `past`, each reason named as `held`, the bill read again, shows one of
- * its discounts; one the bill no longer shows gets the general sentence. `giving`: the change is a
- * discount given, not one removed. */
-function pastLimitWords(
-  past: PastLimits,
-  held: readonly PendingDiscountView[],
-  giving: boolean,
-): string {
-  const [over, beyond] = giving
-    ? (["bill_discount.giving_over", "bill_discount.giving_past"] as const)
-    : (["bill_discount.approval_over", "bill_discount.approval_past"] as const);
-  const reasons = (past.discounts ?? []).map(({ discountId, takes, over: by }) => {
-    const reason = held.find(({ id }) => id === discountId)?.reasonName;
-    if (reason === undefined) return t("adjust.approval_any");
-    return by === null
-      ? fill(t(beyond), { reason })
-      : fill(t(over), { reason, takes: money(takes), over: money(by) });
-  });
-  const bill =
-    past.billLimit === undefined
-      ? []
-      : [fill(t("adjust.approval_bill_limit"), { limit: money(past.billLimit) })];
-  return [...reasons, ...bill].join(" ");
-}
+/** The PIN step's words for a Remove (`removing`) and for a discount given (`giving`). */
+const PIN_WORDING = {
+  removing: {
+    over: "bill_discount.approval_over",
+    past: "bill_discount.approval_past",
+    unknown: "adjust.approval_any",
+    billLimit: "adjust.approval_bill_limit",
+  },
+  giving: {
+    over: "bill_discount.giving_over",
+    past: "bill_discount.giving_past",
+    unknown: "adjust.approval_any",
+    billLimit: "adjust.approval_bill_limit",
+  },
+} as const satisfies Record<string, PastLimitWording>;
 
 /** The PIN step a Remove waits on: who may approve, a wrong PIN's refusal and what it says. */
 export interface RemoveApprovalView {
@@ -470,7 +437,7 @@ export class BillDiscountsController implements ReactiveController {
     const asking = this.#asking;
     if (asking === null || asking.dismissed) return null;
     const { authorizers, error, past, counter, changed } = asking;
-    const words = pastLimitWords(past, this.#ports.held(counter), false);
+    const words = pastLimitWords(past, this.#ports.held(counter), PIN_WORDING.removing);
     const prompt = changed ? `${t("bill_discount.approval_changed")} ${words}` : words;
     return { authorizers, error, prompt };
   }
@@ -479,7 +446,9 @@ export class BillDiscountsController implements ReactiveController {
    * limits; undefined when it names none. */
   givingWords(preview: AdjustmentPreview | null, counter: boolean): string | undefined {
     const past = pastLimitsOf(preview?.pastLimits);
-    return past === null ? undefined : pastLimitWords(past, this.#ports.held(counter), true);
+    return past === null
+      ? undefined
+      : pastLimitWords(past, this.#ports.held(counter), PIN_WORDING.giving);
   }
 
   /** Sends the waiting Remove again with `approver`'s PIN, for the bill as the step shows it; a

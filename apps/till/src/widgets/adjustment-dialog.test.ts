@@ -175,6 +175,23 @@ describe("till-adjustment-dialog: the reasons it offers", () => {
     const el = await mount({ kind: "discount", target: wholeBill, reasons: [mistake] });
     expect(text(root(el))).toContain(t("adjust.no_reasons"));
   });
+
+  it("says Needs approval for a reason whose bill limit is 0, and the limit otherwise", async () => {
+    const always = reason("Always", { maxAmount: "0.00" });
+    const capped = reason("Capped", { maxAmount: "30.00" });
+    const el = await mount({ reasons: [always, capped] });
+    expect(reasonNames(el)).toEqual([
+      "Always · Free · Needs approval",
+      `Capped · Free · Bill limit: ${money("30.00")}`,
+    ]);
+
+    setLocale("es");
+    const spanish = await mount({ reasons: [always, capped] });
+    expect(reasonNames(spanish)).toEqual([
+      "Always · Gratis · Necesita aprobación",
+      `Capped · Gratis · Límite por cuenta: ${money("30.00")}`,
+    ]);
+  });
 });
 
 describe("till-adjustment-dialog: the form", () => {
@@ -521,6 +538,61 @@ describe("till-adjustment-dialog: before confirming", () => {
     expect(confirmed).toEqual(asked);
   });
 
+  it("says the set menu's 10% it replaces, under what the bill loses, and nothing when it replaces none", async () => {
+    const { el } = await atConfirm(
+      {
+        preview: preview({
+          replaces: { action: "discount_percent", percentBp: 1000, amount: "1.40" },
+        }),
+      },
+      (el) => chooseReason(el, "Complaint"),
+    );
+    const replaces = root(el).querySelector("[data-replaces]")!;
+    expect(text(replaces)).toBe("This replaces the set menu's 10% (−€1.40).");
+    expect(root(el).querySelector("[data-takes-off]")!.nextElementSibling).toBe(replaces);
+    expect(getComputedStyle(replaces).color).toBe(
+      getComputedStyle(root(el).querySelector(".detail:not([data-replaces])")!).color,
+    );
+
+    el.preview = preview();
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-replaces]")).toBeNull();
+  });
+
+  it.each([
+    [
+      "en",
+      { action: "discount_amount", percentBp: null, amount: "2.00" },
+      "This replaces the set menu's €2.00 discount.",
+    ],
+    [
+      "en",
+      { action: "comp", percentBp: null, amount: "14.00" },
+      "This replaces the set menu being free (−€14.00).",
+    ],
+    [
+      "es",
+      { action: "discount_percent", percentBp: 1000, amount: "1.40" },
+      "Sustituye el 10\u00a0% del menú (−1,40\u00a0€).",
+    ],
+    [
+      "es",
+      { action: "discount_amount", percentBp: null, amount: "2.00" },
+      "Sustituye el descuento de 2,00\u00a0€ del menú.",
+    ],
+    [
+      "es",
+      { action: "comp", percentBp: null, amount: "14.00" },
+      "Sustituye el menú gratis (−14,00\u00a0€).",
+    ],
+  ] as const)("says what it replaces in %s: %j", async (locale, replaced, sentence) => {
+    setLocale(locale);
+    const { el } = await atConfirm({ preview: preview({ replaces: replaced }) }, (el) =>
+      chooseReason(el, "Complaint"),
+    );
+    expect(text(root(el).querySelector("[data-replaces]")!)).toBe(sentence);
+  });
+
   it("restates that it acts on one of several units", async () => {
     const { el } = await atConfirm(
       { kind: "cancel", target: steaks, reasons: [voiding] },
@@ -618,7 +690,7 @@ describe("till-adjustment-dialog: before confirming", () => {
       },
     );
     expect(text(root(el).querySelector("[data-needs-approval]")!)).toBe(
-      `The bill's comp limit is ${money("50.00")}. Ask the approver to enter their PIN.`,
+      `The bill's discount limit is ${money("50.00")}. Ask the approver to enter their PIN.`,
     );
     expect(confirmButton(el).textContent!.trim()).toBe("Ask for approval");
   });

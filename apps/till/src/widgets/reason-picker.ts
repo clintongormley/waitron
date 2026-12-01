@@ -23,7 +23,7 @@ export interface ReasonPicker {
   onNote(note: string): void;
   onRetry(): void;
   under?: unknown;
-  /** Offers every reason, Comp ones included, rather than only the Void ones. */
+  /** Offers every reason, Discount ones included, rather than only the Cancel ones. */
   every?: boolean;
   /** A labelled dropdown on the full-screen refund details. */
   boxed?: boolean;

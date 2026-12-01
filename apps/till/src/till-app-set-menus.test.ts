@@ -807,6 +807,7 @@ function starterMenuQuote(screen: TillTableOrderScreen): DraftPreview {
     draftRevision: screen.routingRevision,
     exact: true,
     total: "14.00",
+    discounts: [],
     copies: [{ setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms }],
     menus: [
       { key: "projected-menu", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" },
@@ -1112,6 +1113,7 @@ it("keeps the local total when a quote for the previous saved draft finishes and
     draftId,
     draftRevision,
     total: "99.00",
+    discounts: [],
     exact: true,
     copies: [],
     menus: [],

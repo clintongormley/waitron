@@ -1,9 +1,11 @@
+import { compareDecimal, decimal } from "@waitron/shared";
 import { currentContentLanguages, preventTouchContextMenu } from "@waitron/ui";
 import { type TemplateResult, css, html, nothing } from "lit";
 import type { CurrentOrderRow } from "../api/kitchen-api.js";
 import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
+import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
 import { quantityText } from "./dish-format.js";
 import { rowMore, rowNote, rowTextStyles } from "./row-text.js";
 import "./fired-ago.js";
@@ -37,7 +39,8 @@ export interface SentRowView {
   stateInBox?: boolean;
   /** Set on an unfolded row's portion: its id. */
   portion?: string;
-  /** The discounts on the row's dish, drawn under it. */
+  /** The discounts on the row's dish and its extras, drawn under it and below the opened row's
+   * line. */
   under?: TemplateResult | typeof nothing;
 }
 
@@ -153,9 +156,25 @@ export function sentRow(view: SentRowView): TemplateResult {
     >
       ${contents}
     </button>
-    ${view.under ?? nothing} ${view.opened} ${view.end ?? nothing}
+    ${view.opened} ${view.under ?? nothing} ${view.end ?? nothing}
   </li>`;
 }
+
+/** The discounts on any stored line a sent row stands for, drawn under it: its dishes and their
+ * extras, which the row shows only as words, so one on an extra names it. A partly cancelled
+ * line's discounts go under the row of its portions not cancelled, never under its
+ * cancelled-but-charged row as well. */
+export function sentRowDiscounts(view: BillDiscountsView | null, row: SentRow) {
+  const owned = row.slices
+    .filter((slice) => slice.kind !== "cancelled_charged" || !partlyActive(slice.row))
+    .map((slice) => slice.row);
+  const extras = owned.flatMap((dish) => dish.extras.map((extra) => extra.lineId));
+  const dishes = owned.map((dish) => dish.lineId);
+  return discountsUnder(view, [...dishes, ...extras], true, extras);
+}
+
+const partlyActive = (dish: CurrentOrderRow) =>
+  compareDecimal(decimal(dish.quantity), decimal(dish.cancelledQuantity ?? "0")) > 0;
 
 /** Another bill's held dish in a held group, which Fire sends too: no price and no action. */
 export function sentCompanion(

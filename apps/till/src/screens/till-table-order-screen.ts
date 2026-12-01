@@ -1,5 +1,10 @@
 import { sentMenuDishes, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
-import { billDiscountsViews, discountFoot, discountsUnder } from "../widgets/bill-discount-row.js";
+import {
+  billDiscountsViews,
+  discountFoot,
+  discountsUnder,
+  dishAndExtraLineIds,
+} from "../widgets/bill-discount-row.js";
 import { flagChoiceStyles, renderFlagChoice } from "../widgets/flag-choice.js";
 import { dishDetailsWindowStyles } from "../widgets/dish-details-window-styles.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
@@ -206,7 +211,12 @@ import type { BillNameDetail } from "../widgets/bill-name-dialog.js";
 import type { PartyGuestsDetail } from "../widgets/party-guests-dialog.js";
 import type { OrderLinePatch } from "../api/orders-api.js";
 import type { FloorZone, TableState, TableParty, PartyBill } from "../api/floor-api.js";
-import type { DeadEndAnswer, Draft as PartyDraft, SplitSources } from "../api/drafts-api.js";
+import type {
+  DeadEndAnswer,
+  DraftPreview,
+  Draft as PartyDraft,
+  SplitSources,
+} from "../api/drafts-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type {
   CurrentOrderGroup,
@@ -1758,6 +1768,7 @@ export class TillTableOrderScreen extends LitElement {
   /** The bill's total with its unsent dishes from the set-menu bill or the box's quote; the box
    * takes a whole-bill discount off unsent dishes too, which their own prices do not show. */
   #quotedBill?: Pick<TableSetMenuBill, "total" | "savedTotal">;
+  #quotedDiscounts?: DraftPreview["discounts"];
   /** False while set menus or discounts could reprice the New order and the box's price is not in. */
   #risePriced = true;
   /** Pay shows no amount while {@link #risePriced} is false on an open bill the box can price: the
@@ -1807,6 +1818,7 @@ export class TillTableOrderScreen extends LitElement {
             this.#nameForLine(line),
           )
         : undefined;
+    this.#quotedDiscounts = saved === undefined ? undefined : quote?.discounts;
     this.#quotedBill =
       this.#setMenuDisplay ??
       (saved === undefined || quote === undefined
@@ -1838,6 +1850,7 @@ export class TillTableOrderScreen extends LitElement {
         !!store?.sending ||
         this.busy ||
         this.groupCommandBusy,
+      this.#discounts(),
     );
   }
 
@@ -3241,7 +3254,13 @@ export class TillTableOrderScreen extends LitElement {
 
   readonly #discountsView = billDiscountsViews();
   #discounts() {
-    return this.#discountsView(this.#shownBill?.discounts, this.lines, this.discountRemoving);
+    return this.#discountsView(
+      this.#shownBill?.discounts,
+      this.lines,
+      this.discountRemoving,
+      false,
+      this.#quotedDiscounts,
+    );
   }
 
   #foot(store: WorkingOrderStore | null, pays: boolean): TemplateResult {
@@ -3398,16 +3417,22 @@ export class TillTableOrderScreen extends LitElement {
     return html`<section class="sent-fallback" data-sent-fallback>
       <h2>${t("table.sent_title")}</h2>
       <ul>
-        ${groups.map(
-          ({ members: { 0: dish, length: count }, extras }) =>
-            html`<li data-sent-fallback-line=${dish!.id}>
-              ${this.#sentFallbackLine(dish!, count)}
-              ${discountsUnder(this.#discounts(), [dish!.id], true)}
-              <ul>
-                ${extras.map((extra) => html`<li data-sent-fallback-extra=${extra.id}>${this.#sentFallbackLine(extra, count)}</li>`)}
-              </ul>
-            </li>`,
-        )}
+        ${groups.map(({ members, extras }) => {
+          const { 0: dish, length: count } = members;
+          const lineNos = new Set(members.map((member) => member.lineNo));
+          const ids = dishAndExtraLineIds(
+            members.map((member) => member.id),
+            this.lines.filter((line) => lineNos.has(line.parentLineNo ?? -1)),
+            extras,
+          );
+          return html`<li data-sent-fallback-line=${dish!.id}>
+            ${this.#sentFallbackLine(dish!, count)}
+            ${discountsUnder(this.#discounts(), ids.dish, true, ids.unclaimed)}
+            <ul>
+              ${extras.map((extra, at) => html`<li data-sent-fallback-extra=${extra.id}>${this.#sentFallbackLine(extra, count)}${discountsUnder(this.#discounts(), ids.extras[at]!, true)}</li>`)}
+            </ul>
+          </li>`;
+        })}
       </ul>
     </section>`;
   }
@@ -3480,7 +3505,7 @@ export class TillTableOrderScreen extends LitElement {
     return formsOneSentRow(members, this.#sentPortionKey(), served) ? served : undefined;
   }
 
-  /** The served portions the sheet's row joins to other lines, for Void and Comp to take alone;
+  /** The served portions the sheet's row joins to other lines, for Cancel and Discount to take alone;
    * `served` is {@link #sentTakeBack}'s answer for `members`. */
   #sentServedApart(
     members: readonly SentSlice[] | undefined,
@@ -3742,7 +3767,7 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  /** What Comp… takes off the window's dish and its priced extras; undefined when the window may
+  /** What Discount… takes off the window's dish and its priced extras; undefined when the window may
    * not comp it or nothing on it still costs anything. A count of the cancelled portions comps
    * exactly those: the server's split moves cancelled portions first (`splitLineServiceState`).
    * A grouped cancelled row comps whole only, as the server takes part of a row from its portions
@@ -3830,7 +3855,7 @@ export class TillTableOrderScreen extends LitElement {
       });
   }
 
-  /** `comp` and `canVoid`: whether the menu offers Comp… and Void…, which the footer offers
+  /** `comp` and `canVoid`: whether the menu offers Discount… and Cancel…, which the footer offers
    * instead beside a refusal. */
   #sentLineMore(
     members: readonly SentSlice[] | undefined,

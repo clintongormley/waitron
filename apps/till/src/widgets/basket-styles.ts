@@ -318,6 +318,15 @@ export const basketStyles = [
       overflow-wrap: anywhere;
     }
 
+    /* A discount's words start where its row's name does; an extra's discounts follow its .option,
+       so the later rule wins for them. */
+    .line ~ till-bill-discount-row {
+      --till-discount-inset: 0px;
+    }
+    .option ~ till-bill-discount-row {
+      --till-discount-inset: var(--wt-space-4);
+    }
+
     .option-total {
       font-variant-numeric: tabular-nums;
     }

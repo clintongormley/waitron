@@ -38,7 +38,7 @@ afterEach(async () => {
 describe.each(["en", "es"] as const)("table menu with sent dishes in %s", (locale) => {
   describe.each(["light", "dark"] as const)("%s", (theme) => {
     it.each([390, 1280])(
-      "keeps dish details and Void in Sent, with no duplicate list at %i",
+      "keeps dish details and Cancel… in Sent, with no duplicate list at %i",
       async (width) => {
         setLocale(locale);
         await page.viewport(width, 1000);

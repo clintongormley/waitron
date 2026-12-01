@@ -1631,7 +1631,7 @@ The bill picker and its actions sit together before the Eat here / Take away con
 - **Bill actions** open in the shared menu sheet from the ⋮ beside the switcher. The 44 px square
   button uses the large icon size. The grab handle and heading stay visible while the rows scroll.
   The heading names the current bill and its balance (Pay's amount, left out while Pay shows none) or status. The rows are Print the bill, Full invoice,
-  Move dishes, Merge bills, Move this bill, Name this bill, Comp the bill and Record unpaid
+  Move dishes, Merge bills, Move this bill, Name this bill, Discount the bill and Record unpaid
   departure, as the bill's state allows. Receipt copy appears near the top when offered. Nothing
   was served and Reopen bill appear at the end when offered. Print the bill and Receipt copy
   require this device to be able to print the document.
@@ -1661,7 +1661,7 @@ The bill picker and its actions sit together before the Eat here / Take away con
   below it) and its receipt language when several are offered sit in the flow; Pay itself is in the
   order's foot (see "The order foot" above). A part-paid bill also shows what it has received and still
   owes. The [shared bill payment window](#shared-bill-payment-window) owns the amount choices.
-  Retained whole-payment confirmations and zero-total completion keep their existing controls. Comp the bill is never
+  Retained whole-payment confirmations and zero-total completion keep their existing controls. Discount the bill is never
   in the foot.
 
 Guards: `apps/till/src/screens/till-table-order-screen.bill-switcher.test.ts`,
@@ -7018,12 +7018,12 @@ On the till, a sent row opened in place serves with Serve 1 (its first member le
 (every member left); an opened row of several, which opening unfolds ([The order's sent rows](#the-orders-sent-rows-till)),
 also draws one row per portion, whose Serve 1 serves that portion; Mark served and Undo served in its details window ask how many and act on its first that
 many members; Move station takes every member; Change dish changes every member; Move dishes picks the row's first members whole
-([The dish picker](#the-dish-picker)); Comp, discounts and Void act on the row, all of it
-or a count of it. On a sent row that joins served portion lines to lines with dishes left, Void and
-Comp act on the lines left, and Void served and Comp served on the served lines alone (named by
-their own lines). A single line partly served is one line, so there Comp takes the whole line and Void the whole
-line on an open bill (on a settled bill Void's count leaves the served portions out), and Void
-served and Comp served are not offered. Fire now releases every member of the row with its extras in one group.
+([The dish picker](#the-dish-picker)); Discount… and Cancel… act on the row, all of it
+or a count of it. On a sent row that joins served portion lines to lines with dishes left, Cancel… and
+Discount… act on the lines left, and Cancel served… and Discount served… on the served lines alone (named by
+their own lines). A single line partly served is one line, so there Discount… takes the whole line and Cancel… the whole
+line on an open bill (on a settled bill Cancel…'s count leaves the served portions out), and Cancel
+served… and Discount served… are not offered. Fire now releases every member of the row with its extras in one group.
 Finish table keeps a cancellation for each dish and groups the slips according to the station's
 setting. On the station screen a tap or a move takes every member, and the pass only draws the rows. These lists keep
 one row per portion: the counter basket

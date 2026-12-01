@@ -15,14 +15,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   },
   "set_menu.bill_holds_set_menus": {
     en: "This bill holds set menus, which are only for a seated table or a takeaway or delivery order. Keep it as it is, or cancel or move the dishes in its set menus first.",
-    es: "Esta cuenta tiene menús, que solo son para una mesa ocupada o un pedido para llevar o a domicilio. Déjala como está, o anula o mueve antes los platos de sus menús.",
+    es: "Esta cuenta tiene menús, que solo son para una mesa ocupada o un pedido para llevar o a domicilio. Déjala como está, o cancela o mueve antes los platos de sus menús.",
   },
   "set_menu.moves_with_set_menu": {
     en: "{dishName} can only move together with its set menu. Move the set menu as well, or leave it on this bill.",
     es: "{dishName} solo puede moverse junto con su menú. Mueve también el menú o deja el plato en esta cuenta.",
   },
   "set_menu.move_adjusted": {
-    en: "Because of a comp or discount, {dishNames} can only move with the set menu. Move the set menu as well, or leave {dishNames} on this bill.",
+    en: "Because of a discount, {dishNames} can only move with the set menu. Move the set menu as well, or leave {dishNames} on this bill.",
     es: "Por un descuento, hay que mover {dishNames} junto con el menú. Mueve también el menú o deja {dishNames} en esta cuenta.",
   },
   "set_menu.dish_sold_by_measure": {
@@ -31,7 +31,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   },
   "set_menu.worked_out_by_bill": {
     en: "This is a set menu the bill works out by itself. Cancel or move its dishes instead.",
-    es: "Este es un menú que la cuenta calcula sola. Anula o mueve sus platos.",
+    es: "Este es un menú que la cuenta calcula sola. Cancela o mueve sus platos.",
   },
   "sale.empty_basket": {
     en: "This order has no items. Add an item before continuing.",
@@ -848,7 +848,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este motivo necesita una nota. Añádela e inténtalo de nuevo",
   },
   "adjustment.exceeds_amount": {
-    en: "That comp is more than the amount it applies to. Enter a smaller amount",
+    en: "That discount is more than the amount it applies to. Enter a smaller amount",
     es: "Ese descuento es mayor que el importe al que se aplica. Introduce un importe menor",
   },
   "adjustment.approval_required": {
@@ -860,7 +860,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este motivo no puede quitarlo todo. Quita menos, elige un motivo que permita dejarlo gratis o pulsa Cerrar para no cambiar nada.",
   },
   "adjustment.weighed_partial": {
-    en: "Part of an item sold by weight or measure can't be comped. Comp the whole line instead",
+    en: "Part of an item sold by weight or measure can't be discounted. Discount the whole line instead",
     es: "Parte de un artículo que se vende al peso o por medida no se puede descontar. Haz un descuento sobre la línea entera",
   },
   "adjustment.quantity_invalid": {
@@ -868,11 +868,11 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "No se puede usar esa cantidad en esta línea. Comprueba cuántos hay; un extra va entero",
   },
   "adjustment.no_reduction": {
-    en: "That takes nothing off. Check whether it is already free, or enter a larger comp",
+    en: "That takes nothing off. Check whether it is already free, or enter a larger discount",
     es: "Así no se descuenta nada. Comprueba si ya es gratis o introduce un descuento mayor",
   },
   "adjustment.not_standing": {
-    en: "A comp or discount on these dishes has already come off this bill. Reload the bill and try again",
+    en: "A discount on these dishes has already come off this bill. Reload the bill and try again",
     es: "Un descuento de estos platos ya se ha quitado de esta cuenta. Vuelve a cargar la cuenta e inténtalo de nuevo",
   },
   "adjustment.amount_on_changed_dish": {
@@ -1240,7 +1240,7 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
 /** Why `tab.free_item_with_dish` refused, by its `reason`. */
 const FREE_ITEM_WITH_DISH: Record<string, { en: string; es: string }> = {
   free_item: {
-    en: "This dish was given free, so it is refunded only together with the last paid dish on the bill. Untick Refund to cancel it on its own, or choose Void… on the last paid dish: its window brings this dish back with it.",
+    en: "This dish was given free, so it is refunded only together with the last paid dish on the bill. Untick Refund to cancel it on its own, or choose Cancel… on the last paid dish: its window brings this dish back with it.",
     es: "Este plato fue por invitación, así que solo devuelve dinero junto con el último plato pagado de la cuenta. Desmarca Devolución para cancelarlo solo, o elige Cancelar… en el último plato pagado: su ventana lo devuelve con él.",
   },
   served: {

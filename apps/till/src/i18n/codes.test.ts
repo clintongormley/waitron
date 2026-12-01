@@ -539,21 +539,21 @@ it("explains each refusal a cancel, comp or discount can give, in both languages
   expect(codeMessage("adjustment.over_limit", "en")).toBe(codeMessage("server.internal", "en"));
   expect
     .soft(codeMessage("adjustment.exceeds_amount", "en"))
-    .toBe("That comp is more than the amount it applies to. Enter a smaller amount");
+    .toBe("That discount is more than the amount it applies to. Enter a smaller amount");
   expect(codeMessage("adjustment.no_reduction", "en")).toBe(
-    "That takes nothing off. Check whether it is already free, or enter a larger comp",
+    "That takes nothing off. Check whether it is already free, or enter a larger discount",
   );
   expect(codeMessage("adjustment.no_reduction", "es")).toBe(
     "Así no se descuenta nada. Comprueba si ya es gratis o introduce un descuento mayor",
   );
   expect(codeMessage("adjustment.not_standing", "en")).toBe(
-    "A comp or discount on these dishes has already come off this bill. Reload the bill and try again",
+    "A discount on these dishes has already come off this bill. Reload the bill and try again",
   );
   expect(codeMessage("adjustment.not_standing", "es")).toBe(
     "Un descuento de estos platos ya se ha quitado de esta cuenta. Vuelve a cargar la cuenta e inténtalo de nuevo",
   );
   expect(codeMessage("adjustment.weighed_partial", "en")).toBe(
-    "Part of an item sold by weight or measure can't be comped. Comp the whole line instead",
+    "Part of an item sold by weight or measure can't be discounted. Discount the whole line instead",
   );
   expect(codeMessage("adjustment.weighed_partial", "es")).toBe(
     "Parte de un artículo que se vende al peso o por medida no se puede descontar. Haz un descuento sobre la línea entera",
@@ -1646,7 +1646,7 @@ it.each([
   ["set_menu.bill_holds_set_menus", "Keep it as it is", "Déjala como está"],
   ["set_menu.moves_with_set_menu", "Hake", "Hake"],
   ["set_menu.dish_sold_by_measure", "by weight", "al peso"],
-  ["set_menu.worked_out_by_bill", "Cancel or move its dishes", "Anula o mueve sus platos"],
+  ["set_menu.worked_out_by_bill", "Cancel or move its dishes", "Cancela o mueve sus platos"],
 ] as const)("words %s in English and Spanish", (code, english, spanish) => {
   const params = { setMenuName: "Daily", dishNames: ["Hake", "Soup"], dishName: "Hake" };
   expect(codeMessage(code, "en-GB", params)).toContain(english);
@@ -1656,7 +1656,7 @@ it.each([
 it("words set_menu.move_adjusted with every dish named, in English and Spanish", () => {
   const params = { dishNames: ["Sirloin", "Soup"] };
   expect(codeMessage("set_menu.move_adjusted", "en-GB", params)).toBe(
-    "Because of a comp or discount, Sirloin and Soup can only move with the set menu. Move the set menu as well, or leave Sirloin and Soup on this bill.",
+    "Because of a discount, Sirloin and Soup can only move with the set menu. Move the set menu as well, or leave Sirloin and Soup on this bill.",
   );
   expect(codeMessage("set_menu.move_adjusted", "es-ES", params)).toBe(
     "Por un descuento, hay que mover Sirloin y Soup junto con el menú. Mueve también el menú o deja Sirloin y Soup en esta cuenta.",
@@ -1749,7 +1749,7 @@ it("says a bill set for a full invoice gives no part payment a receipt of its ow
 it.each([
   [
     "free_item",
-    "This dish was given free, so it is refunded only together with the last paid dish on the bill. Untick Refund to cancel it on its own, or choose Void… on the last paid dish: its window brings this dish back with it.",
+    "This dish was given free, so it is refunded only together with the last paid dish on the bill. Untick Refund to cancel it on its own, or choose Cancel… on the last paid dish: its window brings this dish back with it.",
     "Este plato fue por invitación, así que solo devuelve dinero junto con el último plato pagado de la cuenta. Desmarca Devolución para cancelarlo solo, o elige Cancelar… en el último plato pagado: su ventana lo devuelve con él.",
   ],
   [

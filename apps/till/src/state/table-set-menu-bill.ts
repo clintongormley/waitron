@@ -31,6 +31,9 @@ export interface BillDish {
   cancelled: boolean;
   place: Place | null;
   line?: OrderLine;
+  /** The saved dish lines this row stands for, and their extras' lines; absent on an unsent dish. */
+  lineIds?: readonly string[];
+  extraIds?: readonly string[];
 }
 
 export interface BillMenu {
@@ -155,6 +158,8 @@ export function tableSetMenuBill(
             ...prior,
             quantity: addDecimal(prior.quantity, dish.quantity),
             amount: addDecimal(prior.amount, dish.amount),
+            lineIds: [...(prior.lineIds ?? []), ...(dish.lineIds ?? [])],
+            extraIds: [...(prior.extraIds ?? []), ...(dish.extraIds ?? [])],
           },
     );
   }
@@ -173,6 +178,8 @@ export function tableSetMenuBill(
       unsent: false,
       cancelled: Number(cancelled) > 0 && Number(active) === 0,
       options: [...optionNames(line.optionSnapshots), ...children.map(nameOf)],
+      lineIds: [line.id],
+      extraIds: children.map(({ id }) => id),
     };
     const scope = tabLinePortionKey(line, lines) ?? line.id;
     if (Number(cancelled) === 0 || dish.cancelled) {
@@ -181,7 +188,17 @@ export function tableSetMenuBill(
     }
     const [cancelledAmount, activeAmount] = shareByWeight(amount, [cancelled, active]);
     addDish({ ...dish, quantity: active, amount: activeAmount! }, scope);
-    addDish({ ...dish, quantity: cancelled, amount: cancelledAmount!, cancelled: true }, scope);
+    addDish(
+      {
+        ...dish,
+        quantity: cancelled,
+        amount: cancelledAmount!,
+        cancelled: true,
+        lineIds: [],
+        extraIds: [],
+      },
+      scope,
+    );
   }
 
   function addDraft(

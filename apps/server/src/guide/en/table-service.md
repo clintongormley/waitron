@@ -7,8 +7,8 @@ blocked so you can practise recovery. In the dashboard's **Payments**, a manager
 
 ## Apply a discount {#comps-and-discounts}
 
-To adjust the whole table bill, choose **Comp the bill** from **⋮** beside the bill switcher.
-Choose **Review comp** to see the amount before you apply it. Use the back arrow to change the
+To adjust the whole table bill, choose **Discount the bill** from **⋮** beside the bill switcher.
+Choose **Review discount** to see the amount before you apply it. Use the back arrow to change the
 amount or reason.
 
 A discount on the whole bill shows as its own line under **Discounts** at the foot of the bill.
@@ -17,7 +17,7 @@ sent before payment, you can remove it until the guest pays. If removing a disco
 different one in its place, would take another discount past its reason's limit or the bill's
 discount limit, ask someone with **Approve discounts** to enter their PIN.
 
-Choose a reason in **Comp…** when you make an item free or take money off. With **Apply discounts**,
+Choose a reason in **Discount…** when you make an item free or take money off. With **Apply discounts**,
 you can apply it within the reason's limits and the bill's discount limit. If you need approval,
 choose someone with **Approve discounts** and ask them to enter their PIN. They can also apply their
 own discounts past those limits. By default, all staff can apply discounts within the limits, and
@@ -424,7 +424,7 @@ name when you reopen it at its new table or counter.
 ## Cancel a dish on a paid bill {#cancel-paid-dish}
 
 When a table has paid for a dish that is not coming, cancel it so the station stops making it and
-the guest can have a refund. Among the table's sent dishes, tap the dish, press **More** (⋮) at the end of its row, choose **Dish details** and choose **Void…** from the window's **More** menu.
+the guest can have a refund. Among the table's sent dishes, tap the dish, press **More** (⋮) at the end of its row, choose **Dish details** and choose **Cancel…** from the window's **More** menu.
 On a paid bill, it is offered only for what has not been served yet.
 
 The **Cancel item** window says **This bill is closed**. Choose **How many**, up to the number not
@@ -590,12 +590,12 @@ dishes at the top of the order. A row parts as soon as one dish differs, for exa
 is discounted. Among the sent dishes a served burger stays in its row, which then reads **1 of 2
 served**. Tap a sent row to open it: **Serve 1** serves one dish and, when more are left, a second button
 such as **Serve 3** serves them all. A row of two or more dishes, marked by an arrow after its price, also shows one row per dish when you open it: tap one you can serve now and **Serve 1** serves that dish alone. Tap the row again to close it. **More** (⋮), at the end of the row, offers **Dish details**, which holds the row's other actions, and its **Mark served** asks how many.
-To cancel or discount the burger already served, choose **Void served…** or **Comp served…** from the
-**More** menu in **Dish details**; **Void…** and **Comp…** there take only the burgers not yet served.
+To cancel or discount the burger already served, choose **Cancel served…** or **Discount served…** from the
+**More** menu in **Dish details**; **Cancel…** and **Discount…** there take only the burgers not yet served.
 [**Move dishes**](table-service.md#move-dishes) lets you choose how many of a row go to another bill, each with
-its own extras. **Comp** and **Void** work on the row and let you choose how many of its dishes.
+its own extras. **Discount** and **Cancel** work on the row and let you choose how many of its dishes.
 **Change dish**, in **Dish details**, changes every dish of the row and lets you increase its
-count. To reduce the count, use **Void…**, which opens **Cancel item**. Choose **Fire now** in
+count. To reduce the count, use **Cancel…**, which opens **Cancel item**. Choose **Fire now** in
 a held row's **Dish details** to send every dish in that row, with its extras.
 
 Allergens and diet labels come from the published menu. A sent dish's details on the till keep what
@@ -699,7 +699,7 @@ the amount it adds for a supplement or paid extras. Open **Bill** to see each se
 dishes and free places, then the dishes charged à la carte. The total includes dishes you
 have added and still need to send.
 
-To give a set menu on the house, open its row in **Bill** and choose **Comp…**. To cancel or move
+To give a set menu on the house, open its row in **Bill** and choose **Discount…**. To cancel or move
 something in a set menu, choose its dish in **Courses**.
 
 A discount on a set menu covers its price and its supplements, not paid extras. If some
@@ -881,7 +881,7 @@ If **Reopen bill** lists dishes not yet served, choose **Mark served** for any t
 something on the bill has been served and nothing has been paid, **Stop these dishes and reopen**
 stops every dish still listed and leaves it off the reopened bill, except one the kitchen had
 started or finished, which stays on it, charged. To take that charge off, tap the dish
-among the sent dishes at the top of the order, press **More** (⋮) at the end of its row, choose **Dish details** and choose **Comp…** from the window's **More** menu.
+among the sent dishes at the top of the order, press **More** (⋮) at the end of its row, choose **Dish details** and choose **Discount…** from the window's **More** menu.
 
 If the guests leave before anything is served, open **⋮** and choose **Nothing was served**. It is
 offered on a printed bill that has taken no payment and names no customer. Get the paper receipt

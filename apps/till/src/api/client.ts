@@ -6,7 +6,12 @@ import type { Dining } from "@waitron/shared";
 import { readEventStream } from "./transfer-events.js";
 import { PERSON_HEADER, compareDecimal, decimal } from "@waitron/shared";
 import type { TillRequest, ReadOptions } from "./till-request.js";
-import type { SaleLine, BillEditExpected, CustomItemApproval } from "./order-types.js";
+import type {
+  SaleLine,
+  BillEditExpected,
+  ChangedDishAnswer,
+  CustomItemApproval,
+} from "./order-types.js";
 import type { StationMoveBody, StationMoveAnswer } from "./kitchen-api.js";
 import type {
   BillPaymentRequest,
@@ -74,6 +79,21 @@ export interface SessionPerson {
   personId: string;
 }
 
+/** `answers` as a value equal for the same answers in any order and with keys in any order. */
+function answersKey(answers: readonly ChangedDishAnswer[] | undefined): string | undefined {
+  if (answers === undefined) return undefined;
+  const byDiscount = [...answers].sort((a, b) =>
+    a.discountId < b.discountId ? -1 : a.discountId > b.discountId ? 1 : 0,
+  );
+  return JSON.stringify(
+    byDiscount.map((answer) => [
+      answer.discountId,
+      answer.choice,
+      answer.choice === "edit" ? answer.amount : null,
+    ]),
+  );
+}
+
 /** A plain (non-array, non-null) object — the only parsed body shape an error envelope can be read from. */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -99,7 +119,11 @@ type WholeBillTender = Omit<
   "kind" | "shareOf" | "amount" | "submissionId" | "applied" | "tip"
 >;
 
-type CounterPaymentEdit = { revision: number; label?: string };
+type CounterPaymentEdit = {
+  revision: number;
+  label?: string;
+  changedDishDiscounts?: ChangedDishAnswer[];
+};
 type CounterPaymentBasket = Partial<CounterPaymentEdit> & {
   lines: SaleLine[];
   zoneId?: string;
@@ -129,6 +153,8 @@ export class TillApi extends FindBillApi {
       person: SessionPerson | null;
       key: string;
       menuIds: string | undefined;
+      /** The answers about changed dishes the request carried: a later send without any repeats it. */
+      answers: string | undefined;
       needsZoneAnswer?: true;
       request: BillPaymentRequest | CounterPaymentRequest;
     }
@@ -516,10 +542,16 @@ export class TillApi extends FindBillApi {
     options: { onSubmission?: (id: string) => void; closeZero?: true } = {},
   ): Promise<WholeBillResult> {
     const person = this.#personSource?.() ?? null;
-    const { lateSend, closedZoneId, ...basketFields }: Partial<CounterPaymentBasket> = basket ?? {};
+    const {
+      lateSend,
+      closedZoneId,
+      changedDishDiscounts,
+      ...basketFields
+    }: Partial<CounterPaymentBasket> = basket ?? {};
     // As in the server's fingerprint, the approval does not make two payments different.
     delete basketFields.customItemApproval;
     const menuIds = JSON.stringify(lateSend?.menuIds);
+    const answers = answersKey(changedDishDiscounts);
     const key = JSON.stringify([
       status,
       tender.method,
@@ -541,6 +573,7 @@ export class TillApi extends FindBillApi {
     const matched =
       pending?.person === person &&
       pending.key === key &&
+      (answers === undefined || pending.answers === answers) &&
       (pending.menuIds === menuIds ||
         pending.needsZoneAnswer ||
         ("basket" in pending.request && pending.request.basket.closedZoneId !== undefined))
@@ -588,7 +621,13 @@ export class TillApi extends FindBillApi {
       };
     }
 
-    const sent = { person, key, menuIds, request };
+    const sent = {
+      person,
+      key,
+      menuIds,
+      answers: "basket" in request ? answersKey(request.basket.changedDishDiscounts) : undefined,
+      request,
+    };
     options.onSubmission?.(request.submissionId);
     try {
       const result = await this.#request<WholeBillResult>(

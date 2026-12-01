@@ -4,6 +4,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-course-heading.js";
 import type { PendingDiscountView } from "@waitron/shared";
+import type { QuotedDiscount } from "../api/drafts-api.js";
 import { fill, t } from "../i18n/t.js";
 import { discountValueText, money } from "../state/discount-check-words.js";
 
@@ -26,20 +27,30 @@ export interface BillDiscountsView {
 
 export const NO_DISCOUNTS: readonly PendingDiscountView[] = Object.freeze([]);
 
-/** {@link BillDiscountsView} naming lines by their stored staff names. The view is kept while its
- * inputs are, so a widget given it is not drawn again for nothing. */
+/** {@link BillDiscountsView} naming lines by their stored staff names. Given `quoted`, the quote
+ * whose total the surface shows, each discount it names shows the quote's figures. The view is kept
+ * while its inputs are, so a widget given it is not drawn again for nothing. */
 export function billDiscountsViews(): (
   discounts: readonly PendingDiscountView[] | undefined,
   lines: readonly { id: string; name?: string }[] | undefined,
   removing: string | null,
   counter?: boolean,
+  quoted?: readonly QuotedDiscount[],
 ) => BillDiscountsView {
   let last: { inputs: unknown[]; view: BillDiscountsView } | undefined;
-  return (discounts = NO_DISCOUNTS, lines, removing, counter = false) => {
-    const inputs = [discounts, lines, removing, counter];
+  return (discounts = NO_DISCOUNTS, lines, removing, counter = false, quoted) => {
+    const inputs = [discounts, lines, removing, counter, quoted];
     if (last?.inputs.every((input, at) => input === inputs[at])) return last.view;
     const view = {
-      discounts,
+      discounts:
+        quoted === undefined
+          ? discounts
+          : discounts.map((discount) => {
+              const figures = quoted.find(({ id }) => id === discount.id);
+              return figures === undefined
+                ? discount
+                : { ...discount, takes: figures.deduction, holds: figures.holds };
+            }),
       nameOf: (lineId: string) => lines?.find((line) => line.id === lineId)?.name,
       removing,
       counter,
@@ -49,8 +60,15 @@ export function billDiscountsViews(): (
   };
 }
 
-/** The row's label: "10%", "Discount €10.00", "Free", or that and " · <set menu>". */
+/** The row's label: "10%", "Discount €10.00", "Free", or that and " · <set menu>" or
+ * " · <dish>"; a whole-bill discount's share on a dish is "Discount", as under the dish. */
 function discountLabel(discount: PendingDiscountView, nameOf: BillDiscountsView["nameOf"]): string {
+  if (discount.target.kind === "line") {
+    const value =
+      discount.origin === "bill_share" ? t("bill_discount.on_dish") : discountValueText(discount);
+    const dish = nameOf(discount.target.lineId);
+    return dish === undefined ? value : `${value} · ${dish}`;
+  }
   const value = discountValueText(discount);
   if (discount.target.kind !== "set_menu") return value;
   const lineId = discount.target.lineId;
@@ -58,9 +76,24 @@ function discountLabel(discount: PendingDiscountView, nameOf: BillDiscountsView[
   return `${value} · ${menu}`;
 }
 
-/** The Discounts heading and a row for each discount not on one dish, in the order given. */
-export function discountFoot(view: BillDiscountsView): TemplateResult | typeof nothing {
-  const shown = view.discounts.filter((discount) => discount.target.kind !== "line");
+/** The Discounts heading and a row for each discount not on one dish, in the order given, less
+ * those on a set menu in `setMenus`, which the surface draws under that set menu. Given
+ * `drawnLines`, the lines the surface draws discounts under, a discount on any other line is here
+ * too. */
+export function discountFoot(
+  view: BillDiscountsView,
+  setMenus: readonly string[] = [],
+  drawnLines?: ReadonlySet<string>,
+): TemplateResult | typeof nothing {
+  const shown = view.discounts.filter(
+    (discount) =>
+      discount.target.kind === "bill" ||
+      (discount.target.kind === "set_menu" &&
+        (discount.target.lineId === null || !setMenus.includes(discount.target.lineId))) ||
+      (discount.target.kind === "line" &&
+        drawnLines !== undefined &&
+        !drawnLines.has(discount.target.lineId)),
+  );
   if (shown.length === 0) return nothing;
   return html`<div data-bill-discounts>
     <wt-course-heading level="3">${t("bill_discount.heading")}</wt-course-heading>
@@ -78,11 +111,47 @@ export function discountFoot(view: BillDiscountsView): TemplateResult | typeof n
   </div>`;
 }
 
-/** The discounts on one of the dishes `lineIds` names, each drawn under that dish. */
+interface ExtraPick {
+  productId?: string | null;
+  listId?: string | null;
+}
+
+/** The stored lines a dish's row and each of its extras' rows stand for: an extra's row the same
+ * pick on every dish the row stands for, and the dish's row the dishes and any extra line no
+ * drawn row stands for (`unclaimed`, which the dish's row names), so no discount on one goes
+ * undrawn. A row naming neither product nor list stands for no line. */
+export function dishAndExtraLineIds(
+  dishIds: readonly string[],
+  extraLines: readonly (ExtraPick & { id: string })[],
+  extraRows: readonly ExtraPick[],
+): { dish: string[]; extras: string[][]; unclaimed: string[] } {
+  const claimed = new Set<string>();
+  const extras = extraRows.map((row) =>
+    row.productId == null && row.listId == null
+      ? []
+      : extraLines
+          .filter(
+            (line) =>
+              !claimed.has(line.id) &&
+              line.productId === row.productId &&
+              line.listId === row.listId,
+          )
+          .map((line) => {
+            claimed.add(line.id);
+            return line.id;
+          }),
+  );
+  const unclaimed = extraLines.filter((line) => !claimed.has(line.id)).map((line) => line.id);
+  return { dish: [...dishIds, ...unclaimed], extras, unclaimed };
+}
+
+/** The discounts on one of the lines `lineIds` names, each drawn under that line's row. One on a
+ * line in `extrasInRow`, an extra the row shows only as words, is labelled with that extra's name. */
 export function discountsUnder(
   view: BillDiscountsView | null,
   lineIds: readonly string[],
   quiet: boolean,
+  extrasInRow: readonly string[] = [],
 ): TemplateResult | typeof nothing {
   if (view === null) return nothing;
   const shown = view.discounts.filter(
@@ -91,22 +160,45 @@ export function discountsUnder(
   if (shown.length === 0) return nothing;
   return html`${shown.map((discount) => {
     const lineId = discount.target.kind === "line" ? discount.target.lineId : "";
+    const name = view.nameOf(lineId);
+    const label =
+      discount.origin === "bill_share" ? t("bill_discount.on_dish") : discountValueText(discount);
     return html`<till-bill-discount-row
       form="dish"
       ?quiet=${quiet}
       .discount=${discount}
-      .label=${t("bill_discount.on_dish")}
-      .dishName=${view.nameOf(lineId) ?? ""}
+      .label=${extrasInRow.includes(lineId) && name !== undefined ? `${label} · ${name}` : label}
+      .dishName=${name ?? ""}
       .removing=${view.removing}
       .counter=${view.counter}
     ></till-bill-discount-row>`;
   })}`;
 }
 
-/**
- * One pending discount: at the bill's foot, or under its dish (`form="dish"`). It shows what the
- * discount takes off now, as the box worked it out, and a Remove that asks nothing.
- */
+/** The discounts on the set menu `lineId`, drawn under it by their value. */
+export function setMenuDiscountsUnder(
+  view: BillDiscountsView | null,
+  lineId: string,
+  menuName: string,
+): TemplateResult | typeof nothing {
+  const shown =
+    view?.discounts.filter(
+      (discount) => discount.target.kind === "set_menu" && discount.target.lineId === lineId,
+    ) ?? [];
+  if (view === null || shown.length === 0) return nothing;
+  return html`${shown.map(
+    (discount) =>
+      html`<till-bill-discount-row
+        form="dish"
+        .discount=${discount}
+        .label=${discountValueText(discount)}
+        .dishName=${menuName}
+        .removing=${view.removing}
+        .counter=${view.counter}
+      ></till-bill-discount-row>`,
+  )}`;
+}
+
 @customElement("till-bill-discount-row")
 export class TillBillDiscountRow extends LitElement {
   static override styles = [
@@ -128,7 +220,7 @@ export class TillBillDiscountRow extends LitElement {
         position: relative;
         grid-column: 1 / -1;
         min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
-        padding-inline-start: calc(var(--wt-space-4) * 4);
+        padding-inline-start: var(--till-discount-inset, calc(var(--wt-space-4) * 4));
         border-bottom: 0;
         background: transparent;
       }
@@ -138,7 +230,10 @@ export class TillBillDiscountRow extends LitElement {
         background: var(--wt-color-tab-warning-tint);
       }
       :host([form="dish"][marked]) {
-        padding-inline-start: calc(var(--wt-space-4) * 4 - var(--wt-space-2) + 2px);
+        padding-inline-start: max(
+          0px,
+          calc(var(--till-discount-inset, calc(var(--wt-space-4) * 4)) - var(--wt-space-2) + 2px)
+        );
       }
       .label {
         flex: 1 1 auto;

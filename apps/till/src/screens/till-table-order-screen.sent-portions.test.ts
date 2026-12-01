@@ -190,7 +190,7 @@ it("Fire now on a grouped row names all three held portions", async () => {
   expect(events).toEqual([{ lineId: "s-1", lineIds: ["s-1", "s-2", "s-3"] }]);
 });
 
-it("A803 portion grouping: Void on a grouped row names every member", async () => {
+it("A803 portion grouping: Cancel… on a grouped row names every member", async () => {
   const el = await openGrouped("fired", {}, 3);
   const events = capture(el, "cancel-item");
   await openMore(el);
@@ -198,7 +198,7 @@ it("A803 portion grouping: Void on a grouped row names every member", async () =
   expect(events).toEqual([{ lineId: "s-1", lineIds: ["s-1", "s-2", "s-3"] }]);
 });
 
-it("A803 portion grouping: Comp on a grouped row offers the row's total, a count up to 3 and its extras as one", async () => {
+it("A803 portion grouping: Discount… on a grouped row offers the row's total, a count up to 3 and its extras as one", async () => {
   const el = await openGrouped("fired", {}, 3);
   const events = capture(el, "adjust");
   await openMore(el);
@@ -489,7 +489,7 @@ it("A803 portion grouping: a part-served row's Not served sends nothing once its
 });
 
 it.each(["open", "settled"] as const)(
-  "A803 portion grouping: Void on a part-served row of a %s bill names only the portions left",
+  "A803 portion grouping: Cancel… on a part-served row of a %s bill names only the portions left",
   async (status) => {
     const el = await openPartServed({ bills: [{ ...bill, status }] });
     const events = capture(el, "cancel-item");
@@ -504,7 +504,7 @@ it("A803 portion grouping: a part-served row's window voids and comps its served
   const el = await openPartServed();
   const cancels = capture(el, "cancel-item");
   await openMore(el);
-  expect(text(q(el, "[data-sent-line-void-served]"))).toBe("Void served…");
+  expect(text(q(el, "[data-sent-line-void-served]"))).toBe("Cancel served…");
   await userEvent.click(q(el, "[data-sent-line-void-served]"));
   expect(cancels).toEqual([{ lineId: "s-1" }]);
   expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
@@ -513,7 +513,7 @@ it("A803 portion grouping: a part-served row's window voids and comps its served
   const again = await openPartServed();
   const comps = capture(again, "adjust");
   await openMore(again);
-  expect(text(q(again, "[data-sent-line-comp-served]"))).toBe("Comp served…");
+  expect(text(q(again, "[data-sent-line-comp-served]"))).toBe("Discount served…");
   await userEvent.click(q(again, "[data-sent-line-comp-served]"));
   expect(comps).toEqual([
     {
@@ -544,7 +544,7 @@ it("A803 portion grouping: two served portions of a part-served row are voided a
   ]);
 });
 
-it("A803 portion grouping: a paid part-served row offers no Void or Comp of its served portion", async () => {
+it("A803 portion grouping: a paid part-served row offers no Cancel… or Discount… of its served portion", async () => {
   const el = await openPartServed({ bills: [{ ...bill, status: "settled" }] });
   await openMore(el);
   expect(q(el, "[data-sent-line-void]")).not.toBeNull();
@@ -553,7 +553,7 @@ it("A803 portion grouping: a paid part-served row offers no Void or Comp of its 
 });
 
 it.each(["paid", "another dish"] as const)(
-  "A803 portion grouping: a retained served Void or Comp sends nothing once %s",
+  "A803 portion grouping: a retained served Cancel… or Discount… sends nothing once %s",
   async (change) => {
     for (const action of ["void", "comp"] as const) {
       const el = await openPartServed();
@@ -651,7 +651,7 @@ it("A803 portion grouping: a grouped Undo served sends nothing once the bill is 
   expect(events).toEqual([]);
 });
 
-it("A803 portion grouping: Comp on a grouped row cancelled with its charge kept offers only the whole row", async () => {
+it("A803 portion grouping: Discount… on a grouped row cancelled with its charge kept offers only the whole row", async () => {
   const rows = [2, 1].map((lineNo) => ({
     ...steakRow(`s-${lineNo}`, lineNo, "fired"),
     cancelledQuantity: "1.000",

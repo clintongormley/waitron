@@ -223,7 +223,7 @@ describe("itemsRefusal", () => {
     });
 
     expect(refusalText(itemsRefusal(refusal))).toBe(
-      "Because of a comp or discount, Sirloin, Soup and Hake can only be paid for with the set menu. Choose the set menu too, or leave Sirloin, Soup and Hake on this bill.",
+      "Because of a discount, Sirloin, Soup and Hake can only be paid for with the set menu. Choose the set menu too, or leave Sirloin, Soup and Hake on this bill.",
     );
     setLocale("es");
     expect(refusalText(itemsRefusal(refusal))).toBe(

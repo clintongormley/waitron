@@ -68,6 +68,12 @@ export type BillEditExpected = Pick<
   "billId" | "editorVersion" | "draftId" | "draftRevision"
 >;
 
+/** An answer about a fixed amount off a dish whose price a save changes, naming the discount the
+ * `adjustment.amount_on_changed_dish` refusal listed; `edit`'s amount is the discount's new total. */
+export type ChangedDishAnswer =
+  | { discountId: string; choice: "keep" | "remove" }
+  | { discountId: string; choice: "edit"; amount: string };
+
 export type KitchenNoteScope = { workingOrderId: string } | { partyId: string };
 
 export interface KitchenNoteSnapshot {
