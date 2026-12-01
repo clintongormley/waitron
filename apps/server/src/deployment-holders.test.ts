@@ -58,6 +58,7 @@ describe("refreshDeploymentHolders", () => {
     try {
       await Promise.race([vi.waitFor(() => expect(written).toBe(true)), promoting]);
       const refreshing = refreshDeploymentHolders(node, NODE, holders);
+      // Let the promotion commit while the refresh awaits its read, so a later query can see it.
       release();
       await refreshing;
       expect([holders.mode.current, holders.singletonRole.current]).toEqual([
