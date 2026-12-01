@@ -185,10 +185,19 @@ export class CalendarDayBox extends LitElement {
   });
 
   /** The anchor owns clipping; a separate return target can own focus. */
-  show(anchor: HTMLElement, point?: DayPoint, returnTo: HTMLElement = anchor): void {
+  show(
+    anchor: HTMLElement,
+    point?: DayPoint,
+    returnTo: HTMLElement = anchor,
+    layoutChanged = false,
+  ): void {
     this.#returnTo = returnTo;
     this.#point = point;
     this.#anchor = anchor;
+    if (layoutChanged && !this.#anchorInView()) {
+      this.hide();
+      return;
+    }
     const opening = !this.popup.matches(":popover-open");
     this.#place();
     this.#follow(anchor);

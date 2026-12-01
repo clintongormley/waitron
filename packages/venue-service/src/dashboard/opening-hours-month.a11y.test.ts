@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { stationShowModel } from "./station-show.js";
-import { commands, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
@@ -9,6 +9,7 @@ import { DEPARTMENTS, holiday, monthModel } from "../testing/opening-hours-month
 import type { OpeningHoursMonthView } from "./opening-hours-month.js";
 import "./opening-hours-month.js";
 
+beforeEach(() => page.viewport(1280, 800));
 afterEach(() => {
   setHelpMode(false);
   cleanup();
@@ -50,6 +51,24 @@ describe.each(["light", "dark"] as const)("Opening hours month accessibility (%s
     await help.updateComplete;
     await userEvent.click(help.shadowRoot!.querySelector("button")!);
     expect(help.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+    await expectNoA11yViolations(host);
+  });
+
+  test.each([false, true])("the phone Month with Select days set to %s", async (selecting) => {
+    await mountThemed("<div></div>", theme);
+    host.style.width = "390px";
+    const el = document.createElement("opening-hours-month");
+    Object.assign(el, {
+      model: monthModel(),
+      departments: DEPARTMENTS,
+      selection: selecting ? { dates: ["2026-12-30"], change() {}, add() {} } : undefined,
+    });
+    host.append(el);
+    await el.updateComplete;
+    const grid = el.shadowRoot!.querySelector('[role="grid"]')!;
+    expect(grid.querySelectorAll(selecting ? 'input[type="checkbox"]' : "button.day")).toHaveLength(
+      31,
+    );
     await expectNoA11yViolations(host);
   });
 

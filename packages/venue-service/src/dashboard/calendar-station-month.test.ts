@@ -1,7 +1,7 @@
 import { render } from "lit";
 import { showPicker } from "./calendar-show.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
@@ -285,6 +285,7 @@ describe("A725 Calendar station month, migrated from Times", () => {
   });
 
   it("draws a station with one sender from passive month and station reads", async () => {
+    await page.viewport(1280, 900);
     const { el, calls } = await mount({ stationId: "grill" });
     await drawn(el, "2026-12-01", "grill").not.toBeNull();
     const view = month(el)!;
@@ -343,6 +344,7 @@ describe("A725 Calendar station month, migrated from Times", () => {
   });
 
   it("draws the station if only one department sends and reads Closed once when none sends", async () => {
+    await page.viewport(1280, 900);
     const { el } = await mount({ stationId: "pass" });
     await drawn(el, "2026-12-06", "pass").not.toBeNull();
     const sunday = cell(el, "2026-12-06")!;
@@ -365,6 +367,7 @@ describe("A725 Calendar station month, migrated from Times", () => {
   });
 
   it("steps to the next month and reads that month's whole weeks for the station", async () => {
+    await page.viewport(1280, 800);
     const { el, calls } = await mount({ stationId: "grill" });
     await drawn(el, "2026-12-01", "grill").not.toBeNull();
     monthRoot(el)!.querySelector<HTMLElement>('[data-test="next-month"]')!.click();
@@ -706,15 +709,39 @@ it("keeps batch loading and errors distinct from Closed and recovers on reread",
   expect(alerts(el)).toEqual([]);
 });
 
-it("keeps station row names and empty labels readable on a phone", async () => {
+it("keeps station row order and draws closed stations as empty tracks on a phone", async () => {
   await page.viewport(390, 1100);
   const { el } = await mount({ show: "stations" });
   await drawn(el, "2026-12-01", "grill").not.toBeNull();
   expect(text(monthRoot(el)!.querySelector('[data-test="rows"]'))).toBe(
-    "Rows: Grill · Kitchen · Pass",
+    "Top bar: Grill · Kitchen · Bottom: Pass",
   );
-  for (const label of monthRoot(el)!.querySelectorAll<HTMLElement>(".empty-track"))
-    expect(label.scrollWidth, label.textContent).toBeLessThanOrEqual(label.clientWidth);
+  const closed = cell(el, "2026-12-06")!.querySelector<HTMLElement>('[data-row="grill"]')!;
+  const open = cell(el, "2026-12-01")!.querySelector<HTMLElement>('[data-row="grill"]')!;
+  expect(text(closed)).toBe("");
+  expect(segmentsOf(closed)).toHaveLength(0);
+  expect(getComputedStyle(closed).backgroundColor).toBe(getComputedStyle(open).backgroundColor);
+  await expect
+    .element(cell(el, "2026-12-06")!.querySelector<HTMLElement>("button.day")!)
+    .toHaveAccessibleName(/Prep station Grill: Closed/);
+});
+
+it("keeps a station's day box beside the resized date regardless of where it was clicked", async () => {
+  await page.viewport(390, 900);
+  const { el } = await mount({ stationId: "grill" });
+  const date = "2026-12-01";
+  await drawn(el, date, "grill").not.toBeNull();
+  const row = () => cell(el, date)!.querySelector<HTMLElement>("button.day")!;
+  await userEvent.click(row(), { position: { x: 220, y: 20 } });
+  const box = el.shadowRoot!.querySelector("calendar-day-box")!;
+  await expect.poll(() => box.shown).toBe(true);
+
+  await page.viewport(1280, 900);
+  await expect.poll(() => monthRoot(el)!.querySelector("thead")).not.toBeNull();
+  const popup = box.shadowRoot!.querySelector("[popover]")!;
+  await expect
+    .poll(() => Math.abs(popup.getBoundingClientRect().left - row().getBoundingClientRect().left))
+    .toBeLessThanOrEqual(1);
 });
 
 it("Month Show all keeps station colours beside time-only department rows", async () => {
@@ -728,22 +755,16 @@ it("Month Show all keeps station colours beside time-only department rows", asyn
   expect(station.getAttribute("data-colour")).toBe("red");
 });
 
-it("keeps a long station name available on the Month row", async () => {
+it("keeps a long station name readable in the phone Month's row order", async () => {
   await page.viewport(390, 900);
   const h = harness();
   const long = "Kitchen for the restaurant and takeaway";
   h.state.stations = STATIONS.map((row) => (row.id === "kitchen" ? { ...row, name: long } : row));
   const { el } = await mount({ show: "stations" }, h);
   await drawn(el, "2026-12-01", "kitchen").not.toBeNull();
-  const heading = cell(el, "2026-12-01")!
-    .querySelector<HTMLElement>('[data-row="kitchen"]')!
-    .closest<HTMLElement>(".named-track")!;
-  expect(heading.title).toBe(long);
-  const text = heading.querySelector<HTMLElement>(".row-name")!;
-  expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
-  expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(
-    heading.getBoundingClientRect().right,
-  );
+  const rows = monthRoot(el)!.querySelector<HTMLElement>('[data-test="rows"]')!;
+  expect(text(rows)).toBe(`Top bar: Grill · ${long} · Bottom: Pass`);
+  expect(rows.scrollWidth).toBeLessThanOrEqual(rows.clientWidth);
 });
 
 it.each(["all", "stations"])(

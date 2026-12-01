@@ -1363,7 +1363,7 @@ export class OpeningHoursScreen extends LitElement {
     this.followUrl();
     this.dayBox = event.detail;
   }
-  private async placeDayBox() {
+  private async placeDayBox(layoutChanged = false) {
     const open = this.dayBox;
     const calendar = this.shadowRoot?.querySelector<LitElement>(
       "opening-hours-month, opening-hours-year, opening-hours-week",
@@ -1379,8 +1379,10 @@ export class OpeningHoursScreen extends LitElement {
       return;
     }
     if (this.dayBoxPlaced === open && !box.shown) return;
+    // The pointer offset belongs to the cell before it was resized.
+    if (layoutChanged) delete open.point;
     box.toolbar = calendar?.shadowRoot?.querySelector("[data-calendar-toolbar]") ?? undefined;
-    box.show(anchor, open.point, returnTo);
+    box.show(anchor, open.point, returnTo, layoutChanged);
     this.dayBoxPlaced = open;
   }
   private dayBoxClosed(event: Event) {
@@ -1623,6 +1625,7 @@ export class OpeningHoursScreen extends LitElement {
         .selection=${this.readOnly ? undefined : this.selection.ticks}
         @calendar-day-open=${this.openDayBox}
         @calendar-days-open=${this.openDays}
+        @month-layout-change=${() => this.placeDayBox(true)}
         @month-today=${this.jumpToToday}
         @month-change=${(event: CustomEvent<{ month: string }>) => {
           event.stopPropagation();
