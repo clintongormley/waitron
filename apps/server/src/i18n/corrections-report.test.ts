@@ -58,7 +58,7 @@ describe("the Given free sheet's Spanish wording", () => {
     expect(CORRECTIONS_REPORT_WORDS.en.wrongSheet).toBe("Wrong VAT rates");
   });
 
-  it("writes a Wrong VAT rates block in Spanish: two rates charged, a set menu share and one to check by hand", async () => {
+  it("writes a Wrong VAT rates block in Spanish: no rate charged yet, a set menu share and one to check by hand", async () => {
     const amounts = {
       priceCharged: decimal("2.28"),
       vatCharged: decimal("0.21"),
@@ -86,7 +86,7 @@ describe("the Given free sheet's Spanish wording", () => {
             startsOn: "2026-09-15",
             recordedOn: "2026-11-29",
             recordedAt: "2026-11-29T10:00:00.000Z",
-            ratesCharged: [decimal("4.00"), decimal("21.00")],
+            ratesCharged: [],
             periods: [
               {
                 period: "2026-4T",
@@ -123,7 +123,7 @@ describe("the Given free sheet's Spanish wording", () => {
     expect(rows.slice(0, 3)).toEqual([
       ["Tipo de IVA para llevar erróneo — Limonada"],
       [
-        "Se cobró el 4 % y el 21 %; debía ser el 5,5 % desde el 15 sep 2026. Registrado el 29 nov 2026 por Ana; las ventas desde el 29 nov llevan el 5,5 %.",
+        "Debía ser el 5,5 % desde el 15 sep 2026. Registrado el 29 nov 2026 por Ana; las ventas desde el 29 nov llevan el 5,5 %.",
       ],
       [
         "Tipo demasiado alto: el IVA pagado de más se declaró en una autoliquidación anterior, y su asesor decide si pide que se rectifique. Los tiques de los clientes quedan como estaban y no se envió nada a la AEAT. Cada línea se calcula tomando el precio cobrado como si incluyera el tipo correcto.",
@@ -153,5 +153,41 @@ describe("the Given free sheet's Spanish wording", () => {
       "Ninguna venta para llevar se cobró a otro tipo en estos días",
     );
     expect(CORRECTIONS_REPORT_WORDS.es.wrongNote).toBe("Nota");
+  });
+
+  it("names two rates charged in Spanish as el 4 % y el 21 %", async () => {
+    const none = {
+      priceCharged: decimal("0.00"),
+      vatCharged: decimal("0.00"),
+      vatAtRightRate: decimal("0.00"),
+      difference: decimal("0.00"),
+    };
+    const files = unzipSync(
+      await renderWrongVatRatesWorkbook(
+        [
+          {
+            correctionId: "c",
+            recordingId: "r",
+            productId: "p",
+            product: "Limonada",
+            variant: null,
+            recordedBy: "Ana",
+            rightRate: decimal("10.00"),
+            startsOn: "2026-09-15",
+            recordedOn: "2026-11-29",
+            recordedAt: "2026-11-29T10:00:00.000Z",
+            ratesCharged: [decimal("4.00"), decimal("21.00")],
+            periods: [],
+            totals: none,
+            found: [],
+            direction: "short",
+          },
+        ],
+        "es",
+      ),
+    );
+    expect(worksheetRows(strFromU8(files["xl/worksheets/sheet1.xml"]!))[1]).toEqual([
+      "Se cobró el 4 % y el 21 %; debía ser el 10 % desde el 15 sep 2026. Registrado el 29 nov 2026 por Ana; las ventas desde el 29 nov llevan el 10 %.",
+    ]);
   });
 });
