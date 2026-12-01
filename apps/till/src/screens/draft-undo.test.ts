@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DraftStore } from "../state/draft-sync.js";
+import { DRAFT_SAVE_DELAY_MS, DraftStore, DraftSync } from "../state/draft-sync.js";
 import type { OrderLine } from "../state/working-order.js";
 import { setLocale } from "../i18n/t.js";
+import { draftServer } from "../widgets/test-helpers.js";
 import { beer } from "./till-table-order-screen.test-helpers.js";
 import { DraftUndo, UNDO_LIMIT_MS, UNDO_SHOWN_MS } from "./draft-undo.js";
 
@@ -223,14 +224,76 @@ it("keeps the 30 seconds of the oldest removal not yet saved", () => {
   expect(undo.message).toBeUndefined();
   expect(releases[1]).toHaveBeenCalledOnce();
 
-  undo.remove(store, [store.lines[1]!]);
-  vi.advanceTimersByTime(0);
-  expect(undo.message).toBeUndefined();
-
-  holds[2]!.pending = false;
+  holds[1]!.pending = false;
   undo.remove(store, [store.lines[0]!]);
   vi.advanceTimersByTime(UNDO_SHOWN_MS - 1);
   expect(undo.message).toBe("Beer removed");
+});
+
+it("offers no Undo once the earlier removal's 30 seconds have passed, and both removals save together", async () => {
+  const server = draftServer();
+  const sync = new DraftSync({
+    api: server,
+    partyId: "v1",
+    billId: "wo-4",
+    personId: "p1",
+    rebuild: () => [],
+    onRefused: () => {},
+    requestLimitMs: 5_000,
+  });
+  await sync.load();
+  const store = sync.store;
+  for (const product of [beer, croquettes, bravas]) store.addProduct(product, "1");
+  await vi.advanceTimersByTimeAsync(DRAFT_SAVE_DELAY_MS);
+  expect(server.saveDraft).toHaveBeenCalledOnce();
+  const holdSaves = vi.spyOn(store, "holdSaves");
+  const host = {
+    addController: () => {},
+    removeController: () => {},
+    requestUpdate: vi.fn(),
+    updateComplete: Promise.resolve(true),
+  };
+  const undo = new DraftUndo(host);
+
+  undo.remove(store, [store.lines[1]!]);
+  undo.focus(true);
+  await vi.advanceTimersByTimeAsync(UNDO_LIMIT_MS);
+  expect(undo.message).toBeUndefined();
+  const updates = host.requestUpdate.mock.calls.length;
+  undo.remove(store, [store.lines[1]!]);
+  expect(undo.message).toBeUndefined();
+  expect(holdSaves).toHaveBeenCalledOnce();
+  expect(host.requestUpdate).toHaveBeenCalledTimes(updates);
+
+  await vi.advanceTimersByTimeAsync(DRAFT_SAVE_DELAY_MS);
+  expect(server.saveDraft).toHaveBeenCalledTimes(2);
+  expect(server.saveDraft.mock.calls[1]![1].lines.map((line) => line.menuItemId)).toEqual([
+    "offer-beer",
+  ]);
+});
+
+it("offers no Undo when the draft's sync holds no save, so the removal saves", () => {
+  const { store, undo, host } = setUp(order());
+  store.holdSaves = () => undefined;
+  undo.remove(store, [store.lines[1]!]);
+  expect(store.lines.map((line) => line.product.id)).toEqual(["beer", "bravas"]);
+  expect(undo.message).toBeUndefined();
+  expect(host.requestUpdate).not.toHaveBeenCalled();
+});
+
+it("after Undo of a later removal, the earlier removal keeps its own 30 seconds", () => {
+  const { store, undo } = setUp(order());
+  undo.remove(store, [store.lines[1]!]);
+  undo.focus(true);
+  vi.advanceTimersByTime(29_000);
+  undo.remove(store, [store.lines[0]!]);
+  undo.undo();
+  expect(store.lines.map((line) => line.product.id)).toEqual(["beer", "bravas"]);
+  undo.remove(store, [store.lines[1]!]);
+  vi.advanceTimersByTime(999);
+  expect(undo.message).toBe("2 Bravas removed");
+  vi.advanceTimersByTime(1);
+  expect(undo.message).toBeUndefined();
 });
 
 it("keeps its times when the wall clock is corrected", () => {

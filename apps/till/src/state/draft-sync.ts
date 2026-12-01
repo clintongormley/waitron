@@ -79,7 +79,7 @@ export class DraftStore extends WorkingOrderStore {
   declare firstOrderPlacement?: () => DraftPlacement | undefined;
   declare placer?: (courseId: string | null, exceptIndex?: number) => ReturnType<typeof placeFor>;
   /** {@link DraftSync.holdSaves} of the sync that owns this draft. */
-  declare holdSaves?: (onEnded: () => void) => SaveHold;
+  declare holdSaves?: (onEnded: () => void) => SaveHold | undefined;
 
   override addProduct(product: TillProduct, quantity: string, selection?: LineSelection): void {
     this.addMerging(product, quantity, selection);
@@ -300,6 +300,8 @@ export class DraftSync {
   #unsaved = false;
   #queue: Promise<DraftSaveOutcome> = Promise.resolve("saved");
   #savesQueued = 0;
+  /** Saves a hold does not stop (`flush()`'s, a command's, a place correction's), waiting or out. */
+  #unheldSaves = 0;
   /** The read after a refused save is out inside the queue, so that save no longer holds reads back. */
   #readingInQueue = false;
   /** Aborted when a read waiting for a save has reason to look again. */
@@ -621,9 +623,11 @@ export class DraftSync {
   }
 
   /** Stops the debounced save until every hold is released, after which edits save as a fresh edit
-   * would. `flush()`, `command()` and `correctPlaces()` end every hold, calling its `onEnded`, before
-   * they save; a release after that does nothing. */
-  holdSaves(onEnded: () => void): SaveHold {
+   * would. `flush()`, `runCommand()` and `correctPlaces()` end every hold, calling its `onEnded`,
+   * before they save; a release after that does nothing. No hold while one of their saves waits or is
+   * out: a waiting one would send an edit made under the hold. */
+  holdSaves(onEnded: () => void): SaveHold | undefined {
+    if (this.#unheldSaves > 0) return undefined;
     const hold = Symbol("hold");
     this.#holds.set(hold, onEnded);
     this.#cancelTimer();
@@ -949,10 +953,14 @@ export class DraftSync {
 
   #save(signal?: AbortSignal, automatic = false): Promise<DraftSaveOutcome> {
     this.#savesQueued++;
+    if (!automatic) this.#unheldSaves++;
     this.#queue = this.#queue
       .then(() => (automatic && this.#holds.size > 0 ? "failed" : this.#saveNow(signal)))
       .catch((): DraftSaveOutcome => "failed")
-      .finally(() => this.#savesQueued--);
+      .finally(() => {
+        this.#savesQueued--;
+        if (!automatic) this.#unheldSaves--;
+      });
     return this.#queue;
   }
 

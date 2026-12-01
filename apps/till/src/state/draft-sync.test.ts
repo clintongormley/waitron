@@ -573,7 +573,7 @@ describe("DraftSync: holding saves", () => {
   it("sends no save while held, then one save 400 ms after the release", async () => {
     const draft = sync();
     await draft.load();
-    const { release } = draft.holdSaves(() => {});
+    const { release } = draft.holdSaves(() => {})!;
     draft.store.addProduct(beer, "1");
     await vi.advanceTimersByTimeAsync(60_000);
     expect(server.saveDraft).not.toHaveBeenCalled();
@@ -594,14 +594,14 @@ describe("DraftSync: holding saves", () => {
     const savesWhenEnded: number[] = [];
     const { release } = draft.holdSaves(() =>
       savesWhenEnded.push(server.saveDraft.mock.calls.length),
-    );
+    )!;
     draft.store.addProduct(beer, "1");
 
     expect(await draft.flush()).toBe("saved");
     expect(server.saveDraft).toHaveBeenCalledOnce();
     expect(savesWhenEnded).toEqual([0]);
 
-    const later = draft.holdSaves(() => {});
+    const later = draft.holdSaves(() => {})!;
     release();
     draft.store.addProduct(steak, "1");
     await vi.advanceTimersByTimeAsync(60_000);
@@ -610,6 +610,61 @@ describe("DraftSync: holding saves", () => {
     await settle();
     expect(server.saveDraft).toHaveBeenCalledTimes(2);
     expect(savesWhenEnded).toEqual([0]);
+  });
+
+  it("a command ends the hold, telling its holder before the command's save is sent", async () => {
+    const draft = sync();
+    await draft.load();
+    const savesWhenEnded: number[] = [];
+    draft.holdSaves(() => savesWhenEnded.push(server.saveDraft.mock.calls.length));
+    draft.store.addProduct(beer, "1");
+
+    const outcome = await draft.runCommand(async () => "done");
+    expect(outcome).toMatchObject({ applied: "done" });
+    expect(server.saveDraft).toHaveBeenCalledOnce();
+    expect(savesWhenEnded).toEqual([0]);
+  });
+
+  it("a place correction ends the hold, telling its holder before its save is sent", async () => {
+    seed("p1", beer);
+    const draft = sync();
+    await draft.load();
+    const savesWhenEnded: number[] = [];
+    draft.holdSaves(() => savesWhenEnded.push(server.saveDraft.mock.calls.length));
+    const line = draft.store.lines[0]!;
+
+    expect(
+      await draft.correctPlaces(
+        new Map([[0, { ...line, place: { kind: "fire" } }]]),
+        new AbortController().signal,
+        () => true,
+      ),
+    ).toBe("saved");
+    expect(server.saveDraft).toHaveBeenCalledOnce();
+    expect(savesWhenEnded).toEqual([0]);
+  });
+
+  it("grants no hold while a flush's save waits or is out, since that save sends a removal made meanwhile", async () => {
+    const seeded = seed("p1", beer, steak);
+    const draft = sync();
+    await draft.load();
+    const answerTimed = holdSaveAnswer();
+    draft.store.setLineQuantity(0, "2");
+    await settle();
+    expect(server.saveDraft).toHaveBeenCalledOnce();
+    const answerFlushed = holdSaveAnswer();
+    const flushed = draft.flush();
+
+    expect(draft.holdSaves(() => {})).toBeUndefined();
+    draft.store.removeLine(1);
+    answerTimed();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sentLines().at(-1)).toEqual([`offer-beer ${seeded.lines[0]!.id}`]);
+    expect(draft.holdSaves(() => {})).toBeUndefined();
+
+    answerFlushed();
+    expect(await flushed).toBe("saved");
+    expect(draft.holdSaves(() => {})).toBeDefined();
   });
 
   it("a save queued behind one still out waits for the hold, so the held removal is not sent", async () => {
@@ -625,7 +680,7 @@ describe("DraftSync: holding saves", () => {
     expect(server.saveDraft).toHaveBeenCalledOnce();
 
     const before = draft.store.snapshotForUndo();
-    const hold = draft.holdSaves(() => {});
+    const hold = draft.holdSaves(() => {})!;
     draft.store.removeLine(1);
     expect(hold.pending).toBe(true);
     answer();

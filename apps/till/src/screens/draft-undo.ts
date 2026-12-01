@@ -22,8 +22,6 @@ interface Offer {
   readonly before: LinesSnapshot;
   readonly hold: SaveHold | undefined;
   readonly message: string;
-  /** The limit of an earlier removal this offer's hold keeps unsaved, if any. */
-  readonly carried: number | undefined;
   readonly limitAt: number;
   readonly lines: readonly OrderLine[];
   readonly signature: string;
@@ -50,8 +48,8 @@ function removedMessage(lines: readonly OrderLine[]): string {
  * earlier removal has gone out in a save keeps that removal's limit. */
 export class DraftUndo implements ReactiveController {
   #offer?: Offer;
-  /** The last offer to end, with the limit of the oldest removal its end left unsaved. */
-  #ended?: { store: WorkingOrderStore; hold: SaveHold | undefined; limitAt: number | undefined };
+  /** The last offer to end, and its limit, which binds a later offer while its hold has edits unsaved. */
+  #ended?: { store: WorkingOrderStore; hold: SaveHold | undefined; limitAt: number };
 
   constructor(private readonly host: ReactiveControllerHost) {
     host.addController(this);
@@ -69,7 +67,10 @@ export class DraftUndo implements ReactiveController {
     return this.#offer?.store;
   }
 
-  /** Ends any earlier Undo, which then saves, and offers Undo for these lines if the draft removed them. */
+  /** Ends any earlier Undo and, if the draft removes these lines, offers Undo for them; an earlier
+   * removal not yet saved then waits under this offer's hold, never past its own 30 seconds. No Undo
+   * once those 30 seconds have passed, or when the draft's sync will not hold the save: the removal
+   * then saves as any edit does. */
   remove(store: WorkingOrderStore, lines: readonly OrderLine[]): void {
     this.end();
     const before = store.snapshotForUndo();
@@ -79,14 +80,18 @@ export class DraftUndo implements ReactiveController {
     const ended = this.#ended;
     const carried =
       ended?.store === store && ended.hold?.pending === true ? ended.limitAt : undefined;
+    const limitAt = Math.min(now + UNDO_LIMIT_MS, carried ?? Infinity);
+    if (limitAt <= now) return;
+    const holdSaves = store instanceof DraftStore ? store.holdSaves : undefined;
+    const hold = holdSaves?.(() => this.#close());
+    if (holdSaves !== undefined && hold === undefined) return;
     this.#offer = {
       store,
       generation: store.loadGeneration,
       before,
-      hold: store instanceof DraftStore ? store.holdSaves?.(() => this.#close()) : undefined,
+      hold,
       message: removedMessage(lines),
-      carried,
-      limitAt: Math.min(now + UNDO_LIMIT_MS, carried ?? Infinity),
+      limitAt,
       lines: store.lines,
       signature: signature(store),
       unsubscribe: store.subscribe(() => this.#storeChanged()),
@@ -103,7 +108,7 @@ export class DraftUndo implements ReactiveController {
     if (offer === undefined) return;
     offer.unsubscribe();
     offer.store.restoreLines(offer.before);
-    this.#close(offer.carried);
+    this.#close();
     offer.hold?.release();
   }
 
@@ -112,20 +117,19 @@ export class DraftUndo implements ReactiveController {
     this.#close()?.hold?.release();
   }
 
-  /** `unsaved` is the limit of the oldest removal left unsaved, if any. Called alone for a hold the
-   * draft's sync ended. */
-  #close(unsaved = this.#offer?.limitAt): Offer | undefined {
+  /** Closes the bar without releasing its hold; called alone for a hold the draft's sync ended. */
+  #close(): Offer | undefined {
     const offer = this.#offer;
     if (offer === undefined) return undefined;
     this.#offer = undefined;
-    this.#ended = { store: offer.store, hold: offer.hold, limitAt: unsaved };
+    this.#ended = { store: offer.store, hold: offer.hold, limitAt: offer.limitAt };
     clearTimeout(offer.timer);
     offer.unsubscribe();
     this.host.requestUpdate();
     return offer;
   }
 
-  /** Focus inside the bar pauses the 5 seconds, never the 30 from the removal. */
+  /** Focus inside the bar pauses the 5 seconds, never the 30-second limit. */
   focus(inside: boolean): void {
     const offer = this.#offer;
     if (offer === undefined) return;
