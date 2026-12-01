@@ -401,7 +401,7 @@ export const handoverCa: Record<keyof typeof handoverEn, string> = {
     "El traspàs preparat ja no correspon a la teva sessió o a les dades actuals. Inicia sessió amb el compte que va preparar aquest pas i torna a comprovar els rellotges.",
   "handover.email": "Correu electrònic de l’administrador",
   "handover.password": "Contrasenya",
-  "handover.code": "Codi de l’aplicació d’autenticació, si l’has configurat",
+  "handover.code": "Codi d’autenticació (si en tens)",
   "handover.compare": "Continua a la comprovació de l’hora",
   "handover.starting": "S’està obrint el local en aquest servidor…",
   "handover.try_again": "Torna-ho a provar",
