@@ -144,7 +144,7 @@ export async function removalPastLimits(
 }
 
 /** {@link removalPastLimits} for `ask`, a discount held on `target` that replaces one held on its
- * bill, judged elsewhere itself, taking the others past their limits. A whole-bill discount
+ * bill, judged elsewhere itself, taking the others past their limits. A whole-bill or dish discount
  * replaces only the one it names; a set menu's, also the one given on that set menu. */
 export async function replacementPastLimits(
   tx: Transaction,

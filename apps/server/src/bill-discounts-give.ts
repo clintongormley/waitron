@@ -133,8 +133,9 @@ export async function heldReplacement(
 /**
  * The bill's revision once it is shown to take the discount `ask` asks on `target`: an open bill;
  * or, for a held discount on the whole bill or a set menu that replaces one (plan A1621 D22, D23
- * point 2), a placed bill with no sale, opened only to work its set menus out again. A held
- * discount gives no notice's discount again: a held row records no `reapplies`, so the notice would stay open.
+ * point 2), a placed bill with no sale, opened only when it replaces a dish's own discount, to work
+ * its set menus out again. A held discount gives no notice's discount again: a held row records no
+ * `reapplies`, so the notice would stay open.
  */
 export async function discountableRevision(
   tx: Transaction,
@@ -229,7 +230,8 @@ function refuseCutDown(ask: AdjustmentAsk, cutDown: boolean, takes: Decimal): vo
 
 /**
  * The bill's shown total now and once the discount on a dish `plan` judged is held, what it takes
- * and what it takes off each line, for the comp window. Worked out without writing where the dish keeps its set menu and its line whole; null,
+ * and what it takes off each line, for the comp window. Worked out without writing where the dish
+ * keeps its set menu and its line whole; null,
  * for its lines alone to give it, where neither held discounts nor set menus can tell the part
  * split off from the rest; else, and on a till row, given, read and undone.
  */
@@ -360,7 +362,7 @@ async function givenAndUndone(
  * Holds the comp or discount `plan` judged on `target`, the whole bill, a set menu or a dish, as a
  * row of its own, the lines left at their prices, first deleting what it replaces in the same
  * transaction. A dish is first released from its set menu or has its part split off, as
- * {@link heldDishLine} says, and the bill's set menus are worked out again around it; `before` is
+ * {@link heldDishLines} says, and the bill's set menus are worked out again around it; `before` is
  * the bill's total before, for the simplified-invoice limit a released dish can raise it past. The
  * plan has already refused an amount its target cannot take (`refuseExceedingAmount`, or the
  * spread over a dish); one the held discounts before it leave a dish too little of is refused

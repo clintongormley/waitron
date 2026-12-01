@@ -209,7 +209,7 @@ export interface AskedLine {
 }
 
 /**
- * A discount on the whole bill or a set menu as the held discounts' working-out
+ * A discount on the whole bill, a set menu or a dish as the held discounts' working-out
  * (`workOutHeldBill`) gives it. Its {@link HeldTakes} figures are the other held discounts', worked
  * out with it among them; its `rowsLeft` counts it too.
  */

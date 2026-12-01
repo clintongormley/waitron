@@ -25,7 +25,7 @@ import { updateHeldOrder } from "./working-order-held-write.js";
 import "./errors.js";
 
 // The comp window's percentage or amount off a dish, held on the bill under the dish as a row of
-// its own until the invoice (plan A1621 PR 7c, task 1), through the till's routes.
+// its own until the invoice (plan A1621 PR 7c), through the till's routes.
 let venue: AdjustmentVenue;
 
 useVenueDb({

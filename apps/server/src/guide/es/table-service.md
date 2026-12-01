@@ -38,8 +38,9 @@ En un local nuevo, **Queja**, **Invitación** y **Descuento general** empiezan e
 Si un descuento deja la cuenta a cero, Waitron la cierra y emite la factura en el momento. Entrega esa factura al cliente.
 
 Si cambias los extras de un plato gratis o su variante en un pedido aparcado, deja de ser gratis.
-Si cambias los extras o la variante de un plato con un importe descontado, elige si mantienes,
-cambias o quitas el descuento.
+Si cambias los extras o la variante de un plato con un importe descontado, elige **Mantener**,
+**Cambiar importe** o **Quitar**. Si no puedes cambiar descuentos, o el cambio supera un límite,
+elige **Pedir aprobación** y pide a alguien con **Aprobar descuentos** que introduzca su PIN.
 
 ## Repartir una cuenta del mostrador {#counter-part-payments}
 

@@ -29,8 +29,9 @@ supervisors, managers and administrators can approve them.
 When a discount brings the bill to zero, Waitron closes the bill and issues the invoice straight away. Give the guest that invoice.
 
 If you change the extras of a free dish or its variant in a parked order, it is no longer free.
-If you change the extras or variant of a dish with an amount off, choose whether to keep, edit or
-remove the amount.
+If you change the extras or variant of a dish with an amount off, choose **Keep**, **Change amount**
+or **Remove**. If you cannot change discounts, or the change would take a discount past its limit,
+choose **Ask for approval** and ask someone with **Approve discounts** to enter their PIN.
 
 In **Cancellations and discounts** under **Venue setup**, choose **Always** under **When it needs approval**
 so anyone who cannot approve discounts needs an approver’s PIN each time they use that reason.

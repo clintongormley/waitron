@@ -32,7 +32,7 @@ import { readOrderRevision } from "./working-order-context.js";
 import "./errors.js";
 
 // A dish with a discount of its own stays out of its set menu (spec 6.7), and rejoins it when that
-// discount is removed (plan A1621 PR 7c, task 2); a discount on its extra or a share of a bill's
+// discount is removed (plan A1621 PR 7c); a discount on its extra or a share of a bill's
 // does not keep it out (D34, D8).
 let spec: SpecVenue;
 let venue: PartyVenue;
