@@ -779,7 +779,7 @@ async function runCaptured(fixture: SpareJoinFixture, log: readonly string[]): P
             await next();
             if (delayConfirmation && c.res.status === 200) chartDelivered = true;
           });
-          app.use("/api/node/peer-status", (c, next) =>
+          app.use("/api/node/peer-status", async (c, next) =>
             delayConfirmation && chartDelivered ? c.body(null, 503) : next(),
           );
         },
