@@ -7,7 +7,7 @@ import {
   tenders,
   type Transaction,
 } from "@waitron/db";
-import { MANUAL_PROVIDER, payments } from "@waitron/payments";
+import { MANUAL_PROVIDER, payments, type PaymentRow } from "@waitron/payments";
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import {
   addDecimal,
@@ -27,6 +27,53 @@ const maximum = (left: Decimal, right: Decimal) =>
   compareDecimal(left, right) >= 0 ? left : right;
 const minimum = (left: Decimal, right: Decimal) =>
   compareDecimal(left, right) <= 0 ? left : right;
+
+function subtractUnmatchedProviderReturns(
+  applied: Decimal,
+  tip: Decimal,
+  provided: Decimal,
+  accounted: Decimal,
+): [applied: Decimal, tip: Decimal] {
+  const extra = maximum(ZERO, subtractDecimal(provided, accounted));
+  const appliedExtra = minimum(applied, extra);
+  return [
+    subtractDecimal(applied, appliedExtra),
+    maximum(ZERO, subtractDecimal(tip, subtractDecimal(extra, appliedExtra))),
+  ];
+}
+
+export async function billCardRefundRemaining(
+  tx: Transaction,
+  billPaymentId: string,
+  capture: Pick<PaymentRow, "id" | "state" | "amount">,
+  applied: Decimal,
+  tip: Decimal,
+): Promise<[applied: Decimal, tip: Decimal]> {
+  const providerReturns = await tx
+    .select({ amount: paymentRefunds.amount })
+    .from(paymentRefunds)
+    .where(and(eq(paymentRefunds.paymentId, capture.id), eq(paymentRefunds.state, "succeeded")));
+  const cardReturns = await tx
+    .select({ appliedAmount: refunds.appliedAmount, tipAmount: refunds.tipAmount })
+    .from(refunds)
+    .where(
+      and(
+        eq(refunds.billPaymentId, billPaymentId),
+        eq(refunds.state, "completed"),
+        eq(refunds.method, "card"),
+      ),
+    );
+  return subtractUnmatchedProviderReturns(
+    applied,
+    tip,
+    capture.state === "refunded"
+      ? decimal(capture.amount)
+      : sumDecimals(providerReturns.map((refund) => centsToDecimal(refund.amount))),
+    sumDecimals(
+      cardReturns.map((refund) => centsToDecimal(refund.appliedAmount + refund.tipAmount)),
+    ),
+  );
+}
 
 export async function readRefundableTenders(
   tx: Transaction,
@@ -150,7 +197,9 @@ export async function readRefundableTenders(
       manual = payment.provider === MANUAL_PROVIDER;
       const preInvoice = sumDecimals(
         priorBill
-          .filter((refund) => refund.billPaymentId === row.billPaymentId)
+          .filter(
+            (refund) => refund.billPaymentId === row.billPaymentId && refund.method === "card",
+          )
           .map((refund) => addDecimal(refund.appliedAmount, refund.tipAmount)),
       );
       const original = originalBills.find((bill) => bill.id === row.billPaymentId);
@@ -169,7 +218,7 @@ export async function readRefundableTenders(
         addDecimal(preInvoice, retainedReturns),
         sumDecimals(
           returns
-            .filter((refund) => refund.state === "completed")
+            .filter((refund) => refund.state === "completed" && refund.method === "card")
             .map((refund) => addDecimal(refund.appliedAmount, refund.tipAmount)),
         ),
       );
@@ -182,10 +231,7 @@ export async function readRefundableTenders(
                 .filter((refund) => refund.paymentId === payment.id)
                 .map((refund) => refund.amount),
             );
-      const extra = maximum(ZERO, subtractDecimal(provided, accounted));
-      const appliedExtra = minimum(applied, extra);
-      applied = subtractDecimal(applied, appliedExtra);
-      tip = maximum(ZERO, subtractDecimal(tip, subtractDecimal(extra, appliedExtra)));
+      [applied, tip] = subtractUnmatchedProviderReturns(applied, tip, provided, accounted);
     }
     if (compareDecimal(addDecimal(applied, tip), ZERO) === 0 && pending === undefined) continue;
     result.push({

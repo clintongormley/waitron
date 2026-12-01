@@ -205,6 +205,7 @@ export interface CashUp {
   byOrigin: OriginCashUp[];
   tenderTotal: Decimal;
   tipTotal: Decimal;
+  cashGivenBackForCardPayments?: Decimal;
 }
 
 export interface CloseCounts {

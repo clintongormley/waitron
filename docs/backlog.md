@@ -641,10 +641,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   20-connection test on 1 December 2026 (A1761-0; result in the design's §3.1). The starter
   "Handheld" profile becomes "Waiter". [Design](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
-- **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash refunds for card payments still need their
-  own PIN permission. The till needs to show the extra on an issued bill and offer a manager a
-  refund. Sales and Find a bill still need to show the amount held, and the staff guides need the
-  new steps. The first version that reaches venues includes both the open-bill edits and day close.
+- **Overpaid open bills (OVERPAID-BILLS, lane F).** Roles can grant cash back for card payments.
+  The box supports it for open and day-closed bills and counts it in cash-up. Give money back on
+  issued receipts and invoice correction still need the same choice. The till needs to show the
+  extra on a day-closed bill and offer a manager a refund. Sales and Find a bill still need to show
+  the amount held, and the staff guides need the new steps.
   [Design](superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane I).** Owner, 24

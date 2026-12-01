@@ -243,6 +243,30 @@ describe("computeCashUp — settled-tender refunds", () => {
     expect((await run()).tipTotal).toBe("-7.25");
   });
 
+  it("debits the drawer for a card payment returned in cash on the refund day", async () => {
+    const { orderId } = await seedOpenOrder(suite.db, venue, 1);
+    const billPaymentId = await seedBillPayment(
+      suite.db,
+      { workingOrderId: orderId, deviceId: venue.deviceId },
+      { method: "card", applied: "100.00", tip: "7.25", state: "received", at: DAY1 },
+    );
+    await seedBillRefund(
+      suite.db,
+      { billPaymentId, deviceId: venue.deviceId, nodeId: venue.nodeId },
+      { payout: "cash", applied: "20.00", tip: "2.00", state: "completed", at: DAY2 },
+    );
+    expect(await run({ businessDay: "2026-08-04" })).toMatchObject({
+      tenderTotal: "107.25",
+      byOrigin: [{ byMethod: [{ method: "card", amount: "107.25", tip: "7.25" }] }],
+    });
+    expect(await run()).toMatchObject({
+      tenderTotal: "-22.00",
+      tipTotal: "-2.00",
+      cashGivenBackForCardPayments: "22.00",
+      byOrigin: [{ cashTakings: "-22.00", byMethod: [{ method: "cash", amount: "-22.00" }] }],
+    });
+  });
+
   it.each([
     [
       "summer cutover",

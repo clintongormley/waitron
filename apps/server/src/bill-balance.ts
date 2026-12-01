@@ -45,6 +45,7 @@ import "./errors.js";
 
 /** Money given back from one bill payment before the invoice. */
 export interface BillRefundView {
+  method?: "cash";
   refusalReason?: RefundRefusalReason;
   id: string;
   paymentId: string;
@@ -111,8 +112,9 @@ export interface BillBalance {
   beingPaidOn?: { billId: string; billNumber: number | null };
 }
 
-export function toRefundView(refund: RefundRow): BillRefundView {
+export function toRefundView(refund: RefundRow, originalMethod?: "cash" | "card"): BillRefundView {
   return {
+    ...(originalMethod === "card" && refund.method === "cash" ? { method: "cash" } : {}),
     id: refund.id,
     paymentId: refund.billPaymentId!,
     submissionId: refund.submissionId,
@@ -164,7 +166,9 @@ function toView(
     state: payment.state,
     createdAt: payment.createdAt,
     receivedAt: payment.receivedAt,
-    refunds: refunds.filter((refund) => refund.billPaymentId === payment.id).map(toRefundView),
+    refunds: refunds
+      .filter((refund) => refund.billPaymentId === payment.id)
+      .map((refund) => toRefundView(refund, payment.method)),
   };
 }
 /** The card payments keyed on a separate terminal: their provider row is the manual one, written in

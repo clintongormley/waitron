@@ -110,10 +110,17 @@ function lineIdsOf(value: unknown, lineId: string | null): string[] | undefined 
 
 function requireApproverPermission(
   value: string | undefined,
-): "adjustment.approve" | "sale.refund" | "sale.rectify" | "node.manage" | "order.custom_item" {
+):
+  | "adjustment.approve"
+  | "sale.refund"
+  | "sale.refund_cash_for_card"
+  | "sale.rectify"
+  | "node.manage"
+  | "order.custom_item" {
   if (
     value !== "adjustment.approve" &&
     value !== "sale.refund" &&
+    value !== "sale.refund_cash_for_card" &&
     value !== "sale.rectify" &&
     value !== "node.manage" &&
     value !== "order.custom_item"

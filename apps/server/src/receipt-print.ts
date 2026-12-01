@@ -879,10 +879,14 @@ export async function enqueueRefundDrawer(
   operatorId: string,
   authorization: { authorizedBy: string; viaOverride: boolean },
   printers: PrinterLookup = printerLookup(tx, cfg.origin),
+  required = false,
 ): Promise<void> {
   if (cfg.origin.source !== "device") return;
   const printer = await drawerPrinter(printers);
-  if (printer === undefined) return;
+  if (printer === undefined) {
+    if (required) throw new AppError("drawer.no_printer", { deviceId: cfg.origin.deviceId });
+    return;
+  }
   const [refund] = await tx
     .update(refunds)
     .set({ drawerOpenedAt: sql`${refunds.completedAt}` })

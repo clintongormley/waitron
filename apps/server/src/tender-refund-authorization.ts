@@ -9,8 +9,11 @@ import {
 } from "@waitron/db";
 import {
   authorize,
+  authorizeApproval,
+  authorizeByPin,
   canUseDeviceProfile,
   holds,
+  readPersonAuthority,
   verifyThrottledCredential,
   type Authorization,
   type Override,
@@ -137,6 +140,25 @@ export async function confirmManualRefundAuthority(
   if (!holds(confirmer.authority, "sale.refund"))
     throw new AppError("authorization.not_permitted", { permission: "sale.refund" });
   return { ...authorization, authorizedBy: override.personId, viaOverride: true };
+}
+
+export async function authorizeCashForCard(
+  tx: Transaction,
+  operator: { personId: string; attempts: PinAttempts },
+  override: ReturnType<typeof withCheck>,
+  permission: "payment.take" | "sale.refund",
+): Promise<Authorization> {
+  const cashPermission = "sale.refund_cash_for_card";
+  if (override === undefined)
+    throw new AppError("authorization.not_permitted", { permission: cashPermission });
+  const approval = await authorizeByPin(
+    tx,
+    { permission: cashPermission, override },
+    operator.attempts,
+  );
+  if (!holds(await readPersonAuthority(tx, operator.personId), permission))
+    await authorizeApproval(tx, { personId: approval.authorizedBy, permission });
+  return approval;
 }
 
 // The body must call authorizeRefund before writing. PIN derivation runs ahead of the write lock;

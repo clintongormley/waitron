@@ -1557,6 +1557,9 @@ describe("what the till reads", () => {
       { personId: venue.supervisorId, displayName: "Sara" },
     ]);
     expect((await approvers("?permission=sale.refund")).json).toEqual(comps.json);
+    expect(
+      await approvers("?permission=sale.refund&permission=sale.refund_cash_for_card"),
+    ).toMatchObject({ status: 200, json: comps.json });
     expect((await approvers("?permission=node.manage")).json).toEqual([comps.json[0]]);
     await withTransaction(venue.db, (tx) =>
       tx.execute(

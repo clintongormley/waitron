@@ -13,6 +13,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   refunds,
+  drawerOpens,
   incidents,
   diningTables,
   partyTables,
@@ -30,6 +31,7 @@ import {
 } from "@waitron/identity";
 import { loadKeyRing } from "@waitron/credentials";
 import type { PaymentProvider, RefundAnswer, RefundLookup } from "@waitron/payments";
+import { findPaymentByBillPayment, recordRefund } from "@waitron/payments";
 import { SumUpCloudProvider } from "@waitron/payments-sumup";
 import type { SumUpClient, SumUpTransaction } from "@waitron/payments-sumup";
 import { AppError, decimal, jobOrigin } from "@waitron/shared";
@@ -151,6 +153,8 @@ interface RefundAsk {
   applied: string;
   tip?: string;
   manualConfirmed?: boolean;
+  cashInstead?: boolean;
+  withoutPin?: boolean;
   app?: Hono;
   cookie?: string;
 }
@@ -170,8 +174,9 @@ async function refund(billId: string, paymentId: string, ask: RefundAsk) {
       appliedAmount: ask.applied,
       tipAmount: ask.tip ?? "0.00",
       reason: REASON,
-      override: { personId: venue.adminId, pin: "1234" },
+      ...(ask.withoutPin ? {} : { override: { personId: venue.adminId, pin: "1234" } }),
       ...(ask.manualConfirmed === undefined ? {} : { manualConfirmed: ask.manualConfirmed }),
+      ...(ask.cashInstead === undefined ? {} : { cashInstead: ask.cashInstead }),
     },
   );
   return {
@@ -314,6 +319,99 @@ function expectRefusedInProgress(answers: Record<string, Answer>, billId: string
     expect(answer.json.params).toEqual({ workingOrderId: billId });
   }
 }
+
+it("requires a PIN to give cash back even when the operator can refund the excess", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const card = await pay(billId, "card", "15.00");
+  expect(card.answer.status).toBe(200);
+  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
+    status: 200,
+  });
+  const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
+  const before = await drawers();
+  const { answer } = await refund(billId, card.id, {
+    applied: "5.00",
+    cashInstead: true,
+    withoutPin: true,
+  });
+  expect(answer.json).toMatchObject({
+    code: "authorization.not_permitted",
+    params: { permission: "sale.refund_cash_for_card" },
+  });
+  expect(await refundRowsOf(card.id)).toEqual([]);
+  expect(await drawers()).toBe(before);
+});
+
+it("pays the day-close excess in cash once, without affecting the card or issuing again", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const card = await pay(billId, "card", "15.00");
+  expect(card.answer.status).toBe(200);
+  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
+    status: 200,
+  });
+  const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
+  expect(outcome).toMatchObject({ kind: "issued" });
+  const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
+  const before = await drawers();
+  const app = venue.appAt(clockAtIso(new Date(closedAt.getTime() + 60_000).toISOString()));
+  const { answer, again, submissionId } = await refund(billId, card.id, {
+    applied: "5.00",
+    cashInstead: true,
+    app,
+  });
+  expect(answer).toMatchObject({
+    status: 200,
+    json: { refund: { method: "cash", state: "completed" }, balance: { status: "settled" } },
+  });
+  expect((await again(app)).answer.json.refund).toEqual(answer.json.refund);
+  expect(
+    (await refund(billId, card.id, { applied: "5.00", submissionId, app })).answer.json,
+  ).toMatchObject({ code: "submission.id_reused" });
+  const row = await onlyRefundOf(card.id);
+  expect(row).toMatchObject({ method: "cash", manual: false, authorizedBy: venue.adminId });
+  expect(providerRefundsOf(card.id)).toEqual([]);
+  expect(callsFor(row.id)).toEqual([]);
+  expect(await drawers()).toBe(before + 1);
+  expect(
+    await venue.db.select().from(drawerOpens).where(eq(drawerOpens.billPaymentId, card.id)),
+  ).toMatchObject([
+    {
+      reason: "bill_refund",
+      personId: venue.operatorId,
+      authorizedBy: venue.adminId,
+      viaOverride: true,
+    },
+  ]);
+  expect(fiscalRecordCount(venue, billId)).toBe(1);
+});
+
+it.each([true, false])(
+  "shares the card's remaining balance for a cash choice of %s",
+  async (cashInstead) => {
+    const billId = await bill("Octopus", "Octopus", "Octopus", "Octopus", "Octopus", "Octopus");
+    const card = await pay(billId, "card", "100.00");
+    expect(card.answer.status).toBe(200);
+    expect(
+      (await refund(billId, card.id, { applied: "20.00", cashInstead: true })).answer.json,
+    ).toMatchObject({ refund: { method: "cash", state: "completed" } });
+    const capture = await findPaymentByBillPayment(venue.db, card.id);
+    await inTx(venue, (tx) =>
+      recordRefund(tx, {
+        provider: capture!.provider,
+        paymentRef: capture!.paymentRef,
+        amount: decimal("10.00"),
+        providerRefundRef: randomUUID(),
+      }),
+    );
+    expect(
+      (await refund(billId, card.id, { applied: "80.00", cashInstead })).answer.json,
+    ).toMatchObject({ code: "bill.refund_exceeds_payment", params: { applied: "70.00" } });
+    expect(await refundRowsOf(card.id)).toHaveLength(1);
+    expect(
+      (await refund(billId, card.id, { applied: "70.00", cashInstead })).answer.json,
+    ).toMatchObject({ refund: { appliedAmount: "70.00", state: "completed" } });
+  },
+);
 
 it("settles an issued day-close bill only when recovery confirms its card refund", async () => {
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");

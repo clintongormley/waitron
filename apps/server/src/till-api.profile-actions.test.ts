@@ -620,7 +620,7 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (source)",
     actions: ["take-cash", "hand-keyed-card-payment", "integrated-card-payment"],
     basis:
-      'Conditional on original tender, not all three at once. Own "a refund checks the action its payment was taken with"; tender-refund-api.test.ts: "%s creation and retry require the tender\'s current capability"',
+      'A bill refund checks the original tender or the cash payout; tender-refund-api.test.ts: "%s creation and retry require the tender\'s current capability"',
     routes: [
       "POST /api/working-orders/:id/payments/:paymentId/refunds",
       "POST /api/transactions/:saleId/refunds",
@@ -1540,6 +1540,26 @@ describe("a refund checks the action its payment was taken with", () => {
       expect(answer.body.error?.code).toBe("management.request_invalid");
     });
   }
+
+  it("uses the device's cash capability when returning a reader payment in cash", async () => {
+    const path = `/api/working-orders/${bill}/payments/${paid.reader}/refunds`;
+    const body = {
+      submissionId: randomUUID(),
+      appliedAmount: "1.00",
+      tipAmount: "0.00",
+      reason: "Guest asked for cash",
+      cashInstead: true,
+    };
+    const withoutCash = await signIn(allBut("take-cash"));
+    const refused = await send(withoutCash.cookie, "POST", path, body);
+    expect(refused.body.error?.code).toBe("device.cash_not_allowed");
+    const withoutReader = await signIn(allBut("integrated-card-payment"));
+    const needsPin = await send(withoutReader.cookie, "POST", path, body);
+    expect(needsPin.body.error).toEqual({
+      code: "authorization.not_permitted",
+      params: { permission: "sale.refund_cash_for_card" },
+    });
+  });
 });
 
 it("lets admitted staff save display zones while their profile still refuses ordering", async () => {

@@ -23,6 +23,11 @@ export const PERMISSION_TEXT: Readonly<Record<string, PermissionText>> = {
     label: "permission.sale.refund",
     help: "permission.sale.refund.help",
   },
+  "sale.refund_cash_for_card": {
+    area: "sales",
+    label: "permission.sale.refund_cash_for_card",
+    help: "permission.sale.refund_cash_for_card.help",
+  },
   "sale.rectify": {
     area: "sales",
     label: "permission.sale.rectify",
