@@ -358,7 +358,8 @@ describe("Opening hours year", () => {
     applyTokens(el);
     const cards = [...root(el).querySelectorAll<HTMLElement>(".months .month")];
     for (const [width, count] of [
-      [1500, 4],
+      [1476, 4],
+      [1475, 3],
       [1280, 3],
       [390, 1],
     ] as const) {
@@ -372,6 +373,21 @@ describe("Opening hours year", () => {
         el.getBoundingClientRect().right,
       );
     }
+  });
+
+  it("keeps the dates touch-sized in one month with its own horizontal scroll", async () => {
+    const el = await mount();
+    el.style.width = "320px";
+    applyTokens(el);
+    const months = root(el).querySelector<HTMLElement>(".months")!;
+    expect(months.clientWidth).toBe(320);
+    expect(months.scrollWidth).toBeGreaterThan(months.clientWidth);
+    const rightmost = dayButton(el, "2027-01-03");
+    await userEvent.click(rightmost);
+    expect(rightmost.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+    expect(rightmost.getBoundingClientRect().right).toBeLessThanOrEqual(
+      months.getBoundingClientRect().right,
+    );
   });
 
   const partialClosures = { Closed: null, "closes 15:00": "15:00" };

@@ -61,11 +61,14 @@ it("keeps a 44-pixel target for the season menu, read-only week and Add season",
     expect(width).toBeGreaterThanOrEqual(44);
     expect(height).toBeGreaterThanOrEqual(44);
   };
-  checkTarget(menu.shadowRoot!.querySelector("button")!);
+  const managed = menu.shadowRoot!.querySelector("button")!;
+  checkTarget(managed);
+  const managedChipHeight = chips()[0]!.getBoundingClientRect().height;
   checkTarget(el.shadowRoot!.querySelector<HTMLButtonElement>(".add")!);
   el.readOnly = true;
   await el.updateComplete;
   checkTarget(chips()[0]!.querySelector("button")!);
+  expect(chips()[0]!.getBoundingClientRect().height).toBe(managedChipHeight);
 });
 
 it("labels each chip from the server's last day and tints it by its season's stored colour", async () => {

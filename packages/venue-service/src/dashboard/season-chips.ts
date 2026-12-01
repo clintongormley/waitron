@@ -45,7 +45,8 @@ export class SeasonChips extends LitElement {
         font: inherit;
         overflow-wrap: anywhere;
       }
-      .chip.managed {
+      .chip.managed,
+      .chip:has(.read-week) {
         padding: 0;
       }
       wt-row-actions {
@@ -79,7 +80,7 @@ export class SeasonChips extends LitElement {
       .read-week {
         min-inline-size: var(--wt-tap-min);
         min-block-size: var(--wt-tap-min);
-        padding: 0;
+        padding: var(--wt-space-1) var(--wt-space-3);
         border: 0;
         background: transparent;
         color: inherit;

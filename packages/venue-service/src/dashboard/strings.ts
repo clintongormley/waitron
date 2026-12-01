@@ -100,7 +100,7 @@ const en = {
   "calendar.key_label": "Calendar marks",
   "calendar.key_guide": "Calendar guide",
   "calendar.key_help":
-    "Holidays are red and special days have a purple mark. Choose a day to see its hours, or a season to set its standard week.",
+    "Holidays are red, special days have a purple border. Click a day to see its hours, or a season to set its standard week.",
   "calendar.area_required":
     "{year}: only official holidays for the whole province are shown until you choose the holiday area here.",
   "special.new": "Add special day",
@@ -1223,7 +1223,7 @@ const es: Record<keyof typeof en, string> = {
   "calendar.key_label": "Marcas del calendario",
   "calendar.key_guide": "Guía del calendario",
   "calendar.key_help":
-    "Los festivos van en rojo y los días especiales llevan una marca morada. Elige un día para consultar su horario o una temporada para configurar su semana habitual.",
+    "Los festivos van en rojo y los días especiales llevan un borde morado. Elige un día para consultar su horario o una temporada para configurar su semana habitual.",
   "calendar.area_required":
     "{year}: solo se muestran los festivos oficiales de toda la provincia hasta que elijas aquí la zona de festivos.",
   "special.new": "Añadir día especial",

@@ -303,9 +303,6 @@ export class OpeningHoursMonthView extends LitElement {
         td:not(:first-child) .row-name {
           visibility: hidden;
         }
-        .row-name {
-          block-size: 1lh;
-        }
         tr:has(.empty-track) .track-wrap {
           min-block-size: 1lh;
         }

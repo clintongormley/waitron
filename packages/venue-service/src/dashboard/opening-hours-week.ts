@@ -564,7 +564,7 @@ export class OpeningHoursWeekView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${drawn ? this.#body(drawn, (body) => this.#day(body)) : nothing}`;
+      ${drawn ? html`${calendarKey("week")}${this.#body(drawn, (body) => this.#day(body))}` : nothing}`;
   }
 
   #dayTitle(day: Day | undefined) {
@@ -665,7 +665,6 @@ export class OpeningHoursWeekView extends LitElement {
             </div>`
           : nothing
       }
-      ${calendarKey("week")}
       <div
         class="card"
         data-test="day-card"

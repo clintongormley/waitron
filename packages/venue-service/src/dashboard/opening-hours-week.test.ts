@@ -88,6 +88,8 @@ describe("Opening hours week", () => {
         "Today",
         "Zone closed",
       ]);
+      expect(key.querySelector(".sample.closed")).toBeNull();
+      expect(getComputedStyle(key.querySelector(".sample.special")!).borderTopWidth).toBe("0px");
       const sample = key.querySelector(".sample.zone-closed")!;
       expect(getComputedStyle(sample).backgroundImage).toBe(stripes);
     }
@@ -98,7 +100,7 @@ describe("Opening hours week", () => {
     const el = await mount({ date });
     const colour = () =>
       getComputedStyle(testId(el, "calendar-key")!.querySelector(".sample.special")!)
-        .borderTopColor;
+        .borderBottomColor;
     const check = (day: HTMLElement) => {
       expect(getComputedStyle(day).borderBottomColor).toBe(colour());
       expect(getComputedStyle(day).borderBottomStyle).toBe("solid");
@@ -466,7 +468,9 @@ describe("Opening hours week on a phone", () => {
   it("names the day's special day or holiday under the head", async () => {
     const el = await mount({ date: "2026-12-08" });
     const underHead = () =>
-      root(el).querySelector<HTMLElement>('.head + slot[name="calendar-header"] + .day-names');
+      root(el).querySelector<HTMLElement>(
+        '.head + slot[name="calendar-header"] + .calendar-key + .day-names:has(+ .card)',
+      );
     expect(text(underHead()?.querySelector(".name.holiday"))).toBe("Immaculate Conception");
     el.date = "2026-12-14";
     await el.updateComplete;

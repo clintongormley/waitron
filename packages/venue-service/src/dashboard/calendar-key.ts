@@ -70,6 +70,12 @@ export const calendarKeyStyles = css`
   .key .sample.special {
     border: var(--wt-field-line-width-active) solid var(--wt-color-palette-purple);
   }
+  .calendar-key[data-view="month"] .sample.special {
+    border-width: var(--wt-field-line-width-active) 0 0;
+  }
+  .calendar-key[data-view="week"] .sample.special {
+    border-width: 0 0 var(--wt-field-line-width-active);
+  }
   .key .sample.closed {
     background: var(--wt-color-day-closed);
   }
@@ -92,11 +98,15 @@ export function calendarKey(view: "year" | "month" | "week") {
   const year = view === "year";
   const item = (kind: string, label: Parameters<typeof t>[0]) =>
     html`<li><span class="sample ${kind}" aria-hidden="true"></span>${t(label)}</li>`;
-  return html`<div class="calendar-key" data-test="calendar-key">
+  return html`<div class="calendar-key" data-view=${view} data-test="calendar-key">
     <ul class="key" role="list" aria-label=${t("calendar.key_label")}>
       ${item(year ? "holiday-flag holiday" : "holiday", "year.public_holiday")}
       ${item("special", "calendar.special_day")}
-      ${item("closed", year ? "year.closed_all_day" : "hours.closed")}
+      ${
+        view === "week"
+          ? html`<li>${t("hours.closed")}</li>`
+          : item("closed", year ? "year.closed_all_day" : "hours.closed")
+      }
       ${item("today", "hours.today")}
       ${view === "week" ? item("zone-closed", "calendar.zone_closed") : nothing}
       ${year ? html`<li>${t("year.day_colours")}</li>` : nothing}
