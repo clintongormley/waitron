@@ -748,22 +748,22 @@ export async function previewAdjustment(
           })),
         }));
   const swapped = await replacingDishTotal(tx, cfg, ask, plan);
-  const reduction = swapped?.takes ?? addDecimal(plan.reduction, centsToDecimal(regrouped));
+  const dish = plan.held?.kind === "line" ? await heldDishTotal(tx, cfg, ask, plan) : null;
+  const reduction =
+    swapped?.takes ?? dish?.takes ?? addDecimal(plan.reduction, centsToDecimal(regrouped));
   const replaces = replacing?.replaces ?? (await heldReplacement(tx, ask, plan.held));
   // The trial write wakes commit observers even when its savepoint rolls back, so it runs only in the
   // cases below, where the lines alone show the wrong figures for a bill holding discounts.
   const pending = plan.asked === null ? await readPendingDiscounts(tx, [ask.orderId]) : [];
   const shown =
-    plan.held?.kind === "line"
-      ? await heldDishTotal(tx, cfg, ask, plan)
-      : pending.length > 0 &&
-          (ask.action === "cancel" ||
-            pending.some(({ setMenuId }) => setMenuId !== null) ||
-            (await readPaymentRows(tx, [ask.orderId])).rows.some(
-              ({ state }) => state === "received",
-            ))
-        ? await previewDiscountedTotal(tx, cfg, ask, plan)
-        : null;
+    dish ??
+    (plan.held?.kind !== "line" &&
+    pending.length > 0 &&
+    (ask.action === "cancel" ||
+      pending.some(({ setMenuId }) => setMenuId !== null) ||
+      (await readPaymentRows(tx, [ask.orderId])).rows.some(({ state }) => state === "received"))
+      ? await previewDiscountedTotal(tx, cfg, ask, plan)
+      : null);
   const billTotal =
     swapped ??
     (plan.asked !== null
@@ -785,7 +785,7 @@ export async function previewAdjustment(
     nominalValue: money(plan.nominal),
     billTotal: { before: money(billTotal.before), after: money(billTotal.after) },
     needsApproval: plan.approval === null ? null : wireApproval(plan.approval),
-    lines,
+    lines: dish?.lines ?? lines,
     ...(replaces === null ? {} : { replaces }),
     ...(plan.pastLimits === null ? {} : { pastLimits: plan.pastLimits }),
   };

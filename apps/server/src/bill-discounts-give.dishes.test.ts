@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { adjustments } from "@waitron/adjustments";
 import { activityLog, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -432,6 +432,33 @@ describe("a till row of several portions", () => {
     expect((await payInCash(billId)).status).toBe(200);
     expect(await salesOf(venue, billId)).toEqual([{ total: 2160 }]);
     expect(await held(billId)).toEqual([]);
+  });
+
+  it("records 10% off a row of three at the invoice on its first portion, as the till shows the row", async () => {
+    const { billId } = await billOf([{ name: "Croquettes", quantity: "3" }]);
+    const portions = (await rowsOf(venue, billId)).map(({ id }) => id);
+    const ask = {
+      ...tenPercent,
+      lineId: portions[1],
+      lineIds: [portions[1], portions[0], portions[2]],
+    };
+    // Held rows made in one millisecond, as a quick give makes them, have ids in no order.
+    vi.setSystemTime(new Date());
+    try {
+      expect((await give(billId, ask)).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect((await payInCash(billId)).status).toBe(200);
+
+    const records = await inTx(venue, (tx) =>
+      tx
+        .select({ lineId: adjustments.lineId, reduction: adjustments.reduction })
+        .from(adjustments)
+        .where(eq(adjustments.workingOrderId, billId)),
+    );
+    expect(records).toEqual([{ lineId: portions[0], reduction: 99 }]);
   });
 
   it("holds 5.00 off 1 of the row on the last Burger alone", async () => {

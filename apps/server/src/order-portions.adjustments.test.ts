@@ -1011,7 +1011,9 @@ describe("A803 portions: part of a row, and a row's extras", () => {
       ["Bread", "2.50", null],
     ]);
     const members = await dishesNamed(bill.billId, "Croquettes");
-    expect(await recordedOn(bill.billId)).toMatchObject([{ lineId: members[2], splits: [] }]);
+    expect(await recordedOn(bill.billId)).toMatchObject([
+      { lineId: members[2], splits: [{ from: members[0], to: members[2] }] },
+    ]);
 
     // A full invoice places the entry under the portion taken and marks the family, as today.
     const groupedF1 = await groupedBill(lines);
@@ -1050,7 +1052,10 @@ describe("A803 portions: part of a row, and a row's extras", () => {
           stage: "fired",
           lineName: "Croquettes",
           lineListUnitPrice: 333,
-          splits: ['{"from":"Croquettes 3.00","to":"Croquettes 2.99"}'],
+          splits: [
+            '{"from":"Croquettes 3.00","to":"Croquettes 2.99"}',
+            '{"from":"Croquettes 3.33","to":"Croquettes 3.00"}',
+          ],
         },
         {
           lineId: "Croquettes 3.00",
@@ -1064,7 +1069,7 @@ describe("A803 portions: part of a row, and a row's extras", () => {
           stage: "fired",
           lineName: "Croquettes",
           lineListUnitPrice: 333,
-          splits: [],
+          splits: ['{"from":"Croquettes 3.33","to":"Croquettes 3.00"}'],
         },
       ],
       filed: [
@@ -1113,8 +1118,9 @@ describe("A803 portions: part of a row, and a row's extras", () => {
       ],
       printedTotal: ["TOTAL         11,82 €", "TOTAL         11,83 €"],
     });
-    // The part is split off one line when given, so its record names only the second price's split.
-    expect(grouped.record.splits).toHaveLength(1);
+    // The part is split off one line when given; its record names the second price's split and the
+    // split the give made, as the row's names the portion it was taken from.
+    expect(grouped.record.splits).toHaveLength(2);
     const members = await dishesNamed(bill.billId, "Croquettes");
     expect((await pricesOf(bill.billId)).map(([, unit]) => unit)).toEqual([
       "3.33",
@@ -1126,7 +1132,7 @@ describe("A803 portions: part of a row, and a row's extras", () => {
     expect(more).toEqual([]);
     expect({ lineId: record!.lineId, splits: record!.splits ?? [] }).toEqual({
       lineId: members[1],
-      splits: [],
+      splits: [{ from: members[0], to: members[1] }],
     });
   });
 
@@ -1173,7 +1179,10 @@ describe("A803 portions: part of a row, and a row's extras", () => {
       nominalValue: 500,
       beforeAmount: 500,
       afterAmount: 499,
-      splits: ['{"from":"Bread 2.50","to":"Bread 2.49"}'],
+      splits: [
+        '{"from":"Bread 2.50","to":"Bread 2.49"}',
+        '{"from":"Bread 2.50","to":"Bread 2.50"}',
+      ],
     });
     expect(taken(portions.record)).toEqual({
       lineId: "Bread 2.49",
@@ -1182,7 +1191,7 @@ describe("A803 portions: part of a row, and a row's extras", () => {
       nominalValue: 250,
       beforeAmount: 250,
       afterAmount: 249,
-      splits: [],
+      splits: ['{"from":"Bread 2.50","to":"Bread 2.49"}'],
     });
     expect(shape(grouped.filed)).toEqual([
       [1000, 226, 249],
@@ -1655,19 +1664,18 @@ describe("A803 portions: the adjustment routes name a row", () => {
     const preview = await post(billId, body, "/preview");
     expect(preview.status, JSON.stringify(preview.json)).toBe(200);
     expect(preview.json).toMatchObject({
-      reduction: "1.00",
+      reduction: "0.99",
+      billTotal: { before: "9.99", after: "9.00" },
       lines: [
         {
           lineId: members[0],
           lineNo: 1,
-          reduction: "1.00",
-          rows: [
-            { quantity: "2.000", unitGross: "3.00" },
-            { quantity: "1.000", unitGross: "2.99" },
-          ],
+          reduction: "0.99",
+          rows: [{ quantity: "3.000", unitGross: "3.00" }],
         },
       ],
     });
+    expect((preview.json as { lines: unknown[] }).lines).toHaveLength(1);
     const applied = await post(billId, body);
     expect(applied.status, JSON.stringify(applied.json)).toBe(200);
     expect(await recordedOn(billId)).toMatchObject([

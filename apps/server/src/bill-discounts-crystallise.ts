@@ -25,7 +25,7 @@ import {
   thousandthsToDecimal,
   type ErrorParams,
 } from "@waitron/shared";
-import { listValue, readRows, stageOf, type Row } from "./adjustment-rows.js";
+import { cohortFreeKey, listValue, readRows, stageOf, type Row } from "./adjustment-rows.js";
 import { reprice, type Change, type Repriced } from "./adjustment-reprice.js";
 import {
   givenTogether,
@@ -297,14 +297,44 @@ async function writeWorked(
 }
 
 /** One discount given as one row of the till (`given_together`), though a split left it on
- * several lines: the held row of its first part, the line that part is on and its dish, the
- * quantity of every part's line, and what writing each part left to record. */
+ * several lines: the held row of its first part, the first of its lines in line order and that
+ * line's dish, the quantity of every part's line, what writing each part left to record, and the
+ * split the give made of the till row it was given on, if any. */
 interface Given {
   held: PendingDiscount;
   line: Row | null;
   dish: Row | null;
   quantity: number;
   written: Written[];
+  split: AdjustmentSplit | null;
+}
+
+/**
+ * The split a dish's discount given on part of a till row made when it was given: from the first
+ * earlier line of the same dish, with the same note and course, that `given` does not cover, to
+ * `given`'s line; null on any other discount, and where there is no such line. `rows` and `keyOf`
+ * read the bill as it stood before its discounts were written. Recorded as the written discount
+ * recorded it, it marks the two as one dish on a full invoice.
+ */
+function splitGiven(
+  given: Given,
+  rows: readonly Row[],
+  keyOf: (lineId: string) => string,
+): AdjustmentSplit | null {
+  const { line } = given;
+  if (given.held.lineId === null || line === null || line.parentLineId !== null) return null;
+  const covered = new Set(given.written.flatMap(({ covered }) => covered.map(({ id }) => id)));
+  const key = keyOf(line.id);
+  const from = rows.find(
+    (row) =>
+      row.parentLineId === null &&
+      row.lineNo < line.lineNo &&
+      !covered.has(row.id) &&
+      row.note === line.note &&
+      row.courseId === line.courseId &&
+      keyOf(row.id) === key,
+  );
+  return from === undefined ? null : { from: from.id, to: line.id };
 }
 
 /**
@@ -334,7 +364,10 @@ async function recordGiven(tx: Transaction, billId: string, given: Given): Promi
             creditedTo: line.creditedTo,
             stage: stageOf(dish!),
           },
-    splits: given.written.flatMap(({ splits }) => splits),
+    splits: [
+      ...given.written.flatMap(({ splits }) => splits),
+      ...(given.split === null ? [] : [given.split]),
+    ],
     quantity: line === null ? null : thousandthsToDecimal(quantity),
     reason: { id: held.reasonId, name: held.reasonName, policy: held.policySnapshot },
     action: held.action,
@@ -411,6 +444,13 @@ export async function crystalliseBillDiscounts(
     await deletePendingDiscounts(tx, [...discountOf.keys()]);
     const rows = await readRows(tx, billId);
     const lineOf = new Map(rows.map((row) => [row.id, row]));
+    const onDish = input.discounts.some(
+      ({ target }) => target.kind === "line" && lineOf.get(target.lineId!)?.parentLineId === null,
+    );
+    const groups = onDish ? await readLockedLines(tx, billId) : [];
+    const keyOf = (lineId: string) => cohortFreeKey(groups, lineId);
+    const record = async (given: Given) =>
+      recordGiven(tx, billId, { ...given, split: splitGiven(given, rows, keyOf) });
     const parts: Parts = {
       rowOf: new Map(rows.map((row) => [row.id, { ...row }])),
       partsOf: new Map(rows.map(({ id }) => [id, [id]])),
@@ -423,20 +463,22 @@ export async function crystalliseBillDiscounts(
       if (one.holds !== "set_menu_gone") {
         const line = discount.target.kind === "bill" ? null : lineOf.get(discount.target.lineId!)!;
         if (open !== null && open.held.givenTogether !== held.givenTogether) {
-          await recordGiven(tx, billId, open);
+          await record(open);
           open = null;
         }
         const written = await writeWorked(tx, cfg, billId, parts, discount, one);
-        if (open !== null) {
-          open.written.push(written);
-          open.quantity += line?.quantity ?? 0;
-        } else {
-          const dish = line?.parentLineId == null ? line : lineOf.get(line.parentLineId)!;
-          open = { held, line, dish, quantity: line?.quantity ?? 0, written: [written] };
+        const dish = line?.parentLineId == null ? line : lineOf.get(line.parentLineId)!;
+        if (open === null) {
+          open = { held, line, dish, quantity: 0, written: [], split: null };
+        } else if (line !== null && open.line !== null && line.lineNo < open.line.lineNo) {
+          // Rows held together at one moment have ids in no order; the record names the first line.
+          Object.assign(open, { line, dish });
         }
+        open.written.push(written);
+        open.quantity += line?.quantity ?? 0;
       }
     }
-    if (open !== null) await recordGiven(tx, billId, open);
+    if (open !== null) await record(open);
     for (const { entry, held, takes } of standing) {
       await recordActivity(tx, {
         kind: "discount.written_as_it_stood",

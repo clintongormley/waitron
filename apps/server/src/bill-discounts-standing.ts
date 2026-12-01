@@ -232,7 +232,11 @@ export interface AskedDiscount extends HeldTakes {
 
 /** The lines `mine`, one of `worked`'s discounts, moves, each with what it takes off the line as
  * the discounts worked out before it left the line. */
-function linesMovedBy(bill: HeldBill, worked: WorkedBill, mine: WorkedBillDiscount): AskedLine[] {
+export function linesMovedBy(
+  bill: HeldBill,
+  worked: WorkedBill,
+  mine: WorkedBillDiscount,
+): AskedLine[] {
   const left = new Map(bill.input.lines.map((line) => [line.id, line.lineTotal]));
   for (const discount of worked.discounts) {
     if (discount === mine) break;

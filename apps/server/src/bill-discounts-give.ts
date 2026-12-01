@@ -16,21 +16,32 @@ import {
 } from "@waitron/db";
 import { staffPresentationName } from "@waitron/menu";
 import {
+  addDecimal,
   AppError,
   centsToDecimal,
+  compareDecimal,
   decimalToCents,
   MONEY_SCALE,
   thousandthsToDecimal,
   toScale,
+  sumDecimals,
   type Decimal,
 } from "@waitron/shared";
-import type { AdjustmentArgs, AdjustmentAsk, Plan } from "./adjustments-apply.js";
+import { readRows, type Row } from "./adjustment-rows.js";
+import type {
+  AdjustmentArgs,
+  AdjustmentAsk,
+  AdjustmentPreview,
+  Plan,
+} from "./adjustments-apply.js";
 import { invalid, money } from "./bill-allocation.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import {
   askedPosition,
+  linesMovedBy,
   replacedBy,
   workOutAsked,
+  type AskedLine,
   type AskedTarget,
 } from "./bill-discounts-standing.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
@@ -217,8 +228,8 @@ function refuseCutDown(ask: AdjustmentAsk, cutDown: boolean, takes: Decimal): vo
 }
 
 /**
- * The bill's shown total now and once the discount on a dish `plan` judged is held, for the comp
- * window. Worked out without writing where the dish keeps its set menu and its line whole; null,
+ * The bill's shown total now and once the discount on a dish `plan` judged is held, what it takes
+ * and what it takes off each line, for the comp window. Worked out without writing where the dish keeps its set menu and its line whole; null,
  * for its lines alone to give it, where neither held discounts nor set menus can tell the part
  * split off from the rest; else, and on a till row, given, read and undone.
  */
@@ -227,13 +238,18 @@ export async function heldDishTotal(
   cfg: TradingContext,
   ask: AdjustmentAsk,
   plan: Plan,
-): Promise<{ before: Decimal; after: Decimal } | null> {
+): Promise<HeldDishFigures | null> {
   const target = plan.held!;
   const row = plan.portions !== null;
   if (!row && plan.carve === null && plan.released.length === 0) {
     const asked = await workOutAsked(tx, ask, { kind: "line", lineId: plan.line!.id });
     refuseCutDown(ask, asked.cutDown, asked.takes);
-    return { before: asked.now, after: asked.after };
+    return {
+      before: asked.now,
+      after: asked.after,
+      takes: asked.takes,
+      lines: previewLines(plan, asked.lines, plan.rows),
+    };
   }
   if (
     !row &&
@@ -243,8 +259,52 @@ export async function heldDishTotal(
   ) {
     return null;
   }
-  const { before, after } = await givenAndUndone(tx, cfg, ask, plan, target);
-  return { before, after };
+  const figures = await givenAndUndone(tx, cfg, ask, plan, target);
+  return { ...figures, lines: figures.lines! };
+}
+
+/** {@link heldDishTotal}'s figures: the shown totals, what the discount takes and what it takes
+ * off each line the comp window names. */
+export interface HeldDishFigures {
+  before: Decimal;
+  after: Decimal;
+  takes: Decimal;
+  lines: AdjustmentPreview["lines"];
+}
+
+/** Which of a dish's discount's lines `row` is: the dish, or one of its extras by product. */
+function previewKey(row: Row): string {
+  return row.parentLineId === null
+    ? "dish"
+    : JSON.stringify([row.productId, row.name, row.variantName, row.extraListId]);
+}
+
+/**
+ * What the dish's discount `plan` judged takes off each line, as `moved` (the working-out's lines,
+ * `rows` naming each) gives it, named as `plan.changes` names them: one line, or a till row's
+ * first portion and each of its extras for all the row's portions together.
+ */
+function previewLines(
+  plan: Plan,
+  moved: readonly AskedLine[],
+  rows: readonly Row[],
+): AdjustmentPreview["lines"] {
+  const rowOf = new Map(rows.map((row) => [row.id, row]));
+  return plan.changes.map(({ row }) => {
+    const mine = moved.filter(({ lineId }) => previewKey(rowOf.get(lineId)!) === previewKey(row));
+    const priced: { quantity: Decimal; unitGross: Decimal }[] = [];
+    for (const one of mine.flatMap(({ rows: after }) => after)) {
+      const same = priced.find(({ unitGross }) => compareDecimal(unitGross, one.unitGross) === 0);
+      if (same === undefined) priced.push({ ...one });
+      else same.quantity = addDecimal(same.quantity, one.quantity);
+    }
+    return {
+      lineId: row.id,
+      lineNo: row.lineNo,
+      reduction: money(sumDecimals(mine.map(({ reduction }) => reduction))),
+      rows: priced.map(({ quantity, unitGross }) => ({ quantity, unitGross: money(unitGross) })),
+    };
+  });
 }
 
 /**
@@ -267,22 +327,32 @@ export async function replacingDishTotal(
   return givenAndUndone(tx, cfg, ask, plan, target);
 }
 
+/** The bill's shown totals before and once `plan`'s discount is given on `target`, what it takes,
+ * and on a dish what it takes off each line, given, read and undone. */
 async function givenAndUndone(
   tx: Transaction,
   cfg: TradingContext,
   ask: AdjustmentAsk,
   plan: Plan,
   target: HeldTarget,
-): Promise<{ before: Decimal; after: Decimal; takes: Decimal }> {
+): Promise<Omit<HeldDishFigures, "lines"> & { lines?: AdjustmentPreview["lines"] }> {
   const before = await storedOrderTotal(tx, ask.orderId);
   const held = new Set((await readPendingDiscounts(tx, [ask.orderId])).map(({ id }) => id));
   return withWriteUndone(tx, async () => {
     const args = { ...ask, submissionId: randomUUID() };
     await giveHeldDiscount(tx, cfg, args, plan, target, null, null, undefined, undefined);
-    const takes = (await readHeldBillDiscounts(tx, ask.orderId)).worked.discounts
-      .filter(({ id }) => !held.has(id))
-      .reduce((sum, discount) => sum + discount.takes, 0);
-    return { before, after: await storedOrderTotal(tx, ask.orderId), takes: centsToDecimal(takes) };
+    const { bill, worked } = await readHeldBillDiscounts(tx, ask.orderId);
+    const given = worked.discounts.filter(({ id }) => !held.has(id));
+    const takes = centsToDecimal(given.reduce((sum, discount) => sum + discount.takes, 0));
+    const after = await storedOrderTotal(tx, ask.orderId);
+    if (target.kind !== "line") return { before, after, takes };
+    const moved = given.flatMap((one) => linesMovedBy(bill!, worked, one));
+    return {
+      before,
+      after,
+      takes,
+      lines: previewLines(plan, moved, await readRows(tx, ask.orderId)),
+    };
   });
 }
 
