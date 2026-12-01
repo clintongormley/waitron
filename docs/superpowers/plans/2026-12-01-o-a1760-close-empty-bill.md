@@ -1,6 +1,6 @@
 # A1760: close an empty table bill from its ⋮, and the bill sheet on a wide till
 
-Status: PLAN FOR APPROVAL. Lane O, worktree `waitron-fix-o-a1760-close-empty-bill`, branch
+Status: PLAN FOR APPROVAL (fresh Claude read 1 Dec 23:40: no must-fix; its four should-fix points and three nits are applied). Lane O, worktree `waitron-fix-o-a1760-close-empty-bill`, branch
 `fix/o-a1760-close-empty-bill`, from main 73c5db9ae1.
 
 ## Fiscal finding (run, not read)
@@ -56,17 +56,20 @@ in from the bill's ⋮, and any way at all for an empty bill beside other bills,
 - New `apps/server/src/bill-close.ts`, `closeEmptyBill(tx, cfg, billId, command)`. **The bill's
   own checks come first, on every path:** `requireEconomicWrite`; `guardPathParty` with
   `bump: false` (party revision checked, `bill-actions.ts:100-113`); `requireUntouched` (only
-  `open`, no payment row of any kind, `bill-actions.ts:79-86`); a line count of 0, or the new
-  `bill.not_empty { workingOrderId }`; and other tills' drafts, through `requireBillEditors` and
-  `assertBillHasNoUnsent`, as `requirePartyClosingEdits` does (`party-close.ts:115-117`). Then:
-  - If no other bill of the party's family is anything but `abandoned`, it calls `finishTable`
-    (`party-close.ts:48`), which checks and moves on the party revision itself and marks the bill
-    `abandoned`. It answers `{ state: "closed" }`. The checks must come first: `finishTable` alone
-    finishes a party whose only bill is paid (`billOwes`, `party-close.ts:187-195`), which this
-    row must refuse.
-  - Otherwise it moves the party revision on, sets `status: "abandoned"`, and calls
-    `withdrawPendingDepartmentTransfers` and `bumpRevision` as merge does
-    (`bill-actions.ts:205-210`). It answers `{ state: "bill_closed" }`.
+  `open`, no pending or received payment, `bill-payment-rows.ts:162,261-273`;
+  `bill-actions.ts:79-86`); a line count of 0, or the new `bill.not_empty { workingOrderId }`
+  (sending a dish does not move the party revision, so another till's dish sent at the same moment
+  reaches this check); and other tills' drafts, through `requireBillEditors` and
+  `assertBillHasNoUnsent`, as `requirePartyClosingEdits` does (`party-close.ts:115-117`). Then it
+  moves the party revision on, sets `status: "abandoned"`, and calls
+  `withdrawPendingDepartmentTransfers` and `bumpRevision` as merge does
+  (`bill-actions.ts:205-210`). It answers `{ state: "bill_closed" }`.
+- **The route never finishes the table** (plan read, 1 Dec): when the bill is the party's last one,
+  the till calls the existing Finish table route instead (below), so the table finishes exactly as
+  Finish table does, with its floor catch-up, repeat-request record, unserved-dishes check and
+  attendance (`till-table-routes.ts:273-347`, `finish-party-service.ts:98-150`).
+- `bill.not_empty` is registered in full: its type in `apps/server/src/errors.ts`, 409 in
+  `till-api-errors.ts`'s status table, and EN/ES wording in `apps/till/src/i18n/codes.ts`.
 - Route `POST /api/bills/:id/close` in `apps/server/src/till-bill-move-routes.ts`, built like
   merge (`:137-176`): `requireSession(…, { action: "take-orders" })`, `checkZones` on the bill, and
   a body of `expectedPartyRevision`, `partyId` and `expectedEdits`.
@@ -79,13 +82,17 @@ in from the bill's ⋮, and any way at all for an empty bill beside other bills,
 
 - Row **Close this bill** / **Cerrar esta cuenta** (`table.action_close_bill`) at the end of the
   bill's ⋮ (`#billActions`, `apps/till/src/screens/till-table-order-screen.ts:6677`). It appears
-  only when the shown bill is `open`, has `hasPayments` false, a total of 0, no sent line
+  only when the shown bill is `open`, has `hasPayments` false, no sent line
   (`this.lines.length === 0`) and an empty draft. No confirming step: Finish table has none.
+  The same bill hides **Move dishes**, which has nothing to move on it.
 - The screen is at 7,249 of its 7,250-line cap (`scripts/product-file-size-limits.json:34`), so
   `#compBill` (`:2792-2810`) moves to `table-bill-controls.ts` first, making room. No cap is raised.
 - `FloorApi.closeBill` in `apps/till/src/api/floor-api.ts`. The handler in `till-app.ts` (122
-  lines of room) follows `#onMergeBills` (`:18556`). On `closed`, it goes on as
-  `#onFinishTable` does (`#onTableClosed`). On `bill_closed`, it re-reads the party's bills and
+  lines of room) follows `#onMergeBills` (`:18556`). **Last bill:** when no other bill of the
+  party still owes (each is `abandoned` or paid; Finish table's own test, `billOwes`,
+  `party-close.ts:187-195`), the row runs `#onFinishTable` (the existing route and its
+  `#onTableClosed`) instead of `closeBill`. So with bill 1 paid and bill 2 emptied, the table
+  finishes. Otherwise it calls `closeBill`; on `bill_closed` it re-reads the party's bills and
   shows `billToShow(undefined, bills)` (`apps/till/src/state/bill-state.ts:196`), which skips
   abandoned bills. Its refusals go to the existing handling of `party.out_of_date`, `draft.*` and
   `bill.payments_received`. `bill.not_empty` gets EN/ES wording: "Dishes were added to this bill.
@@ -119,24 +126,28 @@ Server, `apps/server/src/bill-close.test.ts`, on `provisionAdjustmentVenue`:
 1. A bill of two emptied by Remove → 200 `bill_closed`, bill `abandoned`, party open, other bill
    untouched, and `sales`/`verifactu_records`/`invoice_series` unchanged. Fails with no route (404),
    or if closing files anything.
-2. The party's only bill → `closed`, party `closed`, `party_tables` gone.
+2. The party's only bill → `bill_closed`, bill `abandoned`; nothing filed (the till sends this
+   case to Finish table, test 9; the route itself stays a plain close).
 3. A kept-charge bill → `bill.not_empty`, still `open`.
-4. A party's only bill, paid → `bill.paid`, and the party is still open. Fails if the
-   last-bill path runs before the bill's checks.
+4. A paid bill → refused (`bill.payments_received`), still `settled`/`open` as it was.
 5. Another till's unsent dish on it → `bill.unsent_dishes`.
 6. A stale party revision → `party.out_of_date`.
 7. Route inventories: `ordering("POST", …/close)` in `till-api.profile-actions.test.ts` (refusing
-   case), a 401 row in `till-device-proof.test.ts`, and a zone row with a refusing case in
-   `till-api.profile-zones.test.ts`.
+   case), a 401 row in `till-device-proof.test.ts`, a zone row with a refusing case in
+   `till-api.profile-zones.test.ts`, and `till-api.session-person.test.ts`'s route walk run
+   (a `BODIES` entry if it needs one).
 
 Till:
 
 8. In `till-table-order-screen.table-menu.test.ts`: the row shows on an empty open bill, and not
    with a line, a draft, a payment, or on a `placed` bill.
-9. In `till-app-table-service.test.ts`: the event calls `closeBill`. `closed` leaves the table and
-   `bill_closed` shows the next bill.
+9. In `till-app-table-service.test.ts`: with another bill still owing, the row calls `closeBill`
+   and shows the next bill; with every other bill paid or none, it calls `finishTable` and leaves
+   the table. Fails if the last-bill case calls `closeBill`.
 10. Sheet: at a short window, rows keep their height and the last row scrolls whole into view.
-    Fails if the inner scroller returns (rows shrink to 44 px).
+    Fails if the inner scroller returns (rows shrink to 44 px). The existing #4495 heading test
+    (`till-table-order-screen.table-menu.test.ts:660-683`) must still pass; it checks only the
+    window's bottom edge, so it would not catch a cut row on its own.
 
 ## Guide, backlog, size
 
