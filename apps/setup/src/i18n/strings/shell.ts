@@ -550,17 +550,17 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "No s’ha pogut activar el servidor. Comprova l’alimentació del servidor i la connexió del dispositiu a la xarxa del servidor. Després, torna-ho a provar. Si veus un avís de certificat, consulta l’ajuda de més avall.",
 
   "shell.adopt.vault_not_empty":
-    "El servidor ja conserva claus per a altres serveis. Si l’uneixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi. Si tornes a començar en el servidor, es guardaran a part o se suprimiran les claus juntament amb la resta de fitxers del restaurant. Si vols conservar les claus, deixa el servidor tal com està.",
+    "El servidor nou ja conserva claus per a altres serveis. Si l’uneixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi. Si tornes a començar en el servidor nou, es guardaran a part o se suprimiran les claus juntament amb la resta de fitxers del restaurant. Si vols conservar les claus, deixa el servidor tal com està.",
   "shell.adopt.vault_key_differs":
-    "Els dos servidors tenen un valor diferent per al paràmetre WAITRON_CREDENTIALS_KEY. Després de la unió, el servidor en configuració no podria obrir les claus que conserva. No s’ha fet cap canvi. Treu el paràmetre WAITRON_CREDENTIALS_KEY del servidor en configuració o fes-lo coincidir amb el del principal. Després, reinicia el servidor en configuració i torna a provar d’unir-lo.",
+    "Els dos servidors tenen un valor diferent per al paràmetre WAITRON_CREDENTIALS_KEY. Després de la unió, el servidor nou no podria obrir les claus que conserva. No s’ha fet cap canvi. Treu el paràmetre WAITRON_CREDENTIALS_KEY del servidor nou o fes-lo coincidir amb el del principal. Després, reinicia el servidor nou i torna a provar d’unir-lo.",
   "shell.adopt.setting_missing":
-    "Falta el paràmetre {variable} al servidor en configuració, que el necessita per arrencar després d’unir-se al principal. No s’ha fet cap canvi. Configura {variable} al servidor, reinicia’l i torna a provar d’unir-lo.",
+    "Falta el paràmetre {variable} al servidor nou, que el necessita per arrencar després d’unir-se al principal. No s’ha fet cap canvi. Configura {variable} al servidor, reinicia’l i torna a provar d’unir-lo.",
   "shell.adopt.setting_unusable":
-    "Amb el valor de {variable}, el servidor en configuració no podria arrencar després d’unir-se al principal. No s’ha fet cap canvi. Canvia {variable} al servidor, reinicia’l i torna a provar d’unir-lo.",
+    "Amb el valor de {variable}, el servidor nou no podria arrencar després d’unir-se al principal. No s’ha fet cap canvi. Canvia {variable} al servidor, reinicia’l i torna a provar d’unir-lo.",
   "shell.adopt.unreleased_build":
-    "La versió instal·lada de Waitron encara no s’ha publicat i no pot gestionar vendes reals. El servidor principal sí que està destinat a vendes reals. No s’ha fet cap canvi. Instal·la una versió publicada al servidor en configuració i torna a provar d’unir-lo.",
+    "La versió instal·lada de Waitron encara no s’ha publicat i no pot gestionar vendes reals. El servidor principal sí que està destinat a vendes reals. No s’ha fet cap canvi. Instal·la una versió publicada al servidor nou i torna a provar d’unir-lo.",
   "shell.adopt.environment_mismatch":
-    "El paràmetre WAITRON_ENV té un valor diferent en cada servidor. Un mode és per a vendes reals i l’altre, per a proves. No s’ha fet cap canvi. Treu WAITRON_ENV del servidor en configuració o fes-lo coincidir amb el mode del principal. Després, reinicia el servidor en configuració i torna a provar d’unir-lo.",
+    "El paràmetre WAITRON_ENV té un valor diferent en cada servidor. Un mode és per a vendes reals i l’altre, per a proves. No s’ha fet cap canvi. Treu WAITRON_ENV del servidor nou o fes-lo coincidir amb el mode del principal. Després, reinicia el servidor nou i torna a provar d’unir-lo.",
   "shell.adopt.generic":
     "El servidor no s’ha pogut unir ara mateix. Comprova l’alimentació i la connexió del servidor i torna-ho a provar.",
   "shell.adopt.incomplete":
@@ -705,8 +705,10 @@ export const shellValencia = {
     "La demostració no està disponible al servidor. Torna a carregar la pàgina per a tornar a la configuració i tria Prepara el teu restaurant, Inicia un restaurant nou o Unix-te a un restaurant o recupera’l.",
   "shell.provision.throwaway_refused":
     "El servidor està marcat per a producció. No oferix Demostració ni Prepara el teu restaurant. Torna a carregar la pàgina per a triar una altra opció.",
+  "shell.adopt.vault_not_empty":
+    "El servidor nou ja conserva claus per a altres serveis. Si l’unixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi. Si tornes a començar en el servidor nou, es guardaran a part o se suprimiran les claus juntament amb la resta de fitxers del restaurant. Si vols conservar les claus, deixa el servidor tal com està.",
   "shell.adopt.setting_missing":
-    "Falta el paràmetre {variable} al servidor en configuració, que el necessita per a arrencar després d’unir-se al principal. No s’ha fet cap canvi. Configura {variable} al servidor, reinicia’l i torna a provar d’unir-lo.",
+    "Falta el paràmetre {variable} al servidor nou, que el necessita per a arrencar després d’unir-se al principal. No s’ha fet cap canvi. Configura {variable} al servidor, reinicia’l i torna a provar d’unir-lo.",
   "shell.adopt.incomplete":
     "Un intent anterior d’unir este servidor a un restaurant es va parar a mitjan procés i el va deixar mig configurat. No es pot completar. L’opció Restablix este servidor esborra el que va deixar l’intent i torna a la primera pàgina de la configuració. Si el servidor apareix a la pàgina Servidors del principal, tria Treu del local a la fila corresponent i després Treu de la llista.",
   "shell.reset.resetting":

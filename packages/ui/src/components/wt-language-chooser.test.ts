@@ -450,6 +450,16 @@ describe("wt-language-chooser", () => {
     },
   );
 
+  it("uses the loaded option name for a staged language when available", async () => {
+    const el = await mountChooser({
+      active: "ca-ES",
+      loadLocales: async () => [{ code: "ca-ES", label: "Català (server)" }],
+    });
+    expect(nameOf(el)).toBe("Català");
+    await open(el);
+    expect(nameOf(el)).toBe("Català (server)");
+  });
+
   it.each(["light", "dark"] as const)(
     "keeps a hovered choice visible against the %s popup",
     async (theme) => {

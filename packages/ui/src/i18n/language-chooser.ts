@@ -1,4 +1,4 @@
-export const stagedLocaleLabels: ReadonlyMap<string, string> = new Map([
-  ["ca-ES", "Català"],
-  ["ca-ES-valencia", "Valencià"],
+export const stagedLocaleLabels: ReadonlyMap<string, { name: string; short: string }> = new Map([
+  ["ca-ES", { name: "Català", short: "CA" }],
+  ["ca-ES-valencia", { name: "Valencià", short: "VA" }],
 ]);

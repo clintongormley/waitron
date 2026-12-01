@@ -281,15 +281,14 @@ export class WtLanguageChooser extends LitElement {
   }
 
   #shortCode(code: string): string {
-    if (code === "ca-ES-valencia") return "VA";
-    return code.split("-")[0]!.toUpperCase();
+    return stagedLocaleLabels.get(code)?.short ?? code.split("-")[0]!.toUpperCase();
   }
 
   #label(code: string): string {
     return (
       this.locales?.find((l) => l.code === code)?.label ??
       SUPPORTED_LOCALES.find((l) => l.code === code)?.label ??
-      stagedLocaleLabels.get(code) ??
+      stagedLocaleLabels.get(code)?.name ??
       code
     );
   }

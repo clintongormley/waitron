@@ -496,7 +496,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
     "El servidor ja no conserva les credencials d’administració. Torna a introduir la contrasenya i el PIN per continuar.",
   "cloud_sign_in.heading": "Connecta’t a Waitron Cloud",
   "cloud_sign_in.copy":
-    "Inicia sessió o crea un compte. Waitron connectarà el servidor quan guardes el local.",
+    "Inicia sessió o crea un compte. Waitron connectarà el servidor quan desis el local.",
   "cloud_sign_in.sign_in": "Inicia sessió a Waitron Cloud",
   "cloud_sign_in.skip": "Omet",
   "cloud_sign_in.error":
@@ -613,7 +613,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
     "El servidor principal s’ha aturat mentre aprovava el servidor de reserva. No s’ha instal·lat res. A la pàgina Servidors del servidor principal, tria Treu del local a la fila del servidor de reserva i després Treu de la llista. Torna a la pàgina d’incorporació i tria Torna a començar.",
   "connect.ended.membership_full": "La llista de servidors del servidor principal és plena.",
   "connect.ended.membership_full_after_link":
-    " i inicia sessió. Si ja hi ha un servidor retirat, tria Treu de la llista a la fila corresponent. Si no, tria Treu del local en un servidor que ja no uses i després Treu de la llista. Torna a la pàgina d’incorporació i tria Torna a començar.",
+    " i inicia sessió. Si ja hi ha un servidor retirat, tria Treu de la llista a la fila corresponent. Si no, tria Treu del local en un servidor que ja no facis servir i després Treu de la llista. Torna a la pàgina d’incorporació i tria Torna a començar.",
   "connect.ended.unknown":
     "El servidor principal ha tancat la sol·licitud. El codi ja no és vàlid i no s’ha enviat res. Tria Torna a començar i obtindràs un codi nou.",
   "connect.ended.code_taken":
@@ -708,7 +708,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "admin.email.hint": "Adreça d’accés i de recuperació del compte",
   "admin.password.label": "Contrasenya",
   "admin.password.error": "Introdueix la contrasenya.",
-  "admin.password.hint": "D’accés al tauler",
+  "admin.password.hint": "Accés al tauler",
   "admin.pin.label": "PIN",
   "admin.pin.error": "Introdueix el teu PIN.",
   "admin.pin.hint": "Xifres d’accés a la caixa",
@@ -742,6 +742,8 @@ export const startCa: Record<keyof typeof startEn, string> = {
 };
 
 export const startValencia = {
+  "cloud_sign_in.copy":
+    "Inicia sessió o crea un compte. Waitron connectarà el servidor quan guardes el local.",
   "admin.cloud_expired":
     "El servidor ja no conserva les credencials d’administració. Torna a introduir la contrasenya i el PIN per a continuar.",
   "emergency.authenticator":
@@ -765,6 +767,8 @@ export const startValencia = {
   "connect.waiting.confirmed": "Ara tria Afig com a servidor de reserva al servidor principal.",
   "connect.elsewhere":
     "La incorporació s’ha iniciat des d’una altra pàgina o dispositiu. El codi només es pot mostrar a la pàgina d’origen. Tria Torna a començar si vols iniciar la incorporació des d’ací. Es tancarà la de l’altra pàgina.",
+  "connect.ended.membership_full_after_link":
+    " i inicia sessió. Si ja hi ha un servidor retirat, tria Treu de la llista a la fila corresponent. Si no, tria Treu del local en un servidor que ja no faces servir i després Treu de la llista. Torna a la pàgina d’incorporació i tria Torna a començar.",
   "connect.refusal.join_invalid":
     "El servidor principal no ha pogut llegir la sol·licitud del servidor de reserva. Torna a triar Unix-te. Si torna a passar, comprova la versió de Waitron dels dos servidors. Ha de ser la mateixa.",
   "connect.refusal.join_not_found":
