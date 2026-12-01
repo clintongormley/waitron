@@ -274,11 +274,14 @@ on a main box that was itself replaced — is reset from a terminal with
 [`deploy/README.md`](../../deploy/README.md#resetting-a-box)), which wipes it back to setup's
 first page.
 
-When a failed on-prem box is replaced by a promoted cloud primary and later comes back, it returns as a
-FENCED ex-primary (membership rejoin R1) — it cannot sell, because the cloud is now the serving primary.
-`waitron-rejoin rejoin` wipes that box's local database so you can re-adopt it as a secondary of the
-current primary. After checking the held chart, it removes any pending restored-first-start marker
-before wiping the database. If that removal fails, your database and `trading.env` stay in place.
+If the old box can receive a reset order, use **Servers** to check which records have arrived
+before you reset it. If the main box lists it as evicted, that route is closed. Keep the old box's
+data if you still need its records.
+
+To re-adopt a fenced old box from a terminal, run `waitron-rejoin rejoin --accept-loss` once you
+are ready to permanently delete any records still held only on that box. The command logs your
+choice before the wipe. It removes any pending restored-first-start marker before
+wiping the database. If that removal fails, your database and `trading.env` stay in place.
 There is no artifact input: the wipe deletes both database files, their write-ahead
 sidecars and Litestream's `.venue.db-litestream/` folder out of the venue directory
 (`src/db-wipe.ts`; a committed row can live in a `-wal` file alone, so the sidecars go too — see
@@ -290,26 +293,16 @@ The whole command runs holding the venue folder's lock (`venue.lock`). `migratio
 data, and removing either would let a second process take a fresh lock beside the one holding it.
 `venue.holder.json`, which names the process holding `venue.lock`, is left in place too.
 
-```
-waitron-rejoin rejoin [--accept-loss]
-```
-
 It reads its own boot env — `WAITRON_STATE_DIR`, `WAITRON_VENUE_DIR` (both resolved exactly as
 `config.ts` resolves them, so an empty value takes the default rather than the working directory),
-`WAITRON_ENV` and `WAITRON_NODE_ID`. Three ordered refusals come before the wipe:
+`WAITRON_ENV` and `WAITRON_NODE_ID`. These refusals come before the wipe.
 
 - **`provisioning.database_in_use`** — another process, usually the running server, is using the venue
   folder. Refused before anything is read or wiped; stop the server first.
-- **`rejoin.not_fenced`** — the box is not a fenced ex-primary; only a fenced one is safe to wipe.
+- **`rejoin.not_fenced`** means the box's saved membership list does not mark it as fenced.
 - **`rejoin.no_carrier`** — the held membership chart names no serving-primary to re-adopt from, so there
   is nowhere to rejoin.
-
-The last two refuse LOUD rather than wipe a box that is not safe to wipe.
-
-**What this command does not check.** It does not confirm, before wiping, that every row this box
-originated has reached the carrier (`rejoinAsSecondary`, `apps/server/src/rejoin.ts`). So rejoin
-wipes without that confirmation, and `--accept-loss` waives nothing: it only records the operator's
-acknowledgement in the log. The wipe is irreversible (CLAUDE.md §5).
+- **`rejoin.loss_not_accepted`** means you left out `--accept-loss`. The command keeps your files.
 
 ## Remote staff entrance
 

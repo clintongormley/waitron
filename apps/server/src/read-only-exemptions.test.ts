@@ -1,6 +1,7 @@
 import { seedModuleSettings } from "../test/module-settings.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { hashPassword, startManagementSession } from "@waitron/identity";
+import { randomUUID } from "node:crypto";
 import { cp, mkdtemp, rm } from "node:fs/promises";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,6 +9,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  invoiceSeries,
   openVenueDatabase,
   withTransaction,
   readNodeMembership,
@@ -39,14 +41,17 @@ import {
   type SignedMembershipDocument,
 } from "@waitron/membership";
 import { loadKeyRing } from "@waitron/credentials";
+import { verifactuRecords } from "@waitron/fiscal-verifactu";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { freePort } from "./testing/free-ports.js";
+import { seedFiscalRegistro } from "./testing/fiscal-fixtures.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import { imageMigrationsDigest, readOfferSettings } from "./handover-manifest.js";
 import { advanceHandover, beginHandover, HANDOVER_EVENT } from "./handover-store.js";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
 import { READ_ONLY_EXEMPTIONS, isReadOnlyExempt, pathMatches } from "./read-only-exemptions.js";
+import { runRejoin } from "./rejoin-command.js";
 
 vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
@@ -202,11 +207,11 @@ const openStores: VenueDatabase[] = [];
 const venueDirs: string[] = [];
 let mirror: { dir: string; nodeId: string };
 let fenced: { dir: string; nodeId: string };
-let fencedProof: { dir: string; nodeId: string; token: string; db: Database };
+let fencedProof: { dir: string; nodeId: string; token: string; store: VenueDatabase };
 let midHandover: { dir: string; nodeId: string; node: NodeDatabase };
 let spare: { dir: string; nodeId: string; node: NodeDatabase; offer: unknown };
 
-async function seededVenue(): Promise<[string, string, Database, NodeDatabase]> {
+async function seededVenue(): Promise<[string, string, Database, NodeDatabase, VenueDatabase]> {
   const directory = await mkdtemp(join(tmpdir(), "waitron-exemptions-venue-"));
   venueDirs.push(directory);
   await applyMigrations(directory, migrationOptionsFor(manifestSets(), null));
@@ -219,7 +224,7 @@ async function seededVenue(): Promise<[string, string, Database, NodeDatabase]> 
   await stampDeployment(db, "preproduction");
   // Every box holds its own node key; without one peer-status refuses before reading the query.
   await establishNodeIdentity({ ownerDb: db, node: store.node, ring: RING }, nodeId);
-  return [directory, nodeId, db, store.node];
+  return [directory, nodeId, db, store.node, store];
 }
 
 /** `readNodeMembership` does not verify the signature, so a placeholder is fine. */
@@ -366,7 +371,7 @@ beforeAll(async () => {
   fenced = { dir: fDir, nodeId: fId };
   await setSingletonRole({ venue: fDb, node: fNode }, fId, "primary", "fenced");
   await writeNodeMembership(fDb, sellOnlyChart(fId));
-  const [proofDir, proofId, proofDb, proofNode] = await seededVenue();
+  const [proofDir, proofId, proofDb, proofNode, proofStore] = await seededVenue();
   await setSingletonRole({ venue: proofDb, node: proofNode }, proofId, "primary", "fenced");
   const key = await readNodeIdentityKey(proofNode, RING, proofId);
   const proofBody: MembershipDocumentBody = {
@@ -391,7 +396,7 @@ beforeAll(async () => {
     });
     return (await startManagementSession(tx, { method: "password", personId: person!.id })).token;
   });
-  fencedProof = { dir: proofDir, nodeId: proofId, token, db: proofDb };
+  fencedProof = { dir: proofDir, nodeId: proofId, token, store: proofStore };
 }, 180_000);
 
 afterAll(async () => {
@@ -664,13 +669,22 @@ describe("each listed route is reached on a real read-only start, and nothing el
 });
 
 it("a real fenced start can prove its existing session and retire, while wrong proof changes nothing", async () => {
+  const { dir, nodeId, store } = fencedProof;
+  const seriesId = randomUUID();
+  await store.venue.insert(invoiceSeries).values({ id: seriesId, nodeId, code: "A" });
+  const { registroId } = await seedFiscalRegistro(store.venue, {
+    ids: { nodeId, seriesId },
+    reuseExistingParents: true,
+    entorno: "preproduction",
+  });
+  const records = (db: Database) => db.select({ id: verifactuRecords.id }).from(verifactuRecords);
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const server = await startServer(
     {
       ...KEY_ENV,
-      WAITRON_VENUE_DIR: fencedProof.dir,
-      WAITRON_NODE_ID: fencedProof.nodeId,
+      WAITRON_VENUE_DIR: dir,
+      WAITRON_NODE_ID: nodeId,
       WAITRON_HTTP_PORT: String(port),
       WAITRON_MANAGEMENT_ORIGIN: base,
       WAITRON_MIGRATIONS_DIR: migrationsRoot,
@@ -700,7 +714,7 @@ it("a real fenced start can prove its existing session and retire, while wrong p
     });
     expect(wrong.status).toBe(401);
     expect(await wrong.json()).toMatchObject({ error: { code: "password.invalid" } });
-    expect((await readNodeMembership(fencedProof.db))!.body.term).toBe(5);
+    expect((await readNodeMembership(store.venue))!.body.term).toBe(5);
     const good = await send("/management-api/session/me/fresh-sign-in", {
       method: "password",
       password: "correct password",
@@ -709,7 +723,29 @@ it("a real fenced start can prove its existing session and retire, while wrong p
     const retired = await send("/api/box/retire", {});
     expect(retired.status).toBe(200);
     expect(await retired.json()).toEqual({ evicted: true, term: 6 });
+    expect(await records(store.venue)).toEqual([{ id: registroId }]);
   } finally {
     await server.close();
+  }
+  await store.close();
+
+  const out: string[] = [];
+  const code = await runRejoin({
+    argv: ["rejoin"],
+    env: { ...KEY_ENV, WAITRON_VENUE_DIR: dir, WAITRON_NODE_ID: nodeId },
+    out: (line) => out.push(line),
+  });
+  const reopened = await openVenueDatabase(dir);
+  try {
+    expect({ code, out, records: await records(reopened.venue) }).toEqual({
+      code: 1,
+      out: [
+        expect.stringContaining("rejoin.loss_not_accepted"),
+        expect.stringMatching(/--accept-loss.*deletes.*records/),
+      ],
+      records: [{ id: registroId }],
+    });
+  } finally {
+    await reopened.close();
   }
 }, 60_000);

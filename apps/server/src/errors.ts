@@ -1521,6 +1521,7 @@ declare module "@waitron/shared" {
      * carrier, so there is nothing to re-adopt from after the wipe.
      */
     "rejoin.no_carrier": Record<string, never>;
+    "rejoin.loss_not_accepted": Record<string, never>;
     /**
      * A mirror could not be assembled because the primary has no stamped environment — it was never
      * provisioned, so there is nothing to mirror.

@@ -9,6 +9,7 @@ import {
 } from "@waitron/db";
 import { AppError, isAppError, readVariable } from "@waitron/shared";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { standingOf } from "@waitron/membership";
 import { DEFAULT_STATE_ROOT } from "./boot.js";
 import { deploymentEnvironment, resolveConfigDir } from "./config.js";
 import { deleteBackupRoomNote } from "./backup-room-note.js";
@@ -42,7 +43,7 @@ export async function runRejoin(deps: {
   const acceptLoss = rest.includes("--accept-loss");
   const extras = rest.filter((a) => a !== "--accept-loss");
   if (cmd !== "rejoin" || extras.length > 0) {
-    deps.out("usage: waitron-rejoin rejoin [--accept-loss]");
+    deps.out("usage: waitron-rejoin rejoin --accept-loss");
     return 2;
   }
 
@@ -153,11 +154,20 @@ export async function runRejoin(deps: {
       );
       return 0;
     } catch (err) {
-      if (err instanceof AppError && err.code.startsWith("rejoin.")) {
-        return reportCode(err.code);
-      }
       // A failed migrate arrives as whatever the driver wrote.
-      return failGeneric();
+      if (!(err instanceof AppError) || !err.code.startsWith("rejoin.")) return failGeneric();
+      const code = reportCode(err.code);
+      if (err.code === "rejoin.loss_not_accepted") {
+        if (held !== null && standingOf(held, cfg.nodeId) === "sell-only") {
+          deps.out(
+            "If this box can receive a reset order, use Servers on the main box to check the return before you reset it.",
+          );
+        }
+        deps.out(
+          "Re-running with --accept-loss permanently deletes any records still held only on this box.",
+        );
+      }
+      return code;
     } finally {
       // A guard refusal throws before `closePreWipe`, leaving the handle open.
       if (!closed) await opened.close().catch(() => {});

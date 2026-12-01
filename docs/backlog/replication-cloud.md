@@ -294,11 +294,11 @@ that design).
   reissues it, but the start's connection check may send the box to connection repair first. A
   spare later promoted keeps `tls/joined.json`, so a plain reset of it also removes `tls/`, and its
   devices must trust it again.
-- **Retirement and rejoin still lack a drain confirmation.** From source reading, `retireSelf`
-  checks membership before self-eviction, and `rejoinAsSecondary` checks fencing and a carrier
-  before wiping. Neither proves the old box's tail was carried forward. `rejoin --accept-loss`
-  logs an acknowledgement but waives no drain check. Return handling belongs with A1342/A1418;
-  do not treat successful joining or a handover test as qualification of these wipe paths.
+- **Some old boxes still cannot return their last records through a checked reset.** A full fenced
+  start receives no reset orders, and the main box refuses reset requests from a box it lists as
+  evicted. Terminal rejoin requires and logs `--accept-loss` before wiping. The remaining return
+  work belongs with [A1342](#a1342-return-a-stopped-boxs-records-before-reset) and
+  [A1418](../superpowers/specs/2026-11-07-a1418-box-stop-intent-design.md).
 - **Re-admission and chart capacity.** A returned `sell-only` box occupies a chart slot until it
   retires or a manager removes it on Servers (since A1561: once its records came back, or with a
   statement that it was reset or will never be switched on again); an administrator can clear an `evicted` entry. Re-admission must retire the node's
