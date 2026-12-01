@@ -5,15 +5,9 @@ import type { TillBasket } from "../widgets/basket.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, touchContextMenu } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
-import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
-import {
-  beer,
-  flan,
-  mount,
-  orderPane,
-  resized,
-  showView,
-} from "./till-table-order-screen.test-helpers.js";
+import { current, groups } from "./till-table-order-screen.current-orders.test-helpers.js";
+import { open, places, point, pointer, q } from "./till-table-order-screen.drag.test-helpers.js";
+import { orderPane, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 
@@ -27,53 +21,7 @@ afterEach(() => {
   setLocale("en");
 });
 
-async function open() {
-  const draft = new DraftStore();
-  draft.loadFrom("draft", [
-    { product: beer, quantity: "2", place: { kind: "fire" } },
-    { product: flan, quantity: "1", place: { kind: "new", slot: 1 } },
-    {
-      product: { ...flan, id: "pie", name: "Pie" },
-      quantity: "1",
-      place: { kind: "new", slot: 2 },
-    },
-    {
-      product: { ...flan, id: "cake", name: "Cake" },
-      quantity: "1",
-      place: { kind: "join", groupId: "g3" },
-    },
-  ]);
-  const { el, host } = await mount({ draftStore: draft, currentOrders: current(), groups, now });
-  el.style.width = "1280px";
-  await resized(el);
-  for (const basket of el.shadowRoot!.querySelectorAll<TillBasket>("till-basket"))
-    await basket.updateComplete;
-  return { el, host, draft };
-}
-const q = (el: TillTableOrderScreen, selector: string) =>
-  el.shadowRoot!.querySelector<HTMLElement>(selector)!;
 const lead = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-select="${index}"]`);
-function point(target: HTMLElement) {
-  const box = target.getBoundingClientRect();
-  expect(box.width).toBeGreaterThan(0);
-  expect(box.height).toBeGreaterThan(0);
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-function pointer(target: EventTarget, type: string, at: { x: number; y: number }, id = 71) {
-  target.dispatchEvent(
-    new PointerEvent(type, {
-      bubbles: true,
-      composed: true,
-      cancelable: true,
-      pointerId: id,
-      pointerType: "touch",
-      button: 0,
-      buttons: type === "pointerup" ? 0 : 1,
-      clientX: at.x,
-      clientY: at.y,
-    }),
-  );
-}
 async function hold(target: HTMLElement) {
   const at = point(target);
   vi.useFakeTimers();
@@ -90,7 +38,6 @@ async function drop(el: TillTableOrderScreen, target: HTMLElement, destination: 
   vi.useRealTimers();
   await el.updateComplete;
 }
-const places = (draft: DraftStore) => draft.lines.map((line) => line.place);
 
 it("Move creates a group after its joined held group beyond existing new slots", async () => {
   const { el, draft } = await open();

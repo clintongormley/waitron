@@ -7,7 +7,14 @@ import { scrollAreaOf } from "../widgets/row-text.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
-import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
+import {
+  baskets,
+  open,
+  places,
+  point,
+  pointer,
+  q,
+} from "./till-table-order-screen.drag.test-helpers.js";
 import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -21,34 +28,6 @@ afterEach(() => {
   setLocale("en");
 });
 
-async function open(width = "1280px") {
-  const draft = new DraftStore();
-  draft.loadFrom("draft", [
-    { product: beer, quantity: "2", place: { kind: "fire" } },
-    { product: flan, quantity: "1", place: { kind: "new", slot: 1 } },
-    {
-      product: { ...flan, id: "pie", name: "Pie" },
-      quantity: "1",
-      place: { kind: "new", slot: 2 },
-    },
-    {
-      product: { ...flan, id: "cake", name: "Cake" },
-      quantity: "1",
-      place: { kind: "join", groupId: "g3" },
-    },
-  ]);
-  const { el } = await mount({ draftStore: draft, currentOrders: current(), groups, now });
-  el.style.width = width;
-  await resized(el);
-  await baskets(el);
-  return { el, draft };
-}
-async function baskets(el: TillTableOrderScreen) {
-  for (const basket of el.shadowRoot!.querySelectorAll<TillBasket>("till-basket"))
-    await basket.updateComplete;
-}
-const q = (el: TillTableOrderScreen, selector: string) =>
-  el.shadowRoot!.querySelector<HTMLElement>(selector)!;
 const grip = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-grip="${index}"]`);
 const heading = (el: TillTableOrderScreen, key: string) =>
   q(el, `[data-draft-group="${key}"] wt-course-heading`) as WtCourseHeading;
@@ -59,27 +38,6 @@ function row(el: TillTableOrderScreen, index: number): HTMLElement {
   return basket
     .shadowRoot!.querySelector<HTMLElement>(`[data-draft-row="${index}"]`)!
     .closest(".entry")!;
-}
-function point(target: Element) {
-  const box = target.getBoundingClientRect();
-  expect(box.width).toBeGreaterThan(0);
-  expect(box.height).toBeGreaterThan(0);
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-function pointer(target: EventTarget, type: string, at: { x: number; y: number }) {
-  target.dispatchEvent(
-    new PointerEvent(type, {
-      bubbles: true,
-      composed: true,
-      cancelable: true,
-      pointerId: 81,
-      pointerType: "touch",
-      button: 0,
-      buttons: type === "pointerup" ? 0 : 1,
-      clientX: at.x,
-      clientY: at.y,
-    }),
-  );
 }
 /** Presses a row's grip and moves the finger to `at`, as far as the screen's next render. */
 async function take(el: TillTableOrderScreen, index: number, at: { x: number; y: number }) {
@@ -93,7 +51,6 @@ async function release(el: TillTableOrderScreen, at: { x: number; y: number }) {
   pointer(window, "pointerup", at);
   await el.updateComplete;
 }
-const places = (draft: DraftStore) => draft.lines.map((line) => line.place);
 
 it("a grip carries its row over another course, lighting that heading, and drops it there", async () => {
   const { el, draft } = await open();
