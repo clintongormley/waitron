@@ -105,7 +105,6 @@ export interface DraftRowView {
   lastAdded: boolean;
   /** Open in place: boxed, with the screen's controls in `opened-<n>` under the row. */
   opened: boolean;
-  /** Held ready to drag: the row is outlined. */
   dragging: boolean;
   /** While selecting, the box takes the grip's column and a ticked row is lifted. */
   selecting?: boolean;
@@ -382,8 +381,7 @@ export const draftRowStyles = css`
   :host .draft-row > .draft-row-after {
     grid-column: 1 / -1;
   }
-  /* At this width the grip and selection box leave too little room for a one-word name.
-     Holding the row still lets staff drag it. */
+  /* At this width the grip and selection box leave too little room for a one-word name. */
   @container (width < ${DRAFT_GRIP_MIN_WIDTH}) {
     :host .order-lines > .entry.draft-row {
       grid-template-columns: ${LEAD_WIDTH} minmax(0, 1fr) var(--wt-tap-min);

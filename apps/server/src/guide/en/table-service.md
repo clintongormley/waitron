@@ -687,8 +687,10 @@ buttons. On a wider screen, the order sits in its own column to the right of the
 
 On a phone or tablet, to move a dish in **New order**, take its row by the dots at its left edge
 and drag it onto another course, onto a held course already sent, or onto **+ New course** at the
-end, then lift your finger. The course under your finger lights up. Hold a dish to choose some, then send just those now, move
-them or remove them.
+end, then lift your finger. The course under your finger lights up.
+
+Hold a dish in **New order** to choose it, then tap others to add them. **Send these** sends just
+those now, **Move** moves them and the bin removes them. **Cancel** stops choosing.
 
 Tap the menu's name at the top of the menu to see which period is on now and which comes next, and
 to switch between the menus on now. A menu whose period is not on is not listed. Scroll past the

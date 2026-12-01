@@ -2,6 +2,8 @@
 
 > **2026-12-01:** §2's placement rules (the first-order and later-addition rules) are replaced by [Course timing: a held course waits until earlier courses are served](2026-12-01-course-timing-served-design.md).
 
+> **2026-12-01, till redesign PR 9d-1:** §3.5's "Long-press a line to drag it" is retired: a new dish drags by its grip or moves through Move, and holding it selects it. See [the 9d plan](../plans/2026-11-30-till-redesign-order-9d-selecting.md).
+
 > **2026-11-28, till redesign PR 8a:** the order screen's Sent box in §3.1–3.4 is retired; sent dishes are rows under a heading per fire group. See [the PR 8 plan](../plans/2026-11-27-till-redesign-order-8-sent-rows.md).
 
 > **2026-11-17, A1308 os2 Tasks 1–4:** Bill editor ownership and its version now use working_orders.editor_id and editor_version. See [the os2 plan](https://github.com/clintongormley/waitron/blob/0a049fa0ff84a09bb0eb863af66338c63ebeb087/docs/superpowers/plans/2026-11-08-a1308-os2-bill-identity.md).

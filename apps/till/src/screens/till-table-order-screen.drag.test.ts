@@ -218,8 +218,7 @@ it.each(["busy", "sending", "locked"] as const)(
   },
 );
 
-// Removing the hold/drop wiring leaves the original fire/new placement instead of the literal destination.
-it("a held row moved into another new group changes only that row's saved place", async () => {
+it("a grip drag into another new group changes only that row's saved place", async () => {
   const { el, draft } = await open();
   await drop(el, grip(el, 0), q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
   expect(places(draft)).toEqual([

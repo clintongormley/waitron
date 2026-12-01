@@ -7307,7 +7307,7 @@ drawn by `till-basket` with `compactRows`, which only the table order screen set
 left (`column-grip`, `lg`, in `--wt-color-text-muted`, in a column `--wt-space-6` + `--wt-space-1` wide,
 hidden from assistive technology and not focusable; none while the order is locked, and not drawn
 while the basket is under 315px wide, as on a phone that narrow (a 320px phone keeps its grip, and so does
-the order column beside the menu, 400–420px wide); a held row still drags there), then a selection box
+the order column beside the menu, 400–420px wide); a row moves there through **Move**), then a selection box
 in a `--wt-tap-min` square (drawn 24 square, radius 6, a 2px `--wt-color-text-muted`
 border; ticked, the brand colour with a white `check`), then one button holding the quantity (`lg`,
 bold), the name (`lg`, medium), a muted `sm` second line of extras, each option's answer without its
@@ -7361,7 +7361,7 @@ Spec: §4 and §14.4 of `docs/superpowers/specs/2026-11-26-till-handheld-redesig
 **Selecting new rows** (`apps/till/src/screens/draft-selecting.ts`, the ticks in
 `apps/till/src/state/order-selection.ts`). A 500 ms hold on a new row's button, or on an unfolded
 dish's own row, ticks it and starts selecting, finger still down; moving after that does nothing.
-Not in a pay-first zone, nor on a locked or sending order. While selecting, `wt-selecting-header`
+Not in a pay-first zone, in the set-menu Bill view, or while the order is locked, sending or running a group command. While selecting, `wt-selecting-header`
 takes the top bar's place (on a till, the order column's head only), each row's box takes the grip's
 column, the lead box, the split arrow and the last-added colour are not drawn, a ticked row is
 `--wt-color-surface-lifted`, and a tap ticks or unticks instead of opening the row. Cancel, Escape

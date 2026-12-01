@@ -37,7 +37,7 @@ export interface DraftPress {
   api: TillApi | undefined;
   scope: string;
   groups: string;
-  /** A press on the row's grip, which drags after SLOP_PX with no hold; any other press only scrolls. */
+  /** A press on the row's grip, which drags after SLOP_PX with no hold. */
   grip?: { pointerId: number; x: number; y: number };
 }
 

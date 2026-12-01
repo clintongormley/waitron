@@ -736,8 +736,11 @@ columna a la derecha de la carta.
 En un móvil o una tableta, para mover un plato de **Nuevo pedido**, coge su fila por los puntos
 de su borde izquierdo y arrástrala a otro orden del plato, a un orden del plato en espera ya
 enviado o a **+ Nuevo orden del plato**, al final, y levanta el dedo. El orden del plato que tienes
-bajo el dedo se ilumina. Mantén pulsado un plato para elegir varios y luego enviar solo esos ya,
-moverlos o quitarlos.
+bajo el dedo se ilumina.
+
+Mantén pulsado un plato de **Nuevo pedido** para elegirlo y toca otros para añadirlos. **Enviar
+estos** envía solo esos ya, **Mover** los mueve y la papelera los quita. **Cancelar** deja de
+elegir.
 
 Toca el nombre de la carta, arriba del todo, para ver qué periodo está en curso y cuál viene
 después, y para cambiar entre las cartas disponibles ahora. Una carta cuyo periodo no está en curso
