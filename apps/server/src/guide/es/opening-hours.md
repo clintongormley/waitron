@@ -8,7 +8,7 @@ Usa **Año**, **Mes** o **Semana** para cambiar el nivel de detalle. Elige **Hoy
 
 Mes muestra los periodos de cada departamento con su propio color. En una pantalla ancha, lee los nombres de los departamentos el lunes y sigue sus barras a lo largo de la semana. Abre una fecha para consultar el horario de cada departamento y ver qué zonas abren más tarde o cierran antes.
 
-En el móvil, la vista Mes muestra una fila por fecha. Consulta los nombres sobre las fechas para saber a qué departamento o estación de preparación corresponde cada barra. Cambia **Mostrar** para ver el horario que necesitas.
+En el móvil, la vista Mes muestra una fila por fecha. Consulta los nombres sobre las fechas para saber a qué departamento o estación de preparación corresponde cada barra. Una barra vacía indica que no hay horario para esa fila. Cambia **Mostrar** para ver el horario que necesitas.
 
 Para consultar el detalle por periodo, elige **Abrir esta semana** en la ventana del día. En Semana, busca debajo del departamento las zonas con un horario distinto. Las franjas marcan cuándo está cerrada la zona mientras el departamento sigue abierto. Pulsa el encabezado del día o una barra de color para consultar su horario.
 

@@ -731,6 +731,9 @@ describe("Opening hours month", () => {
       selection: { dates: [], change, add: () => undefined },
     });
     const tick = (date: LocalDate) => cell(el, date).querySelector<HTMLInputElement>("input")!;
+    const first = tick("2026-12-01");
+    const row = first.closest("label")!.getBoundingClientRect();
+    expect(row.right - first.getBoundingClientRect().right).toBeGreaterThanOrEqual(8);
     expect(tick("2026-12-01").tabIndex).toBe(0);
     tick("2026-12-01").focus();
     await userEvent.keyboard("{ArrowDown} ");
@@ -882,18 +885,13 @@ describe("Opening hours month", () => {
     expect(top(closed)).toBe(top(opening));
   });
 
-  it("on a phone, drops Closed from a closed station date only", async () => {
+  it("on a phone shows a closed station as a bare track and names it for a screen reader", async () => {
     const el = await mountAt(PHONE, monthModel(), { station: grill() });
-    const shown = (date: LocalDate) => {
-      const line = cell(el, date).querySelector<HTMLElement>('[data-test="no-orders"]')!;
-      return Boolean(
-        line &&
-        getComputedStyle(line).display !== "none" &&
-        line.getBoundingClientRect().height > 0,
-      );
-    };
-    expect(shown("2026-12-25")).toBe(false);
-    expect(shown("2026-12-15")).toBe(true);
+    const closed = cell(el, "2026-12-15");
+    expect(closed.querySelector('[data-test="no-orders"]')).toBeNull();
+    expect([...closed.querySelectorAll(".track")].map(text)).toEqual([""]);
+    expect(closed.querySelector(".segment")).toBeNull();
+    await named(dayButton(el, "2026-12-15")).toHaveAccessibleName(/^(?!.*Closed.*Closed).*Closed$/);
   });
 
   it("draws a date closed all day with a bar per row, at a phone's width too", async () => {
@@ -1345,6 +1343,14 @@ it.each([1280, 390].flatMap((width) => ["light", "dark"].map((theme) => ({ width
     applyTokens(el);
     const run = (date: string) =>
       cell(el, date).querySelector<HTMLElement>('[data-test="special-run"]')!;
+    if (width === 390) {
+      const marked = getComputedStyle(dayButton(el, "2026-12-19"));
+      const ordinary = getComputedStyle(dayButton(el, "2026-12-23"));
+      expect(marked.borderTopColor).not.toBe(ordinary.borderTopColor);
+      expect(marked.borderTopLeftRadius).not.toBe("0px");
+      expect(run("2026-12-19")).toBeNull();
+      return;
+    }
     const mark = run("2026-12-19");
     expect(mark).not.toBeNull();
     expect(getComputedStyle(mark).borderTopStyle).toBe("solid");
@@ -1354,19 +1360,11 @@ it.each([1280, 390].flatMap((width) => ["light", "dark"].map((theme) => ({ width
     expect(getComputedStyle(mark).backgroundColor).toBe(getComputedStyle(surface).backgroundColor);
     expect(getComputedStyle(mark).borderTopColor).not.toBe(getComputedStyle(mark).backgroundColor);
     surface.remove();
-    expect(mark.hasAttribute("data-joins-previous")).toBe(width === 1280);
-    expect(mark.hasAttribute("data-joins-next")).toBe(width === 1280);
-    if (width === 1280) {
-      expect(
-        Math.abs(
-          mark.getBoundingClientRect().right - run("2026-12-20").getBoundingClientRect().left,
-        ),
-      ).toBeLessThanOrEqual(1);
-    } else {
-      expect(mark.getBoundingClientRect().right).toBeLessThanOrEqual(
-        cell(el, "2026-12-19").getBoundingClientRect().right,
-      );
-    }
+    expect(mark.hasAttribute("data-joins-previous")).toBe(true);
+    expect(mark.hasAttribute("data-joins-next")).toBe(true);
+    expect(
+      Math.abs(mark.getBoundingClientRect().right - run("2026-12-20").getBoundingClientRect().left),
+    ).toBeLessThanOrEqual(1);
     expect(run("2026-12-20").hasAttribute("data-joins-next")).toBe(false);
     expect(run("2026-12-21").hasAttribute("data-joins-previous")).toBe(false);
     expect(run("2026-12-21").hasAttribute("data-joins-next")).toBe(false);

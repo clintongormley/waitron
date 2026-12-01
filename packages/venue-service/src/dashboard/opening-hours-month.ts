@@ -333,6 +333,9 @@ export class OpeningHoursMonthView extends LitElement {
       .phone-month td[data-tint] .day {
         border-block-start-color: var(--calendar-tick-outline, var(--wt-color-border));
       }
+      .phone-month td[data-special] .day {
+        border-block-start: var(--wt-space-1) solid ${unsafeCSS(SPECIAL_DAY_LINE)};
+      }
       .phone-month .top {
         display: block;
         padding: var(--wt-space-1) var(--wt-space-2);
@@ -357,6 +360,10 @@ export class OpeningHoursMonthView extends LitElement {
       }
       .phone-month .calendar-tick .day-hours {
         padding-inline-end: var(--wt-space-5);
+      }
+      .phone-month .calendar-tick.day input {
+        inset-block-start: var(--wt-space-2);
+        inset-inline-end: var(--wt-space-2);
       }
       .phone-month .name {
         display: block;
@@ -511,7 +518,7 @@ export class OpeningHoursMonthView extends LitElement {
     stop: LocalDate,
   ) {
     const rows = this.#rows(day, chosen, names);
-    const none = this.#noOrders(rows);
+    const none = !this.narrow && this.#noOrders(rows);
     const place = this.#placer(day);
     const isToday = day.date === (this.civilToday ?? model.today);
     const named = dayNameLines(day);
@@ -552,12 +559,13 @@ export class OpeningHoursMonthView extends LitElement {
         : nothing
     }
     ${(none ? [] : rows).map((row) => {
+      const empty = !this.narrow && row.station && !row.ranges.length;
       const track = html`<span
-        class="track ${row.station && !row.ranges.length ? "empty-track" : ""}"
+        class="track ${empty ? "empty-track" : ""}"
         data-row=${row.key}
         aria-hidden="true"
       >
-        ${row.station && !row.ranges.length && !day.closedAllDay ? t("month.no_orders") : nothing}
+        ${empty && !day.closedAllDay ? t("month.no_orders") : nothing}
         ${row.ranges.map((range) => {
           const period = names.period(range.periodId ?? "");
           return html`<span
@@ -587,14 +595,15 @@ export class OpeningHoursMonthView extends LitElement {
     const body = html`${dateTag}${this.narrow ? html`<span class="day-hours">${hours}</span>` : hours}`;
     const index = model.days.indexOf(day);
     const joins = (other: Day | undefined) =>
-      !this.narrow && Boolean(day.specialDay && day.specialDay.id === other?.specialDay?.id);
+      Boolean(day.specialDay && day.specialDay.id === other?.specialDay?.id);
     return html`<td
       data-date=${day.date}
       data-tint=${(day.seasonId && tints.get(day.seasonId)) || nothing}
       ?data-outside=${!day.inMonth}
       ?data-closed=${day.closedAllDay}
+      ?data-special=${Boolean(day.specialDay)}
     >
-      ${day.specialDay ? html`<span class="special-run" data-test="special-run" aria-hidden="true" ?data-joins-previous=${index % 7 !== 0 && joins(model.days[index - 1])} ?data-joins-next=${index % 7 !== 6 && joins(model.days[index + 1])}></span>` : nothing}
+      ${!this.narrow && day.specialDay ? html`<span class="special-run" data-test="special-run" aria-hidden="true" ?data-joins-previous=${index % 7 !== 0 && joins(model.days[index - 1])} ?data-joins-next=${index % 7 !== 6 && joins(model.days[index + 1])}></span>` : nothing}
       ${calendarDateControl(this.selection, this.#dayPicker, {
         date: day.date,
         body,
