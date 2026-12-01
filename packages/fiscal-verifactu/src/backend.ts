@@ -491,6 +491,18 @@ export class VerifactuBackend implements FiscalBackend {
     };
   }
 
+  /** A description fix (subsanación) is an alta inserted after the one it fixes. */
+  async filedOperationDescription(tx: Transaction, saleId: SaleId): Promise<string | undefined> {
+    const { rows } = await tx.execute<{ descripcion_operacion: string | null }>(sql`
+      select descripcion_operacion
+      from verifactu_records indexed by verifactu_records_sale_idx
+      where sale_id = ${saleId} and tipo_registro = 'alta'
+      order by rowid desc
+      limit 1
+    `);
+    return rows[0]?.descripcion_operacion ?? undefined;
+  }
+
   async invoiceEvidenceFor(
     tx: Transaction,
     saleId: SaleId,

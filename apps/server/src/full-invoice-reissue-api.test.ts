@@ -42,6 +42,7 @@ import * as fixture from "./testing/full-invoice-give-back.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { reissue } from "./testing/reissued-receipt.js";
+import { insertCorrective } from "./testing/replacement-fixture.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { SESSION_COOKIE } from "./till-session.js";
 
@@ -564,6 +565,60 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
       { saleId: invoiceSaleId, printerId: printer },
       { saleId: creditSaleId, printerId: printer },
     ]);
+  });
+
+  it("files the credit and the full invoice with the description the receipt was filed with, not the department's current one", async () => {
+    const { saleId } = await receipt();
+    const description = (id: string) =>
+      venue.db.all<{ text: string | null }>(
+        sql`select descripcion_operacion as text from verifactu_records
+            where sale_id = ${id} and tipo_registro = 'alta'`,
+      );
+    const [filed] = description(saleId);
+    expect(filed!.text).toBeTruthy();
+    venue.db.run(
+      sql`update departments set operation_description = 'Changed wording'
+          where id = (select receipt_department_id from sales where id = ${saleId})`,
+    );
+
+    const answer = await write(saleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    expect(description(creditSaleId!)).toEqual([filed]);
+    expect(description(invoiceSaleId!)).toEqual([filed]);
+  });
+
+  it("reads the department's current description where the seat answers none", async () => {
+    const { saleId } = await receipt();
+    const none = vi.spyOn(venue.backend, "filedOperationDescription").mockResolvedValue(undefined);
+    onTestFinished(() => none.mockRestore());
+    venue.db.run(
+      sql`update departments set operation_description = 'Changed wording'
+          where id = (select receipt_department_id from sales where id = ${saleId})`,
+    );
+
+    const answer = await write(saleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    for (const id of [creditSaleId!, invoiceSaleId!]) {
+      expect(
+        venue.db.all(
+          sql`select descripcion_operacion as text from verifactu_records where sale_id = ${id}`,
+        ),
+      ).toEqual([{ text: "Changed wording" }]);
+    }
+  });
+
+  it("asks the seat for the description of the receipt's replacement", async () => {
+    const { saleId } = await receipt();
+    const replacement = await inTx(venue, (tx) => insertCorrective(tx, saleId, { replaces: true }));
+    const asked = vi
+      .spyOn(venue.backend, "filedOperationDescription")
+      .mockResolvedValue("Restaurante");
+    onTestFinished(() => asked.mockRestore());
+
+    await write(saleId, request());
+    expect(asked.mock.calls.map(([, id]) => id)).toEqual([replacement]);
   });
 
   it("refuses an A4 printer the till's profile does not list, writing nothing", async () => {
