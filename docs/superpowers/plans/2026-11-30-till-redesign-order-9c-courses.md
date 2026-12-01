@@ -26,7 +26,7 @@ on **+ New course** at the end. While you drag, the row lifts and follows your f
 marks where it was, the course under it lights up, and the list scrolls near its edges. Sent dishes
 have no grip.
 **9c-2.** While a row is dragged, the foot gives way to a red **Remove** area. Dropping there
-removes the dish at once, and a dark bar says "Croquettes removed" with **Undo** for 5 seconds.
+removes the dish at once, and a bar says "Croquettes removed" with **Undo** for 5 seconds.
 Undo puts back the same dish with its options, note, allergy tick and place. The opened row's bin
 at 1 and the draft bar's Remove get the same bar.
 
@@ -46,7 +46,7 @@ at 1 and the draft bar's Remove get the same bar.
     `--wt-color-primary-text`, weight 600.
 - **Bin**, `bi` 2 `.bindrop`: 72 tall, margins 10/12/22, radius 14, 2px dashed danger on
   `--wt-color-tab-danger-tint`, danger 16 bold. `.hot` is solid with an inset 2px. `.r.lift.over`
-  has a red outline and opacity .92. Its icon is `menu-delete`, as the opened row's bin
+  has a red outline and opacity .92 (2026-12-01, watcher: fully opaque over the box, so the row beneath does not show through). Its icon is `menu-delete`, as the opened row's bin
   (`wt-stepper.ts:258`).
 - **Undo bar**, `bi` 3 `.toast`: 12 in, 10 above the dock, 52 tall, radius 10, `--wt-color-text`
   fill, surface text 15, **Undo** 15 bold and 44 tall, `--wt-shadow-2`.
@@ -165,7 +165,8 @@ at 1 and the draft bar's Remove get the same bar.
     - Under a modal it keeps running.
     - Any other edit, a Send, a bill switch or a second removal ends it at once.
 
-    **Limit:** a removed dish stays unsaved for 5 s at most, or 30 s with focus on Undo. If the till
+    **Limit:** a removed dish stays unsaved until 5 s after the last removal, or longer with focus
+    on Undo, but never more than 30 s after the oldest removal not yet saved. If the till
     reloads in that time, the dish is still in the box's draft and shows again, unsent.
 14. **What gets Undo.** `#removeDraftLines` (`:4938`) starts the clock, so the bin drop, the opened
     row's bin (`:4695`) and Remove (`:4932`) all get Undo. Wording: "Croquettes removed", "2 Bravas
@@ -178,7 +179,10 @@ at 1 and the draft bar's Remove get the same bar.
     - the last-added strip's − at 1 (`widgets/last-added.ts:166–170`): it shows on the Menu view,
       where a phone hides the dock (`:3237–3238`), and Counter shares it;
     - the basket's ×: it is not drawn on the table's new rows (`basket.ts:592–593`, screen `:4636`);
-    - removals that answer a refusal (`:4750`, `:4799`).
+    - removals that answer a refusal (`:4750`, `:4799`);
+    - a removal while a save that Send, Pay, a bill switch, leaving, Cancel or a place correction
+      asked for is waiting or out (`DraftSync.holdSaves` grants no hold), or after the 30 s of an
+      earlier removal still unsaved have run out; the removal saves as any edit does.
 
 **Strings (EN / ES):**
 

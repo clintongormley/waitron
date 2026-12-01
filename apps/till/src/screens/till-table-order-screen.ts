@@ -139,6 +139,7 @@ import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftDrag, placeInGap } from "./draft-drag.js";
 import { draftNewCourse, draftNewCourseStyles } from "./draft-lift.js";
 import "../widgets/last-added.js";
+import "../widgets/drag-bin.js";
 import "../widgets/menu-browser.js";
 import "../widgets/tender-pay.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -209,6 +210,7 @@ import {
   ShortWindow,
   TickedRowKept,
 } from "./order-columns.js";
+import { DraftUndo, undoBar, undoBarStyles } from "./draft-undo.js";
 import "../widgets/party-name-dialog.js";
 import "../widgets/party-guests-dialog.js";
 import "../widgets/table-status.js";
@@ -702,6 +704,7 @@ export class TillTableOrderScreen extends LitElement {
 
   static override styles = [
     orderLayoutStyles,
+    undoBarStyles,
     orderFootStyles,
     priceWasStyles,
     billControlStyles,
@@ -2034,6 +2037,7 @@ export class TillTableOrderScreen extends LitElement {
     groups: () => this.#draftDragGroups(),
     heldGroup: (id) => this.groups.some((group) => group.id === id && group.state === "held"),
     closeOpenRow: () => this.#openRow.close(),
+    remove: (store, lines) => void this.#removeDraftLines(store, lines, false),
   });
 
   #draftArrangementScope(): string {
@@ -2226,6 +2230,7 @@ export class TillTableOrderScreen extends LitElement {
       this.#savedSetMenuBill = undefined;
     }
     if (changed.has("draftStore")) this.#kitchenNoteVisit++;
+    if (this.#undo.store !== undefined && !this.#undoAllowed()) this.#undo.end();
     if (changed.has("changeRefusal")) this.#reopenRefusedChange();
     if (this.sentLinePending !== null && this.#sentLine() === undefined)
       this.sentLinePending = null;
@@ -3033,7 +3038,8 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   /** At the order's foot, held at the window's foot while the order shows: the draft bar while the
-   * New order has a dish, the sentence a quiet Pay shows, and the foot. The set-menu Bill view hides
+   * New order has a dish, the sentence a quiet Pay shows, and the foot, which give way to the bin
+   * while a new dish is dragged. The set-menu Bill view hides
    * the rows the draft bar acts on, so it has no bar. */
   #orderDock(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     const pays = this.#footPays();
@@ -3050,7 +3056,12 @@ export class TillTableOrderScreen extends LitElement {
       ?hidden=${!this.wide && draft !== null && this.view !== "order"}
       ?inert=${!this.wide && draft !== null && this.view !== "order"}
     >
-      ${bar} ${this.#payUnsent()} ${this.#foot(draft, pays, barDue && bar === nothing)}
+      ${undoBar(this.#undo, () => void this.#undoRemoval())}
+      ${
+        this.#drag.dragging
+          ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
+          : html`${bar} ${this.#payUnsent()} ${this.#foot(draft, pays, barDue && bar === nothing)}`
+      }
     </div>`;
   }
 
@@ -4738,16 +4749,40 @@ export class TillTableOrderScreen extends LitElement {
     >`;
   }
 
-  /** The draft bar's Remove, and an opened row's bin. */
-  async #removeDraftLines(store: WorkingOrderStore, chosen: readonly OrderLine[]): Promise<void> {
+  /** The draft bar's Remove, an opened row's bin, and a drop on the Remove area, which leaves focus
+   * alone so a pointer drop draws no focus ring. */
+  async #removeDraftLines(
+    store: WorkingOrderStore,
+    chosen: readonly OrderLine[],
+    refocus = true,
+  ): Promise<void> {
     const lines = chosen.filter((line) => this.#canEditDraftLine(store, line));
     if (lines.length === 0) return;
-    for (const line of lines.reverse()) {
-      store.removeLine(store.lines.indexOf(line));
-      this.#selected.delete(line);
-    }
+    this.#undo.remove(store, lines);
+    for (const line of lines) this.#selected.delete(line);
     this.requestUpdate();
     // The pressed Remove turns disabled, or the pressed bin leaves with its row, so focus goes to the order's heading.
+    if (refocus) await this.#focusDraftTitle();
+  }
+
+  readonly #undo = new DraftUndo(this);
+
+  /** A phone's Menu view hides the dock, and with it the bar. */
+  #undoAllowed(): boolean {
+    return (
+      this.#undo.store === this.#draftStore &&
+      (this.draftActionsAllowed ?? this.orderingAllowed) &&
+      (this.wide || this.view === "order")
+    );
+  }
+
+  async #undoRemoval(): Promise<void> {
+    if (!this.#undoAllowed()) return;
+    this.#undo.undo();
+    await this.#focusDraftTitle();
+  }
+
+  async #focusDraftTitle(): Promise<void> {
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>("#draft-title")?.focus();
   }

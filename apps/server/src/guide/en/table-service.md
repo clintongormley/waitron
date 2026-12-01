@@ -621,7 +621,8 @@ At a table, tap a dish in **New order** to open it in place, with its descriptio
 diet labels: − and + change how many, **Options**
 opens the dish's own screen with its choices made, and **Note** opens it at its note. At 1, − is a bin that takes the dish off.
 Tap it again to close it. A weighed dish, or one in a set menu, has no − and +: use **Options**. To
-take dishes off, tick their boxes and tap **Remove** in the bar under the order.
+take dishes off, tick their boxes and tap **Remove** in the bar under the order, or drag a dish onto
+the red **Remove** area at the foot. Tap **Undo** within 5 seconds to put the dishes back.
 
 Use **Note for the kitchen** in the dish’s options for instructions such as “Sauce on the side”.
 Look for the speech bubble below the dish’s options to read its note on the order.

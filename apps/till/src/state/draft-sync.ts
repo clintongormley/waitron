@@ -36,7 +36,7 @@ export interface AnsweredAllergy {
   dishes: string;
 }
 
-/** How long after a person's last edit their draft is saved. */
+/** How long after a person's last edit, or after the last hold on saving is released, their draft is saved. */
 export const DRAFT_SAVE_DELAY_MS = 400;
 
 /** The refusals that mean the till's copy of the draft is no longer the server's. */
@@ -78,6 +78,8 @@ export class DraftStore extends WorkingOrderStore {
 
   declare firstOrderPlacement?: () => DraftPlacement | undefined;
   declare placer?: (courseId: string | null, exceptIndex?: number) => ReturnType<typeof placeFor>;
+  /** {@link DraftSync.holdSaves} of the sync that owns this draft. */
+  declare holdSaves?: (onEnded: () => void) => SaveHold | undefined;
 
   override addProduct(product: TillProduct, quantity: string, selection?: LineSelection): void {
     this.addMerging(product, quantity, selection);
@@ -95,6 +97,12 @@ export class DraftStore extends WorkingOrderStore {
     });
     if (changed) this.emit("changed");
   }
+}
+
+export interface SaveHold {
+  release(): void;
+  /** Edits are unsaved and no save has taken the lines since the hold began. */
+  readonly pending: boolean;
 }
 
 /** `failed`: no answer, and the edits stay unsaved. `refused` names the refusal, and a
@@ -292,6 +300,8 @@ export class DraftSync {
   #unsaved = false;
   #queue: Promise<DraftSaveOutcome> = Promise.resolve("saved");
   #savesQueued = 0;
+  /** Saves a hold does not stop (`flush()`'s, a command's, a place correction's), waiting or out. */
+  #unheldSaves = 0;
   /** The read after a refused save is out inside the queue, so that save no longer holds reads back. */
   #readingInQueue = false;
   /** Aborted when a read waiting for a save has reason to look again. */
@@ -301,6 +311,10 @@ export class DraftSync {
   /** Signing out: no save starts after this. */
   #closed = false;
   #timer?: ReturnType<typeof setTimeout>;
+  /** Each hold's `onEnded`. While one is here no debounced save starts, even one already queued. */
+  readonly #holds = new Map<symbol, () => void>();
+  /** Counts saves that took the store's lines to send. */
+  #captures = 0;
   #reads = 0;
   #muted = false;
   #dropped = false;
@@ -319,6 +333,7 @@ export class DraftSync {
     this.personId = options.personId;
     this.#candidates = options.candidates ?? new Map();
     this.store.ownershipLocked = true;
+    this.store.holdSaves = (onEnded) => this.holdSaves(onEnded);
     this.#unsubscribe = this.store.subscribe(() => this.#onChange());
   }
 
@@ -607,9 +622,38 @@ export class DraftSync {
     return true;
   }
 
+  /** Stops the debounced save until every hold is released, after which edits save as a fresh edit
+   * would. `flush()`, `runCommand()` and `correctPlaces()` end every hold, calling its `onEnded`,
+   * before they save; a release after that does nothing. No hold while one of their saves waits or is
+   * out: a waiting one would send an edit made under the hold. */
+  holdSaves(onEnded: () => void): SaveHold | undefined {
+    if (this.#unheldSaves > 0) return undefined;
+    const hold = Symbol("hold");
+    this.#holds.set(hold, onEnded);
+    this.#cancelTimer();
+    const captures = this.#captures;
+    const pending = () => this.#unsaved && this.#captures === captures;
+    return {
+      release: () => {
+        if (!this.#holds.delete(hold) || this.#holds.size > 0) return;
+        if (this.#unsaved) this.#scheduleSaveOfEdit();
+      },
+      get pending() {
+        return pending();
+      },
+    };
+  }
+
+  #endHolds(): void {
+    const ended = [...this.#holds.values()];
+    this.#holds.clear();
+    for (const onEnded of ended) onEnded();
+  }
+
   /** Sends any unsaved edit now; resolves once every save has answered, with the last outcome, or
    * as `failed` once `signal` aborts, which also cuts off the save this sends. */
   flush(signal?: AbortSignal): Promise<DraftSaveOutcome> {
+    this.#endHolds();
     if (this.#ended || this.#edit === null || this.candidate !== null)
       return Promise.resolve(this.#editorRefusal ?? "failed");
     if (this.#editorRefusal !== undefined) return Promise.resolve(this.#editorRefusal);
@@ -770,6 +814,7 @@ export class DraftSync {
       return "failed";
     this.#commanding = true;
     this.#cancelTimer();
+    this.#endHolds();
     this.store.sending = true;
     this.#wakeWaitingReads();
     const abort = new AbortController();
@@ -836,6 +881,7 @@ export class DraftSync {
       }
       if ((own?.id ?? null) !== this.#draftId || (own?.revision ?? 0) !== this.#revision)
         return { refused: "draft.out_of_date" };
+      this.#endHolds();
       this.#quietly(() => this.store.adoptLines(replacements));
       this.#unsaved = true;
       return await this.#save(signal);
@@ -893,10 +939,10 @@ export class DraftSync {
 
   #scheduleSave(): void {
     this.#cancelTimer();
-    if (this.#ended || this.store.editsLocked || this.#sendUnderWay) return;
+    if (this.#ended || this.store.editsLocked || this.#sendUnderWay || this.#holds.size > 0) return;
     this.#timer = setTimeout(() => {
       this.#timer = undefined;
-      void this.#save();
+      void this.#save(undefined, true);
     }, DRAFT_SAVE_DELAY_MS);
   }
 
@@ -905,12 +951,16 @@ export class DraftSync {
     this.#timer = undefined;
   }
 
-  #save(signal?: AbortSignal): Promise<DraftSaveOutcome> {
+  #save(signal?: AbortSignal, automatic = false): Promise<DraftSaveOutcome> {
     this.#savesQueued++;
+    if (!automatic) this.#unheldSaves++;
     this.#queue = this.#queue
-      .then(() => this.#saveNow(signal))
+      .then(() => (automatic && this.#holds.size > 0 ? "failed" : this.#saveNow(signal)))
       .catch((): DraftSaveOutcome => "failed")
-      .finally(() => this.#savesQueued--);
+      .finally(() => {
+        this.#savesQueued--;
+        if (!automatic) this.#unheldSaves--;
+      });
     return this.#queue;
   }
 
@@ -928,6 +978,7 @@ export class DraftSync {
     const pending = [...this.store.lines];
     const lines = pending.map((line) => toDraftLineInput(line));
     this.#unsaved = false;
+    this.#captures++;
     const limit = limited(this.#options.requestLimitMs, signal);
     let snapshot: BillDraftSnapshot;
     this.#saving = true;

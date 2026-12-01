@@ -21,6 +21,7 @@ import { lineGross, takesExtras } from "./order-line.js";
 import { savedOrderTotal } from "./bill-total.js";
 import { deriveOptionSelections } from "./held-options.js";
 import { orderLineMergeKey } from "./draft-lines.js";
+import { putBackLines, snapshotLines, type LinesSnapshot } from "./lines-snapshot.js";
 import { refreshProductDeclarations, type BlockReason } from "./menu-refresh.js";
 import { setMenuLineOf, type OwnSetMenuOffers } from "./set-menus.js";
 import type { EndedPeriod } from "./late-send.js";
@@ -1024,6 +1025,16 @@ export class WorkingOrderStore {
     this.#invalidatePricing();
     this.#markDirty();
     this.emit("changed");
+  }
+
+  snapshotForUndo(): LinesSnapshot {
+    return snapshotLines(this.#lines, this.#splitFamilies);
+  }
+
+  restoreLines(snapshot: LinesSnapshot): void {
+    if (this.#refusesEdits) return;
+    putBackLines(this.#lines, this.#splitFamilies, snapshot);
+    this.#changedLines();
   }
 
   /** Rewrites each line named by its index, as a basket refresh re-priced it. The line object stays

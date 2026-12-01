@@ -473,6 +473,16 @@ it("lifts the newest dish on the plain row surface, its quantity straight after 
   pointer(window, "pointercancel", point(lift));
 });
 
+/** The alpha of a computed colour: 1 unless it is `transparent` or carries an alpha part. */
+function colourAlpha(colour: string): number {
+  if (colour === "transparent") return 0;
+  const rgba = /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(colour);
+  if (rgba) return Number(rgba[1]);
+  const slash = /\/\s*([\d.]+)(%?)\s*\)$/.exec(colour);
+  if (slash) return slash[2] === "%" ? Number(slash[1]) / 100 : Number(slash[1]);
+  return 1;
+}
+
 it.each([
   { tablePayFirst: true, drawn: false },
   { tablePayFirst: false, drawn: true },
@@ -501,3 +511,86 @@ it.each([
     expect.soft(root.querySelector("[data-draft-new-course]") !== null).toBe(drawn);
   },
 );
+
+it.each([
+  ["en", "Remove", "2 Beer removed", "Undo"],
+  ["es", "Quitar", "Quitado: 2 Beer", "Deshacer"],
+] as const)(
+  "in %s a dragged row turns the foot into a red Remove area, solid while over it, and a drop there removes it and offers Undo",
+  async (locale, remove, removed, undo) => {
+    setLocale(locale);
+    const { el, draft } = await open();
+    const dock = q(el, "[data-order-dock]");
+    expect(dock.querySelector('[data-foot="send"]')).not.toBeNull();
+    await take(el, 0, point(q(el, '[data-draft-select="2"]')));
+    expect(dock.querySelector('[data-foot="send"]')).toBeNull();
+    expect(dock.querySelector(".draft-bar")).toBeNull();
+    const bin = dock.querySelector<HTMLElement>("till-drag-bin")!;
+    expect(bin.shadowRoot!.textContent!.trim()).toBe(remove);
+    expect(bin.shadowRoot!.querySelector('wt-icon[name="menu-delete"]')).not.toBeNull();
+    expect(getComputedStyle(bin).borderTopStyle).toBe("dashed");
+    const lift = q(el, "[data-draft-lift]");
+    expect(lift.hasAttribute("over")).toBe(false);
+    const at = point(bin);
+    pointer(window, "pointermove", at);
+    expect(bin.hasAttribute("hot")).toBe(true);
+    expect(getComputedStyle(bin).borderTopStyle).toBe("solid");
+    expect(lift.hasAttribute("over")).toBe(true);
+    expect(getComputedStyle(lift).opacity).toBe("1");
+    const copyRow = lift.shadowRoot!.querySelector<HTMLElement>(".entry.draft-row")!;
+    expect(colourAlpha(getComputedStyle(copyRow).backgroundColor)).toBe(1);
+    await release(el, at);
+    expect(draft.lines.map((line) => line.product.name)).toEqual(["Flan", "Pie", "Cake"]);
+    expect(dock.querySelector("till-drag-bin")).toBeNull();
+    expect(dock.querySelector('[data-foot="send"]')).not.toBeNull();
+    const bar = dock.querySelector<HTMLElement>("[data-undo-bar]")!;
+    expect(bar.getAttribute("message")).toBe(removed);
+    expect(bar.querySelector("[data-undo]")!.textContent).toBe(undo);
+  },
+);
+
+it("a drop on the Remove area leaves no focus ring on the order's heading", async () => {
+  const { el, draft } = await open();
+  await take(el, 0, point(q(el, '[data-draft-select="2"]')));
+  const bin = q(el, "[data-order-dock] till-drag-bin");
+  const at = point(bin);
+  pointer(window, "pointermove", at);
+  await release(el, at);
+  await el.updateComplete;
+  await new Promise((done) => requestAnimationFrame(done));
+  expect(draft.lines).toHaveLength(3);
+  const title = q(el, "#draft-title");
+  expect(el.shadowRoot!.activeElement).not.toBe(title);
+  expect(title.matches(":focus-visible")).toBe(false);
+});
+
+it("over the Remove area the lifted copy hangs whole just above it, and back over the list it hangs below the finger again", async () => {
+  await page.viewport(390, 844);
+  const { el } = await open("");
+  await showView(el, "order", { ifShown: true });
+  await baskets(el);
+  const away = point(q(el, '[data-draft-select="2"]'));
+  await take(el, 0, away);
+  const bin = q(el, "[data-order-dock] till-drag-bin");
+  const lift = q(el, "[data-draft-lift]");
+  const copy = () => lift.shadowRoot!.querySelector(".entry.draft-row")!.getBoundingClientRect();
+  const gap = Number.parseFloat(resolved(el, "width", "calc(var(--wt-space-1) * 2.5)"));
+  const below = Number.parseFloat(resolved(el, "width", "var(--wt-space-6)"));
+  const at = point(bin);
+  pointer(window, "pointermove", at);
+  expect(lift.hasAttribute("over")).toBe(true);
+  const box = bin.getBoundingClientRect();
+  expect(lift.getBoundingClientRect().bottom).toBeCloseTo(box.top - gap, 0);
+  expect(copy().bottom).toBeLessThanOrEqual(box.top);
+  expect(point(lift).x).toBeCloseTo(point(bin).x, 0);
+  expect(
+    getComputedStyle(lift.shadowRoot!.querySelector(".entry.draft-row")!).backgroundColor,
+  ).toBe(resolved(el, "background-color", "var(--wt-color-surface)"));
+  pointer(window, "pointermove", { x: at.x - 20, y: at.y + 4 });
+  expect(lift.getBoundingClientRect().bottom).toBeCloseTo(box.top - gap, 0);
+  pointer(window, "pointermove", away);
+  expect(lift.hasAttribute("over")).toBe(false);
+  expect(lift.getBoundingClientRect().top).toBeCloseTo(away.y + below, 0);
+  expect(point(lift).x).toBeCloseTo(away.x, 0);
+  pointer(window, "pointercancel", away);
+});

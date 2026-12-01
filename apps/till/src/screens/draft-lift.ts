@@ -20,6 +20,9 @@ const LIFT_STYLES = css`
     box-shadow: var(--wt-shadow-2);
     rotate: -1.5deg;
   }
+  :host([over]) .order-lines > .entry.draft-row {
+    outline-color: var(--wt-color-danger);
+  }
   .draft-row-grip {
     --wt-action-native-icon-color: var(--wt-color-text-muted);
   }
@@ -31,12 +34,15 @@ const LIFT_STYLES = css`
 
 /**
  * The copy of a dragged row that follows the finger, centred across it and hanging below it, so
- * the heading under the finger stays readable. Nothing in it takes focus, and hit-testing passes
- * through it.
+ * the heading under the finger stays readable; over the bin it sits whole just above the bin, so
+ * Remove stays readable. Nothing in it takes focus, and hit-testing passes through it.
  */
 export class DraftLift {
   #element?: HTMLElement;
   #below = 0;
+  #aboveBin = 0;
+  #at = { x: 0, y: 0 };
+  #bin?: Element;
 
   show(parent: Node, row: Element, at: { x: number; y: number }): void {
     this.hide();
@@ -71,6 +77,7 @@ export class DraftLift {
     const inset = Number.parseFloat(tokens.getPropertyValue("--wt-space-1")) * 2.5;
     // Clears half a one-line course heading and the copy's tilt.
     this.#below = Number.parseFloat(tokens.getPropertyValue("--wt-space-6"));
+    this.#aboveBin = Number.parseFloat(tokens.getPropertyValue("--wt-space-1")) * 2.5;
     element.style.width = `${containerWidth(basketRoot.host)}px`;
     element.style.height = `${box.height}px`;
     lines.style.width = `${box.width - 2 * inset}px`;
@@ -81,15 +88,33 @@ export class DraftLift {
   }
 
   move(at: { x: number; y: number }): void {
-    const element = this.#element;
-    if (element === undefined) return;
-    element.style.left = `${at.x - element.offsetWidth / 2}px`;
-    element.style.top = `${at.y + this.#below}px`;
+    this.#at = at;
+    this.#place();
+  }
+
+  over(bin: Element | undefined): void {
+    this.#bin = bin;
+    this.#element?.toggleAttribute("over", bin !== undefined);
+    this.#place();
   }
 
   hide(): void {
     this.#element?.remove();
     this.#element = undefined;
+    this.#bin = undefined;
+  }
+
+  #place(): void {
+    const element = this.#element;
+    if (element === undefined) return;
+    const bin = this.#bin?.getBoundingClientRect();
+    const x = bin === undefined ? this.#at.x : bin.left + bin.width / 2;
+    const top =
+      bin === undefined
+        ? this.#at.y + this.#below
+        : bin.top - this.#aboveBin - element.offsetHeight;
+    element.style.left = `${x - element.offsetWidth / 2}px`;
+    element.style.top = `${top}px`;
   }
 }
 
