@@ -1066,6 +1066,19 @@ have to be set there rather than in the box's own state, because the image's `EN
 the boot: the box comes up, and then no passkey can ever be registered, because the browser checks
 the relying party against the name in the address bar and raises `SecurityError` at registration.
 
+If you change `WAITRON_MANAGEMENT_ORIGIN` on a joined spare, the main box still looks for it at
+the previous address and may wait on startup with sales closed. If you can still use the previous
+address, restore the spare’s previous origin in `.env`, along with its previous relying party if
+you changed it. Run `docker compose up -d` from the directory with the spare’s `compose.yml`.
+The main box checks the saved address again while it waits. If you cannot
+restore the old address, switch the spare off. An administrator can then
+[carry on as the main box](../apps/server/src/guide/en/servers.md#carry-on-as-the-main-box-carry-on).
+
+To stop the main box waiting for the old address at future starts, follow
+[Remove a spare box](../apps/server/src/guide/en/servers.md#remove-a-spare-box-remove-a-spare).
+For a permanent change, set the new origin and relying party in `.env` as described above, then follow
+[Add a spare box](../apps/server/src/guide/en/servers.md#add-a-spare-box-adding-a-spare).
+
 The image also sets `WAITRON_VENUE_DOMAIN=waitron.local`, so a till's device cookie names the
 venue's domain and still reaches each server at its own name (`box-….waitron.local`) after a
 switch. It can be overridden in `.env`, like the two above. A till that reaches the box at a name or

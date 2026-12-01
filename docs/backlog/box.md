@@ -1158,6 +1158,15 @@ once released. Belongs with A1016.
 
 ## Decisions and deliberate limits
 
+- **A1743. Changing a joined spare’s configured origin requires rejoining** (watcher, 2026-12-01).
+  The packaged spare keeps its per-box name through ordinary LAN address changes. After an
+  explicit origin change, the main keeps the old address in its signed list. In the HTTPS probe,
+  the spare answered on its new port and the main’s next start waited with sales closed
+  (`~/waitron-campaign-e/receipts/a1742/spare-address-probe.log`). An automatic update would need
+  the boxes to agree on a new signed list while keeping their backup copy current. Use the
+  [deployment guide](../../deploy/README.md#the-boxs-environment--deployenv) to recover or to
+  remove and rejoin the spare with the new origin.
+
 - **Keep the recovery-key fingerprint in backup status** (owner, 2026-09-25). `backup-supervisor.ts` shows the first eight hex characters of its SHA-256. A reader of that status can compare a guessed key against it.
 
 **A branch install does not clear Docker's build cache (owner, 2026-11-09).** `docker builder prune` also deletes what other software on the machine left (`deploy/README.md` says so where it describes clearing the cache by hand): "no — the step is dropped and `deploy/README.md` stays as it is."
