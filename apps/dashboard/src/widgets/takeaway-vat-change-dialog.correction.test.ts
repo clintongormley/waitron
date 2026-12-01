@@ -161,3 +161,124 @@ it("words a server refusal of a correction's day as today's day being refused", 
   await el.updateComplete;
   expect(from().error).toBe(TODAY_REFUSED);
 });
+
+const DAY_MOVED = "Today's date changed while this window was open. Choose the day again.";
+
+it("sends nothing when the venue's day moves past a day chosen as today, and asks for the day again", async () => {
+  const { el, saved, rate, from, save } = await fixture({
+    today: "2026-11-30",
+    earliest: "2026-11-30",
+  });
+  await chooseOption(rate(), "21");
+  await setFrom(el, from(), "2026-11-30");
+  el.today = "2026-12-01";
+  el.earliest = "2026-12-01";
+  await el.updateComplete;
+  await userEvent.click(save());
+  await el.updateComplete;
+  expect(saved).not.toHaveBeenCalled();
+  expect(from().error).toBe(DAY_MOVED);
+  expect(from().value).toBe("");
+  await setFrom(el, from(), "2026-11-30");
+  expect(from().error).toBe("");
+  await userEvent.click(save());
+  expect(saved).toHaveBeenCalledExactlyOnceWith({
+    rate: "21",
+    from: "2026-11-30",
+    correction: true,
+  });
+});
+
+it("sends nothing when the venue's day moves two days past a later day the editor chose", async () => {
+  const { el, saved, rate, from, save } = await fixture();
+  await chooseOption(rate(), "21");
+  await setFrom(el, from(), "2026-11-30");
+  el.today = "2026-12-01";
+  el.earliest = "2026-12-02";
+  await el.updateComplete;
+  await userEvent.click(save());
+  await el.updateComplete;
+  expect(saved).not.toHaveBeenCalled();
+  expect(from().error).toBe(DAY_MOVED);
+});
+
+it("still records a day chosen as before today after the venue's day moves on", async () => {
+  const { el, saved, rate, from, save } = await fixture();
+  await chooseOption(rate(), "21");
+  await setFrom(el, from(), "2026-09-15");
+  el.today = "2026-11-30";
+  el.earliest = "2026-12-01";
+  await el.updateComplete;
+  await userEvent.click(save());
+  expect(saved).toHaveBeenCalledExactlyOnceWith({
+    rate: "21",
+    from: "2026-09-15",
+    correction: true,
+  });
+});
+
+it("words the moved-day refusal in Spanish", async () => {
+  const { el, rate, from, save } = await fixture({ today: "2026-11-30", earliest: "2026-11-30" });
+  await chooseOption(rate(), "21");
+  await setFrom(el, from(), "2026-11-30");
+  el.today = "2026-12-01";
+  el.earliest = "2026-12-01";
+  await el.updateComplete;
+  await userEvent.click(save());
+  setLocale("es-ES");
+  await el.updateComplete;
+  expect(from().error).toBe(es["takeaway_vat_change.day_moved"]);
+});
+
+it("empties From and says why as soon as the venue's day moves past a day chosen as today, with no past-day note", async () => {
+  const { el, saved, rate, from, save, pastNote } = await fixture({
+    today: "2026-11-30",
+    earliest: "2026-11-30",
+  });
+  await chooseOption(rate(), "21");
+  await setFrom(el, from(), "2026-11-30");
+  el.today = "2026-12-01";
+  el.earliest = "2026-12-01";
+  await el.updateComplete;
+  expect(from().value).toBe("");
+  expect(from().error).toBe(DAY_MOVED);
+  expect(pastNote()).toBeNull();
+  expect(saved).not.toHaveBeenCalled();
+  await userEvent.click(save());
+  expect(saved).not.toHaveBeenCalled();
+});
+
+it("judges a day chosen while the venue's day was unknown once it is known, and records it as a correction", async () => {
+  const { el, saved, rate, from, save, pastNote } = await fixture({ today: null, earliest: null });
+  await chooseOption(rate(), "21");
+  await setFrom(el, from(), "2026-09-15");
+  el.today = "2026-11-29";
+  el.earliest = "2026-11-30";
+  await el.updateComplete;
+  expect(from().value).toBe("2026-09-15");
+  expect(from().error).toBe("");
+  expect(pastNote()!.message).toBe(PAST_NOTE);
+  await userEvent.click(save());
+  expect(saved).toHaveBeenCalledExactlyOnceWith({
+    rate: "21",
+    from: "2026-09-15",
+    correction: true,
+  });
+});
+
+it("after the venue's day becomes known, still empties a later day chosen then once the day moves past it", async () => {
+  const { el, saved, rate, from, save } = await fixture({ today: null, earliest: null });
+  await chooseOption(rate(), "21");
+  await setFrom(el, from(), "2026-11-30");
+  el.today = "2026-11-29";
+  el.earliest = "2026-11-30";
+  await el.updateComplete;
+  expect(from().value).toBe("2026-11-30");
+  el.today = "2026-12-01";
+  el.earliest = "2026-12-02";
+  await el.updateComplete;
+  expect(from().value).toBe("");
+  expect(from().error).toBe(DAY_MOVED);
+  await userEvent.click(save());
+  expect(saved).not.toHaveBeenCalled();
+});

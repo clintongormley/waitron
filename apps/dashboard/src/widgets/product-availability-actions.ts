@@ -56,7 +56,8 @@ export class ProductAvailabilityActions {
   batch: boolean | null = null;
   refusal: (ProductAvailabilityRefusal & { id: string }) | null = null;
   batchNotice: ProductBatchNotice | null = null;
-  /** The selection the batch notice and progress belong to; neither shows once it is replaced. */
+  /** The selection the batch notice and progress belong to; once it is replaced, progress and any
+   * notice but a recorded correction's stop showing. */
   selectionVersion?: number;
 
   constructor(
@@ -107,10 +108,20 @@ export class ProductAvailabilityActions {
     if (await this.changeSelected(chosen.ids, available, chosen.hasCategories)) chosen.clear();
   }
 
-  dismissBatchNotice(): void {
-    if (!this.batchNotice) return;
+  /** With `keepRecorded`, a recorded correction's notice stays: it goes only on its own Close or
+   * when another notice replaces it. */
+  dismissBatchNotice(keepRecorded = false): void {
+    if (!this.batchNotice || (keepRecorded && "recordingId" in this.batchNotice)) return;
     this.batchNotice = null;
     this.host.requestUpdate();
+  }
+
+  /** The notice to draw: a recorded correction's whatever the selection, any other only while
+   * `selecting` the selection it belongs to. */
+  noticeFor(selecting: boolean, selectionVersion: number): ProductBatchNotice | null {
+    const notice = this.batchNotice;
+    if (notice !== null && "recordingId" in notice) return notice;
+    return selecting && this.selectionVersion === selectionVersion ? notice : null;
   }
 
   async changeOne({ id, name, available }: ProductAvailabilityChange): Promise<void> {
@@ -170,7 +181,7 @@ export class ProductAvailabilityActions {
     const pending = new Map(this.pending);
     for (const id of ids) pending.set(id, available);
     this.pending = pending;
-    this.batchNotice = null;
+    this.dismissBatchNotice(true);
     this.host.requestUpdate();
     try {
       await write();

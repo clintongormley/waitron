@@ -58,6 +58,7 @@ import {
   productAvailabilityFeedback,
   productAvailabilityFeedbackStyles,
   productBatchNotice,
+  syncBatchNotice,
 } from "./product-list-action-feedback.js";
 import { ProductAvailabilityActions, productSelectionOf } from "./product-availability-actions.js";
 import { ProductTakeawayVatActions } from "./product-takeaway-vat-actions.js";
@@ -321,20 +322,11 @@ export class ProductBrowser extends LitElement {
   }
 
   override updated(changed: PropertyValues): void {
-    const notice = this.renderRoot.querySelector<HTMLElementTagNameMap["wt-toast"]>(
-      '[data-test="batch-availability-notice"]',
+    syncBatchNotice(
+      this.renderRoot.querySelector<HTMLElementTagNameMap["wt-toast"]>(
+        '[data-test="batch-availability-notice"]',
+      ),
     );
-    if (
-      notice?.isConnected &&
-      notice.showPopover &&
-      notice.open !== notice.matches(":popover-open")
-    ) {
-      if (notice.open) {
-        notice.showPopover();
-        if (notice.held)
-          requestAnimationFrame(() => requestAnimationFrame(() => (notice.held = false)));
-      } else notice.hidePopover();
-    }
     if (this.tableHidden) return;
     if (["selected", "search", "products", "categories"].some((key) => changed.has(key)))
       void this.#refreshHiddenSelected();
@@ -988,7 +980,7 @@ export class ProductBrowser extends LitElement {
       : fill("folders.color_heading", { name });
   }
   #resetSelection(): void {
-    this.#availability.dismissBatchNotice();
+    this.#availability.dismissBatchNotice(true);
     this.selected = [];
     this.hiddenSelected = 0;
     this.#selectionVersion++;
@@ -1007,7 +999,10 @@ export class ProductBrowser extends LitElement {
   }
   readonly #dismissBatchNotice = (event: Event): void => {
     event.stopPropagation();
-    if ((event.currentTarget as HTMLElement).matches(":focus-within")) this.#doneButton?.focus();
+    if ((event.currentTarget as HTMLElement).matches(":focus-within"))
+      (
+        this.#doneButton ?? this.renderRoot.querySelector<HTMLElement>('[data-test="select"]')
+      )?.focus();
     this.#availability.dismissBatchNotice();
   };
 
@@ -1043,12 +1038,9 @@ export class ProductBrowser extends LitElement {
     const boxColor = this.nameColor !== undefined ? this.nameColor : (renamed?.color ?? null);
     const emptyTree = !this.tableHidden && this.view === "tree" && this.#emptyProducts;
     const availability = this.#availability.ids();
-    const batchNotice =
-      !this.tableHidden &&
-      this.selecting &&
-      this.#availability.selectionVersion === this.#selectionVersion
-        ? this.#availability.batchNotice
-        : null;
+    const batchNotice = this.tableHidden
+      ? null
+      : this.#availability.noticeFor(this.selecting, this.#selectionVersion);
     return html`${productAvailabilityFeedback(this.#availability.refusal)}${productBatchNotice(
         batchNotice,
         this.#dismissBatchNotice,

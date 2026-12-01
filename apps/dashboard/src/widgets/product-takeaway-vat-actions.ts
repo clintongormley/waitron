@@ -58,7 +58,7 @@ export class ProductTakeawayVatActions {
   open(): void {
     const chosen = this.availability.selected();
     if (!chosen || this.#chosen) return;
-    this.availability.dismissBatchNotice();
+    this.availability.dismissBatchNotice(true);
     this.#chosen = chosen;
     this.#refusal = null;
     this.#selectionChanged = false;
@@ -113,7 +113,14 @@ export class ProductTakeawayVatActions {
     const { recordingId } = await this.host.api.correctTakeawayVatRates(ids, sent.rate, sent.from);
     const recorded: Recorded = { recordingId, downloading: false, refusal: null };
     this.#recorded = recorded;
-    return { words: () => this.#recordedWords(sent, recorded), refused: false, recordingId };
+    return {
+      words: () => this.#recordedWords(sent, recorded),
+      // A refused download turns the notice into an alert, keeping its words and button.
+      get refused() {
+        return recorded.refusal !== null;
+      },
+      recordingId,
+    };
   }
 
   async #download(recorded: Recorded): Promise<void> {
@@ -149,7 +156,10 @@ export class ProductTakeawayVatActions {
       variant="secondary"
       size="sm"
       ?loading=${recorded.downloading}
-      @click=${() => void this.#download(recorded)}
+      @click=${(event: Event) => {
+        event.stopPropagation();
+        void this.#download(recorded);
+      }}
       >${t("editor.takeaway_vat_download_report")}</wt-button
     >`;
   }

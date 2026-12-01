@@ -6725,3 +6725,117 @@ it("words a past day the box refuses as no longer before today, in the list's wo
   );
   expect(vat.open).toBe(true);
 });
+
+it("records nothing when the venue's day moves on past today's day chosen in the list", async () => {
+  const { el, api } = await mountTakeawayVat({ takeawayVatToday: "2026-11-30" });
+  await selectKeys(el, ["bread"]);
+  const vat = await chooseTakeawayVatFrom(el, "2026-11-30");
+  el.takeawayVatToday = "2026-12-01";
+  await el.updateComplete;
+  await vat.updateComplete;
+  await pressTakeawayVatSave(vat);
+  await vat.updateComplete;
+  expect(api.correctTakeawayVatRates).not.toHaveBeenCalled();
+  expect(api.scheduleTakeawayVatRates).not.toHaveBeenCalled();
+  expect(vat.open).toBe(true);
+  expect(
+    vat.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      "wt-input[name=takeawayVatFrom]",
+    )!.error,
+  ).toBe("Today's date changed while this window was open. Choose the day again.");
+});
+
+it("keeps the recorded-correction notice and its button after Done until Close, then focuses Select", async () => {
+  const { el } = await mountTakeawayVat({ canExport: true });
+  await recordTakeawayVat(el);
+  await press(el, "cancel-selection");
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[data-test="cancel-selection"]')).toBeNull();
+  const notice = batchRefusal(el)!;
+  expect(notice.open).toBe(true);
+  expect(notice.matches(":popover-open")).toBe(true);
+  expect(notice.message).toBe(RECORDED);
+  expect(reportButton(el)?.textContent?.trim()).toBe("Download the report");
+  await vi.waitFor(() => expect(notice.shadowRoot!.querySelector(".toast")).not.toBeNull());
+  notice.shadowRoot!.querySelector<HTMLButtonElement>("button.close")!.focus();
+  await userEvent.keyboard(" ");
+  await vi.waitFor(() => expect(batchRefusal(el)?.open).toBe(false));
+  expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("select");
+});
+
+it("hides the recorded-correction notice while the table is hidden and shows it again after", async () => {
+  const { el } = await mountTakeawayVat({ canExport: true });
+  await recordTakeawayVat(el);
+  el.tableHidden = true;
+  await el.updateComplete;
+  expect(batchRefusal(el)?.open).toBe(false);
+  el.tableHidden = false;
+  await el.updateComplete;
+  expect(batchRefusal(el)?.open).toBe(true);
+  expect(batchRefusal(el)?.message).toBe(RECORDED);
+  expect(reportButton(el)).not.toBeNull();
+});
+
+it("still dismisses the saved takeaway VAT notice on Done", async () => {
+  const { el } = await mountTakeawayVat();
+  await selectKeys(el, ["bread"]);
+  await saveTakeawayVat(el);
+  await vi.waitFor(() =>
+    expect(batchRefusal(el)?.message).toBe("Takeaway VAT for 1 product is 21% from 1 Dec 2026."),
+  );
+  await press(el, "cancel-selection");
+  await el.updateComplete;
+  expect(batchRefusal(el)?.open).toBe(false);
+});
+
+it("keeps the recorded-correction notice across a row's availability change and a cancelled Change takeaway VAT", async () => {
+  const { el, api } = await mountTakeawayVat({ canExport: true });
+  await recordTakeawayVat(el);
+  await press(el, "cancel-selection");
+  await userEvent.click(await availabilitySwitch(el, "bread"));
+  await vi.waitFor(() => expect(api.setProductAvailability).toHaveBeenCalledOnce());
+  await el.updateComplete;
+  expect(batchRefusal(el)?.message).toBe(RECORDED);
+  await selectKeys(el, ["bread"]);
+  await userEvent.click(takeawayVatButton(el)!);
+  const vat = takeawayVatDialog(el);
+  await vi.waitFor(() => expect(vat.open).toBe(true));
+  await userEvent.click(
+    vat.shadowRoot!.querySelector<HTMLElement>('wt-form-actions wt-button[slot="cancel"]')!,
+  );
+  await vi.waitFor(() => expect(vat.open).toBe(false));
+  await el.updateComplete;
+  expect(batchRefusal(el)?.open).toBe(true);
+  expect(batchRefusal(el)?.message).toBe(RECORDED);
+  expect(reportButton(el)).not.toBeNull();
+});
+
+it("shows a refused report download as an error alert that keeps the words and the button, and as information again once a retry works", async () => {
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  const { el, api } = await mountTakeawayVat({ canExport: true });
+  api.downloadWrongVatRates.mockRejectedValueOnce({ code: "authorization.not_permitted" });
+  await recordTakeawayVat(el);
+  const notice = batchRefusal(el)!;
+  await vi.waitFor(() => expect(notice.shadowRoot!.querySelector(".toast")).not.toBeNull());
+  const clicks = vi.fn();
+  el.addEventListener("click", clicks);
+  reportButton(el)!.click();
+  expect(clicks).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(notice.tone).toBe("error"));
+  expect(notice.message).toBe(`${RECORDED} ${codeMessage("authorization.not_permitted")}`);
+  await notice.updateComplete;
+  expect(notice.shadowRoot!.querySelector('[role="alert"] .toast')).not.toBeNull();
+  expect(reportButton(el)?.loading).toBe(false);
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:report");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  reportButton(el)!.click();
+  await vi.waitFor(() => expect(api.downloadWrongVatRates).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(notice.tone).toBe("info"));
+  expect(notice.message).toBe(RECORDED);
+  await el.updateComplete;
+  await notice.updateComplete;
+  expect(notice.shadowRoot!.querySelector('[role="status"] .toast')).not.toBeNull();
+});

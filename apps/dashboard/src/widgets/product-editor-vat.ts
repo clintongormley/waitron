@@ -88,8 +88,11 @@ interface ScheduleHost extends ReactiveControllerHost {
   readonly canExport: boolean;
 }
 
+/** A recorded correction with its own download's progress and refusal. */
 interface Recorded extends TakeawayVatChange {
   recordingId: string;
+  downloading: boolean;
+  refusal: unknown;
 }
 
 type ScheduleView = Pick<VatFieldContext, "disabled" | "vatRates" | "today" | "productName">;
@@ -141,8 +144,6 @@ export class TakeawayVatSchedule {
   #message: (() => string) | null = null;
   /** The correction last recorded here, kept until the editor takes another read. */
   #recorded: Recorded | null = null;
-  #downloading = false;
-  #downloadRefusal: unknown = null;
 
   get dialogOpen(): boolean {
     return this.#dialogOpen;
@@ -167,8 +168,6 @@ export class TakeawayVatSchedule {
     this.#refusal = null;
     this.#message = null;
     this.#recorded = null;
-    this.#downloading = false;
-    this.#downloadRefusal = null;
   }
 
   /** A change from `today` or earlier has started, so it leaves the list and its rate is today's,
@@ -268,10 +267,14 @@ export class TakeawayVatSchedule {
           sent.rate,
           sent.from,
         );
-        if (generation === this.#generation) {
-          this.#recorded = { rate: sent.rate, from: sent.from, recordingId };
-          this.#downloadRefusal = null;
-        }
+        if (generation === this.#generation)
+          this.#recorded = {
+            rate: sent.rate,
+            from: sent.from,
+            recordingId,
+            downloading: false,
+            refusal: null,
+          };
         return rates;
       },
     );
@@ -281,29 +284,27 @@ export class TakeawayVatSchedule {
 
   async #download(recorded: Recorded): Promise<void> {
     const api = this.host.api;
-    if (this.#downloading || !api) return;
+    if (recorded.downloading || !api) return;
     const generation = this.#generation;
-    this.#downloading = true;
-    this.#downloadRefusal = null;
+    recorded.downloading = true;
+    recorded.refusal = null;
     this.host.requestUpdate();
     try {
       const file = await api.downloadWrongVatRates(recorded.recordingId);
       if (generation === this.#generation)
         saveFile(file.blob, file.fileName ?? "wrong-vat-rates.xlsx");
     } catch (error) {
-      if (generation === this.#generation) this.#downloadRefusal = error;
+      recorded.refusal = error;
     } finally {
-      if (generation === this.#generation) {
-        this.#downloading = false;
-        this.host.requestUpdate();
-      }
+      recorded.downloading = false;
+      this.host.requestUpdate();
     }
   }
 
   #renderRecorded() {
     const recorded = this.#recorded;
     if (!recorded) return nothing;
-    const refusal = this.#downloadRefusal;
+    const { refusal } = recorded;
     return html`<div class="takeaway-vat-recorded" data-test="takeaway-vat-recorded">
       <p role="status" data-test="takeaway-vat-recorded-text">
         ${fill("editor.takeaway_vat_recorded", {
@@ -317,7 +318,7 @@ export class TakeawayVatSchedule {
               data-test="takeaway-vat-download-report"
               variant="secondary"
               size="sm"
-              ?loading=${this.#downloading}
+              ?loading=${recorded.downloading}
               @click=${() => void this.#download(recorded)}
               >${t("editor.takeaway_vat_download_report")}</wt-button
             >`

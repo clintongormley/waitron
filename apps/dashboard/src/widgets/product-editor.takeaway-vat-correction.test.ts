@@ -267,3 +267,64 @@ it("with a change already set for 1 Jan, the note reads until 1 Jan 2027", async
       .message,
   ).toContain("Sales from today take 21% until 1 Jan 2027.");
 });
+
+it("sends nothing when the venue's day moves past the later day chosen while the window was open", async () => {
+  const { el, api } = await mount();
+  const dialog = await choose(el, "21.00", "2026-11-30");
+  el.takeawayVatToday = "2026-12-01";
+  await settled(el);
+  expect(dialog.today).toBe("2026-12-01");
+  dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=takeaway-vat-save]")!.click();
+  await settled(el);
+  expect(api.correctTakeawayVatRate).not.toHaveBeenCalled();
+  expect(api.scheduleTakeawayVatRate).not.toHaveBeenCalled();
+  expect(dialog.open).toBe(true);
+  expect(dialog.shadowRoot!.querySelector<WtInput>("wt-input[name=takeawayVatFrom]")!.error).toBe(
+    "Today's date changed while this window was open. Choose the day again.",
+  );
+});
+
+it("keeps a held download's refusal with its own recording, off a later recording's line", async () => {
+  let refuse!: (error: unknown) => void;
+  const api = fakeApi({
+    downloadWrongVatRates: vi.fn(
+      () =>
+        new Promise((_, reject) => {
+          refuse = reject;
+        }),
+    ),
+  });
+  api.correctTakeawayVatRate.mockResolvedValueOnce({
+    takeawayVatRate: "21.00",
+    takeawayVatRateWas: "21.00",
+    takeawayVatChanges: [],
+    recordingId: "rec-1",
+  });
+  api.correctTakeawayVatRate.mockResolvedValueOnce({
+    takeawayVatRate: "4.00",
+    takeawayVatRateWas: "4.00",
+    takeawayVatChanges: [],
+    recordingId: "rec-2",
+  });
+  const { el } = await mount(api);
+  await record(el);
+  downloadButton(el)!.click();
+  await settled(el);
+  expect(api.downloadWrongVatRates).toHaveBeenCalledExactlyOnceWith("rec-1");
+  const dialog = await choose(el, "4.00", "2026-10-01");
+  const closed = new Promise((resolve) =>
+    dialog.addEventListener("takeaway-vat-close", resolve, { once: true }),
+  );
+  dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=takeaway-vat-save]")!.click();
+  await settled(el);
+  await closed;
+  await settled(el);
+  expect(recordedLine(el)).toBe(
+    "Recorded: 4% from 1 Oct 2026. The report for your accountant is also in the corrections workbook on the VAT return screen.",
+  );
+  expect(downloadButton(el)!.loading).toBe(false);
+  refuse({ code: "authorization.not_permitted" });
+  await settled(el);
+  expect(recordedError(el)).toBeUndefined();
+  expect(downloadButton(el)!.loading).toBe(false);
+});

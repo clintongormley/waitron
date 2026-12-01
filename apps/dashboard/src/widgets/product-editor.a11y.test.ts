@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { registerIcons, setHelpMode } from "@waitron/ui";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { ProductEditor } from "./product-editor.js";
@@ -541,5 +542,81 @@ describe.each(["light", "dark"] as const)(
       expect(el.shadowRoot!.querySelectorAll("[data-test=takeaway-vat-change]")).toHaveLength(1);
       await expectNoA11yViolations(host, { enable: ["target-size"] });
     });
+  },
+);
+
+describe.each(["light", "dark"] as const)(
+  "product editor with a recorded takeaway VAT correction (%s)",
+  (theme) => {
+    it.each(["recorded", "refused download"] as const)(
+      "renders the %s line accessibly",
+      async (state) => {
+        const { el, host } = await mountWidget<ProductEditor>(
+          "dashboard-product-editor",
+          {
+            open: true,
+            locales: ["en"],
+            takeawayVat: true,
+            vatRates: ["4.00", "10.00", "21.00"],
+            takeawayVatToday: "2026-11-29",
+            canExport: true,
+            value: { ...coffee, id: "coffee", takeawayVatRateWas: "10.00", takeawayVatChanges: [] },
+            api: {
+              imageLibraryRequest: vi.fn().mockResolvedValue({}),
+              correctTakeawayVatRate: vi.fn().mockResolvedValue({
+                takeawayVatRate: "21.00",
+                takeawayVatRateWas: "21.00",
+                takeawayVatChanges: [],
+                recordingId: "rec-1",
+              }),
+              downloadWrongVatRates: vi
+                .fn()
+                .mockRejectedValue({ code: "authorization.not_permitted" }),
+            } as never,
+          },
+          theme,
+        );
+        const fold = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+          'wt-disclosure[data-section="details"]',
+        )!;
+        await fold.updateComplete;
+        if (!fold.open) fold.shadowRoot!.querySelector<HTMLElement>("button.header")!.click();
+        await fold.updateComplete;
+        el.shadowRoot!.querySelector<HTMLElement>("[data-test=takeaway-vat-change-from]")!.click();
+        await el.updateComplete;
+        const dialog = el.shadowRoot!.querySelector("dashboard-takeaway-vat-change-dialog")!;
+        await dialog.updateComplete;
+        await chooseOption(
+          dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox")!,
+          "21.00",
+        );
+        dialog.shadowRoot!.querySelector("wt-input[name=takeawayVatFrom]")!.dispatchEvent(
+          new CustomEvent("wt-change", {
+            detail: { value: "2026-09-15" },
+            bubbles: true,
+            composed: true,
+          }),
+        );
+        await dialog.updateComplete;
+        dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=takeaway-vat-save]")!.click();
+        await expect
+          .poll(() => el.shadowRoot!.querySelector("[data-test=takeaway-vat-recorded]"))
+          .not.toBeNull();
+        await vi.waitFor(() => expect(dialog.open).toBe(false));
+        await dialog.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+        expect(
+          el.shadowRoot!.querySelector("[data-test=takeaway-vat-download-report]"),
+        ).not.toBeNull();
+        if (state === "refused download") {
+          el.shadowRoot!.querySelector<HTMLElement>(
+            "[data-test=takeaway-vat-download-report]",
+          )!.click();
+          await expect
+            .poll(() => el.shadowRoot!.querySelector("[data-test=takeaway-vat-recorded-error]"))
+            .not.toBeNull();
+        }
+        await expectNoA11yViolations(host, { enable: ["target-size"] });
+      },
+    );
   },
 );
