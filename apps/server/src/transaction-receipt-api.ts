@@ -431,7 +431,7 @@ export function mountTransactionReceiptApi(
           if (!duplicate) return;
           copy = job;
         } else if (ticket.corrects?.inFull === true) {
-          // Put this right issues a replacement without printing it, so its first print is its
+          // The Fix action issues a replacement without printing it, so its first print is its
           // original.
           const original = await enqueueOriginalReceipt(tx, cfg, ticket, id, {
             printers: async () => printer,

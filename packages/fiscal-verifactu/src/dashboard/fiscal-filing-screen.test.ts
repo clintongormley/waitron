@@ -1112,7 +1112,7 @@ describe("putting a case right", () => {
     const request = server(refusedCase(1100, NAMES_DESCRIPTION));
     const { screen } = await mount(request, value);
     const details = await openDetails(screen);
-    expect(flat(action(details))).toBe("Sign in as an administrator to put this right");
+    expect(flat(action(details))).toBe("Sign in as an administrator to fix this");
     expect(action(details).disabled).toBe(false);
     action(details).click();
     await vi.waitFor(() => expect(signIn).toHaveBeenCalledOnce());
@@ -1455,7 +1455,7 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
       continuation(["fiscal.remedy"]).value,
     );
     const details = await openDetails(screen);
-    expect(flat(details.querySelector("[data-test=put-right-heading]"))).toBe("Put this right");
+    expect(flat(details.querySelector("[data-test=put-right-heading]"))).toBe("Fix");
     expect(dateField(details)).not.toBeNull();
     expect(dateField(details).getAttribute("type")).toBe("date");
     expect(dateField(details).required).toBe(true);
@@ -1762,11 +1762,11 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
   const mountFull = (request: ReturnType<typeof vi.fn>) =>
     mount(request, continuation(["fiscal.remedy"]).value);
 
-  it("offers Put this right with the full-invoice intro, and sends the record and the day, no customer and no amount", async () => {
+  it("offers Fix with the full-invoice intro, and sends the record and the day, no customer and no amount", async () => {
     const request = replacementServer(fullInvoiceCase());
     const { screen } = await mountFull(request);
     const details = await openDetails(screen);
-    expect(flat(details.querySelector("[data-test=put-right-heading]"))).toBe("Put this right");
+    expect(flat(details.querySelector("[data-test=put-right-heading]"))).toBe("Fix");
     expect(flat(details.querySelector("[data-test=put-right-intro]"))).toBe(
       "AEAT refused this full invoice because its date was in the future. Give the day the sale really happened, and Waitron issues a replacement corrective invoice for it, naming the same customer.",
     );

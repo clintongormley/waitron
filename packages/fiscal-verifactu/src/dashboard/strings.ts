@@ -270,8 +270,8 @@ const en = {
   "fiscal_filing.put_right.send": "Send the correction",
   "fiscal_filing.put_right.sending": "Sending…",
   "fiscal_filing.put_right.stop": "Stop",
-  "fiscal_filing.put_right.sign_in": "Sign in as an administrator to put this right",
-  "fiscal_filing.put_right.replace.heading": "Put this right",
+  "fiscal_filing.put_right.sign_in": "Sign in as an administrator to fix this",
+  "fiscal_filing.put_right.replace.heading": "Fix",
   "fiscal_filing.put_right.replace.intro":
     "AEAT refused this simplified invoice because its date was in the future. Give the day the sale really happened, and Waitron issues a replacement corrective receipt for it.",
   "fiscal_filing.put_right.replace.intro_full":
