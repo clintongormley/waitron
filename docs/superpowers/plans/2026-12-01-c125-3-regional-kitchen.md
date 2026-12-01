@@ -4,7 +4,7 @@
 
 Cooks can read station paper in the venue’s main content language, including allergy and late-send warnings. Managers can see the same language before saving it in **Languages**. This slice covers kitchen paper and collection-number slips. Staff interface rollout and fiscal receipts are separate stages.
 
-The watcher’s 30 November relays in Lane K `questions.md` record the owner’s “Suggest Spanish (Recommended)”, “Catalan+Valencian first (Recommended)” (19:28, `desk/done/20261130-1922-K-c125-rollout.md`) and “Ship on sourced wording” (22:29, `desk/done/20261130-2115-K-c125-language-reader.md`). Claude reviewed the plan. The watcher’s clearance is pending.
+The watcher’s 30 November relays in Lane K `questions.md` record the owner’s “Suggest Spanish (Recommended)”, “Catalan+Valencian first (Recommended)” (19:28, `desk/done/20261130-1922-K-c125-rollout.md`) and “Ship on sourced wording” (22:29, `desk/done/20261130-2115-K-c125-language-reader.md`). Claude reviewed the plan at `52f6ba7266`. The watcher cleared it on 1 December at 03:05 in Lane K `questions.md`.
 
 ## 1. Agree on the kitchen language
 
@@ -16,7 +16,7 @@ The watcher’s 30 November relays in Lane K `questions.md` record the owner’s
 
 - Extend the real send-and-reprint fixture in `apps/server/src/kitchen-language.boundaries.test.ts` for all four choices. Read the actual 58 mm printer bytes. Check regional headings, the recorded prep-station name and a recorded allergy. Give staff, diner and prep-station names different values. In `kitchen-ticket.allergy.test.ts` check the translated clash and preserve grouping when the printed warnings differ. In `kitchen-ticket.paper.test.ts` check both late-send marks with a real period name. Keep the EN/ES frames in `kitchen-ticket.language.test.ts`.
 - Complete `apps/server/src/i18n/kitchen-{ticket,allergy,late-send}.ts`. Share Catalan for Valencian and override where the words differ. Replace the temporary Catalan entry in `i18n/kitchen-ticket.test.ts` with checks of the real catalogue and exact Valencian. Keep the EN/ES allergen table for the existing parity guard and use separate language tables for the regional names. Check allergen terms against ACSA, Generalitat Valenciana, Xunta and Basque Government or ELIKA sources. Check operational and allergy phrases against the EN/ES meaning, regional terminology and the full rendered tickets.
-- In `apps/server/src/kitchen-ticket.ts` use the recorded allergen and clash codes to select regional names at print time. Preserve captured EN/ES labels and include the displayed warning in grouping. **Watcher decision:** keep the existing `packages/shared/src/kitchen-notice-types.ts` display contract until a staff screen reads regional labels. This changes the timing of the contract extension named in stage 3.
+- In `apps/server/src/kitchen-ticket.ts` use the recorded allergen and clash codes to select regional names at print time. Preserve captured EN/ES labels and include the displayed warning in grouping. **Watcher, 1 December 03:05:** “Kitchen notice contract: put it off to stage 4.” The watcher specified that “the contract changes with the first screen that reads regional labels (apps/till/src/widgets/kitchen-allergy-block.ts)”.
 
 ## Evidence and size
 
