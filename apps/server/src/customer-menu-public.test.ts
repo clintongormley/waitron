@@ -424,7 +424,7 @@ it("serves the menu preview for a stale dish and uses its published photos", asy
 });
 
 it.each([
-  ["is unavailable", async () => undefined],
+  ["is unavailable", async (): Promise<undefined> => undefined],
   [
     "cannot be read",
     async () => {
