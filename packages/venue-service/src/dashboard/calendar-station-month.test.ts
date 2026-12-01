@@ -1,7 +1,7 @@
 import { render } from "lit";
 import { showPicker } from "./calendar-show.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
@@ -716,6 +716,24 @@ it("keeps station row names and empty labels readable on a phone", async () => {
   );
   for (const label of monthRoot(el)!.querySelectorAll<HTMLElement>(".empty-track"))
     expect(label.scrollWidth, label.textContent).toBeLessThanOrEqual(label.clientWidth);
+});
+
+it("keeps a station's day box beside the resized date regardless of where it was clicked", async () => {
+  await page.viewport(390, 900);
+  const { el } = await mount({ stationId: "grill" });
+  const date = "2026-12-01";
+  await drawn(el, date, "grill").not.toBeNull();
+  const row = () => cell(el, date)!.querySelector<HTMLElement>("button.day")!;
+  await userEvent.click(row(), { position: { x: 220, y: 20 } });
+  const box = el.shadowRoot!.querySelector("calendar-day-box")!;
+  await expect.poll(() => box.shown).toBe(true);
+
+  await page.viewport(1280, 900);
+  await expect.poll(() => monthRoot(el)!.querySelector("thead")).not.toBeNull();
+  const popup = box.shadowRoot!.querySelector("[popover]")!;
+  await expect
+    .poll(() => Math.abs(popup.getBoundingClientRect().left - row().getBoundingClientRect().left))
+    .toBeLessThanOrEqual(1);
 });
 
 it("Month Show all keeps station colours beside time-only department rows", async () => {

@@ -1583,6 +1583,20 @@ describe("Month view", () => {
     await expect.poll(() => month.shadowRoot!.activeElement).toBe(dateAt());
   });
 
+  it("closes a day box when the resized Month moves its date off screen", async () => {
+    await useViewport(1280, 1000);
+    const { el, view } = await monthMount("/opening-hours/view/month/month/2026-12");
+    const month = await shown(view);
+    const date = "2026-12-20";
+    const box = await openBox(el, month, date);
+
+    await resizeViewport(390, 1000);
+    await expect
+      .poll(() => dateButton(month, date).getBoundingClientRect().top)
+      .toBeGreaterThan(innerHeight);
+    await expect.poll(() => box.shown).toBe(false);
+  });
+
   it("draws the month the address names from that month's read", async () => {
     const { el, view, data, months } = await monthMount("/opening-hours/view/month/month/2026-12");
     const month = await shown(view);
