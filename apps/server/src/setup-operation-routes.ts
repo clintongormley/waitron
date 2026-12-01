@@ -384,16 +384,11 @@ export function mountSetupOperationRoutes(
       if (!setupPhaseReached(operation, "publishing")) {
         const madeAt = new Date();
         const masterKey = makeNewMasterKey(madeAt.toISOString().slice(0, 10));
+        const { made } = masterKey;
         const writeDiskSlot = (retire: boolean) =>
-          writeSetupDiskSlot(
-            deps.writeDiskMasterKey,
-            db,
-            result.nodeId,
-            masterKey.made.masterKey,
-            retire,
-          );
+          writeSetupDiskSlot(deps.writeDiskMasterKey, db, result.nodeId, made.masterKey, retire);
         await writeDiskSlot(false);
-        const shown = { made: masterKey.made, madeAt: madeAt.toISOString() };
+        const shown = { made, madeAt: madeAt.toISOString() };
         const packLocale =
           resolveLoginLocale(
             c.req.header("X-Waitron-Recovery-Pack-Locale"),
