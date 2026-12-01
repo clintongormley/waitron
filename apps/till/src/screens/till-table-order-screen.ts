@@ -4392,7 +4392,11 @@ export class TillTableOrderScreen extends LitElement {
             ${
               this.tablePayFirst
                 ? nothing
-                : html`<wt-course-heading level="3" mark=${mark} mark-label=${markLabel} data-draft-group-name
+                : html`<wt-course-heading
+                    level="3"
+                    mark=${mark}
+                    mark-label=${markLabel}
+                    data-draft-group-name
                     >${name}</wt-course-heading
                   >`
             }
@@ -4429,7 +4433,7 @@ export class TillTableOrderScreen extends LitElement {
           </section>`;
         },
       )}
-      ${draftNewCourse()}
+      ${this.tablePayFirst ? nothing : draftNewCourse()}
     </div>`;
   }
 
@@ -4456,7 +4460,7 @@ export class TillTableOrderScreen extends LitElement {
     const marked = mark === nothing ? nothing : html`<span slot=${`mark-${index}`}>${mark}</span>`;
     if (store.editsLocked) return marked;
     return html`${draftFamilyHeader(store, line, index, current, () => this.#foldDraftFamily(store, line))}
-      ${draftGrip(index)}
+      ${this.tablePayFirst ? nothing : draftGrip(index)}
       <button
         slot=${`lead-${index}`}
         type="button"

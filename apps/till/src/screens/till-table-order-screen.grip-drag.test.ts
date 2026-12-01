@@ -17,6 +17,7 @@ import {
   q,
 } from "./till-table-order-screen.drag.test-helpers.js";
 import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import { footerBill, footerParty } from "./till-table-order-screen.panel-footer.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 beforeEach(async () => {
@@ -471,3 +472,32 @@ it("lifts the newest dish on the plain row surface, its quantity straight after 
   expect(opener.offsetLeft).toBe(liftedGrip.offsetLeft + liftedGrip.offsetWidth);
   pointer(window, "pointercancel", point(lift));
 });
+
+it.each([
+  { tablePayFirst: true, drawn: false },
+  { tablePayFirst: false, drawn: true },
+])(
+  "a phone draws grips and + New course only where dishes can be dragged (pay first: $tablePayFirst)",
+  async ({ tablePayFirst, drawn }) => {
+    await page.viewport(390, 844);
+    const draft = new DraftStore();
+    draft.loadFrom("draft", [
+      { product: beer, quantity: "1" },
+      { product: flan, quantity: "1", place: { kind: "new", slot: 1 } },
+    ]);
+    const { el } = await mount({
+      draftStore: draft,
+      tablePayFirst,
+      takesPayment: true,
+      party: footerParty,
+      bills: [footerBill],
+    });
+    await resized(el);
+    await showView(el, "order", { ifShown: true });
+    await baskets(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelector('[data-draft-select="0"]')).not.toBeNull();
+    expect.soft(root.querySelectorAll("[data-draft-grip]")).toHaveLength(drawn ? 2 : 0);
+    expect.soft(root.querySelector("[data-draft-new-course]") !== null).toBe(drawn);
+  },
+);
