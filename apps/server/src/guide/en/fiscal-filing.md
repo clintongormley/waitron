@@ -42,8 +42,9 @@ or full invoice because its date was in the future, give the day the sale really
 choose **Send the replacement**: Waitron issues a replacement corrective receipt, or for a full
 invoice a replacement corrective invoice naming the same customer, dated today. Only an administrator can send either; anyone else can sign in as one from the
 case. The replacement does not print by itself: on a till, open it in **Find a bill** to print
-it. A full invoice's replacement can also go to the office printer or by email from there. When the
-refused simplified invoice
+it. A full invoice's replacement is emailed by itself when the refused invoice went by email, to
+the address it last went to; otherwise print it on the office printer or email it from there. When
+the refused simplified invoice
 is the credit issued when a receipt was made a full invoice, Fiscal filing offers its replacement
 only once AEAT holds that receipt and that full invoice. If AEAT refused the full invoice too, the
 credit can be replaced only once the full invoice is put right; if Waitron cannot put it right,

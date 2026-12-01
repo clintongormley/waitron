@@ -1816,16 +1816,40 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
       "El servidor no puede fechar una factura rectificativa ahora, así que no se puede enviar nada. Revisa la zona horaria del local en Ajustes del local, después elige Actualizar y vuelve a abrir este caso.",
     );
 
-    const { screen } = await mountFull(replacementServer(fullInvoiceCase()));
+    const { screen } = await mountFull(
+      replacementServer(fullInvoiceCase(), async () => ({ sent: null })),
+    );
     const details = await openDetails(screen);
     await pick(screen, details, "2026-11-02");
     action(details).click();
     await vi.waitFor(() => expect(details).toHaveProperty("open", false));
     await vi.waitFor(() =>
       expect(text(screen, "[data-test=replacement-issued]")).toBe(
-        "Factura rectificativa emitida. Para imprimirla o enviarla por correo, ábrela en una caja en Buscar cuenta.",
+        "Factura rectificativa emitida, sin enviar por correo. Para imprimirla o enviarla por correo, ábrela en una caja en Buscar cuenta.",
       ),
     );
+  });
+
+  it("says after a full invoice's replacement whether the box emailed it, in English and in Spanish", async () => {
+    for (const [language, sent, words] of [
+      ["en", "email", "Replacement issued and emailed to the customer."],
+      [
+        "en",
+        null,
+        "Replacement issued, not emailed. To print it or email it, open it on a till in Find a bill.",
+      ],
+      ["es", "email", "Factura rectificativa emitida y enviada por correo al cliente."],
+    ] as const) {
+      setLocale(language);
+      const { screen } = await mountFull(
+        replacementServer(fullInvoiceCase(), async () => ({ sent })),
+      );
+      const details = await openDetails(screen);
+      await pick(screen, details, "2026-11-02");
+      action(details).click();
+      await vi.waitFor(() => expect(details).toHaveProperty("open", false));
+      await vi.waitFor(() => expect(text(screen, "[data-test=replacement-issued]")).toBe(words));
+    }
   });
 
   it("keeps the simplified invoice's intro for a simplified invoice", async () => {

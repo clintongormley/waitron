@@ -50,7 +50,7 @@ import {
   putRightFor,
   type PutRight,
 } from "../put-right.js";
-import type { FiscalFilingClient } from "./fiscal-filing-client.js";
+import type { FiscalFilingClient, PutRightAnswer } from "./fiscal-filing-client.js";
 import { calendarDay } from "./dates.js";
 import { REFUSAL_WORDS, refusalKey } from "./put-right-words.js";
 import { t } from "./strings.js";
@@ -690,7 +690,8 @@ export class FiscalFilingScreen extends LitElement {
   @state() private sending = false;
   @state() private refusal = "";
   @state() private caseChanged = false;
-  @state() private replacementIssued: "issued" | "issued_full" | null = null;
+  @state() private replacementIssued: "issued" | "issued_emailed" | "issued_not_emailed" | null =
+    null;
 
   #generation = 0;
   #unsubscribeLocale?: () => void;
@@ -904,8 +905,9 @@ export class FiscalFilingScreen extends LitElement {
     const actionKey = this.#actionKey;
     const sameOpening = () => this.viewing === found && this.#actionKey === actionKey;
     const sent = replaces ? this.operationDate : this.description;
+    let answer: PutRightAnswer;
     try {
-      await this.client.putRight(
+      answer = await this.client.putRight(
         replaces
           ? {
               kind: "replacement-invoice",
@@ -944,9 +946,11 @@ export class FiscalFilingScreen extends LitElement {
     this.#close();
     this.replacementIssued = !replaces
       ? null
-      : found.record.tipoFactura === "F1"
-        ? "issued_full"
-        : "issued";
+      : found.record.tipoFactura !== "F1"
+        ? "issued"
+        : answer.sent === "email"
+          ? "issued_emailed"
+          : "issued_not_emailed";
   }
 
   #replacement(found: FilingCaseView, problem: string): TemplateResult {
