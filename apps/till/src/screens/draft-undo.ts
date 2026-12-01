@@ -7,8 +7,10 @@ import {
   nothing,
 } from "lit";
 import { fill, t } from "../i18n/t.js";
+import { toDraftLineInput } from "../state/draft-lines.js";
 import { DraftStore, type SaveHold } from "../state/draft-sync.js";
 import { newOrderItems } from "../state/new-order-count.js";
+import type { Held } from "../state/table-draft-preview.js";
 import type { LinesSnapshot } from "../state/lines-snapshot.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { lineProductName } from "../widgets/product-name.js";
@@ -21,6 +23,8 @@ interface Offer {
   readonly generation: number;
   readonly before: LinesSnapshot;
   readonly hold: SaveHold | undefined;
+  /** While the save is held: this removal's number and the lines the save would send. */
+  readonly held: Held | undefined;
   readonly message: string;
   readonly limitAt: number;
   readonly lines: readonly OrderLine[];
@@ -50,6 +54,7 @@ export class DraftUndo implements ReactiveController {
   #offer?: Offer;
   /** The last offer to end, and its limit, which binds a later offer while its hold has edits unsaved. */
   #ended?: { store: WorkingOrderStore; hold: SaveHold | undefined; limitAt: number };
+  #removals = 0;
 
   constructor(private readonly host: ReactiveControllerHost) {
     host.addController(this);
@@ -65,6 +70,10 @@ export class DraftUndo implements ReactiveController {
 
   get store(): WorkingOrderStore | undefined {
     return this.#offer?.store;
+  }
+
+  get held(): Offer["held"] {
+    return this.#offer?.held;
   }
 
   /** Ends any earlier Undo and, if the draft removes these lines, offers Undo for them; an earlier
@@ -90,6 +99,10 @@ export class DraftUndo implements ReactiveController {
       generation: store.loadGeneration,
       before,
       hold,
+      held:
+        hold === undefined
+          ? undefined
+          : { key: ++this.#removals, lines: store.lines.map(toDraftLineInput) },
       message: removedMessage(lines),
       limitAt,
       lines: store.lines,

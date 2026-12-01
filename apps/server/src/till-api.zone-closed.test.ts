@@ -33,6 +33,7 @@ import { createExtraList, createMenu, createProduct, writeProductModifiers } fro
 import { createTable } from "./testing/live-table.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { createOpenOrder } from "./working-order-open.js";
+import { tableSnapshot } from "./testing/table-snapshot.js";
 import { provisionBillVenue, send as rawGroupSend, type BillVenue } from "./testing/bill-venue.js";
 
 const suite = useVenueDb({
@@ -957,6 +958,37 @@ describe("existing service in a closed zone", () => {
           .from(workingOrderLines)
           .where(eq(workingOrderLines.workingOrderId, seated.tabId)),
       ).toEqual([{ quantity: 1000 }]);
+    },
+  );
+});
+
+describe("quoting held lines in a closed zone", () => {
+  it.each(["handheld draft", "late draft"])(
+    "prices a %s's given lines without confirming the closed zone, writing nothing",
+    async (kind) => {
+      const v = await venue();
+      const seated = await seat(v);
+      if (kind === "late draft") await endMenuDuringClosure(v);
+      const saved = await request(v, "PUT", `/api/parties/${seated.partyId}/drafts`, {
+        billId: seated.tabId,
+        expectedEdit: await withTransaction(suite.db, (tx) => readBillEditState(tx, seated.tabId)),
+        draftId: null,
+        revision: 0,
+        lines: [line(v)],
+      });
+      expect(saved.status).toBe(200);
+      const draft = (saved.json as { draft: { lines: { id: string }[] } }).draft;
+      at("23:45");
+      const unquoted = await tableSnapshot(suite.db);
+      expect(
+        await request(
+          v,
+          "POST",
+          `/api/parties/${seated.partyId}/bills/${seated.tabId}/draft-preview`,
+          { lines: [{ ...line(v), id: draft.lines[0]!.id, quantity: "2" }] },
+        ),
+      ).toMatchObject({ status: 200, json: { total: "6.00" } });
+      expect(await tableSnapshot(suite.db)).toEqual(unquoted);
     },
   );
 });

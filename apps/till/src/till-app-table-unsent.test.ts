@@ -239,6 +239,7 @@ it("keeps the box's discounted figure for the bill left while its own price is s
     getTablesState: tables(),
     getPartyBills: read,
     getDraftPreview: vi.fn(() => new Promise(() => {})),
+    previewDraftLines: vi.fn(() => new Promise(() => {})),
   });
   const order = await openTable(el);
   stream.event("ready");

@@ -284,6 +284,20 @@ export class DraftsApi extends PaymentsApi {
       options.signal,
     );
   }
+  /** The box's price for these lines of the bill's saved draft, saving nothing. */
+  previewDraftLines(
+    partyId: string,
+    billId: string,
+    lines: readonly DraftLineInput[],
+    options: ReadOptions = {},
+  ): Promise<DraftPreview> {
+    return this.#request(
+      `/api/parties/${partyId}/bills/${billId}/draft-preview`,
+      "POST",
+      { lines },
+      options.signal,
+    );
+  }
   /** Every open and presented bill of this party, with its dishes and balance. */
   getSplitSources(partyId: string, options: ReadOptions = {}): Promise<SplitSources> {
     return this.#request(`/api/parties/${partyId}/split-sources`, "GET", undefined, options.signal);

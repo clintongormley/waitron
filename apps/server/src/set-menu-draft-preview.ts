@@ -4,7 +4,7 @@ import { centsToDecimal, thousandthsToDecimal } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { gatherHeldBills, workOutHeldBill, type DiscountSourceRow } from "./bill-discounts-read.js";
 import { expandPortionRows } from "./order-portions.js";
-import { readDraftRound } from "./order-drafts.js";
+import { readDraftRound, readGivenDraftRound } from "./order-drafts.js";
 import { requireBillOfParty, requireOpenParty } from "./parties.js";
 import { newSetMenuVersionsFor } from "./set-menu-links.js";
 import { planGrouping, readGroupingCopies, readGroupingLines } from "./set-menu-regroup.js";
@@ -17,6 +17,7 @@ export async function readDraftPreview(
   cfg: TradingContext,
   partyId: string,
   billId: string,
+  given?: { lines: unknown },
 ) {
   await requireOpenParty(tx, partyId);
   await requireBillOfParty(tx, partyId, billId);
@@ -24,7 +25,10 @@ export async function readDraftPreview(
     .select({ revision: workingOrders.revision, exact: workingOrders.setMenusExact })
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
-  const draft = await readDraftRound(tx, partyId, billId);
+  const draft =
+    given === undefined
+      ? await readDraftRound(tx, partyId, billId)
+      : await readGivenDraftRound(tx, partyId, billId, given.lines);
   const lines = await readGroupingLines(tx, billId);
   const sources = new Map<string, { draftLineId: string; portion: number }>();
   const draftRows = new Map<string, WorkingOrderLineInsert>();

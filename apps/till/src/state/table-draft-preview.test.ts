@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { TillApi } from "../api/client.js";
-import type { DraftPreview } from "../api/drafts-api.js";
+import type { DraftLineInput, DraftPreview } from "../api/drafts-api.js";
 import { partyBillOf } from "../widgets/test-helpers.js";
 import {
   DRAFT_PREVIEW_RETRY_MS,
@@ -265,4 +265,112 @@ it("asks nothing again while a read is out or once the box has answered", async 
   await vi.waitFor(() => expect(preview.quote?.total).toBe("16.00"));
   preview.askAgain();
   expect(reads).toHaveLength(1);
+});
+
+const heldLine: DraftLineInput = {
+  id: "line-1",
+  menuItemId: "item-1",
+  variantId: null,
+  menuVersionId: null,
+  options: [],
+  extras: [],
+  note: null,
+  quantity: "2",
+  courseId: null,
+  noMerge: false,
+  slot: 0,
+  joinGroupId: null,
+  afterGroupId: null,
+};
+
+/** Each priced set of lines waits for the test; an abort does not settle it, as a late answer. */
+function boxQuotes(api: TillApi) {
+  const quotes: {
+    lines: readonly DraftLineInput[];
+    answer: (quote?: DraftPreview) => void;
+    refuse: () => void;
+  }[] = [];
+  vi.spyOn(api, "previewDraftLines").mockImplementation(
+    (_party, _bill, lines) =>
+      new Promise((resolve, reject) => {
+        quotes.push({
+          lines,
+          answer: (quote = quoted) => resolve(quote),
+          refuse: () => reject(new Error("refused")),
+        });
+      }),
+  );
+  return quotes;
+}
+
+it("lets a held removal stand in for the saved revision only while every line has a saved id", () => {
+  const api = new TillApi();
+  const unsaved = { ...source, api, routingRevision: null };
+  expect(draftPreviewAuthority(unsaved)).toBeUndefined();
+  expect(
+    draftPreviewAuthority({ ...unsaved, held: { key: 1, lines: [heldLine] } })?.held?.lines,
+  ).toEqual([heldLine]);
+  const noId: DraftLineInput = { ...heldLine, id: undefined };
+  expect(
+    draftPreviewAuthority({ ...unsaved, held: { key: 1, lines: [heldLine, noId] } }),
+  ).toBeUndefined();
+  expect(
+    draftPreviewAuthority({ ...unsaved, linesRevision: 6, held: { key: 1, lines: [heldLine] } }),
+  ).toBeUndefined();
+});
+
+it("prices a held removal's lines and keeps that answer", async () => {
+  const api = new TillApi();
+  const quotes = boxQuotes(api);
+  const reads = boxReads(api);
+  const preview = new TableDraftPreview(() => {});
+  preview.follow(draftPreviewAuthority({ ...source, api, held: { key: 1, lines: [heldLine] } }));
+  expect(reads).toHaveLength(0);
+  expect(quotes.map((quote) => quote.lines)).toEqual([[heldLine]]);
+  quotes[0]!.answer({ ...quoted, total: "12.00" });
+  await vi.waitFor(() => expect(preview.quote?.total).toBe("12.00"));
+});
+
+it("ignores the answer for an earlier removal and prices the later one's lines", async () => {
+  const api = new TillApi();
+  const quotes = boxQuotes(api);
+  const preview = new TableDraftPreview(() => {});
+  const later = { ...heldLine, quantity: "1" };
+  preview.follow(draftPreviewAuthority({ ...source, api, held: { key: 1, lines: [heldLine] } }));
+  preview.follow(draftPreviewAuthority({ ...source, api, held: { key: 2, lines: [later] } }));
+  quotes[0]!.answer({ ...quoted, total: "12.00" });
+  await vi.waitFor(() => expect(quotes).toHaveLength(2));
+  expect(preview.quote).toBeUndefined();
+  expect(quotes[1]!.lines).toEqual([later]);
+  quotes[1]!.answer({ ...quoted, total: "6.00" });
+  await vi.waitFor(() => expect(preview.quote?.total).toBe("6.00"));
+});
+
+it(
+  "sends a held removal's same lines on the retry and when asked again, and ends unavailable",
+  withFakeTimers(async () => {
+    const api = new TillApi();
+    const quotes = boxQuotes(api);
+    const preview = new TableDraftPreview(() => {});
+    preview.follow(draftPreviewAuthority({ ...source, api, held: { key: 1, lines: [heldLine] } }));
+    quotes[0]!.refuse();
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS);
+    expect(quotes.map((quote) => quote.lines)).toEqual([[heldLine], [heldLine]]);
+    quotes[1]!.refuse();
+    await vi.advanceTimersByTimeAsync(DRAFT_PREVIEW_RETRY_MS * 10);
+    expect(quotes).toHaveLength(2);
+    expect(preview.unavailable).toBe(true);
+
+    preview.askAgain();
+    expect(quotes.map((quote) => quote.lines)).toEqual([[heldLine], [heldLine], [heldLine]]);
+  }),
+);
+
+it("reads the saved draft when nothing is held", () => {
+  const api = new TillApi();
+  const quotes = boxQuotes(api);
+  const reads = boxReads(api);
+  new TableDraftPreview(() => {}).follow(draftPreviewAuthority({ ...source, api }));
+  expect(reads).toHaveLength(1);
+  expect(quotes).toHaveLength(0);
 });

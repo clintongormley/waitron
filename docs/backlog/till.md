@@ -676,6 +676,11 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 
 ## Decisions and deliberate limits
 
+- **Pay under the Undo bar (watcher, 2026-12-01 10:21, inside the owner's 09:36 choice).** On a venue
+  with set menus or bill discounts, a dish added less than 0.4 seconds before a removal has not been
+  saved yet, so Pay shows no amount until that Undo bar closes. The box prices the order before it is
+  saved only while an Undo bar is up, not after every edit.
+
 - **A counter order still reaches a table through a department transfer whose receiving side picks
   the table (owner, 2026-12-01: "Keep it as it works").** The till redesign (§9.8) meant to retire
   that picker; it was kept on 2026-11-30 because Floor staff had no other way to see ready food for a

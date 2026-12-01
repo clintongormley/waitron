@@ -283,6 +283,48 @@ export async function readDrafts(tx: Transaction, partyId: string): Promise<Draf
 }
 
 export async function readDraftRound(tx: Transaction, partyId: string, billId: string) {
+  const draft = await openBillDraft(tx, partyId, billId);
+  if (draft === null) return null;
+  const lines = (await storedLines(tx, [draft.id])).map(({ line }) => line);
+  return draftRoundOf(tx, partyId, draft, lines);
+}
+
+/**
+ * The open draft's round with the given lines in place of its saved ones. Each line names a saved
+ * line by id and the same dish; only quantity, options, extras, note and course may differ.
+ */
+export async function readGivenDraftRound(
+  tx: Transaction,
+  partyId: string,
+  billId: string,
+  value: unknown,
+) {
+  const parsed = parseDraftLines(value);
+  const draft = await openBillDraft(tx, partyId, billId);
+  const previous =
+    draft === null ? [] : (await storedLines(tx, [draft.id])).map(({ line }) => line);
+  const owned = new Map(previous.map((line) => [line.id, line]));
+  const named = new Set<string>();
+  const lines = parsed.map((input, index) => {
+    const stored = input.id === undefined ? undefined : owned.get(input.id);
+    if (stored === undefined || named.has(stored.id)) throw invalid(`lines.${index}.id`);
+    named.add(stored.id);
+    if (input.setMenuId !== undefined && input.setMenuId !== stored.setMenuId)
+      throw invalid(`lines.${index}.setMenuId`);
+    for (const field of ["menuItemId", "variantId", "menuVersionId"] as const)
+      if (input[field] !== stored[field]) throw invalid(`lines.${index}.${field}`);
+    // The save's rule for a line a set menu holds, refused with the save's own field.
+    if (hasSetMenu(stored) && stringToThousandths(input.quantity) !== 1000)
+      throw invalid("quantity");
+    const { quantity, options, extras, note, courseId } = input;
+    return { ...stored, quantity, options, extras, note, courseId };
+  });
+  await requireCourses(tx, lines, previous);
+  if (draft === null) return null;
+  return draftRoundOf(tx, partyId, draft, lines);
+}
+
+async function openBillDraft(tx: Transaction, partyId: string, billId: string) {
   const [draft] = await tx
     .select({ id: orderDrafts.id, revision: orderDrafts.revision, ownerId: orderDrafts.ownerId })
     .from(orderDrafts)
@@ -293,8 +335,15 @@ export async function readDraftRound(tx: Transaction, partyId: string, billId: s
         eq(orderDrafts.state, "open"),
       ),
     );
-  if (draft === undefined) return null;
-  const lines = (await storedLines(tx, [draft.id])).map(({ line }) => line);
+  return draft ?? null;
+}
+
+async function draftRoundOf(
+  tx: Transaction,
+  partyId: string,
+  draft: { id: string; revision: number; ownerId: string },
+  lines: DraftLine[],
+) {
   const { assigned, offers } = await draftRoundFacts(tx, partyId, lines);
   const positionOf = new Map(lines.map(({ id }, position) => [id, position]));
   const shaped = shapeDraftRound(lines, assigned, offers);

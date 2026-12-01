@@ -1,7 +1,7 @@
 import type { TillApi } from "../api/client.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
-import type { DraftPreview } from "../api/drafts-api.js";
+import type { DraftLineInput, DraftPreview } from "../api/drafts-api.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
 
 type Authority = {
@@ -12,7 +12,11 @@ type Authority = {
   billRevision: number;
   draftId: string;
   draftRevision: number;
+  held?: Held;
 };
+
+/** A removal whose save is held: `key` tells one removal from the next; `lines` are what to price. */
+export type Held = { key: number; lines: readonly DraftLineInput[] };
 
 export function draftPreviewAuthority({
   api,
@@ -23,6 +27,7 @@ export function draftPreviewAuthority({
   edit,
   routingRevision,
   others,
+  held,
 }: {
   api: TillApi | undefined;
   bill: PartyBill | undefined;
@@ -32,6 +37,7 @@ export function draftPreviewAuthority({
   edit: BillEditExpected | null;
   routingRevision: number | null;
   others: readonly { id: string; revision: number }[];
+  held?: Held;
 }): Authority | undefined {
   if (
     api === undefined ||
@@ -45,9 +51,11 @@ export function draftPreviewAuthority({
     return;
   const other = others[0];
   if (
-    other === undefined
-      ? routingRevision !== edit.draftRevision
-      : others.length !== 1 || other.id !== edit.draftId || other.revision !== edit.draftRevision
+    held !== undefined
+      ? held.lines.some((line) => line.id === undefined)
+      : other === undefined
+        ? routingRevision !== edit.draftRevision
+        : others.length !== 1 || other.id !== edit.draftId || other.revision !== edit.draftRevision
   )
     return;
   return {
@@ -58,6 +66,7 @@ export function draftPreviewAuthority({
     billRevision: bill.revision,
     draftId: edit.draftId,
     draftRevision: edit.draftRevision,
+    ...(held === undefined ? {} : { held }),
   };
 }
 
@@ -92,7 +101,8 @@ export class TableDraftPreview {
       next?.billId === current?.billId &&
       next?.billRevision === current?.billRevision &&
       next?.draftId === current?.draftId &&
-      next?.draftRevision === current?.draftRevision
+      next?.draftRevision === current?.draftRevision &&
+      next?.held?.key === current?.held?.key
     )
       return;
     this.#current = next;
@@ -120,9 +130,16 @@ export class TableDraftPreview {
     if (wasUnavailable) this.changed();
     const limit = limited(TABLE_REQUEST_LIMIT_MS, abort.signal);
     try {
-      const quote = await target.api.getDraftPreview(target.partyId, target.billId, {
-        signal: limit.signal,
-      });
+      const options = { signal: limit.signal };
+      const quote =
+        target.held === undefined
+          ? await target.api.getDraftPreview(target.partyId, target.billId, options)
+          : await target.api.previewDraftLines(
+              target.partyId,
+              target.billId,
+              target.held.lines,
+              options,
+            );
       if (
         this.#current === target &&
         quote.billId === target.billId &&

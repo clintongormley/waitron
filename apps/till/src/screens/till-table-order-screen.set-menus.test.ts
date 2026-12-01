@@ -538,6 +538,9 @@ it("shows in Bill what the box's quote takes off for each discount, and whether 
     ],
   };
   const getDraftPreview = vi.fn(async () => quote);
+  const previewDraftLines = vi.fn(async () => {
+    throw new Error("no held removal to price");
+  });
   const { el } = await mount({
     party: { ...switcherParty, openingBillId: "wo-4" },
     revision: 4,
@@ -554,7 +557,7 @@ it("shows in Bill what the box's quote takes off for each discount, and whether 
     lines: [dailyLine("daily-1", 1), dailyLine("daily-2", 2)],
     draftStore: draft,
     setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
-    api: { getDraftPreview } as unknown as TillApi,
+    api: { getDraftPreview, previewDraftLines } as unknown as TillApi,
     billEdit: { billId: "wo-4", editorVersion: 0, draftId: "draft-1", draftRevision: 2 },
     routingRevision: 2,
   });
