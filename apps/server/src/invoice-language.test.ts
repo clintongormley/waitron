@@ -13,6 +13,7 @@ const names: Record<string, string> = {
   "en-GB": "Pine nut and coffee menu",
   "es-ES": "Menú de piñón y café",
   "ca-ES": "Menú de pinyó amb cafè i il·lusió",
+  "ca-ES-valencia": "Valencian menu with pine nuts and coffee",
   "gl-ES": "Menú de piñón e café",
   "eu-ES": "Pinoi eta kafe menua",
 };

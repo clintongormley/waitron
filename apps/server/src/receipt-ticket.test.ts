@@ -885,6 +885,21 @@ describe("the QR comes first on an invoice that carries one", () => {
     },
   );
 
+  it("prints the Basque practice banner and the cash change on a 58 mm receipt", () => {
+    const printed = printedLines(
+      formatReceipt({
+        result: FILED_SALE,
+        issuer: ISSUER,
+        receipt: {},
+        invoiceLocale: "eu-ES",
+        printer: PRINTER_58,
+        simulated: true,
+      }),
+    ).map((line) => line.trim().replace(/ +/g, " "));
+    expect(printed.filter((line) => line === "PROBA")).toHaveLength(2);
+    expect(printed).toContain("Atzerakoak 9,10 €");
+  });
+
   it("prints nothing of the QR block after the tender: a rule, then the footer", () => {
     const lines = printedLines(
       formatReceipt({
@@ -2970,7 +2985,7 @@ describe("the receipt's fixed words follow its language", () => {
         taxRow: "A 21% 10,00 2,10 12,10",
         total: "GUZTIRA 20,90 €",
         cash: "Eskudirua 50,00 €",
-        change: "Itzulia 40,00 €",
+        change: "Atzerakoak 40,00 €",
         card: "Txartela 12,90 €",
         reference: "Erref. OP-9",
         tip: "Eskupekoa 1,00 €",
@@ -2979,7 +2994,7 @@ describe("the receipt's fixed words follow its language", () => {
       },
       single: {
         cash: "Eskudirua 30,00 €",
-        change: "Itzulia 9,10 €",
+        change: "Atzerakoak 9,10 €",
         card: "Txartela",
         reference: "Erref. 4471",
       },
@@ -4140,6 +4155,7 @@ describe("a takeaway sale's printed receipt", () => {
       [
         { invoiceLocale: "es-ES", words: "Para llevar", order: "Pedido 41" },
         { invoiceLocale: "en-GB", words: "Take away", order: "Order 41" },
+        { invoiceLocale: "ca-ES-valencia", words: "Per a emportar", order: "Comanda 41" },
       ].map((language) => ({ printer, ...language })),
     ),
   )(

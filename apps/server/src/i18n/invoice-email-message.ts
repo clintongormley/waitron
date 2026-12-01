@@ -3,11 +3,14 @@ type Sentence = (title: string, number: string, total: string, name: string) => 
 const spanish: Sentence = (title, number, total, name) =>
   `Adjuntamos la ${title} ${number}, de ${total}. ${name}`;
 
+const catalan: Sentence = (title, number, total, name) =>
+  `Us adjuntem la ${title} ${number}, per un import de ${total}. ${name}`;
+
 const sentences: Readonly<Partial<Record<string, Sentence>>> = {
   "es-ES": spanish,
   "en-GB": (title, number, total, name) => `Attached is ${title} ${number} for ${total}. ${name}`,
-  "ca-ES": (title, number, total, name) =>
-    `Us adjuntem la ${title} ${number}, per un import de ${total}. ${name}`,
+  "ca-ES": catalan,
+  "ca-ES-valencia": catalan,
   "gl-ES": (title, number, total, name) =>
     `Achegamos a ${title} ${number}, por importe de ${total}. ${name}`,
   "eu-ES": (title, number, total, name) =>

@@ -252,9 +252,9 @@ describe("regional content languages", () => {
 });
 
 describe("receipt language", () => {
-  const OFFICIAL = ["es-ES", "ca-ES", "gl-ES", "eu-ES"];
+  const OFFICIAL = ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"];
 
-  it("offers exactly Spain's four official languages, Spanish first, and never English", () => {
+  it("offers exactly Spain's official receipt languages, Spanish first, and never English", () => {
     expect(SPAIN.invoiceLocales).toEqual(OFFICIAL);
     expect(SPAIN.invoiceLocales).not.toContain("en-GB");
   });
@@ -297,6 +297,7 @@ describe("receipt labels", () => {
     ["en-GB", "Outside 6", "Coffee and toast"],
     ["es-ES", "Terraza 6", "Café y tostada"],
     ["ca-ES", "Terrassa 6", "Cafè i torrada"],
+    ["ca-ES-valencia", "Terrassa 6", "Café i torrada"],
     ["gl-ES", "Terraza 6", "Café e torrada"],
     ["eu-ES", "Kanpoan 6", "Kafea eta ogi txigortua"],
   ])(
@@ -356,8 +357,14 @@ describe("receipt labels", () => {
       refundTotal: "Money returned",
       sampleIssuerName: "Waitron - Sample receipt",
     });
-    expect(SPAIN.invoiceLocales).toEqual(["es-ES", "ca-ES", "gl-ES", "eu-ES"]);
-    expect(receiptLanguageRules(SPAIN, "28").choices).toEqual(["es-ES", "ca-ES", "gl-ES", "eu-ES"]);
+    expect(SPAIN.invoiceLocales).toEqual(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"]);
+    expect(receiptLanguageRules(SPAIN, "28").choices).toEqual([
+      "es-ES",
+      "ca-ES",
+      "ca-ES-valencia",
+      "gl-ES",
+      "eu-ES",
+    ]);
     expect(receiptLanguageRules(SPAIN, "08").fixed?.locale).toBe("ca-ES");
   });
 
@@ -365,9 +372,23 @@ describe("receipt labels", () => {
     ["es-ES", "Entregado", "Cambio"],
     ["ca-ES", "Lliurat", "Canvi"],
     ["gl-ES", "Entregado", "Cambio"],
-    ["eu-ES", "Emandakoa", "Itzulia"],
+    ["eu-ES", "Emandakoa", "Atzerakoak"],
   ])("names the cash handed over and the change in %s", (locale, cashTendered, change) => {
     expect(SPAIN.receiptLabels?.[locale]).toMatchObject({ cashTendered, change });
+  });
+
+  it("uses the reviewed Valencian words and inherits the other Catalan receipt labels", () => {
+    expect(SPAIN.receiptLabels?.["ca-ES-valencia"]).toEqual({
+      ...SPAIN.receiptLabels?.["ca-ES"],
+      takeAway: "Per a emportar",
+      paymentNotice: "Este document no és una factura",
+      sampleItemName: "Café i torrada",
+    });
+    expect(SPAIN.receiptSampleItems?.["ca-ES-valencia"]).toEqual([
+      "Pa amb tomaca",
+      "Pastís de bresquilla",
+      ...(SPAIN.receiptSampleItems?.["ca-ES"] ?? []).slice(2),
+    ]);
   });
 
   it("labels the pack's receipt languages and English", () => {

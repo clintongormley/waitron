@@ -117,6 +117,8 @@ names. Changing the wizard's screen language keeps your selected receipt languag
 In **Venue settings**, open **Languages** and choose **Edit** to set the **Receipt language**.
 You can review and save that choice with your other language changes.
 The card lists the languages staff can choose at the till for a sale or a copy.
+Add Valencian as a content language to offer Valencian at the till alongside your usual receipt
+language.
 
 The receipt's language chooses its headings. Dish names, units and option answers come from the
 names stored with the order, so editing translations or changing the content default does not

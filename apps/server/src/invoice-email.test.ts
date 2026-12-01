@@ -374,6 +374,41 @@ describe("invoice SMTP transport", () => {
     }
   });
 
+  it("sends a full Valencian invoice with its Valencian opening and Spanish privacy notice", async () => {
+    const rig = await smtpRig("accepted");
+    try {
+      expect(
+        await sendInvoiceThrough(rig.config)({
+          recipient: "customer@example.test",
+          document: { ...fixture, invoiceLocale: "ca-ES-valencia" },
+          privacy: {
+            privacyEmail: "privacy@example.test",
+            privacyNoticeUrl: null,
+            taxRecord: true,
+          },
+        }),
+      ).toEqual({ status: "sent" });
+      expect(rig.messages).toHaveLength(1);
+      const message = rig.messages[0]!;
+      expect(message).toContain("Subject: Factura FF/1");
+      expect(textPart(message)).toBe(
+        "Us adjuntem la factura FF/1, per un import de 19,69 €. La Buena\n\n" +
+          [
+            INVOICE_EMAIL_NOTICE_WORDS.es.purposeWithRecord.replace(
+              "{venue}",
+              () => "Charcutería La Buena SL",
+            ),
+            INVOICE_EMAIL_NOTICE_WORDS.es.addressSearch,
+            INVOICE_EMAIL_NOTICE_WORDS.es.contact.replace("{contacts}", "privacy@example.test"),
+          ].join("\n"),
+      );
+      expect(message).toContain("filename=FF-1.pdf");
+      expect((await attachmentText(message)).replace(/\s+/g, " ")).toContain("Base imposable");
+    } finally {
+      await rig.close();
+    }
+  });
+
   it("sends the English subject, message and PDF from the document language", async () => {
     const rig = await smtpRig("accepted");
     try {

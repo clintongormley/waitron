@@ -53,7 +53,8 @@ watcher's clearance and any owner choice against the exact slice before building
 1. **Receipts.** Use the sourced overrides and settle the duplicate mark with the fiscal reviewer.
    Land Valencian labels, sample items and the invoice email opening with the Spain pack choice
    and its validation.
-   Ask a language reader for help with unresolved printed copy.
+   The owner chose “Ship on sourced wording” on 30 November 2026. Use customer reports to
+   identify wording to fix. Keep BIKOIZKARIA while the adviser considers [Q68](../../compliance/asesor-questions.md#q68-the-duplicate-mark-on-a-basque-invoice-added-2026-11-30).
    Pin existing defaults, exact enabled-content lookup, fresh sale language and recorded reprint
    data in the server and till receipt suites. Exercise simplified and full invoices, refund and
    payment slips, and 58 mm print layout. Check the stored amounts and the printed QR legend.
@@ -274,7 +275,7 @@ verb. Use as a till line heading remains open and the historical key has retired
 | duplicate | BIKOIZKARIA | “«kopia» direla” [Bizkaia 4/2013 art. 14.4](https://www.bizkaia.eus/documents/880307/15187815/eu_4_2013.pdf/63485974-fc70-e212-b775-f3982a3d751b?t=1759216320069#page=13); “«duplicado»” [national RD 1619/2012 art. 14.4](https://www.boe.es/eli/es/rd/2012/11/30/1619/con#a14) | Propose KOPIA for the Basque wording, subject to compliance review of the required common-territory mark. The Bizkaia translation is evidence for Basque vocabulary. |
 | practice | PROBA - BENETAKO KOBRANTZARIK GABE | “zerbaitetarako gai dela ikusteko egiten den saioa” [Euskaltzaindia, proba](https://www.euskaltzaindia.eus/index.php?option=com_hiztegianbilatu&task=bilaketa&Itemid=189&lang=eu&entryId=39737); “Egiazkoa” [benetako](https://www.euskaltzaindia.eus/index.php?option=com_hiztegianbilatu&task=bilaketa&Itemid=189&lang=eu&entryId=8080); “Kobratzea” [kobrantza](https://www.euskaltzaindia.eus/index.php?option=com_hiztegianbilatu&task=bilaketa&Itemid=189&lang=eu&entryId=28645); “Dirurik gabe” [gabe](https://www.euskaltzaindia.eus/index.php?option=com_hiztegianbilatu&task=bilaketa&Itemid=189&lang=eu&entryId=18308) | The current resource splits PROBA and BENETAKO KOBRANTZARIK GABE. These sources support the component forms and the `-rik gabe` pattern. The product banner as a whole needs a Basque speaker’s read. |
 
-`Atzerakoak` is the cash-change candidate. Keep the distinction from the refund heading
+Stage 1 uses `Atzerakoak` for cash change. Keep the distinction from the refund heading
 `Itzulketa`. The Bizkaia source supports `KOPIA` as Basque duplicate vocabulary. Hold the
 existing duplicate wording until the fiscal reviewer confirms the mark for the national regime.
 The Spanish text of the same Bizkaia article uses «duplicado». The BOE original publication gives
@@ -389,13 +390,12 @@ production build.
 
 ## Owner decisions before the product slices
 
-1. **Initial receipt suggestion in Alicante/Alacant, Castellón/Castelló and Valencia/València.**
-   Recommend keeping the Spanish suggestion and offering Valencian in the picker. A Valencian
-   suggestion across 03, 12 and 46 is also possible. It would apply even in the municipalities
-   listed as Spanish-predominant in [art. 36](https://www.boe.es/buscar/act.php?id=BOE-A-1984-1851#a36).
-   Keep saved Spanish values and Catalonia's fixed Catalan default in either case.
-2. **Release order for the staff languages.** Recommend releasing Catalan and its Valencian variant
-   as a group when complete, followed by Galician and Basque as each is ready. The alternative is
-   to keep the new staff choices hidden until all four are ready. Land the independently reviewed
-   implementation slices with either release order. Record the owner's choice and watcher's slice
-   clearance before using them.
+The owner answered in the campaign decision picker on 30 November 2026 at 19:28
+(`20261130-1922-K-c125-rollout.md`, relayed verbatim in Lane K `questions.md` at 19:28).
+The watcher cleared the receipt plan at 21:23.
+
+1. **“Suggest Spanish (Recommended)”.** Keep Spanish suggested in Alicante/Alacant, Castellón/Castelló
+   and Valencia/València, and offer Valencian in the same list. Keep saved Spanish values and
+   Catalonia's fixed Catalan default.
+2. **“Catalan+Valencian first (Recommended)”.** Release Catalan and Valencian for staff as a group
+   when complete, followed by Galician and Basque as each is ready.

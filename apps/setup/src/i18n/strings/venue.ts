@@ -174,6 +174,7 @@ export const venueEn = {
 
   "venue.locale.es_es": "Spanish (España)",
   "venue.locale.ca_es": "Catalan (Català)",
+  "venue.locale.ca_es_valencia": "Valencian (Valencià)",
   "venue.locale.gl_es": "Galician (Galego)",
   "venue.locale.eu_es": "Basque (Euskara)",
 
@@ -471,6 +472,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
 
   "venue.locale.es_es": "Español (España)",
   "venue.locale.ca_es": "Catalán (Català)",
+  "venue.locale.ca_es_valencia": "Valenciano (Valencià)",
   "venue.locale.gl_es": "Gallego (Galego)",
   "venue.locale.eu_es": "Vasco (Euskara)",
 

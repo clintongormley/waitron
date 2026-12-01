@@ -675,6 +675,25 @@ describe("POST /management-api/receipt-preview", () => {
       expect((await rendered({})).preview.text).toContain(receiptLabelsFor("es-ES").cash);
     });
 
+    it("renders the Valencian sample at 58 mm", async () => {
+      const language = "ca-ES-valencia";
+      await withTransaction(suite.db, (tx) =>
+        seedVenueSettings(tx, { contentLanguages: ["es", "ca", language, "gl", "eu"] }),
+      );
+      try {
+        const response = await preview({ language, paperWidth: "58mm" });
+        expect(response.status).toBe(200);
+        const answer = (await response.json()) as ReceiptPreviewResponse;
+        expect(answer.paperWidth).toBe("58mm");
+        const text = printedLines(answer).join(" ").replace(/ +/g, " ");
+        expect(text).toContain("Café i torrada");
+      } finally {
+        await withTransaction(suite.db, (tx) =>
+          seedVenueSettings(tx, { contentLanguages: ["es", "ca", "gl", "eu"] }),
+        );
+      }
+    });
+
     const at = async (language?: unknown) => {
       const response = await preview({ receipt: {}, language });
       expect(response.status).toBe(200);

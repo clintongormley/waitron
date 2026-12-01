@@ -31,6 +31,20 @@ it("names the returned tip on the Spanish refund slip", () => {
   );
   expect(text).toMatch(/Propina devuelta\s+0,56/);
 });
+it("prints the Valencian refund slip with Catalan headings and the returned amounts", () => {
+  const text = decodeTicket(
+    formatTenderRefundAcknowledgment(acknowledgment, "ca-ES-valencia", {
+      paperWidth: "58mm",
+      resolution: "180dpi",
+    }),
+  ).replace(/\s+/g, " ");
+  const catalan = receiptLabelsFor("ca-ES");
+  expect(text).toContain(catalan.refundHeading);
+  expect(text).toContain(catalan.refundNotice);
+  expect(text).toContain("Import 12,34 €");
+  expect(text).toContain("Propina 0,56 €");
+});
+
 it.each([
   ["es-ES", "es-ES", "es-ES"],
   ["ca-ES", "ca-ES", "ca-ES"],

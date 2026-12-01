@@ -52,6 +52,15 @@ describe("the A4 VAT summary's heading row", () => {
     },
   );
 
+  it("draws the Valencian full invoice heading and VAT summary", () => {
+    const elements = layoutA4Invoice(fixture("ca-ES-valencia")).flatMap((page) => page.elements);
+    const text = elements
+      .filter((element): element is Text => element.kind === "text")
+      .map((element) => element.text);
+    expect(text).toContain("Base imposable");
+    expect(text).toContain(`${receiptLabelsFor("ca-ES").invoiceHeading} FF/1`);
+  });
+
   it("falls back to equal columns, each inside the right half, when the amounts are too wide to sit side by side", () => {
     const input = fixture("es-ES");
     const huge = "1234567890.12";

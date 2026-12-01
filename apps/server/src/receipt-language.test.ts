@@ -29,6 +29,7 @@ import {
   createOptionList,
   createProduct,
   createUnit,
+  updateProduct,
   writeProductModifiers,
 } from "@waitron/menu";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
@@ -40,6 +41,7 @@ import { createStripeCardProvider, type MakeStripe } from "@waitron/payments-str
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
+import { departments, setDepartmentSalePolicyField } from "@waitron/venue-service";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { recordCorrection } from "@waitron/core";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
@@ -754,6 +756,13 @@ const GOODS = {
     list: "GL Tipo de pan",
     label: "GL Centeo",
   },
+  "ca-ES-valencia": {
+    name: "CLIENT-VA Torrada",
+    unitName: "VA ració",
+    unit: "VA-rac",
+    list: "VA Tipus de pa",
+    label: "VA Segol",
+  },
   en: {
     name: "CLIENT-EN Toast",
     unitName: "EN portion",
@@ -765,11 +774,16 @@ const GOODS = {
 type GoodsLanguage = keyof typeof GOODS;
 
 describe("a sale prints its goods in the default content language its lines stored them in, whatever its receipt language", () => {
-  /** A Barcelona venue saved as Catalan, with `defaultLanguage` and `languages` as its content
-   *  languages, selling a dish whose customer name, unit and options answer are worded in each of
-   *  `languages`. */
-  async function goodsVenueIn(defaultLanguage: GoodsLanguage, languages: GoodsLanguage[]) {
-    const v = await venueWith(suite.db, ["ca-ES"], BARCELONA);
+  async function goodsVenueIn(
+    defaultLanguage: GoodsLanguage,
+    languages: GoodsLanguage[],
+    receiptLanguage = "ca-ES",
+  ) {
+    const v = await venueWith(
+      suite.db,
+      [receiptLanguage],
+      receiptLanguage === "ca-ES" ? BARCELONA : MADRID,
+    );
     const wording = (pick: (words: (typeof GOODS)[GoodsLanguage]) => string) =>
       Object.fromEntries(languages.map((language) => [language, pick(GOODS[language])]));
     const goods = await withTransaction(suite.db, async (tx) => {
@@ -818,6 +832,7 @@ describe("a sale prints its goods in the default content language its lines stor
       await writeProductModifiers(tx, product.id, [{ kind: "options", id: bread.id }]);
       const offers = await offerProducts(tx, { productIds: [product.id] });
       return {
+        productId: product.id,
         menuItemId: offers.offerFor(product.id),
         zoneId: offers.zoneId,
         options: [{ listId: bread.id, labelId: bread.labels[0]!.id }],
@@ -924,10 +939,11 @@ describe("a sale prints its goods in the default content language its lines stor
       extra,
     );
     if (res.status === 200) await printOriginal(v, id);
-    const { invoice } = (await res.json()) as {
+    const { invoice, error } = (await res.json()) as {
       invoice?: { locale?: string; namesLocale?: string };
+      error?: { code: string };
     };
-    return { id, status: res.status, body: invoice ?? {} };
+    return { id, status: res.status, body: invoice ?? {}, error };
   }
 
   const sellChosen = (v: Venue, goods: Goods, id?: string) =>
@@ -1151,6 +1167,71 @@ describe("a sale prints its goods in the default content language its lines stor
     expect(startsWith(spanish!, "Tipo Base IVA Total"), "Tipo Base IVA Total").toBe(true);
     expect(spanish).toContain("DUPLICADO");
     expectGoods(spanish!, "es");
+  });
+
+  it("offers exact Valencian content for a new receipt and keeps the recorded Catalan names on a copy", async () => {
+    const variant = "ca-ES-valencia";
+    const { v, goods } = await goodsVenueIn("ca", ["ca", "es", variant]);
+    const setContent = (languages: string[]) =>
+      withTransaction(suite.db, (tx) => seedVenueSettings(tx, { contentLanguages: languages }));
+    await setContent(["ca", "es"]);
+    expect(await tillReceiptLanguages(v)).toEqual(["ca-ES", "es-ES"]);
+    await setContent(["ca", "es", variant]);
+    expect(await tillReceiptLanguages(v)).toEqual(["ca-ES", "es-ES", variant]);
+    await withTransaction(suite.db, async (tx) => {
+      for (const { id } of await tx.select({ id: departments.id }).from(departments)) {
+        await setDepartmentSalePolicyField(tx, id, "dining", "till_choice");
+      }
+    });
+
+    const sale = await sellGoods(v, goods, { receiptLanguage: variant, dining: "takeaway" });
+    expect(sale.status, sale.error?.code).toBe(200);
+    expect(sale.body).toMatchObject({ locale: variant, namesLocale: "ca-ES" });
+    expect(await saleRow(suite.db, sale.id)).toEqual({
+      locale: variant,
+      invoiceLocales: ["ca-ES", variant],
+    });
+    expect(lineDescriptions(suite.db, sale.id)).toEqual([{ "ca-ES": "CLIENT-CA Torrada" }]);
+    const [original] = await takeJobs(suite.db);
+    const originalLines = printedLines(original!.payload).map((line) => line.trim());
+    expect(originalLines).toContain("Per a emportar");
+    expectGoods(originalLines, "ca");
+
+    await withTransaction(suite.db, async (tx) => {
+      await seedVenueSettings(tx, { contentLanguages: ["ca", "es"] });
+      await updateProduct(tx, goods.productId, { customerName: { ca: "New name" } });
+      await offerProducts(tx, { productIds: [goods.productId] });
+    });
+    expect(await tillReceiptLanguages(v)).toEqual(["ca-ES", "es-ES"]);
+    const fresh = await sellGoods(v, goods);
+    expect(fresh.status, fresh.error?.code).toBe(200);
+    expect((await takePrinted(suite.db))[0]!.join(" ")).toContain("New name");
+
+    const copies = [];
+    for (const language of [variant, "ca-ES"]) {
+      expect((await reprint(v, sale.id, { language })).status).toBe(200);
+      const [copy] = await takeJobs(suite.db);
+      const lines = printedLines(copy!.payload).map((line) => line.trim());
+      expect(lines).toContain("DUPLICAT");
+      expectGoods(lines, "ca");
+      expect(qrAndLegend(copy!.payload)).toEqual(qrAndLegend(original!.payload));
+      copies.push(lines);
+    }
+    const [valencian, catalan] = copies;
+    expect(valencian).toContain("Per a emportar");
+    expect(catalan).toContain("Per emportar");
+    expect(valencian!.filter((line) => line.includes("€"))).toEqual(
+      catalan!.filter((line) => line.includes("€")),
+    );
+  });
+
+  it("prints Valencian item names when Valencian is the venue's main content language", async () => {
+    const variant = "ca-ES-valencia";
+    const { v, goods } = await goodsVenueIn(variant, [variant, "ca", "es"], variant);
+    const sale = await sellGoods(v, goods);
+    expect(sale.status).toBe(200);
+    expect(sale.body).toMatchObject({ locale: variant, namesLocale: variant });
+    expectGoods((await takePrinted(suite.db))[0]!, variant);
   });
 
   it("prints the Catalan goods when Catalan is the default content language, with nothing chosen and with Spanish chosen", async () => {
