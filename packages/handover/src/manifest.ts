@@ -114,12 +114,6 @@ export const NODE_LOCAL_MANIFEST: readonly NodeLocalManifestRow[] = [
     treatment: "inside the copy; M1's state files sealed to the master key; M2 writes its own row",
   },
   {
-    item: "recovery_packs",
-    where: "venue.db",
-    class: "source-only",
-    treatment: "inside the copy; keyed by M1's node id; M2 reads its own or none",
-  },
-  {
     item: "document_delivery_requests",
     where: "venue.db",
     class: "source-only",

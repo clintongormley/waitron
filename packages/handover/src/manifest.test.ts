@@ -18,7 +18,6 @@ describe("the node-local manifest", () => {
       "join_requests|venue.db|source-only",
       "change_log|venue.db|rebuildable",
       "node_sealed_state|venue.db|source-only",
-      "recovery_packs|venue.db|source-only",
       "document_delivery_requests|venue.db|source-only",
       "document_delivery_sequences|venue.db|source-only",
       "device_invoice_save_operations|venue.db|source-only",

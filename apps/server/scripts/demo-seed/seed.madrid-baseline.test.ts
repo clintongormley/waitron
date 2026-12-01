@@ -473,7 +473,6 @@ const ADDED_TABLES = [
   "invoice_correction_refunds",
   "invoice_corrections",
   "order_events",
-  "recovery_packs",
   "master_keys",
   "sale_line_dishes",
   "deferred_closures",

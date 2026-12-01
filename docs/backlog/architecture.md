@@ -621,11 +621,10 @@ also qualifies the historical operation-description references in this section.
 
 ## A1308. Rationalise the tables, background jobs, environment variables and files
 
-The 25 November table audit found 174 tables. The schema has 144 of the 145 names in the
+The 25 November table audit found 174 tables. The schema had 144 of the 145 names in the
 [design](../superpowers/specs/2026-11-02-rationalisation/README.md#4-the-one-picture), 24 later feature
 tables and six kept by recorded decisions. A1325 retired `daily_closes` when Sales began reading
-the day figures from recorded transactions. No removal was missed. `recovery_packs` stays until
-[A1323](box.md#a1323-one-master-key-for-the-venue), and `convenio_config` stays until
+the day figures from recorded transactions. No removal was missed. `convenio_config` stays until
 [A586](workforce.md#a586-each-persons-contract-terms). [A1325 PR](https://github.com/clintongormley/waitron/pull/4026)
 
 - Run A1306 in a window when the lanes are paused. [History rewrite](ci.md#a1306-rewrite-git-history-to-drop-the-development-artifacts)
