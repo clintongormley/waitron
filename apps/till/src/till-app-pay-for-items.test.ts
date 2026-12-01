@@ -36,6 +36,7 @@ import {
   vino,
   pressPayDish,
 } from "../test/bill-pay-app.js";
+import { takeCash } from "../test/cash-pay.js";
 import { cancelReason, cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import {
   billChoiceText,
@@ -248,8 +249,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       printPaymentSlip,
     });
     await chooseItems(el, [4, 5]);
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
 
     el.shadowRoot!.querySelector("till-settlement-document-dialog")!
       .shadowRoot!.querySelector<HTMLElement>("[data-print-payment-slip]")!
@@ -307,8 +307,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await flush(el);
     await pressPayDish(el, 4);
     await pressPayDish(el, 5);
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     expect(api.payForItems).toHaveBeenCalledOnce();
     await flush(el, 6);
     emit(el.shadowRoot!.querySelector("till-settlement-document-dialog")!, "settlement-close");
@@ -502,8 +501,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       getReceiptPrintStatus: vi.fn().mockRejectedValue({ code: "network" }),
     });
     await choosePrintedItems(el, [4]);
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     await flush(el, 6);
 
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
@@ -630,8 +628,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       payForItems,
     });
     await chooseItems(el, [4, 5]);
-    await type(el, "tendered", "50");
-    await takeBillPaymentFromDialog(el);
+    await takeCash(el, { tendered: "50" });
     expect(payForItems).toHaveBeenCalledOnce();
     expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
     expect(text(inDialog(el, "[data-pay-scope]"))).toBe(
@@ -2214,8 +2211,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         await flush(el);
         await choosePayWay(el, "contribution");
         await type(el, "amount", "30");
-        await type(el, "tendered", "30");
-        await takeBillPaymentFromDialog(el);
+        await takeCash(el, { tendered: "30" });
         await flush(el);
         emit(dialog(el)!, "bill-pay-close");
         await flush(el);
@@ -2280,8 +2276,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         await flush(el);
         await choosePayWay(el, "contribution");
         await type(el, "amount", "30");
-        await type(el, "tendered", "30");
-        await takeBillPaymentFromDialog(el);
+        await takeCash(el, { tendered: "30" });
         await flush(el);
         emit(dialog(el)!, "bill-pay-close");
         await flush(el);
@@ -2310,8 +2305,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         await flush(el);
         await choosePayWay(el, "contribution");
         await type(el, "amount", "30");
-        await type(el, "tendered", "30");
-        await takeBillPaymentFromDialog(el);
+        await takeCash(el, { tendered: "30" });
         await flush(el);
         emit(dialog(el)!, "bill-pay-close");
         await flush(el);

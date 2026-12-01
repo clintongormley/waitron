@@ -26,7 +26,6 @@ import {
   heldTable,
   openDialog,
   openTable,
-  press,
   resetBillPayDrafts,
   shell,
   stubApi,
@@ -35,6 +34,7 @@ import {
   till,
   type,
 } from "../test/bill-pay-app.js";
+import { takeCash } from "../test/cash-pay.js";
 import { equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
 
 vi.mock(import("./state/bill-state.js"), { spy: true });
@@ -2138,9 +2138,7 @@ describe("till-app: a print's answer arriving after staff moved on", () => {
     await printBill(el);
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "50" });
     expect(tableOrder(el).billPaymentHeld).toBe(true);
 
     await printBill(el);
@@ -2837,9 +2835,7 @@ describe("till-app: Print the bill while a part payment on the bill is held", ()
     });
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "50" });
     expect(tableOrder(el).billPaymentHeld).toBe(true);
 
     expect(shadow(el).querySelector('[data-table-menu] [data-action="print-bill"]')).toBeNull();
@@ -3137,9 +3133,7 @@ describe("till-app: Print the bill from Finish table's refusal", () => {
     });
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "50" });
     expect(tableOrder(el).billPaymentHeld).toBe(true);
     emit(tableOrder(el), "switch-bill", { workingOrderId: "wo-9" });
     await flush(el, 6);

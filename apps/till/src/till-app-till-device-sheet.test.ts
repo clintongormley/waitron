@@ -45,6 +45,7 @@ import {
   till,
   type,
 } from "../test/bill-pay-app.js";
+import { takeCash } from "../test/cash-pay.js";
 
 const THIRD_READER = equipmentItem(READER_ID, "Lector 3", { portable: true, provider: "sumup" });
 const tillCapabilities = [
@@ -299,9 +300,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     await openTablePay(el);
     await choosePayWay(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "40");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "40" });
     expect(inDialog(el, "[data-quiet-pay]")).toBeNull();
     expect(deviceSheet(el)).toBeNull();
 
@@ -555,9 +554,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     await vi.waitFor(() => expect(typeof answer).toBe("function"));
     await choosePayWay(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "40");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "40" });
     await choosePayMethod(el, "card");
     await type(el, "amount", "80");
     await press(el, "[data-pay-continue]");
@@ -657,9 +654,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     expect(opening).toHaveLength(1);
 
-    await type(el, "tendered", "120");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "120" });
     expect(takeBillPayment).toHaveBeenCalledOnce();
     expect(dialog(el)!.busy).toBe(true);
 
@@ -703,9 +698,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     await vi.waitFor(() => expect(typeof answer).toBe("function"));
     await choosePayWay(el, "contribution");
     await type(el, "amount", "40");
-    await type(el, "tendered", "40");
-    await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
+    await takeCash(el, { tendered: "40" });
     expect(sent().map((request) => request.method)).toEqual(["cash"]);
     await vi.waitFor(() => expect(dialog(el)?.balance?.received).toBe("40.00"));
     expect(dialog(el)!.busy).toBe(false);
