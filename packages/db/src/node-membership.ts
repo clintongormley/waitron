@@ -18,7 +18,7 @@ import { tableExists } from "./table-exists.js";
  * when it fails (`assertRestoredMembershipValid`, `apps/server/src/rebuild-first-start.ts`). That
  * check trusts the keys the same copy holds. A start that puts that off (a mirror, a fenced node,
  * or one still finishing an adoption) checks at most that it can be read and is shaped as a
- * document (`assertRestoredMembershipReadable`, same file). Promotion, `retireSelf` and the standby
+ * document (`assertHeldMembershipReadable`, same file). Promotion, `retireSelf` and the standby
  * chart append check the row against the keys node.db stores before signing over it
  * (`assertHeldDocumentTrusted`, `apps/server/src/membership-trust.ts`); the removal and clearing
  * of a machine (`apps/server/src/membership-removal.ts`) do not. A raw SQL write or a database file

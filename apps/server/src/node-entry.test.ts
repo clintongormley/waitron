@@ -1227,8 +1227,7 @@ describe("runEntry", () => {
     expect(reported).toContain("deadbeefhash");
   });
 
-  // The boot cases in boot.restore.test.ts pin that a damaged restored membership document rejects
-  // the start with this error; this follows the error from the start's rejection to the rendered page.
+  // boot.restore.test.ts uses the real boot. Follow its refusal through persistence to the page.
   it("shows a start refused with restore.membership_invalid its own line on the page", async () => {
     const writeRecoveryState = vi.fn<(stateDir: string, next: RecoveryState) => Promise<void>>(() =>
       Promise.resolve(),
@@ -1248,9 +1247,7 @@ describe("runEntry", () => {
     const body = await (
       await recoveryApp({ state: persisted, logDir: "/nonexistent", onRetry: vi.fn() }).request("/")
     ).text();
-    expect(body).toContain(
-      "The list of boxes in the restored copy is damaged or does not carry a valid signature",
-    );
+    expect(body).toContain("The saved list of boxes is damaged or has an invalid signature.");
   });
 
   // The message is injected as a real boot failure and followed to both channels: a test rendering

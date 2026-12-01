@@ -623,7 +623,7 @@ describe("curated operator text", () => {
 
   // A hand-kept list, and NOT every code that can reach the page: a code with no entry falls to the
   // generic line. `deployment.environment_mismatch` is listed because the generic line fails it
-  // worst (CLAUDE.md §5); `restore.membership_invalid` because the page's Retry reads the same copy
+  // worst (CLAUDE.md §5); `restore.membership_invalid` because the page's Retry reads the same list
   // again, which the generic line does not say; `append_only.triggers_changed` because a box that
   // stopped itself reaches the page at once, and the generic line says only that Waitron could not
   // start; `sif.producer_unset`, `software_producer.invalid`, `sif.producer_invalid` and
@@ -672,22 +672,20 @@ describe("curated operator text", () => {
   });
 
   // Fixed strings, not the table: a page rendering another row would pass a comparison with it.
-  it("names a restored copy whose list of machines is damaged or fails its signature check, in both languages", async () => {
+  it("explains a damaged or invalidly signed list of boxes in both languages", async () => {
     const english = await pageFor("restore.membership_invalid");
-    expect(english).toContain(
-      "The list of boxes in the restored copy is damaged or does not carry a valid signature, so it may have been changed after it was saved.",
-    );
+    expect(english).toContain("The saved list of boxes is damaged or has an invalid signature.");
     expect(english).toContain(
       escapeHtml(
-        "The box will not start from this copy. Unless it was changed after it was saved, this is a fault in Waitron or this box's disk.",
+        "Retrying reads the same list. It may have changed after it was saved, or there may be a fault in Waitron or this box's disk.",
       ),
     );
     const spanish = await pageFor("restore.membership_invalid", undefined, SPANISH);
     expect(spanish).toContain(
-      "La lista de servidores de la copia restaurada está dañada o no tiene una firma válida, así que puede haberse cambiado después de guardarse.",
+      "La lista de servidores guardada está dañada o tiene una firma no válida.",
     );
     expect(spanish).toContain(
-      "El servidor no arrancará con esta copia. Salvo que se cambiara después de guardarse, es un fallo de Waitron o del disco de este servidor.",
+      "Si vuelves a intentarlo, el servidor leerá la misma lista. Puede que la lista haya cambiado después de guardarse o que haya un fallo en Waitron o en el disco de este servidor.",
     );
   });
 

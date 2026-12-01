@@ -464,7 +464,7 @@ import {
 } from "./box-secrets.js";
 import { resolveTradingTls } from "./trading-tls.js";
 import {
-  assertRestoredMembershipReadable,
+  assertHeldMembershipReadable,
   deferFirstStart,
   readBucketTerm,
   runFirstStart,
@@ -1927,7 +1927,7 @@ async function bootServer(
   const node = config.node;
   assertOperationalVenue(await hasOperationalVenue(db));
 
-  await assertRestoredMembershipReadable(config.stateDir, db);
+  await assertHeldMembershipReadable(config.stateDir, db);
   // Recover the box's own signed promotion so the repaired role determines whether to ask peers.
   await finishPromotedRole({ venue: db, node: store.node, ring, nodeId: config.node.nodeId, log });
   // Before the start check: a spare that lost its node.db cannot sign its question, so the main box
@@ -4387,6 +4387,7 @@ async function bootServer(
         );
         await beforeRestart?.();
       } finally {
+        // The new primary's boot handles any first start the mirror deferred.
         // On the NEXT tick, so the in-process caller's result is returned first.
         setTimeout(restart, 0);
       }

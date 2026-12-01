@@ -45,7 +45,7 @@ import { establishNodeIdentity } from "./node-identity.js";
 import { STREAM_PURPOSE, writeStreamSettings, type StreamSettings } from "./stream-host.js";
 import { omitStoredStreamField } from "./testing/old-stream-credential.js";
 import {
-  assertRestoredMembershipReadable,
+  assertHeldMembershipReadable,
   completeRebuild,
   deferFirstStart,
   readBucketTerm,
@@ -959,7 +959,7 @@ describe("runFirstStart", () => {
   });
 });
 
-describe("assertRestoredMembershipReadable", () => {
+describe("assertHeldMembershipReadable", () => {
   async function storeDocumentText(text: string): Promise<void> {
     await suite.db.execute(sql`update node_membership set document = ${text} where id = 1`);
   }
@@ -975,7 +975,7 @@ describe("assertRestoredMembershipReadable", () => {
   it("refuses a restored document whose stored text is not JSON", async () => {
     const stateDir = await rebuiltStateDir("stream");
     await storeDocumentText("{not json");
-    await expect(assertRestoredMembershipReadable(stateDir, suite.db)).rejects.toMatchObject({
+    await expect(assertHeldMembershipReadable(stateDir, suite.db)).rejects.toMatchObject({
       code: "restore.membership_invalid",
       params: { reason: "malformed" },
     });
@@ -984,7 +984,7 @@ describe("assertRestoredMembershipReadable", () => {
   it("refuses a restored document whose list of machines is not a list", async () => {
     const stateDir = await rebuiltStateDir("archive");
     await storeDocumentText(await notAListText());
-    await expect(assertRestoredMembershipReadable(stateDir, suite.db)).rejects.toMatchObject({
+    await expect(assertHeldMembershipReadable(stateDir, suite.db)).rejects.toMatchObject({
       code: "restore.membership_invalid",
       params: { reason: "malformed" },
     });
@@ -995,36 +995,54 @@ describe("assertRestoredMembershipReadable", () => {
     async (text) => {
       const stateDir = await rebuiltStateDir("stream");
       await storeDocumentText(text);
-      await expect(assertRestoredMembershipReadable(stateDir, suite.db)).rejects.toMatchObject({
+      await expect(assertHeldMembershipReadable(stateDir, suite.db)).rejects.toMatchObject({
         code: "restore.membership_invalid",
         params: { reason: "malformed" },
       });
     },
   );
 
-  it("does not look at the document on an ordinary start", async () => {
+  it.each(["{not json", '{"body":{"nodes":{}}}', "{}"])(
+    "refuses an ordinary start with malformed membership text %s",
+    async (stored) => {
+      const stateDir = await rebuiltStateDir(false);
+      await storeDocumentText(stored);
+      await expect(assertHeldMembershipReadable(stateDir, suite.db)).rejects.toMatchObject({
+        code: "restore.membership_invalid",
+        params: { reason: "malformed" },
+      });
+    },
+  );
+
+  it("passes an ordinary start with stored JSON null", async () => {
     const stateDir = await rebuiltStateDir(false);
-    await storeDocumentText("{not json");
-    await expect(assertRestoredMembershipReadable(stateDir, suite.db)).resolves.toBeUndefined();
+    await storeDocumentText("null");
+    await expect(assertHeldMembershipReadable(stateDir, suite.db)).resolves.toBeUndefined();
+  });
+
+  it("passes an ordinary start with no membership row", async () => {
+    const stateDir = await rebuiltStateDir(false);
+    await suite.db.execute(sql`delete from node_membership`);
+    await expect(assertHeldMembershipReadable(stateDir, suite.db)).resolves.toBeUndefined();
   });
 
   it("passes a well-formed restored document, even one whose signature no longer matches", async () => {
     const stateDir = await rebuiltStateDir("stream");
     await tamperHeldRow();
-    await expect(assertRestoredMembershipReadable(stateDir, suite.db)).resolves.toBeUndefined();
+    await expect(assertHeldMembershipReadable(stateDir, suite.db)).resolves.toBeUndefined();
   });
 
   it("passes a restored database holding no document", async () => {
     const stateDir = await rebuiltStateDir("stream");
     await suite.db.execute(sql`delete from node_membership`);
-    await expect(assertRestoredMembershipReadable(stateDir, suite.db)).resolves.toBeUndefined();
+    await expect(assertHeldMembershipReadable(stateDir, suite.db)).resolves.toBeUndefined();
   });
 
   it("throws on, uncoded, a read that fails for another reason than unreadable text", async () => {
     const stateDir = await rebuiltStateDir("stream");
     const failure = new Error("disk gone");
     const db = { execute: () => Promise.reject(failure) } as unknown as Database;
-    await expect(assertRestoredMembershipReadable(stateDir, db)).rejects.toBe(failure);
+    await expect(assertHeldMembershipReadable(stateDir, db)).rejects.toBe(failure);
   });
 
   it("refuses membership admission when restore state cannot be reached", async () => {
@@ -1032,7 +1050,7 @@ describe("assertRestoredMembershipReadable", () => {
     dirs.push(dir);
     const notADirectory = join(dir, "state");
     await writeFile(notADirectory, "");
-    await expect(assertRestoredMembershipReadable(notADirectory, suite.db)).rejects.toMatchObject({
+    await expect(assertHeldMembershipReadable(notADirectory, suite.db)).rejects.toMatchObject({
       code: "restore.flow_unreadable",
     });
   });
