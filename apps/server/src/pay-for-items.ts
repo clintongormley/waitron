@@ -407,7 +407,11 @@ async function reopenIfPrinted(
   const [bill] =
     read === undefined
       ? await tx
-          .select({ status: workingOrders.status, partyId: workingOrders.partyId })
+          .select({
+            status: workingOrders.status,
+            partyId: workingOrders.partyId,
+            beforeRestore: workingOrders.beforeRestore,
+          })
           .from(workingOrders)
           .where(eq(workingOrders.id, sent.fromBillId))
       : [read];
@@ -679,7 +683,11 @@ async function previewIn(
   diskFull: () => boolean,
 ): Promise<ItemsPreview> {
   const [bill] = await tx
-    .select({ status: workingOrders.status, partyId: workingOrders.partyId })
+    .select({
+      status: workingOrders.status,
+      partyId: workingOrders.partyId,
+      beforeRestore: workingOrders.beforeRestore,
+    })
     .from(workingOrders)
     .where(eq(workingOrders.id, fromBillId));
   if (bill === undefined) throw new AppError("tab.not_open", { tabId: fromBillId });

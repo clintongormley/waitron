@@ -1,4 +1,4 @@
-import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
+import { isUnansweredCopy } from "./copied-bill-mark.js";
 import "./errors.js";
 import { recordVoid, withIssuanceTransaction } from "@waitron/core";
 import {
@@ -199,7 +199,6 @@ export async function cancelPlacedOrder(
     withIssuanceTransaction(deps.db, async (tx) => {
       const authz = { sessionId: operator.sessionId, override: checkedOverride };
       const { partyId, invoice } = await lockPlacedOrder(tx, deps, cfg, id);
-      await refuseUnansweredCopiedBill(tx, id);
       const permission = invoice && (await cancelPermission(tx, id, invoice));
       if (permission !== undefined)
         await authorize(tx, { ...authz, permission }, operator.attempts);
@@ -236,11 +235,16 @@ export async function withCancelPinAhead<T>(
     transaction(withCheck(override, checked)),
   );
 }
-/** A bill's status and party, as a caller has read them in this transaction. */
-export type BillRead = Pick<typeof workingOrders.$inferSelect, "status" | "partyId">;
+/** A bill's status, party and copy mark, as a caller has read them in this transaction. */
+export type BillRead = Pick<
+  typeof workingOrders.$inferSelect,
+  "status" | "partyId" | "beforeRestore"
+>;
 
-/** The placed order's party and invoice, else `working_order.not_placed`; `read` is the order as the
- * caller has read it in this transaction, when it has. */
+/** The placed order's party and invoice, else `working_order.not_placed`, or
+ * `copied_bill.unanswered` for a copied order still awaiting staff's answer, which the old box may
+ * have charged or credited; `read` is the order as the caller has read it in this transaction, when
+ * it has. */
 export async function lockPlacedOrder(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "admission">,
@@ -252,13 +256,19 @@ export async function lockPlacedOrder(
   const [locked] =
     read === undefined
       ? await tx
-          .select({ status: workingOrders.status, partyId: workingOrders.partyId })
+          .select({
+            status: workingOrders.status,
+            partyId: workingOrders.partyId,
+            beforeRestore: workingOrders.beforeRestore,
+          })
           .from(workingOrders)
           .where(eq(workingOrders.id, id))
       : [read];
   if (locked === undefined || locked.status !== "placed") {
     throw new AppError("working_order.not_placed", { workingOrderId: id });
   }
+  if (isUnansweredCopy(locked))
+    throw new AppError("copied_bill.unanswered", { workingOrderId: id });
   return { partyId: locked.partyId, invoice: await readOrderInvoice(tx, id) };
 }
 /** Refuses a placed order holding money, or with a payment on its way. */
