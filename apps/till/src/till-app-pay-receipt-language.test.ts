@@ -136,9 +136,7 @@ describe("Pay's receipt language", () => {
 describe("Pay while its bill's language is saved", () => {
   function held() {
     let release!: (value: { revision: number }) => void;
-    const save = vi.fn(
-      () => new Promise<{ revision: number }>((resolve) => (release = resolve)),
-    );
+    const save = vi.fn(() => new Promise<{ revision: number }>((resolve) => (release = resolve)));
     return { save, release: (revision: number) => release({ revision }) };
   }
 
@@ -211,9 +209,7 @@ describe("Pay's receipt language on a bill that can no longer change it", () => 
       getPartyBills: vi.fn().mockResolvedValue([billOf({ revision: 8 })]),
     });
     await vi.waitFor(() => expect(text(languageLink(el))).toBe("Receipt in Spanish · Change"));
-    expect(
-      payInvoiceLine(el)!.shadowRoot!.querySelector("[data-full-invoice-instead]"),
-    ).toBeNull();
+    expect(payInvoiceLine(el)!.shadowRoot!.querySelector("[data-full-invoice-instead]")).toBeNull();
   });
 });
 

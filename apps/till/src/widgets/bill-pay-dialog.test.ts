@@ -4486,7 +4486,11 @@ it("leaves the tiles' own gap under a refusal on Pay, and offers the list where 
 
 it("offers the list beside a refusal only where Pay can show it", async () => {
   await page.viewport(1280, 800);
-  const notice = { message: t("equipment.scan_not_available"), tone: "error", toList: true } as const;
+  const notice = {
+    message: t("equipment.scan_not_available"),
+    tone: "error",
+    toList: true,
+  } as const;
   const link = (el: TillBillPayDialog) =>
     root(el).querySelector<HTMLElement>("[data-pay-notice] [data-pay-notice-list]");
   const sheetOpen = (el: TillBillPayDialog) =>

@@ -2354,7 +2354,8 @@ export class TillBillPayDialog extends LitElement {
       );
     const language = renderPayInvoiceLine(false, this.busy, null, this.receiptLanguage);
     if (!this.invoiceChoiceOffered) return language;
-    return html`<p data-pay-items-receipt>${t("bill_pay.items_own_receipt")}</p>${language}`;
+    return html`<p data-pay-items-receipt>${t("bill_pay.items_own_receipt")}</p>
+      ${language}`;
   }
 
   #itemsReceiptWarning(preview: AllocationPreview): TemplateResult | typeof nothing {
