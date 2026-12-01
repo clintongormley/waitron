@@ -534,6 +534,41 @@ describe("set-menu folders", () => {
       expect(greyed(entry(el, "structure", "Lunch choices"))).toEqual([false, false, undefined]);
     });
 
+    const vegetarian = (copy: typeof daily) => ({
+      ...copy,
+      offers: copy.offers.map((offer) => ({
+        ...offer,
+        dietaryDeclarations: ["vegetarian" as const],
+      })),
+    });
+    const mountHeld = (first = daily) =>
+      mount({
+        products: [coffee],
+        unfilteredProducts: PRODUCTS,
+        filters: noMeat,
+        setMenuBill,
+        setMenuCopies: [first, special].map((copy) => ({ copy, versionId: "lunch" })),
+      });
+
+    it("greys the held Set menus folder when every held set menu is ruled out", async () => {
+      const { el } = await mountHeld();
+      const folder = entry(el, "structure", "Set menus");
+      expect(greyed(folder)).toEqual([true, true, "Nothing matches the filter"]);
+      await tap(el, folder);
+      expect(entries(el, "section")).toEqual([]);
+    });
+
+    it("keeps the held folder while one held set menu matches, and greys the other", async () => {
+      const { el } = await mountHeld(vegetarian(daily));
+      const folder = entry(el, "structure", "Set menus");
+      expect(greyed(folder)).toEqual([false, false, undefined]);
+      await tap(el, folder);
+      expect(entries(el, "section").map(greyed)).toEqual([
+        [false, false, undefined],
+        [true, true, "Nothing matches the filter"],
+      ]);
+    });
+
     it("keeps a set menu whose every course keeps a choice, and greys the ruled-out choice", async () => {
       const { el } = await mountFiltered([specialMember], meatFree(special));
       const tile = entry(el, "structure", special.name);

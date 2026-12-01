@@ -47,7 +47,7 @@ import { helpBadge } from "./help-badge.js";
 import { productName, soldByTheUnit } from "./product-name.js";
 import { hasSomethingToSell, pickProduct, setMenuProduct } from "./product-pick.js";
 import { setMenuLineOf, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
-import { memoAllowedSetMenus, setMenuAllowed } from "./set-menu-filter.js";
+import { memoAllowedSetMenus } from "./set-menu-filter.js";
 import { type PickSetMenuDishDetail } from "./set-menu-folder.js";
 import {
   customItemTile,
@@ -788,10 +788,11 @@ export class TillMenuBrowser extends LitElement {
 
   #setMenuTile(row: OrderingCopy | undefined, held = false): TemplateResult {
     const copy = row?.copy;
+    const allowed = this.#allowedSetMenus(this.setMenuCopies, this.filters);
     return setMenuTile(
       copy?.name ?? t("set_menu.folders"),
       copy === undefined ? undefined : formatMoney(copy.terms.price, currentLocale()),
-      held || row === undefined || setMenuAllowed(row, this.filters)
+      (row === undefined ? this.#heldMenuFolders() : [row]).some((each) => allowed.includes(each))
         ? () => {
             this.setMenuFolder = { id: copy?.menuId, held };
           }

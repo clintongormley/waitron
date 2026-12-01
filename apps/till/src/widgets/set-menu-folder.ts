@@ -91,10 +91,12 @@ export class TillSetMenuFolder extends LitElement {
             composed: true,
           }),
         )}
-      >${offer.name}
-      ${[...new Set(prices)].map((price) => setMenuPrice(price, "set_menu.included")).join(" / ")}
-      ${available ? nothing : html`<span> · ${t("menu.sold_out")}</span>`}
-      ${allowed ? nothing : html`<span> · ${t("menu.filtered_out")}</span>`}
+      ><span
+        >${offer.name}
+        ${[...new Set(prices)].map((price) => setMenuPrice(price, "set_menu.included")).join(" / ")}
+        ${available ? nothing : ` · ${t("menu.sold_out")}`}
+        ${allowed ? nothing : ` · ${t("menu.filtered_out")}`}</span
+      >
     </wt-button>`;
   }
 }

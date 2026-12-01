@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { page, userEvent } from "vitest/browser";
+import { cleanupWidgets, measured, mountWidget, textRects } from "./test-helpers.js";
 import { courses, daily } from "../../test/set-menu-widgets.js";
 
 import { TillSetMenuFolder } from "./set-menu-folder.js";
@@ -114,4 +114,33 @@ it("greys a choice holding an allergen the filter hides", async () => {
     ["Soup Included · Nothing matches the filter", true],
     ["Sirloin +€5.00", false],
   ]);
+});
+
+it("wraps a greyed choice on a phone as one sentence, its notice after the name", async () => {
+  await page.viewport(390, 900);
+  try {
+    const roast = {
+      ...daily.offers[1]!,
+      name: "Roast chicken with rosemary potatoes, garlic, thyme and a red wine gravy",
+    };
+    const { el } = await mountWidget<TillSetMenuFolder>("till-set-menu-folder", {
+      copy: { ...daily, offers: [roast] },
+      versionId: "lunch",
+      courseNames: courses,
+      filters: { diets: ["no-meat"], exclude: {} },
+    });
+    await measured();
+    const button = el.shadowRoot!.querySelector("wt-button")!;
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walker.nextNode()) texts.push(walker.currentNode as Text);
+    const name = texts.find((node) => node.data.includes("Roast chicken"))!;
+    const notice = texts.find((node) => node.data.includes("Nothing matches"))!;
+    const nameLines = textRects(name);
+    const noticeStart = textRects(notice)[0]!;
+    expect(nameLines.length).toBeGreaterThan(1);
+    expect(noticeStart.top).toBeGreaterThanOrEqual(nameLines.at(-1)!.top - 1);
+  } finally {
+    await page.viewport(1280, 900);
+  }
 });
