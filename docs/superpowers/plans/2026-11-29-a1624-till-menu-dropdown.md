@@ -95,6 +95,9 @@ the same figures: box 207.4–251.4, panel top 259.4, cover top 257.4, search 26
   under the box (`calc(var(--wt-space-1) * 1.5)`) and runs edge to edge down to the sheet's foot,
   so it covers the Order button too. The box itself stays uncovered. On a till it covers the menu
   column only (redesign frame `m`, `.menu`).
+  (Dated note, 2026-12-01, A1624-2: the owner replaced the dark cover with a veil on 2026-11-30;
+  as built it paints `--wt-color-veil` with a `--wt-blur-veil` blur. The spec's "How it looks"
+  section has the owner's words.)
 - **What goes, because the frames drop it.** Today's `wt-combobox` list
   (`apps/till/src/widgets/menu-switcher.ts:58–69`) goes, and so does drawing nothing for one menu
   (`:56`). The phone sheet's line "{department} is closed: no period is running" also goes
@@ -280,6 +283,11 @@ clear layer.**
   (Dated note, 2026-11-30, A1624-2: the first tap on the shell's header or notices is caught too,
   by a second clear layer, `[data-menu-clear-outside]`, fixed over the window under the one over
   the screen, which stays in the screen's scroll box so a wheel there still scrolls it.)
+  (Dated note, 2026-12-01, A1624-2: main's #4800 moved the Counter's menu into the shared menu
+  sheet, so `.menu-column` is gone and every mention of it above means the Counter's menu cell,
+  `.menu-cell`, holding that sheet. At phone width the Counter's menu rises as that sheet over an
+  inert basket, and its cover veils the sheet as on the table screen; the basket no longer stacks
+  under the menu.)
 - **Tests whose expectation the owner's decision reverses.** One menu now draws the box:
   `till-counter-screen.test.ts:204` and `:236`, `till-table-order-screen.test.ts:5834` and
   `service-periods.a11y.test.ts:142` change from "absent" to "present, named".

@@ -250,8 +250,9 @@ over the picture and carry no words.
 Colours are semantic, not literal. There is no `--wt-color-blue`. The one named set is the
 calendar palette below, because there the colour's name is what the operator picks. `--wt-color-scrim` was added
 after the rest of the palette to back `wt-dialog`'s `::backdrop`. Two overlays, chosen by what is
-open: the dark scrim, `--wt-color-scrim`, goes behind a dialog or sheet that must be answered;
-the light veil goes over what a transient choice, such as the till's menu box, leaves behind. The
+open: the dark scrim, `--wt-color-scrim`, goes behind dialogs, sheets (the till's menu sheet and
+row-action sheets included) and the dashboard's drawer; the light veil goes only over what a
+dropdown left open in place covers, which today is the till's menu box. The
 veil is `--wt-color-veil` (the theme's page colour, `--wt-color-bg`, at 70%, so it is never white
 in dark) with `backdrop-filter: blur(var(--wt-blur-veil))` (4 px); under
 `prefers-reduced-transparency: reduce` it is `--wt-color-veil-solid` (the page colour at 85%) and
@@ -1583,10 +1584,10 @@ sheet (the light veil above, not the scrim) from 6 px under the box to its foot;
 stay unveiled, and a tap on the cover only closes the
 panel. A wheel turned over the cover closes the panel and scrolls the nearest scrolling box
 between the menu box and the menu area, or the Counter's menu cell (`[data-menu-scroll]`), which
-scrolls the menu around it. Beside the order on a table, and on the Counter, the same cover veils only the menu column
+scrolls the menu around it. Beside the order on a table, and on the Counter at till width, the same cover veils only the menu column
 (`[data-menu-area]`, which the phone's sheet also carries), from 6 px under the box down to the foot
 of what the window shows of the box the menu scrolls in (`data-menu-cover-to-foot`), whatever the
-column's own height. Beside the order on a table, and on the Counter, two clear
+column's own height. Beside the order on a table, and on the Counter at till width, two clear
 layers sit under the cover, `[data-menu-clear]` over the
 screen and `[data-menu-clear-outside]` fixed over the window, so the first tap on Pay or on the shell's header or notices only closes the panel; a toast fixed
 over the page still takes its own tap. Guards: `widgets/menu-switcher.test.ts`,
