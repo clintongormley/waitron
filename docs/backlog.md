@@ -639,9 +639,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A1761. One kind of staff device, the POS device (owner, 1 December 2026).** New staff
   profiles use POS device and its live connection. Move the remaining tests off the old device
-  kinds, then remove those kinds. Change the app address to `/pos/`. The remaining screens still
-  need to follow the device's available width. Update the till's wording and retire the
-  handheld payment refresh timers with those screens.
+  kinds, then remove those kinds. The remaining screens still need to follow the device's available
+  width. Update the till's wording and retire the handheld payment refresh timers with those screens.
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash refunds for card payments still need their
