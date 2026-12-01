@@ -77,7 +77,9 @@ Choose **+ Add season** to start a season with a copy of the hours already in us
 
 ## Plan staffing and open the rota {#staffing}
 
-Select **Staffing** in a season or special-day editor to set how many people you need. [Plan the rota](staff.md#rota) under **Team**.
+Select **Staffing** in a season or special-day editor to set how many people you need. Choose the staff role to paint, or select **Add staff role** to create one. Each role has its own lanes in the day. Scroll sideways within the grid when the days need more room.
+
+Select a block to change its role or headcount. Drag its top or bottom edge to change its time. When your staffing needs are ready, [plan the rota](staff.md#rota) under **Team**.
 
 ## Edit periods and check their hours {#periods}
 

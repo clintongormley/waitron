@@ -20,6 +20,7 @@ import { saveSeasonStaffing, saveSpecialDayStaffing } from "./paint.js";
 import { seedVenueWithStaff } from "../test/seed.js";
 import {
   createStaffRole,
+  createStarterStaffRole,
   deleteStaffRole,
   profilesLeftEmptyBy,
   listStaffRoles,
@@ -282,6 +283,19 @@ describe("staff roles", () => {
     const listed = await inTx((tx) => listStaffRoles(tx));
     expect(listed.map((r) => r.name)).toEqual(["Head chef", "Sous chef"]);
     expect(listed).toEqual([{ ...chef }, { ...sous, holderIds: [v.ana, v.marc].sort() }]);
+  });
+
+  it("gives the starter role the first unused colour among visible staff roles", async () => {
+    await seedVenueWithStaff(suite.db);
+    await inTx(async (tx) => {
+      await tx.insert(staffRoles).values([
+        { name: "Cook", colour: "blue" },
+        { name: "Retired", colour: "green", hiddenAt: "2026-11-01T00:00:00Z" },
+      ]);
+      const id = await createStarterStaffRole(tx, "Team");
+      const roles = await listStaffRoles(tx);
+      expect(roles.find((role) => role.id === id)?.colour).toBe("green");
+    });
   });
 
   it("lists roles by name even when they were created in reverse order", async () => {

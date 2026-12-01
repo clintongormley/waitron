@@ -1,5 +1,5 @@
 import { compareNamedLabels } from "@waitron/shared";
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -47,6 +47,7 @@ import type { StaffRole, StaffingGuideRange } from "../staffing-types.js";
 import { showHeadcount } from "./headcount-control.js";
 import { roleInitials } from "./role-initials.js";
 import { formatStaffingBlock } from "./format.js";
+import { staffingGridStyles } from "./staffing-grid-styles.js";
 import { t, tf } from "./strings.js";
 
 export interface StaffingColumn {
@@ -77,182 +78,7 @@ function drawnSpan(
  *  or bottom edge resizes it. */
 @customElement("staffing-grid")
 export class StaffingGrid extends LitElement {
-  static override styles = [
-    periodColourStyles,
-    paintGridStyles,
-    css`
-      .block,
-      .preview {
-        --lane-width: calc((100% - 2 * var(--wt-space-1)) / var(--lanes));
-        position: absolute;
-        z-index: 1;
-        inset-inline-start: calc(var(--wt-space-1) + var(--lane) * var(--lane-width));
-        width: calc(var(--lane-width) - var(--wt-space-1) / 2);
-        box-sizing: border-box;
-        border: 0;
-        border-radius: var(--wt-radius-sm);
-        padding: 0 var(--wt-space-1);
-        text-align: start;
-        font: inherit;
-        font-size: var(--wt-font-size-sm);
-        overflow: hidden;
-        background: var(--wt-color-surface);
-        color: var(--wt-color-text);
-      }
-      .block[data-colour],
-      .preview[data-colour] {
-        background: var(--period-fill);
-        color: var(--period-on-fill);
-      }
-      /* A line that does not fit wraps out of sight rather than being cut: one below the block's
-         foot into a column past its end edge, and text too wide for its line onto that line's
-         hidden second row. Each leads with an empty item, so even the first line can wrap away. */
-      .block {
-        display: flex;
-        flex-flow: column wrap;
-        align-content: flex-start;
-        padding: 0;
-        line-height: 1.25;
-        font-variant-numeric: tabular-nums;
-        border: 1px solid var(--wt-color-border);
-      }
-      .block::before {
-        content: "";
-        inline-size: 100%;
-      }
-      .block .text {
-        display: flex;
-        flex-wrap: wrap;
-        box-sizing: border-box;
-        inline-size: 100%;
-        block-size: 1lh;
-        padding-inline: calc(var(--wt-space-1) / 2);
-        overflow: hidden;
-        white-space: nowrap;
-        pointer-events: none;
-      }
-      .block .text::before {
-        content: "";
-        block-size: 100%;
-      }
-      .block[data-colour] {
-        border-color: transparent;
-      }
-      .block.inherited {
-        background: var(--wt-color-surface);
-        border: 1px dashed var(--wt-color-border);
-        color: var(--wt-color-text);
-        pointer-events: none;
-      }
-      .block.inherited::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        z-index: -1;
-        background: var(--period-fill, var(--wt-color-border));
-        opacity: calc(var(--wt-opacity-disabled) / 2);
-      }
-      button.block {
-        cursor: pointer;
-      }
-      button.block:focus-visible,
-      button.block[data-picked],
-      button.block[aria-expanded="true"] {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
-        z-index: 2;
-      }
-      .block .name {
-        font-weight: var(--wt-font-weight-bold);
-      }
-      /* At most a quarter of the block, so a short block keeps both edges and a body to click. */
-      .edge {
-        position: absolute;
-        inset-inline: 0;
-        block-size: min(var(--wt-space-2), 25%);
-        cursor: ns-resize;
-      }
-      .edge[data-edge="start"] {
-        inset-block-start: 0;
-      }
-      .edge[data-edge="end"] {
-        inset-block-end: 0;
-      }
-      .preview {
-        border: 2px dashed var(--wt-color-text);
-        pointer-events: none;
-        z-index: 3;
-      }
-      .guide {
-        position: absolute;
-        box-sizing: border-box;
-        border-block: 1px solid var(--wt-color-border);
-        border-inline-end: 1px solid var(--wt-color-border);
-        overflow: hidden;
-        color: var(--wt-color-text);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-        line-height: 1.25;
-        font-variant-numeric: tabular-nums;
-        padding: calc(var(--wt-space-1) / 2);
-        pointer-events: none;
-      }
-      .guide::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background: var(--period-fill);
-        opacity: calc(var(--wt-opacity-disabled) / 4);
-      }
-      .guide * {
-        pointer-events: none;
-      }
-      .guide-label {
-        position: relative;
-        display: block;
-        overflow-wrap: anywhere;
-      }
-      .guide-department {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .guide-empty {
-        position: absolute;
-        inset-block-start: var(--wt-space-1);
-        inset-inline: var(--wt-space-1);
-        text-align: end;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        pointer-events: none;
-      }
-      .follows {
-        display: block;
-        font-weight: var(--wt-font-weight-normal);
-        color: var(--wt-color-text-muted);
-        white-space: normal;
-      }
-      .menu .fields {
-        display: flex;
-        align-items: flex-start;
-        gap: var(--wt-space-2);
-      }
-      .menu .fields wt-combobox {
-        flex: 1;
-        min-inline-size: calc(var(--wt-space-6) * 5);
-      }
-      .menu wt-form-actions {
-        margin-block-start: var(--wt-space-2);
-      }
-      .menu wt-form-actions wt-button {
-        width: auto;
-      }
-      /* The editor is only as wide as its content, so Save keeps its distance from Delete here. */
-      [data-test="delete-block"] {
-        margin-inline-end: var(--wt-space-4);
-      }
-    `,
-  ];
+  static override styles = [periodColourStyles, paintGridStyles, staffingGridStyles];
 
   /** Kept stable between renders: the copy chooser reads them while it is open. */
   @property({ attribute: false }) columns: readonly StaffingColumn[] = [];
@@ -302,6 +128,7 @@ export class StaffingGrid extends LitElement {
     anchor: number;
   } | null = null;
   readonly #fade = new OverflowFade(this);
+  readonly #guideResize = new ResizeObserver(() => this.#hideCoveredGuideLabels());
   readonly #stroke = new ColumnStroke(this, {
     includeChangeover: false,
     cutover: (key) => this.#cutover(key),
@@ -364,8 +191,14 @@ export class StaffingGrid extends LitElement {
     return dropped;
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.#guideResize.observe(this);
+  }
+
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.#guideResize.disconnect();
     this.#stopAwaitingRelease();
   }
 
@@ -397,6 +230,31 @@ export class StaffingGrid extends LitElement {
       this.#dropStroke();
       this.#unpick();
       this.#chooser.close(false);
+    }
+  }
+
+  protected override updated(): void {
+    this.#hideCoveredGuideLabels();
+  }
+
+  #hideCoveredGuideLabels(): void {
+    for (const day of this.renderRoot.querySelectorAll(".day")) {
+      const labels = day.querySelectorAll(".guide-label");
+      if (labels.length === 0) continue;
+      const blocks = [...day.querySelectorAll(".block")].map((block) =>
+        block.getBoundingClientRect(),
+      );
+      const covered = [...labels].map((label) => {
+        const box = label.getBoundingClientRect();
+        return blocks.some(
+          (block) =>
+            block.left < box.right &&
+            block.right > box.left &&
+            block.top < box.bottom &&
+            block.bottom > box.top,
+        );
+      });
+      labels.forEach((label, index) => label.toggleAttribute("data-covered", covered[index]!));
     }
   }
 
@@ -503,7 +361,7 @@ export class StaffingGrid extends LitElement {
     if (this.selected?.key === key && this.selected.index === index) {
       // A press on the menu's own block light-dismisses it before this click; showing it again
       // in the same task keeps the draft, as the close's toggle event then reads "open".
-      if (!this.menu.matches(":popover-open")) placePopover(this.menu, trigger, false, true);
+      if (!this.menu.matches(":popover-open")) placePopover(this.menu, trigger, false, "side");
       return;
     }
     this.selected = { key, index, block };
@@ -512,7 +370,7 @@ export class StaffingGrid extends LitElement {
       headcount: block.headcount,
     };
     await this.updateComplete;
-    placePopover(this.menu, trigger, false, true);
+    placePopover(this.menu, trigger, false, "side");
     this.menu.querySelector<HTMLElement>("wt-combobox")?.focus();
   }
   #closeMenu(): void {
@@ -657,8 +515,10 @@ export class StaffingGrid extends LitElement {
     // The line breaks between spans draw nothing inside the flex block, but read as word breaks.
     return html`<span class="text name">${initials}</span>
       <span class="text">${headcount}</span>
-      <span class="text">${startsAt}</span>
-      <span class="text">${endsAt}</span>`;
+      <span class="block-times">
+        <span class="text">${startsAt}</span>
+        <span class="text">${endsAt}</span>
+      </span>`;
   }
   #block(
     column: StaffingColumn,
@@ -694,7 +554,7 @@ export class StaffingGrid extends LitElement {
       data-index=${index}
       data-colour=${colour ?? nothing}
       aria-label=${label}
-      title=${title}
+      title=${expanded ? nothing : title}
       aria-haspopup="dialog"
       aria-controls="block-menu"
       aria-expanded=${expanded ? "true" : "false"}
@@ -869,8 +729,18 @@ export class StaffingGrid extends LitElement {
     const guideDepartments = this.#guideDepartments();
     const firstStart = this.columns[0]?.cutover ?? this.cutover;
     const perDate = this.columns.some(({ cutover }) => (cutover ?? this.cutover) !== firstStart);
-    const minDay = "calc(var(--wt-space-6) * 4)";
-    const minColumn = perDate ? `calc(${minDay} + var(--times-width))` : minDay;
+    const days = this.columns.map((column) => {
+      const day = this.#shownBlocks(column.key);
+      const cutover = column.cutover ?? this.cutover;
+      return { column, day, cutover, lanes: laneLayout(day, cutover, this.staffRoles) };
+    });
+    const widths = days.map(({ lanes }) => {
+      // Keep fractional grid rounding from taking a lane below the touch target after the border.
+      const laneWidth = `var(--wt-tap-min) * ${lanes[0]?.lanes ?? 1} + 2px`;
+      const width = `max(var(--wt-space-6) * 4, ${laneWidth})`;
+      return perDate ? `calc(${width} + var(--times-width))` : width;
+    });
+    const minWidth = [perDate ? "0px" : "var(--times-width)", ...widths].join(" + ");
     // With no button inside, a read-only grid's scrolling region takes the focus itself.
     return html`<div
         class=${perDate ? "scroll per-date" : "scroll"}
@@ -882,7 +752,8 @@ export class StaffingGrid extends LitElement {
         <div
           class="layout"
           style=${styleMap({
-            "--column-tracks": `repeat(${this.columns.length}, minmax(${minColumn}, 1fr))`,
+            "--column-tracks": widths.map((width) => `minmax(${width}, 1fr)`).join(" "),
+            "--staffing-min-width": `calc(${minWidth})`,
           })}
         >
           ${perDate ? nothing : html`<div class="heading corner"></div>`}
@@ -934,11 +805,8 @@ export class StaffingGrid extends LitElement {
               </div>`,
           )}
           ${perDate ? nothing : timeRuler(firstStart)}
-          ${this.columns.map((column) => {
-            const day = this.#shownBlocks(column.key);
+          ${days.map(({ column, day, cutover, lanes }) => {
             const inherited = this.#value(column.key) === null;
-            const cutover = column.cutover ?? this.cutover;
-            const lanes = laneLayout(day, cutover);
             const body = html`<div
               class="day"
               role="group"

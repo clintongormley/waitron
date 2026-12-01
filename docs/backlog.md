@@ -519,7 +519,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **A1625. Calendar redesign: today, now, clear colours, one way around (owner, 29 November
   2026).** Add keys for Month and Week (including the Week's striped zone closures), and
-  finish the phone layout and remaining staffing editor fixes (owner, 30 November, §4.15). The
+  finish the desktop Calendar, phone Month and opening hours editors (§§4.11, 4.13–4.14). The
   till's side of "which period is on" is A1624.
   [Design](superpowers/specs/2026-11-29-calendar-redesign-design.md)
 

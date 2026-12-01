@@ -337,6 +337,9 @@ importers:
       '@waitron/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@waitron/staffing':
+        specifier: workspace:*
+        version: link:../../packages/staffing
       '@waitron/store':
         specifier: workspace:*
         version: link:../../packages/store

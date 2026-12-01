@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { setLocale } from "@waitron/dashboard-kit";
 import { chooseOption, cleanup, host, mount } from "@waitron/ui/src/test-helpers.js";
 import { parseBlocks } from "../paint-rules.js";
@@ -18,7 +18,8 @@ const guideIdentity = {
 };
 
 beforeEach(() => setLocale("en"));
-afterEach(() => {
+afterEach(async () => {
+  await commands.parkTouch();
   vi.restoreAllMocks();
   cleanup();
   setLocale("en");
@@ -254,9 +255,9 @@ const outside = (box: DOMRect, clip: Clip) =>
   box.top >= clip.bottom - 0.5 ||
   box.bottom <= clip.top + 0.5;
 
-for (const [width, height, narrowest] of [
-  [1280, 900, 45],
-  [390, 844, 32],
+for (const [width, height, scrolls] of [
+  [1280, 900, false],
+  [390, 844, true],
 ] as const)
   test(`at ${width}×${height}, four side-by-side blocks show their staff roles' initials and cut no text`, async () => {
     const old = [window.innerWidth, window.innerHeight];
@@ -278,7 +279,10 @@ for (const [width, height, narrowest] of [
         sat: [],
         sun: [],
       });
-      expect(block(el, "tue", 0).getBoundingClientRect().width).toBeLessThan(narrowest);
+      const scroll = el.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+      expect(scroll.scrollWidth > scroll.clientWidth).toBe(scrolls);
+      for (let index = 0; index < lunch.length; index += 1)
+        expect(block(el, "tue", index).getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
       const texts = blockTexts(el);
       for (const { text, box, clip } of texts)
         expect(inside(box, clip) || outside(box, clip), `"${text}" is cut by its block`).toBe(true);
@@ -302,16 +306,40 @@ for (const [width, height, narrowest] of [
     }
   });
 
-test("at 390×844 a narrow block shows both its times or neither", async () => {
-  const old = [window.innerWidth, window.innerHeight];
+test("a crowded day keeps three lanes at least as wide as the touch target", async () => {
+  const old = [innerWidth, innerHeight];
   try {
     await page.viewport(390, 844);
+    const el = await grid({
+      mon: [],
+      tue: [headChef, sous, { ...headChef, staffRoleId: "dw" }],
+      wed: [],
+      thu: [],
+      fri: [],
+      sat: [],
+      sun: [],
+    });
+    const widths = [...column(el, "tue").querySelectorAll("button.block")].map(
+      (block) => block.getBoundingClientRect().width,
+    );
+    expect(widths).toHaveLength(3);
+    for (const width of widths) expect(width).toBeGreaterThanOrEqual(44);
+  } finally {
+    await page.viewport(old[0]!, old[1]!);
+  }
+});
+
+test.each([390, 1280])("at %i pixels narrow blocks show both times or neither", async (width) => {
+  const old = [window.innerWidth, window.innerHeight];
+  try {
+    await page.viewport(width, 844);
     const dinner: StaffingBlock[] = [
       { staffRoleId: "hc", headcount: 1, startsAt: "18:00", endsAt: "00:00" },
       { staffRoleId: "sc", headcount: 1, startsAt: "18:00", endsAt: "00:00" },
-      { staffRoleId: "dw", headcount: 1, startsAt: "20:00", endsAt: "00:00" },
+      { staffRoleId: "dw", headcount: 1, startsAt: "20:00", endsAt: "22:00" },
     ];
     const el = await grid({ mon: [], tue: dinner, wed: [], thu: [], fri: [], sat: [], sun: [] });
+    el.style.setProperty("--paint-grid-fill", "660px");
     const texts = blockTexts(el);
     const visible = (text: string, index: number) => {
       const at = block(el, "tue", index).getBoundingClientRect();
@@ -325,6 +353,7 @@ test("at 390×844 a narrow block shows both its times or neither", async () => {
     };
     for (const [index, { startsAt, endsAt }] of dinner.entries())
       expect(visible(startsAt, index), `block ${index}`).toBe(visible(endsAt, index));
+    expect(visible("18:00", 0)).toBe(true);
   } finally {
     await page.viewport(old[0]!, old[1]!);
   }
@@ -741,6 +770,11 @@ test("clicking a block opens a wide editor: Staff role and How many on one row, 
     const el = await grid({ mon: [headChef, sous] });
     await userEvent.click(block(el, "mon", 1));
     await el.updateComplete;
+    const trigger = block(el, "mon", 1);
+    expect(menu(el).getBoundingClientRect().right).toBeLessThanOrEqual(
+      trigger.getBoundingClientRect().left + 1,
+    );
+    expect(trigger.title).toBe("");
     const field = roleField(el);
     expect(field.label).toBe("Staff role");
     expect(field.value).toBe("sc");
@@ -1467,6 +1501,15 @@ test("guides are drawn faintly behind the blocks, inert, at their times", async 
   );
   const guides = [...column(el, "mon").querySelectorAll<HTMLElement>(".guide")];
   expect(guides).toHaveLength(2);
+  expect(
+    guides[0]!.querySelector(".guide-label")?.checkVisibility({ visibilityProperty: true }),
+  ).toBe(false);
+  expect(guides[1]!.textContent).toContain("Dinner");
+  expect(
+    guides[1]!.querySelector(".guide-label")?.checkVisibility({ visibilityProperty: true }),
+  ).toBe(true);
+  const summary = el.shadowRoot!.getElementById("guide-description-mon");
+  expect(summary?.textContent).toContain("Lunch");
   const box = column(el, "mon").getBoundingClientRect();
   const evening = guides[1]!.getBoundingClientRect();
   expect((evening.top - box.top) / box.height).toBeCloseTo(14 / 24, 2);
@@ -1479,6 +1522,57 @@ test("guides are drawn faintly behind the blocks, inert, at their times", async 
   expect(guides[1]!.compareDocumentPosition(block(el, "mon"))).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
+});
+
+test("a late staffing block leaves the period label visible until a block covers its text", async () => {
+  const el = await grid(
+    { mon: [{ ...headChef, startsAt: "15:45", endsAt: "16:00" }] },
+    {
+      guides: new Map([["mon", [{ ...guideIdentity, startsAt: "12:00", endsAt: "16:00" }]]]),
+    },
+  );
+  const label = () => column(el, "mon").querySelector(".guide-label");
+  expect(label()?.textContent?.trim()).toBe("Lunch 12:00–16:00");
+  expect(label()?.checkVisibility({ visibilityProperty: true })).toBe(true);
+
+  el.days = new Map([["mon", [{ ...headChef, startsAt: "12:15", endsAt: "16:00" }]]]);
+  await el.updateComplete;
+  expect(label()?.checkVisibility({ visibilityProperty: true })).toBe(false);
+});
+
+test("a narrower grid keeps a period label out of an overlapping lane", async () => {
+  const el = await grid(
+    {
+      mon: [
+        { ...headChef, startsAt: "18:00", endsAt: "22:00" },
+        { ...sous, startsAt: "12:00" },
+      ],
+    },
+    {
+      guides: new Map([
+        [
+          "mon",
+          [
+            {
+              ...guideIdentity,
+              periodName: "Afternoon kitchen prep for private dinner",
+              startsAt: "12:00",
+              endsAt: "16:00",
+            },
+          ],
+        ],
+      ]),
+    },
+  );
+  const label = column(el, "mon").querySelector(".guide-label")!;
+  const visible = () => label.checkVisibility({ visibilityProperty: true });
+  el.style.setProperty("--wt-font-size-sm", "16px");
+  el.style.width = "1200px";
+  await expect.poll(visible).toBe(true);
+  el.style.width = "220px";
+  await expect.poll(visible).toBe(false);
+  el.style.width = "1200px";
+  await expect.poll(visible).toBe(true);
 });
 
 test("read-only: a drag adds nothing, blocks are not buttons, nothing deletes, and no ⋮", async () => {
@@ -1611,6 +1705,42 @@ test("scrolling sideways fades the side that has columns hidden beyond it", asyn
   scroll.scrollLeft = scroll.scrollWidth;
   await scrolled;
   expect(el.dataset.overflow).toBe("start");
+  expect(getComputedStyle(scroll).getPropertyValue("--fade-start").trim()).toBe("12px");
+});
+
+test("sideways scrolling puts a whole day's start beside the pinned time ruler", async () => {
+  const el = await grid({ mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] });
+  el.style.width = "390px";
+  const root = el.shadowRoot!;
+  const scroll = root.querySelector<HTMLElement>(".scroll")!;
+  const ruler = root.querySelector<HTMLElement>(".times")!;
+  scroll.scrollLeft = 150;
+  await expect
+    .poll(() =>
+      Math.abs(
+        ruler.getBoundingClientRect().right - column(el, "tue").getBoundingClientRect().left,
+      ),
+    )
+    .toBeLessThan(1);
+});
+
+test("a sideways swipe on a day reveals more of the week without painting", async () => {
+  const old = [innerWidth, innerHeight];
+  try {
+    await page.viewport(390, 844);
+    const el = await grid({ mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] });
+    const scroll = el.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+    const seen = changes(el);
+    expect(scroll.scrollLeft).toBe(0);
+    await commands.touchGesture({
+      at: 'staffing-grid .day[data-column="tue"]',
+      moveBy: { x: -135, y: 0 },
+    });
+    await expect.poll(() => scroll.scrollLeft).toBeGreaterThan(0);
+    expect(seen).toEqual([]);
+  } finally {
+    await page.viewport(old[0]!, old[1]!);
+  }
 });
 
 test("a one-step resize moves the edge a quarter hour wherever in the edge strip the press lands", async () => {

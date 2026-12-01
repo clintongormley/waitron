@@ -355,6 +355,31 @@ test("placePopover keeps a popup beside a trigger partly off the window's right 
   expect(box.left).toBeGreaterThanOrEqual(8);
 });
 
+test("block placement prefers the end side, then start, then below when neither fits", () => {
+  const { button, popup } = tallPopover("left: 100px;", "120px");
+  popup.style.height = "100px";
+  placePopover(popup, button, false, "side");
+  expect(popup.style.left).toBe("140px");
+  expect(popup.style.top).toBe("30px");
+
+  button.style.left = `${innerWidth - 60}px`;
+  placePopover(popup, button, false, "side");
+  expect(popup.style.left).toBe(`${innerWidth - 180}px`);
+  expect(popup.style.top).toBe("30px");
+
+  button.style.left = `${innerWidth / 2 - 20}px`;
+  popup.style.width = `${innerWidth - 40}px`;
+  placePopover(popup, button, false, "side");
+  expect(popup.style.left).toBe("32px");
+  expect(popup.style.top).toBe("54px");
+
+  popup.style.width = "120px";
+  button.dir = "rtl";
+  placePopover(popup, button, false, "side");
+  expect(popup.style.left).toBe(`${innerWidth / 2 - 140}px`);
+  expect(popup.style.top).toBe("30px");
+});
+
 test("paint chooser fallback layout is positioned, hittable and cancels", async () => {
   const el = (await mount("<paint-grid-parts-host></paint-grid-parts-host>")) as PartsHost;
   await userEvent.click(menu(el, "tue"));

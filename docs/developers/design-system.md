@@ -3702,22 +3702,24 @@ except on special days." under it, over a column per weekday. The special-day pa
 ✕, the heading "<name>: special day, <dates>" (the special day's dates, written as runs as in
 the Opening hours editor; "<name>: special day" when the day has none; "Staffing" while it loads),
 the picker, and Cancel and Save, over a column per date of the day. A paint row offers the staff roles,
-+ New staff role, which opens the staff-role dialog with “Add and paint with it” and chooses the
-role it saves, and How many, from 1 to 50. The paint row reuses the “Drag down a day to paint”
+**Add staff role**, which opens the staff-role dialog with “Add and paint with it” and chooses the
+role it saves, and How many, from 1 to 50. Both hours and staffing paint chips reserve the width of
+bold text so selecting one leaves the row in place. The paint row reuses the “Drag down a day to paint”
 clause from Opening hours' hint; staffing adds overlapping blocks rather than replacing them.
 Both How many controls clamp whole numbers to 1–50, restore the last count for other text,
 and let you clear the input while typing, restoring the count when you move to another control.
-A block's hover tooltip keeps the full day, role name, count and times; short blocks may have no
-inline text at the whole-day scale. The month's today marker is a badge (the day number on a
+A block's hover tooltip gives the full day, role name, count and times while its editor is closed.
+Each role keeps adjacent lanes in name order throughout the day. A lane is at least
+`--wt-tap-min` wide. The grid scrolls sideways when its columns need more room. Short blocks may
+have no inline text at the whole-day scale. The month's today marker is a badge (the day number on a
 phone); the surrounding focus ring marks keyboard focus. Dragging down a column adds a block of
 the chosen role and number, even over an existing block. Clicking a block picks it, draws its
 outline and opens its editor: Staff role (a searchable list) and How many on one row, and
 `[Cancel] [Delete] … [Save]` below, with a fixed gap keeping Save apart from Delete. Only the picked
 block's top and bottom edges resize it, by a drag that starts on one. The block stays
 picked until the focus leaves both it and its editor; a click on the editor's blank space stays
-inside it. The editor opens below the block, or above it when it fits there and not below; with room on
-neither side it opens beside the block, on the right when it fits there, else on the left, and
-covers the block only when it fits nowhere else. It keeps
+inside it. In both painters a block's editor opens beside it so you can reach its resize edges.
+It tries the end and then the start, using the space below or above when neither side fits. It keeps
 a change only on Save, which Enter in How many also presses; Cancel, Escape, a click outside, the
 focus leaving, or a drag that paints or resizes throw the change away. Save stays quiet until the
 role or number differs from the block's, and while a block's staff role no longer exists it waits
@@ -3727,8 +3729,8 @@ Each column's ⋮ offers Copy to… and Clear; in the special-day painter it als
 season, and a date that follows the season reads "Follows the season". Special dates with
 different business-day starts show a clock scale per column. If a copied block crosses the start
 of a selected date, the chooser stays open, names that date and leaves every selected date alone.
-Behind the staffing blocks, a department's opening periods are faint bands in their own colours,
-labelled with their names and times. A prep station shows the sending ranges of the periods whose
+Behind the staffing blocks, a department's opening periods are faint bands in their own colours.
+A guide label is hidden while a staffing block covers any part of it. A prep station shows the sending ranges of the periods whose
 menus route it dishes, ending at the period's end, in one stable lane per sending department. A long
 department name is truncated to one line so it leaves room for the period; the day's accessible
 description keeps every full department name, period and time. Empty department and station

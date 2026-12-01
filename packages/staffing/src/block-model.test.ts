@@ -29,12 +29,19 @@ const FRIDAY = [
 ];
 
 describe("laneLayout", () => {
-  it("gives the mockup's Friday four lanes, one per block", () => {
-    expect(laneLayout(FRIDAY, "06:00")).toEqual([
-      { lane: 0, lanes: 4 },
+  it("gives each role adjacent lanes in name order throughout the day", () => {
+    const roles = [
+      { id: "sous", name: "Sous chef" },
+      { id: "head-chef", name: "Head chef" },
+      { id: "dishwasher", name: "Dishwasher" },
+    ];
+    const lateDishwasher = block("dishwasher", "20:00", "22:00");
+    expect(laneLayout([...FRIDAY, lateDishwasher], "06:00", roles)).toEqual([
       { lane: 1, lanes: 4 },
       { lane: 2, lanes: 4 },
       { lane: 3, lanes: 4 },
+      { lane: 0, lanes: 4 },
+      { lane: 0, lanes: 4 },
     ]);
   });
 
@@ -47,14 +54,14 @@ describe("laneLayout", () => {
     ]);
   });
 
-  it("reuses a freed lane inside one overlap group, and counts each group's lanes apart", () => {
+  it("reuses a freed lane and holds the role width between overlap groups", () => {
     expect(
       laneLayout(
         [
           block("a", "09:00", "15:00"),
-          block("b", "12:00", "16:00"),
-          block("c", "15:00", "17:00"),
-          block("d", "20:00", "22:00"),
+          block("a", "12:00", "16:00"),
+          block("a", "15:00", "17:00"),
+          block("a", "20:00", "22:00"),
         ],
         "06:00",
       ),
@@ -62,13 +69,13 @@ describe("laneLayout", () => {
       { lane: 0, lanes: 2 },
       { lane: 1, lanes: 2 },
       { lane: 0, lanes: 2 },
-      { lane: 0, lanes: 1 },
+      { lane: 0, lanes: 2 },
     ]);
   });
 
   it("places blocks from the changeover, so one after midnight comes after the evening", () => {
     expect(
-      laneLayout([block("a", "01:00", "03:00"), block("b", "22:00", "02:00")], "06:00"),
+      laneLayout([block("a", "01:00", "03:00"), block("a", "22:00", "02:00")], "06:00"),
     ).toEqual([
       { lane: 1, lanes: 2 },
       { lane: 0, lanes: 2 },
@@ -85,7 +92,7 @@ describe("laneLayout", () => {
 
   it("puts the longer of two blocks that start together in the first lane", () => {
     expect(
-      laneLayout([block("a", "09:00", "10:00"), block("b", "09:00", "17:00")], "06:00"),
+      laneLayout([block("a", "09:00", "10:00"), block("a", "09:00", "17:00")], "06:00"),
     ).toEqual([
       { lane: 1, lanes: 2 },
       { lane: 0, lanes: 2 },
