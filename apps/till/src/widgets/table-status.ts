@@ -96,11 +96,14 @@ export const tableWarningBandStyles = css`
 
 type WarningTarget = { table: TableState; warning: TableWarning };
 
+export function showsTableWarningBand(fill: PinLook["fill"]): boolean {
+  return fill === "warning" || fill === "danger" || fill === "bill" || fill === "ready";
+}
+
 export function tableWarningBand(tables: readonly TableState[], now: number, canSnooze: boolean) {
   const primary = pinLook(tables, now);
   const { fill, top } = primary;
-  if (fill !== "warning" && fill !== "danger" && fill !== "bill" && fill !== "ready")
-    return nothing;
+  if (!showsTableWarningBand(fill)) return nothing;
   const target = tables
     .flatMap((table) => {
       const warning = table.party === null ? undefined : tableWarning(table.signals);

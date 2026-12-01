@@ -18,6 +18,7 @@ import { fireWarningWords, reminderDueAt } from "../state/release-reminder.js";
 import { byPrecedence } from "../state/table-precedence.js";
 import { billRequestOf, signalOf, tableWarning } from "../state/table-signals.js";
 import { chipState, signalChipStyles, signalChips } from "./signal-chips.js";
+import { showsTableWarningBand } from "./table-status.js";
 import {
   type FloorMenuPrimary,
   floorMenuHeading,
@@ -132,11 +133,13 @@ export function tableMenuDetails(
   { now, savedName, showBillRequestChip }: TableMenuDetailsOptions,
 ): TemplateResult | typeof nothing {
   const party = table.party;
-  const forgottenShown = party !== null && mapLook([table], now).top === "forgotten";
+  const look = party === null ? undefined : mapLook([table], now);
+  const leadingBand = look !== undefined && showsTableWarningBand(look.fill) ? look.top : undefined;
   const chips = byPrecedence(
-    signalChips(table.signals, { now, forgottenShown }).filter(
+    signalChips(table.signals, { now }).filter(
       (chip) =>
         (party === null || chip.key !== "table-warning") &&
+        (chip.key !== "long-wait" || chipState(chip, table.signals) !== leadingBand) &&
         (showBillRequestChip || chip.key !== "bill-requested"),
     ),
     (chip) => chipState(chip, table.signals),

@@ -111,7 +111,9 @@ it("clears Take the order when a bill containing only set-menu dishes moves in",
   };
   await inTx(venue, (tx) => moveBill(tx, venue.cfg, source.billId, { tableId }, command));
 
-  expect((await floorRow(venue, tableId)).signals).not.toContainEqual(warning);
+  const row = await floorRow(venue, tableId);
+  expect(row.party?.id).toBe(target.partyId);
+  expect(row.signals).not.toContainEqual(warning);
 });
 
 it("splits a table taking a set-menu dish alone, and both bills work out their set menus", async () => {

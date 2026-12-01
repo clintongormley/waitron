@@ -699,6 +699,30 @@ describe("till-table-details-sheet", () => {
       expect(text(el, '[data-chip="long-wait"]')).toBe("Forgotten");
     });
 
+    it("keeps the Overdue chip only when the strip does not already say Overdue", async () => {
+      const overdue = { kind: "long_wait", band: "overdue" } as const;
+      const table = { ...warned, timingBand: "overdue" as const, signals: [overdue] };
+      const el = await mount({
+        table: {
+          ...table,
+          signals: [overdue, { kind: "quiet_table", dueAt: "2026-10-22T20:00:00.000Z" }],
+        },
+        canSnoozeWarnings: true,
+        now,
+      });
+      const bands = [...el.shadowRoot!.querySelectorAll("[data-table-warning-band]")];
+      expect(bands.map((strip) => strip.firstElementChild?.textContent?.trim())).toEqual([
+        "Overdue",
+        "Check the table · 5 min",
+      ]);
+      expect(find(el, '[data-chip="long-wait"]')).toBeNull();
+
+      el.table = table;
+      await el.updateComplete;
+      expect(find(el, "[data-table-warning-band]")).toBeNull();
+      expect(text(el, '[data-chip="long-wait"]')).toBe("Overdue");
+    });
+
     it("shows the warning to a device that cannot snooze it", async () => {
       const el = await mount({ table: warned, canSnoozeWarnings: false, now });
       expect(find(el, "[data-warning-snooze]")).toBeNull();

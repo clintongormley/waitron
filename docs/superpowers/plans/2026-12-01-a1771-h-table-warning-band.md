@@ -9,4 +9,5 @@ The first pull request lets staff see and snooze a warning at the top of an orde
 
 Claude reviewed the plan, and the watcher cleared it with changes at 18:13 on 1 December. Remove assertions about the pin’s swatch, label, placement and use as a second menu opener. Keep the table name’s focus and menu assertions and test the band’s states in the widget. The combined change reached 426 changed test lines after formatting. The watcher’s split rule puts the amount fix in its own pull request. The Floor sheet’s extra preview read for a table with one unpaid open bill takes the box’s write lock.
 
-On 1 December the owner changed the warning layout in [PR #4898](https://github.com/clintongormley/waitron/pull/4898#issuecomment-7323543423). The table warning has its own strip and Snooze even when a more urgent job leads. The leading job has its own strip.
+On 1 December the owner gave each warning its own strip. Snooze appears beside the table warning,
+below the leading job when both appear. [Decision on PR #4898](https://github.com/clintongormley/waitron/pull/4898#issuecomment-7323543423)
