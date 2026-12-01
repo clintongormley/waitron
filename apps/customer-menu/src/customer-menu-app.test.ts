@@ -2,6 +2,7 @@ import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import {
   contentLanguageDisplayName,
+  guestMenuWords,
   type CustomerMenuAppearance,
   type CustomerMenuPhotoSize,
   type PublicGuestMenu,
@@ -177,7 +178,7 @@ it("keeps the dish in its language links until the guest returns to the list", a
   const chooser = page.getByText("EN", { exact: true });
   await expect.element(chooser).toBeVisible();
   await chooser.click();
-  const spanish = page.getByRole("link", { name: "Español" });
+  const spanish = page.getByRole("link", { name: contentLanguageDisplayName("es", "es") });
   await expect.element(spanish).toHaveAttribute("href", `/lunch/es/dish/${dishId}`);
   await page.getByRole("button", { name: "Back to menu" }).click();
   await expect.element(chooser).toBeVisible();
@@ -242,7 +243,7 @@ it.each([true, false])("opens a localized direct dish link when listed is %s", a
     await expect
       .element(page.getByRole("link", { name: "English" }))
       .toHaveAttribute("href", dishPath);
-    await page.getByRole("button", { name: "Volver a la carta" }).click();
+    await page.getByRole("button", { name: guestMenuWords("es", "en").text.backToMenu! }).click();
     await expect.poll(() => shadow.activeElement).toBe(await heading("Daily menu").findElement());
   }
   expect(shadow.querySelector("article")?.lang).toBe("es");
