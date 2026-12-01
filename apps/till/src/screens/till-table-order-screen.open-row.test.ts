@@ -824,3 +824,46 @@ it("on a phone, an opened new row draws its tick box inside the box's edge, its 
   }
   expect(square(1).left).toBe(closedSquare);
 });
+
+it("in the narrow order panel beside the menu at 800×1280, an opened new row's tick box reaches over the box's margin and its square is nudged clear of the border", async () => {
+  await page.viewport(800, 1280);
+  const draft = new DraftStore();
+  draft.loadFrom("draft", [
+    { product: beer, quantity: "2", place: { kind: "fire" } },
+    { product: flan, quantity: "1", place: { kind: "fire" } },
+  ]);
+  const { el } = await mount({ draftStore: draft });
+  await resized(el);
+  await showView(el, "order", { ifShown: true, scripted: true });
+  await settled(el);
+  await resized(el);
+  const basket = el.shadowRoot!.querySelector("till-basket")!;
+  expect(basket.getBoundingClientRect().width).toBeLessThan(315);
+  expect(
+    el.shadowRoot!.querySelector<HTMLElement>('[data-draft-grip="0"]')!.checkVisibility(),
+  ).toBe(false);
+  const select = (index: number) =>
+    el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!;
+  const square = (index: number) =>
+    select(index).querySelector(".draft-select-box")!.getBoundingClientRect();
+  const token = (name: string) => {
+    const value = Number.parseFloat(getComputedStyle(el).getPropertyValue(name));
+    expect(value, name).toBeGreaterThan(0);
+    return value;
+  };
+  const tap = token("--wt-tap-min");
+  const nudge = token("--wt-space-1");
+  const margin = token("--wt-space-2");
+  const centred = (tap - square(1).width) / 2;
+  expect(square(1).left - select(1).getBoundingClientRect().left).toBeCloseTo(centred, 0);
+
+  await tapRow(el, 0);
+  const entry = row(el, 0).closest(".entry")!;
+  expect(entry.hasAttribute("data-open")).toBe(true);
+  const inner = entry.getBoundingClientRect().left + entry.clientLeft;
+  const area = select(0).getBoundingClientRect();
+  expect(area.width).toBeGreaterThanOrEqual(tap - 0.5);
+  expect(area.width).toBeLessThanOrEqual(tap + 0.5);
+  expect(area.left).toBeCloseTo(inner - margin, 1);
+  expect(square(0).left - area.left).toBeCloseTo(centred + nudge, 0);
+});
