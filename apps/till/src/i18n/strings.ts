@@ -704,6 +704,7 @@ export const en = {
   "set_menu.view_courses": "Courses",
   "set_menu.view_switch": "Courses or Bill",
   "set_menu.updating_prices": "Updating prices…",
+  "set_menu.prices_unavailable": "Could not update prices. Open Courses to see the order.",
   "action.send": "Send",
   "action.decrease": "Decrease {label}",
   "action.increase": "Increase {label}",
@@ -3678,6 +3679,8 @@ export const es: Record<StringKey, string> = {
   "set_menu.view_courses": "Platos",
   "set_menu.view_switch": "Platos o cuenta",
   "set_menu.updating_prices": "Actualizando los precios…",
+  "set_menu.prices_unavailable":
+    "No se han podido actualizar los precios. Abre Platos para ver el pedido.",
   "action.send": "Enviar",
   "action.decrease": "Reducir {label}",
   "action.increase": "Aumentar {label}",

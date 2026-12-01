@@ -134,7 +134,7 @@ export class TillSetMenuBillView extends LitElement {
   ];
 
   @property({ attribute: false }) bill?: TableSetMenuBill;
-  @property({ type: Boolean }) pending = false;
+  @property({ attribute: false }) priceStatus?: "pending" | "unavailable";
   @property({ attribute: false }) courseNames: Readonly<Record<string, string>> = {};
   @property({ attribute: false }) compMenu?: (lineId: string, name: string) => void;
   @property({ type: Boolean }) busy = false;
@@ -213,9 +213,11 @@ export class TillSetMenuBillView extends LitElement {
   }
 
   override render() {
-    if (this.pending)
+    if (this.priceStatus !== undefined)
       return html`<section aria-label=${t("set_menu.view_bill")}>
-        <p class="notice" role="status">${t("set_menu.updating_prices")}</p>
+        <p class="notice" role="status">
+          ${t(this.priceStatus === "pending" ? "set_menu.updating_prices" : "set_menu.prices_unavailable")}
+        </p>
       </section>`;
     const bill = this.bill;
     if (bill === undefined) return nothing;

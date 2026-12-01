@@ -1793,10 +1793,10 @@ export class TillTableOrderScreen extends LitElement {
           )
         : undefined;
     this.#quotedDiscounts = saved === undefined ? undefined : quote?.discounts;
-    const waitingForSetMenuPrice = possible && this.#payPending && draft.length > 0;
+    const needsSetMenuPrice = possible && this.#payPending && draft.length > 0;
     this.#setMenuViewsAvailable =
       Boolean(this.#setMenuDisplay?.menus.length) ||
-      (waitingForSetMenuPrice && this.#setMenuViewsAvailable);
+      (needsSetMenuPrice && this.#setMenuViewsAvailable);
     this.#quotedBill =
       this.#setMenuDisplay ??
       (saved === undefined || quote === undefined
@@ -1820,6 +1820,7 @@ export class TillTableOrderScreen extends LitElement {
     return tableSetMenuRows(
       this.#setMenuDisplay,
       this.#showingSetMenuBill,
+      this.#draftPreview.unavailable,
       this.#menuCourseNames,
       this.#adjustable() ? this.#compMenu : undefined,
       !this.orderingAllowed ||

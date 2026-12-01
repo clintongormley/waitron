@@ -78,6 +78,16 @@ export class TableDraftPreview {
 
   constructor(private readonly changed: () => void) {}
 
+  get unavailable(): boolean {
+    return (
+      this.#current !== undefined &&
+      this.#retried === this.#current &&
+      this.quote === undefined &&
+      this.#reading === undefined &&
+      this.#timer === undefined
+    );
+  }
+
   follow(next?: Authority): void {
     const current = this.#current;
     if (
@@ -107,8 +117,10 @@ export class TableDraftPreview {
   }
 
   async #read(target: Authority): Promise<void> {
+    const wasUnavailable = this.unavailable;
     const abort = new AbortController();
     this.#reading = abort;
+    if (wasUnavailable) this.changed();
     const limit = limited(TABLE_REQUEST_LIMIT_MS, abort.signal);
     try {
       const quote = await target.api.getDraftPreview(target.partyId, target.billId, {
@@ -137,7 +149,10 @@ export class TableDraftPreview {
       limit.done();
       this.#reading = undefined;
       if (this.#current !== undefined && this.#current !== target) void this.#read(this.#current);
-      else this.#payOwed();
+      else {
+        this.#payOwed();
+        if (this.unavailable) this.changed();
+      }
     }
   }
 
