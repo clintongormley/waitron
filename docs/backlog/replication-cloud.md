@@ -253,10 +253,10 @@ Cloud's production store still needs its own run.
 
 ## A restored box whose cloud peer does not answer during its first start signs the next term and removes the marker
 
-- A fencing document the peer serves later at that same term reads as not
-  newer, so the box is never fenced (reproduced with a temporary two-boot case in
-  `apps/server/src/boot.reconcile.test.ts`). Adoption now finishes and writes the mirror link.
-  Whether this two-start sequence affects two started boxes remains unmeasured.
+- The earlier two-boot probe used the unsigned chart request removed in A1725. The signed startup
+  check can stop a box on a verified chart at the held term if that chart differs from the held
+  chart, fences the box and names another primary (`apps/server/src/start-peer-check.test.ts`).
+  The full restore-then-restart sequence on two running boxes remains unmeasured.
 
 ## The restored membership row's check (`assertRestoredMembershipValid`, #678) trusts the keys the restored copy holds
 

@@ -1928,8 +1928,7 @@ async function bootServer(
   assertOperationalVenue(await hasOperationalVenue(db));
 
   await assertRestoredMembershipReadable(config.stateDir, db);
-  // Not a self-promotion: it applies a promotion this box already committed and signed with its own
-  // key, whose role write was lost. Before the peer reconciliation, which stays demote-only.
+  // Recover the box's own signed promotion so the repaired role determines whether to ask peers.
   await finishPromotedRole({ venue: db, node: store.node, ring, nodeId: config.node.nodeId, log });
   // Before the start check: a spare that lost its node.db cannot sign its question, so the main box
   // it counts reads as silent and the start would wait, answering the venue's name.
@@ -2197,9 +2196,9 @@ async function bootServer(
   const heartbeatAt =
     adminHold || seams.previousStop?.restart ? null : seams.previousStop?.heartbeatAt;
   const unexpectedStop = !fencedOrMirror && !restoreFirstStart ? (heartbeatAt ?? null) : null;
-  // The signed startup check runs before the restore finishes, so an accepted peer chart can
-  // fence this box before first start advances the term.
-  // A mirror or a fenced node defers it: nothing is re-issued or signed, and the bucket copy is
+  // A restored box finishes first start here (rebuild-first-start.ts). The signed startup check
+  // lets a peer's chart fence the box before first start advances the term.
+  // A mirror or a fenced node defers first start: nothing is re-issued or signed, and the bucket copy is
   // held. A failure does not keep the box shut: it sells, does not stream, and raises
   // restore.first_start_failed until a later start finishes. The exception is a restored
   // membership document that fails its signature check, or unreadable restore state: either
