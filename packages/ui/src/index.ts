@@ -97,6 +97,7 @@ export type {
 export { WtSheet } from "./components/wt-sheet.js";
 export { WtCourseHeading } from "./components/wt-course-heading.js";
 export type { WtCourseHeadingMark } from "./components/wt-course-heading.js";
+export { WtSelectingHeader } from "./components/wt-selecting-header.js";
 export { buildZoneTabs, resolveActiveTabKey, snapRotation, toFloorTable } from "./floor.js";
 export type {
   FloorChip,
