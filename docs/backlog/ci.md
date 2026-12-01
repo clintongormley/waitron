@@ -992,6 +992,19 @@ deadline. The till shards trace cases and hooks in both parties files, line-deta
 and enable `DEBUG=pw:api`. These diagnostics do not establish a cause or repair. Keep the venue-service startup investigation and A419's dashboard stall
 separate; no shared cause is established.
 
+**Recurrence, 1 December 2026 (lane N, PR #4865 at `f87530ae5d`).** Run `46632977566` attempt 1,
+`test-till (4)`, exit 124 at the 360-second diagnostic deadline. The one unfinished file was
+`src/screens/till-table-order-screen.wide.test.ts`: it started at 11:13:16 and was "still running" at
+51.9 s and every minute after. Its "in a window under 500 px tall" cases at 844 × 500 and 844 × 390
+(on a till, then on a handheld tablet) each ended about 55 seconds apart, and each failure screenshot
+timed out "waiting for element to be stable". The job was killed before any assertion message was
+written, and no `[file-progress] stack:` line appeared. The process snapshot showed two Chromium
+renderers at about 2.5 GB and 2.3 GB resident and about 50% CPU each. Attempt 2 passed, the file in
+77.7 s; lane F's run `46635524558` passed it in 75.6 s. On macOS the file passed on the same head alone and
+as three copies at once (157 cases each, about 166 s). The whole job log is kept outside the repository in lane N's
+`receipts/till-order-9c/ci-hang-46632977566/`. The passing re-run is not a repair; the blocked operation
+is still unknown.
+
 ## A1230: dashboard shard 1's blocked operation is unknown
 
 Main CI run `41046955691`, job `124036233860`, ended at its 360-second
