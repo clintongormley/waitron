@@ -141,7 +141,7 @@ describe("readRecoveryState", () => {
   });
 
   it.each([
-    ["no clear count, as a file from before the field existed", {}, 0],
+    ["a missing clear count", {}, 0],
     ["a negative clear count", { clears: -1 }, 0],
     ["a fractional clear count", { clears: 1.5 }, 0],
     ["a clear count", { clears: 4 }, 4],

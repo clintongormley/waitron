@@ -2390,9 +2390,9 @@ own; a route handler opens exactly one `withTransaction` per request (`recordSal
 `packages/core/src/record-sale.ts`). A convention, not a compiler guarantee: `Database` is assignable
 to `Transaction`, and an ESLint backstop was declined (2026-09-03). **Splitting one logical change
 across transactions is a commented decision, never a default.** `provisionVenue` stamps the database
-before its venue transaction opens, and its header says so. `adoptFromPrimary` opens no transaction
-around its writes and has file writes between them, and its header does not say so (tracked in
-`docs/backlog.md`, from #625's review).
+before its venue transaction opens, and its header says so. `adoptFromPrimary` splits its writes across
+files and both databases. Its setup record lets the spare reset until `trading.env` is published,
+after which a staged reset preserves the adopted identity.
 
 A secret check that derives an scrypt key should be the exception: it takes the `Database` rather
 than a `tx` and derives the key with no transaction open, because `withTransaction` is the venue's

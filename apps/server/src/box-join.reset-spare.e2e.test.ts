@@ -1,6 +1,12 @@
 // A join approved and collected whose new box stopped before its copy store answered, then was
 // reset: the main box's chart still lists that box, and its start-up peer check counts a listed box
 // only once it holds a `nodes` row for it (`boot-peer-check.ts`, `deps.joined`).
+import { readFile, rename } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { loadBoxEnv } from "./box-env.js";
+import { runEntry } from "./node-entry.js";
+import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { nodes, openVenueDatabase, readNodeMembership } from "@waitron/db";
 import { readPairLink } from "@waitron/node-db";
@@ -27,6 +33,52 @@ describe("a reset spare and the main box's start", () => {
   afterAll(async () => {
     await pairs.close("reset spare teardown failed");
   });
+
+  it(
+    "can restart and reset after its joined certificate install is interrupted",
+    async () => {
+      const pair = await pairs.start("tls-cut", "preproduction", undefined);
+      const tls = join(pair.dirsS.state, "tls");
+      const oldKey = join(tls, "ca.key.before-join");
+      await rename(join(tls, "ca.key"), oldKey);
+      const stopped = await pair.stopJoin("tls/ca.key");
+      await rename(oldKey, join(tls, "ca.key"));
+      expect(stopped).toEqual({ status: 500, body: { error: { code: "server.internal" } } });
+      expect(existsSync(join(tls, "install.json"))).toBe(true);
+      const unexpectedRecovery = async () => {
+        throw new Error("S started in recovery");
+      };
+      const starting = runEntry({
+        args: [],
+        stateDir: pair.dirsS.state,
+        venueDir: pair.dirsS.venue,
+        baseEnv: pair.envS,
+        migrationsRoot: pair.envS.WAITRON_MIGRATIONS_DIR,
+        spareBytes: 0,
+        loadBoxEnv,
+        readRecoveryState,
+        writeRecoveryState,
+        serveRecovery: unexpectedRecovery,
+        serveStartClockWaiting: unexpectedRecovery,
+        installShutdownHandlers: () => {},
+        scheduleStayedUp: () => {},
+        log: () => {},
+        startServer: async () => {
+          await pair.boxS.start();
+          return pair.boxS.server!;
+        },
+      });
+      await boundedStart(starting, "S's start after its certificate install stopped");
+      expect(await readFile(join(tls, "ca.crt"), "utf8")).toBe(
+        await readFile(join(pair.dirsM.state, "tls", "ca.crt"), "utf8"),
+      );
+      expect(existsSync(join(tls, "install.json"))).toBe(false);
+      await pair.resetStoppedJoin(await pairs.viaNow(pair.dirsS));
+      const fresh = await fetch(`${pair.urlS}/setup-api/status`, await pairs.viaNow(pair.dirsS));
+      expect(await fresh.json()).toMatchObject({ provisioned: false, needs: ["venue"] });
+    },
+    RESET_SPARE_TIMEOUT_MS,
+  );
 
   it(
     "a box whose join stopped before its copy store answered, then was reset, does not hold up the main box's start; with a nodes row for it the start waits",

@@ -185,6 +185,8 @@ export async function adoptFromPrimary(
   }
   const ring = loadKeyRing(bundleEnv);
 
+  // Setup records the attempt before these separate writes so reset can discard a partial adopt
+  // until trading settings publish the mirror identity.
   await hooks.beforeFirstWrite(bundle.environment);
   // Before the main box's ring replaces this box's, so a join stopped at any later point leaves
   // the marker.

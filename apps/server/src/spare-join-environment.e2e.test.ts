@@ -9,6 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { startServer } from "./boot.js";
 import { loadBoxEnv } from "./box-env.js";
+import { PENDING_ADOPTION_FILE } from "./finish-adoption.js";
 import { parseEnvFile } from "./env-file.js";
 import { BOOT_MS, boundedStart } from "./testing/spare-join-scenario.js";
 import { JoinPairs } from "./testing/spare-join-pair.js";
@@ -27,7 +28,12 @@ const STOPPED_JOIN_TIMEOUT_MS = 6 * BOOT_MS + UNTIMED_MS;
  * `ms` is longer than the grace a restart gives open connections before cutting them
  * (`DEFAULT_GRACE_MS`, close-listener.ts).
  */
-const slowRecord = vi.hoisted(() => ({ ms: 850, stateDirs: new Set<string>(), delayed: 0 }));
+const completion = vi.hoisted(() => ({
+  ms: 850,
+  delayIn: new Set<string>(),
+  failIn: new Set<string>(),
+  delayed: 0,
+}));
 vi.mock("./setup-operation.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./setup-operation.js")>();
   return {
@@ -42,12 +48,16 @@ vi.mock("./setup-operation.js", async (importOriginal) => {
             kind,
             requestHash,
             (operation) => {
-              if (kind === "adopt" && slowRecord.stateDirs.has(stateDir)) {
+              if (kind === "adopt") {
                 // In place: the store updates this object's phase after each write.
                 const complete = operation.complete;
                 operation.complete = async (data) => {
-                  slowRecord.delayed += 1;
-                  await sleep(slowRecord.ms);
+                  if (completion.failIn.delete(stateDir))
+                    throw new Error("setup record interrupted");
+                  if (completion.delayIn.has(stateDir)) {
+                    completion.delayed += 1;
+                    await sleep(completion.ms);
+                  }
                   await complete(data);
                 };
               }
@@ -98,16 +108,35 @@ describe("a joining box's environment", () => {
     "a box with WAITRON_ENV unset whose join's setup record is written slowly still answers Finish joining, then restarts",
     async () => {
       const pair = await pairs.start("slow-record", "production", undefined);
-      slowRecord.stateDirs.add(pair.dirsS.state);
+      completion.delayIn.add(pair.dirsS.state);
       const joined = await pair.adopt();
       expect(joined.status, JSON.stringify(joined.body)).toBe(200);
       expect(joined.body).toMatchObject({ adopted: true, restarting: true });
-      expect(slowRecord.delayed).toBe(1);
+      expect(completion.delayed).toBe(1);
       expect((await tradingEnv(pair.dirsS)).WAITRON_ENV).toBe("production");
       await pair.boxS.restartNow();
       expect(pair.boxS.restarts).toBe(2);
     },
-    RESTART_TIMEOUT_MS + slowRecord.ms,
+    RESTART_TIMEOUT_MS + completion.ms,
+  );
+
+  it(
+    "starts as a joining production mirror after the setup completion write fails",
+    async () => {
+      const pair = await pairs.start("lost-completion", "production", undefined);
+      completion.failIn.add(pair.dirsS.state);
+      const joined = await pair.adopt(undefined, { restartAfterError: true });
+      expect(joined).toEqual({ status: 500, body: { error: { code: "server.internal" } } });
+      expect(completion.failIn.has(pair.dirsS.state)).toBe(false);
+      expect((await tradingEnv(pair.dirsS)).WAITRON_ENV).toBe("production");
+      await pair.boxS.restartNow();
+      expect(pair.boxS.restarts).toBe(2);
+      const status = await fetch(`${pair.urlS}/api/box/status`, await pairs.viaNow(pair.dirsS));
+      expect(status.status).toBe(200);
+      expect(await status.json()).toMatchObject({ adoption: "pending" });
+      expect(existsSync(join(pair.dirsS.state, PENDING_ADOPTION_FILE))).toBe(true);
+    },
+    RESTART_TIMEOUT_MS,
   );
 
   it.each([

@@ -203,15 +203,14 @@ async function snapshot(stateDir: string): Promise<string[]> {
 
 type Adopt = NonNullable<SetupDeps["adoptJoined"]>;
 
-/** Join and Finish joining on the setup routes, with `joined` what the approved join holds. */
-async function postAdopt(
-  stateDir: string,
-  adopt: Adopt = vi.fn(async () => undefined),
-  joined: () => JoinedBox = () => {
-    throw new Error("no join was approved");
-  },
-): Promise<number> {
+function setupForAdopt(stateDir: string, adopt: Adopt, joined: () => JoinedBox) {
   const app = new Hono();
+  let resend: (() => Response | Promise<Response>) | undefined;
+  app.use("/setup-api/adopt", async (c, next) => {
+    const request = c.req.raw.clone();
+    resend = () => app.request(request, undefined, c.env);
+    await next();
+  });
   mountSetup(
     app,
     {
@@ -223,9 +222,7 @@ async function postAdopt(
     },
     () => {},
   );
-  const response = await finishJoining(app);
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  return response.status;
+  return { app, resend: () => resend!() };
 }
 
 describe("stageResetRequest", () => {
@@ -420,16 +417,33 @@ describe("runStagedReset", () => {
     expect(await runStagedReset({ stateDir, venueDir, log: () => {} })).toBe(true);
   });
 
-  it("lets the real adopt run to completion where before the reset it was refused", async () => {
-    const { stateDir, venueDir, operationId } = await halfAdoptedBox();
-    expect(await postAdopt(stateDir)).toBe(409);
-
-    await stageResetRequest(stateDir, operationId);
-    expect(await runStagedReset({ stateDir, venueDir, log: () => {} })).toBe(true);
-
-    // As the next start does before it serves setup.
-    await migrate(venueDir);
-    const store = await openVenueDatabase(venueDir);
+  it.each([
+    "joined marker",
+    "deployment stamp",
+    "credentials ring",
+    "TLS install",
+    "primary key pin",
+    "module configuration",
+    "backup settings",
+    "pending adoption",
+    "trading settings",
+    "published trading settings",
+  ] as const)("recovers a real adopt interrupted at %s", async (cut) => {
+    const stateDir = await mkdtemp(join(tmpdir(), "waitron-adopt-cut-"));
+    dirs.push(stateDir);
+    const venueDir = join(stateDir, "venue");
+    await mkdir(venueDir);
+    const openForSetup = async () => {
+      await migrate(venueDir);
+      await ensureBoxSecrets({
+        stateDir,
+        hostnames: ["waitron.local"],
+        now: () => new Date(),
+        listIpv4: () => [],
+      });
+      return openVenueDatabase(venueDir);
+    };
+    let store = await openForSetup();
     try {
       const identity = generateStandbyIdentity();
       const standbyNodeId = identity.nodeId;
@@ -445,6 +459,30 @@ describe("runStagedReset", () => {
           ),
         },
       };
+      const pendingFile = join(stateDir, PENDING_ADOPTION_FILE);
+      const tradingFile = join(stateDir, "trading.env");
+      const blockers: Partial<Record<typeof cut, string>> = {
+        "joined marker": join(stateDir, "tls", "joined.json"),
+        "TLS install": join(stateDir, "tls", "install.json"),
+        "pending adoption": pendingFile,
+        "trading settings": tradingFile,
+      };
+      const blocker = blockers[cut];
+      if (blocker !== undefined) await mkdir(blocker);
+      if (cut === "deployment stamp") {
+        await store.venue.execute(sql`create trigger refuse_stamp before insert on deployment
+          begin select raise(abort, 'adoption interrupted'); end`);
+      }
+      if (cut === "primary key pin") {
+        await store.node
+          .execute(sql`create trigger refuse_pin before update of primary_node_id on box
+          when new.primary_node_id is not null
+          begin select raise(abort, 'adoption interrupted'); end`);
+      }
+      let interrupt = true;
+      const failAt = (step: typeof cut) => {
+        if (interrupt && cut === step) throw new Error("adoption interrupted");
+      };
       const adopt = vi.fn<Adopt>((joined, hooks) =>
         adoptFromPrimary(
           {
@@ -459,12 +497,20 @@ describe("runStagedReset", () => {
             environment: "preproduction",
             persistTrading: async (cfg) => {
               await writeTradingEnv(stateDir, cfg);
+              failAt("published trading settings");
             },
             persistModuleConfig: async (config) => {
+              failAt("module configuration");
               await writeModuleConfig(store.venue, config, null);
             },
-            persistCredentialsRing: (ring) => writeCredentialsRing(stateDir, ring),
-            persistBackupSettings: (settings) => replaceBackupSettings(stateDir, settings),
+            persistCredentialsRing: async (ring) => {
+              failAt("credentials ring");
+              await writeCredentialsRing(stateDir, ring);
+            },
+            persistBackupSettings: async (settings) => {
+              failAt("backup settings");
+              await replaceBackupSettings(stateDir, settings);
+            },
             stateDir,
             database: venueDir,
             listIpv4: () => [],
@@ -474,21 +520,50 @@ describe("runStagedReset", () => {
           hooks,
         ),
       );
-
       const joined = () => ({
         identity,
         bundle,
         storeUrl: spareStoreUrl("https://standby.example", identity.nodeId, 7443),
       });
-      expect(await postAdopt(stateDir, adopt, joined)).toBe(200);
-      expect(await adopt.mock.results[0]?.value).toBeUndefined();
-      expect((await createSetupOperationStore(stateDir).read())?.phase).toBe("complete");
-      const trading = parseEnvFile(await readFile(join(stateDir, "trading.env"), "utf8"));
+      const { app, resend } = setupForAdopt(stateDir, adopt, joined);
+      const first = await finishJoining(app);
+      expect(first.status, await first.text()).toBe(500);
+      await expect(adopt.mock.results[0]?.value).rejects.toThrow(blocker ?? "adoption interrupted");
+      if (blocker !== undefined) await rm(blocker, { recursive: true });
+      const again = await resend();
+      expect(again.status).toBe(409);
+      expect(await again.json()).toMatchObject({ error: { code: "setup.adopt_incomplete" } });
+      expect(adopt).toHaveBeenCalledOnce();
+      await store.close();
+
+      const operations = createSetupOperationStore(stateDir);
+      const record = await operations.read();
+      expect(record?.phase).toBe("venue_committed");
+      const published = cut === "published trading settings";
+      expect(existsSync(tradingFile)).toBe(published);
+      await stageResetRequest(stateDir, record!.id);
+      const { log, events } = capturingLog();
+      expect(await runStagedReset({ stateDir, venueDir, log })).toBe(!published);
+      if (published) {
+        expect(events).toContainEqual([
+          "warn",
+          "setup.reset_discarded",
+          { reason: "trading_configured" },
+        ]);
+        store = await openVenueDatabase(venueDir);
+      } else {
+        store = await openForSetup();
+        interrupt = false;
+        const fresh = await finishJoining(setupForAdopt(stateDir, adopt, joined).app);
+        expect(fresh.status, await fresh.text()).toBe(200);
+        expect(await adopt.mock.results[1]?.value).toBeUndefined();
+        expect((await operations.read())?.phase).toBe("complete");
+      }
+
+      const trading = parseEnvFile(await readFile(tradingFile, "utf8"));
       expect(trading.WAITRON_NODE_ID).toBe(standbyNodeId);
       expect(trading).not.toHaveProperty(["WAITRON", "LOCATION", "ID"].join("_"));
-      const pending = JSON.parse(
-        await readFile(join(stateDir, PENDING_ADOPTION_FILE), "utf8"),
-      ) as PendingAdoption;
+      const pending = JSON.parse(await readFile(pendingFile, "utf8")) as PendingAdoption;
       expect(pending.standby.nodeId).toBe(standbyNodeId);
       expect(pending.originNodeId).toBe(PRIMARY_NODE_ID);
       expect(await readMirrorLink(store.node, standbyNodeId)).toMatchObject({

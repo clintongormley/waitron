@@ -209,14 +209,6 @@ controls remain open; no provider work is authorised.
   checks the spare's waiting answer while approval is pending.
 - **(vii)** Removal followed by promotion on started boxes remains unmeasured.
 
-## Adoption transaction boundaries and remaining fixture wording
-
-From source reading, adoption writes files and the deployment stamp before its single `node.db`
-transaction. A failure partway through those steps remains unqualified. The optional
-`MirrorBundle.wireguardPublicKey` still has no production supplier or consumer beyond bundle
-assembly. Remaining test wording: “C2b Task 9” in `mirror-bundle-fetch`, “swap S2” in
-`mirror-bundle`, and the historical-file wording in `recovery-state`.
-
 ## Fiscal-certificate distribution
 
 Rebuild on the asynchronous adopt (see the residuals). Open
@@ -529,9 +521,6 @@ Slice 3.
 - **Setup replay, incomplete adoption and membership trust.** Identify the spare's Servers row,
   decide what it sees when approval is refused and qualify removal and membership trust.
   [Detail](replication-cloud.md#setup-replay-incomplete-adoption-and-membership-trust)
-- **Adoption transaction boundaries and remaining fixture wording.** Partial-write qualification,
-  the optional WireGuard field and named wording notes remain.
-  [Detail](replication-cloud.md#adoption-transaction-boundaries-and-remaining-fixture-wording)
 - **Replication, membership & failover residuals.** The setup-wizard choice, carry-in qualification,
   retirement, re-admission, restore/promotion, certificates and payment qualification remain.
   [Detail](replication-cloud.md#replication-membership--failover--residuals-afterwards)

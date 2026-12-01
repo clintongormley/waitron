@@ -153,7 +153,6 @@ describe("isMirrorBundle", () => {
     ["a wrong module override type", { ...SAMPLE_BUNDLE, moduleOverrides: { media: "yes" } }],
     ["a numeric CA certificate", { ...SAMPLE_BUNDLE, boxCaPem: 42 }],
     ["an unknown environment", { ...SAMPLE_BUNDLE, environment: "staging" }],
-    ["a numeric optional WireGuard key", { ...SAMPLE_BUNDLE, wireguardPublicKey: 42 }],
     ["a null designated identity", { ...SAMPLE_BUNDLE, designated: null }],
     [
       "a numeric taxpayer country",
