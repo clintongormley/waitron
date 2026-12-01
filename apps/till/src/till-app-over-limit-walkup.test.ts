@@ -309,6 +309,10 @@ describe("an over-limit walk-up on an empty basket", () => {
   });
 
   it("says so in Spanish, with the button in Spanish", async () => {
+    const english =
+      t("sale.over_simplified_limit_empty").replace("{amount}", () =>
+        formatMoney(LIMIT, currentLocale()),
+      ) + t("invoice.full");
     const el = await mount(fakeBox());
     setLocale("es-ES");
     el.requestUpdate();
@@ -316,9 +320,12 @@ describe("an over-limit walk-up on an empty basket", () => {
     await startCounterBasket(el);
     await flush(el);
     await tap(el);
-    expect(banner(el)!.textContent!.replace(/\s+/g, " ").trim()).toBe(
-      "El pedido pasaría de 20,00 €, el límite de una factura simplificada. Elige Factura completa y vuelve a añadir el artículo.Factura completa",
-    );
+    const spanish =
+      t("sale.over_simplified_limit_empty").replace("{amount}", () =>
+        formatMoney(LIMIT, currentLocale()),
+      ) + t("invoice.full");
+    expect(spanish).not.toBe(english);
+    expect(banner(el)!.textContent!.replace(/\s+/g, " ").trim()).toBe(spanish.replace(/\s+/g, " "));
   });
 
   it("adds nothing when the form is left with Back", async () => {
