@@ -315,7 +315,12 @@ describe("the counter's save, refused because it changes the price of a dish hol
 
     const step = inSheet(el, "till-supervisor-override-dialog")[0] as
       HTMLElementTagNameMap["till-supervisor-override-dialog"] | undefined;
-    expect(step?.error).toEqual({ code: "authorization.not_permitted", personId: "p-m" });
+    expect(step?.error).toEqual({
+      code: "authorization.not_permitted",
+      personId: "p-m",
+      message:
+        "That PIN was not accepted, or this person may not approve discounts. Try the PIN again or choose someone who can.",
+    });
     await flush(el, 6);
     expect(updateWorkingOrder).toHaveBeenCalledTimes(3);
   });
