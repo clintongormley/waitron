@@ -158,7 +158,7 @@ for (const locale of ["en-GB", "es-ES"]) {
   }
 }
 
-it("keeps at least six full table targets and a one-line Spanish hint on the landscape floor", async () => {
+it("fits all eight tables and shows a one-line Spanish hint when zoomed on landscape Floor", async () => {
   setLocale("es-ES");
   await page.viewport(700, 390);
   const { el } = await mountWidget<TillShell>("till-shell", {
@@ -205,6 +205,22 @@ it("keeps at least six full table targets and a one-line Spanish hint on the lan
     },
   }));
   el.append(floor);
+  await floor.updateComplete;
+  const host = floor.shadowRoot!.querySelector("wt-floor-map")!;
+  await vi.waitFor(() => expect(host.tableOpener("t1")).not.toBeNull());
+  const area = host.getBoundingClientRect();
+  const drawn = [...host.shadowRoot!.querySelectorAll('[part="shape"]')];
+  expect(drawn).toHaveLength(8);
+  expect(drawn.every((shape) => shape.getBoundingClientRect().bottom < area.bottom)).toBe(true);
+  expect(host.shadowRoot!.querySelector(".pan-hint")).toBeNull();
+  host.dispatchEvent(
+    new WheelEvent("wheel", {
+      ctrlKey: true,
+      deltaY: -110,
+      clientX: area.x + area.width / 2,
+      clientY: area.y,
+    }),
+  );
   await vi.waitFor(() => {
     const map = floor.shadowRoot!.querySelector("wt-floor-map")!.shadowRoot!;
     const plan = map.querySelector(".plan")!.getBoundingClientRect();

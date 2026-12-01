@@ -93,21 +93,12 @@ export const floorScreenLayoutStyles = css`
     inset-inline-end: var(--wt-space-2);
     z-index: 1;
   }
-  .screen[data-floor-footer] .map {
-    flex: 1;
-  }
   .map > .transfer-jobs {
     display: grid;
     gap: var(--wt-space-3);
   }
   .screen[data-floor-footer] .map > .transfer-jobs {
     padding-block-start: var(--wt-space-1);
-  }
-  .screen[data-floor-footer] wt-floor-map {
-    flex: 1;
-    inline-size: 100%;
-    aspect-ratio: auto;
-    min-block-size: calc(var(--wt-tap-min) * 3);
   }
   .screen[data-floor-footer] :is(wt-floor-map, .map [data-transfer-job]) {
     border-radius: calc((var(--wt-radius-md) + var(--wt-radius-lg)) / 2);

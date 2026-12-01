@@ -1082,6 +1082,11 @@ its department. The outlined button shows the department's choice.
 
 ## Show a zone as a map or a list {#floor-view}
 
+Swipe across empty space on the fitted map to change rooms. The dots show where you are. You can
+also use Left and Right when a table or another control does not have focus. If a room opens in
+**List**, use the zone chooser to continue by touch. Pinch out or use Ctrl and the wheel to zoom
+in. Double-tap empty space to see the whole room again.
+
 Read the map for your next job. Collect ready dishes first. Look below a table's name for the job
 and its time, where there is room. Hold a table and let go to open its menu on **Map** or **List**.
 From there, check the table's other jobs, then choose **Open the order** or **Seat a party**.

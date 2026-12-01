@@ -52,6 +52,23 @@ async function map(tables: FloorMapTable[], width = 600, height = 300): Promise<
   return el;
 }
 
+async function zoomedDragMap(tables: FloorMapTable[]): Promise<WtFloorMap> {
+  const el = await map(tables);
+  const { left, top } = el.getBoundingClientRect();
+  el.dispatchEvent(
+    new WheelEvent("wheel", {
+      ctrlKey: true,
+      deltaY: -100 * Math.log2(2.5),
+      clientX: left + 300,
+      clientY: top + 150,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+  await el.updateComplete;
+  return el;
+}
+
 const part = (el: WtFloorMap, name: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`);
 
@@ -170,7 +187,7 @@ it("draws a compact stool's copy and link using its visible target", async () =>
 });
 
 it("marks the table under a dragged table as the drop target, and clears it on release", async () => {
-  const el = await map([t1, t2]);
+  const el = await zoomedDragMap([t1, t2]);
   hold(el, 300, 150);
   move(el, 150, 150);
   await el.updateComplete;
@@ -188,7 +205,7 @@ it("marks the table under a dragged table as the drop target, and clears it on r
 });
 
 it("draws a dragged table over the table it is dragged onto", async () => {
-  const el = await map([t1, t2]);
+  const el = await zoomedDragMap([t1, t2]);
   hold(el, 300, 150);
   move(el, 150, 150);
   await el.updateComplete;
@@ -198,7 +215,7 @@ it("draws a dragged table over the table it is dragged onto", async () => {
 });
 
 it("lets the table it is dragged onto show through it, and is drawn whole again on release", async () => {
-  const el = await map([t1, t2]);
+  const el = await zoomedDragMap([t1, t2]);
   hold(el, 300, 150);
   expect(getComputedStyle(button(el, "t1")).opacity).toBe("1");
   move(el, 150, 150);
@@ -211,7 +228,7 @@ it("lets the table it is dragged onto show through it, and is drawn whole again 
 });
 
 it("a cancelled drag clears the drop target", async () => {
-  const el = await map([t1, t2]);
+  const el = await zoomedDragMap([t1, t2]);
   hold(el, 300, 150);
   move(el, 150, 150);
   await el.updateComplete;
@@ -222,10 +239,10 @@ it("a cancelled drag clears the drop target", async () => {
 });
 
 it("a drag that stays in one square still marks a target it comes over", async () => {
-  // t2 4 × 4 at x 10, below t1, 25 px a square: from 6 px above t1's bottom edge, 10 px up passes the
+  // t2 4 × 4 at x 10, below t1, 37.5 px a square: from 6 px above t1's bottom edge, 10 px up passes the
   // 8 px slop and 11 px down is over t2, both in the press's own square.
   const below = t("t2", "T2", { x: 10, y: 9, width: 4, height: 4 });
-  const el = await map([t1, below]);
+  const el = await zoomedDragMap([t1, below]);
   const t1Box = await boxIn(el, button(el, "t1"));
   const bottom = t1Box.top + t1Box.height;
   hold(el, t1Box.left + 10, bottom - 6);
@@ -242,7 +259,7 @@ it("a drag that stays in one square still marks a target it comes over", async (
 });
 
 it("a fixed table stays put while its copy follows the finger", async () => {
-  const el = await map([fixedT1]);
+  const el = await zoomedDragMap([fixedT1]);
   hold(el, 300, 150);
   move(el, 375, 190);
   expect(await boxIn(el, button(el, "t1"))).toMatchObject({ left: 150, top: 75 });
@@ -276,7 +293,7 @@ it("a fixed table's copy draws its fill alone, without its outline or pulse", as
 });
 
 it("a movable table's drag draws no copy and no line", async () => {
-  const el = await map([t1, t2]);
+  const el = await zoomedDragMap([t1, t2]);
   hold(el, 300, 150);
   move(el, 150, 150);
   expect((await boxIn(el, button(el, "t1"))).left).toBe(75);
@@ -285,7 +302,7 @@ it("a movable table's drag draws no copy and no line", async () => {
 });
 
 it("without canDrag a held table moves nothing and drops nothing", async () => {
-  const el = await map([t1, t2]);
+  const el = await zoomedDragMap([t1, t2]);
   expect(el.canDrag).toBe(true);
   el.canDrag = false;
   hold(el, 300, 150);
@@ -298,7 +315,7 @@ it("without canDrag a held table moves nothing and drops nothing", async () => {
 });
 
 it("without canDrag a held fixed table draws no copy", async () => {
-  const el = await map([fixedT1, t2]);
+  const el = await zoomedDragMap([fixedT1, t2]);
   el.canDrag = false;
   hold(el, 300, 150);
   move(el, 150, 150);
@@ -331,8 +348,8 @@ it("a merge dragged past the left and top edges is drawn where it lands, every m
   hold(el, before.left + square * 6, before.top + square * 2);
   move(el, before.left + square, before.top - square * 3);
   const after = await boxIn(el, button(el, "a"));
-  expect(after.left).toBeCloseTo(before.left - square * 2, 1);
-  expect(after.top).toBeCloseTo(before.top - square * 3, 1);
+  expect(after.left).toBeCloseTo(before.left - square, 1);
+  expect(after.top).toBeCloseTo(before.top - square * 1.5, 1);
   up(el, before.left + square, before.top - square * 3);
   expect(drops).toEqual([{ tableId: "a", x: 4, y: 0, targetId: null }]);
 });
@@ -346,14 +363,14 @@ it("a merge dragged past the right and bottom edges is drawn where it lands, eve
   hold(el, before.left + square * 2, before.top + square * 2);
   move(el, before.left + square * 7, before.top + square * 9);
   const after = await boxIn(el, button(el, "a"));
-  expect(after.left).toBeCloseTo(before.left + square * 4, 1);
-  expect(after.top).toBeCloseTo(before.top + square * 6, 1);
+  expect(after.left).toBeCloseTo(before.left + square * 2, 1);
+  expect(after.top).toBeCloseTo(before.top + square * 3, 1);
   up(el, before.left + square * 7, before.top + square * 9);
   expect(drops).toEqual([{ tableId: "a", x: 995, y: 996, targetId: null }]);
 });
 
 it("a fixed table's copy over another table draws a line to it", async () => {
-  const el = await map([fixedT1, t2]);
+  const el = await zoomedDragMap([fixedT1, t2]);
   hold(el, 300, 150);
   move(el, 150, 150);
   await el.updateComplete;
@@ -385,7 +402,7 @@ it("a fixed table's copy over another table draws a line to it", async () => {
 });
 
 it("a fixed table's copy goes on release, and the drop is still sent", async () => {
-  const el = await map([fixedT1, t2]);
+  const el = await zoomedDragMap([fixedT1, t2]);
   hold(el, 300, 150);
   move(el, 150, 150);
   up(el, 150, 150);
@@ -396,7 +413,7 @@ it("a fixed table's copy goes on release, and the drop is still sent", async () 
 });
 
 it("a re-read without the held table ends the drag and sends no drop", async () => {
-  const el = await map([t1, t2]);
+  const el = await zoomedDragMap([t1, t2]);
   hold(el, 300, 150);
   move(el, 340, 150);
   el.tables = [t2];
@@ -407,7 +424,7 @@ it("a re-read without the held table ends the drag and sends no drop", async () 
 });
 
 it("a re-read that drops then restores the held table does not bring the drag back", async () => {
-  const el = await map([t1, t2]);
+  const el = await zoomedDragMap([t1, t2]);
   hold(el, 300, 150);
   move(el, 340, 150);
   el.tables = [t2];
@@ -422,7 +439,7 @@ it("a re-read that drops then restores the held table does not bring the drag ba
 });
 
 it("a re-read without the target takes its line away", async () => {
-  const el = await map([fixedT1, t2]);
+  const el = await zoomedDragMap([fixedT1, t2]);
   hold(el, 300, 150);
   move(el, 150, 150);
   await el.updateComplete;
@@ -434,7 +451,7 @@ it("a re-read without the target takes its line away", async () => {
 });
 
 it("a drag over a target still lets a press reach the page", async () => {
-  const el = await map([fixedT1, t2]);
+  const el = await zoomedDragMap([fixedT1, t2]);
   const heard: Event[] = [];
   const listen = (e: Event) => heard.push(e);
   hold(el, 300, 150);
@@ -459,7 +476,7 @@ it("a drag over a target still lets a press reach the page", async () => {
 });
 
 it("a re-read that moves the held table by the drag's own distance draws and drops from the new place", async () => {
-  const el = await map([t1]);
+  const el = await zoomedDragMap([t1]);
   hold(el, 300, 150);
   move(el, 375, 150);
   await el.updateComplete;
@@ -472,7 +489,7 @@ it("a re-read that moves the held table by the drag's own distance draws and dro
 });
 
 it("a re-read that moves the held table down while the drag goes down draws and drops from the new place", async () => {
-  const el = await map([t1]);
+  const el = await zoomedDragMap([t1]);
   hold(el, 300, 150);
   move(el, 300, 188);
   await el.updateComplete;
@@ -485,7 +502,7 @@ it("a re-read that moves the held table down while the drag goes down draws and 
 });
 
 it("a re-read that moves the held table up by the drag's own distance drops from the new place", async () => {
-  const el = await map([t1]);
+  const el = await zoomedDragMap([t1]);
   hold(el, 300, 150);
   move(el, 300, 188);
   await el.updateComplete;
@@ -666,7 +683,7 @@ it("a party's link stays put while a fixed table's copy is dragged", async () =>
 
 // Neither takes taps; they are made hittable here so the hit test reads the paint order.
 it("a fixed table's ghost is drawn above the held table it overlaps", async () => {
-  const el = await map([fixedT1]);
+  const el = await zoomedDragMap([fixedT1]);
   hold(el, 300, 150);
   move(el, 375, 150);
   await el.updateComplete;
@@ -680,7 +697,7 @@ it("a fixed table's ghost is drawn above the held table it overlaps", async () =
 });
 
 it("the drag line is drawn above the held table it crosses", async () => {
-  const el = await map([fixedT1, t2]);
+  const el = await zoomedDragMap([fixedT1, t2]);
   hold(el, 375, 150);
   move(el, 150, 150);
   await el.updateComplete;

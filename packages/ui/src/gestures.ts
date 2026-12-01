@@ -16,6 +16,12 @@ export interface GesturePoint {
   pointerType: string;
 }
 
+export interface PanTravel {
+  target: EventTarget | null;
+  travelX: number;
+  travelY: number;
+}
+
 export interface GestureHandlers {
   tap?(at: GesturePoint): void;
   /** The second of two taps within DOUBLE_TAP_MS and DOUBLE_TAP_PX; sent instead of a second tap. */
@@ -28,11 +34,12 @@ export interface GestureHandlers {
   holdDrag?(at: GesturePoint & { dx: number; dy: number }): void;
   holdDrop?(at: GesturePoint & { dx: number; dy: number }): void;
   /** A press that moved SLOP_PX or more before the hold; dx, dy since the last call (the first call: since the press). */
-  pan?(by: { dx: number; dy: number }): void;
+  pan?(by: PanTravel & { dx: number; dy: number }): void;
+  panEnd?(travel: PanTravel): void;
   /** Two pointers: their distance's ratio since the last call, their midpoint now (client px), and how far it moved. */
   pinch?(change: { ratio: number; x: number; y: number; dx: number; dy: number }): void;
   /** The gesture ended without its own end: a pointercancel of a pointer it uses, a second pointer
-   * arriving during a hold or a hold's drag, or a pointerdown reusing a pointer id the gesture
+   * arriving during a hold, a hold's drag or a pan, or a pointerdown reusing a pointer id the gesture
    * still tracks. Not sent once a pinch has lost a pointer. */
   cancel?(): void;
 }
@@ -118,7 +125,8 @@ export class Gestures {
       return;
     }
     this.#holdIfOverdue(e.timeStamp);
-    if (this.#state === "held" || this.#state === "dragging") this.#handlers.cancel?.();
+    if (this.#state === "held" || this.#state === "dragging" || this.#state === "panning")
+      this.#handlers.cancel?.();
     this.#clearHold();
     this.#closeTapWindow();
     this.#pointers.set(e.pointerId, spot);
@@ -209,6 +217,9 @@ export class Gestures {
           dy: spot.y - this.#start.y,
         });
         break;
+      case "panning":
+        this.#handlers.panEnd?.(this.#panTravel(spot));
+        break;
       case "pinching":
         this.#state = "spent";
         break;
@@ -252,8 +263,20 @@ export class Gestures {
     this.#tapTimer = setTimeout(this.#closeTapWindow, DOUBLE_TAP_MS);
   }
 
+  #panTravel(spot: Spot): PanTravel {
+    return {
+      target: this.#target,
+      travelX: spot.x - this.#start.x,
+      travelY: spot.y - this.#start.y,
+    };
+  }
+
   #pan(spot: Spot): void {
-    this.#handlers.pan?.({ dx: spot.x - this.#lastPan.x, dy: spot.y - this.#lastPan.y });
+    this.#handlers.pan?.({
+      ...this.#panTravel(spot),
+      dx: spot.x - this.#lastPan.x,
+      dy: spot.y - this.#lastPan.y,
+    });
     this.#lastPan.x = spot.x;
     this.#lastPan.y = spot.y;
   }

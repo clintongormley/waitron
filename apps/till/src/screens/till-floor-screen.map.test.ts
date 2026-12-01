@@ -1,6 +1,5 @@
 import { commands, page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cropToTables } from "@waitron/ui";
 import type { WtFloorMap } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, toggleFloorView } from "../widgets/test-helpers.js";
 import { mapTables } from "../state/floor-map.js";
@@ -135,6 +134,49 @@ async function click(el: TillFloorScreen, selector: string): Promise<void> {
 }
 
 afterEach(cleanupWidgets);
+
+function swipePointer(target: EventTarget, type: string, x: number, y: number, id = 1): void {
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      composed: true,
+      pointerId: id,
+      pointerType: "touch",
+      clientX: x,
+      clientY: y,
+    }),
+  );
+}
+
+it("slides a fitted background with travel, pages in chooser order and stops at the last room", async () => {
+  const el = await mount({
+    selectedZoneId: "z1",
+    zones: [
+      zone({ id: "z2", name: "Patio", displayOrder: 1 }),
+      zone(),
+      zone({ id: "counter", name: "Counter", displayOrder: 0, serviceMode: "prepay" }),
+    ],
+    tables: [planned("t1"), planned("t2", { zoneId: "z2" })],
+  });
+  const map = mapOf(el);
+  const background = map.shadowRoot!.querySelector('[role="group"]')!;
+  const left = background.getBoundingClientRect().left;
+  swipePointer(background, "pointerdown", 160, 20);
+  swipePointer(window, "pointermove", 80, 20);
+  expect(background.getBoundingClientRect().left).toBeCloseTo(left - 80);
+  swipePointer(window, "pointerup", 80, 20);
+  await el.updateComplete;
+  expect(map.fitKey).toBe("z2");
+  expect(mapOf(el)).toBe(map);
+  expect(el.shadowRoot!.querySelectorAll("[data-zone-dot]")).toHaveLength(2);
+  expect(
+    el.shadowRoot!.querySelector("[data-zone-dot][data-current]")?.nextElementSibling,
+  ).toBeNull();
+  swipePointer(background, "pointerdown", 160, 20);
+  swipePointer(window, "pointermove", 80, 20);
+  swipePointer(window, "pointerup", 80, 20);
+  expect(map.fitKey).toBe("z2");
+});
 
 describe("till-floor-screen on the new map", () => {
   it("A669 names the allergy mark in the floor's language and removes it after a new read", async () => {
@@ -491,7 +533,7 @@ for (const [width, height] of [
   [30, 4],
   [4, 30],
 ]) {
-  it(`sizes the map to a ${width} by ${height} zone`, async () => {
+  it(`centres the full table in a ${width} by ${height} zone`, async () => {
     const el = await mount({
       tables: [
         planned("t1", {
@@ -502,10 +544,16 @@ for (const [width, height] of [
       ],
     });
     const map = mapOf(el);
-    await map.updateComplete;
-    const crop = cropToTables(map.tables.map((t) => t.placement))!;
-    const box = map.getBoundingClientRect();
-    expect(box.width / box.height).toBeCloseTo(crop.width / crop.height, 2);
+    await vi.waitFor(() => {
+      const area = map.getBoundingClientRect();
+      const drawn = map.tableOpener("t1")!.getBoundingClientRect();
+      expect(drawn.width).toBeGreaterThan(0);
+      expect(drawn.width / drawn.height).toBeCloseTo(width! / height!, 2);
+      expect(drawn.left - area.left).toBeCloseTo(area.right - drawn.right, 1);
+      expect(drawn.top - area.top).toBeCloseTo(area.bottom - drawn.bottom, 1);
+      expect(drawn.left).toBeGreaterThan(area.left);
+      expect(drawn.top).toBeGreaterThan(area.top);
+    });
   });
 }
 
@@ -534,7 +582,7 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
-it("keeps a square map usable on a phone held sideways", async () => {
+it("keeps a map wide and usable on a phone held sideways", async () => {
   const previous = { width: window.innerWidth, height: window.innerHeight };
   try {
     await page.viewport(844, 390);
@@ -542,8 +590,8 @@ it("keeps a square map usable on a phone held sideways", async () => {
     const map = mapOf(el);
     const tapSize = parseFloat(getComputedStyle(map).getPropertyValue("--wt-tap-min"));
     const box = map.getBoundingClientRect();
-    expect(box.height).toBeGreaterThanOrEqual(tapSize * 6);
-    expect(box.width).toBeCloseTo(box.height, 2);
+    expect(box.height).toBeGreaterThanOrEqual(tapSize * 3);
+    expect(box.width).toBeGreaterThan(box.height);
   } finally {
     await page.viewport(previous.width, previous.height);
   }

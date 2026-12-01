@@ -106,7 +106,7 @@ function boxOf(el: WtFloorMap, id: string) {
 
 it("fits the zone's tables to the map when it first draws them", async () => {
   const el = await map([t1]);
-  expect(boxOf(el, "t1")).toEqual({ left: 150, top: 75, width: 300, height: 150 });
+  expect(boxOf(el, "t1")).toEqual({ left: 240, top: 120, width: 120, height: 60 });
 });
 
 it("fits remembered rectangles without exposing the old table controls", async () => {
@@ -117,7 +117,7 @@ it("fits remembered rectangles without exposing the old table controls", async (
   const area = el.shadowRoot!.querySelector<HTMLElement>("[inert]");
   expect(area).not.toBeNull();
   const box = area!.querySelector("wt-placeholder")!.getBoundingClientRect();
-  expect([box.width, box.height]).toEqual([200, 200]);
+  expect([box.width, box.height]).toEqual([120, 120]);
   expect(area!.getAttribute("aria-hidden")).toBe("true");
   expect(button(el, "t1")).toBeNull();
 });
@@ -132,14 +132,14 @@ it("turns a table about its centre", async () => {
   expect(m.e).toBeCloseTo(0);
   expect(m.f).toBeCloseTo(0);
   const box = boxOf(el, "t1");
-  expect(box.width).toBeCloseTo(100);
-  expect(box.height).toBeCloseTo(200);
+  expect(box.width).toBeCloseTo(60);
+  expect(box.height).toBeCloseTo(120);
   const shape = within(el, "shape", "t1")!.getBoundingClientRect();
   const outer = button(el, "t1").getBoundingClientRect();
   expect(shape.left - outer.left).toBeCloseTo(0);
   expect(shape.top - outer.top).toBeCloseTo(0);
-  expect(shape.width).toBeCloseTo(100);
-  expect(shape.height).toBeCloseTo(200);
+  expect(shape.width).toBeCloseTo(60);
+  expect(shape.height).toBeCloseTo(120);
 });
 
 it("draws a round table as a circle", async () => {
@@ -161,11 +161,10 @@ it("draws a merge as one button named with its tables in number order", async ()
   expect(button(el, "four")).toBe(buttons[0]);
   expect(within(el, "name", "four")!.textContent).toBe("4+10");
   expect(button(el, "four").getAttribute("aria-label")).toBe("4+10, Free");
-  // crop 20 × 12 in 600 × 300: scale 25, so the union 16 × 8 is 400 × 200 px and "10" sits 200 px in
-  expect(boxOf(el, "four")).toEqual({ left: 100, top: 50, width: 400, height: 200 });
+  expect(boxOf(el, "four")).toEqual({ left: 180, top: 90, width: 240, height: 120 });
   const shapes = [...buttons[0]!.querySelectorAll<HTMLElement>('[part="shape"]')];
   const left = button(el, "four").getBoundingClientRect().left;
-  expect(shapes.map((s) => s.getBoundingClientRect().left - left)).toEqual([0, 200]);
+  expect(shapes.map((s) => s.getBoundingClientRect().left - left)).toEqual([0, 120]);
 });
 
 it("keeps unjoined tables and different merges apart", async () => {
@@ -435,12 +434,12 @@ it("names the tables' group from its copy", async () => {
   expect(group.getAttribute("aria-label")).toBe("Terrace tables");
 });
 
-it("keeps the view when the tables change", async () => {
+it("refits when the tables change at fit", async () => {
   const el = await map([t1]);
   el.tables = [t1, t("t2", "T2", { x: 60, y: 5, width: 8, height: 4 })];
   await settled(el);
-  expect(boxOf(el, "t1").width).toBe(300);
-  expect(boxOf(el, "t1").left).toBe(150);
+  expect(boxOf(el, "t1").width).toBeCloseTo(77.42, 1);
+  expect(boxOf(el, "t1").left).toBeCloseTo(19.35, 1);
 });
 
 it("fits again when fitKey changes", async () => {
@@ -454,9 +453,9 @@ it("fits again when fitKey changes", async () => {
 
 it("fits again when the map is resized", async () => {
   const el = await map([t1]);
-  el.style.width = "300px";
+  el.style.width = "120px";
   await settled(el);
-  expect(boxOf(el, "t1")).toEqual({ left: 50, top: 100, width: 200, height: 100 });
+  expect(boxOf(el, "t1")).toEqual({ left: 20, top: 130, width: 80, height: 40 });
 });
 
 it("draws an empty group with no tables", async () => {
@@ -469,7 +468,7 @@ it("fits the first tables it is given after drawing none", async () => {
   const el = await map([]);
   el.tables = [t1];
   await el.updateComplete;
-  expect(boxOf(el, "t1")).toEqual({ left: 150, top: 75, width: 300, height: 150 });
+  expect(boxOf(el, "t1")).toEqual({ left: 240, top: 120, width: 120, height: 60 });
 });
 
 it("keeps each table's button when the tables are reordered", async () => {
@@ -487,16 +486,16 @@ it("keeps its drawing while removed", async () => {
   const drawn = button(el, "t1");
   el.remove();
   await settled(el);
-  expect(drawn.style.width).toBe("300px");
+  expect(drawn.style.width).toBe("120px");
 });
 
 it("watches its size again when put back", async () => {
   const el = await map([t1]);
   el.remove();
-  el.style.width = "300px";
+  el.style.width = "120px";
   document.body.append(el);
   await settled(el);
-  expect(boxOf(el, "t1").width).toBe(200);
+  expect(boxOf(el, "t1").width).toBe(80);
 });
 
 it("draws a merge's own name when it has one", async () => {
@@ -573,16 +572,16 @@ it("names a linked party by its groups' names when only one table in a merge has
 });
 
 describe("the whole table shows its state", () => {
-  /** A 2 × 2 table alone is cropped to 6 × 6 squares, so a map `3 × px` high draws it `px` wide. */
+  /** An 8-square table with margins needs a viewport 1.5 times its painted size. */
   async function sized(
     tablePx: number,
     over: Partial<FloorMapTable>,
     props: Partial<Pick<WtFloorMap, "reducedMotion">> = {},
   ): Promise<WtFloorMap> {
     const el = (await mount(
-      `<wt-floor-map style="width: 600px; height: ${tablePx * 3}px"></wt-floor-map>`,
+      `<wt-floor-map style="width: 600px; height: ${tablePx * 1.5}px"></wt-floor-map>`,
     )) as WtFloorMap;
-    el.tables = [t("t", "T7", { width: 2, height: 2 }, over)];
+    el.tables = [t("t", "T7", { width: 8, height: 8 }, over)];
     Object.assign(el, props);
     await settled(el);
     expect(boxOf(el, "t").width).toBeCloseTo(tablePx, 5);

@@ -1,5 +1,5 @@
 import { css } from "lit";
-import { fitScale, type PlanRect } from "./floor-plan-geometry.js";
+import type { PlanRect } from "./floor-plan-geometry.js";
 
 export const viewportStyles = css`
   .map-content {
@@ -40,28 +40,11 @@ export function viewport(map: HTMLElement): { width: number; height: number } {
   return { width: plan.clientWidth, height: plan.clientHeight };
 }
 
-export function fit(
-  crop: PlanRect,
-  size: { width: number; height: number },
-  smallestEdge: number,
-  styles: CSSStyleDeclaration,
-): { scale: number; minimum: number; inset: number } {
-  const tap = parseFloat(styles.getPropertyValue("--wt-tap-min"));
-  const inset =
+export function inset(styles: CSSStyleDeclaration): number {
+  return (
     parseFloat(styles.getPropertyValue("--wt-space-4")) +
-    parseFloat(styles.getPropertyValue("--wt-space-1"));
-  const minimum = tap / smallestEdge;
-  const widthFit = (size.width - 2 * inset) / crop.width;
-  const heightFit = (size.height - 2 * inset) / crop.height;
-  const preferred =
-    size.width > size.height ? heightFit : Math.max(fitScale(crop, size), 2.5 * minimum);
-  // A small plan can fit without growing its smallest seat to fill the screen.
-  const seatScale = (2 * tap + parseFloat(styles.getPropertyValue("--wt-space-2"))) / smallestEdge;
-  const scale = Math.max(
-    minimum,
-    Math.min(widthFit, preferred, heightFit >= seatScale ? seatScale : Infinity),
+    parseFloat(styles.getPropertyValue("--wt-space-1"))
   );
-  return { scale, minimum, inset };
 }
 
 export function clampView(
