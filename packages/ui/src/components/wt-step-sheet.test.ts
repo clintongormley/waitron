@@ -5,6 +5,8 @@ import { mountThemed } from "../a11y-helpers.js";
 import { applyTokens } from "../tokens/index.js";
 import type { WtStepSheet } from "./wt-step-sheet.js";
 import "./wt-step-sheet.js";
+import "./wt-answer-row.js";
+import "./wt-count-row.js";
 
 afterEach(cleanup);
 
@@ -228,5 +230,162 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     ]);
     expect(back(el)!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(getComputedStyle(page.getByRole("alert").element()).color).toBe(text);
+  });
+});
+
+describe("keeping focus in the sheet", () => {
+  const RICH_ROWS =
+    '<wt-answer-row label="Entry error"></wt-answer-row><wt-answer-row label="Item not available"></wt-answer-row><wt-count-row label="Portions" value="1" max="3"></wt-count-row>';
+
+  async function openBetweenButtons(attributes: string, rows = RICH_ROWS) {
+    const el = (await mount(
+      `<wt-step-sheet heading="Why?" ${attributes}>${rows}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    const before = document.createElement("button");
+    before.textContent = "Before";
+    const after = document.createElement("button");
+    after.textContent = "After";
+    host.prepend(before);
+    host.append(after);
+    el.open = true;
+    await el.updateComplete;
+    return el;
+  }
+
+  const rowButton = (row: Element) => row.shadowRoot!.querySelector("button")!;
+  /** A row that has not finished drawing until the test says so. */
+  class SlowRow extends HTMLElement {
+    release!: () => void;
+    updateComplete = new Promise<void>((resolve) => (this.release = resolve));
+  }
+  if (!customElements.get("test-slow-row")) customElements.define("test-slow-row", SlowRow);
+  const nextTask = () => new Promise((resolve) => setTimeout(resolve));
+  const increase = (el: Element) =>
+    el
+      .querySelector("wt-count-row")!
+      .shadowRoot!.querySelector("wt-stepper")!
+      .shadowRoot!.querySelector<HTMLButtonElement>('button[data-step="1"]')!;
+
+  it("wraps Tab from the last control to Back, and Shift+Tab from Back to the last control", async () => {
+    const el = await openBetweenButtons('back-label="Void 1 Croquettes"');
+    increase(el).focus();
+    await userEvent.keyboard("{Tab}");
+    expect(deepActive()).toBe(back(el));
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(deepActive()).toBe(increase(el));
+  });
+
+  it("wraps to the first row's control when there is no Back, and lets Tab move between rows", async () => {
+    const el = await openBetweenButtons("");
+    const [first, second] = el.querySelectorAll("wt-answer-row");
+    expect(deepActive()).toBe(rowButton(first!));
+    await userEvent.keyboard("{Tab}");
+    expect(deepActive()).toBe(rowButton(second!));
+    increase(el).focus();
+    await userEvent.keyboard("{Tab}");
+    expect(deepActive()).toBe(rowButton(first!));
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(deepActive()).toBe(increase(el));
+  });
+
+  it("keeps Shift+Tab inside when the sheet itself has focus", async () => {
+    const el = await openBetweenButtons("", "<p>Nothing to choose</p>");
+    expect(deepActive()).toBe(sheet(el));
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(deepActive()).toBe(sheet(el));
+    await userEvent.keyboard("{Tab}");
+    expect(deepActive()).toBe(sheet(el));
+  });
+
+  it("focuses an answer row's button when the sheet is created already open", async () => {
+    const el = (await mount(
+      `<wt-step-sheet heading="Why?" back-label="Void 1 Croquettes" open>${RICH_ROWS}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    expect(deepActive()).toBe(rowButton(el.querySelector("wt-answer-row")!));
+  });
+
+  it("focuses a count row's stepper when the sheet is created already open with it first", async () => {
+    const el = (await mount(
+      '<wt-step-sheet heading="How many?" open><wt-count-row label="Portions" value="1" max="3"></wt-count-row></wt-step-sheet>',
+    )) as WtStepSheet;
+    const stepper = el.querySelector("wt-count-row")!.shadowRoot!.querySelector("wt-stepper")!;
+    expect(deepActive()).toBe(stepper.shadowRoot!.querySelector('button[data-step="-1"]'));
+  });
+
+  it("moves focus to the new first row when the page replaces the focused row, so Escape still reaches the sheet", async () => {
+    const el = await openBetweenButtons('back-label="Void 1 Croquettes"');
+    const events: CustomEvent[] = [];
+    document.addEventListener("wt-step-sheet-dismiss", (event) =>
+      events.push(event as CustomEvent),
+    );
+    el.replaceChildren();
+    el.insertAdjacentHTML(
+      "beforeend",
+      '<wt-answer-row label="Kitchen"></wt-answer-row><wt-answer-row label="Bar"></wt-answer-row>',
+    );
+    await el.updateComplete;
+    expect(deepActive()).toBe(rowButton(el.querySelector("wt-answer-row")!));
+    await userEvent.keyboard("{Escape}");
+    expect(events.map((event) => event.detail)).toEqual([{ reason: "escape" }]);
+  });
+
+  it("leaves focus that is still inside the sheet where it is when the rows change", async () => {
+    const el = await openBetweenButtons('back-label="Void 1 Croquettes"');
+    const stepper = increase(el);
+    stepper.focus();
+    for (const row of el.querySelectorAll("wt-answer-row")) row.remove();
+    el.insertAdjacentHTML("beforeend", '<wt-answer-row label="Kitchen"></wt-answer-row>');
+    await el.updateComplete;
+    expect(deepActive()).toBe(stepper);
+  });
+
+  it("leaves focus the page puts inside the sheet while the new rows are still drawing", async () => {
+    const el = await openBetweenButtons('back-label="Void 1 Croquettes"');
+    el.replaceChildren();
+    el.insertAdjacentHTML(
+      "beforeend",
+      '<test-slow-row></test-slow-row><wt-answer-row label="Kitchen"></wt-answer-row>',
+    );
+    await nextTask();
+    expect(deepActive()).toBe(document.body);
+    back(el)!.focus();
+    el.querySelector<SlowRow>("test-slow-row")!.release();
+    await el.updateComplete;
+    expect(deepActive()).toBe(back(el));
+  });
+
+  it("moves no focus when Back's label or the heading change", async () => {
+    const el = await openBetweenButtons('back-label="Void 1 Croquettes"');
+    const second = rowButton(el.querySelectorAll("wt-answer-row")[1]!);
+    second.focus();
+    el.backLabel = "Void 2 Croquettes";
+    el.heading = "Which station?";
+    await el.updateComplete;
+    expect(deepActive()).toBe(second);
+    back(el)!.focus();
+    el.backLabel = "Void 3 Croquettes";
+    await el.updateComplete;
+    expect(deepActive()).toBe(back(el));
+  });
+
+  it("takes no focus after its page closes it while a row is still drawing", async () => {
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    try {
+      opener.focus();
+      const el = (await mount(
+        '<wt-step-sheet heading="Why?"><test-slow-row></test-slow-row><button>Entry error</button></wt-step-sheet>',
+      )) as WtStepSheet;
+      el.open = true;
+      await nextTask();
+      expect(layer(el).matches(":popover-open")).toBe(true);
+      el.open = false;
+      await nextTask();
+      el.querySelector<SlowRow>("test-slow-row")!.release();
+      await el.updateComplete;
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      opener.remove();
+    }
   });
 });

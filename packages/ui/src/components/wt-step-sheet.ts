@@ -109,11 +109,28 @@ export class WtStepSheet extends LitElement {
   @query(".sheet") private sheet!: HTMLElement;
   @query(".rows") private rows!: HTMLElement;
   #opener: HTMLElement | null = null;
+  #focusing: Promise<void> = Promise.resolve();
+  // A step replaces its rows while `open` stays true; the removed row took focus with it.
+  readonly #rowsWatch = new MutationObserver(() => {
+    if (this.#isShown() && !this.#holdsFocus()) this.#focusStart(true);
+  });
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.#rowsWatch.observe(this, { childList: true, subtree: true });
     // A popover taken off the page closes; put back, it opens again.
     if (this.hasUpdated && this.open) void this.updateComplete.then(() => this.#show());
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#rowsWatch.disconnect();
+  }
+
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const result = await super.getUpdateComplete();
+    await this.#focusing;
+    return result;
   }
 
   override updated(changed: PropertyValues<this>): void {
@@ -122,18 +139,41 @@ export class WtStepSheet extends LitElement {
     else if (changed.get("open") === true) this.#hide();
   }
 
+  #isShown(): boolean {
+    return this.hasUpdated && this.isConnected && this.open && this.layer.matches(":popover-open");
+  }
+
+  #holdsFocus(): boolean {
+    return this.matches(":focus-within") || this.sheet.matches(":focus-within");
+  }
+
   #show(): void {
     if (!this.isConnected || this.layer.matches(":popover-open")) return;
     this.#opener = deepActiveElement();
     this.layer.showPopover();
-    const first = [...tabbables(this.rows, undefined, true)].find(
-      (control) => control.getAttribute("aria-disabled") !== "true",
-    );
-    (first ?? this.renderRoot.querySelector<HTMLElement>(".back") ?? this.sheet).focus();
+    this.#focusStart();
+  }
+
+  /** Focuses the first enabled row control, else Back, else the sheet, once the slotted elements
+   * have drawn: a row not yet drawn holds no control to find. With `unlessInside`, focus that has
+   * come back inside the sheet meanwhile stays where it is. */
+  #focusStart(unlessInside = false): void {
+    const focusing = (this.#focusing = drawn(slottedElements(this.rows)).then(() => {
+      if (focusing !== this.#focusing || !this.#isShown()) return;
+      if (unlessInside && this.#holdsFocus()) return;
+      const first = this.#controls().find(
+        (control) => control.getAttribute("aria-disabled") !== "true",
+      );
+      (first ?? this.renderRoot.querySelector<HTMLElement>(".back") ?? this.sheet).focus();
+    }));
+  }
+
+  #controls(root: HTMLElement = this.rows): HTMLElement[] {
+    return [...tabbables(root, undefined, true)];
   }
 
   #hide(): void {
-    const focusInside = this.matches(":focus-within") || this.sheet.matches(":focus-within");
+    const focusInside = this.#holdsFocus();
     if (this.layer.matches(":popover-open")) this.layer.hidePopover();
     if (focusInside && this.#opener?.isConnected) this.#opener.focus();
     this.#opener = null;
@@ -141,7 +181,11 @@ export class WtStepSheet extends LitElement {
 
   #dismiss(reason: WtStepSheetDismissReason): void {
     this.dispatchEvent(
-      new CustomEvent("wt-step-sheet-dismiss", { detail: { reason }, bubbles: true, composed: true }),
+      new CustomEvent("wt-step-sheet-dismiss", {
+        detail: { reason },
+        bubbles: true,
+        composed: true,
+      }),
     );
   }
 
@@ -152,10 +196,27 @@ export class WtStepSheet extends LitElement {
   }
 
   private onKeydown(event: KeyboardEvent): void {
-    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    if (event.defaultPrevented || event.isComposing) return;
+    if (event.key === "Tab") {
+      this.#wrapTab(event);
+      return;
+    }
+    if (event.key !== "Escape") return;
     event.preventDefault();
     event.stopPropagation();
     this.#dismiss("escape");
+  }
+
+  /** The dimmed page stays focusable behind a manual popover, so Tab past the last control comes
+   * back to the first, and Shift+Tab before the first goes to the last. */
+  #wrapTab(event: KeyboardEvent): void {
+    const controls = this.#controls(this.sheet);
+    const from = event.composedPath()[0];
+    const edge = event.shiftKey ? controls[0] : controls.at(-1);
+    const wraps = controls.length === 0 || from === edge || (event.shiftKey && from === this.sheet);
+    if (!wraps) return;
+    event.preventDefault();
+    (event.shiftKey ? controls.at(-1) : controls[0])?.focus();
   }
 
   private onBack(event: MouseEvent): void {
@@ -204,6 +265,25 @@ export class WtStepSheet extends LitElement {
       </div>
     `;
   }
+}
+
+function slottedElements(rows: HTMLElement): Element[] {
+  return rows.querySelector("slot")!.assignedElements({ flatten: true });
+}
+
+/** Resolves once every element in `elements`, inside them and inside their shadow roots that
+ * reports an `updateComplete` has finished its pending render. */
+async function drawn(elements: Element[]): Promise<void> {
+  const all = elements.flatMap((element) => [element, ...element.querySelectorAll("*")]);
+  const updating = all.filter(
+    (element): element is Element & { updateComplete: Promise<unknown> } =>
+      "updateComplete" in element,
+  );
+  if (updating.length === 0) return;
+  await Promise.allSettled(updating.map((element) => element.updateComplete));
+  await drawn(
+    updating.flatMap((element) => (element.shadowRoot ? [...element.shadowRoot.children] : [])),
+  );
 }
 
 function deepActiveElement(): HTMLElement | null {
