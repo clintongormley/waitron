@@ -112,6 +112,7 @@ import type {
 } from "./api/payments-api.js";
 import type { TillProduct } from "./api/menu-api.js";
 import type { ItemPaymentRequest } from "./api/item-payment-types.js";
+import type { PayRequest } from "./widgets/bill-pay-dialog.js";
 
 // A table's bill paid in parts through the bill payment dialog (service, ordering and billing plan
 // Task 15; bill payments design §12): the dialog asks the server for each allocation, shows it,
@@ -3105,6 +3106,75 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     expect(dialog(el)).not.toBeNull();
     expect(order.shadowRoot!.querySelector("[data-pay-unsent]")).toBeNull();
     expect(vi.mocked(api.getTablesState).mock.calls.length).toBe(floorReads);
+  });
+
+  it("leaves Continue enabled when the Cash screen's read could not save the New order first", async () => {
+    drafts.drafts.push(savedDraft("p1", "Ana"));
+    let failing = false;
+    const saveDraft = vi.fn(async (...args: Parameters<typeof drafts.saveDraft>) => {
+      if (failing) throw new TypeError("Failed to fetch");
+      return drafts.saveDraft(...args);
+    });
+    const previewBillPayment = vi.fn(async (_id: string, ask: BillPaymentAsk) =>
+      ask.method === "cash" ? cash("120.00", "10.00") : cash("120.00", "0.00"),
+    );
+    const { el } = await mountApp({
+      saveDraft,
+      previewBillPayment,
+      getTablesState: vi
+        .fn()
+        .mockResolvedValue([heldTable({ unsentDrafts: [unsentEntry("p1", "Ana")] })]),
+    });
+    const order = await openTable(el);
+    await showBillFooter(order);
+    order.draftStore!.removeLine(0);
+    await flush(el);
+    await openDialog(el, "rest");
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+    await press(el, "[data-quiet-pay-cash]");
+    failing = true;
+    // An edit still to save that leaves no dish unsent: the read saves it first.
+    order.draftStore!.addProduct(
+      {
+        id: "water",
+        menuId: "cat-default",
+        menuItemId: "menu-item-water",
+        name: "Water",
+        pricingUnit: "each",
+        unitPrice: "1.50",
+        category: null,
+        allergens: null,
+      },
+      "1",
+    );
+    order.draftStore!.removeLine(0);
+    const cashReads = () =>
+      previewBillPayment.mock.calls.filter(([, ask]) => ask.method === "cash").length;
+
+    const tile = [
+      ...dialog(el)!.shadowRoot!.querySelectorAll<HTMLElement & { label: string }>(
+        "[data-cash-tile]",
+      ),
+    ].find((each) => each.label === "€130")!;
+    tile.click();
+    await expect
+      .poll(() => inDialog(el, "[data-cash-pay] wt-form-actions")?.error ?? "")
+      .toBe(t("table.draft_save_failed"));
+    expect(cashReads()).toBe(0);
+    expect(paymentStart(el)!.disabled).toBe(false);
+
+    const asked: PayRequest[] = [];
+    dialog(el)!.addEventListener("bill-pay-preview", (event) =>
+      asked.push((event as CustomEvent<PayRequest>).detail),
+    );
+    await press(el, "[data-pay-continue]");
+    await flush(el);
+    expect(asked.map((each) => each.pay)).toEqual([{ method: "cash", tendered: "130.00" }]);
+    expect(dialog(el)!.busy).toBe(false);
+    expect(inDialog(el, "[data-cash-pay] wt-form-actions")!.error).toBe(
+      t("table.draft_save_failed"),
+    );
+    expect(cashReads()).toBe(0);
   });
 
   it("is not quiet after the fifteen-second draft read finds another device's dishes gone", async () => {
