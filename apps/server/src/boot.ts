@@ -2,7 +2,6 @@ import type { MiddlewareHandler } from "hono";
 import { attachRequestReceiveLimits } from "./request-receive-limits.js";
 import { receiveRestoreArchive, type DriveHost } from "./drive-backup-files.js";
 import { devDrivesHost } from "./dev-drives-host.js";
-import { trimTrailingSlashes } from "./trim-trailing-slashes.js";
 import { disarmRestoreDiscard } from "./restore-flow.js";
 import { formerMainForReturn, startReturnRecordsDuty } from "./return-records.js";
 import type { HeardHoldings } from "./old-box-holdings.js";
@@ -76,8 +75,6 @@ import type { Context, Hono } from "hono";
 import {
   installChangeFeed,
   subscribeToChanges,
-  persistNodeMembershipIfNewer,
-  readMembershipTrustSet,
   readNodeMembership,
   openVenueDatabase,
   withTransaction,
@@ -542,8 +539,7 @@ import {
 } from "./main-silence-watch.js";
 import { readSelectedCopy, readStagedCopy } from "./handover-copy-selection.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
-import { acceptMembershipDocument, servingPrimaryNodeId, standingOf } from "@waitron/membership";
-import { fetchPeerMembershipDocument, reconcileMembershipOnBoot } from "./membership-reconcile.js";
+import { servingPrimaryNodeId, standingOf } from "@waitron/membership";
 import { readFilingModule } from "./node-config.js";
 import { offeredOperationDescriptionDefault } from "./operation-description-default.js";
 import type { TradingContext } from "./trading-context.js";
@@ -2166,42 +2162,6 @@ async function bootServer(
     // `superseded` with no successor comes only from a newer chart that fences this box, which the
     // check handed to `saveVerifiedMembership`; once saved, the chart read below fences it (Ruling R7).
   }
-  // A returned box that died before it was fenced would otherwise boot with a stale chart and SELL
-  // while the box that took over is also primary — two nodes filing under one NIF (CLAUDE.md §5). So a
-  // non-mirror node holding a mirror link best-effort asks the box that link names for its signed
-  // chart, and persists it if it verifies and is strictly newer. It sends no credential, so a real
-  // box refuses it today (docs/backlog/replication-cloud.md, "Still open after A63" (ii)). It runs BEFORE the held-membership read below,
-  // so a persisted superseding document flows into the `fenced` demote. An unreachable peer lets
-  // boot proceed as primary: the MVP's accepted window. Demote-only: it can never self-promote.
-  if (initialAxes.mode !== "mirror") {
-    const peer = await readMirrorLink(store.node, config.node.nodeId);
-    if (peer !== null) {
-      const [trustSet, held, authority] = await Promise.all([
-        readMembershipTrustSet(db),
-        readNodeMembership(db),
-        readVenueAuthority(config.stateDir),
-      ]);
-      const listed = held?.body.nodes.find((n) => n.nodeId === peer.originNodeId)?.contactUrl;
-      const origin = listed === undefined || listed === "" ? peer.originUrl : listed;
-      await reconcileMembershipOnBoot({
-        held,
-        nodeId: config.node.nodeId,
-        // The held chart and the mirror link are this box's own trusted records, so no SSRF screen.
-        peerUrl: `${trimTrailingSlashes(origin)}/management-api/membership`,
-        fetchPeerMembership: (url) =>
-          fetchPeerMembershipDocument(url, { authority, timeoutMs: 5_000 }),
-        // Persist-if-accepted, so a newer verified chart is held even when it does not fence this node.
-        // Judged against the chart held BEFORE it, never the incoming one: a retirement chart is
-        // signed by the node it evicts.
-        acceptDocument: async (incoming, currentTerm) => {
-          const result = acceptMembershipDocument(incoming, currentTerm, trustSet, held);
-          if (result.accepted) await persistNodeMembershipIfNewer(db, incoming);
-          return result;
-        },
-        log,
-      });
-    }
-  }
   // Read without re-verifying: boot trusts its own held row as it trusts the deployment axes.
   const heldMembership = await readNodeMembership(db);
   const fenced = isFenced(heldMembership, config.node.nodeId);
@@ -2237,11 +2197,8 @@ async function bootServer(
   const heartbeatAt =
     adminHold || seams.previousStop?.restart ? null : seams.previousStop?.heartbeatAt;
   const unexpectedStop = !fencedOrMirror && !restoreFirstStart ? (heartbeatAt ?? null) : null;
-  // A restored box finishes its restore here (rebuild-first-start.ts), before the trading listener
-  // reads the certificate and before the sealed-state refresh below seals it. After the peer
-  // reconciliation above, so a peer that answers during THIS start can fence the box before its
-  // term moves. A peer that does not answer now is not waited for: a fencing document it serves
-  // later at a term no higher than the new one reads as not newer (docs/backlog.md).
+  // The signed startup check runs before the restore finishes, so an accepted peer chart can
+  // fence this box before first start advances the term.
   // A mirror or a fenced node defers it: nothing is re-issued or signed, and the bucket copy is
   // held. A failure does not keep the box shut: it sells, does not stream, and raises
   // restore.first_start_failed until a later start finishes. The exception is a restored

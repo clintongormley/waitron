@@ -740,7 +740,6 @@
   "src/me-api.test.ts": 5.9,
   "src/membership-fence.test.ts": 0.1,
   "src/membership-mint.test.ts": 1,
-  "src/membership-reconcile.test.ts": 0.3,
   "src/membership-removal-api.test.ts": 4.8,
   "src/membership-seed.test.ts": 0.8,
   "src/membership-trust.test.ts": 1,
