@@ -22,7 +22,7 @@ import { openManagementSession } from "@waitron/identity/test/fixtures.js";
 import { endorseKey } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { emptyDrainResult } from "@waitron/fiscal";
-import { seedFixtureSif } from "@waitron/fiscal-verifactu/test/sif-fixture.js";
+import { seedNamedFixtureSif } from "@waitron/fiscal-verifactu/test/sif-fixture.js";
 import { enabledModules } from "@waitron/module";
 import { readNodeMode, readPairLink } from "@waitron/node-db";
 import { planVenue } from "@waitron/provisioning";
@@ -372,10 +372,11 @@ describe("a main box whose spare is still joining (D19)", () => {
   it("removes a joining spare before its row is recorded", async () => {
     const pair = await joinedPair({ recordSpare: false });
     await withTransaction(mainBox.db, async (tx) =>
-      seedFixtureSif(tx, {
+      seedNamedFixtureSif(tx, {
         nodeId: nodeId(pair.mainId),
-        nif: (await readTaxpayer(tx))!.taxId,
-        idSistemaInformatico: "W1",
+        taxpayerNif: (await readTaxpayer(tx))!.taxId,
+        softwareId: "W1",
+        installationIdentity: "1",
       }),
     );
     const till = await seedCounterTill(pair.mainVenueDir, { nodeId: pair.mainId });
