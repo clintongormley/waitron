@@ -102,6 +102,9 @@ function fixture(
     now?: () => Date;
     turns?: Turns;
     sealedState?: SealedStateRefresher;
+    readBoxEnv?: () => Promise<Readonly<Record<string, string | undefined>>>;
+    /** The key the running backups hold; unknown when absent. */
+    backups?: () => { recoveryKey: string | undefined };
   } = {},
 ) {
   const steps: string[] = [];
@@ -115,8 +118,8 @@ function fixture(
       ring: PACK_RING,
       node,
       turns: options.turns ?? createTurns(),
-      readBoxEnv: () => loadBoxEnv({}, stateDir),
-      backups: () => ({ recoveryKey: undefined }),
+      readBoxEnv: options.readBoxEnv ?? (() => loadBoxEnv({}, stateDir)),
+      backups: options.backups ?? (() => ({ recoveryKey: undefined })),
       loadFonts: options.loadFonts ?? loadRecoveryPackFonts,
       now: options.now ?? (() => new Date(MADE_AT)),
       stateDir,
@@ -297,6 +300,10 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
       changedAt: OLD_ROTATED_AT,
       fromCurrentMasterKey: false,
     });
+    // The same confirm again, as after a lost answer, still says so.
+    const again = await f.confirm(response);
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({ backupKeyChanged: false });
   });
 
   it("after a failed backup.env write, Change the backup key with the new master key writes the next backup key from the pack’s master key", async () => {
@@ -442,18 +449,22 @@ describe("the backup key is written only once the pack and its master key are sa
     expect(await readPackRecord(suite.db)).toBeNull();
   });
 
-  it("a failed backup reload after the key is written is logged as a failed reload", async () => {
+  it("a failed backup reload after the key is written is logged, and answers that backups still use the old backup key", async () => {
     const stateDir = await stateFolder(3);
     const f = fixture(stateDir, {
       reloadBackups: async () => {
         throw new Error("reload refused");
       },
+      // A refused reload leaves the running backups on the key they held.
+      backups: () => ({ recoveryKey: heldBackupKey(OLD_MASTER, 3).key }),
     });
     const response = await f.make(true);
     expect(response.status).toBe(200);
     const next = heldBackupKey(shownBytes(response), 4);
     await response.arrayBuffer();
-    expect((await f.confirm(response)).status).toBe(204);
+    const confirmed = await f.confirm(response);
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toEqual({ backupKeyChanged: false });
     expect((await keyFile(stateDir)).WAITRON_BACKUP_RECOVERY_KEY).toBe(next.key);
     const events = logs.filter(([level]) => level === "warn").map(([, event]) => event);
     expect(events).toEqual(["backup.reload_after_write_failed"]);
@@ -462,7 +473,14 @@ describe("the backup key is written only once the pack and its master key are sa
 
   it("reloads the backups when a step after the key file's write fails", async () => {
     const stateDir = await stateFolder(3);
-    const f = fixture(stateDir, { streamStartFails: true });
+    let running = heldBackupKey(OLD_MASTER, 3).key;
+    const f = fixture(stateDir, {
+      streamStartFails: true,
+      reloadBackups: async () => {
+        running = (await keyFile(stateDir)).WAITRON_BACKUP_RECOVERY_KEY!;
+      },
+      backups: () => ({ recoveryKey: running }),
+    });
     const response = await f.make(true);
     expect(response.status).toBe(200);
     const next = heldBackupKey(shownBytes(response), 4);
@@ -475,6 +493,31 @@ describe("the backup key is written only once the pack and its master key are sa
       "backup.key_change_after_master_key_failed",
       { errorCode: "unknown" },
     ]);
+  });
+
+  it("answers that the backup key did not change when backup.env cannot be read after a failed step", async () => {
+    const stateDir = await stateFolder(3);
+    let refuseRead = false;
+    const f = fixture(stateDir, {
+      streamStartFails: true,
+      readBoxEnv: async () => {
+        if (refuseRead) {
+          refuseRead = false;
+          throw new Error("backup.env unreadable");
+        }
+        return loadBoxEnv({}, stateDir);
+      },
+    });
+    const response = await f.make(true);
+    expect(response.status).toBe(200);
+    const next = heldBackupKey(shownBytes(response), 4);
+    await response.arrayBuffer();
+    refuseRead = true;
+    const confirmed = await f.confirm(response);
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toEqual({ backupKeyChanged: false });
+    expect(refuseRead).toBe(false);
+    expect((await keyFile(stateDir)).WAITRON_BACKUP_RECOVERY_KEY).toBe(next.key);
   });
 });
 

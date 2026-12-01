@@ -364,7 +364,7 @@ export function mountBackupRecoveryPackMakeApi(
     }
     const waiting = holder.waiting;
     if (waiting === undefined || waiting.pack !== number) {
-      await withTransaction(deps.db, async (tx) => {
+      const current = await withTransaction(deps.db, async (tx) => {
         const { authorizedBy } = await authorizeManager(tx, {
           managementSessionId: token,
           permission: "system.manage",
@@ -379,8 +379,9 @@ export function mountBackupRecoveryPackMakeApi(
           !masterKeyMatches(bytes, current.checkValue)
         )
           invalid("unknown_pack");
+        return current;
       });
-      return true;
+      return backupsTake(current.publicKey);
     }
     if (bytes === null || !masterKeyMatches(bytes, waiting.checkValue)) invalid("unknown_pack");
     await withTransaction(deps.db, async (tx) => {
@@ -411,7 +412,7 @@ export function mountBackupRecoveryPackMakeApi(
   }
 
   async function takeBackupKey(waiting: WaitingMasterKey, masterKey: Uint8Array): Promise<boolean> {
-    let changed = true;
+    let failed = false;
     try {
       await changeBackupKey(
         deps,
@@ -420,19 +421,29 @@ export function mountBackupRecoveryPackMakeApi(
       );
     } catch (error) {
       log("warn", "backup.key_change_after_master_key_failed", { errorCode: failure(error) });
-      // A step after the key file's write may be the one that failed.
-      changed = await deps.readBoxEnv().then(
-        (env) => backupKeyFacts(env, waiting.publicKey)?.fromCurrentMasterKey === true,
-        () => false,
-      );
+      failed = true;
     }
     // Also after a failure: the key file may have been replaced before a later step threw.
     try {
       await deps.reloadBackups();
     } catch (error) {
       log("warn", "backup.reload_after_write_failed", { errorCode: failure(error) });
+      failed = true;
     }
-    return changed;
+    return !failed || backupsTake(waiting.publicKey);
+  }
+
+  /** Whether `backup.env` holds a backup key of this master key and the running backups, which keep
+   * their old key when a reload is refused, hold the same one (the status's `backupsUseOlderKey`). */
+  async function backupsTake(masterPublicKey: Uint8Array): Promise<boolean> {
+    try {
+      const env = await deps.readBoxEnv();
+      if (backupKeyFacts(env, masterPublicKey)?.fromCurrentMasterKey !== true) return false;
+      const running = deps.backups().recoveryKey;
+      return running === undefined || running === loadRecoveryKey(env);
+    } catch {
+      return false;
+    }
   }
 
   app.post("/api/backup/recovery-pack/:number/received", (c) => {

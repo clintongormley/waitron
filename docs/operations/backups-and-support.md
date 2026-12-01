@@ -9,9 +9,8 @@ or how to sign in to their bucket, so keep your own way to sign in to that bucke
 
 The **Recovery pack** card at the top of **Backups** prints one PDF holding the master key: see
 [Print a new recovery pack](recovery-document.md). Keep the pack secret and off the box, outside the
-bucket. Keep earlier packs while you keep any backup that might need their keys: a backup file
-opens with the master key that was current when it was made. When the card says the pack is out of
-date, print a new one.
+bucket. Keep earlier packs while you keep any backup that might need their keys. When the card says
+the pack is out of date, print a new one.
 
 See the [archive settings reference](../../apps/server/README.md)
 and [restore procedures](../developers/offline-fiscal-restore.md).

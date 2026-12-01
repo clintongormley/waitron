@@ -404,6 +404,25 @@ describe("dates", () => {
       fill("recovery_pack.last_value", { number: "3", date: day, name: "Marta Puig" }),
     );
   });
+  it.each([
+    // 00:00 on 26 November at the venue; 25 November in any zone from UTC-11 to UTC+13.
+    ["Pacific/Kiritimati", "2026-11-25T10:00:00.000Z", "26 November 2026"],
+    // 23:30 on 24 November at the venue; 25 November in any zone from UTC to UTC+14.
+    ["Pacific/Pago_Pago", "2026-11-25T10:30:00.000Z", "24 November 2026"],
+  ])(
+    "of the Backup key row are the venue's (%s), not the browser's",
+    async (timeZone, changedAt, day) => {
+      setLocale("en-GB");
+      const backupKey = {
+        number: 3,
+        fingerprint: "4f9a21c0",
+        changedAt,
+        fromCurrentMasterKey: true,
+      };
+      const el = await mount(stubApi(status({ timeZone, backupKey })));
+      expect(row(el, "backup-key")).toBe(`Number 3, changed on ${day} · fingerprint 4f9a21c0`);
+    },
+  );
 });
 
 describe("reading the status", () => {

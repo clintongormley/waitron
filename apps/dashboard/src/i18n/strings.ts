@@ -1870,7 +1870,7 @@ export const en = {
     "Download or print the recovery pack, then keep it somewhere safe, away from this box.",
   "master_key_shown.warning": "This is the only time the master key is shown.",
   "master_key_shown.backup_key_unchanged":
-    "The box took the new master key, but backups still use the old backup key. When you have finished here, choose Change the backup key under Recovery pack and type the new master key.",
+    "The box took the new master key, but backups still use the old backup key. When you have finished here, choose Change the backup key on the Recovery pack card and type the new master key.",
   "master_key_shown.key_name": "Master key · {name}",
   "master_key_shown.download": "Download",
   "master_key_shown.print": "Print",
@@ -7062,7 +7062,7 @@ export const es: Record<StringKey, string> = {
     "Descarga o imprime el paquete de recuperación y guárdalo en un lugar seguro, lejos de este servidor.",
   "master_key_shown.warning": "Esta es la única vez que se muestra la clave maestra.",
   "master_key_shown.backup_key_unchanged":
-    "El servidor ha tomado la nueva clave maestra, pero las copias siguen usando la clave de las copias anterior. Cuando termines aquí, elige Cambiar la clave de las copias en Paquete de recuperación y escribe la nueva clave maestra.",
+    "El servidor ya usa la clave maestra nueva, pero las copias siguen usando la clave de las copias anterior. Cuando termines aquí, elige Cambiar la clave de las copias en la tarjeta Paquete de recuperación y escribe la clave maestra nueva.",
   "master_key_shown.key_name": "Clave maestra · {name}",
   "master_key_shown.download": "Descargar",
   "master_key_shown.print": "Imprimir",

@@ -37,6 +37,7 @@ type State =
   | "not kept"
   | "not known"
   | "key shown"
+  | "key shown, backup key unchanged"
   | "key copied"
   | "key downloaded";
 
@@ -76,6 +77,7 @@ const STATES: State[] = [
   "not kept",
   "not known",
   "key shown",
+  "key shown, backup key unchanged",
   "key copied",
   "key downloaded",
 ];
@@ -92,7 +94,11 @@ describe.each(["light", "dark"] as const)("recovery pack dialog accessibility (%
       makeRecoveryPack: makeFor(state),
       markRecoveryPackReceived: state.startsWith("not ")
         ? vi.fn().mockRejectedValue({ code: "connection.failed" })
-        : vi.fn().mockResolvedValue(undefined),
+        : vi
+            .fn()
+            .mockResolvedValue(
+              state === "key shown, backup key unchanged" ? { backupKeyChanged: false } : undefined,
+            ),
       getRecoveryPackStatus: vi
         .fn()
         .mockResolvedValue(state === "not known" ? { ...STATUS, newKeyWaiting: true } : STATUS),
@@ -139,6 +145,8 @@ describe.each(["light", "dark"] as const)("recovery pack dialog accessibility (%
     const box = () => root.querySelector("wt-master-key-box")?.shadowRoot ?? null;
     if (state.startsWith("key "))
       await expect.poll(() => box()?.querySelector("[data-test=master-key]")).toBeTruthy();
+    if (state === "key shown, backup key unchanged")
+      await expect.poll(() => root.querySelector("[data-test=backup-key-unchanged]")).toBeTruthy();
     if (state === "key copied") {
       vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
       box()!.querySelector<HTMLElement>("wt-button[data-test=copy]")!.click();

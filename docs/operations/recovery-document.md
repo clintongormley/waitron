@@ -19,7 +19,7 @@ permission and a secure (HTTPS) connection to that box.
 4. Choose **Download PDF**, **Open to print**, or both. The box keeps no copy, so save or print the
    pack before you leave the page. Keep it locked away, off the box.
 5. Keep older packs for older backups. After **Make a new master key**, restoring an older
-   backup still needs the master key that was current when it was made. A new master key cannot authorise restoring an
+   backup may still need an earlier master key. A new master key cannot authorise restoring an
    older backup whose master key you have lost.
 
 For example, keep Monday's pack while you keep Monday's backup, even if you make a new master key
@@ -39,7 +39,7 @@ Once the box has taken it, the dialog shows the master key with its name: use **
 **Continue**. **Copy** copies the master key alone and does not count: the pack holds more than the key, so use
 **Download** or **Print** before **Continue**. It is shown only this once, so **Stop** and Escape do nothing while the box is making
 or taking it. The button is offered once the card has read the box's status.
-New backups then use a backup key from the new master key. If the card says backups still use a backup key from the old master key, choose **Change the backup key**.
+New backups then use a backup key from the new master key. If the dialog or the card says backups still use a backup key from the old master key, choose **Change the backup key**.
 
 If the dialog cannot finish, it says which of these happened:
 

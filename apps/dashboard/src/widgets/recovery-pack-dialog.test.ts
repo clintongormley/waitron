@@ -551,7 +551,28 @@ describe("confirming the new master key", () => {
     await expect.poll(() => inBox(el, "master-key")?.textContent).toBe(KEY);
     expect(seen).toHaveLength(1);
     expect(words(el.shadowRoot!.querySelector("[data-test=backup-key-unchanged]"))).toBe(
-      en["master_key_shown.backup_key_unchanged"],
+      "The box took the new master key, but backups still use the old backup key. When you have finished here, choose Change the backup key on the Recovery pack card and type the new master key.",
+    );
+  });
+
+  it("after two failed confirms, a status naming the new key as current but an older backup key shows the key and says what to do", async () => {
+    const { el, seen } = await unconfirmed(
+      status({
+        masterKey: { name: NAME, pack: 4 },
+        backupKey: {
+          number: 3,
+          fingerprint: "4f9a21c0",
+          changedAt: null,
+          fromCurrentMasterKey: false,
+        },
+      }),
+      "shown-lead",
+      "es-ES",
+    );
+    expect(inBox(el, "master-key")!.textContent).toBe(KEY);
+    expect(seen).toHaveLength(1);
+    expect(words(el.shadowRoot!.querySelector("[data-test=backup-key-unchanged]"))).toBe(
+      "El servidor ya usa la clave maestra nueva, pero las copias siguen usando la clave de las copias anterior. Cuando termines aquí, elige Cambiar la clave de las copias en la tarjeta Paquete de recuperación y escribe la clave maestra nueva.",
     );
   });
 

@@ -174,7 +174,7 @@ export interface RecoveryPackStatus {
   latest: null | { number: number; madeAt: string; madeByName: string | null };
   /** Cloud's emergency start is open and the last pack has no Waitron Cloud QR code. */
   cloudMissing: boolean;
-  /** The pack with the master key before the current one, which took over at `since`. */
+  /** The pack with the master key before the current one. */
   keep: null | { keyName: string };
   backupsUseOlderKey: boolean;
   /** The venue's current master key, and the pack that showed it, if one did. */

@@ -12,6 +12,6 @@ export function packDate(iso: string, timeZone: string | undefined): string {
 }
 
 /** A whole date, "23 December 2026", "23 de diciembre de 2026", in the venue's zone. */
-export function keepDate(iso: string, timeZone: string | undefined): string {
+export function longDate(iso: string, timeZone: string | undefined): string {
   return dateTimeFormat(currentLocale(), { dateStyle: "long", timeZone }).format(new Date(iso));
 }

@@ -149,7 +149,7 @@ Mantén separados producción y preproducción. Si el manifiesto está dañado o
 copia completa. Si el formato no es compatible, instala una versión de Waitron que lo admita antes
 de volver a intentarlo.
 
-Un archivo de copia o una copia en el bucket se abre con la clave maestra que estaba en vigor cuando se creó. Conserva el paquete anterior si contiene esa clave. Para una copia en Cloud, consigue la aprobación en Waitron Cloud.
+Conserva los paquetes anteriores: un archivo de copia o una copia en el bucket puede necesitar la clave maestra de uno de ellos. Para una copia en Cloud, consigue la aprobación en Waitron Cloud.
 
 En un servidor de prueba restaurado desde Waitron Cloud, si **Servicios Cloud** dice que no se puede
 leer la solicitud guardada de reconexión, elige **Obtener una nueva solicitud de reconexión** y pide

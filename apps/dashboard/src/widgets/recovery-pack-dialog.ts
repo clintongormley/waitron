@@ -318,7 +318,10 @@ export class RecoveryPackDialog extends LitElement {
       this.lostMasterKey = true;
       this.step = "not-kept";
     } else {
-      this.backupKeyUnchanged = answer?.backupKeyChanged === false;
+      this.backupKeyUnchanged =
+        answer === null
+          ? after?.backupKey?.fromCurrentMasterKey === false
+          : answer?.backupKeyChanged === false;
       this.shown ??= {
         key: made.masterKey.key,
         name: made.masterKey.name,
