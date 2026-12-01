@@ -191,7 +191,8 @@ it, leaving the amount unpaid. A bill still open when the business day ends is i
 Open **Full invoice** from the payment area below the order or from **⋮** beside the bill switcher.
 Both open the same screen for the bill until you collect full payment or issue its invoice.
 On **Pay**, **Full invoice instead** opens it too; once a customer is saved, Pay shows their name
-with **Change**. Once a customer is chosen, their name and identifier show under
+with **Change**. When there is more than one receipt language, Pay names the one it will print
+in; choose **Change** beside it to pick another. Once a customer is chosen, their name and identifier show under
 the payment area's **Full invoice**. Merging bills, or moving every dish to another bill, asks
 before a full invoice's customer would change.
 

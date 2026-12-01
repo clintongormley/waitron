@@ -203,7 +203,9 @@ el día de trabajo se emite entonces.
 Abre **Factura completa** desde la zona de cobro, debajo del pedido, o desde **⋮** junto al selector
 de cuentas. Ambas opciones abren la misma pantalla para la cuenta hasta que cobres
 la cuenta entera o se emita su factura. En **Cobrar**, **Factura completa en su lugar** también
-la abre; cuando ya has guardado un cliente, Cobrar muestra su nombre con **Cambiar**. Cuando ya has elegido
+la abre; cuando ya has guardado un cliente, Cobrar muestra su nombre con **Cambiar**. Si hay más de
+un idioma del ticket, Cobrar indica en cuál se imprimirá; elige **Cambiar** a su lado para usar otro.
+Cuando ya has elegido
 un cliente, su nombre y su identificador aparecen debajo de **Factura completa**, en la zona de
 cobro. Al juntar cuentas, o al mover todos los platos a otra cuenta, la caja pregunta antes de
 cambiar el cliente de una factura completa.

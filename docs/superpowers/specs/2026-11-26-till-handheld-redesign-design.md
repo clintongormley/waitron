@@ -252,6 +252,12 @@ open there.
   (owner, 2026-11-26: "by far the majority will just want a receipt, not an invoice"). Once a full
   invoice is set up, one line shows it — "Full invoice · Garcia Lopez SL · Printed on Office" — with
   Change, and "Receipt instead" undoes it.
+- **The receipt language** (2026-12-01, owner via session waitron-3e: "agreed"; A1768): when the
+  venue offers more than one receipt language, a small link under "Full invoice instead" reads
+  "Receipt in Catalan · Change", naming the language the receipt will print in, and opens the
+  till's receipt-language choice. Once a full invoice is saved, the same choice sits inside its box
+  as "Invoice in Catalan · Change". Pay's refusal of a sticker this device cannot use carries a
+  "Show the list" link that opens the device sheet.
 - **Card and Cash are the two large buttons**; "Other card machine" is a small link underneath
   (owner, 2026-11-26: "make cash and card big, and other more hidden").
 - **The card button names no reader:** "Charge €80.52". This replaces the owner's 2026-10-19 choice

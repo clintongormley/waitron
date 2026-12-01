@@ -175,11 +175,17 @@ describe("the receipt language", () => {
 
   it("says it in Spanish, the language's name in lower case", async () => {
     setLocale("es");
+    const name = new Intl.DisplayNames("es", { type: "language" }).of("ca")!;
+    expect(name).toBe(name.toLowerCase());
     const { el } = await mount(null, { receiptLanguage: "ca" });
-    expect(language(el)!.textContent!.trim()).toBe("Ticket en catalán · Cambiar");
+    expect(language(el)!.textContent!.trim()).toBe(
+      es["invoice.pay_receipt_language"].replace("{language}", name),
+    );
     el.invoice = office;
     await el.updateComplete;
-    expect(language(el)!.textContent!.trim()).toBe("Factura en catalán · Cambiar");
+    expect(language(el)!.textContent!.trim()).toBe(
+      es["invoice.pay_invoice_language"].replace("{language}", name),
+    );
   });
 
   it("is a primary-coloured link at least a tap high", async () => {
