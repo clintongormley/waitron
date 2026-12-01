@@ -27,6 +27,7 @@ export class WtAnswerRow extends LitElement {
         box-sizing: border-box;
         width: 100%;
         min-height: calc(var(--wt-tap-min) + var(--wt-space-4));
+        min-inline-size: var(--wt-tap-min);
         margin: 0;
         padding: var(--wt-space-2) var(--wt-menu-row-padding-start);
         border: 0;

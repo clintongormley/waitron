@@ -41,10 +41,11 @@ test("discovers at least one interactive primitive", () => {
   expect(interactiveComponents.length).toBeGreaterThan(0);
 });
 
-test("the interactive set is exactly wt-address-lookup, wt-button, wt-colour-chooser, wt-combobox, wt-dish-pick-row, wt-file-input, wt-help-switch, wt-help-tooltip, wt-icon-button, wt-input, wt-master-key-input, wt-number-stepper, wt-price-input, wt-row-actions, wt-segmented-control, wt-slider, wt-stepper, wt-switch, and wt-textarea", () => {
+test("the interactive set is exactly wt-address-lookup, wt-answer-row, wt-button, wt-colour-chooser, wt-combobox, wt-dish-pick-row, wt-file-input, wt-help-switch, wt-help-tooltip, wt-icon-button, wt-input, wt-master-key-input, wt-number-stepper, wt-price-input, wt-row-actions, wt-segmented-control, wt-slider, wt-stepper, wt-switch, and wt-textarea", () => {
   // A primitive leaving or joining the set otherwise changes only how many tests run below.
   expect(interactiveComponents.map(({ tag }) => tag).sort()).toEqual([
     "wt-address-lookup",
+    "wt-answer-row",
     "wt-button",
     "wt-colour-chooser",
     "wt-combobox",
