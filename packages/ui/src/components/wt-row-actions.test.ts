@@ -131,6 +131,7 @@ test("the menu switches just above 480 px and puts the panel above a low trigger
 });
 
 test("a panel uses the room below a high trigger and keeps that edge as rows arrive", async () => {
+  await page.viewport(1280, 900);
   const { el, popup, trigger } = await menuSheet(
     "<button>Edit</button>",
     'sheet-heading="Bills" style="position: fixed; top: 16px; left: 36px"',
@@ -146,7 +147,8 @@ test("a panel uses the room below a high trigger and keeps that edge as rows arr
   expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight - 8);
 });
 
-test("rows arriving in a panel above its opener stay on that side when it is repositioned", async () => {
+test("rows arriving stay on the opening side until the menu reopens or changes mode", async () => {
+  await page.viewport(1280, 900);
   const { el, popup, trigger } = await menuSheet(
     "<button>Edit</button>",
     'style="position: fixed; top: 300px; left: 4px"',
@@ -160,11 +162,29 @@ test("rows arriving in a panel above its opener stay on that side when it is rep
   await expect.poll(() => rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
   (el as WtRowActions).reposition();
   expect(panel.getBoundingClientRect().bottom).toBeCloseTo(edge, 0);
+
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(trigger);
+  expect(panel.getBoundingClientRect().top).toBeCloseTo(
+    trigger.getBoundingClientRect().bottom + 8,
+    0,
+  );
+
+  try {
+    await page.viewport(480, 600);
+    await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(600, 0);
+    for (const extra of el.querySelectorAll("button:not(:first-child)")) extra.remove();
+    await page.viewport(1280, 900);
+    await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(edge, 0);
+  } finally {
+    await page.viewport(1280, 900);
+  }
 });
 
 test.each(["display", "visibility"])(
   "a hidden opener (%s) centres the panel in its pane",
   async (hiddenBy) => {
+    await page.viewport(1280, 900);
     const el = (await mount(`<wt-row-actions bottom-sheet sheet-variant="menu" label="Table"
     style="--wt-row-actions-sheet-inline-inset: 520px 0px">
     <button>Edit</button></wt-row-actions>`)) as WtRowActions;

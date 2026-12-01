@@ -749,6 +749,7 @@ it.each([
           0,
         );
       docked(popup);
+      expect(getComputedStyle(popup).boxShadow).toBe("none");
       if (width === 390) {
         await vi.waitFor(() => docked(sheet));
         const lastRow = menu.querySelector<HTMLElement>(
@@ -768,7 +769,6 @@ it.each([
         expect(gutter.backgroundColor).toBe(getComputedStyle(footer).backgroundColor);
       } else {
         expect(getComputedStyle(popup).overflow).toBe("hidden");
-        expect(getComputedStyle(popup).boxShadow).toBe("none");
         expect(getComputedStyle(popup, "::after").content).toBe("none");
         expect(getComputedStyle(sheet).boxShadow).not.toBe("none");
         expect(getComputedStyle(popup.querySelector('[part="rows"]')!).paddingBottom).not.toBe(
