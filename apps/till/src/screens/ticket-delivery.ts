@@ -21,9 +21,20 @@ export function deliversAsFullInvoice(result: Pick<TillSaleResult, "invoiceType"
   return result?.invoiceType === "F1" || isCorrectiveFullInvoice(result);
 }
 
-/** A corrective invoice that names a customer: an R1, or an R4 replacing a full invoice. */
+/** A corrective invoice that names a customer: an R1 or an R4. */
 export function isCorrectiveFullInvoice(result: Pick<TillSaleResult, "invoiceType"> | undefined) {
   return result?.invoiceType === "R1" || result?.invoiceType === "R4";
+}
+
+/** Whether the ticket is the full invoice that stands for the sale: an F1, or an R4 replacing one
+ * in full. */
+export function standsAsFullInvoice(
+  result: Pick<TillSaleResult, "invoiceType" | "corrects"> | undefined,
+) {
+  return (
+    result?.invoiceType === "F1" ||
+    (result?.invoiceType === "R4" && result.corrects?.inFull === true)
+  );
 }
 
 export type TicketDeliveryTarget = { id: string; transaction: boolean };

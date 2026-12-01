@@ -43,7 +43,7 @@ let nextNumber = 1;
 async function sale(
   counterparty: Counterparty | null,
   total: string,
-  correction?: { correctsSaleId: SaleId; replaces?: true },
+  correction?: { correctsSaleId: SaleId; replaces?: true; reason?: "article_80" | "other" },
   creditsSaleId?: SaleId,
 ): Promise<SaleForFiscalRecord> {
   const id = saleId(randomUUID());
@@ -70,10 +70,12 @@ async function sale(
     counterpartyCountryCode: counterparty?.countryCode ?? null,
     correctsSaleId: correction?.correctsSaleId ?? null,
     replacesOriginal: correction?.replaces ?? false,
-    correctionReason: correctionReasonFor({
-      correctsSaleId: correction?.correctsSaleId,
-      replacesOriginal: correction?.replaces,
-    }),
+    correctionReason:
+      correction?.reason ??
+      correctionReasonFor({
+        correctsSaleId: correction?.correctsSaleId,
+        replacesOriginal: correction?.replaces,
+      }),
     creditsSaleId: creditsSaleId ?? null,
   });
   return {
@@ -138,6 +140,30 @@ it("lists each sale with the kind its fiscal record was filed as", async () => {
     new Set(["F1", "F2", "R1", "R4", "R5"]),
   );
   expect(page.rows).toHaveLength(6);
+});
+
+it("lists a full invoice's credit to zero R4 for another cause and R1 for article 80, as filed", async () => {
+  const kinds = new Map<string, string>();
+  for (const reason of ["other", "article_80"] as const) {
+    const f1 = await sale(customer, "12.10");
+    await file((tx) => backend.recordSale(tx, f1));
+    const credit = await sale(customer, "-12.10", { correctsSaleId: f1.saleId, reason });
+    await file((tx) => backend.recordCorrection(tx, credit, { correctsSaleId: f1.saleId, reason }));
+    kinds.set(credit.saleId, reason === "other" ? "R4" : "R1");
+  }
+
+  const page = await file((tx) =>
+    listTaxOfficeInvoices(tx, {
+      issued: { from: "2026-03-01", to: "2026-03-01", timeZone: "Europe/Madrid" },
+      limit: 50,
+    }),
+  );
+  const filed = await filedKindsBySale(suite.db, [...kinds.keys()]);
+  const credits = page.rows.filter((row) => kinds.has(row.id));
+  expect(credits.map((row) => [row.kind, filed.get(row.id)])).toEqual(
+    credits.map((row) => [kinds.get(row.id), kinds.get(row.id)]),
+  );
+  expect(credits).toHaveLength(2);
 });
 
 it("types a receipt's credit F2 and its full invoice F1, as filed, each naming the receipt", async () => {

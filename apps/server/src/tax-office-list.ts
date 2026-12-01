@@ -62,15 +62,15 @@ const FILED_SHIFT = sql`printf('%+d minutes', s.issued_offset_minutes)`;
 const ISSUE_DATE = sql`date(s.issued_at, ${FILED_SHIFT})`;
 const ISSUE_TIME = sql`time(s.issued_at, ${FILED_SHIFT})`;
 
-// As the filing types each record: a corrective naming a customer is R4 when it replaces the
-// original, else R1, and one naming nobody R5; otherwise F1 when it names a customer, else F2.
+// As the filing types each record: a corrective naming a customer is R1 for article 80, else R4,
+// and one naming nobody R5; otherwise F1 when it names a customer, else F2.
 // `tax-office-list.kinds.e2e.test.ts` pins one filed sale of each kind.
 const KIND = sql`case
   when s.corrects_sale_id is not null
     then case
       when s.counterparty_tax_id is null then 'R5'
-      when s.replaces_original = 1 then 'R4'
-      else 'R1' end
+      when s.correction_reason = 'article_80' then 'R1'
+      else 'R4' end
   when s.counterparty_tax_id is not null then 'F1'
   else 'F2' end`;
 

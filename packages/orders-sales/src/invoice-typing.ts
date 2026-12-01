@@ -10,6 +10,7 @@ export type TypedSale = Pick<
   | "creditsSaleId"
   | "correctsSaleId"
   | "replacesOriginal"
+  | "correctionReason"
   | "supplyDay"
   | "issuedAt"
   | "issuedOffsetMinutes"
@@ -46,6 +47,16 @@ export interface InvoiceTyping {
  * of one. */
 export function printsAsFullInvoice(invoiceType: InvoiceTyping["invoiceType"]): boolean {
   return invoiceType === "F1" || invoiceType === "R1" || invoiceType === "R4";
+}
+
+/** Whether a document corrects a full invoice without replacing it whole: an R1, or an R4 by
+ * differences or restatement. */
+export function correctsWithoutReplacing(
+  typing: Pick<InvoiceTyping, "invoiceType" | "corrects">,
+): boolean {
+  return (
+    (typing.invoiceType === "R1" || typing.invoiceType === "R4") && typing.corrects?.inFull !== true
+  );
 }
 
 function storedRecipient(sale: TypedSale): Pick<InvoiceTyping, "recipient"> {
@@ -145,8 +156,9 @@ async function reissueLinks(
 
 /**
  * An ordinary sale is F1 when it names a customer and F2 otherwise. A corrective naming a customer
- * corrects a full invoice: R4 when it replaces it, R1 otherwise; one naming nobody is R5. Each
- * names the invoice it corrects.
+ * corrects a full invoice: R1 when its reason is article 80, R4 otherwise (a replacement's is
+ * always "other"); one naming nobody is R5. Each names the invoice it corrects, in full only when
+ * it replaces it.
  */
 export async function readInvoiceTyping(tx: Transaction, sale: TypedSale): Promise<InvoiceTyping> {
   const recipient = storedRecipient(sale);
@@ -160,7 +172,7 @@ export async function readInvoiceTyping(tx: Transaction, sale: TypedSale): Promi
     };
   }
   return {
-    invoiceType: full ? (sale.replacesOriginal ? "R4" : "R1") : "R5",
+    invoiceType: full ? (sale.correctionReason === "article_80" ? "R1" : "R4") : "R5",
     corrects: {
       ...(await namedInvoice(tx, sale.correctsSaleId)),
       ...(sale.replacesOriginal ? { inFull: true as const } : {}),

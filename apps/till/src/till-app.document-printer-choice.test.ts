@@ -764,6 +764,28 @@ it.each(["R1", "R4"])(
   },
 );
 
+it("an orderless R4 by differences whose original never went out prints it on the receipt printer by the reprint route", async () => {
+  const { el, api } = await orderless({
+    getTransactionReceipt: vi.fn().mockResolvedValue({
+      ...r1,
+      invoiceType: "R4",
+      corrects: { invoiceNumber: "F/1", issuedAt: "2026-10-14T21:30:00Z" },
+    }),
+    getTransactionDeliveries: vi.fn().mockResolvedValue({
+      ...delivered,
+      originalCompleted: false,
+      current: { ...failedEmail, id: "receipt-1", medium: "receipt" },
+    }),
+    reprintTransaction: vi.fn().mockResolvedValue(undefined),
+  });
+  expect(part(el, "original-delivery")).not.toBeNull();
+  await press(el, "document-print-toggle");
+  await press(el, "document-receipt");
+  await press(el, "print-receipt");
+  expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history");
+  expect(api.printReceipt).not.toHaveBeenCalled();
+});
+
 it("an orderless R1 whose receipt printer is gone by the time its original is printed says no receipt printer can print the invoice", async () => {
   const { el, api } = await correctiveOrderless({
     getTransactionDeliveries: vi.fn().mockResolvedValue({

@@ -1,0 +1,32 @@
+import { expect, it } from "vitest";
+import type { TillSaleResult } from "../api/payments-api.js";
+import { deliversAsFullInvoice, standsAsFullInvoice } from "./ticket-delivery.js";
+
+const corrects = { invoiceNumber: "F/1", issuedAt: "2026-10-14T21:30:00Z" };
+const cases: [
+  string,
+  Pick<TillSaleResult, "invoiceType" | "corrects"> | undefined,
+  boolean,
+  boolean,
+][] = [
+  ["an F1", { invoiceType: "F1" }, true, true],
+  ["an F2", { invoiceType: "F2" }, false, false],
+  ["an R1", { invoiceType: "R1", corrects }, true, false],
+  ["an R4 by differences", { invoiceType: "R4", corrects }, true, false],
+  [
+    "an R4 replacing in full",
+    { invoiceType: "R4", corrects: { ...corrects, inFull: true } },
+    true,
+    true,
+  ],
+  ["an R5", { invoiceType: "R5", corrects }, false, false],
+  ["no ticket", undefined, false, false],
+];
+
+it.each(cases)(
+  "%s delivers as a full invoice: %s; stands as one: %s",
+  (_name, result, delivers, stands) => {
+    expect(deliversAsFullInvoice(result)).toBe(delivers);
+    expect(standsAsFullInvoice(result)).toBe(stands);
+  },
+);

@@ -8,9 +8,11 @@ import {
   receiptRollColumns,
   isReceiptPrinter,
   deviceProfiles,
+  invoiceDeliveries,
   invoiceSeries,
   printers,
   printJobs,
+  saleLines,
   sales,
   taxpayer,
   withTransaction,
@@ -23,7 +25,7 @@ import { prepareIssueClock, type FiscalBackend, type TrustedClock } from "@waitr
 import { provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import { readReceiptIssuer } from "./receipt-issuer.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
-import { enqueueReceiptCopy } from "./receipt-print.js";
+import { enqueueOriginalReceipt, enqueueReceiptCopy } from "./receipt-print.js";
 import { printedCommands } from "./testing/decode-ticket.js";
 import { previewPrintJob } from "./print-job-preview.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
@@ -300,6 +302,106 @@ describe("the invoice a corrective names", () => {
     expect(sameLocalDay.issuedOffsetMinutes).toBe(120);
     expect(sameLocalDay).not.toHaveProperty("saleDay");
     expect(sameUtcDay.saleDay).toBe("2026-10-14");
+  });
+});
+
+describe("a full invoice's credit to zero", () => {
+  /** Credits the whole of `originalId` by differences for `reason`, naming its customer, as a whole
+   * credit stores it: minus its total and breakdown, each line reversed. */
+  async function creditToZero(originalId: string, reason: "article_80" | "other") {
+    return withTransaction(v.db, async (tx) => {
+      const [original] = await tx.select().from(sales).where(eq(sales.id, originalId));
+      const [series] = await tx
+        .insert(invoiceSeries)
+        .values({ nodeId: original!.nodeId, code: "RF", purpose: "full_corrective" })
+        .returning({ id: invoiceSeries.id });
+      const negate = (value: string) => (value.startsWith("-") ? value.slice(1) : `-${value}`);
+      const [credit] = await tx
+        .insert(sales)
+        .values({
+          ...original!,
+          id: undefined,
+          seriesId: series!.id,
+          invoiceNumber: 1,
+          total: -original!.total,
+          vatBreakdown: original!.vatBreakdown.map(({ rate, base, tax }) => ({
+            rate,
+            base: negate(base),
+            tax: negate(tax),
+          })),
+          supplyDay: null,
+          correctsSaleId: originalId,
+          correctionReason: reason,
+        })
+        .returning({ id: sales.id });
+      const lines = await tx.select().from(saleLines).where(eq(saleLines.saleId, originalId));
+      await tx.insert(saleLines).values(
+        lines.map((line) => ({
+          ...line,
+          id: undefined,
+          saleId: credit!.id,
+          quantity: -line.quantity,
+          lineTotal: -line.lineTotal,
+          lineGross: line.lineGross === null ? null : -line.lineGross,
+          correctsLineId: line.id,
+        })),
+      );
+      return credit!.id;
+    });
+  }
+
+  it.each([
+    ["other", "R4"],
+    ["article_80", "R1"],
+  ] as const)(
+    "types one for reason %s %s and prints it as a corrective of the invoice with minus its lines, for its customer",
+    async (reason, type) => {
+      const sale = await issue(false, true);
+      const creditId = await creditToZero(sale.saleId, reason);
+      await withTransaction(v.db, async (tx) => {
+        const original = await readTransactionReceipt(v.backend, tx, v.cfg, sale.saleId);
+        const ticket = await readTransactionReceipt(v.backend, tx, v.cfg, creditId);
+        expect(ticket.invoiceType).toBe(type);
+        expect(ticket.corrects).toEqual({
+          invoiceNumber: original.invoiceNumber,
+          issuedAt: AT,
+          issuedOffsetMinutes: 0,
+        });
+        expect(ticket.recipient).toEqual(original.recipient);
+        const job = await enqueueOriginalReceipt(tx, v.cfg, ticket, creditId, {
+          personId: v.adminId,
+          language: "en-GB",
+        });
+        if (typeof job === "string") throw new Error(`No original was queued: ${job}`);
+        expect(job.receiptCopy).toBe(false);
+        expect(
+          await tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, creditId)),
+        ).toMatchObject([{ medium: "receipt", printJobId: job.jobId, personId: v.adminId }]);
+        const [savedJob] = await tx.select().from(printJobs).where(eq(printJobs.id, job.jobId));
+        const { text } = previewPrintJob(savedJob!.payload!);
+        expect(text).toContain("Corrects invoice");
+        expect(text).not.toContain("Fully replaces invoice");
+        expect(text).not.toContain("Amount of the correction");
+        expect(text).toContain(CUSTOMER.legalName);
+        expect(text).toContain(CUSTOMER.taxId);
+        expect(text).toContain("-10.00");
+        expect(text).toContain("-€12.10");
+      });
+    },
+  );
+
+  it("still types a replacement of a full invoice R4, in full", async () => {
+    const sale = await issue(false, true);
+    const ticket = await withTransaction(v.db, async (tx) =>
+      readTransactionReceipt(
+        v.backend,
+        tx,
+        v.cfg,
+        await insertCorrective(tx, sale.saleId, { replaces: true }),
+      ),
+    );
+    expect(ticket.invoiceType).toBe("R4");
+    expect(ticket.corrects?.inFull).toBe(true);
   });
 });
 

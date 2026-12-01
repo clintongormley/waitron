@@ -19,6 +19,7 @@ import {
   readTicketReceiptPrint,
   retryTicketEmail,
   shouldRereadDelivery,
+  standsAsFullInvoice,
   ticketDeliveryTarget,
   type TicketDeliveryTarget,
 } from "./screens/ticket-delivery.js";
@@ -8223,7 +8224,7 @@ export class TillApp extends LitElement {
       .saleId=${open.saleId}
       .invoiceNumber=${this.result?.invoiceNumber ?? ""}
       .orderLabel=${this.result?.orderLabel ?? ""}
-      .fullInvoice=${this.result?.invoiceType === "F1" || this.result?.invoiceType === "R4"}
+      .fullInvoice=${standsAsFullInvoice(this.result)}
       .namesLocale=${this.result?.namesLocale ?? this.result?.locale ?? ""}
       .session=${open.session}
       .corrections=${open.corrections}

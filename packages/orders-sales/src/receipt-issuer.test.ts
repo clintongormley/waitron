@@ -13,9 +13,14 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { printsAsFullInvoice, readInvoiceTyping } from "./invoice-typing.js";
+import {
+  correctsWithoutReplacing,
+  printsAsFullInvoice,
+  readInvoiceTyping,
+} from "./invoice-typing.js";
 import { readReceiptIssuer } from "./receipt-issuer.js";
 
+const dated = { invoiceNumber: "F/3", issuedAt: "2026-10-16T23:30:00.000Z" };
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const filed = {
   verificationUrl: "https://fiscal-receipt.example/sale",
@@ -447,3 +452,67 @@ it("types an R1 and an R4 of a receipt's full invoice as correcting it, naming n
     });
   });
 });
+
+it("types a full invoice's credit to zero R4 for another cause and R1 for article 80, neither in full", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { invoice } = await insertSales(tx);
+    const [series] = await tx
+      .insert(invoiceSeries)
+      .values({ nodeId: invoice.nodeId, code: "RF", purpose: "full_corrective" })
+      .returning();
+    const credit = {
+      ...invoice,
+      id: undefined,
+      seriesId: series!.id,
+      issuedAt: "2026-10-21T09:00:00.000Z",
+      issuedOffsetMinutes: 120,
+      supplyDay: null,
+      total: -invoice.total,
+      correctsSaleId: invoice.id,
+    };
+    const [other, article80] = await tx
+      .insert(sales)
+      .values([
+        { ...credit, invoiceNumber: 1, correctionReason: "other" },
+        { ...credit, invoiceNumber: 2, correctionReason: "article_80" },
+      ])
+      .returning();
+    const corrects = {
+      invoiceNumber: "F/3",
+      issuedAt: "2026-10-16T23:30:00.000Z",
+      issuedOffsetMinutes: 120,
+    };
+    const fiscal = backend(filed);
+    expect(await readReceiptIssuer(fiscal, tx, saleId(other!.id))).toMatchObject({
+      invoiceType: "R4",
+      corrects,
+      recipient: { taxId: "AB123456", legalName: "Saved Customer", address: "2 Main Street" },
+    });
+    expect(await readReceiptIssuer(fiscal, tx, saleId(article80!.id))).toMatchObject({
+      invoiceType: "R1",
+      corrects,
+      recipient: { taxId: "AB123456", legalName: "Saved Customer", address: "2 Main Street" },
+    });
+    for (const credited of [other!, article80!]) {
+      const typing = await readInvoiceTyping(tx, credited);
+      expect(typing.corrects).toEqual(corrects);
+      expect(printsAsFullInvoice(typing.invoiceType)).toBe(true);
+      expect(correctsWithoutReplacing(typing)).toBe(true);
+    }
+  });
+});
+
+it.each([
+  ["an F1", { invoiceType: "F1" }, false],
+  ["an F2", { invoiceType: "F2" }, false],
+  ["an R1", { invoiceType: "R1", corrects: dated }, true],
+  ["an R4 by differences", { invoiceType: "R4", corrects: dated }, true],
+  ["an R4 replacing in full", { invoiceType: "R4", corrects: { ...dated, inFull: true } }, false],
+  ["an R5", { invoiceType: "R5", corrects: dated }, false],
+  ["no type", {}, false],
+] as const)(
+  "says whether %s corrects a full invoice without replacing it",
+  (_name, typing, expected) => {
+    expect(correctsWithoutReplacing(typing)).toBe(expected);
+  },
+);
