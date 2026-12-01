@@ -22,7 +22,37 @@ type MasterKeyFieldWords = {
   stopScan: string;
 };
 
-export const MASTER_KEY_FIELD_WORDS: Record<PackLocale, MasterKeyFieldWords> = {
+const catalan: MasterKeyFieldWords = {
+  label: "Clau mestra",
+  button: "Tria el PDF del paquet de recuperació",
+  visibility: {
+    show: "Mostra la clau",
+    hide: "Amaga la clau",
+    shown: "Clau visible",
+    hidden: "Clau amagada",
+  },
+  loaded: "Clau carregada",
+  notPack: "Aquest PDF no és un paquet de recuperació.",
+  damaged: "El PDF del paquet de recuperació està malmès. Escriu la clau o escaneja-la.",
+  damagedNoScan: "El PDF del paquet de recuperació està malmès. Escriu la clau.",
+  notWhole: "La clau mestra no és completa. Compara-la amb la del paquet de recuperació.",
+  wrongKey: (keyName) => `La clau mestra és incorrecta. Fes servir la del ${keyName}.`,
+  elsewhere: (heldBy) =>
+    heldBy === null
+      ? "Aquest paquet de recuperació no conté la clau mestra. Tria el paquet que la conté o escriu-ne la clau."
+      : `Aquest paquet de recuperació no conté la clau mestra. És al paquet de recuperació ${heldBy}. Tria’l o escriu-ne la clau.`,
+  scan: "Escaneja el paquet de recuperació",
+  scanning: "Posa el codi QR de la clau mestra davant de la càmera.",
+  notKeyCode: "Aquest no és el codi QR de la clau mestra.",
+  cameraFailed: "La càmera no està disponible. Escriu la clau o tria el PDF.",
+  camera: "Càmera",
+  stopScan: "Deixa d’escanejar",
+};
+
+export const MASTER_KEY_FIELD_WORDS: Record<
+  PackLocale | "ca-ES" | "ca-ES-valencia",
+  MasterKeyFieldWords
+> = {
   en: {
     label: "Master key",
     button: "Choose the recovery pack PDF",
@@ -74,5 +104,17 @@ export const MASTER_KEY_FIELD_WORDS: Record<PackLocale, MasterKeyFieldWords> = {
     cameraFailed: "La cámara no está disponible. Escribe la clave o elige el PDF.",
     camera: "Cámara",
     stopScan: "Dejar de escanear",
+  },
+  "ca-ES": catalan,
+  "ca-ES-valencia": {
+    ...catalan,
+    notPack: "Este PDF no és un paquet de recuperació.",
+    damaged: "El PDF del paquet de recuperació està danyat. Escriu la clau o escaneja-la.",
+    damagedNoScan: "El PDF del paquet de recuperació està danyat. Escriu la clau.",
+    elsewhere: (heldBy) =>
+      heldBy === null
+        ? "Este paquet de recuperació no conté la clau mestra. Tria el paquet que la conté o escriu-ne la clau."
+        : `Este paquet de recuperació no conté la clau mestra. Està en el paquet de recuperació ${heldBy}. Tria’l o escriu-ne la clau.`,
+    notKeyCode: "Este no és el codi QR de la clau mestra.",
   },
 };

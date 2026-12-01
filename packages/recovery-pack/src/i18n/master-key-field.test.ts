@@ -73,6 +73,16 @@ describe("the master-key field's words", () => {
     expect(MASTER_KEY_FIELD_WORDS[locale]).toMatchObject(words);
   });
 
+  it.each([
+    ["ca-ES", "Aquest"],
+    ["ca-ES-valencia", "Este"],
+  ] as const)("names the required key and pack in %s", (locale, article) => {
+    const words = MASTER_KEY_FIELD_WORDS[locale];
+    expect(words.wrongKey("2026-11-23 · QZJV")).toContain("2026-11-23 · QZJV");
+    expect(words.elsewhere(2)).toContain("paquet de recuperació 2");
+    expect(words.elsewhere(null)).toContain(`${article} paquet de recuperació`);
+  });
+
   it("says which pack holds the master key, when it is known", () => {
     expect(MASTER_KEY_FIELD_WORDS.en.elsewhere(2)).toBe(
       "This recovery pack does not hold the master key. It is on recovery pack 2: choose that pack, or type the key from it.",

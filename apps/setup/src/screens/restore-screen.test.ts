@@ -1188,24 +1188,48 @@ describe("Restore from backup's master key", () => {
     );
   }
 
-  it("asks for the master key in the shared field, with the scan and PDF controls", async () => {
-    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
-    const field = keyField(el);
-    expect(field).not.toBeNull();
-    expect(q(el, 'wt-input[name="recovery-key"]')).toBeNull();
-    expect(field.required).toBe(true);
-    expect(field.readPack).toBe(loadRecoveryPackReader);
-    expect(field.maxPdfBytes).toBe(MAX_PACK_PDF);
-    const { field: text } = await keyText(el);
-    expect(text.label).toBe("Master key");
-    expect(text.getAttribute("hint")).toBeNull();
-    expect(canFilm()).toBe(true);
-    expect(
-      [...field.shadowRoot!.querySelectorAll("wt-button")].map((button) =>
-        button.textContent!.trim(),
-      ),
-    ).toEqual(expect.arrayContaining(["Scan the recovery pack", "Choose the recovery pack PDF"]));
-  });
+  it.each([
+    ["en-GB", "Master key", "Scan the recovery pack", "Choose the recovery pack PDF"],
+    [
+      "es-ES",
+      "Clave maestra",
+      "Escanear el paquete de recuperación",
+      "Elegir el PDF del paquete de recuperación",
+    ],
+    [
+      "ca-ES",
+      "Clau mestra",
+      "Escaneja el paquet de recuperació",
+      "Tria el PDF del paquet de recuperació",
+    ],
+    [
+      "ca-ES-valencia",
+      "Clau mestra",
+      "Escaneja el paquet de recuperació",
+      "Tria el PDF del paquet de recuperació",
+    ],
+  ])(
+    "asks for the master key with the scan and PDF controls in %s",
+    async (locale, label, scan, pdf) => {
+      setLocale(locale);
+      const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+      const field = keyField(el);
+      expect(field).not.toBeNull();
+      expect(q(el, 'wt-input[name="recovery-key"]')).toBeNull();
+      expect(field.required).toBe(true);
+      expect(field.readPack).toBe(loadRecoveryPackReader);
+      expect(field.maxPdfBytes).toBe(MAX_PACK_PDF);
+      const { field: text } = await keyText(el);
+      expect(text.shadowRoot!.querySelector("label")?.textContent?.trim()).toContain(label);
+      expect(text.getAttribute("hint")).toBeNull();
+      expect(canFilm()).toBe(true);
+      expect(
+        [...field.shadowRoot!.querySelectorAll("wt-button")].map((button) =>
+          button.textContent!.trim(),
+        ),
+      ).toEqual(expect.arrayContaining([scan, pdf]));
+    },
+  );
 
   it("a pack PDF fills the master key", async () => {
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
