@@ -1,6 +1,9 @@
 # Overpaid open bills · PR 1
 
-The watcher assigned the first server slice in Lane F questions.md on 1 December at 05:26.
+The watcher assigned the first server slice on 1 December at 05:26 and cleared it at 05:49 in
+Lane F questions.md. The owner's answers in `desk/done/20261124-2247-L-overpaid-open-bills.md`
+(24 November) were "y" at 23:09 to the five points and "yes build it, and make the cash back an
+assignable permission" at 23:2x to the revised design.
 [Design §§1, 5–6, 8, 10–12](../specs/2026-11-24-overpaid-open-bills-design.md).
 Main includes Till Give money back #4300 (`787644b5f502530bffab35ea875ef270376b1f34`), its
 cleanup #4344 (`c19dad836f1cdad2b678941a0b148291003332ca`), and A1515-1 PR 2 #4280
@@ -20,7 +23,8 @@ receipt). Cancelling to empty is allowed. Moving the last dish off a bill holdin
 - In `adjustments-apply.ts`, check the proposed effective total in preview and the same rule on
   write. Use `plan.asked.after` for a whole-bill discount. For a line edit with held discounts,
   use `withWriteUndone` around the existing line writes and read `storedOrderTotal`. Keep the
-  recorded cancel reduction. A1621 D12 retires the discount list with the cancel refusal.
+  recorded cancel reduction. A1621 D12's discount list goes with the old refusal.
+  `bill.below_advances` carries no discount list.
 - In `bill-actions.ts`, `table-actions.ts` and `working-order-transfer.ts`, check edited sources
   and existing destinations after regrouping and discount sharing. Read `takesEveryDish` before
   the move, including a loose split leaving a draft. After the in-flight and advance checks,
@@ -30,7 +34,7 @@ receipt). Cancelling to empty is allowed. Moving the last dish off a bill holdin
 - Keep payment-in-progress checks, refund and settlement paths, and the existing payment and
   closing limits. A bill that still has extra money files nothing on the edit. The existing
   refund, tip and exact-payment paths settle it. Move and Split may show a generic advance
-  refusal until PR 4 adds edit-specific wording and retires the obsolete cancel prompt.
+  refusal until PR 4 adds edit-specific wording and removes the till's cancel-below-paid prompt.
 
 ## Test first
 
@@ -55,7 +59,7 @@ Run the affected server files and typecheck. With both fiscal suites untouched, 
 `pnpm --filter @waitron/fiscal-verifactu exec vitest run src/write-path.e2e.test.ts src/inmutabilidad.test.ts`.
 Estimate +120/−80 production lines and +250–360/−140–230 test lines. Update `docs/backlog.md`.
 PRs 2–4 cover day close, cash for card and till controls. PR 1 reuses the schema and filing paths.
-Day close currently skips an overpaid bill without issuing a receipt or alert. Proposed release
-order is PRs 1 and 2 together at venues, pending the watcher’s decision. Build after clearance.
+On its own, PR 1 lets more edits leave an overpaid bill open with no receipt or alert at day close.
+PRs 1 and 2 land separately and ship together in the first version that reaches venues.
 Two Claude run-it reviews, a fresh read of fixes and exact-head CI precede the owner’s landing.
 Relay D25 to Lane B.
