@@ -3911,21 +3911,24 @@ the other venue's secrets: the authority every one of its tills trusts, and the 
 its sealed credentials. A box with no `tls/` and no `secrets.env` mints a fresh set at its
 next setup start (`ensureBoxSecrets`); an empty `tls/` sends a start with no operator certificate to connection repair instead,
 unless the staged reset described below is pending (`needsConnectionBootstrap`, `apps/server/src/recovery-listener.ts`).
-A box that never joined keeps its certificate under both resets. A spare
-later promoted keeps the marker, so a plain reset of it also removes `tls/`, and its devices must
-trust it again. While a staged reset that will empty `tls/`, or one that finds `secrets.env` gone and `tls/` an
+A box that never joined keeps its certificate under both resets. Promotion keeps the join
+marker. Resetting a promoted spare clears the venue authority it imported at join, including
+its signing key. Devices must trust the box again after it sets up with a fresh authority.
+While a staged reset that will empty `tls/`, or one that finds `secrets.env` gone and `tls/` an
 empty folder (not a link), is pending (`stagedResetEmptiesTls`),
 the image's start (`runEntry`) skips its connection check, which would otherwise send a
 part-emptied `tls/` to connection repair before the reset re-runs; with no such reset pending, the
 same `tls/` still goes to repair. A linked `tls/` emptied by a staged reset cut short after its
 joined record went still goes to repair.
 
-**Every start checks its leaf.** `ensureLeaf` (`apps/server/src/box-secrets.ts`) reissues the
+**The start checks its managed leaf after admission.** `ensureLeaf` (`apps/server/src/box-secrets.ts`) reissues the
 leaf when it lacks one of the box's names or a current address, does not verify through the intermediate in
 `tls/server.pem` to the root in `tls/ca.crt`, or does not match the private key in `tls/server.pem`,
-and otherwise leaves it byte for byte. A start that refuses, and a box another box has fenced, leave `tls/` as it was; a failed
-reissue logs `tls.leaf_reissue_failed` and the start carries on, because a wrong name is no
-reason to stop selling.
+and otherwise leaves it byte for byte. Waiting and restricted listeners use the existing
+certificate, so a new IP address can trigger a browser warning on the HTTPS carry-on page.
+A peer can still report a takeover while the box waits. Delaying the check preserves the
+certificate files if the start refuses or the box is fenced. A failed reissue logs
+`tls.leaf_reissue_failed` and the start carries on, because a wrong name is no reason to stop selling.
 
 **Guards.** `apps/server/src/box-tls-install.test.ts` (every crash point of the install),
 `box-secrets.test.ts` (one flushed leaf replacement and its failure cases),
@@ -3934,7 +3937,9 @@ the marker-last order; `reset-request.test.ts` also starts the real entry after 
 in `tls/`), `connection-bootstrap.entry.test.ts` (both entries finish a cut-short install before
 their connection check), `box-leaf-names.test.ts`, the start-up reissue cases in `boot.test.ts` and
 `boot.mirror.test.ts`, the refused-restore cases in `boot.restore.test.ts`, and the restricted start
-in `boot.reconcile.test.ts`. Weaker than the rule: nothing checks that a
+in `boot.reconcile.test.ts`, which checks that the PEM is unchanged. The peer-wait cases in
+`boot.start-check.test.ts` check the sales hold and advertised names. The certificate served
+during the wait is outside those cases. Weaker than the rule: nothing checks that a
 NEW entry point which reads `tls/` calls `finishTlsInstall` first.
 
 ## A solo box stays stopped when it verifies a replacement

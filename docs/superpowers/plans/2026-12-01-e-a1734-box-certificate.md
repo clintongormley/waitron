@@ -20,7 +20,8 @@ The three cases are in [the failover backlog](../../backlog/replication-cloud.md
    They check intact bytes, key matching and TLS context creation at the relevant cut points.
 3. **Reset after promotion.** Record the reset as deliberate. `joinedAnotherBox` reads the marker
    for the staged reset and self-reset admission. The plain reset and the upgrade script read it
-   directly. Promotion changes the box's role. Reset still discards the authority imported
+   directly. The environment-recovery move uses it to decide whether to move `tls/`.
+   Promotion changes the box's role. Reset still discards the authority imported
    at join, including the limited signing key. Devices need to trust the box again. Cite the
    joined and never-joined cases in `scripts/waitron-sh.test.mjs` and the staged reset cases in
    `reset-request.test.ts`. Keep the linked-folder repair exception in the conventions.

@@ -332,8 +332,7 @@ describe("reissueBoxLeaf", () => {
     expect((await stat(join(d, "tls", "server.pem"))).mode & 0o777).toBe(0o600);
   });
 
-  // The listener reads both files and refuses a certificate whose key does not match, so a write
-  // that fails part-way must leave the pair it found.
+  // A failed write of the replacement leaves the old server.pem intact.
   it.each(["server.pem"])(
     "keeps the old, matching pair when writing the new %s fails",
     async (blocked) => {
