@@ -548,6 +548,27 @@ describe("till-device-sheet: the Invoice printer row", () => {
     expect(row.options.find((option) => option.value === row.value)?.label).toBe("Office");
   });
 
+  it("closes on the row its id names, not the first row with its name, and on the name alone when no row is that printer", async () => {
+    const twins = invoicePrinterOptions(
+      {
+        ...OPTIONS,
+        printers: OPTIONS.printers.map((printer) =>
+          printer.id === "pp-back" ? { ...printer, name: "Office" } : printer,
+        ),
+      },
+      true,
+    );
+    const { el } = await mountInvoice({
+      invoicePrinter: { name: "Office", row: "pp-back", options: twins },
+    });
+    expect(box(el, "invoicePrinterId").value).toBe("pp-back");
+    el.invoicePrinter = { name: "Office", row: null, options: twins };
+    await el.updateComplete;
+    const row = box(el, "invoicePrinterId");
+    expect(row.options).toHaveLength(twins.length + 1);
+    expect(twins.some((option) => option.value === row.value)).toBe(false);
+  });
+
   it("raises its own event for a pick, never a device pick, and shows the pick while it saves", async () => {
     const { el, picks, invoicePicks } = await mountInvoice();
     await open(el);

@@ -10900,7 +10900,7 @@ export class TillApp extends LitElement {
         .autoPicking=${this.payAutoPicking}
         .readerReason=${reason?.line ?? null}
         .readerHint=${reason?.hint ?? null}
-        .equipmentBusy=${this.equipmentBusy}
+        .equipmentBusy=${this.equipmentBusy || this.#payPrinter.busy}
         .equipmentSaving=${this.payEquipmentSaving}
         .equipmentErrors=${this.payEquipmentErrors}
         .invoicePrinter=${this.#payPrinter.sheet(open, choice.invoice, this.handheldMode)}

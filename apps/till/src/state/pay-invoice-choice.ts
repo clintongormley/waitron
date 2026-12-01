@@ -62,17 +62,21 @@ function deliveryOf(
   const elsewhere = savedElsewhere(delivery, equipment?.deviceId);
   const own = elsewhere ? ownInvoicePrinter(equipment) : null;
   if (own !== null && (printsReceipts || own.kind === "a4"))
-    return { by: "print", printer: own.name };
-  if (delivery.medium === "a4" && !elsewhere)
-    return { by: "print", printer: printerName(equipment, delivery.pagePrinterId) };
+    return { by: "print", printer: own.name, printerId: own.id };
+  if (delivery.medium === "a4" && !elsewhere) {
+    const printerId = delivery.pagePrinterId;
+    return { by: "print", printer: printerName(equipment, printerId), printerId };
+  }
+  const printerId = delivery.medium === "receipt" && !elsewhere ? delivery.printerId : undefined;
   const chosen =
-    delivery.medium === "receipt" && delivery.printerId !== undefined && !elsewhere
-      ? invoiceReceiptPrinterName(equipment, delivery.printerId, printsReceipts)
-      : null;
-  if (chosen !== null) return { by: "print", printer: chosen };
+    printerId === undefined
+      ? null
+      : invoiceReceiptPrinterName(equipment, printerId, printsReceipts);
+  if (printerId !== undefined && chosen !== null)
+    return { by: "print", printer: chosen, printerId };
   if (!printsReceipts) return null;
-  const receipt = equipment?.roles.find((role) => role.role === "receipt")?.resolved?.name;
-  return receipt === undefined ? null : { by: "print", printer: receipt };
+  const receipt = equipment?.roles.find((role) => role.role === "receipt")?.resolved;
+  return receipt == null ? null : { by: "print", printer: receipt.name, printerId: receipt.id };
 }
 
 /** The server refuses Receipt instead once a payment other than an advance is received

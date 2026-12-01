@@ -11,7 +11,13 @@ import type { SheetInvoicePrinter } from "../widgets/device-sheet.js";
 import type { InvoiceRecipient } from "../widgets/invoice-details-fields.js";
 import type { PayInvoice } from "../widgets/pay-invoice-line.js";
 import type { EquipmentCode } from "./equipment-nfc.js";
-import { invoicePrinterOptions, rowDelivery, rowPrinter } from "./invoice-printer-options.js";
+import {
+  invoicePrinterOptions,
+  printerRowOf,
+  rowDelivery,
+  rowPrinter,
+} from "./invoice-printer-options.js";
+import { stickerName } from "./pay-equipment.js";
 import type { PayInvoiceFacts } from "./pay-invoice-choice.js";
 import type { BillPaying, PayingOrder } from "./table-pay-quote.js";
 import type { WorkingOrderStore } from "./working-order.js";
@@ -31,8 +37,10 @@ export function sheetInvoicePrinter(
 ): SheetInvoicePrinter | null {
   const delivery = invoice?.delivery;
   if (delivery?.by !== "print" || delivery.printer === null) return null;
+  const id = delivery.printerId;
   return {
     name: delivery.printer,
+    ...(id === undefined ? {} : { row: printerRowOf(read, id) ?? null }),
     options: read === null ? [] : invoicePrinterOptions(read, handheld),
   };
 }
@@ -88,17 +96,30 @@ export interface PayPrinterTill {
 }
 
 /**
- * Pay's Invoice printer row: a pick, or a printer's scanned sticker, moves this bill's invoice with
- * its customer unchanged; a pick then makes the printer this device's invoice printer, as the
- * Receipt printer row does, and a sticker is then picked up as any sticker is. Listens on the app
- * for the sheet's `pay-device-sheet-open` and `pay-invoice-printer`.
+ * Pay's Invoice printer row: a pick, or a printer's scanned sticker while the sheet is open over the
+ * row, moves this bill's invoice with its customer unchanged; a pick then makes the printer this
+ * device's invoice printer, as the Receipt printer row does, and a sticker is then picked up as any
+ * sticker is. One pick or sticker moves the invoice at a time, and Pay holds payment while it is
+ * out, Pay's refresh included. Listens on the app for the sheet's `pay-device-sheet-open`,
+ * `pay-device-sheet-close` and `pay-invoice-printer-pick`.
  */
 export class PayInvoicePrinter implements ReactiveController {
   #read: PayInvoiceOptions | null = null;
+  #reads = 0;
+  /** The latest read sent, so a sticker can wait for its answer. */
+  #reading: { billId: string; answered: Promise<void> } | null = null;
+  /** The Pay window whose sheet is open over the row. */
+  #openOn: number | null = null;
+  #held = false;
   readonly #opened = (event: Event) => {
-    const open = this.till.paying();
-    if (open !== null) void this.read(open.billId);
     event.stopPropagation();
+    const open = this.till.paying();
+    this.#openOn = open?.id ?? null;
+    if (open !== null) void this.read(open.billId);
+  };
+  readonly #closed = (event: Event) => {
+    event.stopPropagation();
+    this.#openOn = null;
   };
   readonly #picked = (event: Event) => {
     event.stopPropagation();
@@ -115,12 +136,20 @@ export class PayInvoicePrinter implements ReactiveController {
 
   hostConnected(): void {
     this.host.addEventListener("pay-device-sheet-open", this.#opened);
-    this.host.addEventListener("pay-invoice-printer", this.#picked);
+    this.host.addEventListener("pay-device-sheet-close", this.#closed);
+    this.host.addEventListener("pay-invoice-printer-pick", this.#picked);
   }
 
   hostDisconnected(): void {
     this.host.removeEventListener("pay-device-sheet-open", this.#opened);
-    this.host.removeEventListener("pay-invoice-printer", this.#picked);
+    this.host.removeEventListener("pay-device-sheet-close", this.#closed);
+    this.host.removeEventListener("pay-invoice-printer-pick", this.#picked);
+  }
+
+  /** A pick or sticker is moving this invoice: from its save to Pay's refresh, and for a pick to
+   * the device's answer. */
+  get busy(): boolean {
+    return this.#held;
   }
 
   /** The row for Pay window `open`, whose line shows `invoice`. */
@@ -136,36 +165,63 @@ export class PayInvoicePrinter implements ReactiveController {
     return this.#read?.billId === billId ? this.#read.options : null;
   }
 
-  /** Reads the rows when the sheet opens over a printed full invoice, and after a refusal. */
+  /** Reads the rows when the sheet opens over a printed full invoice, and after the box says the
+   * chosen printer is no longer offered; only the latest read's answer is kept. */
   async read(billId: string): Promise<void> {
-    const options = await this.till.readOptions(billId);
-    if (this.till.paying()?.billId !== billId) return;
-    this.#read = { billId, options };
-    this.host.requestUpdate();
+    const read = ++this.#reads;
+    const answered = this.till.readOptions(billId).then((options) => {
+      if (read !== this.#reads || this.till.paying()?.billId !== billId) return;
+      this.#read = { billId, options };
+      this.host.requestUpdate();
+    });
+    this.#reading = { billId, answered };
+    await answered;
   }
 
   async pick(value: string): Promise<void> {
+    if (this.#held) return;
     const options = this.#read?.options ?? null;
-    if (!(await this.#move(value))) return;
-    const id = devicePrinterPick(options, value, this.till.equipment());
-    if (id !== undefined) await this.till.pickDevice(id);
+    await this.#hold(async () => {
+      if (!(await this.#move(value))) return;
+      const id = devicePrinterPick(options, value, this.till.equipment());
+      if (id !== undefined) await this.till.pickDevice(id);
+    });
   }
 
+  /** A printer sticker that arrives while the sheet is open over the row waits for the row's list,
+   * then moves the invoice when the list offers it. */
   async sticker(code: EquipmentCode): Promise<void> {
     const open = this.till.paying();
-    const read = this.#read;
     const pay = this.host.shadowRoot?.querySelector<TillBillPayDialog>("till-bill-pay-dialog");
-    const listed =
+    const shown =
       code.kind === "printer" &&
-      (pay?.invoicePrinter ?? null) !== null &&
-      read !== null &&
-      read.billId === open?.billId &&
-      rowDelivery(read.options, code.id) !== undefined;
-    if (listed) await this.#move(code.id);
+      open !== null &&
+      this.#openOn === open.id &&
+      (pay?.invoicePrinter ?? null) !== null;
+    let moved = false;
+    if (shown) {
+      const reading = this.#reading;
+      if (reading?.billId === open.billId) await reading.answered;
+      const row = printerRowOf(this.#optionsOf(open.billId), code.id);
+      if (row !== undefined && !this.#held) moved = await this.#hold(() => this.#move(row));
+    }
+    // A printer offered only for invoices has nothing to pick up: the move was the outcome.
+    if (moved && stickerName(code, this.till.equipment()) === null) return;
     await this.till.pickUpSticker(code);
   }
 
-  /** True once the bill's choice is saved. */
+  async #hold<T>(work: () => Promise<T>): Promise<T> {
+    this.#held = true;
+    this.host.requestUpdate();
+    try {
+      return await work();
+    } finally {
+      this.#held = false;
+      this.host.requestUpdate();
+    }
+  }
+
+  /** True once the bill's choice is saved; Pay is read again whatever the answer. */
   async #move(value: string): Promise<boolean> {
     const { till, store } = this;
     const open = till.paying();
@@ -194,18 +250,16 @@ export class PayInvoicePrinter implements ReactiveController {
     } catch (error) {
       moved = false;
       const refusal = invoiceRefusalOf(error);
-      const refused = definitelyRefused(error);
       const gone = refusal.code === "invoice_delivery.printer_invalid";
       if (still())
         till.error(
-          !refused
+          !definitelyRefused(error)
             ? t("bill_pay.invoice_unanswered")
             : gone
               ? t("invoice.printer_gone")
               : refusal.message,
         );
       if (gone) await this.read(billId);
-      if (refused) return false;
     } finally {
       till.saving((saving) => (saving?.role === "invoice" ? null : saving));
     }

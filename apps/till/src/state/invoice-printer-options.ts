@@ -80,6 +80,16 @@ export function rowPrinter(
   );
 }
 
+/** The Printer row of printer `id`; undefined for a printer not offered. */
+export function printerRowOf(
+  options: InvoiceDeliveryOptions | null,
+  id: string,
+): string | undefined {
+  const offered = [...a4Printers(options), ...receiptPrinters(options)];
+  const printer = offered.find((each) => each.id === id);
+  return printer === undefined ? undefined : printerRow(printer);
+}
+
 /** What Printer row `value` sends; undefined for a row not offered. */
 export function rowDelivery(
   options: InvoiceDeliveryOptions | null,

@@ -4,9 +4,12 @@ import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import { fill, t } from "../i18n/t.js";
 
-/** Where a saved full invoice goes; a printer the caller cannot name is null. */
+/** Where a saved full invoice goes; a printer the caller cannot name is null. `printerId` is the
+ * named printer's id, where the caller knows it. */
 export type PayInvoiceDelivery =
-  { by: "print"; printer: string | null } | { by: "email"; address: string } | null;
+  | { by: "print"; printer: string | null; printerId?: string }
+  | { by: "email"; address: string }
+  | null;
 
 export interface PayInvoice {
   name: string;

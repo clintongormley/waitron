@@ -44,6 +44,9 @@ export type DeviceSheetPick =
  * rows, none while they are unread. A pick raises `device-sheet-invoice-pick` with the row. */
 export interface SheetInvoicePrinter {
   name: string;
+  /** The row of the printer Pay's line names, found by its id; null when no row is that printer.
+   * Without it the row is found by `name`. */
+  row?: string | null;
   options: InvoicePrinterOption[];
 }
 
@@ -52,8 +55,6 @@ const NAMED = "named";
 
 type SheetRole = "card_terminal" | "receipt" | "payment_slip" | "cash_drawer";
 
-/** Each row's flag is the one that offers what the row serves: Charge, a printed receipt or slip,
- * the drawer. */
 const ROWS: { role: SheetRole; name: string; needs: CapabilityFlag }[] = [
   { role: "card_terminal", name: "cardReaderId", needs: "integrated-card-payment" },
   { role: "receipt", name: "receiptPrinterId", needs: "print-receipt" },
@@ -258,7 +259,7 @@ export class TillDeviceSheet extends LitElement {
   /** Why this device no longer has the reader it had, and what to do about it. */
   @property({ attribute: false }) readerReason: string | null = null;
   @property({ attribute: false }) readerHint: string | null = null;
-  /** Shown in Receipt printer's place while a full invoice is printed. */
+  /** Shown in Receipt printer's place while a full invoice is printed, whatever the flags. */
   @property({ attribute: false }) invoicePrinter: SheetInvoicePrinter | null = null;
   /** A practice payment's reader: shown, never chosen. */
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
@@ -373,7 +374,9 @@ export class TillDeviceSheet extends LitElement {
 
   #invoiceField(invoice: SheetInvoicePrinter): TemplateResult {
     const options: ComboboxOption[] = [...invoice.options];
-    const named = options.find((option) => option.label === invoice.name)?.value;
+    const named = options.find((option) =>
+      invoice.row === undefined ? option.label === invoice.name : option.value === invoice.row,
+    )?.value;
     if (named === undefined) options.unshift({ value: NAMED, fixed: true, label: invoice.name });
     const value = (this.saving?.role === "invoice" ? this.saving.id : undefined) ?? named ?? NAMED;
     const printer = payPrinterOf(this.equipment);

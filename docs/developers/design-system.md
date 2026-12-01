@@ -1030,10 +1030,10 @@ camera on, which keeps scanning device stickers, and one boxed dropdown per devi
 the card reader only with `integrated-card-payment`, the drawer only with `open-cash-drawer`, the
 receipt and slip printers only with `print-receipt`. A row with nothing listed still shows while it
 holds a refusal, and the card reader's while a practice payment fixes it. A refusal under a row
-starts under the row's label. While a full invoice is printed, an Invoice printer row takes Receipt
-printer's place, listing the full invoice screen's Printer rows in that screen's order
-(`preserve-order`); its list opens below the field (`open-below`) and ends above Done, which stays
-below the sheet's scrolling part.
+starts under the row's label. While a full invoice is printed, an Invoice printer row shows in
+Receipt printer's place whatever the flags, listing the full invoice screen's Printer rows in that
+screen's order (`preserve-order`); its list opens below the field (`open-below`) and ends above
+Done, which stays below the sheet's scrolling part.
 The Equipment sheet centres at form width or fills a narrower area.
 It only shows and asks; the app sends every pick. Set `disabled` while money is moving, which also
 closes an open sheet, and `badge` when the receipt cannot print now. Other Pay views that choose a

@@ -12,6 +12,7 @@ import { invoicePrinterOptions } from "./state/invoice-printer-options.js";
 import {
   billOf,
   deviceSheet,
+  dialog,
   flush,
   openDeviceSheet,
   openDialog,
@@ -70,8 +71,19 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   cleanupWidgets();
 });
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
 
 async function openPay(overrides: Record<string, unknown> = {}) {
   const api = stubApi({
@@ -118,6 +130,26 @@ async function openPayWithPortable() {
   return opened;
 }
 
+function scan(el: TillApp, id: string): void {
+  deviceSheet(el)!
+    .shadowRoot!.querySelector("till-equipment-scanner")!
+    .dispatchEvent(
+      new CustomEvent("equipment-scanned", {
+        detail: { kind: "printer", id },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+}
+
+async function pressDone(el: TillApp): Promise<void> {
+  deviceSheet(el)!.shadowRoot!.querySelector<HTMLElement>("[data-device-sheet-done]")!.click();
+  await flush(el);
+}
+
+const deliveriesSent = (api: TillApi) =>
+  vi.mocked(api.setOrderInvoiceChoice).mock.calls.map(([, body]) => body.delivery);
+
 async function tapPortable(el: TillApp): Promise<void> {
   await vi.waitFor(() => expect(FakeNdefReader.instances.at(-1)?.signal).toBeDefined());
   FakeNdefReader.instances.at(-1)!.read(`waitron-equipment:printer:${PRINTER_ID}`);
@@ -145,12 +177,19 @@ describe("till-app: Pay's Invoice printer row", () => {
   });
 
   it("moves this invoice, then this device's invoice printer, and Pay's line names the new printer", async () => {
-    const { el, api } = await openPay();
+    const saved = deferred<{ revision: number }>();
+    const { el, api } = await openPay({
+      setOrderInvoiceChoice: vi.fn().mockReturnValue(saved.promise),
+    });
     await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(4));
     vi.mocked(api.getPartyBills).mockResolvedValue([
       savedOn({ medium: "a4", pagePrinterId: "pp-back", deviceId: "till-dev" }),
     ]);
     await chooseOption(row(el, "invoicePrinterId")!, "pp-back");
+    await flush(el, 6);
+    expect(api.setOrderInvoiceChoice).toHaveBeenCalledTimes(1);
+    expect(equipmentSent(api), "the device waits for the bill's answer").toEqual([]);
+    saved.resolve({ revision: 8 });
     await flush(el, 6);
 
     expect(
@@ -258,5 +297,204 @@ describe("till-app: Pay's Invoice printer row", () => {
     expect(equipmentSent(api)).toEqual([
       { kind: "printer", selection: { id: PRINTER_ID }, via: "scan" },
     ]);
+  });
+
+  it("leaves this invoice alone for an NFC tap after the sheet is closed", async () => {
+    const { el, api } = await openPayWithPortable();
+    await pressDone(el);
+    await tapPortable(el);
+
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+    expect(equipmentSent(api)).toEqual([
+      { kind: "printer", selection: { id: PRINTER_ID }, via: "scan" },
+    ]);
+  });
+
+  it("waits for the opened sheet's list before deciding on a scanned sticker", async () => {
+    const list = deferred<InvoiceDeliveryOptions>();
+    const { el, api } = await openPay({
+      getInvoiceDeliveryOptions: vi.fn().mockReturnValue(list.promise),
+    });
+    scan(el, "p2");
+    await flush(el, 6);
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+    expect(equipmentSent(api), "the sticker waits for the list").toEqual([]);
+    list.resolve(OPTIONS);
+    await flush(el, 6);
+
+    expect(deliveriesSent(api)).toEqual([{ medium: "receipt", printerId: "p2" }]);
+    expect(equipmentSent(api)).toEqual([{ kind: "printer", selection: { id: "p2" }, via: "scan" }]);
+  });
+
+  describe("two A4 printers with one name", () => {
+    const SECOND = equipmentItem("pp-back", "Office", { kind: "a4" });
+    const twins = (bill: InvoiceDeliveryChoice) =>
+      openPay({
+        getDeviceEquipment: vi.fn().mockResolvedValue({
+          ...EQUIPMENT,
+          roles: [EQUIPMENT.roles[0]!, roleOf("invoice", OFFICE, [OFFICE, SECOND, TERRACE])],
+        }),
+        getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
+          ...OPTIONS,
+          printers: OPTIONS.printers.map((printer) =>
+            printer.id === "pp-back" ? { ...printer, name: "Office" } : printer,
+          ),
+        }),
+        getPartyBills: vi.fn().mockResolvedValue([savedOn(bill)]),
+      });
+
+    it("closes on the printer the bill names, and moves it to the other", async () => {
+      const { el, api } = await twins({
+        medium: "a4",
+        pagePrinterId: "pp-back",
+        deviceId: "till-dev",
+      });
+      await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(4));
+      expect(row(el, "invoicePrinterId")!.value).toBe("pp-back");
+      await chooseOption(row(el, "invoicePrinterId")!, "a4");
+      await flush(el, 6);
+
+      expect(deliveriesSent(api)).toEqual([{ medium: "a4", pagePrinterId: "pp-office" }]);
+    });
+  });
+
+  it("moves this invoice to the device's own A4 invoice printer when its sticker is scanned", async () => {
+    const { el, api } = await openPay({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          savedOn({ medium: "a4", pagePrinterId: "pp-back", deviceId: "till-dev" }),
+        ]),
+    });
+    await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(4));
+    scan(el, "pp-office");
+    await flush(el, 6);
+
+    expect(deliveriesSent(api)).toEqual([{ medium: "a4", pagePrinterId: "pp-office" }]);
+  });
+
+  it("does not call a printer offered only for invoices unavailable once this invoice moved to it", async () => {
+    const { el, api } = await openPay();
+    await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(4));
+    scan(el, "pp-back");
+    await flush(el, 6);
+
+    expect(deliveriesSent(api)).toEqual([{ medium: "a4", pagePrinterId: "pp-back" }]);
+    expect(equipmentSent(api)).toEqual([]);
+    expect(text(deviceSheet(el)!.shadowRoot!.querySelector(".content"))).not.toContain(
+      t("equipment.scan_not_available"),
+    );
+  });
+
+  it("still calls such a printer unavailable when the box refused to move this invoice", async () => {
+    const { el } = await openPay({
+      setOrderInvoiceChoice: vi
+        .fn()
+        .mockRejectedValue({ code: "working_order.out_of_date", status: 409 }),
+    });
+    await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(4));
+    scan(el, "pp-back");
+    await flush(el, 6);
+
+    expect(text(deviceSheet(el)!.shadowRoot!.querySelector(".content"))).toContain(
+      t("equipment.scan_not_available"),
+    );
+  });
+
+  it("takes no second pick while the first is saving, and clears the saving note when it ends", async () => {
+    const saved = deferred<{ revision: number }>();
+    const { el, api } = await openPay({
+      setOrderInvoiceChoice: vi.fn().mockReturnValue(saved.promise),
+    });
+    await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(4));
+    await chooseOption(row(el, "invoicePrinterId")!, "pp-back");
+    await flush(el);
+    await chooseOption(row(el, "invoicePrinterId")!, "p2");
+    await flush(el);
+    expect(deliveriesSent(api)).toEqual([{ medium: "a4", pagePrinterId: "pp-back" }]);
+    saved.resolve({ revision: 8 });
+    await flush(el, 6);
+
+    expect(deliveriesSent(api)).toHaveLength(1);
+    await vi.waitFor(() =>
+      expect(deviceSheet(el)!.shadowRoot!.querySelector('[data-pay-note="invoice"]')).toBeNull(),
+    );
+  });
+
+  it("holds Pay's payment buttons while the bill's save and Pay's refresh are out", async () => {
+    const saved = deferred<{ revision: number }>();
+    const { el, api } = await openPay({
+      setOrderInvoiceChoice: vi.fn().mockReturnValue(saved.promise),
+    });
+    await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(4));
+    expect(dialog(el)!.equipmentBusy).toBe(false);
+    const refreshed = deferred<unknown>();
+    vi.mocked(api.getPartyBills).mockReturnValueOnce(refreshed.promise as never);
+    await chooseOption(row(el, "invoicePrinterId")!, "pp-back");
+    await flush(el);
+    expect(dialog(el)!.equipmentBusy, "while the bill's save is out").toBe(true);
+    saved.resolve({ revision: 8 });
+    await flush(el);
+    expect(dialog(el)!.equipmentBusy, "while Pay's refresh is out").toBe(true);
+    refreshed.resolve([savedOn({ medium: "a4", pagePrinterId: "pp-back", deviceId: "till-dev" })]);
+    await vi.waitFor(() => expect(dialog(el)!.equipmentBusy).toBe(false));
+  });
+
+  it("refreshes Pay after the box refuses the bill's write as out of date, keeping the refusal under the row", async () => {
+    const refused = deferred<{ revision: number }>();
+    const { el, api } = await openPay({
+      setOrderInvoiceChoice: vi
+        .fn()
+        .mockReturnValueOnce(refused.promise)
+        .mockResolvedValue({ revision: 10 }),
+    });
+    await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(4));
+    await chooseOption(row(el, "invoicePrinterId")!, "pp-back");
+    await flush(el);
+    vi.mocked(api.getPartyBills).mockResolvedValue([{ ...ON_OFFICE, revision: 9 }]);
+    refused.reject({ code: "working_order.out_of_date", status: 409 });
+    await flush(el, 6);
+    const refusal = row(el, "invoicePrinterId")!.error;
+    expect(refusal).not.toBe("");
+    await chooseOption(row(el, "invoicePrinterId")!, "pp-back");
+    await flush(el, 6);
+
+    expect(
+      vi.mocked(api.setOrderInvoiceChoice).mock.calls.map(([, body]) => body.revision),
+      "the retry is sent on the refreshed bill",
+    ).toEqual([7, 9]);
+  });
+
+  it("keeps the refusal under the row after Pay's refresh", async () => {
+    const { el, api } = await openPay({
+      setOrderInvoiceChoice: vi
+        .fn()
+        .mockRejectedValue({ code: "working_order.out_of_date", status: 409 }),
+    });
+    await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(4));
+    const reads = vi.mocked(api.getPartyBills).mock.calls.length;
+    await chooseOption(row(el, "invoicePrinterId")!, "pp-back");
+    await flush(el, 6);
+
+    expect(vi.mocked(api.getPartyBills).mock.calls.length).toBeGreaterThan(reads);
+    expect(row(el, "invoicePrinterId")!.error).not.toBe("");
+  });
+
+  it("keeps the latest list when an earlier read answers last", async () => {
+    const first = deferred<InvoiceDeliveryOptions>();
+    const { el, api } = await openPay({
+      getInvoiceDeliveryOptions: vi.fn().mockReturnValueOnce(first.promise),
+    });
+    await pressDone(el);
+    vi.mocked(api.getInvoiceDeliveryOptions).mockResolvedValue({
+      ...OPTIONS,
+      printers: OPTIONS.printers.filter((printer) => printer.id !== "p2"),
+    });
+    await openDeviceSheet(el);
+    await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(3));
+    first.resolve(OPTIONS);
+    await flush(el, 6);
+
+    expect(row(el, "invoicePrinterId")!.options.length).toBe(3);
   });
 });
