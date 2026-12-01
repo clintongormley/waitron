@@ -330,16 +330,13 @@ declare module "@waitron/shared" {
      * erróneamente algún dato no monetario de la factura»;
      * docs/compliance/research/2026-11-06-adviser-clock.md); that a wrong date is such a detail is
      * Waitron's reading. `tipoFactura` is the original's type. Thrown with `reason:
-     * "restated_figures_invalid"` by `restatementFields` (./restatement-record.ts) for a
-     * restatement whose restated figures are not the replaced ones plus the change, are not above
-     * zero, or hold a negative base or VAT. Thrown by `recordCorrection`, through `restatementFor`
-     * (./restatement-record.ts), with `reason: "filed_figures_unreadable"` when the newest version
-     * of the invoice version a restatement names has figures `filedFiguresFor` cannot read, and
-     * `reason: "replaced_figures_differ"` when the restatement's `replaced` differs from them.
-     * Thrown by `recordCorrection` with `reason: "named_version_unrelated"` when the version a
-     * corrective names (`rectifiesSaleId`) is neither the invoice it corrects nor a restatement
-     * of that invoice, and `reason: "named_version_superseded"` when a sale other than the
-     * corrective restates that version, so it is no longer the invoice's latest.
+     * "restated_figures_invalid"` by `restatementFields`, and with `reason:
+     * "filed_figures_unreadable"` or `"replaced_figures_differ"` by `restatementFor`, as their
+     * docs in ./restatement-record.ts state. Thrown by `recordCorrection` with `reason:
+     * "named_version_unrelated"` when the version a corrective names (`rectifiesSaleId`) is
+     * neither the invoice it corrects nor a restatement of that invoice, and `reason:
+     * "named_version_superseded"` when a sale other than the corrective restates that version,
+     * so it is no longer the invoice's latest.
      */
     "fiscal.correction_unsupported": {
       saleId: string;

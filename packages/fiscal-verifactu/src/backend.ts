@@ -619,6 +619,11 @@ export class VerifactuBackend implements FiscalBackend {
     if (original === undefined) {
       throw new AppError("fiscal.sale_not_recorded", { saleId: correction.correctsSaleId });
     }
+    const refused = {
+      saleId: correction.correctsSaleId,
+      // Non-null on every alta; only an anulación stores NULL.
+      tipoFactura: original.tipo_factura as string,
+    };
     const namedSaleId = correction.rectifiesSaleId ?? correction.correctsSaleId;
     const named =
       namedSaleId === correction.correctsSaleId ? original : await newestAltaFor(tx, namedSaleId);
@@ -626,21 +631,17 @@ export class VerifactuBackend implements FiscalBackend {
       throw new AppError("fiscal.sale_not_recorded", { saleId: namedSaleId });
     }
     if (
-      named !== original &&
+      namedSaleId !== correction.correctsSaleId &&
       (named.restatesSaleId === null || named.correctsSaleId !== correction.correctsSaleId)
     ) {
       throw new AppError("fiscal.correction_unsupported", {
-        saleId: correction.correctsSaleId,
-        // Non-null on every alta; only an anulación stores NULL.
-        tipoFactura: original.tipo_factura as string,
+        ...refused,
         reason: "named_version_unrelated",
       });
     }
     if (await restatedElsewhere(tx, namedSaleId, sale.saleId)) {
       throw new AppError("fiscal.correction_unsupported", {
-        saleId: correction.correctsSaleId,
-        // Non-null on every alta; only an anulación stores NULL.
-        tipoFactura: original.tipo_factura as string,
+        ...refused,
         reason: "named_version_superseded",
       });
     }
@@ -660,9 +661,7 @@ export class VerifactuBackend implements FiscalBackend {
         : correctionRecordType(original, sale.counterparty !== null);
     if (correction.replaces === true ? !replacesRefused : byDifferences === undefined) {
       throw new AppError("fiscal.correction_unsupported", {
-        saleId: correction.correctsSaleId,
-        // Non-null on every alta; only an anulación stores NULL.
-        tipoFactura: original.tipo_factura as string,
+        ...refused,
         ...(correction.replaces === true ? { replaces: true as const } : {}),
       });
     }
@@ -674,7 +673,7 @@ export class VerifactuBackend implements FiscalBackend {
             namedSaleId,
             restatement,
             { total: sale.total, vatBreakdown: [...sale.vatBreakdown] },
-            { saleId: correction.correctsSaleId, tipoFactura: original.tipo_factura as string },
+            refused,
           );
 
     const sif = await currentSif(tx, sale.nodeId);

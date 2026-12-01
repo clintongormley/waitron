@@ -1312,13 +1312,7 @@ describe("recordCorrection — a restatement", () => {
             ...(restatement !== undefined && {
               restatesSaleId: correction.rectifiesSaleId ?? correction.correctsSaleId,
               restatedTotal: decimalToCents(restatement.restated.total),
-              restatedVatBreakdown: restatement.restated.vatBreakdown.map(
-                ({ rate, base, tax }) => ({
-                  rate,
-                  base,
-                  tax,
-                }),
-              ),
+              restatedVatBreakdown: restatement.restated.vatBreakdown,
             }),
           };
     await withTransaction(suite.db, async (tx) => {
