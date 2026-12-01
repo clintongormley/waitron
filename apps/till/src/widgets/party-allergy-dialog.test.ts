@@ -351,7 +351,11 @@ describe("A669 allergy dialog", () => {
     const el = await mount("allergies", "edit");
     expect(el.shadowRoot!.textContent).toContain("Roast");
     expect(el.shadowRoot!.querySelectorAll("[data-dish]")).toHaveLength(3);
-    expect(el.shadowRoot!.querySelector("[data-sent]")).not.toBeNull();
+    const sentAt = new Date("2026-10-19T13:24:00Z");
+    const twoDigits = (n: number) => String(n).padStart(2, "0");
+    expect(el.shadowRoot!.querySelector("[data-sent]")!.textContent).toBe(
+      `Sent ${twoDigits(sentAt.getHours())}:${twoDigits(sentAt.getMinutes())}`,
+    );
     const save = el.shadowRoot!.querySelector("[data-primary]") as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     expect(save.getAttribute("variant")).toBe("secondary");

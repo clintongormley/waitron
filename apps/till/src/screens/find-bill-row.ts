@@ -1,7 +1,7 @@
 import { css, html, nothing } from "lit";
 import { formatMoney } from "@waitron/shared";
 import type { TransactionRow } from "../api/find-bill-types.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import "@waitron/ui/src/components/wt-icon.js";
 
@@ -22,8 +22,7 @@ function rowTime(issuedAt: string, timeZone: string): string {
   const days =
     (Date.parse(venueDay(now, timeZone)) - Date.parse(venueDay(at, timeZone))) / 86_400_000;
   const locale = currentLocale();
-  if (days === 0)
-    return at.toLocaleTimeString(locale, { timeZone, hour: "2-digit", minute: "2-digit" });
+  if (days === 0) return clockTime(at, timeZone);
   if (days > 0 && days <= 6) return at.toLocaleDateString(locale, { timeZone, weekday: "short" });
   return at.toLocaleDateString(locale, { timeZone, day: "2-digit", month: "2-digit" });
 }

@@ -193,6 +193,32 @@ for (const locale of ["en-GB", "es-ES"]) {
   });
 }
 
+it("writes a request's time of day on the 24-hour clock in English", async () => {
+  const previous = currentLocale();
+  try {
+    setLocale("en");
+    const api = new TillApi("", async () => new Response("{}"));
+    const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+      api,
+      snapshot: {
+        incoming: [{ ...incoming, createdAt: "2026-10-07T21:00:00.000Z" }],
+        sent: [],
+        receivingAllowed: true,
+        notifications: [],
+        error: undefined,
+      },
+    });
+    el.open = true;
+    await el.updateComplete;
+    const hour = new Date("2026-10-07T21:00:00.000Z").getHours();
+    const shown = el.shadowRoot!.querySelector("[data-incoming=incoming-1] time")!.textContent!;
+    expect(shown).toContain(`${hour}:00`);
+    expect(shown).not.toMatch(/AM|PM/);
+  } finally {
+    setLocale(previous);
+  }
+});
+
 for (const locale of ["en-GB", "es-ES"]) {
   it(`says a dish waiting for the pass is waiting for it, a held dish Held, and a released dish its state, in ${locale}`, async () => {
     const previous = currentLocale();

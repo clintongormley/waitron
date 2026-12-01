@@ -255,6 +255,7 @@ export function refundLines(
     timeZone,
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
     ...(isVenueToday(at, timeZone) ? {} : { day: "2-digit", month: "2-digit", year: "numeric" }),
   });
   return {

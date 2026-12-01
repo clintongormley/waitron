@@ -16,7 +16,7 @@ import type {
   WaiterFloatWithdrawal,
 } from "../api/waiter-float-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { countText, currentLocale, t } from "../i18n/t.js";
+import { clockTime, countText, currentLocale, t } from "../i18n/t.js";
 import "../widgets/numeric-pad.js";
 import type { WaiterFloatIntent } from "../widgets/till-waiter-float-menu.js";
 import { trackDialog } from "../widgets/track-dialog.js";
@@ -319,17 +319,11 @@ export class TillWaiterFloat extends LitElement {
   }
 
   #review({ count, summary, timeZone }: SavedWaiterFloatCount) {
-    const time = new Intl.DateTimeFormat(currentLocale(), {
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone,
-      hourCycle: "h23",
-    });
     const additions = summary.additions
       .map(({ amount, at }) =>
         t("waiter_float.addition")
           .replace("{amount}", () => money(amount))
-          .replace("{time}", () => time.format(new Date(at))),
+          .replace("{time}", () => clockTime(Date.parse(at), timeZone)),
       )
       .join(" · ");
     const short = count.difference.startsWith("-");

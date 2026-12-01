@@ -94,7 +94,7 @@ export class TillRefundAcknowledgment extends LitElement {
                 <dt>${t("refund_ack.date")}</dt>
                 <dd>
                   <time datetime=${r.completedAt!}
-                    >${new Date(r.completedAt!).toLocaleString(currentLocale(), { timeZone: "UTC" })}
+                    >${new Date(r.completedAt!).toLocaleString(currentLocale(), { timeZone: "UTC", hourCycle: "h23" })}
                     UTC</time
                   >
                 </dd>

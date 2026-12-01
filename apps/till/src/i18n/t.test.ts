@@ -129,6 +129,16 @@ it("writes a time of day as two-digit hours and minutes in the active locale, fr
   expect(clockTime(fivePastNine)).toBe("09.05");
 });
 
+it.each(["en", "en-US", "en-GB", "es-ES"])(
+  "writes a time of day on the 24-hour clock, midnight as 00 (%s)",
+  (locale) => {
+    setLocale(locale);
+    expect(clockTime(new Date(2026, 8, 28, 21, 2))).toBe("21:02");
+    expect(clockTime(new Date(2026, 8, 28, 0, 5))).toBe("00:05");
+    expect(clockTime(Date.parse("2026-09-28T19:02:00Z"), "Europe/Madrid")).toBe("21:02");
+  },
+);
+
 it("names the item, the device carrying it and the person signed in there, or the device alone", () => {
   const ana = { deviceName: "Bar till", personName: "Ana" };
   expect(carriedText("Reader", ana, "equipment.held_by", "equipment.held_by_person")).toBe(

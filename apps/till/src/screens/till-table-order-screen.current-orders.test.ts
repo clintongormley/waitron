@@ -184,9 +184,11 @@ describe("Current orders and Sent service", () => {
 
   describe("the sent dish window says when its group was sent and by whom", () => {
     const clock = (iso: string) =>
-      new Intl.DateTimeFormat(currentLocale(), { hour: "2-digit", minute: "2-digit" }).format(
-        new Date(iso),
-      );
+      new Intl.DateTimeFormat(currentLocale(), {
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date(iso));
     const sentOf = async (el: TillTableOrderScreen) => {
       const facts: (string | null)[] = [];
       for (const [lineId, kind] of [
@@ -525,6 +527,7 @@ describe("Current orders and Sent service", () => {
       new Intl.DateTimeFormat(currentLocale(), {
         hour: "2-digit",
         minute: "2-digit",
+        hourCycle: "h23",
       }).format(new Date(value));
     const origin = () => text(q(el, "[data-sent-line-origin]")!);
     expect(origin()).toBe(`Sent ${clock(fired)} by Luis`);
@@ -767,6 +770,7 @@ describe("the release reminder in Sent", () => {
     const time = new Intl.DateTimeFormat(currentLocale(), {
       hour: "2-digit",
       minute: "2-digit",
+      hourCycle: "h23",
     }).format(new Date(now));
     expect(reminder(el)!.dataset.groupReminder).toBe("waiting");
     expect(text(reminder(el)!.querySelector("span")!)).toBe(
@@ -812,6 +816,7 @@ describe("the release reminder in Sent", () => {
     const time = new Intl.DateTimeFormat(currentLocale(), {
       hour: "2-digit",
       minute: "2-digit",
+      hourCycle: "h23",
     }).format(new Date(now));
     expect(reminder(el)!.dataset.groupReminder).toBe("waiting");
     expect(text(reminder(el)!.querySelector("span")!)).toBe(

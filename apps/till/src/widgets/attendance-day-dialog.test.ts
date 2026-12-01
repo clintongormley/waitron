@@ -5,6 +5,7 @@ import { attendanceEntry, attendanceItem } from "../../test/attendance-fixtures.
 import type { AttendanceDayView } from "../api/client.js";
 import type { AttendanceDayDialog } from "./attendance-day-dialog.js";
 import "./attendance-day-dialog.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 
 afterEach(cleanupWidgets);
 function view(): AttendanceDayView {
@@ -197,4 +198,31 @@ it("shows the pending request with its proposed time and no Fix my hours action"
   );
   expect(el.shadowRoot!.querySelector("[data-waiting] time")?.textContent ?? "").toContain("18:00");
   expect(el.shadowRoot!.querySelector("[data-fix-entry]")).toBeNull();
+});
+it("says when the request was sent on the 24-hour clock in the venue's time zone, in English", async () => {
+  const previous = currentLocale();
+  try {
+    setLocale("en");
+    const item = attendanceItem({ direction: "worker_request", status: "waiting-manager" });
+    const { el } = await mount({
+      view: {
+        ...view(),
+        items: [
+          {
+            ...item,
+            history: item.history.map((entry) =>
+              entry.entryId === "proposed-out"
+                ? { ...entry, recordedAt: "2026-10-14T19:02:00.000Z" }
+                : entry,
+            ),
+          },
+        ],
+      },
+    });
+    expect(el.shadowRoot!.querySelector("[data-waiting] small")?.textContent).toBe(
+      "Sent to the managers at 21:02.",
+    );
+  } finally {
+    setLocale(previous);
+  }
 });

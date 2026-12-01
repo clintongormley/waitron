@@ -59,6 +59,7 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
           const clock = new Intl.DateTimeFormat(currentLocale(), {
             hour: "2-digit",
             minute: "2-digit",
+            hourCycle: "h23",
           }).format(new Date(kind === "fired" ? sentAt : heldAt));
           const id = kind === "fired" ? "l-croq" : "l-flan";
           await openSentDetails(panel, id);
