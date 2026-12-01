@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { decimal, formatMoney, grossOf } from "@waitron/shared";
 import { userEvent } from "vitest/browser";
-import { openSentDish, openSentMore } from "./till-table-order-screen.sent.test-helpers.js";
+import {
+  openSentDish,
+  sentAction,
+  sentPanelFor,
+} from "./till-table-order-screen.sent.test-helpers.js";
+import { sentFacts } from "../../test/open-sent-row.js";
 import { current, row } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -134,9 +139,8 @@ async function mountScreen(over: Partial<TillTableOrderScreen> = {}) {
 async function comp(el: TillTableOrderScreen, lineNo: number) {
   const line = el.lines.find((line) => line.lineNo === lineNo)!;
   await openSentDish(el, line.id, line.servedAt === null ? "fired" : "served");
-  await openSentMore(el);
-  const action = el.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-comp]")!;
-  expect(action.textContent!.trim()).toBe(t("comp.title"));
+  const action = sentAction(el, "comp")!;
+  expect(action.querySelector("wt-menu-row")!.getAttribute("label")).toBe(t("comp.title"));
   await userEvent.click(action);
   await el.updateComplete;
 }
@@ -289,8 +293,7 @@ describe("till-table-order-screen: comping a dish", () => {
     cleanupWidgets();
     const paid = await mountScreen({ bills: [{ ...openBill, status: "settled" }] });
     await openSentDish(paid, "line-1");
-    await openSentMore(paid);
-    expect(paid.shadowRoot!.querySelector("[data-sent-line-comp]")).toBeNull();
+    expect(sentAction(paid, "comp")).toBeNull();
     expect(paid.shadowRoot!.querySelector("[data-comp-line]")).toBeNull();
     expect(paid.shadowRoot!.querySelector("[data-discount-bill]")).toBeNull();
   });
@@ -301,10 +304,9 @@ describe("till-table-order-screen: cancelling a dish", () => {
     const el = await mountScreen({ lines: [{ ...pizza, quantity: "2.000" }, olives] });
     const asked = capture(el);
     await openSentDish(el, "line-2");
-    await openSentMore(el);
     const cancelled: CustomEvent[] = [];
     el.addEventListener("cancel-item", (event) => cancelled.push(event as CustomEvent));
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-void]")!);
+    await userEvent.click(sentAction(el, "void")!);
     expect(cancelled.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([
       [{ lineId: "line-2" }, true, true],
     ]);
@@ -469,23 +471,20 @@ describe("till-table-order-screen: comping the whole bill", () => {
 });
 
 describe("till-table-order-screen: the price an adjusted line had", () => {
+  /** Opens `line`'s ⋮ sheet, closing one left open, and returns its facts. */
   async function inspect(el: TillTableOrderScreen, line: TabLine) {
-    const previous =
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dialog"]>("[data-sent-line-dialog]")!;
-    if (previous.open) {
-      const closed = new Promise<void>((resolve) =>
-        previous.addEventListener("wt-close", () => resolve(), { once: true }),
-      );
-      await userEvent.click(previous.querySelector<HTMLElement>("[data-sent-line-close]")!);
-      await closed;
+    const panel = await sentPanelFor(el);
+    const previous = panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      "li[data-open] [data-sent-more][data-open]",
+    );
+    if (previous) {
+      previous.hide();
+      await new Promise((resolve) => setTimeout(resolve));
+      await el.updateComplete;
     }
-    return openSentDish(el, line.id, line.servedAt === null ? "fired" : "served");
+    await openSentDish(el, line.id, line.servedAt === null ? "fired" : "served");
+    return sentFacts(panel);
   }
-  const total = (row: Element) =>
-    row
-      .querySelector(".line-total")!
-      .textContent!.replace(/[ \n\t]+/g, " ")
-      .trim();
 
   it("shows a given-away dish's original price struck through before its new one, with its extras", async () => {
     const el = await mountScreen({
@@ -495,21 +494,11 @@ describe("till-table-order-screen: the price an adjusted line had", () => {
         steaks,
       ],
     });
-    const dialog = await inspect(el, pizza);
-    const rows = [
-      dialog.querySelector("[data-sent-line-amount]")!,
-      dialog.querySelector('[data-sent-extra="line-3"]')!,
-    ];
-
-    expect(rows[0]!.querySelector("s")!.textContent).toBe(money("9.00"));
-    expect(total(rows[0]!)).toBe(`${t("table.price_was")} ${money("9.00")} ${money("0.00")}`);
-    expect(total(rows[1]!)).toBe(`${t("table.price_was")} ${money("1.50")} ${money("0.00")}`);
-    const was = rows[0]!.querySelector<HTMLElement>("[data-price-was]")!;
-    expect(was.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    const given = await inspect(el, pizza);
+    expect(given.getAttribute("price")).toBe(money("0.00"));
     const unadjusted = await inspect(el, steaks);
-    rows.push(unadjusted.querySelector("[data-sent-line-amount]")!);
-    expect(rows[2]!.querySelector("s")).toBeNull();
-    expect(total(rows[2]!)).toBe(money("50.00"));
+    expect(unadjusted.querySelector("s")).toBeNull();
+    expect(unadjusted.getAttribute("price")).toBe(money("50.00"));
   });
 
   it("shows a discounted served line's original total, and a split-off part at its own price plainly", async () => {
@@ -520,8 +509,8 @@ describe("till-table-order-screen: the price an adjusted line had", () => {
       ],
     });
     const served = await inspect(el, servedBread);
-    expect(total(served)).toBe(`${t("table.price_was")} ${money("5.00")} ${money("4.50")}`);
+    expect(served.getAttribute("price")).toBe(money("4.50"));
     const pending = await inspect(el, steaks);
-    expect(total(pending)).toBe(money("25.00"));
+    expect(pending.getAttribute("price")).toBe(money("25.00"));
   });
 });

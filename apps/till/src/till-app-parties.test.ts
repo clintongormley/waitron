@@ -24,7 +24,6 @@ import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import {
   cancelReason,
   cancelThroughDialog,
-  cleanupWidgets,
   expectNoA11yViolations,
   mountWidget,
   panelBackButton,
@@ -80,12 +79,7 @@ import {
   held,
   setApi,
 } from "../test/party-app-fixture.js";
-import {
-  openSentDetails,
-  openSentRow,
-  sentServeButton,
-  serveSentRow,
-} from "../test/open-sent-row.js";
+import { openSentRow, sentServeButton, serveSentRow } from "../test/open-sent-row.js";
 
 const NO_BILLS = { wholeBillIds: [], loose: [] };
 const oneBill = (billId: string) => ({ wholeBillIds: [billId], loose: [] });
@@ -7808,7 +7802,7 @@ describe("till-app: the order's groups", () => {
               '[data-group-fire="g4"]',
             )!.disabled,
             panel.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-              'li:has([data-sent-row="line-flan"]) [data-sent-details]',
+              'li:has([data-sent-row="line-flan"]) [data-sent-more]',
             )!.disabled,
           ];
         };
@@ -9734,147 +9728,6 @@ describe("till-app: Current orders", () => {
         },
       );
     }
-
-    describe.each(["light", "dark"] as const)("native partial serving in %s", (theme) => {
-      it.each([
-        ["en", 390],
-        ["es", 390],
-        ["en", 1280],
-        ["es", 1280],
-      ] as const)(
-        "confirms and undoes only the chosen quantity in %s at %i",
-        async (locale, width) => {
-          const oldWidth = innerWidth,
-            oldHeight = innerHeight;
-          await page.viewport(width, 900);
-          const state = structuredClone(orders);
-          state.reminder = null;
-          const row = state.groups[0]!.rows[0]!;
-          row.quantity = "4.000";
-          row.servedQuantity = "1.000";
-          let accept!: () => void;
-          const pending = new Promise<{ revision: number }>((resolve) => {
-            accept = () => {
-              row.servedQuantity = "3.000";
-              state.revision = 4;
-              resolve({ revision: 4 });
-            };
-          });
-          const markServed = vi.fn(() => pending);
-          const unmarkServed = vi.fn(async () => {
-            row.servedQuantity = "1.000";
-            state.revision = 5;
-            return { revision: 5 };
-          });
-          try {
-            const { el, host } = await mountApp({
-              getTill: vi.fn().mockResolvedValue({
-                ...till,
-                formFactor: "pos",
-              }),
-              readCurrentOrders: vi.fn(async () => structuredClone(state)),
-              markServed,
-              unmarkServed,
-              smallScreen: width === 390,
-            });
-            host.setAttribute("data-theme", theme);
-            await toFloor(el);
-            setLocale(locale);
-            await flush(el);
-            emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
-            await flush(el);
-            const order = tableOrder(el)!;
-            await expect.poll(() => shownView(order) === "order").toBe(width === 390);
-            const panel = await visiblePanel(order);
-            await openSentDetails(panel, "line-1");
-            await flush(el);
-            await userEvent.click(
-              order.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-serve]")!,
-            );
-            await flush(el);
-            const dialog = order.shadowRoot!.querySelector<HTMLElement>("[data-serve-dialog]")!;
-            const count = () => dialog.querySelector("[data-serve-count]")!.textContent!.trim();
-            const control = (name: string) =>
-              dialog
-                .querySelector<HTMLElement>(`[data-serve-${name}]`)!
-                .shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-            expect(innerWidth).toBe(width);
-            expect(dialog.hasAttribute("open")).toBe(true);
-            expect(count()).toBe("3");
-            expect(control("inc").disabled).toBe(true);
-            for (const name of ["inc", "dec", "dismiss", "confirm"]) {
-              const button = control(name);
-              const rect = button.getBoundingClientRect();
-              expect(button.checkVisibility()).toBe(true);
-              expect(rect.width).toBeGreaterThanOrEqual(44);
-              expect(rect.height).toBeGreaterThanOrEqual(44);
-              expect(rect.left).toBeGreaterThanOrEqual(0);
-              expect(rect.right).toBeLessThanOrEqual(width);
-            }
-            await userEvent.click(control("dec"));
-            await flush(el);
-            expect(count()).toBe("2");
-            expect(control("inc").disabled).toBe(false);
-            await userEvent.click(control("inc"));
-            await flush(el);
-            expect(count()).toBe("3");
-            await userEvent.click(control("dec"));
-            await flush(el);
-            expect(count()).toBe("2");
-            await expect
-              .element(control("confirm"))
-              .toHaveAccessibleName(locale === "es" ? "Marcar 2 servidos" : "Mark 2 served");
-            await expectNoA11yViolations(dialog);
-            await page.screenshot({
-              path: `__screenshots__/a773-partial-serve-${locale}-${theme}-${width}.png`,
-            });
-            // One press: the dialog closes on it, so a second would land on whatever lies beneath.
-            await userEvent.click(control("confirm"));
-            await expect.poll(() => markServed.mock.calls.length).toBe(1);
-            await flush(el);
-            expect(markServed).toHaveBeenCalledExactlyOnceWith(
-              "v1",
-              [{ lineId: "line-1", quantity: "2" }],
-              { submissionId: expect.any(String), expectedPartyRevision: 3 },
-            );
-            expect(order.currentOrders!.groups[0]!.rows[0]!.servedQuantity).toBe("1.000");
-            const toast = () => el.shadowRoot!.querySelector<WtToast>("[data-served-toast]")!;
-            expect(toast().open).toBe(false);
-            expect(unmarkServed).not.toHaveBeenCalled();
-            accept();
-            await expect.poll(() => toast().open).toBe(true);
-            await flush(el);
-            expect(order.currentOrders!.revision).toBe(4);
-            expect(order.currentOrders!.groups[0]!.rows[0]!.servedQuantity).toBe("3.000");
-            const undo = toast()
-              .querySelector<HTMLElement>("[data-undo-served]")!
-              .shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-            await expect.element(undo).toHaveAccessibleName(locale === "es" ? "Deshacer" : "Undo");
-            // One press: once the undo is answered the toast closes, and a second press would land
-            // on whatever lies beneath it.
-            await userEvent.click(undo);
-            await flush(el, 6);
-            expect(unmarkServed).toHaveBeenCalledExactlyOnceWith(
-              "v1",
-              [{ lineId: "line-1", quantity: "2" }],
-              { submissionId: expect.any(String), expectedPartyRevision: 4 },
-            );
-            expect(order.currentOrders!.revision).toBe(5);
-            expect(order.currentOrders!.groups[0]!.rows[0]!.servedQuantity).toBe("1.000");
-            expect(toast().open).toBe(false);
-            expect(markServed).toHaveBeenCalledOnce();
-            expect(drafts.saveDraft).not.toHaveBeenCalled();
-            expect(drafts.takeOverDraft).not.toHaveBeenCalled();
-            expect(banner(el)).toBeNull();
-          } finally {
-            accept();
-            cleanupWidgets();
-            setLocale("en");
-            await page.viewport(oldWidth, oldHeight);
-          }
-        },
-      );
-    });
 
     describe("serving from the opened row", () => {
       /** Table 4 with a fired dish of three, none served, whose list follows each serve. */

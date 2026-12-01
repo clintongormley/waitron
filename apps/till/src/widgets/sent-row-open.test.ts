@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
-import type { LitElement } from "lit";
+import { type LitElement, nothing } from "lit";
 import type { CurrentOrderRow, CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -21,6 +21,8 @@ import {
   sentDish,
   sentGroup,
 } from "../../test/sent-row-fixtures.js";
+import { sentDishSheet } from "./sent-dish-sheet.js";
+import type { TillSentOrders } from "./sent-orders.js";
 import "./sent-orders.js";
 
 declare module "vitest/browser" {
@@ -37,6 +39,7 @@ type Panel = LitElement & {
   busy: boolean;
   now: number;
   lines: readonly TabLine[];
+  sheetFor?: TillSentOrders["sheetFor"];
 };
 const burgers = [burgerLine("burger-1", 1), burgerLine("burger-2", 2), burgerLine("burger-3", 3)];
 
@@ -63,6 +66,12 @@ const root = (el: Panel) => el.shadowRoot!;
 const find = (el: Panel, selector: string) => root(el).querySelector<HTMLElement>(selector);
 const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
 const toggle = (line: string) => `[data-sent-row="${line}"]`;
+/** The open row's More trigger, which opens the dish's ⋮ sheet. */
+async function moreTrigger(el: Panel): Promise<HTMLButtonElement> {
+  const more = find(el, "li[data-open] [data-sent-more]") as LitElement;
+  await more.updateComplete;
+  return more.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
+}
 const serveN = (n: string) => es["table.row_serve_n"].replace("{n}", n);
 async function tap(el: Panel, selector: string) {
   await userEvent.click(page.elementLocator(find(el, selector)!));
@@ -834,7 +843,7 @@ it.each<[string, (el: Panel) => Promise<void> | void]>([
   const details = collect(el, "sent-line-info");
   await tap(el, toggle("bravas"));
   const one = find(el, "[data-sent-serve=one]")!;
-  const info = find(el, "[data-sent-details]")!;
+  const info = await moreTrigger(el);
   const drawn = change(el);
   if (drawn !== undefined) await drawn;
   one.click();
@@ -963,7 +972,7 @@ it("Serve 1 until nothing is left keeps the same row open, with no Serve", async
   expect(find(el, "li[data-open] .row-more")).toBeNull();
   expect(text(find(el, "li[data-open] [data-sent-open-state]")!)).toBe("Served");
   expect(find(el, "li[data-open] [data-sent-serve]")).toBeNull();
-  expect(find(el, "li[data-open] [data-sent-details]")).not.toBeNull();
+  expect(find(el, "li[data-open] [data-sent-more]")).not.toBeNull();
 });
 
 it("keeps the box open with its buttons disabled while busy, and sends nothing", async () => {
@@ -971,22 +980,22 @@ it("keeps the box open with its buttons disabled while busy, and sends nothing",
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
   await tap(el, toggle("bravas"));
+  const info = await moreTrigger(el);
   el.busy = true;
   // Before the list draws again, the buttons are not yet disabled.
   find(el, "[data-sent-serve=one]")!.click();
-  find(el, "[data-sent-details]")!.click();
+  info.click();
   await el.updateComplete;
   expect(opened(el)).toEqual([["bravas", null, ["Serve 1", "Serve 2"]]]);
   const buttons = [
     ...root(el).querySelectorAll<
       HTMLElement & { disabled: boolean; updateComplete?: Promise<unknown> }
-    >("li[data-open] :is([data-sent-serve], [data-sent-more], [data-sent-details])"),
+    >("li[data-open] :is([data-sent-serve], [data-sent-more])"),
   ];
   expect(buttons.map((button) => [button.localName, button.disabled])).toEqual([
     ["wt-button", true],
     ["wt-button", true],
     ["wt-row-actions", true],
-    ["button", true],
   ]);
   for (const control of buttons.slice(0, 3)) {
     await control.updateComplete;
@@ -1164,9 +1173,6 @@ it("reads the count and Serve words in Spanish", async () => {
       [serveN("1"), serveN("2")],
     ],
   ]);
-  expect(find(el, "[data-sent-details] wt-menu-row")!.getAttribute("label")).toBe(
-    es["table.sent_info"],
-  );
 });
 
 it.each([390, 844, 1280])(
@@ -1491,7 +1497,7 @@ it.each([390, 1280])(
   },
 );
 
-it("More opens the menu sheet, whose Dish details opens the dish window without serving", async () => {
+it("More opens the menu sheet and asks for the dish's details, without serving", async () => {
   const el = await mount(
     sentCurrent([
       burgerDish("burger-3", 3),
@@ -1512,22 +1518,15 @@ it("More opens the menu sheet, whose Dish details opens the dish window without 
   expect(more.bottomSheet).toBe(true);
   expect(more.sheetVariant).toBe("menu");
   expect(more.icon).toBe("kebab");
-  expect(more.getAttribute("sheet-heading")).toBe("3 Burger");
+  expect(more.getAttribute("sheet-label")).toBe("3 Burger");
   const trigger = more.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
   expect(trigger.getAttribute("aria-label")).toBe("More for Burger");
-  const choice = more.querySelector<HTMLElement>("[data-sent-details]")!;
-  expect(choice.checkVisibility()).toBe(false);
+  expect(details).toEqual([]);
   await userEvent.click(trigger);
   await more.updateComplete;
+  await el.updateComplete;
   const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
   expect(popup.matches(":popover-open")).toBe(true);
-  expect(choice.checkVisibility()).toBe(true);
-  expect(choice.querySelector("wt-menu-row")!.getAttribute("label")).toBe("Dish details");
-  expect(choice.querySelector("wt-icon")!.getAttribute("name")).toBe("menu-details");
-  expect(details).toEqual([]);
-  await userEvent.click(choice);
-  await el.updateComplete;
-  expect(popup.matches(":popover-open")).toBe(false);
   expect(details).toEqual([
     {
       lineId: "burger-2",
@@ -1541,11 +1540,27 @@ it("More opens the menu sheet, whose Dish details opens the dish window without 
 });
 
 it.each(["en", "es"] as const)(
-  "in %s at 390 wide, Dish details keeps the row inset and the gap beside its icon",
+  "in %s at 390 wide, a sheet action keeps the row inset and the gap beside its icon",
   async (locale) => {
     setLocale(locale);
     await page.viewport(390, 844);
-    const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]));
+    const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]), {
+      sheetFor: (row) =>
+        sentDishSheet({
+          row: row.lead.row,
+          line: undefined,
+          extraLine: () => undefined,
+          group: undefined,
+          station: undefined,
+          quantity: row.lead.row.quantity,
+          price: "",
+          state: nothing,
+          served: undefined,
+          allergy: undefined,
+          disabled: false,
+          choices: [{ action: "change", act: () => {} }],
+        }),
+    });
     await tap(el, toggle("bravas"));
     const more = find(el, "li[data-open] [data-sent-more]") as HTMLElement & {
       updateComplete: Promise<unknown>;
@@ -1561,7 +1576,7 @@ it.each(["en", "es"] as const)(
     const space3 = Number.parseFloat(style.getPropertyValue("--wt-space-3"));
     expect(start).toBeGreaterThan(0);
     expect(space3).toBeGreaterThan(0);
-    const choice = more.querySelector<HTMLElement>("[data-sent-details]")!;
+    const choice = more.querySelector<HTMLElement>("[data-sent-line-change]")!;
     const icon = choice.querySelector("wt-icon")!.getBoundingClientRect();
     expect(icon.left - edge).toBeCloseTo(start, 1);
     const words = choice

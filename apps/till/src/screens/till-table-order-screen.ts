@@ -5108,8 +5108,7 @@ export class TillTableOrderScreen extends LitElement {
   ): void {
     if (this.#serveRefused() || !this.#sentBillOpen(row)) return;
     this.#takeServeAuthority();
-    const most =
-      members === undefined ? this.#mostToUnserve(row) : decimal(String(members.length));
+    const most = members === undefined ? this.#mostToUnserve(row) : decimal(String(members.length));
     if (
       row.unitPrecision === 0 &&
       row.countsWholePortions !== false &&

@@ -93,10 +93,11 @@ function facts(view: SentDishSheetView): TemplateResult {
         : html`${name} (<strong>${t("line.note.kitchen")}:</strong> ${note})`;
     }),
   ];
+  const before = picks.length > 0 ? " · " : "";
   const note =
     row.note === null
       ? nothing
-      : html`${picks.length > 0 ? " · " : ""}<strong>${t("line.note.kitchen")}:</strong> ${row.note}`;
+      : html`${before}<strong>${t("line.note.kitchen")}:</strong> ${row.note}`;
   const nutrition = row.nutrition;
   const allergens = row.extras.reduce(
     (merged, extra) => mergeAllergenMaps(merged, view.extraLine(extra)?.nutrition?.allergens ?? {}),

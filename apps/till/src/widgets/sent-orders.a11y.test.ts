@@ -57,7 +57,6 @@ describe.each(["light", "dark"] as const)("Sent accessibility (%s)", (theme) => 
     trigger.click();
     await more.updateComplete;
     expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
-    expect(li.querySelector<HTMLElement>("[data-sent-details]")!.checkVisibility()).toBe(true);
     await expectNoA11yViolations(host);
   });
   it("has no violations with a row unfolded and one of its portions open", async () => {

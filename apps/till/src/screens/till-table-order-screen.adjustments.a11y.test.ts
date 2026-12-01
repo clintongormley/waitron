@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
-import { openSentDish, openSentMore } from "./till-table-order-screen.sent.test-helpers.js";
+import {
+  openSentDish,
+  sentAction,
+  sentPanelFor,
+} from "./till-table-order-screen.sent.test-helpers.js";
+import { sentFacts } from "../../test/open-sent-row.js";
 import { current, row } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { addDecimal, grossOf } from "@waitron/shared";
 import { setLocale } from "../i18n/t.js";
@@ -107,7 +112,7 @@ afterEach(() => {
 describe.each(["light", "dark"] as const)(
   "till-table-order-screen adjustments a11y (%s theme)",
   (theme) => {
-    it("has no violations with the actions and the earlier prices shown", async () => {
+    it("has no violations with the dish's facts and actions shown", async () => {
       const { el, host } = await mountWidget<TillTableOrderScreen>(
         "till-table-order-screen",
         {
@@ -153,14 +158,8 @@ describe.each(["light", "dark"] as const)(
       expect(el.shadowRoot!.querySelector('[data-cancel-line="4"]')).toBeNull();
       await closeTableMenu(el);
       await openSentDish(el, "l1");
-      expect(el.shadowRoot!.querySelector("[data-sent-line-dialog]")!.textContent).toContain(
-        "Queso",
-      );
-      expect(el.shadowRoot!.querySelector("[data-sent-line-dialog] s")!.textContent).toContain(
-        "12,00",
-      );
-      await openSentMore(el);
-      expect(el.shadowRoot!.querySelector("[data-sent-line-void]")).not.toBeNull();
+      expect(sentFacts(await sentPanelFor(el)).textContent).toContain("Queso");
+      expect(sentAction(el, "void")).not.toBeNull();
       await expectNoA11yViolations(host);
     });
   },

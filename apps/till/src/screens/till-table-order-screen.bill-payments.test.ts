@@ -1,5 +1,6 @@
-import { openSentDish } from "./till-table-order-screen.sent.test-helpers.js";
+import { openSentDish, sentPanelFor } from "./till-table-order-screen.sent.test-helpers.js";
 import { chooseInvoiceFromTableMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
+import { sentFacts } from "../../test/open-sent-row.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { decimal, formatMoney } from "@waitron/shared";
@@ -309,7 +310,7 @@ describe("till-table-order-screen: Pay on a handheld (A796 default 2)", () => {
 });
 
 describe("till-table-order-screen: a held dish on a part-paid bill", () => {
-  it("keeps a held dish held in Sent and in its window", async () => {
+  it("keeps a held dish held in Sent and in its ⋮ sheet", async () => {
     const held: OrderGroup = {
       courseIds: [],
       id: "g-2",
@@ -351,8 +352,8 @@ describe("till-table-order-screen: a held dish on a part-paid bill", () => {
       billBalance: balance(),
     });
 
-    const dialog = await openSentDish(el, "line-3", "held");
-    expect(text(dialog.querySelector("[data-sent-line-status]"))).toBe(t("table.group_held"));
+    await openSentDish(el, "line-3", "held");
+    expect(text(sentFacts(await sentPanelFor(el)))).toBe(t("table.group_held"));
   });
 });
 

@@ -276,10 +276,10 @@ it("opens each unfolded portion on its own, and Serve 1 sends that portion only"
   await tapPortion(el, 2);
   expect(opened(el)).toEqual([[true, null, ["Serve 1"]]]);
   expect(portions(el)[2]!.hasAttribute("data-open")).toBe(true);
-  // The row's own box: Serve 1 then More, whose sheet holds Dish details.
+  // The row's own box: Serve 1 then More, whose sheet holds the dish's details.
   const box = portions(el)[2]!.querySelector<HTMLElement>("[data-sent-open]")!;
   expect([...box.children].map((each) => each.localName)).toEqual(["wt-button", "wt-row-actions"]);
-  expect(box.querySelector("[data-sent-more] [data-sent-details]")).not.toBeNull();
+  expect(box.querySelector("[data-sent-more]")).not.toBeNull();
   await tap(el, "li[data-open] [data-sent-serve=one]");
   expect(serves).toEqual([{ items: [{ lineId: "burger-3", quantity: "1" }] }]);
 });
@@ -445,7 +445,7 @@ it("keeps a served portion open, reading Served, when the bill's new lines are d
   expect(portionTexts(el).map(([, state]) => state)).toEqual(["Served", null, "Served"]);
   expect(portions(el)[2]!.hasAttribute("data-open")).toBe(true);
   expect(opened(el)).toEqual([[true, "Served", []]]);
-  expect(find(el, "li[data-open] [data-sent-more] [data-sent-details]")).not.toBeNull();
+  expect(find(el, "li[data-open] [data-sent-more]")).not.toBeNull();
 });
 
 it("keeps keyboard focus in a served portion's box through the draw of the bill's new lines", async () => {
@@ -1243,10 +1243,9 @@ it("opens a held or served row of several dishes with its dishes under it, its a
   const said = find(el, "li[data-open] [data-sent-open-state]")!.getBoundingClientRect();
   expect(Math.abs(said.left - name.left)).toBeLessThan(1);
   expectStateRowTaps(el, "held");
-  // A tap on More opens its sheet, whose Dish details takes taps.
+  // A tap on More opens its sheet, which asks for the dish's details.
   const details = collect(el, "sent-line-info");
   await tap(el, find(el, "li[data-open] [data-sent-more]")!);
-  await tap(el, find(el, "li[data-open] [data-sent-details]")!);
   expect(details).toHaveLength(1);
 });
 

@@ -7,19 +7,19 @@ import {
   storedExtra,
   storedServed,
 } from "./till-table-order-screen.sent-fallback.test-helpers.js";
-import { openSentMore } from "./till-table-order-screen.sent.test-helpers.js";
+import { sentAction } from "./till-table-order-screen.sent.test-helpers.js";
 import { resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import type { WtDialog } from "@waitron/ui";
+import { allergenLabel } from "../i18n/allergen-names.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import "./till-table-order-screen.js";
 import {
   closePartyMenu,
   openPartyMenu,
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import { sentDetailsButton } from "../../test/open-sent-row.js";
+import { openSentDetails, sentDetailsButton, sentFacts } from "../../test/open-sent-row.js";
 
 const dish = {
   ...storedDish,
@@ -118,27 +118,21 @@ describe.each(["en", "es"] as const)("table menu with sent dishes in %s", (local
         await panel.updateComplete;
         const info = await sentDetailsButton(panel, "stored-dish");
         expect(info.checkVisibility()).toBe(true);
-        await userEvent.click(info);
+        const more = await openSentDetails(panel, "stored-dish");
         await el.updateComplete;
-        const dialog = q("[data-sent-line-dialog]") as WtDialog;
-        await dialog.updateComplete;
-        expect(dialog.open).toBe(true);
-        expect(dialog.textContent).toContain("Recorded dish");
-        expect(dialog.textContent).toContain("Recorded extra");
-        expect(dialog.textContent).toContain("No salt $& $'");
-        expect(q("[data-sent-line-amount]").textContent).toContain(
-          formatMoney("10.00", currentLocale()),
+        const facts = sentFacts(panel);
+        expect(facts.getAttribute("heading")).toContain("Recorded dish");
+        expect(facts.textContent).toContain("Recorded extra");
+        expect(facts.textContent).toContain("No salt $& $'");
+        expect(facts.getAttribute("price")).toBe(formatMoney("8.00", currentLocale()));
+        const pills = [...facts.querySelectorAll("[data-sent-allergen]")].map(
+          (pill) => pill.textContent,
         );
-        expect(q("[data-sent-line-amount]").textContent).toContain(
-          formatMoney("6.50", currentLocale()),
-        );
-        expect(q("[data-sent-extra]").textContent).toContain(formatMoney("1.50", currentLocale()));
-        expect(dialog.querySelector('wt-icon[name="allergen-gluten"]')).not.toBeNull();
-        expect(dialog.querySelector('wt-icon[name="allergen-milk"]')).not.toBeNull();
-        expect(dialog.querySelector("[data-cancel-line], [data-sent-extra] wt-button")).toBeNull();
-        await openSentMore(el);
-        const cancel = q("[data-sent-line-void]");
-        expect(cancel.shadowRoot!.querySelector("button")!.checkVisibility()).toBe(true);
+        expect(pills).toContain(allergenLabel("gluten", { kinds: ["rye"] }, currentLocale()));
+        expect(pills).toContain(allergenLabel("milk", {}, currentLocale()));
+        expect(more.querySelector("[data-cancel-line], [data-sent-extra] wt-button")).toBeNull();
+        const cancel = sentAction(el, "void")!;
+        expect(cancel.checkVisibility()).toBe(true);
         await expectNoA11yViolations(host);
         await page.screenshot({
           path: `__screenshots__/a773-populated-sent-${locale}-${theme}-${width}.png`,

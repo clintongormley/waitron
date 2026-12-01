@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { CancellationRead } from "./api/line-cancel-types.js";
 import type { TillSentOrders } from "./widgets/sent-orders.js";
-import type { WtRowActions } from "@waitron/ui";
 import type { TillCancelItemDialog } from "./widgets/cancel-item-dialog.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import {
@@ -20,7 +19,7 @@ import { TillApp } from "./till-app.js";
 import { DraftStore, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import { lineAdjustTarget } from "./state/adjust-target.js";
 import {
-  openSentMore,
+  sentAction,
   sentFallbackFor,
 } from "./screens/till-table-order-screen.sent.test-helpers.js";
 import { current, row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
@@ -2538,12 +2537,7 @@ describe("till-app: service cancellation consent", () => {
       await sent.updateComplete;
       await openSentDetails(sent, "line-1");
       await order.updateComplete;
-      const more = order.shadowRoot!.querySelector<WtRowActions>(
-        "[data-sent-line-dialog] wt-row-actions",
-      )!;
-      await more.updateComplete;
-      await userEvent.click(more.shadowRoot!.querySelector<HTMLButtonElement>("button")!);
-      await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-void]")!);
+      await userEvent.click(sentAction(order, "void")!);
       await flush(el);
       const widget = cancelDialog(el)!;
       await widget.updateComplete;
@@ -2567,9 +2561,7 @@ describe("till-app: service cancellation consent", () => {
           (radio) => radio.value,
         ),
       ).toEqual(status === "settled" ? [] : choices);
-      expect(order.shadowRoot!.querySelector("[data-sent-line-dialog]")!.hasAttribute("open")).toBe(
-        false,
-      );
+      expect(sent.shadowRoot!.querySelector("[data-sent-more][data-open]")).toBeNull();
       expect(methods.cancelItem).not.toHaveBeenCalled();
       if (status === "settled") expect(api.listAdjustmentReasons).toHaveBeenCalledOnce();
       else expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
@@ -5500,8 +5492,7 @@ it.each([
     ).toBeLessThanOrEqual(end.left + 0.5);
     await openSentDetails(panel, "line-1");
     await order.updateComplete;
-    await openSentMore(order);
-    await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-comp]")!);
+    await userEvent.click(sentAction(order, "comp")!);
     await flush(el);
     expect(dialog(el)?.kind).toBe("comp");
     await press(el, inDialog(el, 'input[name="reason"][value="r-complaint"]'));

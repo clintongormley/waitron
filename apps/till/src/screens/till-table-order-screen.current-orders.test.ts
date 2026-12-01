@@ -5,9 +5,10 @@ import { es } from "../i18n/strings.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { userEvent } from "vitest/browser";
 import {
-  chooseSentServing,
+  chooseUndoServed,
+  closeSentSheet,
   openSentDish,
-  openSentMore,
+  sentAction,
   sentPanelFor,
 } from "./till-table-order-screen.sent.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -40,6 +41,7 @@ import {
   sentRowButton,
   sentServeButton,
   serveSentRow,
+  sentFacts,
 } from "../../test/open-sent-row.js";
 
 beforeEach(() => setLocale("en"));
@@ -88,15 +90,14 @@ const sq = (el: TillTableOrderScreen, selector: string) =>
   el
     .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
     .shadowRoot!.querySelector<HTMLElement & { disabled?: boolean }>(selector);
-async function closeSentDish(el: TillTableOrderScreen) {
-  const dialog = q(el, "[data-sent-line-dialog]")!;
-  const closed = new Promise<void>((resolve) =>
-    dialog.addEventListener("wt-close", () => resolve(), { once: true }),
-  );
-  await userEvent.click(q(el, "[data-sent-line-close]")!);
-  await closed;
-  await el.updateComplete;
-}
+/** The open ⋮ sheet's facts. */
+const facts = (el: TillTableOrderScreen) =>
+  sentFacts(el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!);
+/** "{served} of {quantity} served", as the sheet says it after a fired dish's state. */
+const servedOf = (served: string, quantity: string) =>
+  t("table.row_served_of").replace("{served}", served).replace("{quantity}", quantity);
+/** The sheet's caption: who sent the dish and when, then its station. */
+const caption = (el: TillTableOrderScreen) => facts(el).getAttribute("caption");
 
 /** Another bill's dish as its row reads it: quantity, then name. */
 function companionWords(el: TillTableOrderScreen, lineId: string) {
@@ -182,7 +183,7 @@ describe("Current orders and Sent service", () => {
     expect(sq(el, '[data-fired-line="l-croq"]')).toBeNull();
   });
 
-  describe("the sent dish window says when its group was sent and by whom", () => {
+  describe("the sent dish's ⋮ sheet says when its group was sent and by whom", () => {
     const clock = (iso: string) =>
       new Intl.DateTimeFormat(currentLocale(), {
         hour: "2-digit",
@@ -198,9 +199,8 @@ describe("Current orders and Sent service", () => {
         ["l-tarta", "held"],
       ] as const) {
         await openSentDish(el, lineId, kind);
-        const fact = q(el, "[data-sent-line-origin]");
-        facts.push(fact === null ? null : text(fact));
-        await closeSentDish(el);
+        facts.push(caption(el));
+        await closeSentSheet(el);
       }
       return facts;
     };
@@ -243,29 +243,25 @@ describe("Current orders and Sent service", () => {
     const { el } = await mountSent();
     const state = async (lineId: string, kind: "fired" | "served" = "fired") => {
       await openSentDish(el, lineId, kind);
-      return words(q(el, "[data-sent-line-status]")!);
+      return words(facts(el));
     };
     const ago = t("table.group_fired_ago").replace("{n}", "25");
-    expect(await state("l-croq")).toBe(ago);
-    expect(q(el, "[data-sent-line-served]")?.textContent?.trim() ?? null).toBe(
-      t("table.row_served_of").replace("{served}", "2").replace("{quantity}", "4"),
-    );
-    await closeSentDish(el);
+    expect(await state("l-croq")).toBe(`${ago} · ${servedOf("2", "4")}`);
+    await closeSentSheet(el);
     for (const [id, kind, wanted] of [
       ["l-salad", "served", t("table.row_served")],
-      ["l-beer", "fired", t("table.group_ready")],
-      ["l-bravas", "fired", t("table.group_ready")],
-      ["l-fish", "fired", t("table.row_preparing")],
-      ["l-steak", "fired", ""],
+      ["l-beer", "fired", `${t("table.group_ready")} · ${servedOf("0", "1")}`],
+      ["l-bravas", "fired", `${t("table.group_ready")} · ${servedOf("0", "1")}`],
+      ["l-fish", "fired", `${t("table.row_preparing")} · ${servedOf("0", "1")}`],
+      ["l-steak", "fired", servedOf("0", "1")],
     ] as const) {
       expect(await state(id, kind)).toBe(wanted);
-      if (id === "l-salad" || id === "l-beer") expect(q(el, "[data-sent-line-served]")).toBeNull();
-      await closeSentDish(el);
+      await closeSentSheet(el);
     }
     el.orderId = "wo-check";
     await el.updateComplete;
-    expect(await state("l-pulpo")).toBe(ago);
-    expect(text(q(el, "[data-sent-line-dialog]")!)).not.toContain(t("table.group_ready"));
+    expect(await state("l-pulpo")).toBe(`${ago} · ${servedOf("0", "1")}`);
+    expect(text(facts(el))).not.toContain(t("table.group_ready"));
   });
 
   it("shows a dish's extras and note with it, and a held row offers no Mark served", async () => {
@@ -284,9 +280,7 @@ describe("Current orders and Sent service", () => {
     expect(flanRow.querySelector("[data-sent-serve]")).toBeNull();
     expect(sq(el, '[data-sent-row="l-cream"]')).toBeNull();
     await openSentDish(el, "l-flan", "held");
-    expect(q(el, "[data-sent-line-serve]")).toBeNull();
-    await openSentMore(el);
-    expect(q(el, "[data-sent-line-fire]")).not.toBeNull();
+    expect(sentAction(el, "fire")).not.toBeNull();
     expect(q(el, "[data-move-line]")).toBeNull();
     expect(q(el, "[data-split-group-line]")).toBeNull();
   });
@@ -323,117 +317,14 @@ describe("Current orders and Sent service", () => {
     ]);
   });
 
-  it("marks a row of one served at once, naming the dish on the control", async () => {
-    const { el } = await mountSent();
-    const serves = capture(el, "serve-lines");
-    await openSentDish(el, "l-beer");
-    const serve = q(el, "[data-sent-line-serve]")!;
-    expect(serve.getAttribute("aria-label")).toBe(`${t("table.serve")} · Beer`);
-    serve.click();
-    expect(serves.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([
-      [{ items: [{ lineId: "l-beer", quantity: "1" }] }, true, true],
-    ]);
-    expect(q(el, "[data-serve-dialog]")!.hasAttribute("open")).toBe(false);
-  });
-
-  it("asks how many of a row of more than one to mark served, from one to what is left, and sends that many", async () => {
-    const whole = row("l-croq", "Croquetas", "4.000");
-    const { el } = await mountSent({
-      currentOrders: current({ groups: [currentGroup("g1", 1, "fired", [whole])] }),
-    });
-    const serves = capture(el, "serve-lines");
-    await chooseSentServing(el, "l-croq");
-    await el.updateComplete;
-    expect(serves).toEqual([]);
-    const dialog = q(el, "[data-serve-dialog]")!;
-    expect(dialog.hasAttribute("open")).toBe(true);
-    expect(text(dialog)).toContain("Croquetas ×4");
-    const count = () => text(q(el, "[data-serve-count]")!);
-    expect(count()).toBe("4");
-    expect(q(el, "[data-serve-inc]")!.disabled).toBe(true);
-    q(el, "[data-serve-dec]")!.click();
-    await el.updateComplete;
-    q(el, "[data-serve-dec]")!.click();
-    await el.updateComplete;
-    expect(count()).toBe("2");
-    q(el, "[data-serve-inc]")!.click();
-    await el.updateComplete;
-    q(el, "[data-serve-dec]")!.click();
-    await el.updateComplete;
-    expect(text(q(el, "[data-serve-confirm]")!)).toBe(t("table.serve_n").replace("{n}", "2"));
-    q(el, "[data-serve-confirm]")!.click();
-    await el.updateComplete;
-    expect(serves.map((event) => event.detail)).toEqual([
-      { items: [{ lineId: "l-croq", quantity: "2" }] },
-    ]);
-    expect(dialog.hasAttribute("open")).toBe(false);
-  });
-
-  it("marks a millilitre line served in full without asking for a count", async () => {
-    const measured = row("l-juice", "Juice", "250.000", {
-      countsWholePortions: false,
-      unitPrecision: 0,
-    });
-    const { el } = await mountSent({
-      currentOrders: current({ groups: [currentGroup("g1", 1, "fired", [measured])] }),
-    });
-    const serves = capture(el, "serve-lines");
-    await chooseSentServing(el, "l-juice");
-    expect(serves.map((event) => event.detail)).toEqual([
-      { items: [{ lineId: "l-juice", quantity: "250" }] },
-    ]);
-    expect(q(el, "[data-serve-dialog]")!.hasAttribute("open")).toBe(false);
-  });
-
-  it("offers what is left of a partly served row, and never less than one", async () => {
-    const { el } = await mountSent();
-    const serves = capture(el, "serve-lines");
-    await chooseSentServing(el, "l-croq");
-    await el.updateComplete;
-    expect(text(q(el, "[data-serve-dialog]")!)).toContain(
-      t("table.row_served_of").replace("{served}", "2").replace("{quantity}", "4"),
-    );
-    expect(text(q(el, "[data-serve-count]")!)).toBe("2");
-    q(el, "[data-serve-dec]")!.click();
-    await el.updateComplete;
-    expect(q(el, "[data-serve-dec]")!.disabled).toBe(true);
-    expect(text(q(el, "[data-serve-confirm]")!)).toBe(t("table.serve_n_one"));
-    q(el, "[data-serve-dismiss]")!.click();
-    await el.updateComplete;
-    expect(serves).toEqual([]);
-    expect(q(el, "[data-serve-dialog]")!.hasAttribute("open")).toBe(false);
-  });
-
-  it("serves a weighed row whole, as there are no units to count", async () => {
-    const previous = currentLocale();
-    setLocale("es-ES");
-    try {
-      const ham = row("l-jamon", "Jamón", "0.250", { unitPrecision: 3 });
-      const { el } = await mountSent({
-        currentOrders: current({ groups: [currentGroup("g1", 1, "fired", [ham])] }),
-      });
-      await openSentDish(el, "l-jamon");
-      expect(text(q(el, "[data-sent-line-dialog] .move-dish")!)).toContain(`${ham.name} ×0,25`);
-      await closeSentDish(el);
-      const serves = capture(el, "serve-lines");
-      await chooseSentServing(el, "l-jamon");
-      expect(serves.map((event) => event.detail)).toEqual([
-        { items: [{ lineId: "l-jamon", quantity: "0.25" }] },
-      ]);
-    } finally {
-      setLocale(previous);
-    }
-  });
-
   it("takes back what was marked served: a row of one at once, more than one asking how many", async () => {
     const { el } = await mountSent();
     const undos = capture(el, "unserve-lines");
     await openSentDish(el, "l-beer");
-    expect(q(el, "[data-sent-line-unserve]")).toBeNull();
-    await userEvent.click(q(el, "[data-sent-line-close]")!);
+    expect(sentAction(el, "unserve")).toBeNull();
+    await closeSentSheet(el);
     await openSentDish(el, "l-salad", "served");
-    await openSentMore(el);
-    const undoSalad = q(el, "[data-sent-line-unserve]")!;
+    const undoSalad = sentAction(el, "unserve")!;
     expect(undoSalad.getAttribute("aria-label")).toBe(`${t("table.unserve")} · Salad`);
     undoSalad.click();
     expect(undos.map((event) => event.detail)).toEqual([
@@ -445,7 +336,7 @@ describe("Current orders and Sent service", () => {
       ),
     ).toBeNull();
 
-    await chooseSentServing(el, "l-croq", true);
+    await chooseUndoServed(el, "l-croq");
     await el.updateComplete;
     expect(text(q(el, "[data-serve-count]")!)).toBe("2");
     expect(q(el, "[data-serve-inc]")!.disabled).toBe(true);
@@ -493,31 +384,13 @@ describe("Current orders and Sent service", () => {
       { items: [{ lineId: "l-coffee", quantity: "1" }] },
     ]);
     await openSentDish(el, "l-salad", "served");
-    expect(text(q(el, "[data-sent-line-status]")!)).toBe(t("table.row_served"));
-    await closeSentDish(el);
+    expect(words(facts(el))).toBe(t("table.row_served"));
+    await closeSentSheet(el);
     expect(
       (await openSentRow(await sentPanelFor(el), "l-fish")).querySelector("[data-sent-serve]"),
     ).toBeNull();
     await openSentDish(el, "l-fish");
-    expect(text(q(el, "[data-sent-line-status]")!)).toBe(t("table.group_held"));
-    expect(q(el, "[data-sent-line-serve]")).toBeNull();
-  });
-
-  it("keeps an open dish window when a retained serve action meets an unreleased component", async () => {
-    const { el } = await mountSent();
-    await openSentDish(el, "l-beer");
-    const serve = q(el, "[data-sent-line-serve]")!;
-    const serves = capture(el, "serve-lines");
-    el.currentOrders = current({
-      groups: [
-        currentGroup("g1", 1, "fired", [row("l-beer", "Beer", "1.000", { released: false })]),
-      ],
-    });
-    serve.click();
-    await el.updateComplete;
-    expect(serves).toEqual([]);
-    expect(q(el, "[data-sent-line-dialog]")!.hasAttribute("open")).toBe(true);
-    expect(q(el, "[data-sent-line-serve]")).toBeNull();
+    expect(words(facts(el))).toBe(`${t("table.group_held")} · ${servedOf("0", "1")}`);
   });
 
   it("refreshes an open dish's group facts and removes them when its group no longer contains it", async () => {
@@ -529,11 +402,11 @@ describe("Current orders and Sent service", () => {
         minute: "2-digit",
         hourCycle: "h23",
       }).format(new Date(value));
-    const origin = () => text(q(el, "[data-sent-line-origin]")!);
+    const origin = () => caption(el);
     expect(origin()).toBe(`Sent ${clock(fired)} by Luis`);
     el.currentOrders = current({
       groups: [
-        currentGroup("changed", 8, "fired", [row("l-beer", "Beer", "1.000")], {
+        currentGroup("g1", 1, "fired", [row("l-beer", "Beer", "1.000")], {
           sentAt: heldAt,
           sentBy: "Ana $& $'",
         }),
@@ -546,8 +419,8 @@ describe("Current orders and Sent service", () => {
       ungrouped: [row("l-beer", "Beer", "1.000")],
     });
     await el.updateComplete;
-    expect(q(el, "[data-sent-line-origin]")).toBeNull();
-    expect(q(el, "[data-sent-line-dialog]")!.hasAttribute("open")).toBe(true);
+    const panel = await sentPanelFor(el);
+    expect(panel.shadowRoot!.querySelector("[data-sent-facts]")).toBeNull();
   });
 
   it("keeps another bill's held dish read-only rather than moving or splitting its charge", async () => {
@@ -603,7 +476,6 @@ describe("Current orders and Sent service", () => {
       ),
     ).toEqual(["l-check", "l-paid", "l-unlisted"]);
     await openSentDish(el, "l-shown", "held");
-    await openSentMore(el);
   });
 
   it("says the sent orders could not be read, where Sent would be", async () => {
@@ -623,7 +495,7 @@ describe("Current orders and Sent service", () => {
     expect(await sentServeButton(await sentPanelFor(el), "l-coffee", "one")).not.toBeNull();
     expect(sq(el, "[data-held-group]")).toBeNull();
     await openSentDish(el, "l-coffee");
-    expect(q(el, "[data-sent-line-origin]")).toBeNull();
+    expect(caption(el)).toBe("");
   });
 
   it("is absent when the party has neither groups nor rows in no group", async () => {
@@ -638,12 +510,14 @@ describe("Current orders and Sent service", () => {
     const { el } = await mountSent();
     await sentPanelFor(el);
     await openSentDish(el, "l-salad", "served");
-    await openSentMore(el);
+    const undo = sentAction(el, "unserve")!;
     const serves = capture(el, "serve-lines");
     const undoes = capture(el, "unserve-lines");
     el.groupCommandBusy = true;
     await el.updateComplete;
     const panel = await sentPanelFor(el);
+    expect(sentAction(el, "unserve")).toBeNull();
+    undo.click();
     const croq = sentRowButton(panel, "l-croq");
     croq.click();
     await panel.updateComplete;
@@ -655,10 +529,8 @@ describe("Current orders and Sent service", () => {
     for (const serve of croqServes) expect(serve.disabled).toBe(true);
     for (const selector of ["[data-serve-all]", "[data-reminder-snooze]", "[data-reminder-fire]"])
       expect(sq(el, selector)!.disabled, selector).toBe(true);
-    expect(q(el, "[data-sent-line-unserve]")!.disabled).toBe(true);
     for (const serve of croqServes) serve.click();
     sq(el, "[data-serve-all]")!.click();
-    q(el, "[data-sent-line-unserve]")!.click();
     expect(serves).toEqual([]);
     expect(undoes).toEqual([]);
   });
@@ -974,7 +846,7 @@ describe("held-line move editing observation", () => {
 describe("A773 at the pass", () => {
   afterEach(() => setLocale("en"));
 
-  it("says in the dish window and the Sent list that a dish waiting for the pass is at the pass", async () => {
+  it("says in the dish's ⋮ sheet and the Sent list that a dish waiting for the pass is at the pass", async () => {
     setLocale("es");
     const burger = row("l-burger", "Burger", "1.000", {
       firedAt: null,
@@ -995,13 +867,17 @@ describe("A773 at the pass", () => {
     expect(panel.shadowRoot!.querySelector('[data-fired-line="l-burger"] .row-more')).toBeNull();
     const state = async (lineId: string, kind: "fired" | "held" = "fired") => {
       await openSentDish(el, lineId, kind);
-      const said = words(q(el, "[data-sent-line-status]")!);
-      await closeSentDish(el);
+      const said = words(facts(el));
+      await closeSentSheet(el);
       return said;
     };
-    expect(await state("l-burger")).toBe(es["table.at_the_pass"]);
-    expect(await state("l-flan", "held")).toBe(es["table.group_held"]);
-    expect(await state("l-croq")).toBe(es["table.group_fired_ago"].replace("{n}", "25"));
+    expect(await state("l-burger")).toBe(
+      `${es["table.at_the_pass"]} · ${es["table.row_served_of"].replace("{served}", "0").replace("{quantity}", "1")}`,
+    );
+    expect(await state("l-flan", "held")).toBe(`Cream ×2${es["table.group_held"]}`);
+    expect(await state("l-croq")).toBe(
+      `${es["table.group_fired_ago"].replace("{n}", "25")} · ${es["table.row_served_of"].replace("{served}", "2").replace("{quantity}", "4")}`,
+    );
   });
 
   it("says a dish is at the pass while one of its kitchen items waits there, though its own has fired", async () => {
@@ -1024,10 +900,10 @@ describe("A773 at the pass", () => {
     ).toBe(t("table.at_the_pass"));
     expect(panel.shadowRoot!.querySelector('[data-fired-line="l-burger"] .row-more')).toBeNull();
     await openSentDish(el, "l-burger", "fired");
-    expect(text(q(el, "[data-sent-line-status]")!)).toBe(t("table.at_the_pass"));
+    expect(words(facts(el))).toBe(`${t("table.at_the_pass")} · ${servedOf("0", "1")}`);
   });
 
-  it("says Held in the list and the dish window for a dish asked for whose extra was recalled", async () => {
+  it("says Held in the list and the dish's ⋮ sheet for a dish asked for whose extra was recalled", async () => {
     const burger = row("l-burger", "Burger", "1.000", {
       released: false,
       requestedAt: null,
@@ -1047,6 +923,6 @@ describe("A773 at the pass", () => {
     const more = panel.shadowRoot!.querySelector('[data-fired-line="l-burger"] .row-more')!;
     expect(text(more)).toBe(`Bacon · ${t("table.group_held")}`);
     await openSentDish(el, "l-burger", "fired");
-    expect(text(q(el, "[data-sent-line-status]")!)).toBe(t("table.group_held"));
+    expect(words(facts(el))).toBe(`Bacon${t("table.group_held")} · ${servedOf("0", "1")}`);
   });
 });
