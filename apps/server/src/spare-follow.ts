@@ -3,12 +3,7 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { readPairSecret, type KeyRing } from "@waitron/credentials";
 import { readNodeMembership, type Database, type NodeDatabase } from "@waitron/db";
-import {
-  isMembershipDocument,
-  routableServers,
-  servingPrimaryNodeId,
-  type SignedMembershipDocument,
-} from "@waitron/membership";
+import { routableServers, servingPrimaryNodeId } from "@waitron/membership";
 import { readPairLink, readPinnedPrimaryKey } from "@waitron/node-db";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
@@ -23,18 +18,11 @@ import {
   type ObjectStore,
   type SpawnFn,
 } from "@waitron/stream";
-import {
-  askPeerStatus,
-  originOf,
-  readVenueAuthority,
-  type AskPeerStatusDeps,
-} from "./boot-peer-check.js";
+import { askPeerStatus, readVenueAuthority, type AskPeerStatusDeps } from "./boot-peer-check.js";
 import { createTurns } from "./backup-turns.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import { boundObjectStore } from "./bounded-store.js";
 import type { Logger } from "./logger.js";
-import { postMembershipChart } from "./membership-post.js";
-import { trimTrailingSlashes } from "./trim-trailing-slashes.js";
 import { readSpareGeneration } from "./spare-copy.js";
 import { sleep } from "./spare-join.js";
 import { spareStoreBucket, type SpareStore } from "./spare-store.js";
@@ -96,23 +84,7 @@ interface SpareFollowDeps {
     nodeId: string;
     url: string;
     standing: import("@waitron/membership").NodeStanding;
-  }) => Promise<{ follow?: unknown; heldMembership?: unknown } | null>;
-}
-
-function mainAddressChanged(
-  chart: SignedMembershipDocument,
-  held: unknown,
-  nodeId: string,
-): boolean {
-  if (
-    !isMembershipDocument(held) ||
-    held.body.term >= chart.body.term ||
-    servingPrimaryNodeId(held) !== nodeId
-  )
-    return false;
-  const mainUrl = (doc: SignedMembershipDocument) =>
-    originOf(doc.body.nodes.find((entry) => entry.nodeId === nodeId)!.contactUrl);
-  return mainUrl(chart) !== mainUrl(held);
+  }) => Promise<{ follow?: unknown } | null>;
 }
 
 export function startSpareFollow(deps: SpareFollowDeps) {
@@ -237,25 +209,6 @@ export function startSpareFollow(deps: SpareFollowDeps) {
           timeoutMs: 5000,
         });
       const answer = await ask(peer);
-      if (
-        authority !== undefined &&
-        mainAddressChanged(chart, answer?.heldMembership, deps.nodeId)
-      ) {
-        try {
-          const { accepted, status } = await postMembershipChart(
-            trimTrailingSlashes(peer.url),
-            chart,
-            {
-              ca: authority,
-              lookup: deps.lookup,
-              signal: AbortSignal.any([stopping.signal, AbortSignal.timeout(5000)]),
-            },
-          );
-          if (!accepted && !stopped) deps.log("warn", "spare.chart_send_failed", { status });
-        } catch (error) {
-          if (!stopped) deps.log("warn", "spare.chart_send_failed", { errorCode: codeOf(error) });
-        }
-      }
       const follow = answer?.follow;
       if (
         !readableFollow(follow) ||

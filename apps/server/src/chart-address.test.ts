@@ -18,7 +18,7 @@ import {
   NODE_MIGRATIONS,
   recordHandoverRestrictionTx,
 } from "@waitron/node-db";
-import { refreshPrimaryChartAddress } from "./chart-address.js";
+import { proposePrimaryChartAddress } from "./chart-address.js";
 
 const ring = loadKeyRing({
   WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
@@ -65,8 +65,8 @@ beforeEach(async () => {
   await writeNodeMembership(suite.db, held);
 });
 
-function refresh(advertisedOrigin = newOrigin) {
-  return refreshPrimaryChartAddress({
+function propose(advertisedOrigin = newOrigin) {
+  return proposePrimaryChartAddress({
     db: suite.db,
     node: suite.node,
     ring,
@@ -77,8 +77,7 @@ function refresh(advertisedOrigin = newOrigin) {
 
 describe("refreshing the primary's address", () => {
   it("changes one row, preserving revocations and only endorsements this main can carry", async () => {
-    await refresh();
-    const next = await readNodeMembership(suite.db);
+    const next = (await propose())?.document;
     expect(next).toMatchObject({
       signerNodeId: main.nodeId,
       body: {
@@ -91,14 +90,14 @@ describe("refreshing the primary's address", () => {
       },
       endorsements: [retained],
     });
-    await refresh();
-    expect(await readNodeMembership(suite.db)).toEqual(next);
+    expect(await readNodeMembership(suite.db)).toEqual(held);
+    expect((await propose())?.document).toEqual(next);
   });
 
   it.each([oldAddress, spareAddress])(
     "keeps the chart at an unchanged or occupied address %s",
     async (origin) => {
-      await refresh(origin);
+      await expect(propose(origin)).resolves.toBeUndefined();
       expect(await readNodeMembership(suite.db)).toEqual(held);
     },
   );
@@ -106,13 +105,13 @@ describe("refreshing the primary's address", () => {
   it("cannot sign over a chart that the main does not trust", async () => {
     const untrusted = { ...held, signature: signDocumentBody(body, spare.privateKey) };
     await writeNodeMembership(suite.db, untrusted);
-    await expect(refresh()).rejects.toMatchObject({ code: "membership.held_untrusted" });
+    await expect(propose()).rejects.toMatchObject({ code: "membership.held_untrusted" });
     expect(await readNodeMembership(suite.db)).toEqual(untrusted);
   });
 
   it("leaves the chart alone while the spare's store is still joining", async () => {
     await withNodeTransaction(suite.node, (tx) => setPairLinkStateTx(tx, main.nodeId, "pending"));
-    await refresh();
+    await expect(propose()).resolves.toBeUndefined();
     expect(await readNodeMembership(suite.db)).toEqual(held);
   });
 
@@ -126,7 +125,7 @@ describe("refreshing the primary's address", () => {
         membershipTerm: 5,
       }),
     );
-    await refresh();
+    await expect(propose()).resolves.toBeUndefined();
     expect(await readNodeMembership(suite.db)).toEqual(held);
   });
 
@@ -141,7 +140,7 @@ describe("refreshing the primary's address", () => {
       signature: signDocumentBody(retiredBody, main.privateKey),
     };
     await writeNodeMembership(suite.db, retired);
-    await refresh();
+    await expect(propose()).resolves.toBeUndefined();
     expect(await readNodeMembership(suite.db)).toEqual(retired);
   });
 
@@ -160,7 +159,7 @@ describe("refreshing the primary's address", () => {
         waitingReason: null,
       }),
     );
-    await refresh();
+    await expect(propose()).resolves.toBeUndefined();
     expect(await readNodeMembership(suite.db)).toEqual(held);
   });
 });

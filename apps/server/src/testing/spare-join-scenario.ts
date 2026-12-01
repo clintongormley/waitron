@@ -756,6 +756,9 @@ async function runCaptured(fixture: SpareJoinFixture, log: readonly string[]): P
     boxes.push(boxM);
     const dirsS = await boxDirs(scratch, "box-s");
     const spareAnnouncements: MdnsAnswer[] = [];
+    let delayChart = false;
+    let delayConfirmation = false;
+    let chartDelivered = false;
     const boxS = new TestBox(
       dirsS,
       portS,
@@ -770,6 +773,16 @@ async function runCaptured(fixture: SpareJoinFixture, log: readonly string[]): P
       // S's copy attempts wait until M has restarted in the middle of S's join.
       {
         spareCopy: { hold: copyHold },
+        observeApp: (app) => {
+          app.use("/api/node/membership", async (c, next) => {
+            if (delayChart) return c.json({ accepted: false }, 503);
+            await next();
+            if (delayConfirmation && c.res.status === 200) chartDelivered = true;
+          });
+          app.use("/api/node/peer-status", (c, next) =>
+            delayConfirmation && chartDelivered ? c.body(null, 503) : next(),
+          );
+        },
         mainSilence: { intervalMs: 1_000, silentAfterMs: 0 },
         mdnsSocket: () => ({
           on: () => {},
@@ -1071,6 +1084,7 @@ async function runCaptured(fixture: SpareJoinFixture, log: readonly string[]): P
     let answeredSpare = false;
     const movedBox = new TestBox(dirsM, newListener.port, boxEnv(dirsM, newListener.port), {
       ...mainSeams,
+      waitingStart: { intervalMs: WAIT_POLL_MS },
       observeApp: (app) => {
         app.use("/api/node/peer-status", async (c, next) => {
           await next();
@@ -1079,11 +1093,19 @@ async function runCaptured(fixture: SpareJoinFixture, log: readonly string[]): P
       },
     });
     boxes.push(movedBox);
+    delayChart = true;
     adoption = adoptRetainedListeners([newListener]);
     await boundedStart(movedBox.start(), "M's start on its new address");
     expect(adoption.adopted.has(newListener.port)).toBe(true);
     await adoption.bound;
     adoption.restore();
+    const movedUrl = `https://127.0.0.1:${newListener.port}`;
+    const waiting = await fetch(`${movedUrl}/api/node`, viaM);
+    expect(waiting.status).toBe(200);
+    expect(await mainAddress()).toMatchObject({ mainUrl: addressM });
+    expect(await waiting.json()).toMatchObject({ acceptingSales: false, term: chartM!.term });
+    delayConfirmation = true;
+    delayChart = false;
     const expectedUrl = `https://${boxHostnameFor(m.nodeId)}:${newListener.port}`;
     await expect
       .poll(async () => (await mainAddress()).mainUrl, {
@@ -1091,14 +1113,20 @@ async function runCaptured(fixture: SpareJoinFixture, log: readonly string[]): P
         interval: WAIT_POLL_MS,
       })
       .toBe(expectedUrl);
-    const movedUrl = `https://127.0.0.1:${new URL((await mainAddress()).mainUrl).port}`;
-    const movedProbe = await fetch(`${movedUrl}/api/node`, viaM);
-    expect(movedProbe.status).toBe(200);
-    expect(await movedProbe.json()).toMatchObject({
-      nodeId: m.nodeId,
-      acceptingSales: true,
+    expect(await (await fetch(`${urlS}/api/node`, viaM)).json()).toMatchObject({
       term: chartM!.term + 1,
     });
+    expect(await (await fetch(`${movedUrl}/api/node`, viaM)).json()).toMatchObject({
+      acceptingSales: false,
+      term: chartM!.term,
+    });
+    delayConfirmation = false;
+    await expect
+      .poll(async () => (await fetch(`${movedUrl}/api/node`, viaM)).json(), {
+        timeout: ADDRESS_UPDATE_MS,
+        interval: WAIT_POLL_MS,
+      })
+      .toMatchObject({ nodeId: m.nodeId, acceptingSales: true, term: chartM!.term + 1 });
     await wait("M to answer S and S to withdraw the shared name", ADDRESS_UPDATE_MS, async () =>
       answeredSpare &&
       spareAnnouncements

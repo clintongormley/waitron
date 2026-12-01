@@ -116,7 +116,6 @@ import {
 import { placeFirstCopy } from "./spare-copy-placement.js";
 import { startStoreListener } from "./spare-pipe.js";
 import { startSpareFollow } from "./spare-follow.js";
-import { refreshPrimaryChartAddress } from "./chart-address.js";
 import { startSpareJoin } from "./spare-join.js";
 import { runSpareSettings } from "./spare-settings.js";
 import { finishPromotedRole } from "./promoted-role.js";
@@ -2165,7 +2164,6 @@ async function bootServer(
   };
   let canCheckBucket = false;
   let carriedOnWithoutPeer = false;
-  let peerAgreedAtStart = false;
   // One read keeps a concurrent promotion from producing a torn `(mirror, primary)` pair.
   const initialAxes = await readNodeMode(store.node, config.node.nodeId);
   // A mirror files nothing, so it has nothing to ask its peers before it starts.
@@ -2180,6 +2178,7 @@ async function bootServer(
             nodeId: node.nodeId,
             stateDir: config.stateDir,
             advertisedOrigin: config.managementOrigin,
+            publishAddress: initialAxes.singletonRole === "primary",
             log,
             lookup: seams.boxLookup,
           })
@@ -2199,7 +2198,6 @@ async function bootServer(
       carriedOnWithoutPeer = end.kind === "carried-on";
       outcome = end.kind === "checked" ? end.outcome : { result: "proceed", successorNodeId: null };
     }
-    peerAgreedAtStart = outcome.result === "proceed" && outcome.hasCountedPeer === true;
     if (outcome.result === "superseded" && outcome.successorNodeId !== null) {
       // The check saved any newer chart in venue.db first; the restriction goes to node.db after.
       const held = await readNodeMembership(db);
@@ -2303,14 +2301,6 @@ async function bootServer(
   }
 
   const peerDeps = { db, node: store.node, ring, nodeId: node.nodeId };
-  if (acceptingSales && peerAgreedAtStart && !restoreFirstStart && firstStart.mayStream) {
-    await refreshPrimaryChartAddress({
-      ...peerDeps,
-      advertisedOrigin: config.managementOrigin,
-    }).catch((error: unknown) =>
-      log("warn", "membership.address_refresh_failed", { errorCode: codeOf(error) }),
-    );
-  }
 
   // Before the tills' notice sources, which read it. Closed on a node that is not primary at its
   // start: the watch looks only on the primary, so it would not close it there (plan decision 14).
