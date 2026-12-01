@@ -1,4 +1,4 @@
-import { clearTimeout, setTimeout } from "node:timers";
+import { setTimeout as delay } from "node:timers/promises";
 import type { Database, Transaction } from "@waitron/db";
 
 export async function readDuringWrite(
@@ -19,22 +19,20 @@ export async function readDuringWrite(
     entered();
     await released;
   });
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new AbortController();
   let request: Promise<Response> | undefined;
   try {
     await Promise.race([held, writer]);
     request = Promise.resolve(read());
     const response = await Promise.race([
       request,
-      new Promise<undefined>((resolve) => {
-        timer = setTimeout(resolve, 750);
-      }),
+      delay(750, undefined, { signal: deadline.signal }),
     ]);
     if (response === undefined)
       throw new Error("Read did not answer within 750 ms of a held write");
     return response;
   } finally {
-    clearTimeout(timer);
+    deadline.abort();
     release();
     await writer;
     await request;
