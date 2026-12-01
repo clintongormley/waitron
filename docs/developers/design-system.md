@@ -983,6 +983,12 @@ whether newly added to the page or shown again after `hidden` or `display: none`
 device asks for reduced motion. The handle is exposed as `part="handle"`, so a sheet can take its
 touch gestures.
 
+A sheet that rises from the bottom, whether a list of actions, a menu or a choice, is never wider
+than `--wt-form-max-width` (about 576 px). It is centred over the area it opens in, which on a wide
+order is the order column. Where that area is narrower, the sheet fills it, as on a phone. Set the
+limit once on the shared sheet, not per screen (owner, 2026-12-01, after a counter order's dish
+actions stretched across the whole width of a wide till).
+
 `wt-top-bar` centres its heading and optional `subtitle` between the Back and action areas. Supply
 `heading` or put a title button in the `title` slot. Set `back-label` to the previous screen's name
 and handle `wt-back` to navigate. Set `close-label` instead on a full-screen panel that closes
