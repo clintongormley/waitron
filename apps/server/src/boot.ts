@@ -4387,8 +4387,7 @@ async function bootServer(
         );
         await beforeRestart?.();
       } finally {
-        // The new primary's boot handles any first start the mirror deferred.
-        // On the NEXT tick, so the in-process caller's result is returned first.
+        // Let promotion return before restarting to run any first start the mirror deferred.
         setTimeout(restart, 0);
       }
     }
