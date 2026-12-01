@@ -3037,15 +3037,13 @@ export class TillApp extends LitElement {
   }
 
   #homeScreen(): BuiltInScreen | undefined {
-    return this.formFactor === undefined
-      ? undefined
-      : this.formFactor === "till"
-        ? (this.#deviceNavigation()?.home ?? undefined)
-        : homeScreenFor(this.formFactor);
+    return this.formFactor === "kds"
+      ? homeScreenFor(this.formFactor)
+      : (this.#deviceNavigation()?.home ?? undefined);
   }
 
   #resolveScreen(requested: string | null): BuiltInScreen | undefined {
-    if (this.formFactor === undefined) return undefined;
+    if (this.formFactor === undefined || requested === null) return this.#homeScreen();
     const navigation = this.#deviceNavigation();
     if (this.#handheld()) {
       if (requested === "counter")
@@ -4783,8 +4781,8 @@ export class TillApp extends LitElement {
       const requestedZone = retainedZone ?? startingCounter;
       if (
         retainedZone === undefined &&
-        ((this.formFactor === "till" && !navigation?.counterZoneIds.length) ||
-          (handheld && navigation?.home === null))
+        navigation !== null &&
+        navigation.counterZoneIds.length === 0
       ) {
         this.#loadCounterOffers(emptyCounterOffers(false));
         if (handheld) this.profileServiceZones = [];

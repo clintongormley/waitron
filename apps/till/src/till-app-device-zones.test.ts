@@ -2230,7 +2230,23 @@ describe("a handheld's zones", () => {
     expect(location.pathname).not.toContain("/zone/bar");
   });
 
-  describe("an unsaved handheld opens as today; a saved one opens on its Opens first zone", () => {
+  it("opens a phone on the Counter named by its profile and loads that zone's offers", async () => {
+    const { el, api } = await mountHandheld(
+      selection(["bar", "room"], "bar", false, "profile"),
+      "phone-portrait",
+    );
+    expect(counter(el)?.selectedServiceZoneId).toBe("bar");
+    expect(counter(el)?.products.map((product) => product.productId)).toEqual(["coffee"]);
+    expect(api.listZoneOffers.mock.calls.map(([id]) => id)).toEqual(["bar"]);
+  });
+
+  it("opens an unrestricted till on Floor when it has both floor and counter zones", async () => {
+    const { el } = await mount(selection(["bar", "room", "garden"], "bar", false));
+    expect(await floorZoneIds(el)).toEqual(["room", "garden"]);
+    expect(counter(el)).toBeNull();
+  });
+
+  describe("a handheld's starting zone", () => {
     const all = ["bar", "shop", "room", "garden"];
     it.each(handhelds)("unsaved, no URL zone, opens on the first tab (%s)", async (formFactor) => {
       const { el } = await mountHandheld(selection(all, "garden", false), formFactor);

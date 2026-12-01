@@ -1281,6 +1281,8 @@ zonas estorban, así que puedes elegir cuáles muestra este dispositivo y en cu�
 pantalla estrecha, toca el nombre de la zona abajo y elige **Elegir zonas para este móvil…**.
 En las demás pantallas, abre **Más** (☰) y elige **Zonas en este dispositivo** en **Ajustes**.
 Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca **Guardar**.
+Tu elección tiene prioridad sobre la zona inicial del perfil. Si no has elegido ninguna y el perfil
+tampoco, entras en **Sala** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.
 
 En un móvil, una tableta o una caja con pantalla estrecha, elige el mostrador por su nombre
 en el selector de zonas de **Sala**. También puedes guardar un mostrador como la zona que **Abre primero**. En

@@ -11,7 +11,6 @@ export function deviceZoneNavigation(
   home: "counter" | "floor" | null;
 } {
   const selected = selection.zones.filter((zone) => selection.selectedZoneIds.includes(zone.id));
-  const handheld = formFactor === "phone-portrait" || formFactor === "tablet-landscape";
   const visible = formFactor === "kds" ? [] : selected;
   const counterZoneIds = visible
     .filter((zone) => zone.serviceMode !== "table_tab")
@@ -19,21 +18,18 @@ export function deviceZoneNavigation(
   const floorZoneIds = visible
     .filter((zone) => zone.serviceMode === "table_tab")
     .map((zone) => zone.id);
-  const chosenStart = visible.find((zone) => zone.id === selection.startingZoneId)?.id;
-  const startingZoneId = handheld
-    ? ((selection.saved ? chosenStart : undefined) ?? null)
-    : (chosenStart ?? visible[0]?.id ?? null);
-  return {
-    counterZoneIds,
-    floorZoneIds,
-    startingZoneId,
-    home:
-      startingZoneId === null
-        ? handheld && visible.length > 0
-          ? "floor"
-          : null
-        : floorZoneIds.includes(startingZoneId)
-          ? "floor"
-          : "counter",
-  };
+  const namedStart =
+    selection.startingZoneFrom === null
+      ? undefined
+      : visible.find((zone) => zone.id === selection.startingZoneId)?.id;
+  const startingZoneId = namedStart ?? (floorZoneIds.length === 0 ? counterZoneIds[0] : undefined);
+  const home =
+    startingZoneId === undefined
+      ? floorZoneIds.length > 0
+        ? "floor"
+        : null
+      : floorZoneIds.includes(startingZoneId)
+        ? "floor"
+        : "counter";
+  return { counterZoneIds, floorZoneIds, startingZoneId: startingZoneId ?? null, home };
 }

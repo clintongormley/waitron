@@ -7237,6 +7237,7 @@ it.each(["phone-portrait", "tablet-landscape"] as const)(
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor, receiptLanguages }),
       getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "order-device", formFactor }),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["look-zone"], null)),
     });
     await toCounter(el);
     const party = {
