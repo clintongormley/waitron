@@ -571,4 +571,94 @@ describe("till-device-sheet: the Invoice printer row", () => {
     await el.updateComplete;
     expect(warning()).not.toBeNull();
   });
+
+  async function openInvoiceList(el: TillDeviceSheet) {
+    const field = box(el, "invoicePrinterId");
+    const trigger = field.shadowRoot!.querySelector<HTMLElement>(".trigger")!;
+    await userEvent.click(trigger);
+    await field.updateComplete;
+    await new Promise(requestAnimationFrame);
+    return { field, trigger };
+  }
+
+  it("lists the printers in the order it is given, its own first, as the full invoice screen's Printer field does", async () => {
+    const options: InvoiceDeliveryOptions = {
+      ...OPTIONS,
+      printers: [
+        { id: "pp-back", name: "Back office", kind: "a4", own: null },
+        { id: "pp-office", name: "Office", kind: "a4", own: "invoice" },
+        { id: "p1", name: "Bar", kind: "receipt", own: null },
+        { id: "p2", name: "Terrace", kind: "receipt", own: "receipt" },
+      ],
+    };
+    const { el } = await mountInvoice({
+      invoicePrinter: { name: "Office", options: invoicePrinterOptions(options, true) },
+    });
+    await open(el);
+    const { field } = await openInvoiceList(el);
+    const drawn = [...field.shadowRoot!.querySelectorAll('[role="group"]')].map((group) => [
+      group.querySelector(".group-heading")!.textContent!.trim(),
+      ...[...group.querySelectorAll('[role="option"] .option-label')].map((row) =>
+        row.textContent!.trim(),
+      ),
+    ]);
+    expect(drawn).toEqual([
+      [t("invoice.printers_a4"), "Office", "Back office"],
+      [t("invoice.printers_receipt"), "Terrace", "Bar"],
+    ]);
+  });
+
+  it.each([
+    [390, 844],
+    [1024, 768],
+  ])(
+    "opens its list whole, below the field and ending above Done, at %ipx by %ipx",
+    async (width, height) => {
+      film();
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      try {
+        await page.viewport(width, height);
+        const { el } = await mountInvoice({
+          invoicePrinter: { name: "Office", options: invoicePrinterOptions(OPTIONS, width < 800) },
+        });
+        await open(el);
+        const { field, trigger } = await openInvoiceList(el);
+        const list = field.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
+        const rows = field.shadowRoot!.querySelector<HTMLElement>(".list")!;
+        const done = el.shadowRoot!.querySelector("[data-device-sheet-done]")!;
+        expect(list.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+        expect(list.bottom).toBeLessThanOrEqual(done.getBoundingClientRect().top);
+        expect(rows.scrollHeight - rows.clientHeight).toBeLessThanOrEqual(1);
+      } finally {
+        await page.viewport(viewport.width, viewport.height);
+      }
+    },
+  );
+
+  it.each([
+    ["invoice", "invoicePrinterId"],
+    ["receipt", "receiptPrinterId"],
+  ] as const)(
+    "starts the %s row's refusal under its label, not at the box's edge",
+    async (role, name) => {
+      const words = "This device can no longer print invoices on that printer. Choose another.";
+      const { el } = await mountInvoice({
+        ...(role === "receipt" ? { invoicePrinter: null } : {}),
+        errors: { [role]: words },
+      });
+      await open(el);
+      const field = box(el, name);
+      const start = (node: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getClientRects()[0]!.left;
+      };
+      const label = start(field.shadowRoot!.querySelector(".field-label")!);
+      const refusal = field.shadowRoot!.querySelector("[data-error]")!;
+      expect(refusal.textContent).toBe(words);
+      expect(Math.abs(start(refusal) - label)).toBeLessThanOrEqual(1);
+      const fieldBox = field.shadowRoot!.querySelector(".field")!.getBoundingClientRect();
+      expect(refusal.getBoundingClientRect().right).toBeLessThanOrEqual(fieldBox.right);
+    },
+  );
 });

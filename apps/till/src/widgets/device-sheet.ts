@@ -128,7 +128,23 @@ export class TillDeviceSheet extends LitElement {
         display: flex;
         flex: 1;
         flex-direction: column;
+        min-height: 0;
         color: var(--wt-color-text);
+      }
+
+      /* Done stays outside the scroller, so the Invoice printer list, which opens below its field
+         and ends inside its scrolling box, ends above Done. */
+      .scroll {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      .scroll > * {
+        flex-shrink: 0;
       }
 
       till-equipment-scanner {
@@ -190,6 +206,11 @@ export class TillDeviceSheet extends LitElement {
         margin: var(--wt-space-1) 0 0;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
+      }
+
+      /* The refusal's text starts under the boxed field's label. */
+      wt-combobox::part(error) {
+        padding-inline: calc(var(--wt-space-3) + var(--wt-field-line-width));
       }
 
       .warning {
@@ -364,7 +385,7 @@ export class TillDeviceSheet extends LitElement {
       label: t("equipment.invoice"),
       placeholder: t("pay_equipment.printer_placeholder"),
     };
-    return this.#dropdown({ ...row, options, value, warning }, (picked) => {
+    return this.#dropdown({ ...row, options, value, warning, invoice: true }, (picked) => {
       if (picked !== "" && picked !== value)
         this.#emit<{ value: string }>("device-sheet-invoice-pick", { value: picked });
     });
@@ -379,10 +400,12 @@ export class TillDeviceSheet extends LitElement {
       options: ComboboxOption[];
       value: string;
       warning: string | null;
+      /** The full invoice screen's Printer list, in its order, opened as that field opens it. */
+      invoice?: boolean;
     },
     pick: (value: string) => void,
   ): TemplateResult {
-    const { role, name, label, placeholder, options, value, warning } = field;
+    const { role, name, label, placeholder, options, value, warning, invoice = false } = field;
     const note = this.saving?.role === role ? t("pay_equipment.saving") : "";
     const error = this.errors[role] ?? "";
     // wt-combobox draws its hint for screen readers only; the note under the field is what is seen.
@@ -393,6 +416,8 @@ export class TillDeviceSheet extends LitElement {
         search="never"
         label=${label}
         placeholder=${placeholder}
+        ?preserve-order=${invoice}
+        ?open-below=${invoice}
         ?disabled=${this.disabled}
         ?highlight=${this.highlighted.has(role)}
         .options=${options}
@@ -513,22 +538,24 @@ export class TillDeviceSheet extends LitElement {
     >
       ${this.badge ? html`<span slot="badge" class="badge" data-device-sheet-badge></span>` : nothing}
       <div class="content" data-keep-open>
-        ${
-          filming
-            ? html`<till-equipment-scanner
-                kind="any"
-                framed
-                keep-going
-                .caption=${t("device_sheet.caption")}
-                ?data-refused=${this.cameraRefused}
-                @equipment-scanned=${this.#scanned}
-                @wt-qr-unavailable=${() => (this.cameraRefused = true)}
-              ></till-equipment-scanner>`
-            : nothing
-        }
-        ${this.#hint()} ${this.#reason()}
-        <div class="fields">${this.#fields()}</div>
-        ${this.#asking()}
+        <div class="scroll">
+          ${
+            filming
+              ? html`<till-equipment-scanner
+                  kind="any"
+                  framed
+                  keep-going
+                  .caption=${t("device_sheet.caption")}
+                  ?data-refused=${this.cameraRefused}
+                  @equipment-scanned=${this.#scanned}
+                  @wt-qr-unavailable=${() => (this.cameraRefused = true)}
+                ></till-equipment-scanner>`
+              : nothing
+          }
+          ${this.#hint()} ${this.#reason()}
+          <div class="fields">${this.#fields()}</div>
+          ${this.#asking()}
+        </div>
         <div class="done">
           <wt-button variant="primary" data-device-sheet-done @click=${() => this.hide()}
             >${t("device_sheet.done")}</wt-button
