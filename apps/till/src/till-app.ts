@@ -84,11 +84,11 @@ import { menusMoved, ZoneOfferIndex } from "./state/zone-offer-index.js";
 import {
   floorFireDue,
   newestOpeningParty,
-  type FloorBillRequest,
   type FloorOrderAction,
   type FloorJobSettled,
   type OpenTableDetail,
 } from "./state/floor-job-actions.js";
+import { tableBillRequests } from "./state/table-bill-request.js";
 import { floorViewChoices, type FloorViewChoices } from "./state/floor-view-memory.js";
 import { counterReadyZones } from "./state/counter-ready.js";
 import {
@@ -14878,28 +14878,12 @@ export class TillApp extends LitElement {
     );
   }
 
-  #sendBillRequest(party: TableParty, requested: boolean, current: () => boolean): Promise<number> {
-    const api = this.api;
-    const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
-    return this.#partyRequest(
-      party,
-      party.revision,
-      (command) =>
-        this.#resend(
-          (attempt) => api.requestBill(party.id, { ...command, requested }, { signal: attempt }),
-          signal,
-          current,
-        ),
-      current,
-    ).finally(done);
-  }
-
-  readonly #floorBillRequest: FloorBillRequest = (party, requested, { api, session }) =>
-    this.#sendBillRequest(
-      party,
-      requested,
-      () => this.isConnected && this.api === api && this.#operatorSession === session,
-    );
+  readonly #billRequests = tableBillRequests(
+    () => this.api,
+    this.#partyRequest.bind(this),
+    this.#resend.bind(this),
+    ({ api, session }) => this.isConnected && this.api === api && this.#operatorSession === session,
+  );
 
   async #onRequestBill(event: Event): Promise<void> {
     const { requested } = (event as CustomEvent<{ requested: boolean }>).detail;
@@ -14910,7 +14894,7 @@ export class TillApp extends LitElement {
     this.groupCommandBusy = true;
     this.errorKey = undefined;
     try {
-      await this.#sendBillRequest(party, requested, live);
+      await this.#billRequests.send(party, requested, live);
       if (this.#hasLeftParty(party.id, sent)) return;
       await this.#retakePartyFromFloor();
     } catch (error) {
@@ -23739,7 +23723,7 @@ export class TillApp extends LitElement {
         .canSnoozeWarnings=${!signingIn && this.capabilities.includes("take-orders")}
         .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
         .canPayFloorJobs=${!signingIn && this.#canPayFromFloor()}
-        .floorBillRequest=${this.#floorBillRequest}
+        .floorBillRequest=${this.#billRequests.fromFloor}
         .hasSavedFloorDraft=${this.#hasSavedFloorDraft}
         .floorJobSettled=${this.#floorJobSettled}
         .handheld=${kindOfFormFactor(this.formFactor ?? "") === "handheld"}
