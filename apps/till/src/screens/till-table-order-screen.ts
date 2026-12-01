@@ -2909,7 +2909,7 @@ export class TillTableOrderScreen extends LitElement {
       >
         ${this.embedded ? nothing : html`<h1 class="order-screen-heading">${t("table.title")}</h1>`}
         ${this.#orderTopBar(sheetUp, columns)}
-        ${columns && this.#short.matches && draft !== null ? nothing : this.#head(sheetUp, columns)}
+        ${columns && this.#short.matches ? nothing : this.#head(sheetUp, columns)}
         <div class="layout">
           ${
             draft === null

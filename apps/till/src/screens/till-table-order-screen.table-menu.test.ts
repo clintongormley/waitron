@@ -206,6 +206,14 @@ describe("Table and bill actions", () => {
         await el.updateComplete;
         await userEvent.click(name);
         expect(sheet.querySelector("[data-table-summary]")?.textContent).toContain("€38.50");
+        el.canSnoozeWarnings = true;
+        await el.updateComplete;
+        const snoozes = capture(el, "table-warning-snooze");
+        await userEvent.click(sheet.querySelector("[data-warning-snooze]")!);
+        expect(snoozes).toEqual([
+          { tableId: "t5", partyId: namedParty.id, kind: "no_order_yet", dueAt: openedAt },
+        ]);
+        expect(popup.matches(":popover-open")).toBe(true);
       } finally {
         await page.viewport(...before);
       }

@@ -650,6 +650,16 @@ describe("till-table-details-sheet", () => {
       expect(find(el, '.chips [data-chip="long-wait"]')).not.toBeNull();
     });
 
+    it("keeps the first-order warning visible when a forgotten dish leads the band", async () => {
+      const el = await mount({
+        table: { ...warned, timingBand: "forgotten" },
+        canSnoozeWarnings: true,
+        now,
+      });
+      expect(text(el, "[data-table-warning-band]")).toContain("Forgotten");
+      expect(text(el, '[data-chip="table-warning"]')).toBe("Take the order · 5 min");
+    });
+
     it("shows the warning to a device that cannot snooze it", async () => {
       const el = await mount({ table: warned, canSnoozeWarnings: false, now });
       expect(find(el, "[data-warning-snooze]")).toBeNull();
