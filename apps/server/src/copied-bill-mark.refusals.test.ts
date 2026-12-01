@@ -386,7 +386,7 @@ describe("a marked bill's dishes stay on it until it is answered", () => {
 
   async function freeTable(): Promise<string> {
     const { id } = await withTransaction(venue.db, (tx) =>
-      createTable(tx, { label: `Mesa ${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
+      createTable(tx, { label: `Table ${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
     );
     return id;
   }
