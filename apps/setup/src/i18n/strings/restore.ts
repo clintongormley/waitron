@@ -418,3 +418,294 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "fiscal_test.running": "Haciendo la prueba…",
   "fiscal_test.run": "Hacer la prueba fiscal",
 };
+
+export const restoreCa: Record<keyof typeof restoreEn, string> = {
+  "restore.allocation_heading": "Assignació de recuperació",
+  "restore.allocation_intro":
+    "Fes servir el registre extern de recuperació vigent. Un paquet antic no el pot substituir.",
+  "restore.allocation_record": "Registre de recuperació",
+  "restore.allocation_placeholder": "Enganxa el registre de recuperació del custodi o del mòbil.",
+  "restore.allocation_invalid":
+    "Comprova el registre de recuperació i la còpia que hi has seleccionat.",
+  "restore.allocation_key_missing": "Introdueix la clau mestra de la còpia seleccionada.",
+  "restore.allocation_isolated":
+    "El servidor antic està desconnectat i no hi ha cap altra recuperació en curs.",
+  "restore.allocation_isolation_missing": "Confirma que aquesta és l’única recuperació en curs.",
+  "restore.allocation_retained":
+    "He guardat aquesta sol·licitud amb els registres externs de recuperació.",
+  "restore.allocation_retention_missing":
+    "Guarda la sol·licitud amb els registres externs de recuperació abans de continuar.",
+  "restore.allocation_clear": "Esborra les dades de recuperació",
+  "restore.allocation_review": "Guarda aquesta sol·licitud de recuperació",
+  "restore.allocation_request_warning":
+    "Aquesta sol·licitud no confirma l’activació. Guarda també el registre extern de la incidència que se’n generi.",
+  "restore.allocation_download": "Desa la sol·licitud",
+
+  "restore.preview_action": "Revisa la còpia",
+  "restore.preview_heading": "Còpia de seguretat seleccionada",
+  "restore.preview_source": "Origen",
+  "restore.preview_business": "Empresa",
+  "restore.preview_venue": "Local",
+  "restore.preview_date": "Data de la còpia",
+  "restore.preview_node_key": "Clau mestra",
+  "restore.preview_node": "Servidor",
+  "restore.preview_no_master_key":
+    "Aquesta còpia no té clau mestra i no es pot restaurar. Tria una còpia més recent.",
+  "restore.preview_older_key":
+    "Si restaures una còpia més antiga, en recuperaràs la clau mestra antiga.",
+  "restore.preview_keep_keys":
+    "Conserva les claus mestres antigues mentre quedi alguna còpia que les faci servir.",
+  "restore.preview_environment_error": "Comprova l’entorn de la còpia.",
+  "restore.preview_file_error": "Comprova el fitxer de còpia de seguretat.",
+  "restore.preview_failed": "No s’ha pogut revisar aquesta còpia.",
+  "restore.heading": "Restaura des d’una còpia de seguretat",
+  "restore.replace_warning":
+    "La restauració substitueix la base de dades que ja hi ha al servidor.",
+  "restore.cloud_restore": "Restaura des de Waitron Cloud",
+  "restore.intro":
+    "Restaura una còpia només si no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
+  "restore.backup_file": "Fitxer de còpia de seguretat",
+  "restore.backup_file_help_label": "Ajuda sobre el fitxer de còpia de seguretat",
+  "restore.backup_file_help":
+    "La llista mostra les còpies de les memòries USB o les unitats connectades a aquest servidor. Tria la còpia del servidor que vols recuperar.",
+  "restore.backup_file_missing": "Tria un fitxer de còpia de seguretat.",
+  "restore.drive.look_again": "Torna a cercar",
+  "restore.drive.looking": "S’estan cercant còpies de seguretat…",
+  "restore.drive.none_found":
+    "No s’ha trobat cap còpia de seguretat. Connecta la memòria USB o la unitat amb la còpia a aquest servidor i prem Torna a cercar.",
+  "restore.drive.none_found_spare":
+    "No s’ha trobat cap còpia de seguretat. Connecta la memòria USB o la unitat amb la còpia a aquest servidor de reserva i prem Torna a cercar.",
+  "restore.drive.busy":
+    "El servidor està atenent una altra sol·licitud. Espera un moment i prem Torna a cercar.",
+  "restore.drive.unavailable":
+    "Ara mateix el servidor no pot llegir les unitats USB. Reinicia’l i torna a obrir aquesta pàgina.",
+  "restore.drive.failed":
+    "El servidor no ha pogut llegir les unitats USB. Desconnecta la memòria, torna-la a connectar i prem Torna a cercar.",
+  "restore.drive.list_failed":
+    "El servidor no ha pogut cercar còpies de seguretat. Prem Torna a cercar.",
+  "restore.master_key_missing": "Introdueix la clau mestra.",
+  "restore.environment": "Entorn de la còpia de seguretat",
+  "restore.environment_help_label": "Ajuda sobre l’entorn de la còpia de seguretat",
+  "restore.environment_help":
+    "Tria l’entorn d’on prové la còpia. Una còpia de preparació o de demostració no es pot convertir en una base de dades real.",
+  "restore.environment_live": "Real",
+  "restore.environment_preproduction": "Preparació o demostració",
+  "restore.environment_followed":
+    "La còpia és de l’entorn «{environment}». S’ha actualitzat el camp Entorn de la còpia de seguretat.",
+  "restore.acknowledge":
+    "Confirmo que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
+  "restore.acknowledge_help_label": "Ajuda sobre la confirmació de la recuperació",
+  "restore.acknowledge_help":
+    "Comprova tots els altres servidors del restaurant abans de restaurar la còpia. Un servidor encara en funcionament pot tenir dades més recents que la còpia.",
+  "restore.acknowledge_missing":
+    "Confirma que no hi ha cap altre servidor en funcionament amb dades més recents.",
+  "restore.fix_fields": "Corregeix els camps marcats per continuar.",
+  "restore.review_first":
+    "Prem Revisa la còpia i introdueix les dades de recuperació que et demani abans de restaurar-la.",
+  "restore.check.backup_file": "Comprova el fitxer de còpia de seguretat.",
+  "restore.check.master_key": "Comprova la clau mestra.",
+  "restore.check.environment": "Comprova l’entorn de la còpia.",
+  "restore.back": "Enrere",
+  "restore.submit": "Restaura la còpia",
+
+  "restore_bucket.heading": "Restaura des del meu contenidor",
+  "restore_bucket.intro":
+    "Introdueix les dades i les claus d’accés al contenidor que t’ha donat el proveïdor d’emmagatzematge. Després introdueix la clau mestra.",
+  "restore_bucket.field.endpoint": "Adreça d’emmagatzematge",
+  "restore_bucket.field.bucket": "Nom del contenidor",
+  "restore_bucket.field.region": "Regió",
+  "restore_bucket.field.prefix": "Carpeta",
+  "restore_bucket.field.accessKeyId": "Identificador de la clau",
+  "restore_bucket.field.secretAccessKey": "Clau secreta",
+  "restore_bucket.endpoint_hint": "Per a serveis diferents d’Amazon S3",
+  "restore_bucket.choose_folder":
+    "Aquesta carpeta conté diverses còpies. Tria la carpeta que feia servir el servidor antic.",
+  "restore_bucket.folder_required":
+    "Introdueix la carpeta exacta que feia servir el servidor antic i torna a revisar la còpia.",
+  "restore_bucket.check.bucket": "Comprova les dades del contenidor.",
+  "restore_bucket.environment": "Entorn",
+  "restore_bucket.environment_help_label": "Ajuda sobre l’entorn",
+  "restore_bucket.environment_help":
+    "Tria l’entorn en què funcionava el servidor antic. Una còpia de preparació no es pot convertir en una base de dades real.",
+  "restore_bucket.environment_live": "Real",
+  "restore_bucket.environment_preproduction": "Preparació",
+  "restore_bucket.environment_followed":
+    "La còpia és de l’entorn «{environment}». S’ha actualitzat el camp Entorn.",
+  "restore_bucket.acknowledge":
+    "Confirmo que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
+  "restore_bucket.acknowledge_missing":
+    "Confirma que no hi ha cap altre servidor en funcionament amb dades més recents.",
+  "restore_bucket.venue_owner": "La còpia del contenidor correspon a",
+  "restore_bucket.venue_details": "(NIF {taxId}), local {venue}.",
+  "restore_bucket.venue_confirm": "Aquesta és la meva empresa. Restaura-la en aquest servidor.",
+  "restore_bucket.venue_missing": "Confirma que aquesta és la teva empresa.",
+  "restore_bucket.fix_fields": "Corregeix els camps marcats per continuar.",
+  "restore_bucket.check.environment": "Comprova l’entorn.",
+  "restore_bucket.check.old_box": "Comprova la resposta sobre el servidor antic.",
+  "restore_bucket.check.venue": "Comprova la confirmació que aquesta és la teva empresa.",
+  "restore_bucket.back": "Enrere",
+  "restore_bucket.submit": "Restaura des del meu contenidor",
+
+  "cloud_restore.heading": "Restaura des de Waitron Cloud",
+  "cloud_restore.intro":
+    "Fes servir una instantània verificada d’un local en preparació o de demostració. Atura el servidor antic i els altres servidors que continuïn en funcionament abans de restaurar-la. Es perdran els canvis posteriors a la instantània.",
+  "cloud_restore.start": "Inicia la recuperació de Cloud",
+  "cloud_restore.expired": "La sol·licitud de recuperació ha caducat.",
+  "cloud_restore.start_again": "Inicia una sol·licitud nova",
+  "cloud_restore.enter_code": "Introdueix aquest codi al compte de Waitron Cloud:",
+  "cloud_restore.expires": "La sol·licitud caduca:",
+  "cloud_restore.open_cloud": "Obre Waitron Cloud",
+  "cloud_restore.check": "Comprova l’aprovació",
+  "cloud_restore.choose_copy": "Tria la còpia que vols restaurar",
+  "cloud_restore.no_checked_copies":
+    "Waitron Cloud encara no té cap còpia verificada d’aquest local.",
+  "cloud_restore.review_fixes_choice": "Quan revisis la còpia, la tria quedarà fixada.",
+  "cloud_restore.selection.stale": "Tria una còpia de la llista actualitzada.",
+  "cloud_restore.selection.fixed":
+    "Per triar una altra còpia, selecciona Tanca l’accés de recuperació a Waitron Cloud i inicia una sol·licitud nova.",
+  "cloud_restore.selection.approve_again":
+    "Torna a aprovar la mateixa sol·licitud a Waitron Cloud i torna a triar la còpia.",
+  "cloud_restore.later_changes": "El local restaurat no inclourà els canvis posteriors.",
+  "cloud_restore.acknowledge":
+    "Confirmo que el servidor antic i la resta de servidors estan aturats i accepto perdre els canvis posteriors a la instantània.",
+  "cloud_restore.acknowledge_missing":
+    "Confirma que el servidor antic i la resta de servidors estan aturats i que acceptes perdre els canvis posteriors a la instantània.",
+  "cloud_restore.fix_fields": "Corregeix els camps marcats per continuar.",
+  "cloud_restore.check.point": "Comprova la instantània aprovada.",
+  "cloud_restore.check.old_box": "Comprova la resposta sobre el servidor antic.",
+  "cloud_restore.restore": "Restaura la instantània",
+  "cloud_restore.back": "Torna al fitxer de còpia de seguretat",
+
+  "live_source.heading": "Importa una configuració",
+  "live_source.intro":
+    "Copia menús, plànols, perfils de personal i ajustos des d’una exportació de configuració.",
+  "live_source.export": "Exportació de configuració",
+  "live_source.export_help_label": "Ajuda sobre l’exportació de configuració",
+  "live_source.export_help":
+    "Tria la configuració xifrada que vas exportar del restaurant en preparació o en funcionament.",
+  "live_source.export_missing": "Tria una exportació de configuració.",
+  "live_source.passphrase": "Frase de pas de l’exportació",
+  "live_source.passphrase_short": "Introdueix una frase de pas de 12 caràcters com a mínim.",
+  "live_source.passphrase_hint": "La frase de pas que vas establir en exportar",
+  "live_source.show_passphrase": "Mostra la frase de pas de l’exportació",
+  "live_source.hide_passphrase": "Amaga la frase de pas de l’exportació",
+  "live_source.fix_fields": "Corregeix els camps marcats per continuar.",
+  "live_source.import": "Revisa la configuració",
+  "live_source.start_empty": "Comença de zero",
+  "live_source.empty_intro":
+    "Crea un restaurant nou en funcionament i introdueix-ne la configuració.",
+  "live_source.back": "Enrere",
+
+  "config_preview.heading": "Revisa la configuració",
+  "config_preview.copy_heading": "Configuració que es copiarà",
+  "config_preview.reconnect_heading": "Torna a connectar després de la configuració",
+  "config_preview.no_reconnect": "No hi ha cap aparell a la llista per tornar a connectar.",
+  "config_preview.module.core":
+    "Menús, productes, ordre dels plats, estacions de preparació, plànols de sala, impressores, perfils de dispositiu i aparença",
+  "config_preview.module.menu": "Seccions, extres, opcions i unitats",
+  "config_preview.module.venue-service": "Departaments, zones, calendari i horaris dels menús",
+  "config_preview.module.media": "Biblioteca d’imatges",
+  "config_preview.module.identity": "Usuaris, rols d’accés i rols del personal",
+  "config_preview.module.workforce": "Gestió del personal",
+  "config_preview.module.workforce-es": "Normativa laboral espanyola",
+  "config_preview.module.adjustments": "Anul·lacions i descomptes",
+  "config_preview.module.staffing": "Planificació del personal",
+  "config_preview.reconnect.core": "Impressores",
+  "config_preview.choice_heading": "Qui és el titular del restaurant?",
+  "config_preview.not_copied": "Les vendes i els registres fiscals no es copien.",
+  "config_preview.same.heading": "Mateix NIF",
+  "config_preview.same.copy": "{legalName} ({taxId})",
+  "config_preview.new.heading": "NIF nou",
+  "config_preview.new.copy": "Un titular o una empresa nous. N’introduiràs les dades.",
+  "config_preview.back": "Enrere",
+
+  "fiscal_test.heading": "Comprova la configuració fiscal",
+  "fiscal_test.intro":
+    "Waitron enviarà un petit registre de mostra al servei de proves de l’AEAT amb les dades fiscals i el certificat del restaurant. No l’enviarà al servei de producció de l’AEAT.",
+  "fiscal_test.name_limit":
+    "Que l’enviament de prova s’accepti no demostra que el nom coincideixi. Comprova que el nom legal i el NIF coincideixen amb els del registre fiscal.",
+  "fiscal_test.accepted": "L’AEAT ha acceptat l’enviament de prova.",
+  "fiscal_test.rejected":
+    "L’AEAT ha rebutjat l’enviament de prova. Corregeix el certificat o les dades del restaurant i torna-ho a provar.",
+  "fiscal_test.certificate_not_accepted":
+    "L’AEAT no ha acceptat el certificat. Tria Enrere per seleccionar-ne un altre i repeteix la prova fiscal.",
+  "fiscal_test.uncertain":
+    "El resultat és incert. Espera un moment i torna-ho a provar. Waitron conservarà el mateix registre de prova.",
+  "fiscal_test.back": "Enrere",
+  "fiscal_test.continue": "Continua",
+  "fiscal_test.running": "Prova en curs…",
+  "fiscal_test.run": "Executa la prova fiscal",
+};
+
+export const restoreValencia = {
+  "restore.allocation_placeholder": "Apega el registre de recuperació del custodi o del mòbil.",
+  "restore.allocation_key_missing": "Introduïx la clau mestra de la còpia seleccionada.",
+  "restore.allocation_isolation_missing": "Confirma que esta és l’única recuperació en curs.",
+  "restore.allocation_retained":
+    "He guardat esta sol·licitud amb els registres externs de recuperació.",
+  "restore.allocation_review": "Guarda esta sol·licitud de recuperació",
+  "restore.allocation_request_warning":
+    "Esta sol·licitud no confirma l’activació. Guarda també el registre extern de la incidència que se’n genere.",
+  "restore.allocation_download": "Guarda la sol·licitud",
+  "restore.preview_no_master_key":
+    "Esta còpia no té clau mestra i no es pot restaurar. Tria una còpia més recent.",
+  "restore.replace_warning": "La restauració substituïx la base de dades que ja hi ha al servidor.",
+  "restore.preview_keep_keys":
+    "Conserva les claus mestres antigues mentres quede alguna còpia que les faça servir.",
+  "restore.preview_failed": "No s’ha pogut revisar esta còpia.",
+  "restore.backup_file_help":
+    "La llista mostra les còpies de les memòries USB o les unitats connectades a este servidor. Tria la còpia del servidor que vols recuperar.",
+  "restore.drive.none_found":
+    "No s’ha trobat cap còpia de seguretat. Connecta la memòria USB o la unitat amb la còpia a este servidor i prem Torna a cercar.",
+  "restore.drive.none_found_spare":
+    "No s’ha trobat cap còpia de seguretat. Connecta la memòria USB o la unitat amb la còpia a este servidor de reserva i prem Torna a cercar.",
+  "restore.drive.unavailable":
+    "Ara mateix el servidor no pot llegir les unitats USB. Reinicia’l i torna a obrir esta pàgina.",
+  "restore.master_key_missing": "Introduïx la clau mestra.",
+  "restore.acknowledge":
+    "Confirme que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
+  "restore.acknowledge_help":
+    "Comprova tots els altres servidors del restaurant abans de restaurar la còpia. Un servidor encara en funcionament pot tindre dades més recents que la còpia.",
+  "restore.fix_fields": "Corregix els camps marcats per a continuar.",
+  "restore.review_first":
+    "Prem Revisa la còpia i introduïx les dades de recuperació que et demane abans de restaurar-la.",
+  "restore_bucket.intro":
+    "Introduïx les dades i les claus d’accés al contenidor que t’ha donat el proveïdor d’emmagatzematge. Després introduïx la clau mestra.",
+  "restore_bucket.choose_folder":
+    "Esta carpeta conté diverses còpies. Tria la carpeta que feia servir el servidor antic.",
+  "restore_bucket.folder_required":
+    "Introduïx la carpeta exacta que feia servir el servidor antic i torna a revisar la còpia.",
+  "restore_bucket.acknowledge":
+    "Confirme que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
+  "restore_bucket.venue_confirm": "Esta és la meua empresa. Restaura-la en este servidor.",
+  "restore_bucket.venue_missing": "Confirma que esta és la teua empresa.",
+  "restore_bucket.fix_fields": "Corregix els camps marcats per a continuar.",
+  "restore_bucket.check.venue": "Comprova la confirmació que esta és la teua empresa.",
+  "cloud_restore.intro":
+    "Fes servir una instantània verificada d’un local en preparació o de demostració. Para el servidor antic i els altres servidors que continuen en funcionament abans de restaurar-la. Es perdran els canvis posteriors a la instantània.",
+  "cloud_restore.enter_code": "Introduïx este codi en el compte de Waitron Cloud:",
+  "cloud_restore.open_cloud": "Obri Waitron Cloud",
+  "cloud_restore.no_checked_copies":
+    "Waitron Cloud encara no té cap còpia verificada d’este local.",
+  "cloud_restore.review_fixes_choice": "Quan revises la còpia, la tria quedarà fixada.",
+  "cloud_restore.selection.fixed":
+    "Per a triar una altra còpia, selecciona Tanca l’accés de recuperació en Waitron Cloud i inicia una sol·licitud nova.",
+  "cloud_restore.selection.approve_again":
+    "Torna a aprovar la mateixa sol·licitud en Waitron Cloud i torna a triar la còpia.",
+  "cloud_restore.acknowledge":
+    "Confirme que el servidor antic i la resta de servidors estan parats i accepte perdre els canvis posteriors a la instantània.",
+  "cloud_restore.acknowledge_missing":
+    "Confirma que el servidor antic i la resta de servidors estan parats i que acceptes perdre els canvis posteriors a la instantània.",
+  "cloud_restore.fix_fields": "Corregix els camps marcats per a continuar.",
+  "live_source.passphrase_short": "Introduïx una frase de pas de 12 caràcters com a mínim.",
+  "live_source.fix_fields": "Corregix els camps marcats per a continuar.",
+  "live_source.empty_intro":
+    "Crea un restaurant nou en funcionament i introduïx-ne la configuració.",
+  "config_preview.no_reconnect": "No hi ha cap aparell en la llista per a tornar a connectar.",
+  "fiscal_test.name_limit":
+    "Que s’accepte l’enviament de prova no demostra que el nom coincidisca. Comprova que el nom legal i el NIF coincidixen amb els del registre fiscal.",
+  "fiscal_test.rejected":
+    "L’AEAT ha rebutjat l’enviament de prova. Corregix el certificat o les dades del restaurant i torna-ho a provar.",
+  "fiscal_test.certificate_not_accepted":
+    "L’AEAT no ha acceptat el certificat. Tria Enrere per a seleccionar-ne un altre i repetix la prova fiscal.",
+} satisfies Partial<typeof restoreCa>;

@@ -7,7 +7,10 @@ export function wordsLanguage(): "es" | "en" {
 }
 
 export function masterKeyFieldWords(): (typeof MASTER_KEY_FIELD_WORDS)["en"] {
-  return MASTER_KEY_FIELD_WORDS[wordsLanguage()];
+  const locale = currentLocale();
+  return MASTER_KEY_FIELD_WORDS[
+    locale === "ca-ES" || locale === "ca-ES-valencia" ? locale : wordsLanguage()
+  ];
 }
 
 /** The key a box named when it refused a master key, or undefined when it named none. */

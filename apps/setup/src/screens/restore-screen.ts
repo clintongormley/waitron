@@ -54,6 +54,9 @@ export class SetupRestoreScreen extends LitElement {
       .status {
         margin-bottom: var(--wt-space-4);
       }
+      .acknowledgement-end {
+        text-wrap: nowrap;
+      }
     `,
   ];
 
@@ -306,6 +309,8 @@ export class SetupRestoreScreen extends LitElement {
       refused,
     );
     const environmentError = this.#fieldError("environment", undefined, refused);
+    const acknowledgement = t("restore.acknowledge");
+    const lastWord = acknowledgement.lastIndexOf(" ") + 1;
     const bottom = bottomMessage(
       this.feedback.shows("refusal") && this.invalidField === undefined
         ? (this.errorMessage ?? null)
@@ -436,9 +441,11 @@ export class SetupRestoreScreen extends LitElement {
             this.acknowledged = (event.currentTarget as HTMLInputElement).checked;
           }}
         />
-        ${t("restore.acknowledge")}
-        <wt-help-tooltip aria-label=${t("restore.acknowledge_help_label")}
-          >${t("restore.acknowledge_help")}</wt-help-tooltip
+        ${acknowledgement.slice(0, lastWord)}<span class="acknowledgement-end"
+          >${acknowledgement.slice(lastWord)}<wt-help-tooltip
+            aria-label=${t("restore.acknowledge_help_label")}
+            >${t("restore.acknowledge_help")}</wt-help-tooltip
+          ></span
         >
       </label>
       ${this.feedback.attempted && !this.acknowledged ? html`<p class="error" id="acknowledge-error">${t("restore.acknowledge_missing")}</p>` : nothing}

@@ -71,7 +71,57 @@ it.each([
   ["file_input.drop", "Arrossega un fitxer aquí", "Arrossega un fitxer ací"],
   ["connection.heading", "És segura aquesta pàgina?", "És segura esta pàgina?"],
   ["venue.heading", "La teva botiga", "La teua botiga"],
+  [
+    "restore.heading",
+    "Restaura des d’una còpia de seguretat",
+    "Restaura des d’una còpia de seguretat",
+  ],
+  ["restore.drive.look_again", "Torna a cercar", "Torna a cercar"],
+  [
+    "restore.replace_warning",
+    "La restauració substitueix la base de dades que ja hi ha al servidor.",
+    "La restauració substituïx la base de dades que ja hi ha al servidor.",
+  ],
+  ["restore.environment_live", "Real", "Real"],
+  ["restore_bucket.environment_live", "Real", "Real"],
+  ["mode_pill.live", "Real", "Real"],
+  ["handover.heading", "Traspassa el local", "Traspassa el local"],
+  ["done.heading", "Configuració completada", "Configuració completada"],
+  ["reset.submit", "Restableix aquest servidor", "Restablix este servidor"],
 ] as const)("looks up the staged setup words for %s", (key, catalan, valencian) => {
   expect(t(key, "ca-ES")).toBe(catalan);
   expect(t(key, "ca-ES-valencia")).toBe(valencian);
 });
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "names the available reset and restore actions in %s",
+  (locale) => {
+    expect(t("shell.reset.resetting", locale)).toContain(t("provisioning.reset", locale));
+    expect(t("shell.reset.resetting", locale)).toContain(t("reset.submit", locale));
+    expect(t("restore.drive.none_found", locale)).toContain(t("restore.drive.look_again", locale));
+    expect(t("restore.heading", locale)).toBe(t("role.restore.heading", locale));
+  },
+);
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "names the action to go back when the main box answers in %s",
+  (locale) => {
+    expect(t("handover.emergency.main_answering_body", locale)).toContain(
+      t("handover.emergency.leave", locale),
+    );
+  },
+);
+
+it.each([
+  ["ca-ES", "Treu del local", "Esborra i treu del local"],
+  ["ca-ES-valencia", "Trau del local", "Esborra i trau del local"],
+] as const)(
+  "names the planned dashboard actions in the completed join and switch wording in %s",
+  (locale, remove, wipe) => {
+    expect(t("done.joining.ended_status", locale)).toContain(remove);
+    expect(t("handover.emergency.done_action", locale)).toBe(wipe);
+    expect(t("done.joining.ended_help", locale)).toContain("pàgina Servidors");
+    expect(t("handover.emergency.done_servers", locale)).toBe("pàgina Servidors");
+    expect(t("done.joining.lost_link", locale)).toBe("pàgina Servidors");
+  },
+);

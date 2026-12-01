@@ -239,3 +239,199 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
     "Si el servidor principal falla, escanea esto con cualquier caja o móvil conectado a la red del local",
   "done.label.qr_alt": "Código QR que abre la página de cambio de este servidor",
 };
+
+export const finishCa: Record<keyof typeof finishEn, string> = {
+  "mode_pill.demo": "Demostració",
+  "mode_pill.prepare": "Preparació",
+  "mode_pill.live": "Real",
+
+  "provisioning.heading": "S’està configurant aquest servidor",
+  "provisioning.setting_up": "S’està configurant {legalName}",
+  "provisioning.keep_open": "Mantén aquesta pàgina oberta.",
+  "provisioning.busy": "S’està configurant…",
+  "provisioning.failed_heading": "Configuració",
+  "provisioning.trust_help_before":
+    "Si el navegador mostra un avís de certificat o aquesta pàgina no es connecta,",
+  "provisioning.trust_help_link": "obre l’ajuda sobre el certificat i la connexió",
+  "provisioning.trust_help_after":
+    "en una pestanya nova. Les dades que has introduït es mantenen en aquesta pestanya fins que la tanquis o la tornis a carregar.",
+  "provisioning.reset": "Restableix aquest servidor",
+  "provisioning.retry": "Torna-ho a provar",
+
+  "reset.heading": "Restableix aquest servidor",
+  "reset.heading_resetting": "S’està restablint aquest servidor",
+  "reset.explanation":
+    "El restabliment només afecta aquest servidor. Esborra el que va deixar la incorporació a mig fer i el reinicia amb la configuració des de zero. El servidor principal pot continuar mostrant aquest servidor a la llista.",
+  "reset.remove_plain":
+    "Per treure’l de la llista, obre el tauler del servidor principal i ves a «Sistema → Servidors». Al menú de la fila d’aquest servidor, tria «Treu del local». Torna a obrir el menú i tria «Treu de la llista». Si la fila ja diu «Retirat», fes només el segon pas. Fes-ho abans de tornar a incorporar aquest servidor. Si no, la incorporació afegirà una segona fila difícil de distingir d’aquesta o es rebutjarà si la llista és plena.",
+  "reset.remove_before": "Per treure’l de la llista, obre la",
+  "reset.servers_link": "pàgina Servidors",
+  "reset.remove_after":
+    "del servidor principal. Al menú de la fila d’aquest servidor, tria «Treu del local». Torna a obrir el menú i tria «Treu de la llista». Si la fila ja diu «Retirat», fes només el segon pas. Fes-ho abans de tornar a incorporar aquest servidor. Si no, la incorporació afegirà una segona fila difícil de distingir d’aquesta o es rebutjarà si la llista és plena.",
+  "reset.find_address":
+    "A la pàgina Servidors del servidor principal, la fila d’aquest servidor mostra aquesta adreça:",
+  "reset.back": "Enrere",
+  "reset.submit": "Restableix aquest servidor",
+  "reset.busy": "S’està restablint…",
+  "reset.reload": "Torna a carregar",
+
+  "done.heading": "Configuració completada",
+  "done.cloud_staff_email_unavailable":
+    "No s’ha pogut confirmar el correu del personal de Waitron Cloud. Quan el servidor estigui a punt, tria Configura el servidor de correu. Per tornar a provar Cloud, tria Activa el correu del personal de Cloud i després Comprova el correu del personal de Cloud.",
+  "done.cloud_staff_email_link": "Obre Sistema → Correu",
+  "done.heading_rebuilt": "Reconstruït des del teu contenidor",
+  "done.heading_restored": "Restaurat des de la còpia de seguretat",
+  "done.restarting":
+    "El servidor es reinicia per acabar la configuració. Quan torni a estar disponible, obre’l aquí:",
+  "done.ready": "El servidor està a punt. Obre’l aquí:",
+  "done.start_failed":
+    "El servidor no s’ha iniciat. Obre’l per veure què ha passat i què pots fer:",
+  "done.waiting_for_clock":
+    "Abans de crear les noves sèries de facturació, el servidor necessita que tornis a confirmar l’hora. Comprova que totes dues hores siguin correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Aquest dispositiu per ajustar-la amb l’hora d’aquest dispositiu.",
+  "done.clock_confirmed":
+    "Hora confirmada. Aquesta pàgina t’indicarà quan el servidor estigui a punt.",
+  "done.clock.server_time": "Hora del servidor:",
+  "done.clock.device_time": "Hora d’aquest dispositiu:",
+  "done.clock.confirm": "Confirma l’hora",
+  "done.clock.this_device": "Aquest dispositiu",
+  "done.clock.on_box":
+    "Aquesta pantalla és al mateix servidor i la seva hora no compta. Obre la pàgina en un mòbil, ordinador o caixa de la xarxa del local.",
+  "done.clock.set_refused":
+    "El servidor no ha pogut ajustar el rellotge amb l’hora d’aquest dispositiu. Comprova’n la data i l’hora i torna a prémer Aquest dispositiu.",
+  "done.clock.key_refused":
+    "El servidor no ha acceptat la clau mestra que conserva aquesta pàgina. Obre qualsevol pàgina del servidor en un mòbil, ordinador o caixa de la xarxa del local i introdueix-hi la clau mestra de la còpia seleccionada.",
+  "done.clock.unanswered":
+    "La pàgina no ha pogut obtenir les dues hores del servidor. Els botons Confirma l’hora i Aquest dispositiu continuen desactivats. Mantén la pàgina oberta. Ho tornarà a demanar automàticament.",
+  "done.description.dashboard":
+    "Configura el menú, el personal, els dispositius i els ajustos. Consulta les vendes.",
+  "done.description.till": "Pren comandes i cobra.",
+  "done.description.email":
+    "Consulta els correus dels comptes de demostració, com ara invitacions i canvis de contrasenya.",
+  "done.description.server": "La pàgina del servidor té un botó per tornar-lo a iniciar.",
+  "done.link.till": "Caixa",
+  "done.link.dashboard": "Tauler",
+  "done.link.server": "Servidor",
+  "done.link.email": "Safata d’entrada",
+  "done.devices.intro": "Cada dispositiu es reconnecta segons com el vas configurar:",
+  "done.devices.local":
+    "Les caixes, els terminals de mà i les pantalles de les estacions que es van obrir a https://waitron.local es reconnecten automàticament.",
+  "done.devices.ip":
+    "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a /setup/trust en aquest servidor, escaneja el codi QR i torna a configurar el dispositiu.",
+  "done.devices.print_agent":
+    "L’agent d’impressió d’aquest servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor a la pàgina de l’agent, al port 9110 d’aquell ordinador.",
+  "done.pack.heading": "Paquet de recuperació",
+  "done.pack.lead":
+    "Descarrega, imprimeix o copia la clau mestra i guarda-la en un lloc segur, lluny d’aquest servidor.",
+  "done.pack.warning": "La clau mestra només es mostra aquesta vegada.",
+  "done.pack.key_name": "Clau mestra · {name}",
+  "done.pack.download": "Descarrega",
+  "done.pack.print": "Imprimeix",
+  "done.pack.copy": "Copia",
+  "done.pack.copied": "S’ha copiat.",
+  "done.pack.copy_failed":
+    "No s’ha pogut copiar la clau. Tria Descarrega o Imprimeix, o apunta-la.",
+  "done.pack.print_failed": "El navegador ha bloquejat la impressió. Tria Descarrega.",
+  "done.pack.continue": "Continua",
+  "done.joining.heading": "El servidor s’està incorporant",
+  "done.joined.heading": "El servidor s’ha incorporat",
+  "done.joining.status": "El servidor s’està incorporant. Pot trigar uns minuts.",
+  "done.joining.copy_waiting":
+    "El servidor s’està incorporant. Espera que el servidor principal enviï la còpia de les dades del restaurant.",
+  "done.joining.copy_restoring":
+    "El servidor s’està incorporant. Es copien les dades del restaurant des del servidor principal, que continua fent vendes.",
+  "done.joining.copy_ready":
+    "El servidor s’està incorporant. La còpia s’ha completat i el servidor s’està reiniciant.",
+  "done.joining.ended_heading": "El servidor principal ha retirat aquest servidor",
+  "done.joining.ended_status":
+    "Algú ha triat «Treu del local» al servidor principal abans que arribés la primera còpia de les dades del restaurant. Aquest servidor ha deixat d’esperar i no serà el servidor de reserva.",
+  "done.joining.ended_help": "Obre la pàgina Servidors del servidor principal.",
+  "done.joining.lost_before":
+    "Aquesta pàgina ja no pot connectar-se al servidor. Sol passar quan es reinicia per incorporar-se, perquè aleshores fa servir el certificat de seguretat del restaurant i el navegador encara no l’ha acceptat. Per comprovar-ho, obre la",
+  "done.joining.lost_link": "pàgina Servidors",
+  "done.joining.lost_after": "del servidor principal i consulta la fila d’aquest servidor.",
+  "done.task.done": "Fet",
+  "done.task.in_progress": "En curs",
+  "done.task.ended": "Acabat",
+  "done.task.to_do": "Pendent",
+  "done.task.join": "Incorpora’t al restaurant",
+  "done.task.label": "Imprimeix el codi QR d’aquest servidor",
+  "done.task.label_why":
+    "Imprimeix el codi QR i enganxa’l al servidor. Si falla el servidor principal, pots escanejar el codi amb una caixa o un mòbil de la xarxa del local perquè aquest servidor de reserva prengui el relleu.",
+  "done.label.why":
+    "Imprimeix el codi QR i enganxa’l al servidor. Cada servidor del restaurant en té un. Si el principal falla, escaneja el codi d’un servidor de reserva amb una caixa o un mòbil de la xarxa del local per passar a fer servir el de reserva.",
+  "done.label.print": "Imprimeix el codi QR",
+  "done.label.words":
+    "Si el servidor principal falla, escaneja el codi amb una caixa o un mòbil de la xarxa del local",
+  "done.label.qr_alt": "Codi QR que obre la pàgina per passar a fer servir aquest servidor",
+};
+
+export const finishValencia = {
+  "provisioning.heading": "S’està configurant este servidor",
+  "provisioning.keep_open": "Mantín esta pàgina oberta.",
+  "provisioning.trust_help_before":
+    "Si el navegador mostra un avís de certificat o esta pàgina no es connecta,",
+  "provisioning.trust_help_link": "obri l’ajuda sobre el certificat i la connexió",
+  "provisioning.trust_help_after":
+    "en una pestanya nova. Les dades que has introduït es mantenen en esta pestanya fins que la tanques o la tornes a carregar.",
+  "provisioning.reset": "Restablix este servidor",
+  "reset.heading": "Restablix este servidor",
+  "reset.heading_resetting": "S’està restablint este servidor",
+  "reset.explanation":
+    "El restabliment només afecta este servidor. Esborra el que va deixar la incorporació a mitjan procés i el reinicia amb la configuració des de zero. El servidor principal pot continuar mostrant este servidor en la llista.",
+  "reset.remove_plain":
+    "Per a traure’l de la llista, obri el tauler del servidor principal i ves a «Sistema → Servidors». En el menú de la fila d’este servidor, tria «Trau del local». Torna a obrir el menú i tria «Trau de la llista». Si la fila ja diu «Retirat», fes només el segon pas. Fes-ho abans de tornar a incorporar este servidor. Si no, la incorporació afegirà una segona fila difícil de distingir d’esta o es rebutjarà si la llista està plena.",
+  "reset.remove_before": "Per a traure’l de la llista, obri la",
+  "reset.remove_after":
+    "del servidor principal. En el menú de la fila d’este servidor, tria «Trau del local». Torna a obrir el menú i tria «Trau de la llista». Si la fila ja diu «Retirat», fes només el segon pas. Fes-ho abans de tornar a incorporar este servidor. Si no, la incorporació afegirà una segona fila difícil de distingir d’esta o es rebutjarà si la llista està plena.",
+  "reset.find_address":
+    "En la pàgina Servidors del servidor principal, la fila d’este servidor mostra esta adreça:",
+  "reset.submit": "Restablix este servidor",
+  "done.cloud_staff_email_unavailable":
+    "No s’ha pogut confirmar el correu del personal de Waitron Cloud. Quan el servidor estiga a punt, tria Configura el servidor de correu. Per a tornar a provar Cloud, tria Activa el correu del personal de Cloud i després Comprova el correu del personal de Cloud.",
+  "done.cloud_staff_email_link": "Obri Sistema → Correu",
+  "done.restarting":
+    "El servidor es reinicia per a acabar la configuració. Quan torne a estar disponible, obri’l ací:",
+  "done.ready": "El servidor està a punt. Obri’l ací:",
+  "done.start_failed":
+    "El servidor no s’ha iniciat. Obri’l per a vore què ha passat i què pots fer:",
+  "done.waiting_for_clock":
+    "Abans de crear les noves sèries de facturació, el servidor necessita que tornes a confirmar l’hora. Comprova que les dos hores siguen correctes i prem Confirma l’hora. Si l’hora del servidor és incorrecta, prem Este dispositiu per a ajustar-la amb l’hora d’este dispositiu.",
+  "done.clock_confirmed": "Hora confirmada. Esta pàgina t’indicarà quan el servidor estiga a punt.",
+  "done.clock.device_time": "Hora d’este dispositiu:",
+  "done.clock.this_device": "Este dispositiu",
+  "done.clock.on_box":
+    "Esta pantalla està en el mateix servidor i la seua hora no compta. Obri la pàgina en un mòbil, ordinador o caixa de la xarxa del local.",
+  "done.clock.set_refused":
+    "El servidor no ha pogut ajustar el rellotge amb l’hora d’este dispositiu. Comprova’n la data i l’hora i torna a prémer Este dispositiu.",
+  "done.clock.key_refused":
+    "El servidor no ha acceptat la clau mestra que conserva esta pàgina. Obri qualsevol pàgina del servidor en un mòbil, ordinador o caixa de la xarxa del local i introduïx-hi la clau mestra de la còpia seleccionada.",
+  "done.clock.unanswered":
+    "La pàgina no ha pogut obtindre les dos hores del servidor. Els botons Confirma l’hora i Este dispositiu continuen desactivats. Mantín la pàgina oberta. Ho tornarà a demanar automàticament.",
+  "done.description.server": "La pàgina del servidor té un botó per a tornar-lo a iniciar.",
+  "done.devices.intro": "Cada dispositiu es reconnecta segons com el vas configurar:",
+  "done.devices.ip":
+    "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a /setup/trust en este servidor, escaneja el codi QR i torna a configurar el dispositiu.",
+  "done.devices.print_agent":
+    "L’agent d’impressió d’este servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor en la pàgina de l’agent, en el port 9110 d’aquell ordinador.",
+  "done.pack.lead":
+    "Descarrega, imprimix o copia la clau mestra i guarda-la en un lloc segur, lluny d’este servidor.",
+  "done.pack.warning": "La clau mestra només es mostra esta vegada.",
+  "done.pack.print": "Imprimix",
+  "done.pack.copy_failed": "No s’ha pogut copiar la clau. Tria Descarrega o Imprimix, o apunta-la.",
+  "done.joining.copy_waiting":
+    "El servidor s’està incorporant. Espera que el servidor principal envie la còpia de les dades del restaurant.",
+  "done.joining.ended_heading": "El servidor principal ha retirat este servidor",
+  "done.joining.ended_status":
+    "Algú ha triat «Trau del local» en el servidor principal abans que arribara la primera còpia de les dades del restaurant. Este servidor ha deixat d’esperar i no serà el servidor de reserva.",
+  "done.joining.ended_help": "Obri la pàgina Servidors del servidor principal.",
+  "done.joining.lost_before":
+    "Esta pàgina ja no pot connectar-se al servidor. Sol passar quan es reinicia per a incorporar-se, perquè llavors fa servir el certificat de seguretat del restaurant i el navegador encara no l’ha acceptat. Per a comprovar-ho, obri la",
+  "done.joining.lost_after": "del servidor principal i consulta la fila d’este servidor.",
+  "done.task.label": "Imprimix el codi QR d’este servidor",
+  "done.task.label_why":
+    "Imprimix el codi QR i apega’l al servidor. Si falla el servidor principal, pots escanejar el codi amb una caixa o un mòbil de la xarxa del local perquè este servidor de reserva prenga el relleu.",
+  "done.label.why":
+    "Imprimix el codi QR i apega’l al servidor. Cada servidor del restaurant en té un. Si el principal falla, escaneja el codi d’un servidor de reserva amb una caixa o un mòbil de la xarxa del local per a passar a fer servir el de reserva.",
+  "done.label.print": "Imprimix el codi QR",
+  "done.label.qr_alt": "Codi QR que obri la pàgina per a passar a fer servir este servidor",
+} satisfies Partial<typeof finishCa>;

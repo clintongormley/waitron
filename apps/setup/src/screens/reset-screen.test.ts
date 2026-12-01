@@ -89,6 +89,28 @@ describe("setup-reset-screen", () => {
     expect(q(el, "[data-test=servers-link]")).toBeNull();
   });
 
+  it.each([
+    ["ca-ES", "Treu", undefined],
+    ["ca-ES", "Treu", "https://waitron.local/servers"],
+    ["ca-ES-valencia", "Trau", undefined],
+    ["ca-ES-valencia", "Trau", "https://waitron.local/servers"],
+  ] as const)(
+    "names the planned dashboard actions in %s (%s, %s)",
+    async (locale, action, serversUrl) => {
+      setLocale(locale);
+      const { el } = await mountWidget<SetupResetScreen>("setup-reset-screen", { serversUrl });
+      const directions = q(el, "[data-test=remove-from-list]")!.textContent!;
+      for (const label of [
+        "Servidors",
+        `${action} del local`,
+        `${action} de la llista`,
+        "Retirat",
+      ]) {
+        expect(directions).toContain(label);
+      }
+    },
+  );
+
   it("asks for nothing and emits reset-requested carrying nothing", async () => {
     const { el, host } = await mountWidget<SetupResetScreen>("setup-reset-screen", {});
     const events = collect(host);

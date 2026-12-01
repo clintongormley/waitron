@@ -1,6 +1,6 @@
-import { handoverEn, handoverEs } from "./strings/handover.js";
-import { finishEn, finishEs } from "./strings/finish.js";
-import { restoreEn, restoreEs } from "./strings/restore.js";
+import { handoverCa, handoverEn, handoverEs, handoverValencia } from "./strings/handover.js";
+import { finishCa, finishEn, finishEs, finishValencia } from "./strings/finish.js";
+import { restoreCa, restoreEn, restoreEs, restoreValencia } from "./strings/restore.js";
 import { shellCa, shellEn, shellEs, shellValencia } from "./strings/shell.js";
 import { startCa, startEn, startEs, startValencia } from "./strings/start.js";
 import { venueCa, venueEn, venueEs, venueValencia } from "./strings/venue.js";
@@ -65,6 +65,22 @@ export const es: Record<StringKey, string> = {
 export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
   "en-GB": en,
   "es-ES": es,
-  "ca-ES": { ...commonCa, ...shellCa, ...startCa, ...venueCa },
-  "ca-ES-valencia": { ...commonValencia, ...shellValencia, ...startValencia, ...venueValencia },
+  "ca-ES": {
+    ...commonCa,
+    ...shellCa,
+    ...startCa,
+    ...venueCa,
+    ...restoreCa,
+    ...finishCa,
+    ...handoverCa,
+  },
+  "ca-ES-valencia": {
+    ...commonValencia,
+    ...shellValencia,
+    ...startValencia,
+    ...venueValencia,
+    ...restoreValencia,
+    ...finishValencia,
+    ...handoverValencia,
+  },
 };

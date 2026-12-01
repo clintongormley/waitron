@@ -129,6 +129,78 @@ async function importAsNewTaxpayer(app: SetupApp) {
 const claims = <T extends { path: string }>(requests: T[]) =>
   requests.filter((r) => r.path.endsWith("/claim"));
 
+it.each([
+  ["ca-ES", "Torna a connectar per comprovar el resultat desat. No repeteixis l’activació."],
+  [
+    "ca-ES-valencia",
+    "Torna a connectar per a comprovar el resultat guardat. No repetisques l’activació.",
+  ],
+])("asks the first owner to reconnect after a refused claim in %s", async (locale, words) => {
+  let claimed = false;
+  const { app } = await mount({
+    intercept(path) {
+      if (path.endsWith("/claim")) {
+        claimed = true;
+        return sameTaxIdRefusal();
+      }
+      if (claimed && path.endsWith("/first-setup/status")) return Response.json({ claimed: true });
+    },
+  });
+  const previous = currentLocale();
+  try {
+    await screen(app, "mode");
+    setLocale(locale);
+    await importAsNewTaxpayer(app);
+    const owner = await screen(app, "first-owner");
+    await expect.poll(() => ownerWords(owner)).toBe(words);
+    expect(owner.querySelector("[data-test=reconnect-first]")?.textContent?.trim()).toBe(
+      "Torna a connectar",
+    );
+  } finally {
+    setLocale(previous);
+  }
+});
+
+it("paints the first owner's secure connection link with the brand text colour", async () => {
+  const { app } = await mount({ claimed: true });
+  const owner = await screen(app, "first-owner");
+  app.style.setProperty("--wt-color-primary-text", "rgb(7, 8, 9)");
+  const link = owner.querySelector<HTMLAnchorElement>("[data-test=secure-connection]")!;
+  expect(getComputedStyle(link).color).toBe("rgb(7, 8, 9)");
+});
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "keeps restore help on the last line of the %s phone confirmation",
+  async (locale) => {
+    const { app } = await mount({ claimed: true });
+    await screen(app, "first-owner");
+    app.style.inlineSize = "390px";
+    app.style.fontFamily = "var(--wt-font-family)";
+    app.style.fontSize = "var(--wt-font-size-md)";
+    const previous = currentLocale();
+    try {
+      setLocale(locale);
+      emit(app, "setup-goto", { screen: "restore" });
+      const restore = await screen(app, "restore");
+      const checkbox = restore.shadowRoot!.querySelector("[data-test=acknowledge]")!;
+      const label = checkbox.closest("label")!;
+      const help = label.querySelector("wt-help-tooltip")!;
+      await help.updateComplete;
+      await document.fonts.ready;
+      const text = document.createRange();
+      text.selectNodeContents(label);
+      text.setEndBefore(help);
+      const lastLine = [...text.getClientRects()].filter((rect) => rect.width > 0).at(-1)!;
+      const { top, height } = help.getBoundingClientRect();
+      const centre = top + height / 2;
+      expect(centre).toBeGreaterThan(lastLine.top);
+      expect(centre).toBeLessThan(lastLine.bottom);
+    } finally {
+      setLocale(previous);
+    }
+  },
+);
+
 it("sends a venue detail the claim refuses back under the field it names, and Next claims again", async () => {
   let refusals = 0;
   const { app, requests } = await mount({

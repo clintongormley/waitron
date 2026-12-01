@@ -146,3 +146,138 @@ export const initialOwnerStrings = {
       "Esta página no pudo leer el siguiente paso de esta configuración. Reconectar lo vuelve a intentar y sigue con esta configuración.",
   },
 } as const;
+
+export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string> = {
+  heading: "Primera configuració",
+  recoverBackup: "Recupera una còpia de seguretat",
+  waiting: "S’està desant qui és el titular de la configuració…",
+  interrupted: "La primera configuració s’ha interromput",
+  missingDatabase: "Falta la base de dades de la configuració.",
+  missingAsk:
+    "El servidor no pot comprovar si la configuració va enviar res a l’AEAT o va registrar cap venda. Segons el registre:",
+  reachedNotStarted: "L’activació no va començar",
+  reachedFiscalStarted: "L’activació va començar, però no consta que acabés",
+  reachedFiscalFinished: "L’activació va acabar",
+  missingBackup: "Si tens una còpia de seguretat, recupera-la.",
+  missingConfirm: "No es va enviar res a l’AEAT ni es va fer cap venda.",
+  startAgain: "Torna a començar",
+  setupRecordDamaged:
+    "El registre de la configuració està malmès. Waitron no pot saber si la configuració va arribar a l’AEAT. Si l’esborres, també se n’esborra la base de dades, inclosos els menús i les dades del personal. Tria Cancel·la per deixar-ho tot com està.",
+  recoveryRecordDamaged:
+    "El registre de la clau de recuperació de la configuració està malmès i no es pot llegir.",
+  retireConfirmed: "Esborra l’intent anterior i torna a començar.",
+  cancel: "Cancel·la",
+  restarting: "S’ha esborrat l’intent anterior. Tria Torna a connectar per continuar.",
+  stopAsk:
+    "Primer has d’aturar la configuració. No es pot desfer: tanca la configuració a la persona que l’està fent i no esborra res. Després de triar Torna a connectar, les opcions Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho. Tria Cancel·la per deixar-ho tot com està.",
+  stopConfirm: "Atura la configuració",
+  stopped:
+    "La configuració s’ha aturat i no s’ha esborrat res. Tria Torna a connectar. Després, Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho.",
+  stopNotAccepted:
+    "El servidor no ha permès aturar la configuració des d’aquesta pàgina. No s’ha fet cap canvi. Només es pot aturar des de la pàgina del servidor amb una connexió segura. Les opcions Torna a començar i Recupera una còpia de seguretat tampoc es poden fer servir des d’aquí. Si tries Torna a connectar, no es canvia res.",
+  stopUnanswered:
+    "La pàgina no ha pogut llegir la resposta a l’ordre d’aturar la configuració. Pot ser que el servidor s’hagi reiniciat. Tria Torna a connectar per consultar-ne l’estat.",
+  stopReadUnanswered:
+    "La pàgina no ha pogut llegir la resposta del servidor i no s’ha aturat res. Torna a començar i Recupera una còpia de seguretat tornaran a consultar el servidor. Tria Torna a connectar per consultar l’estat de la configuració.",
+  heldLost:
+    "L’opció Torna a començar esborra les dades que vas introduir abans que s’aturés la configuració.",
+  noInvoiceSent: "No es va enviar cap factura a l’AEAT.",
+  recoverDeletes:
+    "L’opció Recupera una còpia de seguretat esborra primer les dades que vas introduir abans que s’aturés la configuració.",
+  recoverThen: "Després podràs triar la còpia de seguretat.",
+  retireRecover: "Esborra l’intent anterior i recupera una còpia de seguretat.",
+  heldChanged: "La configuració ha canviat des que aquesta pàgina la va llegir. Torna-ho a provar.",
+  keptFault:
+    "La base de dades de la configuració conté registres que Waitron no esborra mai. Una configuració incompleta no n’hauria de contenir. Hi ha un error a Waitron i no pots esborrar-la. Si tries Torna a connectar, no es canvia res.",
+  wipeUnavailable:
+    "El servidor no pot confirmar que sigui segur esborrar la configuració, així que no ofereix aquesta opció. Si tries Torna a connectar, no es canvia res.",
+  wipeMayHaveFiled:
+    "El servidor no pot demostrar que la configuració no va enviar res a l’AEAT i no et deixa esborrar-la. Si tries Torna a connectar, no es canvia res.",
+  wipeUnexpected:
+    "El servidor ha trobat fitxers o dades que no esperava i no et deixa esborrar la configuració. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restauris una còpia de seguretat.",
+  wipeTooLarge:
+    "La configuració conté més dades de les que pot comprovar l’opció Torna a començar i no es pot esborrar. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restauris una còpia de seguretat.",
+  wipeUnreadable:
+    "El servidor no pot llegir alguns fitxers de la configuració i no et deixa esborrar-la. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restauris una còpia de seguretat.",
+  wipeFault:
+    "Un error de Waitron impedeix esborrar la configuració. Si tries Torna a connectar, no es canvia res.",
+  wipeInsecure:
+    "Per esborrar la configuració, estableix una connexió segura amb el servidor i obre-hi aquesta pàgina.",
+  setupDatabaseUnreadable: "La configuració anterior no es va completar correctament.",
+  setupFinished:
+    "La configuració ja s’ha completat i no es pot esborrar. Tria Torna a connectar per comprovar el resultat desat.",
+  abandon: "Abandona aquest intent",
+  replace: "Introdueix les noves dades de configuració",
+  retired: "S’ha abandonat l’intent i se n’ha conservat l’historial.",
+  consumed:
+    "Pot ser que la configuració ja hagi fet servir les seves sèries de facturació. Mantén-les com a utilitzades.",
+  complete: "La configuració s’ha completat. Torna a connectar amb el servidor.",
+  reconnect: "Torna a connectar",
+  secureConnection: "Configura la connexió segura",
+  error: "Torna a connectar per comprovar el resultat desat. No repeteixis l’activació.",
+  scope:
+    "Les dades de la configuració s’han bloquejat. Tria Abandona aquest intent abans de canviar-les.",
+  scopeCarryOn:
+    "Les dades de la configuració s’han bloquejat. Tria Torna a connectar per continuar amb aquestes dades o Abandona aquest intent per canviar-les.",
+  carryOnFailed:
+    "La pàgina no ha pogut llegir el pas següent de la configuració. Tria Torna a connectar per tornar-ho a provar i continuar.",
+};
+
+export const initialOwnerValencia = {
+  waiting: "S’està guardant qui és el titular de la configuració…",
+  reachedFiscalStarted: "L’activació va començar, però no consta que acabara",
+  setupRecordDamaged:
+    "El registre de la configuració està danyat. Waitron no pot saber si la configuració va arribar a l’AEAT. Si l’esborres, també se n’esborra la base de dades, inclosos els menús i les dades del personal. Tria Cancel·la per a deixar-ho tot com està.",
+  recoveryRecordDamaged:
+    "El registre de la clau de recuperació de la configuració està danyat i no es pot llegir.",
+  restarting: "S’ha esborrat l’intent anterior. Tria Torna a connectar per a continuar.",
+  stopAsk:
+    "Primer has de parar la configuració. No es pot desfer: tanca la configuració a la persona que l’està fent i no esborra res. Després de triar Torna a connectar, les opcions Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho. Tria Cancel·la per a deixar-ho tot com està.",
+  stopConfirm: "Para la configuració",
+  stopped:
+    "La configuració s’ha parat i no s’ha esborrat res. Tria Torna a connectar. Després, Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho.",
+  stopNotAccepted:
+    "El servidor no ha permés parar la configuració des d’esta pàgina. No s’ha fet cap canvi. Només es pot parar des de la pàgina del servidor amb una connexió segura. Les opcions Torna a començar i Recupera una còpia de seguretat tampoc es poden fer servir des d’ací. Si tries Torna a connectar, no es canvia res.",
+  stopUnanswered:
+    "La pàgina no ha pogut llegir la resposta a l’ordre de parar la configuració. Pot ser que el servidor s’haja reiniciat. Tria Torna a connectar per a consultar-ne l’estat.",
+  stopReadUnanswered:
+    "La pàgina no ha pogut llegir la resposta del servidor i no s’ha parat res. Torna a començar i Recupera una còpia de seguretat tornaran a consultar el servidor. Tria Torna a connectar per a consultar l’estat de la configuració.",
+  heldLost:
+    "L’opció Torna a començar esborra les dades que vas introduir abans que es parara la configuració.",
+  recoverDeletes:
+    "L’opció Recupera una còpia de seguretat esborra primer les dades que vas introduir abans que es parara la configuració.",
+  heldChanged: "La configuració ha canviat des que esta pàgina la va llegir. Torna-ho a provar.",
+  wipeUnavailable:
+    "El servidor no pot confirmar que siga segur esborrar la configuració, així que no oferix esta opció. Si tries Torna a connectar, no es canvia res.",
+  wipeUnexpected:
+    "El servidor ha trobat fitxers o dades que no esperava i no et deixa esborrar la configuració. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restaures una còpia de seguretat.",
+  wipeTooLarge:
+    "La configuració conté més dades de les que pot comprovar l’opció Torna a començar i no es pot esborrar. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restaures una còpia de seguretat.",
+  wipeUnreadable:
+    "El servidor no pot llegir alguns fitxers de la configuració i no et deixa esborrar-la. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restaures una còpia de seguretat.",
+  wipeFault:
+    "Un error de Waitron impedix esborrar la configuració. Si tries Torna a connectar, no es canvia res.",
+  wipeInsecure:
+    "Per a esborrar la configuració, establix una connexió segura amb el servidor i obri-hi esta pàgina.",
+  setupFinished:
+    "La configuració ja s’ha completat i no es pot esborrar. Tria Torna a connectar per a comprovar el resultat guardat.",
+  abandon: "Abandona este intent",
+  replace: "Introduïx les noves dades de configuració",
+  consumed:
+    "Pot ser que la configuració ja haja fet servir les seues sèries de facturació. Mantín-les com a utilitzades.",
+  error: "Torna a connectar per a comprovar el resultat guardat. No repetisques l’activació.",
+  scope:
+    "Les dades de la configuració s’han bloquejat. Tria Abandona este intent abans de canviar-les.",
+  scopeCarryOn:
+    "Les dades de la configuració s’han bloquejat. Tria Torna a connectar per a continuar amb estes dades o Abandona este intent per a canviar-les.",
+  carryOnFailed:
+    "La pàgina no ha pogut llegir el pas següent de la configuració. Tria Torna a connectar per a tornar-ho a provar i continuar.",
+} satisfies Partial<typeof initialOwnerCa>;
+
+const valencianOwnerWords = { ...initialOwnerCa, ...initialOwnerValencia };
+
+export function initialOwnerWords(locale: string): typeof initialOwnerCa {
+  if (locale === "ca-ES-valencia") return valencianOwnerWords;
+  if (locale === "ca-ES") return initialOwnerCa;
+  return initialOwnerStrings[locale.startsWith("es") ? "es" : "en"];
+}
