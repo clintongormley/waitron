@@ -815,7 +815,7 @@ it.each([
         getPartyBills: vi.fn(async () => [partyBillOf("v1", "wo-4")]),
         getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 1 }),
       });
-      expect(screen.wide).toBe(wide);
+      await vi.waitFor(() => expect(screen.wide).toBe(wide));
       screen.draftStore!.addProduct(
         setMenuProduct({ offer: daily.offers[1]!, setMenuId: daily.menuId, versionId: "lunch" }),
         "1",
