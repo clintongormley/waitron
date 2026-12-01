@@ -205,7 +205,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "packages/venue-service/src/dashboard/season-painter.test.ts": {
     reason: SPANISH_SCREEN_WORDING,
-    findings: 4,
+    findings: 2,
   },
   "packages/venue-service/src/dashboard/service-delete-copy.test.ts": {
     reason: SPANISH_SCREEN_WORDING,

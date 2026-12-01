@@ -6,6 +6,7 @@ import {
   baseStyles,
   bottomMessage,
   draftScopeFor,
+  FormFeedback,
   saveActionState,
   type DraftScope,
   type LeaveCoordinator,
@@ -397,6 +398,7 @@ export class SpecialDayPainter extends LitElement {
   @state() private draft: Draft = blank([]);
   @state() private loading = false;
   @state() private loadFailed = false;
+  private readonly feedback = new FormFeedback(this);
   @state() private refused?: Refused;
   /** Edits a refresh dropped because what they belonged to is gone or inactive; shown beside Save. */
   @state() private notice = "";
@@ -484,6 +486,7 @@ export class SpecialDayPainter extends LitElement {
         restore: (value) => {
           this.draft = copyDraft(value);
           this.beforeClosed.clear();
+          this.feedback.reset();
           this.refused = undefined;
           this.notice = "";
         },
@@ -548,6 +551,7 @@ export class SpecialDayPainter extends LitElement {
     this.filling = undefined;
     this.seeded = key;
     this.saving = false;
+    this.feedback.reset();
     this.refused = undefined;
     this.notice = "";
     this.deleting = undefined;
@@ -866,6 +870,11 @@ export class SpecialDayPainter extends LitElement {
       }
     return { ...(paint.length ? { paint } : {}), ...(zonePaint.length ? { zonePaint } : {}) };
   }
+  private changeDetails(next: Draft) {
+    this.detailsOpen = true;
+    this.change(next);
+  }
+
   private change(next: Draft) {
     this.offerToken = {};
     this.draft = next;
@@ -876,6 +885,7 @@ export class SpecialDayPainter extends LitElement {
 
   private ownErrors(): { name?: string; dates?: string } {
     const errors: { name?: string; dates?: string } = {};
+    if (!this.feedback.attempted) return errors;
     if (!this.draft.name.trim()) errors.name = t("prep.name_required");
     if (!this.draft.dates.length) errors.dates = t("special.dates_required");
     return errors;
@@ -889,10 +899,14 @@ export class SpecialDayPainter extends LitElement {
       this.saving ||
       this.loading ||
       this.offered ||
-      this.blocked() ||
       saveActionState(this.scope, { savableAtOpen: this.savableAtOpen }).unchanged
     )
       return;
+    this.feedback.press();
+    if (this.blocked()) {
+      await this.feedback.focus(this.shadowRoot!);
+      return;
+    }
     const seed = this.seedToken;
     const model = this.model;
     this.offerToken = {};
@@ -933,6 +947,7 @@ export class SpecialDayPainter extends LitElement {
     if (seed !== this.seedToken) return;
     this.specialDayId = detail.id;
     this.seeded = this.seedKey();
+    this.feedback.reset();
     this.adopt(detail, [], "", this.paintedSince(sent));
     const dropped = this.dropUnpaintable(model);
     this.dispatchEvent(
@@ -1124,7 +1139,7 @@ export class SpecialDayPainter extends LitElement {
     const held = new Set(this.draft.dates.map(({ date }) => date));
     const fresh = [...new Set(event.detail.dates)].filter((date) => !held.has(date));
     if (!fresh.length) return;
-    this.change({
+    this.changeDetails({
       ...this.draft,
       dates: [...this.draft.dates, ...fresh.map((date) => ({ date, closedAllDay: false }))].sort(
         byDate,
@@ -1141,7 +1156,7 @@ export class SpecialDayPainter extends LitElement {
     const paint = copyPaint(this.draft.paint);
     for (const days of paint.values())
       for (const date of days.keys()) if (gone(date)) days.delete(date);
-    this.change({
+    this.changeDetails({
       ...this.draft,
       dates: this.draft.dates.filter((entry) => !gone(entry.date)),
       paint,
@@ -1182,7 +1197,7 @@ export class SpecialDayPainter extends LitElement {
       };
       return;
     }
-    this.change({ ...this.draft, repeatsYearly: value });
+    this.changeDetails({ ...this.draft, repeatsYearly: value });
   }
 
   private departmentClosed(owner: string, date: LocalDate): boolean {
@@ -1601,14 +1616,20 @@ export class SpecialDayPainter extends LitElement {
   }
   private message(): string {
     if (this.refused && this.refused.field !== "repeatsYearly") return this.refused.message;
-    if (this.scope?.isDirty() && this.blocked()) return t("prep.fix_fields");
+    const errors = this.ownErrors();
+    const validation = this.feedback.message(
+      errors,
+      new Set(Object.keys(errors)),
+      t("prep.fix_fields"),
+    );
+    if (validation) return validation;
     return this.loadFailed
       ? t("special.load_error")
       : bottomMessage(this.notice, this.vacated ? t("special.replacement_pending") : "");
   }
 
   private panel(locked: boolean) {
-    const errors = this.scope?.isDirty() ? this.ownErrors() : {};
+    const errors = this.ownErrors();
     const holidayDates = new Set(this.holidays.map(({ date }) => date));
     const onHoliday = this.draft.dates.some(({ date }) =>
       this.stored.has(date) ? this.stored.get(date) !== undefined : holidayDates.has(date),
@@ -1634,7 +1655,7 @@ export class SpecialDayPainter extends LitElement {
       ${this.loading ? html`<p data-test="loading" role="status">${t("special.loading")}</p>` : nothing}
       <wt-disclosure
         .heading=${summary || t("special.edit")}
-        .open=${!this.phone.matches || needsAttention || (!this.loading && (this.detailsOpen ?? this.blocked()))}
+        .open=${!this.phone.matches || needsAttention || (!this.loading && (this.detailsOpen ?? !dates.length))}
         ?has-error=${needsAttention}
         @wt-toggle=${(event: CustomEvent<{ open: boolean }>) => {
           this.detailsOpen = event.detail.open;
@@ -1652,10 +1673,7 @@ export class SpecialDayPainter extends LitElement {
           leap,
           adding: this.adding,
           calendar: this.adding && !locked ? this.dateCalendar(dates) : nothing,
-          setName: (name) => {
-            this.detailsOpen = true;
-            this.change({ ...this.draft, name });
-          },
+          setName: (name) => this.changeDetails({ ...this.draft, name }),
           removeDates: (first, last) => this.removeDates(first, last),
           toggleAdding: () => this.toggleAdding(),
           setRepeatsYearly: (value) => this.setRepeatsYearly(value),

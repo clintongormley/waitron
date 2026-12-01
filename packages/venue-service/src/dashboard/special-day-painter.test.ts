@@ -764,6 +764,46 @@ describe("dates", () => {
     expect(painter.shadowRoot!.querySelector("add-dates-calendar")).toBeNull();
   });
 
+  it("uses the saved month's holiday, season and Today in Add dates", async () => {
+    const model = painterModel();
+    const date = "2026-12-25";
+    const { painter } = await mount({
+      month: {
+        month: "2026-12",
+        today: date,
+        businessDayClock: model.businessDayClock,
+        clockRevision: model.clockRevision,
+        currentBusinessDay: date,
+        pending: null,
+        seasons: [
+          { id: "winter", startsOn: "12-01", lastDay: "02-28", name: "Winter", colour: "green" },
+        ],
+        days: [
+          {
+            date,
+            inMonth: true,
+            dayCutover: "06:00",
+            endMinute: 1440,
+            seasonId: "winter",
+            specialDay: null,
+            holidays: [holiday(date, "Christmas Day")],
+            closedAllDay: false,
+            departments: [],
+          },
+        ],
+      },
+    });
+    part(painter, "add-dates")!.click();
+    await settle(painter);
+    const calendar = painter.shadowRoot!.querySelector("add-dates-calendar")!;
+    const christmas = () =>
+      calendar.shadowRoot!.querySelector(
+        `[data-date="${date}"][data-tint="green"][data-holiday] button`,
+      );
+    await expect.poll(() => christmas()?.getAttribute("aria-current")).toBe("date");
+    expect(christmas()!.getAttribute("aria-label")).toContain("Christmas Day");
+  });
+
   it("Closed saves all-day paint for the chosen department and date only", async () => {
     const { painter, writes } = await mount();
     painter.shadowRoot!.querySelector<HTMLInputElement>('input[name="closed.2026-12-15"]')!.click();
@@ -1010,61 +1050,68 @@ describe("Save", () => {
     expect((writes[0]!.body as { expectedClockRevision: number }).expectedClockRevision).toBe(9);
   });
 
-  it("an empty name is marked beside the field and once beside Save, and nothing is sent", async () => {
+  it("an empty name keeps Save quiet without marking the field before a save attempt", async () => {
     const { painter, writes } = await mount();
     await typeName(painter, "  ");
     expect(saveButton(painter).disabled).toBe(true);
+    expect(
+      painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=name]")!
+        .error,
+    ).toBe("");
+    expect(frame(painter).refusal).toBe("");
     saveButton(painter).click();
     expect(writes).toEqual([]);
-    expect(
-      painter.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-input[name=name]")!
-        .error,
-    ).toBe("Enter a name.");
-    expect(frame(painter).refusal).toBe("Correct the highlighted fields to continue.");
-    expect(saveButton(painter).disabled).toBe(true);
     await typeName(painter, "Fixed");
-    expect(frame(painter).refusal).toBe("");
     expect(saveButton(painter).disabled).toBe(false);
   });
 
   it("a new special day starts without the previous day's validation marks", async () => {
-    const { painter } = await mount();
-    await typeName(painter, "");
-    saveButton(painter).click();
-    await settle(painter);
+    const { painter, writes } = await mount({
+      answer: () => ({ code: "special_day.invalid", params: { field: "name" } }),
+    });
+    await typeName(painter, "Renamed");
+    await save(painter, writes);
     expect(frame(painter).refusal).toBe("Correct the highlighted fields to continue.");
     painter.specialDayId = null;
     painter.date = "2026-12-24";
     await loaded(painter);
     expect(
-      painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!.error,
+      painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=name]")!
+        .error,
     ).toBe("");
     expect(frame(painter).refusal).toBe("");
     expect(saveButton(painter).disabled).toBe(true);
   });
 
-  it("a successful save clears the error and returns to a quiet Save", async () => {
-    const { painter, writes } = await mount();
-    await typeName(painter, "");
-    expect(frame(painter).refusal).toBe("Correct the highlighted fields to continue.");
+  it("a successful retry clears the refused name and returns to a quiet Save", async () => {
+    let reject = true;
+    const { painter, writes } = await mount({
+      answer: () =>
+        reject ? { code: "special_day.invalid", params: { field: "name" } } : undefined,
+    });
     await typeName(painter, "Renamed");
     await save(painter, writes);
-    expect(
-      painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!.error,
-    ).toBe("");
+    const name =
+      painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=name]")!;
+    expect(name.error).not.toBe("");
+    expect(saveButton(painter).disabled).toBe(false);
+    reject = false;
+    await save(painter, writes);
+    expect(name.error).toBe("");
     expect(frame(painter).refusal).toBe("");
     expect(saveButton(painter).disabled).toBe(true);
   });
 
-  it("no dates is marked under Dates", async () => {
+  it("the last date is required before Save", async () => {
     const { painter, writes } = await mount({ specialDayId: null, date: "2026-12-24" });
     await typeName(painter, "Empty");
     part(painter, "remove-date")!.click();
     await settle(painter);
     expect(saveButton(painter).disabled).toBe(true);
+    expect(part(painter, "dates-error")).toBeNull();
+    expect(frame(painter).refusal).toBe("");
     saveButton(painter).click();
     expect(writes).toEqual([]);
-    expect(part(painter, "dates-error")!.textContent!.trim()).toBe("Add at least one date.");
   });
 
   it("a refusal keeps the draft and shows beside Save; a retry sends it again and succeeds", async () => {
@@ -1189,6 +1236,49 @@ it("folds a stored day's details on a phone and opens them for a name refusal", 
     await save(painter, writes);
     expect(details.open).toBe(true);
     expect(name.checkVisibility()).toBe(true);
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
+it("starts a new dated day on the phone with room for its grid and no early error", async () => {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const { painter } = await mount({ specialDayId: null, date: "2026-12-14" });
+    const details = painter.shadowRoot!.querySelector("wt-disclosure")!;
+    expect(details.open).toBe(false);
+    tick(painter, "2026-12-14").click();
+    await settle(painter);
+    expect(details.open).toBe(false);
+    expect(frame(painter).refusal).toBe("");
+    expect(saveButton(painter).disabled).toBe(true);
+    const gridBox = grid(painter).getBoundingClientRect();
+    const saveBox = saveButton(painter).getBoundingClientRect();
+    expect(saveBox.top - gridBox.top).toBeGreaterThan(100);
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
+it("keeps the phone details open after removing a refused date", async () => {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const { painter, writes } = await mount({
+      answer: () => ({
+        code: "special_day.date_taken",
+        params: { date: "2026-12-25", name: "Staff party" },
+      }),
+    });
+    tick(painter, "2026-12-14").click();
+    await settle(painter);
+    await save(painter, writes);
+    const details = painter.shadowRoot!.querySelector("wt-disclosure")!;
+    expect(details.open).toBe(true);
+    await removeRun(painter, "2026-12-25");
+    expect(frame(painter).refusal).toBe("");
+    expect(details.open).toBe(true);
   } finally {
     await page.viewport(...previous);
   }

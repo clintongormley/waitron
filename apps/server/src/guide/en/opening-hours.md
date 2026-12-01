@@ -30,7 +30,7 @@ In the special-day editor, choose the department and tick **Closed** under the d
 
 To close every department, use the separate **Close the whole venue** tick under that date. Untick it to change an individual department’s closure.
 
-On a phone, tap the summary above the grid to change the name, dates or **Every year**. Before you save, check the dates listed above **Save**.
+Before you save, check the date count above **Save**. On a phone, tap the summary above the grid to see the full date list or change the name, dates or **Every year**.
 
 If an all-day closure blocks a change to the venue’s business-day start, untick the listed closures and save. Change the start time, then paint the closures again.
 

@@ -30,7 +30,7 @@ En el editor del día especial, elige el departamento y marca **Cerrado** bajo l
 
 Para cerrar todos los departamentos, usa la casilla separada **Cerrar todo el establecimiento** bajo esa fecha. Desmárcala para cambiar el cierre de un departamento.
 
-En el móvil, pulsa el resumen encima de la cuadrícula para cambiar el nombre, las fechas o **Cada año**. Antes de guardar, revisa las fechas que aparecen encima de **Guardar**.
+Antes de guardar, revisa el número de fechas encima de **Guardar**. En el móvil, pulsa el resumen encima de la cuadrícula para ver la lista completa o cambiar el nombre, las fechas o **Cada año**.
 
 Si un cierre de día completo impide cambiar la hora de inicio del día del establecimiento, desmarca los cierres indicados y guarda. Cambia la hora de inicio y vuelve a pintar los cierres.
 

@@ -3599,7 +3599,8 @@ The bar holds ✕, the heading "<season>: standard week", ‹ the season chip
 ›, the department-or-zone picker, and Cancel and Save; the bar stays in view while the
 paint grid (`paint-grid.ts`) scrolls in the space under it. A heading too long for its room wraps
 onto more lines rather than being cut. On phones the dialog footer holds Cancel and Save, with the
-coverage line and any refusal above the buttons. The coverage line names the range and the
+coverage line and any refusal above the buttons. On desktop the coverage line sits above the
+bar with Save at its trailing end. The coverage line names the range and the
 departments or zones with draft changes. A paint row offers the
 department's periods (a pencil edits one, named and titled "Edit <period>"),
 Closed and Add period, which saves the period on its own and chooses it. Dragging down a day
@@ -3682,7 +3683,7 @@ Opened on a public holiday with no special day, a new day starts with the holida
 name and its date (on a picked run whose first date is the holiday, every date of the run) and can
 be saved as it opened; when a special day of that name exists, the painter
 first offers Add to <name>, which opens the one with the latest date with this date, or every date of the picked run, added as an
-unsaved change, or Add special day; once the new day is edited or a save of it is sent, no offer is made. Save stays quiet until the draft changes and sends the name,
+unsaved change, or Add special day; once the new day is edited or a save of it is sent, no offer is made. Save stays quiet until the draft changes and has a name and at least one date. Field errors follow a Save attempt or refusal. On a phone, a dated draft starts with the details folded so the grid is visible. A refusal that marks a detail opens the disclosure, which stays open while you correct it. Save sends the name,
 Every year, the dates and their whole-venue Closed ticks, and paint only for each department or zone and date
 whose paint differs from what is saved. Save closes the painter, back to the view it was opened
 over; a refused save keeps it open with its message beside Save; paint made while a save is in
