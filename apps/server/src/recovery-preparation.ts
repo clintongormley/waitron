@@ -528,7 +528,6 @@ export function createSetupRecoveryPreparation(
         else touch(entry);
       }
     }
-    if (source.kind === "archive") return archive(source);
     if (source.kind === "cloud") {
       if (options.cloudRecovery === undefined) throw new AppError("setup.not_ready", {});
       return options.cloudRecovery.preview(
@@ -556,10 +555,7 @@ export function createSetupRecoveryPreparation(
   };
   const stage: StageRecovery = async (eventId, source) => {
     const deps = { ...options, ...source, stagingDir: stagedDir };
-    const copy =
-      source.kind === "archive-file"
-        ? await validateArtifactFile({ ...deps, artifactPath: source.artifactPath })
-        : await validateArtifact({ ...deps, artifact: source.artifact });
+    const copy = await validateArtifactFile({ ...deps, artifactPath: source.artifactPath });
     let working: string;
     let preview: RecoveryBackupPreview;
     try {

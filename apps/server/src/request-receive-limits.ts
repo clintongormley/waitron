@@ -4,39 +4,27 @@ import { steadyNow } from "@waitron/shared";
 
 export const SETUP_RECEIVE_LIMITS = {
   ordinaryMs: 300_000,
-  uploadMs: 43_200_000,
   headersMs: 60_000,
-  idleMs: 120_000,
   checkMs: 1000,
-  minProgressBytes: 65_536,
 };
-const UPLOAD_PATHS = new Set([
-  "/setup-api/restore/preview",
-  "/setup-api/recovery/stage",
-  "/setup-api/restore",
-]);
 
 export function attachRequestReceiveLimits(
   server: Server,
   overrides: Partial<typeof SETUP_RECEIVE_LIMITS> = {},
 ): void {
   const limits = { ...SETUP_RECEIVE_LIMITS, ...overrides };
-  server.requestTimeout = limits.uploadMs;
+  server.requestTimeout = limits.ordinaryMs;
   server.headersTimeout = limits.headersMs;
-  const turns = new WeakMap<Socket, { since: number; bytes: number }>();
+  const turns = new WeakMap<Socket, { since: number }>();
   server.on("secureConnection", (socket) => {
-    turns.set(socket, { since: steadyNow(), bytes: socket.bytesRead });
+    turns.set(socket, { since: steadyNow() });
   });
   server.on("request", (request, response) => {
     const socket = request.socket;
     const turn = turns.get(socket)!;
     const started = turn.since;
-    let markedBytes = turn.bytes;
-    let progressAt = steadyNow();
-    const upload = request.method === "POST" && UPLOAD_PATHS.has(request.url!.split("?", 1)[0]!);
     response.once("finish", () => {
       turn.since = steadyNow();
-      turn.bytes = socket.bytesRead;
     });
     const clean = () => {
       clearInterval(timer);
@@ -51,19 +39,9 @@ export function attachRequestReceiveLimits(
           () => socket.destroy(),
         );
     };
-    // Watching the socket's count leaves Hono in charge of consuming and backpressuring the body.
     const timer = setInterval(() => {
       if (request.complete || socket.destroyed) return clean();
-      const now = steadyNow();
-      if (!upload) {
-        if (now - started >= limits.ordinaryMs) expire();
-      } else {
-        if (socket.bytesRead - markedBytes >= limits.minProgressBytes) {
-          markedBytes = socket.bytesRead;
-          progressAt = now;
-        }
-        if (now - progressAt >= limits.idleMs) expire();
-      }
+      if (steadyNow() - started >= limits.ordinaryMs) expire();
     }, limits.checkMs);
     timer.unref();
     request.once("close", clean);

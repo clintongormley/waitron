@@ -96,17 +96,6 @@ function setup(
   return { app, stageRestore, stageBucketRestore, requestRestart, log };
 }
 
-function uploadRequest(supplied: Record<string, unknown> = credentials) {
-  const body = new FormData();
-  body.set("artifact", new Blob([Uint8Array.from(ARCHIVE)]), "copy.waitron");
-  body.set("masterKey", MASTER_KEY_TEXT);
-  body.set("environment", "preproduction");
-  body.set("oldBoxGone", "1");
-  for (const [key, value] of Object.entries(supplied))
-    body.set(key, key === "recoveryOperation" ? JSON.stringify(value) : String(value));
-  return { path: "/setup-api/restore", init: { method: "POST", body } };
-}
-
 async function request(kind: string, supplied: Record<string, unknown> = credentials) {
   if (kind === "archive") {
     return {
@@ -243,22 +232,6 @@ it("Restore backup stages backup key N, never the master key", async () => {
   }
 });
 
-it("a missing master key marks the field masterKey, and a backup key alone is not one", async () => {
-  const { app, stageRestore } = setup();
-  for (const backupKey of [undefined, OPENING_KEY]) {
-    const req = uploadRequest();
-    const form = req.init.body as FormData;
-    form.delete("masterKey");
-    if (backupKey !== undefined) form.set("recoveryKey", backupKey);
-    const response = await app.request(req.path, req.init);
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({
-      error: { code: "setup.request_invalid", params: { field: "masterKey" } },
-    });
-  }
-  expect(stageRestore).not.toHaveBeenCalled();
-});
-
 it.each([
   ["blank", " \t "],
   ["4,097-byte", "A".repeat(4097)],
@@ -363,22 +336,6 @@ it.each(["archive", "bucket", "cloud"])(
   },
 );
 
-it("refuses malformed multipart data with a field refusal and keeps the next request usable", async () => {
-  const { app, stageRestore } = setup();
-  const response = await app.request("/setup-api/restore", {
-    method: "POST",
-    headers: { "content-type": "multipart/form-data; boundary=missing" },
-    body: "invalid-multipart",
-  });
-  expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({
-    error: { code: "setup.request_invalid", params: { field: "artifact" } },
-  });
-  expect(stageRestore).not.toHaveBeenCalled();
-  const valid = await request("archive");
-  expect((await app.request(valid.path, valid.init)).status).toBe(202);
-});
-
 it.each([
   ["file", { file: "not-a-file" }],
   ["recoveryOperation", { recoveryOperation: "{broken-json" }],
@@ -407,19 +364,6 @@ it.each([
     expect(JSON.stringify(log.mock.calls)).not.toContain("node-paper-key");
   },
 );
-
-it("refuses a form carrying recoveryOperation twice without staging or logging the credential", async () => {
-  const { app, stageRestore, log } = setup();
-  const req = uploadRequest();
-  req.init.body.append("recoveryOperation", JSON.stringify(operation));
-  const response = await app.request(req.path, req.init);
-  expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({
-    error: { code: "setup.request_invalid", params: { field: "recoveryOperation" } },
-  });
-  expect(stageRestore).not.toHaveBeenCalled();
-  expect(JSON.stringify(log.mock.calls)).not.toContain("node-paper-key");
-});
 
 it.each(["archive", "bucket", "cloud"])(
   "refuses malformed or unpaired %s recovery credentials and releases the request gate",
@@ -535,40 +479,6 @@ it.each(["archive", "bucket", "cloud"])(
     }
   },
 );
-it.each(["masterKey", "environment"])(
-  "refuses an invalid raw %s before receiving ciphertext",
-  async (field) => {
-    const app = new Hono();
-    const receiveArchive = vi.fn(async () => {
-      throw new Error("body was read");
-    });
-    mountSetup(
-      app,
-      {
-        environment: "preproduction",
-        stageRestore: async () => {},
-        requestRestart: () => {},
-        receiveArchive,
-      },
-      () => {},
-    );
-    const response = await app.request("/setup-api/restore", {
-      method: "POST",
-      body: new Uint8Array(),
-      headers: {
-        "content-type": "application/octet-stream",
-        "x-waitron-master-key": field === "masterKey" ? "" : MASTER_KEY_TEXT,
-        "x-waitron-restore-environment": field === "environment" ? "dev" : "preproduction",
-      },
-    });
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({
-      error: { code: "setup.request_invalid", params: { field } },
-    });
-    expect(receiveArchive).not.toHaveBeenCalled();
-  },
-);
-
 /** A drive file the request names but no drive holds: a route that looked for it would answer
  * something other than the field refusal. */
 async function absentDriveFile() {

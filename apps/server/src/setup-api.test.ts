@@ -4361,52 +4361,6 @@ describe("setup routes — remaining refusals and resumption paths", () => {
       await finish();
     });
 
-    it.each<[string, Record<string, string>, Uint8Array]>([
-      [
-        "a body that is not a binary upload",
-        { "content-type": "text/plain" },
-        Uint8Array.from([1]),
-      ],
-      ["no content type", { "content-type": "" }, Uint8Array.from([1])],
-      [
-        "a declared size over the upload limit",
-        { "content-length": String(4 * 1024 ** 3 + 1) },
-        Uint8Array.from([1]),
-      ],
-      ["an empty upload", {}, new Uint8Array(0)],
-      [
-        "a sealed backup file sent as text",
-        { "content-type": "text/plain" },
-        Uint8Array.from(sealedRestore(Uint8Array.from([1]))),
-      ],
-    ])("refuses %s without staging", async (_label, headers, body) => {
-      const deps = restoreDeps();
-      const app = new Hono();
-      mountSetup(app, deps, noopLog);
-
-      const res = await app.request("/setup-api/restore", {
-        method: "POST",
-        headers: {
-          "content-type": "application/octet-stream",
-          "x-waitron-master-key": RESTORE_MASTER_KEY_TEXT,
-          "x-waitron-restore-environment": "production",
-          ...headers,
-        },
-        body: body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) as ArrayBuffer,
-      });
-
-      const oversized = _label === "a declared size over the upload limit";
-      expect(res.status).toBe(oversized ? 507 : 400);
-      expect(await res.json()).toEqual(
-        oversized
-          ? { error: { code: "restore.archive_resource_limit", params: {} } }
-          : invalid("artifact"),
-      );
-      expect(deps.stageRestore).not.toHaveBeenCalled();
-      // A refused upload releases the latch, so a corrected one is accepted.
-      expect((await postRestore(app, Uint8Array.from([1]))).status).toBe(202);
-    });
-
     it.each<[string, (file: object) => Record<string, unknown>, string]>([
       [
         "no file",
@@ -4423,6 +4377,11 @@ describe("setup routes — remaining refusals and resumption paths", () => {
         "file",
       ],
       ["no master key", (file) => ({ file, environment: "production" }), "masterKey"],
+      [
+        "a backup key in place of the master key",
+        (file) => ({ file, recoveryKey: "a backup key", environment: "production" }),
+        "body",
+      ],
       [
         "an unknown environment",
         (file) => ({ file, masterKey: RESTORE_MASTER_KEY_TEXT, environment: "dev" }),

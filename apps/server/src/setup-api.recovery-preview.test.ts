@@ -42,18 +42,6 @@ async function request(fields: Record<string, unknown> = {}) {
     }),
   };
 }
-function uploadRequest(headers: Record<string, string> = {}, body: Uint8Array = ARCHIVE) {
-  return {
-    method: "POST",
-    headers: {
-      "content-type": "application/octet-stream",
-      "x-waitron-master-key": MASTER_KEY_TEXT,
-      "x-waitron-restore-environment": "preproduction",
-      ...headers,
-    },
-    body: new Uint8Array(body),
-  };
-}
 it("returns selected-copy metadata without staging or restarting and keeps it out of caches", async () => {
   const app = new Hono();
   const stage = vi.fn();
@@ -207,27 +195,6 @@ it("a wrong master key at Review is refused naming the backup's key", async () =
   expect(read).not.toHaveBeenCalled();
   expect((await app.request("/setup-api/restore/preview", await request())).status).toBe(200);
 });
-it("a missing master key marks the field masterKey, and a backup key alone is not one", async () => {
-  const app = new Hono();
-  const read = vi.fn(async () => preview);
-  mountSetup(app, { environment: "preproduction", receiveArchive, previewRestore: read }, () => {});
-  const withoutMasterKey: Record<string, string> = { ...uploadRequest().headers };
-  delete withoutMasterKey["x-waitron-master-key"];
-  for (const headers of [
-    withoutMasterKey,
-    { ...withoutMasterKey, "x-waitron-recovery-key": OPENING_KEY },
-  ]) {
-    const response = await app.request("/setup-api/restore/preview", {
-      ...uploadRequest(),
-      headers,
-    });
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({
-      error: { code: "setup.request_invalid", params: { field: "masterKey" } },
-    });
-  }
-  expect(read).not.toHaveBeenCalled();
-});
 it("refuses a master key over 4,096 bytes as masterKey before opening any copy", async () => {
   const app = new Hono();
   const read = vi.fn(async () => preview);
@@ -242,29 +209,6 @@ it("refuses a master key over 4,096 bytes as masterKey before opening any copy",
   });
   expect(read).not.toHaveBeenCalled();
 });
-it.each([
-  [{ "content-type": "text/plain" }, new Uint8Array([1]), "artifact"],
-  [{}, new Uint8Array(), "artifact"],
-  [{ "x-waitron-master-key": "" }, new Uint8Array([1]), "masterKey"],
-  [{ "x-waitron-restore-environment": "dev" }, new Uint8Array([1]), "environment"],
-] as const)(
-  "refuses invalid preview input before opening any copy (%j)",
-  async (headers, body, field) => {
-    const app = new Hono();
-    const read = vi.fn(async () => preview);
-    mountSetup(
-      app,
-      { environment: "preproduction", receiveArchive, previewRestore: read },
-      () => {},
-    );
-    const response = await app.request("/setup-api/restore/preview", uploadRequest(headers, body));
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({
-      error: { code: "setup.request_invalid", params: { field } },
-    });
-    expect(read).not.toHaveBeenCalled();
-  },
-);
 it.each<[string, (file: object) => Record<string, unknown>, string]>([
   ["no file", () => ({ masterKey: MASTER_KEY_TEXT, environment: "preproduction" }), "file"],
   [
@@ -277,6 +221,11 @@ it.each<[string, (file: object) => Record<string, unknown>, string]>([
     "file",
   ],
   ["no master key", (file) => ({ file, environment: "preproduction" }), "masterKey"],
+  [
+    "a backup key in place of the master key",
+    (file) => ({ file, recoveryKey: OPENING_KEY, environment: "preproduction" }),
+    "body",
+  ],
   [
     "an unknown environment",
     (file) => ({ file, masterKey: MASTER_KEY_TEXT, environment: "dev" }),
@@ -413,20 +362,6 @@ it("previews the received file and disposes it after validation", async () => {
     environment: "preproduction",
   });
   expect(dispose).toHaveBeenCalledOnce();
-});
-it("refuses an upload declared above 4 GiB as capacity before validation", async () => {
-  const app = new Hono();
-  const read = vi.fn(async () => preview);
-  mountSetup(app, { environment: "preproduction", receiveArchive, previewRestore: read }, () => {});
-  const response = await app.request(
-    "/setup-api/restore/preview",
-    uploadRequest({ "content-length": String(4 * 1024 ** 3 + 1) }),
-  );
-  expect(response.status).toBe(507);
-  expect(await response.json()).toEqual({
-    error: { code: "restore.archive_resource_limit", params: {} },
-  });
-  expect(read).not.toHaveBeenCalled();
 });
 it("reports a missing archive receiver as unavailable", async () => {
   const app = new Hono();

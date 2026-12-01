@@ -148,65 +148,6 @@ it("forwards a managed Cloud point without accepting client-supplied archive cre
     expect.any(AbortSignal),
   );
 });
-it("reads a backup file's bytes from multipart input and opens it with the master key", async () => {
-  const { app, execute, log } = fixture();
-  const source = { kind: "archive", masterKey: FILE_MASTER_KEY_TEXT, environment: "production" };
-  const form = new FormData();
-  form.set("request", JSON.stringify({ source, preparation }));
-  form.set("artifact", new Blob([Uint8Array.from(FILE)]), "selected.wbk");
-  const response = await app.request(path, { method: "POST", body: form }, tls());
-  expect(response.status).toBe(200);
-  expect(execute).toHaveBeenCalledWith(
-    {
-      kind: "archive",
-      recoveryKey: OPENING_KEY,
-      masterKey: FILE_MASTER_KEY_TEXT,
-      environment: "production",
-      artifact: Uint8Array.from(FILE),
-    },
-    preparation,
-    expect.any(Object),
-    { onBox: true },
-    expect.any(AbortSignal),
-  );
-  expect(JSON.stringify(log.mock.calls)).not.toContain(FILE_MASTER_KEY_TEXT);
-});
-it("a wrong master key at preparation is refused naming the backup's key, before dispatch", async () => {
-  const { app, execute, log } = fixture();
-  const typed = encodeMasterKeyCode(makeMasterKey());
-  const source = { kind: "archive", masterKey: typed, environment: "production" };
-  const form = new FormData();
-  form.set("request", JSON.stringify({ source, preparation }));
-  form.set("artifact", new Blob([Uint8Array.from(FILE)]), "selected.wbk");
-  const response = await app.request(path, { method: "POST", body: form }, tls());
-  expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({ error: wrongMasterKey });
-  expect(execute).not.toHaveBeenCalled();
-  expect(JSON.stringify(log.mock.calls)).not.toContain(typed);
-});
-it.each([
-  [
-    "an old backup key field",
-    { kind: "archive", recoveryKey: "k", environment: "production" },
-    "body",
-  ],
-  [
-    "an empty master key",
-    { kind: "archive", masterKey: "", environment: "production" },
-    "masterKey",
-  ],
-])("refuses a preparation archive source with %s", async (_name, source, field) => {
-  const { app, execute } = fixture();
-  const form = new FormData();
-  form.set("request", JSON.stringify({ source, preparation }));
-  form.set("artifact", new Blob([Uint8Array.from(FILE)]), "selected.wbk");
-  const response = await app.request(path, { method: "POST", body: form }, tls());
-  expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({
-    error: { code: "setup.request_invalid", params: { field } },
-  });
-  expect(execute).not.toHaveBeenCalled();
-});
 it.each(["plain", "forwarded", "origin", "site"])(
   "refuses %s transport before consuming recovery secrets",
   async (fault) => {
@@ -252,84 +193,6 @@ it("keeps the endpoint unavailable when the owned recovery host is absent", asyn
   expect(await response.json()).toEqual({ error: { code: "setup.not_ready", params: {} } });
 });
 
-it("refuses malformed multipart input as a request error without dispatching", async () => {
-  const { app, execute } = fixture();
-  const response = await app.request(
-    path,
-    {
-      method: "POST",
-      headers: { "content-type": "multipart/form-data; boundary=missing" },
-      body: "not a multipart body",
-    },
-    tls(),
-  );
-  expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({
-    error: { code: "setup.request_invalid", params: { field: "body" } },
-  });
-  expect(execute).not.toHaveBeenCalled();
-});
-
-it("stops reading an oversized streamed archive even without Content-Length", async () => {
-  const { mountRecoveryPreparationApi } = await import("./setup-recovery-preparation-api.js");
-  const { createErrorBoundary } = await import("@waitron/server-kit");
-  const execute = vi.fn(async () => ({}));
-  const app = new Hono();
-  const coordinator = createFirstSetupCoordinator();
-  mountRecoveryPreparationApi(
-    app,
-    {
-      environment: "preproduction",
-      receiveArchive,
-      prepareRecovery: execute,
-      firstSetup: { coordinator, assertOtherAllowed: async () => {} },
-    },
-    () => {},
-    {
-      uploadLimit: 8,
-      hold: () => undefined,
-      busy: () => false,
-      setBusy: () => {},
-      run: createErrorBoundary({ "setup.request_invalid": 400 }, "setup.restore_failed"),
-    },
-  );
-  let consumed = 0;
-  let cancelled = false;
-  const encoder = new TextEncoder();
-  const source = { kind: "archive", masterKey: FILE_MASTER_KEY_TEXT, environment: "production" };
-  const prefix = encoder.encode(
-    `--bounded\r\nContent-Disposition: form-data; name="request"\r\n\r\n${JSON.stringify({ source, preparation })}\r\n--bounded\r\nContent-Disposition: form-data; name="artifact"; filename="copy.wbk"\r\nContent-Type: application/octet-stream\r\n\r\n`,
-  );
-  const stream = new ReadableStream<Uint8Array>({
-    pull(controller) {
-      consumed++;
-      if (consumed === 1) controller.enqueue(prefix);
-      else if (consumed <= 9) controller.enqueue(new Uint8Array(65536).fill(65));
-      else {
-        controller.enqueue(encoder.encode("\r\n--bounded--\r\n"));
-        controller.close();
-      }
-    },
-    cancel() {
-      cancelled = true;
-    },
-  });
-  const request = new Request(`https://box.test${path}`, {
-    method: "POST",
-    headers: { "content-type": "multipart/form-data; boundary=bounded" },
-    body: stream,
-    duplex: "half",
-  } as RequestInit);
-  const response = await app.request(request, undefined, tls());
-  expect(response.status).toBe(400);
-  expect(await response.json()).toEqual({
-    error: { code: "setup.request_invalid", params: { field: "artifact" } },
-  });
-  expect(cancelled).toBe(true);
-  expect(consumed).toBeLessThan(9);
-  expect(execute).not.toHaveBeenCalled();
-});
-
 const stagedId = "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11";
 function stageFixture() {
   const stageRecovery = vi.fn(async () => ({ stagedId }));
@@ -339,15 +202,6 @@ function stageFixture() {
     stageRecovery,
     discardStagedRecovery,
   };
-}
-function stageForm(
-  request: unknown,
-  artifact: Uint8Array<ArrayBuffer> | null = Uint8Array.from(FILE),
-) {
-  const form = new FormData();
-  form.set("request", JSON.stringify(request));
-  if (artifact !== null) form.set("artifact", new Blob([artifact]), "selected.wbk");
-  return { method: "POST", body: form };
 }
 async function stageRequest(request: unknown, artifact: Uint8Array | null = Uint8Array.from(FILE)) {
   return {
@@ -549,39 +403,20 @@ it.each([
   });
   expect(stageRecovery).not.toHaveBeenCalled();
 });
-it("refuses an uploaded stage with no artifact", async () => {
+it("refuses a version 1 file at stage as not a backup file, before staging", async () => {
   const { app, stageRecovery } = stageFixture();
+  const versionOne = Uint8Array.from(encryptArtifact(Buffer.from("payload"), "a passphrase"));
   const response = await app.request(
     "/setup-api/recovery/stage",
-    stageForm({ eventId: "e", source: archiveSource }, null),
+    await stageRequest({ eventId: "interactive-restore", source: archiveSource }, versionOne),
     tls(),
   );
-  expect(response.status).toBe(400);
+  expect(response.status).toBe(422);
   expect(await response.json()).toEqual({
-    error: { code: "setup.request_invalid", params: { field: "artifact" } },
+    error: { code: "backup.artifact_invalid", params: { reason: "bad_version" } },
   });
   expect(stageRecovery).not.toHaveBeenCalled();
 });
-it.each(["stage", "preparation"] as const)(
-  "refuses a version 1 file at %s as not a backup file, before staging or preparing",
-  async (route) => {
-    const { app, execute, stageRecovery } = stageFixture();
-    const versionOne = Uint8Array.from(encryptArtifact(Buffer.from("payload"), "a passphrase"));
-    const response = await app.request(
-      `/setup-api/recovery/${route}`,
-      route === "stage"
-        ? await stageRequest({ eventId: "interactive-restore", source: archiveSource }, versionOne)
-        : stageForm({ source: archiveSource, preparation }, versionOne),
-      tls(),
-    );
-    expect(response.status).toBe(422);
-    expect(await response.json()).toEqual({
-      error: { code: "backup.artifact_invalid", params: { reason: "bad_version" } },
-    });
-    expect(stageRecovery).not.toHaveBeenCalled();
-    expect(execute).not.toHaveBeenCalled();
-  },
-);
 it("refuses a stage over plain transport", async () => {
   const { app, stageRecovery } = stageFixture();
   const response = await app.request(
@@ -838,11 +673,6 @@ it("keeps the request cancellation through the bucket preparation service", asyn
 const invalidField = (field: string) => ({
   error: { code: "setup.request_invalid", params: { field } },
 });
-function multipart(fields: Record<string, string | Blob>) {
-  const form = new FormData();
-  for (const [name, value] of Object.entries(fields)) form.append(name, value);
-  return { method: "POST", body: form };
-}
 const cloud = {
   kind: "cloud",
   pointId: "d0000000-0000-4000-8000-000000000002",
@@ -856,7 +686,6 @@ it.each([
     "environment",
   ],
   ["a Cloud point that is not an id", request({ ...cloud, pointId: "latest" }), "pointId"],
-  ["a backup file named without its bytes", request(archiveSource), "artifact"],
   [
     "a body that is neither JSON nor a form",
     { method: "POST", headers: { "content-type": "text/plain" }, body: "restore" },
@@ -867,36 +696,6 @@ it.each([
     { method: "POST", headers: { "content-type": "multipart/form-data; boundary=empty" } },
     "body",
   ],
-  [
-    "a form carrying a field it does not read",
-    multipart({
-      request: JSON.stringify({ source: archiveSource, preparation }),
-      artifact: new Blob([Uint8Array.from(FILE)]),
-      note: "extra",
-    }),
-    "body",
-  ],
-  [
-    "a form whose request is not JSON",
-    multipart({ request: "{", artifact: new Blob([Uint8Array.from(FILE)]) }),
-    "body",
-  ],
-  ["a form with no backup file", stageForm({ source: archiveSource, preparation }, null), "body"],
-  [
-    "a form whose backup file is empty",
-    stageForm({ source: archiveSource, preparation }, new Uint8Array()),
-    "artifact",
-  ],
-  [
-    "a bucket copy sent beside an uploaded file",
-    stageForm({ source: bucket, preparation }),
-    "artifact",
-  ],
-  [
-    "a Cloud point sent beside an uploaded file",
-    stageForm({ source: cloud, preparation }),
-    "artifact",
-  ],
 ])("refuses a preparation with %s, before dispatch", async (_name, init, field) => {
   const { app, execute } = fixture();
   const response = await app.request(path, init, tls());
@@ -904,14 +703,21 @@ it.each([
   expect(await response.json()).toEqual(invalidField(field));
   expect(execute).not.toHaveBeenCalled();
 });
-it("refuses a form whose declared length is past the restore limit before reading it", async () => {
+it("a backup file source at preparation is refused as body", async () => {
+  const { app, execute } = fixture();
+  const response = await app.request(path, request(archiveSource), tls());
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual(invalidField("body"));
+  expect(execute).not.toHaveBeenCalled();
+});
+it("a form at preparation is refused as body before it is read", async () => {
   const { app, execute } = fixture();
   let pulls = 0;
   const body = new ReadableStream<Uint8Array>(
     {
       pull(controller) {
         pulls++;
-        controller.enqueue(new TextEncoder().encode("--declared--\r\n"));
+        controller.enqueue(new TextEncoder().encode("--form--\r\n"));
         controller.close();
       },
     },
@@ -921,17 +727,14 @@ it("refuses a form whose declared length is past the restore limit before readin
     path,
     {
       method: "POST",
-      headers: {
-        "content-type": "multipart/form-data; boundary=declared",
-        "content-length": String(64 * 1024 ** 4),
-      },
+      headers: { "content-type": "multipart/form-data; boundary=form" },
       body,
       duplex: "half",
     } as RequestInit,
     tls(),
   );
   expect(response.status).toBe(400);
-  expect(await response.json()).toEqual(invalidField("artifact"));
+  expect(await response.json()).toEqual(invalidField("body"));
   expect(pulls).toBe(0);
   expect(execute).not.toHaveBeenCalled();
 });
@@ -939,11 +742,6 @@ it.each([
   [
     "neither JSON nor a form",
     { method: "POST", headers: { "content-type": "text/plain" }, body: "stage" },
-    "body",
-  ],
-  [
-    "a form whose request field is not JSON",
-    multipart({ request: "{", artifact: new Blob([Uint8Array.from(FILE)]) }),
     "body",
   ],
 ])("refuses a stage whose body is %s, before staging", async (_name, init, field) => {

@@ -119,7 +119,6 @@ import { mainBoxJoinRoutes, type SetupPageSend } from "./testing/setup-join.js";
 import type { MirrorBundle } from "./mirror-bundle.js";
 import { PAIR_BUNDLE_FIELDS } from "./testing/pair-bundle.js";
 import { backupArchiveKey } from "./backup-keys.js";
-import { SETUP_DRIVE_BODY_MAX } from "./drive-backup-files.js";
 import { stageRestoreRequest } from "./restore-request.js";
 
 vi.mock("./restore-request.js", { spy: true });
@@ -1405,7 +1404,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     }
   }, 120_000);
 
-  it("the setup HTTPS listener gives backup uploads a bounded longer receive window", async () => {
+  it("the setup HTTPS listener gives every request the ordinary receive window", async () => {
     beforeServerStarts();
     receiveTiming.scaleOrdinary = 1 / 1000;
     const venue = await freshVenue();
@@ -1413,12 +1412,13 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       await withSetupBoot(venue.directory, {}, async ({ get, post }) => {
         const raw = listener.current;
         expect(raw).toBeInstanceOf(HttpsServer);
-        expect((raw as import("node:https").Server).requestTimeout).toBe(43_200_000);
+        // The ordinary 300 s, scaled down by this file's receive-limit mock.
+        expect((raw as import("node:https").Server).requestTimeout).toBe(300);
         expect((raw as import("node:https").Server).headersTimeout).toBe(60_000);
-        expect(SETUP_RECEIVE_LIMITS).toMatchObject({
+        expect(SETUP_RECEIVE_LIMITS).toEqual({
           ordinaryMs: 300_000,
-          idleMs: 120_000,
-          minProgressBytes: 65_536,
+          headersMs: 60_000,
+          checkMs: 1000,
         });
         expect((await get("/setup-api/status")).status).toBe(200);
         const body = new ReadableStream({
@@ -2031,42 +2031,6 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       );
     } finally {
       await rm(drive.root, { recursive: true, force: true });
-      await venue.store.close();
-      await rm(venue.directory, { recursive: true, force: true });
-    }
-  }, 60_000);
-
-  it("a multipart upload larger than the JSON limit still restores", async () => {
-    beforeServerStarts();
-    const venue = await freshVenue();
-    const stage = vi.mocked(stageRestoreRequest);
-    stage.mockReset();
-    const received: number[] = [];
-    stage.mockImplementationOnce(async (_stateDir, request) => {
-      if (request.kind === "archive-file")
-        received.push((await readFile(request.artifactPath)).byteLength);
-    });
-    const artifact = new Uint8Array(
-      masterKeyArchiveBytes(Buffer.alloc(SETUP_DRIVE_BODY_MAX + 1024, 7), SEALING_MASTER_KEY),
-    );
-    expect(artifact.byteLength).toBeGreaterThan(SETUP_DRIVE_BODY_MAX);
-    try {
-      await withSetupBoot(
-        venue.directory,
-        {},
-        async ({ post, kills }) => {
-          const form = new FormData();
-          form.set("masterKey", SEALING_MASTER_KEY_TEXT);
-          form.set("environment", "preproduction");
-          form.set("artifact", new Blob([artifact]), "venue.backup.enc");
-          const response = await post("/setup-api/restore", { body: form });
-          expect(response.status).toBe(202);
-          expect(received).toEqual([artifact.byteLength]);
-          await poll(() => (kills.length > 0 ? kills.length : undefined));
-        },
-        { base: OPERATION_FILE_BASE },
-      );
-    } finally {
       await venue.store.close();
       await rm(venue.directory, { recursive: true, force: true });
     }

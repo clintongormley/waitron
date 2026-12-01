@@ -357,11 +357,11 @@ export async function receiveDriveArchive(
   };
 }
 
-/** Setup's receiver: for a route that takes a drive file, a JSON body names one; anything else
- * is an upload. */
+/** Setup's receiver: a route that takes a drive file reads its body as JSON naming one, so the
+ * route's own content-type check is the only one; any other route takes an upload. */
 export function receiveRestoreArchive(stagingDir: string, root?: string): ReceiveArchive {
   return (request, options = {}) =>
-    options.drive && isJsonRequest(request)
+    options.drive
       ? receiveDriveArchive(request, options, {
           stagingDir,
           limitBytes: SETUP_DRIVE_BODY_MAX,

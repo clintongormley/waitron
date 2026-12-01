@@ -22,25 +22,16 @@ export interface RecoveryPreparationRequest {
   readonly proposal: unknown;
 }
 export type RecoveryPreparationSource =
-  | {
-      kind: "archive";
-      artifact: Uint8Array;
-      recoveryKey: string;
-      masterKey?: string;
-      environment: "production" | "preproduction";
-    }
   | ({ kind: "bucket" } & BucketRestoreSource)
   | { kind: "cloud"; pointId: string; masterKey: string }
   | { kind: "staged"; stagedId: string };
-export type ArchivePreparationSource =
-  | Extract<RecoveryPreparationSource, { kind: "archive" }>
-  | {
-      kind: "archive-file";
-      artifactPath: string;
-      recoveryKey: string;
-      masterKey?: string;
-      environment: "production" | "preproduction";
-    };
+export type ArchivePreparationSource = {
+  kind: "archive-file";
+  artifactPath: string;
+  recoveryKey: string;
+  masterKey?: string;
+  environment: "production" | "preproduction";
+};
 export type StageRecovery = (
   eventId: string,
   source: ArchivePreparationSource,
@@ -163,7 +154,6 @@ export function mountRecoveryPreparationApi(
   deps: SetupDeps,
   log: Logger,
   options: {
-    uploadLimit: number;
     hold(request: Request): FirstSetupHold | undefined;
     busy(): boolean;
     setBusy(value: boolean): void;
@@ -181,8 +171,7 @@ export function mountRecoveryPreparationApi(
       )
         throw new AppError("setup.not_ready", {});
       if (options.busy()) throw new AppError("setup.already_provisioning", {});
-      if (!["multipart/form-data", "application/json"].includes(contentType(c) ?? ""))
-        invalid("body");
+      if (contentType(c) !== "application/json") invalid("body");
       options.setBusy(true);
       let upload;
       try {
@@ -243,38 +232,16 @@ export function mountRecoveryPreparationApi(
       if (deps.prepareRecovery === undefined || deps.firstSetup === undefined)
         throw new AppError("setup.not_ready", {});
       if (options.busy()) throw new AppError("setup.already_provisioning", {});
-      const type = contentType(c);
-      let payload: unknown;
-      let artifact: Uint8Array | undefined;
-      if (type === "multipart/form-data") {
-        ({ payload, artifact } = await readUpload(c, options.uploadLimit));
-        if (artifact === undefined) invalid("body");
-      } else if (type === "application/json") {
-        payload = await readFirstFiscalBody(c);
-      } else invalid("body");
-      const body = exact(payload, ["source", "preparation"]);
+      if (contentType(c) !== "application/json") invalid("body");
+      const body = exact(await readFirstFiscalBody(c), ["source", "preparation"]);
       const input = preparation(body.preparation);
       const rawSource = body.source as Record<string, unknown> | undefined;
       let source: RecoveryPreparationSource;
-      if (rawSource?.kind === "archive") {
-        const raw = exact(rawSource, ["kind", "masterKey", "environment"]);
-        if (artifact === undefined) invalid("artifact");
-        const masterKey = asMasterKey(raw.masterKey, "masterKey");
-        const checkedEnvironment = environment(raw.environment);
-        source = {
-          kind: "archive",
-          artifact,
-          recoveryKey: await openingKeyFor({ artifact }, masterKey),
-          masterKey,
-          environment: checkedEnvironment,
-        };
-      } else if (rawSource?.kind === "staged") {
+      if (rawSource?.kind === "staged") {
         const raw = exact(rawSource, ["kind", "stagedId"]);
-        if (artifact !== undefined) invalid("artifact");
         source = { kind: "staged", stagedId: stagedId(raw.stagedId) };
       } else if (rawSource?.kind === "bucket") {
         const raw = exact(rawSource, ["kind", "bucket", "masterKey", "environment"]);
-        if (artifact !== undefined) invalid("artifact");
         source = {
           kind: "bucket",
           ...bucketRestoreSource(raw),
@@ -284,7 +251,6 @@ export function mountRecoveryPreparationApi(
         const raw = exact(rawSource, ["kind", "pointId", "masterKey"]);
         if (raw.kind !== "cloud" || typeof raw.pointId !== "string" || !isUuid(raw.pointId))
           invalid("pointId");
-        if (artifact !== undefined) invalid("artifact");
         source = {
           kind: "cloud",
           pointId: raw.pointId,

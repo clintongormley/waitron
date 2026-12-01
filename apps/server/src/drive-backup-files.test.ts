@@ -498,32 +498,28 @@ describe("receiveRestoreArchive", () => {
   const good = name("2026-06-01T10:00:00Z");
   const body = JSON.stringify({ file: { drive: "sda1", path: good } });
 
-  it("takes a drive file only for a route that asks for one", async () => {
-    await put("sda1", good);
-    const receive = receiveRestoreArchive(staging, root);
-    const taken = await receive(jsonRequest(body), { drive: true });
-    expect(taken.drivePath).toBe(join(root, "sda1", good));
-    await taken.dispose();
+  // The route's own JSON check is the only content-type guard: the receiver chooses by the route.
+  it.each(["application/json", "application/json-seq", "text/plain"])(
+    "a drive route's receiver takes the drive file a %s body names",
+    async (type) => {
+      await put("sda1", good);
+      const taken = await receiveRestoreArchive(staging, root)(
+        jsonRequest(body, { "content-type": type }),
+        { drive: true },
+      );
+      expect(taken.drivePath).toBe(join(root, "sda1", good));
+      await taken.dispose();
+    },
+  );
 
-    const upload = await receive(jsonRequest(body), {});
+  it("a route that takes no drive file still gets an upload", async () => {
+    await put("sda1", good);
+    const upload = await receiveRestoreArchive(staging, root)(jsonRequest(body), {});
     expect(upload.drivePath).toBeUndefined();
     expect(upload.artifactPath.startsWith(join(staging, "upload-"))).toBe(true);
     expect(await readFile(upload.artifactPath, "utf8")).toBe(body);
     await upload.dispose();
   });
-
-  it.each(["application/json-seq", "application/jsonl"])(
-    "treats a %s body as an upload, not a drive request",
-    async (type) => {
-      await put("sda1", good);
-      const upload = await receiveRestoreArchive(staging, root)(
-        jsonRequest(body, { "content-type": type }),
-        { drive: true },
-      );
-      expect(upload.drivePath).toBeUndefined();
-      await upload.dispose();
-    },
-  );
 });
 
 describe("isJsonRequest", () => {
