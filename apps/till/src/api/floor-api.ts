@@ -496,8 +496,8 @@ export class FloorApi extends InvoiceDeliveryApi {
   }
 
   /** Every bill of a party, merged parties' included → `GET /api/parties/:partyId/bills`. */
-  getPartyBills(partyId: string): Promise<PartyBill[]> {
-    return this.#request<PartyBill[]>(`/api/parties/${partyId}/bills`, "GET");
+  getPartyBills(partyId: string, options: ReadOptions = {}): Promise<PartyBill[]> {
+    return this.#request(`/api/parties/${partyId}/bills`, "GET", undefined, options.signal);
   }
   readPartyAllergy(partyId: string, options: ReadOptions = {}): Promise<PartyAllergyRead> {
     return this.#request(`/api/parties/${partyId}/allergy`, "GET", undefined, options.signal);

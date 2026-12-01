@@ -30,6 +30,8 @@ import {
   floorTableHeader,
   floorTableMenuPrimary,
   floorTableMenuStyles,
+  readFloorTableOwes,
+  type PendingFloorDraftSave,
 } from "./floor-table-menu.js";
 
 import {
@@ -213,6 +215,7 @@ export class TillTableDetailsSheet extends LitElement {
   @property({ attribute: false }) primary?: FloorMenuPrimary;
 
   @property({ attribute: false }) api?: TillApi;
+  @property({ attribute: false }) pendingDraftSave?: PendingFloorDraftSave;
   @property({ attribute: false }) billBusy = false;
   @property({ attribute: false }) choosePartyAction?: (
     action: FloorPartyAction,
@@ -225,6 +228,8 @@ export class TillTableDetailsSheet extends LitElement {
 
   #allergyRead?: { api: TillApi; partyId: string; abort: AbortController };
   #allergy: PartyAllergyRead | null = null;
+  #amountRead?: { api: TillApi; partyId: string; savedAmount: string; abort: AbortController };
+  #outstanding?: string;
 
   #actionsParty(): TableParty | null {
     const party = this.table?.party;
@@ -233,6 +238,7 @@ export class TillTableDetailsSheet extends LitElement {
   }
 
   override willUpdate(): void {
+    this.#followAmount();
     const party = this.#actionsParty();
     const api = this.api;
     if (this.#allergyRead?.partyId === party?.id && this.#allergyRead?.api === api) return;
@@ -243,6 +249,47 @@ export class TillTableDetailsSheet extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#stopAllergyRead();
+    this.#clearAmount();
+  }
+
+  #clearAmount(): void {
+    this.#amountRead?.abort.abort();
+    this.#amountRead = undefined;
+    this.#outstanding = undefined;
+  }
+
+  #followAmount(): void {
+    const party = this.table?.party;
+    const api = this.api;
+    const current = this.#amountRead;
+    if (current !== undefined && current.partyId === party?.id && current.api === api) {
+      if (current.savedAmount !== party.outstanding) {
+        current.abort.abort();
+        this.#outstanding = undefined;
+      }
+      return;
+    }
+    this.#clearAmount();
+    if (party == null || api === undefined) return;
+    const abort = new AbortController();
+    this.#amountRead = { api, partyId: party.id, savedAmount: party.outstanding, abort };
+    void this.#readAmount(api, party.id, abort.signal);
+  }
+
+  async #readAmount(api: TillApi, partyId: string, signal: AbortSignal): Promise<void> {
+    const limit = limited(TABLE_REQUEST_LIMIT_MS, signal);
+    try {
+      if ((await this.pendingDraftSave?.(partyId)) === false || limit.signal.aborted) return;
+      const outstanding = await readFloorTableOwes(api, partyId, limit.signal);
+      if (!limit.signal.aborted) {
+        this.#outstanding = outstanding;
+        this.requestUpdate();
+      }
+    } catch {
+      // A refused read leaves the Floor’s saved figure visible.
+    } finally {
+      limit.done();
+    }
   }
 
   #stopAllergyRead(): void {
@@ -367,7 +414,7 @@ export class TillTableDetailsSheet extends LitElement {
         if (!event.detail.open && this.isConnected) this.#emit("details-close");
       }}
     >
-      ${floorTableHeader(table, heading, now, details)}
+      ${floorTableHeader(table, heading, now, details, this.#outstanding)}
       ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
       ${party === null ? nothing : this.#partyActions(table, party, choose)}
       ${this.#todayActions(table)}

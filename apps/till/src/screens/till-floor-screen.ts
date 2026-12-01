@@ -63,7 +63,7 @@ import type {
 } from "@waitron/ui";
 import { decimal, formatMoney, isZeroDecimal, partyTablesName } from "@waitron/shared";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
-import { floorDetailsSheet, type FloorMenuPrimary } from "../widgets/floor-table-menu.js";
+import { floorDetailsSheet, type FloorDetailsOptions } from "../widgets/floor-table-menu.js";
 import "../widgets/seat-dialog.js";
 import "../widgets/today-seats-dialog.js";
 import "../widgets/join-with-dialog.js";
@@ -788,10 +788,9 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) api?: TillApi;
   @property({ attribute: false }) offerJoinConflicts?: (refusal: FloorJoinRefusal) => boolean;
   @property({ attribute: false }) operatorSession = 0;
-  /** The device's profile allows `take-orders`. */
   @property({ attribute: false }) canChangeToday = false;
-  /** The device profile allows snoozing a warning through `take-orders`. */
   @property({ attribute: false }) canSnoozeWarnings = false;
+  @property({ attribute: false }) pendingDraftSave?: FloorDetailsOptions["pendingDraftSave"];
   @property({ attribute: false }) canCollectFloorJobs = false;
   @property({ attribute: false }) floorBillRequest?: FloorBillRequest;
   @property({ attribute: false }) floorJobSettled?: FloorJobSettled;
@@ -1253,6 +1252,7 @@ export class TillFloorScreen extends LitElement {
       tables: this.tables,
       offersJoinWith: this.#offersJoinWith(table),
       api: this.api,
+      pendingDraftSave: this.pendingDraftSave,
       billBusy: this.#jobActions.busy,
       choose: (kind, partyId) =>
         this.#openTable(table, null, undefined, {
@@ -1264,7 +1264,7 @@ export class TillFloorScreen extends LitElement {
     });
   }
 
-  #detailsPrimary(table: TableState, draft: boolean): FloorMenuPrimary | undefined {
+  #detailsPrimary(table: TableState, draft: boolean): FloorDetailsOptions["primary"] {
     if (needsClearing(table))
       return { label: "floor.mark_cleared", run: () => this.#markCleared(table) };
     if (needsMovingToday(table))
