@@ -405,7 +405,7 @@ export class ServersApi extends PrintingApi {
       { as: "file" },
     );
   }
-  /** Needs a fresh sign-in; writes nothing. */
+  /** Needs a fresh sign-in. */
   checkBoxJoin(requestId: string): Promise<BoxJoinCheck> {
     return this.#request(
       `/management-api/box-joins/${encodeURIComponent(requestId)}/check`,

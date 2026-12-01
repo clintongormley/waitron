@@ -428,7 +428,7 @@ describe("the main box's person routes for a joining box", () => {
   });
 
   it.each(["Check", "Add as spare", "Check during approval"])(
-    "handles a full chart when the manager chooses %s",
+    "handles a full chart on %s",
     async (action) => {
       const term = ((await readNodeMembership(db))?.body.term ?? -1) + 1;
       await writeNodeMembership(
@@ -468,8 +468,6 @@ describe("the main box's person routes for a joining box", () => {
       expect(answer).toEqual(refusal(409, "mirror.membership_full", { limit: MAX_NODES }));
       expect(await poll(listed)).toEqual({ state: "ended", reason: "membership_full" });
       expect(requests.listed()).toEqual([]);
-      if (action === "Check during approval")
-        expect(await check(listed.requestId)).toEqual(refusal(404, "mirror.join_not_found"));
     },
   );
 

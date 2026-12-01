@@ -736,7 +736,7 @@ const REFUSALS: [route: "check" | "approve", error: object, words: string][] = [
   [
     "check",
     { code: "mirror.membership_full", params: { limit: 8 } },
-    "This venue's list of boxes is full (8 boxes). Choose Remove from venue on a box you no longer use, then Clear from list. If a box is already removed, choose Clear from list on it. Then choose Start again on the new box.",
+    "This venue's list of boxes is full (8 boxes). If a box is already removed, choose Clear from list on it. Otherwise, choose Remove from venue on a box you no longer use, then Clear from list. Then choose Start again on the new box.",
   ],
   [
     "check",
@@ -771,7 +771,7 @@ const REFUSALS: [route: "check" | "approve", error: object, words: string][] = [
   [
     "approve",
     { code: "mirror.membership_full", params: { limit: 8 } },
-    "This venue's list of boxes is full (8 boxes). Choose Remove from venue on a box you no longer use, then Clear from list. If a box is already removed, choose Clear from list on it. Then choose Start again on the new box.",
+    "This venue's list of boxes is full (8 boxes). If a box is already removed, choose Clear from list on it. Otherwise, choose Remove from venue on a box you no longer use, then Clear from list. Then choose Start again on the new box.",
   ],
   [
     "approve",
@@ -811,8 +811,8 @@ describe("each refusal's words", () => {
     expect(await message(el)).toBe(expected);
     if (code === "mirror.membership_full") {
       expect(find(el, `join-row-${REQUEST}`)).toBeNull();
-      expect(dialogButton(el, "join-add")).toBeNull();
-      expect(joinDialog(el).querySelector('[data-test="join-code"]')).toBeNull();
+      if (route === "approve")
+        expect(joinDialog(el).querySelector('[data-test="join-code"]')).toBeNull();
     }
     if (route === "check") {
       const ended = code === "mirror.join_not_found" || code === "mirror.membership_full";

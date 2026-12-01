@@ -396,8 +396,9 @@ describe("setup-connect-screen: Start again", () => {
     expect(text(el, "[data-test=state]").replace(/\s+/g, " ")).toContain(
       "The main box's list of boxes is full.",
     );
-    expect(text(el, "[data-test=state]")).toContain("Remove from venue");
-    expect(text(el, "[data-test=state]")).toContain("Clear from list");
+    expect(text(el, "[data-test=state]")).toContain(
+      "If a box is already removed, choose Clear from list on it. Otherwise, choose Remove from venue",
+    );
     expect(q(el, "[data-test=state] a[data-test=servers-page]")?.getAttribute("href")).toBe(
       `${MAIN}/servers`,
     );
