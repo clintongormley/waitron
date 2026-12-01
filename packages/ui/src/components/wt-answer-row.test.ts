@@ -142,7 +142,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     const label = getComputedStyle(part(el, "label")!);
     expect([label.fontSize, label.fontWeight, label.color]).toEqual(["17px", "600", text]);
     const description = getComputedStyle(part(el, "description")!);
-    expect([description.fontSize, description.color]).toEqual(["11px", muted]);
+    expect([description.fontSize, description.color]).toEqual(["12.5px", muted]);
     const amount = getComputedStyle(part(el, "amount")!);
     expect([amount.fontSize, amount.fontVariantNumeric, amount.color]).toEqual([
       "15px",

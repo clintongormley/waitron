@@ -17,5 +17,5 @@ test("each pill keeps an edge, at its usual size, when forced colours remove its
   expect(drawn.borderTopStyle).toBe("solid");
   expect(drawn.borderTopWidth).toBe("1px");
   expect(drawn.borderTopColor).not.toBe(drawn.backgroundColor);
-  expect([drawn.paddingTop, drawn.paddingLeft]).toEqual(["1px", "7px"]);
+  expect([drawn.paddingTop, drawn.paddingLeft]).toEqual(["2px", "9px"]);
 });

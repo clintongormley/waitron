@@ -60,7 +60,7 @@ export class WtAnswerRow extends LitElement {
       [part~="description"] {
         grid-column: 1;
         color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
+        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
       }
       [part~="end"] {
         display: flex;

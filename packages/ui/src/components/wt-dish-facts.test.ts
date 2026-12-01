@@ -102,12 +102,12 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     expect([pill.backgroundColor, pill.color, pill.fontSize, pill.fontWeight]).toEqual([
       "rgb(4, 5, 6)",
       text,
-      "12px",
+      "13.5px",
       "600",
     ]);
     expect([pill.paddingTop, pill.paddingLeft, pill.borderTopLeftRadius]).toEqual([
-      "2px",
-      "8px",
+      "3px",
+      "10px",
       "9999px",
     ]);
   });

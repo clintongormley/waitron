@@ -60,10 +60,14 @@ export class WtDishFacts extends LitElement {
       }
       .pills ::slotted(*) {
         ${sheetPillStyles}
+        padding: calc(var(--wt-space-1) * 0.75) calc(var(--wt-space-1) * 2.5);
+        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
       }
       @media (forced-colors: active) {
         .pills ::slotted(*) {
           ${sheetPillForcedEdgeStyles}
+          padding: calc(var(--wt-space-1) * 0.75 - var(--wt-field-line-width))
+            calc(var(--wt-space-1) * 2.5 - var(--wt-field-line-width));
         }
       }
     `,
