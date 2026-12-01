@@ -1,30 +1,36 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { billOf, resetBillPayDrafts } from "../test/bill-pay-app.js";
+import { userEvent } from "vitest/browser";
+import { billOf, invoiceOf, resetBillPayDrafts } from "../test/bill-pay-app.js";
 import {
   OFFICE,
   SPANISH_CUSTOMER,
   fill,
+  meal,
   openBillInvoice,
   openCounterPay,
   openCounterSaleInvoice,
   openPayInvoice,
   openRetrievedCounterInvoice,
   openTablePay,
-  payCash,
   payReceiptInstead,
+  placedFullInvoiceAtNothing,
+  readerTill,
   receiptInstead,
   retrievedCounterOrder,
+  tenderTap,
   useFullInvoice,
 } from "../test/invoice-choice-requests-app.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
 import { TillApi } from "./api/client.js";
+import type { TillApp } from "./till-app.js";
+import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import "./till-app.js";
-import { setLocale } from "./i18n/t.js";
+import { setLocale, t } from "./i18n/t.js";
 
 // What the till sends for a full invoice's choice. The screen cases pin the arguments the screens
-// pass to the API client; the last block pins the request the client sends for two of them. A change
-// to an expected value here changes what the server is asked to issue, deliver and file, so the pull
-// request making it goes to the owner to land.
+// pass to the API client; the last block pins the request bodies the client builds for a bill's
+// choice and for a payment that carries one. A change to an expected value here changes what the
+// server is asked to issue, deliver and file, so the pull request making it goes to the owner to land.
 
 beforeEach(() => {
   setLocale("en");
@@ -379,19 +385,39 @@ describe("a table bill's choice, PUT /api/working-orders/:id/invoice-choice", ()
   });
 });
 
+/** Takes the basket to 0.00: a free Water in, the Lunch out. */
+function nothingToPay(el: TillApp): void {
+  const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  counter.store.addProduct(
+    { ...meal, id: "water", menuItemId: "offer-water", name: "Water", unitPrice: "0.00" },
+    "1",
+  );
+  counter.store.removeLine(0);
+}
+
+async function payNothing(el: TillApp, way: "cash" | "card"): Promise<void> {
+  if (way === "card") return tenderTap(el, ".pay-card");
+  await tenderTap(el, ".pay");
+  await tenderTap(el, ".confirm");
+}
+
 describe("the Counter's choice", () => {
-  it("is passed with a walk-up sale (POST /api/working-orders/:id/payments)", async () => {
+  it("is saved after the walk-up basket when Pay is tapped", async () => {
     const { el, api, form, id } = await openCounterSaleInvoice(options({ printers: [OFFICE] }));
     await fill(form, SPANISH_CUSTOMER);
     await useFullInvoice(el, form);
-    await payCash(el);
-    expect(vi.mocked(api.recordSale).mock.calls).toEqual([
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+    await openCounterPay(el);
+    const parked = vi.mocked(api.parkOrder).mock;
+    expect(parked.calls).toHaveLength(1);
+    expect(parked.calls[0]![0]).toMatchObject({ id });
+    expect(parked.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(api.setOrderInvoiceChoice).mock.invocationCallOrder[0]!,
+    );
+    expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls).toEqual([
       [
-        [{ makeAt: null, menuItemId: "offer-meal", quantity: "1" }],
-        { method: "cash", amount: "30.00" },
         id,
-        undefined,
-        {
+        expect.objectContaining({
           invoiceType: "F1",
           recipient: {
             taxId: "12345678Z",
@@ -400,17 +426,228 @@ describe("the Counter's choice", () => {
             countryCode: "ES",
           },
           delivery: { medium: "a4", pagePrinterId: "pp-office" },
-        },
-        undefined,
-        undefined,
-        null,
-        "eat_in",
-        { taxId: "12345678Z" },
-        undefined,
-        undefined,
+        }),
       ],
     ]);
+    expect(api.recordSale).not.toHaveBeenCalled();
+  });
+
+  it("is dropped once the walk-up basket comes to nothing, so Cash pays with a receipt", async () => {
+    const { el, api, form } = await openCounterSaleInvoice({
+      recordSale: vi.fn().mockResolvedValue(invoiceOf("0.00")),
+    });
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    nothingToPay(el);
+    await payNothing(el, "cash");
+
+    await vi.waitFor(() => expect(api.recordSale).toHaveBeenCalledOnce());
+    expect(vi.mocked(api.recordSale).mock.calls[0]![4]).toBeUndefined();
+    expect(vi.mocked(api.recordSale).mock.calls[0]![9]).toBeNull();
     expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+  });
+
+  it("is dropped once the walk-up basket comes to nothing, so the card reader pays with a receipt", async () => {
+    const { el, api, form } = await openCounterSaleInvoice(readerTill());
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    nothingToPay(el);
+    await payNothing(el, "card");
+
+    await vi.waitFor(() => expect(api.pay).toHaveBeenCalledOnce());
+    const request = vi.mocked(api.pay).mock.calls[0]![0];
+    expect(request).not.toHaveProperty("invoiceType");
+    expect(request).not.toHaveProperty("recipient");
+    expect(request.shownInvoice).toBeNull();
+  });
+
+  it.each(["cash", "card"] as const)(
+    "saved by Pay, is put back to a receipt before %s pays a basket that came to nothing",
+    async (way) => {
+      const { el, api, form, id } = await openCounterSaleInvoice({
+        ...options({ printers: [OFFICE] }),
+        ...readerTill(),
+        recordSale: vi.fn().mockResolvedValue(invoiceOf("0.00")),
+        setOrderInvoiceChoice: vi
+          .fn()
+          .mockResolvedValueOnce({ revision: 1 })
+          .mockResolvedValueOnce({ revision: 2 }),
+      });
+      await fill(form, SPANISH_CUSTOMER);
+      await useFullInvoice(el, form);
+      await openCounterPay(el);
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull(),
+      );
+      nothingToPay(el);
+      await payNothing(el, way);
+
+      const payment = way === "cash" ? vi.mocked(api.recordSale).mock : vi.mocked(api.pay).mock;
+      await vi.waitFor(() => expect(payment.calls).toHaveLength(1));
+      const choices = vi.mocked(api.setOrderInvoiceChoice).mock;
+      expect(choices.calls.map((call) => call[1].invoiceType)).toEqual(["F1", "F2"]);
+      expect(choices.calls[1]).toEqual([
+        id,
+        expect.objectContaining({ revision: 1, recipient: null }),
+      ]);
+      expect(choices.invocationCallOrder[1]).toBeLessThan(payment.invocationCallOrder[0]!);
+      if (way === "cash") {
+        const sale = vi.mocked(api.recordSale).mock.calls[0]!;
+        expect(sale[4]).toBeUndefined();
+        expect(sale[9]).toBeNull();
+        expect(sale[11]).toMatchObject({ revision: 2 });
+      } else {
+        const request = vi.mocked(api.pay).mock.calls[0]![0];
+        expect(request).not.toHaveProperty("invoiceType");
+        expect(request.shownInvoice).toBeNull();
+        expect(request.edit).toMatchObject({ revision: 2 });
+      }
+    },
+  );
+
+  describe("put back to a receipt when the box's answer is lost or refused", () => {
+    /** The box as Pay leaves it: the walk-up parked holding the Lunch, its F1 saved at revision 1.
+     * The first switch to a receipt is then refused, or its answer lost: saved, saved with the read
+     * that follows failing, not saved, or saved and then changed on another device. */
+    async function savedThenSwitched(
+      second: "refused" | "lost" | "unread" | "unsaved" | "changed",
+    ) {
+      const box = { revision: 0, invoiceType: undefined as string | undefined };
+      let lose = second !== "refused";
+      let unread = second === "unread";
+      const opened = await openCounterSaleInvoice({
+        retrieveWorkingOrder: vi.fn(async (orderId: string) => {
+          if (unread && box.invoiceType === "F2") {
+            unread = false;
+            throw new TypeError("Failed to fetch");
+          }
+          return {
+            zoneId: null,
+            id: orderId,
+            orderNumber: 7,
+            ...box,
+            label: null,
+            expectedEdit: null,
+            kitchenNote: {
+              scope: { workingOrderId: orderId },
+              note: null,
+              revision: 0,
+              ownerRevision: 0,
+            },
+            lines: [
+              {
+                workingOrderLineId: "dish-1",
+                menuItemId: "offer-meal",
+                quantity: "1.000",
+                product: meal,
+              },
+            ],
+          };
+        }),
+        recordSale: vi.fn().mockResolvedValue(invoiceOf("0.00")),
+        setOrderInvoiceChoice: vi.fn(
+          async (_id: string, choice: { revision: number; invoiceType: string }) => {
+            if (choice.revision !== box.revision)
+              throw { code: "working_order.out_of_date", status: 409 };
+            if (choice.invoiceType === "F2" && second === "refused")
+              throw { code: "invoice.choice_locked", status: 409 };
+            if (choice.invoiceType === "F2" && lose) {
+              lose = false;
+              if (second !== "unsaved") Object.assign(box, { revision: 2, invoiceType: "F2" });
+              if (second === "changed") box.revision = 3;
+              throw new TypeError("Failed to fetch");
+            }
+            Object.assign(box, { revision: box.revision + 1, invoiceType: choice.invoiceType });
+            return { revision: box.revision };
+          },
+        ),
+      });
+      const { el, form } = opened;
+      await fill(form, SPANISH_CUSTOMER);
+      await useFullInvoice(el, form);
+      await openCounterPay(el);
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull(),
+      );
+      nothingToPay(el);
+      return opened;
+    }
+
+    const cashDisabled = (el: TillApp) =>
+      el
+        .shadowRoot!.querySelector("till-counter-screen")!
+        .shadowRoot!.querySelector("till-tender-pay")!
+        .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(".pay")!.disabled;
+
+    const basketNames = (el: TillApp) =>
+      el
+        .shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!
+        .store.lines.map((row) => row.product.name);
+
+    it.each([
+      ["saved", "lost", 2, 1],
+      ["saved, then could not be read", "unread", 3, 2],
+      ["did not save", "unsaved", 3, 1],
+    ] as const)(
+      "takes no payment on a lost answer the box %s, keeps the edited basket, and pays at a later Cash",
+      async (_saved, second, switches, unpaidTaps) => {
+        const { el, api } = await savedThenSwitched(second);
+        for (let tap = 1; tap <= unpaidTaps; tap++) {
+          await payNothing(el, "cash");
+          await vi.waitFor(() => expect(api.setOrderInvoiceChoice).toHaveBeenCalledTimes(1 + tap));
+          await vi.waitFor(() => expect(cashDisabled(el)).toBe(false));
+          expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(t("sale.error"));
+        }
+        expect(api.recordSale).not.toHaveBeenCalled();
+        expect(basketNames(el)).toEqual(["Water"]);
+
+        await payNothing(el, "cash");
+        await vi.waitFor(() => expect(api.recordSale).toHaveBeenCalledOnce());
+        expect(api.setOrderInvoiceChoice).toHaveBeenCalledTimes(switches);
+        const sale = vi.mocked(api.recordSale).mock.calls[0]!;
+        expect(sale[0]).toEqual([expect.objectContaining({ menuItemId: "offer-water" })]);
+        expect(sale[4]).toBeUndefined();
+        expect(sale[9]).toBeNull();
+        expect(sale[11]).toMatchObject({ revision: 2 });
+      },
+    );
+
+    it("reloads the order when another device changed it meanwhile, and says so", async () => {
+      const { el, api } = await savedThenSwitched("changed");
+      await payNothing(el, "cash");
+
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(
+          t("held.changed_elsewhere"),
+        ),
+      );
+      expect(api.recordSale).not.toHaveBeenCalled();
+      expect(basketNames(el)).toEqual(["Lunch"]);
+    });
+
+    it("takes no payment when the box refuses it", async () => {
+      const { el, api } = await savedThenSwitched("refused");
+      await payNothing(el, "cash");
+
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(t("sale.error")),
+      );
+      expect(api.recordSale).not.toHaveBeenCalled();
+      expect(basketNames(el)).toEqual(["Water"]);
+    });
+  });
+
+  it("saved on an order sent without payment, is kept when Card pays it at nothing", async () => {
+    const { el, api } = await placedFullInvoiceAtNothing();
+    await tenderTap(el, ".pay-card");
+
+    await vi.waitFor(() => expect(api.pay).toHaveBeenCalledOnce());
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+    const request = vi.mocked(api.pay).mock.calls[0]![0];
+    expect(request).toMatchObject({ id: "wo-2", lines: [] });
+    expect(request.shownInvoice).toEqual({ taxId: "12345678Z" });
   });
 
   it("is saved when Pay opens on a retrieved order", async () => {
@@ -572,7 +809,7 @@ describe("what the API client sends", () => {
     ]);
   });
 
-  it("a walk-up sale's choice goes under basket in the payment", async () => {
+  it("a payment's choice goes under basket", async () => {
     vi.spyOn(crypto, "randomUUID").mockReturnValue("00000000-0000-4000-8000-000000000001");
     const fetchStub = capturingFetch({ outcome: "received", invoice: { invoiceNumber: "A/7" } });
     const invoice = {

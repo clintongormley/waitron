@@ -366,6 +366,8 @@ import type {
 } from "./widgets/invoice-details-screen.js";
 import type { PayInvoice } from "./widgets/pay-invoice-line.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
+import * as nothingToPay from "./state/counter-nothing-to-pay.js";
+import { localStorageOrNull } from "./state/local-storage.js";
 import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
 import { definitelyRefused, withinLimit } from "./state/write-answer.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
@@ -5849,13 +5851,7 @@ export class TillApp extends LitElement {
 
   #menuMemory(): ZoneMenuMemory {
     if (this.#zoneMenuMemory === undefined) {
-      let storage: Storage | null = null;
-      try {
-        storage = localStorage;
-      } catch {
-        // A refused storage getter still permits this app instance's choices.
-      }
-      this.#zoneMenuMemory = new ZoneMenuMemory(storage);
+      this.#zoneMenuMemory = new ZoneMenuMemory(localStorageOrNull());
     }
     return this.#zoneMenuMemory;
   }
@@ -5872,13 +5868,7 @@ export class TillApp extends LitElement {
     const origin = this.#serverOrigin();
     const kept = this.#floorViewMemory;
     if (kept?.origin === origin && kept.deviceId === deviceId) return kept.choices;
-    let storage: Storage | null = null;
-    try {
-      storage = localStorage;
-    } catch {
-      // A refused storage getter still permits this app instance's choices.
-    }
-    const choices = floorViewChoices(storage, { origin, deviceId });
+    const choices = floorViewChoices(localStorageOrNull(), { origin, deviceId });
     this.#floorViewMemory = { origin, deviceId, choices };
     return choices;
   }
@@ -6190,6 +6180,25 @@ export class TillApp extends LitElement {
     this.errorKey = { code: "menu.version_changed" };
   }
 
+  #nothingToPay(): nothingToPay.CounterNothingToPay {
+    const id = this.#store.id;
+    const session = this.#operatorSession;
+    return {
+      api: this.api,
+      placed: this.stage === "collect",
+      store: this.#store,
+      choice: this.invoiceChoice,
+      dropChoice: () => this.#dropCounterChoice(id),
+      storedFullInvoice: () => this.#storedFullInvoice(id) !== undefined,
+      stored: () => this.#counterStoredInvoice,
+      setStored: (stored) => (this.#counterStoredInvoice = stored),
+      hasLeft: () => this.#hasLeftCounterOrder(id, session),
+      expectedEdit: () => this.#counterExpectedEdit(id),
+      failed: () => (this.errorKey = "sale.error"),
+      reloadChangedOrder: () => this.#reloadChangedOrder(id),
+    };
+  }
+
   #askInvoiceRecipientForLargeBill(): boolean {
     if (
       !this.fullInvoices ||
@@ -6291,6 +6300,7 @@ export class TillApp extends LitElement {
       this.errorKey = "menu.last_orders_ended";
       return;
     }
+    const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
     if (this.#askInvoiceRecipientForLargeBill()) return;
     const form =
       sourceForm ??
@@ -6328,7 +6338,7 @@ export class TillApp extends LitElement {
         ? { revision: this.#store.revision, label: this.#store.label, ...answers }
         : undefined;
     try {
-      const basket = await this.#counterPaymentLines(lines, basketLines, edit !== undefined);
+      const basket = await this.#counterPaymentLines(lines, basketLines, edit !== undefined, toF2);
       if (basket === undefined || basketVisit !== this.#store.loadGeneration) return;
       if (session !== this.#operatorSession) return;
       if (edit !== undefined) edit.revision = this.#store.revision;
@@ -6515,12 +6525,14 @@ export class TillApp extends LitElement {
   ): Promise<void> {
     if (this.submitting || this.#refusePaidInPart()) return;
     if (this.#refuseUnreadBasket(this.stage === "collect" || this.#retriesUnansweredCard())) return;
+    const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
     const placed = this.stage === "collect";
     const storedChoice = this.#counterStoredInvoice;
     const savedFullInvoice =
       placed && storedChoice?.orderId === this.#store.id && storedChoice.invoiceType === "F1";
     if (!savedFullInvoice && this.#askInvoiceRecipientForLargeBill()) return;
-    const choice = this.invoiceChoice?.orderId === this.#store.id ? this.invoiceChoice : undefined;
+    const choice =
+      !toF2 && this.invoiceChoice?.orderId === this.#store.id ? this.invoiceChoice : undefined;
     if (placed && choice !== undefined && choice.saved !== true) {
       this.errorKey = { code: "sale.full_invoice_unavailable" };
       return;
@@ -6555,7 +6567,7 @@ export class TillApp extends LitElement {
         ? { revision: this.#store.revision, label: this.#store.label, ...answers }
         : undefined;
     try {
-      const basket = await this.#counterPaymentLines(lines, basketLines, edit !== undefined);
+      const basket = await this.#counterPaymentLines(lines, basketLines, edit !== undefined, toF2);
       if (basket === undefined || basketVisit !== this.#store.loadGeneration) return;
       if (session !== this.#operatorSession) return;
       if (edit !== undefined) edit.revision = this.#store.revision;
@@ -7520,8 +7532,10 @@ export class TillApp extends LitElement {
     lines: SaleLine[],
     rows: readonly OrderLine[],
     edited: boolean,
+    toF2: boolean,
   ): Promise<SaleLine[] | undefined> {
     if (!(await this.#flushCounterKitchenNote())) return undefined;
+    if (toF2 && !(await nothingToPay.saveReceiptForNothing(this.#nothingToPay()))) return undefined;
     return edited ? lines.flatMap((wire, index) => portionWireLines(rows[index]!, wire)) : lines;
   }
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { formatMoney } from "@waitron/shared";
+import { decimal, formatMoney } from "@waitron/shared";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { blurAll, cleanupWidgets, mountWidget, textFieldsIn } from "./test-helpers.js";
@@ -315,6 +315,18 @@ describe("till-tender-pay", () => {
     expect(payment).not.toHaveBeenCalled();
   });
 
+  it("offers no Full invoice on a basket of items that come to nothing", async () => {
+    const store = new WorkingOrderStore();
+    store.addProduct({ ...coffee, unitPrice: "0.00" }, "1");
+    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
+      store,
+      fullInvoices: true,
+    });
+
+    expect(query(el, ".pay")).not.toBeNull();
+    expect(query(el, "[data-full-invoice]")).toBeNull();
+  });
+
   describe("receipt language", () => {
     const languageButton = (el: TillTenderPay) =>
       query(el, "[data-receipt-language]") as HTMLElement | null;
@@ -414,6 +426,7 @@ describe("till-tender-pay", () => {
         store,
         paymentWindow,
         hasSetMenus: true,
+        billTotal: decimal("0.00"),
         fullInvoices: true,
       });
       const paid = vi.fn();
@@ -423,7 +436,7 @@ describe("till-tender-pay", () => {
       expect(pay.disabled).toBe(false);
       expect(pay.variant).toBe("primary");
       expect(query(el, ".pay, .pay-card")).toBeNull();
-      expect(query(el, "[data-full-invoice]")!.hasAttribute("disabled")).toBe(false);
+      expect(query(el, "[data-full-invoice]")).toBeNull();
       await userEvent.click(pay);
       expect(paid).toHaveBeenCalledOnce();
     },

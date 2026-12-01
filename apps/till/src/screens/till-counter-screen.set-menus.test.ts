@@ -86,3 +86,44 @@ it.each([
     expect(pay.shadowRoot!.querySelector(".pay, .pay-card")).toBeNull();
   },
 );
+
+async function mountPricedMenu(price: string, payRest: string | null = null) {
+  const store = new WorkingOrderStore();
+  const product = { id: "dish", name: "Dish", unitPrice: "0.00", category: null, allergens: null };
+  store.loadFrom("set-menu", [
+    { product, quantity: "1", setMenuId: "daily", workingOrderLineId: "dish" },
+  ]);
+  const setMenuBill: BillSetMenuState = {
+    ...bill,
+    copies: [{ ...bill.copies[0]!, priceCents: Math.round(Number(price) * 100) }],
+    setMenus: [bill.setMenus[0]!],
+    dishes: [{ ...bill.dishes[0]!, lineId: "dish", priceCents: 0 }],
+  };
+  const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
+    store,
+    setMenuBill,
+    payRest,
+    fullInvoices: true,
+  });
+  const pay = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await pay.updateComplete;
+  expect(Number(store.total)).toBe(0);
+  return pay.shadowRoot!;
+}
+
+it.each([
+  ["14.00", true],
+  ["0.00", false],
+] as const)(
+  "offers Full invoice on a set menu at %s whose dishes add nothing: %s",
+  async (price, offered) => {
+    const pay = await mountPricedMenu(price);
+    expect(pay.querySelector("[data-counter-pay]")!.textContent).toContain(price);
+    expect(pay.querySelector("[data-full-invoice]") !== null).toBe(offered);
+  },
+);
+
+it("keeps Full invoice on a priced set menu whatever is left to pay", async () => {
+  const pay = await mountPricedMenu("14.00", "0.00");
+  expect(pay.querySelector("[data-full-invoice]")).not.toBeNull();
+});

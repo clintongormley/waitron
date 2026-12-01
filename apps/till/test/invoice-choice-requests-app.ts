@@ -1,4 +1,5 @@
 import { expect, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { mountWidget, startCounterBasket } from "../src/widgets/test-helpers.js";
 import type { TillApp } from "../src/till-app.js";
 import type { TillApi } from "../src/api/client.js";
@@ -35,7 +36,7 @@ export const OFFICE = {
   own: "invoice" as const,
 };
 
-const meal: TillProduct = {
+export const meal: TillProduct = {
   id: "meal",
   menuItemId: "offer-meal",
   menuId: "cat-default",
@@ -120,12 +121,55 @@ export async function receiptInstead(el: TillApp, target: Form): Promise<void> {
 const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
 
+/** The box's answers to Pay saving the walk-up: parked as order 7, then read back holding the
+ * one Lunch. */
+function parkedWalkUp() {
+  return {
+    parkOrder: vi.fn(async (request: { id: string }) => ({ id: request.id, orderNumber: 7 })),
+    retrieveWorkingOrder: vi.fn(async (orderId: string) => ({
+      zoneId: null,
+      id: orderId,
+      orderNumber: 7,
+      revision: 0,
+      label: null,
+      expectedEdit: null,
+      kitchenNote: {
+        scope: { workingOrderId: orderId },
+        note: null,
+        revision: 0,
+        ownerRevision: 0,
+      },
+      lines: [
+        {
+          workingOrderLineId: "dish-1",
+          menuItemId: "offer-meal",
+          quantity: "1.000",
+          product: meal,
+        },
+      ],
+    })),
+  };
+}
+
+/** A till that takes cards on an integrated reader, so Card sends the payment at once. */
+export function readerTill(): Record<string, unknown> {
+  return {
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      fullInvoices: true,
+      cardProvider: "simulator",
+      capabilities: [...till.capabilities, "integrated-card-payment"],
+    }),
+  };
+}
+
 /** A walk-up Counter sale holding one Lunch, its Full invoice opened from Pay's panel. */
 export async function openCounterSaleInvoice(
   overrides: Record<string, unknown> = {},
 ): Promise<Opened & { id: string }> {
   const { el, api } = await mount({
     recordSale: vi.fn().mockResolvedValue(invoiceOf("30.00")),
+    ...parkedWalkUp(),
     ...overrides,
   });
   await flush(el);
@@ -141,9 +185,12 @@ export async function openCounterSaleInvoice(
   return { el, api, form: await opened(el), id: counter(el).store.id };
 }
 
-export async function payCash(el: TillApp): Promise<void> {
-  emit(counter(el), "confirm-payment", { method: "cash", amount: "30.00" });
-  await flush(el);
+/** A real tap on the Counter panel's control matching `selector`. */
+export async function tenderTap(el: TillApp, selector: string): Promise<void> {
+  const tender = counter(el).shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  await userEvent.click(tender.shadowRoot!.querySelector<HTMLElement>(selector)!);
+  await tender.updateComplete;
 }
 
 /** A parked Counter order retrieved for paying after it is sent, its Full invoice opened. */
@@ -200,6 +247,62 @@ export async function retrievedCounterOrder(
   emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
   await flush(el);
   emit(counter(el), "retrieve-order", { id });
+  await flush(el, 6);
+  return { el, api };
+}
+
+/** A Counter order sent without payment, wo-2 at revision 3 holding one free Water and saved for a
+ * full invoice, opened from the waiting list on a till with a card reader. */
+export async function placedFullInvoiceAtNothing(
+  overrides: Record<string, unknown> = {},
+): Promise<{ el: TillApp; api: TillApi }> {
+  const id = "wo-2";
+  const water = {
+    ...meal,
+    id: "water",
+    menuItemId: "offer-water",
+    name: "Water",
+    unitPrice: "0.00",
+  };
+  const { el, api } = await mount({
+    ...readerTill(),
+    retrievePlacedOrder: vi.fn(async () => ({
+      zoneId: null,
+      serviceMode: "ticket_then_pay",
+      id,
+      orderNumber: 8,
+      revision: 3,
+      label: null,
+      expectedEdit: null,
+      total: "0.00",
+      invoiceType: "F1",
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Example Guest",
+        address: "1 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
+      },
+      kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
+      lines: [
+        {
+          workingOrderLineId: "dish-1",
+          menuItemId: "offer-water",
+          quantity: "1.000",
+          product: water,
+        },
+      ],
+    })),
+    getTabLines: vi.fn().mockResolvedValue({
+      revision: 3,
+      lines: [line({ id: "dish-1", lineNo: 1, name: "Water", unitPriceGross: "0.00" })],
+    }),
+    pay: vi.fn().mockResolvedValue({ outcome: "captured", ticket: invoiceOf("0.00") }),
+    ...overrides,
+  });
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+  await flush(el);
+  emit(counter(el), "pay-waiting-order", { id });
   await flush(el, 6);
   return { el, api };
 }

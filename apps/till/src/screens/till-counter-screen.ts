@@ -877,6 +877,7 @@ export class TillCounterScreen extends LitElement {
             .defaultReaderId=${this.defaultReaderId}
             .receiptLanguages=${this.receiptLanguages}
             .fullInvoices=${this.fullInvoices}
+            .billTotal=${paymentTotal}
             .receiptLanguage=${this.receiptLanguage}
           ></till-tender-pay>
         </div>

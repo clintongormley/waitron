@@ -2723,7 +2723,7 @@ describe("till-app counter: what Pay sends", () => {
     expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeNull();
   });
 
-  it("a zero-total completion with a full invoice chosen sends the invoice and its shown tax number", async () => {
+  it("a zero-total completion with a full invoice chosen pays with a receipt", async () => {
     const { el, c } = await counterWithCoffee();
     emit(c, "choose-invoice");
     await flush(el);
@@ -2746,12 +2746,12 @@ describe("till-app counter: what Pay sends", () => {
       { method: "cash", amount: "5" },
       c.store.id,
       undefined,
-      invoice,
+      undefined,
       undefined,
       undefined,
       null,
       "eat_in",
-      { taxId: "12345678Z" },
+      null,
       undefined,
       undefined,
     );
@@ -2777,8 +2777,77 @@ describe("till-app counter: what Pay sends", () => {
       await form(el).updateComplete;
     }
 
+    /** A walk-up holding one coffee at its price, whose Pay saves it as order 7 before the choice. */
+    async function counterWithPricedCoffee() {
+      const { el } = await mountApp({
+        getTill: vi.fn().mockResolvedValue(cashTill),
+        parkOrder: vi.fn(async (request: { id: string }) => ({ id: request.id, orderNumber: 7 })),
+        retrieveWorkingOrder: vi.fn(async (orderId: string) => ({
+          zoneId: null,
+          id: orderId,
+          orderNumber: 7,
+          revision: 0,
+          label: null,
+          expectedEdit: null,
+          kitchenNote: {
+            scope: { workingOrderId: orderId },
+            note: null,
+            revision: 0,
+            ownerRevision: 0,
+          },
+          lines: [
+            {
+              workingOrderLineId: "dish-1",
+              menuItemId: "menu-item-cafe-0",
+              quantity: "1.000",
+              product: coffee,
+            },
+          ],
+        })),
+        getTabLines: vi.fn().mockResolvedValue({
+          revision: 0,
+          lines: [
+            {
+              id: "dish-1",
+              lineNo: 1,
+              stationId: null,
+              changesAfterSending: null,
+              movable: true,
+              name: "Café",
+              productId: "cafe",
+              parentProductId: null,
+              quantity: "1.000",
+              unitPrecision: 0,
+              unitPriceGross: "1.50",
+              servedAt: null,
+              courseId: null,
+              sentAt: null,
+              firedAt: null,
+              state: null,
+              groupId: null,
+              note: null,
+              listId: null,
+              menuItemId: "menu-item-cafe-0",
+            },
+          ],
+        }),
+        setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 1 }),
+      });
+      const c = await toCounter(el);
+      c.store.addProduct(c.products[0]!, "1");
+      await flush(el);
+      return { el, c };
+    }
+
+    async function tapPay(el: TillApp): Promise<void> {
+      const tender = pane(el);
+      await tender.updateComplete;
+      await userEvent.click(tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!);
+      await vi.waitFor(() => expect(api.setOrderInvoiceChoice).toHaveBeenCalledOnce());
+    }
+
     async function chosenAndReopened() {
-      const opened = await counterWithCoffee();
+      const opened = await counterWithPricedCoffee();
       emit(opened.c, "choose-invoice");
       await flush(opened.el);
       await form(opened.el).updateComplete;
@@ -2816,30 +2885,38 @@ describe("till-app counter: what Pay sends", () => {
       });
     });
 
-    it("pays with the edit made in the reopened window", async () => {
+    it("saves the choice with the edit made in the reopened window when Pay is tapped", async () => {
       const { el, c } = await chosenAndReopened();
       await type(el, "legalName", "Ana García López");
       form(el).shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
       await flush(el);
       expect(form(el)).toBeNull();
 
-      await payCash(el);
+      await tapPay(el);
 
-      expect(vi.mocked(api.recordSale).mock.calls[0]![4]).toEqual({
-        invoiceType: "F1",
-        recipient: { ...invoice.recipient, legalName: "Ana García López" },
-      });
-      expect(vi.mocked(api.recordSale).mock.calls[0]![2]).toBe(c.store.id);
+      expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls).toEqual([
+        [
+          c.store.id,
+          expect.objectContaining({
+            invoiceType: "F1",
+            recipient: { ...invoice.recipient, legalName: "Ana García López" },
+          }),
+        ],
+      ]);
+      expect(api.recordSale).not.toHaveBeenCalled();
     });
 
-    it("pays with the original recipient after leaving the reopened screen by Back", async () => {
-      const { el } = await chosenAndReopened();
+    it("saves the choice with the original recipient after leaving the reopened screen by Back", async () => {
+      const { el, c } = await chosenAndReopened();
       invoiceBack(form(el)).click();
       await vi.waitFor(() => expect(form(el)).toBeNull());
 
-      await payCash(el);
+      await tapPay(el);
 
-      expect(vi.mocked(api.recordSale).mock.calls[0]![4]).toEqual(invoice);
+      expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls).toEqual([
+        [c.store.id, expect.objectContaining(invoice)],
+      ]);
+      expect(api.recordSale).not.toHaveBeenCalled();
     });
   });
 });

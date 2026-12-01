@@ -229,3 +229,51 @@ describe("Pay's saved full invoice line", () => {
     });
   });
 });
+
+describe("Pay's Full invoice instead on the Counter", () => {
+  const facts = {
+    fullInvoices: true,
+    printsReceipts: true,
+    bills: [],
+    partyOpen: false,
+    counterOrderId: "wo-1",
+    chosen: undefined,
+    stored: undefined,
+    equipment: null,
+    limit: null,
+  };
+  const open = (total: string | null) => ({
+    surface: "counter" as const,
+    billId: "wo-1",
+    visit: 1,
+    counterPayPanel: true,
+    balance: total === null ? null : balanceOf({ workingOrderId: "wo-1", total }),
+  });
+
+  it("is offered on a bill above 0.00, and not on one that comes to nothing", () => {
+    expect(payInvoiceChoiceFor(open("0.01"), facts).offered).toBe(true);
+    expect(payInvoiceChoiceFor(open("0.00"), facts).offered).toBe(false);
+  });
+
+  it("is offered before the bill's balance is read", () => {
+    expect(payInvoiceChoiceFor(open(null), facts).offered).toBe(true);
+  });
+
+  it("leaves a full invoice saved on a bill at 0.00 on show, with Receipt instead", () => {
+    const stored = {
+      orderId: "wo-1",
+      invoiceType: "F1" as const,
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Example Guest",
+        address: "1 Main Street",
+        countryCode: "ES",
+      },
+    };
+    for (const total of ["30.00", "0.00"])
+      expect(payInvoiceChoiceFor(open(total), { ...facts, stored })).toEqual({
+        offered: true,
+        invoice: { name: "Example Guest", delivery: null, receiptAllowed: true },
+      });
+  });
+});

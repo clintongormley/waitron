@@ -362,6 +362,9 @@ export class TillTenderPay extends LitElement {
   @property({ type: Boolean }) parks = true;
   /** False at a table, where the bill's own Full invoice is drawn instead of this one. */
   @property({ type: Boolean }) invoices = true;
+  /** The bill's whole total, set-menu prices included, before any part payment. Full invoice is
+   * left out of a basket with items when this is 0.00; unset, the basket's own total is used. */
+  @property({ attribute: false }) billTotal?: Decimal;
   /** Cash and Card are drawn quiet but stay enabled; a tap dispatches `pay-quiet-tap` and starts
    * nothing, so the screen can say why. */
   @property({ type: Boolean }) payQuiet = false;
@@ -1162,6 +1165,8 @@ export class TillTenderPay extends LitElement {
 
   #renderInvoiceButton(disabled: boolean) {
     if (!this.fullInvoices || !this.invoices) return nothing;
+    const total = this.billTotal ?? this.store.total;
+    if (this.store.lineCount > 0 && compareDecimal(total, decimal("0")) <= 0) return nothing;
     return html`<wt-button
       data-full-invoice
       variant="secondary"
