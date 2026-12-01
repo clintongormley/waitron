@@ -24,6 +24,7 @@ import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import {
   MONEY_SCALE,
   decimal,
+  decimalToCents,
   divideDecimal,
   multiplyDecimal,
   nodeId as brandNodeId,
@@ -1288,15 +1289,37 @@ describe("recordCorrection — a restatement", () => {
     return saleId;
   }
 
-  /** Files a corrective carrying `change`, under the next corrective number, issued `issuedAt`. */
+  /**
+   * Files a corrective carrying `change`, under the next corrective number, issued `issuedAt`. Its
+   * sale corrects `correctsSaleId` and, with `restatement`, restates `rectifiesSaleId`, as core
+   * stores one; `linked: false` stores neither.
+   */
   async function file(
     correction: CorrectionRequest,
     change: { total: ReturnType<typeof decimal>; vatBreakdown: ReturnType<typeof at>[] },
-    options: { issuedAt?: Date; counterparty?: Counterparty | null } = {},
+    options: { issuedAt?: Date; counterparty?: Counterparty | null; linked?: false } = {},
   ) {
     const issuedAt = options.issuedAt ?? laterDay;
     const saleId = brandSaleId(randomUUID());
     const number = ++invoiceNumber;
+    const { restatement } = correction;
+    const links =
+      options.linked === false
+        ? {}
+        : {
+            correctsSaleId: correction.correctsSaleId,
+            ...(restatement !== undefined && {
+              restatesSaleId: correction.rectifiesSaleId ?? correction.correctsSaleId,
+              restatedTotal: decimalToCents(restatement.restated.total),
+              restatedVatBreakdown: restatement.restated.vatBreakdown.map(
+                ({ rate, base, tax }) => ({
+                  rate,
+                  base,
+                  tax,
+                }),
+              ),
+            }),
+          };
     await withTransaction(suite.db, async (tx) => {
       await tx.insert(sales).values({
         id: saleId,
@@ -1313,6 +1336,7 @@ describe("recordCorrection — a restatement", () => {
         invoiceLocales: ["es-ES"],
         fiscalBackend: "verifactu",
         fiscalState: "recorded",
+        ...links,
       });
       await backend.recordCorrection(
         tx,
@@ -1734,10 +1758,46 @@ describe("recordCorrection — a restatement", () => {
       ),
     ).rejects.toMatchObject({
       code: "fiscal.correction_unsupported",
-      params: { saleId: ticket, tipoFactura: "F2", reason: "replaced_figures_differ" },
+      params: { saleId: ticket, tipoFactura: "F2", reason: "filed_figures_unreadable" },
     });
     expect(await registroCount()).toBe(before);
   });
+
+  it.each([
+    ["another receipt", "receipt"],
+    ["a restatement of another receipt", "restatement"],
+  ] as const)(
+    "refuses a correction by differences naming %s as its version, and records nothing",
+    async (_name, kind) => {
+      const ticket = await ticketOfNine();
+      const other = await ticketOfNine();
+      const unrelated =
+        kind === "receipt"
+          ? other
+          : await file(
+              {
+                correctsSaleId: other,
+                rectifiesSaleId: other,
+                restatement: { replaced: nine, restated: six },
+              },
+              lessThree,
+            );
+      const before = await registroCount();
+
+      const refusal = await file(
+        { correctsSaleId: ticket, rectifiesSaleId: unrelated },
+        figures("-1.10", at("10.00", "-1.00", "-0.10")),
+        { linked: false },
+      ).catch((error: unknown) => error);
+
+      expect(refusal).toBeInstanceOf(AppError);
+      expect(refusal).toMatchObject({
+        code: "fiscal.correction_unsupported",
+        params: { saleId: ticket, tipoFactura: "F2", reason: "named_version_unrelated" },
+      });
+      expect(await registroCount()).toBe(before);
+    },
+  );
 
   it("refuses a named version it holds no record of", async () => {
     const ticket = await ticketOfNine();
@@ -1751,6 +1811,7 @@ describe("recordCorrection — a restatement", () => {
           restatement: { replaced: nine, restated: six },
         },
         lessThree,
+        { linked: false },
       ),
     ).rejects.toMatchObject({
       code: "fiscal.sale_not_recorded",

@@ -1,5 +1,6 @@
 /**
- * The record type a correction by differences of `original` files, or `undefined` when none may.
+ * The record type a correction by differences or a restatement of `original` files, or `undefined`
+ * when none may.
  *
  * A full invoice (F1), or an R4 replacing one, takes an R1 and must name a customer; a simplified
  * invoice (F2), or an R5 replacing one, takes an R5 and must name none. Every other original is

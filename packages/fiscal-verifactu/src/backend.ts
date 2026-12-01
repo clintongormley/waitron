@@ -116,9 +116,9 @@ type OriginalAlta = Pick<
 >;
 
 /**
- * The columns `recordCorrection` reads off a sale's newest alta, and whether the sale replaces an
- * invoice (`sales.replaces_original`). An R1 or R4 names the customer the original's stored
- * `destinatarios` named.
+ * The columns `recordCorrection` reads off a sale's newest alta, whether the sale replaces an
+ * invoice (`sales.replaces_original`), and what the sale corrects and restates. An R1 or R4 names
+ * the customer the original's stored `destinatarios` named.
  */
 type OriginalAltaForCorrection = Pick<
   RegistroRow,
@@ -129,7 +129,7 @@ type OriginalAltaForCorrection = Pick<
   | "tipo_factura"
   | "tipo_rectificativa"
   | "destinatarios"
-> & { replacement: boolean };
+> & { replacement: boolean; correctsSaleId: unknown; restatesSaleId: unknown };
 
 /** The sale's newest alta: the one no correction record (subsanación) of it fixes. */
 async function newestAltaFor(
@@ -138,7 +138,8 @@ async function newestAltaFor(
 ): Promise<OriginalAltaForCorrection | undefined> {
   const { rows } = await tx.execute<Record<string, unknown>>(sql`
     select r.id, r.id_emisor_factura, r.num_serie_factura, r.fecha_expedicion_factura,
-      r.tipo_factura, r.tipo_rectificativa, r.destinatarios, s.replaces_original
+      r.tipo_factura, r.tipo_rectificativa, r.destinatarios, s.replaces_original,
+      s.corrects_sale_id, s.restates_sale_id
     from verifactu_records r
     join sales s on s.id = r.sale_id
     where r.sale_id = ${saleId} and r.tipo_registro = 'alta'
@@ -147,8 +148,14 @@ async function newestAltaFor(
       )
     limit 1
   `);
-  if (rows[0] === undefined) return undefined;
-  return { ...decodeRegistroRow(rows[0]), replacement: rows[0]["replaces_original"] === 1 };
+  const row = rows[0];
+  if (row === undefined) return undefined;
+  return {
+    ...decodeRegistroRow(row),
+    replacement: row["replaces_original"] === 1,
+    correctsSaleId: row["corrects_sale_id"],
+    restatesSaleId: row["restates_sale_id"],
+  };
 }
 
 /**
@@ -602,6 +609,17 @@ export class VerifactuBackend implements FiscalBackend {
       namedSaleId === correction.correctsSaleId ? original : await newestAltaFor(tx, namedSaleId);
     if (named === undefined) {
       throw new AppError("fiscal.sale_not_recorded", { saleId: namedSaleId });
+    }
+    if (
+      named !== original &&
+      (named.restatesSaleId === null || named.correctsSaleId !== correction.correctsSaleId)
+    ) {
+      throw new AppError("fiscal.correction_unsupported", {
+        saleId: correction.correctsSaleId,
+        // Non-null on every alta; only an anulación stores NULL.
+        tipoFactura: original.tipo_factura as string,
+        reason: "named_version_unrelated",
+      });
     }
     // A full invoice's replacement names its customer and a simplified one's names none.
     const replacesFull = original.tipo_factura === "F1" && sale.counterparty !== null;

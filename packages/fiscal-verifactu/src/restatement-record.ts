@@ -15,9 +15,9 @@ type RestatementFields = Pick<
 
 /**
  * `restatementFields`, once `replaced` is found to be the figures of the newest version of
- * `namedSaleId` (`filedFiguresFor`), whatever AEAT has answered of it; otherwise refuses
- * `fiscal.correction_unsupported` with `reason: "replaced_figures_differ"`, as it does when that
- * sale's versions are unreadable.
+ * `namedSaleId` (`filedFiguresFor`), whatever AEAT has answered of it. Refuses
+ * `fiscal.correction_unsupported` with `reason: "filed_figures_unreadable"` when those figures
+ * cannot be read, and `"replaced_figures_differ"` when `replaced` is not them.
  */
 export async function restatementFor(
   tx: Transaction,
@@ -27,7 +27,13 @@ export async function restatementFor(
   original: { saleId: string; tipoFactura: string },
 ): Promise<RestatementFields> {
   const filed = (await filedFiguresFor(tx, [namedSaleId])).get(namedSaleId);
-  if (filed?.readable !== true || !sameFigures(filed.newest, restatement.replaced)) {
+  if (filed?.readable !== true) {
+    throw new AppError("fiscal.correction_unsupported", {
+      ...original,
+      reason: "filed_figures_unreadable",
+    });
+  }
+  if (!sameFigures(filed.newest, restatement.replaced)) {
     throw new AppError("fiscal.correction_unsupported", {
       ...original,
       reason: "replaced_figures_differ",
