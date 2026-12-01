@@ -2169,7 +2169,7 @@ export const en = {
   "courses.warn_after": "Hold · warn if not sent {n} min after earlier courses are served",
   "courses.no_warning": "Hold · no warning",
   "courses.timing_help":
-    "Choose when a course goes to the kitchen. Fire now, any time sends drinks straight away without delaying held courses or their reminders.",
+    "Choose when a course goes to the kitchen. Use Fire now, any time for drinks and other items that should never delay held courses or their reminders.",
   "kitchen.course_name": "Name",
   "kitchen.new_course": "New course",
   "kitchen.add_course": "Add course",
@@ -7390,7 +7390,7 @@ export const es: Record<StringKey, string> = {
   "courses.warn_after": "Dejar · avisar si no se marcha {n} min después de servir lo anterior",
   "courses.no_warning": "Dejar · sin aviso",
   "courses.timing_help":
-    "Elige cuándo se marcha a cocina. Usa Marchar ya, en cualquier momento para que las bebidas y otros productos no retrasen los platos en espera ni sus avisos.",
+    "Elige cuándo se marcha cada orden de plato a cocina. Usa Marchar ya, en cualquier momento para que las bebidas y otros productos no retrasen los platos en espera ni sus avisos.",
   "kitchen.course_name": "Nombre",
   "kitchen.new_course": "Nuevo orden de plato",
   "kitchen.add_course": "Añadir orden de plato",

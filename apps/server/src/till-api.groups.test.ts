@@ -32,6 +32,7 @@ import {
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createCourse, setProductCourse } from "./kitchen.js";
+import type { GroupLine } from "./order-group-submission.js";
 import { createTable } from "./testing/live-table.js";
 import {
   inTx,
@@ -115,7 +116,7 @@ const dish = (name: string, quantity = "1") => ({ menuItemId: venue.offerFor(nam
 /** Submits groups over the route at the party's current revision; answers the route's answer. */
 async function submit(
   partyId: string,
-  groups: { lines: ReturnType<typeof dish>[]; release: "fire" | "hold" }[],
+  groups: { lines: GroupLine[]; release: "fire" | "hold" }[],
   extra: Record<string, unknown> = {},
 ) {
   return call("POST", `/api/parties/${partyId}/groups`, {
@@ -155,9 +156,8 @@ interface SubmitAnswer {
 /** A seated party holding a fired Small beer group and held Tarta and Croquettes groups, in that order. */
 async function withGroups(earlierCourseId?: string) {
   const party = await seated();
-  const earlier = { ...dish("Small beer"), courseId: earlierCourseId };
   const submitted = await submit(party.partyId, [
-    { lines: [earlier], release: "fire" },
+    { lines: [{ ...dish("Small beer"), courseId: earlierCourseId }], release: "fire" },
     { lines: [dish("Tarta")], release: "hold" },
     { lines: [dish("Croquettes")], release: "hold" },
   ]);
