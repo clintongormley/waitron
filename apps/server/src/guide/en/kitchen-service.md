@@ -442,7 +442,7 @@ Only a pass view whose device can press **Fire** releases the dishes. For a stat
 service zone, that takes both of these:
 
 - Under **Device profiles**, choose **Pass** and include the station and zone in its lists.
-  Turn on **Prepares orders** and **Runs the pass**. If the POS device profile names a department,
+  Turn on **Prepares orders** and **Runs the pass**. If a POS device profile names a department,
   include the zone under **Where it serves** too.
 - Under **Devices**, enable the device and choose that profile. The device inherits the profile's
   screen, stations and zones. A dish whose order has no service zone needs a pass view on every zone.

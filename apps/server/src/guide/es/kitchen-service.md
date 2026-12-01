@@ -484,7 +484,7 @@ Solo una vista de pase cuyo dispositivo puede pulsar **Marchar** envía los plat
 platos de una estación en una zona de servicio, hacen falta las dos cosas:
 
 - En **Perfiles de dispositivo**, elige **Pase** e incluye la estación y la zona en sus listas.
-  Activa **Prepara pedidos** y **Lleva el pase**. Si el perfil de dispositivo TPV tiene un
+  Activa **Prepara pedidos** y **Lleva el pase**. Si un perfil de dispositivo TPV tiene un
   departamento, incluye la zona también en **Dónde sirve**.
 - En **Dispositivos**, habilita el dispositivo y elige ese perfil. El dispositivo hereda su pantalla,
   estaciones y zonas. Un plato cuyo pedido no tiene zona de servicio necesita una vista de pase

@@ -4039,7 +4039,8 @@ export class TillApp extends LitElement {
         this.#pauseLive();
         this.#live = undefined;
       }
-      if (kind === "handheld" || (kind === "pos" && this.smallScreen)) {
+      const presentation = presentationOf(identity.formFactor, this.smallScreen ?? false);
+      if (kindOfFormFactor(presentation) === "handheld") {
         this.handheldMode = true;
       } else if (kind === "kds_station") {
         let show: () => void;

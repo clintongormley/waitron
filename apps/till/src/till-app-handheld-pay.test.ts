@@ -257,6 +257,27 @@ describe("till-app: paying a table from a handheld", () => {
     expect(overrides.getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
   });
 
+  it("opens the till payment sheet on a large POS screen", async () => {
+    const { el } = await mountApp(
+      onPhone(
+        {
+          getDeviceIdentity: vi.fn().mockResolvedValue({
+            deviceId: "d1",
+            name: "Counter",
+            formFactor: "pos",
+          }),
+        },
+        { formFactor: "pos" },
+      ),
+      false,
+    );
+    const order = await openTable(el);
+
+    await pressPaySheet(el, order);
+
+    expect(dialog(el)?.handheld).toBe(false);
+  });
+
   it("Charge sends the checked amount on Pay directly to the phone's reader", async () => {
     const checked = { ...wholeCard, applied: "117.00", charged: "117.00" };
     const { el } = await mountApp(
@@ -4387,7 +4408,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       }
     }
 
-    it.each(["phone-portrait", "pos"] as const)("polls pending cards on %s", async (formFactor) => {
+    it.each(["phone-portrait", "pos"] as const)("polls on %s and signs out", async (formFactor) => {
       const getBillBalance = vi.fn(async () => balanceOf());
       const { el } = await mountApp(
         onPhone(
