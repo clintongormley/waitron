@@ -581,7 +581,16 @@ it("transfers job roles and holders under identity rather than staffing", () => 
   const identity = ALL_MODULES.find((module) => module.name === "identity")!;
   expect(identity.configurationTransfer).toMatchObject({
     kind: "tables",
-    tables: expect.arrayContaining([{ name: "staff_roles" }, { name: "person_staff_roles" }]),
+    tables: expect.arrayContaining([
+      {
+        name: "staff_roles",
+        jsonReferences: [
+          { column: "works_in_department_ids", paths: [["*"]] },
+          { column: "works_in_station_ids", paths: [["*"]] },
+        ],
+      },
+      { name: "person_staff_roles" },
+    ]),
   });
   expect(STAFFING_CONFIGURATION_TRANSFER.tables.map((table) => table.name)).toEqual([
     "staffing_days",
