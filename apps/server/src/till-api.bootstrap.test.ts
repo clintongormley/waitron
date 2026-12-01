@@ -299,6 +299,7 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
       {
         name: "Entrantes",
         displayOrder: 1,
+        fireAnyTime: true,
         active: true,
       },
       { name: "Retirado", displayOrder: 0, active: false },
@@ -316,8 +317,19 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
       const body = (await res.json()) as { courses: { name: string; displayOrder: number }[] };
       // Active-only, by display_order: Entrantes (1) before Postres (2); the deactivated Retirado absent.
       expect(body.courses).toEqual([
-        { id: expect.any(String), name: "Entrantes", displayOrder: 1, fireNowZoneIds: [zone!.id] },
-        { id: expect.any(String), name: "Postres", displayOrder: 2, fireNowZoneIds: [] },
+        {
+          id: expect.any(String),
+          name: "Entrantes",
+          displayOrder: 1,
+          fireAnyTime: true,
+          fireNowZoneIds: [zone!.id],
+        },
+        {
+          id: expect.any(String),
+          name: "Postres",
+          displayOrder: 2,
+          fireNowZoneIds: [],
+        },
       ]);
     } finally {
       await suite.db.execute(sql`delete from kitchen_courses`);

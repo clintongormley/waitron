@@ -229,6 +229,7 @@ it("hands the courses to the products list", async () => {
       displayOrder: 0,
       active: true,
       heldUntilFired: false,
+      fireAnyTime: false,
       warnMinutes: 10,
       productCount: 0,
     },

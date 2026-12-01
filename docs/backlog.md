@@ -604,7 +604,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   reminder sits above its held course.
   New dishes on the table order sit under headings named after their course, each with a pill
   saying whether Send sends it now or holds it. Courses set to Hold wait for earlier dishes to be
-  served in every round. A1765 still adds **Fire now, any time** for drinks, and A1759 adds dragging
+  served in every round. Courses set to **Fire now, any time**, such as Drinks in the Spanish demo,
+  go straight to their station and do not delay held courses or their reminders. A1759 adds dragging
   a new course by its heading and switching when it sends. Move to… offers **+ New course**. A new dish is
   dragged to another course by its grip, or by holding its row, or onto the Remove area that
   replaces the foot while dragging; removing a new dish offers Undo for 5 seconds.

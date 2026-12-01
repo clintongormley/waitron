@@ -740,9 +740,11 @@ CREATE TABLE `kitchen_courses` (
 	`starter_key` text,
 	`display_order` integer DEFAULT 0 NOT NULL,
 	`held_until_fired` integer DEFAULT false NOT NULL,
+	`fire_any_time` integer DEFAULT false NOT NULL,
 	`warn_minutes` integer DEFAULT 10,
 	`active` integer DEFAULT true NOT NULL,
 	`created_at` text NOT NULL,
+	CONSTRAINT "kitchen_courses_timing_ck" CHECK("kitchen_courses"."fire_any_time" in (0, 1) and not ("kitchen_courses"."held_until_fired" = 1 and "kitchen_courses"."fire_any_time" = 1)),
 	CONSTRAINT "kitchen_courses_warn_minutes_ck" CHECK("kitchen_courses"."warn_minutes" is null or (typeof("kitchen_courses"."warn_minutes") = 'integer' and "kitchen_courses"."warn_minutes" between 0 and 120))
 );
 --> statement-breakpoint

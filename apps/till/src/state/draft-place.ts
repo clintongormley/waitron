@@ -33,9 +33,17 @@ function rank(courses: readonly TillCourse[], id: string | null): number {
   return courses.find((course) => course.id === id)?.displayOrder ?? Infinity;
 }
 
+function waitingRank(courses: readonly TillCourse[], id: string | null): number {
+  const course = courses.find((candidate) => candidate.id === id);
+  return course === undefined || course.fireAnyTime ? Infinity : course.displayOrder;
+}
+
+function sendsNow(course: TillCourse, zoneId = ""): boolean {
+  return course.fireAnyTime || course.fireNowZoneIds.includes(zoneId);
+}
+
 function courseWaits(course: TillCourse, ctx: PlaceContext): boolean {
-  if (course.fireNowZoneIds.includes(ctx.zoneId ?? "")) return false;
-  const earlier = (id: string | null) => rank(ctx.courses, id) < course.displayOrder;
+  const earlier = (id: string | null) => waitingRank(ctx.courses, id) < course.displayOrder;
   return (
     ctx.sent === null ||
     ctx.placed.some((row) => earlier(row.courseId)) ||
@@ -55,8 +63,7 @@ export function placeFor(
   ctx: PlaceContext,
 ): { place: Place; shift?: { from: number } } {
   const course = ctx.courses.find((candidate) => candidate.id === courseId);
-  if (course === undefined || course.fireNowZoneIds.includes(ctx.zoneId ?? ""))
-    return { place: { kind: "fire" } };
+  if (course === undefined || sendsNow(course, ctx.zoneId)) return { place: { kind: "fire" } };
   return placeAmongGroups(course.id, ctx, courseWaits(course, ctx));
 }
 
@@ -144,7 +151,7 @@ export function placeDraftLines(
   carried: readonly OrderLine[] = [],
 ): void {
   const earlier = (ids: Iterable<string | null>) =>
-    [...ids].reduce((first, id) => Math.min(first, rank(ctx.courses, id)), Infinity);
+    [...ids].reduce((first, id) => Math.min(first, waitingRank(ctx.courses, id)), Infinity);
   const oldRank = earlier(before.values());
   const newRank = earlier(lines.map(lineCourseId));
   const carriedRank = earlier(carried.map(lineCourseId));
@@ -153,7 +160,7 @@ export function placeDraftLines(
     const courseId = lineCourseId(line);
     const place = line.place ?? { kind: "fire" as const };
     const course = ctx.courses.find((candidate) => candidate.id === courseId);
-    const isHeldCourse = course !== undefined && !course.fireNowZoneIds.includes(ctx.zoneId ?? "");
+    const isHeldCourse = course !== undefined && !sendsNow(course, ctx.zoneId);
     const isCarried = carriedLines.has(line);
     const sourceFires = isCarried && (!isHeldCourse || course.displayOrder <= carriedRank);
     const manualHold = sourceFires && place.kind === "new";

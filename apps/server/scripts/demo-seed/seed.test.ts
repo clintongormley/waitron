@@ -1043,7 +1043,16 @@ describe("seedDemoRestaurant", () => {
     const read = await withTransaction(suite.db, async (tx) => ({
       languages: await readContentLanguages(tx, "en"),
       products: (await listAvailableProducts(tx)).products,
+      courses: await listCourses(tx),
     }));
+    expect(read.courses.map(({ name, fireAnyTime }) => [name, fireAnyTime])).toEqual([
+      ["Drinks", true],
+      ["Sharing plates", false],
+      ["Starters", false],
+      ["Mains", false],
+      ["Desserts", false],
+      ["Coffee", false],
+    ]);
     expect(read.languages).toEqual({ defaultLanguage: "es", languages: ["es", "en"] });
     expect(read.products.some((product) => product.name === "Salad")).toBe(true);
   });

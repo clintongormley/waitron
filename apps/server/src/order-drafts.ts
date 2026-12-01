@@ -50,7 +50,12 @@ import { screenNote } from "./screen-note.js";
 import { readOrderRevision } from "./working-order-context.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { requireMakeAtStation } from "./dead-ends.js";
-import { requireCourse, requireLiveCourse, readCourseFireNowZones } from "./kitchen.js";
+import {
+  courseForTill,
+  requireCourse,
+  requireLiveCourse,
+  readCourseFireNowZones,
+} from "./kitchen.js";
 import { RETAINED_COURSE } from "./retained-course.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import {
@@ -91,7 +96,7 @@ export interface FreshDraftLine {
   note: string | null;
   quantity: string;
   courseId: string | null;
-  course?: { id: string; name: string; displayOrder: number; fireNowZoneIds: string[] };
+  course?: ReturnType<typeof courseForTill>;
   makeAt?: string | null;
   noMerge: boolean;
   slot: number;
@@ -1432,6 +1437,7 @@ async function storedLines(
         id: kitchenCourses.id,
         name: kitchenCourses.name,
         displayOrder: kitchenCourses.displayOrder,
+        fireAnyTime: kitchenCourses.fireAnyTime,
       },
     })
     .from(orderDraftLines)
@@ -1457,9 +1463,7 @@ async function storedLines(
           note: row.note,
           quantity: thousandthsToDecimal(row.quantity),
           courseId: row.courseId,
-          ...(course === null
-            ? {}
-            : { course: { ...course, fireNowZoneIds: defaults.get(course.id) ?? [] } }),
+          ...(course === null ? {} : { course: courseForTill(course, defaults) }),
           makeAt: row.makeAtStationId,
           noMerge: row.noMerge,
           slot: row.slot,

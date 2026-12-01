@@ -291,6 +291,7 @@ export interface AdjustmentVenue {
   tables: ZoneOffers;
   /** The offer selling the product named `name` in the tables zone. */
   item(name: string): string;
+  productId(name: string): string;
   /** The extras list offered with the Pizza, holding the Olives at €1.50. */
   pizzaExtras: string;
   /** The Wine's one variant, whose staff, customer-facing and kitchen names all differ from the Wine's. */
@@ -499,6 +500,7 @@ export async function provisionAdjustmentVenue(
     venueLocale: LOCALE,
     tables: seeded.tables,
     item: (name) => seeded.tables.offerFor(seeded.productIds.get(name)!),
+    productId: (name) => seeded.productIds.get(name)!,
     pizzaExtras: seeded.pizzaExtras,
     wineGlassId: seeded.wineGlassId,
     olivesId: seeded.productIds.get("Olives")!,

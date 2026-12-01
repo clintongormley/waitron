@@ -23,11 +23,14 @@ export interface Course {
   active: boolean;
   inUse?: boolean;
   heldUntilFired: boolean;
+  fireAnyTime: boolean;
   warnMinutes: number | null;
   productCount: number;
 }
 
-export type CourseTimingPatch = Partial<Pick<Course, "heldUntilFired" | "warnMinutes">>;
+export type CourseTimingPatch = Partial<
+  Pick<Course, "heldUntilFired" | "fireAnyTime" | "warnMinutes">
+>;
 
 export class KitchenApi extends EmailThemeApi {
   readonly #request: DashboardRequest;

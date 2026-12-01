@@ -9,6 +9,7 @@ import {
   compareStationNames,
 } from "@waitron/shared";
 import {
+  checkFailed,
   isUniqueViolation,
   kitchenCourses,
   floorZones,
@@ -262,6 +263,7 @@ export interface Course {
   displayOrder: number;
   active: boolean;
   heldUntilFired: boolean;
+  fireAnyTime: boolean;
   warnMinutes: number | null;
   productCount: number;
   fireNowZoneIds: string[];
@@ -301,7 +303,7 @@ export async function requireCourse(tx: Transaction, courseId: string): Promise<
 export async function createCourse(
   tx: Transaction,
   input: { name: string } & Partial<
-    Pick<Course, "displayOrder" | "heldUntilFired" | "warnMinutes">
+    Pick<Course, "displayOrder" | "heldUntilFired" | "fireAnyTime" | "warnMinutes">
   >,
 ): Promise<{ id: string }> {
   try {
@@ -311,11 +313,14 @@ export async function createCourse(
         name: input.name,
         displayOrder: input.displayOrder ?? 0,
         heldUntilFired: input.heldUntilFired,
+        fireAnyTime: input.fireAnyTime,
         warnMinutes: input.warnMinutes,
       })
       .returning({ id: kitchenCourses.id });
     return { id: row!.id };
   } catch (error) {
+    if (checkFailed(error, "kitchen_courses_timing_ck"))
+      throw new AppError("management.request_invalid", { field: "fireAnyTime" });
     if (isUniqueViolation(error)) {
       throw new AppError("course.name_taken", { name: input.name });
     }
@@ -340,6 +345,7 @@ export async function listCourses(tx: Transaction): Promise<Course[]> {
       displayOrder: kitchenCourses.displayOrder,
       active: kitchenCourses.active,
       heldUntilFired: kitchenCourses.heldUntilFired,
+      fireAnyTime: kitchenCourses.fireAnyTime,
       warnMinutes: kitchenCourses.warnMinutes,
       productCount: sql<number>`coalesce(${productCounts.total}, 0)`.mapWith(Number),
     })
@@ -382,7 +388,10 @@ export async function updateCourse(
   tx: Transaction,
   id: string,
   patch: Partial<
-    Pick<Course, "name" | "displayOrder" | "customerNames" | "heldUntilFired" | "warnMinutes">
+    Pick<
+      Course,
+      "name" | "displayOrder" | "customerNames" | "heldUntilFired" | "fireAnyTime" | "warnMinutes"
+    >
   >,
   fallbackLanguage: string = FALLBACK_LOCALE,
 ): Promise<void> {
@@ -390,8 +399,8 @@ export async function updateCourse(
     throw new AppError("management.request_invalid", { field: "active" });
   }
   await requireLiveCourse(tx, id);
-  const { name, displayOrder, customerNames, heldUntilFired, warnMinutes } = patch;
-  const set = { name, displayOrder, customerNames, heldUntilFired, warnMinutes };
+  const { name, displayOrder, customerNames, heldUntilFired, fireAnyTime, warnMinutes } = patch;
+  const set = { name, displayOrder, customerNames, heldUntilFired, fireAnyTime, warnMinutes };
   if (Object.values(set).every((value) => value === undefined)) return;
   if (customerNames !== undefined) {
     const [stored] = await tx
@@ -411,6 +420,8 @@ export async function updateCourse(
       .where(eq(kitchenCourses.id, id))
       .returning({ id: kitchenCourses.id });
   } catch (error) {
+    if (checkFailed(error, "kitchen_courses_timing_ck"))
+      throw new AppError("management.request_invalid", { field: "fireAnyTime" });
     if (isUniqueViolation(error)) {
       // Only `name` participates in a unique an UPDATE can trip here, so it was necessarily supplied.
       throw new AppError("course.name_taken", { name: patch.name! });
@@ -438,6 +449,17 @@ export async function setProductCourse(
     await requireLiveCourse(tx, courseId);
   }
   await tx.update(products).set({ courseId }).where(productWithId(productId, scope));
+}
+
+export function courseForTill(
+  { fireAnyTime, ...course }: Pick<Course, "id" | "name" | "displayOrder" | "fireAnyTime">,
+  fireNowZones: ReadonlyMap<string, string[]>,
+) {
+  return {
+    ...course,
+    ...(fireAnyTime ? { fireAnyTime: true as const } : {}),
+    fireNowZoneIds: fireNowZones.get(course.id) ?? [],
+  };
 }
 
 export async function readCourseFireNowZones(tx: Transaction): Promise<Map<string, string[]>> {

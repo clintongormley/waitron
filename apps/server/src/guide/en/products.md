@@ -184,10 +184,16 @@ in another course, or **+ New course** to hold them in a new course. You can cha
 unsent dish's course before sending it.
 
 On **Courses**, use **When ordered at a table** to set the same timing across the venue.
-Choose **Fire now** to send a course straight to its station. Choose a **Hold** option to keep
-it for **Fire** when earlier dishes are still to be served. Before sending, use **Move to…**
-if you want those dishes to go to the kitchen together.
-To add a course, choose **Add course**, enter its name and choose its timing.
+
+- **Fire now** sends the course to its station when you tap **Send**.
+- **Hold** sends with the order if earlier **Fire now** and **Hold** dishes are served. If those
+  dishes are still unserved or the same course is already held, the new dishes wait. Tap **Fire**
+  to send a held course.
+- **Fire now, any time** sends with the order without delaying held courses or their reminders.
+  Use it for drinks and other items you can serve at any time.
+
+Before sending, use **Move to…** if you want those dishes to go to the kitchen together.
+To add a course, choose **Add course** and enter its name. It starts as **Fire now, any time**.
 Press Enter in the name field or leave the row to save. Open the row’s ⋮ menu to rename or delete a
 course. Choose **Customer-facing names** in the same menu to name the course in each language.
 To publish changes to course names, review and publish the full menu that offers the set menu.
@@ -201,8 +207,8 @@ In the Products list, open **Customise** to show the **Course** column. If your 
 use **Course** in **Filters** to choose one or more of them or find products with **No course**.
 
 At a table in the Spanish demo, order sharing plates and mains together. When you tap **Send**,
-the sharing plates go to the kitchen and the mains wait for **Fire**. After you mark all earlier
-dishes served, tap **Fire** for the held mains. New mains can then go straight to the kitchen.
+the sharing plates go to the kitchen and the mains wait for **Fire**. Once you mark the
+sharing plates served, tap **Fire** for the held mains. New mains can then go straight to the kitchen.
 
 ## Add variants when one product has several sellable forms {#variants}
 

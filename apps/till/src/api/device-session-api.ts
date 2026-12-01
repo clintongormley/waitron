@@ -87,6 +87,7 @@ export interface TillCourse {
   id: string;
   name: string;
   displayOrder: number;
+  fireAnyTime?: true;
   fireNowZoneIds: string[];
 }
 /**

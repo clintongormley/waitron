@@ -40,7 +40,7 @@ import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import { setNeedsClearingInEveryDepartment } from "./testing/needs-clearing.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { requestBill } from "./bill-request.js";
-import { createStation } from "./kitchen.js";
+import { createCourse, createStation, setProductCourse } from "./kitchen.js";
 import { readBillSignals } from "./table-signals.js";
 import { snoozeTableWarning } from "./table-warnings.js";
 import type { Logger } from "./logger.js";
@@ -370,7 +370,11 @@ describe("the floor's attention signals", () => {
   it("shows Mesa 2's ready drinks, its due held group and its bill request together; paying clears only the request, serving clears the drinks", async () => {
     const v = await setupPartyVenue(suite.db);
     const bar = await withBar(v);
-    await inTx(v, (tx) => setCourseWarningMinutes(tx, 10));
+    await inTx(v, async (tx) => {
+      const course = await createCourse(tx, { name: "First course" });
+      await setProductCourse(tx, v.productId("Water"), course.id);
+      await setCourseWarningMinutes(tx, 10);
+    });
     const table2 = await v.table("Mesa 2");
     const { partyId, tabId } = await seat(v, table2);
     await orderForParty(v, partyId, ["Water"], tabId);
@@ -1619,7 +1623,11 @@ describe("Check the table", () => {
     const v = await setupPartyVenue(suite.db);
     const table = await v.table("Mesa 1");
     const lucy = await person(v, "Lucy");
-    await inTx(v, (tx) => setCourseWarningMinutes(tx, 0));
+    await inTx(v, async (tx) => {
+      const course = await createCourse(tx, { name: "First course" });
+      await setProductCourse(tx, v.productId("Water"), course.id);
+      await setCourseWarningMinutes(tx, 0);
+    });
     const time = (hhmm: string) => new Date(`2026-11-28T${hhmm}:00.000Z`);
     vi.useFakeTimers({ toFake: ["Date"], now: time("20:00") });
     try {

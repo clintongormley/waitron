@@ -114,7 +114,7 @@ async function sendAsTheTillPlaces(v: PartyVenue, label: string, names: string[]
     courses,
     zoneId: v.tables.zoneId,
     held: [],
-    firstOrder: true,
+    sent: [],
     placed: [] as { courseId: string | null; place: { kind: "fire" | "new" | "join" } }[],
   };
   const path = fileURLToPath(new URL("../../till/src/state/draft-place.ts", import.meta.url));
@@ -180,7 +180,7 @@ async function serveAll(v: PartyVenue, billId: string, names: string[]): Promise
 }
 
 describe("a dish whose course is Fire now", () => {
-  it("leaves the held course's reminder running from the drink's serving, as without a course", async () => {
+  it("dates a reminder from a Fire now drink and skips a drink with no course", async () => {
     const { v, mains, mainsName, drinks } = await fireNowVenue();
     const firedThenHeld = [{ kind: "fire" }, { kind: "new", slot: 1 }];
     const reminderOf = async (partyId: string) =>
@@ -217,7 +217,7 @@ describe("a dish whose course is Fire now", () => {
     expect(await reminderOf(without.partyId)).toEqual({
       groupId: without.groupIds[1],
       courseName: mainsName,
-      dueAt,
+      dueAt: null,
     });
   });
 

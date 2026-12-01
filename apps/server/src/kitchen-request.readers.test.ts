@@ -10,6 +10,7 @@ import { setupSplitExtrasVenue, useSplitExtrasDb } from "./testing/split-extras-
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { setCourseWarningMinutes } from "./testing/release-reminder.js";
+import { createCourse } from "./kitchen.js";
 import { OPERATOR } from "./testing/party-venue.js";
 import { listOrderGroups, readHeldCounts, readReleaseReminders } from "./order-group-reads.js";
 import { readOrderStateCounts } from "./order-state-counts.js";
@@ -185,10 +186,14 @@ describe("A773 requested lifecycle: readers", () => {
       await setCourseWarningMinutes(tx, 10);
       await routeBottledToBar(tx, venue);
       await setStationsWaitForPass(tx, true, [venue.stations.grill]);
+      const { id: earlierCourse } = await createCourse(tx, { name: "First course" });
       const placed = await placeGroups(tx, venue.cfg, venue.party.partyId, {
         operatorId: OPERATOR,
         groups: [
-          { lines: [dish(venue, "burger"), dish(venue, "water")], release: "fire" },
+          {
+            lines: [{ ...dish(venue, "burger"), courseId: earlierCourse }, dish(venue, "water")],
+            release: "fire",
+          },
           { lines: [dish(venue, "burger")], release: "hold" },
         ],
       });

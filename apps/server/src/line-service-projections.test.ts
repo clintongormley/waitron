@@ -12,7 +12,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { listStationNotices, setRoutingCell } from "@waitron/venue-service";
 import { setCourseWarningMinutes } from "./testing/release-reminder.js";
-import { createCourse, createStation } from "./kitchen.js";
+import { createCourse, createStation, setProductCourse } from "./kitchen.js";
 import { correctJoin, recordHeldPaper } from "./order-group-hold-paper.js";
 import { snoozeReminder, unsnoozeReminder } from "./order-group-reminders.js";
 import { listOrderGroups, readCurrentOrders, readReleaseReminders } from "./order-group-reads.js";
@@ -40,6 +40,8 @@ useVenueDb({
   setup: async (db) => {
     venue = await provisionAdjustmentVenue(db);
     await inTx(venue, async (tx) => {
+      const course = await createCourse(tx, { name: "Pizza course" });
+      await setProductCourse(tx, venue.productId("Pizza"), course.id);
       const station = await createStation(tx, { name: "Extra station" });
       extraStationId = station.id;
       await setRoutingCell(
@@ -223,7 +225,7 @@ describe("charged cancellation read projections", () => {
       const want =
         cancelled === 3
           ? { groupId: next.groups[0]!.id, dueAt: "2026-10-17T09:10:00.000Z" }
-          : { groupId: order.parent.groupId, dueAt: null };
+          : { groupId: order.parent.groupId, courseName: "Pizza course", dueAt: null };
       const current = await inTx(venue, (tx) => readCurrentOrders(tx, order.partyId));
       expect(current.reminder).toEqual(want);
       expect(

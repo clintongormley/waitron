@@ -32,6 +32,7 @@ import {
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createCourse, setProductCourse } from "./kitchen.js";
+import type { GroupLine } from "./order-group-submission.js";
 import { createTable } from "./testing/live-table.js";
 import {
   inTx,
@@ -115,7 +116,7 @@ const dish = (name: string, quantity = "1") => ({ menuItemId: venue.offerFor(nam
 /** Submits groups over the route at the party's current revision; answers the route's answer. */
 async function submit(
   partyId: string,
-  groups: { lines: ReturnType<typeof dish>[]; release: "fire" | "hold" }[],
+  groups: { lines: GroupLine[]; release: "fire" | "hold" }[],
   extra: Record<string, unknown> = {},
 ) {
   return call("POST", `/api/parties/${partyId}/groups`, {
@@ -153,10 +154,10 @@ interface SubmitAnswer {
 }
 
 /** A seated party holding a fired Small beer group and held Tarta and Croquettes groups, in that order. */
-async function withGroups() {
+async function withGroups(earlierCourseId?: string) {
   const party = await seated();
   const submitted = await submit(party.partyId, [
-    { lines: [dish("Small beer")], release: "fire" },
+    { lines: [{ ...dish("Small beer"), courseId: earlierCourseId }], release: "fire" },
     { lines: [dish("Tarta")], release: "hold" },
     { lines: [dish("Croquettes")], release: "hold" },
   ]);
@@ -1841,7 +1842,8 @@ describe("POST /api/parties/:id/groups/:gid/snooze and GET /api/parties/:id/curr
   });
 
   it("snoozes the group waiting by whole minutes, answering the party's revision, and Current orders shows the reminder once the work ahead is served", async () => {
-    const party = await withGroups();
+    const course = await inTx(venue, (tx) => createCourse(tx, { name: "First course" }));
+    const party = await withGroups(course.id);
     const revision = await revisionOf(party.partyId);
     const from = Date.now();
 

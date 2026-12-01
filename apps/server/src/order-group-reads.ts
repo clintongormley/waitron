@@ -24,7 +24,7 @@ import {
 import { inArray, and, eq, ne, asc, isNull, sql, or, type SQL, notInArray } from "drizzle-orm";
 import { initiatedItem, type KitchenPhase, initiatedAt, kitchenPhase } from "./kitchen-phase.js";
 import { leftToServe, type TicketState } from "./kitchen-ticket-state.js";
-import { readCourseFireNowZones } from "./kitchen.js";
+import { courseForTill, readCourseFireNowZones } from "./kitchen.js";
 import { type LineNutrition, readDisplayLineNutrition } from "./line-nutrition.js";
 import {
   readLineCancellations,
@@ -202,7 +202,12 @@ interface ReminderTiming {
 /** `servedAt` carries the effective completion time, including charged cancellation. */
 export function releaseReminder(
   groups: readonly Pick<OrderGroup, "id" | "state" | "remindAt">[],
-  lines: readonly { groupId: string | null; servedAt: string | null; fullyCancelled?: true }[],
+  lines: readonly {
+    groupId: string | null;
+    servedAt: string | null;
+    fullyCancelled?: true;
+    anyTime?: boolean;
+  }[],
   timingFor: (groupId: string) => ReminderTiming,
   includeNaturalDue = false,
 ): ReleaseReminderRead | null {
@@ -222,7 +227,7 @@ export function releaseReminder(
   const ahead = new Set(groups.slice(0, waiting).map((group) => group.id));
   let latest: number | null = null;
   for (const line of lines) {
-    if (line.groupId === null || !ahead.has(line.groupId)) continue;
+    if (line.anyTime || line.groupId === null || !ahead.has(line.groupId)) continue;
     if (line.servedAt === null) return undated;
     latest = Math.max(latest ?? Number.NEGATIVE_INFINITY, Date.parse(line.servedAt));
   }
@@ -241,6 +246,7 @@ function readCourseReminderTiming(tx: Transaction) {
       id: kitchenCourses.id,
       displayOrder: kitchenCourses.displayOrder,
       warnMinutes: kitchenCourses.warnMinutes,
+      fireAnyTime: kitchenCourses.fireAnyTime,
       courseName: kitchenCourses.name,
     })
     .from(kitchenCourses);
@@ -298,6 +304,9 @@ export async function readReleaseReminders(
     .orderBy(asc(orderGroups.position), asc(orderGroups.createdAt), asc(orderGroups.id));
   if (groups.length === 0) return reminders;
   const courses = await readCourseReminderTiming(tx);
+  const anyTime = new Set(
+    courses.filter((course) => course.fireAnyTime).map((course) => course.id),
+  );
   const lines = await tx
     .select({
       groupId: workingOrderLines.groupId,
@@ -336,6 +345,7 @@ export async function readReleaseReminders(
       partyLines.map((line) => ({
         groupId: line.groupId,
         servedAt: serviceCompletedAt(line),
+        anyTime: line.courseId === null || anyTime.has(line.courseId),
         ...(line.cancelledQuantity >= line.quantity ? { fullyCancelled: true as const } : {}),
       })),
       timingFor,
@@ -479,7 +489,7 @@ export interface CurrentOrders {
   revision: number;
   hasGroups: boolean;
   nextDisplayNumber: number;
-  retainedCourses: { id: string; name: string; displayOrder: number; fireNowZoneIds: string[] }[];
+  retainedCourses: ReturnType<typeof courseForTill>[];
   reminder: ReleaseReminder | null;
   /** In sequence, removed ones left out. */
   groups: CurrentOrderGroup[];
@@ -552,6 +562,7 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
         id: kitchenCourses.id,
         name: kitchenCourses.name,
         displayOrder: kitchenCourses.displayOrder,
+        fireAnyTime: kitchenCourses.fireAnyTime,
       },
       parentLineId: workingOrderLines.parentLineId,
       name: workingOrderLines.name,
@@ -636,6 +647,7 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
     groupId: string | null;
     courseId: string | null;
     servedAt: string | null;
+    anyTime: boolean;
     fullyCancelled?: true;
   }[] = [];
   const defaults = await readCourseFireNowZones(tx);
@@ -643,16 +655,14 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
   for (const line of lines) {
     if (line.parentLineId !== null) continue;
     if (line.course !== null)
-      retainedCourses.set(line.course.id, {
-        ...line.course,
-        fireNowZoneIds: defaults.get(line.course.id) ?? [],
-      });
+      retainedCourses.set(line.course.id, courseForTill(line.course, defaults));
     const group = line.groupId === null ? undefined : byId.get(line.groupId);
     if (line.groupId !== null && group === undefined) continue;
     dishes.push({
       groupId: line.groupId,
       courseId: line.courseId,
       servedAt: serviceCompletedAt(line),
+      anyTime: line.courseId === null || line.course?.fireAnyTime === true,
       ...(line.cancelledQuantity >= line.quantity ? { fullyCancelled: true as const } : {}),
     });
     const familyLines = families.get(line.id)!;

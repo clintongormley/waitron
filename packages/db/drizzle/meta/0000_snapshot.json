@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d8297974-e5ca-466a-94d1-6991acafbf3b",
+  "id": "fe7ed0d2-e1fd-4a5c-afbf-caccbf143877",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -5005,6 +5005,14 @@
           "autoincrement": false,
           "default": false
         },
+        "fire_any_time": {
+          "name": "fire_any_time",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
         "warn_minutes": {
           "name": "warn_minutes",
           "type": "integer",
@@ -5051,6 +5059,10 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "kitchen_courses_timing_ck": {
+          "name": "kitchen_courses_timing_ck",
+          "value": "\"kitchen_courses\".\"fire_any_time\" in (0, 1) and not (\"kitchen_courses\".\"held_until_fired\" = 1 and \"kitchen_courses\".\"fire_any_time\" = 1)"
+        },
         "kitchen_courses_warn_minutes_ck": {
           "name": "kitchen_courses_warn_minutes_ck",
           "value": "\"kitchen_courses\".\"warn_minutes\" is null or (typeof(\"kitchen_courses\".\"warn_minutes\") = 'integer' and \"kitchen_courses\".\"warn_minutes\" between 0 and 120)"

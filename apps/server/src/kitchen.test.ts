@@ -731,6 +731,7 @@ describe("kitchen-course config", () => {
       active: true,
       fireNowZoneIds: [],
       heldUntilFired: false,
+      fireAnyTime: false,
       warnMinutes: 10,
       productCount: 0,
     });
@@ -761,6 +762,7 @@ describe("kitchen-course config", () => {
       active: true,
       fireNowZoneIds: [],
       heldUntilFired: false,
+      fireAnyTime: false,
       warnMinutes: 10,
       productCount: 0,
     });
@@ -846,6 +848,7 @@ describe("moveCourse", () => {
       active: true,
       fireNowZoneIds: [],
       heldUntilFired: false,
+      fireAnyTime: false,
       warnMinutes: 10,
       productCount: 0,
     };

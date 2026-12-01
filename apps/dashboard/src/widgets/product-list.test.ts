@@ -163,6 +163,7 @@ const starters: Course = {
   displayOrder: 1,
   active: true,
   heldUntilFired: false,
+  fireAnyTime: false,
   warnMinutes: 10,
   productCount: 0,
 };
@@ -172,6 +173,7 @@ const mains: Course = {
   displayOrder: 2,
   active: true,
   heldUntilFired: false,
+  fireAnyTime: false,
   warnMinutes: 10,
   productCount: 0,
 };

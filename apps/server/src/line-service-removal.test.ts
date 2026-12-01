@@ -20,7 +20,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { listStationNotices, setRoutingCell } from "@waitron/venue-service";
 import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import { applyAdjustment, previewAdjustment } from "./adjustments-apply.js";
-import { createStation } from "./kitchen.js";
+import { createCourse, createStation, setProductCourse } from "./kitchen.js";
 import { readCurrentOrders, readReleaseReminders } from "./order-group-reads.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { printedLines } from "./testing/decode-ticket.js";
@@ -43,6 +43,8 @@ useVenueDb({
   setup: async (db) => {
     venue = await provisionAdjustmentVenue(db);
     await inTx(venue, async (tx) => {
+      const course = await createCourse(tx, { name: "Pizza course" });
+      await setProductCourse(tx, venue.productId("Pizza"), course.id);
       const extra = await createStation(tx, { name: "Extra station" });
       await setRoutingCell(
         tx,

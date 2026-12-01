@@ -16,7 +16,7 @@ import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import { fireGroup } from "./order-group-release.js";
 import { readCurrentOrders, readReleaseReminders } from "./order-group-reads.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
-import { createStation } from "./kitchen.js";
+import { createCourse, createStation, setProductCourse } from "./kitchen.js";
 import { fireOrderLines } from "./working-order-kitchen-service.js";
 import { fireableLineColumns, fireLines, unsentDishLines } from "./working-order-kitchen-fire.js";
 import {
@@ -41,6 +41,8 @@ useVenueDb({
   setup: async (db) => {
     venue = await provisionAdjustmentVenue(db);
     await inTx(venue, async (tx) => {
+      const course = await createCourse(tx, { name: "Pizza course" });
+      await setProductCourse(tx, venue.productId("Pizza"), course.id);
       const station = await createStation(tx, { name: "Extra station" });
       await setRoutingCell(
         tx,

@@ -18,6 +18,7 @@ const course: Course = {
   displayOrder: 0,
   active: true,
   heldUntilFired: false,
+  fireAnyTime: false,
   warnMinutes: 10,
   productCount: 0,
 };
