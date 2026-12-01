@@ -350,7 +350,7 @@ export class TillTableDetailsSheet extends LitElement {
     return lines;
   }
 
-  #body(table: TableState): TemplateResult | typeof nothing {
+  #body(table: TableState, showBillRequestChip = true): TemplateResult | typeof nothing {
     const seats = seatsFor(table);
     const now = this.now ?? Date.now();
     const party = table.party;
@@ -358,7 +358,9 @@ export class TillTableDetailsSheet extends LitElement {
       this.canSnoozeWarnings && party !== null ? tableWarning(table.signals) : undefined;
     const chips = byPrecedence(
       signalChips(table.signals, { now }).filter(
-        (chip) => warning === undefined || chip.key !== "table-warning",
+        (chip) =>
+          (warning === undefined || chip.key !== "table-warning") &&
+          (showBillRequestChip || chip.key !== "bill-requested"),
       ),
       (chip) => chipState(chip, table.signals),
     );
@@ -429,7 +431,7 @@ export class TillTableDetailsSheet extends LitElement {
     const row = (action: FloorPartyAction, key: StringKey, value: string | number | null = null) =>
       partyActionRow(action, key, value, () => choose(action), true, this.billBusy);
     const requested = billRequestOf(this.tables, party.id) !== undefined;
-    return html`<div data-keep-open>
+    return html`<div class="table-menu-party-actions" data-keep-open>
       ${row("allergy", "allergy.title", allergy)}
       ${row("guests", "table.action_guests", party.guestCount)}
       ${row("name", "table.action_name", party.name)}
@@ -442,7 +444,6 @@ export class TillTableDetailsSheet extends LitElement {
     const table = this.table;
     if (this.floorMenu && table !== null) {
       const heading = floorMenuHeading(table, this.heading);
-      const details = this.#body(table);
       const party = this.#actionsParty();
       const choose = (action: FloorPartyAction) => {
         if (party === null) return;
@@ -460,7 +461,7 @@ export class TillTableDetailsSheet extends LitElement {
           if (!event.detail.open && this.isConnected) this.#emit("details-close");
         }}
       >
-        ${floorTableHeader(table, heading, this.now ?? Date.now(), details)}
+        ${floorTableHeader(table, heading, this.now ?? Date.now(), this.#body(table, party === null))}
         ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
         ${party === null ? nothing : this.#partyActions(table, party, choose)}
         ${this.#todayActions(table)}

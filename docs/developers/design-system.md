@@ -1311,7 +1311,8 @@ it. On Floor, hold a table on Map or List and release to open its bottom sheet. 
 the table summary and jobs. Its main button opens the order, seats a party, marks the table
 cleared or marks it moved. Below **Open the order**, profiles that take orders can edit allergies,
 guest count and party name, move the party, or finish the table. These choices open the Order
-panels. **Bill requested** uses a switch in the sheet and saves on Floor. The sheet shares Order’s
+panels. **Bill requested** uses a switch in the sheet and saves on Floor. When the sheet offers no
+switch, the chip still shows a saved request. The sheet shares Order’s
 menu rows and puts the outlined **Finish table** button after the layout choices.
 Escape or a tap outside closes the sheet and returns focus to the
 table while its button is still on the page. The Name row for a free table opens the Rename

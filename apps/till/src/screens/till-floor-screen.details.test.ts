@@ -180,14 +180,17 @@ describe("till-floor-screen's details sheet", () => {
       "Finish table",
     ]);
     await expect.element(page.getByRole("switch", { name: "Bill requested" })).toBeChecked();
+    expect.soft(sheetText(sheet, '[data-chip="bill-requested"]')).toBeUndefined();
     const actions = [...sheet.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-row-choice]")];
     const first = actions[0]!.getBoundingClientRect();
     expect(first.width).toBeGreaterThan(300);
+    expect.soft(getComputedStyle(actions[0]!.parentElement!).borderBlockStartWidth).toBe("1px");
     expect(actions[1]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(first.bottom);
     el.canChangeToday = false;
     await el.updateComplete;
     await sheet.updateComplete;
     expect(sheet.shadowRoot!.querySelector("[data-finish-table], wt-switch")).toBeNull();
+    expect(sheetText(sheet, '[data-chip="bill-requested"]')).toBe("Bill requested");
     expect(page.getByRole("button", { name: "Open the order" }).query()).not.toBeNull();
   });
 

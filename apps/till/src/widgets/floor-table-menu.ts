@@ -177,6 +177,9 @@ export const floorTableMenuStyles = css`
     font-size: var(--wt-menu-row-label-size);
     font-weight: var(--wt-font-weight-bold);
   }
+  .table-menu-party-actions {
+    border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
   .floor-table-menu [data-finish-table] {
     display: block;
     inline-size: auto;
