@@ -151,6 +151,8 @@ const UNMARKED_SLOTS: readonly string[] = [
   "agent",
   "agreed",
   "anchorAgeSeconds",
+  "billName",
+  "billNumber",
   "codigo",
   "count",
   "days",
@@ -174,9 +176,27 @@ const UNMARKED_SLOTS: readonly string[] = [
   "recordEnvironment",
   "seconds",
   "station",
+  "table",
   "timeZone",
   "wallClockDeltaSeconds",
 ];
+
+it("identifies a numbered or named overpaid bill and mentions only receipts already issued", () => {
+  const issued = { table: "Table 7", billLabel: "numbered", billNumber: 1, amount: "5.00" };
+  const open = { table: "Table 8", billLabel: "named", billName: "Terrace", amount: "3.25" };
+  expect(alertMessage("bill.refund_due_issued", issued, "en-GB")).toBe(
+    `Table 7's bill "Bill 1" was overpaid by €5.00. Its receipt was issued when the day closed.`,
+  );
+  expect(alertMessage("bill.refund_due_issued", { ...issued, table: "Mesa 7" }, "es-ES")).toBe(
+    "Se pagaron 5,00\u00a0€ de más en la cuenta «Cuenta 1» de Mesa 7. Su ticket se emitió al cerrar el día.",
+  );
+  expect(alertMessage("bill.refund_due_open", open, "en-GB")).toBe(
+    `Table 8's bill "Terrace" was overpaid by €3.25.`,
+  );
+  expect(alertMessage("bill.refund_due_open", { ...open, table: "Mesa 8" }, "es-ES")).toBe(
+    "Se pagaron 3,25\u00a0€ de más en la cuenta «Terrace» de Mesa 8.",
+  );
+});
 
 const LISTED_WORDS = Object.values(ALERT_WORDS).flatMap((list) => [
   ...Object.values(list.words),

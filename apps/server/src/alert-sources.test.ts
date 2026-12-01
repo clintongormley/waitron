@@ -11,6 +11,9 @@ import {
 } from "@waitron/menu";
 import {
   CORE_MIGRATIONS,
+  billPayments,
+  diningTables,
+  partyTables,
   devices,
   printAgents,
   printJobs,
@@ -22,6 +25,7 @@ import {
   writeNodeMembership,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import {
   seedTaxpayer,
@@ -52,6 +56,7 @@ import {
   BATTERY_WARN,
   appendOnlyRestoredAlertSource,
   firstStartAlertSource,
+  overpaidBillAlertSource,
   printingAlertSource,
   stationOutputAlertSource,
   recordBackupOutcome,
@@ -60,6 +65,17 @@ import {
   storageAlertSource,
 } from "./alert-sources.js";
 import type { BackupStatus } from "./backup-status.js";
+import {
+  provisionBillVenue,
+  refundCashAsManager,
+  seatedHeldWith,
+  seatedWith,
+  strandedPending,
+  takeCashContribution,
+} from "./testing/bill-venue.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
+import { closeBillOnNextDay, clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { createTable } from "./testing/live-table.js";
 import { deleteCardReader } from "./card-reader-delete.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { createDiskFullState } from "./disk-full-state.js";
@@ -67,9 +83,103 @@ import { createFreeSpaceState } from "./free-space-watch.js";
 import type { SealedStateStatus } from "./sealed-state.js";
 import type { HostStreamView } from "./stream-host.js";
 import { createTtlCache } from "./ttl-cache.js";
+import { VENUE_SERVICE } from "./modules.js";
 
 const NOW = new Date("2026-09-15T12:00:00Z");
 const ctx = { tx: {} as never, now: NOW };
+
+describe("overpaid table bills after closing time", () => {
+  const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+
+  it("shows issued and unissued bills, with the amount still held after refunds", async () => {
+    const venue = await provisionBillVenue(suite.db);
+    const served = await seatedWith(venue, "Croquettes", "Croquettes");
+    const held = await seatedHeldWith(venue, "Croquettes");
+    const empty = await seatedWith(venue);
+    const pending = await seatedWith(venue, "Croquettes");
+    await withTransaction(suite.db, (tx) => VENUE_SERVICE.setBillName(tx, held.tabId, "Terrace"));
+    const left = await withTransaction(suite.db, (tx) =>
+      createTable(tx, { label: "Terrace 5", zoneId: venue.zoneId }),
+    );
+    await suite.db.insert(partyTables).values({
+      partyId: served.partyId,
+      tableId: left.id,
+      leftAt: new Date().toISOString(),
+    });
+    for (const [table, label] of [
+      [served, "Table 7"],
+      [held, "Table 8"],
+      [empty, "Table 9"],
+    ] as const) {
+      await suite.db.update(diningTables).set({ label }).where(eq(diningTables.id, table.tableId));
+    }
+    const paymentId = await takeCashContribution(venue, served.tabId, "15.00");
+    expect(await cancelItemHttp(suite.db, venue.app, venue.cookie, served.tabId, 1)).toMatchObject({
+      status: 200,
+    });
+    await takeCashContribution(venue, pending.tabId, "5.00");
+    const heldAmounts = [
+      [held.tabId, 1500],
+      [empty.tabId, 500],
+    ] as const;
+    await suite.db.insert(billPayments).values(
+      heldAmounts.map(([billId, applied]): typeof billPayments.$inferInsert => ({
+        workingOrderId: billId,
+        submissionId: randomUUID(),
+        fingerprint: "alert fixture",
+        source: "device",
+        deviceId: venue.deviceId,
+        requestedBy: venue.operatorId,
+        kind: "contribution",
+        method: "cash",
+        state: "received",
+        receivedAt: new Date().toISOString(),
+        applied,
+        tendered: applied,
+        tip: 0,
+      })),
+    );
+    await strandedPending(venue, pending.tabId, 1500);
+
+    const source = overpaidBillAlertSource();
+    expect(source.area).toBe("bills");
+    const read = async (now: Date) =>
+      withTransaction(suite.db, async (tx) =>
+        (await source.read({ tx, now })).map(({ key, code, params }) => ({ key, code, params })),
+      );
+    expect(await read(new Date())).toEqual([]);
+    const { closedAt, outcome } = await closeBillOnNextDay(venue, served.tabId);
+    expect(outcome).toMatchObject({ kind: "issued" });
+    const at = new Date(closedAt.getTime() + 60_000);
+    const issued = (amount: string) => ({
+      key: `bill.refund_due:${served.tabId}`,
+      code: "bill.refund_due_issued",
+      params: { table: "Table 7", amount, billLabel: "numbered", billNumber: 1, billName: null },
+    });
+    const unissued = [held, empty].map(({ tabId }, i) => ({
+      key: `bill.refund_due:${tabId}`,
+      code: "bill.refund_due_open",
+      params: {
+        table: `Table ${i + 8}`,
+        amount: "5.00",
+        billLabel: i === 0 ? "named" : "numbered",
+        billNumber: 1,
+        billName: i === 0 ? "Terrace" : null,
+      },
+    }));
+    const initial = await read(at);
+    expect(initial).toEqual(expect.arrayContaining([issued("5.00"), ...unissued]));
+    expect(initial).toHaveLength(3);
+
+    const refundVenue = { ...venue, app: venue.appAt(clockAtIso(at.toISOString())) };
+    await refundCashAsManager(refundVenue, served.tabId, paymentId, "2.00");
+    expect(await read(at)).toContainEqual(issued("3.00"));
+    await refundCashAsManager(refundVenue, served.tabId, paymentId, "3.00");
+    const afterRefunds = await read(at);
+    expect(afterRefunds).toEqual(expect.arrayContaining(unissued));
+    expect(afterRefunds).toHaveLength(2);
+  });
+});
 
 const OFF: () => StreamView = () => ({ state: "off" });
 

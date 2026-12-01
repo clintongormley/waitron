@@ -625,11 +625,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   20-connection test passes on the box at 192.168.10.10 (A1761-0, lane A). The starter "Handheld"
   profile becomes "Waiter". [Design](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
-- **Overpaid open bills (OVERPAID-BILLS, lane F).** PR 1 covers open-bill edits. PR 2 still has
-  to issue the receipt at day close and keep the extra to give back. Both go in the first version
-  that reaches venues. Cash back for a card and the till and dashboard changes follow.
+- **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash refunds for card payments still need their
+  own PIN permission. The till needs to show the extra on an issued bill and offer a manager a
+  refund. Sales and Find a bill still need to show the amount held, and the staff guides need the
+  new steps. The first version that reaches venues includes both the open-bill edits and day close.
   [Design](superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
-  [PR 1 plan](superpowers/plans/2026-12-01-overpaid-open-bills-pr1.md).
 
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane I).** Owner, 24
   November 2026: "i can wait until the review, but i don't want this task to be forgotten. after the

@@ -98,6 +98,11 @@ payments in one press; remembering which change caused the extra; falling below 
 | Dashboard alert (new) | Table 7's bill was paid €10.00 more than it comes to. Its receipt was issued when the day closed. Give the money back on the till. | La cuenta de la Mesa 7 se pagó 10,00 € de más. Su ticket se emitió al cerrar el día. Devuelve el dinero en la caja. |
 | Day's report (new) | Held to give back · Cash given back for card payments | Pendiente de devolver · Efectivo devuelto de pagos con tarjeta |
 
+**Dashboard alert revision (owner, 1 December 2026 at 10:21, relayed by the watcher).**
+“Table 7's bill "Bill 1" was overpaid by €5.00. Its receipt was issued when the day closed.”
+Use the bill's own name when it has one. Include the second sentence only after day close issues
+the receipt. Use the same wording in Spanish.
+
 You did not comment on "€10.00 to give back" as the box's sentence; I kept the built one (my call),
 because the money may go on more dishes or become a tip instead.
 

@@ -21,10 +21,11 @@ import {
   isAppError,
   jobOrigin,
   type BusinessDayClock,
+  type Decimal,
 } from "@waitron/shared";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { readBillAdvances, refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
-import { readBillFigures, stillOwedOnIssuedBill, type BillFigures } from "./bill-payment-rows.js";
+import { readBillFigures, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { issuedBillStanding } from "./bill-payment-money.js";
 import { queueDailyReportMail } from "./daily-report-mail.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
@@ -98,6 +99,7 @@ export async function issueBillAtClose(
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
   let invoice: PricedInvoice;
+  let overpaid: boolean;
   try {
     await refuseBillPaymentInFlight(tx, billId, bill.status);
     // A walkout refuses such a bill until staff cancel the dish (D4); once issued it would not.
@@ -109,8 +111,9 @@ export async function issueBillAtClose(
     const figures = await readBillFigures(tx, billId, advances);
     // Decided before `priceForIssuance` writes the discounts the bill holds into its lines: a bill
     // left open keeps them held, to cover what is added to it later.
-    if (!(await owesAtClose(tx, billId, figures)))
-      return { kind: "left_open", reason: "owes_nothing" };
+    const standing = await standingAtClose(tx, billId, figures.due);
+    if (standing === "nothing_owed") return { kind: "left_open", reason: "owes_nothing" };
+    overpaid = standing === "overpaid";
 
     // Dated by closeOfDayEnd, as every path that issues a bill the close counts as due is.
     invoice = await priceForIssuance(
@@ -138,22 +141,17 @@ export async function issueBillAtClose(
     deps.admission,
   );
   if (bill.status === "open") await markOrderPlaced(tx, deps.clock, cfg, billId, bill.openedBy);
-  if (decimalToCents(total) === 0) await settleIssuedOwingNothing(tx, deps, billId, saleId);
+  if (!overpaid && decimalToCents(total) === 0)
+    await settleIssuedOwingNothing(tx, deps, billId, saleId);
   await bumpPartyRevision(tx, bill.partyId);
   deps.log?.("info", "close_of_day.issued", { workingOrderId: billId, saleId });
   return { kind: "issued", saleId };
 }
 
-/** Whether the bill would owe something once issued, read from its {@link readBillFigures}, which
- * take the discounts it holds off as its invoice would. A bill whose advances exceed its meal
- * counts as owing, for its pricing to refuse as `advance.exceeds_bill` (`deductAdvances`). */
-async function owesAtClose(
-  tx: Transaction,
-  billId: string,
-  { due }: BillFigures,
-): Promise<boolean> {
-  if (compareDecimal(due, ZERO) < 0) return true;
-  return issuedBillStanding(due, await stillOwedOnIssuedBill(tx, billId, due)) === "owes";
+/** A bill whose advances exceed its meal counts as owing, so pricing can refuse it. */
+async function standingAtClose(tx: Transaction, billId: string, due: Decimal) {
+  if (compareDecimal(due, ZERO) < 0) return "owes";
+  return issuedBillStanding(due, await stillOwedOnIssuedBill(tx, billId, due));
 }
 
 /** The bill the close considers once its business day is over: a table bill with lines and a

@@ -63,6 +63,10 @@ export class AlertsScreen extends LitElement {
         max-inline-size: max(10ch, calc(100cqi - 60ch - var(--alerts-side-columns-width)));
         overflow-wrap: anywhere;
       }
+      wt-data-table::part(alert-since) {
+        display: block;
+        max-inline-size: max(10ch, calc(100cqi - 60ch - var(--alerts-side-columns-width)));
+      }
     `,
   ];
 
@@ -217,7 +221,10 @@ export class AlertsScreen extends LitElement {
         key: "since",
         label: t("alerts.col_since"),
         choosable: "shown",
-        cell: (a) => formatAlertTime(a.since),
+        cell: (a) =>
+          a.since === null
+            ? nothing
+            : html`<time part="alert-since" datetime=${a.since}>${formatAlertTime(a.since)}</time>`,
       },
       {
         key: "buttons",

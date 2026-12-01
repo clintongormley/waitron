@@ -15,8 +15,10 @@ import {
 import { formatInvoiceNumber } from "@waitron/core";
 import {
   type A4HoldCode,
+  billPayments,
   invoiceDeliveries,
   invoiceSeries,
+  parties,
   isA4Printer,
   printAgents,
   printJobs,
@@ -25,8 +27,10 @@ import {
   readNodeMembership,
   readVenueClock,
   sales,
+  workingOrders,
   type Transaction,
 } from "@waitron/db";
+import { businessDayAt, businessDayBounds, partyTablesName } from "@waitron/shared";
 import { listDevices } from "@waitron/layouts";
 import { isFencedStanding } from "@waitron/membership";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
@@ -63,6 +67,8 @@ import {
 import { FIRST_START_PENDING, type HostStreamView } from "./stream-host.js";
 import type { SpareFollowFacts } from "./spare-follow.js";
 import { readDrawerCloseReminders } from "./drawer-close-reminders.js";
+import { readBillExcess } from "./bill-payment-rows.js";
+import { readPartyTables } from "./orders-list.js";
 import type { TtlCache } from "./ttl-cache.js";
 import "./errors.js";
 
@@ -1092,6 +1098,75 @@ export function drawerCloseAlertSource(): AlertSource {
           ? { ...alert, code: "drawer.close_overdue_unassigned", screen: "devices" }
           : { ...alert, code: "drawer.close_overdue", screen: "sales" };
       });
+    },
+  };
+}
+
+export function overpaidBillAlertSource(): AlertSource {
+  return {
+    area: "bills",
+    permission: "report.view",
+    async read({ tx, now }) {
+      const clock = await readVenueClock(tx);
+      const { startAt } = businessDayBounds(clock, businessDayAt(clock, now));
+      const bills = await tx
+        .select({
+          id: workingOrders.id,
+          partyId: parties.id,
+          openedAt: workingOrders.trustedOpenedAt,
+          billName: workingOrders.billName,
+          billNumber: workingOrders.billNumber,
+          source: sales.source,
+        })
+        .from(workingOrders)
+        .innerJoin(parties, eq(parties.id, workingOrders.partyId))
+        .leftJoin(sales, eq(sales.workingOrderId, workingOrders.id))
+        .where(
+          and(
+            eq(parties.state, "open"),
+            inArray(workingOrders.status, ["open", "placed"]),
+            eq(workingOrders.beforeRestore, false),
+            lt(workingOrders.trustedOpenedAt, startAt),
+            or(isNull(sales.id), eq(sales.source, "business_day_close")),
+            exists(
+              tx
+                .select({ id: billPayments.id })
+                .from(billPayments)
+                .where(
+                  and(
+                    eq(billPayments.workingOrderId, workingOrders.id),
+                    eq(billPayments.state, "received"),
+                  ),
+                ),
+            ),
+          ),
+        );
+      const tables = await readPartyTables(
+        tx,
+        bills.map((bill) => bill.partyId),
+        { currentOnly: true },
+      );
+      const alerts: OngoingAlert[] = [];
+      for (const bill of bills) {
+        const table = partyTablesName(tables.get(bill.partyId) ?? []);
+        if (table === "") continue;
+        const { excess } = await readBillExcess(tx, bill.id, { receivedOnly: true });
+        if (excess === undefined) continue;
+        const { billName, billNumber } = bill;
+        const billLabel = billName !== null ? "named" : billNumber !== null ? "numbered" : "plain";
+        const alert = {
+          key: `bill.refund_due:${bill.id}`,
+          severity: "warning",
+          since: businessDayBounds(clock, businessDayAt(clock, new Date(bill.openedAt!))).endAt,
+          params: { table, amount: excess, billLabel, billName, billNumber },
+        } as const;
+        alerts.push(
+          bill.source === null
+            ? { ...alert, code: "bill.refund_due_open" }
+            : { ...alert, code: "bill.refund_due_issued" },
+        );
+      }
+      return alerts;
     },
   };
 }

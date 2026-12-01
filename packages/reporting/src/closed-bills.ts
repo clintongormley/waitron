@@ -5,7 +5,6 @@ import { businessDayWindow, nodeScopeClause } from "./business-day.js";
 import type { DailyCloseInput } from "./types.js";
 
 export async function computeDepartmentClosedBills(tx: Transaction, input: DailyCloseInput) {
-  // The automatic close settles zero-total bills in the same transaction that issues them.
   const window = businessDayWindow(input);
   const { rows } = await tx.execute<{
     department_id: string | null;
@@ -19,8 +18,13 @@ export async function computeDepartmentClosedBills(tx: Transaction, input: Daily
     from working_orders wo
     join sales s on s.working_order_id = wo.id
     left join departments d on d.id = s.receipt_department_id
-    where ${window(sql`case
-        when s.source = 'business_day_close' and s.total = 0 then wo.trusted_opened_at
+    where wo.settled_at is not null
+      and ${window(sql`case
+        when s.source = 'business_day_close' and s.total = 0 and not exists (
+          select 1 from bill_payments p
+          join refunds r on r.bill_payment_id = p.id
+          where p.working_order_id = wo.id and r.state = 'completed' and r.completed_at > s.issued_at
+        ) then wo.trusted_opened_at
         else wo.settled_at
       end`)}
       ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}

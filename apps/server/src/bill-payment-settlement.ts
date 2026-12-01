@@ -65,7 +65,7 @@ import {
 import { storedDeviceOrigin } from "./request-config.js";
 import { CARD_TIMING_COLUMNS, cardSaleMoment } from "./sale-day.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
-import { withSentOrderOpen } from "./sent-order-open.js";
+import { hasInvoice, withSentOrderOpen } from "./sent-order-open.js";
 import {
   priceStoredOrderForIssuance,
   readInvoiceNumber,
@@ -171,6 +171,7 @@ type IssueOptions = {
    * also files a product taken off sale. */
   unattended?: true;
   closeZero?: boolean;
+  refundCompletedAt?: string;
   /** The bill's figures from earlier in this transaction, with no sale or advance issued or
    * corrected, and none of its lines or held discounts written, since. */
   figures?: BillFigures;
@@ -222,7 +223,7 @@ async function readyToIssue(
   workingOrderId: string,
   options: Pick<
     IssueOptions,
-    "moneyMoved" | "paymentUnderWay" | "closeZero" | "figures" | "pricedMeal"
+    "moneyMoved" | "paymentUnderWay" | "closeZero" | "figures" | "pricedMeal" | "refundCompletedAt"
   >,
 ): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome }> {
   const notYet = { outcome: { invoice: null, figures: options.figures } };
@@ -256,8 +257,12 @@ async function readyToIssue(
     return notYet;
   // A card refund still pending leaves the bill's received money unknown.
   if (refunds.some((refund) => refund.state === "pending")) return notYet;
-  // A captured reservation must finish even if a restored draft is still open.
-  if (options.moneyMoved !== true && (await readBillUnsent(tx, workingOrderId)).length > 0)
+  // An issued receipt already fixes the dishes and total covered by a completed refund.
+  if (
+    options.moneyMoved !== true &&
+    (await readBillUnsent(tx, workingOrderId)).length > 0 &&
+    (options.refundCompletedAt === undefined || !(await hasInvoice(tx, workingOrderId)))
+  )
     return notYet;
   const held = moneyOf(rows, refunds, advances.payments).filter(
     ({ row }) => !advancePayments.has(row.id),
@@ -267,10 +272,11 @@ async function readyToIssue(
   const { issued, due } = figures;
   const zero = compareDecimal(due, ZERO) === 0;
   const advancesPaidAll = zero && issued === undefined && crediting;
+  const issuedAfterRefund = issued !== undefined && options.refundCompletedAt !== undefined;
   const unpaid = { outcome: { invoice: null, figures } };
-  if (zero && options.closeZero !== true && !advancesPaidAll) return unpaid;
+  if (zero && options.closeZero !== true && !advancesPaidAll && !issuedAfterRefund) return unpaid;
   if (compareDecimal(fundsOf(workingOrderId, due, held).received, due) !== 0) return unpaid;
-  if (zero && held.some(receivedHoldsMoney)) return unpaid;
+  if (zero && !issuedAfterRefund && held.some(receivedHoldsMoney)) return unpaid;
   // An advance's open correction could still file a corrective the invoice would not take off.
   // Money already moved cannot be refused: the invoice waits, and closing or discarding that
   // correction issues it if the bill is still paid off (`issueAdvanceBill` in invoice-corrections.ts).
@@ -339,7 +345,12 @@ async function issueOrSettleWhenFullyPaid(
           deps.log,
         );
     }
-    const settledAt = zero ? deps.clock.now().instant : new Date(lastReceipt!);
+    const settledAt =
+      options.refundCompletedAt !== undefined
+        ? new Date(options.refundCompletedAt)
+        : zero
+          ? deps.clock.now().instant
+          : new Date(lastReceipt!);
     await settleIssuedOrder(
       tx,
       { workingOrderId, saleId: issued.saleId, paid },
@@ -486,7 +497,12 @@ export async function issueIfFullyPaid(
   operatorId?: string,
   options: Pick<
     IssueOptions,
-    "moneyMoved" | "paymentUnderWay" | "unattended" | "closeZero" | "datedByLatestAcceptance"
+    | "moneyMoved"
+    | "paymentUnderWay"
+    | "unattended"
+    | "closeZero"
+    | "datedByLatestAcceptance"
+    | "refundCompletedAt"
   > = {},
 ): Promise<TillSaleResult | null> {
   return (await issueWhenFullyPaid(tx, deps, cfg, workingOrderId, operatorId, options)).invoice;

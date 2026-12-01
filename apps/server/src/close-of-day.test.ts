@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import {
   refunds,
+  saleSettlements,
   billPayments,
   invoiceDeliveries,
   invoiceSeries,
@@ -179,7 +180,9 @@ function recordSources(billId: string) {
     .all();
 }
 
-function countOf(table: typeof printJobs | typeof ticketItems | typeof invoiceDeliveries) {
+function countOf(
+  table: typeof printJobs | typeof ticketItems | typeof invoiceDeliveries | typeof refunds,
+) {
   return venue.db.all<{ n: number }>(sql`select count(*) as n from ${table}`)[0]!.n;
 }
 
@@ -477,6 +480,34 @@ describe("issueBillAtClose", () => {
     expect(await statusOf(venue, party.tabId)).toBe("settled");
   });
 
+  it.each([3000, 0])(
+    "issues a bill of %i cents holding extra money once, without settling it",
+    async (total) => {
+      let billId: string;
+      if (total === 0) {
+        ({ billId } = await zeroBillHoldingMoney(venue));
+      } else {
+        billId = (await seatedWith(venue, "Red wine bottle")).tabId;
+        await insertPayment(billId, "received", 3500);
+      }
+      const jobs = countOf(printJobs);
+      const beforeRefunds = countOf(refunds);
+
+      expect(await close(billId)).toMatchObject({ kind: "issued" });
+      expect(await close(billId)).toEqual({ kind: "not_due" });
+
+      const issued = await salesOf(billId);
+      expect(issued).toMatchObject([{ total, source: "business_day_close" }]);
+      expect(fiscalRecordCount(venue, billId)).toBe(1);
+      expect(await statusOf(venue, billId)).toBe("placed");
+      expect(owedOn(billId)).toBe(total === 0 ? "-15.00" : "-5.00");
+      const saleId = issued[0]!.id;
+      expect(await venue.db.$count(saleSettlements, eq(saleSettlements.saleId, saleId))).toBe(0);
+      expect(countOf(printJobs)).toBe(jobs);
+      expect(countOf(refunds)).toBe(beforeRefunds);
+    },
+  );
+
   it("skips a bill whose payment is pending, and issues it once that payment is received", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     const [payment] = await insertPayment(party.tabId, "pending", 500);
@@ -596,15 +627,6 @@ describe("issueBillAtClose", () => {
 
       expect(await leftAlone(party, () => close(party.tabId))).toEqual({
         kind: "not_due",
-      });
-    });
-
-    it("a bill whose total is zero but which holds money", async () => {
-      const { partyId, billId } = await zeroBillHoldingMoney(venue);
-
-      expect(await leftAlone({ partyId, tabId: billId }, () => close(billId))).toEqual({
-        kind: "left_open",
-        reason: "owes_nothing",
       });
     });
 

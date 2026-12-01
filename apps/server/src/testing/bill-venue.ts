@@ -462,6 +462,45 @@ export async function cashPayment(
   return send(venue.app, cookie, "POST", path, body);
 }
 
+export async function takeCashContribution(
+  venue: Pick<BillVenue, "app" | "cookie">,
+  billId: string,
+  amount: string,
+  ownReceipt = false,
+) {
+  const path = `/api/working-orders/${billId}/payments`;
+  const answer = await send(venue.app, venue.cookie, "POST", path, {
+    submissionId: randomUUID(),
+    kind: "contribution",
+    amount,
+    method: "cash",
+    tendered: amount,
+    applied: amount,
+    tip: "0.00",
+    ownReceipt,
+  });
+  if (answer.status !== 200)
+    throw new Error(`Cash contribution answered ${JSON.stringify(answer)}`);
+  return (answer.json.payment as { id: string }).id;
+}
+
+export async function refundCashAsManager(
+  venue: Pick<BillVenue, "app" | "cookie" | "adminId">,
+  billId: string,
+  paymentId: string,
+  amount: string,
+) {
+  const path = `/api/working-orders/${billId}/payments/${paymentId}/refunds`;
+  const answer = await send(venue.app, venue.cookie, "POST", path, {
+    submissionId: randomUUID(),
+    appliedAmount: amount,
+    tipAmount: "0.00",
+    reason: "Extra",
+    override: { personId: venue.adminId, pin: "1234" },
+  });
+  if (answer.status !== 200) throw new Error(`Cash refund answered ${JSON.stringify(answer)}`);
+}
+
 export function inTx<T>(venue: BillVenue, fn: (tx: Transaction) => Promise<T>): Promise<T> {
   return withTransaction(venue.db, fn);
 }

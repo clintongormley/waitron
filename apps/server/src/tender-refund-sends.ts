@@ -325,7 +325,7 @@ async function recordOutcomeIn(
       ...(providerRef === null ? {} : { providerRefundRef: providerRef }),
     });
   if (outcome === "completed" && refund.billPaymentId !== null)
-    await issueAfterBillRefund(tx, deps, refund);
+    await issueAfterBillRefund(tx, deps, saved!);
   signal.throwIfAborted();
   return saved!;
 }
@@ -347,7 +347,7 @@ async function issueAfterBillRefund(tx: Transaction, deps: TenderRefundDeps, ref
       { ...deps.cfg, origin: storedDeviceOrigin(refund) },
       parent!.workingOrderId,
       refund.requestedBy,
-      { unattended: true, datedByLatestAcceptance: true },
+      { unattended: true, datedByLatestAcceptance: true, refundCompletedAt: refund.completedAt! },
     );
   } catch (error) {
     // Thrown before the issuing writes anything.

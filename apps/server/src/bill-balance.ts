@@ -100,8 +100,8 @@ export interface BillBalance {
   reserved: Decimal;
   /** The total less received and reserved; zero once the bill is settled or abandoned. */
   outstanding: Decimal;
-  /** On an open or placed bill, received and reserved less the total when that is more than
-   * nothing; zero otherwise. Such a bill issues nothing. */
+  /** The positive excess of received and reserved money over the total on an open or placed bill.
+   * Other bills have no excess. */
   overpaid: Decimal;
   /** The net tips of the received payments. */
   tips: Decimal;

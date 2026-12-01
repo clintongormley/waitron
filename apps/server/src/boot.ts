@@ -171,10 +171,8 @@ import { DEFAULT_MAX_UPLOAD_BYTES } from "@waitron/media";
 import { AppError, builtRelease, type BuiltRelease, readVariable } from "@waitron/shared";
 import type { NodeId } from "@waitron/shared";
 import {
-  ALL_ALERT_CLAIMS,
   ALL_MODULES,
   ALL_MODULE_PERMISSIONS,
-  enabledAlertSources,
   enabledFloorAnnotators,
   enabledStaffNoticeSources,
   enabledTableRemovals,
@@ -213,8 +211,7 @@ import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import { corsForVenue } from "./cors.js";
 import { mountDiagnosticsApi } from "./diagnostics-api.js";
 import { mountAlertsApi } from "./alerts-api.js";
-import { ZONE_REPAIR_ALERT_CLAIM } from "./venue-zone-repair.js";
-import { createAlertRegistry } from "./alerts.js";
+import { venueAlertRegistry } from "./boot-alerts.js";
 import {
   appendOnlyRestoredAlertSource,
   awaitingCertAlertSource,
@@ -229,6 +226,7 @@ import {
   passScreenAlertSource,
   printingAlertSource,
   drawerCloseAlertSource,
+  overpaidBillAlertSource,
   contentSuggestionsAlertSource,
   jobFailingAlertSource,
   stationOutputAlertSource,
@@ -417,7 +415,6 @@ import { createSetupClockSet, raiseSetupClockSteps } from "./setup-clock-set.js"
 import { provisionVenue, recoverProvisionedVenue, venueModuleConfig } from "./provision.js";
 import { seedInstalledDemo } from "./demo-seed.js";
 import {
-  alertSourcesFor,
   certificateDutiesEnabled,
   fiscalDrainEnabled,
   runFiscalDrain,
@@ -3991,6 +3988,7 @@ async function bootServer(
     identityChangeBlockedAlertSource(identityChangeIsBlocked),
     printingAlertSource(tradingContext.nodeId),
     drawerCloseAlertSource(),
+    overpaidBillAlertSource(),
     contentSuggestionsAlertSource(translationContext),
     invoiceDeliveryAlertSource({ testPages }),
     stationOutputAlertSource({
@@ -4014,13 +4012,7 @@ async function bootServer(
       }),
     );
   }
-  const alertRegistry = createAlertRegistry({
-    claims: [...ALL_ALERT_CLAIMS, ZONE_REPAIR_ALERT_CLAIM],
-    sources: alertSourcesFor(
-      [...enabledAlertSources(enabledAtStart), ...serverAlertSources],
-      config,
-    ),
-  });
+  const alertRegistry = venueAlertRegistry(enabledAtStart, serverAlertSources, config);
   mountAlertsApi(app, { db, registry: alertRegistry, now }, log);
   mountDiskStopApi(app, { db, disk: diskFull }, log);
 
