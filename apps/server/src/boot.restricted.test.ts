@@ -340,7 +340,7 @@ describe("a box holding a handover restriction starts restricted", () => {
 
   it("serves its own page, with the return's line, at its own, a till and a dashboard address", async () => {
     const { port } = start();
-    for (const path of ["/", "/till/tabs/counter", "/servers"]) {
+    for (const path of ["/", "/pos/tabs/counter", "/servers"]) {
       const response = await fetch(`http://127.0.0.1:${port}${path}`, {
         headers: { "Accept-Language": "en-GB" },
       });

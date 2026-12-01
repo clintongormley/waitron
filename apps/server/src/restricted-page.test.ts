@@ -702,7 +702,7 @@ async function chartNaming(successor: string, contactUrl: string): Promise<void>
 }
 
 describe("the restricted page at the till's and the dashboard's addresses", () => {
-  it.each(["/till", "/till/", "/till/tabs/counter", "/servers", "/staff/people"])(
+  it.each(["/pos", "/pos/", "/pos/tabs/counter", "/servers", "/staff/people"])(
     "serves the page at %s, linking to the successor's https address",
     async (path) => {
       const successor = await seedSuccessor("Counter box");
@@ -723,13 +723,16 @@ describe("the restricted page at the till's and the dashboard's addresses", () =
     },
   );
 
-  it.each(["/api/something-unknown", "/management-api/alerts", "/favicon.ico", "/help/x"])(
-    "leaves %s a 404 from the page route mounted alone",
-    async (path) => {
-      await handOver(await seedSuccessor("Counter box"));
-      expect((await request("en-GB", suite.db, undefined, path)).status).toBe(404);
-    },
-  );
+  it.each([
+    "/api/something-unknown",
+    "/management-api/alerts",
+    "/favicon.ico",
+    "/help/x",
+    "/till/",
+  ])("leaves %s a 404 from the page route mounted alone", async (path) => {
+    await handOver(await seedSuccessor("Counter box"));
+    expect((await request("en-GB", suite.db, undefined, path)).status).toBe(404);
+  });
 
   it.each([
     ["the chart does not list the successor", null],
@@ -740,7 +743,7 @@ describe("the restricted page at the till's and the dashboard's addresses", () =
     await handOver(successor);
     if (contactUrl !== null) await chartNaming(successor, contactUrl);
     else await chartNaming("dddddddd-dddd-4ddd-8ddd-dddddddddddd", "https://elsewhere.example");
-    const html = await (await request("en-GB", suite.db, undefined, "/till")).text();
+    const html = await (await request("en-GB", suite.db, undefined, "/pos")).text();
     expect(html).toContain(`<h1>${RESTRICTED_PAGE_WORDS["en-GB"].title}</h1>`);
     expect(html).not.toContain("Counter box");
     expect(html).not.toContain(WORDS["en-GB"].dashboard);
@@ -764,7 +767,7 @@ describe("the restricted page at the till's and the dashboard's addresses", () =
     );
     await writeNodeMembership(suite.db, chart as unknown as SignedMembershipDocument);
     logged.length = 0;
-    const response = await request("en-GB", suite.db, undefined, "/till");
+    const response = await request("en-GB", suite.db, undefined, "/pos");
     expect(response.status).toBe(200);
     const html = await response.text();
     expect(html).toContain(`<h1>${RESTRICTED_PAGE_WORDS["en-GB"].title}</h1>`);
@@ -786,7 +789,7 @@ describe("the restricted page at the till's and the dashboard's addresses", () =
       signerNodeId: NODE,
     } as unknown as SignedMembershipDocument);
     logged.length = 0;
-    const response = await request("en-GB", suite.db, undefined, "/till");
+    const response = await request("en-GB", suite.db, undefined, "/pos");
     expect(response.status).toBe(200);
     const html = await response.text();
     inOrder(html, [
@@ -824,7 +827,7 @@ describe("the restricted page at the till's and the dashboard's addresses", () =
   );
 
   it("draws the failure page with the logo too", async () => {
-    const response = await request("en-GB", suite.db, undefined, "/till");
+    const response = await request("en-GB", suite.db, undefined, "/pos");
     expect(response.status).toBe(500);
     const html = await response.text();
     expect(html).toContain(`<div class="logo">${TRUST_PAGE_LOGO_SVG}</div>`);

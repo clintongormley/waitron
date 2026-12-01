@@ -3,7 +3,7 @@ import { en, es } from "./i18n/strings.js";
 const activateImmediately = 'self.addEventListener("install", () => self.skipWaiting());';
 
 const retryScript = `
-document.querySelector("a").href = "http://" + location.hostname + "/setup/trust?app=till";
+document.querySelector("a").href = "http://" + location.hostname + "/setup/trust?app=pos";
 async function retry() {
   try {
     const reply = await fetch(location.href, {
@@ -52,7 +52,7 @@ self.addEventListener("fetch", (event) => {
   if (request.mode !== "navigate" || request.method !== "GET") return;
   const { origin, pathname } = new URL(request.url);
   if (origin !== self.location.origin ||
-      !(pathname === "/till/" || pathname === "/till/tabs" || pathname.startsWith("/till/tabs/"))) return;
+      !(pathname === "/pos/" || pathname === "/pos/tabs" || pathname.startsWith("/pos/tabs/"))) return;
   event.respondWith(fetch(request, { cache: "no-store" }).catch(() => {
     const language = navigator.languages
       .map((value) => value.split("-")[0].toLowerCase())

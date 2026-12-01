@@ -78,8 +78,7 @@ export function buildLandingApp(deps: LandingDeps): Hono {
       reachUrls,
       caAvailable: certificate.fingerprint !== undefined,
       caDownloadPath: CA_DOWNLOAD_PATH,
-      httpsUrl:
-        c.req.query("app") === "till" ? new URL("/till/", deps.httpsUrl).href : deps.httpsUrl,
+      httpsUrl: c.req.query("app") === "pos" ? new URL("/pos/", deps.httpsUrl).href : deps.httpsUrl,
       device: trustDeviceForRequest(c.req),
       ownAddress: ownAddressFor(deps.venueNameState?.(), ipUrls, new URL(c.req.url).hostname),
       notSetUp: deps.notSetUp,

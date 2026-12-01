@@ -33,7 +33,7 @@ derived files are committed, so run it whenever you change a source drawing or t
 
 `public/` is what the apps serve: `apps/{till,dashboard,setup}/vite.config.ts` each point `publicDir`
 at it, so there is one copy rather than three. Vite prefixes the URLs with each app's `base` at build
-time: the dashboard emits `/favicon.ico`, the till `/till/favicon.ico`, and the setup
+time: the dashboard emits `/favicon.ico`, the till `/pos/favicon.ico`, and the setup
 build keeps its relative `./favicon.ico`. `scripts/brand-icons.test.ts` (root project, so it runs on every non-docs push) fails
 if an app links to a file this directory does not hold, or points its `publicDir` somewhere else.
 

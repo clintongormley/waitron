@@ -108,7 +108,7 @@ async function open(
       }, ms);
     }) as typeof setTimeout;
   });
-  await page.goto("http://waitron.local:8080/till/");
+  await page.goto("http://waitron.local:8080/pos/");
   // The look counter must see the page's first look, or every wait on it passes at once.
   if (options.paused)
     expect(
@@ -310,7 +310,7 @@ it("asks again once the server no longer holds the confirmation, as after a refu
       await runUntil(
         page,
         5_000,
-        () => requests.filter((path) => path === "/till/").length === look,
+        () => requests.filter((path) => path === "/pos/").length === look,
       );
     expect(await page.locator("#clock-confirmed").isVisible()).toBe(true);
     expect(requests.filter((path) => path.endsWith("/compare"))).toEqual([]);
@@ -393,7 +393,7 @@ it("on the box's own screen says its time does not count", () =>
 /** The page has left for the server's `/`, its key field emptied first. */
 async function leftWithKeyCleared(page: Page) {
   await expect.poll(() => page.locator("h1").innerText()).toBe("Trading");
-  expect(new URL(page.url()).pathname).toBe("/till/");
+  expect(new URL(page.url()).pathname).toBe("/pos/");
   expect(await page.evaluate(() => sessionStorage.getItem("key-at-leaving"))).toBe("");
 }
 
@@ -404,7 +404,7 @@ it("leaves for the server once the wait ends without a confirmation, as when its
     await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
     const looks: string[] = [];
     page.on("request", (request) => looks.push(new URL(request.url()).pathname));
-    await runUntil(page, 5_000, () => looks.filter((path) => path === "/till/").length === 1);
+    await runUntil(page, 5_000, () => looks.filter((path) => path === "/pos/").length === 1);
     expect(await page.locator("#clock-step").isVisible()).toBe(true);
     box.control.finished = true;
     await runUntil(page, 5_000, async () => (await page.locator("h1").innerText()) === "Trading");

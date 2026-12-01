@@ -188,7 +188,7 @@ describe("the waiting page", () => {
       () => Promise.resolve(["Spare"]),
       () => {},
     )(app);
-    const response = await app.request("/till/tabs/counter?view=all", {
+    const response = await app.request("/pos/tabs/counter?view=all", {
       headers: { accept: "text/html" },
     });
     expect(response.status).toBe(200);
@@ -200,12 +200,12 @@ describe("the waiting page", () => {
       mountBuiltApps(ready, { tillAppDir: root }, () => {});
       const page = openPage(
         async (url, init) => ready.request(url, init),
-        "/till/tabs/counter?view=all",
+        "/pos/tabs/counter?view=all",
       );
       await page.advance(5_000);
       expect((await page.fetch.mock.results[0]!.value).status).toBe(200);
       await vi.waitFor(() =>
-        expect(page.replace).toHaveBeenCalledExactlyOnceWith("/till/tabs/counter?view=all"),
+        expect(page.replace).toHaveBeenCalledExactlyOnceWith("/pos/tabs/counter?view=all"),
       );
     } finally {
       await rm(root, { recursive: true, force: true });
@@ -219,7 +219,7 @@ describe("the waiting page", () => {
       () => Promise.resolve(["Spare"]),
       () => {},
     )(app);
-    const response = await app.request("/till/assets/app.js", { headers: { accept: "*/*" } });
+    const response = await app.request("/pos/assets/app.js", { headers: { accept: "*/*" } });
     expect(response.status).toBe(404);
     expect(response.headers.get("content-type")).not.toContain("text/html");
   });

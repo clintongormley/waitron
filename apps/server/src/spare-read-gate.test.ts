@@ -136,7 +136,7 @@ it.each(["en-GB", "es-ES"] as const)(
   "shows %s spare status at dashboard addresses and in API refusals",
   async (locale) => {
     const app = fixture();
-    for (const path of ["/", "/staff", "/assets/old.js", "/favicon.svg", "/till/"]) {
+    for (const path of ["/", "/staff", "/assets/old.js", "/favicon.svg", "/pos/"]) {
       const response = await app.request(path, { headers: { "accept-language": locale } });
       expect(response.status).toBe(200);
       expect(response.headers.get("cache-control")).toBe("no-store");
@@ -187,8 +187,8 @@ it("at the venue's name a silent main server's spare sends pages to the switch p
     ["/devices", "/handover/emergency"],
     ["/servers", "/handover/emergency"],
     [
-      "/till/tabs/counter",
-      "/handover/emergency?back=https%3A%2F%2Fwaitron.local%2Ftill%2Ftabs%2Fcounter",
+      "/pos/tabs/counter",
+      "/handover/emergency?back=https%3A%2F%2Fwaitron.local%2Fpos%2Ftabs%2Fcounter",
     ],
   ]) {
     const response = await app.request(`${VENUE}${path}`, { headers: { accept: "text/html" } });
@@ -201,7 +201,7 @@ it.each(["en-GB", "es-ES"] as const)(
   "at the venue's name, with the main server answering, pages say it is back and reload: %s",
   async (locale) => {
     const app = fixture(ANSWERING);
-    for (const path of ["/", "/devices", "/servers", "/till/tabs/counter"]) {
+    for (const path of ["/", "/devices", "/servers", "/pos/tabs/counter"]) {
       const response = await app.request(`${VENUE}${path}`, {
         headers: { "accept-language": locale },
       });
@@ -239,7 +239,7 @@ it.each(["en-GB", "es-ES"] as const)(
   "the closed page says for how long a silent main server has not answered and links to the switch: %s",
   async (locale) => {
     const app = fixture({ silentSinceMs: NOW - 65_000, reached: true, silent: true });
-    for (const path of ["/", "/devices", "/servers", "/till/tabs/counter"]) {
+    for (const path of ["/", "/devices", "/servers", "/pos/tabs/counter"]) {
       const body = await (
         await app.request(`${OWN}${path}`, { headers: { "accept-language": locale } })
       ).text();

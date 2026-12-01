@@ -21,7 +21,7 @@ declare module "vitest/browser" {
 
 it.each([
   {
-    path: "/till/",
+    path: "/pos/",
     locale: "en-GB",
     heading: "Can't reach the box.",
     paragraphs: [
@@ -32,7 +32,7 @@ it.each([
     ],
   },
   {
-    path: "/till/tabs/counter/menu/lunch?view=saved#order",
+    path: "/pos/tabs/counter/menu/lunch?view=saved#order",
     locale: "es-ES",
     heading: es["offline.title"],
     paragraphs: [
@@ -50,7 +50,7 @@ it.each([
     ).toEqual({
       heading,
       paragraphs,
-      instructions: "http://127.0.0.1/setup/trust?app=till",
+      instructions: "http://127.0.0.1/setup/trust?app=pos",
       target: "_blank",
       rel: "noopener",
       caches: [],
@@ -65,7 +65,7 @@ it.each([
 );
 
 it("retires the worker without reloading the open till", async () => {
-  expect(await commands.probeOfflineNavigation(worker, retired, "/till/", "retire")).toEqual({
+  expect(await commands.probeOfflineNavigation(worker, retired, "/pos/", "retire")).toEqual({
     controlled: true,
     sameDocument: true,
     registrations: 0,
@@ -73,13 +73,13 @@ it("retires the worker without reloading the open till", async () => {
 }, 60_000);
 
 it.each([
-  ["clock confirmation", "/till/", "127.0.0.1"],
-  ["standing down", "/till/", "127.0.0.1"],
+  ["clock confirmation", "/pos/", "127.0.0.1"],
+  ["standing down", "/pos/", "127.0.0.1"],
   ["Primary", "/primary", "localhost"],
 ] as const)(
   "opens %s from the reconnect page",
   async (scenario, path, hostname) => {
-    expect(await commands.probeOfflineNavigation(worker, retired, "/till/", scenario)).toEqual({
+    expect(await commands.probeOfflineNavigation(worker, retired, "/pos/", scenario)).toEqual({
       path,
       hostname,
     });

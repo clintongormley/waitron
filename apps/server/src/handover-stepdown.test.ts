@@ -641,7 +641,7 @@ describe("a stepdown", () => {
     const response = await r.app.request("/superseded", { method: "POST" });
     expect(await response.json()).toEqual({ restarting: true, replayed: false });
     expect(self).toBeDefined();
-    expect(await (await r.app.request("/till/")).text()).toContain(
+    expect(await (await r.app.request("/pos/")).text()).toContain(
       "<p>Another box now runs the venue.</p>",
     );
     expect(await readHandoverRestriction(suite.node, SOURCE)).toMatchObject({
@@ -668,7 +668,7 @@ describe("a stepdown", () => {
     expect(await response.json()).toEqual({ restarting: true, replayed: false });
     expect(r.calls.length).toBeGreaterThan(0);
     expect((await r.app.request("/stepdown", { method: "POST" })).status).toBe(503);
-    const page = await (await r.app.request("/till/")).text();
+    const page = await (await r.app.request("/pos/")).text();
     expect(page).toContain("<h1>This box is standing down</h1>");
     expect(page).not.toContain("Another box now runs the venue.");
     await vi.waitFor(() => expect(r.restart).toHaveBeenCalledTimes(1));
@@ -688,7 +688,7 @@ describe("a stepdown", () => {
       ),
     );
     await r.app.request("/chart-successor", { method: "POST" });
-    expect(await (await r.app.request("/till/")).text()).toContain(
+    expect(await (await r.app.request("/pos/")).text()).toContain(
       "<p>Another box now runs the venue.</p>",
     );
     await vi.waitFor(() => expect(r.restart).toHaveBeenCalledTimes(1));

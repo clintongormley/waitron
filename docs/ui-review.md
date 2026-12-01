@@ -8,7 +8,7 @@ the owner how each area works today (screenshots + plain English), the owner the
 corrects what is wrong or unintuitive, and the fixes land. This file records where we are so the
 walkthrough survives a context clear.
 
-**Run path:** `wa-wt demo <worktree-name>` — till <http://localhost:5190/till/>, dashboard
+**Run path:** `wa-wt demo <worktree-name>` — till <http://localhost:5190/pos/>, dashboard
 <http://localhost:5191/>, setup <http://localhost:5192/setup/>. Those are the default ports; use `wa-wt ls`
 for another worktree's till and dashboard URLs. The default server on `:8080` uses HTTP without a
 development box leaf and HTTPS when one is present; each Vite proxy selects the same protocol. The
@@ -115,6 +115,8 @@ As the owner finds issues they land here as a checklist per area, then become fi
 one line; the fix's detail belongs in its PR/commit, not here.
 
 ### General UI corrections — 2026-09-06
+
+2026-12-01: use `/pos/` and `/pos/tabs/<key>` for the till.
 
 2026-11-17: the till now opens at `/till/` and uses `/till/tabs/<key>`; the bare box address
 opens the dashboard. See the [current navigation contract](developers/design-system.md#fixed-device-screens).

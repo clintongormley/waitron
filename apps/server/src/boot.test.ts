@@ -1597,13 +1597,13 @@ describe("startServer, against a migrated venue directory", () => {
         headers: { cookie: `${MANAGEMENT_COOKIE}=${session.token}` },
       });
       expect(pair.status).toBe(200);
-      expect((await pair.json()).deviceAddress).toBe("https://dashboard.example.com/till/");
+      expect((await pair.json()).deviceAddress).toBe("https://dashboard.example.com/pos/");
       const html = { headers: { Accept: "text/html" }, redirect: "manual" as const };
       const unknown = await fetch(`http://127.0.0.1:${httpPort()}/anything/else`, html);
       expect(unknown.status).toBe(200);
       expect(await unknown.text()).toBe("<html>dashboard-page</html>");
       expect(unknown.headers.get("location")).toBeNull();
-      const tabs = await fetch(`http://127.0.0.1:${httpPort()}/till/tabs/counter`, html);
+      const tabs = await fetch(`http://127.0.0.1:${httpPort()}/pos/tabs/counter`, html);
       expect(tabs.status).toBe(200);
       expect(await tabs.text()).toBe("<html>till-page</html>");
     } finally {
@@ -1789,7 +1789,7 @@ describe("startServer, against a migrated venue directory", () => {
       expect(trust.headers.get("content-type")).toContain("text/html");
       expect(await trust.text()).toContain(NOT_SET_UP_WORDS.en);
       const connection = await fetch(
-        `https://127.0.0.1:${httpPort()}/setup/connection?lang=es&app=till`,
+        `https://127.0.0.1:${httpPort()}/setup/connection?lang=es&app=pos`,
         via,
       );
       expect(connection.status).toBe(200);
@@ -2533,7 +2533,7 @@ describe("startServer, against a migrated venue directory", () => {
     }
   }, 60_000);
 
-  it("serves the built till at /till/ and dashboard at / when the app dirs are configured, without shadowing the APIs", async () => {
+  it("serves the built till at /pos/ and dashboard at / when the app dirs are configured, without shadowing the APIs", async () => {
     const tillApp = mkdtempSync(join(tmpdir(), "waitron-boot-till-spa-"));
     const dashApp = mkdtempSync(join(tmpdir(), "waitron-boot-dash-spa-"));
     writeFileSync(join(tillApp, "index.html"), "<html>till-spa-root</html>");
@@ -2551,7 +2551,7 @@ describe("startServer, against a migrated venue directory", () => {
       WAITRON_DASHBOARD_APP_DIR: dashApp,
     });
     try {
-      const till = await fetch(`http://127.0.0.1:${httpPort()}/till/`);
+      const till = await fetch(`http://127.0.0.1:${httpPort()}/pos/`);
       expect(till.status).toBe(200);
       expect(till.headers.get("x-waitron-build")).toBe(applicationVersion(process.env));
       expect(till.headers.get("content-type")).toContain("text/html");
@@ -2563,7 +2563,7 @@ describe("startServer, against a migrated venue directory", () => {
 
       for (const [path, marker] of [
         ["/floor/view/plano", "dashboard-spa-root"],
-        ["/till/tabs/counter/menu/lunch", "till-spa-root"],
+        ["/pos/tabs/counter/menu/lunch", "till-spa-root"],
       ]) {
         const page = await fetch(`http://127.0.0.1:${httpPort()}${path}`, {
           headers: { Accept: "text/html" },

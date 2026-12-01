@@ -1,7 +1,7 @@
 import type { UrlPathConfig } from "@waitron/ui";
 
 export const tillPath: UrlPathConfig = {
-  basePath: "/till/tabs",
+  basePath: "/pos/tabs",
   primary: "till-tab",
   children: {
     "*": {

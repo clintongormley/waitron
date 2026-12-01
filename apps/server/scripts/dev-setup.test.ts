@@ -612,8 +612,8 @@ describe("dev-setup run as a command", () => {
     }).toEqual({ exists: before !== null, sameBytes: true, sameTime: true });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain(`dev-setup: wrote ${settingsFile}`);
-    expect(result.stdout).toContain("till       http://localhost:5290/till/");
-    expect(result.stdout).toContain("http://localhost:5290/till/?dev");
+    expect(result.stdout).toContain("till       http://localhost:5290/pos/");
+    expect(result.stdout).toContain("http://localhost:5290/pos/?dev");
     expect(result.stdout).toContain("dashboard  http://localhost:5291/");
     expect(result.stdout).toContain("setup      http://localhost:5292/setup/");
     expect(result.stdout).toMatch(

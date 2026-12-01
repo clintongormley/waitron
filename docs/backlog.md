@@ -639,9 +639,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **A1761. One kind of staff device, the POS device (owner, 1 December 2026).** New staff
   profiles use POS device and its live connection. Move the remaining tests off the old device
-  kinds, then remove those kinds. Change the app address to `/pos/`. The remaining screens still
-  need to follow the device's available width. Update the till's wording and retire the
-  handheld payment refresh timers with those screens.
+  kinds, then remove those kinds. The remaining screens still need to follow the device's available
+  width. Update the till's wording and retire the handheld payment refresh timers with those screens.
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash refunds for card payments still need their
@@ -1701,7 +1700,7 @@ already paid for:
 - **Update this file as entries finish**, in the same PR (_How to keep this file honest_).
 
 **Run path (local; no hardware, cloud, or AEAT cert):** `wa-wt demo <worktree-name>` → default till
-<http://localhost:5190/till/>, dashboard <http://localhost:5191/>, setup <http://localhost:5192/setup/>, server
+<http://localhost:5190/pos/>, dashboard <http://localhost:5191/>, setup <http://localhost:5192/setup/>, server
 :8080 (the owner's stack; Claude's stacks get the ports `wa-wt ls` shows). The till enrols itself
 on first load in dev mode. Till PIN **5555**; dashboard **owner@demo.waitron.local / dashPass123**.
 `dev:setup` seeds three menus (~44 products with images), a floor plan (5 zones / ~16 tables),

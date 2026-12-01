@@ -2038,7 +2038,7 @@ export class SetupHandoverScreen extends LitElement {
   /** The switch has finished: what to leave alone, what to do afterwards, and the way to the till. */
   #donePage() {
     const servers = new URL("/servers", this.pageUrl).href;
-    const till = this.#back ?? new URL("/till/", this.pageUrl).href;
+    const till = this.#back ?? new URL("/pos/", this.pageUrl).href;
     const afterwards = t("handover.emergency.done_afterwards")
       .split(/(\{action\}|\{page\})/)
       .map((part) =>

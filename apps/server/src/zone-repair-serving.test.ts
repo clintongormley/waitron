@@ -50,7 +50,7 @@ const denied = [
   ["DELETE", "/help/en/time-zone"],
   ["POST", "/webhooks/stripe/extra"],
   ["GET", "/webhooks/stripe"],
-  ["GET", "/till/"],
+  ["GET", "/pos/"],
   ["GET", "/management-api/new-future-read"],
   ["POST", "/new-future-mutation"],
 ] as const;

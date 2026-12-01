@@ -10,7 +10,7 @@ const { createLogger, createServer } = (await import(
 )) as typeof import("vite");
 
 const PAGES = {
-  till: ["/till/", "<title>Waitron Till</title>"],
+  till: ["/pos/", "<title>Waitron Till</title>"],
   dashboard: ["/", "<title>Waitron Dashboard</title>"],
   setup: ["/setup/", "<title>Waitron — set up your box</title>"],
 } as const;
@@ -97,7 +97,7 @@ it.each(["till", "dashboard", "setup"] as const)(
 
 it("carries the hot-reload websocket through the twin", async () => {
   const port = await serve("till", "::1");
-  const socket = new WebSocket(`ws://127.0.0.1:${port}/till/`, "vite-hmr");
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/pos/`, "vite-hmr");
   const first = await new Promise<string>((resolve, reject) => {
     socket.addEventListener("message", (event) => resolve(String(event.data)), { once: true });
     socket.addEventListener("error", () => reject(new Error("websocket failed")), { once: true });
@@ -125,7 +125,7 @@ it("warns and keeps serving when the twin's port is taken", async () => {
   await vi.waitFor(() =>
     expect(warn).toHaveBeenCalledWith(expect.stringContaining(`127.0.0.1:${taken}`)),
   );
-  const response = await fetch(url("::1", port, "/till/"));
+  const response = await fetch(url("::1", port, "/pos/"));
   expect(response.status).toBe(200);
   await response.arrayBuffer();
 });

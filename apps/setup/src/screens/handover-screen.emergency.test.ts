@@ -2662,29 +2662,29 @@ async function stopAndContinueLinks(pageUrl: string) {
 }
 
 it("Stop and Continue go back to the till named in back", async () => {
-  expect(await stopAndContinueLinks(spareSwitchPage("https://waitron.local/till/tabs"))).toEqual({
-    stop: "https://waitron.local/till/tabs",
-    proceed: "https://waitron.local/till/tabs",
+  expect(await stopAndContinueLinks(spareSwitchPage("https://waitron.local/pos/tabs"))).toEqual({
+    stop: "https://waitron.local/pos/tabs",
+    proceed: "https://waitron.local/pos/tabs",
   });
 });
 
 it("Stop and Continue keep the till when the venue's own address sent it to the switch", async () => {
   expect(
     await stopAndContinueLinks(
-      "https://waitron.local/handover/emergency?back=https%3A%2F%2Fwaitron.local%2Ftill%2Ftabs%2Fcounter",
+      "https://waitron.local/handover/emergency?back=https%3A%2F%2Fwaitron.local%2Fpos%2Ftabs%2Fcounter",
     ),
   ).toEqual({
-    stop: "https://waitron.local/till/tabs/counter",
-    proceed: "https://waitron.local/till/tabs/counter",
+    stop: "https://waitron.local/pos/tabs/counter",
+    proceed: "https://waitron.local/pos/tabs/counter",
   });
 });
 
 it("a switch at the venue address ignores a return to a sibling box", async () => {
   expect(
     await stopAndContinueLinks(
-      "https://waitron.local/handover/emergency?back=https%3A%2F%2Fbox-b.waitron.local%2Ftill%2F",
+      "https://waitron.local/handover/emergency?back=https%3A%2F%2Fbox-b.waitron.local%2Fpos%2F",
     ),
-  ).toEqual({ stop: "/", proceed: "https://waitron.local/till/" });
+  ).toEqual({ stop: "/", proceed: "https://waitron.local/pos/" });
 });
 
 it.each([
@@ -2696,14 +2696,14 @@ it.each([
 ])("a back on another site, or not https, is ignored: %s", async (back) => {
   expect(await stopAndContinueLinks(spareSwitchPage(back))).toEqual({
     stop: "/",
-    proceed: "https://box-b.waitron.local/till/",
+    proceed: "https://box-b.waitron.local/pos/",
   });
 });
 
 it("opened with no till to go back to, the done page's Open the till opens this box's own till", async () => {
   expect(await stopAndContinueLinks("https://box-b.waitron.local/handover/emergency")).toEqual({
     stop: "/",
-    proceed: "https://box-b.waitron.local/till/",
+    proceed: "https://box-b.waitron.local/pos/",
   });
 });
 
@@ -2736,18 +2736,18 @@ async function declareAndReload(pageUrl: string) {
 
 it("a reload after declaring keeps the way back to the till", async () => {
   const { address, stop } = await declareAndReload(
-    spareSwitchPage("https://waitron.local/till/tabs"),
+    spareSwitchPage("https://waitron.local/pos/tabs"),
   );
   expect(address.pathname).toBe(`/handover/${saved.operationId}`);
-  expect(address.searchParams.get("back")).toBe("https://waitron.local/till/tabs");
-  expect(stop).toBe("https://waitron.local/till/tabs");
+  expect(address.searchParams.get("back")).toBe("https://waitron.local/pos/tabs");
+  expect(stop).toBe("https://waitron.local/pos/tabs");
 });
 
 it("a back that was ignored is not carried into the operation's address", async () => {
   const { address, stop } = await declareAndReload(spareSwitchPage("https://evil.example/"));
   expect(address.pathname).toBe(`/handover/${saved.operationId}`);
   expect(address.search).toBe("");
-  expect(stop).toBe("https://box-b.waitron.local/till/");
+  expect(stop).toBe("https://box-b.waitron.local/pos/");
 });
 
 async function mainAnsweringRefusal(el: SetupHandoverScreen) {
@@ -2927,7 +2927,7 @@ it("a check that settles after the page is hidden starts no count and moves no f
 
 const heading = (el: SetupHandoverScreen) => q(el, "h1").textContent!.trim();
 const goBack = (el: SetupHandoverScreen) => q<HTMLAnchorElement>(el, "[data-test=go-back]");
-const TILL = "https://waitron.local/till/tabs";
+const TILL = "https://waitron.local/pos/tabs";
 
 it("while the main box is being checked, says so and offers nothing to press", async () => {
   const { el } = await mount({ mainUrl: MAIN, mainAnswers: () => new Promise(() => {}) });

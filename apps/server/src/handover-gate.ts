@@ -30,7 +30,7 @@ export function steppingDownResponse(c: Context): Response {
 function isPersonPage(c: Context): boolean {
   if (c.req.method !== "GET" && c.req.method !== "HEAD") return false;
   const path = c.req.path;
-  return path === "/till" || path.startsWith("/till/") || isDashboardPath(path);
+  return path === "/pos" || path.startsWith("/pos/") || isDashboardPath(path);
 }
 
 const STANDING_DOWN_HEADER = "X-Waitron-Standing-Down";

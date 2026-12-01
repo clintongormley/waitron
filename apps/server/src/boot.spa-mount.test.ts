@@ -49,8 +49,8 @@ describe("SPA mounting alongside API routes (boot order)", () => {
     ["/devices", "dashboard"],
     ["/floor/view/plano/zone/z1", "dashboard"],
     ["/canvas-editor/canvas/c1/tab/counter", "dashboard"],
-    ["/till/tabs/counter/menu/lunch", "till"],
-    ["/till/tabs/floor/zone/~", "till"],
+    ["/pos/tabs/counter/menu/lunch", "till"],
+    ["/pos/tabs/floor/zone/~", "till"],
   ])("serves the app when loading a saved navigation path %s", async (path, marker) => {
     const res = await build().request(path, { headers: { Accept: "text/html" } });
     expect(res.status).toBe(200);
@@ -64,7 +64,9 @@ describe("SPA mounting alongside API routes (boot order)", () => {
     "/assets/missing.js",
     "/sw-probe.js",
     "/favicon.ico",
-    "/till/tabs-other/counter",
+    "/pos/tabs-other/counter",
+    "/till/",
+    "/till/tabs/counter",
   ])("keeps missing APIs and files as 404s: %s", async (path) => {
     const res = await build().request(path, { headers: { Accept: "text/html" } });
     expect(res.status).toBe(404);
@@ -72,18 +74,18 @@ describe("SPA mounting alongside API routes (boot order)", () => {
   });
 
   it("does not return an app page to a non-HTML request", async () => {
-    expect((await build().request("/till/tabs/counter")).status).toBe(404);
+    expect((await build().request("/pos/tabs/counter")).status).toBe(404);
   });
 
-  it("serves the dashboard at / and the till at /till/", async () => {
+  it("serves the dashboard at / and the till at /pos/", async () => {
     const app = build();
     expect(await (await app.request("/")).text()).toContain("dashboard");
-    expect(await (await app.request("/till/")).text()).toBe("<html>till</html>");
+    expect(await (await app.request("/pos/")).text()).toBe("<html>till</html>");
     expect(await (await app.request("/assets/d-1.js")).text()).toContain("dashboard asset");
   });
 
-  it("serves the till at /till, without the trailing slash", async () => {
-    const res = await build().request("/till");
+  it("serves the till at /pos, without the trailing slash", async () => {
+    const res = await build().request("/pos");
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("<html>till</html>");
   });

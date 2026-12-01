@@ -1655,11 +1655,11 @@ describe("A768 the order screen shows at once", () => {
   const orderPushes = () =>
     vi
       .mocked(history.pushState)
-      .mock.calls.filter(([, , url]) => String(url).includes("/till/tabs/order"));
+      .mock.calls.filter(([, , url]) => String(url).includes("/pos/tabs/order"));
   const orderReplaces = () =>
     vi
       .mocked(history.replaceState)
-      .mock.calls.filter(([, , url]) => String(url).includes("/till/tabs/order"));
+      .mock.calls.filter(([, , url]) => String(url).includes("/pos/tabs/order"));
 
   it("the order screen names the table and guests before the table's reads answer", async () => {
     const lines = deferred<{ lines: never[]; revision: number }>();

@@ -6947,9 +6947,9 @@ An address such as `/extras/list/<id>` or `/options/list/<id>` opens that list's
 page loads. Cancel, a successful save or an absent list returns to the page's base address in the
 same history entry. A link between pages adds a history entry.
 
-Use `/<section>` for dashboard destinations and `/till/tabs/<key>` for the till's fixed primary
+Use `/<section>` for dashboard destinations and `/pos/tabs/<key>` for the till's fixed primary
 screens. Nested views and zones extend those paths, such as `/floor-plan/set/<set>/zone/<zone>`.
-Till Schedule, Stations and Pass use `/till/tabs/<key>/view/<destination>`, with destinations
+Till Schedule, Stations and Pass use `/pos/tabs/<key>/view/<destination>`, with destinations
 `schedule`, `station` and `expo`. The operator Stations picker adds `/station/<id>`;
 an embedded station keeps its selection local to its screen. Restore these destinations
 only after login and device validation. A prep station display opens the one station screen its device
@@ -6987,7 +6987,7 @@ each selected diet and allergen group once, regardless of how many kinds you cho
 changes the displayed offers, leaving the basket and browser history in place. Browser storage
 being blocked must not stop filtering.
 
-The production server serves app HTML for browser navigation at root dashboard paths and under `/till/tabs`. APIs and
+The production server serves app HTML for browser navigation at root dashboard paths and under `/pos/tabs`. APIs and
 static assets keep their own responses; setup continues to use its existing root page.
 
 The language controls display the names from `SUPPORTED_LOCALES` before their options load. Each app
