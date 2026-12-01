@@ -186,7 +186,7 @@ test("Enter leaves a day alone when its zone has no periods it can add", async (
   expect(el.days.size).toBe(0);
 });
 
-test("the first and last grid cells leave edge arrows available to the page", async () => {
+test("leaves edge and empty-day arrows available to the page", async () => {
   const el = await grid();
   const seen: string[] = [];
   el.addEventListener("keydown", (event) => {
