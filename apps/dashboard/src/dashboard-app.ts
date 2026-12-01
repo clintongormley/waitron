@@ -3770,6 +3770,7 @@ export class DashboardApp extends LitElement {
           .menuPeriodUsage=${this.#menuPeriodUsage?.provider}
           .canEditProducts=${this.#permittedScreen("products") === "products"}
           .canOpenCloudServices=${this.#permittedScreen("cloud") === "cloud"}
+          .canExport=${this.#sessionPermissions.includes("report.export")}
           .permissionContinuation=${this.#permissionContinuation}
           .reportLateSave=${this.#lateSaveReporter("menus.schedule_not_saved")}
         ></dashboard-menus-screen>`;
@@ -3779,7 +3780,10 @@ export class DashboardApp extends LitElement {
           .permissionContinuation=${this.#permissionContinuation}
         ></dashboard-set-menus-screen>`;
       case "products":
-        return html`<dashboard-products-screen .api=${this.api}></dashboard-products-screen>`;
+        return html`<dashboard-products-screen
+          .api=${this.api}
+          .canExport=${this.#sessionPermissions.includes("report.export")}
+        ></dashboard-products-screen>`;
       case "units":
         return html`<dashboard-units-screen
           .api=${this.api}

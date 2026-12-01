@@ -54,6 +54,8 @@ export interface ProductEditorChoices {
 interface Effects {
   api(): DashboardApi;
   choices(): ProductEditorChoices;
+  /** Whether the person holds `report.export`. */
+  canExport?(): boolean;
   clearError(): void;
   readError(error: unknown): void;
   refused?(error: unknown): void;
@@ -493,6 +495,7 @@ export class ProductEditorDialog implements ReactiveController {
         .optionLists=${choices.optionLists}
         .courses=${choices.courses}
         .api=${this.#api}
+        .canExport=${this.effects.canExport?.() ?? false}
         @wt-submit=${(event: CustomEvent<{ value: ProductEditorDraft; body: ProductSaveBody }>) => void this.#save(event)}
         @wt-cancel=${(event: Event) => this.#cancel(event)}
         @wt-create-related=${(event: CustomEvent<{ kind: ProductChildKind; text?: string }>) => {

@@ -16,6 +16,7 @@ type Lookups = Pick<ProductEditorChoices, "units" | "courses" | "extraLists" | "
 
 interface Effects {
   api(): DashboardApi;
+  canExport(): boolean;
   products(): Product[];
   categories(): CategorySummary[];
   settings(): MenuSettingsAnswer | null;
@@ -39,6 +40,7 @@ export class MenuStructureProductEditor {
   ) {
     this.#dialog = new ProductEditorDialog(host, {
       api: effects.api,
+      canExport: effects.canExport,
       choices: () => this.#choices(),
       clearError: () => effects.showError(null),
       readError: (error) => effects.showError(codeMessage(codeOf(error))),

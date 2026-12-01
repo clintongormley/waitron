@@ -57,6 +57,8 @@ export class ProductsScreen extends LitElement {
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
+  /** Whether the person holds `report.export`. */
+  @property({ attribute: false }) canExport = false;
   @state() private menuSettings: MenuSettingsAnswer | null = null;
   @state() private contentLanguages: ContentLanguages | null = null;
   @state() private categories: CategorySummary[] = [];
@@ -160,6 +162,7 @@ export class ProductsScreen extends LitElement {
   readonly #history = new ProductsEditorHistory(this.#url);
   readonly #editor = new ProductEditorDialog(this, {
     api: () => this.api,
+    canExport: () => this.canExport,
     choices: () => this.#editorChoices(),
     clearError: () => this.#showError(null),
     readError: (error) => this.#showReadError(error),

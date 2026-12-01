@@ -58,4 +58,33 @@ describe.each(["light", "dark"] as const)("Change takeaway VAT (%s)", (theme) =>
     await el.updateComplete;
     await expectNoA11yViolations(host);
   });
+
+  it("is accessible with a day before today chosen and its note shown", async () => {
+    setLocale("en-GB");
+    const { el, host } = await mountWidget<TakeawayVatChangeDialog>(
+      "dashboard-takeaway-vat-change-dialog",
+      {
+        open: true,
+        productName: "Bottle of house red",
+        rates: ["10", "21"],
+        today: "2026-11-29",
+        earliest: "2026-11-30",
+        until: "2027-01-01",
+      },
+      theme,
+    );
+    const root = el.shadowRoot!;
+    await chooseOption(root.querySelector("wt-combobox[name=takeawayVatRate]")!, "21");
+    root.querySelector("wt-input[name=takeawayVatFrom]")!.dispatchEvent(
+      new CustomEvent("wt-change", {
+        detail: { value: "2026-09-15" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await el.updateComplete;
+    const banner = root.querySelector("wt-banner[data-test=takeaway-vat-past-note]")!;
+    await expect.poll(() => banner.shadowRoot!.textContent).toContain("is before today");
+    await expectNoA11yViolations(host);
+  });
 });
