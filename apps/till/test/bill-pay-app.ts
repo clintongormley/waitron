@@ -495,6 +495,7 @@ export async function typeCash(el: TillApp, value: string, answered = true): Pro
   await expect
     .poll(
       () =>
+        dialog(el) === null ||
         inDialog(el, "[data-pay-continue]")?.disabled === false ||
         inDialog(el, "[data-cash-error]") !== null ||
         (said() !== "" && said() !== before) ||
