@@ -70,7 +70,7 @@ import {
   splitAmong,
 } from "../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import {
   adjustmentStubs,
@@ -4229,6 +4229,7 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
 
       expect(el.shadowRoot!.textContent).not.toContain(t("held.stale"));
       expect(tableOrder(el)).toBeNull();
+      expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.panelInset ?? 0).toBe(0);
       expect(dialog(el)).not.toBeNull();
       expect(
         dialog(el)!.shadowRoot!.querySelector<HTMLInputElement>('input[name="way"]:checked')!.value,
@@ -5366,6 +5367,9 @@ describe("till-app: a partly paid order at the counter", () => {
   });
 
   it("shows actual reader money and opens payment of the remainder after a short capture", async () => {
+    const viewport = { width: innerWidth, height: innerHeight };
+    onTestFinished(() => page.viewport(viewport.width, viewport.height));
+    await page.viewport(1180, 820);
     const warning = {
       provider: "stripe",
       paymentRef: "card-1",
@@ -5392,6 +5396,11 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(text(inDialog(el, "[data-capture-warning]"))).toContain(money("120.00"));
     expect(text(inDialog(el, "[data-capture-warning]"))).toContain(money("50.00"));
     expect(payRest(el)).not.toBeNull();
+    const edge = counter(el)
+      .shadowRoot!.querySelector(".basket-cell")!
+      .getBoundingClientRect().left;
+    expect(edge).toBeGreaterThan(0);
+    expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.panelInset).toBeCloseTo(edge, 0);
     expect(api.takeBillPayment).not.toHaveBeenCalled();
   });
 

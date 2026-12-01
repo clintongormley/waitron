@@ -233,6 +233,8 @@ export class TillBillPayDialog extends LitElement {
   ];
 
   /** The bill's total, received, reserved and outstanding; null while it is being read. */
+  @property({ attribute: false }) panelInset = 0;
+
   @property({ attribute: false }) balance: BillBalance | null = null;
   /** The box offers this till "Check the time": a clock refusal points at it. */
   @property({ attribute: false }) checkTimeOffered = false;
@@ -1101,6 +1103,7 @@ export class TillBillPayDialog extends LitElement {
           ? payScanView(this, () => (this.scanning = false), this.handheld ? this.notice : null)
           : (this.#cardWaiting() ?? this.#body());
     return html`<wt-dialog
+      .panelInset=${this.panelInset}
       ${trackDialog()}
       .open=${this.#active}
       .fullScreen=${opening}

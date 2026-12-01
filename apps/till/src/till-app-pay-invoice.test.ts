@@ -133,6 +133,60 @@ function counterPayApi() {
   };
 }
 
+describe("Pay placement", () => {
+  it.each(["table", "Counter"] as const)(
+    "docks %s Pay and its invoice details in the visible order",
+    async (surface) => {
+      const viewport = { width: innerWidth, height: innerHeight };
+      try {
+        await page.viewport(1180, 820);
+        const { el } =
+          surface === "table"
+            ? await openTablePay(options)
+            : await retrievedCounterOrder(null, counterPayApi());
+        if (surface === "Counter") await openCounterPay(el);
+        const order =
+          surface === "table"
+            ? tableOrder(el).shadowRoot!.querySelector("[data-draft-pane]")!
+            : el
+                .shadowRoot!.querySelector("till-counter-screen")!
+                .shadowRoot!.querySelector(".basket-cell")!;
+        const pay = inDialog(el, "wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+        expect(order.getBoundingClientRect().left).toBeGreaterThan(0);
+        await expect
+          .poll(() => pay.getBoundingClientRect().left)
+          .toBeCloseTo(order.getBoundingClientRect().left, 0);
+
+        const invoice = await openPayInvoice(el);
+        const details = invoice
+          .shadowRoot!.querySelector("wt-dialog")!
+          .shadowRoot!.querySelector("dialog")!;
+        await expect
+          .poll(() => details.getBoundingClientRect().left)
+          .toBeCloseTo(order.getBoundingClientRect().left, 0);
+        await userEvent.click(invoiceBack(invoice));
+        await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+
+        for (const [width, height] of [
+          [390, 844],
+          [844, 390],
+          [1180, 390],
+        ] as const) {
+          await page.viewport(width, height);
+          await expect.poll(() => pay.getBoundingClientRect().left).toBe(0);
+          expect(pay.getBoundingClientRect().right).toBe(width);
+        }
+        await page.viewport(1180, 820);
+        await expect
+          .poll(() => pay.getBoundingClientRect().left)
+          .toBeCloseTo(order.getBoundingClientRect().left, 0);
+      } finally {
+        await page.viewport(viewport.width, viewport.height);
+      }
+    },
+  );
+});
+
 describe("Pay's Full invoice instead on the Counter", () => {
   it("saves the full invoice before the payment, and shows its line", async () => {
     const { el, api } = await retrievedCounterOrder(null, counterPayApi());

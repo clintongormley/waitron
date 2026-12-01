@@ -67,6 +67,15 @@ export class WtDialog extends LitElement {
         max-height: calc(var(--wt-dialog-band) - 2 * var(--wt-dialog-margin));
       }
 
+      dialog[data-panel-inset] {
+        inset-inline-start: var(--wt-dialog-inset-inline-start);
+        max-inline-size: min(
+          var(--wt-dialog-max-width),
+          calc(100% - var(--wt-dialog-inset-inline-start))
+        );
+        box-sizing: border-box;
+      }
+
       /* The dialog's max-height bounds this column, so a long body scrolls
          inside it and the footer stays in view. */
       dialog[open] {
@@ -743,6 +752,7 @@ export class WtDialog extends LitElement {
   override render() {
     return html`
       <dialog
+        ?data-panel-inset=${(this.panelInset ?? 0) > 0}
         style=${styleMap({
           "--wt-dialog-inset-inline-start":
             this.panelInset === undefined ? undefined : `${this.panelInset}px`,

@@ -177,6 +177,20 @@ describe("till-device-sheet", () => {
     }
   });
 
+  it("centres Equipment inside the order column when it is docked", async () => {
+    const viewport = { width: innerWidth, height: innerHeight };
+    try {
+      await page.viewport(1180, 820);
+      const { el } = await mountSheet({ panelInset: 760 });
+      await open(el);
+      const panel = sheet(el).shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+      const { left, right } = panel.getBoundingClientRect();
+      expect([left, right]).toEqual([760, 1180]);
+    } finally {
+      await page.viewport(viewport.width, viewport.height);
+    }
+  });
+
   it("announces opening and closing as its own event, keeping the inner menu's inside", async () => {
     const { el } = await mountSheet();
     const heard: string[] = [];

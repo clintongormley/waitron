@@ -131,6 +131,20 @@ it("starts full-screen Pay and charges the amount checked before the press", asy
   expect(payments).toEqual([{ quote: el.checkedQuote }]);
 });
 
+it("keeps the order inset from opening Pay through the payment result", async () => {
+  const el = await mount({ quiet: true, way: "whole", panelInset: 120 });
+  const panel = root(el).querySelector("wt-dialog")!;
+  expect(panel.fullScreen).toBe(true);
+  expect(panel.panelInset).toBe(120);
+
+  await click(el, "[data-quiet-pay-cash]");
+  el.taken = { change: "0.00" };
+  await el.updateComplete;
+  expect(panel.fullScreen).toBe(false);
+  expect(root(el).querySelector("[data-pay-taken]")).not.toBeNull();
+  expect(panel.panelInset).toBe(120);
+});
+
 it("keeps Edit tip plain under the pointer and outlined on keyboard focus", async () => {
   await page.viewport(390, 844);
   onTestFinished(() => page.viewport(414, 896));

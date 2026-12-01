@@ -1,6 +1,7 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
+import { styleMap } from "lit/directives/style-map.js";
 import {
   baseStyles,
   DROPDOWN_ICONS,
@@ -107,6 +108,12 @@ export class TillDeviceSheet extends LitElement {
           justify-self: center;
         }
       }
+      wt-row-actions[data-docked]::part(sheet) {
+        inline-size: calc(100% - var(--device-sheet-inline-start));
+        max-inline-size: none;
+        justify-self: start;
+        margin-inline-start: var(--device-sheet-inline-start);
+      }
       wt-row-actions::part(rows) {
         padding-bottom: env(safe-area-inset-bottom);
       }
@@ -210,6 +217,8 @@ export class TillDeviceSheet extends LitElement {
   ];
 
   /** As the server last said; `null` before it has been read. */
+  @property({ attribute: false }) panelInset = 0;
+
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
   /** The device profile's flags, which choose the rows. */
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
@@ -458,6 +467,8 @@ export class TillDeviceSheet extends LitElement {
       label=${t(this.badge ? "device_sheet.label_problem" : "device_sheet.label")}
       sheet-label=${t("device_sheet.label")}
       ?data-open=${this.open}
+      ?data-docked=${this.panelInset > 0}
+      style=${styleMap({ "--device-sheet-inline-start": `${this.panelInset}px` })}
       ?disabled=${this.disabled}
       @wt-row-actions-toggle=${this.#toggled}
     >

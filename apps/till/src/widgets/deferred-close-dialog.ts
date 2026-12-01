@@ -65,6 +65,8 @@ export class TillDeferredCloseDialog extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) panelInset = 0;
+
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) bill: DeferredCloseBill | null = null;
   @property({ type: Boolean }) busy = false;
@@ -107,6 +109,7 @@ export class TillDeferredCloseDialog extends LitElement {
   override render() {
     const bill = this.bill;
     return html`<wt-dialog
+      .panelInset=${this.panelInset}
       ${trackDialog()}
       .open=${this.open && bill !== null}
       .heading=${t("deferred_close.title")}

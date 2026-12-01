@@ -372,6 +372,7 @@ import { localStorageOrNull } from "./state/local-storage.js";
 import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
 import { definitelyRefused, withinLimit } from "./state/write-answer.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
+import { payOrderPanePlacement } from "./screens/table-action-panel-placement.js";
 import { invoiceRefusalOf, renderInvoiceDetails } from "./screens/invoice-details-view.js";
 import { FullInvoiceReissueFlow } from "./full-invoice-reissue-flow.js";
 import "./widgets/make-now.js";
@@ -2476,6 +2477,7 @@ export class TillApp extends LitElement {
    * recorded for the order; other refusals may come before it looks. Whole payments keep theirs in
    * `#unansweredWholePayments`. */
   readonly #unansweredSales = new Set<string>();
+  readonly #payOrderPaneInset = payOrderPanePlacement(this);
   @state() private presentedPaying: PresentedPaying | null = null;
   #presentedPays = 0;
   @state() private findBillBusy = false;
@@ -11016,6 +11018,7 @@ export class TillApp extends LitElement {
     const reason = this.#payReaderReason();
     const choice = this.#payInvoiceChoice(open);
     return html`<till-bill-pay-dialog
+        .panelInset=${this.#payOrderPaneInset(open)}
         .quiet=${quiet}
         .billName=${open.counterPayPanel ? (this.#counterBillName() ?? this.#store.label ?? "") : bill === undefined ? "" : billLabel(bill)}
         .openingBack=${open.counterPayPanel ? [t("tab.counter"), counterZone].filter(Boolean).join(" · ") : ""}
@@ -11370,6 +11373,7 @@ export class TillApp extends LitElement {
     const open = this.deferredClosing;
     if (open === null) return nothing;
     return html`<till-deferred-close-dialog
+      .panelInset=${this.#payOrderPaneInset(open)}
       .open=${true}
       .bill=${deferredView(open)}
       .busy=${open.busy}
@@ -11839,6 +11843,7 @@ export class TillApp extends LitElement {
       !this.#unknownCardOutcome.has(open.billId) &&
       compareDecimal(decimal(bill.outstanding), decimal("0")) > 0;
     return html`<till-presented-pay-dialog
+      .panelInset=${this.#payOrderPaneInset(open)}
       .sumUpConnected=${this.sumUpConnected}
       .checkTimeOffered=${this.checkTimeOffered}
       .open=${true}
@@ -11888,7 +11893,6 @@ export class TillApp extends LitElement {
     return this.billPaying !== null || this.#presentedNow() !== null;
   }
 
-  /** The pay sheet open now: the bill payment dialog, else the presented bill's sheet. */
   #paySheetKey(): string | undefined {
     if (this.billPaying !== null) return `bill:${this.billPaying.id}`;
     const presented = this.#presentedNow();
@@ -11932,6 +11936,7 @@ export class TillApp extends LitElement {
     const open = this.billRefunding;
     if (open === null) return nothing;
     return html`<till-bill-refund-dialog
+        .panelInset=${this.#payOrderPaneInset(this.billPaying)}
         .payment=${open.payment}
         .suggested=${open.suggested}
         .pinFreeUpTo=${overpaidOf(this.#billPayingNow(open.payId)?.balance ?? null)}
@@ -20927,6 +20932,7 @@ export class TillApp extends LitElement {
     const orderId = this.invoiceRecipientOrderId;
     const order = this.renderRoot.querySelector("till-table-order-screen");
     const pay = this.#fromPay();
+    const orderInset = (bill && order?.orderPaneInset) ?? 0;
     return renderInvoiceDetails({
       backLabel: pay
         ? t("bill_pay.title")
@@ -20934,7 +20940,7 @@ export class TillApp extends LitElement {
           ? t("tab.counter")
           : (order?.tableHeading ?? ""),
       billName: bill?.name ?? this.#counterBillName() ?? this.#store.label ?? "",
-      panelInset: bill === undefined || pay ? 0 : (order?.orderPaneInset ?? 0),
+      panelInset: pay ? this.#payOrderPaneInset(this.billPaying) : orderInset,
       deliveryOptions: this.invoiceRecipientOptions,
       savedDelivery: this.invoiceRecipientSaved,
       staged:
@@ -24515,7 +24521,9 @@ export class TillApp extends LitElement {
             this.finishingTable ||
             this.departing ||
             this.allergyDialog?.mode === "edit" ||
-            this.#wholeBillComp()
+            this.#wholeBillComp() ||
+            this.#paySheetOpen() ||
+            this.deferredClosing
           )
             this.requestUpdate();
         }}
