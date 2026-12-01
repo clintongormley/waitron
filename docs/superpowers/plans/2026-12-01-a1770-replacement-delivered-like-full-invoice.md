@@ -21,6 +21,13 @@ printed by itself on the office printer would have nobody to hand it to ("printa
 replacement as they treat any corrective full invoice: **Invoice** (office printer), **Send by
 email**, the delivery panel, and alerts when its delivery fails. Nothing filed with AEAT changes.
 
+**Cleared** by the watcher 2026-12-01 20:12 (`~/waitron-campaign-l/questions.md`; full read
+`~/waitron-campaign-shared/codex-review/plan-l-a1770-2011.out`), without the automatic office print,
+with three changes now written below: test each rule once; the hook also reads `sent`; two pull
+requests. **PR 1 (Tasks 1, 2, 5):** the till offers the replacement on the office printer and by
+email. **PR 2 (Tasks 3a, 3b, 4):** the automatic email at Put this right and the `packages/module`
+hook. Fiscal: the owner lands both.
+
 ## Why the replacement is left out today (read, not run)
 
 `deliversAsFullInvoice` and its SQL twin (`packages/orders-sales/src/invoice-selection.ts:32-51`)
@@ -101,7 +108,9 @@ email path already admitted any sale (`invoice-delivery.ts:60`).
    `apps/server/src/boot.ts:3371-3403` with `paidMail.invoiceEmailAvailableIn` (boot.ts is at
    4,974 of 5,000). The route's answer gains `sent: "email" | null`, read on both the fresh and
    the replay path from the delivery row keyed `replacement:<R4 id>`, never from the seat's
-   return.
+   return: the hook gains a second seat beside `sendReplacement`, `replacementSent(tx, saleId)`,
+   which the route calls on both paths. Test (b) also asserts that a failed, unsent attempt
+   answers `sent: null`.
 4. **Dashboard message.** Failing first in `packages/fiscal-verifactu/src/dashboard/fiscal-filing-screen.test.ts`:
    after a full invoice's replacement, the message says whether it was emailed. Replace
    `put_right.replace.issued_full` (`dashboard/strings.ts:299`, ES `:717`) with two keys:
@@ -110,6 +119,13 @@ email path already admitted any sale (`invoice-delivery.ts:60`).
 5. **Guides and backlog.** Below.
 
 ## Checks that change deliberately (owner's answer of 2026-12-01)
+
+**Test each rule once (watcher, 20:12; the owner's 2026-11-09 test rule):** `deliversAsFullInvoice`
+is tested in `invoice-selection.test.ts`. The 15 server cases below that would flip to the
+corrective's answer are DELETED, not flipped, and listed under the PR's "Changed test checks" citing
+that rule. Replacement cases stay only at `receipt-print.ts:527`, `transaction-receipt-api.ts:408`,
+the four till edits, and the alert for a replacement whose earlier receipt print failed for good.
+The list below is kept as the inventory of those cases.
 
 - `packages/orders-sales/src/invoice-selection.test.ts:90-169`: replacement left out → selected; title too.
 - `apps/server/src/receipt-issuer.test.ts:355-376`: one row selected → two (the full invoice and its replacement).
