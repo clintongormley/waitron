@@ -645,7 +645,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   The box supports it for open and day-closed bills and counts it in cash-up. Give money back on
   issued receipts and invoice correction still need the same choice. The till needs to show the
   extra on a day-closed bill and offer a manager a refund. Sales and Find a bill still need to show
-  the amount held, and the staff guides need the new steps.
+  the amount held, and the staff guides need the new steps. Identify the payout method on printed
+  receipt copies, A4 invoices and the dashboard order detail when the till offers the cash choice.
   [Design](superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane I).** Owner, 24

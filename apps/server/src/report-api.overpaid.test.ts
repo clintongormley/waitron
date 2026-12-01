@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { afterEach, expect, it, vi } from "vitest";
 import { withTransaction } from "@waitron/db";
@@ -8,8 +9,8 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { mountReportApi } from "./report-api.js";
 import {
   provisionBillVenue,
-  refundCashAsManager,
   seatedWith,
+  send,
   takeCashContribution,
   type BillVenue,
 } from "./testing/bill-venue.js";
@@ -39,38 +40,75 @@ async function dailyReport(venue: BillVenue) {
   };
 }
 
-it("reports the sale and the extra on the opening day and the cash out on the refund day", async () => {
-  vi.setSystemTime(new Date("2026-11-22T12:00:00.000Z"));
-  const venue = await provisionBillVenue(suite.db);
-  const { tabId: billId } = await seatedWith(venue, "Octopus", "Croquettes", "Croquettes");
-  const paymentId = await takeCashContribution(venue, billId, "35.00");
-  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2)).toMatchObject({
-    status: 200,
-  });
-  expect((await closeBillOnNextDay(venue, billId)).outcome).toMatchObject({ kind: "issued" });
+it.each(["cash", "card"] as const)(
+  "reports the sale and extra from %s on the opening day and cash out on the refund day",
+  async (method) => {
+    vi.setSystemTime(new Date("2026-11-22T12:00:00.000Z"));
+    const venue = await provisionBillVenue(suite.db);
+    const { tabId: billId } = await seatedWith(venue, "Octopus", "Croquettes", "Croquettes");
+    const paid = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "35.00",
+        method,
+        ...(method === "cash" ? { tendered: "35.00" } : { entry: "reader" }),
+        applied: "35.00",
+        tip: "0.00",
+      },
+    );
+    expect(paid.status).toBe(200);
+    const paymentId = (paid.json.payment as { id: string }).id;
+    expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2)).toMatchObject({
+      status: 200,
+    });
+    expect((await closeBillOnNextDay(venue, billId)).outcome).toMatchObject({ kind: "issued" });
 
-  const report = await dailyReport(venue);
-  const opening = await report("2026-11-22");
-  expect(opening).toMatchObject({
-    heldToGiveBack: "5.00",
-    vat: { grossTotal: "30.00" },
-    cash: { tenderTotal: "35.00" },
-    closureSummary: { billsClosed: { count: 0, total: "0.00" } },
-  });
+    const report = await dailyReport(venue);
+    const opening = await report("2026-11-22");
+    expect(opening).toMatchObject({
+      heldToGiveBack: "5.00",
+      vat: { grossTotal: "30.00" },
+      cash: { tenderTotal: "35.00" },
+      closureSummary: { billsClosed: { count: 0, total: "0.00" } },
+    });
 
-  const refund = (amount: string, at: string) =>
-    refundCashAsManager({ ...venue, app: venue.appAt(clockAtIso(at)) }, billId, paymentId, amount);
-  await refund("2.00", "2026-11-23T12:00:00.000Z");
-  expect(await report("2026-11-22")).toEqual(opening);
-  await refund("3.00", "2026-11-23T13:00:00.000Z");
-  expect(await report("2026-11-22")).toEqual(opening);
-  expect(await report("2026-11-23")).toMatchObject({
-    heldToGiveBack: "0.00",
-    vat: { grossTotal: "0.00" },
-    cash: { tenderTotal: "-5.00" },
-    closureSummary: { billsClosed: { count: 1, total: "30.00" } },
-  });
-});
+    const refund = async (amount: string, at: string) => {
+      const answer = await send(
+        venue.appAt(clockAtIso(at)),
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
+        {
+          submissionId: randomUUID(),
+          appliedAmount: amount,
+          tipAmount: "0.00",
+          reason: "Extra",
+          override: { personId: venue.adminId, pin: "1234" },
+          ...(method === "card" ? { cashInstead: true } : {}),
+        },
+      );
+      expect(answer.status).toBe(200);
+    };
+    await refund("2.00", "2026-11-23T12:00:00.000Z");
+    expect(await report("2026-11-22")).toEqual(opening);
+    await refund("3.00", "2026-11-23T13:00:00.000Z");
+    expect(await report("2026-11-22")).toEqual(opening);
+    expect(await report("2026-11-23")).toMatchObject({
+      heldToGiveBack: "0.00",
+      vat: { grossTotal: "0.00" },
+      cash: {
+        tenderTotal: "-5.00",
+        ...(method === "card" ? { cashGivenBackForCardPayments: "5.00" } : {}),
+      },
+      closureSummary: { billsClosed: { count: 1, total: "30.00" } },
+    });
+  },
+);
 
 it("leaves advances and underpaid bills out of the extra held at cutover", async () => {
   vi.setSystemTime(new Date("2026-11-22T12:00:00.000Z"));

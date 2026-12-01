@@ -13,6 +13,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   refunds,
+  sales,
   devices,
   drawerEntries,
   drawerOpens,
@@ -42,6 +43,7 @@ import { AppError, decimal, jobOrigin } from "@waitron/shared";
 import type { RefundScript } from "@waitron/payments/src/testing/fake-provider.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import { readRefundableTenders } from "./tender-refund-balance.js";
 import { refundFingerprint, refundProvidersOf } from "./bill-refunds.js";
 import { refundOutcome, resumeBillCardRefund } from "./tender-refund-sends.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
@@ -136,7 +138,7 @@ const bill = (...names: string[]) => tabWith(venue, ...names);
 
 async function pay(
   billId: string,
-  method: "cash" | "card",
+  method: "cash" | "card" | "manual-card",
   amount: string,
   cookie = venue.cookie,
 ): Promise<{ id: string; answer: Answer }> {
@@ -144,8 +146,10 @@ async function pay(
     submissionId: randomUUID(),
     kind: "contribution",
     amount,
-    method,
-    ...(method === "cash" ? { tendered: amount } : { entry: "reader" }),
+    method: method === "manual-card" ? "card" : method,
+    ...(method === "cash"
+      ? { tendered: amount }
+      : { entry: method === "manual-card" ? "manual" : "reader" }),
     applied: amount,
     tip: "0.00",
   });
@@ -375,7 +379,9 @@ it("accepts the existing refund permission in a fresh PIN even for the open-bill
       denied,
     );
     expect(await refundRowsOf(card.id)).toEqual([]);
+    watchDerivationsAndLock(venue.db, "5555", () => inTx(venue, (tx) => tx.execute(sql`select 1`)));
     const { answer } = await refund(billId, card.id, { ...cash, override });
+    expect(await watchedOrder()).toEqual(["writer", "derived"]);
     expect(answer).toMatchObject({
       status: 200,
       json: { refund: { method: "cash", state: "completed" } },
@@ -390,6 +396,59 @@ it("accepts the existing refund permission in a fresh PIN even for the open-bill
       .set({ permissions: staff!.permissions })
       .where(eq(roles.id, staff!.id));
   }
+});
+
+it.each(["cash", "manual-card"] as const)(
+  "refuses an incompatible cash payout request for %s",
+  async (method) => {
+    const billId = await bill("Octopus");
+    const payment = await pay(billId, method, "10.00");
+    expect(payment.answer.status).toBe(200);
+    const cash = { cashInstead: true, applied: "5.00" };
+    const { answer } = await refund(billId, payment.id, {
+      ...cash,
+      manualConfirmed: method === "manual-card",
+    });
+    expect(answer).toEqual({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "cashInstead" } },
+    });
+    expect(await refundRowsOf(payment.id)).toEqual([]);
+    if (method === "manual-card") {
+      expect((await refund(billId, payment.id, cash)).answer).toMatchObject({ status: 200 });
+      expect(await onlyRefundOf(payment.id)).toMatchObject({ method: "cash", manual: false });
+      expect(providerRefundsOf(payment.id)).toEqual([]);
+    }
+  },
+);
+
+it("reduces the balance of a paid receipt for a provider refund after cash went back on the bill", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const card = await pay(billId, "card", "15.00");
+  expect(card.answer.status).toBe(200);
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(200);
+  expect(
+    (await refund(billId, card.id, { applied: "5.00", cashInstead: true })).answer,
+  ).toMatchObject({
+    status: 200,
+    json: { balance: { status: "settled" } },
+  });
+  const [sale] = await venue.db
+    .select({ id: sales.id })
+    .from(sales)
+    .where(eq(sales.workingOrderId, billId));
+  const capture = await findPaymentByBillPayment(venue.db, card.id);
+  await inTx(venue, (tx) =>
+    recordRefund(tx, {
+      provider: capture!.provider,
+      paymentRef: capture!.paymentRef,
+      amount: decimal("3.00"),
+      providerRefundRef: randomUUID(),
+    }),
+  );
+  expect(await inTx(venue, (tx) => readRefundableTenders(tx, sale!.id))).toMatchObject([
+    { method: "card", appliedRemaining: "7.00" },
+  ]);
 });
 
 it("rolls back the cash payout if the till has no assigned drawer", async () => {

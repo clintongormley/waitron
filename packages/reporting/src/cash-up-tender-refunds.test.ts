@@ -90,6 +90,29 @@ describe("computeCashUp — settled-tender refunds", () => {
     },
   );
 
+  it("counts cash returned against a paid receipt's card on the refund day", async () => {
+    const other = { ...venue, ...(await seedNodeAndSeries(suite.db)) };
+    await seedTenderRefund(suite.db, await target("card"), {
+      applied: "20.00",
+      tip: "2.00",
+      state: "completed",
+      createdAt: DAY1,
+      at: DAY2,
+      payout: "cash",
+      origin: other,
+    });
+    expect(await run({ businessDay: "2026-08-04", nodeIds: undefined })).not.toHaveProperty(
+      "cashGivenBackForCardPayments",
+    );
+    expect(await run()).not.toHaveProperty("cashGivenBackForCardPayments");
+    expect(await run({ nodeIds: [other.nodeId] })).toMatchObject({
+      cashGivenBackForCardPayments: "22.00",
+      byOrigin: [
+        { cashTakings: "-22.00", byMethod: [{ method: "cash", amount: "-22.00", tip: "-2.00" }] },
+      ],
+    });
+  });
+
   it("does not count pending or failed attempts beside a completed partial return", async () => {
     const paid = await target();
     for (const [state, applied, at] of [
