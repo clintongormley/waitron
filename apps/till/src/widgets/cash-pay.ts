@@ -194,6 +194,32 @@ export const cashPayStyles = css`
       align-items: start;
     }
 
+    .cash-tiles {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .cash-pay-figures wt-amount-block {
+      display: flex;
+      justify-content: center;
+      align-items: baseline;
+      gap: var(--wt-space-2);
+      padding-block: 0;
+    }
+
+    .cash-typed {
+      box-sizing: border-box;
+      block-size: var(--wt-tap-min);
+      margin-block: var(--wt-space-1);
+      padding-block: 0;
+      font-size: var(--wt-font-size-xl);
+      line-height: calc(var(--wt-tap-min) - 2 * var(--wt-field-line-width-active));
+    }
+
+    /* Nothing fills the breakdown here; as a flex item its gap would push the amount off centre. */
+    .cash-pay-figures wt-amount-block::part(breakdown) {
+      display: none;
+    }
+
     .cash-pay-footer > wt-form-actions {
       max-inline-size: none;
     }

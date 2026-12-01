@@ -261,6 +261,31 @@ it("keeps every key whole above the foot on a till while the cash is short", asy
   );
 });
 
+it("keeps the change whole above the foot on a phone on its side", async () => {
+  await page.viewport(844, 390);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  const changeAboveFoot = () => {
+    const footTop = find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
+    return find(el, "[data-cash-change]")!.getBoundingClientRect().bottom <= footTop;
+  };
+
+  tile(el, "€90")!.click();
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90.00" });
+  await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "9.48") });
+  expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("9.48")}`);
+  expect(changeAboveFoot()).toBe(true);
+
+  await pressKeys(el, ["1", "0", "0"]);
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "100" });
+  await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "19.48") });
+  expect(find(el, "[data-cash-typed]")).not.toBeNull();
+  expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("19.48")}`);
+  expect(changeAboveFoot()).toBe(true);
+});
+
 it("shows the new amount to pay when the bill grew under the chosen cash", async () => {
   const el = await mount();
   const seen = reads(el);
