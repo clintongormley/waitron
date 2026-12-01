@@ -1418,7 +1418,7 @@ mensaje indica que se puede cobrar.
 Después de pulsar **Cobrar**, comprueba el importe en la pantalla de espera e indica al cliente en
 qué lector debe acercar o insertar la tarjeta. Si el lector rechaza la tarjeta, pulsa **Reintentar**.
 
-Si el cliente cambia de idea mientras el lector SumUp espera la tarjeta, pulsa **Cancelar cobro**.
+Si el cliente cambia de idea mientras el lector espera la tarjeta, prueba **Cancelar cobro**.
 Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se
 ha cobrado nada antes de volver a cobrar. Si ya se ha cobrado la tarjeta, la caja muestra el cobro
 como realizado.

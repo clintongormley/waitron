@@ -18,6 +18,7 @@ import type {
   RefundLookup,
   RefundLookupQuery,
   RefundSend,
+  ReaderStopResult,
 } from "@waitron/payments";
 import {
   captureAttempting,
@@ -34,6 +35,7 @@ import {
 } from "@waitron/payments";
 import { billPaymentIdempotencyKey, fromMinorUnits, workingOrderIdempotencyKey } from "./client.js";
 import type { StripeClient } from "./client.js";
+import { stripeReaderStopFailure } from "./stripe-client.js";
 import "./errors.js";
 import { sendStripeRefund, lookupStripeRefund } from "./refund.js";
 import { reverseViaStripe } from "./reverse.js";
@@ -72,6 +74,27 @@ const DEFAULT_POLL = {
   intervalMs: 1000,
   sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
 };
+const STAFF_STOP_OPTIONS = { timeout: 5_000, maxNetworkRetries: 0 };
+
+type DriveOutcome =
+  | { kind: "captured"; settledAt: Date; piId: string; amount: Decimal; tipAmount?: Decimal }
+  | { kind: "unknown" }
+  | { kind: "failed"; failureReason?: string }
+  | { kind: "unclaimed"; claim: "held_elsewhere" | "not_attempting" };
+
+function captureOutcome(
+  piId: string,
+  intent: Awaited<ReturnType<StripeClient["retrievePaymentIntent"]>>,
+): DriveOutcome {
+  if (intent.status !== "succeeded") return { kind: "unknown" };
+  return {
+    kind: "captured",
+    settledAt: new Date(),
+    piId,
+    amount: fromMinorUnits(intent.amountReceived),
+    tipAmount: intent.tipAmount === undefined ? undefined : fromMinorUnits(intent.tipAmount),
+  };
+}
 
 /** Stripe keeps an idempotency key at least this long: "You can remove keys from the system
  * automatically after they're at least 24 hours old. We generate a new request if a key is reused
@@ -156,8 +179,12 @@ export class StripeTerminalProvider implements PaymentProvider {
       return workingOrderIdempotencyKey(params.workingOrderId, cancelled);
     });
 
-    const outcome = await this.drive(readerId, params.amount, stripeIdempotencyKey, (piId) =>
-      this.stamp(key, piId),
+    const outcome = await this.drive(
+      readerId,
+      params.amount,
+      stripeIdempotencyKey,
+      (piId) => this.stamp(key, piId),
+      params.onReaderCheckout,
     );
 
     if (outcome.kind === "unknown") {
@@ -290,12 +317,8 @@ export class StripeTerminalProvider implements PaymentProvider {
     amount: Decimal,
     idempotencyKey: string,
     claim: (piId: string) => Promise<"stamped" | "held_elsewhere" | "not_attempting">,
-  ): Promise<
-    | { kind: "captured"; settledAt: Date; piId: string; amount: Decimal; tipAmount?: Decimal }
-    | { kind: "unknown" }
-    | { kind: "failed"; failureReason?: string }
-    | { kind: "unclaimed"; claim: "held_elsewhere" | "not_attempting" }
-  > {
+    onReaderCheckout: CollectParams["onReaderCheckout"],
+  ): Promise<DriveOutcome> {
     let piId: string;
     try {
       const intent = await this.opts.client.createPaymentIntent({
@@ -312,36 +335,76 @@ export class StripeTerminalProvider implements PaymentProvider {
     const claimed = await claim(piId);
     if (claimed !== "stamped") return { kind: "unclaimed", claim: claimed };
 
+    let collecting = true;
+    let checkPayment = false;
+    let stopMayHaveReachedReader = false;
+    let stopInFlight: Promise<ReaderStopResult> | undefined;
+    let outcome: DriveOutcome | undefined;
     try {
       await this.opts.client.processPaymentIntent(readerId, piId);
-      for (let attempt = 0; attempt < this.poll.maxAttempts; attempt++) {
+      onReaderCheckout?.(() => {
+        if (!collecting) return Promise.resolve("unavailable");
+        stopInFlight ??= this.stopReader(readerId, piId, () => collecting).then(
+          ({ result, attempted }) => {
+            if (result === "requested") checkPayment = true;
+            else stopInFlight = undefined;
+            stopMayHaveReachedReader ||= attempted && result === "unknown";
+            return result;
+          },
+        );
+        return stopInFlight;
+      });
+      for (let attempt = 0; attempt < this.poll.maxAttempts && !checkPayment; attempt++) {
         const o = await this.opts.client.readerOutcome(readerId);
         if (o.status === "succeeded") {
-          const intent = await this.opts.client.retrievePaymentIntent(piId);
-          if (intent.status !== "succeeded") return { kind: "unknown" };
-          return {
-            kind: "captured",
-            settledAt: new Date(),
-            piId,
-            amount: fromMinorUnits(intent.amountReceived),
-            tipAmount:
-              intent.tipAmount === undefined ? undefined : fromMinorUnits(intent.tipAmount),
-          };
+          outcome = captureOutcome(piId, await this.opts.client.retrievePaymentIntent(piId));
+          break;
         }
         if (o.status === "failed") {
-          if (o.failureCode === "connection_error") return { kind: "unknown" };
-          return {
-            kind: "failed",
-            failureReason: o.failureCode,
-          };
+          outcome =
+            o.failureCode === "connection_error"
+              ? { kind: "unknown" }
+              : { kind: "failed", failureReason: o.failureCode };
+          break;
         }
-        await this.poll.sleep(this.poll.intervalMs);
+        checkPayment ||= stopMayHaveReachedReader && o.noAction === true;
+        if (!checkPayment) await this.poll.sleep(this.poll.intervalMs);
       }
-      await this.cancelReaderAction(readerId);
-      return { kind: "unknown" };
     } catch {
-      await this.cancelReaderAction(readerId);
-      return { kind: "unknown" };
+      outcome = undefined;
+    }
+    collecting = false;
+    // Stripe stops the reader's current action, so keep this attempt live until dispatch ends.
+    await stopInFlight;
+    if (checkPayment && outcome?.kind !== "captured") {
+      try {
+        const intent = await this.opts.client.retrievePaymentIntent(piId, STAFF_STOP_OPTIONS);
+        return intent.status === "requires_payment_method"
+          ? { kind: "failed" }
+          : captureOutcome(piId, intent);
+      } catch {
+        return { kind: "unknown" };
+      }
+    }
+    if (outcome === undefined) await this.cancelReaderAction(readerId);
+    return outcome ?? { kind: "unknown" };
+  }
+
+  private async stopReader(
+    readerId: string,
+    piId: string,
+    collecting: () => boolean,
+  ): Promise<{ result: ReaderStopResult; attempted: boolean }> {
+    let attempted = false;
+    try {
+      const reader = await this.opts.client.readerOutcome(readerId, STAFF_STOP_OPTIONS);
+      if (!collecting() || reader.status !== "in_progress" || reader.activePaymentIntentId !== piId)
+        return { result: "unavailable", attempted };
+      attempted = true;
+      await this.opts.client.cancelReaderAction(readerId, STAFF_STOP_OPTIONS);
+      return { result: "requested", attempted };
+    } catch (error) {
+      return { result: stripeReaderStopFailure(error), attempted };
     }
   }
 

@@ -707,13 +707,23 @@ describe("a presented bill on a handheld", () => {
   });
 
   it.each([
+    ["requested", "declined", "stripe"],
+    ["unknown", "declined", "stripe"],
+    ["unknown", "declined", "stripe", "bill_pay.card_declined", "expired_card"],
+    ["unknown", "declined", "sumup", "bill_pay.card_declined"],
     ["requested", "declined"],
     ["requested", "captured"],
     ["refused", "declined"],
     ["sending", "declined"],
   ] as const)(
-    "keeps presented Pay open for the result after stop %s, then shows %s",
-    async (stopOutcome, outcome) => {
+    "keeps presented Pay open for the result after stop %s, then shows %s (case %#)",
+    async (
+      stopOutcome,
+      outcome,
+      provider: "sumup" | "stripe" = "sumup",
+      message?: "bill_pay.card_declined",
+      failureReason?: string,
+    ) => {
       let resolve!: (outcome: PayOutcome) => void;
       const promise = new Promise<PayOutcome>((settle) => {
         resolve = settle;
@@ -722,11 +732,25 @@ describe("a presented bill on a handheld", () => {
         options?.onSubmission("table-submission");
         return promise;
       });
-      const cancel = vi.fn().mockResolvedValue({ outcome: "requested" });
+      const cancel = vi.fn().mockResolvedValue({
+        outcome: stopOutcome === "unknown" ? "unknown" : "requested",
+      });
       if (stopOutcome === "refused")
         cancel.mockRejectedValueOnce({ code: "reader.not_held", status: 409 });
       if (stopOutcome === "sending") cancel.mockReturnValueOnce(new Promise(() => {}));
-      const { el } = await openPresented({ pay, cancelBillReaderPayment: cancel });
+      const { el } = await openPresented({
+        pay,
+        cancelBillReaderPayment: cancel,
+        ...(provider === "stripe"
+          ? {
+              getDeviceEquipment: vi
+                .fn()
+                .mockResolvedValue(
+                  equipmentWith(equipmentItem("r2", "Lector 2", { provider: "stripe" })),
+                ),
+            }
+          : {}),
+      });
       await takeOnReader(el);
       const stop = () => inPresented(el, "[data-pay-cancel-reader]");
       try {
@@ -749,14 +773,16 @@ describe("a presented bill on a handheld", () => {
           .toContain(
             stopOutcome === "refused"
               ? codeMessage("reader.not_held")
-              : t("bill_pay.stop_requested"),
+              : t(stopOutcome === "unknown" ? "bill_pay.stop_unknown" : "bill_pay.stop_requested"),
           );
         expect(stop()).toBeNull();
         expect(inPresented(el, "[data-pay-stop-status]")).toBe(status);
         expect(presented(el)!.shadowRoot!.activeElement).toBe(status);
         expect(presented(el)!.busy).toBe(true);
       } finally {
-        resolve(outcome === "captured" ? { outcome, ticket: ticket() } : { outcome });
+        resolve(
+          outcome === "captured" ? { outcome, ticket: ticket() } : { outcome, failureReason },
+        );
         await flush(el);
       }
       if (outcome === "captured") {
@@ -766,7 +792,10 @@ describe("a presented bill on a handheld", () => {
         expect(presented(el)!.busy).toBe(false);
         expect(stop()).toBeNull();
         expect(await sheetMessage(el)).toBe(
-          t(stopOutcome === "refused" ? "bill_pay.card_declined" : "bill_pay.no_payment_taken"),
+          t(
+            message ??
+              (stopOutcome === "refused" ? "bill_pay.card_declined" : "bill_pay.no_payment_taken"),
+          ),
         );
         expect(inPresented(el, "[data-presented-pay-take]")).toHaveProperty("disabled", false);
       }

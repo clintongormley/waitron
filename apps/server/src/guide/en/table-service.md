@@ -1328,10 +1328,9 @@ tip. If the venue does not take tips, use the amount the refusal says can be cha
 After **Charge**, check the amount and reader on the waiting screen, then ask the guest to tap or
 insert their card on that reader. If the reader declines the card, choose **Try again**.
 
-If the guest changes their mind while the SumUp reader waits for their card, choose
-**Cancel payment**. If the till asks you to cancel on the reader, do it there. Wait for the till
-to confirm no payment was taken before trying again. If the card was charged, the till shows the
-payment as taken.
+If the guest changes their mind while the reader waits for their card, try **Cancel payment**.
+If the till asks you to cancel on the reader, do it there. Wait for the till to confirm no payment
+was taken before trying again. If the card was charged, the till shows the payment as taken.
 
 **Continue with the next guest.** After a guest pays an equal share of a table's bill, on a phone
 or a till, **Paid** shows who has paid and who is next. Press **Next** for the next guest, or
