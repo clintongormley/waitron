@@ -7,6 +7,7 @@ import { cleanupWidgets, mountWidget, quantityButton } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
 import type { PayRequest, TillBillPayDialog } from "./bill-pay-dialog.js";
+import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
 
 class BillPayLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
@@ -16,8 +17,11 @@ class BillPayLeaveApp extends LitElement {
   confirms = 0;
   requests: PayRequest[] = [];
   handheld = false;
+  quiet = false;
   override render() {
     return html`<till-bill-pay-dialog
+        .quiet=${this.quiet}
+        .quoteContext=${this.quiet ? "table bill" : ""}
         .balance=${{ workingOrderId: "bill-1", status: "open", total: "30.00", received: "0.00", reserved: "0.00", outstanding: "30.00", tips: "0.00", payments: [] }}
         .way=${"contribution"}
         .amount=${"10.00"}
@@ -341,4 +345,56 @@ it("outside-card details alone protect the draft and normalized reverts are clea
   click(form, 'input[name="external-provider"][value="connected_account"]');
   await form.updateComplete;
   expect(unload()).toBe(false);
+});
+
+/** Pay's Cash screen, once the box has answered Pay's read. */
+async function openCash(form: TillBillPayDialog) {
+  const reads: TablePayQuoteRequest[] = [];
+  form.addEventListener("bill-pay-quote", (event) =>
+    reads.push((event as CustomEvent<TablePayQuoteRequest>).detail),
+  );
+  await expect.poll(() => reads.length).toBeGreaterThan(0);
+  const figure = {
+    kind: "allocated",
+    applied: "10.00",
+    tip: "0.00",
+    change: null,
+    charged: "10.00",
+  };
+  form.checkedQuote = {
+    request: reads.at(-1)!,
+    preview: figure,
+    cash: figure,
+    refusal: null,
+    revisions: {},
+  } as TillBillPayDialog["checkedQuote"];
+  await form.updateComplete;
+  click(form, "[data-quiet-pay-cash]");
+  await form.updateComplete;
+  expect(form.shadowRoot!.querySelector("[data-cash-pay]")).not.toBeNull();
+}
+
+it("on the Cash screen, counts a typed amount as unsaved", async () => {
+  const { form } = await mount({ quiet: true });
+  await openCash(form);
+  expect(unload()).toBe(false);
+
+  const pad = form.shadowRoot!.querySelector("till-numeric-pad")!;
+  pad.shadowRoot!.querySelector<HTMLElement>('[data-key="2"]')!.click();
+  await form.updateComplete;
+
+  expect(unload()).toBe(true);
+});
+
+it("on the Cash screen, counts an amount chosen from a tile as unsaved", async () => {
+  const { form } = await mount({ quiet: true });
+  await openCash(form);
+  expect(unload()).toBe(false);
+
+  [...form.shadowRoot!.querySelectorAll<HTMLElement & { label: string }>("[data-cash-tile]")]
+    .find((tile) => tile.label === "€15")!
+    .click();
+  await form.updateComplete;
+
+  expect(unload()).toBe(true);
 });

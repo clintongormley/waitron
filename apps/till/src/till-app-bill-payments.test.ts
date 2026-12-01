@@ -3854,17 +3854,22 @@ describe("till-app: the bill's balance is read once for each answer", () => {
     await openTable(el);
     await openDialog(el, "items");
     await pressPayDish(el, 1);
-    const before = readCounts();
-    await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
-    await expect.poll(() => readCounts().bills).toBeGreaterThan(before.bills);
-    await flush(el);
-
-    expect(readCounts()).toEqual({
+    const once = (before: ReturnType<typeof readCounts>) => ({
       balance: before.balance + 1,
       bills: before.bills + 1,
       lines: before.lines + 1,
     });
+    const before = readCounts();
+    await type(el, "tendered", "50");
+    await expect.poll(() => readCounts().bills).toBeGreaterThan(before.bills);
+    await flush(el);
+    expect(readCounts()).toEqual(once(before));
+
+    const read = readCounts();
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => readCounts().bills).toBeGreaterThan(read.bills);
+    await flush(el);
+    expect(readCounts()).toEqual(once(read));
   });
 });
 
@@ -9434,7 +9439,7 @@ describe("A773 unsent-dish payment refusal", () => {
       expect(tableOrder(el)).toBe(order);
       expect(order.orderId).toBe("wo-4");
       expect(api.submitDraft).not.toHaveBeenCalled();
-      expect(paymentStart(el)!.disabled).toBe(stage === "preview");
+      expect(paymentStart(el)!.disabled).toBe(false);
       expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
     },
   );
@@ -10013,5 +10018,132 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
 
     expect(el.shadowRoot!.querySelector("till-bill-refund-dialog")).not.toBeNull();
     expect(api.getTransactionReceipt).not.toHaveBeenCalledWith("advance-sale", expect.anything());
+  });
+});
+
+describe("till-app: the Cash screen's read of the cash chosen", () => {
+  const cardFigure: AllocationPreview = {
+    kind: "allocated",
+    applied: "120.00",
+    tip: "0.00",
+    change: null,
+    charged: "120.00",
+  };
+  const cashAsks = (preview: { mock: { calls: unknown[][] } }) =>
+    preview.mock.calls
+      .map(([, ask]) => ask as BillPaymentAsk)
+      .filter((ask) => ask.method === "cash")
+      .map((ask) => ask.tendered);
+  const shownChange = (el: TillApp) => text(inDialog(el, "[data-cash-change] strong"));
+  const bottom = (el: TillApp) => inDialog(el, "[data-cash-pay] wt-form-actions")!.error;
+
+  async function openCash(el: TillApp) {
+    await openTable(el);
+    await openDialog(el, "rest");
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+    await press(el, "[data-quiet-pay-cash]");
+  }
+
+  async function tap(el: TillApp, label: string) {
+    const tile = [
+      ...dialog(el)!.shadowRoot!.querySelectorAll<HTMLElement & { label: string }>(
+        "[data-cash-tile]",
+      ),
+    ].find((each) => each.label === label)!;
+    tile.click();
+    await flush(el);
+  }
+
+  it("reads the same cash again when Exact is tapped after its read was lost", async () => {
+    let lost = false;
+    const previewBillPayment = vi.fn(async (_id: string, ask: BillPaymentAsk) => {
+      if (ask.method !== "cash") return cardFigure;
+      if (!lost) {
+        lost = true;
+        throw new TypeError("Failed to fetch");
+      }
+      return cash("120.00", "0.00");
+    });
+    const { el } = await mountApp({ previewBillPayment });
+    await openCash(el);
+
+    await tap(el, t("bill_pay.cash_exact"));
+    await expect.poll(() => cashAsks(previewBillPayment)).toEqual(["120.00"]);
+    await flush(el);
+    await tap(el, t("bill_pay.cash_exact"));
+
+    await expect.poll(() => cashAsks(previewBillPayment)).toEqual(["120.00", "120.00"]);
+    await expect.poll(() => shownChange(el)).toBe(money("0.00"));
+    expect(paymentStart(el)!.disabled).toBe(false);
+  });
+
+  it("does not read the same cash again while its read is still out", async () => {
+    const out = deferred<AllocationPreview>();
+    const previewBillPayment = vi.fn(async (_id: string, ask: BillPaymentAsk) =>
+      ask.method === "cash" ? out.promise : cardFigure,
+    );
+    const { el } = await mountApp({ previewBillPayment });
+    await openCash(el);
+
+    await tap(el, t("bill_pay.cash_exact"));
+    await expect.poll(() => cashAsks(previewBillPayment)).toEqual(["120.00"]);
+    await tap(el, t("bill_pay.cash_exact"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(cashAsks(previewBillPayment)).toEqual(["120.00"]);
+    expect(paymentStart(el)!.disabled).toBe(true);
+    out.resolve(cash("120.00", "0.00"));
+    await expect.poll(() => paymentStart(el)!.disabled).toBe(false);
+  });
+
+  it("after a refused read, Continue asks the box itself and opens the confirmation", async () => {
+    let refused = false;
+    const previewBillPayment = vi.fn(async (_id: string, ask: BillPaymentAsk) => {
+      if (ask.method !== "cash") return cardFigure;
+      if (!refused) {
+        refused = true;
+        throw { code: "server.internal", status: 500 };
+      }
+      return cash("120.00", "10.00");
+    });
+    const { el } = await mountApp({ previewBillPayment });
+    await openCash(el);
+
+    await tap(el, "€130");
+    await expect.poll(() => bottom(el)).toBe(codeMessage("server.internal"));
+    expect(shownChange(el)).toBe("–");
+    expect(paymentStart(el)!.disabled).toBe(false);
+
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    expect(cashAsks(previewBillPayment)).toEqual(["130.00", "130.00"]);
+    expect(text(inDialog(el, "[data-pay-change] dd"))).toBe(money("10.00"));
+  });
+
+  it("drops a refusal of the cash chosen before, once other cash is typed", async () => {
+    const first = deferred<AllocationPreview>();
+    const previewBillPayment = vi.fn(async (_id: string, ask: BillPaymentAsk) => {
+      if (ask.method !== "cash") return cardFigure;
+      return ask.tendered === "125.00" ? first.promise : cash("120.00", "80.00");
+    });
+    const { el } = await mountApp({ previewBillPayment });
+    await openCash(el);
+    await tap(el, "€125");
+    await expect.poll(() => cashAsks(previewBillPayment)).toEqual(["125.00"]);
+    const balanceReads = vi.mocked(api.getBillBalance).mock.calls.length;
+
+    const pad = inDialog(el, "till-numeric-pad")!.shadowRoot!;
+    for (const key of ["2", "0", "0"]) {
+      pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+      await el.updateComplete;
+    }
+    first.reject({ code: "server.internal", status: 500 });
+    await flush(el);
+
+    expect(dialog(el)!.refusal).toBeNull();
+    expect(bottom(el)).toBe("");
+    expect(vi.mocked(api.getBillBalance).mock.calls.length).toBe(balanceReads);
+    await expect.poll(() => shownChange(el)).toBe(money("80.00"));
+    expect(bottom(el)).toBe("");
+    expect(cashAsks(previewBillPayment)).toEqual(["125.00", "200"]);
   });
 });

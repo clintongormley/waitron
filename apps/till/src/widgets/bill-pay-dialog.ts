@@ -84,7 +84,13 @@ import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import type { DeviceEquipment, EquipmentRole } from "../api/device-session-api.js";
-import { BILL_PAY_WAYS, moneyPlus, typedAmount, typedMoney } from "../state/bill-payment.js";
+import {
+  BILL_PAY_WAYS,
+  cashShort,
+  moneyPlus,
+  typedAmount,
+  typedMoney,
+} from "../state/bill-payment.js";
 import type { CardEntry, PayChoice, PayMethod } from "../state/bill-payment.js";
 import type { DeferredOffer } from "../state/deferred-close.js";
 import { portionGroups } from "../state/portion-groups.js";
@@ -595,6 +601,9 @@ export class TillBillPayDialog extends LitElement {
       }
       this.picks = picks;
     }
+    const cashQuote = this.#cashScreen ? this.#openingQuote() : null;
+    const cashFigure = cashQuote?.preview ?? cashQuote?.cash;
+    if (cashFigure != null) this.#cashDue = cashFigure.applied;
     if (changed.has("refusal")) {
       this.#feedback.newRefusal();
       const shownPending = (changed.get("taken") as PayTaken | null | undefined)?.pending;
@@ -1156,8 +1165,7 @@ export class TillBillPayDialog extends LitElement {
         (view === undefined
           ? this.#quietPay()
           : html` <div class="body">
-                ${this.credited === null ? nothing : html`<p class="credited" role="status" data-pay-credited>${this.credited}</p>`}
-                ${view.body} ${readerStopControl(this.#stopControl())}
+                ${this.#credited()} ${view.body} ${readerStopControl(this.#stopControl())}
               </div>
               ${view.actions}`)
       }
@@ -1184,7 +1192,7 @@ export class TillBillPayDialog extends LitElement {
     const shownCash = cashChecked ?? previous?.cash;
     const base = shownCard?.applied ?? shownCash?.applied ?? this.#quietAmount();
     const card = this.handheld ? this.takesReaderCard : this.cardReader !== "none";
-    const acceptsTip = this.quietEntry ? this.method !== "cash" : card;
+    const acceptsTip = this.quietEntry || card;
     const tip =
       this.tipsEnabled && acceptsTip
         ? shownCard && compareDecimal(decimal(shownCard.tip), decimal("0")) > 0
@@ -1200,7 +1208,6 @@ export class TillBillPayDialog extends LitElement {
         : base === null
           ? ""
           : includingTip(base);
-    const reserved = this.balance?.reserved;
     const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
     const errors = this.#fieldErrors(own);
     const manual = this.takesManualCard || (!this.handheld && this.cardReader === "none");
@@ -1234,18 +1241,11 @@ export class TillBillPayDialog extends LitElement {
         sharePay && base !== null && this.balance !== null
           ? shareList(this.#run, stillToPay, base, this.balance.outstanding)
           : undefined,
-      body: html` ${this.credited === null ? nothing : html`<p class="credited" role="status" data-pay-credited>${this.credited}</p>`}
-      ${this.#captureWarning()} ${this.#refundNotice()}
-      ${this.handheld && this.taken?.pending !== undefined ? this.#uncertain(this.taken.pending) : nothing}
-      ${
-        reserved === undefined || compareDecimal(decimal(reserved), decimal("0")) === 0
-          ? nothing
-          : html`<p class="muted" data-pay-reserved>
-              ${t("bill_pay.reserved")} · ${this.#money(reserved)}
-            </p>`
-      }
-      ${!this.handheld && this.cardReader === "simulator" ? this.#simulationFields() : nothing}
-      ${this.rowOpen ? nothing : this.#notice()}
+      body: html`${this.#notices(
+        html`${this.#heldNotices()}
+        ${!this.handheld && this.cardReader === "simulator" ? this.#simulationFields() : nothing}`,
+        !this.rowOpen,
+      )}
       ${
         this.quietEntry
           ? html`${this.#wayFields(errors)} ${this.#entryFields(errors)}`
@@ -1425,8 +1425,7 @@ export class TillBillPayDialog extends LitElement {
       change: this.taken?.change ?? null,
       result:
         this.taken?.pending === undefined ? nothing : this.#uncertain(this.taken.pending, false),
-      notices: html`${this.credited === null ? nothing : html`<p class="credited" role="status" data-pay-credited>${this.credited}</p>`}
-      ${this.#captureWarning()} ${this.#refundNotice()} ${this.#notice()}`,
+      notices: this.#notices(),
       payments: this.#payments(),
       refusal: message === "" ? nothing : html`${message} ${recoveryLink(this.#shownRefusal)}`,
       next: () => this.#takeNext(),
@@ -1439,29 +1438,63 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #quietMethod(method: "cash" | "manual"): void {
-    const quote = this.#openingQuote();
-    this.#cashDue = (quote?.preview ?? quote?.cash)?.applied ?? null;
+    if (method === "cash") {
+      // Before cash is chosen, To pay is the card's figure without its tip.
+      const quote = this.#openingQuote();
+      this.#cashDue = (quote?.preview ?? quote?.cash)?.applied ?? null;
+      this.tendered = "";
+      this.cashTyped = false;
+    }
     this.method = method;
     this.quietEntry = true;
     this.#changedDraft();
   }
 
-  /** Every figure is the box's: before cash is chosen, what the card would pay without its tip. */
+  #credited(): TemplateResult | typeof nothing {
+    return this.credited === null
+      ? nothing
+      : html`<p class="credited" role="status" data-pay-credited>${this.credited}</p>`;
+  }
+
+  /** What Pay's screens say over their own content; `between` goes before a sticker's notice. */
+  #notices(between: TemplateResult | typeof nothing = nothing, notice = true): TemplateResult {
+    return html`${this.#credited()} ${this.#captureWarning()} ${this.#refundNotice()} ${between}
+    ${notice ? this.#notice() : nothing}`;
+  }
+
+  /** A handheld's card still in progress, and money the bill holds for cards in progress. */
+  #heldNotices(): TemplateResult {
+    const reserved = this.balance?.reserved;
+    return html`${this.handheld && this.taken?.pending !== undefined ? this.#uncertain(this.taken.pending) : nothing}
+    ${
+      reserved === undefined || compareDecimal(decimal(reserved), decimal("0")) === 0
+        ? nothing
+        : html`<p class="muted" data-pay-reserved>
+            ${t("bill_pay.reserved")} · ${this.#money(reserved)}
+          </p>`
+    }`;
+  }
+
+  /** Every figure is the box's. A read refused for anything but short cash, or never answered,
+   * leaves Continue to ask again: a request's refusal never disables the action by itself. */
   #cashPay(): TemplateResult {
     const quote = this.#openingQuote();
-    const refusal = quote?.refusal ?? null;
-    const short =
-      refusal?.code === "management.request_invalid" &&
-      (refusal.field === "tendered" || refusal.field === "addedTip");
-    this.#cashDue = (quote?.preview ?? quote?.cash)?.applied ?? this.#cashDue;
-    const ready = quote?.preview != null && !this.#heldForEquipment(false);
+    const short = cashShort(quote?.refusal);
+    const failed = quote !== null && quote.preview === null && !short;
+    const ready = quote !== null && !short && !this.#heldForEquipment(false);
     const errors = this.#fieldErrors(new Map());
     const error = short ? t("bill_pay.tendered_short") : (errors.get("tendered") ?? "");
     const read = (value: string, typed: boolean) => {
       if (!this.isConnected || !this.#active || this.busy) return;
+      const same = value === this.tendered && typed === this.cashTyped;
+      if (same && !failed) return;
+      if (same) this.#quoteKey = "";
       this.tendered = value;
       this.cashTyped = typed;
       this.#keyRead = typed;
+      // The read for the cash chosen before no longer counts, though the next waits for the keys.
+      this.#emit("bill-pay-quote-stale");
+      this.#feedback.dismiss("refusal");
       this.#changedDraft();
       this.#changed("tendered");
     };
@@ -1472,14 +1505,9 @@ export class TillBillPayDialog extends LitElement {
       typed: this.cashTyped,
       change: quote?.preview?.change ?? null,
       error,
-      bottom:
-        error ||
-        (refusal === null || short
-          ? this.#bottomMessage(errors)
-          : refusalText(refusal, { checkTime: this.checkTimeOffered, billPayment: true })),
+      bottom: error || this.#bottomMessage(errors),
       recovery: recoveryLink(this.#shownRefusal),
-      notices: html`${this.credited === null ? nothing : html`<p class="credited" role="status" data-pay-credited>${this.credited}</p>`}
-      ${this.#captureWarning()} ${this.#refundNotice()} ${this.#notice()}`,
+      notices: this.#notices(this.#heldNotices()),
       busy: this.busy,
       ready,
       back: () => (this.quietEntry = false),
