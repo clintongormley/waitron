@@ -44,7 +44,6 @@ import { departments } from "./venue-service/service.js";
  * vocabulary.
  */
 export const fiscalState = enumType(["recorded", "not_applicable"]);
-// Why a corrective was issued: "article_80" is R1, "other" R4; a receipt's corrective is R5 either way.
 export const correctionReason = enumType(["article_80", "other"]);
 
 export const saleLineAdvanceRole = enumType(["payment_on_account", "deduction"]);

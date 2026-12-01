@@ -265,7 +265,7 @@ Today a corrective's type is guessed: R4 when it is a replacement, else R1
 - Generated: core's starting migration and snapshot
 - Test: `packages/db/src/schema/sales.test.ts`
 
-**Interfaces:** Produces `sales.correction_reason`, `label("correction_reason").$type<"article_80" | "other">()`,
+**Interfaces:** Produces `sales.correction_reason`, `correctionReason("correction_reason")` (an `enumType`, checked by `sales_correction_reason_value_ck`),
 null exactly when `corrects_sale_id` is null (`sales_correction_reason_ck`). "article_80" is R1 (or R5);
 "other" is R4 (or R5).
 

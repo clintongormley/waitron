@@ -2011,7 +2011,7 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
     const { saleId: replacementId } = await withTransaction(suite.db, (tx) =>
       recordReplacement(tx, backend, {
         origin: deviceOrigin(deviceId),
-        operationDescription: "Venta en establecimiento",
+        operationDescription: "Sale on premises",
         nodeId,
         seriesId: fullRectSeriesId,
         correctsSaleId: replacedId,

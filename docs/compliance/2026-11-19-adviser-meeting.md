@@ -838,7 +838,7 @@ changes in what Waitron does. Copy it into the shared Google Doc before sending.
 Question 15, in both parts, was added on 28 November from the owner's decisions of that day in
 session waitron-84 ([corrections by substitution](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), decisions D1 to D10, each with the owner's
 words; its §5 lists what to ask). These are our best guesses, not the owner's words: R4 for splitting
-or cancelling a printed full invoice (D4), the three ways of changing a full invoice's customer (D5),
+and R1 for cancelling a printed full invoice (D4), the three ways of changing a full invoice's customer (D5),
 the credit's place in the ticket series (D6) and both documents carrying the ticket's date of
 operation (D10). The owner's words on the dates were "ok build the dates the way you think and ask
 for confirmation". Its last point is Q64 of [asesor-questions.md](asesor-questions.md), reworded for

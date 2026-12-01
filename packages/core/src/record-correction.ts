@@ -129,9 +129,9 @@ export interface RecordCorrectionInput {
    */
   byRestatement?: true;
   /**
-   * Why the corrective is issued, stored on `sales.correction_reason` and filed: "article_80" for
-   * a change article 80 of the VAT law names, "other" for any other error. A whole credit of a
-   * full invoice must state it; "other" is refused with `sale.correction_unsupported` on anything
+   * Why the corrective is issued, stored on `sales.correction_reason` and filed: on a full
+   * invoice "article_80" files an R1 and "other" an R4. A whole credit of a full invoice must
+   * state it; "other" is refused with `sale.correction_unsupported` on anything
    * else. Absent, "article_80".
    */
   reason?: "article_80" | "other";

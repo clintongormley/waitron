@@ -68,7 +68,8 @@ declare module "@waitron/shared" {
     "fiscal.taxpayer_domicile_missing": Record<string, never>;
     /** The invoice cannot take the correction asked for. Without `fullInvoice`, the invoice names
      * a customer. With `fullInvoice`, the invoice names nobody, is not an F1 or the replacement
-     * of one, or a whole-invoice credit was asked. */
+     * of one, or a whole-invoice credit states no `reason`. With or without it, `reason` "other"
+     * on anything but a whole credit of a full invoice. */
     "sale.correction_unsupported": { saleId: string };
     /** Thrown by `recordReplacement` when the invoice already has a replacement. Refused before a
      * number is allocated. */
