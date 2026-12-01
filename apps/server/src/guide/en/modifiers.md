@@ -106,7 +106,7 @@ is off the menu and asks for a new choice, answer it and save first. Reopen the 
 change to remove the extra.
 
 To change a dish already sent at a table, tap it among the sent dishes at the top of the
-order, press **More** (⋮) at the end of its row, choose **Dish details**, change it and press
+order, press **More** (⋮) at the end of its row, choose **Change…**, change it and press
 **Change dish**. Only that dish is saved, and the station gets the change. A row of identical dishes
 changes together. To take one or more sent dishes off the bill, use **Cancel…**, which opens
 **Cancel item**. Once the station has started a dish, or any of it has been served, it can no longer be changed.
@@ -151,7 +151,7 @@ note. At the Counter, tap **ⓘ** beside the dish. The same screen opens with th
 to, such as **Save · €23.50**. On a dish that counts in a set menu, the top shows what it adds to
 the bill and **Save** shows no amount. **Save** stays greyed until you change something. Near the foot,
 **Contains** lists the dish's allergens together with those of the extras picked. While a sent dish can
-still be changed, its **Dish details** shows its lists with the same buttons.
+still be changed, **Change…** under its **More** (⋮) shows its lists with the same buttons.
 
 The operator reads the staff name throughout. The till is a staff screen: the diner's wording is
 what the receipt prints, and the station's is what the ticket prints.

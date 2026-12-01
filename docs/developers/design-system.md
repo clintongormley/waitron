@@ -7288,14 +7288,14 @@ always stand alone.
 
 On the till, a sent row opened in place serves with Serve 1 (its first member left) and Serve {N}
 (every member left); an opened row of several, which opening unfolds ([The order's sent rows](#the-orders-sent-rows-till)),
-also draws one row per portion, whose Serve 1 serves that portion; Mark served and Undo served in its details window ask how many and act on its first that
-many members; Move station takes every member; Change dish changes every member; Move dishes picks the row's first members whole
+also draws one row per portion, whose Serve 1 serves that portion; Undo served in its More sheet asks how many and takes back its first that
+many members; Move to station… takes every member; Change… changes every member; Move dishes picks the row's first members whole
 ([The dish picker](#the-dish-picker)); Discount… and Cancel… act on the row, all of it
 or a count of it. On a sent row that joins served portion lines to lines with dishes left, Cancel… and
-Discount… act on the lines left, and Cancel served… and Discount served… on the served lines alone (named by
-their own lines). A single line partly served is one line, so there Discount… takes the whole line and Cancel… the whole
-line on an open bill (on a settled bill Cancel…'s count leaves the served portions out), and Cancel
-served… and Discount served… are not offered. Fire now releases every member of the row with its extras in one group.
+Discount… first ask which part, "2 not served yet" (the lines left) or "1 served" (the served lines
+alone, named by their own lines). A single line partly served is one line, so there Discount… takes the whole line and Cancel… the whole
+line on an open bill (on a settled bill Cancel…'s count leaves the served portions out), and neither
+asks which part. Fire now releases every member of the row with its extras in one group.
 Finish table keeps a cancellation for each dish and groups the slips according to the station's
 setting. On the station screen a tap or a move takes every member, and the pass only draws the rows. These lists keep
 one row per portion: the counter basket
@@ -7406,8 +7406,18 @@ words in `--wt-color-primary-text`, sharing the width equally (Serve 1, and Serv
 than one is left, or one Serve for a weighed dish or one not counted in whole portions), and at
 the box's right edge **More**, a `wt-row-actions` with the `kebab` icon named "More for" and the
 dish, opening the till's menu sheet (`bottom-sheet`, `sheet-variant="menu"`) headed by the row's
-quantity and name. The sheet holds **Dish details** (`menu-details` icon), which opens the dish's
-details window, as a held press on any of the bill's sent rows does. A row of one dish with no Serve buttons,
+quantity and name. The sheet (`sentDishSheet`, `apps/till/src/widgets/sent-dish-sheet.ts`) starts
+with the dish's facts in a `wt-dish-facts`: a caption of who sent it, when, and its station; its
+count, name and price; its options, its extras with their kitchen notes, and its note; its state
+with "n of m served"; and its allergens and diet labels as pills, with the allergy tag of any guest
+allergic to it. Its actions follow as icon rows with a `wt-menu-row` each: Fire now, Undo served,
+Change…, Discount…, Move to station…, then, after `rowActionTail`'s divider, Cancel… in the danger
+tone. Where Cancel… or Discount… must ask which part, the sheet stays open and two `wt-answer-row`s
+take the actions' place. Undo served asks how many in the how-many window when more than one whole
+portion can be taken back. Change… opens a window holding only the dish's Change dish fields.
+Move to station… opens a `wt-step-sheet` (`moveStationSheet`,
+`apps/till/src/widgets/move-station-sheet.ts`): the stations as `wt-answer-row`s, the one making
+the dish marked current with "Making it now", a Back to the dish's sheet, and one tap moves it. A row of one dish with no Serve buttons,
 because a dish left is held or not released, or because it is wholly served or cancelled but
 charged, shows More alone on the dish's own line, after the price and level with the name's first
 line. Where the box is narrower than 330 px, as on a phone held

@@ -435,7 +435,7 @@ name when you reopen it at its new table or counter.
 ## Cancel a dish on a paid bill {#cancel-paid-dish}
 
 When a table has paid for a dish that is not coming, cancel it so the station stops making it and
-the guest can have a refund. Among the table's sent dishes, tap the dish, press **More** (⋮) at the end of its row, choose **Dish details** and choose **Cancel…** from the window's **More** menu.
+the guest can have a refund. Among the table's sent dishes, tap the dish, press **More** (⋮) at the end of its row and choose **Cancel…**.
 On a paid bill, it is offered only for what has not been served yet.
 
 The **Cancel item** window says **This bill is closed**. Choose **How many**, up to the number not
@@ -605,14 +605,14 @@ While the dishes are the same you still see one row on the bill and among the se
 dishes at the top of the order. A row parts as soon as one dish differs, for example once one burger
 is discounted. Among the sent dishes a served burger stays in its row, which then reads **1 of 2
 served**. Tap a sent row to open it: **Serve 1** serves one dish and, when more are left, a second button
-such as **Serve 3** serves them all. A row of two or more dishes, marked by an arrow after its price, also shows one row per dish when you open it: tap one you can serve now and **Serve 1** serves that dish alone. Tap the row again to close it. **More** (⋮), at the end of the row, offers **Dish details**, which holds the row's other actions, and its **Mark served** asks how many.
-To cancel or discount the burger already served, choose **Cancel served…** or **Discount served…** from the
-**More** menu in **Dish details**; **Cancel…** and **Discount…** there take only the burgers not yet served.
+such as **Serve 3** serves them all. A row of two or more dishes, marked by an arrow after its price, also shows one row per dish when you open it: tap one you can serve now and **Serve 1** serves that dish alone. Tap the row again to close it. **More** (⋮), at the end of the row, opens the dish's details and its other actions.
+On a row where some burgers are served, **Cancel…** and **Discount…** there first ask whether to take
+the burgers not served yet or those served.
 [**Move dishes**](table-service.md#move-dishes) lets you choose how many of a row go to another bill, each with
 its own extras. **Discount** and **Cancel** work on the row and let you choose how many of its dishes.
-**Change dish**, in **Dish details**, changes every dish of the row and lets you increase its
-count. To reduce the count, use **Cancel…**, which opens **Cancel item**. Choose **Fire now** in
-a held row's **Dish details** to send every dish in that row, with its extras.
+**Change…**, under **More** (⋮), changes every dish of the row and lets you increase its
+count. To reduce the count, use **Cancel…**, which opens **Cancel item**. Choose **Fire now** under
+a held row's **More** (⋮) to send every dish in that row, with its extras.
 
 Allergens and diet labels come from the published menu. A sent dish's details on the till keep what
 it was sent with; the kitchen screens and the table's allergy check show any correction published
@@ -620,8 +620,8 @@ since. **Patch live menu** also prints a correction slip when the correction add
 allergen on a dish sent and not yet served, ticked for a guest with that allergy; an ordinary
 publish prints none.
 
-To check a sent dish's allergens and diet labels, tap its row, press **More** (⋮), choose **Dish details** and read
-**Recorded when sent**. A dish on hold shows what is published now until you release it.
+To check a sent dish's allergens and diet labels, tap its row, press **More** (⋮) and read the
+labels under the dish. A dish on hold shows what is published now until you release it.
 
 Each weighed dish goes on its own line and moves to another bill whole. For a measure such as
 juice sold by the ml, tap the dish, type the amount into its field or use the till keypad,
@@ -922,7 +922,7 @@ If **Reopen bill** lists dishes not yet served, choose **Mark served** for any t
 something on the bill has been served and nothing has been paid, **Stop these dishes and reopen**
 stops every dish still listed and leaves it off the reopened bill, except one the kitchen had
 started or finished, which stays on it, charged. To take that charge off, tap the dish
-among the sent dishes at the top of the order, press **More** (⋮) at the end of its row, choose **Dish details** and choose **Discount…** from the window's **More** menu.
+among the sent dishes at the top of the order, press **More** (⋮) at the end of its row and choose **Discount…**.
 
 If the guests leave before anything is served, open **⋮** and choose **Nothing was served**. It is
 offered on a printed bill that has taken no payment. Get the paper receipt

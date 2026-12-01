@@ -634,7 +634,7 @@ by the design, decided, wording fixed in the build, or out of scope) is in
 are built with TILL-REDESIGN-1 and deleted as each lands. They were separate entries, many of them questions, until
 2026-11-24.
 
-- **A Quantity box beside Change dish in Dish details** (seen on phone screens, 2026-11-25).
+- **A Quantity box in the window a sent dish's ⋮ → Change… opens** (seen on phone screens, 2026-11-25).
 - **A893. Review every table state and its look (owner, 2026-10-18)**, including the new job wording.
   [Detail](till.md#a893-owner-review-of-every-table-state-and-its-look-after-a757-lands)
 - **A856. Moving and clearing share a dashed outline on the till map.** Their words say which action to take.
@@ -1163,16 +1163,16 @@ The paid-serving cases in `line-cancel.test.ts` and `line-cancel-api.test.ts` ch
 fully and partly served dishes, prior cancellations, unchanged rows after refusal and completed
 replay after serving. The unpaid served-food case retains its separate cancellation behavior.
 
-The native partial-serving cases in `apps/till/src/till-app-parties.test.ts` open a sent dish's
-window through Dish details and choose two of three remaining portions. They check the quantity buttons' 44 px targets,
-one request despite repeated confirmation, unchanged service facts until acceptance, and Undo of
-the accepted two portions. They cover English and Spanish, both themes, at 390 and 1280 px.
-These app checks use a controlled API boundary; server persistence and the physical-till trial
+The "native Undo served" cases in `apps/till/src/till-app-parties.test.ts` open a sent dish's ⋮
+sheet on a row of four with three served, choose Undo served, and take back two of the three. They
+check that the how-many window's −, +, Back and confirm buttons are at least 44 px wide and high and
+inside the screen, its accessibility, and the one request it sends. They cover English and Spanish,
+both themes, at 390 and 1280 px. These app checks use a controlled API boundary; server persistence and the physical-till trial
 remain separate. Serve 1 on the
 opened sent row is checked by the "serving from the opened row" cases in the same file: two of three
 served by pressing Serve 1 twice, one request a press, 44 px targets and Undo of the last press, in
 English at one width and theme, plus one Spanish count check. The quantity buttons use the standard size; their previous small setting measured
-32 px high in those cases on 2026-10-19.
+32 px high in the earlier serving cases on 2026-10-19.
 
 **2026-11-11:** [R3-owner](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-11-r3-owner-retire-recall.md)
 retires the Recall paths in the following historical test receipt.
