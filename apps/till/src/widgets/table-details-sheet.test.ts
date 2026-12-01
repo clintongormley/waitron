@@ -629,7 +629,7 @@ describe("till-table-details-sheet", () => {
     await vi.waitFor(() => expect(find(el, ".table-menu-primary")!.checkVisibility()).toBe(true));
     const box = (selector: string) => find(el, selector)!.getBoundingClientRect();
     expect(box(".table-menu-swatch").top).toBeCloseTo(box("h2").top);
-    const card = find(el, "[data-row-choice]")!.parentElement!;
+    const card = find(el, "[data-sheet-group]")!;
     expect(card.getBoundingClientRect().left).toBeCloseTo(box(".table-menu-primary").left);
     expect(card.getBoundingClientRect().right).toBeCloseTo(box(".table-menu-primary").right);
     const surface = find(el, "wt-row-actions")!.shadowRoot!.querySelector('[part="sheet"]')!;

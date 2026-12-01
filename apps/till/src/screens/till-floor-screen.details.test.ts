@@ -191,6 +191,7 @@ describe("till-floor-screen's details sheet", () => {
     const open = sheet.shadowRoot!.querySelector(".table-menu-primary")!.getBoundingClientRect();
     expect(layout.left).toBeCloseTo(open.left);
     expect(layout.right).toBeCloseTo(open.right);
+    expect(layout.top).toBeCloseTo(actions.at(-1)!.getBoundingClientRect().bottom);
     expect(actions[1]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(first.bottom);
     const join = sheet.shadowRoot!.querySelector('[data-today-action="join-with"]')!;
     const chevron = join
