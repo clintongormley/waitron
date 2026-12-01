@@ -1,6 +1,6 @@
 # A1760: close an empty table bill from its ⋮, and the bill sheet on a wide till
 
-Status: PLAN FOR APPROVAL (fresh Claude read 1 Dec 23:40: no must-fix; its four should-fix points and three nits are applied). Lane O, worktree `waitron-fix-o-a1760-close-empty-bill`, branch
+Status: built on this branch. Cleared by the watcher 1 Dec 23:32 with three changes (lane O's questions.md); fresh Claude read 1 Dec 23:40. Where the build differs from the text below, "As built" at the end says so. Lane O, worktree `waitron-fix-o-a1760-close-empty-bill`, branch
 `fix/o-a1760-close-empty-bill`, from main 73c5db9ae1.
 
 ## Fiscal finding (run, not read)
@@ -165,3 +165,20 @@ The owner's cut row at 1024×768 did not reproduce: five rows fit with room to s
 till's window shorter than its screen (browser bars), or was a notice lying over the sheet's
 bottom? **Default:** ship the scroller fix above, which is right at any height, and ask the owner
 for a picture only if the cut comes back.
+
+## As built (2 Dec)
+
+- **Last bill:** the till uses `finishWaitsOn` (`apps/till/src/state/bill-state.ts`), the test
+  `finishBlocker` uses, not `billOwes`: a bill left unpaid by its guests does not hold the table,
+  and a bill holding only a free dish does (the watcher's change 1). After a plain close the till
+  looks again at the bills it reads back, and runs Finish table if none is left that it waits on.
+- **Refusals:** a fully paid bill is refused as `bill.paid`, an open bill holding a payment as
+  `bill.payments_received` (the watcher's change 2), a bill outside a party as `bill.other_party`,
+  and a copied bill still waiting for "Has this table paid?" as `copied_bill.unanswered`, as merge
+  refuses it. The till words a payment refusal with its own `table.close_bill_paid`.
+  `closeEmptyBill` checks the bill with `refuseClosedBill` and `refuseBillWithPayments`, as merge
+  does; `requireUntouched`, left with no caller, is deleted.
+- **Sheet:** measured with six rows at 1024×768 (the watcher's change 3); they fit, and the heading
+  stays fixed while rows scroll on a short window.
+- **Guide:** "If it is the table's only bill, or the others are paid, the table finishes." The
+  Spanish says the same.

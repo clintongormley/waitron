@@ -1028,8 +1028,7 @@ posteriores no aparezcan en él.
 ## Mover platos a otra cuenta {#move-dishes}
 
 Cuando un cliente decide pagar sus propias bebidas, pasa esos platos a una cuenta suya. Abre el menú
-**⋮** y elige **Mover platos**. Está disponible en una cuenta de mesa que sigue abierta, aunque
-parte de ella ya esté pagada.
+**⋮** y elige **Mover platos**. Está disponible aunque parte de la cuenta ya esté pagada.
 
 Elige cuántos platos quieres mover con **+** y **−**. Cada fila muestra cuántos hay en la cuenta.
 Los extras van con su plato y los platos al peso pasan enteros. La caja limita cuántos puedes
