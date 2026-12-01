@@ -81,7 +81,7 @@ describe("till-receipt-full-invoice", () => {
 
   it.each([
     ["sale.reissue_not_admitted", "correction_open"],
-    ["sale.reissue_not_admitted", "advance"],
+    ["sale.reissue_not_admitted", "advance_taken_off"],
     ["fiscal.credit_not_admitted", "unsupported"],
   ])("on %s (%s) draws its own reason's words and no button", async (code, reason) => {
     const { el } = await mount(
