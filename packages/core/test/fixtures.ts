@@ -248,3 +248,53 @@ export async function giveBack(seat: SaleSeat, saleId: SaleId, gross: string, li
     return { preview, correctionId };
   });
 }
+
+// A divided set menu's own row files 0.00 and carries minus its price as its part; its dishes
+// are top-level rows, as the till files them, each carrying its share of that price.
+export function dividedSetMenu(): RecordSaleLine[] {
+  return [
+    {
+      lineNo: 1,
+      name: "Takeaway menu",
+      descriptions: { "es-ES": "Takeaway menu" },
+      quantity: "1",
+      unitPrice: "0.00",
+      vatRate: "21.00",
+      lineTotal: "0.00",
+      lineGross: "0.00",
+      setMenuRole: "set_menu",
+      setMenuPart: decimal("-14.00"),
+    },
+    {
+      lineNo: 2,
+      name: "Soup",
+      descriptions: { "es-ES": "Soup" },
+      quantity: "1",
+      unitPrice: "3.25",
+      vatRate: "10.00",
+      lineTotal: "3.25",
+      lineGross: "3.58",
+      setMenuRole: "dish",
+      setMenuPart: decimal("3.58"),
+    },
+    {
+      lineNo: 3,
+      name: "Burger",
+      descriptions: { "es-ES": "Burger" },
+      quantity: "1",
+      unitPrice: "8.61",
+      vatRate: "21.00",
+      lineTotal: "8.61",
+      lineGross: "10.42",
+      setMenuRole: "dish",
+      setMenuPart: decimal("10.42"),
+    },
+  ];
+}
+
+export const dividedSetMenuSplit = {
+  vatBreakdown: [
+    { rate: decimal("10.00"), base: decimal("3.25"), tax: decimal("0.33") },
+    { rate: decimal("21.00"), base: decimal("8.61"), tax: decimal("1.81") },
+  ],
+};

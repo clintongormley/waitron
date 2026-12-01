@@ -59,6 +59,7 @@ import {
   checkPartialCorrectionHistory,
 } from "./partial-correction-breakdown.js";
 import type { RecordSaleLine } from "./record-sale.js";
+import { standingCredit, type StandingCredit } from "./standing-credit.js";
 
 const ZERO = decimal("0");
 
@@ -93,13 +94,16 @@ export interface RecordCorrectionInput {
   /**
    * Credits the whole invoice: the corrective's VAT breakdown is the original's stored one,
    * negated, instead of one derived from `lines`, whose per-rate tax can differ from the invoice's
-   * by a cent. Refused with `sale.correction_not_whole` unless `total` is minus the original's and
-   * nothing corrects the original yet; with `sale.total_mismatch` unless the copy sums to `total`;
+   * by a cent. Refused with `sale.correction_not_whole` unless `total` is minus the original's;
+   * with `sale.total_mismatch` unless the copy sums to `total`;
    * and with `sale.correction_lines_mismatch` unless, rate by rate, the lines' totals are the
    * copy's base and the gross amounts they state are its base plus tax. Its lines must also
    * reverse the invoice line for line (`sale.correction_line_not_reversed`): each names, in
    * `correctsLineId`, a different invoice line, with that line's product, minus its quantity and
-   * minus its line total, and every invoice line is named.
+   * minus its line total, and every invoice line is named. An invoice that corrections already
+   * correct is credited at what it stands at instead: `total` and the lines must be
+   * `standingCredit`'s, whose breakdown is stored and filed, and not zero, or it is refused with
+   * `sale.correction_not_whole`, as it is when `standingCredit` cannot read what is left.
    */
   wholeInvoice?: boolean;
   /**
@@ -315,7 +319,8 @@ export async function recordCorrection(
     derived ??
     wholeInvoiceBreakdown(
       correctsSaleId,
-      { ...original, correctionCount: earlier.corrections.length },
+      original,
+      await standingFor(tx, correctsSaleId, original, earlier, totalCents, input.lines),
       totalCents,
       input.lines,
     );
@@ -354,7 +359,7 @@ export async function recordCorrection(
         });
       }
     }
-    if (wholeLineRows !== undefined) {
+    if (wholeLineRows !== undefined && earlier.corrections.length === 0) {
       assertReversesLineForLine(correctsSaleId, wholeLineRows, onInvoice);
     }
   }
@@ -588,37 +593,90 @@ function assertReversesLineForLine(
 }
 
 /**
- * The original's stored breakdown negated, for a credit of the whole invoice. Refused unless the
- * credit is minus the invoice's total and the first correction of it, so the two net to zero rate
- * by rate; and unless the copy sums to the credit and the lines carry its bases and, where they
- * state one, its gross, so the record agrees with its own total and with the lines stored beside
- * it. A line stating no gross counts as none at its rate; a rate where no line states one is not
- * compared, so an invoice whose lines were written without one can still be credited.
+ * What a whole credit of an invoice holding corrections must equal, `standingCredit`'s answer; null
+ * for an invoice nothing corrects yet. Refused with `sale.correction_not_whole` unless the credit's
+ * total, and then each of its lines, are that answer's, and that answer is not zero. A history
+ * `standingCredit` cannot read refuses the same way: the credit cannot be shown to be whole.
+ */
+async function standingFor(
+  tx: Transaction,
+  saleId: SaleId,
+  original: { total: number },
+  earlier: EarlierCorrections,
+  totalCents: number,
+  lines: readonly RecordSaleLine[],
+): Promise<VatBreakdownLine[] | null> {
+  const correctionCount = earlier.corrections.length;
+  if (correctionCount === 0) return null;
+  const notWhole = () =>
+    new AppError("sale.correction_not_whole", {
+      saleId,
+      invoiceTotal: centsToDecimal(original.total),
+      correctionCount,
+      correction: centsToDecimal(totalCents),
+    });
+  const standsAt = earlier.corrections.reduce((sum, row) => sum + row.total, original.total);
+  if (totalCents !== -standsAt || standsAt === 0) throw notWhole();
+  let standing: StandingCredit;
+  try {
+    standing = await standingCredit(tx, saleId);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "sale.correction_history_unusable") {
+      throw notWhole();
+    }
+    throw error;
+  }
+  const facts = (rows: readonly RecordSaleLine[]) =>
+    saleLineRows("", rows, { corrective: true })
+      .map((row) =>
+        JSON.stringify([
+          row.correctsLineId,
+          row.productId,
+          row.vatRate,
+          row.quantity,
+          row.lineTotal,
+          row.lineGross,
+          row.setMenuPart ?? null,
+        ]),
+      )
+      .sort()
+      .join("\n");
+  if (facts(lines) !== facts(standing.lines)) throw notWhole();
+  return standing.vatBreakdown;
+}
+
+/**
+ * The breakdown of a credit of the whole invoice: the original's stored one negated, or for an
+ * invoice holding corrections `standing`, `standingCredit`'s. For an uncorrected invoice, refused
+ * unless the credit is minus the invoice's total; then refused unless the breakdown sums to the
+ * credit and the lines carry its bases and, where they state one, its gross, so the record agrees
+ * with its own total and with the lines stored beside it. A line stating no gross counts as none
+ * at its rate; a rate where no line states one is not compared, so an invoice whose lines were
+ * written without one can still be credited.
  */
 function wholeInvoiceBreakdown(
   saleId: SaleId,
-  original: {
-    total: number;
-    correctionCount: number;
-    vatBreakdown: { rate: string; base: string; tax: string }[];
-  },
+  original: { total: number; vatBreakdown: { rate: string; base: string; tax: string }[] },
+  standing: VatBreakdownLine[] | null,
   totalCents: number,
   lines: readonly RecordSaleLine[],
 ): VatBreakdownLine[] {
   const correction = centsToDecimal(totalCents);
-  if (totalCents !== -original.total || original.correctionCount > 0) {
+  if (standing === null && totalCents !== -original.total) {
     throw new AppError("sale.correction_not_whole", {
       saleId,
       invoiceTotal: centsToDecimal(original.total),
-      correctionCount: original.correctionCount,
+      correctionCount: 0,
       correction,
     });
   }
-  const breakdown = original.vatBreakdown.map((group) => ({
-    rate: decimal(group.rate),
-    base: negateDecimal(decimal(group.base)),
-    tax: negateDecimal(decimal(group.tax)),
-  }));
+  const breakdown =
+    standing ??
+    original.vatBreakdown.map((group) => ({
+      rate: decimal(group.rate),
+      base: negateDecimal(decimal(group.base)),
+      tax: negateDecimal(decimal(group.tax)),
+    }));
   assertSumsTo(breakdown, correction);
   for (const rate of [...breakdown.map((g) => g.rate), ...lines.map((l) => decimal(l.vatRate))]) {
     const atRate = (other: Decimal) => compareDecimal(other, rate) === 0;

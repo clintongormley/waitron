@@ -81,8 +81,9 @@ declare module "@waitron/shared" {
      * exactly zero, and any positive one, is accepted. Refused before a number is allocated. */
     "sale.correction_exceeds_total": { saleId: string; remaining: string; correction: string };
     /** Thrown by `recordCorrection` for a whole-invoice credit (`wholeInvoice`) whose `correction`,
-     * at the cent, is not minus `invoiceTotal`, or of an invoice that `correctionCount` corrective
-     * invoices already correct. Refused before a number is allocated. */
+     * at the cent, is not minus `invoiceTotal`; or, for an invoice that `correctionCount` corrective
+     * invoices already correct, that is not what `standingCredit` answers for it, total and lines,
+     * or that leaves it at zero. Refused before a number is allocated. */
     "sale.correction_not_whole": {
       saleId: string;
       invoiceTotal: string;
