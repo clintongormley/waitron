@@ -506,6 +506,18 @@ describe("the band in what the painter edits", () => {
     }
   });
 
+  test("the hours editor band meets the top and both edges of the modal", async () => {
+    const { frame } = await open();
+    frame.phoneFooter = true;
+    frame.band = "special";
+    await frame.updateComplete;
+    const edge = modal(frame).shadowRoot!.querySelector('[part="body"]')!.getBoundingClientRect();
+    const drawn = band(frame)!.getBoundingClientRect();
+    expect(drawn.left).toBeCloseTo(edge.left, 0);
+    expect(drawn.right).toBeCloseTo(edge.right, 0);
+    expect(drawn.top).toBeCloseTo(edge.top, 0);
+  });
+
   test("a special day's band is the special-day purple", async () => {
     const { frame } = await open();
     frame.band = "special";

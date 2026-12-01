@@ -140,6 +140,9 @@ export const painterZonePickerStyles = css`
   .owner-strip wt-segmented-control {
     max-width: none;
   }
+  .owner-strip wt-segmented-control::part(button) {
+    font-size: var(--wt-font-size-md);
+  }
   .owner-strip wt-segmented-control[data-zone] {
     --wt-segmented-selected-fill: var(--wt-color-surface);
     --wt-segmented-selected-ink: var(--wt-color-text);

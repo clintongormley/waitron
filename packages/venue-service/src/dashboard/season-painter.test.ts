@@ -18,6 +18,7 @@ import {
   withDays,
   type Write,
 } from "../testing/season-painter-fixture.js";
+import { VENUE_SERVICE_STRINGS } from "./strings.js";
 import "./season-painter.js";
 
 let painter: SeasonPainter | undefined;
@@ -162,6 +163,9 @@ it("titles the painter '<season>: standard week' and says which weeks it edits, 
   expect(chip(painter, "season")!.textContent!.trim()).toBe("Winter · 1 Dec – 28 Feb");
   const covers = chip(painter, "covers")!;
   expect(covers.getAttribute("slot")).toBe("coverage");
+  expect(chip(painter, "week-summary")?.textContent?.trim()).toBe(
+    "Every week from 1 Dec to 28 Feb opens these hours, except on special days.",
+  );
   expect(covers.textContent!.trim()).toBe(
     "Changes every week from 1 Dec to 28 Feb for Restaurant.",
   );
@@ -179,6 +183,11 @@ it("titles the painter '<season>: standard week' and says which weeks it edits, 
   setLocale("es");
   const spanish = (await mount()).painter;
   expect(frame(spanish).heading).toBe("Winter: semana estándar");
+  expect(chip(spanish, "week-summary")?.textContent?.trim()).toBe(
+    VENUE_SERVICE_STRINGS.es["painter.week_shows"]
+      .replace("{from}", "1 dic")
+      .replace("{to}", "28 feb"),
+  );
   expect(chip(spanish, "covers")!.textContent!.trim()).toBe(
     "Cambia todas las semanas del 1 dic al 28 feb para Restaurant.",
   );
@@ -198,9 +207,10 @@ it("a viewer sees the line saying which weeks it edits too", async () => {
   await settle(painter);
   expect(chip(painter, "period-saved")).toBeNull();
   expect(frame(painter).heading).toBe("Winter: standard week");
-  expect(chip(painter, "covers")!.textContent!.trim()).toBe(
+  expect(chip(painter, "week-summary")?.textContent?.trim()).toBe(
     "Every week from 1 Dec to 28 Feb opens these hours, except on special days.",
   );
+  expect(chip(painter, "covers")).toBeNull();
 });
 
 it("lists active departments and shows only the chosen department’s zones", async () => {
@@ -212,6 +222,9 @@ it("lists active departments and shows only the chosen department’s zones", as
   expect(picker(painter).value).toBe("d1");
   expect(chip(painter, "zone-z1")?.textContent).toContain("Dining room");
   expect(chip(painter, "zone-z2")?.textContent).toContain("Terrace");
+  const department = picker(painter).shadowRoot!.querySelector('[part~="button"]')!;
+  const zone = chip(painter, "zone-z2")!.querySelector("span")!;
+  expect(getComputedStyle(department).fontSize).toBe(getComputedStyle(zone).fontSize);
   await pick(painter, "d3");
   expect([chip(painter, "zone-z1"), chip(painter, "zone-z2")]).toEqual([null, null]);
 });
@@ -1009,7 +1022,15 @@ describe.each(["en", "es"] as const)("the bar (%s)", (locale) => {
       await page.viewport(1280, 900);
       setLocale(locale);
       const { painter } = await mount({ model: busyRestaurant() });
-      expect(lines(chip(painter, "covers")!)).toBe(1);
+      const header = frame(painter).shadowRoot!;
+      const title = header.querySelector("h2")!.getBoundingClientRect();
+      expect(chip(painter, "week-summary")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        title.bottom,
+      );
+      const covers = chip(painter, "covers")!;
+      const save = header.querySelector('[data-test="save"]')!.getBoundingClientRect();
+      expect(covers.getBoundingClientRect().top).toBeGreaterThanOrEqual(save.bottom);
+      expect(lines(covers)).toBe(1);
     } finally {
       await page.viewport(old[0]!, old[1]!);
     }

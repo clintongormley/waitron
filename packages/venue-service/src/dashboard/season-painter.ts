@@ -752,6 +752,10 @@ export class SeasonPainter extends LitElement {
     const underlay = zone
       ? (this.draft.get(departmentKey(department.id)) ?? NOTHING_BY_KEY)
       : NOTHING_BY_KEY;
+    const range = {
+      from: formatMonthDay(season.startsOn),
+      to: formatMonthDay(seasonLastDay(this.model.seasons, season.startsOn)),
+    };
     return html`<painter-frame
         .open=${this.open}
         phoneFooter
@@ -774,13 +778,17 @@ export class SeasonPainter extends LitElement {
         ${this.readOnly ? nothing : paintKeyboardHint()}
         ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
         ${this.seasonChip()}
-        <p slot="coverage" data-test="covers">
-          ${format(this.readOnly ? "painter.week_shows" : "painter.week_covers", {
-            from: formatMonthDay(season.startsOn),
-            to: formatMonthDay(seasonLastDay(this.model.seasons, season.startsOn)),
-            owners: this.coverageOwners(zone?.name ?? department.name),
-          })}
-        </p>
+        <p slot="summary" data-test="week-summary">${format("painter.week_shows", range)}</p>
+        ${
+          this.readOnly
+            ? nothing
+            : html`<p slot="coverage" data-test="covers">
+                ${format("painter.week_covers", {
+                  ...range,
+                  owners: this.coverageOwners(zone?.name ?? department.name),
+                })}
+              </p>`
+        }
         ${this.picker(department)}
         ${this.readOnly ? nothing : this.paintRow(department, chosen, zone)}
         ${

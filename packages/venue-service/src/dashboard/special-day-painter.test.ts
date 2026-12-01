@@ -1210,6 +1210,32 @@ it("at 390px the side panel sits above the dates and nothing scrolls sideways", 
   }
 });
 
+it("scrolls the painting hint with the phone date picker while keeping Save in view", async () => {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const { painter } = await mount();
+    const details = painter.shadowRoot!.querySelector("wt-disclosure")!;
+    await userEvent.click(details.shadowRoot!.querySelector("button")!);
+    const add = part(painter, "add-dates")!;
+    await expect.poll(() => add.checkVisibility()).toBe(true);
+    await userEvent.click(add);
+    await settle(painter);
+    expect(painter.shadowRoot!.querySelector("add-dates-calendar")).not.toBeNull();
+    const hint = part(painter, "hint")!;
+    const scroller = painter.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    scroller.scrollTop = 0;
+    const top = hint.getBoundingClientRect().top;
+    const save = saveButton(painter).getBoundingClientRect().top;
+    scroller.scrollTop = 100;
+    expect(scroller.scrollTop).toBe(100);
+    expect(hint.getBoundingClientRect().top).toBeLessThan(top);
+    expect(saveButton(painter).getBoundingClientRect().top).toBe(save);
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
 it("folds a stored day's details on a phone and opens them for a name refusal", async () => {
   const previous = [window.innerWidth, window.innerHeight] as const;
   try {
@@ -1222,7 +1248,7 @@ it("folds a stored day's details on a phone and opens them for a name refusal", 
     expect(details?.open).toBe(false);
     const button = details.shadowRoot!.querySelector("button")!;
     const name = painter.shadowRoot!.querySelector("wt-input[name=name]")!;
-    expect(button.textContent).toContain("Christmas dinners · 14–⁠15 Dec, 25 Dec · Every year");
+    expect(button.textContent).toContain("Christmas dinners · 14–⁠15 Dec, 25 Dec · every year");
     expect(lines(button.querySelector(".heading")!)).toHaveLength(1);
     await expect.poll(() => name.checkVisibility()).toBe(false);
     expect(part(painter, "covers")!.textContent!.trim()).toBe(
@@ -1249,6 +1275,13 @@ it("starts a new dated day on the phone with room for its grid and no early erro
     const details = painter.shadowRoot!.querySelector("wt-disclosure")!;
     expect(details.open).toBe(false);
     expect(details.heading).toBe("Add a name · 14 Dec");
+    const heading = details.shadowRoot!.querySelector('[part="heading"]')!;
+    const probe = document.createElement("span");
+    probe.style.color = "var(--wt-color-text-muted)";
+    painter.shadowRoot!.append(probe);
+    expect(getComputedStyle(heading).color).toBe(getComputedStyle(probe).color);
+    probe.remove();
+    expect(getComputedStyle(heading, "::before").content).toBe('"*"');
     tick(painter, "2026-12-14").click();
     await settle(painter);
     expect(details.open).toBe(false);

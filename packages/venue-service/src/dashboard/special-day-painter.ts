@@ -303,6 +303,9 @@ export class SpecialDayPainter extends LitElement {
           container-type: size;
           overflow-y: auto;
         }
+        .body[data-date-picker] {
+          border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+        }
         .edit-layout {
           flex: none;
           flex-direction: column;
@@ -1641,10 +1644,12 @@ export class SpecialDayPainter extends LitElement {
     const needsAttention = Boolean(
       nameError || errors.dates || repeatRefusal || this.refused?.field === "dates",
     );
+    const name = this.draft.name.trim();
+    const missingName = !name && dates.length > 0;
     const summary = [
-      this.draft.name.trim() || (dates.length ? t("special.add_name") : ""),
+      name || (missingName ? t("special.add_name") : ""),
       formatDateRuns(dates),
-      this.draft.repeatsYearly ? t("special.every_year") : "",
+      this.draft.repeatsYearly ? t("special.repeats_summary") : "",
     ]
       .filter(Boolean)
       .join(" · ");
@@ -1652,6 +1657,7 @@ export class SpecialDayPainter extends LitElement {
       ${this.loading ? html`<p data-test="loading" role="status">${t("special.loading")}</p>` : nothing}
       <wt-disclosure
         .heading=${summary || t("special.edit")}
+        ?data-missing-name=${missingName}
         .open=${!this.phone.matches || needsAttention || (!this.loading && (this.detailsOpen ?? !dates.length))}
         ?has-error=${needsAttention}
         @wt-toggle=${(event: CustomEvent<{ open: boolean }>) => {
@@ -1774,6 +1780,11 @@ export class SpecialDayPainter extends LitElement {
       count: String(dates.length),
       dates: formatDateRuns(dates),
     });
+    const hint =
+      editable && !this.offered && dates.length > 0 && this.department()
+        ? paintKeyboardHint()
+        : nothing;
+    const scrollHint = this.phone.matches && this.adding;
     return html`<painter-frame
         phoneFooter
         .open=${this.open}
@@ -1820,11 +1831,11 @@ export class SpecialDayPainter extends LitElement {
               >`
             : nothing
         }
-        ${editable && !this.offered && this.draft.dates.length > 0 && this.department() ? paintKeyboardHint() : nothing}
+        ${scrollHint ? nothing : hint}
         ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
         ${editable && !this.offered && dates.length ? html`<p slot="coverage" data-test="covers" title=${coverage}>${coverage}</p>` : nothing}
-        <div class="body">
-          ${this.pickerFor()}
+        <div class="body" ?data-date-picker=${scrollHint}>
+          ${scrollHint ? hint : nothing} ${this.pickerFor()}
           <div class="edit-layout">
             ${this.offered ? this.offer(this.offered) : this.panel(locked)}
             <div class="dates">${this.paintArea(locked || this.offered !== undefined)}</div>

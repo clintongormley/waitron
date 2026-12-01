@@ -26,6 +26,14 @@ export const specialDayDetailsStyles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  wt-disclosure[data-missing-name]::part(heading) {
+    color: var(--wt-color-text-muted);
+  }
+  wt-disclosure[data-missing-name]::part(heading)::before {
+    content: "*";
+    margin-inline-end: var(--wt-space-1);
+    color: var(--wt-color-danger);
+  }
   @media (width >= 720px) {
     wt-disclosure::part(header) {
       display: none;

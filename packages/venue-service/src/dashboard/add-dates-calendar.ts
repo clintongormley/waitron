@@ -99,6 +99,17 @@ export class AddDatesCalendar extends LitElement {
         color: var(--wt-color-holiday-text);
         font-weight: var(--wt-font-weight-bold);
       }
+      td[data-holiday] button::before {
+        content: "";
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-end: 0;
+        inline-size: calc(var(--wt-space-3) + var(--wt-field-line-width-active));
+        block-size: calc(var(--wt-space-3) + var(--wt-field-line-width-active));
+        border-start-end-radius: var(--wt-radius-sm);
+        background: var(--wt-color-palette-red);
+        clip-path: polygon(0 0, 100% 0, 100% 100%);
+      }
       td[data-taken] button,
       .mark {
         border-color: var(--wt-color-palette-purple);
@@ -121,12 +132,23 @@ export class AddDatesCalendar extends LitElement {
         color: var(--wt-color-on-primary);
       }
       td button[aria-current="date"][aria-pressed="true"] {
-        background: var(--wt-color-row-selected);
-        color: var(--wt-color-primary-text);
+        box-shadow: inset 0 0 0 var(--wt-field-line-width-active) var(--wt-color-surface);
       }
       td[data-holiday] button[aria-pressed="true"] {
-        background: var(--wt-color-row-selected);
         color: var(--wt-color-holiday-text);
+      }
+      td[data-holiday] button[aria-pressed="true"]::before {
+        background: linear-gradient(
+          45deg,
+          var(--wt-color-surface) 55%,
+          var(--wt-color-palette-red) 55%
+        );
+      }
+      td[data-holiday] button[aria-pressed="true"] span {
+        display: inline-block;
+        min-inline-size: var(--wt-space-5);
+        border-radius: var(--wt-radius-sm);
+        background: var(--wt-color-surface);
       }
       td[data-picked] button {
         box-shadow: inset 0 0 0 var(--wt-field-line-width-active) var(--wt-color-primary);
@@ -134,6 +156,15 @@ export class AddDatesCalendar extends LitElement {
       td button:focus-visible {
         outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
         outline-offset: var(--wt-focus-offset);
+      }
+      @media (forced-colors: active) {
+        td button[aria-current="date"] {
+          border-color: Highlight;
+        }
+        td[data-holiday] button::before {
+          forced-color-adjust: none;
+          background: CanvasText;
+        }
       }
       .foot {
         display: flex;
@@ -328,7 +359,7 @@ export class AddDatesCalendar extends LitElement {
           this.pointed = date;
         }}
       >
-        ${Number(date.slice(8))}
+        <span>${Number(date.slice(8))}</span>
       </button>
     </td>`;
   }

@@ -3599,9 +3599,9 @@ The bar holds ✕, the heading "<season>: standard week", ‹ the season chip
 ›, the department-or-zone picker, and Cancel and Save; the bar stays in view while the
 paint grid (`paint-grid.ts`) scrolls in the space under it. A heading too long for its room wraps
 onto more lines rather than being cut. On phones the dialog footer holds Cancel and Save, with the
-coverage line and any refusal above the buttons. On desktop the coverage line sits above the
-bar with Save at its trailing end. The coverage line names the range and the
-departments or zones with draft changes. A paint row offers the
+coverage line and any refusal above the buttons. A summary below the heading names the season's
+range and says special days take precedence. On desktop the coverage line runs beneath the
+actions. It names the range and the departments or zones with draft changes. A paint row offers the
 department's periods (a pencil edits one, named and titled "Edit <period>"),
 Closed and Add period, which saves the period on its own and chooses it. Dragging down a day
 paints the chosen period on clock quarter hours or exactly at the business-day changeover; a drag over a block replaces what it
@@ -3632,9 +3632,9 @@ edits, or makes a department with edits inactive, drops those edits and says so 
 sideways with its time column pinned. A venue viewer gets ✕ alone, no paint row, and a grid that
 does not change.
 
-The hours painters put their painting instructions in `wt-help-tooltip mode="help-mode"`, with
-English/Spanish text and an Opening hours guide link. Fixed paint hints and the special-day side
-paragraph are absent; the paint row's pencils keep a minimum `--wt-tap-min` width.
+The hours painters show drag and keyboard hints above the grid. On a phone the special-day hint
+scrolls with the open date picker. The paint row's help badge links to the Opening hours guide
+in English and Spanish. Its pencils keep a minimum `--wt-tap-min` width.
 
 The special-day painter (`special-day-painter.ts`) edits one special day in the same frame. A band
 in solid special-day purple runs along the top of its bar from the moment it opens, a viewer's too.
@@ -3652,7 +3652,8 @@ px). A side panel holds the required name, the required dates as chips each with
 + Add dates…, and Every year as No or Yes. On phones a disclosure folds those fields into a
 summary and opens for field errors. The dialog footer contains the date count and list above the
 actions. + Add dates… opens a month to pick from (`add-dates-calendar.ts`) with season tints, red
-holiday numbers and a Today outline: a click adds a date or removes a chosen one,
+holiday numbers and corner flags, and a Today outline. Chosen dates have a teal fill.
+A click adds a date or removes a chosen one,
 and a double-click counts as one click; a drag (a touch drag too, with no long press), a
 shift-click or Shift+arrow adds every date of the run and leaves the dates already chosen as they
 are, at most 366 at a time (a longer run adds nothing and says "Choose at most 366 dates."). A run

@@ -107,6 +107,29 @@ describe("Add-dates calendar", () => {
     expect(getComputedStyle(christmas).color).toBe(selectedColour);
   });
 
+  it("gives every selected date the same fill while keeping Today and the holiday flag distinct", async () => {
+    const el = await mount({
+      today: "2026-12-14",
+      selected: ["2026-12-14", "2026-12-15", "2026-12-25"],
+      holidays: new Map([["2026-12-25", "Christmas Day"]]),
+    });
+    applyTokens(el);
+    const ordinary = getComputedStyle(day(el, "2026-12-15"));
+    const today = getComputedStyle(day(el, "2026-12-14"));
+    const christmas = day(el, "2026-12-25");
+    expect(today.backgroundColor, "selected Today").toBe(ordinary.backgroundColor);
+    expect(getComputedStyle(christmas).backgroundColor, "selected holiday").toBe(
+      ordinary.backgroundColor,
+    );
+    expect(today.boxShadow).not.toBe(ordinary.boxShadow);
+    expect(getComputedStyle(christmas, "::before").clipPath).toContain("polygon");
+    const selectedFill = ordinary.backgroundColor;
+    el.selected = [];
+    await el.updateComplete;
+    expect(getComputedStyle(christmas, "::before").clipPath).toContain("polygon");
+    expect(getComputedStyle(christmas).backgroundColor).not.toBe(selectedFill);
+  });
+
   it("draws the month's dates under weekday headings from Monday, in English and Spanish", async () => {
     const el = await mount();
     expect(text(testId(el, "month"))).toBe("December 2026");

@@ -64,6 +64,13 @@ export class PainterFrame extends LitElement {
            no height from the grid: on a phone in Spanish the grid has only about half the screen. */
         margin-block: calc(-1 * var(--wt-space-4)) var(--wt-space-2);
       }
+      .band[data-edge] {
+        margin-block-start: calc(-1 * var(--wt-space-5));
+        margin-inline: calc(
+          -1 * max(var(--wt-modal-inline-padding), var(--wt-help-badge-target) / 2)
+        );
+        border-radius: 0;
+      }
       .band[data-tint] {
         background: var(--season-tint-line);
       }
@@ -86,6 +93,9 @@ export class PainterFrame extends LitElement {
             "picker picker picker"
             "link link link";
           column-gap: var(--wt-space-2);
+        }
+        .bar[data-footer] {
+          row-gap: 0;
         }
         /* Beside a third button the heading would be squeezed to a word's width or less. */
         .bar[data-actions] {
@@ -147,14 +157,23 @@ export class PainterFrame extends LitElement {
         flex-wrap: wrap;
         justify-content: flex-end;
       }
+      .context {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: var(--wt-space-3);
+      }
+      .summary::slotted(*),
       .coverage::slotted(*) {
         margin: 0;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
-        text-align: end;
         overflow-wrap: anywhere;
       }
+      .context .coverage::slotted(*) {
+        margin-inline-start: auto;
+      }
       .footer .coverage::slotted(*) {
+        text-align: end;
         display: -webkit-box;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
@@ -285,11 +304,15 @@ export class PainterFrame extends LitElement {
                   aria-hidden="true"
                   data-tint=${this.band === "special" ? nothing : this.band}
                   ?data-special=${this.band === "special"}
+                  ?data-edge=${this.phoneFooter}
                 ></div>`
               : nothing
           }
-          ${footer ? nothing : coverage}
-          <div class="bar" ?data-actions=${!footer && this.hasActions && !this.readOnly}>
+          <div
+            class="bar"
+            ?data-footer=${footer}
+            ?data-actions=${!footer && this.hasActions && !this.readOnly}
+          >
             <wt-button
               class="close"
               data-test="dismiss"
@@ -303,6 +326,9 @@ export class PainterFrame extends LitElement {
             <div class="picker"><slot name="picker"></slot></div>
             <div class="link"><slot name="link"></slot></div>
             ${footer ? nothing : this.actions()}
+          </div>
+          <div class="context">
+            <slot class="summary" name="summary"></slot>${footer ? nothing : coverage}
           </div>
           <slot name="hint"></slot>
           ${footer ? nothing : this.refusalMessage()}
