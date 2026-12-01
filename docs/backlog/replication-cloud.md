@@ -202,9 +202,9 @@ controls remain open; no provider work is authorised.
   That includes a bare refusal, a peer that is stopped or waiting and does not serve the till
   route, and a peer that drops out before the second request completes. Also qualify trust when
   the receiver's own chart is stale. Left open by A1729.
-- **A spare removed before its first copy still reports that it is waiting.** The main box marks it
-  removed while the spare's `/api/box/status` stays pending with its copy waiting. Decide how the
-  spare should tell the person at setup that the main box ended the join.
+- **A spare removed before its first copy needs a way to join again.** The notice tells staff where
+  to clear the spare from the main box's list. Let staff start again from the spare's own page
+  (A1735), including on a production spare that holds no venue or staged first copy.
 
 ## Fiscal-certificate distribution
 

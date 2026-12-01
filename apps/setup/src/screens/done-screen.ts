@@ -218,6 +218,8 @@ export class SetupDoneScreen extends LitElement {
 
   @state() private copyStage?: JoinCopyStage;
 
+  @state() private joinEnded = false;
+
   /** The join request answered just before this screen shows, so its start counts as an answer. */
   #lastAnswerMs = Date.now();
 
@@ -295,9 +297,13 @@ export class SetupDoneScreen extends LitElement {
   }
 
   async #joinTick(): Promise<void> {
-    if (!this.isConnected || this.joined) return;
+    if (!this.isConnected || this.joined || this.joinEnded) return;
     const answer = await this.#askJoin();
     if (!this.isConnected) return;
+    if (answer === "removed") {
+      this.joinEnded = true;
+      return;
+    }
     if (answer === "none") {
       if (Date.now() - this.#lastAnswerMs >= this.lostAfterMs) this.lost = true;
     } else {
@@ -321,7 +327,9 @@ export class SetupDoneScreen extends LitElement {
    * abandoned after `requestTimeoutMs`, so one that never settles cannot stop the polling. The
    * refusal is itself an answer, so a status read that fails is `stage_unread`, not `none`.
    */
-  async #askJoin(): Promise<"joined" | "answered" | "stage_unread" | "none" | JoinCopyStage> {
+  async #askJoin(): Promise<
+    "joined" | "answered" | "stage_unread" | "none" | "removed" | JoinCopyStage
+  > {
     const controller = new AbortController();
     this.#joinRequest = controller;
     let limit: ReturnType<typeof setTimeout> | undefined;
@@ -695,17 +703,28 @@ export class SetupDoneScreen extends LitElement {
   }
 
   #renderJoining(): TemplateResult {
-    const labelShown = this.revealed && this.contactUrl !== undefined;
+    const labelShown = !this.joinEnded && this.revealed && this.contactUrl !== undefined;
     return html`
-      <h1>${t(this.joined ? "done.joined.heading" : "done.joining.heading")}</h1>
+      <h1>
+        ${t(
+          this.joinEnded
+            ? "done.joining.ended_heading"
+            : this.joined
+              ? "done.joined.heading"
+              : "done.joining.heading",
+        )}
+      </h1>
       <ul class="tasks" data-test="joining-tasks">
         ${this.#task(
           "join",
-          this.joined ? "done" : "in_progress",
+          this.joinEnded ? "ended" : this.joined ? "done" : "in_progress",
           t("done.task.join"),
           this.joined
             ? nothing
-            : html`<p data-test="joining-status" role="status">${this.#joiningStatus()}</p>`,
+            : html`
+                <p data-test="joining-status" role="status">${this.#joiningStatus()}</p>
+                ${this.joinEnded ? this.#joinEndedHelp() : nothing}
+              `,
         )}
         ${
           labelShown
@@ -722,7 +741,16 @@ export class SetupDoneScreen extends LitElement {
     `;
   }
 
+  #joinEndedHelp(): TemplateResult {
+    return html`
+      <p data-test="join-ended-help">
+        ${t("done.joining.ended_before")} ${this.#serversLink()} ${t("done.joining.ended_after")}
+      </p>
+    `;
+  }
+
   #joiningStatus(): TemplateResult | string {
+    if (this.joinEnded) return t("done.joining.ended_status");
     if (this.lost) {
       return html`${t("done.joining.lost_before")} ${this.#serversLink()}
       ${t("done.joining.lost_after")}`;
@@ -746,7 +774,7 @@ export class SetupDoneScreen extends LitElement {
 
   #task(
     id: string,
-    state: "done" | "in_progress" | "to_do",
+    state: "done" | "in_progress" | "to_do" | "ended",
     label: string,
     detail: TemplateResult | typeof nothing,
   ): TemplateResult {

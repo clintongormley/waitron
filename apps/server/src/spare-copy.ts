@@ -4,9 +4,27 @@ import { DatabaseSync } from "node:sqlite";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { nodeSigningPublicKey, readPairSecret, type KeyRing } from "@waitron/credentials";
-import { nodes, type Database, type NodeDatabase } from "@waitron/db";
+import {
+  nodes,
+  persistNodeMembershipIfNewerTx,
+  readNodeMembership,
+  withTransaction,
+  type Database,
+  type NodeDatabase,
+} from "@waitron/db";
+import {
+  isMembershipDocument,
+  standingOf,
+  verifyMembershipDocument,
+  type SignedMembershipDocument,
+} from "@waitron/membership";
 import { manifestSets, type MigrationFiles } from "@waitron/migrations";
-import { readPairLink, readPinnedPrimaryKey, type PairLink } from "@waitron/node-db";
+import {
+  readPairLink,
+  readPinnedPrimaryKey,
+  type PairLink,
+  type PinnedPrimaryKey,
+} from "@waitron/node-db";
 import { assertNotAhead, writeFileDurable } from "@waitron/provisioning";
 import { codeOf } from "@waitron/server-kit";
 import { hasCode, isAppError } from "@waitron/shared";
@@ -23,6 +41,7 @@ import {
 import { readHeldKey } from "./backup-config.js";
 import { COPY_READY_FILE } from "./handover-copy-selection.js";
 import type { Logger } from "./logger.js";
+import { boxExchange, type BoxLookup } from "./mirror-bundle-fetch.js";
 import { readNodeIdentityKey } from "./node-identity.js";
 import { isCopyIntact } from "./handover-integrity.js";
 import { spareStoreBucket, type SpareStore } from "./spare-store.js";
@@ -30,10 +49,14 @@ import { deriveStreamKey } from "./stream-key.js";
 import { reachDisk } from "./sync-path.js";
 
 const INTERVAL_MS = 5_000;
+const MEMBERSHIP_INTERVAL_MS = 30_000;
 export const PAIR_COPY_READY_FILE = COPY_READY_FILE;
 
 export type FirstCopyStatus =
-  { copy: "waiting" } | { copy: "restoring" } | { copy: "ready"; bytes: number; ms: number };
+  | { copy: "waiting" }
+  | { copy: "restoring" }
+  | { copy: "ready"; bytes: number; ms: number }
+  | { copy: "removed" };
 
 export interface FirstCopyDeps {
   stateDir: string;
@@ -58,6 +81,11 @@ export interface FirstCopyDeps {
   restoreGeneration?: typeof restoreGeneration;
   checkIntegrity?: (databasePath: string, options: { signal?: AbortSignal }) => Promise<boolean>;
   intervalMs?: number;
+  membership?: {
+    db: Database;
+    read: (signal: AbortSignal) => Promise<unknown>;
+    intervalMs?: number;
+  };
 }
 
 /** Settles when `hold` does, however it settles, or rejects once `signal` aborts. */
@@ -93,13 +121,52 @@ export async function readSpareGeneration(
   return { ...read.pointer.body, streamKey: deriveStreamKey(key, deps.link.venueId) };
 }
 
+export function signedJoinRemoval(
+  candidate: unknown,
+  pin: PinnedPrimaryKey,
+  nodeId: string,
+): candidate is SignedMembershipDocument {
+  if (!isMembershipDocument(candidate) || candidate.signerNodeId !== pin.primaryNodeId)
+    return false;
+  return (
+    verifyMembershipDocument(candidate, { [pin.primaryNodeId]: pin.publicKey }).valid &&
+    standingOf(candidate, nodeId) === "evicted"
+  );
+}
+
+export async function readSpareJoinMembership(
+  main: { originUrl: string; boxCaPem: string },
+  signal: AbortSignal,
+  lookup?: BoxLookup,
+): Promise<unknown> {
+  try {
+    const { status, text } = await boxExchange(
+      new URL("/api/till", main.originUrl),
+      {
+        method: "GET",
+        trust: { ca: main.boxCaPem, rejectUnauthorized: true },
+        signal: AbortSignal.any([signal, AbortSignal.timeout(3_000)]),
+        lookup,
+      },
+      2 * 1024 * 1024,
+    );
+    if (status !== 200) return null;
+    const body: unknown = JSON.parse(text);
+    return body !== null && typeof body === "object" && "membership" in body
+      ? body.membership
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Every `intervalMs`, restores the generation the main box's signed pointer names from this box's
  * own store into `<state>/pair-copy/venue.db`, until a copy passes its checks; then writes
  * `ready.json` beside it and asks for a restart. A pointer the key pinned at the join
  * (`box.primary_public_key`) did not sign is ignored. Rejects with the signal's reason once it aborts.
  */
-export async function takeFirstCopy(deps: FirstCopyDeps): Promise<"ready"> {
+export async function takeFirstCopy(deps: FirstCopyDeps): Promise<"ready" | "removed"> {
   const intervalMs = deps.intervalMs ?? INTERVAL_MS;
   const { link } = deps;
   // Both boxes derive the stream key from this pair's copy identifier.
@@ -120,11 +187,16 @@ export async function takeFirstCopy(deps: FirstCopyDeps): Promise<"ready"> {
   const folder = join(deps.stateDir, PAIR_COPY_DIR);
   const copyPath = join(folder, VENUE_FILE);
   let lastReason: string | undefined;
+  let nextMembershipRead = 0;
   deps.report({ copy: "waiting" });
   for (;;) {
     deps.signal.throwIfAborted();
     if (deps.hold !== undefined) await untilAborted(deps.hold, deps.signal);
     try {
+      if (await joinEnded(pin)) {
+        deps.report({ copy: "removed" });
+        return "removed";
+      }
       const ready = await attempt();
       deps.log("info", "spare.first_copy_ready", { ...ready });
       deps.report({ copy: "ready", ...ready });
@@ -147,6 +219,20 @@ export async function takeFirstCopy(deps: FirstCopyDeps): Promise<"ready"> {
       await rm(folder, { recursive: true, force: true }).catch(() => {});
     }
     await abortableSleep(intervalMs, deps.signal);
+  }
+
+  async function joinEnded(pin: PinnedPrimaryKey): Promise<boolean> {
+    const membership = deps.membership;
+    if (membership === undefined || performance.now() < nextMembershipRead) return false;
+    nextMembershipRead = performance.now() + (membership.intervalMs ?? MEMBERSHIP_INTERVAL_MS);
+    const incoming = await membership.read(deps.signal);
+    deps.signal.throwIfAborted();
+    if (!signedJoinRemoval(incoming, pin, deps.nodeId)) return false;
+    return withTransaction(membership.db, async (tx) => {
+      const held = await readNodeMembership(tx);
+      if (signedJoinRemoval(held, pin, deps.nodeId)) return true;
+      return persistNodeMembershipIfNewerTx(tx, incoming);
+    });
   }
 
   async function attempt(): Promise<{ bytes: number; ms: number }> {
@@ -233,5 +319,10 @@ export async function copyNeededLink(deps: {
 
 /** The status a box still joining answers. */
 export function mountLatchBoxStatus(app: Hono, read: () => FirstCopyStatus | undefined): void {
-  app.get("/api/box/status", (c) => c.json({ adoption: "pending", ...read() }, 200));
+  app.get("/api/box/status", (c) => {
+    const status = read();
+    return status?.copy === "removed"
+      ? c.json({ adoption: "ended", reason: "removed" }, 200)
+      : c.json({ adoption: "pending", ...status }, 200);
+  });
 }

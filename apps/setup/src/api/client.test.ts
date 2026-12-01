@@ -123,6 +123,7 @@ describe("SetupApi", () => {
     [{ adoption: "pending", copy: "waiting" }, "waiting"],
     [{ adoption: "pending", copy: "restoring" }, "restoring"],
     [{ adoption: "pending", copy: "ready", bytes: 4096, ms: 120 }, "ready"],
+    [{ adoption: "ended", reason: "removed" }, "removed"],
     [{ adoption: "pending" }, null],
     [{ adoption: "pending", copy: "finished" }, null],
     [{ copy: "restoring" }, null],

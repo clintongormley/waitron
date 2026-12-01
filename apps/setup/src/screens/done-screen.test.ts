@@ -1888,6 +1888,29 @@ describe("the joining page", () => {
     },
   );
 
+  it("announces the main box ended the join and stops waiting", async () => {
+    let answer: unknown = { adoption: "pending", copy: "waiting" };
+    const { el, nodeCalls } = await mountJoining([notFound], { serversUrl: SERVERS }, () =>
+      Promise.resolve(json(answer)),
+    );
+    await vi.waitFor(() => expect(statusText(el)).toContain("Waiting for the main box"));
+    const liveStatus = status(el);
+    answer = { adoption: "ended", reason: "removed" };
+    await vi.waitFor(() =>
+      expect(statusText(el)).toBe(
+        "The main box ended this box's join before the first copy arrived.",
+      ),
+    );
+    expect(status(el)).toBe(liveStatus);
+    expect(liveStatus.getAttribute("role")).toBe("status");
+    expect(q(el, "h1")!.textContent!.trim()).toBe("The join ended");
+    expect(q(el, "[data-test=join-ended-help]")!.textContent).toContain("Clear from list");
+    expect((q(el, "[data-test=join-ended-help] a") as HTMLAnchorElement).href).toBe(SERVERS);
+    const lastPoll = nodeCalls();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(nodeCalls()).toBe(lastPoll);
+  });
+
   it("drops the copy's stage once the box answers its role probe without being joined", async () => {
     let probe: () => Promise<Response> = notFound;
     const { el } = await mountJoining([() => probe()], {}, () =>

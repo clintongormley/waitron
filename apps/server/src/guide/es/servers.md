@@ -64,6 +64,9 @@ Deja abierta la página de unión del servidor nuevo. Después, el servidor nuev
 copia por la red del local y se reinicia como servidor de reserva. Su página te pide imprimir su
 [código QR](servers.md#switch-label) y pegarlo en el servidor.
 
+Si el servidor de reserva dice **La unión ha terminado**, quita su fila en la página **Servidores**
+del servidor principal si todavía dice **Retirado**.
+
 En el servidor principal, abre **Sistema → Servidores** y busca las filas **Servidor principal** y **Servidor de reserva**. En la fila de reserva, comprueba su retraso en segundos y la **Última copia recibida**.
 Deja ambos servidores encendidos. Si la copia lleva más de un minuto de retraso o sigue apareciendo **Actualización desconocida**,
 comprueba que el servidor de reserva esté conectado a la red del restaurante. **Reconstruyendo la copia** indica que debes dejar ambos servidores encendidos mientras se restaura la copia.

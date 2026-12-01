@@ -84,7 +84,7 @@ vi.mock("./peer-status-api.js", async (importOriginal) => {
   };
 });
 
-const { startServer, startConfiguredServer, httpPort } = ephemeralServerFixture();
+const { startServer, startConfiguredServer } = ephemeralServerFixture();
 
 const KEY_ENV = {
   WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 0x7).toString("base64"),
@@ -177,6 +177,9 @@ async function joinedPair({ recordSpare = true } = {}) {
   await writeFile(join(mainState, "tls", "ca.key"), authority.caKeyPem);
   await holdRecoveryKey(mainState);
   const mainId: string = venue.nodeId;
+  const mainListener = recordSpare ? undefined : await retainHttpListener();
+  if (mainListener !== undefined) retained.push(mainListener);
+  const mainUrl = mainListener === undefined ? MAIN_URL : `http://127.0.0.1:${mainListener.port}`;
   await establishNodeIdentity({ ownerDb: mainBox.db, node: mainBox.node, ring: RING }, mainId);
   const mainKey = await readNodeIdentityKey(mainBox.node, RING, mainId);
   await writeNodeMembership(
@@ -184,7 +187,7 @@ async function joinedPair({ recordSpare = true } = {}) {
     signedMembershipDoc(1, {
       signerNodeId: mainId,
       keyPair: { publicKey: nodeSigningPublicKey(mainKey), privateKey: mainKey },
-      nodes: [{ nodeId: mainId, contactUrl: MAIN_URL, standing: "serving-primary" }],
+      nodes: [{ nodeId: mainId, contactUrl: mainUrl, standing: "serving-primary" }],
     }),
   );
   const session = await openManagementSession(mainBox.db, "admin");
@@ -197,7 +200,7 @@ async function joinedPair({ recordSpare = true } = {}) {
   const bundleApp = mirrorBundleApp(
     { db: mainBox.db, node: mainBox.node, stateDir: mainState, ring: RING },
     mainId,
-    MAIN_URL,
+    mainUrl,
   );
 
   // The spare's chart entry names its own box name at a fixed port; its leaf covers that name,
@@ -269,8 +272,12 @@ async function joinedPair({ recordSpare = true } = {}) {
   const versitygw = fakeVersitygw();
 
   /** The spare's real start over its files: `pending-adoption.json` makes it the latch start. */
-  const startSpare = async () => {
-    const server = await startWithRetainedListeners([spareListener, storeListener], () =>
+  const startSpare = async (restarting = false) => {
+    const listeners = restarting
+      ? ([await retainHttpListener(spareListener.host, undefined, sparePort)] as const)
+      : ([spareListener, storeListener] as const);
+    if (restarting) retained.push(...listeners);
+    const server = await startWithRetainedListeners(listeners, () =>
       startConfiguredServer({
         ...KEY_ENV,
         WAITRON_VENUE_DIR: venueDirOf(spareBox.db),
@@ -287,6 +294,11 @@ async function joinedPair({ recordSpare = true } = {}) {
       }),
     );
     running.push(server);
+    if (!restarting) expect(await spareStatus()).toEqual({ adoption: "pending", copy: "waiting" });
+    return server;
+  };
+
+  const spareRequest = async (path: string) => {
     // The main box reaches the spare's box name at loopback, under the venue authority, and keeps
     // that address in its state folder, as it would after reaching it on the venue's network.
     const checked = new CheckedAddresses();
@@ -294,7 +306,7 @@ async function joinedPair({ recordSpare = true } = {}) {
       throw error;
     });
     try {
-      const status = await boxExchange(new URL(`${spareUrl}/api/box/status`), {
+      const status = await boxExchange(new URL(path, spareUrl), {
         method: "GET",
         trust: {
           ca: await readFile(join(mainState, "tls", "ca.crt"), "utf8"),
@@ -304,11 +316,16 @@ async function joinedPair({ recordSpare = true } = {}) {
         checked,
         lookup: async () => ({ addresses: ["127.0.0.1"], remembered: false }),
       });
-      expect(JSON.parse(status.text)).toEqual({ adoption: "pending", copy: "waiting" });
+      return status;
     } finally {
       await letGo();
     }
-    return server;
+  };
+
+  const spareStatus = async () => {
+    const response = await spareRequest("/api/box/status");
+    expect(response.status).toBe(200);
+    return JSON.parse(response.text) as unknown;
   };
 
   /** The main box's real start; returns it and its `handover.start_check` lines. */
@@ -341,7 +358,16 @@ async function joinedPair({ recordSpare = true } = {}) {
     }) as typeof process.stdout.write;
     let server: StartedServer;
     try {
-      server = await startServer(env, env, seams);
+      server =
+        mainListener === undefined
+          ? await startServer(env, env, seams)
+          : await startWithRetainedListeners([mainListener], () =>
+              startConfiguredServer(
+                { ...env, WAITRON_HTTP_PORT: String(mainListener.port) },
+                env,
+                seams,
+              ),
+            );
       running.push(server);
     } finally {
       process.stdout.write = original;
@@ -352,7 +378,7 @@ async function joinedPair({ recordSpare = true } = {}) {
     return { server, checks };
   };
 
-  const closeMain = async (server: StartedServer) => {
+  const closeBox = async (server: StartedServer) => {
     running.splice(running.indexOf(server), 1);
     await server.close();
   };
@@ -363,7 +389,10 @@ async function joinedPair({ recordSpare = true } = {}) {
     mainVenueDir,
     startSpare,
     startMain,
-    closeMain,
+    closeBox,
+    spareStatus,
+    spareRequest,
+    mainUrl,
     managerCookie: `${MANAGEMENT_COOKIE}=${session.token}`,
   };
 }
@@ -380,12 +409,12 @@ describe("a main box whose spare is still joining (D19)", () => {
       }),
     );
     const till = await seedCounterTill(pair.mainVenueDir, { nodeId: pair.mainId });
-    await pair.startSpare();
-    await pair.startMain({
+    const spare = await pair.startSpare();
+    const { server: main } = await pair.startMain({
       boxHost: synchronisedBoxHost(),
       boxLookup: async () => ({ addresses: ["127.0.0.1"], remembered: false }),
     });
-    const base = `http://127.0.0.1:${httpPort()}`;
+    const base = pair.mainUrl;
     const manager = { cookie: pair.managerCookie };
     const spareRow = () =>
       firstRowIn(pair.mainVenueDir, "select id from nodes where id = ?", pair.spareId);
@@ -444,6 +473,18 @@ describe("a main box whose spare is still joining (D19)", () => {
       )?.standing,
     ).toBe("evicted");
     await cashSale();
+    const ended = { adoption: "ended", reason: "removed" };
+    await vi.waitFor(async () => expect(await pair.spareStatus()).toEqual(ended), {
+      timeout: 38_000,
+    });
+    await pair.closeBox(main);
+    await pair.closeBox(spare);
+    await pair.startSpare(true);
+    expect(await pair.spareStatus()).toEqual(ended);
+    const page = await pair.spareRequest("/");
+    expect(page.status).toBe(200);
+    expect(page.text).toContain("The main box ended this box");
+    expect(page.text).toContain("Clear from list");
   }, 120_000);
 
   it("a main box restarted while its spare is still joining starts without waiting", async () => {
@@ -468,7 +509,7 @@ describe("a main box whose spare is still joining (D19)", () => {
         ],
       });
       expect(server.fullyStarted).toBeUndefined();
-      await pair.closeMain(server);
+      await pair.closeBox(server);
     }
   }, 180_000);
 
