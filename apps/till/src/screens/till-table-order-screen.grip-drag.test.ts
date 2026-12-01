@@ -345,3 +345,49 @@ it("on a phone under 315px wide, no grip is drawn and a held row still drags", a
   vi.useRealTimers();
   expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
 });
+
+/** What `property: value` computes to inside the screen, where its tokens reach. */
+function resolved(el: TillTableOrderScreen, property: string, value: string): string {
+  const probe = document.createElement("div");
+  probe.style.position = "absolute";
+  probe.style.setProperty(property, value);
+  el.shadowRoot!.append(probe);
+  const computed = getComputedStyle(probe).getPropertyValue(property);
+  probe.remove();
+  return computed;
+}
+
+it("draws the grip, + New course and the lifted copy as frame af does, from tokens", async () => {
+  const { el } = await open();
+  const lg = resolved(el, "width", "var(--wt-font-size-lg)");
+  const muted = resolved(el, "color", "var(--wt-color-text-muted)");
+  const icon = grip(el, 0).querySelector("wt-icon")!;
+  expect(getComputedStyle(icon).width).toBe(lg);
+  expect(getComputedStyle(icon).color).toBe(muted);
+
+  const end = q(el, "[data-draft-new-course]");
+  expect(getComputedStyle(end).fontWeight).toBe(
+    resolved(el, "font-weight", "var(--wt-font-weight-bold)"),
+  );
+  const plus = end.querySelector("wt-icon")!;
+  expect(getComputedStyle(plus).width).toBe(lg);
+  expect(getComputedStyle(plus).color).toBe(resolved(el, "color", "var(--wt-color-primary-text)"));
+  const lastRowBottom = Math.max(
+    ...[0, 1, 2, 3].map((i) => row(el, i).getBoundingClientRect().bottom),
+  );
+  expect(end.getBoundingClientRect().top - lastRowBottom).toBeCloseTo(
+    Number.parseFloat(resolved(el, "width", "calc(var(--wt-space-1) * 2.5)")),
+    1,
+  );
+  const sections = q(el, "[data-draft-sections]");
+  expect(getComputedStyle(sections).rowGap).toBe(resolved(el, "width", "var(--wt-space-3)"));
+
+  await take(el, 0, point(q(el, '[data-draft-select="2"]')));
+  const lift = q(el, "[data-draft-lift]");
+  const copy = lift.shadowRoot!.querySelector<HTMLElement>(".entry.draft-row")!;
+  expect(getComputedStyle(copy).boxShadow).toBe(resolved(el, "box-shadow", "var(--wt-shadow-2)"));
+  const liftedGrip = lift.shadowRoot!.querySelector('wt-icon[name="column-grip"]')!;
+  expect(getComputedStyle(liftedGrip).width).toBe(lg);
+  expect(getComputedStyle(liftedGrip).color).toBe(muted);
+  pointer(window, "pointercancel", point(lift));
+});

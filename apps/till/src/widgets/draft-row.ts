@@ -396,7 +396,7 @@ export function draftGrip(index: number): TemplateResult {
     data-draft-grip=${index}
     aria-hidden="true"
     @contextmenu=${preventTouchContextMenu}
-    ><wt-icon name="column-grip"></wt-icon
+    ><wt-icon name="column-grip" size="lg"></wt-icon
   ></span>`;
 }
 
@@ -423,6 +423,7 @@ export const draftRowSlotStyles = css`
     width: ${GRIP_WIDTH};
     min-height: var(--wt-tap-min);
     color: var(--wt-color-text-muted);
+    --wt-action-native-icon-color: currentColor;
     cursor: grab;
     touch-action: none;
     -webkit-user-select: none;

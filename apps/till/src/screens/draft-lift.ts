@@ -11,7 +11,9 @@ const LIFT_STYLES = css`
   .order-lines {
     display: grid;
   }
-  .order-lines > .entry.draft-row {
+  /* As specific as the basket's row rule, which would otherwise keep its inset line in place of the
+     shadow. */
+  :host .order-lines > .entry.draft-row {
     border-radius: var(--wt-radius-md);
     outline: var(--wt-field-line-width-active) solid var(--wt-color-primary);
     outline-offset: 0;
@@ -19,7 +21,7 @@ const LIFT_STYLES = css`
     rotate: -1.5deg;
   }
   .draft-row-grip {
-    color: var(--wt-color-text-muted);
+    --wt-action-native-icon-color: var(--wt-color-text-muted);
   }
 `;
 
@@ -51,6 +53,7 @@ export class DraftLift {
     // Nothing is assigned to the copy's slots, so the grip slot shows this fallback instead.
     const grip = document.createElement("wt-icon");
     grip.setAttribute("name", "column-grip");
+    grip.setAttribute("size", "lg");
     copy.querySelector(".draft-row-grip")!.append(grip);
     lines.append(copy);
     root.append(lines);
@@ -91,7 +94,7 @@ function containerWidth(container: Element): number {
 /** The drop target after the last course: dropping here starts a held course at the end. */
 export function draftNewCourse(): TemplateResult {
   return html`<div class="draft-new-course" data-draft-new-course aria-hidden="true">
-    <wt-icon name="menu-add"></wt-icon>${t("table.new_course")}
+    <wt-icon name="menu-add" size="lg"></wt-icon>${t("table.new_course")}
   </div>`;
 }
 
@@ -104,9 +107,12 @@ export const draftNewCourseStyles = css`
     box-sizing: border-box;
     min-height: calc(var(--wt-tap-min) + var(--wt-space-1));
     margin: calc(var(--wt-space-1) * 2.5) var(--wt-space-3);
+    /* The list's row gap already stands above it. */
+    margin-top: calc(var(--wt-space-1) * 2.5 - var(--wt-space-3));
     border: var(--wt-field-line-width-active) dashed var(--wt-color-border);
     border-radius: calc(var(--wt-radius-sm) * 2.5);
     color: var(--wt-color-primary-text);
-    font-weight: var(--wt-font-weight-medium);
+    --wt-action-native-icon-color: currentColor;
+    font-weight: var(--wt-font-weight-bold);
   }
 `;

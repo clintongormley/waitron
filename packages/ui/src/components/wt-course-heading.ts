@@ -22,7 +22,7 @@ export class WtCourseHeading extends LitElement {
         background: var(--wt-color-surface-lifted);
         outline: var(--wt-field-line-width-active) dashed var(--wt-color-primary);
         outline-offset: calc(-1 * var(--wt-space-1));
-        border-radius: var(--wt-radius-sm);
+        border-radius: calc(var(--wt-radius-sm) * 1.5);
       }
 
       /* The mark and the action stay on the title's first line, and the title wraps left of them,

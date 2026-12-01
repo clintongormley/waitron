@@ -213,7 +213,7 @@ it("reflects dropping, and paints it from tokens as a dashed outline inside a li
   expect(box.outlineColor).toBe("rgb(34, 35, 36)");
   expect(box.outlineWidth).toBe("3px");
   expect(box.outlineOffset).toBe("-5px");
-  expect(box.borderTopLeftRadius).toBe("7px");
+  expect(box.borderTopLeftRadius).toBe("10.5px");
   el.dropping = false;
   await el.updateComplete;
   expect(el.hasAttribute("dropping")).toBe(false);
