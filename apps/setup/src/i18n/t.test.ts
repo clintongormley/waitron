@@ -1,5 +1,27 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { currentLocale, format, setLocale, subscribeLocale, t } from "./t.js";
+
+vi.mock(import("./strings.js"), async (importOriginal) => {
+  const strings = await importOriginal();
+  return {
+    ...strings,
+    catalogues: {
+      ...strings.catalogues,
+      "ca-ES": {
+        "shell.document_title": "Catalan setup title",
+        "file_input.choose": "Catalan file label",
+      },
+      "ca-ES-valencia": { "shell.document_title": "Valencian setup title" },
+    },
+  };
+});
+
+it("uses the Valencian setup wording, then Catalan, then English for each key", () => {
+  expect(t("shell.document_title", "ca-ES-valencia")).toBe("Valencian setup title");
+  expect(t("shell.document_title", "ca-ES")).toBe("Catalan setup title");
+  expect(t("file_input.choose", "ca-ES-valencia")).toBe("Catalan file label");
+  expect(t("file_input.replace", "ca-ES-valencia")).toBe("Choose another file");
+});
 
 afterEach(() => {
   // The locale is module-level, so a setLocale in one test would leak into the next.

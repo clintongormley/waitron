@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   carriedText,
   clockDateTime,
@@ -16,6 +16,38 @@ import {
 import { catalogues, en } from "./strings.js";
 import { refusalText } from "../widgets/pay-refusal.js";
 import { staffNoticeText } from "./staff-notices.js";
+
+vi.mock(import("./strings.js"), async (importOriginal) => {
+  const strings = await importOriginal();
+  return {
+    ...strings,
+    catalogues: {
+      ...strings.catalogues,
+      "ca-ES": {
+        "menu.switcher": "Catalan menu label",
+        "menu.search": "Catalan search label",
+      },
+      "ca-ES-valencia": { "menu.switcher": "Valencian menu label" },
+    },
+  };
+});
+
+it("uses the Valencian till wording, then Catalan, then English for each key", () => {
+  expect(t("menu.switcher", "ca-ES-valencia")).toBe("Valencian menu label");
+  expect(t("menu.switcher", "ca-ES")).toBe("Catalan menu label");
+  expect(t("menu.search", "ca-ES-valencia")).toBe("Catalan search label");
+  expect(t("menu.search", "en-GB")).toBe(en["menu.search"]);
+  expect(t("order_counts.items_one", "ca-ES-valencia")).toBe("1 item");
+});
+
+it("selects a Valencian name, otherwise the Catalan or English name", () => {
+  const shared = { en: "English", es: "Spanish", "ca-ES": "Catalan" };
+  const varied = { ...shared, "ca-ES-valencia": "Valencian" };
+  expect(pickLocale(varied, "ca-ES-valencia")).toBe("Valencian");
+  expect(pickLocale(varied, "ca-ES")).toBe("Catalan");
+  expect(pickLocale(shared, "ca-ES-valencia")).toBe("Catalan");
+  expect(pickLocale({ en: "English", es: "Spanish" }, "ca-ES-valencia")).toBe("English");
+});
 
 it.each(["constructor", "toString", "__proto__"])(
   "falls back to English for inherited locale key %s",

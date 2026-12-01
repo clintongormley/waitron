@@ -1,13 +1,14 @@
-import { FALLBACK_LOCALE } from "@waitron/shared";
+import { FALLBACK_LOCALE, staffCatalogueText, type RegionalStaffText } from "@waitron/shared";
 import { TABLE_CUSTOMISATION_STRINGS } from "./strings.js";
 
 // The dashboard's shared i18n resolver: module-level locale state, a pub/sub for live switches, and a
 // mutable catalogue registry a module fills at load — so a module UI can contribute its own strings
 // without the kit importing the app's string table.
 
-type Catalogue = Record<string, Record<string, string>>;
+type Strings = Record<string, string>;
+type Catalogue = Record<"en" | "es", Strings> & Partial<Record<keyof RegionalStaffText, Strings>>;
 
-const catalogues: Catalogue = {
+const catalogues: Record<string, Strings> = {
   en: { ...TABLE_CUSTOMISATION_STRINGS.en },
   es: { ...TABLE_CUSTOMISATION_STRINGS.es },
 };
@@ -34,12 +35,13 @@ export function currentLocale(): string {
 }
 
 /** Merge a module's strings into the registry. Called at module load, before any t(). */
-export function registerCatalogue(cat: {
-  en: Record<string, string>;
-  es: Record<string, string>;
-}): void {
+export function registerCatalogue(cat: Catalogue): void {
   Object.assign(catalogues.en, cat.en);
   Object.assign(catalogues.es, cat.es);
+  for (const tag of ["ca-ES", "ca-ES-valencia"] as const) {
+    const strings = cat[tag];
+    if (strings) Object.assign((catalogues[tag] ??= {}), strings);
+  }
 }
 
 function languageOf(l: string): string {
@@ -47,16 +49,12 @@ function languageOf(l: string): string {
   return dash === -1 ? l : l.slice(0, dash);
 }
 
-/**
- * Translate a base key to the given locale (default: the active locale). The region subtag is stripped
- * ("es-ES" → "es"), then the language's catalogue if it has the key, else the English base, else the
- * key itself — so the return is always a string, never undefined.
- */
 export function t(key: string, l: string = locale): string {
-  const lang = languageOf(l);
-  const catalogue = Object.hasOwn(catalogues, lang) ? catalogues[lang]! : catalogues.en!;
-  if (Object.hasOwn(catalogue, key)) return catalogue[key]!;
-  return Object.hasOwn(catalogues.en!, key) ? catalogues.en![key]! : key;
+  const read = (tag: string) => {
+    const strings = Object.hasOwn(catalogues, tag) ? catalogues[tag] : undefined;
+    return strings && Object.hasOwn(strings, key) ? strings[key] : undefined;
+  };
+  return staffCatalogueText(l, read) ?? read(languageOf(l)) ?? read("en") ?? key;
 }
 
 /** A typed t() bound to a caller's own key union — the app narrows this to its StringKey. */
@@ -64,24 +62,17 @@ export function makeT<K extends string>(): (key: K, l?: string) => string {
   return (key, l) => t(key, l);
 }
 
-/**
- * Pick an `{ en, es }` entry's column for a locale: strip the region subtag ("es-ES" → "es"), then the
- * language's text if present, else the English base.
- */
-export function pickLocale(entry: { en: string; es: string }, l: string = locale): string {
-  const lang = languageOf(l);
-  return Object.hasOwn(entry, lang) ? (entry as Record<string, string>)[lang]! : entry.en;
+type Name = { en: string; es: string } & RegionalStaffText;
+
+export function pickLocale(entry: Name, l: string = locale): string {
+  const read = (tag: string) =>
+    Object.hasOwn(entry, tag) ? (entry as Record<string, string>)[tag] : undefined;
+  return staffCatalogueText(l, read) ?? read(languageOf(l)) ?? entry.en;
 }
 
-/** A `token → { en, es }` display-name table (roles, statuses, allergen codes, booking states, …). */
-export type NameTable = Record<string, { en: string; es: string }>;
+export type NameTable = Record<string, Name>;
 
-/**
- * Resolve an enum/domain TOKEN to its localised display name via a {@link NameTable}: an own-key check
- * then {@link pickLocale}'s region-strip + English-degrade; an unknown token renders as ITSELF. The
- * own-key check is `Object.hasOwn`, NOT truthiness — a token colliding with an Object.prototype member
- * (`toString`, `constructor`) would otherwise resolve the inherited member instead of the raw token.
- */
+/** An unrecognised token can be the name of an inherited property, such as `constructor`. */
 export function resolveNameTable(table: NameTable, value: string, l: string = locale): string {
   return Object.hasOwn(table, value) ? pickLocale(table[value]!, l) : value;
 }

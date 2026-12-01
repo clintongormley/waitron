@@ -1,4 +1,9 @@
-import { FALLBACK_LOCALE, formatMoney } from "@waitron/shared";
+import {
+  FALLBACK_LOCALE,
+  formatMoney,
+  staffCatalogueText,
+  type RegionalStaffText,
+} from "@waitron/shared";
 import { formatDecimalInput } from "@waitron/ui";
 import type { VatBreakdownEntry } from "../api/payments-api.js";
 import { catalogues, en, type StringKey } from "./strings.js";
@@ -25,9 +30,8 @@ export function currentLocale(): string {
   return locale;
 }
 
-/** An unknown locale, or one missing the key, degrades to the English text. */
 export function t(key: StringKey, l: string = locale): string {
-  return catalogues[l]?.[key] ?? en[key];
+  return staffCatalogueText(l, (tag) => catalogues[tag]?.[key]) ?? en[key];
 }
 
 /** `text` with each `{slot}` named in `values` filled in, in one pass: a value holding a slot's
@@ -129,13 +133,15 @@ export function clockDateTime(at: Date | number): string {
   return `${date}\u00a0${time}`;
 }
 
-/** Strips the region subtag ("es-ES" → "es"); a missing language degrades to the English text. */
-export function pickLocale(entry: { en: string; es: string }, l: string = locale): string {
+export function pickLocale(
+  entry: { en: string; es: string } & RegionalStaffText,
+  l: string = locale,
+): string {
+  const read = (tag: string) =>
+    Object.hasOwn(entry, tag) ? (entry as Record<string, string>)[tag] : undefined;
   const dash = l.indexOf("-");
   const lang = dash === -1 || /[\r\n\u2028\u2029]/.test(l) ? l : l.slice(0, dash);
-  return Object.hasOwn(entry, lang)
-    ? ((entry as Record<string, string>)[lang] ?? entry.en)
-    : entry.en;
+  return staffCatalogueText(l, read) ?? read(lang) ?? entry.en;
 }
 
 /** One VAT rate's base and tax, worded as the Pay window shows them. */
