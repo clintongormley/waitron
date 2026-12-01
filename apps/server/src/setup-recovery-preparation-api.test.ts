@@ -349,6 +349,16 @@ function stageForm(
   if (artifact !== null) form.set("artifact", new Blob([artifact]), "selected.wbk");
   return { method: "POST", body: form };
 }
+async function stageRequest(request: unknown, artifact: Uint8Array | null = Uint8Array.from(FILE)) {
+  return {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      ...(artifact === null ? {} : { file: await receiveArchive.onDrive(artifact) }),
+      request,
+    }),
+  };
+}
 const archiveSource = {
   kind: "archive",
   masterKey: FILE_MASTER_KEY_TEXT,
@@ -358,7 +368,7 @@ it("stages a checked archive once for its restore event and answers only its id"
   const { app, stageRecovery, log } = stageFixture();
   const response = await app.request(
     "/setup-api/recovery/stage",
-    stageForm({ eventId: "interactive-restore", source: archiveSource }),
+    await stageRequest({ eventId: "interactive-restore", source: archiveSource }),
     tls(),
   );
   expect(response.status).toBe(200);
@@ -366,7 +376,7 @@ it("stages a checked archive once for its restore event and answers only its id"
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(stageRecovery).toHaveBeenCalledWith("interactive-restore", {
     kind: "archive-file",
-    artifactPath: expect.stringContaining("upload-"),
+    artifactPath: expect.stringMatching(/\/drives\/sda1\/backups\/waitron-[^/]+\.backup\.enc$/),
     recoveryKey: OPENING_KEY,
     masterKey: FILE_MASTER_KEY_TEXT,
     environment: "production",
@@ -468,7 +478,7 @@ it("staging a backup file for recovery takes the master key", async () => {
   });
   const response = await app.request(
     "/setup-api/recovery/stage",
-    stageForm({ eventId: "interactive-restore", source: archiveSource }),
+    await stageRequest({ eventId: "interactive-restore", source: archiveSource }),
     tls(),
   );
   expect(response.status).toBe(200);
@@ -480,7 +490,10 @@ it("a wrong master key at staging is refused naming the backup's key", async () 
   const typed = encodeMasterKeyCode(makeMasterKey());
   const response = await app.request(
     "/setup-api/recovery/stage",
-    stageForm({ eventId: "interactive-restore", source: { ...archiveSource, masterKey: typed } }),
+    await stageRequest({
+      eventId: "interactive-restore",
+      source: { ...archiveSource, masterKey: typed },
+    }),
     tls(),
   );
   expect(response.status).toBe(400);
@@ -489,13 +502,13 @@ it("a wrong master key at staging is refused naming the backup's key", async () 
   expect(JSON.stringify(log.mock.calls)).not.toContain(typed);
   const right = await app.request(
     "/setup-api/recovery/stage",
-    stageForm({ eventId: "interactive-restore", source: archiveSource }),
+    await stageRequest({ eventId: "interactive-restore", source: archiveSource }),
     tls(),
   );
   expect(right.status).toBe(200);
 });
 it.each([
-  ["no artifact", { eventId: "e", source: archiveSource }, null, "artifact"],
+  ["no file", { eventId: "e", source: archiveSource }, null, "file"],
   ["a bucket source", { eventId: "e", source: bucket }, new Uint8Array([1]), "body"],
   ["no event", { source: archiveSource }, new Uint8Array([1]), "body"],
   ["an empty event", { eventId: "", source: archiveSource }, new Uint8Array([1]), "eventId"],
@@ -527,12 +540,25 @@ it.each([
   const { app, stageRecovery } = stageFixture();
   const response = await app.request(
     "/setup-api/recovery/stage",
-    stageForm(request, artifact),
+    await stageRequest(request, artifact),
     tls(),
   );
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({
     error: { code: "setup.request_invalid", params: { field } },
+  });
+  expect(stageRecovery).not.toHaveBeenCalled();
+});
+it("refuses an uploaded stage with no artifact", async () => {
+  const { app, stageRecovery } = stageFixture();
+  const response = await app.request(
+    "/setup-api/recovery/stage",
+    stageForm({ eventId: "e", source: archiveSource }, null),
+    tls(),
+  );
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({
+    error: { code: "setup.request_invalid", params: { field: "artifact" } },
   });
   expect(stageRecovery).not.toHaveBeenCalled();
 });
@@ -543,12 +569,9 @@ it.each(["stage", "preparation"] as const)(
     const versionOne = Uint8Array.from(encryptArtifact(Buffer.from("payload"), "a passphrase"));
     const response = await app.request(
       `/setup-api/recovery/${route}`,
-      stageForm(
-        route === "stage"
-          ? { eventId: "interactive-restore", source: archiveSource }
-          : { source: archiveSource, preparation },
-        versionOne,
-      ),
+      route === "stage"
+        ? await stageRequest({ eventId: "interactive-restore", source: archiveSource }, versionOne)
+        : stageForm({ source: archiveSource, preparation }, versionOne),
       tls(),
     );
     expect(response.status).toBe(422);
@@ -563,7 +586,7 @@ it("refuses a stage over plain transport", async () => {
   const { app, stageRecovery } = stageFixture();
   const response = await app.request(
     "/setup-api/recovery/stage",
-    stageForm({ eventId: "e", source: archiveSource }),
+    await stageRequest({ eventId: "e", source: archiveSource }),
   );
   expect(response.status).toBe(403);
   expect(stageRecovery).not.toHaveBeenCalled();
@@ -593,12 +616,21 @@ it.each(["../../state/secrets", "5C1D6C43-4F61-4C4A-9E0B-0A8F2F8D9A1", "", 7])(
     expect(execute).not.toHaveBeenCalled();
   },
 );
-it("refuses a staged source sent beside an uploaded artifact", async () => {
+it("refuses a staged source sent beside a backup file", async () => {
   const { app, execute } = stageFixture();
-  const form = new FormData();
-  form.set("request", JSON.stringify({ source: { kind: "staged", stagedId }, preparation }));
-  form.set("artifact", new Blob([new Uint8Array([1])]), "selected.wbk");
-  const response = await app.request(path, { method: "POST", body: form }, tls());
+  const response = await app.request(
+    path,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        file: await receiveArchive.onDrive(new Uint8Array([1])),
+        source: { kind: "staged", stagedId },
+        preparation,
+      }),
+    },
+    tls(),
+  );
   expect(response.status).toBe(400);
   expect(execute).not.toHaveBeenCalled();
 });
@@ -631,20 +663,22 @@ it("discards a staged copy by its id", async () => {
 const RESTORE_MASTER_KEY = makeMasterKey();
 const RESTORE_MASTER_KEY_TEXT = encodeMasterKeyCode(RESTORE_MASTER_KEY);
 const RESTORE_FILE = masterKeyArchiveBytes(Uint8Array.from([7, 2, 9]), RESTORE_MASTER_KEY);
+async function restoreRequest() {
+  return {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      file: await receiveArchive.onDrive(RESTORE_FILE),
+      masterKey: RESTORE_MASTER_KEY_TEXT,
+      environment: "preproduction",
+    }),
+  };
+}
 it("discards the staged copy once the restore is staged, and keeps it when the restore is refused", async () => {
   const clearStagedRecovery = vi.fn(async () => {});
   const stageRestore = vi.fn<NonNullable<SetupDeps["stageRestore"]>>(async () => {});
   const { app } = fixture({ clearStagedRecovery, stageRestore, requestRestart: () => {} });
-  const restore = () =>
-    app.request("/setup-api/restore", {
-      method: "POST",
-      headers: {
-        "content-type": "application/octet-stream",
-        "x-waitron-master-key": RESTORE_MASTER_KEY_TEXT,
-        "x-waitron-restore-environment": "preproduction",
-      },
-      body: Uint8Array.from(RESTORE_FILE),
-    });
+  const restore = async () => app.request("/setup-api/restore", await restoreRequest());
   stageRestore.mockRejectedValueOnce(new Error("refused"));
   expect((await restore()).status).toBe(500);
   expect(clearStagedRecovery).not.toHaveBeenCalled();
@@ -658,15 +692,7 @@ it("accepts a staged restore and restarts even when the staged copy cannot be de
   const stageRestore = vi.fn<NonNullable<SetupDeps["stageRestore"]>>(async () => {});
   const requestRestart = vi.fn();
   const { app, log } = fixture({ clearStagedRecovery, stageRestore, requestRestart });
-  const response = await app.request("/setup-api/restore", {
-    method: "POST",
-    headers: {
-      "content-type": "application/octet-stream",
-      "x-waitron-master-key": RESTORE_MASTER_KEY_TEXT,
-      "x-waitron-restore-environment": "preproduction",
-    },
-    body: Uint8Array.from(RESTORE_FILE),
-  });
+  const response = await app.request("/setup-api/restore", await restoreRequest());
   expect(response.status).toBe(202);
   expect(await response.json()).toEqual({ restoreStaged: true, restarting: true });
   await vi.waitFor(() => expect(requestRestart).toHaveBeenCalledTimes(1));
@@ -679,7 +705,7 @@ it("keeps the stage route unavailable without the first-setup host", async () =>
   mountSetup(app, { environment: "preproduction", receiveArchive, stageRecovery }, () => {});
   const response = await app.request(
     "/setup-api/recovery/stage",
-    stageForm({ eventId: "e", source: archiveSource }),
+    await stageRequest({ eventId: "e", source: archiveSource }),
     tls(),
   );
   expect(response.status).toBe(503);
@@ -696,10 +722,10 @@ it("holds the shared upload gate through staging and releases it after refusal",
     throw new AppError("recovery.passphrase_invalid", {});
   });
   const { app } = fixture({ stageRecovery });
-  const send = () =>
+  const send = async () =>
     app.request(
       "/setup-api/recovery/stage",
-      stageForm({ eventId: "interactive-restore", source: archiveSource }),
+      await stageRequest({ eventId: "interactive-restore", source: archiveSource }),
       tls(),
     );
   const first = send();
@@ -737,10 +763,10 @@ it("releases the upload gate even when removing the received file fails", async 
     stageRecovery: async () => ({ stagedId }),
     receiveArchive: async () => upload,
   });
-  const send = () =>
+  const send = async () =>
     app.request(
       "/setup-api/recovery/stage",
-      stageForm({ eventId: "interactive-restore", source: archiveSource }),
+      await stageRequest({ eventId: "interactive-restore", source: archiveSource }),
       tls(),
     );
   expect((await send()).status).toBe(500);
@@ -769,7 +795,7 @@ it("refuses an upload before the setup queue while configuration staging is busy
   const second = Promise.resolve(
     app.request(
       "/setup-api/recovery/stage",
-      stageForm({ eventId: "interactive-restore", source: archiveSource }),
+      await stageRequest({ eventId: "interactive-restore", source: archiveSource }),
       tls(),
     ),
   ).then((response) => {
@@ -963,19 +989,11 @@ it("refuses a preparation, and a stage queued behind it, once a restore is stage
     stageRestore: async () => {},
     requestRestart,
   });
-  const restore = app.request("/setup-api/restore", {
-    method: "POST",
-    headers: {
-      "content-type": "application/octet-stream",
-      "x-waitron-master-key": RESTORE_MASTER_KEY_TEXT,
-      "x-waitron-restore-environment": "preproduction",
-    },
-    body: Uint8Array.from(RESTORE_FILE),
-  });
+  const restore = app.request("/setup-api/restore", await restoreRequest());
   await vi.waitFor(() => expect(assertOtherAllowed).toHaveBeenCalledOnce());
   const stage = app.request(
     "/setup-api/recovery/stage",
-    stageForm({ eventId: "interactive-restore", source: archiveSource }),
+    await stageRequest({ eventId: "interactive-restore", source: archiveSource }),
     tls(),
   );
   admit();

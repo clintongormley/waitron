@@ -2541,21 +2541,25 @@ async function postRestore(
   plaintext: Uint8Array,
   environment = "production",
   env?: Record<string, unknown>,
+  fields: Record<string, string> = {},
 ): Promise<Response> {
   return app.request(
     "/setup-api/restore",
     {
       method: "POST",
-      headers: {
-        "content-type": "application/octet-stream",
-        "x-waitron-master-key": RESTORE_MASTER_KEY_TEXT,
-        "x-waitron-restore-environment": environment,
-      },
-      body: Uint8Array.from(sealedRestore(plaintext)),
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        file: await receiveArchive.onDrive(sealedRestore(plaintext)),
+        masterKey: RESTORE_MASTER_KEY_TEXT,
+        environment,
+        ...fields,
+      }),
     },
     env,
   );
 }
+/** Where a drive restore's copy of its file lies while it is staged. */
+const COPIED_DRIVE_FILE = expect.stringMatching(/\/drive-[^/]+\/archive$/);
 
 async function postConfiguration(app: Hono, body: Uint8Array): Promise<Response> {
   return app.request("/setup-api/configuration", {
@@ -2909,7 +2913,7 @@ describe("POST /setup-api/restore", () => {
       expect(stageRestore).toHaveBeenCalledWith(
         {
           kind: "archive-file",
-          artifactPath: expect.stringContaining("upload-"),
+          artifactPath: COPIED_DRIVE_FILE,
           signal: expect.any(AbortSignal),
           recoveryKey: RESTORE_OPENING_KEY,
           masterKey: RESTORE_MASTER_KEY_TEXT,
@@ -3226,7 +3230,6 @@ describe("POST /setup-api/restore-bucket", () => {
     }
   });
 
-  // The confirmation travels in a header, beside the master key's.
   it("passes the archive restore's old-box confirmation through, and answers its refusal with 409", async () => {
     const stageRestore = vi
       .fn()
@@ -3241,17 +3244,8 @@ describe("POST /setup-api/restore-bucket", () => {
       { environment: "preproduction", stageRestore, requestRestart: vi.fn() },
       noopLog,
     );
-    const send = (headers: Record<string, string>) =>
-      app.request("/setup-api/restore", {
-        method: "POST",
-        headers: {
-          "content-type": "application/octet-stream",
-          "x-waitron-master-key": RESTORE_MASTER_KEY_TEXT,
-          "x-waitron-restore-environment": "production",
-          ...headers,
-        },
-        body: Uint8Array.from(sealedRestore(Uint8Array.from([1]))),
-      });
+    const send = (fields: Record<string, string>) =>
+      postRestore(app, Uint8Array.from([1]), "production", undefined, fields);
     const first = await send({});
     expect(first.status).toBe(409);
     expect(await first.json()).toEqual({
@@ -3262,19 +3256,19 @@ describe("POST /setup-api/restore-bucket", () => {
     });
     expect(stageRestore).toHaveBeenLastCalledWith(expect.anything(), { oldBoxGone: false });
     // A refused staging releases the latch, so the next attempt is staged. Only "1" confirms.
-    const unchecked = await send({ "x-waitron-old-box-gone": "true" });
+    const unchecked = await send({ oldBoxGone: "0" });
     expect(unchecked.status).toBe(409);
     expect(await unchecked.json()).toEqual({
       error: { code: "restore.stream_source_unchecked", params: { reason: "bucket" } },
     });
     expect(stageRestore).toHaveBeenCalledTimes(2);
     expect(stageRestore).toHaveBeenLastCalledWith(expect.anything(), { oldBoxGone: false });
-    const confirmed = await send({ "x-waitron-old-box-gone": "1" });
+    const confirmed = await send({ oldBoxGone: "1" });
     expect(confirmed.status).toBe(202);
     expect(stageRestore).toHaveBeenLastCalledWith(
       {
         kind: "archive-file",
-        artifactPath: expect.stringContaining("upload-"),
+        artifactPath: COPIED_DRIVE_FILE,
         signal: expect.any(AbortSignal),
         recoveryKey: RESTORE_OPENING_KEY,
         masterKey: RESTORE_MASTER_KEY_TEXT,
@@ -3313,16 +3307,13 @@ describe("POST /setup-api/restore-bucket", () => {
         },
         noopLog,
       );
-      const confirmed = await restarted.request("/setup-api/restore", {
-        method: "POST",
-        headers: {
-          "content-type": "application/octet-stream",
-          "x-waitron-master-key": RESTORE_MASTER_KEY_TEXT,
-          "x-waitron-restore-environment": "production",
-          "x-waitron-old-box-gone": "1",
-        },
-        body: Uint8Array.from(sealedRestore(Uint8Array.from([1]))),
-      });
+      const confirmed = await postRestore(
+        restarted,
+        Uint8Array.from([1]),
+        "production",
+        undefined,
+        { oldBoxGone: "1" },
+      );
       expect(confirmed.status).toBe(409);
       expect(await confirmed.json()).toMatchObject({ error: { code: "setup.operation_conflict" } });
       expect((await operations.read())?.requestHash).toBe(hash);
@@ -4570,11 +4561,12 @@ describe("setup routes — remaining refusals and resumption paths", () => {
       let release!: () => void;
       const held = new Promise<void>((resolve) => (release = resolve));
       const app = new Hono();
-      const { deps, provision } = makeDeps({ stageRestore: vi.fn(() => held) });
+      const stageRestore = vi.fn(() => held);
+      const { deps, provision } = makeDeps({ stageRestore });
       mountSetup(app, deps, noopLog);
 
       const restoring = postRestore(app, Uint8Array.from([1]));
-      await tick();
+      await vi.waitFor(() => expect(stageRestore).toHaveBeenCalledOnce());
       const provisionResponse = await postProvision(app, demoBody());
 
       expect(provisionResponse.status).toBe(409);
@@ -4606,7 +4598,7 @@ describe("setup routes — remaining refusals and resumption paths", () => {
       expect(deps.stageRestore).toHaveBeenCalledWith(
         {
           kind: "archive-file",
-          artifactPath: expect.stringContaining("upload-"),
+          artifactPath: COPIED_DRIVE_FILE,
           signal: expect.any(AbortSignal),
           recoveryKey: RESTORE_OPENING_KEY,
           masterKey: RESTORE_MASTER_KEY_TEXT,
