@@ -10,8 +10,9 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
-import { loadKeyRing, type KeyRing } from "@waitron/credentials";
+import { loadKeyRing, nodeSigningPublicKey, type KeyRing } from "@waitron/credentials";
 import {
+  endorseKey,
   generateNodeKeyPair,
   signDocumentBody,
   type MembershipDocumentBody,
@@ -165,18 +166,15 @@ describe("POST /api/node/membership", () => {
     expect(await readNodeMembership(db)).toEqual(held);
   });
 
-  it("refuses the held chart's body signed by a different trusted box", async () => {
+  it("refuses the same chart body with a different signature or endorsement", async () => {
     const { app, self, held } = await boxes();
     const key = await readNodeIdentityKey(suite.node, RING, self);
-    const signedAgain = {
-      ...held,
-      signerNodeId: self,
-      signature: signDocumentBody(held.body, key),
-    };
-    expect(await hand(app, { document: signedAgain })).toEqual({
-      status: 200,
-      body: { accepted: false },
-    });
+    const endorsement = endorseKey(self, nodeSigningPublicKey(key), self, key);
+    for (const document of [
+      { ...held, signerNodeId: self, signature: signDocumentBody(held.body, key) },
+      { ...held, endorsements: [endorsement] },
+    ])
+      expect(await hand(app, { document })).toEqual({ status: 200, body: { accepted: false } });
   });
 
   it("refuses a repeat whose signer was removed by the held chart", async () => {
