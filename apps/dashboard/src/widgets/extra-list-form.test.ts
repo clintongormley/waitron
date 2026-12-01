@@ -2889,6 +2889,14 @@ it.each([
         iconMiddle >= line.top && iconMiddle <= line.bottom,
         JSON.stringify({ icon: box, line }),
       ).toBe(true);
+      if (frame === 390) {
+        for (const selector of ["wt-switch", "wt-button"] as const) {
+          const control = row.querySelector(selector)!.getBoundingClientRect();
+          const middle = (control.top + control.bottom) / 2;
+          expect.soft(middle, selector).toBeGreaterThanOrEqual(line.top);
+          expect.soft(middle, selector).toBeLessThanOrEqual(line.bottom);
+        }
+      }
       expect({ width: handleBox.width >= 44, height: handleBox.height >= 44 }).toEqual({
         width: true,
         height: true,

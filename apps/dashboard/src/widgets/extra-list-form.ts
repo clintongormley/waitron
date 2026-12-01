@@ -262,7 +262,8 @@ export class ExtraListForm extends LitElement {
           display: flex;
           align-items: center;
           justify-content: end;
-          align-self: center;
+          align-self: start;
+          min-block-size: var(--wt-tap-min);
           gap: var(--wt-space-2);
         }
         .table-wrap tbody td:nth-child(4) .card-label {
@@ -280,7 +281,7 @@ export class ExtraListForm extends LitElement {
         }
         .table-wrap tbody td:last-child {
           grid-area: 1 / 4;
-          align-self: center;
+          align-self: start;
         }
         wt-price-input {
           --wt-space-3: var(--wt-space-2);
