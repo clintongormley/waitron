@@ -13,7 +13,7 @@ import type {
 import { invoicedVatMovements, type InvoicedVatMovement } from "./vat-movements.js";
 
 /** The period of `kind` holding `day` (`"YYYY-MM-DD"`): `"2026-1T"`, `"2026-03"` or `"2026"`. */
-function periodLabel(day: string, kind: LiquidationPeriod["kind"]): string {
+export function periodLabel(day: string, kind: LiquidationPeriod["kind"]): string {
   const year = day.slice(0, 4);
   switch (kind) {
     case "month":

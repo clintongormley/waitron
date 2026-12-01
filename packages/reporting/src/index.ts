@@ -25,7 +25,7 @@ export { computeOverdueOrders } from "./overdue-orders.js";
 export { computeVatReturn } from "./vat-return.js";
 export { vatMovements } from "./vat-movements.js";
 export type { VatMovement, VatMovementKind } from "./vat-movements.js";
-export { computeVatCorrections } from "./vat-corrections.js";
+export { computeVatCorrections, periodLabel } from "./vat-corrections.js";
 export { computeInputVat } from "./input-vat.js";
 export type { InputVatInput } from "./input-vat.js";
 export { parsePeriodToken, periodDays, stampDate, validatePeriod } from "./period.js";
