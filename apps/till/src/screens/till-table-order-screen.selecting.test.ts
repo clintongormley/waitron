@@ -219,7 +219,7 @@ it("ticking an unfolded dish's own row ticks each of its single rows", async () 
   expect(draft.lines).toHaveLength(4);
 });
 
-it("an unfolded dish's own row, where a hold starts selecting, opens no touch menu and selects no text, at rest or while selecting", async () => {
+it("an unfolded dish's own row, where a hold starts selecting, opens no touch menu and selects no text but lets a swipe scroll, at rest or while selecting", async () => {
   const { el } = await mount();
   const draft = el.draftStore!;
   draft.addProduct(flan, "1");
@@ -244,7 +244,9 @@ it("an unfolded dish's own row, where a hold starts selecting, opens no touch me
     expect(family.matches(form)).toBe(true);
     expect(touchMenu(family)).toBe(true);
     const style = getComputedStyle(family);
-    expect([style.touchAction, style.userSelect]).toEqual(["none", "none"]);
+    expect(style.userSelect).toBe("none");
+    // Nothing scrolls the list by hand from this row, so the browser must still scroll a swipe.
+    expect(style.touchAction).not.toBe("none");
   }
 });
 

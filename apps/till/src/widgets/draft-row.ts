@@ -531,7 +531,6 @@ export const draftRowSlotStyles = css`
     font: inherit;
     text-align: start;
     cursor: pointer;
-    touch-action: none;
     -webkit-user-select: none;
     user-select: none;
   }

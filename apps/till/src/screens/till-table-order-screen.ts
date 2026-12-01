@@ -1060,7 +1060,6 @@ export class TillTableOrderScreen extends LitElement {
         min-height: var(--wt-tap-min);
         text-align: start;
         overflow-wrap: anywhere;
-        touch-action: none;
         -webkit-user-select: none;
         user-select: none;
       }
