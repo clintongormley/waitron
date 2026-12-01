@@ -26,6 +26,7 @@ import { makeMasterKeyRecoveryPack } from "./backup-recovery-pack-output.js";
 import { writeBackupKeyOne } from "./backup-key-record.js";
 import type { JoinedBox } from "./box-join-attempt.js";
 import { labelContactUrl } from "./box-name.js";
+import { cloudRestorePointId } from "./cloud-restore-request.js";
 import { isSecure } from "./encrypted-connection.js";
 import { errnoOf } from "./errno.js";
 import { resolveLoginLocale } from "./login-locale.js";
@@ -648,11 +649,7 @@ export function mountSetupOperationRoutes(
             nodeRecoverySecret?: unknown;
             recoveryContext?: unknown;
           }>(c);
-          if (
-            typeof body.pointId !== "string" ||
-            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(body.pointId)
-          )
-            invalidRequest("pointId");
+          const pointId = cloudRestorePointId(body.pointId);
           if (body.oldBoxGone !== undefined && typeof body.oldBoxGone !== "boolean") {
             invalidRequest("oldBoxGone");
           }
@@ -666,7 +663,6 @@ export function mountSetupOperationRoutes(
             body.recoveryContext,
           );
           c.header("Cache-Control", "no-store");
-          const pointId = body.pointId;
           const oldBoxGone = body.oldBoxGone === true;
           const binding = await deps.cloudRecovery!.binding();
           if (binding.pointId !== pointId) throw new AppError("setup.operation_conflict", {});
@@ -748,13 +744,9 @@ export function mountSetupOperationRoutes(
     return runRestore(c, log, async () => {
       try {
         const body = await readJsonBody<{ pointId?: unknown; masterKey?: unknown }>(c);
-        if (
-          typeof body.pointId !== "string" ||
-          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(body.pointId)
-        )
-          invalidRequest("pointId");
+        const pointId = cloudRestorePointId(body.pointId);
         c.header("Cache-Control", "no-store");
-        return c.json(await preview(body.pointId, asMasterKey(body.masterKey, "masterKey")), 200);
+        return c.json(await preview(pointId, asMasterKey(body.masterKey, "masterKey")), 200);
       } finally {
         provisioning = false;
       }
