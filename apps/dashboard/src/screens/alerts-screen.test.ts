@@ -561,6 +561,43 @@ describe("the open alerts at phone width", () => {
     params: { count: 1, payments: [] },
     screen: "payments",
   };
+
+  it("keeps the Spanish Since timestamp clear of the pinned Actions column", async () => {
+    const { innerWidth: width, innerHeight: height } = window;
+    try {
+      setLocale("es-ES");
+      await page.viewport(390, 844);
+      const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", {
+        api: stubApi({
+          listAlerts: vi.fn().mockResolvedValue({
+            visible: true,
+            alerts: [
+              {
+                ...ongoing,
+                area: "bills",
+                code: "bill.refund_due_issued",
+                since: "2026-10-22T09:00:00.000Z",
+                params: { table: "Mesa 7", amount: "5.00", billLabel: "numbered", billNumber: 1 },
+              },
+            ],
+          }),
+        }),
+      });
+      await flush(el);
+      await document.fonts.ready;
+      const row = rows(el, "open-alerts-table")[0]!;
+      const since = row.children[2]!;
+      expect(since.textContent?.trim()).toBe("22/10/26, 9:00");
+      const range = document.createRange();
+      range.selectNodeContents(since.querySelector("time") ?? since);
+      expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(
+        row.lastElementChild!.getBoundingClientRect().left,
+      );
+    } finally {
+      await page.viewport(width, height);
+    }
+  });
+
   // This table's actions column holds a plain button rather than a row menu.
   it.each(["en-GB", "es-ES"])(
     "keeps every open alert's action button on screen and uncovered while the other columns scroll sideways (390 px, %s)",
