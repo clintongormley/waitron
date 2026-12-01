@@ -173,6 +173,14 @@ async function restatedElsewhere(
   return rows.length > 0;
 }
 
+/** The `correction_reason` stored on `saleId`'s row, `undefined` when there is no such row. */
+async function storedCorrectionReason(tx: Transaction, saleId: SaleId): Promise<unknown> {
+  const { rows } = await tx.execute<{ correction_reason: unknown }>(sql`
+    select correction_reason from sales where id = ${saleId}
+  `);
+  return rows[0]?.correction_reason;
+}
+
 /**
  * `day` (`YYYY-MM-DD`) as the instant `formatDate` renders as that calendar day at `offsetMinutes`,
  * or `undefined` when it is the issue day itself, so only a different day is filed.
@@ -667,6 +675,13 @@ export class VerifactuBackend implements FiscalBackend {
       throw new AppError("fiscal.correction_unsupported", {
         ...refused,
         ...(correction.replaces === true ? { replaces: true as const } : {}),
+      });
+    }
+    // The record type follows the reason, so it must be the one stored on the corrective's sale.
+    if ((await storedCorrectionReason(tx, sale.saleId)) !== correction.reason) {
+      throw new AppError("fiscal.correction_unsupported", {
+        ...refused,
+        reason: "reason_differs_from_sale",
       });
     }
     const restated =

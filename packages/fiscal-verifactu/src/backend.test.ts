@@ -1198,6 +1198,8 @@ describe("recordCorrection — a replacement of a refused simplified invoice", (
         invoiceLocales: ["es-ES"],
         fiscalBackend: "verifactu",
         fiscalState: "recorded",
+        correctsSaleId: replacementId,
+        correctionReason: "article_80",
       }),
     );
 
@@ -1247,6 +1249,63 @@ describe("recordCorrection — a replacement of a refused simplified invoice", (
     expect(JSON.stringify(row.destinatarios)).toContain("Cliente SL");
     expect(validate(fromRegistroRow(row) as RegistroAlta, { now: laterDay })).toEqual([]);
   });
+
+  it.each([
+    ["article_80", "other"],
+    ["other", "article_80"],
+  ] as const)(
+    "refuses a corrective whose sale stores %s but asks to file %s, recording nothing",
+    async (stored, requested) => {
+      const original = await fullOriginalWithDelivery();
+      await replace(original, laterDay, "2026-03-01", customer);
+      const correctiveId = brandSaleId("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+      const before = await registroCount();
+
+      await expect(
+        withTransaction(suite.db, async (tx) => {
+          await tx.insert(sales).values({
+            id: correctiveId,
+            source: "device",
+            deviceId,
+            nodeId,
+            seriesId,
+            invoiceNumber: 902,
+            issuedAt: laterDay.toISOString(),
+            issuedOffsetMinutes: 60,
+            total: -1441,
+            vatBreakdown: [],
+            locale: "es-ES",
+            invoiceLocales: ["es-ES"],
+            fiscalBackend: "verifactu",
+            fiscalState: "recorded",
+            correctsSaleId: replacementId,
+            correctionReason: stored,
+          });
+          return backend.recordCorrection(
+            tx,
+            {
+              ...replacementSale(laterDay, customer),
+              saleId: correctiveId,
+              invoiceNumber: 2,
+              total: decimal("-14.41"),
+              vatBreakdown: [
+                { rate: decimal("21.00"), base: decimal("-11.91"), tax: decimal("-2.50") },
+              ],
+            },
+            { correctsSaleId: replacementId, reason: requested },
+          );
+        }),
+      ).rejects.toMatchObject({
+        code: "fiscal.correction_unsupported",
+        params: { saleId: replacementId, tipoFactura: "R4", reason: "reason_differs_from_sale" },
+      });
+      const { rows } = await suite.db.execute<Record<string, unknown>>(
+        sql`select * from verifactu_records where sale_id = ${correctiveId}`,
+      );
+      expect(rows).toEqual([]);
+      expect(await registroCount()).toBe(before);
+    },
+  );
 });
 
 describe("recordCorrection — a restatement", () => {

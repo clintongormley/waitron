@@ -172,8 +172,15 @@ function correctiveSale(counterparty: Counterparty | null): SaleForFiscalRecord 
 
 type Reason = "article_80" | "other";
 
-async function correct(counterparty: Counterparty | null, reason: Reason = "article_80") {
-  await insertSale(correctiveId, 900, laterDay);
+async function correct(
+  counterparty: Counterparty | null,
+  reason: Reason = "article_80",
+  links: Partial<typeof sales.$inferInsert> = {
+    correctsSaleId: originalId,
+    correctionReason: reason,
+  },
+) {
+  await insertSale(correctiveId, 900, laterDay, links);
   return withTransaction(suite.db, (tx) =>
     backend.recordCorrection(tx, correctiveSale(counterparty), {
       correctsSaleId: originalId,
@@ -306,7 +313,11 @@ describe("recordCorrection — a restatement is not corrected as an invoice", ()
       await originalOf({ tipoFactura, tipoRectificativa: "S", restatement: true });
       const before = await registroCount();
 
-      await expectRefused(correct(sale === "customer" ? handedCustomer : null), tipoFactura);
+      // The database refuses to store a corrective of a restatement, so this one links to nothing.
+      await expectRefused(
+        correct(sale === "customer" ? handedCustomer : null, "article_80", {}),
+        tipoFactura,
+      );
       expect(await filedCorrective()).toEqual([]);
       expect(await registroCount()).toBe(before);
     },

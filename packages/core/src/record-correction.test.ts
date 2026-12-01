@@ -1869,6 +1869,41 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
     });
   });
 
+  // A request body is not typechecked, so a route forwarding one unchecked can hand these.
+  const unknownReasons = [null, "", "Article_80", "article 80", 80] as const;
+
+  it.each(unknownReasons)(
+    "refuses a whole-invoice credit beside it whose reason is %j",
+    async (reason) => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sellFull(backend);
+
+      await expectRefused(
+        backend,
+        originalId,
+        await wholeCreditOf(originalId, {
+          reason: reason as unknown as RecordCorrectionInput["reason"],
+        }),
+        { code: "sale.correction_unsupported", params: { saleId: originalId } },
+      );
+    },
+  );
+
+  it.each(unknownReasons)(
+    "refuses a partial credit of a receipt whose reason is %j",
+    async (reason) => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { saleId: originalId } = await sell(backend);
+
+      await expectRefused(
+        backend,
+        originalId,
+        { reason: reason as unknown as RecordCorrectionInput["reason"] },
+        { code: "sale.correction_unsupported", params: { saleId: originalId } },
+      );
+    },
+  );
+
   it.each(["other", "article_80"] as const)(
     "credits the whole invoice to zero for reason %s, naming the stored customer and the current address",
     async (reason) => {

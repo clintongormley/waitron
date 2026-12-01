@@ -49,14 +49,16 @@ async function conflict(cause: FilingCaseCause, resolved = false) {
   });
 }
 
-async function candidate(): Promise<SaleForFiscalRecord> {
+async function candidate(
+  links: Partial<typeof sales.$inferInsert> = {},
+): Promise<SaleForFiscalRecord> {
   const [row] = await suite.db.select().from(sales).where(eq(sales.id, original.saleId));
   const [series] = await suite.db
     .select()
     .from(invoiceSeries)
     .where(eq(invoiceSeries.id, venue.seriesId));
   const id = brandSaleId(randomUUID());
-  await suite.db.insert(sales).values({ ...row!, id, invoiceNumber: 2 });
+  await suite.db.insert(sales).values({ ...row!, id, invoiceNumber: 2, ...links });
   return {
     origin: jobOrigin("readiness_test"),
     nodeId: venue.nodeId,
@@ -78,7 +80,11 @@ async function candidate(): Promise<SaleForFiscalRecord> {
 
 const builders = ["sale", "void", "correction"] as const;
 async function build(kind: (typeof builders)[number]) {
-  const sale = await candidate();
+  const sale = await candidate(
+    kind === "correction"
+      ? { correctsSaleId: original.saleId, correctionReason: "article_80" }
+      : {},
+  );
   return withTransaction(suite.db, (tx) => {
     if (kind === "void")
       return backend.recordVoid(tx, original.saleId, "Incorrect invoice", venue.nodeId);

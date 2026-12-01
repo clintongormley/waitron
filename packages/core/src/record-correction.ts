@@ -131,8 +131,8 @@ export interface RecordCorrectionInput {
   /**
    * Why the corrective is issued, stored on `sales.correction_reason` and filed: on a full
    * invoice "article_80" files an R1 and "other" an R4. A whole credit of a full invoice must
-   * state it; "other" is refused with `sale.correction_unsupported` on anything
-   * else. Absent, "article_80".
+   * state it; "other" on anything else, and any other value present (`null` included), is refused
+   * with `sale.correction_unsupported`. Absent, "article_80".
    */
   reason?: "article_80" | "other";
   /** Checked by `recordCorrection` itself; the authorizer is recorded on `sales.authorized_by`.
@@ -157,7 +157,8 @@ export interface RecordCorrectionInput {
  *
  * `byRestatement` beside `wholeInvoice` throws a plain `Error` before every other check; then a
  * credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
- * `fullInvoice` beside `wholeInvoice` with no `reason`, or "other" on anything else. The
+ * a `reason` present but neither "article_80" nor "other", `fullInvoice` beside `wholeInvoice` with no
+ * `reason`, or "other" on anything else. The
  * authorization gate runs after the sale and series checks, so those still report their own
  * codes, and before the number is allocated, so a correction it refuses burns no number. A target
  * that is itself a corrective, other than a replacement, is refused with
@@ -196,7 +197,7 @@ export async function recordCorrection(
     input.reason,
     input.correctsSaleId,
   );
-  const reason = input.reason ?? "article_80";
+  const reason = input.reason === undefined ? "article_80" : input.reason;
   const partial =
     input.partialVatBreakdown === undefined
       ? undefined
