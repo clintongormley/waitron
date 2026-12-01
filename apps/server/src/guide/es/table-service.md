@@ -973,8 +973,8 @@ Cobra con **Cobrar** como siempre, de una vez o por partes.
 
 Tras un traspaso de emergencia o una restauración, este servidor arranca con una copia de los datos
 del servidor anterior. Una cuenta que estaba abierta en esa copia puede haberse pagado después en el
-servidor anterior, así que antes de cobrar, imprimir, reabrir o cerrar una de esas cuentas, la caja
-pregunta **¿Ha pagado esta mesa?** Pregunta a los clientes y elige una respuesta. **Volver a la
+servidor anterior, así que antes de cobrar, imprimir, reabrir o cerrar una de esas cuentas, o de
+pasarle platos o sacarlos de ella, la caja pregunta **¿Ha pagado esta mesa?** Pregunta a los clientes y elige una respuesta. **Volver a la
 cuenta** no responde nada, y la caja vuelve a preguntar la próxima vez.
 
 - **No ha pagado: tratar como una cuenta normal** la convierte de nuevo en una cuenta normal. Cóbrala
