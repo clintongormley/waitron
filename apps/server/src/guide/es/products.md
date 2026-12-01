@@ -216,7 +216,8 @@ local tiene órdenes de plato, usa **Orden de plato** en **Filtros** para elegir
 
 En una mesa de la demostración española, pide Pica pica y Platos principales juntos. Cuando pulses
 **Enviar**, el Pica pica va a cocina y los principales esperan a que pulses **Marchar**. Cuando
-marques todos los platos anteriores como servidos, los principales que añadas pueden salir directamente a cocina.
+marques todos los platos anteriores como servidos, pulsa **Marchar** para enviar los principales
+en espera. Los principales que añadas después pueden salir directamente a cocina.
 
 ## Añade variantes cuando un producto se vende de varias formas {#variants}
 

@@ -10,6 +10,9 @@ export const servicePeriodStyles = css`
     align-items: center;
     gap: var(--wt-space-2);
     padding-block: var(--wt-space-3);
+  }
+
+  [data-table-order-service] {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
@@ -28,7 +31,7 @@ export function servicePeriod(
   receiptEquipment?: RoleEquipment["resolved"],
 ) {
   if (!service) return nothing;
-  return html`<div class="service-period">
+  return html`<div class="service-period" data-table-order-service>
     ${serviceStatus(service, departmentName, zoneName)}
     ${zoneName ? html`<span data-service-zone>${zoneName}</span>` : nothing}
     ${receiptStatus(receiptEquipment)}

@@ -301,9 +301,11 @@ describe("till-floor-screen on the new map", () => {
     const opened = captureOpenTable(el);
     await tap(el, "t1");
     expect(el.shadowRoot!.querySelector("till-seat-dialog")?.tableLabel).toBe("1");
-    expect(el.shadowRoot!.querySelector("[data-zone-control]")?.textContent).toContain(
-      "Comedor is closed now.",
-    );
+    const status = el.shadowRoot!.querySelector<HTMLElement>("[data-zone-control]")!;
+    expect(status.textContent).toContain("Comedor is closed now.");
+    status.parentElement!.style.fontSize = "19px";
+    el.style.setProperty("--wt-font-size-sm", "13px");
+    expect(getComputedStyle(status).fontSize).toBe("19px");
     expect(opened.detail).toBeUndefined();
   });
 
