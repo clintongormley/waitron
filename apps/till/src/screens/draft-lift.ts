@@ -38,10 +38,8 @@ export class DraftLift {
     element.setAttribute("aria-hidden", "true");
     element.inert = true;
     const root = element.attachShadow({ mode: "open" });
-    root.adoptedStyleSheets = [
-      ...(row.getRootNode() as ShadowRoot).adoptedStyleSheets,
-      LIFT_STYLES.styleSheet!,
-    ];
+    const basketRoot = row.getRootNode() as ShadowRoot;
+    root.adoptedStyleSheets = [...basketRoot.adoptedStyleSheets, LIFT_STYLES.styleSheet!];
     const lines = document.createElement("div");
     lines.className = "order-lines";
     const copy = row.cloneNode(true) as Element;
@@ -56,9 +54,13 @@ export class DraftLift {
     copy.querySelector(".draft-row-grip")!.append(grip);
     lines.append(copy);
     root.append(lines);
+    // The basket's styles make the lift their size container too, so it takes the basket's width
+    // and the copy sits inset inside it: the copy's rows then lay out as the basket's do.
     const inset = Number.parseFloat(getComputedStyle(row).getPropertyValue("--wt-space-1")) * 2.5;
-    element.style.width = `${box.width - 2 * inset}px`;
+    element.style.width = `${containerWidth(basketRoot.host)}px`;
     element.style.height = `${box.height}px`;
+    lines.style.width = `${box.width - 2 * inset}px`;
+    lines.style.marginInline = "auto";
     this.#element = element;
     parent.appendChild(element);
     this.move(at);
@@ -75,6 +77,15 @@ export class DraftLift {
     this.#element?.remove();
     this.#element = undefined;
   }
+}
+
+function containerWidth(container: Element): number {
+  const style = getComputedStyle(container);
+  const edges = ["borderLeftWidth", "paddingLeft", "paddingRight", "borderRightWidth"] as const;
+  return edges.reduce(
+    (width, edge) => width - Number.parseFloat(style[edge]),
+    container.getBoundingClientRect().width,
+  );
 }
 
 /** The drop target after the last course: dropping here starts a held course at the end. */

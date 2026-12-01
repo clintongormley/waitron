@@ -7132,8 +7132,8 @@ On a table's order, a dish not yet sent is one compact row (`apps/till/src/widge
 drawn by `till-basket` with `compactRows`, which only the table order screen sets): a grip at the
 left (`column-grip` in `--wt-color-text-muted`, in a column `--wt-space-6` + `--wt-space-1` wide,
 hidden from assistive technology and not focusable; none while the order is locked, and not drawn
-while the basket is under 360px wide, as in the order panel beside the menu, where a held row still
-drags), then a selection box
+while the basket is under 315px wide, which is the order panel beside the menu (292.8px at 800×1280,
+310.4px at 844×390) and not a 320px phone, and where a held row still drags), then a selection box
 in a `--wt-tap-min` square (drawn 24 square, radius 6, a 2px `--wt-color-text-muted`
 border; ticked, the brand colour with a white `check`), then one button holding the quantity (`lg`,
 bold), the name (`lg`, medium), a muted `sm` second line of extras, each option's answer without its

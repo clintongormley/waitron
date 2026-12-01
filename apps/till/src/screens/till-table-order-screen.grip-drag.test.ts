@@ -219,12 +219,85 @@ it("at phone size, a row held near the foot scrolls the list", async () => {
   pointer(window, "pointercancel", at);
 });
 
+it("on a 320 px phone, a new row draws its grip and tick box, keeps a one-word name on one line, and a grip drag moves it", async () => {
+  await page.viewport(320, 640);
+  const draft = new DraftStore();
+  draft.loadFrom("draft", [
+    {
+      product: { ...flan, id: "croquettes", name: "Croquettes" },
+      quantity: "1",
+      place: { kind: "fire" },
+    },
+    { product: flan, quantity: "1", place: { kind: "new", slot: 1 } },
+  ]);
+  const { el } = await mount({ draftStore: draft });
+  await resized(el);
+  await showView(el, "order", { ifShown: true });
+  await baskets(el);
+  expect(innerWidth).toBe(320);
+  expect(grip(el, 0).checkVisibility()).toBe(true);
+  expect(q(el, '[data-draft-select="0"]').checkVisibility()).toBe(true);
+  const name = row(el, 0).querySelector(".product-name")!;
+  expect([name.textContent, name.getClientRects().length]).toEqual(["Croquettes", 1]);
+  const target = heading(el, "new:1");
+  target.scrollIntoView({ block: "center" });
+  const at = point(target);
+  await take(el, 0, at);
+  await release(el, at);
+  expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
+});
+
+it("at 844×390, the order panel beside the menu draws no grip", async () => {
+  await page.viewport(844, 390);
+  const { el } = await open("");
+  await showView(el, "order", { ifShown: true });
+  const basket = el.shadowRoot!.querySelector<TillBasket>("till-basket")!;
+  expect(basket.getBoundingClientRect().width).toBeLessThan(315);
+  expect(grip(el, 0).checkVisibility()).toBe(false);
+});
+
+it.each([
+  [316, true],
+  [314, false],
+])(
+  "on a phone %i px wide, the lifted row shows its grip exactly when the row does",
+  async (width, shown) => {
+    await page.viewport(width, 800);
+    const { el } = await open("");
+    await showView(el, "order", { ifShown: true });
+    await baskets(el);
+    expect(innerWidth).toBe(width);
+    expect(grip(el, 1).checkVisibility()).toBe(shown);
+    const select = q(el, '[data-draft-select="2"]');
+    select.scrollIntoView({ block: "center" });
+    const at = point(select);
+    if (shown) await take(el, 1, at);
+    else {
+      vi.useFakeTimers();
+      pointer(
+        q(el, '[data-draft-select="1"]'),
+        "pointerdown",
+        point(q(el, '[data-draft-select="1"]')),
+      );
+      await vi.advanceTimersByTimeAsync(500);
+      pointer(window, "pointermove", at);
+      vi.useRealTimers();
+      await el.updateComplete;
+    }
+    const lift = q(el, "[data-draft-lift]");
+    expect(lift.shadowRoot!.querySelector('wt-icon[name="column-grip"]')!.checkVisibility()).toBe(
+      shown,
+    );
+    pointer(window, "pointercancel", at);
+  },
+);
+
 it("in the narrow order panel beside the menu, no grip is drawn and a held row still drags", async () => {
   await page.viewport(800, 1280);
   const { el, draft } = await open("");
   await showView(el, "order", { ifShown: true });
   const basket = el.shadowRoot!.querySelector<TillBasket>("till-basket")!;
-  expect(basket.getBoundingClientRect().width).toBeLessThan(360);
+  expect(basket.getBoundingClientRect().width).toBeLessThan(315);
   expect(grip(el, 0).checkVisibility()).toBe(false);
   q(el, '[data-draft-select="0"]').scrollIntoView({ block: "center" });
   const start = point(q(el, '[data-draft-select="0"]'));

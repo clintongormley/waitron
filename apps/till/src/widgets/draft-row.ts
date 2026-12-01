@@ -358,9 +358,9 @@ export const draftRowStyles = css`
     grid-column: 1 / -1;
   }
   /* The order panel beside the menu, where the grip and the tick box would leave a one-word name
-     no line of its own; a held row still drags there. The basket's own breakpoint for that panel
-     (basket-styles.ts). */
-  @container (width < 360px) {
+     no line of its own; a held row still drags there. That panel measured 292.8px at 800×1280 and
+     310.4px at 844×390; a 320px phone's basket is 320px and keeps its grip. */
+  @container (width < 315px) {
     :host .order-lines > .entry.draft-row {
       grid-template-columns: ${LEAD_WIDTH} minmax(0, 1fr) var(--wt-tap-min);
     }
