@@ -87,7 +87,7 @@ async function bill(full = false, withHistory = false) {
   });
 }
 
-it("selects sales with a recipient, correctives of a full invoice included and its replacement left out, in JavaScript and SQLite", async () => {
+it("selects sales with a recipient, a full invoice's correctives and its replacement included, in JavaScript and SQLite", async () => {
   const order = await bill();
   const fullId = randomUUID();
   const ticketId = randomUUID();
@@ -161,12 +161,14 @@ it("selects sales with a recipient, correctives of a full invoice included and i
       .filter(deliversAsFullInvoice)
       .map(({ id }) => id)
       .sort(),
-  ).toEqual([fullId, fullCorrectionId].sort());
+  ).toEqual([fullId, fullCorrectionId, replacementId].sort());
   const filtered = await suite.db
     .select({ id: sales.id })
     .from(sales)
     .where(and(fixtureSales, deliversAsFullInvoiceSql()));
-  expect(filtered.map(({ id }) => id).sort()).toEqual([fullId, fullCorrectionId].sort());
+  expect(filtered.map(({ id }) => id).sort()).toEqual(
+    [fullId, fullCorrectionId, replacementId].sort(),
+  );
 });
 
 describe("stored bill invoice selection", () => {

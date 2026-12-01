@@ -37,6 +37,7 @@ import { readPrintedGuests } from "./receipt-guests.js";
 import { readDeferredPayment } from "./receipt-deferred-payment.js";
 import { resolvePrintedLogo } from "./receipt-venue-logo.js";
 import { optionalDocument } from "./optional-document.js";
+import { printsAsFullInvoice } from "./invoice-typing.js";
 import { reserveStagedInvoiceDelivery } from "./invoice-choice-delivery.js";
 import {
   expireInvoiceDeliveryClaims,
@@ -524,8 +525,7 @@ async function enrollExplicitInvoiceReceipt(
   requestKey = jobId,
   { printerChosen = false }: { printerChosen?: boolean } = {},
 ): Promise<void> {
-  if ((ticket.invoiceType !== "F1" && ticket.invoiceType !== "R1") || personId === undefined)
-    return;
+  if (!printsAsFullInvoice(ticket.invoiceType) || personId === undefined) return;
   await expireInvoiceDeliveryClaims(tx);
   await reserveInvoiceDelivery(tx, saleId, {
     requestKey,

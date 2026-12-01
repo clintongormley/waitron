@@ -4,7 +4,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { decimal, sumDecimals } from "@waitron/shared";
 import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
-import { readCustomerInvoiceDocument } from "./invoice-document.js";
+import { readInvoiceDocument } from "./invoice-document.js";
 import { buildReceiptDocument, type ReceiptDocumentInput } from "./receipt-document.js";
 import { formatReceipt } from "./receipt-ticket.js";
 import { readOrderRevision } from "./working-order-context.js";
@@ -73,7 +73,7 @@ async function setFullInvoice(billId: string): Promise<void> {
 
 async function a4Of(saleId: string): Promise<ReturnType<typeof buildReceiptDocument>> {
   const input = await inTx(advanceVenue.venue, (tx) =>
-    readCustomerInvoiceDocument(advanceVenue.venue.backend, tx, advanceVenue.venue.cfg, saleId),
+    readInvoiceDocument(advanceVenue.venue.backend, tx, advanceVenue.venue.cfg, saleId),
   );
   return buildReceiptDocument(input);
 }

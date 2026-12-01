@@ -89,7 +89,6 @@ export function mountTransactionReceiptApi(
         workingOrderId: sales.workingOrderId,
         counterpartyTaxId: sales.counterpartyTaxId,
         correctsSaleId: sales.correctsSaleId,
-        replacesOriginal: sales.replacesOriginal,
       })
       .from(sales)
       .where(eq(sales.id, id));
@@ -405,7 +404,7 @@ export function mountTransactionReceiptApi(
         const printer = await resolveReceiptPrinter(tx, cfg.origin);
         if (printer === undefined) throw new AppError("receipt.no_printer", {});
         let copy: { jobId: string } | undefined;
-        if (ticket.invoiceType === "R1") {
+        if (ticket.invoiceType === "R1" || ticket.invoiceType === "R4") {
           await expireInvoiceDeliveryClaims(tx);
           const state = await readInvoiceDeliveryState(tx, id, { emailAvailable: false });
           const duplicate = state!.status.originalCompleted;

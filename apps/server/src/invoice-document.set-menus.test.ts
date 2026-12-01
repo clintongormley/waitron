@@ -7,11 +7,7 @@ import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixture
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import {
-  readCustomerInvoiceDocument,
-  readInvoiceDocument,
-  readReceiptEmailDocument,
-} from "./invoice-document.js";
+import { readInvoiceDocument, readReceiptEmailDocument } from "./invoice-document.js";
 import { composeInvoiceEmail } from "./invoice-email.js";
 import { layoutA4Invoice } from "./invoice-layout.js";
 import { pageRows } from "./testing/invoice-page-rows.js";
@@ -187,7 +183,7 @@ it("a replacement (R4) of a set-menu invoice follows the same rule", async () =>
       authz: { sessionId: venue.operator.sessionId },
       clock: venue.clock,
     });
-    return readCustomerInvoiceDocument(venue.backend, tx, venue.cfg, replacementId);
+    return readInvoiceDocument(venue.backend, tx, venue.cfg, replacementId);
   });
   expect(document.result.invoiceType).toBe("R4");
   expectSpecBillRows(rows(document));

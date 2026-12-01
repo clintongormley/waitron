@@ -46,17 +46,6 @@ export function readInvoiceDocument(
   return readDocument(backend, tx, cfg, saleId, deliversAsFullInvoice);
 }
 
-/** The A4 document of a sale that names a customer, a replacement of a full invoice included;
- * refuses a sale that names none. */
-export function readCustomerInvoiceDocument(
-  backend: FiscalBackend,
-  tx: Transaction,
-  cfg: TradingContext,
-  saleId: string,
-): Promise<ReceiptDocumentInput> {
-  return readDocument(backend, tx, cfg, saleId, (sale) => sale.counterpartyTaxId !== null);
-}
-
 export function readReceiptEmailDocument(
   backend: FiscalBackend,
   tx: Transaction,
