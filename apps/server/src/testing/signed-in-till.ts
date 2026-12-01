@@ -132,7 +132,7 @@ export async function provisionSignedInTill<S extends TillSeed>(
   });
   const [profile] = await seedDeviceProfiles(db, {
     name: `Till ${randomUUID()}`,
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [
       ...BASIC_ACTIONS,
       "take-cash",

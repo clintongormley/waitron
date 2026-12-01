@@ -12,7 +12,7 @@ export const STARTER_STATION_NAMES = {
 export const STARTER_PROFILE_NAMES = {
   Counter: { es: "Mostrador", ca: "Taulell", gl: "Mostrador", eu: "Mostradorea" },
   Kitchen: { es: "Cocina", ca: "Cuina", gl: "Cociña", eu: "Sukaldea" },
-  Handheld: { es: "Móvil", ca: "Mòbil", gl: "Móbil", eu: "Mugikorra" },
+  Waiter: { es: "Camarero", ca: "Cambrer", gl: "Camareiro", eu: "Zerbitzaria" },
 } as const satisfies StaffNames;
 
 export const STARTER_JOB_ROLE_NAMES = {

@@ -447,7 +447,7 @@ export async function provisionAdjustmentVenue(
     ]);
     const [profile] = await seedDeviceProfiles(tx, {
       name: "Counter till",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [...BASIC_ACTIONS, "take-cash"],
     });
     const reasonId = {} as Record<keyof typeof REASONS, string>;

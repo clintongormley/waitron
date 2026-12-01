@@ -1197,10 +1197,19 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       const [profile] = await venue.store.venue
         .select({ id: deviceProfiles.id })
         .from(deviceProfiles)
-        .where(eq(deviceProfiles.formFactor, "till"));
+        .where(eq(deviceProfiles.starter, "counter"));
       const paired = await enrolDeviceForTest(venue.store.venue, cfg, {
         name: "Barra",
         profileId: profile!.id,
+      });
+      const [waiterProfile] = await venue.store.venue
+        .select({ id: deviceProfiles.id })
+        .from(deviceProfiles)
+        .where(eq(deviceProfiles.starter, "waiter"));
+      expect(waiterProfile).toBeDefined();
+      const waiterDevice = await enrolDeviceForTest(venue.store.venue, cfg, {
+        name: "Waiter phone",
+        profileId: waiterProfile!.id,
       });
       const [admin] = await venue.store.venue
         .select({ id: persons.id })
@@ -1238,15 +1247,30 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       const { via, close } = httpsVia(await readFile(join(keptStateDir, "tls", "ca.crt")));
       try {
         const base = `https://127.0.0.1:${httpPort()}`;
-        const deviceCookie = `${DEVICE_COOKIE}=${paired.deviceId}.${paired.token}`;
-        const login = await fetch(`${base}/api/session`, {
+        async function signIn(device: typeof paired): Promise<string> {
+          const deviceCookie = `${DEVICE_COOKIE}=${device.deviceId}.${device.token}`;
+          const login = await fetch(`${base}/api/session`, {
+            ...via,
+            method: "POST",
+            headers: { "content-type": "application/json", cookie: deviceCookie },
+            body: JSON.stringify({ personId: admin!.id, pin: "1234" }),
+          });
+          expect(login.status, await login.clone().text()).toBe(200);
+          return `${login.headers.get("set-cookie")!.split(";")[0]!}; ${deviceCookie}`;
+        }
+        const waiterZones = await fetch(`${base}/api/device/zones`, {
           ...via,
-          method: "POST",
-          headers: { "content-type": "application/json", cookie: deviceCookie },
-          body: JSON.stringify({ personId: admin!.id, pin: "1234" }),
+          headers: { cookie: await signIn(waiterDevice) },
         });
-        expect(login.status, await login.clone().text()).toBe(200);
-        const cookies = `${login.headers.get("set-cookie")!.split(";")[0]!}; ${deviceCookie}`;
+        expect(waiterZones.status, await waiterZones.clone().text()).toBe(200);
+        const snapshot = await waiterZones.json();
+        expect(snapshot).toMatchObject({
+          startingZoneFrom: null,
+          zones: [{ serviceMode: "prepay" }],
+        });
+        expect(snapshot.selectedZoneIds).toEqual([snapshot.zones[0].id]);
+        expect(snapshot.startingZoneId).toBe(snapshot.zones[0].id);
+        const cookies = await signIn(paired);
         const billId = randomUUID();
         const sale = await fetch(`${base}/api/working-orders/${billId}/payments`, {
           ...via,

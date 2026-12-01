@@ -45,7 +45,7 @@ export const NAVIGATION_SCREENS = [
   "show-schedule",
 ] as const satisfies readonly CapabilityFlag[];
 
-export const FORM_FACTORS = ["till", "phone-portrait", "tablet-landscape", "kds"] as const;
+export const FORM_FACTORS = ["pos", "kds", "till", "phone-portrait", "tablet-landscape"] as const;
 export type FormFactor = (typeof FORM_FACTORS)[number];
 
 /** A `kds` profile is a shared display: nobody signs in on it. */

@@ -77,7 +77,7 @@ async function prepareSale(config: ServerConfig) {
       const profile = await createDeviceProfile(tx, {
         managementSessionId: session.token,
         name,
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: ["take-orders", "take-cash"],
       });
       const [staffRole] = await tx

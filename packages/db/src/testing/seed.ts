@@ -235,7 +235,7 @@ export async function seedDeviceProfiles(
 let deviceCounter = 0;
 
 /** Pairs one active device on `profileId` or on a new
- * profile of `formFactor` (till by default). */
+ * profile of `formFactor` (POS by default). */
 export async function seedDevice(
   db: Database | Transaction,
   opts: {
@@ -253,7 +253,7 @@ export async function seedDevice(
     (
       await seedDeviceProfiles(db, {
         name: `Profile ${deviceCounter}`,
-        formFactor: opts.formFactor ?? "till",
+        formFactor: opts.formFactor ?? "pos",
         capabilities: opts.capabilities ?? [],
       })
     )[0]!.id;

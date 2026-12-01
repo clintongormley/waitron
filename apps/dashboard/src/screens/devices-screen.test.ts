@@ -2436,6 +2436,25 @@ describe("the Edit dialog", () => {
       ]);
     });
 
+    it("offers Waiter as an approved profile to a POS device on Counter", async () => {
+      const counter: DeviceProfile = { ...editProfiles[0]!, name: "Counter", formFactor: "pos" };
+      const waiter: DeviceProfile = {
+        ...editProfiles[1]!,
+        name: "Waiter",
+        formFactor: "pos",
+      };
+      const el = await openEdit(
+        editApi({
+          listDevices: vi
+            .fn()
+            .mockResolvedValue([{ ...till, deviceProfileId: counter.id, kind: "pos" }]),
+          listDeviceProfiles: vi.fn().mockResolvedValue([counter, waiter, editProfiles[2]!]),
+        }),
+      );
+      expect(boxes(el).map((field) => field.value)).toEqual([waiter.id]);
+      expect(text(el, "[data-test=edit-approved-profiles]")).toContain("Waiter");
+    });
+
     it("a kitchen screen is offered only kitchen screen profiles", async () => {
       const el = await openEdit(approvalApi(), "k1");
       expect(boxes(el).map((box) => box.value)).toEqual(["pl"]);

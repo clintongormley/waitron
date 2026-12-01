@@ -18,7 +18,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { sql } from "drizzle-orm";
+import { isNull, sql } from "drizzle-orm";
 import {
   openVenueDatabase,
   readCurrentMasterKey,
@@ -26,7 +26,6 @@ import {
   type Database,
 } from "@waitron/db";
 import { hashPassword, hashPin } from "@waitron/identity";
-import { listDeviceProfiles } from "@waitron/layouts";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { makeNewMasterKey, planVenue, type MadeMasterKey } from "@waitron/provisioning";
 import { getCountryPack } from "@waitron/country-packs";
@@ -271,12 +270,12 @@ async function provisionVenue(
 
 /** What `pnpm dev:setup` prints under "Pick a pre-enrolled device"; one entry per enrolled device. */
 export const DEMO_DEVICE_LINES: readonly string[] = [
-  "Counter (till) · Handheld 1 (handheld)",
+  "Deli till · Waiter 1",
   "Station screen · Pass · Pass display (view only)",
 ];
 
 /**
- * Enrol a till, a handheld and three kitchen displays through `enrolDeviceForTest`, which bypasses
+ * Enrol two POS devices and three kitchen displays through `enrolDeviceForTest`, which bypasses
  * the pairing window and number match, so `?dev`'s chooser lists them on first run. Each device is
  * its own transaction: a failure partway leaves the earlier devices enrolled.
  *
@@ -295,33 +294,42 @@ async function seedDemoDevices(
   };
 
   const { profiles, stations } = await withTransaction(db, async (tx) => ({
-    profiles: await listDeviceProfiles(tx),
+    profiles: await tx
+      .select({
+        id: deviceProfiles.id,
+        formFactor: deviceProfiles.formFactor,
+        starter: deviceProfiles.starter,
+        capabilities: deviceProfiles.capabilities,
+      })
+      .from(deviceProfiles)
+      .where(isNull(deviceProfiles.retiredAt))
+      .orderBy(deviceProfiles.name),
     stations: await listStations(tx),
   }));
-  const profileFor = (formFactor: "till" | "kds" | "phone-portrait"): string => {
-    const profile = profiles.find((p) => p.formFactor === formFactor);
-    if (profile === undefined) {
-      throw new Error(`dev-setup: no seeded device profile for form factor "${formFactor}"`);
-    }
-    return profile.id;
+  const profileFor = (kind: "counter" | "waiter" | "kds") => {
+    const profile = profiles.find((p) =>
+      kind === "kds" ? p.formFactor === kind : p.starter === kind,
+    );
+    if (profile === undefined) throw new Error(`dev-setup: no seeded "${kind}" device profile`);
+    return profile;
   };
   const kitchen = stations.find((station) => station.isDefault);
   if (kitchen === undefined) {
     throw new Error("dev-setup: no default preparation station for the station screen");
   }
 
-  await enrolDeviceForTest(db, cfg, { name: "Counter", profileId: profileFor("till") });
+  await enrolDeviceForTest(db, cfg, { name: "Deli till", profileId: profileFor("counter").id });
   await enrolDeviceForTest(db, cfg, {
-    name: "Handheld 1",
-    profileId: profileFor("phone-portrait"),
+    name: "Waiter 1",
+    profileId: profileFor("waiter").id,
   });
 
   await enrolDeviceForTest(db, cfg, {
     name: "Station screen",
-    profileId: profileFor("kds"),
+    profileId: profileFor("kds").id,
     stationId: kitchen.id,
   });
-  const source = profiles.find((profile) => profile.id === profileFor("kds"))!;
+  const source = profileFor("kds");
   const [passProfile, monitorProfile] = await db
     .insert(deviceProfiles)
     .values([

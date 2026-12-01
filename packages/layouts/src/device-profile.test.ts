@@ -193,6 +193,10 @@ describe("validateInactivityTimeout", () => {
 });
 
 describe("DEFAULT_PROFILE_CAPABILITIES", () => {
+  it("uses the current Counter permissions for POS defaults", () => {
+    expect(DEFAULT_PROFILE_CAPABILITIES.pos).toEqual(DEFAULT_PROFILE_CAPABILITIES.till);
+  });
+
   it("covers every form factor with only known flags", () => {
     for (const ff of FORM_FACTORS) {
       const caps = DEFAULT_PROFILE_CAPABILITIES[ff];
@@ -278,29 +282,36 @@ describe("DEFAULT_PROFILE_CAPABILITIES and running the pass", () => {
 });
 
 describe("DEFAULT_DEVICE_PROFILES", () => {
-  it("is the three-entry starter set: Counter (till), Kitchen (kds), Handheld (phone-portrait)", () => {
-    expect(DEFAULT_DEVICE_PROFILES.map((p) => p.formFactor)).toEqual([
-      "till",
-      "kds",
-      "phone-portrait",
+  it("seeds Counter and Waiter as marked POS starters with a 300 s timeout", () => {
+    expect(
+      DEFAULT_DEVICE_PROFILES.map(({ name, formFactor, starter, inactivityTimeoutSeconds }) => ({
+        name,
+        formFactor,
+        starter: starter ?? null,
+        timeout: inactivityTimeoutSeconds ?? null,
+      })),
+    ).toEqual([
+      { name: "Counter", formFactor: "pos", starter: "counter", timeout: 300 },
+      { name: "Kitchen", formFactor: "kds", starter: null, timeout: null },
+      { name: "Waiter", formFactor: "pos", starter: "waiter", timeout: 300 },
     ]);
   });
 
-  it("carries the form-factor default capabilities for each entry", () => {
-    for (const profile of DEFAULT_DEVICE_PROFILES) {
-      expect(profile.capabilities).toEqual(DEFAULT_PROFILE_CAPABILITIES[profile.formFactor]);
-    }
-  });
-
-  it("names each entry in English", () => {
-    expect(DEFAULT_DEVICE_PROFILES.map((p) => p.name)).toEqual(["Counter", "Kitchen", "Handheld"]);
-  });
-
-  it("seeds the till and handheld with a 300 s inactivity timeout; kds carries none", () => {
-    const byFormFactor = Object.fromEntries(DEFAULT_DEVICE_PROFILES.map((p) => [p.formFactor, p]));
-    expect(byFormFactor["phone-portrait"]!.inactivityTimeoutSeconds).toBe(300);
-    expect(byFormFactor.till!.inactivityTimeoutSeconds).toBe(300);
-    expect(byFormFactor.kds!.inactivityTimeoutSeconds ?? null).toBeNull();
+  it("keeps the original permissions for each starter", () => {
+    expect(DEFAULT_DEVICE_PROFILES.map((profile) => profile.capabilities)).toEqual([
+      DEFAULT_PROFILE_CAPABILITIES.pos,
+      DEFAULT_PROFILE_CAPABILITIES.kds,
+      [
+        "take-orders",
+        "take-cash",
+        "integrated-card-payment",
+        "hand-keyed-card-payment",
+        "print-receipt",
+        "prepare-orders",
+        "hand-over-orders",
+        "clock-in",
+      ],
+    ]);
   });
 });
 

@@ -5,7 +5,7 @@ import { withTransaction, type Database } from "@waitron/db";
 import { assignMenuToVenue, createMenu, createCategory, createProduct } from "@waitron/menu";
 import { startManagementSession } from "@waitron/identity";
 import { planVenue } from "@waitron/provisioning";
-import type { VenueResult } from "@waitron/provisioning";
+import type { VenueRequest, VenueResult } from "@waitron/provisioning";
 import { jobOrigin, nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { ALL_MODULES } from "../modules.js";
@@ -57,7 +57,10 @@ function nextNif(): string {
  */
 export async function setupVenue(
   db: Database,
-  { nodeId }: { nodeId?: string } = {},
+  {
+    nodeId,
+    staffLanguage,
+  }: { nodeId?: string; staffLanguage?: VenueRequest["staffLanguage"] } = {},
 ): Promise<Venue> {
   const venue = await applyVenue(
     planVenue(
@@ -68,6 +71,7 @@ export async function setupVenue(
         name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
+        ...(staffLanguage === undefined ? {} : { staffLanguage }),
         addressLine1: "Calle Mayor 1",
         addressLine2: null,
         postalCode: "28013",

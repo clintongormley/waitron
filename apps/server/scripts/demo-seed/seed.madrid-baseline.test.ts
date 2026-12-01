@@ -3113,6 +3113,53 @@ for (const locale of ["en", "es"] as const) {
         party.quiet_snoozed_until = null;
       }
 
+      const posProfiles = expected[phase].tables.device_profiles!;
+      posProfiles.columns.splice(
+        posProfiles.columns.findIndex(({ name }) => name === "form_factor") + 1,
+        0,
+        { name: "starter", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      const renamedProfiles: MadridNameChange[] = [];
+      for (const [id, row] of Object.entries(posProfiles.rows)) {
+        const counter = row.form_factor === "till";
+        const waiter = row.form_factor === "phone-portrait";
+        row.starter = counter ? "counter" : waiter ? "waiter" : null;
+        if (!counter && !waiter) continue;
+        row.form_factor = "pos";
+        if (phase === "seeded") {
+          const department = counter
+            ? locale === "en"
+              ? "Deli"
+              : "Charcutería"
+            : locale === "en"
+              ? "Restaurant and bar"
+              : "Restaurante y bar";
+          const startingZone = counter
+            ? locale === "en"
+              ? "Deli counter"
+              : "Mostrador de charcutería"
+            : locale === "en"
+              ? "Dining room"
+              : "Comedor";
+          row.order_department_id = `@departments:${stable([department])}`;
+          row.order_starting_zone_id = `@floor_zones:${stable([startingZone])}`;
+        } else if (waiter) {
+          row.order_department_id = null;
+          row.order_starting_zone_id = null;
+        }
+        row.order_zone_ids = null;
+        if (waiter || phase === "seeded")
+          renamedProfiles.push({
+            table: "device_profiles",
+            row: id,
+            column: "name",
+            old: waiter ? "Móvil" : "Mostrador",
+            new: waiter ? "Camarero" : "Deli till",
+          });
+      }
+      if (renamedProfiles.length > 0)
+        expected[phase] = madridWithNameChanges(expected[phase], renamedProfiles);
+
       const staffMenuFold = {
         from: "menu_period_staff_menus",
         into: "menu_periods",
@@ -3690,6 +3737,7 @@ for (const locale of ["en", "es"] as const) {
         takeawayRates.rows[id] = { id, product_id: product.id, starts_on: null, rate };
       }
       phases[phase]!.product_takeaway_vat_rates = Object.keys(takeawayRates.rows).length;
+
       phases[phase] = byName(phases[phase]!);
       expect(Object.keys(canonical[phase].tables)).toEqual(Object.keys(expected[phase].tables));
       expect(Object.keys(canonical[phase].tables)).toEqual(Object.keys(phases[phase]!));

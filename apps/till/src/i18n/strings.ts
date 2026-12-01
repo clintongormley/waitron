@@ -1185,6 +1185,7 @@ export const en = {
   "device.join_refused_hint":
     "Open “Add a device” in the dashboard, under Devices, then press Try again for a new verification number",
   "device.join_retry": "Try again",
+  "device.type.pos": "POS device",
   "device.type.till": "Counter till",
   "device.type.handheld": "Handheld",
   "device.type.kds": "Prep station display",
@@ -4194,6 +4195,7 @@ export const es: Record<StringKey, string> = {
   "device.join_refused_hint":
     "Abre «Añadir un dispositivo» en el panel, en Dispositivos, y después pulsa Reintentar para obtener un nuevo número de verificación",
   "device.join_retry": "Reintentar",
+  "device.type.pos": "Dispositivo TPV",
   "device.type.till": "Caja registradora",
   "device.type.handheld": "Terminal de camarero",
   "device.type.kds": "Pantalla de estación",

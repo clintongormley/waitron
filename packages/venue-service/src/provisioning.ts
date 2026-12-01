@@ -26,7 +26,7 @@ export const COUNTER_ZONE_NAME = "Counter";
 export const VENUE_SERVICE_PROVISIONING: ModuleProvisioning = {
   seed: {
     summary:
-      "Create the default department with its country courses, counter zone and four seasons, and give each profile that takes orders that department",
+      "Create the default department with its country courses, counter zone and four seasons, and give Counter its department and starting zone",
     async run(tx, _node, _operation, options) {
       const staffLanguage = options?.staffLanguage ?? (await readStarterStaffLanguage(tx));
       const venue = await readVenue(tx);
@@ -140,12 +140,14 @@ export const VENUE_SERVICE_PROVISIONING: ModuleProvisioning = {
         const counterDepartmentId = policy[0]!.departmentId;
         await placeOpenPeriod(tx, counterDepartmentId, menuId, staffLanguage);
       }
-      // A profile that takes orders and has no scope yet orders in the counter's department,
-      // starting there. A kitchen display takes no orders, so it gets none. A scope already saved
-      // is left alone.
+      // Waiter stays unlimited so staff can reach every zone.
       const unscoped = (
         await tx
-          .select({ id: deviceProfiles.id, capabilities: deviceProfiles.capabilities })
+          .select({
+            id: deviceProfiles.id,
+            capabilities: deviceProfiles.capabilities,
+            starter: deviceProfiles.starter,
+          })
           .from(deviceProfiles)
           .where(
             and(
@@ -154,7 +156,10 @@ export const VENUE_SERVICE_PROVISIONING: ModuleProvisioning = {
               isNull(deviceProfiles.orderDepartmentId),
             ),
           )
-      ).filter(({ capabilities }) => (capabilities as string[]).includes("take-orders"));
+      ).filter(
+        ({ capabilities, starter }) =>
+          starter !== "waiter" && (capabilities as string[]).includes("take-orders"),
+      );
       for (const { id } of unscoped) {
         await setProfileServiceScope(tx, id, {
           departmentId: policy[0]!.departmentId,

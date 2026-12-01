@@ -1595,7 +1595,7 @@ describe("reader adoption and local management", () => {
     expect(removed).toEqual([]);
   });
 
-  /** The three seeded profiles, plus a retired copy of the till's, its readers listing `r0` as default. */
+  /** The starter profiles and a retired POS profile, with `r0` assigned to Counter. */
   async function seededProfiles() {
     const ids: Record<string, string> = {};
     for (const profile of DEFAULT_DEVICE_PROFILES) {
@@ -1604,11 +1604,11 @@ describe("reader adoption and local management", () => {
         formFactor: profile.formFactor,
         capabilities: profile.capabilities,
       });
-      ids[profile.formFactor] = row!.id;
+      ids[profile.starter ?? profile.formFactor] = row!.id;
     }
     const [retired] = await seedDeviceProfiles(suite.db, {
       name: nextName("Retirado"),
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: ["integrated-card-payment"],
       retiredAt: nowIso(),
     });
@@ -1619,11 +1619,11 @@ describe("reader adoption and local management", () => {
     await suite.db
       .update(deviceProfiles)
       .set({ cardReaders: { ids: [r0!.id], defaultId: r0!.id } })
-      .where(eq(deviceProfiles.id, ids.till!));
+      .where(eq(deviceProfiles.id, ids.counter!));
     return {
-      till: ids.till!,
+      till: ids.counter!,
       kds: ids.kds!,
-      handheld: ids["phone-portrait"]!,
+      handheld: ids.waiter!,
       retired: retired!.id,
       r0: r0!.id,
     };

@@ -157,6 +157,35 @@ describe("till-device-chooser", () => {
     );
   });
 
+  it.each(["en-GB", "es-ES"] as const)(
+    "fits device actions on one line at phone width in %s",
+    async (locale) => {
+      setLocale(locale);
+      const { el, host } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
+        list: {
+          devices: [
+            { id: "station", kind: "kds_station", label: "Station screen", active: true },
+            { id: "terrace", kind: "pos", label: "TerraceTerminalNorth", active: true },
+          ],
+        },
+      });
+      host.style.width = "320px";
+      await flush(el);
+      await document.fonts.ready;
+      for (const id of ["station", "terrace"]) {
+        const row = el.shadowRoot!.querySelector<HTMLLIElement>(`[data-device=${id}]`)!;
+        const button = row.querySelector("wt-button")!;
+        const label = document.createRange();
+        label.selectNodeContents(button);
+        expect(
+          [...label.getClientRects()].filter((rect) => rect.width > 0),
+          id,
+        ).toHaveLength(1);
+        expect(row.scrollWidth, id).toBeLessThanOrEqual(row.clientWidth + 1);
+      }
+    },
+  );
+
   it("opens the new-device join screen in a modal with Cancel on the left", async () => {
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", { api: stubApi() });
     await flush(el);

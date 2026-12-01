@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "fe7ed0d2-e1fd-4a5c-afbf-caccbf143877",
+  "id": "a1103d68-f1c1-49dd-ae19-54c061ec33ed",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -8748,6 +8748,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "starter": {
+          "name": "starter",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "capabilities": {
           "name": "capabilities",
           "type": "text",
@@ -8845,6 +8852,14 @@
           ],
           "isUnique": true,
           "where": "\"device_profiles\".\"retired_at\" is null"
+        },
+        "device_profiles_live_starter_key": {
+          "name": "device_profiles_live_starter_key",
+          "columns": [
+            "starter"
+          ],
+          "isUnique": true,
+          "where": "\"device_profiles\".\"retired_at\" is null and \"device_profiles\".\"starter\" is not null"
         }
       },
       "foreignKeys": {
@@ -8878,9 +8893,13 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "device_profiles_starter_ck": {
+          "name": "device_profiles_starter_ck",
+          "value": "\"device_profiles\".\"starter\" in ('counter', 'waiter')"
+        },
         "device_profiles_form_factor_ck": {
           "name": "device_profiles_form_factor_ck",
-          "value": "\"device_profiles\".\"form_factor\" in ('till', 'phone-portrait', 'tablet-landscape', 'kds')"
+          "value": "\"device_profiles\".\"form_factor\" in ('pos', 'kds', 'till', 'phone-portrait', 'tablet-landscape')"
         },
         "device_profiles_printer_lists_ck": {
           "name": "device_profiles_printer_lists_ck",

@@ -594,7 +594,7 @@ it("W69 a create accepted with newer input uses Update on its next save", async 
         ...profile,
         id: "p2",
         name: "Submitted phone",
-
+        formFactor: "pos",
         capabilities: [],
         inactivityTimeoutSeconds: null,
         receiptPrinterIds: [],
@@ -603,7 +603,7 @@ it("W69 a create accepted with newer input uses Update on its next save", async 
     },
     updateDeviceProfile: async (...args) => {
       updates.push(args);
-      return { ...profile, id: "p2", name: "Newer phone" };
+      return { ...profile, id: "p2", name: "Newer phone", formFactor: "pos" };
     },
   });
   q(screen, "profile-cancel")!.click();
@@ -624,14 +624,14 @@ it("W69 a create accepted with newer input uses Update on its next save", async 
     [
       "Submitted phone",
       [],
-      "till",
+      "pos",
       null,
       { receiptPrinterIds: [], paymentSlipPrinterIds: [] },
       { departmentId: "d1", allowedZoneIds: null, startingZoneId: "z1" },
     ],
   ]);
   expect(updates).toEqual([
-    ["p2", "Newer phone", [], "till", null, { receiptPrinterIds: [], paymentSlipPrinterIds: [] }],
+    ["p2", "Newer phone", [], "pos", null, { receiptPrinterIds: [], paymentSlipPrinterIds: [] }],
   ]);
   expect(unload()).toBe(false);
 });

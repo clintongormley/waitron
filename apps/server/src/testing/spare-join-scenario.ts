@@ -410,7 +410,7 @@ export async function seedCounterTill(
       });
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Counter till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [...BASIC_ACTIONS, "open-cash-drawer", "take-cash"],
       });
       return {

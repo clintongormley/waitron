@@ -1473,10 +1473,12 @@ para tu gestor (XLSX)**. La hoja de pagos aplazados recoge las cuentas cerradas 
 
 ## Practicar con distintos dispositivos en Demostración {#demo-devices}
 
-En un navegador sin emparejar, abre la caja para elegir un dispositivo. Si ya está
-emparejado, sigue usando ese dispositivo; pulsa **Elegir otro dispositivo** en la
-pantalla de acceso para cambiarlo. Una pantalla de cocina ofrece la misma opción junto al idioma.
+En un navegador sin emparejar, abre la caja y pulsa **Usar este dispositivo** junto al dispositivo
+que quieras. Si el navegador ya está emparejado, se abre con ese dispositivo. Para cambiarlo, pulsa
+**Elegir otro dispositivo** en la pantalla de acceso. Una pantalla de cocina ofrece la misma opción
+junto al idioma.
 
 Elige dispositivos distintos en cada pestaña para iniciar y cerrar sesión por separado. Las
-pestañas que eligen el mismo dispositivo comparten su sesión. Usa **Emparejar otro dispositivo**
-si necesitas añadir uno.
+pestañas que eligen el mismo dispositivo comparten su sesión. Para añadir uno, elige
+**Emparejar otro dispositivo** y apruébalo en **Hardware → Dispositivos** con el perfil TPV que
+usará el personal.

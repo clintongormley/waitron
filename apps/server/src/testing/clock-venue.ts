@@ -89,7 +89,7 @@ export async function createClockVenue(
     const profile = await createDeviceProfile(tx, {
       managementSessionId: management.token,
       name: "Clock only",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: ["clock-in"],
     });
     return { profile, person: person! };

@@ -628,8 +628,9 @@ so you can distinguish it from a section with the same name.
 "Comanda" stays for what a kitchen station receives, including a station's printout ("comanda de
 estación"). A handheld stays "terminal de camarero" or "terminal de mano". Where the till names the
 dashboard's "Recibos" tab, it uses the tab's own name. A physical read, such as an NFC sticker,
-keeps "No se ha podido leer". "Datáfono", "lector de tarjetas", "servidor", "Devolución"/"Devolver"
-and "carta" already are the one word and stay. `apps/till/src/i18n/strings.test.ts` reads, as text,
+keeps "No se ha podido leer". The POS device kind is called "Dispositivo TPV". "Datáfono",
+"lector de tarjetas", "servidor", "Devolución"/"Devolver" and "carta" already are the one word and
+stay. `apps/till/src/i18n/strings.test.ts` reads, as text,
 the till's catalogue, its help text and the tables in `codes.ts` (the refund messages included), and
 refuses the dropped words there; it does not read the guide pages, nor Spanish written inline in `codes.ts`'s message
 functions or in components.

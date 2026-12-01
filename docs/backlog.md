@@ -635,11 +635,12 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   the displayed finished days. Staff can close the drawer in two steps and open the clock-out
   confirmation from the saved close.
 
-- **A1761. One kind of staff device, the POS device (owner, 1 December 2026).** Till, phone and
-  tablet profiles still need to merge into "POS device" ("Dispositivo TPV"), with layout following
-  screen size and a live connection on each device. The live connection passed the box's
-  20-connection test on 1 December 2026 (A1761-0; result in the design's §3.1). The starter
-  "Handheld" profile becomes "Waiter". [Design](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
+- **A1761. One kind of staff device, the POS device (owner, 1 December 2026).** New staff
+  profiles use POS device and its live connection. Move the remaining tests off the old device
+  kinds, then remove those kinds. Change the app address to `/pos/`. The remaining screens still
+  need to follow the device's available width. Update the till's wording and retire the
+  handheld payment refresh timers with those screens.
+  [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash refunds for card payments still need their
   own PIN permission. The till needs to show the extra on an issued bill and offer a manager a

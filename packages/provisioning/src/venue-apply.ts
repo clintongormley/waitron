@@ -19,6 +19,7 @@ import {
   readVenue,
   invoiceSeries,
   createVenueSettings,
+  deviceProfiles,
   kitchenStations,
   VENUE_SETTINGS,
   nextStationColour,
@@ -45,7 +46,6 @@ import {
   nodeId as brandNodeId,
   normaliseUuid,
 } from "@waitron/shared";
-import type { CapabilityFlag, FormFactor } from "@waitron/layouts";
 import type { SeedReport, WaitronModule } from "@waitron/module";
 import {
   moduleOperationFor,
@@ -549,12 +549,7 @@ export async function applyVenue(
 
 async function seedDeviceProfiles(
   tx: Transaction,
-  profiles: {
-    name: string;
-    formFactor: FormFactor;
-    capabilities: CapabilityFlag[];
-    inactivityTimeoutSeconds: number | null;
-  }[],
+  profiles: Extract<VenueAction, { kind: "seed-device-profiles" }>["profiles"],
 ): Promise<void> {
   const existing = new Set((await listDeviceProfiles(tx)).map((p) => p.name));
   const toCreate = profiles.filter((p) => !existing.has(p.name));
@@ -567,13 +562,18 @@ async function seedDeviceProfiles(
   }
   const session = await startManagementSession(tx, { personId, method: "setup" });
   for (const profile of toCreate) {
-    await createDeviceProfile(tx, {
+    const created = await createDeviceProfile(tx, {
       managementSessionId: session.token,
       name: profile.name,
       formFactor: profile.formFactor,
       capabilities: profile.capabilities,
       inactivityTimeoutSeconds: profile.inactivityTimeoutSeconds,
     });
+    if (profile.starter !== null)
+      await tx
+        .update(deviceProfiles)
+        .set({ starter: profile.starter })
+        .where(eq(deviceProfiles.id, created.id));
   }
   await endManagementSession(tx, session.token, "operation_finished");
 }

@@ -47,7 +47,7 @@ export interface RoleEquipment {
   resolved: { id: string; name: string; available: boolean } | null;
 }
 
-export type FormFactor = "till" | "phone-portrait" | "tablet-landscape" | "kds";
+export type FormFactor = "pos" | "till" | "phone-portrait" | "tablet-landscape" | "kds";
 /** Where a profile serves; `allowedZoneIds` null is every zone of the department. */
 export interface ProfileServiceScope {
   departmentId: string | null;

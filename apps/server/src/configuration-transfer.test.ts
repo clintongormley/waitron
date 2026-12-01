@@ -223,7 +223,7 @@ it("an export carrying kitchen printer rows imports without assigning kitchen eq
   const [till] = await suite.db
     .select()
     .from(deviceProfiles)
-    .where(eq(deviceProfiles.formFactor, "till"));
+    .where(eq(deviceProfiles.starter, "counter"));
   const [printer] = await suite.db
     .insert(printers)
     .values({ name: "Configuration printer", transport: "network_tcp", host: "10.0.0.9" })
@@ -262,8 +262,8 @@ it("an export carrying kitchen printer rows imports without assigning kitchen eq
   expect(
     profiles
       .filter((row) => Object.keys(row.printerLists).length > 0)
-      .map((row) => [row.formFactor, row.printerLists]),
-  ).toEqual([["till", { receipt: { ids: [imported!.id], defaultId: imported!.id } }]]);
+      .map((row) => [row.formFactor, row.starter, row.printerLists]),
+  ).toEqual([["pos", "counter", { receipt: { ids: [imported!.id], defaultId: imported!.id } }]]);
 });
 
 it("transfers two photo identities sharing replacement bytes with framing, names and printable logos", async () => {
@@ -4110,7 +4110,7 @@ it.each([
       new Date("2026-10-04T12:00:00Z"),
       versions,
     );
-    const profile = bundle.tables.device_profiles!.find((row) => row.form_factor === "till")!;
+    const profile = bundle.tables.device_profiles!.find((row) => row.starter === "counter")!;
     profile.printer_lists = JSON.stringify(lists(profile.id));
     await expect(
       applyVenue(planVenue(venue("B97531867"), ALL_MODULES), {
@@ -5814,9 +5814,9 @@ it("transfers job-role admission, omits retired profiles, and admits the importi
       .orderBy(deviceProfiles.name);
     expect(rows).toEqual([
       { profile: "Bar till", job: "Cook" },
+      { profile: STARTER_PROFILE_NAMES.Waiter.es, job: STARTER_JOB_ROLE_NAMES.Team.es },
       { profile: STARTER_PROFILE_NAMES.Kitchen.es, job: STARTER_JOB_ROLE_NAMES.Team.es },
       { profile: STARTER_PROFILE_NAMES.Counter.es, job: STARTER_JOB_ROLE_NAMES.Team.es },
-      { profile: STARTER_PROFILE_NAMES.Handheld.es, job: STARTER_JOB_ROLE_NAMES.Team.es },
     ]);
     for (const profile of await tx.select().from(deviceProfiles))
       expect(await canUseDeviceProfile(tx, profile.id, admin!.id), profile.name).toBe(true);

@@ -450,7 +450,7 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
       });
       const node = { nodeId: await seedNode(db) };
       const profile = async (
-        formFactor: "till" | "phone-portrait" | "tablet-landscape" | "kds",
+        formFactor: (typeof deviceProfiles.$inferInsert)["formFactor"],
         capabilities: string[],
       ) =>
         (
@@ -463,9 +463,14 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
       const profiles = {
         till: await profile("till", ["take-orders", "take-cash"]),
         phone: await profile("phone-portrait", ["take-orders"]),
+        waiter: await profile("pos", ["take-orders"]),
         kitchen: await profile("kds", ["act-as-kds", "prepare-orders"]),
         pass: await profile("tablet-landscape", ["show-expo", "hand-over-orders"]),
       };
+      await db
+        .update(deviceProfiles)
+        .set({ starter: "waiter" })
+        .where(eq(deviceProfiles.id, profiles.waiter));
       const runSeed = () => db.transaction((tx) => VENUE_SERVICE_PROVISIONING.seed!.run(tx, node));
       const access = (id: string) => db.transaction((tx) => readProfileServiceAccess(tx, id));
       const defaults = async () => {
@@ -490,6 +495,7 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
           startingZoneId: zone_id,
         });
       }
+      expect((await access(profiles.waiter)).departmentId).toBeNull();
       expect((await access(profiles.kitchen)).departmentId).toBeNull();
       expect((await access(profiles.pass)).departmentId).toBeNull();
     });

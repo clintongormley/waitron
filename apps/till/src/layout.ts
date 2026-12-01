@@ -16,13 +16,26 @@ export interface ReceiptConfig {
 }
 
 export type FormFactor = "till" | "phone-portrait" | "tablet-landscape" | "kds";
+export type WireFormFactor = "pos" | FormFactor;
+export const SMALL_SCREEN_MAX_SIDE = 599;
+
+export function isSmallScreen({ width, height }: Pick<Screen, "width" | "height">): boolean {
+  return Math.min(width, height) <= SMALL_SCREEN_MAX_SIDE;
+}
+
+export function presentationOf(wire: WireFormFactor, smallScreen: boolean): FormFactor {
+  if (wire !== "pos") return wire;
+  return smallScreen ? "phone-portrait" : "till";
+}
 
 /** An unknown form factor returns `undefined`, which boot treats as a normal operator till. */
-export type DeviceKind = "kds_station" | "handheld" | "till";
-export const LIVE_STREAM_KINDS: readonly DeviceKind[] = ["till"];
+export type DeviceKind = "pos" | "kds_station" | "handheld" | "till";
+export const LIVE_STREAM_KINDS: readonly DeviceKind[] = ["pos", "till"];
 
 export function kindOfFormFactor(ff: string): DeviceKind | undefined {
   switch (ff) {
+    case "pos":
+      return "pos";
     case "till":
       return "till";
     case "phone-portrait":

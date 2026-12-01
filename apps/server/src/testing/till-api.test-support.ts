@@ -344,7 +344,7 @@ export async function seedDeviceProfile(
     // which a raw insert never runs.
     return seedDeviceProfiles(tx, {
       name,
-      formFactor: "till",
+      formFactor: "pos",
       capabilities,
       inactivityTimeoutSeconds,
     });

@@ -1,8 +1,9 @@
 import { readBusinessDayScheduleRevision } from "@waitron/venue-service";
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import {
   categories,
+  deviceProfiles,
   floorZones,
   diningTables,
   kitchenStations,
@@ -17,6 +18,7 @@ import {
   updateMenuPeriod,
   replaceMenuWeek,
   setRoutingCell,
+  setProfileServiceScope,
   STARTER_OPEN_PERIOD_NAMES,
 } from "@waitron/venue-service";
 import type { CountryDemoIdentity, DemoPlainText } from "@waitron/country";
@@ -158,6 +160,23 @@ export async function seedFloor(
     name: plain(floor.deliCounterZone),
     displayOrder: 4,
   });
+  const starters = await tx
+    .select({ id: deviceProfiles.id, starter: deviceProfiles.starter })
+    .from(deviceProfiles)
+    .where(and(isNull(deviceProfiles.retiredAt), isNotNull(deviceProfiles.starter)));
+  for (const { id, starter } of starters) {
+    const deli = starter === "counter";
+    const startingZoneId = deli ? deliCounterZone.id : zoneIds.get("dining");
+    if (startingZoneId === undefined) throw new Error("seedFloor: no dining room zone");
+    await setProfileServiceScope(tx, id, {
+      departmentId: deli ? deliDepartmentId : defaultPolicy.department_id,
+      allowedZoneIds: null,
+      startingZoneId,
+    });
+    if (deli)
+      await tx.update(deviceProfiles).set({ name: "Deli till" }).where(eq(deviceProfiles.id, id));
+  }
+
   for (const categoryId of deliListed?.categoryIds ?? [])
     await setRoutingCell(
       tx,

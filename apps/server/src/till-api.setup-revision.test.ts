@@ -144,7 +144,7 @@ type Till = Awaited<ReturnType<typeof setupTill>>;
 async function secondDeviceOnOwnProfile(till: Till) {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Till ${randomUUID()}`,
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [...BASIC_ACTIONS, "take-cash"],
     inactivityTimeoutSeconds: 300,
   });

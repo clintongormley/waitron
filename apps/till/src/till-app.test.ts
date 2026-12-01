@@ -24247,7 +24247,7 @@ describe("switching the device's profile from the header", () => {
   const identity = {
     deviceId: "till-dev",
     name: "Till 1",
-    formFactor: "till",
+    formFactor: "till" as const,
     profileId: COUNTER.id,
     kitchenScreens: [{ kind: "pass", available: true, stations: [], zones: null }],
     approvedProfiles: [COUNTER, BAR],

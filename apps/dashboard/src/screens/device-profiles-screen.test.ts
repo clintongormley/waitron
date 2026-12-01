@@ -390,7 +390,7 @@ describe("device-profiles-screen list mode", () => {
     await table!.updateComplete;
     expect(table!.columns.map(({ label }) => label)).toEqual([
       "Name",
-      "Form factor",
+      "Device type",
       "Where it serves",
       "Capabilities",
       "Actions",
@@ -684,7 +684,7 @@ describe("device-profiles-screen editor form", () => {
     change(el, "profile-name", "Kitchen tablet");
     await el.updateComplete;
     await el.updateComplete;
-    selectFormFactor(el, "tablet-landscape");
+    selectFormFactor(el, "pos");
     await el.updateComplete;
     toggle(el, "cap-act-as-kds", true);
     await el.updateComplete;
@@ -694,7 +694,7 @@ describe("device-profiles-screen editor form", () => {
       "Kitchen tablet",
 
       ["act-as-kds"],
-      "tablet-landscape",
+      "pos",
       null,
       NO_PRINTERS,
       ORDERING,
@@ -703,13 +703,13 @@ describe("device-profiles-screen editor form", () => {
     expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).toBeNull();
   });
 
-  it("lets a handheld profile enable receipt printing", async () => {
+  it("lets a POS profile enable receipt printing", async () => {
     const api = stubApi();
     const el = await mount(api);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
     await el.updateComplete;
     change(el, "profile-name", "Waiter");
-    selectFormFactor(el, "phone-portrait");
+    selectFormFactor(el, "pos");
     await el.updateComplete;
     toggle(el, "cap-print-receipt", true);
     await el.updateComplete;
@@ -719,7 +719,7 @@ describe("device-profiles-screen editor form", () => {
       "Waiter",
 
       ["print-receipt"],
-      "phone-portrait",
+      "pos",
       null,
       NO_PRINTERS,
       ORDERING,
@@ -732,7 +732,7 @@ describe("device-profiles-screen editor form", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
     await el.updateComplete;
     change(el, "profile-name", "Waiter");
-    selectFormFactor(el, "phone-portrait");
+    selectFormFactor(el, "pos");
     await el.updateComplete;
     const scheduleSwitch = el.shadowRoot!.querySelector("[data-test=cap-show-schedule]")!;
     // Shipped locale is es-ES.
@@ -745,7 +745,7 @@ describe("device-profiles-screen editor form", () => {
       "Waiter",
 
       ["show-schedule"],
-      "phone-portrait",
+      "pos",
       null,
       NO_PRINTERS,
       ORDERING,
@@ -758,7 +758,7 @@ describe("device-profiles-screen editor form", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
     await el.updateComplete;
     change(el, "profile-name", "Waiter");
-    selectFormFactor(el, "phone-portrait");
+    selectFormFactor(el, "pos");
     await el.updateComplete;
     const cashSwitch = el.shadowRoot!.querySelector("[data-test=cap-take-cash]")!;
     // Shipped locale is es-ES.
@@ -771,14 +771,14 @@ describe("device-profiles-screen editor form", () => {
       "Waiter",
 
       ["take-cash"],
-      "phone-portrait",
+      "pos",
       null,
       NO_PRINTERS,
       ORDERING,
     );
   });
 
-  it("Add profile defaults the form factor to the cash register (till) when unchanged", async () => {
+  it("Add profile defaults to POS with no permissions selected", async () => {
     const api = stubApi();
     const el = await mount(api);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
@@ -791,37 +791,30 @@ describe("device-profiles-screen editor form", () => {
       "Counter",
 
       [],
-      "till",
+      "pos",
       null,
       NO_PRINTERS,
       ORDERING,
     );
   });
 
-  it("the form-factor picker offers the four form factors with their human labels", async () => {
+  it.each([
+    ["en-GB", "Device type", "POS device", "Prep station display"],
+    ["es-ES", "Tipo de dispositivo", "Dispositivo TPV", "Pantalla de estación"],
+  ])("offers the two device kinds on a new profile in %s", async (locale, label, pos, prep) => {
+    setLocale(locale);
     const el = await mount(stubApi());
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    const columnLabel = table.columns.find(({ key }) => key === "formFactor")?.label;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
     await el.updateComplete;
-    const options = (
-      el.shadowRoot!.querySelector("[data-test=profile-form-factor]") as unknown as {
-        options: { value: string; label: string }[];
-      }
-    ).options;
-    expect(options.map((o) => o.value)).toEqual([
-      "till",
-      "phone-portrait",
-      "tablet-landscape",
-      "kds",
+    const field = el.shadowRoot!.querySelector<Combobox>("[data-test=profile-form-factor]")!;
+    expect([columnLabel, field.label]).toEqual([label, label]);
+    expect(field.options.map(({ value, label }) => ({ value, label }))).toEqual([
+      { value: "pos", label: pos },
+      { value: "kds", label: prep },
     ]);
-    // The shipped locale is es-ES; the four values map to their localised labels (the "till" value is
-    // the cash register — never the raw token).
-    const labels = options.map((o) => o.label.trim());
-    expect(labels).toEqual([
-      "Caja registradora",
-      "Teléfono de mano",
-      "Tableta de mano",
-      "Pantalla de estación",
-    ]);
+    expect(field.value).toBe("pos");
   });
 
   it("Save refuses an empty name (banner shown, no write)", async () => {
@@ -1242,15 +1235,13 @@ describe("device-profiles-screen fields", () => {
     expect(formFactor.name).toBe("formFactor");
     expect(formFactor.label).toBe(t("device_profiles.form_factor"));
     expect(formFactor.search).toBe("auto");
-    expect(formFactor.options.map((o) => o.value)).toEqual([
-      "till",
-      "phone-portrait",
-      "tablet-landscape",
-      "kds",
-    ]);
+    expect(formFactor.options.map((o) => o.value)).toEqual(["pos", "kds", "till"]);
+    expect(formFactor.options.find(({ value }) => value === "till")?.label).toBe(
+      "Caja registradora",
+    );
     expect(formFactor.value).toBe("till");
 
-    await chooseOption(formFactor, "tablet-landscape");
+    await chooseOption(formFactor, "pos");
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
@@ -1259,7 +1250,7 @@ describe("device-profiles-screen fields", () => {
       "Front counter",
 
       ["integrated-card-payment", "open-cash-drawer"],
-      "tablet-landscape",
+      "pos",
       null,
       NO_PRINTERS,
     );
@@ -1564,7 +1555,7 @@ describe("device-profiles-screen printer lists", () => {
       "Register",
 
       [],
-      "till",
+      "pos",
       null,
       { receiptPrinterIds: ["pr2"], paymentSlipPrinterIds: ["pr1"] },
       ORDERING,
@@ -1897,7 +1888,7 @@ describe("device-profiles-screen kitchen screens", () => {
     await flush(el);
     change(el, "profile-kitchen-screens", "pass_monitor");
     await flush(el);
-    selectFormFactor(el, "till");
+    selectFormFactor(el, "pos");
     await flush(el);
     expect(sw(el, "profile-pass-monitor")).toBeNull();
     toggle(el, "cap-show-expo", true);

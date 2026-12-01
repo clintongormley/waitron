@@ -99,9 +99,9 @@ import { resized, shownView } from "./screens/till-table-order-screen.test-helpe
 
 let api: TillApi;
 
-async function mountApp(overrides: Record<string, unknown> = {}) {
+async function mountApp(overrides: Record<string, unknown> = {}, smallScreen?: boolean) {
   api = stubApi(overrides);
-  return mountWidget<TillApp>("till-app", { api });
+  return mountWidget<TillApp>("till-app", { api, smallScreen });
 }
 
 const sent = (): BillPaymentRequest[] =>
@@ -255,6 +255,27 @@ describe("till-app: paying a table from a handheld", () => {
     ).toBe("true");
     expect(await rowSummary(el)).toContain("Lector 2");
     expect(overrides.getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
+  });
+
+  it("opens the till payment sheet on a large POS screen", async () => {
+    const { el } = await mountApp(
+      onPhone(
+        {
+          getDeviceIdentity: vi.fn().mockResolvedValue({
+            deviceId: "d1",
+            name: "Counter",
+            formFactor: "pos",
+          }),
+        },
+        { formFactor: "pos" },
+      ),
+      false,
+    );
+    const order = await openTable(el);
+
+    await pressPaySheet(el, order);
+
+    expect(dialog(el)?.handheld).toBe(false);
   });
 
   it("Charge sends the checked amount on Pay directly to the phone's reader", async () => {
@@ -4387,20 +4408,26 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       }
     }
 
-    it("the 5-second re-reads of a pending card run on, and the till still logs out on time", async () => {
+    it.each(["phone-portrait", "pos"] as const)("polls on %s and signs out", async (formFactor) => {
       const getBillBalance = vi.fn(async () => balanceOf());
       const { el } = await mountApp(
         onPhone(
           {
             getBillBalance,
+            getDeviceIdentity: vi.fn().mockResolvedValue({
+              deviceId: "d1",
+              name: "Waiter 1",
+              formFactor,
+            }),
             previewBillPayment: vi.fn().mockResolvedValue(share),
             takeBillPayment: vi.fn().mockResolvedValue({
               ...takenOf({ ...own, state: "pending" }, { reserved: "40.00", outstanding: "80.00" }),
               outcome: "timeout",
             }),
           },
-          { inactivityTimeoutSeconds: IDLE_SECONDS },
+          { formFactor, inactivityTimeoutSeconds: IDLE_SECONDS },
         ),
+        true,
       );
       const order = await openPhoneTable(el);
       await pressPaySheet(el, order);

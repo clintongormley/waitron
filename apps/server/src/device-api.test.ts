@@ -732,31 +732,54 @@ describe("POST /api/device/join", () => {
 });
 
 describe("devMode auto-accept", () => {
-  it("auto-accepts a knock with the venue's default till profile, and the cookie works immediately", async () => {
-    // The window is NEVER opened (mountDevApp builds a fresh shut holder), so in production this knock
-    // would 403. devMode skips the window check and accepts the request in the same transaction with the venue's
-    // provisioned default `till` profile, so the joiner's cookie is a working device cookie at once — no
-    // window, no approval step.
-    const venue = await setupVenue(suite.db);
-    const app = mountDevApp(venue.cfg, true);
-    const res = await send(app, "POST", "/api/device/join", { body: { name: "Dev till" } });
-    expect(res.status).toBe(200);
+  it.each([false, true])(
+    "auto-accepts with the Catalan Counter starter even if renamed: %s",
+    async (renamed) => {
+      const venue = await setupVenue(suite.db, { staffLanguage: "ca" });
+      const starters = await suite.db
+        .select({
+          id: deviceProfiles.id,
+          name: deviceProfiles.name,
+          starter: deviceProfiles.starter,
+        })
+        .from(deviceProfiles)
+        .where(isNotNull(deviceProfiles.starter))
+        .orderBy(deviceProfiles.starter);
+      expect(starters.map(({ starter, name }) => [starter, name])).toEqual([
+        ["counter", "Taulell"],
+        ["waiter", "Cambrer"],
+      ]);
+      const [counter] = starters;
+      if (renamed)
+        await suite.db
+          .update(deviceProfiles)
+          .set({ name: "House counter" })
+          .where(eq(deviceProfiles.id, counter!.id));
+      const app = mountDevApp(venue.cfg, true);
+      const res = await send(app, "POST", "/api/device/join", { body: { name: "Dev POS" } });
+      expect(res.status, await res.clone().text()).toBe(200);
 
-    const me = await send(app, "GET", "/api/device/me", { cookie: deviceCookieFrom(res) });
-    expect(me.status).toBe(200);
-    expect(await me.json()).toMatchObject({ name: "Dev till", formFactor: "till" });
+      const me = await send(app, "GET", "/api/device/me", { cookie: deviceCookieFrom(res) });
+      expect(me.status).toBe(200);
+      expect(await me.json()).toMatchObject({
+        name: "Dev POS",
+        formFactor: "pos",
+        profileId: counter!.id,
+      });
 
-    // The request row is CONSUMED by the accept — it is now a device, not a pending join.
-    const { rows } = await suite.db.execute<{ n: number }>(
-      sql`select count(*) as n from join_requests `,
-    );
-    expect(rows[0]!.n).toBe(0);
-  });
+      // The request row is CONSUMED by the accept — it is now a device, not a pending join.
+      const { rows } = await suite.db.execute<{ n: number }>(
+        sql`select count(*) as n from join_requests `,
+      );
+      expect(rows[0]!.n).toBe(0);
+    },
+  );
 
   it("a disabled device's browser comes back as the same device", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountDevApp(venue.cfg, true);
     const first = await send(app, "POST", "/api/device/join", { body: { name: "Dev till" } });
+    expect(first.status, await first.clone().text()).toBe(200);
     const { joinId } = (await first.json()) as { joinId: string };
     await suite.db.execute(sql`update devices set active = 0 where id = ${joinId}`);
 
@@ -772,11 +795,13 @@ describe("devMode auto-accept", () => {
     expect(rows[0]!.n).toBe(1);
   });
 
-  it("404s device_profile.not_found when the venue has no default till profile, rolling the request back", async () => {
+  it("refuses a retired Counter starter and rolls the request back", async () => {
     const venue = await setupVenue(suite.db);
-    // Remove the provisioned default `till` profile (no device references it yet, so the RESTRICT FK is
-    // not tripped). Auto-accept then has no default to resolve.
-    await suite.db.execute(sql`delete from device_profiles where form_factor = 'till'`);
+    await suite.db
+      .update(deviceProfiles)
+      .set({ retiredAt: "2026-12-01T10:00:00.000Z" })
+      .where(eq(deviceProfiles.starter, "counter"));
+    await seedDeviceProfiles(suite.db, { name: "Legacy till", formFactor: "till" });
     const app = mountDevApp(venue.cfg, true);
     const res = await send(app, "POST", "/api/device/join", { body: { name: "Dev till" } });
     expect(res.status).toBe(404);
