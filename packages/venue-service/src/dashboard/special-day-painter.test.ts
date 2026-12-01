@@ -1248,6 +1248,7 @@ it("starts a new dated day on the phone with room for its grid and no early erro
     const { painter } = await mount({ specialDayId: null, date: "2026-12-14" });
     const details = painter.shadowRoot!.querySelector("wt-disclosure")!;
     expect(details.open).toBe(false);
+    expect(details.heading).toBe("Add a name · 14 Dec");
     tick(painter, "2026-12-14").click();
     await settle(painter);
     expect(details.open).toBe(false);

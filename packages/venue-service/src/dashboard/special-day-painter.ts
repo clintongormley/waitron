@@ -899,14 +899,11 @@ export class SpecialDayPainter extends LitElement {
       this.saving ||
       this.loading ||
       this.offered ||
+      this.blocked() ||
       saveActionState(this.scope, { savableAtOpen: this.savableAtOpen }).unchanged
     )
       return;
     this.feedback.press();
-    if (this.blocked()) {
-      await this.feedback.focus(this.shadowRoot!);
-      return;
-    }
     const seed = this.seedToken;
     const model = this.model;
     this.offerToken = {};
@@ -1645,7 +1642,7 @@ export class SpecialDayPainter extends LitElement {
       nameError || errors.dates || repeatRefusal || this.refused?.field === "dates",
     );
     const summary = [
-      this.draft.name.trim(),
+      this.draft.name.trim() || (dates.length ? t("special.add_name") : ""),
       formatDateRuns(dates),
       this.draft.repeatsYearly ? t("special.every_year") : "",
     ]

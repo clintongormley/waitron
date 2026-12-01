@@ -3683,7 +3683,7 @@ Opened on a public holiday with no special day, a new day starts with the holida
 name and its date (on a picked run whose first date is the holiday, every date of the run) and can
 be saved as it opened; when a special day of that name exists, the painter
 first offers Add to <name>, which opens the one with the latest date with this date, or every date of the picked run, added as an
-unsaved change, or Add special day; once the new day is edited or a save of it is sent, no offer is made. Save stays quiet until the draft changes and has a name and at least one date. Field errors follow a Save attempt or refusal. On a phone, a dated draft starts with the details folded so the grid is visible. A refusal that marks a detail opens the disclosure, which stays open while you correct it. Save sends the name,
+unsaved change, or Add special day; once the new day is edited or a save of it is sent, no offer is made. Save stays quiet until the draft changes and has a name and at least one date. Field errors follow a Save attempt or refusal. On a phone, a dated draft starts with the details folded so the grid is visible. The summary starts with Add a name while the name is blank. A refusal that marks a detail opens the disclosure, which stays open while you correct it. Save sends the name,
 Every year, the dates and their whole-venue Closed ticks, and paint only for each department or zone and date
 whose paint differs from what is saved. Save closes the painter, back to the view it was opened
 over; a refused save keeps it open with its message beside Save; paint made while a save is in

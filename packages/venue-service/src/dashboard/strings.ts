@@ -104,6 +104,7 @@ const en = {
   "calendar.area_required":
     "{year}: only official holidays for the whole province are shown until you choose the holiday area here.",
   "special.new": "Add special day",
+  "special.add_name": "Add a name",
   "special.edit": "Edit special day",
   "special.loading": "Loading this special day…",
   "special.dates": "Dates",
@@ -1231,6 +1232,7 @@ const es: Record<keyof typeof en, string> = {
   "calendar.area_required":
     "{year}: solo se muestran los festivos oficiales de toda la provincia hasta que elijas aquí la zona de festivos.",
   "special.new": "Añadir día especial",
+  "special.add_name": "Añadir un nombre",
   "special.edit": "Editar día especial",
   "special.loading": "Cargando este día especial…",
   "special.dates": "Fechas",
