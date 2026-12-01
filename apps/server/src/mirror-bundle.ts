@@ -76,8 +76,6 @@ export interface MirrorBundle {
   reservedIdentity: ReservedIdentity;
   /** The primary's module overrides, read at mint time; `{}` when nothing is disabled. */
   moduleOverrides: Record<string, boolean>;
-  /** The box's WireGuard public key. */
-  wireguardPublicKey?: string;
   /** The designated node's identity public key, which signed `reservedIdentity.endorsement`. */
   primaryPublicKey: string;
   credentialsRing: EncodedKeyRing;
@@ -99,7 +97,6 @@ export interface AssembleDeps {
   designated: AdoptResult;
   standby: { nodeId: string; publicKey: string };
 
-  wireguardPublicKey?: string;
   moduleOperations?: ModuleOperations;
   /** module settings as the caller read it for this request; read here when absent. */
   moduleConfig?: ModuleConfig;
@@ -249,7 +246,6 @@ export async function assembleMirrorBundle(deps: AssembleDeps): Promise<MirrorBu
 
     reservedIdentity: { ...reserved, endorsement },
     moduleOverrides: serializeModuleConfig(moduleConfig),
-    wireguardPublicKey: deps.wireguardPublicKey,
     primaryPublicKey: nodeSigningPublicKey(primaryPrivateKey),
     credentialsRing: encodeKeyRing(deps.ring),
     backupSettings,

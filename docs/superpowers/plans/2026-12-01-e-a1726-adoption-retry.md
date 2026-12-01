@@ -9,3 +9,5 @@ A spare whose join is interrupted before `trading.env` is published should let t
 5. **Verify and close the entry.** Run each changed test file and the existing setup operation, TLS, adopt and reset suites named above. Run both unchanged fiscal checks if a fix approaches their invariants. Remove the entry and detail from `docs/backlog/replication-cloud.md` after the recovery checks pass. Change the bundle to five entries and one important item in `docs/backlog.md`. Obtain two Claude run-it reviews before CI and landing.
 
 Expect the field removal to account for the product diff unless a check identifies a box that cannot recover. Estimate about 110 added and 25 removed test lines. Reuse the current fixtures.
+
+The watcher cleared this plan on 2026-12-01 at 05:19 CET. The last pre-publication cut also uses `stopJoin` and `resetStoppedJoin` in `box-join.reset-spare.e2e.test.ts:38–47` on the plan base. Add one real start after a blocked certificate rename, then reset and verify the box comes up in setup.

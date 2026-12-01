@@ -276,20 +276,6 @@ describe("assembleMirrorBundle (primary side)", () => {
     expect(bundle.store).toEqual(PAIR_STORE);
   });
 
-  it("carries a WireGuard public key when one is provided, and omits it otherwise (swap S2)", async () => {
-    const { bundle: withKey } = await allocatedBundle(
-      { nodeId: crypto.randomUUID(), publicKey: STANDBY_PUB },
-      { wireguardPublicKey: "PUBKEY==" },
-    );
-    expect(withKey.wireguardPublicKey).toBe("PUBKEY==");
-
-    const { bundle: withoutKey } = await allocatedBundle({
-      nodeId: crypto.randomUUID(),
-      publicKey: STANDBY_PUB,
-    });
-    expect(withoutKey.wireguardPublicKey).toBeUndefined();
-  });
-
   it("carries a reserving module's state even when it reserves no invoice series", async () => {
     const seriesless = {
       name: "test-standby-without-series",

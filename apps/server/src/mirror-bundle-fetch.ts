@@ -36,14 +36,7 @@ function isEncodedKeyRing(value: unknown): boolean {
 
 export function isMirrorBundle(value: unknown): value is MirrorBundle {
   if (!isRecord(value)) return false;
-  const {
-    designated,
-    taxpayer,
-    primaryNode,
-    reservedIdentity,
-    moduleOverrides,
-    wireguardPublicKey,
-  } = value;
+  const { designated, taxpayer, primaryNode, reservedIdentity, moduleOverrides } = value;
   if (
     !hasStrings(value, [
       "boxHostname",
@@ -57,7 +50,6 @@ export function isMirrorBundle(value: unknown): value is MirrorBundle {
     !isEncodedKeyRing(value.credentialsRing) ||
     (value.backupSettings !== null && !checkBackupSettings(value.backupSettings).ok) ||
     (value.environment !== "production" && value.environment !== "preproduction") ||
-    (wireguardPublicKey !== undefined && typeof wireguardPublicKey !== "string") ||
     !isRecord(designated) ||
     !hasStrings(designated, ["nodeId"]) ||
     !isRecord(taxpayer) ||

@@ -2,7 +2,7 @@
 // both started in this process as `spare-join-scenario.ts` starts them. Litestream is never run:
 // no box has a bucket copy.
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect } from "vitest";
@@ -54,10 +54,10 @@ export interface JoinPair {
   /** Join, Yes, Check, Add as spare and the finish (`adoptFrom`), with S joining M at `primaryUrl`. */
   adopt: (primaryUrl?: string) => Promise<{ status: number; body: unknown }>;
   /**
-   * `adopt` with a folder where S's `trading.env` goes, so the join's last write fails after M
-   * approved it and S collected the bundle; answers Finish joining's answer, with S stopped.
+   * Blocks the named file during adopt (the final trading settings write by default),
+   * then returns the Finish joining answer with S stopped.
    */
-  stopJoin: () => Promise<{ status: number; body: unknown }>;
+  stopJoin: (blockedFile?: string) => Promise<{ status: number; body: unknown }>;
   /**
    * On S started after a stopped join: asks for the reset (trusting S through `via`), runs it as
    * the next start through the entrypoint runs it, and starts S again.
@@ -195,8 +195,9 @@ export class JoinPairs {
           joinAt,
           (what, ms, probe) => waitUntil(what, ms, probe, undefined, WAIT_POLL_MS),
         );
-        // The joined box's restart binds its store port, which this test holds until then.
-        if (answer.status === 200)
+        // A fault after publication can still schedule the restart that binds this listener.
+        const trading = join(dirsS.state, "trading.env");
+        if (answer.status === 200 || (existsSync(trading) && (await stat(trading)).isFile()))
           await boundedStart(
             store.bound.then(() => {}),
             `${name}: S's store listener`,
@@ -218,13 +219,15 @@ export class JoinPairs {
       urlS,
       primaryUrl,
       adopt,
-      stopJoin: async () => {
-        const blocker = join(dirsS.state, "trading.env");
+      stopJoin: async (blockedFile = "trading.env") => {
+        const blocker = join(dirsS.state, blockedFile);
         await mkdir(blocker);
-        const stopped = await adopt();
-        await rm(blocker, { recursive: true });
-        await boxS.stopForRestart();
-        return stopped;
+        try {
+          return await adopt();
+        } finally {
+          await rm(blocker, { recursive: true });
+          await boxS.stopForRestart();
+        }
       },
       resetStoppedJoin: async (via) => {
         const restartsBeforeReset = boxS.restarts;
