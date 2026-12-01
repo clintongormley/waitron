@@ -137,8 +137,10 @@ export class WtChoiceTile extends LitElement {
   /** `medium` draws the label in the medium weight until the tile is picked, then bold, keeping
    * the bold name's room in both. */
   @property({ attribute: "label-weight", reflect: true }) labelWeight: "bold" | "medium" = "bold";
+  /** `none` is an immediate action with no pressed state; `hidden` keeps the pressed state and
+   * draws no tick. */
   @property({ attribute: "check-position", reflect: true }) checkPosition:
-    "start" | "end" | "none" = "end";
+    "start" | "end" | "none" | "hidden" = "end";
 
   override render() {
     const checkPosition = this.variant === "pill" ? "none" : this.checkPosition;

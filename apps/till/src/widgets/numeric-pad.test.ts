@@ -116,6 +116,50 @@ describe("till-numeric-pad", () => {
     },
   );
 
+  const keyButton = (el: TillNumericPad, key: string) =>
+    el.shadowRoot!.querySelector(`[data-key="${key}"]`)!.shadowRoot!.querySelector("button")!;
+
+  it("draws the compact look: 46 px keys 6 px apart, 8 px corners, a line border, 18 px regular", async () => {
+    const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", { compact: true });
+    const seven = keyButton(el, "7").getBoundingClientRect();
+    const eight = keyButton(el, "8").getBoundingClientRect();
+    const four = keyButton(el, "4").getBoundingClientRect();
+    expect(seven.height).toBeCloseTo(46, 1);
+    expect(four.top - seven.bottom).toBeCloseTo(6, 1);
+    expect(eight.left - seven.right).toBeCloseTo(6, 1);
+    const style = getComputedStyle(keyButton(el, "7"));
+    expect([
+      style.fontSize,
+      style.fontWeight,
+      style.borderTopLeftRadius,
+      style.borderTopWidth,
+      style.borderTopStyle,
+    ]).toEqual(["18px", "400", "8px", "1px", "solid"]);
+    expect(keyOrder(el).slice(0, 3)).toEqual(["7", "8", "9"]);
+  });
+
+  it("keeps today's 62–88 px rows and semibold 22 px figures without compact", async () => {
+    const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", {});
+    const height = keyButton(el, "7").getBoundingClientRect().height;
+    expect(height).toBeGreaterThanOrEqual(62);
+    expect(height).toBeLessThanOrEqual(88);
+    const style = getComputedStyle(keyButton(el, "7"));
+    expect([style.fontSize, style.fontWeight]).toEqual(["22px", "600"]);
+  });
+
+  it.each(["pin", "decimal"] as const)(
+    "draws the %s pad's backspace key as the backspace icon, keeping its spoken name",
+    async (mode) => {
+      const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", { mode });
+      const key = el.shadowRoot!.querySelector('[data-key="backspace"]')!;
+      expect(key.querySelector('wt-icon[name="backspace"]')).not.toBeNull();
+      expect(key.textContent).not.toContain("⌫");
+      await expect
+        .element(page.elementLocator(el).getByRole("button", { name: "Backspace", exact: true }))
+        .toBeInTheDocument();
+    },
+  );
+
   it("renders keys in phone-dialpad order (1-2-3 on top) in pin mode", async () => {
     const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", {
       value: "",

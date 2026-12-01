@@ -1046,7 +1046,9 @@ assumes the foot holds only the actions and the link.
 Use `wt-choice-tile` for an individual option that can be picked. Supply `label`, optional `hint` and
 `selected`. Put a second line, such as an extra's allergen marks, in the `detail` slot: it sits
 under the label in small muted text, inside the button and its name. `variant="pill"` draws a fully rounded tile with no check, filled in the text colour while selected; on a selected pill the detail line and the hint take the pill's own text colour. `check-position="start"` keeps a leading check column for ways to pay. The default check
-is at the end. Tiles expose their own pressed state and native click, so a group can allow one
+is at the end. `check-position="hidden"` draws no tick but keeps the pressed state, for amounts
+whose border and fill already show the choice; `check-position="none"` is for an immediate action and
+drops the pressed state too. Tiles expose their own pressed state and native click, so a group can allow one
 choice or several without changing the tile. `label-weight="medium"` draws the label in the medium
 weight until the tile is picked, then bold, and gives the label the room its bold name needs either
 way, so picking never moves it onto another line; the default is bold at every state. A picked
@@ -2976,7 +2978,12 @@ Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`
 
 The `inherit` arrow is built in. Importing `@waitron/ui` also registers the shared icons in
 `packages/ui/src/components/wt-icon.ts`: `MENU_ICONS`, `check`, `home`, `chevron-left`,
-`chevron-up`, `chevron-right`, `search`, `card`, `cash`, `undo`, `close`, `pencil`, `choice-check`, `dropdown-chevron`, `padlock`, `column-grip`, `menu-section` and `menu-filter`. Register other icons in the consuming app using
+`chevron-up`, `chevron-right`, `search`, `card`, `cash`, `undo`, `close`, `pencil`, `choice-check`, `dropdown-chevron`, `padlock`, `column-grip`, `menu-section`, `menu-filter` and `backspace`
+(a tag pointing left with an ×, which every till keypad draws on its backspace key). The till's
+keypad, `till-numeric-pad`, takes `compact` for the drawn look: three columns
+`calc(--wt-space-2 - --wt-space-1 / 2)` apart, keys `calc(--wt-tap-min + --wt-space-1 / 2)` tall
+(46px) with `wt-button`'s outline and corners, figures `--wt-font-size-lg` in the regular weight;
+without it its rows are `--wt-till-keypad-row-height` tall. Register other icons in the consuming app using
 `registerIcons`; a name an app registers again replaces the shared drawing there, as the
 dashboard's `search`, `undo`, `close` and `pencil` do.
 

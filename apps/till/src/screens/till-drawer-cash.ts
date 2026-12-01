@@ -90,17 +90,7 @@ export class TillDrawerCash extends LitElement {
       }
 
       till-numeric-pad {
-        --wt-action-weight: var(--wt-font-weight-normal);
-        --wt-till-keypad-row-height: calc(var(--wt-tap-min) + var(--wt-space-1) / 2);
         margin-block-start: auto;
-      }
-
-      till-numeric-pad::part(pad) {
-        gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
-      }
-
-      till-numeric-pad::part(key) {
-        font-size: var(--wt-font-size-lg);
       }
 
       [data-cash-feedback] {
@@ -330,6 +320,7 @@ export class TillDrawerCash extends LitElement {
             ></wt-input>
             <till-numeric-pad
               ascending
+              compact
               .disabled=${this.busy}
               .value=${this.draft.amount}
               @wt-change=${(event: Change) => this.#fieldChanged("amount", event)}

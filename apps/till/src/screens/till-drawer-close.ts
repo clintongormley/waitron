@@ -141,10 +141,6 @@ export class TillDrawerClose extends LitElement {
       }
 
       till-numeric-pad {
-        --wt-action-weight: var(--wt-font-weight-normal);
-        --wt-till-keypad-row-height: calc(var(--wt-tap-min) + var(--wt-space-1) / 2);
-        --wt-till-keypad-font-size: var(--wt-font-size-lg);
-        --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
         margin-block-start: auto;
       }
 
@@ -447,6 +443,7 @@ export class TillDrawerClose extends LitElement {
       </div>
       <till-numeric-pad
         ascending
+        compact
         .value=${this.input}
         .disabled=${this.busy}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#changeAmount(event.detail.value)}

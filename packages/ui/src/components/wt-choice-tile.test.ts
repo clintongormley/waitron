@@ -99,6 +99,23 @@ test("an immediate choice names the action without announcing a toggle state", a
   expect(inset).toBeLessThanOrEqual(16);
 });
 
+test("a hidden check draws no tick but keeps the pressed state and the selected paint", async () => {
+  const tile = await mount('<wt-choice-tile label="€20" check-position="hidden"></wt-choice-tile>');
+  host.style.setProperty("--wt-color-surface-lifted", "rgb(211, 233, 241)");
+  host.style.setProperty("--wt-color-primary", "rgb(15, 117, 120)");
+  const button = tile.shadowRoot!.querySelector("button")!;
+  expect(button.getAttribute("aria-pressed")).toBe("false");
+  expect(tile.shadowRoot!.querySelector("[part=check]")).toBeNull();
+
+  tile.setAttribute("selected", "");
+  await (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  expect(tile.shadowRoot!.querySelector("[part=check]")).toBeNull();
+  expect(tile.shadowRoot!.querySelector("wt-icon")).toBeNull();
+  expect(getComputedStyle(button).backgroundColor).toBe("rgb(211, 233, 241)");
+  expect(getComputedStyle(button).borderInlineStartColor).toBe("rgb(15, 117, 120)");
+});
+
 test("a detail line sits under the label, inside the button and its name, in muted small text", async () => {
   const tile = await mount(
     '<wt-choice-tile label="Bacon" hint="+€1.50"><span slot="detail">Gluten · Milk</span></wt-choice-tile>',

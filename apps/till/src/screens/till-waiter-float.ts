@@ -62,9 +62,6 @@ export class TillWaiterFloat extends LitElement {
       .quick wt-choice-tile::part(label) {
         text-align: center;
       }
-      .quick wt-choice-tile::part(check) {
-        display: none;
-      }
       .from {
         display: block;
         margin-block-end: var(--wt-space-1);
@@ -101,10 +98,6 @@ export class TillWaiterFloat extends LitElement {
       }
       till-numeric-pad {
         margin-block-start: auto;
-        --wt-action-weight: var(--wt-font-weight-normal);
-        --wt-till-keypad-row-height: calc(var(--wt-tap-min) + var(--wt-space-1) / 2);
-        --wt-till-keypad-font-size: var(--wt-font-size-lg);
-        --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
       }
       .result {
         --wt-radius-lg: calc(var(--wt-radius-md) + var(--wt-radius-sm));
@@ -300,6 +293,7 @@ export class TillWaiterFloat extends LitElement {
               ${QUICK.map(
                 (amount) =>
                   html`<wt-choice-tile
+                    check-position="hidden"
                     .label=${currency.format(Number(amount))}
                     .selected=${this.quick === amount}
                     .disabled=${this.busy}
@@ -311,6 +305,7 @@ export class TillWaiterFloat extends LitElement {
       }
       <till-numeric-pad
         ascending
+        compact
         .value=${this.quick === undefined ? this.input : ""}
         .disabled=${this.busy}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#type(event.detail.value)}
