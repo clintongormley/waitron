@@ -63,6 +63,12 @@ it("a grip carries its row over another course, lighting that heading, and drops
   expect(getComputedStyle(slot).borderTopStyle).toBe("dashed");
   const lift = q(el, "[data-draft-lift]");
   expect(lift.getAttribute("aria-hidden")).toBe("true");
+  const copied = lift.shadowRoot!.querySelectorAll<HTMLElement>("button, [tabindex]");
+  expect(copied.length).toBeGreaterThan(0);
+  for (const control of copied) {
+    control.focus();
+    expect(lift.shadowRoot!.activeElement).toBeNull();
+  }
   expect(lift.shadowRoot!.querySelector('wt-icon[name="column-grip"]')?.checkVisibility()).toBe(
     true,
   );

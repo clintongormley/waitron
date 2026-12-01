@@ -24,8 +24,8 @@ const LIFT_STYLES = css`
 `;
 
 /**
- * The copy of a dragged row that follows the finger, its centre at the finger. Hit-testing passes
- * through it.
+ * The copy of a dragged row that follows the finger, its centre at the finger. Nothing in it takes
+ * focus, and hit-testing passes through it.
  */
 export class DraftLift {
   #element?: HTMLElement;
@@ -36,6 +36,7 @@ export class DraftLift {
     const element = document.createElement("div");
     element.setAttribute("data-draft-lift", "");
     element.setAttribute("aria-hidden", "true");
+    element.inert = true;
     const root = element.attachShadow({ mode: "open" });
     root.adoptedStyleSheets = [
       ...(row.getRootNode() as ShadowRoot).adoptedStyleSheets,
