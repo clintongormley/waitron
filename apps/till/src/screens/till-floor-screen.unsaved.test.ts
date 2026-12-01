@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -40,7 +40,7 @@ class FloorLeaveApp extends LitElement {
 customElements.define("floor-leave-test-app", FloorLeaveApp);
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
-it("the actual floor keeps a typed seating count on Keep, discards without opening, and seats the fresh form directly", async () => {
+it("the actual floor keeps a selected guest count on Keep, discards without opening, and seats the fresh form directly", async () => {
   const { el: app } = await mountWidget<FloorLeaveApp>("floor-leave-test-app", {});
   const floor = app.shadowRoot!.querySelector("till-floor-screen")!;
   await floor.updateComplete;
@@ -50,12 +50,14 @@ it("the actual floor keeps a typed seating count on Keep, discards without openi
     const form = floor.shadowRoot!.querySelector("till-seat-dialog")!;
     await form.updateComplete;
     await form.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
-    const field = form.shadowRoot!.querySelector("wt-input")!;
-    await field.updateComplete;
-    return { form, input: field.shadowRoot!.querySelector<HTMLInputElement>("input")! };
+    return form;
   };
-  const { form, input } = await tap();
-  await userEvent.fill(page.elementLocator(input), "3");
+  const form = await tap();
+  const tile = (dialog: typeof form, value: number) =>
+    dialog.renderRoot
+      .querySelector(`[data-count="${value}"]`)!
+      .shadowRoot!.querySelector("button")!;
+  await userEvent.click(tile(form, 3));
   await userEvent.keyboard("{Escape}");
   await app.updateComplete;
   const q = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
@@ -65,16 +67,18 @@ it("the actual floor keeps a typed seating count on Keep, discards without openi
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await expect.poll(() => q.open).toBe(false);
   expect(floor.shadowRoot!.querySelector("till-seat-dialog")).toBe(form);
-  expect(input.value).toBe("3");
+  expect(tile(form, 3).getAttribute("aria-pressed")).toBe("true");
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => q.open).toBe(true);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
   await expect.poll(() => floor.shadowRoot!.querySelector("till-seat-dialog")).toBeNull();
   expect(app.opened).toEqual([]);
   const fresh = await tap();
-  expect(fresh.input.value).toBe("");
-  await userEvent.fill(page.elementLocator(fresh.input), "2");
-  fresh.form.shadowRoot!.querySelector<HTMLElement>("[data-seat-confirm]")!.click();
+  const action =
+    fresh.renderRoot.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-seat-confirm]")!;
+  expect(action.disabled).toBe(true);
+  await userEvent.click(tile(fresh, 2));
+  await userEvent.click(action);
   await expect.poll(() => floor.shadowRoot!.querySelector("till-seat-dialog")).toBeNull();
   expect(app.opened).toEqual([{ tableId: "t1", seated: false, guestCount: 2 }]);
   expect(q.open).toBe(false);

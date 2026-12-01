@@ -4446,6 +4446,20 @@ describe("TillApi: a seated party", () => {
     );
   });
 
+  it("seatTable sends the name together with the guest count, note and confirmation", async () => {
+    const answer = { partyId: "v1", tabId: "wo-1", revision: 0, orderNumber: 12, name: "Ana" };
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse(answer));
+    const api = new TillApi("", fetchStub);
+    const options = { name: "Ana", kitchenNote: "Train", closedZoneId: "z1" };
+
+    await expect(api.seatTable("t1", 3, options)).resolves.toEqual(answer);
+
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/tables/t1/seat",
+      post({ guestCount: 3, ...options }),
+    );
+  });
+
   it("finishTable sends the complete closing edit observations", async () => {
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ state: "closed" }));
     const expectedEdits = [

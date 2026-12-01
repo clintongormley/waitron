@@ -189,6 +189,7 @@ export async function seatTable(
   args: {
     tableId: string;
     guestCount: number | null;
+    name?: string | null;
     operatorId: string;
     zoneConfirmation?: ClosedZoneConfirmation;
   },
@@ -354,11 +355,11 @@ export async function requireBillOfParty(
 
 async function insertParty(
   tx: Transaction,
-  args: { guestCount: number | null; operatorId: string },
+  args: { guestCount: number | null; operatorId: string; name?: string | null },
 ): Promise<{ partyId: string; revision: number }> {
   const [party] = await tx
     .insert(parties)
-    .values({ guestCount: args.guestCount, openedBy: args.operatorId })
+    .values({ guestCount: args.guestCount, openedBy: args.operatorId, name: args.name })
     .returning({ partyId: parties.id, revision: parties.revision });
   return party!;
 }

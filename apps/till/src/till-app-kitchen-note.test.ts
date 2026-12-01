@@ -1278,7 +1278,7 @@ it.each([false, true])(
     await flush(el);
     emit(tableScreen(el), "open-table", { tableId: "table-four", seated: false, guestCount: 2 });
     await flush(el);
-    expect(api.seatTable).toHaveBeenCalledWith("table-four", 2, "Train");
+    expect(api.seatTable).toHaveBeenCalledWith("table-four", 2, { kitchenNote: "Train" });
     expect(tableScreen(el).party?.id).toBe("party-table");
     expect(tableHeading(el).note).toBe("Train");
     expect(tableHeading(el).revision).toBe(1);

@@ -4,7 +4,7 @@ import { cropToTables } from "@waitron/ui";
 import type { WtFloorMap } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, toggleFloorView } from "../widgets/test-helpers.js";
 import { mapTables } from "../state/floor-map.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
@@ -549,7 +549,7 @@ it("keeps a square map usable on a phone held sideways", async () => {
 
 for (const locale of ["en", "es"])
   for (const seats of [6, 1, null]) {
-    it(`leaves Guests without a placeholder for ${seats} seats in ${locale}`, async () => {
+    it(`shows seat capacity ${seats} without preselecting a guest count in ${locale}`, async () => {
       const previous = currentLocale();
       try {
         setLocale(locale);
@@ -560,9 +560,15 @@ for (const locale of ["en", "es"])
         await tap(el, "t1");
         const dialog = el.shadowRoot!.querySelector("till-seat-dialog")!;
         await dialog.updateComplete;
-        const field = dialog.shadowRoot!.querySelector("wt-input")!;
-        await field.updateComplete;
-        expect(field.shadowRoot!.querySelector<HTMLInputElement>("input")!.placeholder).toBe("");
+        const capacity =
+          seats === null
+            ? ""
+            : ` · ${seats === 1 ? t("floor.seats_one") : t("floor.seats").replace("{n}", String(seats))}`;
+        expect(dialog.renderRoot.querySelector("wt-top-bar")?.subtitle).toBe(`Comedor${capacity}`);
+        expect(
+          dialog.renderRoot.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-seat-confirm]")
+            ?.disabled,
+        ).toBe(true);
       } finally {
         setLocale(previous);
       }

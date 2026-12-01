@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { page, userEvent } from "vitest/browser";
+import { cleanupWidgets, mountWidget, toggleFloorView } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -113,7 +113,8 @@ afterEach(cleanupWidgets);
 
 describe("till-floor-screen: seating a party", () => {
   it("opens the seat dialog for a free table instead of opening a tab at once", async () => {
-    const el = await mountFloor([table()]);
+    const el = await mountFloor([table({ today: today() })]);
+    await toggleFloorView(el);
     el.canChangeToday = true;
     const opened = capture(el, "open-table");
 
@@ -121,7 +122,10 @@ describe("till-floor-screen: seating a party", () => {
     await el.updateComplete;
 
     expect(opened).toEqual([]);
-    expect(seatDialog(el)!.tableLabel).toBe("4");
+    expect(seatDialog(el)!.renderRoot.querySelector("wt-top-bar")?.heading).toBe("Seat at Table 4");
+    expect(seatDialog(el)!.renderRoot.querySelector("wt-top-bar")?.subtitle).toBe(
+      "Comedor · 4 seats",
+    );
   });
 
   it("seats the table with the guest count the dialog confirms, and closes it", async () => {
@@ -131,12 +135,15 @@ describe("till-floor-screen: seating a party", () => {
     card(el, "t4").click();
     await el.updateComplete;
 
-    seatDialog(el)!.dispatchEvent(
-      new CustomEvent("seat-confirm", { detail: { guestCount: 3 }, bubbles: true, composed: true }),
-    );
-    await el.updateComplete;
+    const form = seatDialog(el)!;
+    await form.updateComplete;
+    const field = form.renderRoot.querySelector("wt-input")!;
+    await field.updateComplete;
+    await userEvent.fill(field.shadowRoot!.querySelector("input")!, "  Ana  ");
+    await userEvent.click(form.renderRoot.querySelector<HTMLElement>('[data-count="3"]')!);
+    await userEvent.click(form.renderRoot.querySelector<HTMLElement>("[data-seat-confirm]")!);
 
-    expect(opened).toEqual([{ tableId: "t4", seated: false, guestCount: 3 }]);
+    expect(opened).toEqual([{ tableId: "t4", seated: false, guestCount: 3, name: "Ana" }]);
     expect(seatDialog(el)).toBeNull();
   });
 

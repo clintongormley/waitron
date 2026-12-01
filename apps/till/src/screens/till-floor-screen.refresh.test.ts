@@ -165,7 +165,7 @@ describe("till-floor-screen's guest count and re-read", () => {
       live.connection.stop();
     }
   });
-  it("leaves the seat dialog's placeholder empty for today's seats or a merge", async () => {
+  it("shows today's seat capacity or the merge's without choosing the guest count", async () => {
     const el = await mount({
       tables: [planned("t1", { seats: 6 }), planned("t2", { joinId: "j1", joinSeats: 10 })],
       canChangeToday: true,
@@ -173,9 +173,12 @@ describe("till-floor-screen's guest count and re-read", () => {
 
     await tapMap(el, "t1");
     await seatDialog(el)!.updateComplete;
-    const field6 = seatDialog(el)!.shadowRoot!.querySelector("wt-input")!;
-    await field6.updateComplete;
-    expect(field6.shadowRoot!.querySelector<HTMLInputElement>("input")!.placeholder).toBe("");
+    const form6 = seatDialog(el)!;
+    expect(form6.renderRoot.querySelector("wt-top-bar")?.subtitle).toBe("Comedor · 6 seats");
+    expect(
+      form6.renderRoot.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-seat-confirm]")
+        ?.disabled,
+    ).toBe(true);
     seatDialog(el)!.dispatchEvent(
       new CustomEvent("seat-cancel", { bubbles: true, composed: true }),
     );
@@ -183,9 +186,12 @@ describe("till-floor-screen's guest count and re-read", () => {
 
     await tapMap(el, "t2");
     await seatDialog(el)!.updateComplete;
-    const field10 = seatDialog(el)!.shadowRoot!.querySelector("wt-input")!;
-    await field10.updateComplete;
-    expect(field10.shadowRoot!.querySelector<HTMLInputElement>("input")!.placeholder).toBe("");
+    const form10 = seatDialog(el)!;
+    expect(form10.renderRoot.querySelector("wt-top-bar")?.subtitle).toBe("Comedor · 10 seats");
+    expect(
+      form10.renderRoot.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-seat-confirm]")
+        ?.disabled,
+    ).toBe(true);
     seatDialog(el)!.dispatchEvent(
       new CustomEvent("seat-cancel", { bubbles: true, composed: true }),
     );

@@ -141,14 +141,10 @@ it.each([false, true])("carries an unassigned note with seating, grouped=%s", as
       response({ partyId: "p", tabId: "b", revision: 0, orderNumber: 1, kitchenNote: snapshot }),
     );
   const api = new TillApi("", fetcher);
+  const options = { kitchenNote: "Train at 14:30" };
   const call = grouped
-    ? (api.seatAtTables as (...args: unknown[]) => Promise<unknown>)(
-        "t1",
-        2,
-        ["t2"],
-        "Train at 14:30",
-      )
-    : (api.seatTable as (...args: unknown[]) => Promise<unknown>)("t1", 2, "Train at 14:30");
+    ? api.seatAtTables("t1", 2, ["t2"], options)
+    : api.seatTable("t1", 2, options);
   expect(await call).toMatchObject({ kitchenNote: snapshot });
   expect(JSON.parse(fetcher.mock.calls[0]![1].body)).toEqual({
     guestCount: 2,

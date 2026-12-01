@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import type { FloorMapDrop, WtFloorMap } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -410,8 +411,10 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(drawnAt(el, "F1")).toBe(2);
     expect(opened).toEqual([]);
 
-    send(dialog, "seat-confirm", { guestCount: 2 });
-    await el.updateComplete;
+    await dialog.updateComplete;
+    expect(dialog.renderRoot.querySelector("wt-top-bar")?.subtitle).toContain("8 seats");
+    await userEvent.click(dialog.renderRoot.querySelector<HTMLElement>('[data-count="2"]')!);
+    await userEvent.click(dialog.renderRoot.querySelector<HTMLElement>("[data-seat-confirm]")!);
 
     expect(opened).toEqual([{ tableId: "F1", seated: false, guestCount: 2, withTableIds: ["F2"] }]);
     expect(el.shadowRoot!.querySelector("till-seat-dialog")).toBeNull();

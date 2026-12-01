@@ -222,13 +222,8 @@ describe("till-app: seating a party", () => {
     await flush(el);
     const dialog = screen.shadowRoot!.querySelector("till-seat-dialog")!;
     await dialog.updateComplete;
-    const input = dialog
-      .shadowRoot!.querySelector("wt-input")!
-      .shadowRoot!.querySelector<HTMLInputElement>("input")!;
-    input.value = "3";
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await dialog.updateComplete;
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-seat-confirm]")!.click();
+    await userEvent.click(dialog.renderRoot.querySelector<HTMLElement>('[data-count="3"]')!);
+    await userEvent.click(dialog.renderRoot.querySelector<HTMLElement>("[data-seat-confirm]")!);
     await flush(el, 5);
 
     expect(api.seatTable).toHaveBeenCalledWith("t9", 3);
@@ -236,6 +231,42 @@ describe("till-app: seating a party", () => {
     expect(order.orderId).toBe("wo-new");
     expect(order.party).toEqual(seatedTable9.party);
     expect(api.getPartyBills).toHaveBeenCalledWith("v-new");
+  });
+
+  it("sends the party name once and opens the returned party with its menu visible", async () => {
+    drafts.bills.add("wo-new");
+    const previous = { width: innerWidth, height: innerHeight };
+    await page.viewport(390, 844);
+    try {
+      const seatTable = vi.fn().mockResolvedValue({
+        partyId: "v-new",
+        tabId: "wo-new",
+        revision: 0,
+        orderNumber: 12,
+        name: "Ana",
+      });
+      const { el } = await mountApp({
+        seatTable,
+        getPartyBills: onlyNewPartyBills(),
+        getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 0 }),
+        getTablesState: vi
+          .fn()
+          .mockResolvedValueOnce([table4, table7, table9])
+          .mockRejectedValue(new TypeError("Failed to fetch")),
+      });
+      const screen = await toFloor(el);
+
+      emit(screen, "open-table", { tableId: "t9", seated: false, guestCount: 3, name: "Ana" });
+      await flush(el, 5);
+
+      expect(seatTable.mock.calls).toEqual([["t9", 3, { name: "Ana" }]]);
+      const order = tableOrder(el)!;
+      expect(order.orderId).toBe("wo-new");
+      expect(order.party).toMatchObject({ name: "Ana", displayName: "Ana" });
+      await expect.poll(() => shownView(order)).toBe("menu");
+    } finally {
+      await page.viewport(previous.width, previous.height);
+    }
   });
 
   it("leaves a closed-zone table free on Escape and seats it only after confirmation", async () => {
@@ -253,8 +284,8 @@ describe("till-app: seating a party", () => {
       .mockResolvedValueOnce({ partyId: "v-new", tabId: "wo-new", revision: 1, orderNumber: 12 });
     const { el } = await mountApp({ seatTable, getPartyBills: onlyNewPartyBills() });
     const modal = () => el.shadowRoot!.querySelector("till-late-send-dialog");
-    const seat = async () => {
-      emit(floor(el)!, "open-table", { tableId: "t9", seated: false, guestCount: 3 });
+    const seat = async (name?: string) => {
+      emit(floor(el)!, "open-table", { tableId: "t9", seated: false, guestCount: 3, name });
       await vi.waitFor(() =>
         expect(modal()?.shadowRoot?.querySelector("wt-dialog")?.heading).toBe(
           "Terrace closed at 22:00",
@@ -270,14 +301,14 @@ describe("till-app: seating a party", () => {
     expect(seatTable.mock.calls).toEqual([["t9", 3]]);
     expect(tableOrder(el)).toBeNull();
 
-    await seat();
+    await seat("Ana");
     await userEvent.click(modal()!.shadowRoot!.querySelector<HTMLElement>("[data-late-agreed]")!);
 
     await vi.waitFor(() => expect(tableOrder(el)?.orderId).toBe("wo-new"));
     expect(seatTable.mock.calls).toEqual([
       ["t9", 3],
-      ["t9", 3],
-      ["t9", 3, undefined, "z1"],
+      ["t9", 3, { name: "Ana" }],
+      ["t9", 3, { name: "Ana", closedZoneId: "z1" }],
     ]);
   });
 
