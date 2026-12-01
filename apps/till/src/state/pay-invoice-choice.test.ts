@@ -233,6 +233,7 @@ describe("Pay's saved full invoice line", () => {
 describe("Pay's Full invoice instead on the Counter", () => {
   const facts = {
     fullInvoices: true,
+    printsReceipts: true,
     bills: [],
     partyOpen: false,
     counterOrderId: "wo-1",
