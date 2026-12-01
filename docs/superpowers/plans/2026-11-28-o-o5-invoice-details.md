@@ -340,3 +340,16 @@ adds a second request after the bill's (`PUT /api/device/equipment`, role `invoi
 under the row with this invoice already moved, about 40 more lines, and the owner lands it. Dropping
 O5c was weighed: it leaves an approved frame unbuilt and the sheet naming a printer that prints
 nothing for an A4 invoice.
+
+**The watcher's answers (2026-12-01 00:38), which replace the paragraphs above where they differ.**
+- **The twin.** A pick in the Invoice printer row changes this bill and this device's invoice
+  printer for later bills, as the Receipt printer row does (the owner: "allow the user to choose
+  another printer, just like you can do with receipts today"; the O6 plan promised it). After the
+  bill's `PUT /api/working-orders/:id/invoice-choice`, the till sends `PUT /api/device/equipment`
+  (role `invoice`) through `#onPayEquipmentPick`; its failure shows under the row, with this
+  invoice already moved. About 40 more product lines. The owner lands it, with the O6 pictures shown.
+- **A scanned sticker.** While the Invoice printer row shows, scanning a printer's sticker moves this
+  invoice too, as a pick does (today a printer already saved on the bill would still win, so
+  "Picked up Office" would not move it). One more test.
+- **Tests for the shared list.** Its own cases stay in the full invoice screen's tests; the sheet
+  gets one case showing it uses that list.
