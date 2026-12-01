@@ -8,8 +8,8 @@ import "./errors.js";
 type Approver = { personId: string; pin: string };
 
 /**
- * Rethrows `error`, a `pin.invalid` or `pin.throttled` as not permitted: at a send those name
- * nobody, and the till reads either as the late-dish PIN's when one is in the same send.
+ * Rethrows `error`, a `pin.invalid` or `pin.throttled` as not permitted: those name nobody, and the
+ * till reads either as a late dish's PIN when one is in the same request.
  */
 export function refusedAsNotPermitted(permission: Permission | (string & {})) {
   return (error: unknown): never => {

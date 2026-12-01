@@ -486,7 +486,8 @@ export function mountBillPaymentsApi(
       }
       let customItemConfirmation: CustomItemConfirmation | undefined;
       if (basket !== undefined) {
-        // Without an approval a recorded payment's retry is answered before any confirmation runs.
+        // Without an approval or a discount approver, a recorded payment's retry is answered before
+        // any confirmation runs.
         const recorded =
           (approval !== undefined || discountApprover !== undefined) &&
           (await findSubmission(deps.db, id, request.submissionId)).payment !== undefined;

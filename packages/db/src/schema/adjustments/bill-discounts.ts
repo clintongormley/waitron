@@ -32,8 +32,9 @@ export const billDiscounts = table(
     id: id("id").primaryKey().$defaultFn(newId),
     workingOrderId: id("working_order_id"),
     lineId: id("line_id"),
-    // The line a dish's discount split its part off when given, which a full invoice files as the
-    // same dish.
+    // The line a full invoice files as the same dish as `line_id`: the one a dish's discount split
+    // its part off when given, or, on a row of portions, the portion the row's split joins to the
+    // first portion taken.
     carvedFrom: id("carved_from"),
     setMenuLineId: id("set_menu_line_id"),
     setMenuId: id("set_menu_id"),

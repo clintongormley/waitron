@@ -310,7 +310,7 @@ describe("A1621 bill_discounts: a discount held on an open bill until its invoic
     expect(await pendingIds()).toEqual([other]);
   });
 
-  it("names the line a dish's part was split off only on a dish's row, and never its own line", async () => {
+  it("names the line a dish's part was split off only on a row held on a line, and never that line itself", async () => {
     const order = await bill();
     const from = await burger(order);
     const part = await burger(order);
