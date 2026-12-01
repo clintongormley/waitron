@@ -72,6 +72,33 @@ const daySel = (date: LocalDate) => `opening-hours-month td[data-date="${date}"]
 const DRAG = ["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23"];
 
 describe("Opening hours month", () => {
+  it("shows a marks key with a help link in each language", async () => {
+    for (const locale of ["en", "es"] as const) {
+      setLocale(locale);
+      const el = await mount();
+      applyTokens(el);
+      const key = testId(el, "calendar-key")!;
+      expect([...key.querySelectorAll("li")].map(text)).toEqual(
+        locale === "en"
+          ? ["Public holiday", "Special day", "Closed", "Today"]
+          : (
+              [
+                "year.public_holiday",
+                "calendar.special_day",
+                "hours.closed",
+                "hours.today",
+              ] as const
+            ).map((label) => VENUE_SERVICE_STRINGS.es[label]),
+      );
+      const help = key.querySelector("wt-help-tooltip");
+      expect(help?.getAttribute("mode")).toBe("help-mode");
+      expect(help?.getAttribute("guide-href")).toBe(`/help/${locale}/opening-hours#calendar-marks`);
+      expect(text(help)).toBe(VENUE_SERVICE_STRINGS[locale]["calendar.key_help"]);
+      const special = getComputedStyle(key.querySelector(".sample.special")!);
+      expect(parseFloat(special.borderTopWidth)).toBeGreaterThan(0);
+      expect(special.borderBottomWidth).toBe("0px");
+    }
+  });
   it("offers the selected days as one action and clears their marks", async () => {
     const el = await mount();
     const opens = events<CalendarDaysOpen>(el, "calendar-days-open");
@@ -170,7 +197,7 @@ describe("Opening hours month", () => {
     expect(text(cell(el, "2026-12-09").querySelector('[data-test="name"]'))).toBe("");
   });
 
-  it("draws a public holiday's name after a special day of another name, in red unless the date is closed all day", async () => {
+  it("draws a public holiday's name after a special day of another name, keeping the holiday in red when the date is closed", async () => {
     const model = monthModel();
     const days = model.days.map((day) =>
       day.date === "2026-12-08"
@@ -207,7 +234,8 @@ describe("Opening hours month", () => {
     const open = colours("2026-12-08");
     expect(new Set([open.day, ...open.lines]).size).toBe(3);
     const closed = colours("2026-12-25");
-    expect(closed.lines).toEqual([closed.day, closed.day]);
+    expect(closed.lines[0]).toBe(closed.day);
+    expect(closed.lines[1]).not.toBe(closed.day);
   });
 
   it("names a special day once, as its public holiday, when the two share a name", async () => {
@@ -720,7 +748,10 @@ describe("Opening hours month", () => {
     const xmas = cell(el, "2026-12-25");
     const name = xmas.querySelector<HTMLElement>('[data-test="name"]')!;
     expect(text(name)).toBe("Christmas Day · Closed");
-    expect(whole(name)).toBe(true);
+    expect(name.title).toBe("Christmas Day · Closed");
+    await named(dayButton(el, "2026-12-25")).toHaveAccessibleName(
+      containing("Christmas Day · Closed"),
+    );
     const emptyRows = () =>
       [...xmas.querySelectorAll<HTMLElement>(".track")]
         .filter((track) => !track.querySelector(".segment"))
@@ -728,7 +759,8 @@ describe("Opening hours month", () => {
     expect(emptyRows()).toEqual(["rest", "bar"]);
     const holidayName = cell(el, "2026-12-07").querySelector<HTMLElement>('[data-test="name"]')!;
     expect(text(holidayName)).toBe(long);
-    expect(whole(holidayName)).toBe(true);
+    expect(holidayName.title).toBe(long);
+    expect(whole(holidayName)).toBe(false);
     el.departmentId = "rest";
     await el.updateComplete;
     expect(emptyRows()).toEqual(["rest"]);
@@ -752,6 +784,50 @@ describe("Opening hours month", () => {
       );
     };
     expect(contentHeight(sunday!)).toBe(contentHeight(monday!));
+  });
+
+  it("names rows on Monday and lines up the same bar slots through a whole-day closure", async () => {
+    const el = await mountAt(DESKTOP);
+    const [monday, tuesday, friday] = ["2026-12-21", "2026-12-22", "2026-12-25"].map((date) =>
+      cell(el, date),
+    );
+    const rowNames = (day: HTMLElement) =>
+      [...day.querySelectorAll('[data-test="row-name"]')]
+        .filter((name) => name.checkVisibility({ visibilityProperty: true }))
+        .map(text);
+    const barTops = (day: HTMLElement) =>
+      [...day.querySelectorAll(".track")].map((bar) => bar.getBoundingClientRect().top);
+    expect(rowNames(monday!)).toEqual(["Restaurant", "Bar"]);
+    expect(rowNames(tuesday!)).toEqual([]);
+    expect(rowNames(friday!)).toEqual([]);
+    expect(barTops(tuesday!)).toEqual(barTops(monday!));
+    expect(barTops(friday!)).toEqual(barTops(monday!));
+    expect(friday!.querySelector(".segment")).toBeNull();
+  });
+
+  it("keeps Closed readable on a station row without moving the next bar", async () => {
+    const model = monthModel();
+    const station = grill();
+    const days = model.days.map((day, index) => ({
+      ...day,
+      departments: [...station.model.days[index]!.departments, ...day.departments],
+    }));
+    const el = await mountAt(DESKTOP, model, {
+      station: {
+        ...station,
+        mixed: true,
+        model: { ...model, days },
+        departments: [...station.departments, ...DEPARTMENTS],
+      },
+    });
+    const opening = cell(el, "2026-12-14");
+    const closed = cell(el, "2026-12-15");
+    const closedRow = closed.querySelector<HTMLElement>('[data-row="grill"]')!;
+    expect(text(closedRow)).toBe("Closed");
+    expect(whole(closedRow)).toBe(true);
+    const top = (day: HTMLElement) =>
+      day.querySelector('[data-row="rest"]')!.getBoundingClientRect().top;
+    expect(top(closed)).toBe(top(opening));
   });
 
   it("on a phone, drops Closed from a closed station date only", async () => {
@@ -1166,11 +1242,12 @@ it.each([390, 1280])("names department rows and offers Show all at %s pixels", a
   await page.viewport(width, 1000);
   const el = await mount(monthModel(), { stations: STATIONS });
   expect(show(el).options.map(({ value }) => value)).toContain("show:all");
-  const day = cell(el, "2026-12-01");
-  expect([...day.querySelectorAll('[data-test="row-name"]')].map(text)).toEqual([
-    "Restaurant",
-    "Bar",
-  ]);
+  const day = cell(el, width === 390 ? "2026-12-01" : "2026-11-30");
+  expect(
+    [...day.querySelectorAll('[data-test="row-name"]')]
+      .filter((name) => name.checkVisibility({ visibilityProperty: true }))
+      .map(text),
+  ).toEqual(["Restaurant", "Bar"]);
 });
 it.each([390, 1280])(
   "keeps one Closed on an all-day closed station date at %s pixels",

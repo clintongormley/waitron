@@ -89,15 +89,18 @@ describe("weekRows", () => {
     expect(rowsOn("2026-12-02", "rest", beforeOpening).map((row) => row.key)).toEqual(["rest"]);
   });
 
-  it("leaves a department closed on an ordinary day as an empty track with no words in it", () => {
+  it("labels a department that is closed while another is open", () => {
     const [rest, ...zones] = rowsOn("2026-12-06", "rest");
     expect(rest!.blocks).toEqual([]);
-    expect(rest!.empty).toBe("");
+    expect(rest!.empty).toBe("Closed all day");
     expect(rest!.words).toBe("Closed");
     expect(zones).toEqual([]);
+    const [bar] = rowsOn("2026-12-06", "bar");
+    expect(bar!.blocks.length).toBeGreaterThan(0);
+    expect(bar!.empty).toBe("");
   });
 
-  it("writes Closed all day only in a department's track on a date closed all day", () => {
+  it("labels both departments when the whole venue is closed", () => {
     const all = rowsOn("2026-12-25", "");
     expect(all.map((r) => r.key)).toEqual(["rest", "bar"]);
     expect(all.map((r) => r.empty)).toEqual(["Closed all day", "Closed all day"]);

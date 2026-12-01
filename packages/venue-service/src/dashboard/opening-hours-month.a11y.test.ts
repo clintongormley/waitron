@@ -1,14 +1,16 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { stationShowModel } from "./station-show.js";
-import { commands } from "vitest/browser";
+import { commands, userEvent } from "vitest/browser";
+import { setHelpMode } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
-import { DEPARTMENTS, monthModel } from "../testing/opening-hours-month-fixture.js";
+import { DEPARTMENTS, holiday, monthModel } from "../testing/opening-hours-month-fixture.js";
 import type { OpeningHoursMonthView } from "./opening-hours-month.js";
 import "./opening-hours-month.js";
 
 afterEach(() => {
+  setHelpMode(false);
   cleanup();
   setLocale("en");
 });
@@ -35,6 +37,22 @@ function contrastRatio(a: string, b: string): number {
 }
 
 describe.each(["light", "dark"] as const)("Opening hours month accessibility (%s)", (theme) => {
+  test("the Calendar marks help is accessible with its guide link open", async () => {
+    await mountThemed("<div></div>", theme);
+    const el = document.createElement("opening-hours-month");
+    Object.assign(el, { model: monthModel(), departments: DEPARTMENTS });
+    host.append(el);
+    await el.updateComplete;
+    setHelpMode(true);
+    const help = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-help-tooltip"]>(
+      ".calendar-key wt-help-tooltip",
+    )!;
+    await help.updateComplete;
+    await userEvent.click(help.shadowRoot!.querySelector("button")!);
+    expect(help.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+    await expectNoA11yViolations(host);
+  });
+
   // axe scores no contrast for a shape with no text; 1.4 is the floor --wt-color-track holds
   // against --wt-color-bg and --wt-color-surface (the "bar track" cases in
   // packages/ui-core/src/tokens/colors.test.ts).
@@ -52,6 +70,37 @@ describe.each(["light", "dark"] as const)("Opening hours month accessibility (%s
         getComputedStyle(date).backgroundColor,
       ),
     ).toBeGreaterThanOrEqual(1.4);
+  });
+
+  test("a closed public holiday keeps a readable red name", async () => {
+    await mountThemed("<div></div>", theme);
+    const el = document.createElement("opening-hours-month");
+    const model = monthModel();
+    const outsideDate = "2027-01-01";
+    const days = model.days.map((day) =>
+      day.date === outsideDate
+        ? { ...day, closedAllDay: true, holidays: [holiday(outsideDate, "New Year’s Day")] }
+        : day,
+    );
+    Object.assign(el, { model: { ...model, days }, departments: DEPARTMENTS });
+    const red = document.createElement("span");
+    red.style.color = "var(--wt-color-holiday-on-closed)";
+    host.append(el, red);
+    await el.updateComplete;
+    const day = el.shadowRoot!.querySelector('[data-date="2026-12-25"][data-closed] .day')!;
+    const ink = getComputedStyle(day.querySelector(".name.holiday")!).color;
+    expect(ink).toBe(getComputedStyle(red).color);
+    expect(contrastRatio(ink, getComputedStyle(day).backgroundColor)).toBeGreaterThanOrEqual(4.5);
+
+    const spillover = el.shadowRoot!.querySelector(
+      `[data-date="${outsideDate}"][data-outside][data-closed] .day`,
+    )!;
+    const spilloverInk = getComputedStyle(spillover.querySelector(".name.holiday")!).color;
+    red.style.color = "var(--wt-color-palette-red)";
+    expect(spilloverInk).toBe(getComputedStyle(red).color);
+    expect(
+      contrastRatio(spilloverInk, getComputedStyle(spillover).backgroundColor),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 
   test("draws its empty track in the Week's track colour", async () => {

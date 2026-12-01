@@ -6350,9 +6350,8 @@ Opening hours' Year.
   their period's colour, name and times. Zone rows use an indented name and unlabelled blocks in
   the department's period colours. Stripes mark when the zone closes during the department's hours.
   The stripes are passive. The phone and spoken row text describe the zone's hours. A department
-  row with no hours is an empty track in
-  `--wt-color-track`; only a day closed all day writes "Closed all day", in its departments'
-  tracks. Screen readers read each row's whole text. A day's name or bar opens the day box; station rows also open it from closed stretches. Focus returns to the date heading when it closes; bars show no hover or click tip. Nothing is painted in the Week. When the
+  row with no hours reads "Closed all day" on its `--wt-color-track` fill.
+  Screen readers read each row's whole text. A day's name or bar opens the day box; station rows also open it from closed stretches. Focus returns to the date heading when it closes; bars show no hover or click tip. Nothing is painted in the Week. When the
   Week itself is narrower than 560 px (`PHONE_WIDTH`) it draws the `week` date alone: its special
   day's and public holiday's names over a card holding the same rows, each its name, its times in
   words and a thin bar of its blocks, with no ruler and no tips. Its title ("Tue 1 Dec") has no
@@ -8183,6 +8182,14 @@ Cases: the `periods-list*.test.ts`, `period-dialog*.test.ts` and `period-delete-
 files.
 
 ### Seasons on the Calendar
+
+Calendar Year keeps each date and month link at least `--wt-tap-min` on both axes. It fits up to
+four months in a row and drops columns as space runs out. If a single month is wider than the
+Calendar, its grid scrolls sideways inside the view to keep the date targets wide enough. The
+Year, Month and Week keys share the marks help badge and its guide link. Year uses a red holiday
+flag, while Month and Week use red text. On a closed holiday, Month uses
+`--wt-color-holiday-on-closed` for the name when the date uses the closed fill. Week shows a short track beside Closed and
+the same stripe pattern as its closed zone stretches.
 
 In Calendar Year, Month and Week, a manager's tinted season chip opens a `wt-row-actions` menu. Set hours
 opens that season's standard week. Edit name, colour and dates opens `seasons-window.ts` in a

@@ -4,6 +4,7 @@ import { applyTokens } from "@waitron/ui";
 import { DEPARTMENTS, holiday, monthModel } from "../testing/opening-hours-month-fixture.js";
 import { emptyPageAtTop, resizeViewport } from "../testing/window-settled.js";
 import type { CalendarDayBox } from "./calendar-day-box.js";
+import { openingHoursDay } from "./opening-hours-day.js";
 import "./calendar-day-box.js";
 import "./opening-hours-month.js";
 import "./opening-hours-week.js";
@@ -140,6 +141,30 @@ describe.each(["en", "es"] as const)("a day's name at a phone's width (%s)", (lo
       box.remove();
     }
   });
+});
+
+it("Month gives a long holiday one line and keeps its full name for the day box", async () => {
+  await resizeViewport(900, 800);
+  const month = model();
+  const el = await mount("opening-hours-month", { model: month, departments: DEPARTMENTS });
+  const day = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-date="2026-12-08"] button')!;
+  const name = day.querySelector<HTMLElement>('[data-test="name"]')!;
+  expect(getComputedStyle(name).whiteSpace).toBe("nowrap");
+  expect(getComputedStyle(name).textOverflow).toBe("ellipsis");
+  expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+  expect(name.title).toBe(HOLIDAY);
+  const source = openingHoursDay(
+    month.days.find(({ date }) => date === "2026-12-08")!,
+    month.seasons,
+    DEPARTMENTS,
+    "",
+  );
+  const box = await mount<CalendarDayBox>("calendar-day-box", {
+    heading: "8 December 2026",
+    ...source,
+  });
+  box.show(day);
+  expect(box.shadowRoot!.querySelector('[data-test="name"]')!.textContent!.trim()).toBe(HOLIDAY);
 });
 
 describe("a word wider than its place", () => {

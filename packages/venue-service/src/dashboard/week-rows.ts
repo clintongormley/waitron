@@ -88,7 +88,7 @@ export function weekRows(day: Day, chosen: string, names: MonthNames): WeekRow[]
         name,
         zone: false,
         blocks: departmentBlocks(read, place, names),
-        empty: !read.ranges.length && day.closedAllDay ? t("week.closed_all_day") : "",
+        empty: read.ranges.length ? "" : t("week.closed_all_day"),
         words: read.ranges.length
           ? read.ranges.map((range) => serviceRangeText(range, names)).join(" · ")
           : t("hours.closed"),

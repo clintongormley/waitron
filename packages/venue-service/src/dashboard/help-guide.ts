@@ -4,6 +4,7 @@ export const GUIDE_LINKS = {
   "floor-plans": { page: "table-service", section: "floor-plan-sets" },
   periods: { page: "opening-hours", section: "periods" },
   seasons: { page: "opening-hours", section: "seasons" },
+  "calendar-marks": { page: "opening-hours", section: "calendar-marks" },
   "opening-hours": { page: "opening-hours", section: "select-days" },
 } as const;
 

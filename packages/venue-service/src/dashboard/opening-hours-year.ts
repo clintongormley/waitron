@@ -31,6 +31,7 @@ import {
 import type { CalendarDayOpen, CalendarDaysOpen } from "./opening-hours-month.js";
 import type { SpecialDaysApi } from "./special-days-client.js";
 import { t } from "./strings.js";
+import { calendarKey, calendarKeyStyles } from "./calendar-key.js";
 
 type Key = Parameters<typeof t>[0];
 
@@ -49,6 +50,7 @@ const A_MONDAY = "2024-01-01";
 @customElement("opening-hours-year")
 export class OpeningHoursYearView extends LitElement {
   static override styles = [
+    calendarKeyStyles,
     calendarSelectionStyles,
     calendarTickStyles,
     baseStyles,
@@ -72,7 +74,6 @@ export class OpeningHoursYearView extends LitElement {
         align-items: baseline;
       }
       .today-line span,
-      .key,
       .mark-detail {
         color: var(--wt-color-text-muted);
       }
@@ -98,31 +99,32 @@ export class OpeningHoursYearView extends LitElement {
         color: var(--wt-color-text);
       }
       .months {
+        --date-gap: var(--wt-space-1);
+        --month-padding: var(--wt-space-2);
+        --month-border: var(--wt-field-line-width-active);
+        --month-min: calc(
+          7 * var(--wt-tap-min) + 8 * var(--date-gap) + 2 *
+            (var(--month-padding) + var(--month-border))
+        );
         display: grid;
+        overflow-x: auto;
         grid-template-columns: repeat(
           auto-fill,
-          minmax(
-            min(
-              100%,
-              max(calc(var(--wt-modal-compact-width) / 2), calc((100% - 3 * var(--wt-space-3)) / 4))
-            ),
-            1fr
-          )
+          minmax(max(var(--month-min), calc((100% - 3 * var(--wt-space-3)) / 4)), 1fr)
         );
         gap: var(--wt-space-3);
       }
       .month {
         min-width: 0;
-        border: var(--wt-field-line-width-active) solid var(--wt-color-border);
+        border: var(--month-border) solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
-        padding: var(--wt-space-2);
+        padding: var(--month-padding);
         background: var(--wt-color-surface);
       }
       .month[data-current-month] {
         border-color: var(--wt-color-primary);
       }
       .month-heading {
-        min-block-size: calc(var(--wt-space-4) + var(--wt-space-2));
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -136,27 +138,14 @@ export class OpeningHoursYearView extends LitElement {
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
       }
-      .marks,
-      .key {
-        margin: 0;
-        list-style: none;
-        padding: 0;
-      }
       .marks {
+        margin: var(--wt-space-2) 0 0;
+        list-style: none;
+        padding: var(--wt-space-2) 0 0;
         min-block-size: calc(3lh + var(--wt-space-2) + 1px);
         border-block-start: 1px solid var(--wt-color-border);
-        padding-block-start: var(--wt-space-2);
-        margin-block-start: var(--wt-space-2);
         font-size: var(--wt-font-size-sm);
       }
-      .key {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2) var(--wt-space-4);
-        margin-block: var(--wt-space-2);
-      }
-      .key li,
       .marks li {
         display: flex;
         align-items: baseline;
@@ -178,29 +167,6 @@ export class OpeningHoursYearView extends LitElement {
         border: 1px solid var(--wt-color-palette-purple);
         border-radius: calc(var(--wt-radius-sm) / 4);
       }
-      .key .sample.special {
-        border-width: var(--wt-field-line-width-active);
-        border-radius: var(--wt-radius-sm);
-      }
-      .key .sample.holiday {
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-day-standard);
-        overflow: hidden;
-      }
-      .key .sample {
-        width: calc(var(--wt-space-4) + var(--wt-field-line-width-active));
-        height: calc(var(--wt-space-4) + var(--wt-field-line-width-active));
-        align-self: center;
-      }
-      .sample.closed {
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-day-closed);
-      }
-      .sample.today {
-        border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-surface);
-      }
       .month-list {
         display: flex;
         flex-direction: column;
@@ -210,10 +176,9 @@ export class OpeningHoursYearView extends LitElement {
         padding: 0;
         list-style: none;
       }
-      .month-list .month-name {
-        min-height: var(--wt-tap-min);
-      }
       .month-name {
+        min-inline-size: var(--wt-tap-min);
+        min-block-size: var(--wt-tap-min);
         padding: 0;
         border: 0;
         background: transparent;
@@ -236,7 +201,7 @@ export class OpeningHoursYearView extends LitElement {
       table {
         width: 100%;
         border-collapse: separate;
-        border-spacing: var(--wt-space-1);
+        border-spacing: var(--date-gap);
         table-layout: fixed;
         user-select: none;
         -webkit-touch-callout: none;
@@ -319,10 +284,6 @@ export class OpeningHoursYearView extends LitElement {
         height: 100%;
         background: currentColor;
         clip-path: polygon(0 0, 100% 0, 100% 100%);
-      }
-      .key .sample.holiday::after {
-        width: calc(var(--wt-space-2) + 1px);
-        height: calc(var(--wt-space-2) + 1px);
       }
       td.mark-holiday .day::after {
         background: var(--wt-color-palette-red);
@@ -584,16 +545,6 @@ export class OpeningHoursYearView extends LitElement {
     return closing.map(({ department, endsAt }) => `${department} · ${label(endsAt)}`).join(", ");
   }
 
-  #key() {
-    const item = (kind: string, label: Key) =>
-      html`<li><span class="sample ${kind}" aria-hidden="true"></span>${t(label)}</li>`;
-    return html`<ul class="key" role="list">
-      ${item("holiday", "year.public_holiday")} ${item("special", "calendar.special_day")}
-      ${item("closed", "year.closed_all_day")} ${item("today", "hours.today")}
-      <li>${t("year.day_colours")}</li>
-    </ul>`;
-  }
-
   #area(model: OpeningHoursYear) {
     const explanation =
       model.area.readiness === "ready"
@@ -777,7 +728,7 @@ export class OpeningHoursYearView extends LitElement {
               ${format("year.holidays_unavailable", { year: String(model.year) })}
             </p>`
       }
-      ${this.#area(model)} ${this.#notes(model)} ${this.#key()}
+      ${this.#area(model)} ${this.#notes(model)} ${calendarKey("year")}
       <div class="months">
         ${MONTHS.map((month) => this.#month(model, month, days, tints, stop, header))}
       </div>`;
