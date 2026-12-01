@@ -254,11 +254,16 @@ function emitAllergy(
 }
 
 function emitMarkedHeading(b: ReturnType<typeof esc>, heading: string, indent = 0): void {
-  // Bind the marks to the first and last words so they cannot wrap onto lines of their own.
+  const { columns } = b.grid;
+  // Fit the closing mark and the end of its word together before wrapping can split either.
   const text = prepareText(heading)
-    .replace(/^(\S+) /, "$1\u00a0")
-    .replace(/ (\S+)$/, "\u00a0$1");
-  for (const line of wrapText(" ".repeat(indent) + text, b.grid.columns, indent))
+    .replace(/([^ ]+) +([^ ]+)$/, (_, word: string, mark: string) => {
+      const room = columns - indent - mark.length - 1;
+      const tail = `${word.slice(-room)}\u00a0${mark}`;
+      return word.length > room ? `${word.slice(0, -room)} ${tail}` : tail;
+    })
+    .replace(/^(\S+) /, "$1\u00a0");
+  for (const line of wrapText(" ".repeat(indent) + text, columns, indent))
     b.line(line.replaceAll("\u00a0", " "));
 }
 

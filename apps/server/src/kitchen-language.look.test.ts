@@ -101,7 +101,18 @@ describe("A964 paper layout", () => {
                 scope: "stations",
                 stations: [
                   { stationName: "Grill", items: [item] },
-                  { stationName: "Fryer", items: [{ qty: 1, name: "Pass chips", group: 4 }] },
+                  {
+                    stationName: "Fryer",
+                    items: [
+                      {
+                        qty: 1,
+                        name: "Pass chips",
+                        group: 4,
+                        afterPeriod: "AnniversaryCelebrationDinner",
+                        afterPeriodUnasked: true,
+                      },
+                    ],
+                  },
                 ],
                 alsoOnOrder: {
                   locale: language,
@@ -193,7 +204,7 @@ describe("A964 paper layout", () => {
           const lines = preview.text.split("\n");
           expect
             .soft(
-              lines.filter((line) => /^(?:!{3}|\*{2,3}|--)$/.test(line.trim())),
+              lines.filter((line) => /^(?:!{1,3}|\*{1,3}|-{1,2})$/.test(line.trim())),
               fixture.name,
             )
             .toEqual([]);

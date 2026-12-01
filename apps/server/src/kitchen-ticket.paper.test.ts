@@ -251,23 +251,25 @@ it.each([
   expect(lines).toContain(`** ${label(unaskedMark)} **`);
 });
 
-it.each(["en", "es", "ca", "ca-ES-valencia", "gl", "eu"])(
-  "keeps both ends of a late-send mark with words on narrow %s paper",
-  (locale) => {
-    const period = "AnniversaryCelebrationTastingMenu";
-    const lines = printedLines(
-      formatKitchenTicket(
-        { ...ticket, locale, items: [{ ...item, afterPeriod: period, afterPeriodUnasked: true }] },
-        { ...layout, paperWidth: "58mm" },
-        "UTC",
-      ),
-    );
-    const heading = lines.slice(4, lines.indexOf("2 x Steak"));
-    expect(heading[0]).toMatch(/^\*\* \S/);
-    expect(heading.at(-1)).toMatch(/\S \*\*$/);
-    expect(heading.join("")).toContain(period.toUpperCase());
-  },
-);
+it.each(
+  ["en", "es", "ca", "ca-ES-valencia", "gl", "eu"].flatMap((locale) =>
+    ["AnniversaryCelebrationDinner", "AnniversaryCelebrationTastingMenu"].map(
+      (period) => [locale, period] as const,
+    ),
+  ),
+)("keeps both ends of a late-send mark with words on narrow %s paper for %s", (locale, period) => {
+  const lines = printedLines(
+    formatKitchenTicket(
+      { ...ticket, locale, items: [{ ...item, afterPeriod: period, afterPeriodUnasked: true }] },
+      { ...layout, paperWidth: "58mm" },
+      "UTC",
+    ),
+  );
+  const heading = lines.slice(4, lines.indexOf("2 x Steak"));
+  expect(heading[0]).toMatch(/^\*\* \S/);
+  expect(heading.at(-1)).toMatch(/\S \*\*$/);
+  expect(heading.join("")).toContain(period.toUpperCase());
+});
 
 it("starts both Basque move destinations in the same column", () => {
   const lines = printedLines(
