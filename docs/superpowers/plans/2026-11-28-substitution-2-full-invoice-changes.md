@@ -326,7 +326,7 @@ reason; `undefined` otherwise. If this plan lands first, `replacement` is passed
 **Interfaces:** `RecordCorrectionInput.reason?: "article_80" | "other"`, stored and passed on. A whole
 credit of a full invoice must state it; "other" is refused on a partial credit and without
 `fullInvoice`. Absent elsewhere: "article_80"; a replacement stores "other".
-`requireFullInvoiceNotWholeCredit(fullInvoice, wholeInvoice, reason, saleId)` refuses
+`requireWholeCreditReason(fullInvoice, wholeInvoice, reason, saleId)` (named `requireFullInvoiceNotWholeCredit` before PR 1a) refuses
 `fullInvoice && wholeInvoice` with no reason, and "other" without both.
 
 - [ ] **Step 1: failing tests**: a whole credit of an F1 with "other" writes a `full_corrective` sale,
