@@ -164,6 +164,7 @@ export const cashPayStyles = css`
   }
 
   .cash-pay-footer > wt-form-actions {
+    --wt-form-actions-surface: transparent;
     max-inline-size: calc(var(--wt-cash-pay-column) + 2 * var(--wt-space-3));
     margin-inline: auto;
     padding-inline: var(--wt-space-3);

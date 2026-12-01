@@ -75,26 +75,30 @@ async function answer(
   await el.updateComplete;
 }
 
-async function mount(over: Partial<TillBillPayDialog> = {}) {
-  const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
-    quiet: true,
-    quoteContext: "table bill",
-    billName: "Bill 1",
-    tableName: "Table 4",
-    way: "whole",
-    cardReader: "simulator",
-    balance: {
-      workingOrderId: "wo-4",
-      status: "open",
-      total: "80.52",
-      received: "0.00",
-      reserved: "0.00",
-      outstanding: "80.52",
-      tips: "0.00",
-      payments: [],
+async function mount(over: Partial<TillBillPayDialog> = {}, theme?: "light" | "dark") {
+  const { el } = await mountWidget<TillBillPayDialog>(
+    "till-bill-pay-dialog",
+    {
+      quiet: true,
+      quoteContext: "table bill",
+      billName: "Bill 1",
+      tableName: "Table 4",
+      way: "whole",
+      cardReader: "simulator",
+      balance: {
+        workingOrderId: "wo-4",
+        status: "open",
+        total: "80.52",
+        received: "0.00",
+        reserved: "0.00",
+        outstanding: "80.52",
+        tips: "0.00",
+        payments: [],
+      },
+      ...over,
     },
-    ...over,
-  });
+    theme,
+  );
   return el;
 }
 
@@ -211,6 +215,24 @@ it("says the cash is short beside it once, asks above the foot to correct it, an
     t("form.fix_fields"),
   );
   expect(foot(el).disabled).toBe(true);
+});
+
+it("paints the message above Continue the foot's own colour in the dark", async () => {
+  await page.viewport(1024, 768);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount({}, "dark");
+  const seen = reads(el);
+  await openCash(el, seen);
+  await pressKeys(el, ["5", "0"]);
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "50" });
+  await answer(el, seen.at(-1)!, {
+    cash: cardFigure("80.52"),
+    refusal: { code: "management.request_invalid", field: "tendered" },
+  });
+
+  const footer = find(el, "[data-cash-pay] [slot=footer]")!;
+  const painted = getComputedStyle(find(el, "[data-cash-pay] wt-form-actions")!).backgroundColor;
+  expect([getComputedStyle(footer).backgroundColor, "rgba(0, 0, 0, 0)"]).toContain(painted);
 });
 
 it("keeps every key whole above the foot on a till while the cash is short", async () => {
