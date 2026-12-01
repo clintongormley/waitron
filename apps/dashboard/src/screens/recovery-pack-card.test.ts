@@ -202,6 +202,7 @@ function pdf(): Blob {
 function stubApi(at: RecoveryPackStatus = status()) {
   return {
     getRecoveryPackStatus: vi.fn<() => Promise<RecoveryPackStatus>>().mockResolvedValue(at),
+    checkBackup: vi.fn<(key: string, signal: AbortSignal) => Promise<{ archiveAt: string }>>(),
     getProfile: vi.fn().mockResolvedValue(profile()),
     freshSignInPasskeyOptions: vi.fn(),
     makeRecoveryPack: vi
@@ -250,8 +251,11 @@ const row = (el: RecoveryPackCard, name: string) =>
 const dialogOf = (el: RecoveryPackCard) =>
   el.shadowRoot!.querySelector<RecoveryPackDialog>("dashboard-recovery-pack-dialog")!;
 
-/** Types a whole master key into the Print dialog's field, as a person does. */
-async function typeKey(dialog: RecoveryPackDialog): Promise<void> {
+/** Types a whole master key into the shared prompt. */
+async function typeKey(
+  dialog: RecoveryPackDialog,
+  key = encodeMasterKeyCode(new Uint8Array(16).fill(7)),
+): Promise<void> {
   const field = dialog.shadowRoot!.querySelector<WtMasterKeyInput>("wt-master-key-input")!;
   const input = field.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
     "wt-input",
@@ -259,7 +263,7 @@ async function typeKey(dialog: RecoveryPackDialog): Promise<void> {
   await input.updateComplete;
   input.dispatchEvent(
     new CustomEvent("wt-change", {
-      detail: { value: encodeMasterKeyCode(new Uint8Array(16).fill(7)) },
+      detail: { value: key },
       bubbles: true,
       composed: true,
     }),
@@ -1277,3 +1281,41 @@ it.each([
     }
   },
 );
+
+it("names the older key and shows the date only after a successful archive check", async () => {
+  const started = status({ canCheckBackup: true });
+  const api = stubApi(started);
+  api.checkBackup
+    .mockRejectedValueOnce({
+      code: "backup.check_older_key",
+      params: { masterKeyLabel: "2026-10-02 · RW7M" },
+    })
+    .mockResolvedValueOnce({ archiveAt: "2026-11-25T02:00:00.000Z" });
+  const el = await mount(api);
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-test=row-last-check]")).toBeNull();
+  root.querySelector<HTMLElement>("[data-test=check-backup]")!.click();
+  const dialog = root.querySelector("dashboard-recovery-pack-dialog")!;
+  await dialog.updateComplete;
+  const content = dialog.shadowRoot!;
+  await typeKey(dialog);
+  content.querySelector<HTMLElement>("[data-test=make-pack]")!.click();
+  await expect
+    .poll(() => content.querySelector("wt-form-actions")?.error)
+    .toContain("2026-10-02 · RW7M");
+  expect(root.querySelector("[data-test=row-last-check]")).toBeNull();
+  api.getRecoveryPackStatus.mockResolvedValue({
+    ...started,
+    lastBackupCheck: { at: "2026-12-01T14:00:00.000Z", keyName: "2026-10-02 · RW7M" },
+  });
+  const key = encodeMasterKeyCode(new Uint8Array(16));
+  await typeKey(dialog, key);
+  content.querySelector<HTMLElement>("[data-test=make-pack]")!.click();
+  await expect
+    .poll(() => content.querySelector("[role=status]")?.textContent?.trim())
+    .toBe("The backup made on 25 November 2026 at 03:00 opens with the master key.");
+  expect(api.checkBackup).toHaveBeenLastCalledWith(key, expect.any(AbortSignal));
+  await expect
+    .poll(() => words(root.querySelector("[data-test=row-last-check] dd")))
+    .toBe("1 December 2026 · 2026-10-02 · RW7M");
+});

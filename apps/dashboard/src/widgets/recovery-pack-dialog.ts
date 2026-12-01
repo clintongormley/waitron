@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { dateTimeFormat } from "@waitron/dashboard-kit";
 import { keyed } from "lit/directives/keyed.js";
 import {
   baseStyles,
@@ -26,7 +27,7 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 
 /** A copy of the pack with the current master key typed in, or a new master key and its pack. */
-export type RecoveryPackDialogKind = "pack" | "master-key";
+export type RecoveryPackDialogKind = "pack" | "master-key" | "check";
 
 /** The detail of `recovery-pack-made`: the pack's PDF. */
 export interface RecoveryPackMade {
@@ -45,7 +46,7 @@ function answeredByBox(error: unknown): boolean {
 }
 
 /** "not-kept": the box answered that it kept the current key; "not-known": it could not tell. */
-type Step = "form" | "lost" | "shown" | "not-kept" | "not-known";
+type Step = "form" | "lost" | "shown" | "not-kept" | "not-known" | "checked" | "check-secrets";
 type NewKeyPack = MadeRecoveryPack & { masterKey: { key: string; name: string } };
 /**
  * A typed master key, and a shown master key whose pack was not yet downloaded or printed, which is
@@ -76,7 +77,7 @@ export class RecoveryPackDialog extends LitElement {
 
   @property({ attribute: false }) api!: Pick<
     DashboardApi,
-    "makeRecoveryPack" | "markRecoveryPackReceived" | "getRecoveryPackStatus"
+    "makeRecoveryPack" | "markRecoveryPackReceived" | "getRecoveryPackStatus" | "checkBackup"
   >;
 
   @state() private opened = false;
@@ -97,6 +98,9 @@ export class RecoveryPackDialog extends LitElement {
   /** Counts each message that settles a step, so a repeated one is drawn anew and announced again. */
   @state() private settled = 0;
   @state() private diskRefusal: "unavailable" | "retry" | undefined;
+
+  #checkRequest: AbortController | null = null;
+  @state() private checkedDate = "";
 
   #generation = 0;
   #sent = false;
@@ -188,6 +192,9 @@ export class RecoveryPackDialog extends LitElement {
     this.key = "";
     this.keyRefusal = null;
     this.#unconfirmed = null;
+    this.checkedDate = "";
+    this.#checkRequest?.abort();
+    this.#checkRequest = null;
     this.#confirming?.abort();
     this.#confirming = null;
     this.#forgetShown();
@@ -217,6 +224,7 @@ export class RecoveryPackDialog extends LitElement {
   async #make(): Promise<void> {
     const newMasterKey = this.kind === "master-key";
     if (!this.opened || this.busy || (!newMasterKey && this.key === "")) return;
+    if (this.kind === "check") return this.#checkBackup();
     const generation = this.#generation;
     const api = this.api;
     const locale = currentLocale().startsWith("es") ? "es" : "en";
@@ -262,6 +270,49 @@ export class RecoveryPackDialog extends LitElement {
     if (generation !== this.#generation) return;
     this.#dialog()?.closeAfter("security");
     this.#close();
+  }
+
+  async #checkBackup(): Promise<void> {
+    const request = new AbortController();
+    const api = this.api;
+    this.#checkRequest = request;
+    this.busy = true;
+    this.refusal = "";
+    this.keyRefusal = null;
+    try {
+      const { archiveAt } = await api.checkBackup(this.key, request.signal);
+      if (request !== this.#checkRequest || api !== this.api) return;
+      this.checkedDate = archiveAt;
+      this.step = "checked";
+      this.#clearCheckKey();
+      this.dispatchEvent(new CustomEvent("backup-checked", { bubbles: true, composed: true }));
+      void this.#focusMessage();
+    } catch (error) {
+      if (request !== this.#checkRequest || api !== this.api) return;
+      const code = codeOf(error, "connection.failed");
+      const { masterKeyLabel } = (error as { params?: { masterKeyLabel?: string } }).params ?? {};
+      if (code === "promotion.break_glass_invalid") this.keyRefusal = { keyName: null };
+      else if (code === "backup.check_no_archive") this.refusal = t("backup_check.no_archive");
+      else if (code === "backup.check_older_key" && typeof masterKeyLabel === "string")
+        this.refusal = fill("backup_check.older_key", { keyName: masterKeyLabel });
+      else if (code === "backup.check_secrets_unopenable") {
+        this.refusal = t("backup_check.secrets");
+        this.step = "check-secrets";
+        this.#clearCheckKey();
+      } else
+        this.refusal =
+          code === "recovery.rate_limited" ? t("recovery_pack_dialog.limited") : codeMessage(code);
+    } finally {
+      if (request === this.#checkRequest) {
+        this.#checkRequest = null;
+        this.busy = false;
+      }
+    }
+  }
+
+  #clearCheckKey(): void {
+    this.renderRoot.querySelector("wt-master-key-input")?.clear();
+    this.#scope?.commit({ key: "", unkept: false });
   }
 
   /** A change of API invalidates the result, even if Lit has yet to close the dialog. */
@@ -343,7 +394,9 @@ export class RecoveryPackDialog extends LitElement {
     this.settled++;
     await this.updateComplete;
     if (generation !== this.#generation) return;
-    this.renderRoot.querySelector<HTMLElement>("[role=alert]")?.focus();
+    this.renderRoot
+      .querySelector<HTMLElement>(this.step === "checked" ? "[role=status]" : "[role=alert]")
+      ?.focus();
   }
 
   async #markReceived(
@@ -415,7 +468,9 @@ export class RecoveryPackDialog extends LitElement {
           ? "master_key_shown.heading"
           : this.kind === "master-key"
             ? "master_key_dialog.heading"
-            : "recovery_pack_dialog.heading",
+            : this.kind === "check"
+              ? "backup_check.heading"
+              : "recovery_pack_dialog.heading",
       )}
       .open=${open}
       .dismissible=${!this.#making}
@@ -434,10 +489,26 @@ export class RecoveryPackDialog extends LitElement {
         ${
           this.kind === "master-key"
             ? html`<p data-test="intro">${t("master_key_dialog.text")}</p>`
-            : html`<p data-test="intro">${t("recovery_pack_dialog.intro")}</p>
+            : html`<p data-test="intro">
+                  ${t(this.kind === "check" ? "backup_check.intro" : "recovery_pack_dialog.intro")}
+                </p>
                 ${this.#keyField()}`
         }
       </div>
+      ${this.kind === "check" && this.busy ? html`<p role="status">${t("backup_check.working")}</p>` : nothing}
+      ${
+        this.step === "checked"
+          ? html`<p role="status" tabindex="-1">
+              ${fill("backup_check.success", {
+                date: dateTimeFormat(currentLocale(), {
+                  dateStyle: "long",
+                  timeStyle: "short",
+                  timeZone: this.status?.timeZone,
+                }).format(new Date(this.checkedDate)),
+              })}
+            </p>`
+          : nothing
+      }
       ${this.step === "lost" ? keyed(this.settled, this.#lost()) : nothing}
       ${
         this.step === "not-kept"
@@ -471,14 +542,16 @@ export class RecoveryPackDialog extends LitElement {
       .copy=${words}
       .readPack=${loadRecoveryPackReader}
       .maxPdfBytes=${MAX_PACK_PDF}
-      .keyName=${this.status?.masterKey?.name}
+      .keyName=${this.kind === "check" ? undefined : this.status?.masterKey?.name}
       .disabled=${this.busy}
       .error=${
         refusal === null
           ? ""
-          : refusal.keyName === null
-            ? t("master_key_refusal.no_master_key")
-            : words.wrongKey(refusal.keyName)
+          : this.kind === "check"
+            ? t("backup_check.wrong_key")
+            : refusal.keyName === null
+              ? t("master_key_refusal.no_master_key")
+              : words.wrongKey(refusal.keyName)
       }
       @wt-change=${(event: CustomEvent<MasterKeyChangeDetail>) => {
         // The field empties itself as it leaves, on closing.
@@ -596,15 +669,41 @@ export class RecoveryPackDialog extends LitElement {
         variant="secondary"
         ?disabled=${this.#making}
         @click=${leave}
-        >${t(master ? "master_key_dialog.stop" : "action.cancel")}</wt-button
+        >${t(master ? "master_key_dialog.stop" : this.step === "checked" ? "action.close" : "action.cancel")}</wt-button
       >
-      <wt-button
-        data-test="make-pack"
-        variant=${master ? "danger" : this.busy || this.key !== "" ? "primary" : "secondary"}
-        ?disabled=${this.busy || (!master && this.key === "")}
-        @click=${() => void this.#make()}
-        >${t(master ? "master_key_dialog.make" : "recovery_pack_dialog.make")}</wt-button
-      >
+      ${
+        this.step === "check-secrets"
+          ? html`
+              <wt-button
+                variant="primary"
+                @click=${() => {
+                  this.kind = "master-key";
+                  this.#remake();
+                }}
+                >${t("recovery_pack.make_master_key")}</wt-button
+              >
+              <wt-button
+                variant="secondary"
+                @click=${() => {
+                  this.#dialog()?.closeAfter("security");
+                  this.#close();
+                  this.dispatchEvent(
+                    new CustomEvent("backup-check-report", { bubbles: true, composed: true }),
+                  );
+                }}
+                >${t("problem_report.title")}</wt-button
+              >
+            `
+          : this.step === "checked"
+            ? nothing
+            : html`<wt-button
+                data-test="make-pack"
+                variant=${master ? "danger" : this.busy || this.key !== "" ? "primary" : "secondary"}
+                ?disabled=${this.busy || (!master && this.key === "")}
+                @click=${() => void this.#make()}
+                >${t(master ? "master_key_dialog.make" : this.kind === "check" ? "backup_check.submit" : "recovery_pack_dialog.make")}</wt-button
+              >`
+      }
     </wt-form-actions>`;
   }
 }

@@ -183,6 +183,8 @@ export interface RecoveryPackStatus {
   timeZone: string;
   /** A new master key was made and the box has not yet taken it. */
   newKeyWaiting?: boolean;
+  canCheckBackup?: boolean;
+  lastBackupCheck?: { at: string; keyName: string } | null;
   /** The box's backup key; null while it holds none it can use. */
   backupKey: {
     number: number;
@@ -386,6 +388,9 @@ export class BackupApi extends CloudApi {
         ? {}
         : { masterKey: { key: masterKey, name: masterKeyName } }),
     };
+  }
+  checkBackup(masterKey: string, signal: AbortSignal): Promise<{ archiveAt: string }> {
+    return this.#request("/api/backup/check", "POST", { masterKey }, { signal });
   }
   getRecoveryPackStatus(): Promise<RecoveryPackStatus> {
     return this.#request<RecoveryPackStatus>("/api/backup/recovery-pack", "GET", undefined, {

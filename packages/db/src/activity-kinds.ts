@@ -36,6 +36,7 @@ export interface ActivityKindData {
     readonly rate: string;
     readonly recordingId: string;
   };
+  readonly "backup.master_key_checked": { readonly archiveAt: string; readonly keyName: string };
   readonly "credentials.saved": { readonly keyVersion: number };
   readonly "credentials.removed": { readonly keyVersion: number };
   /** The taxpayer-name exception in slice 2 registry rule 1. */
@@ -227,6 +228,7 @@ export const ACTIVITY_KINDS = {
   "menu.deleted": { subject: "menu" },
   "product.deleted": { subject: "product" },
   "product.takeaway_vat_corrected": { subject: "product" },
+  "backup.master_key_checked": { subject: "node" },
   "credentials.saved": { subject: "credential" },
   "credentials.removed": { subject: "credential" },
   "taxpayer.legal_name_changed": { subject: "taxpayer" },

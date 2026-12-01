@@ -95,7 +95,7 @@ export class RecoveryPackCard extends LitElement {
         justify-content: flex-end;
       }
       @container (width > 480px) {
-        .pack-actions:has(> wt-button:nth-child(3)) {
+        .pack-actions:has(> wt-button:nth-child(3)):not(:has(> wt-button:nth-child(4))) {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, max-content));
           gap: var(--wt-space-2);
@@ -291,6 +291,21 @@ export class RecoveryPackCard extends LitElement {
       ${this.status && !this.failed ? this.#rows(this.status) : nothing}
       <div class="actions pack-actions">
         ${
+          this.status?.canCheckBackup && !this.failed
+            ? html`<wt-button
+                data-test="check-backup"
+                variant="secondary"
+                @click=${() => {
+                  this.dispatchEvent(
+                    new CustomEvent("recovery-pack-make", { bubbles: true, composed: true }),
+                  );
+                  this.dialog?.show(this.status!, "check");
+                }}
+                >${t("backup_check.heading")}</wt-button
+              >`
+            : nothing
+        }
+        ${
           this.failed
             ? html`<wt-button
                 data-test="pack-retry"
@@ -342,6 +357,15 @@ export class RecoveryPackCard extends LitElement {
         @recovery-pack-made=${(event: CustomEvent<RecoveryPackMade>) => this.#madeOne(event.detail)}
         @recovery-pack-status=${(event: CustomEvent<Status>) => this.#take(event.detail)}
         @recovery-pack-closed=${() => this.reload()}
+        @backup-checked=${() => this.reload()}
+        @backup-check-report=${() =>
+          this.dispatchEvent(
+            new CustomEvent("backup-problem-report", {
+              bubbles: true,
+              composed: true,
+              detail: this.renderRoot.querySelector("[data-test=check-backup]"),
+            }),
+          )}
       ></dashboard-recovery-pack-dialog>
       <dashboard-backup-key-dialog
         .api=${this.api}
@@ -406,6 +430,18 @@ export class RecoveryPackCard extends LitElement {
       ${row("last", "recovery_pack.row.last", this.#last(latest))}
       ${row("master-key", "recovery_pack.row.master_key", this.#masterKey(status))}
       ${row("backup-key", "recovery_pack.row.backup_key", this.#backupKey(status))}
+      ${
+        status.lastBackupCheck
+          ? row(
+              "last-check",
+              "backup_check.last",
+              html`
+                ${longDate(status.lastBackupCheck.at, status.timeZone)} ·
+                <span part="key-name">${status.lastBackupCheck.keyName}</span>
+              `,
+            )
+          : nothing
+      }
     </dl>`;
   }
 

@@ -4297,6 +4297,11 @@ async function bootServer(
     app,
     {
       writeDiskMasterKey: localHost.writeDiskMasterKey,
+      backupCheck: {
+        environment: config.environment,
+        migrationsRoot: config.migrationsRoot,
+        modules: enabledAtStart,
+      },
       cloud: cloudConnection
         ? {
             connection: cloudConnection,
