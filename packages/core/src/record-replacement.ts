@@ -160,6 +160,7 @@ export async function recordReplacement(
     fiscalState: "recorded",
     correctsSaleId: input.correctsSaleId,
     replacesOriginal: true,
+    correctionReason: "other",
     supplyDay: input.operationDate ?? null,
     counterpartyTaxId: original.counterpartyTaxId,
     counterpartyLegalName: original.counterpartyLegalName,
@@ -217,6 +218,7 @@ export async function recordReplacement(
     },
     {
       correctsSaleId: input.correctsSaleId,
+      reason: "other",
       replaces: true,
       ...(input.operationDate === undefined ? {} : { operationDate: input.operationDate }),
     },

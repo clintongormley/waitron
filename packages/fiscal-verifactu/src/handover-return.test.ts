@@ -453,6 +453,7 @@ it("includes a corrective sale's parent from another node and its payment facts"
     deviceId: source.deviceId,
     seriesId: source.seriesId,
     correctsSaleId: parent.saleId,
+    correctionReason: "article_80",
   });
   await suite.db.insert(tenders).values({
     id: "parent-payment",
@@ -574,6 +575,7 @@ it("reads a whole earlier chain with its corrective's parent sale and payments",
     deviceId: earlier.deviceId,
     seriesId: earlier.seriesId,
     correctsSaleId: parent.saleId,
+    correctionReason: "article_80",
   });
   await suite.db.insert(tenders).values({
     id: "parent-payment",
@@ -939,6 +941,7 @@ it("inserts an earlier sale's settlement before its later corrective sale", asyn
     invoiceNumber: 2,
     issuedAt: "2026-07-20T17:20:32.000Z",
     correctsSaleId: parent.saleId,
+    correctionReason: "article_80",
     total: -100,
   });
   const pending = altaFor(node, correctionId, 2, 35);

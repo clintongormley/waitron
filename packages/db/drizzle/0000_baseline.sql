@@ -1539,6 +1539,7 @@ CREATE TABLE `sales` (
 	`fiscal_state` text NOT NULL,
 	`corrects_sale_id` text,
 	`replaces_original` integer DEFAULT false NOT NULL,
+	`correction_reason` text,
 	`restates_sale_id` text,
 	`restated_total` integer,
 	`restated_vat_breakdown` text,
@@ -1571,6 +1572,8 @@ CREATE TABLE `sales` (
 	CONSTRAINT "sales_replaces_original_ck" CHECK("sales"."replaces_original" = 0 or "sales"."corrects_sale_id" is not null),
 	CONSTRAINT "sales_replaces_original_flag_ck" CHECK("sales"."replaces_original" in (0, 1)),
 	CONSTRAINT "sales_corrects_other_ck" CHECK("sales"."corrects_sale_id" <> "sales"."id"),
+	CONSTRAINT "sales_correction_reason_ck" CHECK(("sales"."correction_reason" is null) = ("sales"."corrects_sale_id" is null)),
+	CONSTRAINT "sales_correction_reason_value_ck" CHECK("sales"."correction_reason" in ('article_80', 'other')),
 	CONSTRAINT "sales_credit_ck" CHECK("sales"."credits_sale_id" is null or ("sales"."corrects_sale_id" is null and "sales"."replaces_original" = 0
         and "sales"."counterparty_tax_id" is null and "sales"."total" < 0)),
 	CONSTRAINT "sales_supply_day_ck" CHECK("sales"."supply_day" is null or "sales"."replaces_original" = 1 or "sales"."corrects_sale_id" is null

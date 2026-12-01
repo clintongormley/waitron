@@ -1533,6 +1533,12 @@ for (const locale of ["en", "es"] as const) {
         row.restated_total = null;
         row.restated_vat_breakdown = null;
       }
+      salesTable.columns.splice(
+        salesTable.columns.findIndex((column) => column.name === "replaces_original") + 1,
+        0,
+        { name: "correction_reason", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      for (const row of Object.values(salesTable.rows)) row.correction_reason = null;
       const creditsKey = salesTable.foreignKeys.find((key) => key.from === "credits_sale_id")!;
       salesTable.foreignKeys = [
         ...salesTable.foreignKeys.map((key) =>

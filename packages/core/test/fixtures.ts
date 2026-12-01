@@ -11,7 +11,7 @@ import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { invoiceSeries, sales, taxpayer } from "@waitron/db";
 import type { Database } from "@waitron/db";
-import { seedDevice, seedNode, seedVenue } from "@waitron/db/testing/seed.js";
+import { correctionReasonFor, seedDevice, seedNode, seedVenue } from "@waitron/db/testing/seed.js";
 import { previewCorrectionAmounts } from "../src/correction-history.js";
 import { recordCorrection } from "../src/record-correction.js";
 import type { RecordSaleInput, RecordSaleLine } from "../src/record-sale.js";
@@ -117,6 +117,7 @@ export async function seedBareSale(
       fiscalState: "recorded",
       correctsSaleId: overrides.correctsSaleId,
       replacesOriginal: overrides.replacesOriginal,
+      correctionReason: correctionReasonFor(overrides),
       creditsSaleId: overrides.creditsSaleId,
       restatesSaleId: overrides.restatesSaleId,
       ...(overrides.restatedTotal !== undefined && {

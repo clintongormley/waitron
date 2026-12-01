@@ -6,7 +6,12 @@ import type { Database, Transaction } from "@waitron/db";
 import { nodeId as brandNodeId, saleId as brandSaleId } from "@waitron/shared";
 import { deviceOrigin } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId } from "@waitron/shared";
-import { seedDevice, seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
+import {
+  correctionReasonFor,
+  seedDevice,
+  seedVenueSettings,
+  seedBusinessDay,
+} from "@waitron/db/testing/seed.js";
 import type { AltaInput, AnulacionInput, SistemaInformatico } from "@waitron/verifactu";
 
 import type { PendingRegistro } from "../chain.js";
@@ -198,6 +203,7 @@ export async function seedSale(
       invoiceLocales: ["es"],
       fiscalBackend: "verifactu",
       fiscalState: "recorded",
+      correctionReason: correctionReasonFor(columns),
       ...columns,
     })
     .returning({ id: sales.id });

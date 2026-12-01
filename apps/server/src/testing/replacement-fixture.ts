@@ -51,6 +51,7 @@ export async function insertCorrective(
       fiscalState: "recorded",
       correctsSaleId,
       replacesOriginal: replaces,
+      correctionReason: replaces ? "other" : "article_80",
       ...(replaces
         ? {
             supplyDay: change.supplyDay ?? null,

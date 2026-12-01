@@ -19,7 +19,7 @@ import {
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedPerson, seedWorkingOrder } from "@waitron/db/testing/seed.js";
+import { correctionReasonFor, seedPerson, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { AppError, saleId as brandSaleId, stringToCents } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { seedTaxpayer } from "../test/fixtures.js";
@@ -66,6 +66,7 @@ async function seedSale(
       fiscalState: "recorded",
       correctsSaleId: overrides.correctsSaleId,
       replacesOriginal: overrides.replacesOriginal,
+      correctionReason: correctionReasonFor(overrides),
       creditsSaleId: overrides.creditsSaleId,
       ...(overrides.counterpartyTaxId === undefined
         ? {}

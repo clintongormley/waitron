@@ -249,7 +249,10 @@ describe("recordCorrection", () => {
     const corrective = { ...saleOn(NODE_A, 2), total: decimal("-12.10") };
     try {
       await suite.db.transaction((tx) =>
-        backend.recordCorrection(tx, corrective, { correctsSaleId: unrecorded }),
+        backend.recordCorrection(tx, corrective, {
+          correctsSaleId: unrecorded,
+          reason: "article_80",
+        }),
       );
       expect.unreachable("recordCorrection should have thrown");
     } catch (error) {
@@ -270,6 +273,7 @@ describe("recordCorrection", () => {
       .transaction((tx) =>
         backend.recordCorrection(tx, corrective, {
           correctsSaleId: original.saleId,
+          reason: "article_80",
           rectifiesSaleId: unrecorded,
         }),
       )
@@ -292,7 +296,10 @@ describe("recordCorrection", () => {
       vatBreakdown: [{ rate: decimal("21.00"), base: decimal("-10.00"), tax: decimal("-2.10") }],
     };
     const ref = await suite.db.transaction((tx) =>
-      backend.recordCorrection(tx, corrective, { correctsSaleId: original.saleId }),
+      backend.recordCorrection(tx, corrective, {
+        correctsSaleId: original.saleId,
+        reason: "article_80",
+      }),
     );
 
     const records = await backend.recordsFor(NODE_A);
@@ -319,9 +326,13 @@ describe("recordCorrection", () => {
       saleId: saleId("22222222-3333-4444-5555-000000000003"),
     };
     await suite.db.transaction(async (tx) => {
-      await backend.recordCorrection(tx, byDifference, { correctsSaleId: original.saleId });
+      await backend.recordCorrection(tx, byDifference, {
+        correctsSaleId: original.saleId,
+        reason: "article_80",
+      });
       await backend.recordCorrection(tx, replacement, {
         correctsSaleId: original.saleId,
+        reason: "other",
         replaces: true,
       });
     });
@@ -366,11 +377,13 @@ describe("recordCorrection", () => {
       await suite.db.transaction(async (tx) => {
         await backend.recordCorrection(tx, first, {
           correctsSaleId: original.saleId,
+          reason: "article_80",
           rectifiesSaleId: original.saleId,
           restatement: { replaced: nine, restated: six },
         });
         await backend.recordCorrection(tx, second, {
           correctsSaleId: original.saleId,
+          reason: "article_80",
           rectifiesSaleId: first.saleId,
           restatement: { replaced: six, restated: three },
         });
@@ -404,6 +417,7 @@ describe("recordCorrection", () => {
         .transaction((tx) =>
           backend.recordCorrection(tx, change(2), {
             correctsSaleId: original.saleId,
+            reason: "article_80",
             rectifiesSaleId: unrecorded,
             restatement: { replaced: nine, restated: six },
           }),
@@ -433,6 +447,7 @@ describe("recordCorrection", () => {
         .transaction((tx) =>
           backend.recordCorrection(tx, change(2), {
             correctsSaleId: original.saleId,
+            reason: "article_80",
             restatement: { replaced: nine, restated: three },
           }),
         )
@@ -456,11 +471,13 @@ describe("recordCorrection", () => {
       await suite.db.transaction(async (tx) => {
         await backend.recordCorrection(tx, first, {
           correctsSaleId: original.saleId,
+          reason: "article_80",
           rectifiesSaleId: original.saleId,
           restatement: { replaced: nine, restated: six },
         });
         await backend.recordCorrection(tx, second, {
           correctsSaleId: original.saleId,
+          reason: "article_80",
           rectifiesSaleId: first.saleId,
         });
       });
@@ -482,7 +499,7 @@ describe("recordCorrection", () => {
         await backend.recordCorrection(
           tx,
           { ...saleOn(NODE_A, 2), total: decimal("-12.10") },
-          { correctsSaleId: original.saleId },
+          { correctsSaleId: original.saleId, reason: "article_80" },
         );
         throw new Error("rolled back by the caller");
       }),
@@ -586,7 +603,10 @@ describe("filedFiguresFor", () => {
     await suite.db.transaction(async (tx) => {
       await backend.registerNode(tx, NODE_A);
       await backend.recordSale(tx, sold);
-      await backend.recordCorrection(tx, corrective, { correctsSaleId: sold.saleId });
+      await backend.recordCorrection(tx, corrective, {
+        correctsSaleId: sold.saleId,
+        reason: "article_80",
+      });
     });
     const ask = () =>
       suite.db.transaction((tx) =>

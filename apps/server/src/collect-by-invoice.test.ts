@@ -525,6 +525,7 @@ describe("collecting an invoice that carries a corrective invoice", () => {
         fiscalBackend: venue.backend.id,
         fiscalState: "recorded",
         correctsSaleId: issued!.id,
+        correctionReason: "article_80",
       });
     });
 

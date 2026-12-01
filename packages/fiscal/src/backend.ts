@@ -81,6 +81,8 @@ export interface FiledVersionFigures {
 /** What `FiscalBackend.recordCorrection` is told about a corrective, beside the corrective itself. */
 export type CorrectionRequest = {
   correctsSaleId: SaleId;
+  /** The corrective's stored `correction_reason`. */
+  reason: "article_80" | "other";
   rectifiesSaleId?: SaleId;
   operationDate?: string;
 } & (

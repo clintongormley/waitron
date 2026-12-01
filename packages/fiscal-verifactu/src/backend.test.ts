@@ -682,7 +682,10 @@ describe("recordCorrection — refusals", () => {
     const neverRecorded = brandSaleId("00000000-0000-4000-8000-000000000000");
     await expect(
       withTransaction(suite.db, (tx) =>
-        backend.recordCorrection(tx, correctiveSale(), { correctsSaleId: neverRecorded }),
+        backend.recordCorrection(tx, correctiveSale(), {
+          correctsSaleId: neverRecorded,
+          reason: "article_80",
+        }),
       ),
     ).rejects.toMatchObject({
       code: "fiscal.sale_not_recorded",
@@ -728,7 +731,10 @@ describe("recordCorrection — refusals", () => {
 
     await expect(
       withTransaction(suite.db, (tx) =>
-        backend.recordCorrection(tx, correctiveSale(), { correctsSaleId: original }),
+        backend.recordCorrection(tx, correctiveSale(), {
+          correctsSaleId: original,
+          reason: "article_80",
+        }),
       ),
     ).rejects.toMatchObject({
       code: "fiscal.correction_unsupported",
@@ -743,7 +749,11 @@ describe("recordCorrection — refusals", () => {
 
     await expect(
       withTransaction(suite.db, (tx) =>
-        backend.recordCorrection(tx, replacement, { correctsSaleId: original, replaces: true }),
+        backend.recordCorrection(tx, replacement, {
+          correctsSaleId: original,
+          reason: "other",
+          replaces: true,
+        }),
       ),
     ).rejects.toMatchObject({
       code: "fiscal.correction_unsupported",
@@ -761,7 +771,11 @@ describe("recordCorrection — refusals", () => {
     );
 
     const refusal = await withTransaction(suite.db, (tx) =>
-      backend.recordCorrection(tx, correctiveSale(), { correctsSaleId: original, replaces: true }),
+      backend.recordCorrection(tx, correctiveSale(), {
+        correctsSaleId: original,
+        reason: "other",
+        replaces: true,
+      }),
     ).catch((error: unknown) => error);
 
     expect((refusal as AppError).params).toEqual({
@@ -836,9 +850,11 @@ describe("recordCorrection — a replacement of a refused simplified invoice", (
         fiscalState: "recorded",
         correctsSaleId: original,
         replacesOriginal: true,
+        correctionReason: "other",
       });
       return backend.recordCorrection(tx, replacementSale(issuedAt, counterparty), {
         correctsSaleId: original,
+        reason: "other",
         replaces: true,
         ...(operationDate === undefined ? {} : { operationDate }),
       });
@@ -1182,6 +1198,8 @@ describe("recordCorrection — a replacement of a refused simplified invoice", (
         invoiceLocales: ["es-ES"],
         fiscalBackend: "verifactu",
         fiscalState: "recorded",
+        correctsSaleId: replacementId,
+        correctionReason: "article_80",
       }),
     );
 
@@ -1197,7 +1215,7 @@ describe("recordCorrection — a replacement of a refused simplified invoice", (
             { rate: decimal("21.00"), base: decimal("-10.00"), tax: decimal("-2.10") },
           ],
         },
-        { correctsSaleId: replacementId },
+        { correctsSaleId: replacementId, reason: "article_80" },
       ),
     );
 
@@ -1231,6 +1249,63 @@ describe("recordCorrection — a replacement of a refused simplified invoice", (
     expect(JSON.stringify(row.destinatarios)).toContain("Cliente SL");
     expect(validate(fromRegistroRow(row) as RegistroAlta, { now: laterDay })).toEqual([]);
   });
+
+  it.each([
+    ["article_80", "other"],
+    ["other", "article_80"],
+  ] as const)(
+    "refuses a corrective whose sale stores %s but asks to file %s, recording nothing",
+    async (stored, requested) => {
+      const original = await fullOriginalWithDelivery();
+      await replace(original, laterDay, "2026-03-01", customer);
+      const correctiveId = brandSaleId("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+      const before = await registroCount();
+
+      await expect(
+        withTransaction(suite.db, async (tx) => {
+          await tx.insert(sales).values({
+            id: correctiveId,
+            source: "device",
+            deviceId,
+            nodeId,
+            seriesId,
+            invoiceNumber: 902,
+            issuedAt: laterDay.toISOString(),
+            issuedOffsetMinutes: 60,
+            total: -1441,
+            vatBreakdown: [],
+            locale: "es-ES",
+            invoiceLocales: ["es-ES"],
+            fiscalBackend: "verifactu",
+            fiscalState: "recorded",
+            correctsSaleId: replacementId,
+            correctionReason: stored,
+          });
+          return backend.recordCorrection(
+            tx,
+            {
+              ...replacementSale(laterDay, customer),
+              saleId: correctiveId,
+              invoiceNumber: 2,
+              total: decimal("-14.41"),
+              vatBreakdown: [
+                { rate: decimal("21.00"), base: decimal("-11.91"), tax: decimal("-2.50") },
+              ],
+            },
+            { correctsSaleId: replacementId, reason: requested },
+          );
+        }),
+      ).rejects.toMatchObject({
+        code: "fiscal.correction_unsupported",
+        params: { saleId: replacementId, tipoFactura: "R4", reason: "reason_differs_from_sale" },
+      });
+      const { rows } = await suite.db.execute<Record<string, unknown>>(
+        sql`select * from verifactu_records where sale_id = ${correctiveId}`,
+      );
+      expect(rows).toEqual([]);
+      expect(await registroCount()).toBe(before);
+    },
+  );
 });
 
 describe("recordCorrection — a restatement", () => {
@@ -1309,6 +1384,8 @@ describe("recordCorrection — a restatement", () => {
         ? {}
         : {
             correctsSaleId: correction.correctsSaleId,
+            correctionReason:
+              correction.replaces === true ? ("other" as const) : ("article_80" as const),
             ...(correction.replaces === true && { replacesOriginal: true }),
             ...(restatement !== undefined && {
               restatesSaleId: correction.rectifiesSaleId ?? correction.correctsSaleId,
@@ -1397,6 +1474,7 @@ describe("recordCorrection — a restatement", () => {
     const restatement = await file(
       {
         correctsSaleId: ticket,
+        reason: "article_80",
         rectifiesSaleId: ticket,
         operationDate: "2026-03-01",
         restatement: { replaced: nine, restated: six },
@@ -1438,6 +1516,7 @@ describe("recordCorrection — a restatement", () => {
     const first = await file(
       {
         correctsSaleId: ticket,
+        reason: "article_80",
         rectifiesSaleId: ticket,
         restatement: { replaced: nine, restated: six },
       },
@@ -1448,6 +1527,7 @@ describe("recordCorrection — a restatement", () => {
     const second = await file(
       {
         correctsSaleId: ticket,
+        reason: "article_80",
         rectifiesSaleId: first,
         restatement: { replaced: six, restated: three },
       },
@@ -1469,7 +1549,7 @@ describe("recordCorrection — a restatement", () => {
     });
 
     const byDifferences = await file(
-      { correctsSaleId: ticket, rectifiesSaleId: second },
+      { correctsSaleId: ticket, reason: "article_80", rectifiesSaleId: second },
       figures("-1.10", at("10.00", "-1.00", "-0.10")),
     );
     const [row] = await stored(byDifferences);
@@ -1538,6 +1618,7 @@ describe("recordCorrection — a restatement", () => {
     const restatement = await file(
       {
         correctsSaleId: original,
+        reason: "article_80",
         rectifiesSaleId: original,
         operationDate: "2026-03-01",
         restatement: {
@@ -1578,6 +1659,7 @@ describe("recordCorrection — a restatement", () => {
     const restatement = await file(
       {
         correctsSaleId: ticket,
+        reason: "article_80",
         rectifiesSaleId: ticket,
         operationDate: "2026-03-01",
         restatement: { replaced: nine, restated: six },
@@ -1600,6 +1682,7 @@ describe("recordCorrection — a restatement", () => {
     const restatement = await file(
       {
         correctsSaleId: ticket,
+        reason: "article_80",
         rectifiesSaleId: ticket,
         restatement: { replaced: nine, restated: six },
       },
@@ -1652,6 +1735,7 @@ describe("recordCorrection — a restatement", () => {
       file(
         {
           correctsSaleId: ticket,
+          reason: "article_80",
           rectifiesSaleId: ticket,
           restatement: { replaced: nine, restated: six },
         },
@@ -1666,6 +1750,7 @@ describe("recordCorrection — a restatement", () => {
     const restatement = await file(
       {
         correctsSaleId: ticket,
+        reason: "article_80",
         rectifiesSaleId: ticket,
         restatement: {
           replaced: fixedNine,
@@ -1707,6 +1792,7 @@ describe("recordCorrection — a restatement", () => {
         file(
           {
             correctsSaleId: ticket,
+            reason: "article_80",
             rectifiesSaleId: ticket,
             restatement: {
               replaced: figures("9.00", extra, at("10.00", "8.18", "0.82")),
@@ -1735,6 +1821,7 @@ describe("recordCorrection — a restatement", () => {
     const restatement = await file(
       {
         correctsSaleId: receipt,
+        reason: "article_80",
         rectifiesSaleId: receipt,
         restatement: {
           replaced: figures("9.63", at("10.00", "5.454", "0.554"), at("21.00", "3.004", "0.634")),
@@ -1756,6 +1843,7 @@ describe("recordCorrection — a restatement", () => {
     const first = await file(
       {
         correctsSaleId: ticket,
+        reason: "article_80",
         rectifiesSaleId: ticket,
         restatement: { replaced: nine, restated: six },
       },
@@ -1766,6 +1854,7 @@ describe("recordCorrection — a restatement", () => {
     const refusal = await file(
       {
         correctsSaleId: ticket,
+        reason: "article_80",
         rectifiesSaleId: first,
         restatement: { replaced: nine, restated: six },
       },
@@ -1827,6 +1916,7 @@ describe("recordCorrection — a restatement", () => {
       file(
         {
           correctsSaleId: ticket,
+          reason: "article_80",
           rectifiesSaleId: ticket,
           restatement: {
             replaced: figures("9.00", at("10.00", "8.18", "0.82")),
@@ -1860,6 +1950,7 @@ describe("recordCorrection — a restatement", () => {
     const restatement = await file(
       {
         correctsSaleId: ticket,
+        reason: "article_80",
         rectifiesSaleId: ticket,
         restatement: {
           replaced: figures("9.00", at("21.00", "7.44", "1.56")),
@@ -1890,6 +1981,7 @@ describe("recordCorrection — a restatement", () => {
           : await file(
               {
                 correctsSaleId: other,
+                reason: "article_80",
                 rectifiesSaleId: other,
                 restatement: { replaced: nine, restated: six },
               },
@@ -1898,7 +1990,7 @@ describe("recordCorrection — a restatement", () => {
       const before = await registroCount();
 
       const refusal = await file(
-        { correctsSaleId: ticket, rectifiesSaleId: unrelated },
+        { correctsSaleId: ticket, reason: "article_80", rectifiesSaleId: unrelated },
         figures("-1.10", at("10.00", "-1.00", "-0.10")),
         { linked: false },
       ).catch((error: unknown) => error);
@@ -1920,6 +2012,7 @@ describe("recordCorrection — a restatement", () => {
     const first = await file(
       {
         correctsSaleId: ticket,
+        reason: "article_80",
         rectifiesSaleId: ticket,
         restatement: { replaced: nine, restated: six },
       },
@@ -1928,6 +2021,7 @@ describe("recordCorrection — a restatement", () => {
     await file(
       {
         correctsSaleId: ticket,
+        reason: "article_80",
         rectifiesSaleId: first,
         restatement: { replaced: six, restated: three },
       },
@@ -1938,7 +2032,7 @@ describe("recordCorrection — a restatement", () => {
 
     const refusal = await refusalOf(
       file(
-        { correctsSaleId: ticket, rectifiesSaleId: named },
+        { correctsSaleId: ticket, reason: "article_80", rectifiesSaleId: named },
         figures("-1.10", at("10.00", "-1.00", "-0.10")),
       ),
     );
@@ -1959,6 +2053,7 @@ describe("recordCorrection — a restatement", () => {
     await file(
       {
         correctsSaleId: ticket,
+        reason: "article_80",
         rectifiesSaleId: ticket,
         restatement: { replaced: nine, restated: six },
       },
@@ -1966,7 +2061,10 @@ describe("recordCorrection — a restatement", () => {
     );
     const [ticketRow] = await stored(ticket);
 
-    const replacement = await file({ correctsSaleId: ticket, replaces: true }, nine);
+    const replacement = await file(
+      { correctsSaleId: ticket, reason: "other", replaces: true },
+      nine,
+    );
 
     const [row] = await stored(replacement);
     expect({
@@ -1997,6 +2095,7 @@ describe("recordCorrection — a restatement", () => {
     const first = await file(
       {
         correctsSaleId: ticket,
+        reason: "article_80",
         rectifiesSaleId: ticket,
         restatement: { replaced: nine, restated: six },
       },
@@ -2005,6 +2104,7 @@ describe("recordCorrection — a restatement", () => {
     await file(
       {
         correctsSaleId: ticket,
+        reason: "article_80",
         rectifiesSaleId: first,
         restatement: { replaced: six, restated: three },
       },
@@ -2013,7 +2113,10 @@ describe("recordCorrection — a restatement", () => {
     const before = await registroCount();
 
     const refusal = await refusalOf(
-      file({ correctsSaleId: ticket, rectifiesSaleId: first, replaces: true }, nine),
+      file(
+        { correctsSaleId: ticket, reason: "other", rectifiesSaleId: first, replaces: true },
+        nine,
+      ),
     );
 
     expect(refusal).toEqual({
@@ -2031,6 +2134,7 @@ describe("recordCorrection — a restatement", () => {
       file(
         {
           correctsSaleId: ticket,
+          reason: "article_80",
           rectifiesSaleId: unrecorded,
           restatement: { replaced: nine, restated: six },
         },
@@ -2444,6 +2548,7 @@ describe("the membership chart on each record", () => {
             total: -1441,
             vatBreakdown: [],
             correctsSaleId,
+            correctionReason: "article_80",
             locale: "es",
             invoiceLocales: ["es"],
             fiscalBackend: "verifactu",
@@ -2469,7 +2574,7 @@ describe("the membership chart on each record", () => {
             ],
             counterparty: null,
           },
-          { correctsSaleId },
+          { correctsSaleId, reason: "article_80" },
         );
       }),
     );

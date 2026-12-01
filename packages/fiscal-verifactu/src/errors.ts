@@ -321,8 +321,9 @@ declare module "@waitron/shared" {
     /**
      * Thrown by `VerifactuBackend.recordCorrection` (./backend.ts) when a correction by differences,
      * or a restatement, has no record type under `correctionRecordType` (./correction-record-type.ts): an `F1`, or an
-     * `R4` by replacement, is corrected only naming a customer, an `F2`, or an `R5` by replacement,
-     * only naming none, and any other original never. Filing the wrong rectificativa is
+     * `R4` by replacement, is corrected only naming a customer (an `R1` for an article 80 reason, an
+     * `R4` otherwise), an `F2`, or an `R5` by replacement, only naming none, and any other
+     * original never. Filing the wrong rectificativa is
      * unrepairable, so this refuses rather than mis-types it. Also thrown, with `replaces: true`, for a replacement
      * unless AEAT refused every record Waitron stored of the original, none with code `3000`, and
      * the original is an `F1` replaced naming a customer (an `R4`) or an `F2` replaced naming none
@@ -337,7 +338,8 @@ declare module "@waitron/shared" {
      * neither the invoice it corrects nor a restatement of that invoice, and `reason:
      * "named_version_superseded"` when a sale other than the corrective restates that version,
      * so it is no longer the invoice's latest; a replacement naming the original it replaces is
-     * exempt.
+     * exempt. Thrown by `recordCorrection` with `reason: "reason_differs_from_sale"` when the
+     * reason it is asked to file is not the `correction_reason` stored on the corrective's sale.
      */
     "fiscal.correction_unsupported": {
       saleId: string;
@@ -348,7 +350,8 @@ declare module "@waitron/shared" {
         | "replaced_figures_differ"
         | "filed_figures_unreadable"
         | "named_version_unrelated"
-        | "named_version_superseded";
+        | "named_version_superseded"
+        | "reason_differs_from_sale";
     };
 
     /** Invalid identity with a non-ES postal country and neither document field supplied. */

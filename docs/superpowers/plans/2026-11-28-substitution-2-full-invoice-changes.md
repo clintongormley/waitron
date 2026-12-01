@@ -265,7 +265,7 @@ Today a corrective's type is guessed: R4 when it is a replacement, else R1
 - Generated: core's starting migration and snapshot
 - Test: `packages/db/src/schema/sales.test.ts`
 
-**Interfaces:** Produces `sales.correction_reason`, `label("correction_reason").$type<"article_80" | "other">()`,
+**Interfaces:** Produces `sales.correction_reason`, `correctionReason("correction_reason")` (an `enumType`, checked by `sales_correction_reason_value_ck`),
 null exactly when `corrects_sale_id` is null (`sales_correction_reason_ck`). "article_80" is R1 (or R5);
 "other" is R4 (or R5).
 
@@ -326,7 +326,7 @@ reason; `undefined` otherwise. If this plan lands first, `replacement` is passed
 **Interfaces:** `RecordCorrectionInput.reason?: "article_80" | "other"`, stored and passed on. A whole
 credit of a full invoice must state it; "other" is refused on a partial credit and without
 `fullInvoice`. Absent elsewhere: "article_80"; a replacement stores "other".
-`requireFullInvoiceNotWholeCredit(fullInvoice, wholeInvoice, reason, saleId)` refuses
+`requireWholeCreditReason(fullInvoice, wholeInvoice, reason, saleId)` (named `requireFullInvoiceNotWholeCredit` before PR 1a) refuses
 `fullInvoice && wholeInvoice` with no reason, and "other" without both.
 
 - [ ] **Step 1: failing tests**: a whole credit of an F1 with "other" writes a `full_corrective` sale,

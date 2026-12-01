@@ -5,7 +5,7 @@ import { correctivesOf, ownCorrectivesOf } from "./correctives-of.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
 import { sales } from "./schema/sales.js";
 import { invoiceSeries } from "./schema/series.js";
-import { seedDevice, seedNode, seedVenue } from "./testing/seed.js";
+import { correctionReasonFor, seedDevice, seedNode, seedVenue } from "./testing/seed.js";
 import { useVenueDb } from "./testing/venue-db.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -47,6 +47,7 @@ async function seller() {
         invoiceLocales: ["es"],
         fiscalBackend: "fake",
         fiscalState: "recorded",
+        correctionReason: correctionReasonFor(correction),
         ...correction,
       })
       .returning({ id: sales.id });

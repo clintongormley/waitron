@@ -15,6 +15,7 @@ import {
   withTransaction,
   workingOrders,
 } from "@waitron/db";
+import { correctionReasonFor } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { FiscalBackend, SaleForFiscalRecord } from "@waitron/fiscal";
 import { startManagementSession } from "@waitron/identity";
@@ -139,7 +140,11 @@ let invoiceNumber = 9_000;
 
 /** A sale row of its own and the record input for it: positive and simplified unless told. */
 async function saleInput(
-  options: { total?: string; counterparty?: SaleForFiscalRecord["counterparty"] } = {},
+  options: {
+    total?: string;
+    counterparty?: SaleForFiscalRecord["counterparty"];
+    correctsSaleId?: SaleForFiscalRecord["saleId"];
+  } = {},
 ): Promise<SaleForFiscalRecord> {
   const id = brandSaleId(randomUUID());
   const number = invoiceNumber++;
@@ -159,6 +164,8 @@ async function saleInput(
     invoiceLocales: ["es-ES"],
     fiscalBackend: "verifactu",
     fiscalState: "recorded",
+    correctsSaleId: options.correctsSaleId ?? null,
+    correctionReason: correctionReasonFor({ correctsSaleId: options.correctsSaleId }),
   });
   return {
     origin: jobOrigin("readiness_test"),
@@ -205,10 +212,10 @@ const writers: Record<string, () => Promise<Write>> = {
   },
   recordCorrection: async () => {
     const original = await recordedOriginal();
-    const input = await saleInput({ total: "-12.10" });
+    const input = await saleInput({ total: "-12.10", correctsSaleId: original.saleId });
     return (seat) =>
       withTransaction(venue.db, (tx) =>
-        seat.recordCorrection(tx, input, { correctsSaleId: original.saleId }),
+        seat.recordCorrection(tx, input, { correctsSaleId: original.saleId, reason: "article_80" }),
       );
   },
   recordCredit: async () => {

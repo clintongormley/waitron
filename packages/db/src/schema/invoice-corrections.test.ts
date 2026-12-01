@@ -6,7 +6,14 @@ import { refusalOn, triggerRaised } from "../constraint-target.js";
 import { CORE_MIGRATIONS } from "../migrations.js";
 import { CHECK_VIOLATION, FOREIGN_KEY_VIOLATION, UNIQUE_VIOLATION } from "../sql-state.js";
 import { captureError } from "../testing/errors.js";
-import { seedDevice, seedNode, seedPerson, seedVenue, seedWorkingOrder } from "../testing/seed.js";
+import {
+  correctionReasonFor,
+  seedDevice,
+  seedNode,
+  seedPerson,
+  seedVenue,
+  seedWorkingOrder,
+} from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
 import { isRefusal } from "../unique-violation.js";
 import { billPayments } from "./bill-payments.js";
@@ -58,6 +65,7 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
           fiscalBackend: "none",
           fiscalState: "not_applicable",
           correctsSaleId,
+          correctionReason: correctionReasonFor({ correctsSaleId }),
         })
         .returning();
     const [original] = await sale(1, 1000);

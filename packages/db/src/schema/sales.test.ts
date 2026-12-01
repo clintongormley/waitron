@@ -13,7 +13,13 @@ import {
 import { isRefusal } from "../unique-violation.js";
 import { withTransaction } from "../tenancy.js";
 import { captureError, engineErrorMessage } from "../testing/errors.js";
-import { seedDevice, seedNode, seedPerson, seedVenue } from "../testing/seed.js";
+import {
+  correctionReasonFor,
+  seedDevice,
+  seedNode,
+  seedPerson,
+  seedVenue,
+} from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
 import {
   CORRECTS_A_RESTATEMENT_REFUSAL,
@@ -72,6 +78,7 @@ function saleValues(overrides: Record<string, unknown> = {}) {
     invoiceLocales: ["es", "ca"],
     fiscalBackend: "verifactu",
     fiscalState: "recorded" as const,
+    correctionReason: correctionReasonFor(overrides),
     ...overrides,
   };
 }
@@ -736,8 +743,15 @@ describe("sales — corrective link and negative total", () => {
     nodeId?: string;
     seriesId?: string;
     invoiceLocales?: string[];
+    correctionReason?: string | null;
   }): Promise<{ id: string }[]> {
     const nodeId = opts.nodeId ?? nodeA;
+    const reason =
+      opts.correctionReason === undefined
+        ? opts.correctsSaleId === null
+          ? null
+          : "article_80"
+        : opts.correctionReason;
     const seriesId = opts.seriesId ?? seriesA;
     const locales = JSON.stringify(opts.invoiceLocales ?? ["es", "ca"]);
     rawSeq += 1;
@@ -746,10 +760,10 @@ describe("sales — corrective link and negative total", () => {
         tx.all<{ id: string }>(
           sql`insert into sales (id, source, device_id, node_id, series_id, invoice_number, issued_at,
                  issued_offset_minutes, total, vat_breakdown, locale, invoice_locales,
-                 fiscal_backend, fiscal_state, corrects_sale_id)
+                 fiscal_backend, fiscal_state, corrects_sale_id, correction_reason)
                values (${`raw-sale-${rawSeq}`}, 'device', ${deviceA}, ${nodeId}, ${seriesId},
                  ${opts.invoiceNumber}, ${AT}, 120, ${opts.total}, '[]', 'es', ${locales},
-                 'verifactu', 'recorded', ${opts.correctsSaleId})
+                 'verifactu', 'recorded', ${opts.correctsSaleId}, ${reason})
                returning id`,
         ),
       ),
@@ -805,6 +819,66 @@ describe("sales — corrective link and negative total", () => {
       sql`select cast(count(*) as int) as n from sales where corrects_sale_id = ${originalSaleId}`,
     );
     expect(linked[0]!.n).toBe(2);
+  });
+
+  it("refuses a corrective that says nothing about why it was issued", async () => {
+    const error = await captureError(() =>
+      insertSale({
+        total: -100,
+        correctsSaleId: originalSaleId,
+        invoiceNumber: 2,
+        correctionReason: null,
+      }),
+    );
+    expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
+    expect(engineErrorMessage(error)).toMatch(/sales_correction_reason_ck/);
+  });
+
+  it("refuses a correction reason on an ordinary sale", async () => {
+    const error = await captureError(() =>
+      insertSale({
+        total: 100,
+        correctsSaleId: null,
+        invoiceNumber: 2,
+        correctionReason: "article_80",
+      }),
+    );
+    expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
+    expect(engineErrorMessage(error)).toMatch(/sales_correction_reason_ck/);
+  });
+
+  it("stores each correction reason", async () => {
+    const article80 = await insertSale({
+      total: -100,
+      correctsSaleId: originalSaleId,
+      invoiceNumber: 2,
+      correctionReason: "article_80",
+    });
+    const other = await insertSale({
+      total: -50,
+      correctsSaleId: originalSaleId,
+      invoiceNumber: 3,
+      correctionReason: "other",
+    });
+    const [a] = await suite.db.select().from(sales).where(eq(sales.id, article80[0]!.id));
+    const [b] = await suite.db.select().from(sales).where(eq(sales.id, other[0]!.id));
+    expect(a!.correctionReason).toBe("article_80");
+    expect(b!.correctionReason).toBe("other");
+    const [ordinary] = await suite.db.select().from(sales).where(eq(sales.id, originalSaleId));
+    expect(ordinary!.correctionReason).toBeNull();
+  });
+
+  it("refuses any other correction reason", async () => {
+    const error = await captureError(() =>
+      insertSale({
+        total: -100,
+        correctsSaleId: originalSaleId,
+        invoiceNumber: 2,
+        correctionReason: "article_81",
+      }),
+    );
+    expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
+    expect(engineErrorMessage(error)).toMatch(/sales_correction_reason_value_ck/);
   });
 
   it("rejects a corrective link to a sale that does not exist", async () => {
@@ -909,7 +983,8 @@ describe("sales — a replacement corrective", () => {
     flag: number,
   ): SQL {
     return sql`(${id}, 'device', ${deviceA}, ${nodeA}, ${seriesA}, ${invoiceNumber}, ${AT}, 120, 100,
-      '[]', 'es', '["es","ca"]', 'verifactu', 'recorded', ${correctsSaleId}, ${flag})`;
+      '[]', 'es', '["es","ca"]', 'verifactu', 'recorded', ${correctsSaleId}, ${flag},
+      ${flag === 1 ? "other" : "article_80"})`;
   }
 
   function insertFlagged(...rows: SQL[]) {
@@ -917,7 +992,8 @@ describe("sales — a replacement corrective", () => {
       tx.run(
         sql`insert into sales (id, source, device_id, node_id, series_id, invoice_number, issued_at,
                issued_offset_minutes, total, vat_breakdown, locale, invoice_locales,
-               fiscal_backend, fiscal_state, corrects_sale_id, replaces_original)
+               fiscal_backend, fiscal_state, corrects_sale_id, replaces_original,
+               correction_reason)
              values ${sql.join(rows, sql`, `)}`,
       ),
     );

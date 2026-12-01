@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { correctionReasonFor } from "@waitron/db/testing/seed.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
@@ -79,6 +80,7 @@ async function invoice(values: Partial<typeof sales.$inferInsert> = {}, settled 
       fiscalBackend: "verifactu",
       fiscalState: "not_applicable",
       operatorId: venue.operatorId,
+      correctionReason: correctionReasonFor(values),
       ...values,
       seriesId,
       invoiceNumber,

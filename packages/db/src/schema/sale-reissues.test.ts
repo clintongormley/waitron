@@ -5,7 +5,7 @@ import { refusalOn, triggerRaised } from "../constraint-target.js";
 import { CORE_MIGRATIONS } from "../migrations.js";
 import { UNIQUE_VIOLATION } from "../sql-state.js";
 import { captureError } from "../testing/errors.js";
-import { seedDevice, seedNode, seedVenue } from "../testing/seed.js";
+import { correctionReasonFor, seedDevice, seedNode, seedVenue } from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
 import { sales } from "./sales.js";
 import { invoiceSeries } from "./series.js";
@@ -55,6 +55,7 @@ async function insertSale(overrides: Record<string, unknown> = {}): Promise<stri
       invoiceLocales: ["es", "ca"],
       fiscalBackend: "verifactu",
       fiscalState: "recorded",
+      correctionReason: correctionReasonFor(overrides),
       ...overrides,
     })
     .returning({ id: sales.id });

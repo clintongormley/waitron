@@ -124,6 +124,7 @@ it("selects sales with a recipient, correctives of a full invoice included and i
         seriesId: order.correctiveSeriesId,
         invoiceNumber: 1,
         correctsSaleId: fullId,
+        correctionReason: "article_80",
         ...customer,
       },
       {
@@ -132,6 +133,7 @@ it("selects sales with a recipient, correctives of a full invoice included and i
         seriesId: order.correctiveSeriesId,
         invoiceNumber: 2,
         correctsSaleId: ticketId,
+        correctionReason: "article_80",
       },
       {
         ...header,
@@ -140,6 +142,7 @@ it("selects sales with a recipient, correctives of a full invoice included and i
         invoiceNumber: 3,
         correctsSaleId: fullId,
         replacesOriginal: true,
+        correctionReason: "other",
         ...customer,
       },
     ]);

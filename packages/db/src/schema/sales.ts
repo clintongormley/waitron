@@ -44,6 +44,7 @@ import { departments } from "./venue-service/service.js";
  * vocabulary.
  */
 export const fiscalState = enumType(["recorded", "not_applicable"]);
+export const correctionReason = enumType(["article_80", "other"]);
 
 export const saleLineAdvanceRole = enumType(["payment_on_account", "deduction"]);
 
@@ -102,6 +103,7 @@ export const sales = table(
     // Q37's replacement: it carries the invoice's full amounts in place of the one it corrects and
     // moves no money. Not every corrective by substitution: a restatement leaves this 0.
     replacesOriginal: flag("replaces_original").notNull().default(false),
+    correctionReason: correctionReason("correction_reason"),
     // A restatement: a corrective by substitution that is not Q37's replacement. `total` and
     // `vat_breakdown` hold the change, as on a correction by differences; these hold the figures
     // filed. It names the invoice it corrects or that invoice's latest restatement.
@@ -163,6 +165,11 @@ export const sales = table(
     // Triggers and readers split correctives on `= 0` and `= 1`; any other value would be neither.
     check("sales_replaces_original_flag_ck", sql`${t.replacesOriginal} in (0, 1)`),
     check("sales_corrects_other_ck", sql`${t.correctsSaleId} <> ${t.id}`),
+    check(
+      "sales_correction_reason_ck",
+      sql`(${t.correctionReason} is null) = (${t.correctsSaleId} is null)`,
+    ),
+    check("sales_correction_reason_value_ck", enumCheck(t.correctionReason)),
     foreignKey({
       columns: [t.creditsSaleId],
       foreignColumns: [t.id],

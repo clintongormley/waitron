@@ -434,6 +434,7 @@ it("refuses a case whose invoice was replaced, rather than crediting the replace
     invoiceNumber: 99,
     correctsSaleId: original!.id,
     replacesOriginal: true,
+    correctionReason: "other",
   });
   await refuses("fiscal.remedy_invalid");
 });

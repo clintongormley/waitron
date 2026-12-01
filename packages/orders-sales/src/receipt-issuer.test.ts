@@ -96,6 +96,7 @@ async function insertSales(tx: Transaction) {
         invoiceNumber: 1,
         correctsSaleId: invoice!.id,
         replacesOriginal: true,
+        correctionReason: "other",
         supplyDay: "2026-10-17",
         taxpayerDomicile: "9 Registered Street",
       },
@@ -104,6 +105,7 @@ async function insertSales(tx: Transaction) {
         seriesId: corrective!.id,
         invoiceNumber: 2,
         correctsSaleId: ticket!.id,
+        correctionReason: "article_80",
         total: -1000,
       },
     ])
@@ -249,6 +251,7 @@ it("types a corrective of a full invoice that does not replace it as R1", async 
         supplyDay: null,
         total: -400,
         correctsSaleId: invoice.id,
+        correctionReason: "article_80",
       })
       .returning();
     const typing = await readInvoiceTyping(tx, corrective!);
@@ -423,8 +426,8 @@ it("types an R1 and an R4 of a receipt's full invoice as correcting it, naming n
     const [r1, r4] = await tx
       .insert(sales)
       .values([
-        { ...corrective, invoiceNumber: 1, total: -400 },
-        { ...corrective, invoiceNumber: 2, replacesOriginal: true },
+        { ...corrective, invoiceNumber: 1, total: -400, correctionReason: "article_80" },
+        { ...corrective, invoiceNumber: 2, replacesOriginal: true, correctionReason: "other" },
       ])
       .returning();
     const fullInvoice = {

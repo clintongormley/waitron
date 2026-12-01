@@ -553,6 +553,7 @@ it("files partial refunds of a replaced sale against its replacement, the second
 
   expect(spy.mock.calls[0]![2]).toEqual({
     correctsSaleId: replacementId,
+    reason: "article_80",
     rectifiesSaleId: replacementId,
   });
   expect(spy.mock.calls[0]![1].vatBreakdown).toEqual([

@@ -279,7 +279,8 @@ the plan's sections 1, 5 and 6):
 
 - Cancelling a placed order or splitting a printed bill when its invoice is a full invoice: they
   stay refused as today (they credit an invoice nobody paid; the right type is a separate question).
-  _2026-11-28: to be built as an R4 by differences to zero naming the same customer, then new bills
+  _2026-11-28: to be built by differences to zero naming the same customer (an R4 for a split, an R1
+  for a cancel), then new bills
   that start as full invoices for that customer (best guess; [corrections by substitution](2026-11-28-corrections-by-substitution-design.md),
   D4)._
 - The dashboard's fix for a full invoice AEAT refused: unchanged (A1407's R4).

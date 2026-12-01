@@ -141,7 +141,10 @@ describe("reads of a sale's filed alta", () => {
     const node = await seedNode(suite.db);
     const plan = await planOf((tx) =>
       expect(
-        backend().recordCorrection(tx, corrective(node), { correctsSaleId: brandSaleId(newId()) }),
+        backend().recordCorrection(tx, corrective(node), {
+          correctsSaleId: brandSaleId(newId()),
+          reason: "article_80",
+        }),
       ).rejects.toMatchObject({ code: "fiscal.sale_not_recorded" }),
     );
     expect(plan).toEqual([
@@ -167,7 +170,10 @@ describe("reads of a sale's filed alta", () => {
     const plan = await planOf(
       (tx) =>
         expect(
-          backend().recordCorrection(tx, corrective(node), { correctsSaleId: original }),
+          backend().recordCorrection(tx, corrective(node), {
+            correctsSaleId: original,
+            reason: "article_80",
+          }),
         ).rejects.toMatchObject({
           code: "fiscal.correction_unsupported",
           params: { reason: "named_version_superseded" },

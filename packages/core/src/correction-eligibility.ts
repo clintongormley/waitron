@@ -21,13 +21,23 @@ export function requireFullInvoiceCorrection(
   }
 }
 
-/** A full invoice's corrective is never a whole credit, whatever split it is given. */
-export function requireFullInvoiceNotWholeCredit(
+/**
+ * A reason, when present, is "article_80" or "other"; a whole credit of a full invoice states one,
+ * and "other" is only ever that credit. Typed `unknown` because a request body is not typechecked.
+ */
+export function requireWholeCreditReason(
   fullInvoice: boolean,
   wholeInvoice: boolean,
+  reason: unknown,
   saleId: SaleId,
 ): void {
-  if (fullInvoice && wholeInvoice) {
+  const wholeCreditOfFull = fullInvoice && wholeInvoice;
+  const known = reason === "article_80" || reason === "other";
+  if (
+    (reason !== undefined && !known) ||
+    (wholeCreditOfFull && reason === undefined) ||
+    (reason === "other" && !wholeCreditOfFull)
+  ) {
     throw new AppError("sale.correction_unsupported", { saleId });
   }
 }

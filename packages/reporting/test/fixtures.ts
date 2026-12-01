@@ -1,5 +1,5 @@
 import { readSettings, VENUE_SETTINGS } from "@waitron/db";
-import { seedPerson, seedTakeawayVatRate } from "@waitron/db/testing/seed.js";
+import { correctionReasonFor, seedPerson, seedTakeawayVatRate } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import {
@@ -217,6 +217,7 @@ export async function seedSale(
       fiscalBackend: "fake",
       fiscalState: "recorded",
       correctsSaleId: opts.correctsSaleId,
+      correctionReason: correctionReasonFor(opts),
       creditsSaleId: opts.creditsSaleId ?? null,
       replacesOriginal: opts.replacesOriginal ?? false,
       supplyDay: opts.supplyDay ?? null,
