@@ -3,6 +3,7 @@ import type { Database, Transaction } from "./client.js";
 import {
   defineSettingsDocument,
   readSettings,
+  removeSettings,
   saveSettings,
   type SettingsParse,
 } from "./settings.js";
@@ -97,4 +98,8 @@ export async function savePackRecord(
     expectedRevision: revision ?? (await readSettings(tx, RECOVERY_PACK_SETTINGS)).revision,
     personId: record.madeBy,
   });
+}
+
+export async function removePackRecord(tx: Transaction): Promise<void> {
+  await removeSettings(tx, RECOVERY_PACK_SETTINGS);
 }

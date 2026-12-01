@@ -10,7 +10,13 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VenueResult } from "@waitron/provisioning";
-import { masterKeys, readCurrentMasterKey, readPackRecord, type Database } from "@waitron/db";
+import {
+  masterKeys,
+  readCurrentMasterKey,
+  readMasterKeyName,
+  readPackRecord,
+  type Database,
+} from "@waitron/db";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { AppError, decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
 import { PDFDocument } from "pdf-lib";
@@ -27,6 +33,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { parseModuleConfig } from "@waitron/module";
 import { NODE_FILE, VENUE_FILE } from "@waitron/store";
 import { buildManifest } from "./backup-manifest.js";
+import { packStatus } from "./backup-recovery-pack-status.js";
 import { readRecoveryCopyPreview } from "./recovery-backup-preview.js";
 import type { DeploymentEnvironment } from "./config.js";
 import { createFiscalReadinessStore } from "./fiscal-readiness.js";
@@ -690,32 +697,45 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
     expect(await readPackRecord(venueDb.db)).toBeNull();
   });
 
-  it("a Demo retried after its publishing step failed keeps the unshown key's row, and the current key is the one the retry showed", async () => {
+  /** A setup whose first `publishing` advance is refused after its master key was saved. */
+  function refusingFirstPublishing(): SetupOperationStore {
     const store = createSetupOperationStore(stateDir);
     let refuseAdvance = true;
-    const post = realApp(PREPRODUCTION_BOX, {
-      operations: {
-        ...store,
-        run(kind, hash, body, hold) {
-          return store.run(
-            kind,
-            hash,
-            async (operation) => {
-              const advance = operation.advance;
-              operation.advance = async (phase, data) => {
-                if (phase === "publishing" && refuseAdvance) {
-                  refuseAdvance = false;
-                  throw new Error("operation advance write refused");
-                }
-                return advance(phase, data);
-              };
-              return body(operation);
-            },
-            hold,
-          );
-        },
+    return {
+      ...store,
+      run(kind, hash, body, hold) {
+        return store.run(
+          kind,
+          hash,
+          async (operation) => {
+            const advance = operation.advance;
+            operation.advance = async (phase, data) => {
+              if (phase === "publishing" && refuseAdvance) {
+                refuseAdvance = false;
+                throw new Error("operation advance write refused");
+              }
+              return advance(phase, data);
+            };
+            return body(operation);
+          },
+          hold,
+        );
       },
+    };
+  }
+
+  const cardStatus = async () =>
+    packStatus({
+      record: await readPackRecord(venueDb.db),
+      madeByName: null,
+      cloudOpen: false,
+      backupsUseOlderKey: false,
+      masterKey: await readCurrentMasterKey(venueDb.db),
+      readKeyName: (number) => readMasterKeyName(venueDb.db, number),
     });
+
+  it("a Demo retried after its publishing step failed keeps the unshown key's row, and the current key is the one the retry showed", async () => {
+    const post = realApp(PREPRODUCTION_BOX, { operations: refusingFirstPublishing() });
     const refused = await post(body("demo"));
     expect(refused.status).toBe(500);
     expect(await refused.json()).not.toHaveProperty("masterKey");
@@ -735,6 +755,48 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
       number: 2,
       name,
       checkValue: masterKeyCheckValue(decodeMasterKeyCode(masterKey)),
+    });
+  });
+
+  it("a Demo retried after its publishing step failed, whose retry draws no pack, leaves no record naming the unshown attempt's pack", async () => {
+    const post = realApp(PREPRODUCTION_BOX, { operations: refusingFirstPublishing() });
+    expect((await post(body("demo"))).status).toBe(500);
+    expect(await readPackRecord(venueDb.db)).toMatchObject({ number: 1, masterKeyPack: 1 });
+    const fonts = vi
+      .spyOn(invoiceFont, "loadRecoveryPackFonts")
+      .mockRejectedValueOnce(new AppError("recovery.pack_invalid", { reason: "shape" }));
+    try {
+      const retried = await post(body("demo"));
+      expect(retried.status, await retried.clone().text()).toBe(200);
+      const result = await retried.json();
+      expect(result).not.toHaveProperty("recoveryPackPdf");
+      expect(await readCurrentMasterKey(venueDb.db)).toMatchObject({
+        number: 2,
+        name: result.masterKeyName,
+      });
+      expect(await readPackRecord(venueDb.db)).toBeNull();
+      expect(await cardStatus()).toMatchObject({
+        latest: null,
+        masterKey: { name: result.masterKeyName, pack: null },
+        keep: null,
+      });
+    } finally {
+      fonts.mockRestore();
+    }
+  });
+
+  it("a Demo retried after its publishing step failed asks nobody to keep a pack with the unshown attempt's key", async () => {
+    const post = realApp(PREPRODUCTION_BOX, { operations: refusingFirstPublishing() });
+    expect((await post(body("demo"))).status).toBe(500);
+    const retried = await post(body("demo"));
+    expect(retried.status, await retried.clone().text()).toBe(200);
+    const { masterKeyName: name, recoveryPackPdf } = await retried.json();
+    const file = await readRecoveryPackPdf(Buffer.from(recoveryPackPdf, "base64"));
+    expect(await storedMasterKeys()).toHaveLength(2);
+    expect(await cardStatus()).toMatchObject({
+      latest: { number: file.number },
+      masterKey: { name, pack: file.number },
+      keep: null,
     });
   });
 

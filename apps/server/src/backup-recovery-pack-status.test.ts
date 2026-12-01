@@ -16,7 +16,7 @@ const base: PackStatusInput = {
   madeByName: "Martha Green",
   cloudOpen: false,
   backupsUseOlderKey: false,
-  masterKey: { number: 1, name: "2026-10-01 · AAAA" },
+  masterKey: { number: 1, name: "2026-10-01 · AAAA", madeBy: null },
   readKeyName: async () => null,
 };
 
@@ -72,7 +72,7 @@ describe("the Cloud QR code", () => {
 });
 
 describe("keeping the pack with the earlier master key", () => {
-  const second = { number: 2, name: "2026-10-20 · BBBB" };
+  const second = { number: 2, name: "2026-10-20 · BBBB", madeBy: RECORD.madeBy };
   const names = new Map([[1, "2026-10-01 · AAAA"]]);
   const readKeyName = vi.fn(async (number: number) => names.get(number) ?? null);
   const keepWith = async (over: Partial<PackStatusInput> = {}) =>
@@ -92,7 +92,7 @@ describe("keeping the pack with the earlier master key", () => {
     names.set(2, "2026-10-20 · BBBB");
     expect(
       await keepWith({
-        masterKey: { number: 3, name: "2026-11-02 · CCCC" },
+        masterKey: { number: 3, name: "2026-11-02 · CCCC", madeBy: RECORD.madeBy },
         record: { ...RECORD, masterKeySince: "2026-11-02T10:00:00.000Z" },
       }),
     ).toEqual({ keyName: "2026-10-20 · BBBB", since: "2026-11-02T10:00:00.000Z" });
@@ -112,6 +112,12 @@ describe("keeping the pack with the earlier master key", () => {
   it("is never given for the first master key, which reads no earlier one", async () => {
     readKeyName.mockClear();
     expect((await status({ readKeyName })).keep).toBeNull();
+    expect(readKeyName).not.toHaveBeenCalled();
+  });
+
+  it("is never given for setup's key after an earlier setup attempt's row, which reads no earlier one", async () => {
+    readKeyName.mockClear();
+    expect(await keepWith({ masterKey: { ...second, madeBy: null } })).toBeNull();
     expect(readKeyName).not.toHaveBeenCalled();
   });
 });

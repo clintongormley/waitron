@@ -524,6 +524,7 @@ export {
   RECOVERY_PACK_SETTINGS,
   readPackRecord,
   readPackRecordForSave,
+  removePackRecord,
   savePackRecord,
 } from "./recovery-pack-record.js";
 export type { PackRecord } from "./recovery-pack-record.js";

@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 import { CORE_MIGRATIONS } from "./migrations.js";
 import {
   RECOVERY_PACK_SETTINGS,
+  defineSettingsDocument,
   readPackRecord,
   readPackRecordForSave,
+  readSettings,
+  removePackRecord,
   savePackRecord,
+  saveSettings,
 } from "./index.js";
 import { settings } from "./schema/settings.js";
 import { seedPerson } from "./testing/seed.js";
@@ -61,6 +65,25 @@ describe("the recovery pack record", () => {
       withTransaction(suite.db, (tx) => savePackRecord(tx, { ...record, number: 5 }, 0)),
     ).rejects.toMatchObject({ code: "settings.out_of_date" });
     expect(await readPackRecordForSave(suite.db)).toEqual({ record: next, revision: 2 });
+  });
+
+  it("is removed alone, after which a read answers null and a save starts again at revision 0", async () => {
+    const other = defineSettingsDocument<{ kept: boolean }>({
+      module: "other_document",
+      version: 1,
+      transfers: false,
+      defaults: () => ({ kept: false }),
+      parse: (doc) => ({ ok: true, doc: doc as { kept: boolean } }),
+    });
+    await withTransaction(suite.db, async (tx) => {
+      await savePackRecord(tx, record, 0);
+      await saveSettings(tx, other, { doc: { kept: true }, expectedRevision: 0, personId: null });
+    });
+    await withTransaction(suite.db, (tx) => removePackRecord(tx));
+    expect(await readPackRecordForSave(suite.db)).toEqual({ record: null, revision: 0 });
+    expect(await readSettings(suite.db, other)).toEqual({ doc: { kept: true }, revision: 1 });
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, record, 0));
+    expect(await readPackRecordForSave(suite.db)).toEqual({ record, revision: 1 });
   });
 
   it("is declared as a core document that never travels in an export", () => {

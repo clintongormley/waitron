@@ -113,6 +113,14 @@ export async function saveSettings<T extends object>(
   return { doc: parsed.doc, revision: saved.revision };
 }
 
+/** Deletes the document, so a read answers its defaults at revision 0. */
+export async function removeSettings<T extends object>(
+  tx: Transaction,
+  definition: SettingsDocument<T>,
+): Promise<void> {
+  await tx.delete(settings).where(eq(settings.module, definition.module));
+}
+
 /** Replace transferred settings while retaining fields local to the destination. */
 export async function replaceTransferredSettings(
   tx: Transaction,
