@@ -78,33 +78,35 @@ const menus = servedMenus(
 
 const box = (element: Element) => element.getBoundingClientRect();
 
+const heldParty = { ...switcherParty, tableIds: ["t1"] };
+/** Table `number`, free or held by `heldParty`. */
+const table = (number: number, held = false): TableState => ({
+  id: `t${number}`,
+  label: `Table ${number}`,
+  shortName: `Table ${number}`,
+  party: held ? heldParty : null,
+  signals: [],
+  zoneId: null,
+  state: held ? "open-tab" : "free",
+  hasOpenTab: held,
+  condition: held ? "held" : "free",
+  pendingDeliveries: 0,
+  pendingToServe: 0,
+  readyToServe: 0,
+  timingBand: "fresh",
+  nextReservation: null,
+  today: null,
+});
+
 async function openAction(action: string) {
-  const party = { ...switcherParty, tableIds: ["t1"] };
   const targets = Array.from({ length: 18 }, (_, index) => index + 2);
-  const table = (number: number, held = false): TableState => ({
-    id: `t${number}`,
-    label: `Table ${number}`,
-    shortName: `Table ${number}`,
-    party: held ? party : null,
-    signals: [],
-    zoneId: null,
-    state: held ? "open-tab" : "free",
-    hasOpenTab: held,
-    condition: held ? "held" : "free",
-    pendingDeliveries: 0,
-    pendingToServe: 0,
-    readyToServe: 0,
-    timingBand: "fresh",
-    nextReservation: null,
-    today: null,
-  });
   const { el } = await mountWidget<TillTableOrderScreen>("till-table-order-screen", {
     products,
     menus,
     lines: [],
     orderId: "wo-1",
     draftStore: new DraftStore(),
-    party,
+    party: heldParty,
     bills: [partyBill("wo-1", 1, "10.00"), ...targets.map((n) => partyBill(`wo-${n}`, n, "5.00"))],
     tables: [table(1, true), ...targets.map((n) => table(n))],
   });
@@ -317,7 +319,8 @@ describe("the menu box's cover on a till", () => {
     await vi.waitFor(() => expect(asked).toHaveLength(1));
   });
 
-  it("in the till's shell, a tap on the header's Floor tab while the panel is open only closes the panel", async () => {
+  /** A table's screen in the till's shell at 1280 × 800, past the narrow screen's menu sheet. */
+  async function tableInShell() {
     await pageAt(1280, 800);
     const el = document.createElement("till-table-order-screen") as TillTableOrderScreen;
     Object.assign(el, {
@@ -326,49 +329,58 @@ describe("the menu box's cover on a till", () => {
       lines: [paid],
       orderId: "wo-1",
       draftStore: new DraftStore(),
-      party: { ...switcherParty, tableIds: ["t1"] },
+      party: heldParty,
+      tables: [table(1, true)],
       bills: [partyBill("wo-1", 1, "10.00")],
     });
-    const { shell, notice, floorTab: found } = await inTillShell(el, "drill");
-    const floorTab = found!;
+    const { shell, notice, floorTab } = await inTillShell(el, "drill");
     await resized(el);
     await leaveMenuSheet(el);
     expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).toBeNull();
-    const asked: Event[] = [];
-    shell.addEventListener("screen-select", (event) => asked.push(event));
+    // A table's screen draws its own way back, so the shell draws no header with a Floor tab.
+    expect(floorTab).toBeUndefined();
+    const backs: Event[] = [];
+    el.addEventListener("back-to-floor", (event) => backs.push(event));
+    return { el, shell, notice, backs };
+  }
+
+  /** The table's top bar's Back button, drawn afresh with the bar. */
+  const backOf = (el: TillTableOrderScreen) =>
+    el
+      .shadowRoot!.querySelector("[data-order-top-bar]")!
+      .shadowRoot!.querySelector<HTMLElement>(".back wt-button")!;
+
+  it("in the till's shell, a tap on the top bar's Back while the panel is open only closes the panel", async () => {
+    const { el, notice, backs } = await tableInShell();
+    const root = el.shadowRoot!;
     const switcher = menuSwitcherOf(el);
     await openMenuBox(switcher);
     await el.updateComplete;
+    // The clear layer paints over the order's top bar: its Back, the table's name and its status.
+    const pin = root
+      .querySelector("[data-order-top-bar] till-table-status")!
+      .shadowRoot!.querySelector(".status-pin")!;
+    expect(box(pin).width).toBeGreaterThan(0);
+    for (const part of [
+      backOf(el),
+      root.querySelector("[data-order-top-bar] [data-party-menu]")!,
+      pin,
+    ])
+      expect(hitAt(part)).toBe(menuClearOf(el));
     expect(hitAt(notice)).toBe(menuClearOutsideOf(el));
-    expect(hitAt(floorTab)).toBe(menuClearOutsideOf(el));
-    await userEvent.click(floorTab, { force: true });
+    await userEvent.click(backOf(el), { force: true });
     await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
-    await vi.waitFor(() => expect(isShown(menuClearOutsideOf(el))).toBe(false));
+    await vi.waitFor(() => expect(isShown(menuClearOf(el))).toBe(false));
     await resized(el);
-    expect(asked).toEqual([]);
-    // With the panel closed, the same tap reaches the Floor tab.
-    await userEvent.click(floorTab);
-    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    expect(backs).toEqual([]);
+    expect(el.isConnected).toBe(true);
+    // With the panel closed, the same tap goes back to the floor.
+    await userEvent.click(backOf(el));
+    await vi.waitFor(() => expect(backs).toHaveLength(1));
   });
 
   it("in the till's shell, going to the loading view and back while the panel is open takes the cover and clear layers away", async () => {
-    await pageAt(1280, 800);
-    const el = document.createElement("till-table-order-screen") as TillTableOrderScreen;
-    Object.assign(el, {
-      products,
-      menus,
-      lines: [paid],
-      orderId: "wo-1",
-      draftStore: new DraftStore(),
-      party: { ...switcherParty, tableIds: ["t1"] },
-      bills: [partyBill("wo-1", 1, "10.00")],
-    });
-    const { shell, floorTab: found } = await inTillShell(el, "drill");
-    const floorTab = found!;
-    await resized(el);
-    await leaveMenuSheet(el);
-    const asked: Event[] = [];
-    shell.addEventListener("screen-select", (event) => asked.push(event));
+    const { el, backs } = await tableInShell();
     await openMenuBox(menuSwitcherOf(el));
     await el.updateComplete;
     expect(isShown(menuClearOutsideOf(el))).toBe(true);
@@ -380,8 +392,8 @@ describe("the menu box's cover on a till", () => {
     expect(isShown(menuCoverOf(el))).toBe(false);
     expect(isShown(menuClearOf(el))).toBe(false);
     expect(isShown(menuClearOutsideOf(el))).toBe(false);
-    await userEvent.click(floorTab);
-    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    await userEvent.click(backOf(el));
+    await vi.waitFor(() => expect(backs).toHaveLength(1));
   });
 
   it("moves the cover down with the box when the period line above it wraps while the panel is open", async () => {
