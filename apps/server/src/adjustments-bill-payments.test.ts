@@ -185,45 +185,27 @@ it("closes a bill when a fixed-amount comp brings it to zero", async () => {
 });
 
 describe("a reduction after contributions (design §8 test 11)", () => {
-  it("refuses a €20.00 comp by the €10.00 excess; after a €10.00 refund the comp issues the €40.00 invoice", async () => {
+  it("a comp leaves the excess on the open bill and giving it back issues the €40.00 invoice", async () => {
     const billId = await tabWith(venue, "Red wine bottle", "Octopus", "Croquettes");
     const paymentId = await contribute(billId, "cash", "50.00");
     const before = { lines: await linesOf(billId), revision: await revisionOf(billId) };
-    const excess = [
-      409,
-      { code: "bill.received_exceeds_total", params: { workingOrderId: billId, excess: "10.00" } },
-    ];
+    const comp = { action: "comp" };
 
-    const previewed = await previewOf(billId, 2, { action: "comp" });
-    expect([previewed.status, previewed.json]).toEqual(excess);
-    const discount = { action: "discount_amount", amount: "15.00" };
-    const discountPreviewed = await previewOf(billId, 2, discount);
-    expect([discountPreviewed.status, discountPreviewed.json]).toEqual([
-      409,
-      { code: "bill.received_exceeds_total", params: { workingOrderId: billId, excess: "5.00" } },
-    ]);
-    const discountRefused = await adjust(billId, 2, discount);
-    expect([discountRefused.status, discountRefused.json]).toEqual([
-      409,
-      { code: "bill.received_exceeds_total", params: { workingOrderId: billId, excess: "5.00" } },
-    ]);
-    const covered = await previewOf(billId, 2, { action: "discount_amount", amount: "10.00" });
-    expect([covered.status, covered.json.billTotal]).toEqual([
-      200,
-      { before: "60.00", after: "50.00" },
-    ]);
-    const refused = await adjust(billId, 2, { action: "comp" });
-
-    expect([refused.status, refused.json]).toEqual(excess);
+    expect(await previewOf(billId, 2, comp)).toMatchObject({
+      status: 200,
+      json: { billTotal: { before: "60.00", after: "40.00" } },
+    });
     expect({ lines: await linesOf(billId), revision: await revisionOf(billId) }).toEqual(before);
     expect(await recordedOn(billId)).toEqual([]);
+    expect(await adjust(billId, 2, comp)).toMatchObject({ status: 200 });
+    expect(await statusOf(venue, billId)).toBe("open");
     expect(fiscalRecordCount(venue, billId)).toBe(0);
+    expect(
+      await send(venue.app, venue.cookie, "GET", `/api/working-orders/${billId}/payments`),
+    ).toMatchObject({ status: 200, json: { total: "40.00", overpaid: "10.00" } });
 
     expect((await refund(billId, paymentId, "10.00")).status).toBe(200);
     const jobsBefore = new Set((await documentJobs()).map((job) => job.id));
-    const comped = await adjust(billId, 2, { action: "comp" });
-
-    expect(comped.status).toBe(200);
     expect(await statusOf(venue, billId)).toBe("settled");
     expect(fiscalRecordCount(venue, billId)).toBe(1);
     expect(await tendersOfBill(venue, billId)).toEqual([
@@ -246,82 +228,25 @@ describe("a reduction after contributions (design §8 test 11)", () => {
   });
 });
 
-it("refuses a whole-bill discount that takes the bill below the money received, writing nothing", async () => {
+it("adds a held percentage discount after a part payment without issuing an invoice", async () => {
   const billId = await tabWith(venue, "Red wine bottle", "Octopus", "Croquettes");
   await contribute(billId, "cash", "50.00");
-  const before = { lines: await linesOf(billId), revision: await revisionOf(billId) };
+  const discount = { lineId: null, action: "discount_percent", percentBp: 2000 };
+  const lines = await linesOf(billId);
 
-  const refused = await adjust(billId, 1, {
-    lineId: null,
-    action: "discount_amount",
-    amount: "20.00",
+  expect(await previewOf(billId, 1, discount)).toMatchObject({
+    status: 200,
+    json: { billTotal: { before: "60.00", after: "48.00" } },
   });
-
-  expect([refused.status, refused.json]).toEqual([
-    409,
-    { code: "bill.received_exceeds_total", params: { workingOrderId: billId, excess: "10.00" } },
-  ]);
-  expect({ lines: await linesOf(billId), revision: await revisionOf(billId) }).toEqual(before);
-  expect(await recordedOn(billId)).toEqual([]);
-  expect(fiscalRecordCount(venue, billId)).toBe(0);
-});
-
-it("refuses a further whole-bill discount that takes a bill holding 10% below the money received, writing nothing", async () => {
-  const billId = await tabWith(venue, "Red wine bottle", "Octopus", "Croquettes");
-  expect(
-    (await adjust(billId, 1, { lineId: null, action: "discount_percent", percentBp: 1000 })).status,
-  ).toBe(200);
-  await contribute(billId, "cash", "50.00");
   const held = () => inTx(venue, (tx) => discountRowsHeldOn(tx, billId));
-  const before = {
-    lines: await linesOf(billId),
-    revision: await revisionOf(billId),
-    held: await held(),
-  };
-  const fiveOff = { lineId: null, action: "discount_amount", amount: "5.00" };
-  const [ten] = before.held;
-  const excess = [
-    409,
-    {
-      code: "bill.received_exceeds_total",
-      params: {
-        workingOrderId: billId,
-        excess: "1.00",
-        discounts: [
-          {
-            discountId: ten!.id,
-            on: { kind: "bill", targetName: null },
-            action: "discount_percent",
-            percentBp: 1000,
-            amount: null,
-          },
-        ],
-      },
-    },
-  ];
-
-  const previewed = await previewOf(billId, 1, fiveOff);
-  const refused = await adjust(billId, 1, fiveOff);
-
-  expect([previewed.status, previewed.json]).toEqual(excess);
-  expect([refused.status, refused.json]).toEqual(excess);
-  // The refused 5.00 does not name itself: the list is the held 10% alone.
+  expect(await held()).toEqual([]);
+  expect(await adjust(billId, 1, discount)).toMatchObject({ status: 200 });
+  expect(await held()).toMatchObject([{ percentBp: 2000 }]);
+  expect(await linesOf(billId)).toEqual(lines);
   expect(
-    (refused.json as { params: { discounts: { discountId: string }[] } }).params.discounts.map(
-      ({ discountId }) => discountId,
-    ),
-  ).toEqual([ten!.id]);
-  expect({
-    lines: await linesOf(billId),
-    revision: await revisionOf(billId),
-    held: await held(),
-  }).toEqual(before);
-  expect(before.held).toHaveLength(1);
-  const fourOff = await previewOf(billId, 1, { ...fiveOff, amount: "4.00" });
-  expect([fourOff.status, fourOff.json.billTotal]).toEqual([
-    200,
-    { before: "54.00", after: "50.00" },
-  ]);
+    await send(venue.app, venue.cookie, "GET", `/api/working-orders/${billId}/payments`),
+  ).toMatchObject({ status: 200, json: { status: "open", total: "48.00", overpaid: "2.00" } });
+  expect(fiscalRecordCount(venue, billId)).toBe(0);
 });
 
 describe("a discount that leaves a bill fully paid", () => {

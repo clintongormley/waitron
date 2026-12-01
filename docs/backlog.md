@@ -631,10 +631,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   remains (A1624-2).
   [Design](superpowers/specs/2026-11-27-till-menu-period-dropdown-design.md)
 
-- **Overpaid open bills (OVERPAID-BILLS, lane L; design approved by the owner, 24 November 2026).** A
-  cancel, discount, move or split may leave more on a bill than it comes to, settled before it closes;
-  cash back for a card payment with its own permission. Four pull requests, fiscal (the day close
-  issues the receipt), after lane C's A1515-1 PR 2. [Spec](superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
+- **Overpaid open bills (OVERPAID-BILLS, lane F).** PR 1 covers open-bill edits. PR 2 still has
+  to issue the receipt at day close and keep the extra to give back. Both go in the first version
+  that reaches venues. Cash back for a card and the till and dashboard changes follow.
+  [Design](superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
+  [PR 1 plan](superpowers/plans/2026-12-01-overpaid-open-bills-pr1.md).
 
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane I).** Owner, 24
   November 2026: "i can wait until the review, but i don't want this task to be forgotten. after the

@@ -605,13 +605,39 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await balanceOf(billId)).toMatchObject({ total: "16.00", overpaid: "2.00" });
   });
 
-  it("taking a dish off an overpaid bill is refused", async () => {
+  it("cancelling the remaining dish leaves all the money on the open bill and issues nothing", async () => {
     const { billId } = await overpaidBill();
 
     const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2);
 
-    expect(cancelled.status).toBe(409);
-    expect(cancelled.json).toMatchObject({ code: "bill.received_exceeds_total" });
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    expect(await balanceOf(billId)).toMatchObject({
+      status: "open",
+      total: "0.00",
+      outstanding: "-15.00",
+      overpaid: "15.00",
+    });
+    expect(await invoicesOf(billId)).toEqual([]);
+  });
+
+  it("Finish closes a cancelled-to-empty bill after the money is given back, without an invoice", async () => {
+    const { tabId: billId, partyId } = await seatedWith(venue, "Croquettes");
+    const paymentId = await take(billId, "cash", "5.00");
+    expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
+      status: 200,
+    });
+    const finish = async () =>
+      send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/finish`, {
+        expectedPartyRevision: await partyRevisionOf(venue, billId),
+        expectedEdits: [await readBillEditState(venue.db, billId)],
+      });
+    expect(await finish()).toMatchObject({ status: 409, json: { code: "bill.payments_received" } });
+    expect(await giveBack(billId, paymentId, "5.00")).toMatchObject({
+      status: 200,
+      json: { balance: { status: "open", received: "0.00" } },
+    });
+    expect(await finish()).toMatchObject({ status: 200 });
+    expect(await invoicesOf(billId)).toEqual([]);
   });
 
   it("closes a zero-total bill only after giving back all the money it holds", async () => {

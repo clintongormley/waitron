@@ -91,17 +91,6 @@ export function namedAsHeld(
   );
 }
 
-/** Each discount held on `bill`, `worked` its worked-out discounts, as a refusal names the till
- * row it is: by the id of its first row, in the order its rows are worked out. */
-export function namedHeld(bill: HeldBill, worked: WorkedBill): Omit<NotHolding, "why">[] {
-  return givenTogether(bill, worked.discounts).map((group) =>
-    named(
-      bill,
-      group.map((row) => bill.held.get(row.id)!),
-    ),
-  );
-}
-
 /**
  * Each discount of `worked` that does not hold: one for each till row, its rows sharing
  * `given_together`, under the id of its first row, by which Remove takes them all (plan D22), with

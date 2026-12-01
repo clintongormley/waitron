@@ -19,6 +19,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { SQL_VARIABLE_LIMIT } from "@waitron/store";
 import { kitchenNoteKey, readKitchenNotes, writeKitchenNote } from "@waitron/venue-service";
 import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
+import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { insertPartyBill, partyRevision } from "./parties.js";
@@ -636,21 +637,17 @@ async function lineNoOf(billId: string, lineId: string): Promise<number> {
 }
 
 describe("A803 move dishes refuses, and changes nothing", () => {
-  it("A803 move dishes refuses: €52.00 with €40.01 received; moving €12.00 is bill.received_exceeds_total by 0.01", async () => {
-    const p = await party([
-      dish("Red wine bottle"),
-      dish("Burger"),
-      dish("Water"),
-      dish("Flan"),
-      dish("Caña"),
-    ]);
-    await cashContribution(v, p.bill1, "40.01");
-    const [burger] = await dishIds(p.bill1, "Burger");
-    await refused(
-      () => move(p.partyId, p.bill1, p.bill2, [burger!]),
-      "bill.received_exceeds_total",
-      { workingOrderId: p.bill1, excess: "0.01" },
+  it("refuses moving the last dish when only a tip remains", async () => {
+    const p = await party([dish("Burger")]);
+    const paymentId = await cashContribution(v, p.bill1, "1.00");
+    await inTx(v, (tx) =>
+      tx.update(billPayments).set({ applied: 0, tip: 100 }).where(eq(billPayments.id, paymentId)),
     );
+    const [burger] = await dishIds(p.bill1, "Burger");
+
+    await refused(() => move(p.partyId, p.bill1, p.bill2, [burger!]), "bill.payments_received", {
+      workingOrderId: p.bill1,
+    });
   });
 
   it("A803 move dishes refuses: a card payment of the whole bill under way on the source is order.payment_in_flight", async () => {
@@ -944,19 +941,21 @@ describe("A803 move dishes refuses, and changes nothing", () => {
 });
 
 describe("A803 move dishes race: the second of two writes is refused, changing nothing", () => {
-  it("A803 move dishes race: a €40 contribution commits first; the move that would now break the floor is bill.received_exceeds_total", async () => {
+  it("a contribution received before a move stays on the source as excess", async () => {
     const p = await party([dish("Red wine bottle"), dish("Burger"), dish("Water")]);
     const [wineLine] = await dishIds(p.bill1, "Red wine bottle");
     const ask = await readMove(p.partyId, p.bill1, p.bill2);
     await cashContribution(v, p.bill1, "40.00");
-    await refused(
-      () => sendMove(p.bill1, p.bill2, [wineLine!], ask),
-      "bill.received_exceeds_total",
-      {
-        workingOrderId: p.bill1,
-        excess: "26.00",
-      },
-    );
+
+    await sendMove(p.bill1, p.bill2, [wineLine!], ask);
+
+    expect(await dishIds(p.bill2, "Red wine bottle")).toEqual([wineLine]);
+    expect(await inTx(v, (tx) => readBillBalance(tx, p.bill1))).toMatchObject({
+      status: "open",
+      total: "14.00",
+      received: "40.00",
+      overpaid: "26.00",
+    });
   });
 
   it("A803 move dishes race: Bill 2 is taken by another person first; the move is draft.taken_over", async () => {

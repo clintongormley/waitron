@@ -25,7 +25,7 @@ import {
 } from "@waitron/shared";
 import { and, eq, or, inArray, sql } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
-import { assertBillInvariant, namedBeforeEdit } from "./bill-payment-rows.js";
+import { refuseBelowAdvances } from "./bill-advances.js";
 import { type DishKitchenItem, dishKitchenItems } from "./dish-kitchen.js";
 import { hasUngroupedHoldPaper } from "./kitchen-ticket-paper.js";
 import {
@@ -54,6 +54,7 @@ import {
 import { cancelPortions, refuseTooManyPortions } from "./order-portions.js";
 import { partyOfOrder, bumpPartyRevision, canonicalJson } from "./parties.js";
 import { regroupBills, regroupDropAfter } from "./set-menu-regroup.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import type { TradingContext } from "./trading-context.js";
 import {
   bumpRevision,
@@ -117,7 +118,6 @@ export async function removeFromLine(
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
 ): Promise<number> {
-  const named = new Map([[tabId, await namedBeforeEdit(tx, tabId)]]);
   const wasStarted = preparationStarted || isStarted(target.state);
   const extra =
     target.parentLineId === null ? null : await readCancelledExtra(tx, target.id, cfg.locale);
@@ -198,7 +198,7 @@ export async function removeFromLine(
       );
     if (extra !== null) await tellKitchenOfCancelledExtra(tx, cfg, tabId, extra);
     const regrouped = await regroupAfterRemoval(tx, tabId);
-    await assertBillInvariant(tx, [tabId], { named });
+    await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
     await partyAfterEdit(
       tx,
       tabId,
@@ -219,7 +219,7 @@ export async function removeFromLine(
     );
   await reduceLine(tx, target, removed, keptExtrasOf(children, target.quantity));
   const regrouped = await regroupAfterRemoval(tx, tabId);
-  await assertBillInvariant(tx, [tabId], { named });
+  await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
   await partyAfterEdit(tx, tabId, [], operatorId, attendance);
   return regrouped;
 }
@@ -247,7 +247,6 @@ export async function removePortions(
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
 ): Promise<number> {
-  const named = new Map([[tabId, await namedBeforeEdit(tx, tabId)]]);
   const ids = targets.map(({ id }) => id);
   const work = await dishKitchenItems(tx, ids);
   const childrenOf = (target: VoidTarget) =>
@@ -305,7 +304,7 @@ export async function removePortions(
       ),
     );
   const regrouped = await regroupAfterRemoval(tx, tabId);
-  await assertBillInvariant(tx, [tabId], { named });
+  await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
   await partyAfterEdit(tx, tabId, groupIds, operatorId, attendance);
   return regrouped;
 }

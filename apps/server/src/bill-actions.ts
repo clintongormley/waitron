@@ -4,7 +4,9 @@ import { newId, workingOrderLines, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { frozenLinesOf } from "@waitron/orders-sales/set-menu-grouping-plan.js";
 import { AppError } from "@waitron/shared";
-import { assertBillInvariant, refuseBillWithPayments } from "./bill-payment-rows.js";
+import { money } from "./bill-allocation.js";
+import { refuseBelowAdvances } from "./bill-advances.js";
+import { readBillExcess, receivedHoldsMoney, refuseBillWithPayments } from "./bill-payment-rows.js";
 import { enqueueMovedSlips } from "./kitchen-ticket-moves.js";
 import { readSentWork } from "./kitchen-ticket-paper.js";
 import { moveKitchenPrintLinks } from "./kitchen-ticket-links.js";
@@ -25,6 +27,7 @@ import { inheritKitchenNote } from "./order-kitchen-note.js";
 import { guardParty, refuseMovedParty, requireBillOfParty } from "./parties.js";
 import { setMenuDiscountsLeftBy } from "./set-menu-discount-ending.js";
 import { frozenLineIdSources } from "./set-menu-freeze.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import {
   assertDistinctTransferLines,
@@ -283,7 +286,7 @@ export async function resolveMoveLines(
  * Whether the move leaves the bill with nothing. An extra goes with its dish, and the bill's
  * regrouping deletes a set menu none of whose dishes is left on it, unless it is frozen (D15).
  */
-async function takesEveryDish(
+export async function takesEveryDish(
   tx: Transaction,
   billId: string,
   transfers: Transfers,
@@ -334,12 +337,25 @@ async function checkMoveInvoice(
   return null;
 }
 
+/** A move may leave plain money over the revised total while there is still a dish on the bill. */
+export async function refuseMoveLeavingMoney(
+  tx: Transaction,
+  workingOrderId: string,
+  empties: boolean,
+): Promise<void> {
+  await refuseBelowAdvances(tx, workingOrderId, () => storedOrderTotal(tx, workingOrderId));
+  if (!empties) return;
+  const { excess, held } = await readBillExcess(tx, workingOrderId);
+  if (excess !== undefined)
+    throw new AppError("bill.received_exceeds_total", { workingOrderId, excess: money(excess) });
+  if (held.some(receivedHoldsMoney))
+    throw new AppError("bill.payments_received", { workingOrderId });
+}
+
 /**
  * Move the chosen dishes, whole and with their extras, from an open bill to another bill of its
- * party, or to a new bill (a new counter order when the bill has none). The source may be partly
- * paid: it keeps at least what it has received, unless `sourceMayBeOverpaid` (Pay for items, which
- * settles a source left holding more than it owes). An existing destination may hold payments, and
- * the move may not raise what it holds over what it owes ({@link moveOrderLines}).
+ * party, or to a new bill (a new counter order when the bill has none). Both bills must still cover
+ * their advances, and a source that holds money must keep a dish.
  * `tellKitchen: false` leaves out the MOVED slips and station notices; `paidAlone` says the dishes
  * leave to be paid for ({@link moveOrderLines}).
  */
@@ -354,7 +370,7 @@ export async function moveDishes(
     admission: TradingAdmission;
     invoiceChoice?: unknown;
   },
-  options: { sourceMayBeOverpaid?: boolean; tellKitchen?: boolean; paidAlone?: boolean } = {},
+  options: { tellKitchen?: boolean; paidAlone?: boolean } = {},
 ): Promise<{ billId: string }> {
   await requireEconomicWrite(tx, cfg, command.admission);
   if (lineIds.length === 0) throw new AppError("sale.empty_basket", {});
@@ -423,15 +439,14 @@ export async function moveDishes(
     paidAlone: options.paidAlone,
     discounts: toBillId === null ? "into_new" : "into_existing",
   });
-  if (options.sourceMayBeOverpaid !== true) await assertBillInvariant(tx, [fromBillId]);
+  await refuseMoveLeavingMoney(tx, fromBillId, empties);
   if (before !== null) await enqueueMovedSlips(tx, cfg, before, destinationId);
   return { billId: destinationId };
 }
 
 /**
  * {@link moveDishes} after its checks: the dishes cross, and both bills count one more write,
- * refused on a bill being paid. The caller runs `assertBillInvariant` once its source has lost all
- * it will lose, and tells the kitchen.
+ * refused on a bill being paid. The caller checks what the source is left with and tells the kitchen.
  */
 export async function moveCheckedDishes(
   tx: Transaction,

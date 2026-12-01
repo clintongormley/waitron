@@ -77,7 +77,7 @@ import {
   issueIfFullyPaid,
 } from "./bill-payment-settlement.js";
 import { readBillBalance } from "./bill-balance.js";
-import { assertBillInvariant, readPaymentsByBill } from "./bill-payment-rows.js";
+import { readPaymentsByBill } from "./bill-payment-rows.js";
 import {
   billRefundFields,
   takeBillPayment,
@@ -598,33 +598,32 @@ describe("invoice selection before reserving new bill money", () => {
 });
 
 describe("the writers with no route of their own", () => {
-  it("refuses a split of unpaid lines that would leave the bill owing less than it received", async () => {
-    const billId = await tabWith("Steak", "Cake");
-    await take(billId, cash("30.00"));
+  it("refuses splitting off the last dish of a bill with applied money", async () => {
+    const billId = await tabWith("Steak");
+    await take(billId, cash("20.00"));
 
-    const error = await captureError(() =>
+    await expect(
       inTx((tx) => splitPartyBill(tx, venue.cfg, billId, [{ lineNo: 1 }])),
-    );
-
-    expect(error).toMatchObject({
+    ).rejects.toMatchObject({
       code: "bill.received_exceeds_total",
-      params: { workingOrderId: billId, excess: "12.00" },
+      params: { workingOrderId: billId, excess: "20.00" },
     });
+    expect(await inTx((tx) => readBillBalance(tx, billId))).toMatchObject({ total: "25.00" });
   });
 
-  it("counts a pending card's reservation against the bill's total", async () => {
+  it("the balance counts a pending card’s reservation against what is owed", async () => {
     const billId = await tabWith("Steak", "Cake");
     await insertPayment(billId, { applied: 5000 });
 
-    const error = await captureError(() => inTx((tx) => assertBillInvariant(tx, [billId])));
-
-    expect(error).toMatchObject({
-      code: "bill.received_exceeds_total",
-      params: { excess: "7.00" },
+    expect(await inTx((tx) => readBillBalance(tx, billId))).toMatchObject({
+      total: "43.00",
+      received: "0.00",
+      reserved: "50.00",
+      outstanding: "-7.00",
     });
   });
 
-  it("refuses cutting part of a grouped line below what was received", async () => {
+  it("cutting part of a grouped line leaves the excess on the open bill", async () => {
     const billId = await inTx(async (tx) => {
       const { tabId } = await openPartyTab(tx, venue.cfg, { tableId: await freshTableIn(tx) });
       await writeGroupedLines(tx, venue.cfg, tabId, [{ menuItemId: offer("Beer"), quantity: "3" }]);
@@ -639,16 +638,13 @@ describe("the writers with no route of their own", () => {
           .where(eq(workingOrderLines.workingOrderId, billId)),
       );
 
-    const error = await captureError(() => inTx((tx) => cancelLine(tx, venue.cfg, billId, 1, "2")));
-
-    expect(error).toMatchObject({
-      code: "bill.received_exceeds_total",
-      params: { workingOrderId: billId, excess: "3.00" },
+    await inTx((tx) => cancelLine(tx, venue.cfg, billId, 1, "2"));
+    expect(await quantities()).toEqual([{ quantity: 1000 }]);
+    expect(await inTx((tx) => readBillBalance(tx, billId))).toMatchObject({
+      status: "open",
+      total: "3.00",
+      overpaid: "3.00",
     });
-    expect(await quantities()).toEqual([{ quantity: 3000 }]);
-
-    await inTx((tx) => cancelLine(tx, venue.cfg, billId, 1, "1"));
-    expect(await quantities()).toEqual([{ quantity: 2000 }]);
   });
 
   it("refuses a void while a card payment of part of the bill is pending, before the invariant", async () => {
@@ -660,7 +656,7 @@ describe("the writers with no route of their own", () => {
     expect(error).toMatchObject({ code: "order.payment_in_flight" });
   });
 
-  it("refuses saving a part-paid order for less than was received, and lets a smaller cut go", async () => {
+  it("saving a cheaper held order leaves the excess on the open bill", async () => {
     const billId = await tabWith("Steak", "Cake", "Beer");
     await take(billId, cash("25.00"));
     const lines = await inTx((tx) =>
@@ -682,24 +678,19 @@ describe("the writers with no route of their own", () => {
       quantity: "1",
     });
 
-    const refused = await codeOf(
-      updateHeldOrder({ admission: testTradingAdmission(), db: suite.db }, venue.cfg, billId, {
-        lines: [keep(2, "Cake"), keep(3, "Beer")],
-        revision: order!.revision,
-      }),
-    );
     const saved = await updateHeldOrder(
       { admission: testTradingAdmission(), db: suite.db },
       venue.cfg,
       billId,
-      {
-        lines: [keep(1, "Steak"), keep(2, "Cake")],
-        revision: order!.revision,
-      },
+      { lines: [keep(2, "Cake"), keep(3, "Beer")], revision: order!.revision },
     );
 
-    expect(refused).toBe("bill.received_exceeds_total");
     expect(saved).toBe(order!.revision + 1);
+    expect(await inTx((tx) => readBillBalance(tx, billId))).toMatchObject({
+      status: "open",
+      total: "21.00",
+      overpaid: "4.00",
+    });
   });
 });
 

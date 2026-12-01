@@ -104,13 +104,16 @@ describe("the other actions of a reopened bill with an advance", () => {
     expect(await dishNames(other)).toEqual(["Salad bowl"]);
   });
 
-  it("moving dishes off it that would leave less than the advance is bill.received_exceeds_total, and the dishes stay", async () => {
+  it("moving dishes off it that would leave less than the advance gives the shortfall and keeps the dishes", async () => {
     const y = await reopenedWithAdvance("Tasting menu", "Salad bowl");
 
     const moved = await moveDishes(y, ["Tasting menu"], null);
 
     expect(moved.status, JSON.stringify(moved.json)).toBe(409);
-    expect(moved.json).toMatchObject({ code: "bill.received_exceeds_total" });
+    expect(moved.json).toEqual({
+      code: "bill.below_advances",
+      params: { workingOrderId: y, advances: "30.00", excess: "10.00" },
+    });
     expect(await dishNames(y)).toEqual(["Tasting menu", "Salad bowl"]);
     expect((await fixture.balanceOf(venue(), y)).json).toMatchObject({
       total: "140.00",

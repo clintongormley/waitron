@@ -1,3 +1,4 @@
+import { readBillEditState } from "./bill-editing.js";
 import { seedZone } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
@@ -518,6 +519,68 @@ describe("other ways a bill owing nothing is paid", () => {
     expect(fiscalRecordCount(venue, id)).toBe(1);
     expect(drawerJobCount()).toBe(drawerJobs);
   });
+
+  it.each([false, true])(
+    "rolls back a Counter checkout whose cheaper basket is below the money held (advance: %s)",
+    async (ownReceipt) => {
+      const id = randomUUID();
+      const menuItemId = counter.offerFor(productIdOf("Small beer"));
+      await parkOrder({ db: venue.db }, venue.cfg, {
+        id,
+        zoneId: counter.zoneId,
+        lines: [{ menuItemId, quantity: "2" }],
+        operatorId: venue.operatorId,
+      });
+      const path = `/api/working-orders/${id}/payments`;
+      const before = () => send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}`);
+      const balance = () => send(venue.app, venue.cookie, "GET", path);
+      expect(
+        await send(venue.app, venue.cookie, "POST", path, {
+          submissionId: randomUUID(),
+          kind: "contribution",
+          amount: "5.00",
+          applied: "5.00",
+          tip: "0.00",
+          method: "cash",
+          tendered: "5.00",
+          ownReceipt,
+          expectedEdit: await readBillEditState(venue.db, id),
+        }),
+      ).toMatchObject({ status: 200 });
+      const saved = await before();
+      const payments = await balance();
+      const drawers = drawerJobCount();
+      const [portion] = saved.json.lines as { workingOrderLineId: string }[];
+
+      const answer = await send(venue.app, venue.cookie, "POST", path, {
+        submissionId: randomUUID(),
+        kind: "share",
+        shareOf: 1,
+        method: "cash",
+        tendered: "5.00",
+        dining: "eat_in",
+        expectedEdit: await readBillEditState(venue.db, id),
+        basket: {
+          revision: saved.json.revision,
+          lines: [{ workingOrderLineId: portion!.workingOrderLineId, menuItemId, quantity: "1" }],
+        },
+      });
+
+      expect(answer).toEqual({
+        status: 409,
+        json: ownReceipt
+          ? {
+              code: "bill.below_advances",
+              params: { workingOrderId: id, advances: "5.00", excess: "2.00" },
+            }
+          : { code: "bill.payments_received", params: { workingOrderId: id } },
+      });
+      expect(await before()).toEqual(saved);
+      expect(await balance()).toEqual(payments);
+      expect(drawerJobCount()).toBe(drawers);
+      expect(fiscalRecordCount(venue, id)).toBe(0);
+    },
+  );
 
   it("sells a counter order of a free item on the reader without charging", async () => {
     const id = randomUUID();

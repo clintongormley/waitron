@@ -2,7 +2,12 @@ import { and, asc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { diningTables, nowIso, parties, partyTables, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
-import { moveCheckedDishes, resolveMoveLines } from "./bill-actions.js";
+import {
+  moveCheckedDishes,
+  refuseMoveLeavingMoney,
+  resolveMoveLines,
+  takesEveryDish,
+} from "./bill-actions.js";
 import {
   setMenuDiscountsArriving,
   shareMovedDiscounts,
@@ -15,7 +20,6 @@ import {
   requireRelocatableBillEditors,
   requireSplitEditors,
 } from "./bill-editing.js";
-import { assertBillInvariant } from "./bill-payment-rows.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { leaveMergesRestoring, mergeMembers } from "./floor-today-merges.js";
 import {
@@ -398,12 +402,12 @@ export async function splitTable(
   await requireSplitEditors(tx, wholeBillIds, looseIds, options.operatorId, options.expectedEdits);
   for (const billId of wholeBillIds) await refuseUnsplittableBill(tx, partyId, billId);
   const looseSourceIds = await inNumberOrder(tx, looseIds);
-  const looseMoves: { billId: string; transfers: { lineNo: number }[] }[] = [];
+  const looseMoves: { billId: string; transfers: { lineNo: number }[]; empties: boolean }[] = [];
   for (const billId of looseSourceIds) {
     await requireBillOfParty(tx, partyId, billId);
     const { lineIds } = loose.find((entry) => entry.billId === billId)!;
     const { transfers } = await resolveMoveLines(tx, billId, lineIds);
-    looseMoves.push({ billId, transfers });
+    looseMoves.push({ billId, transfers, empties: await takesEveryDish(tx, billId, transfers) });
   }
   const leaving: { billId: string; firers: ReadonlyMap<string, Firer> }[] = [];
   const heldLineIds: string[] = [];
@@ -460,7 +464,7 @@ export async function splitTable(
     await regroupBills(tx, [newBill]);
     await shareMovedDiscounts(tx, newBill, "into_new", moved, setMenus);
     await refuseOrderOverSimplifiedLimit(tx, cfg, newBill, before);
-    await assertBillInvariant(tx, looseSourceIds);
+    for (const { billId, empties } of looseMoves) await refuseMoveLeavingMoney(tx, billId, empties);
     const left = await leaveParty(tx, newBill, "keep", { keepWaiting: true });
     arriving.push({ billId: newBill, firers: left.firers });
     heldLineIds.push(...left.heldLineIds);

@@ -25,7 +25,6 @@ import {
   refuseClosedBill,
   type BillCommand,
 } from "./bill-actions.js";
-import { refuseBelowAdvances } from "./bill-advances.js";
 import { invalid, money, previewAllocation } from "./bill-allocation.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
 import {
@@ -76,7 +75,6 @@ import {
   type PartLine,
   type SplitRow,
 } from "./working-order-transfer.js";
-import { storedOrderTotal } from "./stored-order-lines.js";
 import { type TillSaleDeps } from "./working-order-context.js";
 import type { BillRead } from "./working-order-counter.js";
 import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
@@ -274,7 +272,6 @@ export async function moveItemsToNewBill(
         line.part === undefined ? line.id : split.get(line.id)!.id,
       );
       return moveDishes(tx, cfg, fromBillId, null, lineIds, command, {
-        sourceMayBeOverpaid: true,
         tellKitchen: false,
         paidAlone: true,
       });
@@ -293,7 +290,6 @@ export async function moveItemsToNewBill(
       collectedAt: ofSource(workingOrders.collectedAt),
     })
     .where(eq(workingOrders.id, billId));
-  await refuseBelowAdvances(tx, fromBillId, () => storedOrderTotal(tx, fromBillId));
   if (options.holdSourceInvoice === true) {
     // Another action on the source can still issue it while the card is collected; a declined card
     // then leaves the items on their own bill (`putItemsBack`), which keeps the money consistent.

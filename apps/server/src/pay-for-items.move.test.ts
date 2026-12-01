@@ -1,3 +1,4 @@
+import { readBillBalance } from "./bill-balance.js";
 import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -639,7 +640,7 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
     expect((await rowsOf(moved.billId)).map((row) => row.id)).toEqual([burger]);
   });
 
-  it("Move dishes still refuses an overpaid source", async () => {
+  it("Move dishes leaves the source payment in place when it exceeds the new total", async () => {
     const { partyId, billId } = await seatedBill(
       { product: "salad" },
       { product: "beer", quantity: "4" },
@@ -648,8 +649,14 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
 
     const salad = await lineOf(billId, "salad");
     const command = await commandOf(partyId, billId);
-    await expect(
-      inTx(v, (tx) => moveDishes(tx, v.cfg, billId, null, [salad], command)),
-    ).rejects.toMatchObject({ code: "bill.received_exceeds_total" });
+    const moved = await inTx(v, (tx) => moveDishes(tx, v.cfg, billId, null, [salad], command));
+
+    expect((await rowsOf(moved.billId)).map((row) => row.id)).toEqual([salad]);
+    expect(await inTx(v, (tx) => readBillBalance(tx, billId))).toMatchObject({
+      status: "open",
+      total: "10.00",
+      received: "15.00",
+      overpaid: "5.00",
+    });
   });
 });
