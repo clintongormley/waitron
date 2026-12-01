@@ -993,7 +993,6 @@ export const en = {
   "receipts.translation_warning": "Some receipt text is missing in this language.",
   "receipts.preview_error": "The preview could not be updated.",
   "receipts.trim_too_long": "Use at most {max} characters.",
-  "receipts.language": "Default receipt language",
   "receipts.language_invalid": "Choose one of the languages offered.",
   "receipts.language_orders_open":
     "{count} orders at this venue are still in progress in the current receipt language, so it cannot be changed yet.",
@@ -6179,7 +6178,6 @@ export const es: Record<StringKey, string> = {
   "receipts.translation_warning": "Falta texto del recibo en este idioma.",
   "receipts.preview_error": "No se ha podido actualizar la vista previa.",
   "receipts.trim_too_long": "Usa como máximo {max} caracteres.",
-  "receipts.language": "Idioma predeterminado del recibo",
   "receipts.language_invalid": "Elige uno de los idiomas ofrecidos.",
   "receipts.language_orders_open":
     "{count} pedidos de este local siguen en curso en el idioma actual del tique, así que todavía no se puede cambiar.",

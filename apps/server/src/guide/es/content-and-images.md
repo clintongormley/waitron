@@ -112,7 +112,7 @@ antes de incorporar la corrección al editor. Una corrección desactualizada no 
 cambio tuyo. Una corrección del nombre del personal te lleva a su editor. Usa **Todos los nombres**
 para encontrar correcciones de elementos sin traducciones pendientes. Cuando Traducir todo termina,
 aunque sea a medias, la campana de avisos indica cuántas sugerencias esperan revisión.
-Si tienes más de 20 idiomas principales, la caja te pide reducirlos antes de iniciar
+Si tienes más de 20 idiomas, la caja te pide reducirlos antes de iniciar
 Traducir todo.
 
 Elige **Eliminar** junto a un idioma en la ventana de idiomas para dejar de ofrecerlo. Sus nombres
@@ -248,7 +248,9 @@ bloqueando la eliminación mientras la inclusión muestra sus secciones directam
 la carta incluida** o **Usar el color de la carta incluida** y pulsa **Guardar** para volver a seguir la carta incluida.
 
 Un uso marcado como **(Carta publicada)** es la versión publicada de la carta: vuelve a publicarla sin
-la fotografía.
+la fotografía. Un uso marcado como **(Carta programada)** es una versión que espera entrar en vigor:
+elige **Cancelar esta versión** en su ⋮, bajo **Versiones programadas**, en la pestaña **Vista
+previa** de la carta.
 
 Un logotipo de ticket guardado también mantiene en uso una fotografía. La biblioteca muestra ese uso
 como **Logotipo del recibo de <departamento>**, y su enlace abre la pestaña **Recibos** del

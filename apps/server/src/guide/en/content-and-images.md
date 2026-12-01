@@ -105,7 +105,7 @@ correction to a staff name takes you to its existing editor. Use **All names** t
 on items that have no missing translations. When Translate all stops, even part-way through,
 the alerts bell tells you how many suggestions are waiting for review. The
 box asks you to reduce your languages before starting Translate all if you
-have more than 20 main languages.
+have more than 20 languages.
 
 Choose **Remove** beside a language in the Languages window to stop offering it. Its names
 stay saved, ready to use when you add the language again. To remove the main language, choose
@@ -234,7 +234,8 @@ folder** on to see the photo field. In the same Edit window, choose **Use includ
 or **Use included menu colour**, then **Save**, to follow the included menu again.
 
 A use marked **(Published menu)** is the menu's live version: publish the menu again without the
-photograph.
+photograph. A use marked **(Scheduled menu)** is a version waiting to go live: choose **Cancel this
+version** in its ⋮ under **Scheduled versions**, on the menu's **Preview** tab.
 
 A saved receipt logo also keeps a photograph in use. The library lists that use as
 **<department> receipt logo**, and its link opens the department's **Receipts** tab:
