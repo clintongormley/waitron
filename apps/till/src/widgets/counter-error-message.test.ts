@@ -1,0 +1,35 @@
+import { afterEach, expect, it } from "vitest";
+import { render } from "lit";
+import { applyTokens } from "@waitron/ui";
+import { errorText } from "./counter-error-message.js";
+import type { CounterError } from "../state/counter-error.js";
+import "@waitron/ui/src/components/wt-button.js";
+
+let host: HTMLElement | undefined;
+afterEach(() => host?.remove());
+
+async function drawnButton(error: CounterError, selector: string): Promise<HTMLElement> {
+  applyTokens(document.documentElement);
+  host = document.createElement("p");
+  document.body.append(host);
+  render(errorText(error, [], []), host);
+  const button = host.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(selector)!;
+  await button.updateComplete;
+  return button;
+}
+
+const tapMin = () =>
+  Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--wt-tap-min"));
+
+it.each([
+  [
+    "the over-limit refusal's Full invoice",
+    { orderOverLimit: "20.00", fullInvoice: true },
+    "[data-over-limit-full-invoice]",
+  ],
+  ["the excess refusal's Refund", { excess: "5.00" }, "[data-refund-excess]"],
+] as const)("%s button is at least the till's tap size", async (_, error, selector) => {
+  const button = await drawnButton(error as CounterError, selector);
+  expect(tapMin()).toBeGreaterThan(0);
+  expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(tapMin());
+});

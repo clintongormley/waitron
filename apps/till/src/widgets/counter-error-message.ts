@@ -109,7 +109,6 @@ export function errorText(
       ><span class="error-action"
         ><wt-button
           variant="secondary"
-          size="sm"
           data-refund-excess
           @click=${(event: Event) =>
             event.currentTarget!.dispatchEvent(
@@ -136,7 +135,6 @@ export function errorText(
           ><span class="error-action"
             ><wt-button
               variant="secondary"
-              size="sm"
               data-over-limit-full-invoice
               @click=${chooseFullInvoice}
               >${t("invoice.full")}</wt-button
