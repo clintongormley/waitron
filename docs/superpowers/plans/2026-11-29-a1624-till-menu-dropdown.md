@@ -297,6 +297,10 @@ clear layer.**
   `[data-menu-clear]` scrolls, unlike the two notes of 2026-11-30 above. A wheel or swipe over
   `[data-menu-clear]` now closes the panel and scrolls the nearest scrolling box under it: a
   table's order, or the Counter's basket.)
+  (Dated note, 2026-12-01, A1624-2: since main's A1707, #4829, a table's screen draws no shell
+  header; its way back is Back in the screen's own top bar, and a first tap there is caught by
+  `[data-menu-clear]`. The shell's header, caught by `[data-menu-clear-outside]`, remains on the
+  Counter.)
 - **Tests whose expectation the owner's decision reverses.** One menu now draws the box:
   `till-counter-screen.test.ts:204` and `:236`, `till-table-order-screen.test.ts:5834` and
   `service-periods.a11y.test.ts:142` change from "absent" to "present, named".

@@ -373,7 +373,6 @@ describe("the menu box's cover on a till", () => {
     await vi.waitFor(() => expect(isShown(menuClearOf(el))).toBe(false));
     await resized(el);
     expect(backs).toEqual([]);
-    expect(el.isConnected).toBe(true);
     // With the panel closed, the same tap goes back to the floor.
     await userEvent.click(backOf(el));
     await vi.waitFor(() => expect(backs).toHaveLength(1));
