@@ -365,6 +365,25 @@ describe("an over-limit walk-up at the Counter", () => {
     expect(box.api.setOrderInvoiceChoice).not.toHaveBeenCalled();
   });
 
+  it("the refusal stays while the basket is over the limit and goes once it is back within it", async () => {
+    const el = await mount(fakeBox());
+    await tap(el);
+    await tap(el, small);
+    await pressPay(el);
+    expect(banner(el)!.textContent).toContain(refusalText());
+
+    counter(el).store.removeLine(1);
+    await flush(el);
+    expect(counter(el).store.total).toBe("30.00");
+    expect(banner(el)!.textContent).toContain(refusalText());
+
+    await tap(el, small);
+    counter(el).store.removeLine(0);
+    await flush(el);
+    expect(counter(el).store.total).toBe("5.00");
+    expect(banner(el)).toBeNull();
+  });
+
   it("with full invoices off, the dish goes in and Pay shows the refusal without a button, saving nothing", async () => {
     const box = fakeBox();
     box.api.getTill.mockResolvedValue({

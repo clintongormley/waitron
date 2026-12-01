@@ -5,6 +5,7 @@ import {
   OverLimitChoice,
   overLimitRefusal,
   savesWithoutRaise,
+  unlessWithinLimit,
   withoutOverLimit,
 } from "./park-invoice-choice.js";
 import type { HeldInvoiceChoice } from "./park-invoice-choice.js";
@@ -390,6 +391,17 @@ describe("the over-limit refusal", () => {
     expect(overLimitRefusal("20.00", decimal("20.00"), true, false)).toBeUndefined();
     expect(overLimitRefusal(null, decimal("9000.00"), true, false)).toBeUndefined();
     expect(overLimitRefusal("20.00", decimal("20.01"), true, true)).toBeUndefined();
+  });
+
+  it("is cleared once the basket is within its limit; other messages are kept", () => {
+    const refusal = { orderOverLimit: "20.00", fullInvoice: true as const };
+    expect(unlessWithinLimit(refusal, decimal("20.01"))).toBe(refusal);
+    expect(unlessWithinLimit(refusal, decimal("20.00"))).toBeUndefined();
+    expect(unlessWithinLimit({ overLimit: "20.00" }, decimal("0.00"))).toEqual({
+      overLimit: "20.00",
+    });
+    expect(unlessWithinLimit("place.error", decimal("0.00"))).toBe("place.error");
+    expect(unlessWithinLimit(undefined, decimal("0.00"))).toBeUndefined();
   });
 
   it("is cleared by a chosen full invoice, whether Pay's or the box's; other messages are kept", () => {

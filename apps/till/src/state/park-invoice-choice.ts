@@ -40,6 +40,18 @@ export function savesWithoutRaise(
   );
 }
 
+/** `error`, unless it is the refusal {@link overLimitRefusal} gives and `total` is within its limit. */
+export function unlessWithinLimit(
+  error: CounterError | undefined,
+  total: Decimal,
+): CounterError | undefined {
+  return typeof error === "object" &&
+    "orderOverLimit" in error &&
+    compareDecimal(total, decimal(error.orderOverLimit)) <= 0
+    ? undefined
+    : error;
+}
+
 /** `error`, unless it is an over-limit refusal, which a chosen full invoice answers. */
 export function withoutOverLimit(error: CounterError | undefined): CounterError | undefined {
   return typeof error === "object" && ("overLimit" in error || "orderOverLimit" in error)

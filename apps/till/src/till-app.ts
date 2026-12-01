@@ -1605,6 +1605,7 @@ export class TillApp extends LitElement {
     // Subscribed before any widget, so the marks this sets inside the basket's own notification
     // reach every later listener in that same notification.
     this.#store.subscribe(() => {
+      this.errorKey = parkInvoice.unlessWithinLimit(this.errorKey, this.#store.total);
       this.#evaluateBasket(false);
       this.#syncBasketDraft();
       this.#reconcileSavedDeviceZones();
