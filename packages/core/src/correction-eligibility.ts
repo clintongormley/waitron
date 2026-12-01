@@ -22,7 +22,7 @@ export function requireFullInvoiceCorrection(
 }
 
 /** A whole credit of a full invoice states its reason, and "other" is only ever that credit. */
-export function requireFullInvoiceNotWholeCredit(
+export function requireWholeCreditReason(
   fullInvoice: boolean,
   wholeInvoice: boolean,
   reason: "article_80" | "other" | undefined,

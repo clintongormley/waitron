@@ -32,7 +32,7 @@ import {
   refuseCorrectiveTarget,
   refuseCreditCorrection,
   requireFullInvoiceCorrection,
-  requireFullInvoiceNotWholeCredit,
+  requireWholeCreditReason,
   requireFullInvoiceOriginal,
   requireSupportedCorrection,
   requireTaxpayerDomicile,
@@ -112,8 +112,8 @@ export interface RecordCorrectionInput {
    * Files a full invoice's corrective: it names the customer the invoice names, as stored, and the
    * business's registered address as it is now. Refused with `sale.correction_unsupported` when
    * the invoice names nobody, is itself a correction other than a replacement, or beside
-   * `wholeInvoice` with no `reason`, and with `fiscal.taxpayer_domicile_missing` when the business has no
-   * registered address. Without it, an invoice naming a customer is refused with
+   * `wholeInvoice` with no `reason`, and with `fiscal.taxpayer_domicile_missing` when the
+   * business has no registered address. Without it, an invoice naming a customer is refused with
    * `sale.correction_unsupported`. The write does not
    * itself ask the regime whether the invoice is a full invoice: the caller first runs the preview
    * or the lines read, which ask admission, in the same transaction, as the server does for
@@ -157,8 +157,8 @@ export interface RecordCorrectionInput {
  *
  * `byRestatement` beside `wholeInvoice` throws a plain `Error` before every other check; then a
  * credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
- * `fullInvoice` beside `wholeInvoice` with no `reason`, or "other" on anything else. The authorization gate
- * runs after the sale and series checks, so those still report their own
+ * `fullInvoice` beside `wholeInvoice` with no `reason`, or "other" on anything else. The
+ * authorization gate runs after the sale and series checks, so those still report their own
  * codes, and before the number is allocated, so a correction it refuses burns no number. A target
  * that is itself a corrective, other than a replacement, is refused with
  * `sale.correction_not_admitted` (`not_simplified`) after the gate and the full-invoice checks. A
@@ -190,13 +190,12 @@ export async function recordCorrection(
     throw new Error("recordCorrection: a whole-invoice credit is never a restatement");
   }
   await refuseCreditCorrection(tx, input.correctsSaleId);
-  requireFullInvoiceNotWholeCredit(
+  requireWholeCreditReason(
     input.fullInvoice === true,
     input.wholeInvoice === true,
     input.reason,
     input.correctsSaleId,
   );
-  // Stored on the row and filed: one value, so the two never differ.
   const reason = input.reason ?? "article_80";
   const partial =
     input.partialVatBreakdown === undefined

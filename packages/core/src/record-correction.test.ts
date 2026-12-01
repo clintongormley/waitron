@@ -1938,6 +1938,16 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
     },
   );
 
+  it("still refuses a whole credit stating a reason whose lines do not reverse the invoice", async () => {
+    const backend = new FakeFiscalBackend(suite.db);
+    const { saleId: originalId } = await sellFull(backend);
+
+    await expectRefused(backend, originalId, full({ wholeInvoice: true, reason: "other" }), {
+      code: "sale.correction_line_not_reversed",
+      params: { saleId: originalId, reason: "names_no_line", lineNo: 1 },
+    });
+  });
+
   it("refuses reason other on a partial credit of a full invoice", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sellFull(backend);
@@ -2079,7 +2089,7 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
     expect(await seriesNext(fullRectSeriesId)).toBe(2);
   });
 
-  it("refuses a whole-invoice credit beside it before checking a split it is given", async () => {
+  it("refuses a whole-invoice credit beside it that states no reason before checking a split it is given", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sellFull(backend);
 
