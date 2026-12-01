@@ -456,7 +456,13 @@ import {
 } from "./mdns.js";
 import { countAsOwnAddresses, type MdnsQuerySocket } from "./box-lookup.js";
 import { ownInterfaceAddresses, requestProvenFromBox } from "./request-from-box.js";
-import { BOX_HOSTNAME, BOX_LEAF_HOSTNAMES, boxHostnameFor, leafHostnamesFor } from "./box-name.js";
+import {
+  BOX_HOSTNAME,
+  BOX_LEAF_HOSTNAMES,
+  boxHostnameFor,
+  leafHostnamesFor,
+  ownContactUrl,
+} from "./box-name.js";
 import { createJobRunner } from "./job-runner.js";
 import { menuActivationJob } from "./menu-activation.js";
 import { owedReceiptJob } from "./owed-receipts.js";
@@ -1882,6 +1888,7 @@ async function bootServer(
       mountRemovedSparePage(app, {
         removed: () => copyStatus?.copy === "removed",
         mainOrigin: main.originUrl,
+        ownOrigin: ownContactUrl(config.managementOrigin, ownNodeId),
         stage: async () => {
           if (!(await canResetRemovedSpare(config.stateDir, db, store.node, ownNodeId)))
             return false;

@@ -739,7 +739,11 @@ export class SetupDoneScreen extends LitElement {
                     ? html`<p class="join-ended-help" data-test="join-ended-help">
                           ${this.#serversLink(t("done.joining.ended_help"))}
                         </p>
-                        <p><a href="/join-ended/start-again">${t("connect.start_again")}</a></p>`
+                        <p>
+                          <a href=${`/join-ended/start-again?lang=${currentLocale()}`}
+                            >${t("connect.start_again")}</a
+                          >
+                        </p>`
                     : nothing
                 }
               `,

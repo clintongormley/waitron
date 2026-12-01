@@ -526,10 +526,11 @@ describe("a main box whose spare is still joining (D19)", () => {
       "<p>Someone chose &quot;Remove from venue&quot; on the main box before the first copy of the restaurant&#39;s data arrived. This box has stopped waiting and will not become the spare.</p>",
     );
     expect(page.text).toContain("<p>Open the Servers page on the main box.</p>");
-    expect(page.text).toContain('<a href="/join-ended/start-again">Start again</a>');
-    const confirm = await pair.spareRequest("/join-ended/start-again");
+    expect(page.text).toContain('<a href="/join-ended/start-again?lang=en-GB">Start again</a>');
+    const confirm = await pair.spareRequest("/join-ended/start-again?lang=en-GB");
     expect(confirm.status).toBe(200);
-    expect(confirm.text).toContain('<a href="/">Stop</a>');
+    expect(confirm.text).toContain("<h1>Start again?</h1>");
+    expect(confirm.text).toContain('formaction="/" formmethod="get">Stop</button>');
     expect((await pair.startAgain("")).status).toBe(400);
     expect((await pair.startAgain("move", null)).status).toBe(403);
     expect((await pair.startAgain("move", "https://another.example")).status).toBe(403);

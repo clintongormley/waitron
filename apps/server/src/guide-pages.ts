@@ -205,6 +205,8 @@ background: var(--wt-color-bg);
 background: var(--wt-color-bg);
 color: var(--wt-color-text-muted);
 }
+.box-form button.danger:enabled { background: var(--wt-color-danger); color: var(--wt-color-on-danger); }
+.box-form button.danger:hover:enabled { background: var(--wt-color-danger-hover); }
 @media (forced-colors: active) {
 .box-form input:not([type="checkbox"], [type="hidden"]) { border-bottom: var(--wt-field-line-width) solid CanvasText; }
 .box-form input[aria-describedby$="-error"]:not([type="checkbox"]) { border-bottom-width: var(--wt-field-line-width-active); }

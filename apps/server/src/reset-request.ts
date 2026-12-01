@@ -14,6 +14,7 @@ import {
 } from "@waitron/db";
 import { readPinnedPrimaryKey } from "@waitron/node-db";
 import { hasOperationalVenue, readTaxpayerIdentities } from "@waitron/provisioning";
+import { codeOf } from "@waitron/server-kit";
 import {
   BACKUP_ENV_FILE,
   NODE_FILE,
@@ -93,24 +94,30 @@ export async function runRemovedSpareReset(deps: StagedResetDeps): Promise<boole
   try {
     const request = parseResetMarker(await readResetMarker(deps.stateDir));
     if (request?.version !== 2 || typeof request.removedSpareId !== "string") return false;
-    await assertVenueFirstSetupAllowed(deps.venueDir, deps.stateDir);
     let allowed = false;
-    if ([VENUE_FILE, NODE_FILE].every((file) => existsSync(join(deps.venueDir, file)))) {
-      const store = await openVenueDatabase(deps.venueDir);
-      try {
-        allowed = await canResetRemovedSpare(
-          deps.stateDir,
-          store.venue,
-          store.node,
-          request.removedSpareId,
-        );
-      } finally {
-        await store.close();
+    let reason = "removed_spare_changed";
+    try {
+      await assertVenueFirstSetupAllowed(deps.venueDir, deps.stateDir);
+      if ([VENUE_FILE, NODE_FILE].every((file) => existsSync(join(deps.venueDir, file)))) {
+        const store = await openVenueDatabase(deps.venueDir);
+        try {
+          allowed = await canResetRemovedSpare(
+            deps.stateDir,
+            store.venue,
+            store.node,
+            request.removedSpareId,
+          );
+        } finally {
+          await store.close();
+        }
       }
+    } catch (error) {
+      allowed = false;
+      reason = codeOf(error);
     }
     if (!allowed) {
       await rm(marker, { force: true });
-      deps.log("warn", "setup.reset_discarded", { reason: "removed_spare_changed" });
+      deps.log("warn", "setup.reset_discarded", { reason });
       return false;
     }
     await beginEnvironmentMove(deps);

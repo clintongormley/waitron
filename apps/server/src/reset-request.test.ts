@@ -871,7 +871,12 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
   }
 
   describe("a reset requested by a removed joining spare", () => {
-    async function removedSpare({ removed = true, venue = false, stagedCopy = false } = {}) {
+    async function removedSpare({
+      removed = true,
+      venue = false,
+      taxpayerOnly = false,
+      stagedCopy = false,
+    } = {}) {
       const box = await halfAdoptedBox(true, "production");
       const ring = loadKeyRing({
         WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
@@ -903,6 +908,10 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
           }),
         );
         if (venue) await seedVenueSettings(store.venue, { name: "Restaurant" });
+        if (taxpayerOnly)
+          await store.venue
+            .insert(taxpayer)
+            .values({ id: 1, country: "ES", taxId: "B00000000", legalName: "Waitron SL" });
       } finally {
         await store.close();
       }
@@ -947,6 +956,7 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
     it.each([
       ["the chart does not record removal", { removed: false }],
       ["a venue exists", { venue: true }],
+      ["a taxpayer exists without venue settings", { taxpayerOnly: true }],
       ["a copy is staged", { stagedCopy: true }],
     ])("leaves the join files in place when %s", async (_label, options) => {
       const box = await removedSpare(options);
@@ -958,6 +968,17 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
         expect(await readFile(join(box.stateDir, "pair-copy", "venue.db"), "utf8")).toBe(
           "Staged copy",
         );
+    });
+
+    it("discards the reset request when it cannot read the join record", async () => {
+      const box = await removedSpare();
+      const pending = join(box.stateDir, PENDING_ADOPTION_FILE);
+      await writeFile(pending, "{invalid JSON");
+      await start(box);
+      expect(existsSync(join(box.stateDir, "reset-request.json"))).toBe(false);
+      expect(await readFile(pending, "utf8")).toBe("{invalid JSON");
+      expect(existsSync(join(box.venueDir, "venue.db"))).toBe(true);
+      expect(existsSync(join(box.stateDir, "records", "set-aside"))).toBe(false);
     });
   });
 
