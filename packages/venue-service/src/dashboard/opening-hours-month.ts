@@ -206,6 +206,7 @@ export class OpeningHoursMonthView extends LitElement {
       td[data-outside] .day:not(:has(input:checked)) {
         background: var(--wt-color-bg);
         color: var(--wt-color-text-muted);
+        --holiday-name-colour: var(--wt-color-palette-red);
       }
       td[data-outside] .day:not(:has(input:checked)) .track:not(.empty-track) {
         opacity: 0.4;
@@ -213,6 +214,7 @@ export class OpeningHoursMonthView extends LitElement {
       td[data-closed] .day {
         background: var(--wt-color-day-closed);
         color: var(--wt-color-on-day-closed);
+        --holiday-name-colour: var(--wt-color-holiday-on-closed);
       }
       .top {
         display: flex;
@@ -252,14 +254,11 @@ export class OpeningHoursMonthView extends LitElement {
         color: var(--wt-color-palette-purple);
       }
       .name.holiday {
-        color: var(--wt-color-palette-red);
+        color: var(--holiday-name-colour, var(--wt-color-palette-red));
       }
-      td[data-closed] .name,
+      td[data-closed] .name:not(.holiday),
       td[data-closed] .no-orders {
         color: inherit;
-      }
-      td[data-closed] .name.holiday {
-        color: var(--wt-color-holiday-on-closed);
       }
       .track {
         position: relative;

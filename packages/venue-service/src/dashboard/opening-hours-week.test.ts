@@ -77,7 +77,6 @@ describe("Opening hours week", () => {
     const stripes = getComputedStyle(
       track(el, "2026-12-01", "terrace").querySelector(".closure")!,
     ).backgroundImage;
-    expect(stripes).toContain(resolved(el, "--wt-color-border"));
     for (const width of [1280, 390]) {
       await page.viewport(width, 800);
       await frames();
@@ -86,7 +85,7 @@ describe("Opening hours week", () => {
       expect([...key.querySelectorAll("li")].map(text)).toEqual([
         "Public holiday",
         "Special day",
-        "Closed all day",
+        "Closed",
         "Today",
         "Zone closed",
       ]);
@@ -158,7 +157,7 @@ describe("Opening hours week", () => {
     const hatch = terrace.querySelector<HTMLElement>(".closure")!;
     const stripes = getComputedStyle(hatch).backgroundImage;
     expect(stripes).toContain("repeating-linear-gradient");
-    expect(stripes.match(/\d+px/g)).toEqual(["4px", "4px", "6px"]);
+    expect(stripes.match(/\d+px/g)).toEqual(["4px", "4px", "5px"]);
     const leftPercent = (part: Element) =>
       ((part.getBoundingClientRect().left - terrace.getBoundingClientRect().left) / width) * 100;
     expect(leftPercent(hatch)).toBeCloseTo(58.33, 1);

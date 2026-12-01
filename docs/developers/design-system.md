@@ -8195,7 +8195,7 @@ four months in a row and drops columns as space runs out. If a single month is w
 Calendar, its grid scrolls sideways inside the view to keep the date targets wide enough. The
 Year, Month and Week keys share the marks help badge and its guide link. Year uses a red holiday
 flag, while Month and Week use red text. On a closed holiday, Month uses
-`--wt-color-holiday-on-closed` for the name. Week shows a short track beside Closed all day and
+`--wt-color-holiday-on-closed` for the name when the date uses the closed fill. Week shows a short track beside Closed and
 the same stripe pattern as its closed zone stretches.
 
 In Calendar Year, Month and Week, a manager's tinted season chip opens a `wt-row-actions` menu. Set hours

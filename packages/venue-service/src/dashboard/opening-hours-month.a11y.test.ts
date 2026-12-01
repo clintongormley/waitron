@@ -5,7 +5,7 @@ import { setHelpMode } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
-import { DEPARTMENTS, monthModel } from "../testing/opening-hours-month-fixture.js";
+import { DEPARTMENTS, holiday, monthModel } from "../testing/opening-hours-month-fixture.js";
 import type { OpeningHoursMonthView } from "./opening-hours-month.js";
 import "./opening-hours-month.js";
 
@@ -75,7 +75,14 @@ describe.each(["light", "dark"] as const)("Opening hours month accessibility (%s
   test("a closed public holiday keeps a readable red name", async () => {
     await mountThemed("<div></div>", theme);
     const el = document.createElement("opening-hours-month");
-    Object.assign(el, { model: monthModel(), departments: DEPARTMENTS });
+    const model = monthModel();
+    const outsideDate = "2027-01-01";
+    const days = model.days.map((day) =>
+      day.date === outsideDate
+        ? { ...day, closedAllDay: true, holidays: [holiday(outsideDate, "New Year’s Day")] }
+        : day,
+    );
+    Object.assign(el, { model: { ...model, days }, departments: DEPARTMENTS });
     const red = document.createElement("span");
     red.style.color = "var(--wt-color-holiday-on-closed)";
     host.append(el, red);
@@ -84,6 +91,16 @@ describe.each(["light", "dark"] as const)("Opening hours month accessibility (%s
     const ink = getComputedStyle(day.querySelector(".name.holiday")!).color;
     expect(ink).toBe(getComputedStyle(red).color);
     expect(contrastRatio(ink, getComputedStyle(day).backgroundColor)).toBeGreaterThanOrEqual(4.5);
+
+    const spillover = el.shadowRoot!.querySelector(
+      `[data-date="${outsideDate}"][data-outside][data-closed] .day`,
+    )!;
+    const spilloverInk = getComputedStyle(spillover.querySelector(".name.holiday")!).color;
+    red.style.color = "var(--wt-color-palette-red)";
+    expect(spilloverInk).toBe(getComputedStyle(red).color);
+    expect(
+      contrastRatio(spilloverInk, getComputedStyle(spillover).backgroundColor),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 
   test("draws its empty track in the Week's track colour", async () => {
