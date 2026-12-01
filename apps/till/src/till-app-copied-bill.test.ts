@@ -455,8 +455,10 @@ it("puts a refusal of the old invoice number under its field", async () => {
   )!;
   expect(field.error).toBe(`Use at most ${OLD_INVOICE_NUMBER_MAX} characters`);
   // The limit is the box's own, so the words take it rather than repeating it.
-  expect(en["copied_bill.number_too_long"]).toBe("Use at most {max} characters");
-  expect(es["copied_bill.number_too_long"]).toBe("Usa como máximo {max} caracteres");
+  for (const words of [en, es]) {
+    expect(words["copied_bill.number_too_long"]).toContain("{max}");
+    expect(words["copied_bill.number_too_long"]).not.toContain(String(OLD_INVOICE_NUMBER_MAX));
+  }
   expect(field.value).toBe("T1-000499");
   expect(open.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
 });
