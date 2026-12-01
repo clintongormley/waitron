@@ -339,6 +339,68 @@ it("at 390×844 with nothing for the head to show, the order starts under the he
   expect(el.shadowRoot!.querySelector("[data-discard-draft]")).not.toBeNull();
 });
 
+it("while selecting, the bill's Charge section is not drawn, on a phone, a sideways phone and a till; it is back once selecting ends", async () => {
+  const charge = (el: TillTableOrderScreen) =>
+    el.shadowRoot!.querySelector("[data-bill-actions] section.pay");
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [1280, 800],
+  ] as const) {
+    await page.viewport(width, height);
+    const { el } = await open(`${width}px`);
+    await showView(el, "order", { ifShown: true });
+    await baskets(el);
+    expect(charge(el)?.querySelector("h2")?.textContent?.trim()).toBe("Charge");
+    await holdRow(el, 0);
+    expect(header(el).open).toBe(true);
+    expect(charge(el)).toBeNull();
+    await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
+    await el.updateComplete;
+    expect(charge(el)).not.toBeNull();
+    // Unticking the last ticked row ends selecting too.
+    await holdRow(el, 0);
+    expect(charge(el)).toBeNull();
+    await userEvent.click(rowButton(el, 0));
+    await el.updateComplete;
+    expect(header(el).open).toBe(false);
+    expect(charge(el)).not.toBeNull();
+    cleanupWidgets();
+  }
+});
+
+it("while selecting, an unfolded dish's own row says it is unfolded on a muted second line; at rest its header does not", async () => {
+  for (const [locale, word] of [
+    ["en", "unfolded"],
+    ["es", "desplegado"],
+  ] as const) {
+    setLocale(locale);
+    const { el } = await mount();
+    const draft = el.draftStore!;
+    draft.addProduct(flan, "1");
+    draft.addProduct(beer, "3");
+    await el.updateComplete;
+    await showView(el, "order", { ifShown: true });
+    q(el, '[data-split-draft-line="1"]').click();
+    await el.updateComplete;
+    await baskets(el);
+    expect(q(el, "[data-fold-draft-family]").textContent).not.toContain(word);
+    await holdRow(el, 0);
+    const family = q(el, "[data-fold-draft-family]");
+    const note = family.querySelector<HTMLElement>("[data-draft-family-unfolded]");
+    expect(note?.textContent?.trim()).toBe(word);
+    const name = family.querySelector(".row-name")!.getBoundingClientRect();
+    expect(note!.getBoundingClientRect().top).toBeGreaterThanOrEqual(name.bottom);
+    expect(note!.getBoundingClientRect().left).toBe(name.left);
+    const style = getComputedStyle(note!);
+    expect(style.color).toBe(colourOf(el, "--wt-color-text-muted"));
+    expect(parseFloat(style.fontSize)).toBeLessThan(
+      parseFloat(getComputedStyle(family.querySelector(".row-name")!).fontSize),
+    );
+    cleanupWidgets();
+  }
+});
+
 it("a grip drag moves one row and never starts selecting, nor does a hold on the grip", async () => {
   const { el, draft } = await open();
   const grip = q(el, '[data-draft-grip="0"]');

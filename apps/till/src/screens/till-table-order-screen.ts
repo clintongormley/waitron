@@ -3044,7 +3044,9 @@ export class TillTableOrderScreen extends LitElement {
     return html`${this.#finishRefusal()} ${this.#mealEndOutcome()} ${this.#billMoneyNotices()}
       ${this.#showingSetMenuBill ? nothing : discountFoot(this.#discounts())}
       ${this.#billAmount(draft)} ${this.#stillToPay(draft)}
-      <div data-bill-actions>${this.#payOffered() ? this.#paySection(docked) : nothing}</div>`;
+      <div data-bill-actions>
+        ${this.#payOffered() && !this.#selecting.active ? this.#paySection(docked) : nothing}
+      </div>`;
   }
 
   /** At the order's foot, held at the window's foot while the order shows: the draft bar while a

@@ -52,7 +52,12 @@ export function draftFamilyHeader(
     >
       <span class="draft-family-tick">${draftSelectBox(selecting.ticked)}</span>
       <span class="row-qty">${count}</span>
-      <span class="row-name">${lineProductName(line.product)}</span>
+      <span class="draft-family-name"
+        ><span class="row-name">${lineProductName(line.product)}</span
+        ><span class="draft-family-unfolded" data-draft-family-unfolded
+          >${t("table.family_unfolded")}</span
+        ></span
+      >
       <span class="row-price"
         >${formatMoney(sumDecimals(family.map((member) => draftLinePrice(member))), currentLocale())}</span
       >

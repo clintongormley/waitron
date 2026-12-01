@@ -563,6 +563,14 @@ export const draftRowSlotStyles = css`
     overflow-wrap: anywhere;
     font-weight: var(--wt-font-weight-medium);
   }
+  .draft-family-name {
+    display: grid;
+    min-width: 0;
+  }
+  .draft-family-unfolded {
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+  }
   .draft-family-row .row-price {
     margin-inline-start: var(--wt-space-2);
     font-size: var(--wt-font-size-md);
