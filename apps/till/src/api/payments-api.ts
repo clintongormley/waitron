@@ -214,7 +214,7 @@ export interface TillSaleResult extends ReceiptPresentation {
   invoiceEvidence?: InvoiceEvidence;
   issuedOffsetMinutes?: number;
   invoiceType?: "F1" | "F2" | "R1" | "R4" | "R5";
-  /** The day of the sale (`YYYY-MM-DD`) when it is not its issue day: an F1/F2 issued on a later day, or a replacement corrective. */
+  /** The day of the sale (`YYYY-MM-DD`) when it is not its issue day: an F1/F2 issued on a later day, a restatement or a replacement corrective. */
   saleDay?: string;
   /** On a corrective invoice (R1, R4, R5), the version it corrects; `inFull` when it replaces it
    * whole, with its change as `rectificationAmount`; `replacement` only on a Q37 replacement. */

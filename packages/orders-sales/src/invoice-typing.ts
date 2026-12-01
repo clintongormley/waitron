@@ -45,7 +45,7 @@ export interface InvoiceTyping {
    * recorded, else the receipt. */
   replaces?: DatedInvoice;
   credits?: DatedInvoice;
-  /** The real day (`YYYY-MM-DD`) of the sale, when it is not its issue day: an F1/F2 issued on a later day, or a replacement. */
+  /** The real day (`YYYY-MM-DD`) of the sale, when it is not its issue day: an F1/F2 issued on a later day, a restatement or a replacement. */
   saleDay?: string;
   recipient?: InvoiceRecipient;
 }
@@ -191,8 +191,9 @@ async function correctedVersion(
 /**
  * An ordinary sale is F1 when it names a customer and F2 otherwise. A corrective naming a customer
  * corrects a full invoice: R1 when its reason is article 80, R4 otherwise (a replacement's is
- * always "other"); one naming nobody is R5. Each names the invoice it corrects, in full only when
- * it replaces it.
+ * always "other"); one naming nobody is R5. A restatement names the version it replaces, in full; a
+ * replacement the invoice it replaces, in full; and a correction by differences the latest version
+ * of the invoice it corrects.
  */
 export async function readInvoiceTyping(tx: Transaction, sale: TypedSale): Promise<InvoiceTyping> {
   const recipient = storedRecipient(sale);
