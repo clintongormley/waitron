@@ -1112,17 +1112,16 @@ Android Chrome controls are UNVERIFIED / NOT RUN; historical constraint failure 
   and enable overnight checks by hand for rehearsal. The supervised install command applies an
   offer during the quiet window and rolls back a failed candidate. Box status shows the latest
   completed offered install or rollback. Administrators can save, pause or clear the installation
-  window in Box status. Still open are the first signed publication, first live offer, physical
-  test-box upgrade, automatic timer activation and paired upgrades. The installed-upgrade rehearsal
-  follows the [two-prerelease plan](superpowers/plans/2026-12-01-a950-branch-prerelease-rehearsal.md).
+  window in Box status. The [preproduction rehearsal](superpowers/plans/2026-12-01-a950-branch-prerelease-rehearsal.md#1-december-2026-two-commit-rehearsal)
+  exercised checked install and Restore between commit builds. A signed numbered release-to-release
+  upgrade on a physical box, the first signed publication and live offer, automatic timer activation
+  and paired upgrades are still open.
   Paired upgrades also bring two-box venues the change of software producer (A993), which is built for single boxes first (owner, 2026-11-22).
   The password-checked go-back must refuse an upgrade that changed the software producer once its new fiscal installation has opened (A993 plan, decision 2): the old version would write that installation's first record under the old producer.
   Before enabling scheduled installs, measure the timer, download and trial and use the measured preparation time to set the minimum window.
   After the first venue come the Cloud release check, password-checked go-back, proof-of-close and
-  backup-stream handoff. Current-build synthetic Linux
-  rehearsal does not qualify historical releases, a physical box or the whole shell `install` entry
-  on an existing box (driver/bootstrap, non-recipe service/Docker drop-ins, host refresh and
-  candidate download/build/pull). The [two-group plan](superpowers/plans/2026-11-09-a950-shorter-upgrades.md)
+  backup-stream handoff. Historical release migrations still need qualification. The
+  [two-group plan](superpowers/plans/2026-11-09-a950-shorter-upgrades.md)
   records the owner's 9 November decision; the [area detail](backlog/box.md#automatic-upgrades-that-can-be-undone-until-the-first-order)
   retains earlier designs, decisions and library limits.
 

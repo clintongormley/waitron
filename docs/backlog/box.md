@@ -92,6 +92,10 @@ Box status shows the latest offered upgrade or rollback once the box reopens. Th
 release needs this read before unattended installs start, so it can show a rollback after it
 reopens.
 
+**1 December update.** The [two-commit rehearsal](../superpowers/plans/2026-12-01-a950-branch-prerelease-rehearsal.md#1-december-2026-two-commit-rehearsal)
+used the installed command to build and check a candidate on a standalone Debian preproduction
+virtual box. A signed numbered release-to-release upgrade and physical-box qualification remain open.
+
 **Historical design summary, 2026-10-29; retained receipts, superseded delivery requirements.**
 The approved design (27 October 2026, replaced on 9 November) follows the
 owner's 28 October answer: rollback closes automatically only after a successful restart of
