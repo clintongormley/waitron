@@ -988,8 +988,9 @@ Cuando un cliente decide pagar sus propias bebidas, pasa esos platos a una cuent
 parte de ella ya esté pagada.
 
 Elige cuántos platos quieres mover con **+** y **−**. Cada fila muestra cuántos hay en la cuenta.
-Los extras van con su plato y los platos al peso pasan enteros. Deja en la cuenta lo necesario
-para cubrir los pagos.
+Los extras van con su plato y los platos al peso pasan enteros. La caja limita cuántos puedes
+elegir para que la cuenta cubra los pagos. Deja al menos un plato en una cuenta que aún tenga
+dinero. Para mover los platos junto con sus pagos, elige **Mover esta cuenta**.
 
 En **Mover a**, elige otra cuenta abierta de la mesa, **Cuenta nueva** u **Otra mesa…**. Si eliges
 otra mesa, los platos van a una cuenta nueva allí y sigues en esta mesa. El botón de abajo te dice

@@ -160,6 +160,7 @@ async function refuseUnservedDishes(
 ): Promise<UnservedBillDish[]> {
   const dishes = await unservedDishes(tx, id);
   if (dishes.length === 0) return dishes;
+  // The guest already took the food on a bill that was handed over.
   const canStop =
     (await servedOrCharged(tx, id)).length > 0 &&
     !(await handedOver(tx, id)) &&

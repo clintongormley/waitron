@@ -930,7 +930,9 @@ the **⋮** menu and choose **Move dishes**. It is there for a table's bill that
 when part of it is paid.
 
 Choose how many to move with **+** and **−**. Each row shows how many are on the bill. Extras go with
-their dish, and weighed dishes move whole. Leave enough on the bill to cover any payments.
+their dish, and weighed dishes move whole. The till limits how many you can pick so the bill
+covers its payments. Leave at least one dish on a bill that still holds money. To take the dishes
+and their payments together, use **Move this bill**.
 
 Under **Move them to**, choose one of the table's other open bills, **New bill** or **Another table…**.
 If you choose another table, the dishes go onto a new bill there and you stay at this table. The
