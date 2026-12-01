@@ -2601,12 +2601,16 @@ describe("setup-app", () => {
       phase,
       updatedAt: "2026-09-26T10:00:00.000Z",
     });
-    const statusWith = (operation?: SavedOperation) =>
+    const statusWith = (
+      operation?: SavedOperation,
+      interruptedAdopt?: SetupStatus["interruptedAdopt"],
+    ) =>
       vi.fn().mockResolvedValue({
         provisioned: false,
         environment: "preproduction",
         needs: ["venue"],
         ...(operation === undefined ? {} : { operation }),
+        ...(interruptedAdopt === undefined ? {} : { interruptedAdopt }),
       } satisfies SetupStatus);
     // ADOPT_STATUS in apps/server/src/setup-api-errors.ts sets the 409. The 500 comes from
     // packages/server-kit/src/error-boundary.ts.
@@ -2637,7 +2641,13 @@ describe("setup-app", () => {
       "shows the partly-set-up message for %s (HTTP %i) when the status reports an adopt stopped past its start",
       async (code, status) => {
         const adopt = vi.fn().mockRejectedValue({ code, params: {}, status });
-        const getStatus = statusWith(savedOperation("adopt", "venue_committed"));
+        const operation = savedOperation("adopt", "venue_committed");
+        const getStatus = statusWith(operation, {}).mockResolvedValueOnce({
+          provisioned: false,
+          environment: "preproduction",
+          needs: ["venue"],
+          operation,
+        } satisfies SetupStatus);
         const el = await mountSetupApp(stubApi({ finishJoin: adopt, getStatus }));
         await finishJoining(el);
         await flush(el);
@@ -2648,6 +2658,7 @@ describe("setup-app", () => {
     it.each([
       ["no saved operation", undefined],
       ["an adopt still at its start", savedOperation("adopt", "started")],
+      ["an adopt still writing", savedOperation("adopt", "venue_committed")],
       ["a completed adopt", savedOperation("adopt", "complete")],
       ["a provision past its start", savedOperation("provision", "venue_committed")],
       ["a restore past its start", savedOperation("restore", "venue_committed")],
@@ -2694,7 +2705,6 @@ describe("setup-app", () => {
     });
 
     it.each([
-      ["setup.adopt_incomplete", 409, "stopped partway"],
       ["setup.already_provisioning", 409, "already in progress"],
       ["setup.already_provisioned", 400, "already set up"],
     ])("maps %s (HTTP %i) without reading the status", async (code, status, fragment) => {
@@ -2734,14 +2744,56 @@ describe("resetting a join that stopped partway", () => {
   const incomplete = () =>
     vi.fn().mockRejectedValue({ code: "setup.adopt_incomplete", params: {}, status: 409 });
 
-  it("links the reset screen to the Servers page of the main box this tab joined", async () => {
-    const el = await mountSetupApp(stubApi({ finishJoin: incomplete() }));
-    await finishJoining(el, "https://waitron.local:8443");
+  const setupStatus = {
+    provisioned: false,
+    environment: "preproduction",
+    needs: ["venue"],
+  } satisfies SetupStatus;
+  const spareAddress = "https://box-5555.waitron.local:8443";
+  const interrupted = { ...setupStatus, interruptedAdopt: { contactUrl: spareAddress } };
+
+  it("shows the spare address and main Servers link after Finish joining fails and after reload", async () => {
+    const getStatus = vi.fn().mockResolvedValueOnce(setupStatus).mockResolvedValue(interrupted);
+    const api = stubApi({ finishJoin: incomplete(), getStatus });
+    const main = "https://waitron.local:8443";
+    const el = await mountSetupApp(api);
+    await finishJoining(el, main);
+    const first = await openReset(el);
+    expect(
+      first.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=servers-link]")?.href,
+    ).toBe(`${main}/servers`);
+    expect(first.shadowRoot!.textContent).toContain(spareAddress);
+    expect(getStatus).toHaveBeenCalledTimes(2);
+
+    el.remove();
+    const reloaded = await mountSetupApp(api);
+    await expectAdoptIncompleteWithReset(reloaded);
+    const reset = await openReset(reloaded);
+    expect(reset.shadowRoot!.textContent).toContain(spareAddress);
+    expect(
+      reset.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=servers-link]")?.href,
+    ).toBe(`${main}/servers`);
+  });
+
+  it("offers a generic reset if the detail read for an explicit interrupted join fails", async () => {
+    const getStatus = vi.fn().mockResolvedValueOnce(setupStatus).mockRejectedValue(new TypeError());
+    const el = await offerReset(stubApi({ finishJoin: incomplete(), getStatus }));
+    await expectAdoptIncompleteWithReset(el);
+    expect(getStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens the reset offer when the connection check finds the join stopped", async () => {
+    const el = await mountSetupApp(
+      stubApi({
+        getStatus: vi.fn().mockResolvedValueOnce(setupStatus).mockResolvedValue(interrupted),
+        getDiscovery: vi.fn().mockResolvedValue({ caDownloadAvailable: true }),
+      }),
+    );
+    const connection = await screenHost(el, "connection");
+    connection.dispatchEvent(new CustomEvent("connection-continue"));
     await flush(el);
-    const screen = await openReset(el);
-    await (screen as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    const link = screen.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=servers-link]");
-    expect(link?.href).toBe("https://waitron.local:8443/servers");
+    expect(el.shadowRoot!.querySelector("[data-test=screen-provisioning]")).not.toBeNull();
+    await expectAdoptIncompleteWithReset(el);
   });
 
   it.each([
@@ -2753,6 +2805,7 @@ describe("resetting a join that stopped partway", () => {
         provisioned: false,
         environment: "preproduction",
         needs: ["venue"],
+        interruptedAdopt: {},
         operation: {
           id: "op-1",
           kind: "adopt",

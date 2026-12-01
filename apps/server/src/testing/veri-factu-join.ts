@@ -241,7 +241,8 @@ export async function joinSpare(
 ) {
   const { spareBox, spareState, ring } = boxes;
   const { environment = "preproduction", ...joinOptions } = options;
-  const { identity, bundle, storeUrl } = await collectJoin(main, joinOptions);
+  const joined = await collectJoin(main, joinOptions);
+  const { identity, bundle } = joined;
   const standby = { nodeId: identity.nodeId, publicKey: identity.publicKey };
   let spareId!: string;
   await adoptFromPrimary(
@@ -265,7 +266,7 @@ export async function joinSpare(
       listIpv4: () => [],
       now: () => new Date(),
     },
-    { identity, bundle, storeUrl },
+    joined,
     { beforeFirstWrite: async () => {} },
   );
   return { bundle, standby, spareId };

@@ -28,6 +28,7 @@ export const finishEn = {
   "reset.servers_link": "Servers page",
   "reset.remove_after":
     "and, in this box's row menu, choose Remove from venue, then Clear from list (only Clear from list if the row already says Removed). Do this before you join this box again, or the new join adds a second row that is hard to tell apart from this one, or is refused if the list is full.",
+  "reset.find_address": "Look for this address in Servers",
   "reset.back": "Back",
   "reset.submit": "Reset this box",
   "reset.busy": "Resetting…",
@@ -140,6 +141,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "reset.servers_link": "página Servidores",
   "reset.remove_after":
     "del principal y, en el menú de la fila de este servidor, elige Retirar del local y después Quitar de la lista (solo Quitar de la lista si la fila ya dice Retirado). Hazlo antes de volver a unir este servidor, o la nueva unión añade una segunda fila difícil de distinguir de esta, o se rechaza si la lista está llena.",
+  "reset.find_address": "Busca esta dirección en Servidores",
   "reset.back": "Volver",
   "reset.submit": "Restablecer este servidor",
   "reset.busy": "Restableciendo…",

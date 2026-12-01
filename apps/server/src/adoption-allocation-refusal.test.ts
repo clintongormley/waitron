@@ -106,7 +106,11 @@ async function adoptJoined(value: MirrorBundle, hooks: AdoptHooks) {
     PRIMARY_KEYS.privateKey,
   );
   const joined = { ...value, reservedIdentity: { ...value.reservedIdentity, endorsement } };
-  return adoptFromPrimary(deps(), { identity, bundle: joined, storeUrl }, hooks);
+  return adoptFromPrimary(
+    deps(),
+    { identity, bundle: joined, storeUrl, contactUrl: "https://spare.test" },
+    hooks,
+  );
 }
 
 it("keeps the stamped-environment refusal before allocation-dependent adoption", async () => {

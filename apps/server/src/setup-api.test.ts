@@ -2390,6 +2390,7 @@ const JOINED = {
   identity: { nodeId: "55555555-5555-4555-8555-555555555555", publicKey: "P", privateKey: "K" },
   bundle: {},
   storeUrl: "https://box-5555.waitron.local:7443",
+  contactUrl: "https://box-5555.waitron.local:8443",
 } as unknown as JoinedBox;
 
 type AdoptJoined = NonNullable<SetupDeps["adoptJoined"]>;
@@ -3836,17 +3837,48 @@ describe("POST /setup-api/adopt — Finish joining: adopt + restart, sharing pro
       const dir = mkdtempSync(join(tmpdir(), "waitron-setup-adopt-half-resend-"));
       try {
         const operations = createSetupOperationStore(dir);
-        let calls = 0;
+        let markWritten!: () => void;
+        const written = new Promise<void>((resolve) => {
+          markWritten = resolve;
+        });
+        let release!: () => void;
+        const pending = new Promise<void>((resolve) => {
+          release = resolve;
+        });
         const adopt = vi.fn(async (_joined: JoinedBox, hooks: AdoptHooks) => {
-          calls += 1;
           await hooks.beforeFirstWrite("preproduction");
-          if (calls === 1) throw new AppError("mirror.bundle_fetch_failed", {});
+          markWritten();
+          await pending;
+          throw new AppError("mirror.bundle_fetch_failed", {});
         });
         const app = new Hono();
         const { deps, requestRestart } = makeAdoptDeps({ adopt, operations });
         mountSetup(app, deps, noopLog);
+        const readStatus = async (remoteAddress: string) => {
+          const response = await app.request(
+            "/setup-api/status",
+            {},
+            { incoming: { socket: { remoteAddress } } },
+          );
+          expect(response.status).toBe(200);
+          return response.json();
+        };
 
-        expect((await postAdopt(app)).status).toBe(502);
+        const first = postAdopt(app);
+        try {
+          await Promise.race([written, first]);
+          const running = await readStatus("127.0.0.1");
+          expect(running).toMatchObject({ operation: { kind: "adopt", phase: "venue_committed" } });
+          expect(running).not.toHaveProperty("interruptedAdopt");
+        } finally {
+          release();
+          await first;
+        }
+        expect((await first).status).toBe(502);
+        expect(await readStatus("192.0.2.2")).not.toHaveProperty("interruptedAdopt");
+        expect(await readStatus("127.0.0.1")).toHaveProperty("interruptedAdopt", {
+          contactUrl: "https://box-5555.waitron.local:8443",
+        });
         const before = readFileSync(recordPath(dir), "utf8");
 
         const resent = await postAdopt(app);

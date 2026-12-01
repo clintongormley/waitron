@@ -60,6 +60,7 @@ import type {
   VenueDraft,
   ProvisionBody,
   SetupApi,
+  SetupStatus,
   CloudRecoveryView,
 } from "./api/client.js";
 import { PREVIEW_NULLABLE_VENUE_FIELDS, type VenueNameState } from "./api/client.js";
@@ -1307,7 +1308,7 @@ export class SetupApp extends LitElement {
   @state() private emailError?: Message;
 
   @state() private cloudStaffEmailUnavailable = false;
-  /** This box's own address, for its label. */
+  /** This box's address for the QR label or the Servers row after an interrupted join. */
   @state() private contactUrl?: string;
 
   @state() private mirrorJoin = false;
@@ -1362,6 +1363,8 @@ export class SetupApp extends LitElement {
           }
           throw error;
         }
+      } else if (status.interruptedAdopt !== undefined) {
+        this.#offerReset(status.interruptedAdopt.contactUrl);
       } else if (
         !this.#resumeCloudSignIn() &&
         this.screen === "connection" &&
@@ -1411,6 +1414,8 @@ export class SetupApp extends LitElement {
           }
           throw error;
         }
+      } else if (status.interruptedAdopt !== undefined) {
+        this.#offerReset(status.interruptedAdopt.contactUrl);
       } else if (next === "join") {
         this.#joinAbort.abort();
         this.#joinAbort = new AbortController();
@@ -2812,21 +2817,11 @@ export class SetupApp extends LitElement {
     return true;
   }
 
-  /**
-   * The terminal refusals offer a bare "Reload": only a box still in setup mode answers an adopt, and
-   * reloading one reopens this wizard. An adopt that stopped partway offers the reset screen
-   * instead. `setup.already_provisioned` is thrown only by the provision path today and is mapped
-   * here for parity. Any other code the server answered (the error carries
-   * an HTTP `status`) reads the saved setup first, and an adopt saved past "started" and short of
-   * "complete" gets the stopped-partway message. Otherwise `setup.operation_conflict` is terminal
-   * too, and everything else routes back to the join screen, whose Try again sends it again.
-   */
   async #mapAdoptError(error: ApiError): Promise<void> {
     const code =
       typeof (error as { code?: unknown }).code === "string" ? error.code : "server.internal";
     if (this.#mapFirstSetupError(error)) return;
     switch (code) {
-      // Not read against the saved setup: an adopt still running on the server is past "started" too.
       case "setup.already_provisioning":
         this.provisionMessage = say("shell.already_provisioning");
         this.provisionCanRetry = false;
@@ -2837,16 +2832,14 @@ export class SetupApp extends LitElement {
         this.provisionCanRetry = false;
         this.provisionReloadLabel = say("shell.reload");
         return;
-      case "setup.adopt_incomplete":
-        this.#offerReset();
-        return;
     }
-    // An adopt that stopped partway can come back as a conflict or as the first failure itself.
-    // With no answer from the server the adopt may still be running there, past "started" too.
-    const stoppedPartway = error.status !== undefined && (await this.#savedAdoptStoppedPartway());
+    const incomplete = code === "setup.adopt_incomplete";
+    // With no answer from the server the join may still be running there.
+    const stoppedPartway =
+      incomplete || error.status !== undefined ? await this.#savedAdoptStoppedPartway() : undefined;
     if (!this.isConnected) return;
-    if (stoppedPartway) {
-      this.#offerReset();
+    if (stoppedPartway !== undefined || incomplete) {
+      this.#offerReset(stoppedPartway?.contactUrl);
     } else if (code === "setup.operation_conflict") {
       this.provisionMessage = say("shell.operation_conflict");
       this.provisionCanRetry = false;
@@ -2879,7 +2872,9 @@ export class SetupApp extends LitElement {
     this.primaryServersUrl = undefined;
   }
 
-  #offerReset(): void {
+  #offerReset(contactUrl?: string): void {
+    this.screen = "provisioning";
+    this.contactUrl = contactUrl;
     this.primaryServersUrl = this.#joinServersUrl();
     this.provisionMessage = say("shell.adopt.incomplete");
     this.provisionCanRetry = false;
@@ -2934,16 +2929,11 @@ export class SetupApp extends LitElement {
     }
   }
 
-  async #savedAdoptStoppedPartway(): Promise<boolean> {
+  async #savedAdoptStoppedPartway(): Promise<SetupStatus["interruptedAdopt"]> {
     try {
-      const operation = (await this.api.getStatus()).operation;
-      return (
-        operation?.kind === "adopt" &&
-        operation.phase !== "started" &&
-        operation.phase !== "complete"
-      );
+      return (await this.api.getStatus()).interruptedAdopt;
     } catch {
-      return false;
+      return undefined;
     }
   }
 
@@ -3403,6 +3393,7 @@ export class SetupApp extends LitElement {
           .errorMessage=${this.resetError?.()}
           .refusal=${this.resetError}
           .serversUrl=${this.primaryServersUrl}
+          .contactUrl=${this.contactUrl}
           .outcome=${this.resetOutcome && { kind: this.resetOutcome.kind, message: this.resetOutcome.message() }}
         ></setup-reset-screen>`;
       case "done":

@@ -16,8 +16,10 @@ import {
   boundedStart,
   firstRowIn,
   logLines,
+  managementHeaders,
   readOutside,
 } from "./testing/spare-join-scenario.js";
+import type { ServerListing } from "./membership-removal.js";
 import { JoinPairs } from "./testing/spare-join-pair.js";
 
 const UNTIMED_MS = 60_000;
@@ -93,10 +95,15 @@ describe("a reset spare and the main box's start", () => {
         await boundedStart(pair.boxS.start(), "S's start after its join stopped");
         const viaS = await pairs.viaNow(pair.dirsS);
         const status = await fetch(`${pair.urlS}/setup-api/status`, viaS);
-        expect(await status.json()).toMatchObject({
+        const interrupted = (await status.json()) as {
+          interruptedAdopt?: { contactUrl?: string };
+        };
+        expect(interrupted).toMatchObject({
           operation: { kind: "adopt", phase: "venue_committed" },
+          interruptedAdopt: { contactUrl: expect.any(String) },
         });
-        await pair.resetStoppedJoin(viaS);
+        const contactUrl = interrupted.interruptedAdopt?.contactUrl;
+        expect(contactUrl).not.toBe(pair.urlS);
 
         // M's chart lists S, and M holds no `nodes` row for it.
         const link = await readOutside(pair.dirsM.venue, (store) =>
@@ -104,6 +111,19 @@ describe("a reset spare and the main box's start", () => {
         );
         expect(link).not.toBeNull();
         const nodeIdS = link!.peerNodeId;
+        const servers = await fetch(`${pair.urlM}/management-api/servers`, {
+          ...pair.viaM,
+          headers: await managementHeaders(pair.urlM, pair.boxM.origin, pair.viaM),
+        });
+        expect(servers.status).toBe(200);
+        const listing = (await servers.json()) as ServerListing;
+        expect(listing.nodes.filter((row) => row.contactUrl === contactUrl)).toMatchObject([
+          { nodeId: nodeIdS },
+        ]);
+
+        await pair.resetStoppedJoin(viaS);
+        const fresh = await fetch(`${pair.urlS}/setup-api/status`, await pairs.viaNow(pair.dirsS));
+        expect(await fresh.json()).not.toHaveProperty("interruptedAdopt");
         const chart = await readOutside(pair.dirsM.venue, (store) =>
           readNodeMembership(store.venue),
         );

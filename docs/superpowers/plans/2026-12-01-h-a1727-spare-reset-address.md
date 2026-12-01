@@ -34,7 +34,8 @@ box**, and use the address shown there to find the spare on the main box’s **S
    first-setup ownership first, then use that marker in boot or the connection check to reopen the
    existing provisioning message and its reset action. This precedes Cloud sign-in continuation
    and the connection screen’s ordinary navigation on replies carrying the marker. In the failed
-   Finish joining path, reuse the existing status read. Change the test for the explicit
+   Finish joining path, reuse the existing status read and check the same marker for an interrupted
+   join. Change the test for the explicit
    `setup.adopt_incomplete` reply to allow one detail read and keep its generic reset offer if that
    read fails. Keep the existing no-read assertions for an active setup, an already configured box
    and a lost connection. Keep the main Servers link when the tab knows it. In

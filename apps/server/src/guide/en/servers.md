@@ -54,6 +54,10 @@ Leave the new box's join page open. The new box then takes its first copy over t
 and restarts as the spare. Its page asks you to print its [QR code](servers.md#switch-label) and
 attach it to the box.
 
+If the spare offers **Reset this box** after an interrupted join, open it and use the address
+shown there to find the matching row in **Servers** on the main box. Remove and clear that row
+before joining the spare again.
+
 On the main box, open **System → Servers** and find the **Main box** and **Spare box** rows. On the spare's row, check its delay in seconds and **Last copy received**.
 Keep both boxes switched on. If the copy is more than a minute behind or **Freshness unknown** stays on screen,
 check that the spare is connected to the restaurant's network. **Rebuilding the copy** means you should leave both boxes on while the copy is restored.

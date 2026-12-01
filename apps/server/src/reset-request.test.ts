@@ -524,6 +524,7 @@ describe("runStagedReset", () => {
         identity,
         bundle,
         storeUrl: spareStoreUrl("https://standby.example", identity.nodeId, 7443),
+        contactUrl: "https://standby.example",
       });
       const { app, resend } = setupForAdopt(stateDir, adopt, joined);
       const first = await finishJoining(app);

@@ -218,6 +218,7 @@ describe("the new box's join attempt", () => {
       },
       bundle,
       storeUrl: sent[0]!.body.storeUrl,
+      contactUrl: sent[0]!.body.contactUrl,
     });
     expect(publicHalf(joined!.identity.privateKey)).toBe(joined!.identity.publicKey);
     await vi.advanceTimersByTimeAsync(10_000);

@@ -195,10 +195,6 @@ controls remain open; no provider work is authorised.
 
 ## Setup replay, incomplete adoption and membership trust
 
-- **Find the spare in Servers after an interrupted join.** Keep the address sent to the main box
-  through the interruption and show it on the reset page. Test that the address identifies the row
-  after a reload (`setup-app.test.ts` checks the Servers link today).
-
 **Still open after A63 (#712):**
 
 - **(i) and (v) Membership trust.** Qualify trust after a recorded removal and while the receiver's

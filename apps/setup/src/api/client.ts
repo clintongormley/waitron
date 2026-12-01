@@ -33,6 +33,7 @@ export interface SetupStatus {
   cloudSignInAvailable?: boolean;
   needs: string[];
   operationBlocked?: boolean;
+  interruptedAdopt?: { contactUrl?: string };
   operation?: {
     id: string;
     kind: "provision" | "adopt" | "restore" | "import";

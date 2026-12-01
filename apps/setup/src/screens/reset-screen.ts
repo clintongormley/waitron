@@ -1,4 +1,4 @@
-import { LitElement, type PropertyValues, type TemplateResult, css, html } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -26,6 +26,9 @@ export class SetupResetScreen extends LitElement {
       :host {
         display: block;
       }
+      .spare-address {
+        overflow-wrap: anywhere;
+      }
     `,
   ];
 
@@ -40,6 +43,7 @@ export class SetupResetScreen extends LitElement {
   @property({ attribute: false }) outcome?: ResetScreenOutcome;
 
   @property({ attribute: false }) serversUrl?: string;
+  @property({ attribute: false }) contactUrl?: string;
 
   @property({ attribute: false }) reload: () => void = location.reload.bind(location);
 
@@ -83,6 +87,14 @@ export class SetupResetScreen extends LitElement {
     return html`
       <h1>${t("reset.heading")}</h1>
       <p>${t("reset.explanation")}</p>
+      ${
+        this.contactUrl === undefined
+          ? nothing
+          : html`<p class="spare-address">
+              ${t("reset.find_address")}<br />
+              <strong>${this.contactUrl}</strong>
+            </p>`
+      }
       <p data-test="remove-from-list">
         ${
           this.serversUrl === undefined
