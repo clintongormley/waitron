@@ -191,8 +191,7 @@ it, leaving the amount unpaid. A bill still open when the business day ends is i
 Open **Full invoice** from the payment area below the order or from **⋮** beside the bill switcher.
 Both open the same screen for the bill until you collect full payment or issue its invoice.
 On **Pay**, **Full invoice instead** opens it too; once a customer is saved, Pay shows their name
-with **Change**. When there is more than one receipt language, Pay names the one it will print
-in; choose **Change** beside it to pick another. Once a customer is chosen, their name and identifier show under
+with **Change**. Once a customer is chosen, their name and identifier show under
 the payment area's **Full invoice**. Merging bills, or moving every dish to another bill, asks
 before a full invoice's customer would change.
 
@@ -1266,6 +1265,8 @@ send or remove any unsent items first. **To pay** shows the amount at the top of
 On a wide screen, take the payment in the order column on the right.
 For a full invoice, choose **Full invoice instead** below the choice of what this guest pays ([Issue a full invoice](table-service.md#full-invoice)).
 Items paid on their own with **Items** get a receipt of their own, not a full invoice.
+When there is more than one receipt language, Pay names the one the receipt or invoice will print
+in; choose **Change** beside it to pick another.
 
 **Choose what this guest pays.** Choose **Whole bill** to pay everything still due.
 Choose **Split equally** for one equal share, **Items** for particular dishes, or **An amount** for
@@ -1315,7 +1316,8 @@ labels of the reader and printers you are using with the camera, one after anoth
 from the lists, then press **Done**. While a full invoice is to be printed, **Invoice printer**
 stands where **Receipt printer** was: choosing a printer there, or scanning its label, sends this
 invoice to it, and a printer chosen from the list also becomes this device's invoice printer. On a handheld, on a bill already presented or on the
-confirmation, open **Reader and printer** and use **Change** or **QR**. Check the amount on
+confirmation, open **Reader and printer** and use **Change** or **QR**. If Pay says the equipment
+you scanned is not available to this device, choose **Show the list** and pick from it. Check the amount on
 **Charge** before pressing it.
 To use a separate machine, follow [Use another card machine](table-service.md#outside-card).
 

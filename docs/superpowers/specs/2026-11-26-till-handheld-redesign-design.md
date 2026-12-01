@@ -256,8 +256,8 @@ open there.
   venue offers more than one receipt language, a small link under "Full invoice instead" reads
   "Receipt in Catalan · Change", naming the language the receipt will print in, and opens the
   till's receipt-language choice. Once a full invoice is saved, the same choice sits inside its box
-  as "Invoice in Catalan · Change". Pay's refusal of a sticker this device cannot use carries a
-  "Show the list" link that opens the device sheet.
+  as "Invoice in Catalan · Change". Paying for chosen dishes keeps it under "These items get a
+  receipt of their own."
 - **Card and Cash are the two large buttons**; "Other card machine" is a small link underneath
   (owner, 2026-11-26: "make cash and card big, and other more hidden").
 - **The card button names no reader:** "Charge €80.52". This replaces the owner's 2026-10-19 choice
@@ -278,6 +278,8 @@ sheet that (owner, 2026-11-26):
   printer; and the cash drawer only on a device whose profile may open one.
 
 A sticker tapped or scanned makes that device the phone's own from then on, as today (A796).
+Pay's refusal of a sticker this device cannot use carries a "Show the list" link that opens the
+sheet (2026-12-01, owner via session waitron-3e: "agreed"; A1768).
 
 ### 7.4 The full invoice's details
 
@@ -516,12 +518,15 @@ dishes", "type it"), or on Whole bill the amount. The chosen one has a 2px prima
 lifted background. Under them, "Full invoice instead", a centred bold 14px primary text link. The
 foot holds "Charge €80.52" (filled, the card icon beside the text, before it), "Cash" (plain) and
 "Other card machine" (a centred text link). `q` 1's segmented row of four tabs is not used.
+With more than one receipt language (§7.2), directly under the link, a centred muted 12px line
+"Receipt in Catalan ·" with "Change" as a bold primary text link at least a tap high.
 
 **Pay with a full invoice set up** (`q` 2). The link is replaced by one line in a box 12px in from
 each side (line border, 8px corners, plain, 14px text): "Full invoice" in bold text colour, then
 muted "· Garcia Lopez SL" and, on a second line, "Printed on Office"; "Change" at the right end, a
-bold primary text link 40px high. Under the box, "Receipt instead" as a centred text link. The rest
-of Pay is as above.
+bold primary text link 40px high. With more than one receipt language, the box's last line reads
+"Invoice in Catalan · Change" in the same muted look. Under the box, "Receipt instead" as a centred
+text link. The rest of Pay is as above.
 
 **The device sheet** (`r` 1–3), opened by the device button, which turns lifted while the sheet is
 open. The screen behind is dimmed (a 40% black scrim) and the sheet rises from just under the app
@@ -1622,7 +1627,8 @@ How to read it:
   same column, though `ba` 2 draws a row of three (§7.10; settled, §11, 4).
 - **Pay** (`ah` 2): "To pay" 13 muted, the amount 42 bold, and under it a muted line with "Remove
   tip" as a teal link. The ways to pay as a column of choice tiles 56 tall, each with its hint.
-  "Full invoice instead" as a teal link. At the top right, the reader and printer button (new: a
+  "Full invoice instead" as a teal link, and under it, with more than one receipt language, muted
+  "Receipt in Catalan ·" with "Change" as a teal link. At the top right, the reader and printer button (new: a
   phone with waves). The foot: teal "Charge €80.52" with a card (new) before the words, outlined
   "Cash", and "Other card machine" as a teal link.
 - **Cash** (`ah` 3): the quick amounts as choice tiles two across (18 semibold); "Give back" in a
