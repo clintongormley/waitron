@@ -434,17 +434,25 @@ it("Move moves every ticked dish, keeping the same line objects, and ends select
   const { el, draft } = await open();
   const before = [...draft.lines];
   await selectTwo(el);
+  const dialog = q(el, "[data-draft-move-dialog]") as WtDialog;
   await userEvent.click(move(el));
   await el.updateComplete;
-  const dialog = q(el, "[data-draft-move-dialog]") as WtDialog;
+  await dialog.updateComplete;
+  await expect.poll(() => dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
   expect(dialog.open).toBe(true);
+  const closed = new Promise<void>((resolve) =>
+    dialog.addEventListener("wt-close", () => resolve(), { once: true }),
+  );
   await userEvent.keyboard("{Escape}");
+  await closed;
   await el.updateComplete;
   expect(dialog.open).toBe(false);
   expect(header(el).open).toBe(true);
   expect(ticked(el)).toEqual([1, 2]);
   await userEvent.click(move(el));
   await el.updateComplete;
+  await dialog.updateComplete;
+  await expect.poll(() => dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
   await userEvent.click(q(el, '[data-draft-move-to="fire"]'));
   await el.updateComplete;
   await baskets(el);
