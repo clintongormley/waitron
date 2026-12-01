@@ -1369,6 +1369,9 @@ ruled on 2026-11-15 at 05:28 that an invoice issued on a later day (card recover
 left open for days, a takeaway collected days later) files and prints the sale date too, queued as
 LATER-SALE-DATE._
 _2026-12-01 (A1407): the R4 "S" is switched on._
+_2026-12-01 (A1770): the owner chose to deliver the R4 "S" like the full invoice it replaces
+("Email it like a full invoice"); since A1770 PR 1 the till offers it on the office printer and
+by email._
 _2026-11-20 (LATER-SALE-DATE): an invoice an order issues on a later calendar day than the moment
 its meal ended files that day as `FechaOperacion`, uses its VAT rates, prints it as the date of the
 sale, keeps it in `sales.supply_day`, and counts in that day's period on the VAT return and in the

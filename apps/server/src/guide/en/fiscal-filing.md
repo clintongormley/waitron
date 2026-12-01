@@ -43,8 +43,8 @@ choose **Send the replacement**: Waitron issues a replacement corrective receipt
 invoice a replacement corrective invoice naming the same customer, dated today. The
 replacement does not print by itself: on a till, open it in **Find a bill** and choose
 **Reprint**. That first print is the original; later prints are copies. A full invoice's
-replacement prints on a receipt printer only: Waitron does not email it or print it on an office
-printer. Only an administrator can
+replacement can also go to the office printer or by email from **Find a bill**, like the
+invoice it replaces. Only an administrator can
 send either; anyone else can sign in as one from the case. When the refused simplified invoice
 is the credit issued when a receipt was made a full invoice, Fiscal filing offers its replacement
 only once AEAT holds that receipt and that full invoice. If AEAT refused the full invoice too, the
