@@ -1939,8 +1939,8 @@ it.each([
   ],
   [
     "advance_taken_off",
-    "This payment is on the table's bill, so it cannot become a full invoice. Give the customer the receipt as it is.",
-    "Este pago está en la cuenta de la mesa, así que no se puede convertir en factura completa. Entrega al cliente el ticket tal como está.",
+    "This payment was already taken off the table's bill, so it cannot become a full invoice. Give the customer the receipt as it is.",
+    "Este pago ya se descontó en la cuenta de la mesa, así que no se puede convertir en factura completa. Entrega al cliente el ticket tal como está.",
   ],
   [
     "takes_off_advance",

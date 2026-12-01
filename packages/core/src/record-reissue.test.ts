@@ -916,6 +916,25 @@ it("refuses an advance a printed bill took off as advance_taken_off", async () =
   await expectRefused(advance, "advance_taken_off");
 });
 
+it("refuses a replaced advance whose bill took off the original receipt as advance_taken_off", async () => {
+  const advance = await sellAdvance();
+  const { saleId: replacement } = await withTransaction(suite.db, (tx) =>
+    recordReplacement(tx, backend, {
+      origin: deviceOrigin(deviceId),
+      operationDescription: "Sale on premises",
+      nodeId,
+      seriesId: rectSeriesId,
+      correctsSaleId: advance,
+      authz: { sessionId },
+      clock: refundClock,
+    }),
+  );
+  const bill = await seedWorkingOrder(suite.db, { status: "placed" });
+  await sellBillTakingOff(advance, bill.id);
+  await expectRefused(advance, "advance_taken_off");
+  await expectRefused(replacement, "advance_taken_off");
+});
+
 it("refuses an advance whose bill took it off and was reopened, not yet reprinted, as advance_taken_off", async () => {
   const advance = await sellAdvance();
   const bill = await seedWorkingOrder(suite.db, { status: "placed" });

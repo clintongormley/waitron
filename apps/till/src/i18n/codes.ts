@@ -1236,8 +1236,8 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
     es: "Una devolución con tarjeta de este ticket aún espera a la compañía de la tarjeta. Inténtalo de nuevo cuando termine.",
   },
   advance_taken_off: {
-    en: `This payment is on the table's bill, so it cannot become a full invoice. ${AS_IT_IS.en}`,
-    es: `Este pago está en la cuenta de la mesa, así que no se puede convertir en factura completa. ${AS_IT_IS.es}`,
+    en: `This payment was already taken off the table's bill, so it cannot become a full invoice. ${AS_IT_IS.en}`,
+    es: `Este pago ya se descontó en la cuenta de la mesa, así que no se puede convertir en factura completa. ${AS_IT_IS.es}`,
   },
   takes_off_advance: {
     en: `This receipt takes off a payment on account. ${NOT_YET.en} ${AS_IT_IS.en}`,
