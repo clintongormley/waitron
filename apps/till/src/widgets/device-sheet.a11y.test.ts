@@ -10,6 +10,7 @@ import type { TillDeviceSheet } from "./device-sheet.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
+import { invoicePrinterOptions } from "../state/invoice-printer-options.js";
 
 const R2 = equipmentItem("r2", "Reader 2", { portable: true, provider: "sumup" });
 const R3 = equipmentItem("r3", "Reader 3", {
@@ -108,6 +109,32 @@ describe.each(["light", "dark"] as const)("till-device-sheet a11y (%s theme)", (
       errors: { card_terminal: "That reader is busy" },
       saving: { role: "receipt", id: "p1" },
     });
+    await expectNoA11yViolations(host);
+  });
+
+  it("r 3, the Invoice printer row open with a refusal under it, has no violations", async () => {
+    vi.spyOn(navigator.mediaDevices, "getUserMedia").mockRejectedValue(
+      new DOMException("Permission denied", "NotAllowedError"),
+    );
+    const options = invoicePrinterOptions(
+      {
+        printers: [
+          { id: "pp-office", name: "Office", kind: "a4", own: "invoice" },
+          { id: "p1", name: "Bar", kind: "receipt", own: "receipt" },
+        ],
+        emailAvailable: false,
+        emailNeedsReceiptContact: false,
+      },
+      true,
+    );
+    const { el, host } = await opened(theme, {
+      invoicePrinter: { name: "Office", options },
+      errors: { invoice: "That printer is no longer on the list." },
+    });
+    const row = el.shadowRoot!.querySelector<WtCombobox>('[name="invoicePrinterId"]')!;
+    row.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
+    await row.updateComplete;
+    expect(row.shadowRoot!.querySelectorAll("[role=option]").length).toBe(2);
     await expectNoA11yViolations(host);
   });
 

@@ -10,6 +10,8 @@ import type { DeviceSheetPick, TillDeviceSheet } from "./device-sheet.js";
 import type { DeviceEquipment, EquipmentItem } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
+import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
+import { invoicePrinterOptions } from "../state/invoice-printer-options.js";
 
 const R2 = equipmentItem("r2", "Reader 2", { portable: true, provider: "sumup" });
 const R3 = equipmentItem("r3", "Reader 3", { portable: true, provider: "sumup" });
@@ -496,5 +498,256 @@ describe("till-device-sheet", () => {
     el.notice = { message: "Picked up Reader 3", tone: "info" };
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-pay-nfc]")).not.toBeNull();
+  });
+});
+
+describe("till-device-sheet: the Invoice printer row", () => {
+  const OPTIONS: InvoiceDeliveryOptions = {
+    printers: [
+      { id: "pp-office", name: "Office", kind: "a4", own: "invoice" },
+      { id: "pp-back", name: "Back office", kind: "a4", own: null },
+      { id: "p1", name: "Bar", kind: "receipt", own: "receipt" },
+      { id: "p2", name: "Terrace", kind: "receipt", own: null },
+    ],
+    emailAvailable: false,
+    emailNeedsReceiptContact: false,
+  };
+  const listed = (name: string) => ({ name, options: invoicePrinterOptions(OPTIONS, true) });
+
+  async function mountInvoice(props: Partial<TillDeviceSheet> = {}) {
+    const mounted = await mountSheet({ invoicePrinter: listed("Office"), ...props });
+    const invoicePicks: { value: string }[] = [];
+    mounted.el.addEventListener("device-sheet-invoice-pick", (event) =>
+      invoicePicks.push((event as CustomEvent<{ value: string }>).detail),
+    );
+    return { ...mounted, invoicePicks };
+  }
+
+  it("takes Receipt printer's place, closed on the printer Pay's line names, listing the full invoice screen's Printer rows", async () => {
+    const { el } = await mountInvoice();
+    expect(rows(el)).toEqual([
+      "cardReaderId",
+      "invoicePrinterId",
+      "paymentSlipPrinterId",
+      "cashDrawerPrinterId",
+    ]);
+    const row = box(el, "invoicePrinterId");
+    expect(row.label).toBe(t("equipment.invoice"));
+    expect(row.options).toEqual(invoicePrinterOptions(OPTIONS, true));
+    expect(row.value).toBe("a4");
+    el.invoicePrinter = null;
+    await el.updateComplete;
+    expect(rows(el)).toContain("receiptPrinterId");
+    expect(rows(el)).not.toContain("invoicePrinterId");
+  });
+
+  it("shows the named printer alone while the rows are unread", async () => {
+    const { el } = await mountInvoice({ invoicePrinter: { name: "Office", options: [] } });
+    const row = box(el, "invoicePrinterId");
+    expect(row.options.map((option) => option.label)).toEqual(["Office"]);
+    expect(row.options.find((option) => option.value === row.value)?.label).toBe("Office");
+  });
+
+  it("closes on the row its id names, not the first row with its name, and on the name alone when no row is that printer", async () => {
+    const twins = invoicePrinterOptions(
+      {
+        ...OPTIONS,
+        printers: OPTIONS.printers.map((printer) =>
+          printer.id === "pp-back" ? { ...printer, name: "Office" } : printer,
+        ),
+      },
+      true,
+    );
+    const { el } = await mountInvoice({
+      invoicePrinter: { name: "Office", row: "pp-back", options: twins },
+    });
+    expect(box(el, "invoicePrinterId").value).toBe("pp-back");
+    el.invoicePrinter = { name: "Office", row: null, options: twins };
+    await el.updateComplete;
+    const row = box(el, "invoicePrinterId");
+    expect(row.options).toHaveLength(twins.length + 1);
+    expect(twins.some((option) => option.value === row.value)).toBe(false);
+  });
+
+  it("raises its own event for a pick, never a device pick, and shows the pick while it saves", async () => {
+    const { el, picks, invoicePicks } = await mountInvoice();
+    await open(el);
+    await chooseOption(box(el, "invoicePrinterId"), "p2");
+    expect(invoicePicks).toEqual([{ value: "p2" }]);
+    expect(picks).toEqual([]);
+    el.saving = { role: "invoice", id: "p2" };
+    await el.updateComplete;
+    expect(box(el, "invoicePrinterId").value).toBe("p2");
+    expect(el.shadowRoot!.querySelector("[data-pay-note=invoice]")).not.toBeNull();
+  });
+
+  it("shows its refusal under it, and the switched-off warning only when it names the receipt printer", async () => {
+    const off = equipmentItem("p1", "Bar", { available: false });
+    const switchedOff = { ...equipment(), roles: [roleOf("receipt", off, [off])] };
+    const { el } = await mountInvoice({ equipment: switchedOff, errors: { invoice: "Gone" } });
+    expect(box(el, "invoicePrinterId").error).toBe("Gone");
+    const warning = () => el.shadowRoot!.querySelector("[data-pay-printer-warning]");
+    expect(warning()).toBeNull();
+    el.invoicePrinter = listed("Bar");
+    await el.updateComplete;
+    expect(warning()).not.toBeNull();
+  });
+
+  async function openInvoiceList(el: TillDeviceSheet) {
+    const field = box(el, "invoicePrinterId");
+    const trigger = field.shadowRoot!.querySelector<HTMLElement>(".trigger")!;
+    await userEvent.click(trigger);
+    await field.updateComplete;
+    await new Promise(requestAnimationFrame);
+    return { field, trigger };
+  }
+
+  it("lists the printers in the order it is given, its own first, as the full invoice screen's Printer field does", async () => {
+    const options: InvoiceDeliveryOptions = {
+      ...OPTIONS,
+      printers: [
+        { id: "pp-back", name: "Back office", kind: "a4", own: null },
+        { id: "pp-office", name: "Office", kind: "a4", own: "invoice" },
+        { id: "p1", name: "Bar", kind: "receipt", own: null },
+        { id: "p2", name: "Terrace", kind: "receipt", own: "receipt" },
+      ],
+    };
+    const { el } = await mountInvoice({
+      invoicePrinter: { name: "Office", options: invoicePrinterOptions(options, true) },
+    });
+    await open(el);
+    const { field } = await openInvoiceList(el);
+    const drawn = [...field.shadowRoot!.querySelectorAll('[role="group"]')].map((group) => [
+      group.querySelector(".group-heading")!.textContent!.trim(),
+      ...[...group.querySelectorAll('[role="option"] .option-label')].map((row) =>
+        row.textContent!.trim(),
+      ),
+    ]);
+    expect(drawn).toEqual([
+      [t("invoice.printers_a4"), "Office", "Back office"],
+      [t("invoice.printers_receipt"), "Terrace", "Bar"],
+    ]);
+  });
+
+  it.each([
+    [390, 844, "below"],
+    [1024, 768, "above"],
+  ] as const)(
+    "at %ipx by %ipx opens its list whole, %s the field and above Done, leaving the camera and rows where they were",
+    async (width, height, side) => {
+      film();
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      try {
+        await page.viewport(width, height);
+        const { el } = await mountInvoice({
+          invoicePrinter: { name: "Office", options: invoicePrinterOptions(OPTIONS, width < 800) },
+        });
+        await open(el);
+        const scroller = el.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+        const slip = el.shadowRoot!.querySelector("[data-device-sheet-row=payment_slip]")!;
+        const cameraTop = scanner(el)!.getBoundingClientRect().top;
+        const slipTop = slip.getBoundingClientRect().top;
+        const { field, trigger } = await openInvoiceList(el);
+        const list = field.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
+        const rows = field.shadowRoot!.querySelector<HTMLElement>(".list")!;
+        const done = el.shadowRoot!.querySelector("[data-device-sheet-done]")!;
+        expect(scroller.scrollTop).toBe(0);
+        expect(scanner(el)!.getBoundingClientRect().top).toBeCloseTo(cameraTop, 0);
+        expect(slip.getBoundingClientRect().top).toBeCloseTo(slipTop, 0);
+        const anchor = trigger.getBoundingClientRect();
+        if (side === "below") expect(list.top).toBeCloseTo(anchor.bottom, 0);
+        else expect(list.bottom).toBeCloseTo(anchor.top, 0);
+        expect(list.top).toBeGreaterThanOrEqual(scroller.getBoundingClientRect().top);
+        expect(list.bottom).toBeLessThanOrEqual(done.getBoundingClientRect().top);
+        expect(rows.scrollHeight - rows.clientHeight).toBeLessThanOrEqual(1);
+      } finally {
+        await page.viewport(viewport.width, viewport.height);
+      }
+    },
+  );
+
+  it("on a phone held sideways shows at least three rows of its list, cutting the next part-way, inside the sheet's scrolling part and with no room added, Done in view below it", async () => {
+    film();
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      await page.viewport(844, 390);
+      const { el } = await mountInvoice({
+        capabilities: ["print-receipt", "integrated-card-payment"],
+      });
+      await open(el);
+      const scroller = el.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+      const contentHeight = scroller.scrollHeight;
+      // Scrolled to the end, as a person scrolls to reach the field: 95 px above it, 56 below.
+      scroller.scrollTop = contentHeight;
+      const { field } = await openInvoiceList(el);
+      const list = field.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
+      const listbox = field.shadowRoot!.querySelector<HTMLElement>(".list")!;
+      const shown = listbox.getBoundingClientRect();
+      const rows = [...listbox.querySelectorAll(".group-heading, [role=option]")].map((row) =>
+        row.getBoundingClientRect(),
+      );
+      const done = el
+        .shadowRoot!.querySelector("[data-device-sheet-done]")!
+        .getBoundingClientRect();
+      expect(
+        rows.filter((row) => row.top >= shown.top - 0.5 && row.bottom <= shown.bottom + 0.5).length,
+      ).toBeGreaterThanOrEqual(3);
+      const quarter = (row: DOMRect) => row.height / 4 - 0.5;
+      expect(
+        rows.some(
+          (row) =>
+            shown.bottom - row.top >= quarter(row) && row.bottom - shown.bottom >= quarter(row),
+        ),
+      ).toBe(true);
+      expect(scroller.scrollHeight).toBe(contentHeight);
+      expect(getComputedStyle(field).marginBottom).toBe("0px");
+      expect(list.top).toBeGreaterThanOrEqual(scroller.getBoundingClientRect().top);
+      expect(list.bottom).toBeLessThanOrEqual(scroller.getBoundingClientRect().bottom);
+      expect(done.bottom).toBeLessThanOrEqual(390);
+    } finally {
+      await page.viewport(viewport.width, viewport.height);
+    }
+  });
+
+  it.each([
+    ["invoice", "invoicePrinterId"],
+    ["receipt", "receiptPrinterId"],
+  ] as const)(
+    "starts the %s row's refusal under its label, not at the box's edge",
+    async (role, name) => {
+      const words = "This device can no longer print invoices on that printer. Choose another.";
+      const { el } = await mountInvoice({
+        ...(role === "receipt" ? { invoicePrinter: null } : {}),
+        errors: { [role]: words },
+      });
+      await open(el);
+      const field = box(el, name);
+      const start = (node: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getClientRects()[0]!.left;
+      };
+      const label = start(field.shadowRoot!.querySelector(".field-label")!);
+      const refusal = field.shadowRoot!.querySelector("[data-error]")!;
+      expect(refusal.textContent).toBe(words);
+      expect(Math.abs(start(refusal) - label)).toBeLessThanOrEqual(1);
+      const fieldBox = field.shadowRoot!.querySelector(".field")!.getBoundingClientRect();
+      expect(refusal.getBoundingClientRect().right).toBeLessThanOrEqual(fieldBox.right);
+    },
+  );
+
+  it("starts its Saving… note where its refusal starts, under the label", async () => {
+    const { el } = await mountInvoice({ saving: { role: "invoice", id: "pp-back" } });
+    await open(el);
+    const field = box(el, "invoicePrinterId");
+    const start = (node: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getClientRects()[0]!.left;
+    };
+    const label = start(field.shadowRoot!.querySelector(".field-label")!);
+    const note = el.shadowRoot!.querySelector("[data-pay-note=invoice]")!;
+    expect(note.textContent).toBe(t("pay_equipment.saving"));
+    expect(Math.abs(start(note) - label)).toBeLessThanOrEqual(1);
   });
 });

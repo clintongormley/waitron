@@ -17,6 +17,7 @@ import "./equipment-scanner.js";
 import { equipmentTakeover, listedRole } from "./equipment-dialog.js";
 import { optionLabel } from "./equipment-labels.js";
 import { type PayNotice, payNotice, payNoticeStyles, printerWarning } from "./pay-equipment.js";
+import type { InvoicePrinterOption } from "./invoice-details-fields.js";
 import { t } from "../i18n/t.js";
 import type {
   DeviceEquipment,
@@ -39,10 +40,21 @@ export type DeviceSheetPick =
   | { role: EquipmentRole; id: string; takeOver: boolean; via: "list" }
   | { kind: EquipmentCode["kind"]; id: string; via: "scan" };
 
+/** Pay's Invoice printer row: the printer Pay's line names, and the full invoice screen's Printer
+ * rows, none while they are unread. A pick raises `device-sheet-invoice-pick` with the row. */
+export interface SheetInvoicePrinter {
+  name: string;
+  /** The row of the printer Pay's line names, found by its id; null when no row is that printer.
+   * Without it the row is found by `name`. */
+  row?: string | null;
+  options: InvoicePrinterOption[];
+}
+
+/** The row of a printer only Pay's line names. */
+const NAMED = "named";
+
 type SheetRole = "card_terminal" | "receipt" | "payment_slip" | "cash_drawer";
 
-/** Each row's flag is the one that offers what the row serves: Charge, a printed receipt or slip,
- * the drawer. */
 const ROWS: { role: SheetRole; name: string; needs: CapabilityFlag }[] = [
   { role: "card_terminal", name: "cardReaderId", needs: "integrated-card-payment" },
   { role: "receipt", name: "receiptPrinterId", needs: "print-receipt" },
@@ -117,7 +129,23 @@ export class TillDeviceSheet extends LitElement {
         display: flex;
         flex: 1;
         flex-direction: column;
+        min-height: 0;
         color: var(--wt-color-text);
+      }
+
+      /* Done stays outside the scroller, so the Invoice printer list, which stays inside its
+         scrolling box, never covers Done. */
+      .scroll {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      .scroll > * {
+        flex-shrink: 0;
       }
 
       till-equipment-scanner {
@@ -181,6 +209,12 @@ export class TillDeviceSheet extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
 
+      /* The saving note's and the refusal's text start under the boxed field's label. */
+      .note,
+      wt-combobox::part(error) {
+        padding-inline: calc(var(--wt-space-3) + var(--wt-field-line-width));
+      }
+
       .warning {
         margin: var(--wt-space-1) 0 0;
         padding-inline-start: var(--wt-space-2);
@@ -226,6 +260,8 @@ export class TillDeviceSheet extends LitElement {
   /** Why this device no longer has the reader it had, and what to do about it. */
   @property({ attribute: false }) readerReason: string | null = null;
   @property({ attribute: false }) readerHint: string | null = null;
+  /** Shown in Receipt printer's place while a full invoice is printed, whatever the flags. */
+  @property({ attribute: false }) invoicePrinter: SheetInvoicePrinter | null = null;
   /** A practice payment's reader: shown, never chosen. */
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
   @state() private open = false;
@@ -325,8 +361,6 @@ export class TillDeviceSheet extends LitElement {
     }));
     if (shown !== null && !role.choices.some((choice) => choice.id === shown.id))
       options.unshift({ value: shown.id, fixed: true, label: shown.name });
-    const note = saving === null ? "" : t("pay_equipment.saving");
-    const error = this.errors[row.role] ?? "";
     const warning = row.role === "receipt" ? printerWarning(payPrinterOf(this.equipment)) : null;
     const placeholder =
       row.role === "card_terminal"
@@ -334,16 +368,62 @@ export class TillDeviceSheet extends LitElement {
         : row.role === "cash_drawer"
           ? t("device_sheet.drawer_placeholder")
           : t("pay_equipment.printer_placeholder");
+    return this.#dropdown({ ...row, label, placeholder, options, value, warning }, (picked) =>
+      this.#onPick(role, value, picked),
+    );
+  }
+
+  #invoiceField(invoice: SheetInvoicePrinter): TemplateResult {
+    const options: ComboboxOption[] = [...invoice.options];
+    const named = options.find((option) =>
+      invoice.row === undefined ? option.label === invoice.name : option.value === invoice.row,
+    )?.value;
+    if (named === undefined) options.unshift({ value: NAMED, fixed: true, label: invoice.name });
+    const value = (this.saving?.role === "invoice" ? this.saving.id : undefined) ?? named ?? NAMED;
+    const printer = payPrinterOf(this.equipment);
+    const warning =
+      printer.kind === "switched_off" && printer.id === value ? printerWarning(printer) : null;
+    const row = {
+      role: "invoice" as const,
+      name: "invoicePrinterId",
+      label: t("equipment.invoice"),
+      placeholder: t("pay_equipment.printer_placeholder"),
+    };
+    return this.#dropdown({ ...row, options, value, warning, invoice: true }, (picked) => {
+      if (picked !== "" && picked !== value)
+        this.#emit<{ value: string }>("device-sheet-invoice-pick", { value: picked });
+    });
+  }
+
+  #dropdown(
+    field: {
+      role: EquipmentRole;
+      name: string;
+      label: string;
+      placeholder: string;
+      options: ComboboxOption[];
+      value: string;
+      warning: string | null;
+      /** The full invoice screen's Printer list, in its order. */
+      invoice?: boolean;
+    },
+    pick: (value: string) => void,
+  ): TemplateResult {
+    const { role, name, label, placeholder, options, value, warning, invoice = false } = field;
+    const note = this.saving?.role === role ? t("pay_equipment.saving") : "";
+    const error = this.errors[role] ?? "";
     // wt-combobox draws its hint for screen readers only; the note under the field is what is seen.
-    return html`<div data-device-sheet-row=${row.role}>
+    return html`<div data-device-sheet-row=${role}>
       <wt-combobox
         variant="boxed"
-        name=${row.name}
+        name=${name}
         search="never"
         label=${label}
         placeholder=${placeholder}
+        ?preserve-order=${invoice}
+        ?stay-in-box=${invoice}
         ?disabled=${this.disabled}
-        ?highlight=${this.highlighted.has(row.role)}
+        ?highlight=${this.highlighted.has(role)}
         .options=${options}
         .value=${live(value)}
         .hint=${note}
@@ -351,11 +431,11 @@ export class TillDeviceSheet extends LitElement {
         .invalid=${error !== ""}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           event.stopPropagation();
-          this.#onPick(role, value, event.detail.value);
+          pick(event.detail.value);
           this.requestUpdate();
         }}
       ></wt-combobox
-      >${note === "" ? nothing : html`<p class="note" aria-hidden="true" data-pay-note=${row.role}>${note}</p>`}${
+      >${note === "" ? nothing : html`<p class="note" aria-hidden="true" data-pay-note=${role}>${note}</p>`}${
         warning === null
           ? nothing
           : html`<p class="warning" role="status" data-pay-printer-warning>${warning}</p>`
@@ -365,6 +445,8 @@ export class TillDeviceSheet extends LitElement {
 
   #fields(): TemplateResult[] {
     return ROWS.flatMap((row) => {
+      if (row.role === "receipt" && this.invoicePrinter !== null)
+        return [this.#invoiceField(this.invoicePrinter)];
       if (!this.capabilities.includes(row.needs)) return [];
       const role =
         listedRole(this.equipment, row.role, this.capabilities) ?? this.#unlisted(row.role);
@@ -460,22 +542,24 @@ export class TillDeviceSheet extends LitElement {
     >
       ${this.badge ? html`<span slot="badge" class="badge" data-device-sheet-badge></span>` : nothing}
       <div class="content" data-keep-open>
-        ${
-          filming
-            ? html`<till-equipment-scanner
-                kind="any"
-                framed
-                keep-going
-                .caption=${t("device_sheet.caption")}
-                ?data-refused=${this.cameraRefused}
-                @equipment-scanned=${this.#scanned}
-                @wt-qr-unavailable=${() => (this.cameraRefused = true)}
-              ></till-equipment-scanner>`
-            : nothing
-        }
-        ${this.#hint()} ${this.#reason()}
-        <div class="fields">${this.#fields()}</div>
-        ${this.#asking()}
+        <div class="scroll">
+          ${
+            filming
+              ? html`<till-equipment-scanner
+                  kind="any"
+                  framed
+                  keep-going
+                  .caption=${t("device_sheet.caption")}
+                  ?data-refused=${this.cameraRefused}
+                  @equipment-scanned=${this.#scanned}
+                  @wt-qr-unavailable=${() => (this.cameraRefused = true)}
+                ></till-equipment-scanner>`
+              : nothing
+          }
+          ${this.#hint()} ${this.#reason()}
+          <div class="fields">${this.#fields()}</div>
+          ${this.#asking()}
+        </div>
         <div class="done">
           <wt-button variant="primary" data-device-sheet-done @click=${() => this.hide()}
             >${t("device_sheet.done")}</wt-button

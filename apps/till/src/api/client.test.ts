@@ -343,11 +343,15 @@ describe("TillApi", () => {
       },
     };
 
-    expect(await api.setOrderInvoiceChoice("order-1", choice)).toEqual({ revision: 4 });
+    const signal = new AbortController().signal;
+    expect(await api.setOrderInvoiceChoice("order-1", choice, { signal })).toEqual({
+      revision: 4,
+    });
     expect(fetchStub).toHaveBeenCalledWith(
       "/api/working-orders/order-1/invoice-choice",
       expect.objectContaining({
         method: "PUT",
+        signal,
         body: JSON.stringify(choice),
       }),
     );

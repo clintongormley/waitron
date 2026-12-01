@@ -815,6 +815,15 @@ test("links explanatory error text to the trigger and sets aria-invalid", async 
   expect(error.textContent).toBe("Choose at least one tag");
 });
 
+test("exposes its error text as the error part, so a screen can line it up with its own fields", async () => {
+  const { el } = await mountCombobox(
+    '<wt-combobox label="Dietary tags" error="Choose at least one tag"></wt-combobox>',
+  );
+  expect(el.shadowRoot!.querySelector('[part="error"]')!.textContent).toBe(
+    "Choose at least one tag",
+  );
+});
+
 test("wires the invalid property to aria-invalid independently of error text", async () => {
   const el = await mount("<wt-combobox invalid></wt-combobox>");
   expect(el.shadowRoot!.querySelector(".trigger")!.getAttribute("aria-invalid")).toBe("true");

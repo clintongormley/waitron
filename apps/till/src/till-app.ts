@@ -391,6 +391,7 @@ import type { PayInvoice } from "./widgets/pay-invoice-line.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import * as nothingToPay from "./state/counter-nothing-to-pay.js";
 import { localStorageOrNull } from "./state/local-storage.js";
+import { PayInvoicePrinter } from "./state/pay-invoice-printer.js";
 import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
 import { definitelyRefused, withinLimit } from "./state/write-answer.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
@@ -2628,7 +2629,7 @@ export class TillApp extends LitElement {
       else {
         this.#onInteraction();
         if (this.operatorName === "" || this.#loginPending) this.#pendingNfc = code;
-        else void this.#pickUpSticker(code);
+        else void this.#payPrinter.sticker(code);
       }
     },
     () => {
@@ -6191,7 +6192,7 @@ export class TillApp extends LitElement {
         this.#store.kitchenNote ?? undefined,
         this.#counterExpectedEdit(id),
         this.#store.dining,
-        this.#shownInvoiceOf(id),
+        payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), id),
         lateSend,
         edit,
         ...trailing,
@@ -6236,8 +6237,6 @@ export class TillApp extends LitElement {
       const asked = lateSendAsked(error, basketLines);
       const approval = asked === undefined ? lateSendApprovalAsked(error, lateSend) : undefined;
       if (asked !== undefined) this.#openCounterLateSend(asked, retry);
-      // Awaited before `finally` so `submitting` stays set while the managers are read: a second
-      // Pay tap meanwhile cannot open the late-send window under the PIN dialog.
       else if (approval !== undefined)
         await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
       else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
@@ -6409,7 +6408,7 @@ export class TillApp extends LitElement {
             {
               expectedEdit: this.#counterExpectedEdit(id),
               id,
-              shownInvoice: this.#shownInvoiceOf(id),
+              shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), id),
               lines: placed ? [] : basket,
               ...(placed || edit === undefined ? {} : { edit }),
               dining: this.#store.dining,
@@ -6514,8 +6513,6 @@ export class TillApp extends LitElement {
       const asked = lateSendAsked(error, basketLines);
       const approval = asked === undefined ? lateSendApprovalAsked(error, lateSend) : undefined;
       if (asked !== undefined) this.#openCounterLateSend(asked, retry);
-      // Awaited before `finally` so `submitting` stays set while the managers are read: a second
-      // Pay tap meanwhile cannot open the late-send window under the PIN dialog.
       else if (approval !== undefined)
         await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
       else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
@@ -7772,7 +7769,7 @@ export class TillApp extends LitElement {
     let collected = false;
     try {
       const language = this.#chosenReceiptLanguage(id);
-      const shown = this.#shownInvoiceOf(id);
+      const shown = payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), id);
       const result = await this.api.collectOrder(id, tender, language, null, shown);
       this.#saleSendEnded(id);
       if (session !== this.#operatorSession) return;
@@ -8422,7 +8419,7 @@ export class TillApp extends LitElement {
         let expectedEdit = observation?.expectedEdit;
         let shownInvoice =
           observation === undefined
-            ? this.#shownInvoiceOf(workingOrderId)
+            ? payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), workingOrderId)
             : observation.shownInvoice;
         if (observation === undefined) {
           expectedEdit = this.#draftSync?.expectedEditFor(workingOrderId);
@@ -10899,13 +10896,13 @@ export class TillApp extends LitElement {
         .autoPicking=${this.payAutoPicking}
         .readerReason=${reason?.line ?? null}
         .readerHint=${reason?.hint ?? null}
-        .equipmentBusy=${this.equipmentBusy}
+        .equipmentBusy=${this.equipmentBusy || this.#payPrinter.busy}
         .equipmentSaving=${this.payEquipmentSaving}
         .equipmentErrors=${this.payEquipmentErrors}
+        .invoicePrinter=${this.#payPrinter.sheet(open, choice.invoice, this.handheldMode)}
         @pay-equipment-pick=${(event: CustomEvent<PayEquipmentPick>) =>
           void this.#onPayEquipmentPick(event.detail)}
-        @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) =>
-          void this.#pickUpSticker(event.detail)}
+        @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) => void this.#payPrinter.sticker(event.detail)}
         @pay-equipment-nfc=${() => this.#askNfc()}
         @bill-pay-preview=${(event: CustomEvent<PayRequest>) => void this.#onBillPayPreview(event.detail)}
         @bill-pay-quote=${(event: CustomEvent<TablePayQuoteRequest>) => void this.#onBillPayQuote(event.detail)}
@@ -11004,20 +11001,26 @@ export class TillApp extends LitElement {
     });
   }
 
+  readonly #payPrinter = new PayInvoicePrinter(this, this.#store, {
+    paying: () => this.billPaying,
+    facts: () => this.#payInvoiceFacts(),
+    edit: (id, table) => (table ? this.#billChoiceEdit(id) : this.#counterExpectedEdit(id)),
+    choose: (choice) => (this.invoiceChoice = choice),
+    readOptions: (billId) => this.#readInvoiceDeliveryOptions(billId),
+    readPay: (open) => this.#readPayInvoiceOrder(open),
+    error: (message) => this.#setPayEquipmentError("invoice", message),
+    saving: (update) => (this.payEquipmentSaving = update(this.payEquipmentSaving)),
+    equipment: () => this.deviceEquipment,
+    pickDevice: (id) => this.#onPayEquipmentPick({ role: "invoice", id, takeOver: false }),
+    pickUpSticker: (code) => this.#pickUpSticker(code),
+  });
+
   #payInvoiceFacts() {
     return {
       bills: this.partyBills,
       chosen: this.invoiceChoice,
       stored: this.#counterStoredInvoice,
     };
-  }
-
-  #shownInvoiceOf(billId: string): ShownInvoice {
-    const facts = this.#payInvoiceFacts();
-    const chosen = facts.chosen?.orderId === billId ? facts.chosen.invoice : undefined;
-    const bill = facts.bills.find((row) => row.workingOrderId === billId);
-    const stored = facts.stored?.orderId === billId ? facts.stored : undefined;
-    return shownInvoiceOf(heldInvoiceOf(chosen, bill ?? stored));
   }
 
   /** Drops this till's Counter choice for `billId` once the box says the bill holds another, so the
@@ -14008,6 +14011,8 @@ export class TillApp extends LitElement {
     this.lateSendWindow = prompt;
   };
 
+  /** A Pay path awaits this before its `finally`, so `submitting` stays set while the managers are
+   * read: a second Pay tap meanwhile cannot open the late-send window under the PIN dialog. */
   async #askLateSendApproval(
     lateSend: LateSend,
     pinError: ApproverRefusal | undefined,
@@ -19548,7 +19553,7 @@ export class TillApp extends LitElement {
       expectedEdits: asked.expectedEdits,
       reason: open.reason,
       ...(override === undefined ? {} : { override }),
-      shownInvoice: this.#shownInvoiceOf(open.bill.workingOrderId),
+      shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), open.bill.workingOrderId),
     };
     const visit = this.#orderVisit;
     const sent = this.#sentNow();
@@ -19793,7 +19798,7 @@ export class TillApp extends LitElement {
       expectedEdits: asked.expectedEdits,
       submissionId,
       ...(printAnyway === true ? { printAnyway: true } : {}),
-      shownInvoice: this.#shownInvoiceOf(workingOrderId),
+      shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), workingOrderId),
     };
     const live = () => this.api === asked.api && this.#operatorSession === asked.session;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -20986,7 +20991,7 @@ export class TillApp extends LitElement {
           tender,
           expectedEdit,
           ...(closeZeroOnReader ? { closeZeroOnReader: true as const } : {}),
-          shownInvoice: this.#shownInvoiceOf(id),
+          shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), id),
           invoiced: bill?.receiptAvailable === true,
           outstanding: bill?.outstanding ?? tender.amount,
           bill: null,
@@ -21219,7 +21224,7 @@ export class TillApp extends LitElement {
               id: billId,
               lines: [],
               dining: this.#tableBillDining(billId),
-              shownInvoice: this.#shownInvoiceOf(billId),
+              shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), billId),
               ...(readerId === undefined ? {} : { readerId }),
             },
             () => !left() && this.#presentedNow(id) !== null,
@@ -21520,8 +21525,6 @@ export class TillApp extends LitElement {
         const asked = lateSendAsked(error, basketLines);
         if (asked !== undefined) return this.#openCounterLateSend(asked, retry);
         const approval = lateSendApprovalAsked(error, lateSend);
-        // Awaited before `finally` so `submitting` stays set while the managers are read: a second
-        // Pay tap meanwhile cannot open the late-send window under the PIN dialog.
         if (approval !== undefined)
           return await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
         if (isCustomItemRefusal(error)) return void this.#customItemPinAgain(() => retry(lateSend));

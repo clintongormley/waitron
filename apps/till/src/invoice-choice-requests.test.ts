@@ -1,6 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { billOf, invoiceOf, resetBillPayDrafts } from "../test/bill-pay-app.js";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import type { WtCombobox } from "@waitron/ui";
+import {
+  billOf,
+  deviceSheet,
+  flush,
+  invoiceOf,
+  openDeviceSheet,
+  resetBillPayDrafts,
+} from "../test/bill-pay-app.js";
+import { equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
 import {
   OFFICE,
   SPANISH_CUSTOMER,
@@ -722,6 +732,102 @@ describe("Pay's invoice choice", () => {
           invoiceType: "F2",
           recipient: null,
         },
+      ],
+    ]);
+  });
+
+  const back = { id: "pp-back", name: "Back office", kind: "a4" as const, own: null };
+  const terrace = { id: "p2", name: "Terrace", kind: "receipt" as const, own: null };
+  const office = equipmentItem("pp-office", "Office", { kind: "a4" });
+  const equipment = {
+    deviceId: "till-dev",
+    roles: [
+      roleOf("receipt", equipmentItem("p1", "Bar", { kind: "receipt" }), []),
+      roleOf("invoice", office, [office]),
+    ],
+  };
+  const onEquipment = () => ({
+    ...options({ printers: [OFFICE, back, terrace] }),
+    getDeviceEquipment: vi.fn().mockResolvedValue(equipment),
+    setDeviceEquipment: vi.fn().mockResolvedValue(equipment),
+  });
+  /** Picks each Printer row in turn in Pay's device sheet. */
+  async function pickInvoicePrinters(el: TillApp, values: string[]): Promise<void> {
+    await openDeviceSheet(el);
+    const row = () =>
+      deviceSheet(el)!.shadowRoot!.querySelector<WtCombobox>(
+        'wt-combobox[name="invoicePrinterId"]',
+      )!;
+    await vi.waitFor(() => expect(row()?.options.length).toBe(4));
+    for (const value of values) {
+      await chooseOption(row(), value);
+      await flush(el, 6);
+    }
+  }
+
+  it("a table's Invoice printer row on Pay's device sheet, an A4 printer then a receipt printer", async () => {
+    const { el, api } = await openTablePay({
+      ...onEquipment(),
+      ...savedBill({ medium: "a4", pagePrinterId: "pp-office", deviceId: "till-dev" }),
+    });
+    await pickInvoicePrinters(el, ["pp-back", "p2"]);
+    const body = (delivery: unknown) => [
+      "wo-4",
+      {
+        expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
+        revision: 7,
+        invoiceType: "F1",
+        recipient: {
+          taxId: "12345678Z",
+          legalName: "Example Guest",
+          address: "1 Main Street, 28013 Madrid, Madrid",
+          countryCode: "ES",
+        },
+        delivery,
+      },
+      { signal: expect.any(AbortSignal) },
+    ];
+    expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls).toEqual([
+      body({ medium: "a4", pagePrinterId: "pp-back" }),
+      body({ medium: "receipt", printerId: "p2" }),
+    ]);
+  });
+
+  it("the Counter's Invoice printer row on Pay's device sheet, after Use full invoice from Pay", async () => {
+    const { el, api } = await retrievedCounterOrder(expectedEdit, onEquipment());
+    await openCounterPay(el);
+    const form = await openPayInvoice(el);
+    await fill(form, { ...SPANISH_CUSTOMER, delivery: "a4" });
+    await useFullInvoice(el, form);
+    vi.mocked(api.setOrderInvoiceChoice).mockResolvedValue({ revision: 5 });
+    await pickInvoicePrinters(el, ["p2"]);
+    const recipient = {
+      taxId: "12345678Z",
+      legalName: "Example Guest",
+      address: "1 Main Street, 28013 Madrid, Madrid",
+      countryCode: "ES",
+    };
+    expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls).toEqual([
+      [
+        "wo-1",
+        {
+          revision: 3,
+          invoiceType: "F1",
+          recipient,
+          delivery: { medium: "a4", pagePrinterId: "pp-office" },
+          expectedEdit,
+        },
+      ],
+      [
+        "wo-1",
+        {
+          revision: 4,
+          invoiceType: "F1",
+          recipient,
+          delivery: { medium: "receipt", printerId: "p2" },
+          expectedEdit,
+        },
+        { signal: expect.any(AbortSignal) },
       ],
     ]);
   });

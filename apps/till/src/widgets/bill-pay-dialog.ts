@@ -20,6 +20,7 @@ import {
   quietWays,
 } from "./quiet-pay.js";
 import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
+import type { SheetInvoicePrinter } from "./device-sheet.js";
 import { helpAnchorStyles, helpBadge } from "./help-badge.js";
 import { recoveryLink } from "./recovery-refusal.js";
 import { renderPayInvoiceLine, type PayInvoice } from "./pay-invoice-line.js";
@@ -311,6 +312,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) equipmentSaving: { role: EquipmentRole; id: string } | null =
     null;
   @property({ attribute: false }) equipmentErrors: Partial<Record<EquipmentRole, string>> = {};
+  @property({ attribute: false }) invoicePrinter: SheetInvoicePrinter | null = null;
   @property({ attribute: false }) readerReason: string | null = null;
   @property({ attribute: false }) readerHint: string | null = null;
   @property({ type: Boolean }) canScan = false;

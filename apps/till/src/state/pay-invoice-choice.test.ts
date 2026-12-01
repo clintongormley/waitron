@@ -16,7 +16,7 @@ describe("Pay's saved full invoice line", () => {
         balanceOf(),
         null,
       )?.delivery,
-    ).toEqual({ by: "print", printer: "Upstairs" });
+    ).toEqual({ by: "print", printer: "Upstairs", printerId: "pp-up" });
   });
 
   it("says where an emailed one goes", () => {
@@ -73,13 +73,14 @@ describe("Pay's saved full invoice line", () => {
     });
 
     it.each([
-      ["an A4 invoice printer", office, "Office"],
-      ["a receipt invoice printer", bar, "Bar"],
-      ["no invoice printer, by its receipt printer", null, "Counter"],
-    ] as const)("names this device's printer: %s", (_name, invoice, printer) => {
+      ["an A4 invoice printer", office, "Office", "pp-office"],
+      ["a receipt invoice printer", bar, "Bar", "p-bar"],
+      ["no invoice printer, by its receipt printer", null, "Counter", "p-counter"],
+    ] as const)("names this device's printer: %s", (_name, invoice, printer, printerId) => {
       expect(payInvoiceOf(elsewhere, here(invoice), balanceOf(), null)?.delivery).toEqual({
         by: "print",
         printer,
+        printerId,
       });
     });
 
@@ -91,7 +92,7 @@ describe("Pay's saved full invoice line", () => {
           balanceOf(),
           null,
         )?.delivery,
-      ).toEqual({ by: "print", printer: "Upstairs" });
+      ).toEqual({ by: "print", printer: "Upstairs", printerId: "pp-up" });
     });
 
     it("names a receipt printer this device saved, and its own receipt printer for one it is not offered", () => {
@@ -102,10 +103,12 @@ describe("Pay's saved full invoice line", () => {
       expect(payInvoiceOf(receipt("p-bar"), here(office), balanceOf(), null)?.delivery).toEqual({
         by: "print",
         printer: "Bar",
+        printerId: "p-bar",
       });
       expect(payInvoiceOf(receipt("p-gone"), here(office), balanceOf(), null)?.delivery).toEqual({
         by: "print",
         printer: "Counter",
+        printerId: "p-counter",
       });
     });
 
@@ -123,6 +126,7 @@ describe("Pay's saved full invoice line", () => {
       expect(payInvoiceOf(savedHere("p-side"), equipment, balanceOf(), null)?.delivery).toEqual({
         by: "print",
         printer: "Counter",
+        printerId: "p-counter",
       });
     });
 
@@ -137,6 +141,7 @@ describe("Pay's saved full invoice line", () => {
       expect(payInvoiceOf(savedHere("p-bar"), equipment, balanceOf(), null)?.delivery).toEqual({
         by: "print",
         printer: "Counter",
+        printerId: "p-counter",
       });
     });
 
@@ -151,6 +156,7 @@ describe("Pay's saved full invoice line", () => {
       expect(payInvoiceOf(savedHere("p-bar"), equipment, balanceOf(), null)?.delivery).toEqual({
         by: "print",
         printer: "Counter",
+        printerId: "p-counter",
       });
     });
 
@@ -170,6 +176,7 @@ describe("Pay's saved full invoice line", () => {
       expect(payInvoiceOf(elsewhere, here(office), balanceOf(), null, false)?.delivery).toEqual({
         by: "print",
         printer: "Office",
+        printerId: "pp-office",
       });
     });
 
@@ -206,6 +213,7 @@ describe("Pay's saved full invoice line", () => {
       expect(payInvoiceChoiceFor(open, facts(true)).invoice?.delivery).toEqual({
         by: "print",
         printer: "Bar",
+        printerId: "p-bar",
       });
       expect(payInvoiceChoiceFor(open, facts(false)).invoice?.delivery).toBeNull();
     });
@@ -216,7 +224,7 @@ describe("Pay's saved full invoice line", () => {
         delivery: { medium: "receipt", printerId, deviceId: "till" } as const,
       });
       expect(payInvoiceOf(receipt("p-counter"), here(office), balanceOf(), null)?.delivery).toEqual(
-        { by: "print", printer: "Counter" },
+        { by: "print", printer: "Counter", printerId: "p-counter" },
       );
       const ownBar = {
         deviceId: "till",
@@ -225,6 +233,7 @@ describe("Pay's saved full invoice line", () => {
       expect(payInvoiceOf(receipt("p-bar"), ownBar, balanceOf(), null)?.delivery).toEqual({
         by: "print",
         printer: "Bar",
+        printerId: "p-bar",
       });
     });
   });

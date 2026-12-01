@@ -392,3 +392,170 @@ test("a field beside the open one, cut by the panel's top edge down past the ope
   expect(list.top).toBeCloseTo(field.bottom, 0);
   expect(list.bottom).toBeLessThanOrEqual(body.getBoundingClientRect().bottom - 8);
 });
+
+// `stay-in-box` places the list inside the same box, adding no room to it. The body here runs
+// from 40 px to `height` − 80 px.
+test("with stay-in-box the list opens below a field that has room for it in the box, scrolling nothing", async () => {
+  const { el, body, trigger, popup } = await inPanel({
+    height: 600,
+    before: 0,
+    attributes: "stay-in-box",
+  });
+  await open(trigger);
+  const list = popup.getBoundingClientRect();
+  expect(body.scrollTop).toBe(0);
+  expect(el.style.marginBlockEnd).toBe("");
+  expect(list.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+  expect(list.bottom).toBeLessThanOrEqual(body.getBoundingClientRect().bottom - 8);
+});
+
+test("with stay-in-box the list opens above a field whose room below in the box is short, scrolling nothing and adding no room", async () => {
+  // Field 340–396 px: 116 px below it in the box, 292 above, and five rows need about 250.
+  const { el, body, trigger, popup } = await inPanel({
+    height: 600,
+    before: 300,
+    after: 0,
+    attributes: "stay-in-box",
+  });
+  const field = trigger.getBoundingClientRect();
+  await open(trigger);
+  const list = popup.getBoundingClientRect();
+  const listbox = el.shadowRoot!.querySelector<HTMLElement>(".list")!;
+  expect(body.scrollTop).toBe(0);
+  expect(trigger.getBoundingClientRect().top).toBeCloseTo(field.top, 0);
+  expect(getComputedStyle(el).marginBottom).toBe("0px");
+  expect(list.bottom).toBeCloseTo(field.top, 0);
+  expect(list.top).toBeGreaterThanOrEqual(body.getBoundingClientRect().top + 8);
+  expect(listbox.scrollHeight - listbox.clientHeight).toBeLessThanOrEqual(1);
+});
+
+test("with stay-in-box a list too tall for either side is cut to the larger room inside the box", async () => {
+  // Body 40–320 px, field 140–196 px: 116 px below in the box, 92 above.
+  const { el, body, trigger, popup } = await inPanel({
+    height: 400,
+    before: 100,
+    rows: 20,
+    attributes: "stay-in-box",
+  });
+  await open(trigger);
+  const list = popup.getBoundingClientRect();
+  const listbox = el.shadowRoot!.querySelector<HTMLElement>(".list")!;
+  expect(body.scrollTop).toBe(0);
+  expect(list.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+  expect(list.bottom).toBeCloseTo(body.getBoundingClientRect().bottom - 8, 0);
+  expect(listbox.scrollHeight).toBeGreaterThan(listbox.clientHeight);
+});
+
+/** How many rows the open list shows whole, and whether its bottom edge cuts a row between a
+ * quarter and three quarters of the way down, so it reads as going on. */
+function rowsShown(el: WtCombobox) {
+  const listbox = el.shadowRoot!.querySelector<HTMLElement>(".list")!;
+  const shown = listbox.getBoundingClientRect();
+  const rows = [...listbox.querySelectorAll("[role=option]")].map((row) =>
+    row.getBoundingClientRect(),
+  );
+  const quarter = (row: DOMRect) => row.height / 4 - 0.5;
+  return {
+    whole: rows.filter((row) => row.top >= shown.top - 0.5 && row.bottom <= shown.bottom + 0.5)
+      .length,
+    cut: rows.some(
+      (row) => shown.bottom - row.top >= quarter(row) && row.bottom - shown.bottom >= quarter(row),
+    ),
+  };
+}
+
+test("with stay-in-box a list cut to its room ends a row that would show almost whole at three quarters of it", async () => {
+  // Body 40–350 px, field 140–196 px, nothing to scroll: 146 px below it, which shows all but the
+  // last few px of a third row.
+  const { el, trigger, popup } = await inPanel({
+    height: 430,
+    before: 100,
+    rows: 20,
+    attributes: "stay-in-box",
+  });
+  await open(trigger);
+  expect(popup.getBoundingClientRect().top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+  expect(rowsShown(el)).toEqual({ whole: 2, cut: true });
+});
+
+test("with stay-in-box, when neither side has room for three rows, the box scrolls its field to its top, adding no room, and the list opens below", async () => {
+  // Body 40–306 px, field 180–236 px: 132 px above it, 62 below; three rows need about 150.
+  // Scrolled, 202 px below it, which ends a few px into a fifth row.
+  const { el, body, trigger, popup } = await inPanel({
+    height: 386,
+    before: 140,
+    after: 400,
+    rows: 20,
+    attributes: "stay-in-box",
+  });
+  const content = body.scrollHeight;
+  await open(trigger);
+  const field = trigger.getBoundingClientRect();
+  const list = popup.getBoundingClientRect();
+  expect(body.scrollTop).toBe(140);
+  expect(field.top).toBeCloseTo(body.getBoundingClientRect().top, 0);
+  expect(list.top).toBeCloseTo(field.bottom, 0);
+  expect(list.bottom).toBeLessThanOrEqual(body.getBoundingClientRect().bottom - 8);
+  expect(body.scrollHeight).toBe(content);
+  expect(getComputedStyle(el).marginBottom).toBe("0px");
+  expect(rowsShown(el).whole).toBeGreaterThanOrEqual(3);
+  expect(rowsShown(el).cut).toBe(true);
+});
+
+test("with stay-in-box, at the end of the box's content with no room for three rows either side, the box scrolls back until the field meets its foot, and the list opens above", async () => {
+  // Body 40–306 px scrolled to its end: field 180–236 px, 132 px above it, 62 below. Scrolled
+  // back, 202 px above it, which ends a few px into a fifth row.
+  const { el, body, trigger, popup } = await inPanel({
+    height: 386,
+    before: 400,
+    after: 70,
+    rows: 20,
+    attributes: "stay-in-box",
+  });
+  const content = body.scrollHeight;
+  body.scrollTop = content;
+  const end = body.scrollTop;
+  await open(trigger);
+  const field = trigger.getBoundingClientRect();
+  const list = popup.getBoundingClientRect();
+  expect(body.scrollTop).toBe(end - 70);
+  expect(field.bottom).toBeCloseTo(body.getBoundingClientRect().bottom, 0);
+  expect(list.bottom).toBeCloseTo(field.top, 0);
+  expect(list.top).toBeGreaterThanOrEqual(body.getBoundingClientRect().top + 8);
+  expect(body.scrollHeight).toBe(content);
+  expect(getComputedStyle(el).marginBottom).toBe("0px");
+  expect(rowsShown(el).whole).toBeGreaterThanOrEqual(3);
+  expect(rowsShown(el).cut).toBe(true);
+});
+
+test("with stay-in-box and no scrolling box around it, a field near the window's foot opens its list above, inside the window", async () => {
+  const el = (await mount(
+    `<wt-combobox label="Printer" search="never" stay-in-box></wt-combobox>`,
+  )) as WtCombobox;
+  host.style.cssText = `position: fixed; left: 0; width: 360px; top: ${innerHeight - 100}px`;
+  el.options = options(5);
+  await el.updateComplete;
+  const { trigger, popup } = parts(el);
+  await open(trigger);
+  const list = popup.getBoundingClientRect();
+  expect(list.bottom).toBeCloseTo(trigger.getBoundingClientRect().top, 0);
+  expect(list.top).toBeGreaterThanOrEqual(8);
+});
+
+test("with stay-in-box the part of a box above the window is no room for the list", async () => {
+  // The box runs from −400 to 400 px and the field from 150 to 206 px: 186 px below it, 142 above
+  // inside the window, 542 above counting the hidden part. Twenty rows fit neither.
+  const box = await mount(
+    `<div style="overflow-y: scroll; height: 800px"><div style="height: 550px"></div><wt-combobox label="Printer" search="never" stay-in-box></wt-combobox><div style="height: 900px"></div></div>`,
+  );
+  host.style.cssText = "position: fixed; left: 0; width: 360px; top: -400px";
+  const el = box.querySelector<WtCombobox>("wt-combobox")!;
+  el.options = options(20);
+  await el.updateComplete;
+  const { trigger, popup } = parts(el);
+  await open(trigger);
+  const list = popup.getBoundingClientRect();
+  expect(trigger.getBoundingClientRect().top).toBeCloseTo(150, 0);
+  expect(list.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+  expect(list.bottom).toBeCloseTo(400 - 8, 0);
+});

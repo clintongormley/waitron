@@ -8,7 +8,7 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.js";
 import type { PayInvoice, PayInvoiceDelivery } from "../widgets/pay-invoice-line.js";
 import type { storedInvoiceOf } from "./bill-state.js";
-import { heldInvoiceOf, type HeldInvoice } from "./held-invoice.js";
+import { heldInvoiceOf, shownInvoiceOf, type HeldInvoice } from "./held-invoice.js";
 import { ownInvoicePrinter, savedElsewhere } from "./invoice-printer-here.js";
 import type { PayingOrder } from "./table-pay-quote.js";
 
@@ -62,17 +62,21 @@ function deliveryOf(
   const elsewhere = savedElsewhere(delivery, equipment?.deviceId);
   const own = elsewhere ? ownInvoicePrinter(equipment) : null;
   if (own !== null && (printsReceipts || own.kind === "a4"))
-    return { by: "print", printer: own.name };
-  if (delivery.medium === "a4" && !elsewhere)
-    return { by: "print", printer: printerName(equipment, delivery.pagePrinterId) };
+    return { by: "print", printer: own.name, printerId: own.id };
+  if (delivery.medium === "a4" && !elsewhere) {
+    const printerId = delivery.pagePrinterId;
+    return { by: "print", printer: printerName(equipment, printerId), printerId };
+  }
+  const printerId = delivery.medium === "receipt" && !elsewhere ? delivery.printerId : undefined;
   const chosen =
-    delivery.medium === "receipt" && delivery.printerId !== undefined && !elsewhere
-      ? invoiceReceiptPrinterName(equipment, delivery.printerId, printsReceipts)
-      : null;
-  if (chosen !== null) return { by: "print", printer: chosen };
+    printerId === undefined
+      ? null
+      : invoiceReceiptPrinterName(equipment, printerId, printsReceipts);
+  if (printerId !== undefined && chosen !== null)
+    return { by: "print", printer: chosen, printerId };
   if (!printsReceipts) return null;
-  const receipt = equipment?.roles.find((role) => role.role === "receipt")?.resolved?.name;
-  return receipt === undefined ? null : { by: "print", printer: receipt };
+  const receipt = equipment?.roles.find((role) => role.role === "receipt")?.resolved;
+  return receipt == null ? null : { by: "print", printer: receipt.name, printerId: receipt.id };
 }
 
 /** The server refuses Receipt instead once a payment other than an advance is received
@@ -193,4 +197,15 @@ export async function focusPayInvoice(
   );
   await line?.updateComplete;
   if (still()) line?.focus();
+}
+
+/** What a payment or print of bill `billId` names as the invoice this till holds for it. */
+export function shownInvoiceFor(
+  facts: Pick<PayInvoiceFacts, "bills" | "chosen" | "stored">,
+  billId: string,
+): ReturnType<typeof shownInvoiceOf> {
+  const chosen = facts.chosen?.orderId === billId ? facts.chosen.invoice : undefined;
+  const bill = facts.bills.find((row) => row.workingOrderId === billId);
+  const stored = facts.stored?.orderId === billId ? facts.stored : undefined;
+  return shownInvoiceOf(heldInvoiceOf(chosen, bill ?? stored));
 }

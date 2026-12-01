@@ -1299,7 +1299,9 @@ again after choosing a tip, then press **Take payment** and give that change to 
 
 **Card and reader.** The contactless icon at the top of Pay opens **Equipment**. Scan the Waitron
 labels of the reader and printers you are using with the camera, one after another, or choose them
-from the lists, then press **Done**. On a handheld, on a bill already presented or on the
+from the lists, then press **Done**. While a full invoice is to be printed, **Invoice printer**
+stands where **Receipt printer** was: choosing a printer there, or scanning its label, sends this
+invoice to it, and a printer chosen from the list also becomes this device's invoice printer. On a handheld, on a bill already presented or on the
 confirmation, open **Reader and printer** and use **Change** or **QR**. Check the amount on
 **Charge** before pressing it.
 To use a separate machine, follow [Use another card machine](table-service.md#outside-card).
