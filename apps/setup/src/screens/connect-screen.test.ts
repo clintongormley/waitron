@@ -388,6 +388,25 @@ describe("setup-connect-screen: Start again", () => {
     expect(seen).toEqual([undefined, "h2"]);
   });
 
+  it("restores the full-list instructions, Servers link and same-box retry after reload", async () => {
+    const api = stubApi({ state: "ended", reason: "membership_full", primaryUrl: MAIN });
+    api.startJoin.mockResolvedValue({ ...STARTED, code: "105377", handle: "h2" });
+    const { el } = await mount(api, { handle: "h1" });
+
+    expect(text(el, "[data-test=state]").replace(/\s+/g, " ")).toContain(
+      "The main box's list of boxes is full.",
+    );
+    expect(text(el, "[data-test=state]")).toContain(
+      "If a box is already removed, choose Clear from list on it. Otherwise, choose Remove from venue",
+    );
+    expect(q(el, "[data-test=state] a[data-test=servers-page]")?.getAttribute("href")).toBe(
+      `${MAIN}/servers`,
+    );
+    await press(el, "start-again");
+    await vi.waitFor(() => expect(text(el, "[data-test=code]")).toBe("105\u00a0377"));
+    expect(api.startJoin).toHaveBeenCalledWith(MAIN, undefined);
+  });
+
   it("returns to the address when it does not know the main box", async () => {
     const { el, api } = await mount(stubApi({ state: "elsewhere" }));
     await press(el, "start-again");

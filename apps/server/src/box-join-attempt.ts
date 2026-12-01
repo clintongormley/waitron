@@ -85,7 +85,7 @@ export type JoinAttemptState =
     }
   | { state: "approved" }
   /** `unknown`: the main box ended the request for a reason this box does not know. */
-  | { state: "ended"; reason: JoinEndReason | "unknown" }
+  | { state: "ended"; reason: JoinEndReason | "unknown"; primaryUrl?: string }
   | { state: "failed"; error: ErrorCode };
 
 /**
@@ -318,7 +318,10 @@ export function createBoxJoinAttempt(deps: BoxJoinAttemptDeps) {
     }
     if (isRecord(answer) && answer.state === "ended") {
       const reason = JOIN_END_REASONS.find((r) => r === answer.reason) ?? "unknown";
-      attempt.state = { state: "ended", reason };
+      attempt.state =
+        reason === "membership_full"
+          ? { state: "ended", reason, primaryUrl: attempt.base.origin }
+          : { state: "ended", reason };
       return true;
     }
     if (sent?.status === 404 && refusalOf(sent.text).code === "mirror.join_not_found") {

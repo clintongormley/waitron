@@ -392,8 +392,20 @@ export function mountBoxJoinPersonApi(
   app.post("/management-api/box-joins/:id/check", (c) =>
     run(c, log, async () => {
       await guard(c, true);
-      const view = listedView(c.req.param("id"));
-      await refuseJoinBeforeApproving(deps, view.hello.newNodeId, newBoxNow(view));
+      const requestId = c.req.param("id");
+      const view = listedView(requestId);
+      try {
+        await refuseJoinBeforeApproving(deps, view.hello.newNodeId, newBoxNow(view));
+      } catch (error) {
+        if (
+          codeOf(error) === "mirror.membership_full" &&
+          !requests.refuseFull(requestId, "waiting")
+        ) {
+          listedView(requestId);
+          throw new AppError("mirror.join_in_progress", {});
+        }
+        throw error;
+      }
       return c.json({ code: view.code, newConfirmed: view.newConfirmed });
     }),
   );
@@ -465,7 +477,9 @@ export function mountBoxJoinPersonApi(
           throw new AppError("mirror.join_stopped_after_listing", {});
       } catch (error) {
         if (!listed) {
-          requests.approve.abandon(requestId);
+          if (codeOf(error) === "mirror.membership_full")
+            requests.refuseFull(requestId, "building");
+          else requests.approve.abandon(requestId);
           throw error;
         }
         // The chart names the spare now, so neither a second approve nor the new box's cancel follows.
