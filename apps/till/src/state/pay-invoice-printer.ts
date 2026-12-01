@@ -1,3 +1,4 @@
+import type { ReactiveController, ReactiveControllerHost } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { DeviceEquipment, EquipmentRole } from "../api/device-session-api.js";
 import type { PartyBill } from "../api/floor-api.js";
@@ -12,6 +13,7 @@ import type { EquipmentCode } from "./equipment-nfc.js";
 import { invoicePrinterOptions, rowDelivery, rowPrinter } from "./invoice-printer-options.js";
 import type { PayInvoiceFacts } from "./pay-invoice-choice.js";
 import type { BillPaying, PayingOrder } from "./table-pay-quote.js";
+import type { WorkingOrderStore } from "./working-order.js";
 import { definitelyRefused } from "./write-answer.js";
 
 /** The delivery options read for the bill Pay is open on; null options when the read failed. */
@@ -65,41 +67,71 @@ type FullInvoice = {
   recipient: InvoiceRecipient;
   delivery: InvoiceDeliveryChoice;
 };
+type Host = ReactiveControllerHost & HTMLElement & { api: TillApi };
 
 /** What Pay's Invoice printer row reads and changes in the till. */
-export interface PayPrinterHost {
-  api(): TillApi;
+export interface PayPrinterTill {
   paying(): BillPaying | null;
-  payingNow(id: number): BillPaying | null;
-  invoice(open: BillPaying): PayInvoice | null;
   facts(): Pick<PayInvoiceFacts, "bills" | "chosen" | "stored">;
-  /** The revision and edit a choice for the bill is saved under; null when it cannot be saved now. */
-  target(open: BillPaying): { revision: number; expectedEdit: BillEditExpected | null } | null;
-  /** A saved choice the till keeps for itself: the Counter's. */
-  saved(open: BillPaying, session: number, revision: number, invoice: FullInvoice): void;
+  /** The edit a choice for bill `id` is saved under; null when it cannot be saved now. */
+  edit(id: string, table: boolean): BillEditExpected | null;
+  /** Keeps the Counter's saved choice as this till's own. */
+  choose(choice: { orderId: string; invoice: FullInvoice; saved: true }): void;
   readOptions(billId: string): Promise<InvoiceDeliveryOptions | null>;
-  readPay(open: BillPaying): Promise<void>;
-  session(): number;
+  readPay(open: BillPaying): Promise<unknown>;
   error(message: string | null): void;
   saving(update: (saving: Saving) => Saving): void;
   equipment(): DeviceEquipment | null;
   pickDevice(id: string): Promise<void>;
   pickUpSticker(code: EquipmentCode): Promise<void>;
-  changed(): void;
 }
 
 /**
  * Pay's Invoice printer row: a pick, or a printer's scanned sticker, moves this bill's invoice with
  * its customer unchanged; a pick then makes the printer this device's invoice printer, as the
- * Receipt printer row does, and a sticker is then picked up as any sticker is.
+ * Receipt printer row does, and a sticker is then picked up as any sticker is. Listens on the app
+ * for the sheet's `pay-device-sheet-open` and `pay-invoice-printer`.
  */
-export class PayInvoicePrinter {
+export class PayInvoicePrinter implements ReactiveController {
   #read: PayInvoiceOptions | null = null;
+  /** Pay's line as last drawn, for the Pay window it was drawn in. */
+  #drawn: { id: number; invoice: PayInvoice | null } | null = null;
+  readonly #opened = (event: Event) => {
+    const open = this.till.paying();
+    if (open !== null) void this.read(open.billId);
+    event.stopPropagation();
+  };
+  readonly #picked = (event: Event) => {
+    event.stopPropagation();
+    void this.pick((event as CustomEvent<{ value: string }>).detail.value);
+  };
 
-  constructor(private readonly host: PayPrinterHost) {}
+  constructor(
+    private readonly host: Host,
+    private readonly store: WorkingOrderStore,
+    private readonly till: PayPrinterTill,
+  ) {
+    host.addController(this);
+  }
 
-  sheet(open: BillPaying, handheld: boolean): SheetInvoicePrinter | null {
-    return sheetInvoicePrinter(this.host.invoice(open), this.#optionsOf(open.billId), handheld);
+  hostConnected(): void {
+    this.host.addEventListener("pay-device-sheet-open", this.#opened);
+    this.host.addEventListener("pay-invoice-printer", this.#picked);
+  }
+
+  hostDisconnected(): void {
+    this.host.removeEventListener("pay-device-sheet-open", this.#opened);
+    this.host.removeEventListener("pay-invoice-printer", this.#picked);
+  }
+
+  /** The row for Pay window `open`, whose line shows `invoice`. */
+  sheet(
+    open: BillPaying,
+    invoice: PayInvoice | null,
+    handheld: boolean,
+  ): SheetInvoicePrinter | null {
+    this.#drawn = { id: open.id, invoice };
+    return sheetInvoicePrinter(invoice, this.#optionsOf(open.billId), handheld);
   }
 
   #optionsOf(billId: string): InvoiceDeliveryOptions | null {
@@ -107,73 +139,81 @@ export class PayInvoicePrinter {
   }
 
   #shown(open: BillPaying | null): open is BillPaying {
-    return open !== null && sheetInvoicePrinter(this.host.invoice(open), null, false) !== null;
+    const invoice = this.#drawn?.id === open?.id ? this.#drawn!.invoice : null;
+    return open !== null && sheetInvoicePrinter(invoice, null, false) !== null;
   }
 
   /** Reads the rows when the sheet opens over a printed full invoice, and after a refusal. */
   async read(billId: string): Promise<void> {
-    if (!this.#shown(this.host.paying())) return;
-    const options = await this.host.readOptions(billId);
-    if (this.host.paying()?.billId !== billId) return;
+    if (!this.#shown(this.till.paying())) return;
+    const options = await this.till.readOptions(billId);
+    if (this.till.paying()?.billId !== billId) return;
     this.#read = { billId, options };
-    this.host.changed();
+    this.host.requestUpdate();
   }
 
   async pick(value: string): Promise<void> {
     const options = this.#read?.options ?? null;
     if (!(await this.#move(value))) return;
-    const id = devicePrinterPick(options, value, this.host.equipment());
-    if (id !== undefined) await this.host.pickDevice(id);
+    const id = devicePrinterPick(options, value, this.till.equipment());
+    if (id !== undefined) await this.till.pickDevice(id);
   }
 
   async sticker(code: EquipmentCode): Promise<void> {
-    const open = this.host.paying();
+    const open = this.till.paying();
     const listed =
       code.kind === "printer" &&
       this.#shown(open) &&
       rowDelivery(this.#optionsOf(open.billId), code.id) !== undefined;
     if (listed) await this.#move(code.id);
-    await this.host.pickUpSticker(code);
+    await this.till.pickUpSticker(code);
   }
 
   /** True once the bill's choice is saved. */
   async #move(value: string): Promise<boolean> {
-    const { host } = this;
-    const open = host.paying();
+    const { till, store } = this;
+    const open = till.paying();
     if (open === null || open.busy) return false;
-    const delivery = rowDelivery(this.#optionsOf(open.billId), value);
-    const recipient = payFullRecipient(open, host.facts());
-    if (delivery === undefined || recipient === null) return false;
-    const target = host.target(open);
-    if (target === null) return false;
-    const session = host.session();
+    const { billId } = open;
+    const table = open.surface === "table";
+    const delivery = rowDelivery(this.#optionsOf(billId), value);
+    const recipient = payFullRecipient(open, till.facts());
+    const bill = till.facts().bills.find((row) => row.workingOrderId === billId);
+    const revision = table ? bill?.revision : store.revision;
+    if (delivery === undefined || recipient === null || revision === undefined) return false;
+    const expectedEdit = till.edit(billId, table);
+    if (table && expectedEdit === null) return false;
+    const still = () => till.paying()?.id === open.id;
     const invoice = { invoiceType: "F1" as const, recipient, delivery };
-    host.error(null);
-    host.saving(() => ({ role: "invoice", id: value }));
+    till.error(null);
+    till.saving(() => ({ role: "invoice", id: value }));
     let moved = true;
     try {
-      const saved = await host.api().setOrderInvoiceChoice(open.billId, { ...target, ...invoice });
-      host.saved(open, session, saved.revision, invoice);
+      const body = { revision, ...invoice, expectedEdit };
+      const saved = await this.host.api.setOrderInvoiceChoice(billId, body);
+      if (!table && store.id === billId && still()) {
+        store.markChoiceSaved(saved.revision);
+        till.choose({ orderId: billId, invoice, saved: true });
+      }
     } catch (error) {
       moved = false;
       const refusal = invoiceRefusalOf(error);
       const refused = definitelyRefused(error);
       const gone = refusal.code === "invoice_delivery.printer_invalid";
-      if (session === host.session())
-        host.error(
+      if (still())
+        till.error(
           !refused
             ? t("bill_pay.invoice_unanswered")
             : gone
               ? t("invoice.printer_gone")
               : refusal.message,
         );
-      if (gone) await this.read(open.billId);
+      if (gone) await this.read(billId);
       if (refused) return false;
     } finally {
-      host.saving((saving) => (saving?.role === "invoice" ? null : saving));
+      till.saving((saving) => (saving?.role === "invoice" ? null : saving));
     }
-    const now = host.payingNow(open.id);
-    if (now !== null) await host.readPay(now);
+    if (still()) await till.readPay(till.paying()!);
     return moved;
   }
 }

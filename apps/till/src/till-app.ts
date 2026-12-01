@@ -10903,9 +10903,7 @@ export class TillApp extends LitElement {
         .equipmentBusy=${this.equipmentBusy}
         .equipmentSaving=${this.payEquipmentSaving}
         .equipmentErrors=${this.payEquipmentErrors}
-        .invoicePrinter=${this.#payPrinter.sheet(open, this.handheldMode)}
-        @pay-device-sheet-open=${() => void this.#payPrinter.read(open.billId)}
-        @pay-invoice-printer=${(event: CustomEvent<{ value: string }>) => void this.#payPrinter.pick(event.detail.value)}
+        .invoicePrinter=${this.#payPrinter.sheet(open, choice.invoice, this.handheldMode)}
         @pay-equipment-pick=${(event: CustomEvent<PayEquipmentPick>) =>
           void this.#onPayEquipmentPick(event.detail)}
         @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) => void this.#payPrinter.sticker(event.detail)}
@@ -11007,37 +11005,18 @@ export class TillApp extends LitElement {
     });
   }
 
-  readonly #payPrinter = new PayInvoicePrinter({
-    api: () => this.api,
+  readonly #payPrinter = new PayInvoicePrinter(this, this.#store, {
     paying: () => this.billPaying,
-    payingNow: (id) => this.#billPayingNow(id),
-    invoice: (open) => this.#payInvoiceChoice(open).invoice,
     facts: () => this.#payInvoiceFacts(),
-    target: (open) => {
-      const table = open.surface === "table";
-      const bill = this.partyBills.find((row) => row.workingOrderId === open.billId);
-      const revision = table ? bill?.revision : this.#store.revision;
-      const edit = table
-        ? this.#billChoiceEdit(open.billId)
-        : this.#counterExpectedEdit(open.billId);
-      return revision === undefined || (table && edit === null)
-        ? null
-        : { revision, expectedEdit: edit };
-    },
-    saved: (open, session, revision, invoice) => {
-      if (open.surface !== "counter" || this.#hasLeftCounterOrder(open.billId, session)) return;
-      this.#store.markChoiceSaved(revision);
-      this.invoiceChoice = { orderId: open.billId, invoice, saved: true };
-    },
+    edit: (id, table) => (table ? this.#billChoiceEdit(id) : this.#counterExpectedEdit(id)),
+    choose: (choice) => (this.invoiceChoice = choice),
     readOptions: (billId) => this.#readInvoiceDeliveryOptions(billId),
     readPay: (open) => this.#readPayInvoiceOrder(open),
-    session: () => this.#operatorSession,
     error: (message) => this.#setPayEquipmentError("invoice", message),
     saving: (update) => (this.payEquipmentSaving = update(this.payEquipmentSaving)),
     equipment: () => this.deviceEquipment,
     pickDevice: (id) => this.#onPayEquipmentPick({ role: "invoice", id, takeOver: false }),
     pickUpSticker: (code) => this.#pickUpSticker(code),
-    changed: () => this.requestUpdate(),
   });
 
   #payInvoiceFacts() {
