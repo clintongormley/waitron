@@ -171,10 +171,7 @@ export const floorTableMenuStyles = css`
   }
   :is(.floor-table-menu, .party-menu)::part(sheet) {
     background: var(--wt-color-bg);
-    background: light-dark(
-      color-mix(in srgb, var(--wt-color-surface-sunken) 18%, var(--wt-color-bg)),
-      var(--wt-color-surface)
-    );
+    background: light-dark(var(--wt-color-bg), var(--wt-color-surface));
   }
   .table-menu-header {
     display: flex;
