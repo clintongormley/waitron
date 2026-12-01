@@ -138,6 +138,36 @@ describe("till-numeric-pad", () => {
     expect(keyOrder(el).slice(0, 3)).toEqual(["7", "8", "9"]);
   });
 
+  // Frame ah 3's keypad: three 118 px keys 6 px apart, 366 px across.
+  it.each([
+    { parent: "a block", display: "block" },
+    { parent: "a flex column", display: "flex" },
+  ])(
+    "keeps the compact pad 366 px wide and centred in $parent 1024 px across",
+    async ({ display }) => {
+      await pageAt(1024, 768);
+      try {
+        const { el, host } = await mountWidget<TillNumericPad>("till-numeric-pad", {
+          compact: true,
+        });
+        host.style.cssText += `display: ${display}; flex-direction: column; inline-size: 1024px;`;
+        const box = el.getBoundingClientRect();
+        const room = host.getBoundingClientRect();
+        expect(box.width).toBeCloseTo(366, 1);
+        expect(box.left - room.left).toBeCloseTo(room.right - box.right, 1);
+        expect(keyButton(el, "7").getBoundingClientRect().width).toBeCloseTo(118, 1);
+      } finally {
+        await resetPage();
+      }
+    },
+  );
+
+  it("lets the compact pad narrow to a column under 366 px", async () => {
+    const { el, host } = await mountWidget<TillNumericPad>("till-numeric-pad", { compact: true });
+    host.style.inlineSize = "358px";
+    expect(el.getBoundingClientRect().width).toBeCloseTo(358, 1);
+  });
+
   it("keeps today's 62–88 px rows and semibold 22 px figures without compact", async () => {
     const { el } = await mountWidget<TillNumericPad>("till-numeric-pad", {});
     const height = keyButton(el, "7").getBoundingClientRect().height;

@@ -70,6 +70,13 @@ export class TillNumericPad extends LitElement implements PadKeyTarget {
         --wt-till-keypad-row-height: calc(var(--wt-tap-min) + var(--wt-space-1) / 2);
         --wt-till-keypad-font-size: var(--wt-font-size-lg);
         --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
+        /* Frame ah 3's keys are 118 px wide; the pad never grows past three of them. */
+        --wt-till-keypad-key-width: calc(
+          2 * var(--wt-tap-min) + var(--wt-space-6) - var(--wt-space-1) / 2
+        );
+        max-inline-size: calc(3 * var(--wt-till-keypad-key-width) + 2 * var(--wt-till-keypad-gap));
+        inline-size: 100%;
+        margin-inline: auto;
       }
 
       .pad {

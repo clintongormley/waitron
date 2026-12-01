@@ -1057,8 +1057,9 @@ tile's thicker border never makes it taller or shifts what it holds.
 The till's keypad, `till-numeric-pad`, takes `compact` for the look the till redesign's frames
 draw: keys 46px tall (`calc(var(--wt-tap-min) + var(--wt-space-1) / 2)`), 6px apart
 (`calc(var(--wt-space-2) - var(--wt-space-1) / 2)`), with figures `--wt-font-size-lg` in the
-regular weight. A screen that wants that look sets `compact` rather than the keypad's custom
-properties.
+regular weight. It is never wider than three of the frames' 118px keys and their gaps (366px), and
+sits centred in a wider column. A screen that wants that look sets `compact` rather than the
+keypad's custom properties.
 
 `wt-segmented-control` shows a short single-choice list as joined buttons. Give it `name`,
 `label`, `options` (`{ value, label }`), and `value`. Use `hide-label` in a labelled table column;
