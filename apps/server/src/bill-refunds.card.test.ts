@@ -379,7 +379,9 @@ it("accepts the existing refund permission in a fresh PIN even for the open-bill
       denied,
     );
     expect(await refundRowsOf(card.id)).toEqual([]);
-    watchDerivationsAndLock(venue.db, "5555", () => inTx(venue, (tx) => tx.execute(sql`select 1`)));
+    watchDerivationsAndLock(venue.db, "5555", () =>
+      withTransaction(venue.db, (tx) => tx.execute(sql`select 1`)),
+    );
     const { answer } = await refund(billId, card.id, { ...cash, override });
     expect(await watchedOrder()).toEqual(["writer", "derived"]);
     expect(answer).toMatchObject({
