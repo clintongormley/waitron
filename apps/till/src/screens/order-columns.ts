@@ -316,7 +316,8 @@ async function settled(root: ParentNode): Promise<void> {
 }
 
 /** The wide order: the menu in one column and the order in another at `--order-column-width`, each
- * scrolling on its own, with the order's head above it (inside it, as its first part, under 500 px tall) and its dock
+ * scrolling on its own, with the bar above the order, the bill controls at the top (inside the scroll area under
+ * 500 px tall) and the dock
  * under it. The grid fills the
  * box the shell holds the screen in, a till's drill box or a handheld's body, which reach the
  * window's sides and bottom (`shell-edge.ts`), so the order column meets them. `.layout` and
@@ -328,25 +329,26 @@ export const orderColumnStyles = css`
   }
 
   .screen.columns,
-  .loading-screen .side-by-side {
+  .loading-screen {
     --order-column-width: 420px;
   }
 
   @media (orientation: portrait) {
     .screen.columns,
-    .loading-screen .side-by-side {
+    .loading-screen {
       --order-column-width: 400px;
     }
   }
 
   /* A 0% basis is the content's height where the box holding the screen has no set height. */
   .screen.columns {
+    position: relative;
     flex: 1 1 0%;
     min-height: 0;
     margin-inline: calc(-1 * var(--wt-screen-edge, 0px));
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--order-column-width);
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
     gap: 0;
     padding: 0;
   }
@@ -354,11 +356,6 @@ export const orderColumnStyles = css`
   .columns .layout,
   .columns .ordering {
     display: contents;
-  }
-
-  /* The frames draw no "Table order" title beside the menu. */
-  .columns .screen-head > .head {
-    display: none;
   }
 
   .columns .browsing {
@@ -374,6 +371,7 @@ export const orderColumnStyles = css`
     overflow-anchor: none;
   }
 
+  .columns > [data-order-top-bar],
   .columns .screen-head,
   .columns .draft-pane,
   .columns .order-dock {
@@ -383,36 +381,27 @@ export const orderColumnStyles = css`
     background: var(--wt-color-surface);
   }
 
-  /* Frame m's two lines: the name with the status pin at its end, then the bill box up to ⋮. */
-  .columns .screen-head {
+  .columns > [data-order-top-bar] {
     grid-row: 1;
+    position: static;
+    margin: 0;
+    --order-status-notice-start: auto;
+    --order-status-notice-end: calc(var(--order-dock-height, 0px) + var(--wt-space-2));
+    --order-status-notice-width: max-content;
+    --order-status-notice-max: calc(var(--order-column-width) - 3 * var(--wt-tap-min));
+    --order-status-notice-side: var(--wt-space-3);
+  }
+
+  .columns .screen-head {
+    grid-row: 2;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
     gap: var(--wt-space-2);
     padding: calc(var(--wt-space-1) * 1.5) var(--wt-space-3) var(--wt-space-2);
     border-block-end: 1px solid var(--wt-color-border);
   }
 
-  .columns .screen-head > .party-menu-header {
-    grid-area: 1 / 1;
-    align-self: center;
-    padding-inline: 0;
-  }
-
   .columns .head-actions {
     display: contents;
-  }
-
-  /* Its own box, or its toast and details sheet would each take a line of the grid. */
-  .columns .head-actions > till-table-status {
-    grid-area: 1 / 2;
-    display: flex;
-  }
-
-  .columns .head-bill-controls,
-  .columns .screen-head > .allergy-line > [data-allergy-heading] {
-    grid-column: 1 / -1;
   }
 
   /* A guest's note can run to 2,000 characters; past a few lines it scrolls in its own box, so
@@ -426,7 +415,6 @@ export const orderColumnStyles = css`
 
   /* A kitchen printing problem is a band across the whole column. */
   .columns .screen-head > .print-problem {
-    grid-column: 1 / -1;
     margin-inline: calc(-1 * var(--wt-space-3));
   }
 
@@ -450,7 +438,7 @@ export const orderColumnStyles = css`
   }
 
   .columns .draft-pane {
-    grid-row: 2;
+    grid-row: 3;
     min-height: 0;
     overflow-y: auto;
     padding: 0 var(--wt-space-3) var(--wt-space-2);
@@ -474,7 +462,7 @@ export const orderColumnStyles = css`
   }
 
   .columns .order-dock {
-    grid-row: 3;
+    grid-row: 4;
     position: static;
     margin: 0;
   }
@@ -521,20 +509,23 @@ export const orderColumnStyles = css`
 
   /* Windows and panels draw over the screen; they take no row of the grid, and while closed no
      room over the order, where a box stretched to the cell would take its taps. */
-  .columns > :not(.screen-head, .layout, .order-dock),
+  .columns > :not([data-order-top-bar], .screen-head, .layout, .order-dock),
   .columns > .layout > :not(.ordering) {
-    grid-area: 2 / 2;
+    grid-area: 3 / 2;
     align-self: start;
     margin: 0;
   }
 
-  /* Under 500 px tall the head is drawn inside the pane, as its first part, so it scrolls with the
-     rows; Pay and Send stay at the foot (watcher, 2026-11-30). The pane's gap does not
-     follow it, as none does at the column's top when the head is above the pane. */
+  /* When the bill controls share the scroll area, leave room for a dish beside them and the dock. */
+  .columns .draft-pane:has(> .screen-head) {
+    gap: var(--wt-space-1);
+  }
+
   .columns .draft-pane > .screen-head {
     flex: none;
     margin-inline: calc(-1 * var(--wt-space-3));
-    margin-block-end: calc(-1 * var(--wt-space-3));
+    margin-block-end: calc(-1 * var(--wt-space-1));
+    padding-block: var(--wt-space-1);
     border-inline-start: none;
   }
 `;

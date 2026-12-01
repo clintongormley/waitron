@@ -2514,6 +2514,7 @@ export class TillTableOrderScreen extends LitElement {
     if (dock !== this.#sizedDock) {
       if (this.#sizedDock !== undefined) this.#dockSizing.unobserve(this.#sizedDock);
       this.#sizedDockHolder?.style.removeProperty("--order-dock-size");
+      this.#sizedDockHolder?.style.removeProperty("--order-dock-height");
       this.#sizedDock = dock;
       this.#sizedDockHolder = dock?.parentElement ?? undefined;
       if (dock !== undefined) this.#dockSizing.observe(dock);
@@ -2917,8 +2918,8 @@ export class TillTableOrderScreen extends LitElement {
     this.#headBox.inert = sheetUp;
     render(
       html`<div class="head-actions">
-          ${columns ? nothing : this.#tableStatus()}
-          ${this.#billControls()} ${columns ? nothing : this.#headControls()}
+          ${columns ? nothing : this.#tableStatus()} ${this.#billControls()}
+          ${columns ? nothing : this.#headControls()}
         </div>
         ${sheetUp ? nothing : columns ? this.#printProblem() : this.#notices()}
         ${columns && !this.#allergyRecorded() ? nothing : this.#allergyLine()}`,
@@ -6702,7 +6703,11 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #tableStatus(): TemplateResult {
-    return html`<till-table-status slot="action" .tables=${this.tables} .party=${this.party}></till-table-status>`;
+    return html`<till-table-status
+      slot="action"
+      .tables=${this.tables}
+      .party=${this.party}
+    ></till-table-status>`;
   }
 
   #orderTopBar(inert: boolean, columns: boolean): TemplateResult {

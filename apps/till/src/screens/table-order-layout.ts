@@ -35,6 +35,12 @@ export const orderLayoutStyles = css`
     margin-inline: calc(-1 * var(--order-end-reach));
   }
 
+  .loading-screen [data-beside] {
+    align-self: flex-end;
+    inline-size: var(--order-column-width);
+    margin-inline-start: 0;
+  }
+
   [data-order-top-bar]::part(back-label) {
     font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
   }

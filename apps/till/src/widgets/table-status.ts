@@ -68,8 +68,11 @@ export class TillTableStatus extends LitElement {
 
       .flash-notice {
         position: absolute;
-        inset-inline: 0;
-        inset-block-start: calc(100% + var(--wt-space-2));
+        inset-inline: auto var(--order-status-notice-side, 0px);
+        inline-size: var(--order-status-notice-width, 100%);
+        max-inline-size: var(--order-status-notice-max, 100%);
+        inset-block-start: var(--order-status-notice-start, calc(100% + var(--wt-space-2)));
+        inset-block-end: var(--order-status-notice-end, auto);
         z-index: 1;
       }
 

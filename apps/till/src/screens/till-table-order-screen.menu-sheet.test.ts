@@ -1487,10 +1487,12 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     return { el, switcher, scroller };
   }
 
-  /** Gives the sheet room to scroll the box up to `top`, and scrolls it there. */
+  /** Places the menu at the chosen height before testing how its panel opens. */
   async function boxScrolledTo(switcher: TillMenuSwitcher, scroller: HTMLElement, top: number) {
+    const offset = menuBox(switcher).getBoundingClientRect().top - top;
+    scroller.style.paddingBlockStart = `${Math.max(0, -offset)}px`;
     scroller.style.paddingBlockEnd = `${innerHeight}px`;
-    scroller.scrollTop += menuBox(switcher).getBoundingClientRect().top - top;
+    scroller.scrollTop += Math.max(0, offset);
     await new Promise((done) => requestAnimationFrame(() => done(null)));
     // A scroll offset is whole pixels, so the box lands within a pixel of a fractional `top`.
     expect(Math.abs(menuBox(switcher).getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);

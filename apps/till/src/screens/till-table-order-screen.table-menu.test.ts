@@ -425,7 +425,7 @@ describe("Table and bill actions", () => {
   it("keeps the bill controls in place when the bill-request notice closes", async () => {
     const el = await mountScreen({ requested: true });
     const actions = el.shadowRoot!.querySelector(".head-actions")!;
-    const status = actions.querySelector("till-table-status")!.shadowRoot!;
+    const status = el.shadowRoot!.querySelector("till-table-status")!.shadowRoot!;
     const notice = status.querySelector<HTMLElementTagNameMap["wt-toast"]>("wt-toast")!;
     await notice.updateComplete;
     expect(notice.open).toBe(true);
