@@ -2440,6 +2440,7 @@ CREATE TABLE `takeaway_vat_corrections` (
 	CONSTRAINT "takeaway_vat_corrections_recorded_at_ck" CHECK(length("takeaway_vat_corrections"."recorded_at") = 24 and "takeaway_vat_corrections"."recorded_at" glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
 );
 --> statement-breakpoint
+CREATE INDEX `takeaway_vat_corrections_recording_idx` ON `takeaway_vat_corrections` (`recording_id`);--> statement-breakpoint
 CREATE INDEX `takeaway_vat_corrections_recorded_on_idx` ON `takeaway_vat_corrections` (`recorded_on`);--> statement-breakpoint
 CREATE INDEX `takeaway_vat_corrections_product_recorded_at_idx` ON `takeaway_vat_corrections` (`product_id`,`recorded_at`);--> statement-breakpoint
 CREATE TABLE `adjustment_reasons` (

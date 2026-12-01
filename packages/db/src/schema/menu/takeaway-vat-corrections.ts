@@ -42,6 +42,7 @@ export const takeawayVatCorrections = table(
       "takeaway_vat_corrections_recorded_at_ck",
       sql`length(${t.recordedAt}) = 24 and ${t.recordedAt} glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'`,
     ),
+    index("takeaway_vat_corrections_recording_idx").on(t.recordingId),
     index("takeaway_vat_corrections_recorded_on_idx").on(t.recordedOn),
     index("takeaway_vat_corrections_product_recorded_at_idx").on(t.productId, t.recordedAt),
   ],

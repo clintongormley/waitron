@@ -1,16 +1,38 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { saleLines, sales, takeawayVatCorrections, type Transaction } from "@waitron/db";
+import { eq, sql } from "drizzle-orm";
+import {
+  productTakeawayVatRates,
+  products,
+  readVenueClock,
+  saleLines,
+  sales,
+  takeawayVatCorrections,
+  withTransaction,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   createOptionList,
   createProduct,
   setProductVariants,
+  setTakeawayVatRate,
   writeProductModifiers,
 } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { departments, setDepartmentSalePolicyField } from "@waitron/venue-service";
-import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
+import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
+import {
+  inTx,
+  provisionBillVenue,
+  seatedWith,
+  send,
+  type BillVenue,
+} from "./testing/bill-venue.js";
+import { addTabRound } from "./testing/order-writer-fixture.js";
+import { reissue } from "./testing/reissued-receipt.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
@@ -285,7 +307,6 @@ describe("readWrongVatRates, one recording", () => {
   it("calls €16.00 at 21% that should have been 10% 1.33 overpaid", async () => {
     const s = await shop();
     const wine = await inTx(s.venue, async (tx) => {
-      const { setTakeawayVatRate } = await import("@waitron/menu");
       await setTakeawayVatRate(tx, s.wine, "21.00");
       await offerProducts(tx);
       return s.wine;
@@ -431,11 +452,132 @@ describe("readWrongVatRates, one recording", () => {
       );
       return variant!.id;
     });
-    const recordingId = await correct(s, large, 2100, RECORDED);
+    const recordingId = randomUUID();
+    await inTx(s.venue, (tx) =>
+      tx.insert(takeawayVatCorrections).values(
+        [large, s.bun].map((productId) => ({
+          recordingId,
+          productId,
+          rate: 2100,
+          recordedBy: s.venue.adminId,
+          ...RECORDED,
+        })),
+      ),
+    );
+
+    const blocks = await read(s.venue, recordingId);
+
+    expect(blocks.map((block) => [block.productId, block.product, block.variant])).toEqual([
+      [s.bun, "Bun", null],
+      [large, "Bun", "Large"],
+    ]);
+  });
+  it("lists a receipt later made a full invoice once, leaving out its credit and full invoice", async () => {
+    const s = await shop();
+    await sell(s, "2026-10-01T12:00:00.000Z", "takeaway", [{ productId: s.wine, quantity: "2" }]);
+    const [receipt] = await s.venue.db
+      .select({ id: sales.id })
+      .from(sales)
+      .where(sql`${sales.workingOrderId} is not null`);
+    await reissue(s.venue, receipt!.id as Parameters<typeof reissue>[1]);
+    const recordingId = await correct(s, s.wine, 2100, {
+      startsOn: "2026-09-15",
+      recordedOn: "2099-01-01",
+      recordedAt: "2099-01-01T10:00:00.000Z",
+    });
 
     const [block] = await read(s.venue, recordingId);
 
-    expect(block).toMatchObject({ productId: large, product: "Bun", variant: "Large" });
+    expect(
+      await s.venue.db
+        .select({ id: saleLines.id })
+        .from(saleLines)
+        .where(eq(saleLines.productId, s.wine)),
+    ).toHaveLength(3);
+    expect(block!.periods.flatMap((period) => period.lines)).toMatchObject([
+      { mealDay: "2026-10-01", priceCharged: "16.00", difference: "1.33" },
+    ]);
+  });
+});
+
+describe("readWrongVatRates, the meal day", () => {
+  it("dates a bill ticketed days after its meal by the meal's day, and counts it in that quarter", async () => {
+    const s = await shop();
+    const croquettes = (
+      await s.venue.db
+        .select({ id: products.id })
+        .from(products)
+        .where(eq(products.name, "Croquettes"))
+    )[0]!.id;
+    await inTx(s.venue, async (tx) => {
+      await tx
+        .delete(productTakeawayVatRates)
+        .where(eq(productTakeawayVatRates.productId, croquettes));
+      await tx
+        .insert(productTakeawayVatRates)
+        .values({ productId: croquettes, startsOn: null, rate: 1000 });
+    });
+    const { tabId } = await seatedWith(s.venue);
+    await inTx(s.venue, (tx) =>
+      tx.update(workingOrders).set({ dining: "takeaway" }).where(eq(workingOrders.id, tabId)),
+    );
+    await inTx(s.venue, (tx) =>
+      addTabRound(tx, s.venue.cfg, tabId, [
+        { menuItemId: s.venue.offerFor("Croquettes"), quantity: "1" },
+      ]),
+    );
+    // Europe/Madrid, UTC+2 in September: opened Tue 29 Sep 22:00, ticketed at Fri 2 Oct's close.
+    s.venue.db.run(
+      sql`update working_orders set opened_at = '2026-09-29T20:00:00.000Z', trusted_opened_at = '2026-09-29T20:00:00.000Z' where id = ${tabId}`,
+    );
+    const outcome = await withTransaction(s.venue.db, async (tx) =>
+      issueBillAtClose(
+        tx,
+        {
+          admission: testTradingAdmission(),
+          db: s.venue.db,
+          backend: s.venue.backend,
+          clock: clockAtIso("2026-10-02T10:00:00.000Z"),
+        },
+        closeOfDayConfig(s.venue.cfg),
+        tabId,
+        {
+          dayStartedAt: new Date("2026-10-02T03:00:00.000Z"),
+          venueClock: await readVenueClock(tx),
+        },
+      ),
+    );
+    expect(outcome.kind).toBe("issued");
+    const [sale] = await s.venue.db
+      .select({ supplyDay: sales.supplyDay })
+      .from(sales)
+      .where(eq(sales.workingOrderId, tabId));
+    expect(sale!.supplyDay).toBe("2026-09-30");
+    const covering = await correct(s, croquettes, 2100, RECORDED);
+    const startingLater = await correct(s, croquettes, 2100, {
+      ...RECORDED,
+      startsOn: "2026-10-01",
+    });
+
+    const [covered] = await read(s.venue, covering);
+    const [after] = await read(s.venue, startingLater);
+
+    expect(covered!.periods).toMatchObject([
+      { period: "2026-3T", lines: [{ period: "2026-3T", mealDay: "2026-09-30" }] },
+    ]);
+    expect(after!.periods).toEqual([]);
+  });
+
+  it("dates a sale by the venue's local day: 30 Sep 22:30 UTC is 1 Oct in Madrid, the next quarter", async () => {
+    const s = await shop();
+    await sell(s, "2026-09-30T22:30:00.000Z", "takeaway", [{ productId: s.wine, quantity: "2" }]);
+    const recordingId = await correct(s, s.wine, 2100, RECORDED);
+
+    const [block] = await read(s.venue, recordingId);
+
+    expect(block!.periods).toMatchObject([
+      { period: "2026-4T", lines: [{ period: "2026-4T", mealDay: "2026-10-01" }] },
+    ]);
   });
 });
 

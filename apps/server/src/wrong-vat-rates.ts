@@ -132,10 +132,6 @@ async function readCorrections(tx: Transaction, which: Which) {
     );
 }
 
-/**
- * The ordinary takeaway invoices' rows of `productIds` issued from the day before `from` (a stamp's
- * civil date is at most a day from it) to the instant `until`, with each row's own day.
- */
 interface SoldRow {
   saleId: string;
   issuedAt: string;
@@ -151,6 +147,10 @@ interface SoldRow {
   lineGross: number | null;
 }
 
+/**
+ * The ordinary takeaway invoices' rows of `productIds` issued from the day before `from` (a stamp's
+ * civil date is at most a day from it) to the instant `until`, with each row's own day.
+ */
 function soldRows(
   tx: Transaction,
   productIds: readonly string[],
@@ -196,7 +196,11 @@ async function missingGrosses(
     .innerJoin(sales, eq(sales.id, saleLines.saleId))
     .where(inIds(saleLines.saleId, saleIds));
   const bySale = new Map<string, typeof rows>();
-  for (const row of rows) bySale.set(row.saleId, [...(bySale.get(row.saleId) ?? []), row]);
+  for (const row of rows) {
+    const saleRows = bySale.get(row.saleId);
+    if (saleRows === undefined) bySale.set(row.saleId, [row]);
+    else saleRows.push(row);
+  }
   const grosses = new Map<string, Decimal>();
   for (const saleRows of bySale.values()) {
     for (const [id, gross] of receiptGrosses(saleRows, saleRows[0]!.bands)) grosses.set(id, gross);
@@ -248,11 +252,17 @@ export async function readWrongVatRates(
       a.lineNo - b.lineNo,
   );
 
+  const soldOf = new Map<string, SoldRow[]>();
+  for (const row of sold) {
+    const productRows = soldOf.get(row.productId);
+    if (productRows === undefined) soldOf.set(row.productId, [row]);
+    else productRows.push(row);
+  }
+
   return corrections.map((correction) => {
     const rightRate = basisPointsToDecimal(correction.rate);
-    const listed = sold.flatMap((row) => {
+    const listed = (soldOf.get(correction.productId) ?? []).flatMap((row) => {
       if (
-        row.productId !== correction.productId ||
         row.vatRate === correction.rate ||
         row.ownDay < correction.startsOn ||
         row.ownDay > correction.recordedOn ||
@@ -285,8 +295,11 @@ export async function readWrongVatRates(
       ? listed.map((line) => ({ ...line, difference: negateDecimal(line.difference) }))
       : listed;
     const byPeriod = new Map<string, WrongVatRateLine[]>();
-    for (const line of lines)
-      byPeriod.set(line.period, [...(byPeriod.get(line.period) ?? []), line]);
+    for (const line of lines) {
+      const periodLines = byPeriod.get(line.period);
+      if (periodLines === undefined) byPeriod.set(line.period, [line]);
+      else periodLines.push(line);
+    }
     const periods = [...byPeriod].map(([period, periodLines]) => ({
       period,
       lines: periodLines,
