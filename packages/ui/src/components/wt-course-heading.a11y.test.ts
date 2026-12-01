@@ -74,8 +74,7 @@ describe.each(["light", "dark"] as const)("wt-course-heading a11y (%s theme)", (
       await userEvent.keyboard("{Enter}");
       expect(actions).toHaveLength(1);
       await expectNoA11yViolations(host);
-      el.markDisabled = true;
-      await el.updateComplete;
+      el.setAttribute("mark-disabled", "");
       await expect.element(button).toBeDisabled();
     },
   );

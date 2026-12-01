@@ -2,7 +2,6 @@ import { html, type LitElement, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-course-heading.js";
 import { t } from "../i18n/t.js";
 import type { LayoutGroup } from "../state/draft-layout.js";
-import type { Place } from "../state/draft-place.js";
 import {
   fireGroupNames,
   type FireGroupName,
@@ -23,6 +22,7 @@ export function draftCourseHeading(
   screen: LitElement,
   store: WorkingOrderStore,
   group: LayoutGroup,
+  next: LayoutGroup | undefined,
   { name, mark, markLabel }: FireGroupName,
   canEdit: () => boolean,
 ): TemplateResult {
@@ -50,13 +50,14 @@ export function draftCourseHeading(
     }
     const root = screen.renderRoot as ShadowRoot;
     const hadFocus = root.activeElement === event.currentTarget;
-    let first: Extract<Place, { kind: "new" }> | undefined;
-    for (const { place } of store.lines) {
-      if (place?.kind === "new" && (first === undefined || place.slot < first.slot)) first = place;
-    }
+    const following =
+      next === undefined || next.invalidTarget
+        ? undefined
+        : store.lines[next.sections[0]!.indexes[0]!]?.place;
+    const position = following?.kind === "join" ? { beforeGroupId: following.groupId } : following;
     store.setLinePlaces(
       indexes,
-      { ...first, kind: "new", slot: 1, releaseOverride: "hold" },
+      { ...position, kind: "new", slot: 1, releaseOverride: "hold" },
       { from: 1 },
     );
     if (!hadFocus) return;
