@@ -366,6 +366,7 @@ import type {
 } from "./widgets/invoice-details-screen.js";
 import type { PayInvoice } from "./widgets/pay-invoice-line.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
+import * as nothingToPay from "./state/counter-nothing-to-pay.js";
 import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
 import { definitelyRefused, withinLimit } from "./state/write-answer.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
@@ -6190,54 +6191,23 @@ export class TillApp extends LitElement {
     this.errorKey = { code: "menu.version_changed" };
   }
 
-  /** The box refuses a full invoice on a payment that carries the basket (A555), which is how Cash
-   * and Card pay an unsent basket at 0.00, so a choice held for it is let go. A placed order pays
-   * without its basket and keeps its choice, and a set menu pays through Pay. True when the box
-   * holds the choice saved: the payment puts it back to a receipt first. */
-  #dropChoiceOnNothingToPay(): boolean {
+  #nothingToPay(): nothingToPay.CounterNothingToPay {
     const id = this.#store.id;
-    if (
-      this.stage === "collect" ||
-      this.#store.lineCount === 0 ||
-      compareDecimal(this.#store.total, decimal("0")) > 0
-    )
-      return false;
-    if (this.invoiceChoice?.orderId === id && this.invoiceChoice.saved === true) return true;
-    this.#dropCounterChoice(id);
-    return this.#storedFullInvoice(id) !== undefined;
-  }
-
-  /** False, paying nothing, unless the box answered that it saved the receipt. A lost answer, or a
-   * refusal naming another revision, reads the order to learn whether it landed; the basket's unsaved
-   * lines stay unless another device changed the order. Other refusals throw. */
-  async #saveReceiptForNothing(id: string): Promise<boolean> {
     const session = this.#operatorSession;
-    const revision = this.#store.revision;
-    try {
-      const edit = this.#counterExpectedEdit(id);
-      const saved = await payInvoice.saveReceiptInstead(this.api, id, revision, edit);
-      if (this.#hasLeftCounterOrder(id, session)) return false;
-      this.#receiptSavedFor(id, saved.revision);
-      return true;
-    } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (definitelyRefused(error) && code !== "working_order.out_of_date") throw error;
-      if (this.#hasLeftCounterOrder(id, session)) return false;
-      this.errorKey = "sale.error";
-      const order = await this.api.retrieveWorkingOrder(id).catch(() => undefined);
-      if (order === undefined || this.#hasLeftCounterOrder(id, session)) return false;
-      if (order.revision === revision + 1 && order.invoiceType !== "F1")
-        this.#receiptSavedFor(id, order.revision);
-      else if (order.revision !== revision) await this.#reloadChangedOrder(id);
-      return false;
-    }
-  }
-
-  #receiptSavedFor(id: string, revision: number): void {
-    this.#store.markChoiceSaved(revision);
-    this.#dropCounterChoice(id);
-    const stored = this.#counterStoredInvoice;
-    if (stored?.orderId === id) this.#counterStoredInvoice = { ...stored, invoiceType: "F2" };
+    return {
+      api: this.api,
+      placed: this.stage === "collect",
+      store: this.#store,
+      choice: this.invoiceChoice,
+      dropChoice: () => this.#dropCounterChoice(id),
+      storedFullInvoice: () => this.#storedFullInvoice(id) !== undefined,
+      stored: () => this.#counterStoredInvoice,
+      setStored: (stored) => (this.#counterStoredInvoice = stored),
+      hasLeft: () => this.#hasLeftCounterOrder(id, session),
+      expectedEdit: () => this.#counterExpectedEdit(id),
+      failed: () => (this.errorKey = "sale.error"),
+      reloadChangedOrder: () => this.#reloadChangedOrder(id),
+    };
   }
 
   #askInvoiceRecipientForLargeBill(): boolean {
@@ -6341,7 +6311,7 @@ export class TillApp extends LitElement {
       this.errorKey = "menu.last_orders_ended";
       return;
     }
-    const receiptFirst = this.#dropChoiceOnNothingToPay();
+    const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
     if (this.#askInvoiceRecipientForLargeBill()) return;
     const form =
       sourceForm ??
@@ -6379,12 +6349,7 @@ export class TillApp extends LitElement {
         ? { revision: this.#store.revision, label: this.#store.label, ...answers }
         : undefined;
     try {
-      const basket = await this.#counterPaymentLines(
-        lines,
-        basketLines,
-        edit !== undefined,
-        receiptFirst,
-      );
+      const basket = await this.#counterPaymentLines(lines, basketLines, edit !== undefined, toF2);
       if (basket === undefined || basketVisit !== this.#store.loadGeneration) return;
       if (session !== this.#operatorSession) return;
       if (edit !== undefined) edit.revision = this.#store.revision;
@@ -6571,16 +6536,14 @@ export class TillApp extends LitElement {
   ): Promise<void> {
     if (this.submitting || this.#refusePaidInPart()) return;
     if (this.#refuseUnreadBasket(this.stage === "collect" || this.#retriesUnansweredCard())) return;
-    const receiptFirst = this.#dropChoiceOnNothingToPay();
+    const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
     const placed = this.stage === "collect";
     const storedChoice = this.#counterStoredInvoice;
     const savedFullInvoice =
       placed && storedChoice?.orderId === this.#store.id && storedChoice.invoiceType === "F1";
     if (!savedFullInvoice && this.#askInvoiceRecipientForLargeBill()) return;
     const choice =
-      !receiptFirst && this.invoiceChoice?.orderId === this.#store.id
-        ? this.invoiceChoice
-        : undefined;
+      !toF2 && this.invoiceChoice?.orderId === this.#store.id ? this.invoiceChoice : undefined;
     if (placed && choice !== undefined && choice.saved !== true) {
       this.errorKey = { code: "sale.full_invoice_unavailable" };
       return;
@@ -6615,12 +6578,7 @@ export class TillApp extends LitElement {
         ? { revision: this.#store.revision, label: this.#store.label, ...answers }
         : undefined;
     try {
-      const basket = await this.#counterPaymentLines(
-        lines,
-        basketLines,
-        edit !== undefined,
-        receiptFirst,
-      );
+      const basket = await this.#counterPaymentLines(lines, basketLines, edit !== undefined, toF2);
       if (basket === undefined || basketVisit !== this.#store.loadGeneration) return;
       if (session !== this.#operatorSession) return;
       if (edit !== undefined) edit.revision = this.#store.revision;
@@ -7585,10 +7543,10 @@ export class TillApp extends LitElement {
     lines: SaleLine[],
     rows: readonly OrderLine[],
     edited: boolean,
-    receiptFirst: boolean,
+    toF2: boolean,
   ): Promise<SaleLine[] | undefined> {
     if (!(await this.#flushCounterKitchenNote())) return undefined;
-    if (receiptFirst && !(await this.#saveReceiptForNothing(this.#store.id))) return undefined;
+    if (toF2 && !(await nothingToPay.saveReceiptForNothing(this.#nothingToPay()))) return undefined;
     return edited ? lines.flatMap((wire, index) => portionWireLines(rows[index]!, wire)) : lines;
   }
 
