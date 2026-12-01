@@ -3469,6 +3469,7 @@ rectified amounts 0.00, and the sale's real day as `FechaOperacion` when it diff
 replacement's date). Waitron files it only when AEAT refused every record Waitron sent under that
 invoice's number, none with code 3000 (AEAT already holds one). No screen offers it yet._
 _2026-11-14: the Fiscal filing case dialog offers it for (2), a simplified invoice refused for a future date (Q37-FIX PR 3); (1) is not offered._
+_2026-12-01: it also offers, for a full invoice refused for a future date, a replacement R4 "S" naming the same customer (A1407)._
 
 **Proposed interim treatment:** preserve the rejected record and response, show the invoice as
 unresolved, and require an explicit corrective action. D2 proposes continuing later submissions
@@ -4317,6 +4318,9 @@ owner, 2026-11-30, "Land + try the fix"), without waiting for this answer (the w
 21:35).
 
 This records a question; no enquiry has been sent.
+_2026-12-01: AEAT's test service accepted that order, the R4 "S" and then the credit's R5 "S" (verifactu run
+46607297856, A1715). Waitron now files the R4 "S" (A1407); it does not yet file the credit's R5 "S".
+Question 17 of the [19 November sheet](2026-11-19-adviser-meeting.md) carries this question._
 
 ---
 

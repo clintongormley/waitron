@@ -47,6 +47,8 @@ sustituye, con fecha de hoy. Si es una factura completa, elige **Enviar la factu
 rectificativa**: Waitron emite una factura rectificativa que la sustituye, a nombre del mismo
 cliente, con fecha de hoy. La sustitución no se imprime sola: en una caja, ábrela en **Buscar
 cuenta** y elige **Reimprimir**. Esa primera impresión es el original; las siguientes son copias.
+La que sustituye a una factura completa solo se imprime en una impresora de tickets: Waitron no la
+envía por correo ni la imprime en una impresora de oficina.
 Solo un administrador puede hacer cualquiera de estos envíos; cualquier otra
 persona puede iniciar sesión como administrador desde el caso. Cuando la factura simplificada
 rechazada es el abono emitido al pasar un ticket a factura completa, Remisión a la AEAT no

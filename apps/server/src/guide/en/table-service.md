@@ -296,7 +296,9 @@ save, choose **Retry**; use **Refresh** if the list could not load.
 
 For an older full invoice with no bill, or a corrective invoice, open it in **Find a bill** and choose
 **Invoice**. A corrective invoice, or a full invoice made from a receipt, can also go by email from
-there: choose **Send by email**, or **Send the email again** after a failed one.
+there: choose **Send by email**, or **Send the email again** after a failed one. A corrective
+invoice that replaces a refused full invoice is the exception: it has no **Invoice** and no email,
+and prints only on a receipt printer.
 Use **Receipt** for a compact copy once an original has completed. A corrective invoice that has not
 reached its customer can also go to the receipt printer. While it is still queued for the office
 printer or email, press **Print on {printer} instead**, which names the receipt printer. If its
