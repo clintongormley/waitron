@@ -1,22 +1,22 @@
 # A1776 Printers page implementation plan
 
-The seven pull requests follow [the approved design and visual
-contract](../specs/2026-12-01-printers-page-design.md), §1–3. The A1776 entry in
-`~/waitron-campaign-e/queue.md` records the owner’s “go” in waitron-e7 on 1 December and the
-individual owner calls. The watcher’s 19:16 handover in `~/waitron-campaign-e/questions.md` assigns
-Lane E the single plan and the §3 split. The driver verifies and signs off the plan, obtains the
-Claude plan read, then asks for watcher clearance under `PLAN FOR APPROVAL`. Build starts after
+The seven pull requests follow
+[the approved design and visual contract](../specs/2026-12-01-printers-page-design.md), §1–3. The
+A1776 entry in `~/waitron-campaign-e/queue.md` records the owner’s “go” in waitron-e7 on 1 December
+and the individual owner calls. The watcher’s 19:16 handover in `~/waitron-campaign-e/questions.md`
+assigns Lane E the single plan and the §3 split. The driver verifies and signs off the plan, obtains
+the Claude plan read, then asks for watcher clearance under `PLAN FOR APPROVAL`. Build starts after
 watcher clearance. The queue names the visual reviews and authorises Lane E to land each slice after
 those reviews.
 
 ## Shared build and finish requirements
 
 - Build in order. For each behaviour below, write the smallest failing test first, run it and see
-  the expected failure, then make it pass. Run the changed suites with `pnpm --filter <package> exec
-vitest run <files>` and check the test count. Use `useVenueDb` for database tests and the existing
-  dashboard Chromium tests and fixtures. Follow [testing](../../developers/testing-guide.md),
-  [workflow](../../developers/workflow-guide.md) and [printing and dashboard
-  conventions](../../developers/conventions-ui.md).
+  the expected failure, then make it pass. Run the changed suites with
+  `pnpm --filter <package> exec vitest run <files>` and check the test count. Use `useVenueDb` for
+  database tests and the existing dashboard Chromium tests and fixtures. Follow
+  [testing](../../developers/testing-guide.md), [workflow](../../developers/workflow-guide.md) and
+  [printing and dashboard conventions](../../developers/conventions-ui.md).
 - Every screen slice updates the relevant section of `apps/server/src/guide/{en,es}/printers.md` as
   it lands. Keep all six anchors, including `card-readers`. For each such slice, compare the built
   states with the named frame and spec §2 at 390 px and desktop in light and dark. Show the
@@ -27,12 +27,14 @@ vitest run <files>` and check the test count. Use `useVenueDb` for database test
   `scripts/product-file-size-limits.json`. Replace old rendering or move the changed behaviour into
   the focused files named below. Run `scripts/product-file-size.test.ts` with each screen slice.
   Preserve existing behavioural assertions when UI names and positions change.
-- Every printer read identifies its kind or states why it needs both. PRs 1 and 6 rebuild core’s
-  starting migration with `pnpm --filter @waitron/server migration-baseline rebuild --set core`. Run
-  the root `schema-constraints`, `append-only-triggers`, `behavioural-triggers` and
-  `starting-migrations` suites and the fiscal `inmutabilidad` suite. Use the existing error
-  registries and EN/ES messages. Expect a pre-live reset for a changed baseline as described in
-  `CLAUDE.md` §3.
+- Estimates count authored product and test lines. Count moved lines as additions and removals in
+  the PR and name the generated changes. PRs 1 and 6 expect roughly 25–35 generated lines combined
+  in the core SQL and snapshot. Confirm the true size after regeneration. Every printer read
+  identifies its kind or states why it needs both. Rebuild core with
+  `pnpm --filter @waitron/server migration-baseline rebuild --set core`. Start the schema PR
+  descriptions with the venue reset. Run `schema-constraints`, `append-only-triggers`,
+  `behavioural-triggers`, `starting-migrations` and the unchanged fiscal `inmutabilidad` suites. Use
+  the existing error registries and EN/ES messages.
 - Use signed-off commits and normal hooks. Run `finish-branch` after focused checks. The A1776 queue
   specifies two parallel Claude run-it reads for PRs 1 and 6 and one for the other slices. Let the
   usual push hook and current-head CI provide their own checks. Keep each slice within three hours
@@ -50,13 +52,20 @@ vitest run <files>` and check the test count. Use `useVenueDb` for database test
   for opaque USB or Bluetooth failures. Agent status also needs safe text because
   `apps/print-agent/src/setup-page.ts` renders it.
 - In `apps/server/src/{print-agent-routes,invoice-print,invoice-delivery}.ts` and
-  `packages/printing/src/{runtime,errors}.ts`, allowlist those codes. Map legacy raw `error` and
-  `transport_failed` to the catch-all and send available details through the server logger. Keep the
-  receipt invoice token check and delivery-level `transport_failed`. Stamp the accepted job failure
-  and nullable `lastFailedAt` for decision 8, since retries replace `claimedAt` and exhaustion
-  clears `nextAttemptAt`. Reuse office outcome times and preserve its codes, holds and uncertainty.
-  Use the same classifier in the catch in `runtime.ts`. `demo-printer.ts` only claims and reports
-  success through `invoice-print.ts`.
+  `packages/printing/src/{runtime,errors}.ts`, allowlist the four transport codes. Map unknown
+  reports to the catch-all and send available diagnostics through the server logger. A failed
+  invoice receipt result updates the print job with the typed reason only when the existing invoice
+  claim is accepted for that job. The invoice delivery keeps its `transport_failed` code and
+  historical, unknown and duplicate-report rules. Preserve office outcome codes, timestamps, holds
+  and uncertainty. Audit every `lastError` writer and consumer. Give existing server outcomes
+  readable EN/ES wording, including `restart`, `timeout`, disabled, deleted, moved, switched,
+  superseded receipt and drawer outcomes. Use the existing page failure mapping for office jobs and
+  the safe catch-all for an unknown reason on either surface.
+- Stamp nullable `lastFailedAt` on the same accepted failure write. PR2 needs the result time to
+  order it against successful deliveries. A retry already overwrites `claimedAt` before it has any
+  result while `lastError` survives. Even on the first attempt a dropped or late report can arrive
+  in a different minute. `nextAttemptAt` disappears at exhaustion. Use the same classifier in the
+  catch in `runtime.ts`. `demo-printer.ts` claims and reports success through `invoice-print.ts`.
 - In `packages/db/src/schema/print-jobs.ts` and `packages/printing/src/outbox.ts`, add nullable enum
   `printoutKind` and copy it on `resendPrintJob`. Stamp unlinked jobs at their enqueue calls in
   `payment-slip-print.ts`, `receipt-print.ts` (collection), `print-printers-routes.ts` (tests and
@@ -66,38 +75,44 @@ vitest run <files>` and check the test count. Use `useVenueDb` for database test
 - In `apps/server/src/print-jobs-routes.ts` and a focused `print-job-labels.ts`, batch label facts
   from linked orders and the sale’s saved label. Use `deliversAsFullInvoice` and the
   `formatInvoiceNumber` call in `invoice-document.ts`. Keep one row per job, the short payload
-  header and pagination. Use a generic Printout label when no facts identify it. Share translated
-  names and reasons across `api/printing-api.ts`,
-  `widgets/{printer-job-status,print-job-preview}.ts`, `screens/printers-screen.ts` and
-  `i18n/{strings,codes}.ts`. Put the printer name and attempt count on the failure's second line.
-  Preserve hold and server-ended wording, thermal byte preview and its out-of-date branch, and the
-  A4 raster preview via `print-job-a4.ts`.
+  header and pagination. Use a generic Printout label when no facts identify it. Extract the queue
+  row and status cells affected now to `apps/dashboard/src/screens/printer-queue-view.ts`. Share the
+  translated names and reasons with `api/printing-api.ts`,
+  `widgets/{printer-job-status,print-job-preview}.ts` and `i18n/{strings,codes}.ts`. Put the printer
+  name and actual attempt count on a send failure's second line. An accepted failed report on an
+  invoice claim describes that claim's one send. Its stored terminal attempt cap is a queue rule.
+  Retain the distinct messages for held, uncertain and server-ended jobs, the thermal byte preview
+  and its out-of-date branch, and the A4 raster preview via `print-job-a4.ts`.
 - **Red then green.** `transport.test.ts`, `agent.test.ts` and `client.test.ts` pin refusal, connect
   failure, post-connect timeout and the result body. `runtime.retry.test.ts`, server
   `print-api.test.ts` and `invoice-print-api.test.ts` pin legacy catch-all storage, log-only detail,
-  claim authentication, idempotent reports and retry and drawer rules. Exercise real enqueue labels,
-  copied labels and one-row kitchen resend in `print-api.test.ts` and `print-job-reprint.test.ts`.
-  Pin invoice numbers on roll and A4. In dashboard `print-job-preview.test.ts` and the server
-  preview cases, assert paper content and safe status text, including hold and uncertainty. Assert
-  the queue shows the printer and attempt count. Run `scripts/alert-codes.test.ts` and
-  `scripts/errors-reachable.test.ts` for the registry change.
+  claim authentication, a classified invoice job failure with its delivery code intact, idempotent
+  reports and retry and drawer rules. Exercise real enqueue labels, copied labels and one-row
+  kitchen resend in `print-api.test.ts` and `print-job-reprint.test.ts`. Pin invoice numbers on roll
+  and A4. In dashboard `print-job-preview.test.ts` and the server preview cases, assert paper
+  content and safe status text, including hold and uncertainty. Assert the queue shows the printer
+  and attempt count. Run `scripts/alert-codes.test.ts` and `scripts/errors-reachable.test.ts` for
+  the registry change.
 - **Finish.** Staff can identify a failed printout and read why it failed. Compare the row and
   preview against p4’s wording and status treatment. Patch `print-queue` in both guides. Keep the
   re-layout backlog open. The enum can identify a kind. Re-layout still needs the versioned source
   document and builders described in `docs/backlog/printers.md`. Preserve print layout, sale,
-  payment and drawer rules.
+  payment and drawer rules. If the combined slice cannot open within the budget, ask the watcher to
+  put failures first and printout names second. Both would serve staff independently.
 
 ## PR 2 · Show which printers need attention
 
 **Decisions 1–12 and 31. About 330 product lines and 210 test lines.**
 
-- Extend the full-history read in `apps/server/src/printer-job-summaries.ts` and its receipt and
-  opt-in A4 consumers in `print-printers-routes.ts` and `page-printers-api.ts`. Compare reported
-  document failures with deliveries by their actual result times and choose a deterministic winner
-  on a tie. A queued job has no result. A drawer pulse cannot prove printing recovered. Reuse
-  `readSendingPagePrinters` and `pagePrinterHold` for current office holds. Closed or historical
-  holds cannot colour the row. Preserve all-history waiting totals and last delivery agent
-  independently of the queue page.
+- Extend `apps/server/src/printer-job-summaries.ts` and its receipt and opt-in A4 consumers in
+  `print-printers-routes.ts` and `page-printers-api.ts`. Compare reported document failures with
+  deliveries by their result times and choose a deterministic winner on a tie. A queued job has no
+  result. A drawer pulse cannot prove printing recovered. Reuse `print-job-trouble.ts` for jobs
+  still unresolved after a later print and surface that count separately from current connection
+  status. Its alert keeps warning about a missing printout after another job prints, while decisions
+  7–8 use the latest result to say if the printer can print now. Retain the no-N+1 query shape and
+  keep the count independent of the queue page. Reuse `readSendingPagePrinters` and
+  `pagePrinterHold` for current office holds and keep old holds out of the result.
 - Use `print-api.ts`’s fresh `visibleAt` evidence for a USB or Bluetooth printer and give the
   receipt list the reporting agent IDs. Keep this inventory distinct from the scan and paired lists,
   which serve Add. Keep the network status inferred from the latest outcome, as the queue records
@@ -107,23 +122,25 @@ vitest run <files>` and check the test count. Use `useVenueDb` for database test
   inventory clock and passive reads. Do not start a scan to read the list.
 - Put row status, usage and agent labels in
   `apps/dashboard/src/screens/printer-list-presentation.ts`, shared later by the detail window and
-  agents tab. Use current `printer-profiles` and `printer-stations` reads to group the roles,
-  including combined receipt and slip names only for the same profiles. Use local visibility or the
-  latest delivery to show the connection wording from the spec. Sort attention rows first and wire
-  the link to `wt-data-table.chooseFilter` on Status. Use red for lost connection, amber for a live
-  hold, and the spec’s grey and green states. If another delivery failure is the only result, use
-  the existing plain failure wording as an amber status. An explicit switch-off is grey. In
-  `printers-screen.ts` and `i18n/strings.ts`, set the Printers title and lead, move Add beside the
-  title and order the tabs. Keep the no-active-agent default and direct tab links. Put Name and
-  Status first and use the table’s empty state.
+  agents tab. Move the touched list cell definitions with it to keep the screen within its cap. Use
+  current `printer-profiles` and `printer-stations` reads to group the roles, including combined
+  receipt and slip names only for the same profiles. Use local visibility or the latest delivery to
+  show the connection wording from the spec. Sort attention rows first and wire the link to
+  `wt-data-table.chooseFilter` on Status. Use red for lost connection, amber for a live hold, and
+  the spec’s grey and green states. If another delivery failure is the only result, use the existing
+  plain failure wording as an amber status. An explicit switch-off is grey. Show the unresolved
+  count when a printer is working again. In `printers-screen.ts` and `i18n/strings.ts`, set the
+  Printers title and lead, move Add beside the title and order the tabs. Keep the no-active-agent
+  default and direct tab links. Put Name and Status first and use the table’s empty state.
 - **Red then green.** In server `print-api.test.ts`, `page-printers-api.test.ts` and
   `print-api.printer-wiring.test.ts`, test a recent retry failure on an older job after a newer job
   printed, the next successful print clearing the warning, expired local reports, and an A4 hold
-  disappearing when the job ends. Test that a drawer pulse leaves the document warning in place. Use
-  the real-agent cases in `print-agent-e2e.test.ts` and `page-print-agent-e2e.test.ts` for receipt
-  and office qualification. In dashboard `printers-screen.test.ts`, `printers-screen.search.test.ts`
-  and `printers-screen.a11y.test.ts`, assert the explicit tab beats the default, Add is reachable
-  from all tabs at 390 px, the two first columns fit, the attention link selects red and amber, and
+  disappearing when the job ends. Assert an unrelated print clears the connection warning while the
+  unprinted ticket remains counted. A drawer pulse leaves the connection warning in place. Use the
+  real-agent cases in `print-agent-e2e.test.ts` and `page-print-agent-e2e.test.ts` for receipt and
+  office qualification. In dashboard `printers-screen.test.ts`, `printers-screen.search.test.ts` and
+  `printers-screen.a11y.test.ts`, assert the explicit tab beats the default, Add is reachable from
+  all tabs at 390 px, the two first columns fit, the attention link selects red and amber, and
   assignment and connection names come from different fixtures. Keep saved table preferences for
   columns that still exist.
 - **Finish.** Staff can find a printer that needs attention and see its use and connection without
@@ -136,43 +153,38 @@ vitest run <files>` and check the test count. Use `useVenueDb` for database test
 
 **Decisions 15–17. About 290 product lines and 235 test lines.**
 
-- The queue read in `apps/server/src/print-jobs-routes.ts` carries every waiting job, pages
-  completed jobs in hundreds and caps exhausted failures separately. Group batch candidates by
-  source from the full waiting set, before dashboard search, filters or completed-page selection.
-  Use `isStuckJob` and `reprintRule` from `print-job-reprint.ts` with current payload availability,
-  original reservation and target width checks. Omit jobs that can only print on their own printer
-  and say how many were left out. Offer the intersection of other eligible targets. The row action
-  needs `canResend` and a nonempty `reprintPrinterIds` as well as a stuck or failed state. Keep
-  completed-copy and own-printer actions in their existing menus and preview.
-- Add `POST /management-api/print-jobs/move-stuck` in the same route module with `sourcePrinterId`,
-  `targetPrinterId` and `jobIds` from the offer. Use `hardware.manage` and its existing transaction.
-  Re-read the live eligible set for that printer with the same rule and one visibility snapshot, and
-  require exactly the submitted set and a still-eligible target. Refuse an empty, stale or
-  mismatched selection with `print_job.move_selection_changed` in the server registry and HTTP error
-  map. Compare IDs as sets so a large group needs no per-ID SQL bindings. Refresh the offer after
-  refusal. Require the job still to be waiting and endable on its source before each call through
-  `reprintJobOn`. Treat a failed `endMovedPrintJob` as a refusal in the batch. Process in queue
-  order and roll back all changes on any refusal. Reuse the existing original checks, receipt
-  re-layout, byte centring, invoice delivery writes and `resendOf` chain. The result is a queued
-  move, with the original delivery stopped where today’s move stops it. Preserve transport retries,
-  claim ownership and drawer rules.
-- Move queue rendering into `apps/dashboard/src/screens/printer-queue-view.ts` and use the new queue
-  lead from `i18n/strings.ts`. Reuse `widgets/print-job-reprint-dialog.ts` for the target picker and
-  `api/printing-api.ts` for the new call. Keep the row button in a secondary column before the
-  pinned menu and keep the printer filter and older visits to the queue. Close the picker after a
-  successful write even if the passive refresh fails.
-- **Red then green.** In `print-job-reprint.test.ts` and `print-api.test.ts`, cover a kitchen ticket
-  and an original moving together, an omitted own-only job, the width intersection, more than 100
-  waiting rows, and a different completed page. Change one job to claimed, add a new candidate or
-  disable the target between the read and submit. Assert no source or target rows changed on
-  refusal, including a failure on the second move. Assert original marking and stored ticket width
-  on success. In `print-job-reprint-dialog.test.ts` and `printers-screen.test.ts`, verify the
-  offered intersection and count on a filtered page, hidden actions for an ineligible receipt or
-  office job, and refresh after stale submit.
+- In `apps/server/src/print-jobs-routes.ts`, group candidates from the full waiting set, before
+  dashboard search, filters and completed-job pagination. Use `isStuckJob` and `reprintRule` from
+  `print-job-reprint.ts`, including current payload, original reservation and target width checks.
+  Omit jobs that can only print on their own printer and say how many were left out. Offer the
+  intersection of other eligible targets. The row action needs `canResend` and a nonempty
+  `reprintPrinterIds` plus a stuck or failed state. Keep completed-copy and own-printer actions in
+  their existing menus and preview.
+- Add `POST /management-api/print-jobs/move-stuck` to that module with `sourcePrinterId`,
+  `targetPrinterId` and the `jobIds` in the offer. Use `hardware.manage` and the existing
+  transaction. Recheck the target, take one current visibility snapshot and select the
+  still-eligible members of the submitted IDs. Skip jobs already claimed, moved, or otherwise no
+  longer eligible. Jobs arriving since the offer remain queued until staff choose them. Call
+  `reprintJobOn` in queue order. End a waiting job before queuing its replacement and stop the
+  transaction if `endMovedPrintJob` unexpectedly fails. Return moved and skipped counts and retain
+  rollback for an unexpected write failure. Preserve receipt re-layout, ticket centring, original
+  and copy rules, invoice claim ownership, transport retries and drawer rules.
+- Extend `apps/dashboard/src/screens/printer-queue-view.ts` in place. Reuse
+  `widgets/print-job-reprint-dialog.ts` for the target picker and add the call to
+  `api/printing-api.ts` and `scripts/dashboard-client-split.json`. Keep the row button before the
+  pinned menu and retain the printer filter. After a successful write, close the picker and show
+  moved and skipped counts even if the passive refresh fails.
+- **Red then green.** In `print-job-reprint.test.ts` and `print-api.test.ts`, move a kitchen ticket
+  and an original together, checking print width and original marking. Cover the own-only omission,
+  target intersection, more than 100 waiting rows and separate completed pages. Show that a claimed
+  job and a new arrival stay on the original printer while eligible offered jobs move. Check that
+  repeating the same request cannot move the same job twice and that an unexpected second write
+  failure rolls back the first. In `print-job-reprint-dialog.test.ts` and `printers-screen.test.ts`,
+  verify the offered count and target on a filtered page, skipped counts on success and missing
+  actions for ineligible jobs.
 - **Finish.** Staff can move one eligible failed job or the shown set of stuck jobs in one action.
-  Compare p4 and update `print-queue` in both guides. Today `isStuckJob` admits only waiting jobs on
-  a disabled or unseen printer. Frame p4 shows a network printer with an exhausted job and two still
-  waiting. See the watcher decision below before building that exact case.
+  Compare p4 and update `print-queue` in both guides. The watcher decision below determines the
+  network case.
 
 ## PR 4 · Explain Print agents and the printers they reach
 
@@ -215,14 +227,15 @@ vitest run <files>` and check the test count. Use `useVenueDb` for database test
   dialog. Office Add calls `registerPagePrinter`, then the picker for a new registration. Send
   optional `profileIds` and, for receipt printers, `stationIds` on the existing create requests in
   `api/printing-api.ts`. In `apps/server/src/{print-printers-routes,page-printers-api}.ts`, apply
-  registration and assignments within each route’s existing transaction. Extract
-  `assignPrinterProfiles(tx, id, profileIds)` to `printer-profile-assignments.ts` for both create
-  routes and the existing profile PUT. Reuse its eligible-profile check, `readProfilePrinterLists`
-  and `setProfilePrinterLists` append path, keeping defaults. Use `station-printers.ts`’s
-  `attachPrinterToStation` to append station routes. Use `hardware.manage` for registration and the
-  single-station attach, and also `venue.configure` when adding profiles. Keep the current dashboard
-  assignment access. Allow Add unassigned with hardware permission alone. Reject office station
-  choices. Keep Use this agent as the repoint action with no assignment changes.
+  registration and assignments in one transaction so a refused selection leaves no registered
+  printer for staff to add again. Extract `assignPrinterProfiles(tx, id, profileIds)` to
+  `printer-profile-assignments.ts` for both create routes and the existing profile PUT. Reuse its
+  eligible-profile check, `readProfilePrinterLists` and `setProfilePrinterLists` append path,
+  keeping defaults. Use `station-printers.ts`’s `attachPrinterToStation` to append station routes.
+  Use `hardware.manage` for registration and the single-station attach, and also `venue.configure`
+  when adding profiles. Keep the current dashboard assignment access. Allow Add unassigned with
+  hardware permission alone. Reject office station choices. Keep Use this agent as the repoint
+  action with no assignment changes.
 - Only final Add writes a registration. Cancel after Pair can leave the operating system paired, and
   writes no Waitron registration or delete. A failed selection rolls back a new or restored
   registration and every assignment. Keep the saved identity, name and settings when a retained
@@ -265,8 +278,8 @@ vitest run <files>` and check the test count. Use `useVenueDb` for database test
   gate. If turning portable off and adding a drawer together, clear portability and its holder
   first. If removing a drawer and turning portable on, clear the drawer first. Keep
   `setPrinterPortable`’s device choice cleanup and holder release. Audit the direct demo and seed
-  `createPrinter` callers and office registration defaults. The other printer updates traced by `rg
-'\.(insert|update)\(printers\)'` write holders, registration, connection or deletion facts.
+  `createPrinter` callers and office registration defaults. The other printer updates traced by
+  `rg '\.(insert|update)\(printers\)'` write holders, registration, connection or deletion facts.
   Preserve the drawer test gate and audit in `print-printers-routes.ts` and the till’s
   `receipt-print.ts` and `drawer-api.ts` rules.
 - **Red then green.** `packages/db/src/schema/printers.checks.test.ts` rejects both flags at insert
@@ -315,14 +328,15 @@ guide.**
   office qualification and re-layout backlog items open. Edit only current backlog wording made
   stale by a delivered slice.
 
-## Watcher decision before PR 3
+## Watcher decision on the network case
 
-Should the network failure in p4 let staff move the waiting jobs as well as resend the exhausted
-one? `isStuckJob` in `print-job-reprint.ts` uses `seen`, which `print-api.ts` always returns as true
-for raw network printers. The exhausted job can already be resent. Recommend using PR2’s latest
-connection failure as move evidence for both single and batch actions if p4 governs eligibility. Use
-the same width, transaction and end-before-enqueue rules for waiting jobs. Include exhausted jobs
-from the current failure episode only, using the existing resend path and trouble checks to leave
-out already recovered jobs. Read that set by source beyond the recent-failure cap and compare it on
-submit. Agent claim and retry rules still apply. If the watcher keeps today’s rule, show the group
-on a disabled or unseen source and keep the exhausted network job’s individual action.
+Should all three jobs in frame p4 move in the one action? Today `isStuckJob` in
+`print-job-reprint.ts` uses `seen`, which in `print-api.ts` stays true for network printers. The
+exhausted job can already be resent individually. The two waiting jobs cannot move today. Recommend
+using PR2’s latest connection failure for waiting network jobs, with `isStuckJob` as the existing
+rule for other printers. Include an exhausted job shown in that failure only while the existing
+trouble logic says its printout remains unresolved and there is no replacement already in the queue.
+Use the existing failed-job resend path for it and the same end-before-enqueue rule for waiting
+jobs. Claims and retries keep their current rules. If the watcher keeps today’s reachability
+definition for moves, show the group on a disabled or unseen source and offer the existing
+individual action on the exhausted network job.
