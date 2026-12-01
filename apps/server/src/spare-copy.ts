@@ -34,8 +34,6 @@ import {
 import { readHeldKey } from "./backup-config.js";
 import { COPY_READY_FILE } from "./handover-copy-selection.js";
 import type { Logger } from "./logger.js";
-import { readTillMembership, readVenueAuthority } from "./boot-peer-check.js";
-import type { BoxLookup } from "./mirror-bundle-fetch.js";
 import { readNodeIdentityKey } from "./node-identity.js";
 import { isCopyIntact } from "./handover-integrity.js";
 import { spareStoreBucket, type SpareStore } from "./spare-store.js";
@@ -128,21 +126,6 @@ export function signedJoinRemoval(
   );
 }
 
-export async function readSpareJoinMembership(
-  originUrl: string,
-  stateDir: string,
-  signal: AbortSignal,
-  lookup?: BoxLookup,
-): Promise<unknown> {
-  const ca = await readVenueAuthority(stateDir);
-  return readTillMembership(
-    originUrl,
-    ca,
-    AbortSignal.any([signal, AbortSignal.timeout(3_000)]),
-    lookup,
-  ).catch(() => null);
-}
-
 /**
  * Every `intervalMs`, restores the generation the main box's signed pointer names from this box's
  * own store into `<state>/pair-copy/venue.db`, until a copy passes its checks; then writes
@@ -208,7 +191,8 @@ export async function takeFirstCopy(deps: FirstCopyDeps): Promise<"ready" | "rem
     const membership = deps.membership;
     if (membership === undefined || performance.now() < nextMembershipRead) return false;
     nextMembershipRead = performance.now() + (membership.intervalMs ?? MEMBERSHIP_INTERVAL_MS);
-    const incoming = await membership.read(deps.signal);
+    const signal = AbortSignal.any([deps.signal, AbortSignal.timeout(3_000)]);
+    const incoming = await membership.read(signal).catch(() => null);
     deps.signal.throwIfAborted();
     if (!signedJoinRemoval(incoming, pin, deps.nodeId)) return false;
     return persistNodeMembershipIfNewer(membership.db, incoming);

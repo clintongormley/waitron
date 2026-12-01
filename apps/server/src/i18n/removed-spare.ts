@@ -1,17 +1,16 @@
 export const REMOVED_SPARE_WORDS = {
   "en-GB": {
-    title: "The join ended",
-    notice: "The main box ended this box's join before the first copy arrived.",
-    clear:
-      "If this box's row still says Removed on the Servers page on the main box, choose Clear from list.",
+    title: "The main box removed this box",
+    notice:
+      "Someone chose Remove from venue on the main box before the first copy of the restaurant's data arrived. This box has stopped waiting and will not become the spare.",
     servers: "Open the Servers page on the main box",
+    help: "and sign in. If this box's row still says Removed, choose Clear from list. That frees a place in the list of boxes.",
   },
   "es-ES": {
-    title: "La unión ha terminado",
+    title: "El servidor principal ha retirado este servidor",
     notice:
-      "El servidor principal terminó la unión de este servidor antes de que llegara la primera copia.",
-    clear:
-      "Si la fila de este servidor todavía dice Retirado en la página Servidores del servidor principal, elige Quitar de la lista.",
-    servers: "Abrir la página Servidores del servidor principal",
+      "Alguien eligió Retirar del local en el servidor principal antes de que llegara la primera copia de los datos del restaurante. Este servidor ha dejado de esperar y no será el servidor de reserva.",
+    servers: "Abre la página Servidores del servidor principal",
+    help: "e inicia sesión. Si la fila de este servidor todavía dice Retirado, elige Quitar de la lista. Así se libera un sitio en la lista de servidores.",
   },
 };

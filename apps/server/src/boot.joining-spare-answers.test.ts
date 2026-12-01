@@ -272,7 +272,10 @@ async function joinedPair({ recordSpare = true } = {}) {
   const versitygw = fakeVersitygw();
 
   /** The spare's real start over its files: `pending-adoption.json` makes it the latch start. */
-  const startSpare = async (restarting = false) => {
+  const startSpare = async ({
+    restarting = false,
+    membershipIntervalMs,
+  }: { restarting?: boolean; membershipIntervalMs?: number } = {}) => {
     const listeners = restarting
       ? ([await retainHttpListener(spareListener.host, undefined, sparePort)] as const)
       : ([spareListener, storeListener] as const);
@@ -294,7 +297,7 @@ async function joinedPair({ recordSpare = true } = {}) {
           WAITRON_SPARE_STORE_PORT: String(storePort),
         },
         undefined,
-        { spareCopy: { membershipIntervalMs: 1 } },
+        { spareCopy: { membershipIntervalMs } },
       ),
     );
     running.push(server);
@@ -413,7 +416,7 @@ describe("a main box whose spare is still joining (D19)", () => {
       }),
     );
     const till = await seedCounterTill(pair.mainVenueDir, { nodeId: pair.mainId });
-    const spare = await pair.startSpare();
+    const spare = await pair.startSpare({ membershipIntervalMs: 1 });
     expect((await pair.spareRequest("/")).status).toBe(404);
     const { server: main } = await pair.startMain({
       boxHost: synchronisedBoxHost(),
@@ -480,16 +483,19 @@ describe("a main box whose spare is still joining (D19)", () => {
     await cashSale();
     const ended = { adoption: "ended", reason: "removed" };
     await vi.waitFor(async () => expect(await pair.spareStatus()).toEqual(ended), {
-      timeout: 7_000,
+      timeout: 15_000,
     });
     await pair.closeBox(main);
     await pair.closeBox(spare);
-    await pair.startSpare(true);
+    await pair.startSpare({ restarting: true });
     expect(await pair.spareStatus()).toEqual(ended);
     const page = await pair.spareRequest("/");
     expect(page.status).toBe(200);
-    expect(page.text).toContain("The main box ended this box");
-    expect(page.text).toContain("Clear from list");
+    expect(page.text).toContain("<h1>The main box removed this box</h1>");
+    expect(page.text).toContain("This box has stopped waiting and will not become the spare.");
+    expect(page.text).toContain("Open the Servers page on the main box and sign in.");
+    expect(page.text).not.toContain("<a ");
+    expect(page.text).toContain("choose Clear from list. That frees a place in the list of boxes.");
   }, 120_000);
 
   it("a main box restarted while its spare is still joining starts without waiting", async () => {

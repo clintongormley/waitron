@@ -135,6 +135,12 @@ export class SetupDoneScreen extends LitElement {
         background: var(--wt-color-success);
         color: var(--wt-color-on-success);
       }
+      .ended .mark {
+        border-color: var(--wt-color-text);
+      }
+      .tasks .join-ended-help {
+        color: var(--wt-color-text);
+      }
       .clock dl {
         margin: 0 0 var(--wt-space-3);
       }
@@ -216,9 +222,7 @@ export class SetupDoneScreen extends LitElement {
   /** Never cleared, so the QR code task stays offered after a lost box answers as joining again. */
   @state() private revealed = false;
 
-  @state() private copyStage?: JoinCopyStage;
-
-  @state() private joinEnded = false;
+  @state() private copyStage?: JoinCopyStage | "removed";
 
   /** The join request answered just before this screen shows, so its start counts as an answer. */
   #lastAnswerMs = Date.now();
@@ -301,7 +305,7 @@ export class SetupDoneScreen extends LitElement {
     const answer = await this.#askJoin();
     if (!this.isConnected) return;
     if (answer === "removed") {
-      this.joinEnded = true;
+      this.copyStage = answer;
       return;
     }
     if (answer === "none") {
@@ -703,11 +707,12 @@ export class SetupDoneScreen extends LitElement {
   }
 
   #renderJoining(): TemplateResult {
-    const labelShown = !this.joinEnded && this.revealed && this.contactUrl !== undefined;
+    const ended = this.copyStage === "removed";
+    const labelShown = !ended && this.revealed && this.contactUrl !== undefined;
     return html`
       <h1>
         ${t(
-          this.joinEnded
+          ended
             ? "done.joining.ended_heading"
             : this.joined
               ? "done.joined.heading"
@@ -717,13 +722,20 @@ export class SetupDoneScreen extends LitElement {
       <ul class="tasks" data-test="joining-tasks">
         ${this.#task(
           "join",
-          this.joinEnded ? "ended" : this.joined ? "done" : "in_progress",
+          ended ? "ended" : this.joined ? "done" : "in_progress",
           t("done.task.join"),
           this.joined
             ? nothing
             : html`
                 <p data-test="joining-status" role="status">${this.#joiningStatus()}</p>
-                ${this.joinEnded ? this.#joinEndedHelp() : nothing}
+                ${
+                  ended
+                    ? html`<p class="join-ended-help" data-test="join-ended-help">
+                        ${this.#serversLink(t("connect.waiting.open_link"))}
+                        ${t("done.joining.ended_help")}
+                      </p>`
+                    : nothing
+                }
               `,
         )}
         ${
@@ -741,16 +753,8 @@ export class SetupDoneScreen extends LitElement {
     `;
   }
 
-  #joinEndedHelp(): TemplateResult {
-    return html`
-      <p data-test="join-ended-help">
-        ${t("done.joining.ended_before")} ${this.#serversLink()} ${t("done.joining.ended_after")}
-      </p>
-    `;
-  }
-
   #joiningStatus(): TemplateResult | string {
-    if (this.joinEnded) return t("done.joining.ended_status");
+    if (this.copyStage === "removed") return t("done.joining.ended_status");
     if (this.lost) {
       return html`${t("done.joining.lost_before")} ${this.#serversLink()}
       ${t("done.joining.lost_after")}`;
@@ -761,14 +765,14 @@ export class SetupDoneScreen extends LitElement {
   }
 
   /** The link words alone when the main box's address is not known. */
-  #serversLink(): TemplateResult | string {
-    if (this.serversUrl === undefined) return t("done.joining.lost_link");
+  #serversLink(label = t("done.joining.lost_link")): TemplateResult | string {
+    if (this.serversUrl === undefined) return label;
     return html`<a
       data-test="lost-servers-link"
       href=${this.serversUrl}
       target="_blank"
       rel="noopener noreferrer"
-      >${t("done.joining.lost_link")}</a
+      >${label}</a
     >`;
   }
 
@@ -780,7 +784,7 @@ export class SetupDoneScreen extends LitElement {
   ): TemplateResult {
     const done = state === "done";
     return html`<li data-test=${`task-${id}`} data-done=${done ? "true" : "false"} class=${state}>
-      <span class="mark" aria-hidden="true">${done ? "✓" : ""}</span>
+      <span class="mark" aria-hidden="true">${done ? "✓" : state === "ended" ? "−" : ""}</span>
       <div>
         <span class="task-label">${label}</span>
         <span class="task-state" data-test=${`task-${id}-state`}>${t(`done.task.${state}`)}</span>

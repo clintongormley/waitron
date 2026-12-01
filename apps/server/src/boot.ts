@@ -100,12 +100,16 @@ import {
   readPairLink,
   setSingletonRole,
 } from "@waitron/node-db";
-import { askPeerStatus, readVenueAuthority, type SilentReason } from "./boot-peer-check.js";
+import {
+  askPeerStatus,
+  readTillMembership,
+  readVenueAuthority,
+  type SilentReason,
+} from "./boot-peer-check.js";
 import { startSpareStore, type SpareStore } from "./spare-store.js";
 import {
   copyNeededLink,
   mountLatchBoxStatus,
-  readSpareJoinMembership,
   signedJoinRemoval,
   takeFirstCopy,
   type FirstCopyStatus,
@@ -1871,9 +1875,7 @@ async function bootServer(
     if (main)
       mountRemovedSparePage(app, {
         removed: () => copyStatus?.copy === "removed",
-        serversUrl: URL.canParse("/servers", main.originUrl)
-          ? new URL("/servers", main.originUrl).href
-          : undefined,
+        mainOrigin: main.originUrl,
       });
     const firstCopy =
       latchStore &&
@@ -1893,16 +1895,14 @@ async function bootServer(
         migrationsRoot: config.migrationsRoot,
         restart,
         report: (status) => (copyStatus = status),
-        ...(main
+        membership: main
           ? {
-              membership: {
-                db,
-                intervalMs: seams.spareCopy?.membershipIntervalMs,
-                read: (signal) =>
-                  readSpareJoinMembership(main.originUrl, config.stateDir, signal, boxLookup),
-              },
+              db,
+              intervalMs: seams.spareCopy?.membershipIntervalMs,
+              read: (signal) =>
+                readTillMembership(main.originUrl, main.boxCaPem, signal, boxLookup),
             }
-          : {}),
+          : undefined,
         ...(seams.spareCopy?.hold === undefined ? {} : { hold: seams.spareCopy.hold }),
       }).catch((error: unknown) => {
         if (!copyAbort.signal.aborted)

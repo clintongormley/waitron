@@ -1897,15 +1897,21 @@ describe("the joining page", () => {
     const liveStatus = status(el);
     answer = { adoption: "ended", reason: "removed" };
     await vi.waitFor(() =>
-      expect(statusText(el)).toBe(
-        "The main box ended this box's join before the first copy arrived.",
+      expect(statusText(el)).toContain(
+        "This box has stopped waiting and will not become the spare.",
       ),
     );
     expect(status(el)).toBe(liveStatus);
     expect(liveStatus.getAttribute("role")).toBe("status");
-    expect(q(el, "h1")!.textContent!.trim()).toBe("The join ended");
-    expect(q(el, "[data-test=join-ended-help]")!.textContent).toContain("Clear from list");
-    expect((q(el, "[data-test=join-ended-help] a") as HTMLAnchorElement).href).toBe(SERVERS);
+    expect(q(el, "h1")!.textContent!.trim()).toBe("The main box removed this box");
+    const help = q(el, "[data-test=join-ended-help]")!;
+    expect(help.textContent).toContain(
+      "and sign in. If this box's row still says Removed, choose Clear from list. That frees a place in the list of boxes.",
+    );
+    const link = help.querySelector("a")!;
+    expect(link.textContent).toBe("Open the Servers page on the main box");
+    expect(link.href).toBe(SERVERS);
+    expect(q(el, "[data-test=task-join] .mark")!.textContent).toBe("−");
     const lastPoll = nodeCalls();
     await new Promise((resolve) => setTimeout(resolve, 25));
     expect(nodeCalls()).toBe(lastPoll);

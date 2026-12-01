@@ -59,8 +59,8 @@ Leave the new box's join page open. The new box then takes its first copy over t
 and restarts as the spare. Its page asks you to print its [QR code](servers.md#switch-label) and
 attach it to the box.
 
-If the spare says **The join ended**, clear its row on the main box's **Servers** page if the row
-still says **Removed**.
+If the new box says **The main box removed this box**, open **System → Servers** on the main box
+and sign in. If its row still says **Removed**, choose **Clear from list**.
 
 On the main box, open **System → Servers** and find the **Main box** and **Spare box** rows. On the spare's row, check its delay in seconds and **Last copy received**.
 Keep both boxes switched on. If the copy is more than a minute behind or **Freshness unknown** stays on screen,
