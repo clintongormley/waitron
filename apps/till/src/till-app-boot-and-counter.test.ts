@@ -2569,7 +2569,7 @@ describe("till-app simplified-invoice limit", () => {
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
     expect(banner(el)!.textContent).toBe(
-      "Este pedido supera el límite de una factura simplificada. Elige Factura completa o quita artículos.",
+      codeMessage("sale.total_exceeds_simplified_limit", "es-ES"),
     );
   });
 
