@@ -24,6 +24,22 @@ invoice is written with the credit and so comes before the R5 "S" in the chain (
 after it); and the adviser's view of the R5 "S" as the right document. What follows from it is
 PR 6b, for approval: the full invoice is put right first, then the credit.
 
+**A1715's answers: PR 6b step 1, the refused credit and full invoice put right in Waitron's order
+(AEAT's test service, 2026-12-01 08:28–08:37 UTC, run
+[46607297856](https://github.com/waitron-io/verifactu/actions/runs/46607297856) on verifactu `main`
+`a1d340a`, mode `refused-reissue-repair`, exit 0). PASS against step 1's rule.** Two cases, each its
+own installation and chain. (a) A receipt (F2) of €9.00 at 10 % dated today: `Correcto`. Its credit
+(F2, −€9.00) and a full invoice (F1) of €9.00 to the customer, both dated tomorrow and sent in one
+request: each `Incorrecto`, `CodigoErrorRegistro` 1112, "El campo FechaExpedicionFactura es superior a
+la fecha actual.", and not found on lookup. Then an R4 "S" dated today replacing the refused F1, same
+customer and figures, `BaseRectificada`/`CuotaRectificada` 0.00: `Correcto`. Then an R5 "S" dated today
+replacing the refused credit, its negative figures, rectified 0.00: `Correcto`. (b) The same from a
+receipt of €12.00 at 10 % and 21 % dated yesterday, all four records carrying `FechaOperacion`
+yesterday: the same answers. The receipt, R4 "S" and R5 "S" of each case were found once on lookup.
+So AEAT's test service accepts the full invoice put right first and the credit after, which is PR 6b's
+order, and an R4 "S" replacing a full invoice it refused: the run A1407's switch waited for (step 2 is
+the owner's call). **Not shown:** the adviser's view of the R4 "S"/R5 "S" as the right documents.
+
 **Goal:** staff open a past receipt, press **Make it a full invoice**, type the customer, and Waitron
 issues, in one transaction, a negative receipt that cancels what the receipt still stands at and an
 ordinary full invoice for the same lines naming the customer; the F3 code leaves `main`.
