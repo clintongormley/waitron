@@ -514,8 +514,8 @@ Slice 3.
 
 ## Bundle: Remaining setup and failover gaps
 
-- **Setup replay, incomplete adoption and membership trust.** Identify the spare's Servers row,
-  decide what it sees when approval is refused and qualify removal and membership trust.
+- **Setup replay, incomplete adoption and membership trust.** Decide what the spare sees when
+  approval is refused and qualify removal and membership trust.
   [Detail](replication-cloud.md#setup-replay-incomplete-adoption-and-membership-trust)
 - **Replication, membership & failover residuals.** The setup-wizard choice, carry-in qualification,
   retirement, re-admission, restore/promotion, certificates and payment qualification remain.
