@@ -258,23 +258,26 @@ export class DraftDrag implements ReactiveController {
     this.#dropping?.setAttribute("dropping", "");
   }
 
-  /** Where a drop at this point would move the rows; their own course is nowhere. */
+  /** Where a drop at this point would move the rows; their own course is nowhere, and so is
+   * + New course when they alone already make up the last new course. */
   #target(at: { x: number; y: number }): DropTarget | undefined {
     const press = this.#press;
     if (press === undefined) return undefined;
     const target = this.#under(at, press);
-    if (target?.kind === "group") {
-      const own = press.chosen.every((line) =>
-        target.group.sections.some(({ indexes }) =>
-          indexes.includes(press.store.lines.indexOf(line)),
-        ),
-      );
-      if (own) return undefined;
-    } else if (target?.kind === "held") {
+    const indexes = press.chosen.map((line) => press.store.lines.indexOf(line));
+    const holds = (group: LayoutGroup) =>
+      indexes.every((index) => group.sections.some((section) => section.indexes.includes(index)));
+    if (target?.kind === "group" && holds(target.group)) return undefined;
+    if (target?.kind === "held") {
       const own = press.chosen.every(
         ({ place }) => place?.kind === "join" && place.groupId === target.id,
       );
       if (own) return undefined;
+    }
+    if (target?.kind === "end") {
+      const last = this.#screen.layout(press.store).at(-1);
+      const size = last?.sections.reduce((count, section) => count + section.indexes.length, 0);
+      if (last?.kind === "new" && size === indexes.length && holds(last)) return undefined;
     }
     return target;
   }

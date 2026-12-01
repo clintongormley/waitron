@@ -118,6 +118,29 @@ it("a grip starts dragging once the finger has moved 8 px, not before", async ()
   pointer(window, "pointercancel", start);
 });
 
+it("the only dish of the last new course, dropped on + New course, changes nothing", async () => {
+  const draft = new DraftStore();
+  draft.loadFrom("draft", [
+    { product: beer, quantity: "1", place: { kind: "fire" } },
+    { product: flan, quantity: "1", place: { kind: "new", slot: 1 } },
+  ]);
+  const { el } = await mount({ draftStore: draft });
+  el.style.width = "1280px";
+  await resized(el);
+  await baskets(el);
+  const before = places(draft);
+  const changed = vi.fn();
+  draft.subscribe(changed);
+  const end = q(el, "[data-draft-new-course]");
+  end.scrollIntoView({ block: "center" });
+  const at = point(end);
+  await take(el, 1, at);
+  await release(el, at);
+  expect(places(draft)).toEqual(before);
+  expect(changed).not.toHaveBeenCalled();
+  expect(draft.dirty).toBe(false);
+});
+
 it("a grip drop on a sent held course lights its heading and joins it without sending", async () => {
   const { el, draft } = await open();
   const sends = vi.fn();
