@@ -257,6 +257,9 @@ export class ExtraListForm extends LitElement {
         .table-wrap tbody td:nth-child(3) {
           grid-area: 2 / 2;
         }
+        .table-wrap tbody tr:has(wt-input) td:nth-child(3) .card-label {
+          max-inline-size: var(--wt-stepper-field-width);
+        }
         .table-wrap tbody td:nth-child(4) {
           grid-area: 1 / 3;
           display: flex;
@@ -274,10 +277,22 @@ export class ExtraListForm extends LitElement {
           flex-shrink: 0;
         }
         .table-wrap tbody td:nth-child(5) {
-          grid-area: 2 / 3 / 3 / 5;
+          grid-area: 2 / 2 / 3 / 5;
+          contain: inline-size;
+          margin-inline-start: calc(var(--wt-stepper-field-width) + var(--wt-space-2));
+          margin-inline-end: calc(var(--price-width) + var(--wt-space-2));
+        }
+        .table-wrap tbody td:nth-child(5):not(:has(wt-input)) {
+          display: none;
         }
         .table-wrap tbody td:nth-child(6) {
-          grid-area: 3 / 2 / 4 / 5;
+          grid-area: 2 / 2 / 3 / 5;
+          justify-self: end;
+          inline-size: var(--price-width);
+          max-inline-size: calc(100% - var(--wt-stepper-field-width) - var(--wt-space-2));
+        }
+        .table-wrap tbody td:nth-child(6) .card-label {
+          text-align: end;
         }
         .table-wrap tbody td:last-child {
           grid-area: 1 / 4;
@@ -285,7 +300,7 @@ export class ExtraListForm extends LitElement {
         }
         wt-price-input {
           --wt-space-3: var(--wt-space-2);
-          inline-size: min(var(--price-width), 100%);
+          inline-size: 100%;
         }
         wt-price-input::part(amount) {
           width: calc(var(--wt-space-6) * 3 + var(--wt-space-4));
@@ -296,6 +311,13 @@ export class ExtraListForm extends LitElement {
           min-width: 0;
           padding-inline: 0;
           overflow-wrap: anywhere;
+        }
+      }
+      @container (max-width: 350px) {
+        .table-wrap tbody td:nth-child(5) {
+          grid-area: 3 / 2 / 4 / 5;
+          max-inline-size: var(--price-width);
+          margin-inline: 0;
         }
       }
     `,

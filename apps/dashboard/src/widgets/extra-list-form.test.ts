@@ -362,15 +362,23 @@ it.each([390, 310])(
     const box = (row: Element, tag: string) => row.querySelector(tag)!.getBoundingClientRect();
     const price = box(whole!, "wt-price-input");
     expect(box(whole!, "wt-switch").bottom).toBeLessThanOrEqual(price.top);
+    expect(box(whole!, "wt-number-stepper").top).toBe(price.top);
+    expect(box(whole!, "wt-number-stepper").right).toBeLessThan(price.left);
     const measuredPrice = box(measured!, "wt-price-input");
     expect(measuredPrice.left).toBeCloseTo(price.left, 0);
     expect(measuredPrice.right).toBeCloseTo(price.right, 0);
-    expect(box(measured!, 'wt-input[name$="-portion"]').bottom).toBeLessThanOrEqual(
-      measuredPrice.top,
-    );
-    expect(box(measured!, "wt-number-stepper").right).toBeLessThanOrEqual(
-      box(measured!, 'wt-input[name$="-portion"]').left,
-    );
+    const quantity = box(measured!, "wt-number-stepper");
+    const portion = box(measured!, 'wt-input[name$="-portion"]');
+    expect(quantity.top).toBe(measuredPrice.top);
+    if (frame === 390) {
+      expect(portion.top).toBe(measuredPrice.top);
+      expect(quantity.right).toBeLessThanOrEqual(portion.left);
+      expect(portion.right).toBeLessThanOrEqual(measuredPrice.left);
+      const quantityLabel = measured!.querySelector("td:nth-child(3) .card-label")!;
+      expect(firstLine(quantityLabel).right).toBeLessThanOrEqual(portion.left);
+    } else {
+      expect(portion.top).toBeGreaterThanOrEqual(measuredPrice.bottom);
+    }
     whole!.querySelector<HTMLElement>(".handle")!.focus();
     for (const control of ["wt-switch", "wt-button", "wt-number-stepper"]) {
       await userEvent.keyboard("{Tab}");
@@ -1607,7 +1615,12 @@ it.each([
       expect(firstField.getBoundingClientRect().left, "quantity aligns with the name").toBe(
         nameEdge,
       );
-      expect(price.getBoundingClientRect().left, "price aligns with the name").toBe(nameEdge);
+      expect(price.getBoundingClientRect().left, "price follows quantity").toBeGreaterThan(
+        firstField.getBoundingClientRect().right,
+      );
+      expect(price.getBoundingClientRect().top, "price sits beside quantity").toBeLessThan(
+        firstField.getBoundingClientRect().bottom,
+      );
       const label = cells[3]!.querySelector(".card-label")!;
       expect(label.checkVisibility()).toBe(true);
       expect(label.getBoundingClientRect().left).toBeGreaterThanOrEqual(
