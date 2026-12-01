@@ -191,6 +191,13 @@ describe("Pay while its bill's language is saved", () => {
       ...offered(["es-ES", "ca-ES"]),
       getPartyBills: vi.fn().mockResolvedValue([billOf({ revision: 8 })]),
       setOrderReceiptLanguage: language.save,
+      previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
+      takeBillPayment: vi.fn(async () =>
+        takenOf(
+          { applied: "120.00", tendered: "120.00", change: "0.00" },
+          { workingOrderId: "wo-4", status: "settled", total: "120.00", received: "120.00" },
+        ),
+      ),
     });
     await chooseLanguage(el, "ca-ES");
     expect(language.save).toHaveBeenCalledOnce();
@@ -201,6 +208,8 @@ describe("Pay while its bill's language is saved", () => {
 
     language.release(9);
     await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false));
+    await takeCash(el, { tendered: "120" });
+    await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
   });
 });
 
