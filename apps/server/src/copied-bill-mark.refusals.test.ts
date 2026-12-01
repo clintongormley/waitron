@@ -251,6 +251,19 @@ async function print(billId: string) {
   );
 }
 
+async function closeLater(billId: string, expectedTotal: string): Promise<Outcome> {
+  const { partyId } = await partyOf(billId);
+  return direct(async () => t.close(await t.requestFor(billId, expectedTotal, partyId)));
+}
+
+/** Each action that files or records an unpaid bill, with the total a bill of that shape asks it
+ * to confirm. */
+const unpaidActions: [string, (billId: string, total: string) => Promise<Outcome>][] = [
+  ["Print bill", (id) => print(id)],
+  ["Left unpaid", (id) => leftUnpaid(id)],
+  ["Close as paid later", closeLater],
+];
+
 function reopen(billId: string) {
   return split(venue, billId, venue.cookie, venue.app);
 }
@@ -295,6 +308,13 @@ describe("a marked bill refuses money and invoices until it is answered", () => 
       total: "18.00",
     });
   });
+
+  for (const [name, run] of unpaidActions)
+    it(`${name} on a printed bill is refused copied_bill.unanswered before its own refusals, with nothing written`, async () => {
+      const billId = await printedTab();
+
+      await refusedWithNothingWritten(billId, () => run(billId, "53.00"));
+    });
 
   it("a refund on a marked bill is accepted", async () => {
     const billId = await tab(false);
@@ -592,6 +612,17 @@ describe("a marked bill paid off by an edit holds its invoice until it is answer
     expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
     await expectHeldThenIssued(billId);
   });
+
+  for (const [name, run] of unpaidActions)
+    it(`${name} on a bill paid off by cancelling a line is refused copied_bill.unanswered, with nothing written`, async () => {
+      const billId = await tab(false);
+      await take(billId, "18.00");
+      await mark(billId);
+      const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1);
+      expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+
+      await refusedWithNothingWritten(billId, () => run(billId, "18.00"));
+    });
 
   it("Keep overpaid as tip", async () => {
     const { billId } = await overpaidMarked();
