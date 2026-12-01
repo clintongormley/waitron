@@ -69,7 +69,9 @@ describe("TillApi: answers about an amount off a dish whose price changed", () =
     const patch = { portionLineNos: [], variantId: "v-large" };
 
     await api.updateOrderLine("wo1", 3, patch, 7, null);
-    await api.updateOrderLine("wo1", 3, patch, 7, null, undefined, undefined, answers);
+    await api.updateOrderLine("wo1", 3, patch, 7, null, undefined, undefined, {
+      changedDishDiscounts: answers,
+    });
 
     const [without, withAnswers] = bodies(fetch);
     expect(without).not.toHaveProperty("changedDishDiscounts");
@@ -83,8 +85,13 @@ describe("TillApi: answers about an amount off a dish whose price changed", () =
     const api = new TillApi("", fetch);
     const patch = { portionLineNos: [], variantId: "v-large" };
 
-    await api.updateOrderLine("wo1", 3, patch, 7, null, undefined, undefined, answers);
-    await api.updateOrderLine("wo1", 3, patch, 7, null, undefined, undefined, answers, martha);
+    await api.updateOrderLine("wo1", 3, patch, 7, null, undefined, undefined, {
+      changedDishDiscounts: answers,
+    });
+    await api.updateOrderLine("wo1", 3, patch, 7, null, undefined, undefined, {
+      changedDishDiscounts: answers,
+      discountApprover: martha,
+    });
 
     const [without, withApprover] = bodies(fetch);
     expect(without).not.toHaveProperty("discountApprover");

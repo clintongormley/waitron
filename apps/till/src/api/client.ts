@@ -10,7 +10,7 @@ import type {
   SaleLine,
   BillEditExpected,
   ChangedDishAnswer,
-  DiscountApprover,
+  ChangedDishFields,
   CustomItemApproval,
 } from "./order-types.js";
 import type { StationMoveBody, StationMoveAnswer } from "./kitchen-api.js";
@@ -123,9 +123,7 @@ type WholeBillTender = Omit<
 type CounterPaymentEdit = {
   revision: number;
   label?: string;
-  changedDishDiscounts?: ChangedDishAnswer[];
-  discountApprover?: DiscountApprover;
-};
+} & ChangedDishFields;
 type CounterPaymentBasket = Partial<CounterPaymentEdit> & {
   lines: SaleLine[];
   zoneId?: string;

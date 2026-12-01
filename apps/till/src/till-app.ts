@@ -229,7 +229,7 @@ import {
   wholeTabErrorOf,
 } from "./state/sale-refusals.js";
 import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
-import type { ChangedDishSent, KitchenNoteSnapshot } from "./api/order-types.js";
+import type { ChangedDishFields, KitchenNoteSnapshot } from "./api/order-types.js";
 import { MAIN_SILENT_MS, NO_BOX_ANSWERING, type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
@@ -16411,7 +16411,7 @@ export class TillApp extends LitElement {
     let outcome:
       | { saved: { revision: number; party: BillParty; invoice?: TillSaleResult } }
       | { error: unknown };
-    const answers = this.#changedDish.take();
+    const changed = this.#changedDish.taken();
     try {
       outcome = {
         saved: await composition.api.updateOrderLine(
@@ -16421,11 +16421,11 @@ export class TillApp extends LitElement {
           revision,
           change.expectedEdit,
           lateSend,
-          ...((answers !== undefined
-            ? [closedZoneId, answers, this.#changedDish.approver()]
+          ...((changed.changedDishDiscounts !== undefined
+            ? [closedZoneId, changed]
             : closedZoneId === undefined
               ? []
-              : [closedZoneId]) as [string?, ...ChangedDishSent]),
+              : [closedZoneId]) as [string?, ChangedDishFields?]),
         ),
       };
     } catch (error) {

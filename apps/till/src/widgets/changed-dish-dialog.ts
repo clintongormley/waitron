@@ -10,9 +10,7 @@ import type {
   ChangedDishItem,
   ChangedDishView,
 } from "../state/changed-dish-question.js";
-import { DiscountSheet } from "./discounts-check-dialog.js";
-import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
-import "./supervisor-override-dialog.js";
+import { approverPinStep, DiscountSheet } from "./discounts-check-dialog.js";
 
 /** The sheet while `view` asks something; nothing once it is closed. */
 export function changedDishQuestion(view: ChangedDishView | null) {
@@ -94,25 +92,6 @@ export class TillChangedDishDialog extends DiscountSheet {
     ></wt-price-input>`;
   }
 
-  #approval() {
-    const approval = this.view.approval;
-    if (approval === null) return nothing;
-    return html`<till-supervisor-override-dialog
-      data-changed-approval
-      .authorizers=${approval.authorizers}
-      .error=${approval.error}
-      .reason=${approval.prompt}
-      @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) => {
-        event.stopPropagation();
-        this.emit("changed-dish-pin", event.detail);
-      }}
-      @override-cancel=${(event: Event) => {
-        event.stopPropagation();
-        this.emit("changed-dish-pin-cancel");
-      }}
-    ></till-supervisor-override-dialog>`;
-  }
-
   override render() {
     const { heading, back, items, confirm, ready, refusal, approve } = this.view;
     const many = items.length > 1;
@@ -161,7 +140,11 @@ export class TillChangedDishDialog extends DiscountSheet {
             >`
           : nothing
       }
-      ${this.#approval()}`,
+      ${approverPinStep(this.view.approval, {
+        sheet: "changed",
+        confirm: (detail) => this.emit("changed-dish-pin", detail),
+        cancel: () => this.emit("changed-dish-pin-cancel"),
+      })}`,
     );
   }
 }

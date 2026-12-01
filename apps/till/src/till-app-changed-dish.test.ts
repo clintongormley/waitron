@@ -238,7 +238,11 @@ describe("the counter's save, refused because it changes the price of a dish hol
     const updateWorkingOrder = vi
       .fn()
       .mockRejectedValueOnce(changed)
-      .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 })
+      .mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        permission: "adjustment.apply",
+        status: 403,
+      })
       .mockResolvedValue({ revision: 5 });
     const el = await editedCounter({ updateWorkingOrder });
     save(el);
@@ -261,7 +265,11 @@ describe("the counter's save, refused because it changes the price of a dish hol
     const updateWorkingOrder = vi
       .fn()
       .mockRejectedValueOnce(changed)
-      .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 })
+      .mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        permission: "adjustment.apply",
+        status: 403,
+      })
       .mockResolvedValue({ revision: 5 });
     const listApprovers = vi.fn().mockResolvedValue([martha]);
     const el = await editedCounter({ updateWorkingOrder, listApprovers });
@@ -290,7 +298,11 @@ describe("the counter's save, refused because it changes the price of a dish hol
         approval: "limit",
         billLimit: "6.00",
       })
-      .mockRejectedValueOnce({ code: "pin.invalid", status: 401 });
+      .mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        permission: "adjustment.approve",
+        status: 403,
+      });
     const el = await editedCounter({
       updateWorkingOrder,
       listApprovers: vi.fn().mockResolvedValue([martha]),
@@ -303,8 +315,33 @@ describe("the counter's save, refused because it changes the price of a dish hol
 
     const step = inSheet(el, "till-supervisor-override-dialog")[0] as
       HTMLElementTagNameMap["till-supervisor-override-dialog"] | undefined;
-    expect(step?.error).toEqual({ code: "pin.invalid", personId: "p-m" });
+    expect(step?.error).toEqual({ code: "authorization.not_permitted", personId: "p-m" });
     await flush(el, 6);
+    expect(updateWorkingOrder).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not show another PIN's refusal, such as a late dish's, on the discount approver's step", async () => {
+    const updateWorkingOrder = vi
+      .fn()
+      .mockRejectedValueOnce(changed)
+      .mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        permission: "adjustment.apply",
+        status: 403,
+      })
+      .mockRejectedValueOnce({ code: "pin.invalid", status: 401 });
+    const el = await editedCounter({
+      updateWorkingOrder,
+      listApprovers: vi.fn().mockResolvedValue([martha]),
+    });
+    save(el);
+    await flush(el, 6);
+    await choose(el, "remove");
+
+    await approveAs(el, "7777");
+    await flush(el, 6);
+
+    expect(sheet(el)).toBeNull();
     expect(updateWorkingOrder).toHaveBeenCalledTimes(3);
   });
 
@@ -577,7 +614,7 @@ describe("a sent dish's change, refused because it changes the price of a dish h
       revision: 0,
     });
   const answersSent = (updateOrderLine: ReturnType<typeof vi.fn>) =>
-    updateOrderLine.mock.calls.map((call) => call[7]);
+    updateOrderLine.mock.calls.map((call) => call[7]?.changedDishDiscounts);
   const saved = { revision: 1, party: { id: "v1", revision: 4 } };
 
   async function opened(updateOrderLine: ReturnType<typeof vi.fn>) {
@@ -640,7 +677,11 @@ describe("a sent dish's change, refused because it changes the price of a dish h
     const updateOrderLine = vi
       .fn()
       .mockRejectedValueOnce(changed)
-      .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 })
+      .mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        permission: "adjustment.apply",
+        status: 403,
+      })
       .mockResolvedValue(saved);
     const { el } = await mountWidget<TillApp>("till-app", {
       api: stubApi({ updateOrderLine, listApprovers: vi.fn().mockResolvedValue([martha]) }),
@@ -657,7 +698,7 @@ describe("a sent dish's change, refused because it changes the price of a dish h
       [{ discountId: "d-burger", choice: "remove" }],
       [{ discountId: "d-burger", choice: "remove" }],
     ]);
-    expect(updateOrderLine.mock.calls.map((call) => call[8])).toEqual([
+    expect(updateOrderLine.mock.calls.map((call) => call[7]?.discountApprover)).toEqual([
       undefined,
       undefined,
       { personId: "p-m", pin: "7777" },

@@ -10,7 +10,7 @@ import { parseDecimalInput } from "@waitron/ui";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
-import type { ChangedDishAnswer, DiscountApprover } from "../api/order-types.js";
+import type { ChangedDishAnswer, ChangedDishFields, DiscountApprover } from "../api/order-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { checkWording, discountNames, discountValueText, money } from "./discount-check-words.js";
 import {
@@ -21,7 +21,6 @@ import {
 } from "./past-limit-words.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
-import { APPROVER_REFUSALS } from "./late-send.js";
 
 /** The refusal of a save that changes the price of a dish holding a fixed amount off of its own. */
 export const AMOUNT_ON_CHANGED_DISH = "adjustment.amount_on_changed_dish";
@@ -129,6 +128,12 @@ const PAST_WORDING: PastLimitWording = {
 };
 
 const TYPED_AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
+
+/** The permission a refusal names, when it is `authorization.not_permitted`. */
+function notPermittedFor(error: unknown): unknown {
+  const { code, permission } = (error ?? {}) as { code?: unknown; permission?: unknown };
+  return code === "authorization.not_permitted" ? permission : undefined;
+}
 
 function isDishName(value: unknown): value is DishName {
   const dish = value as DishName | null | undefined;
@@ -264,8 +269,10 @@ export class ChangedDishQuestion implements ReactiveController {
    * Opens the sheet when `error` is the refusal it asks about; when the request carried answers,
    * asks again on `adjustment.exceeds_amount` (holding the box's limit on the amount it refused, or
    * saying so once when it cannot tell which), or with the answers as they were on
-   * `authorization.not_permitted` or `adjustment.approval_required`, offering an approver's PIN, or
-   * with the PIN step showing the refusal when the request carried an approver.
+   * `authorization.not_permitted` for changing discounts or `adjustment.approval_required`,
+   * offering an approver's PIN, or with the PIN step showing the refusal when the request carried an
+   * approver. The box refuses an approver's wrong PIN as not permitted to approve discounts, so a
+   * `pin.invalid` or `pin.throttled` is another PIN's in the same request, a late dish's.
    * False, leaving the refusal to its usual words, for any other.
    */
   ask(error: unknown, request: ChangedDishRequest): boolean {
@@ -285,21 +292,22 @@ export class ChangedDishQuestion implements ReactiveController {
     }
     if (carried === null) return false;
     const code = (error as { code?: unknown } | null | undefined)?.code;
+    const permission = notPermittedFor(error);
     const approver = this.#takenApprover;
     if (
       approver !== undefined &&
       carried.approval !== null &&
       carried.approval !== "unread" &&
-      ((typeof code === "string" && APPROVER_REFUSALS.has(code)) ||
-        code === "authorization.not_permitted" ||
+      (permission === "adjustment.approve" ||
+        permission === "adjustment.apply" ||
         code === "adjustment.approval_required")
     ) {
-      const refused = APPROVER_REFUSALS.has(code) ? error : { code: "authorization.not_permitted" };
+      const refused = { code: "authorization.not_permitted" };
       const approval = { ...carried.approval, error: approverRefusal(refused, approver.personId) };
       this.#open({ ...carried, ...request, approval });
       return true;
     }
-    if (code === "authorization.not_permitted") {
+    if (permission === "adjustment.apply") {
       this.#open({ ...carried, ...request, refusal: { permitted: false }, approval: null });
       return true;
     }
@@ -332,13 +340,8 @@ export class ChangedDishQuestion implements ReactiveController {
     return answers;
   }
 
-  /** The approver the answers last taken carry; undefined for none. */
-  approver(): DiscountApprover | undefined {
-    return this.#takenApprover;
-  }
-
-  /** {@link take} and {@link approver}, as the fields a request spreads in. */
-  taken(): { changedDishDiscounts?: ChangedDishAnswer[]; discountApprover?: DiscountApprover } {
+  /** {@link take}, with the approver the answers carry, as the fields a request spreads in. */
+  taken(): ChangedDishFields {
     const answers = this.take();
     const approver = this.#takenApprover;
     return answers === undefined

@@ -19,8 +19,7 @@ import type { CancellationRead, CancelItemRequest, CancelItemAnswer } from "./li
 import type { DiningChoice, TillProduct } from "./menu-api.js";
 import type {
   BillEditExpected,
-  ChangedDishAnswer,
-  DiscountApprover,
+  ChangedDishFields,
   KitchenNoteSnapshot,
   SaleLine,
   KitchenNoteScope,
@@ -348,9 +347,7 @@ export class OrdersApi extends FloorApi {
       lateSend?: LateSend;
       closedZoneId?: string;
       customItemApproval?: CustomItemApproval;
-      changedDishDiscounts?: ChangedDishAnswer[];
-      discountApprover?: DiscountApprover;
-    },
+    } & ChangedDishFields,
   ): Promise<{ revision: number; invoice?: TillSaleResult }> {
     return this.#request<{ revision: number; invoice?: TillSaleResult }>(
       `/api/working-orders/${id}`,
@@ -398,8 +395,7 @@ export class OrdersApi extends FloorApi {
     lateSend?: LateSend,
     closedZoneId?: string,
     /** Answers an `adjustment.amount_on_changed_dish` refusal of the same change. */
-    changedDishDiscounts?: ChangedDishAnswer[],
-    discountApprover?: DiscountApprover,
+    changed: ChangedDishFields = {},
   ): Promise<{ revision: number; party: BillParty; invoice?: TillSaleResult }> {
     return this.#request<{ revision: number; party: BillParty; invoice?: TillSaleResult }>(
       `/api/working-orders/${orderId}/lines/${lineNo}`,
@@ -410,8 +406,7 @@ export class OrdersApi extends FloorApi {
         expectedEdit,
         ...(lateSend === undefined ? {} : { lateSend }),
         ...(closedZoneId === undefined ? {} : { closedZoneId }),
-        ...(changedDishDiscounts === undefined ? {} : { changedDishDiscounts }),
-        ...(discountApprover === undefined ? {} : { discountApprover }),
+        ...changed,
       },
     );
   }

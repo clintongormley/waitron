@@ -85,8 +85,11 @@ export interface DiscountApprover {
   pin: string;
 }
 
-/** A change's answers to the changed-dish question and the approver they carry, as sent. */
-export type ChangedDishSent = [answers?: ChangedDishAnswer[], approver?: DiscountApprover];
+/** A request's answers to the changed-dish question and the approver they carry. */
+export interface ChangedDishFields {
+  changedDishDiscounts?: ChangedDishAnswer[];
+  discountApprover?: DiscountApprover;
+}
 
 export type KitchenNoteScope = { workingOrderId: string } | { partyId: string };
 

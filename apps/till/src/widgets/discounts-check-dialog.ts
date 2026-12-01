@@ -2,7 +2,10 @@ import { css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { t } from "../i18n/t.js";
-import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
+import type {
+  BillDiscountsController,
+  RemoveApprovalView,
+} from "../state/bill-discounts-controller.js";
 import type { CheckWords } from "../state/discount-check-words.js";
 import "./supervisor-override-dialog.js";
 import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
@@ -41,26 +44,43 @@ export function discountsCheck(view: DiscountCheckView | null) {
     : html`<till-discounts-check-dialog .view=${view}></till-discounts-check-dialog>`;
 }
 
-/** The PIN step a refused Remove waits on; nothing while none does. */
-export function discountApproval(
-  discounts: Pick<BillDiscountsController, "approval" | "approve" | "cancelApproval">,
+/** An approver's PIN step over a discount question, its events kept from the sheet under it;
+ * nothing while `approval` is null. */
+export function approverPinStep(
+  approval: RemoveApprovalView | null,
+  on: {
+    sheet: "discount" | "changed";
+    confirm: (detail: OverrideConfirmDetail) => void;
+    cancel: () => void;
+  },
 ) {
-  const approval = discounts.approval;
   if (approval === null) return nothing;
   return html`<till-supervisor-override-dialog
-    data-discount-approval
+    ?data-discount-approval=${on.sheet === "discount"}
+    ?data-changed-approval=${on.sheet === "changed"}
     .authorizers=${approval.authorizers}
     .error=${approval.error}
     .reason=${approval.prompt}
     @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) => {
       event.stopPropagation();
-      void discounts.approve(event.detail);
+      on.confirm(event.detail);
     }}
     @override-cancel=${(event: Event) => {
       event.stopPropagation();
-      discounts.cancelApproval();
+      on.cancel();
     }}
   ></till-supervisor-override-dialog>`;
+}
+
+/** The PIN step a refused Remove waits on; nothing while none does. */
+export function discountApproval(
+  discounts: Pick<BillDiscountsController, "approval" | "approve" | "cancelApproval">,
+) {
+  return approverPinStep(discounts.approval, {
+    sheet: "discount",
+    confirm: (detail) => void discounts.approve(detail),
+    cancel: () => discounts.cancelApproval(),
+  });
 }
 
 /** A question about a bill's discounts, as a bottom sheet; Back closes it like the sheet's own
