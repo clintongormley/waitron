@@ -491,7 +491,8 @@ export class VerifactuBackend implements FiscalBackend {
     };
   }
 
-  /** A description fix (subsanación) is an alta inserted after the one it fixes. */
+  /** The newest alta by insertion, never an anulación: a subsanación is inserted after the alta it
+   * corrects, whatever its secuencia. */
   async filedOperationDescription(tx: Transaction, saleId: SaleId): Promise<string | undefined> {
     const { rows } = await tx.execute<{ descripcion_operacion: string | null }>(sql`
       select descripcion_operacion

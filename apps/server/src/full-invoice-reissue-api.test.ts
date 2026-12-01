@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { previewCorrectionAmounts, recordCorrection, recordSale } from "@waitron/core";
+import {
+  previewCorrectionAmounts,
+  recordCorrection,
+  recordReplacement,
+  recordSale,
+} from "@waitron/core";
 import {
   devices,
   floorZones,
@@ -17,6 +22,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { filedInvoicesOf, filedRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { loginWithPin } from "@waitron/identity";
 import type { ProfileAction } from "@waitron/layouts";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -42,7 +48,6 @@ import * as fixture from "./testing/full-invoice-give-back.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { reissue } from "./testing/reissued-receipt.js";
-import { insertCorrective } from "./testing/replacement-fixture.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { SESSION_COOKIE } from "./till-session.js";
 
@@ -191,6 +196,10 @@ function jobsFor(...saleIds: string[]) {
     )
     .map((job) => ({ saleId: job.saleId, printerId: job.printerId }));
 }
+
+/** The description of each invoice record filed for `saleId`. */
+const filedDescriptions = (saleId: string) =>
+  filedInvoicesOf(venue.db, saleId, venue.clock.now().instant).map((record) => record.description);
 
 /** Sets the operation description of `saleId`'s receipt department until the test ends. */
 function describeDepartmentOf(saleId: string, text: string): void {
@@ -585,39 +594,29 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
 
   it("files the credit and the full invoice with the description the receipt was filed with, not the department's current one", async () => {
     const { saleId } = await receipt();
-    const description = (id: string) =>
-      venue.db.all<{ text: string | null }>(
-        sql`select descripcion_operacion as text from verifactu_records
-            where sale_id = ${id} and tipo_registro = 'alta'`,
-      );
-    const [filed] = description(saleId);
-    expect(filed!.text).toBeTruthy();
+    const [filed] = filedDescriptions(saleId);
+    expect(filed).toBeTruthy();
     describeDepartmentOf(saleId, "Changed wording");
 
     const answer = await write(saleId, request());
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
-    expect(description(creditSaleId!)).toEqual([filed]);
-    expect(description(invoiceSaleId!)).toEqual([filed]);
+    expect(filedDescriptions(creditSaleId!)).toEqual([filed]);
+    expect(filedDescriptions(invoiceSaleId!)).toEqual([filed]);
   });
 
   it("files a receipt whose department has since lost its description, without reading the department", async () => {
     const { saleId } = await receipt();
-    const description = (id: string) =>
-      venue.db.all<{ text: string | null }>(
-        sql`select descripcion_operacion as text from verifactu_records
-            where sale_id = ${id} and tipo_registro = 'alta'`,
-      );
-    const [filed] = description(saleId);
-    expect(filed!.text).toBeTruthy();
+    const [filed] = filedDescriptions(saleId);
+    expect(filed).toBeTruthy();
     expect(venue.cfg.operationDescriptionDefault).toBeUndefined();
     describeDepartmentOf(saleId, "");
 
     const answer = await write(saleId, request());
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
-    expect(description(creditSaleId!)).toEqual([filed]);
-    expect(description(invoiceSaleId!)).toEqual([filed]);
+    expect(filedDescriptions(creditSaleId!)).toEqual([filed]);
+    expect(filedDescriptions(invoiceSaleId!)).toEqual([filed]);
   });
 
   it("reads the department's current description where the seat answers none", async () => {
@@ -629,31 +628,45 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     const answer = await write(saleId, request());
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
-    for (const id of [creditSaleId!, invoiceSaleId!]) {
-      expect(
-        venue.db.all(
-          sql`select descripcion_operacion as text from verifactu_records where sale_id = ${id}`,
-        ),
-      ).toEqual([{ text: "Changed wording" }]);
-    }
+    expect(filedDescriptions(creditSaleId!)).toEqual(["Changed wording"]);
+    expect(filedDescriptions(invoiceSaleId!)).toEqual(["Changed wording"]);
   });
 
-  it("asks the seat for the description of the receipt's replacement", async () => {
+  it("files the credit and the full invoice with the description the receipt's replacement was filed with", async () => {
     const { saleId } = await receipt();
-    const replacement = await inTx(venue, (tx) => insertCorrective(tx, saleId, { replaces: true }));
-    const asked = vi
-      .spyOn(venue.backend, "filedOperationDescription")
-      .mockResolvedValue("Replacement wording");
-    onTestFinished(() => asked.mockRestore());
-
-    const before = written();
-    // The replacement here has no filed record, so the press is refused after the seat is asked.
-    expect(await write(saleId, request())).toEqual({
-      status: 409,
-      json: { code: "sale.reissue_not_admitted", params: { saleId, reason: "missing" } },
+    const replacement = await inTx(venue, async (tx) => {
+      await refusedByAeat(tx, saleId);
+      const session = await loginWithPin(tx, {
+        deviceId: venue.deviceId,
+        personId: venue.adminId,
+        pin: "1234",
+      });
+      const replaced = await recordReplacement(tx, venue.backend, {
+        operationDescription: "Replacement wording",
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "corrective")),
+        correctsSaleId: saleId,
+        authz: { sessionId: session.id },
+        clock: venue.clock,
+      });
+      return replaced.saleId;
     });
-    expect(asked.mock.calls.map(([, id]) => id)).toEqual([replacement]);
-    expect(written()).toEqual(before);
+    expect(
+      filedInvoicesOf(venue.db, replacement, venue.clock.now().instant).map((record) => [
+        record.kind,
+        record.description,
+      ]),
+    ).toEqual([["R5", "Replacement wording"]]);
+    expect(filedDescriptions(saleId)).not.toContain("Replacement wording");
+    expect(filedDescriptions(saleId)).not.toContain("Changed wording");
+    describeDepartmentOf(saleId, "Changed wording");
+
+    const answer = await write(saleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    expect(filedDescriptions(creditSaleId!)).toEqual(["Replacement wording"]);
+    expect(filedDescriptions(invoiceSaleId!)).toEqual(["Replacement wording"]);
   });
 
   it("refuses an A4 printer the till's profile does not list, writing nothing", async () => {

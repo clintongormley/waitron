@@ -15,11 +15,12 @@ import {
   startManagementSession,
 } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import type { AltaInput } from "@waitron/verifactu";
 import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { recordTakeover } from "../test/takeover-fixture.js";
+import { VerifactuBackend } from "./backend.js";
 import { appendToChain, readChainHead } from "./chain.js";
 import { listFilingCases, openFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
@@ -261,6 +262,18 @@ it.each([
       subsanacion: "S",
       rechazoPrevio: "N",
     });
+    const original = after.records.find((record) => record.id === decision.registroId)!;
+    expect(after.records.at(-1)!.secuencia).toBeLessThan(original.secuencia);
+    const backend = new VerifactuBackend({
+      db: suite.db,
+      clock,
+      deploymentEnvironment: "preproduction",
+    });
+    expect(
+      await withTransaction(suite.db, (tx) =>
+        backend.filedOperationDescription(tx, brandSaleId(original.saleId)),
+      ),
+    ).toBe("Corrected restaurant service");
   },
 );
 
