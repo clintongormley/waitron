@@ -501,7 +501,6 @@ beforeEach(async () => {
     },
   ]);
 
-  // @waitron/staffing is not a dependency of the server, so its rows are written with bound values.
   const [rooftop, cellar] = await suite.db
     .insert(departments)
     .values([

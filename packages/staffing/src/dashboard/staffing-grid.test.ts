@@ -1501,8 +1501,11 @@ test("guides are drawn faintly behind the blocks, inert, at their times", async 
   expect(guides).toHaveLength(2);
   expect(
     guides[0]!.querySelector(".guide-label")?.checkVisibility({ visibilityProperty: true }),
-  ).not.toBe(true);
+  ).toBe(false);
   expect(guides[1]!.textContent).toContain("Dinner");
+  expect(
+    guides[1]!.querySelector(".guide-label")?.checkVisibility({ visibilityProperty: true }),
+  ).toBe(true);
   const summary = el.shadowRoot!.getElementById("guide-description-mon");
   expect(summary?.textContent).toContain("Lunch");
   const box = column(el, "mon").getBoundingClientRect();
@@ -1533,6 +1536,40 @@ test("a late staffing block leaves the period label visible until a block covers
   el.days = new Map([["mon", [{ ...headChef, startsAt: "12:15", endsAt: "16:00" }]]]);
   await el.updateComplete;
   expect(label()?.checkVisibility({ visibilityProperty: true })).toBe(false);
+});
+
+test("a narrower grid keeps a period label out of an overlapping lane", async () => {
+  const el = await grid(
+    {
+      mon: [
+        { ...headChef, startsAt: "18:00", endsAt: "22:00" },
+        { ...sous, startsAt: "12:00" },
+      ],
+    },
+    {
+      guides: new Map([
+        [
+          "mon",
+          [
+            {
+              ...guideIdentity,
+              periodName: "Afternoon kitchen prep for private dinner",
+              startsAt: "12:00",
+              endsAt: "16:00",
+            },
+          ],
+        ],
+      ]),
+    },
+  );
+  const label = column(el, "mon").querySelector(".guide-label")!;
+  const visible = () => label.checkVisibility({ visibilityProperty: true });
+  el.style.width = "720px";
+  await expect.poll(visible).toBe(true);
+  el.style.width = "220px";
+  await expect.poll(visible).toBe(false);
+  el.style.width = "720px";
+  await expect.poll(visible).toBe(true);
 });
 
 test("read-only: a drag adds nothing, blocks are not buttons, nothing deletes, and no ⋮", async () => {

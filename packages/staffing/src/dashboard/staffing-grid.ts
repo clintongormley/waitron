@@ -233,18 +233,8 @@ export class StaffingGrid extends LitElement {
     }
   }
 
-  protected override updated(changes: PropertyValues<this>): void {
-    const layoutProperties = [
-      "columns",
-      "cutover",
-      "days",
-      "seasonBlocks",
-      "staffRoles",
-      "guides",
-      "guideKind",
-      "guideDepartmentIds",
-    ] as const;
-    if (layoutProperties.some((property) => changes.has(property))) this.#hideCoveredGuideLabels();
+  protected override updated(): void {
+    this.#hideCoveredGuideLabels();
   }
 
   #hideCoveredGuideLabels(): void {

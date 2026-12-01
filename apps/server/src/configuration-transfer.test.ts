@@ -2621,6 +2621,8 @@ it("transfers staff roles, who holds them and a painted season week under new id
     const waiter = randomUUID();
     const runner = randomUUID();
     await tx.execute(sql`
+      update staff_roles set colour = 'grey' where name = ${STARTER_JOB_ROLE_NAMES.Team.es}`);
+    await tx.execute(sql`
       insert into staff_roles (id, name, colour)
       values (${waiter}, 'Waiter', 'blue'),
              (${runner}, 'Runner', 'green')`);
@@ -2757,7 +2759,6 @@ it("transfers a station's painted season day and a special day's painted date un
     const date = randomUUID();
     const stationDay = randomUUID();
     const dateDay = randomUUID();
-    // Raw: apps/server does not depend on @waitron/staffing.
     await tx.execute(sql`
       insert into staff_roles (id, name, colour, works_in_department_ids, works_in_station_ids)
       values (${cook}, 'Cook', 'red', ${JSON.stringify([department.id])}, ${JSON.stringify([station!.id])})`);
