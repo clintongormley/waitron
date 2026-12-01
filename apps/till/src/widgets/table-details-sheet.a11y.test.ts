@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./table-details-sheet.js";
@@ -6,7 +7,10 @@ import type { TillTableDetailsSheet } from "./table-details-sheet.js";
 import type { TableState } from "../api/floor-api.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 
-afterEach(cleanupWidgets);
+afterEach(() => {
+  cleanupWidgets();
+  setLocale("en");
+});
 beforeEach(() => setLocale("es-ES"));
 
 function table(over: Partial<TableState> & { enRoute?: number } = {}): TableState {
@@ -90,9 +94,18 @@ describe.each(["light", "dark"] as const)("till-table-details-sheet a11y (%s the
   it.each(cases)("has no violations for %s", async (_name, shown) => {
     const { host } = await mountWidget<TillTableDetailsSheet>(
       "till-table-details-sheet",
-      { table: shown, heading: "Terraza 4", now: Date.parse("2026-10-10T12:00:00Z") },
+      {
+        table: shown,
+        heading: "Terraza 4",
+        now: Date.parse("2026-10-10T12:00:00Z"),
+        primary:
+          shown.condition === "needs_clearing"
+            ? { label: "floor.mark_cleared", run: () => {} }
+            : undefined,
+      },
       theme,
     );
+    await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
     await expectNoA11yViolations(host);
   });
 
@@ -108,6 +121,7 @@ describe.each(["light", "dark"] as const)("till-table-details-sheet a11y (%s the
       theme,
     );
     expect(el.shadowRoot!.querySelector("[data-warning-snooze]")).not.toBeNull();
+    await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
     await expectNoA11yViolations(host);
   });
 
@@ -118,6 +132,7 @@ describe.each(["light", "dark"] as const)("till-table-details-sheet a11y (%s the
       theme,
     );
     expect(el.shadowRoot!.querySelector("[data-saved-name]")).not.toBeNull();
+    await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
     await expectNoA11yViolations(host);
   });
 
@@ -132,6 +147,7 @@ describe.each(["light", "dark"] as const)("till-table-details-sheet a11y (%s the
       theme,
     );
     expect(el.shadowRoot!.querySelectorAll("[data-today-action]").length).toBeGreaterThan(0);
+    await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
     await expectNoA11yViolations(host);
   });
 });

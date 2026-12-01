@@ -218,6 +218,7 @@ import { DraftUndo, undoBar, undoBarStyles } from "./draft-undo.js";
 import "../widgets/party-name-dialog.js";
 import "../widgets/party-guests-dialog.js";
 import "../widgets/table-status.js";
+import type { TillTableStatus } from "../widgets/table-status.js";
 import type { PartyNameDetail } from "../widgets/party-name-dialog.js";
 import "../widgets/bill-name-dialog.js";
 import type { BillNameDetail } from "../widgets/bill-name-dialog.js";
@@ -6609,6 +6610,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #fromMenu(event: Event, choose: () => void): void {
     if (!this.#actionControlCurrent(event)) return;
+    this.#tableMenuPin = null;
     const opener = (event.currentTarget as HTMLElement).closest("[data-party-menu]")
       ? "[data-party-menu]"
       : "[data-table-menu]";
@@ -6722,10 +6724,15 @@ export class TillTableOrderScreen extends LitElement {
     return this.party?.name ?? this.tableHeading;
   }
 
-  get tableHeading(): string {
-    const table =
+  #headingTable(): TableState | undefined {
+    return (
       this.tables.find((row) => row.id === this.activeTableId) ??
-      this.tables.find((row) => row.id === this.party?.tableIds[0]);
+      this.tables.find((row) => row.id === this.party?.tableIds[0])
+    );
+  }
+
+  get tableHeading(): string {
+    const table = this.#headingTable();
     const joinedName =
       table?.today?.joinId == null ? null : groupName(mergeMembersOf(this.tables, table));
     return table
@@ -6752,17 +6759,36 @@ export class TillTableOrderScreen extends LitElement {
     ></till-order-kitchen-note>`;
   }
 
+  #tableMenuPin: TillTableStatus | null = null;
+
+  #openTableMenuFromPin(event: Event): void {
+    event.stopPropagation();
+    const menu =
+      this.renderRoot.querySelector<HTMLElementTagNameMap["wt-row-actions"]>("[data-party-menu]");
+    if (menu === null || menu.hasAttribute("data-open")) return;
+    this.#tableMenuPin = event.currentTarget as TillTableStatus;
+    menu.show();
+  }
+
+  #tableMenuClosed(menu: HTMLElement): void {
+    const pin = this.#tableMenuPin;
+    this.#tableMenuPin = null;
+    if ((this.renderRoot as ShadowRoot).activeElement === menu) pin?.focus();
+  }
+
   #tableStatus(compact = false): TemplateResult {
     return html`<till-table-status
       slot=${compact ? "action" : nothing}
       ?compact=${compact}
       .tables=${this.tables}
       .party=${this.party}
+      @table-menu-open=${this.#openTableMenuFromPin}
     ></till-table-status>`;
   }
 
   #orderTopBar(inert: boolean, columns: boolean): TemplateResult {
     const party = this.party;
+    const table = this.#headingTable();
     return tablePartyMenu({
       heading: this.tableHeading,
       inert,
@@ -6770,6 +6796,7 @@ export class TillTableOrderScreen extends LitElement {
       backLabel: t(this.backLabelKey),
       back: () => this.#back(),
       party,
+      table: party !== null && table?.party?.id === party.id ? table : undefined,
       allergy: this.#allergy() ?? null,
       kitchenNote: party === null ? this.#draftStore?.kitchenNote : this.kitchenNote,
       kitchenNoteBusy: this.busy,
@@ -6777,8 +6804,15 @@ export class TillTableOrderScreen extends LitElement {
       commandBusy: this.groupCommandBusy,
       choose: (event, action) => this.#fromMenu(event, () => this.#chooseTableAction(action)),
       place: () => this.#placeOrderPanels(),
-      requestBill: (requested) => this.#dispatch("request-bill", { requested }),
-      finish: () => this.#dispatch("finish-table", {}),
+      closed: (menu) => this.#tableMenuClosed(menu),
+      requestBill: (requested) => {
+        this.#tableMenuPin = null;
+        this.#dispatch("request-bill", { requested });
+      },
+      finish: () => {
+        this.#tableMenuPin = null;
+        this.#dispatch("finish-table", {});
+      },
     });
   }
 

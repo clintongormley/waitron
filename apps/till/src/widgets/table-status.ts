@@ -6,10 +6,8 @@ import "@waitron/ui/src/components/wt-toast.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
 import { type PinLook, pinLook, readyCount, readyText } from "../state/floor-look.js";
-import { detailsHeading, groupName, mergeMembersOf, savedNameUnder } from "../state/floor-today.js";
 import { lateBand } from "../state/table-precedence.js";
 import { signalOf } from "../state/table-signals.js";
-import "./table-details-sheet.js";
 
 /** The party's tables in its table order. */
 function partyRows(tables: readonly TableState[], party: TableParty): TableState[] {
@@ -33,7 +31,7 @@ function flashMessage(rows: readonly TableState[]): string {
   return parts.join(" · ");
 }
 
-/** The order screen's status pin, which opens the table's details, and the notice shown once per
+/** The order screen's status pin, which opens the table menu, and the notice shown once per
  * party when it has dishes ready, a forgotten order or a bill requested. */
 @customElement("till-table-status")
 export class TillTableStatus extends LitElement {
@@ -92,8 +90,6 @@ export class TillTableStatus extends LitElement {
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) party: TableParty | null = null;
 
-  /** The party the sheet was opened for; it closes once that party or all its tables go. */
-  #openFor: string | null = null;
   #judgedPartyId: string | null = null;
   #partyRows: TableState[] = [];
   #message = "";
@@ -109,9 +105,8 @@ export class TillTableStatus extends LitElement {
     super.disconnectedCallback();
   }
 
-  #setOpen(partyId: string | null): void {
-    this.#openFor = partyId;
-    this.requestUpdate();
+  override focus(options?: FocusOptions): void {
+    this.renderRoot.querySelector("button")?.focus(options);
   }
 
   override willUpdate(): void {
@@ -120,7 +115,6 @@ export class TillTableStatus extends LitElement {
     this.#partyRows = party === null ? [] : partyRows(this.tables, party);
     this.#pin = this.#partyRows.length === 0 ? null : pinLook(this.#partyRows, now);
     this.#message = flashMessage(this.#partyRows);
-    if (this.#partyRows.length === 0 || this.#openFor !== party?.id) this.#openFor = null;
   }
 
   override updated(): void {
@@ -138,20 +132,13 @@ export class TillTableStatus extends LitElement {
     const rows = this.#partyRows;
     if (party === null || rows.length === 0) return nothing;
     const { fill, icon, text } = this.#pin!;
-    const first = rows[0]!;
-    const heading =
-      party.name === null && rows.length === 1
-        ? detailsHeading(
-            first,
-            first.today?.joinId == null ? null : groupName(mergeMembersOf(this.tables, first)),
-          )
-        : party.displayName;
     return html`<button
         type="button"
         class="status-pin"
         data-status-pin
+        aria-haspopup="dialog"
         aria-label=${t("table.status_pin").replace("{status}", () => text)}
-        @click=${() => this.#setOpen(party.id)}
+        @click=${() => this.dispatchEvent(new CustomEvent("table-menu-open", { bubbles: true, composed: true }))}
       >
         ${
           this.compact && icon !== null
@@ -167,16 +154,7 @@ export class TillTableStatus extends LitElement {
         .duration=${4000}
         .message=${this.#message}
         close-label=${t("table.flash_close")}
-      ></wt-toast>
-      <till-table-details-sheet
-        .table=${this.#openFor === null ? null : first}
-        .heading=${heading}
-        .savedName=${savedNameUnder(first, heading)}
-        @details-close=${(event: Event) => {
-          event.stopPropagation();
-          this.#setOpen(null);
-        }}
-      ></till-table-details-sheet>`;
+      ></wt-toast>`;
   }
 }
 

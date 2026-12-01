@@ -372,7 +372,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
     },
   );
 
-  it("has no violations with the bill requested, in the table menu and the status pin's details", async () => {
+  it("has no violations with the bill requested in the table menu opened from the status pin", async () => {
     const asked: TableState = {
       id: "t4",
       label: "Table 4",
@@ -395,24 +395,15 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
       { products, lines: [], orderId: "wo-1", party, bills: partyBills, tables: [asked] },
       theme,
     );
-    await openPartyMenu(el);
-    expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>("[data-bill-request]")!
-        .checked,
-    ).toBe(true);
-    await expectNoA11yViolations(host);
-    await userEvent.keyboard("{Escape}");
-    // The bill-requested chip is drawn in the status pin's details.
-    const status = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>(
-      "till-table-status",
-    )!;
-    status.shadowRoot!.querySelector<HTMLElement>("[data-status-pin]")!.click();
-    await status.updateComplete;
-    const sheet = status.shadowRoot!.querySelector<
-      HTMLElement & { updateComplete: Promise<boolean> }
-    >("till-table-details-sheet")!;
-    await sheet.updateComplete;
-    expect(sheet.shadowRoot!.querySelector("[data-chip='bill-requested']")).not.toBeNull();
+    await showView(el, "order", { ifShown: true });
+    const status = el.shadowRoot!.querySelector("till-table-status")!;
+    await userEvent.click(
+      status.shadowRoot!.querySelector<HTMLButtonElement>("[data-status-pin]")!,
+    );
+    const sheet = el.shadowRoot!.querySelector("[data-party-menu]")!;
+    expect(sheet.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+    expect(sheet.querySelector("[data-table-summary]")).not.toBeNull();
+    expect(sheet.querySelector("wt-switch")!.checked).toBe(true);
     await expectNoA11yViolations(host);
   });
 

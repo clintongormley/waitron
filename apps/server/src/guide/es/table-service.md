@@ -821,7 +821,8 @@ En la sala, usa **Sin enviar** o el acceso directo de una mesa para retomar otro
 pedido. En la parte superior del pedido ves el nombre de la mesa, el número de comensales y el
 nombre del grupo.
 
-Toca el nombre de la mesa para ver las acciones que afectan a todo el grupo. Puedes consultar
+Toca el nombre de la mesa o el botón de estado para abrir el menú de la mesa. Arriba puedes ver los
+comensales, el importe pendiente, las cuentas, la hora a la que se sentaron y los avisos activos. Puedes consultar
 **Alergias**, cambiar **Comensales** o **Poner nombre a los clientes**, y activar o desactivar
 **Cuenta pedida**. Usa **Mover a otra mesa**, **Unir mesas** o **Separar la mesa** para cambiar
 dónde se sienta el grupo. **Cerrar mesa** está al final. En una pantalla baja, desplázate por el

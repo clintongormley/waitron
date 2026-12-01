@@ -771,7 +771,8 @@ back. If you opened it from Counter, tap **Counter**.
 On the Floor, use **Not sent** or a table shortcut to pick up another draft. The order shows the
 table name, guest count and party name at the top.
 
-Tap the table name for actions that affect everyone at the table. You can check **Allergies**,
+Tap the table name or its status button to open the table menu. At the top you can see the guests,
+amount due, bills, seating time and any current warnings. You can check **Allergies**,
 change **Guests** or **Name the party**, and turn **Bill requested** on or off. Use **Move to another
 table**, **Join tables** or **Split the table** to change where the party sits. **Finish table** is at
 the bottom. On a short screen, scroll the sheet down to reach it.

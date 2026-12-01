@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./table-details-sheet.js";
 import type { TillTableDetailsSheet } from "./table-details-sheet.js";
 import type { TableParty, TableState, TableToday } from "../api/floor-api.js";
 
-afterEach(cleanupWidgets);
+afterEach(() => {
+  cleanupWidgets();
+  setLocale("en");
+});
 beforeEach(() => setLocale("en"));
 
 function today(over: Partial<TableToday> = {}): TableToday {
@@ -68,6 +71,7 @@ async function mount(over: Partial<TillTableDetailsSheet> = {}): Promise<TillTab
     actions: true,
     ...over,
   });
+  await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
   return el;
 }
 
@@ -86,6 +90,7 @@ function captureEvents(el: TillTableDetailsSheet): string[] {
       expect(event.bubbles && event.composed).toBe(true);
       const detail = (event as CustomEvent).detail;
       seen.push(detail == null ? type : `${type} ${JSON.stringify(detail)}`);
+      if (type === "details-close") el.remove();
     });
   }
   return seen;
@@ -124,51 +129,43 @@ describe("till-table-details-sheet's actions for today", () => {
 
   it("offers a free single table every action but Split", async () => {
     const el = await mount();
-    expect(offered(el)).toEqual(["join-with", "rotate", "seats", "rename", "back", "take-off"]);
-    expect(buttons(el).map((each) => each.getAttribute("variant"))).toEqual(
-      Array(6).fill("secondary"),
-    );
-    expect(buttons(el).map((each) => each.textContent!.trim())).toEqual([
-      "Join with…",
+    expect(offered(el)).toEqual(["join-with", "seats", "rename", "rotate", "take-off"]);
+    expect(buttons(el).map((each) => each.querySelector("wt-menu-row")!.label)).toEqual([
+      "Join tables",
+      "Seats",
+      "Name",
       "Rotate",
-      "Change seats",
-      "Rename",
-      "Back to saved place",
-      "Take off for today",
+      "Take off",
     ]);
-    expect(buttons(el).some((each) => each.getAttribute("slot") === "footer")).toBe(false);
   });
 
   it("leaves Join with… out when told the zone has nothing to join", async () => {
     const el = await mount({ offersJoinWith: false });
-    expect(offered(el)).toEqual(["rotate", "seats", "rename", "back", "take-off"]);
+    expect(offered(el)).toEqual(["seats", "rename", "rotate", "take-off"]);
   });
 
   it("offers a merge Split tables…, seats and back, and no Join with…, Rotate or Take off", async () => {
-    const el = await mount({ table: table({ today: merged }) });
+    const el = await mount({ table: table({ today: { ...merged, movedFromSaved: true } }) });
     expect(offered(el)).toEqual(["split-off", "seats", "rename", "back"]);
   });
 
   it("does not offer Rotate for a fixed table, nor Take off for a seated one or one needing clearing, nor Join with… for one needing clearing", async () => {
     const fixed = await mount({ table: table({ today: today({ fixed: true }) }) });
-    expect(offered(fixed)).toEqual(["join-with", "seats", "rename", "back", "take-off"]);
+    expect(offered(fixed)).toEqual(["join-with", "seats", "rename", "take-off"]);
     cleanupWidgets();
 
     const seated = await mount({
       table: table({ state: "open-tab", condition: "held", hasOpenTab: true, party }),
     });
-    expect(offered(seated)).toEqual(["join-with", "rotate", "seats", "rename", "back"]);
+    expect(offered(seated)).toEqual(["join-with"]);
     cleanupWidgets();
 
     const clearing = await mount({ table: table({ condition: "needs_clearing" }) });
-    expect(offered(clearing)).toEqual(["rotate", "seats", "rename", "back"]);
-    expect(clearing.shadowRoot!.querySelector("[data-mark-cleared]")!.getAttribute("slot")).toBe(
-      "footer",
-    );
+    expect(offered(clearing)).toEqual(["seats", "rename", "rotate"]);
     cleanupWidgets();
 
     const delivery = await mount({ table: table({ pendingDeliveries: 1 }) });
-    expect(offered(delivery)).toEqual(["join-with", "rotate", "seats", "rename", "back"]);
+    expect(offered(delivery)).toEqual(["join-with", "seats", "rename", "rotate"]);
   });
 
   it("offers nothing for a table with no today's row", async () => {
@@ -203,16 +200,22 @@ describe("till-table-details-sheet's actions for today", () => {
   it("names the actions in Spanish", async () => {
     setLocale("es-ES");
     const free = await mount();
-    const merge = await mount({ table: table({ id: "t2", today: merged }) });
-    const names = [...buttons(free), ...buttons(merge)].map((each) => each.textContent!.trim());
+    const freeButtons = buttons(free);
+    cleanupWidgets();
+    const merge = await mount({
+      table: table({ id: "t2", today: { ...merged, movedFromSaved: true } }),
+    });
+    const names = [...freeButtons, ...buttons(merge)].map(
+      (each) => each.querySelector("wt-menu-row")!.label,
+    );
     expect([...new Set(names)]).toEqual([
-      "Unir con…",
+      "Unir mesas",
+      "Plazas",
+      "Nombre",
       "Girar",
-      "Cambiar plazas",
-      "Cambiar nombre",
-      "Volver a su sitio",
-      "Quitar por hoy",
+      "Quitar",
       "Separar mesas…",
+      "Volver a su sitio",
     ]);
   });
 });

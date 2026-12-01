@@ -1,9 +1,16 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { PartyAllergyRead } from "@waitron/module";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import type { TableParty } from "../api/floor-api.js";
+import type { TableParty, TableState } from "../api/floor-api.js";
 import { countText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { savedNameUnder } from "../state/floor-today.js";
+import {
+  floorMenuHeading,
+  floorTableHeader,
+  floorTableMenuStyles,
+} from "../widgets/floor-table-menu.js";
+import { tableMenuDetails, tableMenuDetailsStyles } from "../widgets/table-details-sheet.js";
 
 import {
   allergySummary,
@@ -23,6 +30,7 @@ interface TablePartyMenuOptions {
   backLabel: string;
   back(): void;
   party: TableParty | null;
+  table?: TableState | undefined;
   allergy: PartyAllergyRead | null;
   kitchenNote: string | null | undefined;
   kitchenNoteBusy: boolean;
@@ -30,12 +38,28 @@ interface TablePartyMenuOptions {
   commandBusy: boolean;
   choose(event: Event, action: TablePartyAction): void;
   place(): void;
+  closed(menu: HTMLElement): void;
   requestBill(requested: boolean): void;
   finish(): void;
 }
 
 export function tablePartyMenu(options: TablePartyMenuOptions) {
-  const { heading, party, allergy, requested, commandBusy } = options;
+  const { heading, table, party, allergy, requested, commandBusy } = options;
+  const menuHeading = table === undefined ? heading : floorMenuHeading(table, heading);
+  const now = Date.now();
+  const header =
+    table === undefined
+      ? nothing
+      : floorTableHeader(
+          table,
+          menuHeading,
+          now,
+          tableMenuDetails(table, {
+            now,
+            savedName: savedNameUnder(table, heading),
+            showBillRequestChip: false,
+          }),
+        );
   const subtitle = [
     party?.guestCount == null
       ? null
@@ -85,11 +109,15 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
       sheet-variant="menu"
       panel
       label=${heading}
-      sheet-heading=${heading}
+      sheet-heading=${header === nothing ? heading : nothing}
+      sheet-label=${menuHeading}
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
         const menu = event.currentTarget as HTMLElement;
         menu.toggleAttribute("data-open", event.detail.open);
-        if (!event.detail.open) return;
+        if (!event.detail.open) {
+          options.closed(menu);
+          return;
+        }
         options.place();
         const control = menu.querySelector("wt-switch");
         if (control !== null) control.checked = requested;
@@ -99,6 +127,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
         <span class="party-menu-name">${heading}</span>
         <wt-icon name="chevron-down"></wt-icon>
       </span>
+      ${header}
       <div data-table-menu-table>
         ${
           party === null
@@ -117,7 +146,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
   </wt-top-bar>`;
 }
 
-export const tablePartyMenuStyles = css`
+const partyMenuStyles = css`
   .party-menu {
     --wt-menu-sheet-heading-padding-top: calc(var(--wt-space-1) - var(--wt-field-line-width));
     display: block;
@@ -184,3 +213,9 @@ export const tablePartyMenuStyles = css`
     font-size: var(--wt-menu-row-label-size);
   }
 `;
+
+export const tablePartyMenuStyles = [
+  floorTableMenuStyles,
+  ...tableMenuDetailsStyles,
+  partyMenuStyles,
+];

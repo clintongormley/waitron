@@ -38,7 +38,6 @@ export function floorDetailsSheet(options: FloorDetailsOptions): TemplateResult 
   return html`<till-table-details-sheet
     ${trackDialog()}
     .table=${options.table}
-    floorMenu
     .primary=${options.primary}
     .heading=${options.heading}
     .savedName=${options.savedName}
@@ -186,7 +185,7 @@ export const floorTableMenuStyles = css`
     min-block-size: var(--wt-menu-row-height);
     font-size: var(--wt-menu-row-label-size);
   }
-  .floor-table-menu .table-menu-jobs {
+  .table-menu-jobs {
     margin-block-start: var(--wt-space-1);
   }
   .floor-table-menu [data-today-action] {
