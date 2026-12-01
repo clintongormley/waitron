@@ -154,13 +154,16 @@ const frames = () =>
  * With the menu box's panel open on `screen`, whose menu `scroller` scrolls at least `TRAVEL`
  * further down: a tap on the cover, its finger shifting `TAP_SHIFT`, closes the panel, scrolls
  * nothing and clicks nothing but the cover; a finger swiped up over it closes the panel and scrolls
- * `scroller` by the finger's travel. Then, the panel closed, the same swipe scrolls `scroller` and
- * the same tap clicks what lies under where the cover was, so neither gesture is one the page
- * ignores anyway.
+ * `scroller` by the finger's travel, or, with `browserScrolls`, where the browser's own scroll moves
+ * `scroller` from under the cover, by at least two thirds of it: the browser keeps back its tap
+ * allowance and may coast on. Then, the panel closed, the same swipe scrolls `scroller` and the
+ * same tap clicks what lies under where the cover was, so neither gesture is one the page ignores
+ * anyway.
  */
 export async function expectTouchOverCover(
   screen: HTMLElement & { updateComplete: Promise<unknown> },
   scroller: HTMLElement,
+  { browserScrolls = false } = {},
 ): Promise<void> {
   const switcher = menuSwitcherOf(screen);
   const cover = menuCoverOf(screen)!;
@@ -183,10 +186,14 @@ export async function expectTouchOverCover(
     expect(hitAt(cover)).toBe(cover);
     clicks.reached.length = 0;
     await touchAt(spot, -TRAVEL);
+    const moved = () => {
+      const by = scroller.scrollTop - start;
+      return browserScrolls ? by >= (TRAVEL * 2) / 3 : by;
+    };
     await vi.waitFor(() =>
-      expect({ open: menuBoxIsOpen(switcher), moved: scroller.scrollTop - start }).toEqual({
+      expect({ open: menuBoxIsOpen(switcher), moved: moved() }).toEqual({
         open: false,
-        moved: TRAVEL,
+        moved: browserScrolls ? true : TRAVEL,
       }),
     );
     expect(clicks.reached.filter((target) => target !== cover)).toEqual([]);

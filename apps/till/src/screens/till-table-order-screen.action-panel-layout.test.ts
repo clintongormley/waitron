@@ -489,9 +489,10 @@ describe("the menu box's cover on a till", () => {
     expect(host.scrollTop).toBeGreaterThan(before);
   });
 
-  it("a touch on the cover closes the panel, and a swipe over it scrolls the screen too", async () => {
+  it("a touch on the cover closes the panel, and a swipe over it scrolls the screen by the browser's own scroll", async () => {
     const { root, host } = await tallTillOpened();
-    await expectTouchOverCover(root.host as TillTableOrderScreen, host);
+    expect(getComputedStyle(menuCoverOf(root)!).touchAction).toBe("auto");
+    await expectTouchOverCover(root.host as TillTableOrderScreen, host, { browserScrolls: true });
   });
 
   it("opening the bill box draws no menu cover", async () => {

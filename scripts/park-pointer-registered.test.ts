@@ -15,7 +15,8 @@ import { describe, expect, it } from "vitest";
  *
  * Every source FILE that calls `commands.touchGesture` must also call `commands.parkTouch`, or on
  * Linux Chromium a later test's tap can lose its click. Weaker than that sounds: it sees the call's
- * text in the file, not that it runs after each test.
+ * text in the file, not that it runs after each test, and a file that touches only through another
+ * file's helper is not checked (the helper's own file is).
  */
 
 const repoRoot = join(import.meta.dirname, "..");

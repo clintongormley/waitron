@@ -1584,9 +1584,10 @@ sheet (the light veil above, not the scrim) from 6 px under the box to its foot;
 stay unveiled, and a tap on the cover only closes the
 panel. A wheel turned over the cover closes the panel and scrolls the nearest scrolling box
 between the menu box and the menu area, or the Counter's menu cell (`[data-menu-scroll]`), which
-scrolls the menu around it. A finger swiped on the cover by more than 10 px closes the panel and
-scrolls that same box as far as the finger moves, or, where none scrolls, the nearest scrolling box
-around the cover, such as a table's screen at till width; a touch that moves less is a tap. Beside the order on a table, and on the Counter at till width, the same cover veils only the menu column
+scrolls the menu around it. Where there is such a box, a finger or pen swiped on the cover by more than 10 px
+closes the panel and scrolls that box as far as the finger moves, and a touch that moves less is a
+tap. Where there is none, as on a table's screen at till width, the browser scrolls the swipe itself,
+in the boxes around the cover, and that scroll closes the panel. Beside the order on a table, and on the Counter at till width, the same cover veils only the menu column
 (`[data-menu-area]`, which the phone's sheet also carries), from 6 px under the box down to the foot
 of what the window shows of the box the menu scrolls in (`data-menu-cover-to-foot`), whatever the
 column's own height. Beside the order on a table, and on the Counter at till width, two clear

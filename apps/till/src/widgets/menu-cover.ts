@@ -11,8 +11,11 @@ export const menuCoverStyles = css`
     margin-block-start: calc(var(--wt-space-1) * 1.5);
     background: var(--wt-color-veil);
     backdrop-filter: blur(var(--wt-blur-veil));
-    /* MenuCover scrolls the menu under it; the page's own scroll would move only what lies around
-       the cover. */
+  }
+
+  /* Marked where MenuCover's swipe scrolls the menu; unmarked, the browser takes the swipe for its
+     own scroll of the boxes around the cover. Read when the finger lands. */
+  .menu-cover[data-cover-scrolls-menu] {
     touch-action: none;
   }
 
@@ -170,17 +173,17 @@ export class MenuCover implements ReactiveController {
     scroller?.scrollBy({ top: (event as WheelEvent).deltaY, behavior: "instant" });
   };
 
-  /** A finger or pen pressed on the cover that moves more than `TAP_SLOP` closes the panel and
-   * scrolls, following it, the menu under the box, or, where that does not scroll, the nearest box
-   * around the cover that does. One that moves less is a tap, which closes the panel by itself. */
+  /** Where the cover is marked `data-cover-scrolls-menu`, a finger or pen pressed on it that moves
+   * more than `TAP_SLOP` closes the panel and scrolls the menu under the box, following it. One
+   * that moves less is a tap, which closes the panel by itself. */
   readonly #touch = (event: Event): void => {
     const { type, pointerId, pointerType, clientY, target } = event as PointerEvent;
     const drag = this.#drag;
     if (type === "pointerdown") {
       const switcher = this.#switcher;
       if (switcher === null || pointerType === "mouse") return;
-      if (!(target as Element).matches("[data-menu-cover]")) return;
-      const scroller = menuScroller(switcher) ?? scrollAncestors(target as Element).find(canScroll);
+      if (!(target as Element).matches("[data-menu-cover][data-cover-scrolls-menu]")) return;
+      const scroller = menuScroller(switcher);
       this.#drag = { pointerId, from: clientY, y: clientY, moving: false, switcher, scroller };
       return;
     }
@@ -209,6 +212,12 @@ export class MenuCover implements ReactiveController {
       "[data-menu-cover], [data-menu-clear], [data-menu-clear-outside]",
     ))
       layer.hidden = area === null;
+    // A swipe started on the cover is scrolled by the browser only in the boxes around the cover,
+    // never in the menu area beside it.
+    cover.toggleAttribute(
+      "data-cover-scrolls-menu",
+      area !== null && menuScroller(switcher!) !== undefined,
+    );
     if (area === null) return;
     placeMenuCover(cover, switcher!, area);
     if (clear !== null) placeLayer(clear, this.#host.getBoundingClientRect().top, this.#host);
