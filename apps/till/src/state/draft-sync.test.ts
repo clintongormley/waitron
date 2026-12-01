@@ -565,10 +565,15 @@ describe("DraftSync: saving", () => {
 });
 
 describe("DraftSync: holding saves", () => {
+  const sentLines = () =>
+    server.saveDraft.mock.calls.map(([, save]) =>
+      save.lines.map((line) => `${line.menuItemId} ${line.id ?? "new"}`),
+    );
+
   it("sends no save while held, then one save 400 ms after the release", async () => {
     const draft = sync();
     await draft.load();
-    const release = draft.holdSaves();
+    const { release } = draft.holdSaves(() => {});
     draft.store.addProduct(beer, "1");
     await vi.advanceTimersByTimeAsync(60_000);
     expect(server.saveDraft).not.toHaveBeenCalled();
@@ -583,23 +588,58 @@ describe("DraftSync: holding saves", () => {
     expect(server.saveDraft).toHaveBeenCalledOnce();
   });
 
-  it("flush() ends the hold and saves at once", async () => {
+  it("flush() ends the hold, telling its holder before the save is sent, and saves at once", async () => {
     const draft = sync();
     await draft.load();
-    const release = draft.holdSaves();
+    const savesWhenEnded: number[] = [];
+    const { release } = draft.holdSaves(() =>
+      savesWhenEnded.push(server.saveDraft.mock.calls.length),
+    );
     draft.store.addProduct(beer, "1");
 
     expect(await draft.flush()).toBe("saved");
     expect(server.saveDraft).toHaveBeenCalledOnce();
+    expect(savesWhenEnded).toEqual([0]);
 
-    const later = draft.holdSaves();
+    const later = draft.holdSaves(() => {});
     release();
     draft.store.addProduct(steak, "1");
     await vi.advanceTimersByTimeAsync(60_000);
     expect(server.saveDraft).toHaveBeenCalledOnce();
-    later();
+    later.release();
     await settle();
     expect(server.saveDraft).toHaveBeenCalledTimes(2);
+    expect(savesWhenEnded).toEqual([0]);
+  });
+
+  it("a save queued behind one still out waits for the hold, so the held removal is not sent", async () => {
+    const seeded = seed("p1", beer, steak);
+    const steakId = seeded.lines[1]!.id;
+    const draft = sync();
+    await draft.load();
+    const answer = holdSaveAnswer();
+    draft.store.setLineQuantity(0, "2");
+    await settle();
+    draft.store.setLineQuantity(0, "3");
+    await settle();
+    expect(server.saveDraft).toHaveBeenCalledOnce();
+
+    const before = draft.store.snapshotForUndo();
+    const hold = draft.holdSaves(() => {});
+    draft.store.removeLine(1);
+    expect(hold.pending).toBe(true);
+    answer();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sentLines()).toEqual([[`offer-beer ${seeded.lines[0]!.id}`, `offer-steak ${steakId}`]]);
+
+    draft.store.restoreLines(before);
+    hold.release();
+    await settle();
+    expect(sentLines().at(-1)).toEqual([
+      `offer-beer ${seeded.lines[0]!.id}`,
+      `offer-steak ${steakId}`,
+    ]);
+    expect(hold.pending).toBe(false);
   });
 });
 

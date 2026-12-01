@@ -1960,7 +1960,6 @@ export class TillTableOrderScreen extends LitElement {
     this.removeEventListener("weighing-change", this.#onWeighing);
     this.draftMoveStore = null;
     this.#draftMoveOpening = undefined;
-    this.#undo.end();
     super.disconnectedCallback();
     this.#serveScope?.dispose();
     this.#serveScope = undefined;
@@ -2231,7 +2230,7 @@ export class TillTableOrderScreen extends LitElement {
       this.#savedSetMenuBill = undefined;
     }
     if (changed.has("draftStore")) this.#kitchenNoteVisit++;
-    if (this.#undo.store !== undefined && this.#undo.store !== this.#draftStore) this.#undo.end();
+    if (this.#undo.store !== undefined && !this.#undoAllowed()) this.#undo.end();
     if (changed.has("changeRefusal")) this.#reopenRefusedChange();
     if (this.sentLinePending !== null && this.#sentLine() === undefined)
       this.sentLinePending = null;
@@ -4766,9 +4765,19 @@ export class TillTableOrderScreen extends LitElement {
     if (refocus) await this.#focusDraftTitle();
   }
 
-  readonly #undo = new DraftUndo(() => this.requestUpdate());
+  readonly #undo = new DraftUndo(this);
+
+  /** A phone's Menu view hides the dock, and with it the bar. */
+  #undoAllowed(): boolean {
+    return (
+      this.#undo.store === this.#draftStore &&
+      (this.draftActionsAllowed ?? this.orderingAllowed) &&
+      (this.wide || this.view === "order")
+    );
+  }
 
   async #undoRemoval(): Promise<void> {
+    if (!this.#undoAllowed()) return;
     this.#undo.undo();
     await this.#focusDraftTitle();
   }

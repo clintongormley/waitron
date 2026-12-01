@@ -1,6 +1,13 @@
-import { type TemplateResult, css, html, nothing } from "lit";
+import {
+  type ReactiveController,
+  type ReactiveControllerHost,
+  type TemplateResult,
+  css,
+  html,
+  nothing,
+} from "lit";
 import { fill, t } from "../i18n/t.js";
-import { DraftStore } from "../state/draft-sync.js";
+import { DraftStore, type SaveHold } from "../state/draft-sync.js";
 import { newOrderItems } from "../state/new-order-count.js";
 import type { LinesSnapshot } from "../state/lines-snapshot.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
@@ -11,9 +18,12 @@ export const UNDO_LIMIT_MS = 30_000;
 
 interface Offer {
   readonly store: WorkingOrderStore;
+  readonly generation: number;
   readonly before: LinesSnapshot;
-  readonly release: () => void;
+  readonly hold: SaveHold | undefined;
   readonly message: string;
+  /** The limit of an earlier removal this offer's hold keeps unsaved, if any. */
+  readonly carried: number | undefined;
   readonly limitAt: number;
   readonly lines: readonly OrderLine[];
   readonly signature: string;
@@ -35,11 +45,21 @@ function removedMessage(lines: readonly OrderLine[]): string {
   return fill(t("table.dish_removed"), { dish: count === 1 ? name : `${count} ${name}` });
 }
 
-/** Removing new dishes with an Undo that holds the draft's save: the only clock behind the bar. */
-export class DraftUndo {
+/** Removing new dishes with an Undo that holds the draft's save: the only clock behind the bar. A
+ * hold ends within 30 seconds of the oldest removal it keeps unsaved, so an offer made before an
+ * earlier removal has gone out in a save keeps that removal's limit. */
+export class DraftUndo implements ReactiveController {
   #offer?: Offer;
+  /** The last offer to end, with the limit of the oldest removal its end left unsaved. */
+  #ended?: { store: WorkingOrderStore; hold: SaveHold | undefined; limitAt: number | undefined };
 
-  constructor(private readonly changed: () => void) {}
+  constructor(private readonly host: ReactiveControllerHost) {
+    host.addController(this);
+  }
+
+  hostDisconnected(): void {
+    this.end();
+  }
 
   get message(): string | undefined {
     return this.#offer?.message;
@@ -55,13 +75,18 @@ export class DraftUndo {
     const before = store.snapshotForUndo();
     for (const line of [...lines].reverse()) store.removeLine(store.lines.indexOf(line));
     if (store.lineCount === before.length) return;
-    const now = Date.now();
+    const now = performance.now();
+    const ended = this.#ended;
+    const carried =
+      ended?.store === store && ended.hold?.pending === true ? ended.limitAt : undefined;
     this.#offer = {
       store,
+      generation: store.loadGeneration,
       before,
-      release: (store instanceof DraftStore ? store.holdSaves?.() : undefined) ?? (() => {}),
+      hold: store instanceof DraftStore ? store.holdSaves?.(() => this.#close()) : undefined,
       message: removedMessage(lines),
-      limitAt: now + UNDO_LIMIT_MS,
+      carried,
+      limitAt: Math.min(now + UNDO_LIMIT_MS, carried ?? Infinity),
       lines: store.lines,
       signature: signature(store),
       unsubscribe: store.subscribe(() => this.#storeChanged()),
@@ -70,7 +95,7 @@ export class DraftUndo {
       timer: undefined,
     };
     this.#run();
-    this.changed();
+    this.host.requestUpdate();
   }
 
   undo(): void {
@@ -78,18 +103,26 @@ export class DraftUndo {
     if (offer === undefined) return;
     offer.unsubscribe();
     offer.store.restoreLines(offer.before);
-    this.end();
+    this.#close(offer.carried);
+    offer.hold?.release();
   }
 
   /** Closes the bar and releases the save it held. */
   end(): void {
+    this.#close()?.hold?.release();
+  }
+
+  /** `unsaved` is the limit of the oldest removal left unsaved, if any. Called alone for a hold the
+   * draft's sync ended. */
+  #close(unsaved = this.#offer?.limitAt): Offer | undefined {
     const offer = this.#offer;
-    if (offer === undefined) return;
+    if (offer === undefined) return undefined;
     this.#offer = undefined;
+    this.#ended = { store: offer.store, hold: offer.hold, limitAt: unsaved };
     clearTimeout(offer.timer);
     offer.unsubscribe();
-    offer.release();
-    this.changed();
+    this.host.requestUpdate();
+    return offer;
   }
 
   /** Focus inside the bar pauses the 5 seconds, never the 30 from the removal. */
@@ -97,7 +130,7 @@ export class DraftUndo {
     const offer = this.#offer;
     if (offer === undefined) return;
     if (inside && offer.runningSince !== undefined) {
-      offer.left -= Date.now() - offer.runningSince;
+      offer.left -= performance.now() - offer.runningSince;
       offer.runningSince = undefined;
     } else if (!inside && offer.runningSince === undefined) this.#run();
     else return;
@@ -105,19 +138,18 @@ export class DraftUndo {
   }
 
   #run(): void {
-    this.#offer!.runningSince = Date.now();
+    this.#offer!.runningSince = performance.now();
     this.#schedule();
   }
 
   #schedule(): void {
     const offer = this.#offer!;
     clearTimeout(offer.timer);
-    const now = Date.now();
     const due =
       offer.runningSince === undefined
         ? offer.limitAt
         : Math.min(offer.runningSince + offer.left, offer.limitAt);
-    offer.timer = setTimeout(() => this.end(), Math.max(0, due - now));
+    offer.timer = setTimeout(() => this.end(), Math.max(0, due - performance.now()));
   }
 
   #storeChanged(): void {
@@ -126,6 +158,7 @@ export class DraftUndo {
     if (
       store.sending ||
       store.editsLocked ||
+      store.loadGeneration !== offer.generation ||
       store.lineCount !== offer.lines.length ||
       store.lines.some((line, at) => line !== offer.lines[at]) ||
       signature(store) !== offer.signature

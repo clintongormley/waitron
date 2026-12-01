@@ -9,7 +9,14 @@ import type { TillBasket } from "../widgets/basket.js";
 import { cleanupWidgets, draftServer } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { UNDO_LIMIT_MS, UNDO_SHOWN_MS } from "./draft-undo.js";
-import { beer, burger, flan, mount, resized } from "./till-table-order-screen.test-helpers.js";
+import {
+  beer,
+  burger,
+  flan,
+  mount,
+  resized,
+  showView,
+} from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 beforeEach(async () => {
@@ -40,9 +47,13 @@ async function settled(el: TillTableOrderScreen) {
     await basket.updateComplete;
 }
 
-async function open(draftStore: DraftStore, over: Partial<TillTableOrderScreen> = {}) {
+async function open(
+  draftStore: DraftStore,
+  over: Partial<TillTableOrderScreen> = {},
+  width = 1280,
+) {
   const { el } = await mount({ draftStore, ...over });
-  el.style.width = "1280px";
+  el.style.width = `${width}px`;
   await resized(el);
   await settled(el);
   return el;
@@ -159,7 +170,7 @@ it("a dish ticked for a guest's allergy keeps its mark after Undo", async () => 
   expect(tag()?.textContent).toBe("Blue shirt");
 });
 
-async function synced() {
+async function synced(width?: number) {
   const server = draftServer();
   const sync = new DraftSync({
     api: server,
@@ -180,7 +191,7 @@ async function synced() {
   await vi.waitFor(() => expect(server.saveDraft).toHaveBeenCalled());
   await vi.waitFor(() => expect(sync.saving).toBe(false));
   server.saveDraft.mockClear();
-  const el = await open(sync.store);
+  const el = await open(sync.store, {}, width);
   return { server, sync, el };
 }
 
@@ -245,11 +256,49 @@ it("moving to another bill's draft ends the bar and releases the save it held", 
   const draft = new DraftStore();
   draft.loadFrom("draft", lines());
   const release = vi.fn();
-  draft.holdSaves = () => release;
+  draft.holdSaves = () => ({ release, pending: false });
   const el = await open(draft);
   await removeTicked(el, 1);
   el.draftStore = new DraftStore();
   await settled(el);
   expect(bar(el)).toBeNull();
+  expect(release).toHaveBeenCalledOnce();
+});
+
+it("a flush, as Send or a bill switch runs, ends the bar and saves the removal", async () => {
+  const { server, sync, el } = await synced();
+  await removeTicked(el, 1);
+  expect(await sync.flush()).toBe("saved");
+  await settled(el);
+  expect(bar(el)).toBeNull();
+  expect(savedIds(server)).toEqual(["offer-beer"]);
+});
+
+it("on a phone, Menu hides the dock, so it ends the bar and the removal saves", async () => {
+  await page.viewport(390, 844);
+  const { server, el } = await synced(390);
+  await showView(el, "order");
+  await removeTicked(el, 1);
+  expect(bar(el)).not.toBeNull();
+  await showView(el, "menu");
+  await settled(el);
+  expect(bar(el)).toBeNull();
+  await vi.waitFor(() => expect(server.saveDraft).toHaveBeenCalledOnce());
+  expect(savedIds(server)).toEqual(["offer-beer"]);
+});
+
+it("withdrawing draft-edit access ends the bar, and an Undo pressed before it redraws does nothing", async () => {
+  const draft = new DraftStore();
+  draft.loadFrom("draft", lines());
+  const release = vi.fn();
+  draft.holdSaves = () => ({ release, pending: false });
+  const el = await open(draft, { draftActionsAllowed: true });
+  await removeTicked(el, 1);
+  const button = undoButton(el);
+  el.draftActionsAllowed = false;
+  button.click();
+  await settled(el);
+  expect(bar(el)).toBeNull();
+  expect(draft.lines.map((line) => line.product.id)).toEqual(["beer"]);
   expect(release).toHaveBeenCalledOnce();
 });
