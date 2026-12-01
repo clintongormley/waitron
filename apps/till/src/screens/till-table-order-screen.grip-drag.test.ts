@@ -287,13 +287,16 @@ it("on a 320 px phone, a new row draws its grip and tick box, keeps a one-word n
   expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
 });
 
-it("at 844×390, the order panel beside the menu draws no grip", async () => {
-  await page.viewport(844, 390);
+it.each([
+  [800, 1280],
+  [844, 390],
+])("at %i×%i, the order panel beside the menu draws the grip", async (width, height) => {
+  await page.viewport(width, height);
   const { el } = await open("");
   await showView(el, "order", { ifShown: true });
   const basket = el.shadowRoot!.querySelector<TillBasket>("till-basket")!;
-  expect(basket.getBoundingClientRect().width).toBeLessThan(315);
-  expect(grip(el, 0).checkVisibility()).toBe(false);
+  expect(basket.getBoundingClientRect().width).toBeGreaterThanOrEqual(315);
+  expect(grip(el, 0).checkVisibility()).toBe(true);
 });
 
 it.each([
@@ -326,8 +329,8 @@ it.each([
   },
 );
 
-it("in the narrow order panel beside the menu, no grip is drawn and a held row still drags", async () => {
-  await page.viewport(800, 1280);
+it("on a phone under 315px wide, no grip is drawn and a held row still drags", async () => {
+  await page.viewport(314, 800);
   const { el, draft } = await open("");
   await showView(el, "order", { ifShown: true });
   const basket = el.shadowRoot!.querySelector<TillBasket>("till-basket")!;

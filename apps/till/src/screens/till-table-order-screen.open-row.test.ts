@@ -825,8 +825,8 @@ it("on a phone, an opened new row draws its tick box inside the box's edge, its 
   expect(square(1).left).toBe(closedSquare);
 });
 
-it("in the narrow order panel beside the menu at 800×1280, an opened new row's tick box reaches over the box's margin and its square is nudged clear of the border", async () => {
-  await page.viewport(800, 1280);
+it("on a phone under 315px wide, an opened new row's tick box reaches over the box's margin and its square is nudged clear of the border", async () => {
+  await page.viewport(314, 800);
   const draft = new DraftStore();
   draft.loadFrom("draft", [
     { product: beer, quantity: "2", place: { kind: "fire" } },
