@@ -171,8 +171,9 @@ async function give(billId: string, lineId: string, given: Given | "cancel", rea
   return adjustmentIds[0]!;
 }
 
-/** Gives `lineId`, a set menu, its comp or discount through the comp window and writes it into
- * the bill's lines and records, as its invoice does; answers the record's id. */
+/** Gives `lineId`, a set menu or a dish, its comp or discount through the comp window and writes it
+ * into the bill's lines and records, as its invoice does, leaving a written record on an open bill
+ * as a bill reopened to split holds; answers the record's id. */
 async function giveWritten(billId: string, lineId: string, given: Given) {
   await give(billId, lineId, given);
   await crystallised(venue, billId);
@@ -180,6 +181,19 @@ async function giveWritten(billId: string, lineId: string, given: Given) {
     .select({ id: adjustments.id })
     .from(adjustments)
     .where(and(eq(adjustments.workingOrderId, billId), eq(adjustments.lineId, lineId)))
+    .orderBy(desc(sql`${adjustments}.rowid`))
+    .limit(1);
+  return written!.id;
+}
+
+/** Writes the discounts held on `billId` into its lines and records, as its invoice does; answers
+ * the id of the record written last. */
+async function writtenNow(billId: string) {
+  await crystallised(venue, billId);
+  const [written] = await venue.db
+    .select({ id: adjustments.id })
+    .from(adjustments)
+    .where(eq(adjustments.workingOrderId, billId))
     .orderBy(desc(sql`${adjustments}.rowid`))
     .limit(1);
   return written!.id;
@@ -297,10 +311,23 @@ it("refuses giving a Daily's lost 50% again on the whole bill, the notice left o
   expect(await inTx(venue, (tx) => discountRowsHeldOn(tx, bill.tabId))).toEqual([]);
 });
 
+it("makes no notice when a Soup holding its 50% is given Bread: the 50% stays held under it", async () => {
+  const bill = await billOf([dish("Soup")]);
+  const soup = await rowOf(bill.tabId, "Soup");
+  await give(bill.tabId, soup.id, 5000);
+
+  await editExtras(bill.tabId, soup.lineNo, [spec.bread]);
+
+  expect(await noticesOn(bill)).toBeUndefined();
+  expect(await inTx(venue, (tx) => discountRowsHeldOn(tx, bill.tabId))).toMatchObject([
+    { action: "discount_percent", percentBp: 5000, lineId: soup.id },
+  ]);
+});
+
 it("offers a Soup's 50% again on the Soup once its Bread took it off, at 3.75 off its 7.50", async () => {
   const bill = await billOf([dish("Soup")]);
   const soup = await rowOf(bill.tabId, "Soup");
-  const given = await give(bill.tabId, soup.id, 5000);
+  const given = await giveWritten(bill.tabId, soup.id, 5000);
 
   await editExtras(bill.tabId, soup.lineNo, [spec.bread]);
 
@@ -320,7 +347,7 @@ it("offers a Soup's 50% again on the Soup once its Bread took it off, at 3.75 of
 it("answers the 3.75 a Soup's 50% took off it and its Bread once the Bread is removed", async () => {
   const bill = await billOf([{ ...dish("Soup"), extras: [spec.bread] }]);
   const soup = await rowOf(bill.tabId, "Soup");
-  const given = await give(bill.tabId, soup.id, 5000);
+  const given = await giveWritten(bill.tabId, soup.id, 5000);
 
   await editExtras(bill.tabId, soup.lineNo, []);
 
@@ -338,7 +365,7 @@ it("answers the 3.75 a Soup's 50% took off it and its Bread once the Bread is re
 it("answers no notice once the Soup whose Bread took its 50% off is cancelled", async () => {
   const bill = await billOf([dish("Soup")]);
   const soup = await rowOf(bill.tabId, "Soup");
-  await give(bill.tabId, soup.id, 5000);
+  await giveWritten(bill.tabId, soup.id, 5000);
   await editExtras(bill.tabId, soup.lineNo, [spec.bread]);
 
   await give(bill.tabId, soup.id, "cancel");
@@ -349,7 +376,7 @@ it("answers no notice once the Soup whose Bread took its 50% off is cancelled", 
 it("offers a glass's 10% again on the new line once a basket save changed its size", async () => {
   const bill = await billOf([glassOf(wine.small)]);
   const small = await rowOf(bill.tabId, "Wine");
-  const given = await give(bill.tabId, small.id, 1000);
+  const given = await giveWritten(bill.tabId, small.id, 1000);
 
   await updateHeldOrder(
     { db: venue.db, admission: testTradingAdmission() },
@@ -457,7 +484,7 @@ it.each<{ name: string; build: () => Promise<Bill> }>([
     name: "a Soup's own 50% cancelled with it",
     build: async () => {
       const bill = await billOf([dish("Soup")]);
-      await give(bill.tabId, (await rowOf(bill.tabId, "Soup")).id, 5000);
+      await giveWritten(bill.tabId, (await rowOf(bill.tabId, "Soup")).id, 5000);
       await give(bill.tabId, (await rowOf(bill.tabId, "Soup")).id, "cancel");
       return bill;
     },
@@ -470,7 +497,7 @@ it.each<{ name: string; build: () => Promise<Bill> }>([
 it("refuses to give again a comp or discount that still stands", async () => {
   const bill = await billOf([dish("Soup")]);
   const soup = (await rowOf(bill.tabId, "Soup")).id;
-  const given = await give(bill.tabId, soup, 5000);
+  const given = await giveWritten(bill.tabId, soup, 5000);
 
   await expect(preview(bill.tabId, soup, 1000, given)).rejects.toMatchObject(REFUSED);
   await expect(give(bill.tabId, soup, 1000, given)).rejects.toMatchObject(REFUSED);
@@ -507,14 +534,14 @@ it("answers no notice on a paid bill while its party stays open", async () => {
   expect(bills.find(({ workingOrderId }) => workingOrderId === target.tabId)!.status).toBe("open");
 });
 
-/** Two Soups as two portion rows, 50% off given over both: 3.00 off each. */
+/** Two Soups as two portion rows, 50% off given over both and written: 3.00 off each. */
 async function halfOffTwoSoups() {
   const bill = await billOf([{ menuItemId: ordinary.Soup, quantity: "2" }]);
   const [first, second] = (await specRows(spec, bill.tabId)).filter(
     (row) => specDishOf(spec, row) === "Soup",
   );
   const ask = await askOf(bill.tabId, first!.id, 5000);
-  const { adjustmentIds } = await inTx(venue, (tx) =>
+  await inTx(venue, (tx) =>
     applyAdjustment(
       tx,
       venue.cfg,
@@ -527,7 +554,7 @@ async function halfOffTwoSoups() {
       venue.cfg.locale,
     ),
   );
-  return { bill, given: adjustmentIds[0]!, first: first!, second: second! };
+  return { bill, given: await writtenNow(bill.tabId), first: first!, second: second! };
 }
 
 it("answers what came off the one Soup given Bread, 3.00 of a 6.00 off two Soups, then 6.00 once the other is given Bread too", async () => {
@@ -557,7 +584,7 @@ it("answers what came off the one Soup given Bread, 3.00 of a 6.00 off two Soups
 it("refuses to give a Soup's 50% again on the Wine, keeping the Soup's notice", async () => {
   const bill = await billOf([dish("Soup"), glassOf(wine.small)]);
   const soup = await rowOf(bill.tabId, "Soup");
-  const given = await give(bill.tabId, soup.id, 5000);
+  const given = await giveWritten(bill.tabId, soup.id, 5000);
   await editExtras(bill.tabId, soup.lineNo, [spec.bread]);
   const glass = (await rowOf(bill.tabId, "Wine")).id;
 
@@ -713,7 +740,7 @@ it("refuses to give a 50% again on one Soup of a row when it would go on the Sou
     (row) => specDishOf(spec, row) === "Soup",
   );
   const halfOff = await askOf(bill.tabId, first!.id, 5000);
-  const { adjustmentIds } = await inTx(venue, (tx) =>
+  await inTx(venue, (tx) =>
     applyAdjustment(
       tx,
       venue.cfg,
@@ -726,7 +753,7 @@ it("refuses to give a 50% again on one Soup of a row when it would go on the Sou
       venue.cfg.locale,
     ),
   );
-  const given = adjustmentIds[0]!;
+  const given = await writtenNow(bill.tabId);
   await inTx(venue, async (tx) =>
     updateOrderLine(
       tx,
@@ -783,7 +810,7 @@ it("keeps the second Soup's 3.75 in a 50%'s notice once one edit removed both So
   );
   const before = await reported();
   const ask = await askOf(bill.tabId, first!.id, 5000);
-  const { adjustmentIds } = await inTx(venue, (tx) =>
+  await inTx(venue, (tx) =>
     applyAdjustment(
       tx,
       venue.cfg,
@@ -796,7 +823,7 @@ it("keeps the second Soup's 3.75 in a 50%'s notice once one edit removed both So
       venue.cfg.locale,
     ),
   );
-  const given = adjustmentIds[0]!;
+  const given = await writtenNow(bill.tabId);
   expect(await reportedSince(before)).toEqual({ count: 1, reduction: "7.50" });
   await inTx(venue, async (tx) =>
     updateOrderLine(

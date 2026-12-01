@@ -7584,6 +7584,12 @@ whatever its party and mode. The owner's words (2026-11-27): "changing a discoun
 payed, which means we need to open/correct the original and issue a new one. so yes, we should be
 able to reopen it".
 
+The same call also opens such an order to work its set menus out again (`regroupBills`) when a
+dish's held discount is removed (`removeHeldDiscount`, `apps/server/src/bill-discounts-api.ts`) or
+replaced (`apps/server/src/bill-discounts-give.ts`): a dish with a discount of its own leaves its set
+menu, so taking that discount off can put it back, which writes lines. Remove calls it while the
+discount it removes is still held, so the database's check still finds a row.
+
 What the database cannot tell is which caller reopens. Pay for items' move on a party's placed
 order holding a held discount would pass the second branch, so Pay for items stays held to the
 orders the first branch describes by its own check (`sentCounterOrderWithoutReceipt`) and by the

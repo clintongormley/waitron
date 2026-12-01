@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import {
   adjustmentEndings,
@@ -317,6 +317,21 @@ async function give(billId: string, lineId: string | null, given: Given, lineIds
   return adjustmentIds[0]!;
 }
 
+/** Gives a dish its discount and writes it into the bill's lines and records, as an invoice does,
+ * leaving a written record on an open bill, as a bill reopened to split holds; answers the record's
+ * id. */
+async function giveWritten(billId: string, lineId: string, given: Given, lineIds?: string[]) {
+  await give(billId, lineId, given, lineIds);
+  await crystallised(venue, billId);
+  const [written] = await venue.db
+    .select({ id: adjustments.id })
+    .from(adjustments)
+    .where(eq(adjustments.workingOrderId, billId))
+    .orderBy(desc(sql`${adjustments}.rowid`))
+    .limit(1);
+  return written!.id;
+}
+
 /** The adjustments report's count and reduction for today, over every bill this file has made. */
 async function reported() {
   const { overall } = await inTx(venue, async (tx) => {
@@ -376,7 +391,7 @@ async function saveBasket(billId: string, lines: (Line & { workingOrderLineId?: 
 
 it("takes an a la carte Soup's 50% off when it is given Bread", async () => {
   const { tabId } = await billOf([dish("Soup")]);
-  const given = await give(tabId, (await rowOf(tabId, "Soup")).id, percent(5000));
+  const given = await giveWritten(tabId, (await rowOf(tabId, "Soup")).id, percent(5000));
   const soup = await rowOf(tabId, "Soup");
   expect(soup.lineTotal).toBe(300);
 
@@ -394,6 +409,38 @@ it("takes an a la carte Soup's 50% off when it is given Bread", async () => {
     { what: "Soup", price: 600 },
     { what: "Bread", price: 150 },
   ]);
+});
+
+it("keeps a Soup's held 50% when it is given Bread, ending nothing and taking half of Soup and Bread", async () => {
+  const { tabId } = await billOf([dish("Soup")]);
+  const soup = await rowOf(tabId, "Soup");
+  await give(tabId, soup.id, percent(5000));
+  const [given] = await held(tabId);
+
+  await editLine(tabId, soup.lineNo, { extras: [spec.bread] });
+
+  expect(await endingsOn(tabId)).toEqual([]);
+  expect(await held(tabId)).toMatchObject([{ id: given!.id, lineId: soup.id }]);
+  expect(await priced(tabId)).toEqual([
+    { what: "Soup", price: 600 },
+    { what: "Bread", price: 150 },
+  ]);
+  expect(await shown(tabId)).toBe("3.75");
+  expect(await askedAbout(tabId)).toBeNull();
+});
+
+it("asks about a Soup's held 3.00 off when it is given Bread, ending nothing", async () => {
+  const { tabId } = await billOf([dish("Soup")]);
+  const soup = await rowOf(tabId, "Soup");
+  await give(tabId, soup.id, { action: "discount_amount", amount: "3.00" });
+
+  await expect(editLine(tabId, soup.lineNo, { extras: [spec.bread] })).rejects.toMatchObject({
+    code: "adjustment.amount_on_changed_dish",
+  });
+
+  expect(await endingsOn(tabId)).toEqual([]);
+  expect(await priced(tabId)).toEqual([{ what: "Soup", price: 600 }]);
+  expect(await shown(tabId)).toBe("3.00");
 });
 
 it("takes a comped Soup's Free off when its comped Bread is removed", async () => {
@@ -442,7 +489,7 @@ it("leaves a comped Soup out of the report once its comped Bread is removed", as
 it("leaves a Soup's 50% out of the report once its discounted Bread is removed", async () => {
   const { tabId } = await billOf([dish("Soup", [spec.bread])]);
   const before = await reported();
-  await give(tabId, (await rowOf(tabId, "Soup")).id, percent(5000));
+  await giveWritten(tabId, (await rowOf(tabId, "Soup")).id, percent(5000));
   expect(await reportedSince(before)).toEqual({ count: 1, reduction: "3.75" });
 
   await editLine(tabId, (await rowOf(tabId, "Soup")).lineNo, { extras: [] });
@@ -455,7 +502,7 @@ it("counts the other Soup's 3.75 of 7.50 off two Soups with Bread once the first
   const { tabId } = await billOf([dish("Soup", [spec.bread]), dish("Soup", [spec.bread])]);
   const [first, second] = [await rowOf(tabId, "Soup"), await rowOf(tabId, "Soup", 1)];
   const before = await reported();
-  await give(tabId, first.id, percent(5000), [first.id, second.id]);
+  await giveWritten(tabId, first.id, percent(5000), [first.id, second.id]);
   expect(await reportedSince(before)).toEqual({ count: 1, reduction: "7.50" });
 
   await editLine(tabId, first.lineNo, { extras: [] });
@@ -508,7 +555,7 @@ it("keeps a Daily's 50% when its Sirloin is given a Sauce (D49)", async () => {
 it("puts a Soup taken out of its Daily by 50% back in the Hake's Daily when it is given Bread", async () => {
   const { tabId } = await billOf([dish("Soup"), dish("Hake")]);
   const soup = await rowOf(tabId, "Soup");
-  const given = await give(tabId, soup.id, percent(5000));
+  const given = await giveWritten(tabId, soup.id, percent(5000));
   expect(await rowOf(tabId, "Soup")).toMatchObject({ lineTotal: 300, setMenuLineId: null });
   expect(await total(tabId)).toBe(1700);
 
@@ -524,8 +571,8 @@ it("puts a Soup taken out of its Daily by 50% back in the Hake's Daily when it i
 
 it("keeps a dish's discount through a new note or options answer", async () => {
   const { tabId } = await billOf([dish("Soup"), glassOf(wine.small)]);
-  await give(tabId, (await rowOf(tabId, "Soup")).id, percent(5000));
-  await give(tabId, (await rowOf(tabId, "Wine")).id, percent(5000));
+  await giveWritten(tabId, (await rowOf(tabId, "Soup")).id, percent(5000));
+  await giveWritten(tabId, (await rowOf(tabId, "Wine")).id, percent(5000));
   const before = await priced(tabId);
   expect(before).toEqual([
     { what: "Soup", price: 300 },
@@ -547,7 +594,7 @@ it("keeps a dish's discount through a new note or options answer", async () => {
 
 it("keeps a dish's discount when more of it is ordered, the new one at full price", async () => {
   const { tabId } = await billOf([dish("Soup")]);
-  await give(tabId, (await rowOf(tabId, "Soup")).id, percent(5000));
+  await giveWritten(tabId, (await rowOf(tabId, "Soup")).id, percent(5000));
 
   await editLine(tabId, (await rowOf(tabId, "Soup")).lineNo, { quantity: "2" });
 
@@ -591,7 +638,7 @@ it("covers a Bread given to a Soup with the whole-bill 10% held on its bill, end
 it("takes a dish's 10% off when a basket save names it at another variant, offering it on the new line", async () => {
   const { tabId } = await billOf([glassOf(wine.small)]);
   const small = await rowOf(tabId, "Wine");
-  const given = await give(tabId, small.id, percent(1000));
+  const given = await giveWritten(tabId, small.id, percent(1000));
   expect(await total(tabId)).toBe(405);
 
   await saveBasket(tabId, [{ workingOrderLineId: small.id, ...glassOf(wine.large) }]);
@@ -608,7 +655,7 @@ it("takes a dish's 10% off when a basket save names it at another variant, offer
 it("ends nothing when a second basket line keeps the stored dish another line named at another variant", async () => {
   const { tabId } = await billOf([glassOf(wine.small)]);
   const small = await rowOf(tabId, "Wine");
-  await give(tabId, small.id, percent(1000));
+  await giveWritten(tabId, small.id, percent(1000));
 
   await saveBasket(tabId, [
     { workingOrderLineId: small.id, ...glassOf(wine.large) },
@@ -679,7 +726,7 @@ it("takes only the cancelled Sea bass's share of a row's 5.00 off", async () => 
   const { tabId } = await billOf([{ menuItemId: ordinary["Sea bass"], quantity: "3" }]);
   const portions = (await rows(tabId)).filter((row) => specDishOf(spec, row) === "Sea bass");
   expect(portions).toHaveLength(3);
-  const given = await give(
+  const given = await giveWritten(
     tabId,
     portions[0]!.id,
     { action: "discount_amount", amount: "5.00" },
@@ -710,7 +757,7 @@ async function sixOffTwoSoups() {
   const { tabId } = await billOf([{ menuItemId: ordinary.Soup, quantity: "2" }]);
   const soups = (await rows(tabId)).filter((row) => specDishOf(spec, row) === "Soup");
   expect(soups).toHaveLength(2);
-  const given = await give(
+  const given = await giveWritten(
     tabId,
     soups[0]!.id,
     { action: "discount_amount", amount: "6.00" },
@@ -807,7 +854,7 @@ it("ends the second Soup's share at a second edit once the first edit ended the 
 it("takes only the swapped glass's share of 4.50 off two glasses when a basket save changes its size", async () => {
   const { tabId } = await billOf([{ ...glassOf(wine.small), quantity: "2" }]);
   const [kept, swapped] = (await rows(tabId)).filter(({ name }) => name === "Wine");
-  const given = await give(tabId, kept!.id, { action: "discount_amount", amount: "4.50" }, [
+  const given = await giveWritten(tabId, kept!.id, { action: "discount_amount", amount: "4.50" }, [
     kept!.id,
     swapped!.id,
   ]);
@@ -831,7 +878,7 @@ it("takes only the swapped glass's share of 4.50 off two glasses when a basket s
 it("ends each swapped glass's share of 4.50 off two glasses on its own new line when one basket save changes both sizes", async () => {
   const { tabId } = await billOf([{ ...glassOf(wine.small), quantity: "2" }]);
   const [one, other] = (await rows(tabId)).filter(({ name }) => name === "Wine");
-  const given = await give(tabId, one!.id, { action: "discount_amount", amount: "4.50" }, [
+  const given = await giveWritten(tabId, one!.id, { action: "discount_amount", amount: "4.50" }, [
     one!.id,
     other!.id,
   ]);
@@ -868,7 +915,7 @@ async function counterGlassAtTenPercent() {
     operatorId: venue.operator.personId,
   });
   const small = await rowOf(orderId, "Wine");
-  const given = await give(orderId, small.id, percent(1000));
+  const given = await giveWritten(orderId, small.id, percent(1000));
   expect(await total(orderId)).toBe(405);
   return { orderId, small, given };
 }

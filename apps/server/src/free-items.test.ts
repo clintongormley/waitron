@@ -368,6 +368,7 @@ describe("the free list", () => {
       action: "discount_amount",
       amount: "10.00",
     });
+    await crystallised(venue, billId);
     expect(await freeOn(billId)).toEqual([
       row({ kind: "discount", note: "Birthday" }),
       row({

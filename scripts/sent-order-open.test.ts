@@ -5,7 +5,8 @@
  * and a placed order with no sale holding a held discount; the database then allows anything an
  * open order allows. Only `apps/server/src/sent-order-open.ts` takes that step: `withSentOrderOpen`
  * around a Pay for items move, and `withPlacedOrderOpenForDiscounts` to write a placed order's held
- * discounts at its invoice; each is called only from the files `CALLERS` names.
+ * discounts at its invoice or to work its set menus out again when a dish's held discount is removed
+ * or replaced; each is called only from the files `CALLERS` names.
  *
  * Weaker than its name: it reads LITERALS. In every `.ts` file under `apps/` and `packages/` except
  * `.d.ts`, `*.test.ts` and files under `testing/`, it flags a `status` property (bare, quoted or a

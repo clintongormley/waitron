@@ -723,6 +723,7 @@ describe("A803 monetary comparison: operations on portions through the real path
       },
       cfg.locale,
     );
+    await crystalliseBillDiscounts(tx, cfg, billId, { asked: true });
   }
 
   /**
@@ -857,12 +858,9 @@ describe("A803 monetary comparison: operations on portions through the real path
         total: today.total,
         vat: today.vat,
       });
-      // Today's carve stamps the list price on the whole line before it splits it
-      // (`reprice`, adjustments-apply.ts), so the two undiscounted dishes keep a list price equal to
-      // their price; portions the discount never touched keep none.
       expect(today.rows).toEqual([
         "Croquette 1.000 gross 2.33 base 2.12 @10.00 list 3.33",
-        "Croquette 2.000 gross 6.66 base 6.05 @10.00 list 3.33",
+        "Croquette 2.000 gross 6.66 base 6.05 @10.00 list null",
       ]);
       expect(candidate.rows).toEqual([
         "Croquette 1.000 gross 2.33 base 2.12 @10.00 list 3.33",
