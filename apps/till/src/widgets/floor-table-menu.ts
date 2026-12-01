@@ -12,6 +12,7 @@ import { needsMovingToday } from "../state/floor-today.js";
 import { seatsFor } from "../state/floor-map.js";
 import { owing } from "../state/bill-state.js";
 import { tableStillToPay, unsentAdds, withLeftUnsent } from "../state/foot-amounts.js";
+import { tableWarningBand, tableWarningBandStyles } from "./table-status.js";
 
 export interface FloorMenuPrimary {
   label: StringKey;
@@ -131,17 +132,19 @@ export function floorTableHeader(
   now: number,
   jobs: TemplateResult | typeof nothing,
   outstanding?: string | null,
+  canSnoozeWarnings = false,
 ): TemplateResult {
   return html`<header class="table-menu-header">
-    <span class="table-menu-swatch" data-fill=${mapLook([table], now).fill} aria-hidden="true"
-      >${table.shortName}</span
-    >
-    <div>
-      <h2>${heading}</h2>
-      <p data-table-summary>${summary(table, outstanding)}</p>
-      ${jobs === nothing ? nothing : html`<div class="table-menu-jobs">${jobs}</div>`}
-    </div>
-  </header>`;
+      <span class="table-menu-swatch" data-fill=${mapLook([table], now).fill} aria-hidden="true"
+        >${table.shortName}</span
+      >
+      <div>
+        <h2>${heading}</h2>
+        <p data-table-summary>${summary(table, outstanding)}</p>
+        ${jobs === nothing ? nothing : html`<div class="table-menu-jobs">${jobs}</div>`}
+      </div>
+    </header>
+    ${table.party === null ? nothing : tableWarningBand([table], now, canSnoozeWarnings)}`;
 }
 
 export function floorTableMenuPrimary(primary: FloorMenuPrimary | undefined, close: () => void) {
@@ -161,13 +164,14 @@ export function floorTableMenuPrimary(primary: FloorMenuPrimary | undefined, clo
 
 export const floorTableMenuStyles = css`
   ${floorMapFillStyles}
+  ${tableWarningBandStyles}
 
   .floor-table-menu::part(trigger) {
     display: none;
   }
   .table-menu-header {
     display: flex;
-    align-items: center;
+    align-items: start;
     gap: var(--wt-space-3);
     padding: var(--wt-space-1) var(--wt-space-4) var(--wt-space-2);
   }
@@ -203,8 +207,16 @@ export const floorTableMenuStyles = css`
     font-size: var(--wt-menu-row-label-size);
     font-weight: var(--wt-font-weight-bold);
   }
-  .table-menu-party-actions {
-    border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+  .table-warning-band,
+  .floor-table-menu .table-menu-actions {
+    margin-inline: var(--wt-space-4);
+  }
+  .table-warning-band {
+    margin-block-end: var(--wt-space-2);
+  }
+  .floor-table-menu .table-menu-actions {
+    background: var(--wt-color-surface-raised);
+    border-radius: var(--wt-radius-md);
   }
   .floor-table-menu [data-finish-table] {
     display: block;

@@ -7,9 +7,17 @@ import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillApi } from "./api/client.js";
 import type { FloorZone, TableState } from "./api/floor-api.js";
+import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
+import {
+  mountApp,
+  openTable,
+  resetAllergyFixture,
+  table4,
+  till,
+} from "../test/allergy-app-fixture.js";
 
 const locale = currentLocale();
 afterEach(async () => {
@@ -232,4 +240,26 @@ it("shows the warning and hides Snooze on a device that cannot take orders", asy
   const { floor } = await mount(vi.fn(), { capabilities: [] });
   expect(warningRow(floor)?.textContent).toContain("Take the order");
   expect(snoozeButton(floor)).toBeNull();
+});
+
+it("snoozes from the order and removes its warning after the Floor refresh", async () => {
+  resetAllergyFixture();
+  await pageAt(390, 844);
+  const warning = { ...noOrderWarning(), kind: "quiet_table" as const };
+  const snooze = vi.fn().mockResolvedValue(undefined);
+  const { el } = await mountApp({
+    getTill: vi.fn().mockResolvedValue({ ...till("till"), capabilities: ["take-orders"] }),
+    snoozeTableWarning: snooze,
+    getTablesState: vi.fn(async () => [
+      { ...table4, signals: snooze.mock.calls.length === 0 ? [warning] : [] },
+    ]),
+  });
+  const order = await openTable(el);
+  await showView(order, "order");
+  const band = () => order.shadowRoot?.querySelector("till-table-warning-band")?.shadowRoot;
+  const button = () => band()?.querySelector<HTMLButtonElement>("[data-warning-snooze]");
+  await expect.poll(() => button()?.textContent?.trim()).toBe("Snooze 5 min");
+  await userEvent.click(button()!);
+  expect(snooze).toHaveBeenCalledExactlyOnceWith("t4", "quiet_table", "v1", warning.dueAt);
+  await expect.poll(() => band()?.querySelector("[data-table-warning-band]")).toBeNull();
 });

@@ -11,19 +11,13 @@ import type { StringKey } from "../i18n/strings.js";
 import { countText, named, t } from "../i18n/t.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
-import { readyText } from "../state/floor-look.js";
+import { mapLook, readyText } from "../state/floor-look.js";
 import { seatsFor } from "../state/floor-map.js";
 import { type SheetAction, sheetActions, shownUnder } from "../state/floor-today.js";
 import { fireWarningWords, reminderDueAt } from "../state/release-reminder.js";
 import { byPrecedence } from "../state/table-precedence.js";
-import {
-  billRequestOf,
-  signalOf,
-  tableWarning,
-  type TableWarning,
-} from "../state/table-signals.js";
+import { billRequestOf, signalOf } from "../state/table-signals.js";
 import { chipState, signalChipStyles, signalChips } from "./signal-chips.js";
-import { snoozeWarningDetail, warningChip, stepChipStyles } from "./step-chip.js";
 import {
   type FloorMenuPrimary,
   floorMenuHeading,
@@ -111,9 +105,7 @@ const tableMenuBodyStyles = css`
     overflow-wrap: anywhere;
   }
 
-  .lines + .chips,
-  .lines + .step,
-  .step + .chips {
+  .lines + .chips {
     margin-top: var(--wt-space-2);
   }
 
@@ -127,25 +119,24 @@ const tableMenuBodyStyles = css`
   }
 `;
 
-export const tableMenuDetailsStyles = [signalChipStyles, stepChipStyles, tableMenuBodyStyles];
+export const tableMenuDetailsStyles = [signalChipStyles, tableMenuBodyStyles];
 
 interface TableMenuDetailsOptions {
   now: number;
   savedName: string | null;
   showBillRequestChip: boolean;
-  snooze?: ((warning: TableWarning) => void) | undefined;
 }
 
 export function tableMenuDetails(
   table: TableState,
-  { now, savedName, showBillRequestChip, snooze }: TableMenuDetailsOptions,
+  { now, savedName, showBillRequestChip }: TableMenuDetailsOptions,
 ): TemplateResult | typeof nothing {
   const party = table.party;
-  const warning = snooze === undefined ? undefined : tableWarning(table.signals);
+  const bandShowsWarning = party !== null && mapLook([table], now).top === "table-warning";
   const chips = byPrecedence(
     signalChips(table.signals, { now }).filter(
       (chip) =>
-        (warning === undefined || chip.key !== "table-warning") &&
+        (!bandShowsWarning || chip.key !== "table-warning") &&
         (showBillRequestChip || chip.key !== "bill-requested"),
     ),
     (chip) => chipState(chip, table.signals),
@@ -163,8 +154,7 @@ export function tableMenuDetails(
     lines.push(
       html`<li data-delivery>${table.pendingDeliveries} ${t("floor.pending_delivery")}</li>`,
     );
-  if (lines.length === 0 && warning === undefined && chips.length === 0 && savedName === null)
-    return nothing;
+  if (lines.length === 0 && chips.length === 0 && savedName === null) return nothing;
   return html`${
     savedName === null
       ? nothing
@@ -178,11 +168,6 @@ export function tableMenuDetails(
       : html`<ul class="lines">
           ${lines}
         </ul>`
-  }
-  ${
-    warning === undefined || snooze === undefined
-      ? nothing
-      : html`<div class="step">${warningChip(warning, now, () => snooze(warning))}</div>`
   }
   ${chips.length === 0 ? nothing : html`<div class="chips">${renderFloorChips(chips)}</div>`}`;
 }
@@ -402,16 +387,13 @@ export class TillTableDetailsSheet extends LitElement {
       now,
       savedName: this.savedName,
       showBillRequestChip: party === null,
-      snooze:
-        this.canSnoozeWarnings && table.party !== null
-          ? (warning) => this.#emit("table-warning-snooze", snoozeWarningDetail(table, warning))
-          : undefined,
     });
     const choose = (action: FloorPartyAction) => {
       if (party === null) return;
       this.#emit("details-close");
       this.choosePartyAction?.(action, party.id);
     };
+    const todayActions = this.#todayActions(table);
     return html`<wt-row-actions
       class="floor-table-menu"
       bottom-sheet
@@ -423,10 +405,15 @@ export class TillTableDetailsSheet extends LitElement {
         if (!event.detail.open && this.isConnected) this.#emit("details-close");
       }}
     >
-      ${floorTableHeader(table, heading, now, details, this.#outstanding)}
+      ${floorTableHeader(table, heading, now, details, this.#outstanding, this.canSnoozeWarnings)}
       ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
-      ${party === null ? nothing : this.#partyActions(table, party, choose)}
-      ${this.#todayActions(table)}
+      ${
+        party === null && todayActions === nothing
+          ? nothing
+          : html`<div class="table-menu-actions">
+              ${party === null ? nothing : this.#partyActions(table, party, choose)} ${todayActions}
+            </div>`
+      }
       ${party === null ? nothing : html`<div data-keep-open>${finishTableButton(() => choose("finish"), this.billBusy)}</div>`}
     </wt-row-actions>`;
   }

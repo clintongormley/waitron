@@ -23555,6 +23555,7 @@ export class TillApp extends LitElement {
       .api=${this.api}
       .zoneId=${this.#tableZoneId ?? ""}
       .orderingAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "")}
+      .canSnoozeWarnings=${this.capabilities.includes("take-orders")}
       .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
       .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
       .productSelectable=${this.#tableProductSelectable}
@@ -23791,6 +23792,7 @@ export class TillApp extends LitElement {
           .api=${this.api}
           .zoneId=${this.#tableZoneId ?? ""}
           .orderingAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "")}
+          .canSnoozeWarnings=${this.capabilities.includes("take-orders")}
           .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
           .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
           .productSelectable=${this.#tableProductSelectable}

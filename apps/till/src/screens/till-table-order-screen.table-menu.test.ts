@@ -162,28 +162,32 @@ afterEach(() => {
 });
 
 describe("Table and bill actions", () => {
-  it.each([false, true])("opens one table menu from both controls (wide %s)", async (wide) => {
-    const before = [innerWidth, innerHeight] as const;
-    await page.viewport(390, 844);
-    try {
-      const el = await mountScreen({ party: namedParty, activeTableId: "t5", inShell: wide });
-      el.tables = el.tables.map((row) => ({ ...row, signals: [noOrderWarning(openedAt)] }));
-      await resized(el);
-      expect(el.wide).toBe(wide);
+  it.each([false, true])(
+    "shows the warning and opens the table menu from the name (wide %s)",
+    async (wide) => {
+      const before = [innerWidth, innerHeight] as const;
+      await page.viewport(390, 844);
+      try {
+        const el = await mountScreen({ party: namedParty, activeTableId: "t5", inShell: wide });
+        el.tables = el.tables.map((row) => ({ ...row, signals: [noOrderWarning(openedAt)] }));
+        await resized(el);
+        expect(el.wide).toBe(wide);
 
-      const sheet = partyMenu(el);
-      const name = sheet.shadowRoot!.querySelector("button")!;
-      const status = el.shadowRoot!.querySelector("till-table-status")!;
-      const pin = status.shadowRoot!.querySelector<HTMLButtonElement>("[data-status-pin]")!;
-      const popup = sheet.shadowRoot!.querySelector("[popover]")!;
-      const summary = `3 guests · €64.00 · 2 bills · seated ${clockTime(new Date(openedAt))}`;
+        const sheet = partyMenu(el);
+        const name = sheet.shadowRoot!.querySelector("button")!;
+        const band = el.shadowRoot!.querySelector("till-table-warning-band");
+        await band?.updateComplete;
+        expect(
+          band?.shadowRoot?.querySelector("[data-table-warning-band]")?.checkVisibility(),
+        ).toBe(true);
+        const popup = sheet.shadowRoot!.querySelector("[popover]")!;
+        const summary = `3 guests · €64.00 · 2 bills · seated ${clockTime(new Date(openedAt))}`;
 
-      for (const opener of [name, pin]) {
-        await userEvent.click(opener);
+        await userEvent.click(name);
         expect(popup.matches(":popover-open")).toBe(true);
         expect(sheet.querySelector("h2")?.textContent).toBe("Table 5 · Ana");
         expect(sheet.querySelector("[data-table-summary]")?.textContent).toBe(summary);
-        expect(sheet.querySelector('[data-chip="table-warning"]')?.textContent ?? "").toContain(
+        expect(sheet.querySelector("[data-table-warning-band]")?.textContent ?? "").toContain(
           "Take the order",
         );
         expect(sheet.querySelector("[data-warning-snooze]")).toBeNull();
@@ -192,21 +196,21 @@ describe("Table and bill actions", () => {
         ).toBeNull();
         expect(sheet.querySelector('[data-action="allergy"]')?.checkVisibility()).toBe(true);
         await userEvent.keyboard("{Escape}");
-        await expect.poll(() => opener.matches(":focus")).toBe(true);
-      }
-      await userEvent.click(pin);
-      await userEvent.click(sheet.querySelector('[data-action="allergy"]')!);
-      await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
-      expect(focusOnMenu(el, sheet)).toBe(true);
+        await expect.poll(() => name.matches(":focus")).toBe(true);
+        await userEvent.click(name);
+        await userEvent.click(sheet.querySelector('[data-action="allergy"]')!);
+        await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
+        expect(focusOnMenu(el, sheet)).toBe(true);
 
-      el.bills = [];
-      await el.updateComplete;
-      await userEvent.click(name);
-      expect(sheet.querySelector("[data-table-summary]")?.textContent).toContain("€38.50");
-    } finally {
-      await page.viewport(...before);
-    }
-  });
+        el.bills = [];
+        await el.updateComplete;
+        await userEvent.click(name);
+        expect(sheet.querySelector("[data-table-summary]")?.textContent).toContain("€38.50");
+      } finally {
+        await page.viewport(...before);
+      }
+    },
+  );
 
   it("opens table choices from the table name in a sheet at the bottom of a phone", async () => {
     await page.viewport(390, 844);

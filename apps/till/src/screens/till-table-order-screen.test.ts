@@ -3797,7 +3797,7 @@ describe("till-table-order-screen", () => {
       ).toBe(true);
     });
 
-    it("on a phone-wide screen in Spanish, a long status pin keeps each head button on one line", async () => {
+    it("on a phone in Spanish, a warning band leaves the head buttons on one line", async () => {
       const locale = currentLocale();
       setLocale("es");
       try {
@@ -3814,9 +3814,11 @@ describe("till-table-order-screen", () => {
         await page.viewport(390, 844);
         const { el } = await mount({ tables, party: p1, lines: [pendingLine, servedLine] });
         const actions = el.shadowRoot!.querySelector(".head-actions")!;
-        const status = actions.querySelector("till-table-status")!;
-        const pin = status.shadowRoot!.querySelector<HTMLElement>("[data-status-pin]")!;
-        expect(pin.textContent!.trim()).toBe("Cuenta pedida");
+        const band = el.shadowRoot!.querySelector("till-table-warning-band")!;
+        await band.updateComplete;
+        const bandBox = band
+          .shadowRoot!.querySelector("[data-table-warning-band]")!
+          .getBoundingClientRect();
         /** The most lines any one run of an element's words is broken over. */
         const linesOf = (each: Element) => {
           const walker = document.createTreeWalker(each, NodeFilter.SHOW_TEXT);
@@ -3834,11 +3836,8 @@ describe("till-table-order-screen", () => {
         const backLabel = el
           .shadowRoot!.querySelector("wt-top-bar")!
           .shadowRoot!.querySelector('[part="back-label"]')!;
-        expect([pin, tab, backLabel].map(linesOf)).toEqual([1, 1, 1]);
-        const pinBox = pin.getBoundingClientRect();
-        const tabBox = tab.getBoundingClientRect();
-        // Frame af's bill row is a row of its own, so the long pin leaves it the next line.
-        expect(tabBox.top).toBeGreaterThanOrEqual(pinBox.bottom);
+        expect([tab, backLabel].map(linesOf)).toEqual([1, 1]);
+        expect(tab.getBoundingClientRect().top).toBeGreaterThanOrEqual(bandBox.bottom);
       } finally {
         setLocale(locale);
         await page.viewport(414, 896);

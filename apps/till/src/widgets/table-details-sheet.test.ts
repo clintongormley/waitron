@@ -620,32 +620,42 @@ describe("till-table-details-sheet", () => {
     expect(getComputedStyle(find(el, ".chips")!).marginTop).toBe("0px");
   });
 
+  it("aligns the swatch with the table name and the action group with Open the order", async () => {
+    const el = await mount({
+      table: table({ ...seated, party: party() }),
+      actions: true,
+      primary: { label: "floor.menu_open", run() {} },
+    });
+    await vi.waitFor(() => expect(find(el, ".table-menu-primary")!.checkVisibility()).toBe(true));
+    const box = (selector: string) => find(el, selector)!.getBoundingClientRect();
+    expect(box(".table-menu-swatch").top).toBeCloseTo(box("h2").top);
+    expect(box(".table-menu-actions").left).toBeCloseTo(box(".table-menu-primary").left);
+    expect(box(".table-menu-actions").right).toBeCloseTo(box(".table-menu-primary").right);
+  });
+
   describe("the order warning", () => {
     const now = Date.parse("2026-10-22T20:05:00.000Z");
     const warned = table({
       ...seated,
       party: party(),
-      signals: [
-        noOrderWarning("2026-10-22T20:00:00.000Z"),
-        { kind: "bill_requested", requestedAt: "2026-10-22T20:04:00.000Z" },
-      ],
+      signals: [noOrderWarning("2026-10-22T20:00:00.000Z"), { kind: "long_wait", band: "warm" }],
     });
 
     it("draws a single warning with its elapsed time and action beside the other chips", async () => {
       const el = await mount({ table: warned, canSnoozeWarnings: true, now });
-      const chip = find(el, '[data-chip="table-warning"]')!;
-      expect(chip.querySelector(".step-name")!.textContent!.trim()).toBe("Take the order · 5 min");
+      const band = find(el, "[data-table-warning-band]")!;
+      expect(band.firstElementChild!.textContent!.trim()).toBe("Take the order · 5 min");
       expect(text(el, "[data-warning-snooze]")).toBe(en["floor.snooze_warning"]);
-      expect(el.shadowRoot!.querySelectorAll('[data-chip="table-warning"]')).toHaveLength(1);
-      expect(find(el, '.chips [data-chip="bill-requested"]')).not.toBeNull();
+      expect(find(el, '[data-chip="table-warning"]')).toBeNull();
+      expect(find(el, '.chips [data-chip="long-wait"]')).not.toBeNull();
     });
 
     it("shows the warning to a device that cannot snooze it", async () => {
       const el = await mount({ table: warned, canSnoozeWarnings: false, now });
       expect(find(el, "[data-warning-snooze]")).toBeNull();
-      const chip = find(el, '.chips [data-chip="table-warning"]')!;
-      expect(chip.textContent!.trim()).toBe("Take the order · 5 min");
-      expect(chip.classList.contains("tone-warning")).toBe(true);
+      const band = find(el, "[data-table-warning-band]")!;
+      expect(band.textContent!.trim()).toBe("Take the order · 5 min");
+      expect(band.dataset.fill).toBe("warning");
     });
   });
 

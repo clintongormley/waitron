@@ -862,11 +862,11 @@ describe("mapLook's description", () => {
 });
 
 describe("pinLook", () => {
-  it("keeps the order warning on the pin without an elapsed clock of its own", () => {
+  it("says the order warning with the minutes since it fell due", () => {
     expect(pinLook([table({ signals: [noOrderWarning(inMinutes(-5))] })], now)).toEqual({
       fill: "warning",
       icon: "floor-timer",
-      text: "Take the order",
+      text: "Take the order · 5 min",
     });
   });
   const startLocale = currentLocale();

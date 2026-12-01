@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { noOrderWarning } from "../../test/table-warning.js";
 import { setLocale } from "../i18n/t.js";
 import { en } from "../i18n/strings.js";
 import "./table-status.js";
-import type { TillTableStatus } from "./table-status.js";
+import type { TillTableStatus, TillTableWarningBand } from "./table-status.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import type { WtToast } from "@waitron/ui";
 
@@ -67,8 +68,11 @@ async function mount(over: Partial<TillTableStatus> = {}) {
   return mountWidget<TillTableStatus>("till-table-status", over);
 }
 
-const pin = (el: TillTableStatus) =>
-  el.shadowRoot!.querySelector<HTMLButtonElement>("[data-status-pin]");
+const band = (el: TillTableWarningBand) =>
+  el.shadowRoot?.querySelector("[data-table-warning-band]");
+const words = (el: TillTableWarningBand) => band(el)?.firstElementChild?.textContent?.trim();
+const mountBand = (over: Partial<TillTableWarningBand>, theme?: "light" | "dark") =>
+  mountWidget<TillTableWarningBand>("till-table-warning-band", over, theme);
 const toast = (el: TillTableStatus) =>
   el.shadowRoot!.querySelector<WtToast>("wt-toast[data-flash-notice]");
 const toastMessage = (el: TillTableStatus) =>
@@ -79,6 +83,33 @@ async function settled(el: TillTableStatus): Promise<void> {
   const notice = toast(el);
   if (notice) await notice.updateComplete;
 }
+
+it("shows the forgotten dish in the danger band and still offers to snooze the table warning", async () => {
+  const p = party();
+  const { el } = await mountBand({
+    party: p,
+    tables: [
+      row(p, { timingBand: "forgotten", signals: [{ ...noOrderWarning(), kind: "quiet_table" }] }),
+    ],
+    canSnoozeWarnings: true,
+  });
+  expect(band(el)?.getAttribute("data-fill")).toBe("danger");
+  expect(words(el)).toContain("Forgotten");
+  expect(band(el)?.querySelector("[data-warning-snooze]")?.textContent).toContain("Snooze 5 min");
+});
+
+it("updates the warning’s elapsed minutes while the order stays open", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(new Date("2026-10-10T11:04:59Z"));
+  const p = party();
+  const { el } = await mountBand({
+    party: p,
+    tables: [row(p, { signals: [noOrderWarning("2026-10-10T11:00:00Z")] })],
+  });
+  expect(words(el)).toBe("Take the order · 4 min");
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(words(el)).toBe("Take the order · 5 min");
+});
 
 describe("till-table-status", () => {
   it("draws nothing without a party or without its table", async () => {
@@ -91,17 +122,9 @@ describe("till-table-status", () => {
     expect(el.shadowRoot!.children.length).toBe(0);
   });
 
-  it("pins the table's status in its colour and shortest word", async () => {
-    const p = party();
-    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
-    expect(pin(el)!.textContent!.trim()).toBe("2 ready");
-    expect(pin(el)!.querySelector("[data-fill]")!.getAttribute("data-fill")).toBe("ready");
-    expect(pin(el)!.getAttribute("aria-label")).toBe("Table details: 2 ready");
-  });
-
-  it("reads a merge's pin from all of the party's tables, in its table order", async () => {
+  it("reads a merge's band from all of the party's tables, in its table order", async () => {
     const p = party({ tableIds: ["t5", "t4"] });
-    const { el } = await mount({
+    const { el } = await mountBand({
       party: p,
       tables: [
         table({ id: "t9", state: "free", condition: "free", hasOpenTab: false }),
@@ -111,51 +134,29 @@ describe("till-table-status", () => {
         row(party({ id: "p2" }), { id: "t6", readyToServe: 9 }),
       ],
     });
-    expect(pin(el)!.textContent!.trim()).toBe("Bill requested");
-    expect(pin(el)!.querySelector("[data-fill]")!.getAttribute("data-fill")).toBe("bill");
+    expect(words(el)).toBe("Bill requested");
+    expect(band(el)?.getAttribute("data-fill")).toBe("bill");
   });
 
-  it("is at least a tap tall", async () => {
+  it("a re-read updates the band's dish count", async () => {
     const p = party();
-    const { el, host } = await mount({ party: p, tables: [row(p)] });
-    const probe = document.createElement("div");
-    probe.style.height = "var(--wt-tap-min)";
-    host.appendChild(probe);
-    expect(pin(el)!.getBoundingClientRect().height).toBeGreaterThanOrEqual(
-      probe.getBoundingClientRect().height,
-    );
-    expect(probe.getBoundingClientRect().height).toBeGreaterThan(0);
-  });
-
-  it("paints the pin's swatch from the fill's token", async () => {
-    const p = party();
-    const { el, host } = await mount({ party: p, tables: [row(p)] });
-    host.style.setProperty("--wt-color-table-calm", "rgb(1, 2, 3)");
-    const swatch = pin(el)!.querySelector<HTMLElement>("[data-fill]")!;
-    expect(getComputedStyle(swatch).backgroundColor).toBe("rgb(1, 2, 3)");
-  });
-
-  it("a re-read updates the pin's dish count", async () => {
-    const p = party();
-    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 1 })] });
-    expect(pin(el)!.textContent!.trim()).toBe("1 ready");
+    const { el } = await mountBand({ party: p, tables: [row(p, { readyToServe: 1 })] });
+    expect(words(el)).toBe("1 ready");
     const reread = row(p, { readyToServe: 3 });
     el.tables = [reread];
     await el.updateComplete;
-    expect(pin(el)!.textContent!.trim()).toBe("3 ready");
+    expect(words(el)).toBe("3 ready");
   });
 
-  it("the pin shows the collection icon ahead of an overdue wait", async () => {
+  it("the band shows the collection icon ahead of an overdue wait", async () => {
     const p = party();
     const overdue = { kind: "long_wait" as const, band: "overdue" as const };
-    const { el } = await mount({
+    const { el } = await mountBand({
       party: p,
       tables: [row(p, { readyToServe: 2, signals: [overdue] })],
     });
-    const children = [...pin(el)!.children];
-    expect(children.map((child) => child.localName)).toEqual(["span", "wt-icon"]);
-    expect(pin(el)!.querySelector('wt-icon[name="floor-ready"]')).not.toBeNull();
-    expect(pin(el)!.textContent!.trim()).toBe("2 ready");
+    expect(band(el)!.querySelector('wt-icon[name="floor-ready"]')).not.toBeNull();
+    expect(words(el)).toBe("2 ready");
   });
 
   it("flashes what the waiter must see when the order opens", async () => {
@@ -180,16 +181,15 @@ describe("till-table-status", () => {
     expect(toast(el)!.message).toBe("1 ready");
   });
 
-  it("says the ready dishes in Spanish as the pin does", async () => {
+  it("flashes the ready dishes in Spanish", async () => {
     setLocale("es-ES");
     const p = party();
     const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
     await settled(el);
     expect(toast(el)!.message).toBe("2 listos");
-    expect(pin(el)!.textContent!.trim()).toBe("2 listos");
   });
 
-  it("names the ready station on the pin and counts its dishes in the first flash", async () => {
+  it("counts the ready station’s dishes in the first flash", async () => {
     const p = party();
     const { el } = await mount({
       party: p,
@@ -215,7 +215,6 @@ describe("till-table-status", () => {
     });
     await settled(el);
     expect(toast(el)!.message).toBe("1 ready");
-    expect(pin(el)!.textContent!.trim()).toBe("Collect from Kitchen");
   });
 
   it("says one ready dish in Spanish", async () => {
@@ -356,31 +355,30 @@ describe("till-table-status", () => {
 });
 
 for (const theme of ["light", "dark"] as const) {
-  for (const [over, words, token] of [
-    [{ signals: [billRequested] }, "Bill requested", "--wt-color-table-bill"],
-    [{ signals: [], readyToServe: 2 }, "2 ready", "--wt-color-success"],
-    [{ signals: [billRequested], readyToServe: 2 }, "2 ready", "--wt-color-table-bill"],
+  for (const [over, label, token] of [
+    [{ signals: [billRequested] }, "Bill requested", "--wt-color-tab-bill-tint"],
+    [{ signals: [], readyToServe: 2 }, "2 ready", "--wt-color-tab-ready-tint"],
+    [{ signals: [billRequested], readyToServe: 2 }, "2 ready", "--wt-color-tab-bill-tint"],
     [
       { signals: [billRequested], readyToServe: 2, timingBand: "forgotten" },
       "2 ready",
-      "--wt-color-danger",
+      "--wt-color-tab-danger-tint",
     ],
   ] as const) {
-    it(`paints ${words} with its signal colour in ${theme}`, async () => {
+    it(`paints ${label} with its signal colour in ${theme}`, async () => {
       const p = party();
-      const { el, host } = await mountWidget<TillTableStatus>(
-        "till-table-status",
+      const { el, host } = await mountBand(
         {
           party: p,
           tables: [row(p, { ...over, signals: [...over.signals] })],
         },
         theme,
       );
-      expect(pin(el)!.textContent!.trim()).toBe(words);
+      expect(words(el)).toBe(label);
       const control = document.createElement("span");
       control.style.backgroundColor = `var(${token})`;
       host.appendChild(control);
-      expect(getComputedStyle(pin(el)!.querySelector(".swatch")!).backgroundColor).toBe(
+      expect(getComputedStyle(band(el)!).backgroundColor).toBe(
         getComputedStyle(control).backgroundColor,
       );
     });

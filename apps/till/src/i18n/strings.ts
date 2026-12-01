@@ -2058,7 +2058,6 @@ export const en = {
   "table.flash_ready_one": "1 ready",
   "table.flash_forgotten": "Forgotten order",
   "table.flash_close": "Close",
-  "table.status_pin": "Table details: {status}",
   "make_now.title": "Make now",
   "make_now.dismiss": "Done",
   "table.round_unconfirmed":
@@ -5059,7 +5058,6 @@ export const es: Record<StringKey, string> = {
   "table.flash_ready_one": "1 listo",
   "table.flash_forgotten": "Pedido olvidado",
   "table.flash_close": "Cerrar",
-  "table.status_pin": "Detalles de la mesa: {status}",
   "make_now.title": "Preparar ahora",
   "make_now.dismiss": "Hecho",
   "table.round_unconfirmed":
