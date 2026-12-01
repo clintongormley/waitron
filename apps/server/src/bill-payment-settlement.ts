@@ -236,7 +236,7 @@ async function readyToIssue(
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
   if (order?.status !== "open" && order?.status !== "placed") return notYet;
-  // A copied bill waits for staff's answer, which issues it (answerCopiedBill).
+  // A copied bill waits for staff's answer (answerCopiedBill).
   if (order.beforeRestore && options.paymentUnderWay !== true) return notYet;
   const { rows, refunds, advanced } = await readPaymentsAndRefunds(tx, workingOrderId);
   const received = rows.filter((row) => row.state === "received");

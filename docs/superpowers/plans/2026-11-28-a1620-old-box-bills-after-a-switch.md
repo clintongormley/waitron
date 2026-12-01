@@ -4,9 +4,9 @@ Status: CLEARED by the watcher 2026-11-28 15:05 with D1–D4 and one change (tak
 f462a47c6e; read once by a fresh reader (no Critical; two Important and three Minor findings, all
 taken in below). One pull request, `feat/a1620-old-box-bills`, about two hours of building.
 
-_(2026-12-01, A1660 piece 2b: `copied_from_old_box` is retired; Close as paid later and every money
-or invoice action refuse a marked bill `copied_bill.unanswered` until staff answer "Has this table
-paid?".)_
+_(2026-12-01, A1660 piece 2b: `copied_from_old_box` is retired; Close as paid later, Pay, Print bill
+and the other actions `copied_bill.unanswered` names in `apps/server/src/errors.ts` refuse a marked
+bill until staff answer "Has this table paid?".)_
 
 ## What staff can do when it lands
 

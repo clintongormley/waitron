@@ -17,7 +17,8 @@ as `abandoned`. The database refuses clearing the mark on a printed bill unless 
 exists. The till reads a `fromCopy` flag on each bill and asks before Pay. The box refuses, until the
 bill is answered, every action that takes money on it or issues, credits or reopens its invoice
 (payments, Pay for items, Print bill, Left unpaid, Close as paid later, Reopen bill); the till
-answers that refusal with the same question, so every path to a second invoice meets it.
+answers that refusal with the same question, so every path to a second invoice meets it. (As built: Correct
+invoice and Give money back stay open; see "As built" under PR 2b.)
 
 **Tech Stack:** TypeScript, Hono routes, drizzle on `node:sqlite`, Lit (`wt-*` primitives), Vitest.
 
@@ -37,7 +38,7 @@ the owner's C1, C3, C4 and C5). Picture: frame 2 of
   the accountant". No code for cases not named here.
 - Fiscal: golden huella and `inmutabilidad` pass unedited; no sale, record or series is written by
   a Paid on the old box answer; a Not paid answer issues a bill already fully paid, whose invoice
-  the box held while it was marked (as built in 2b; put to the watcher 2026-12-01).
+  the box held while it was marked (kept by the watcher, lane B `questions.md`, 2026-12-01 03:12).
 - Schema: change `packages/db/src/schema` and `packages/db/triggers/core.sql`, then
   `pnpm --filter @waitron/server migration-baseline rebuild --set core` (CLAUDE.md §3).
 - Product text: EN and ES, concise; the box is "box" / "servidor"; refusals say what happened and
@@ -263,12 +264,14 @@ Branch `feat/b-a1660-2b-ask-on-each-bill`, after 2a lands.
   sale as a refund does.
 - A fully paid marked bill's invoice is held: an edit that leaves it fully paid, or an advance
   correction's close, issues nothing (`readyToIssue`). A card payment already under way still
-  issues it, and a declined split card does not. Not paid issues the held invoice, dated at the
+  issues it, and a declined Pay for items card does not. Not paid issues the held invoice, dated at the
   answer; the till then shows the bill's receipt instead of Pay.
 - `answerCopiedBill` takes `deps` and `cfg: DeviceRequestConfig`. The sheet's `askIfPaid` takes a
-  `signal` and returns `{ answer, number }`; the sheet gives its own wording for the answer
-  route's refusals. The sheet's shell is shared with the discounts sheet as `BottomSheet`
+  `signal` and returns `{ answer, number }`; the question flow
+  (`apps/till/src/state/copied-bill-question.ts`) words the answer route's refusals. The sheet's shell is shared with the discounts sheet as `BottomSheet`
   (`apps/till/src/widgets/bottom-sheet.ts`). `OLD_INVOICE_NUMBER_MAX` is in `@waitron/shared`.
+- The till also asks before Counter collect and a presented bill's Pay, and on Merge, Move dishes,
+  Split table and cancel refusals.
 - `till-app.ts`'s cap was lowered to 25,000 after code moved out of it.
 
 ### Task 2b.1: The box refuses money and invoices on a marked bill until it is answered
