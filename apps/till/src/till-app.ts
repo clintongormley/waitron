@@ -259,7 +259,8 @@ import {
 } from "./state/draft-sync.js";
 import { fromDraftLine, rebuildReturned } from "./state/draft-lines.js";
 import "./screens/till-lock-screen.js";
-import { renderClockInScreen, signInClockLayout } from "./screens/till-clock-in-screen.js";
+import { renderClockInScreen } from "./screens/till-clock-in-screen.js";
+import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { renderClockOutSheet } from "./widgets/till-clock-out-sheet.js";
 import "./screens/till-attendance-questions.js";
 import "./screens/till-hours-screen.js";
@@ -925,58 +926,7 @@ export class TillApp extends LitElement {
         gap: var(--wt-space-3);
       }
 
-      :host {
-        display: block;
-        height: 100%;
-        /* The page behind the app paints this (index.html). */
-        --wt-form-actions-surface: var(--wt-color-bg);
-      }
-
-      /* A notice above the shell takes its height from the shell, never adds it to the page. */
-      .app {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-      }
-
-      ${signInClockLayout}
-
-      .app > wt-banner {
-        flex: none;
-      }
-
-      .kitchen-screen {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-        padding: var(--wt-space-6);
-        font-family: var(--wt-font-family);
-        font-size: var(--wt-font-size-lg);
-        color: var(--wt-color-text);
-      }
-      .kitchen-screen p {
-        margin: 0;
-      }
-      .switched {
-        margin: var(--wt-space-4) var(--wt-space-4) 0;
-        padding: var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface-raised);
-        color: var(--wt-color-text);
-        font-family: var(--wt-font-family);
-        font-size: var(--wt-font-size-lg);
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      till-shell {
-        min-height: 0;
-      }
-
-      till-lock-screen:not([compact]),
-      till-enrol-screen {
-        flex: 1 0 auto;
-      }
+      ${tillAppLayoutStyles}
 
       .error {
         margin: 0 0 var(--wt-space-3);
