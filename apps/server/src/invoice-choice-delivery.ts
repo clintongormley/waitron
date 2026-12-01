@@ -24,12 +24,7 @@ function object(value: unknown): value is Record<string, unknown> {
 }
 
 export function isEmailDelivery(delivery: unknown): boolean {
-  return (
-    delivery !== null &&
-    typeof delivery === "object" &&
-    "medium" in delivery &&
-    delivery.medium === "email"
-  );
+  return object(delivery) && delivery.medium === "email";
 }
 
 export async function checkedInvoiceChoiceDelivery(

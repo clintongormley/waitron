@@ -98,16 +98,18 @@ async function contacts(f: Awaited<ReturnType<typeof fixture>>) {
   await authored(f.primary, { email: "dining@example.com", phone: "+34911234567" });
   await authored(f.fallback, { email: "default@example.com", phone: "+34922345678" });
 }
-it.each([
-  [{ medium: "email", recipient: "cliente@example.test" }, true],
-  [{ medium: "email" }, true],
-  [{ medium: "receipt" }, false],
-  [{ recipient: "cliente@example.test" }, false],
-  [null, false],
-  [undefined, false],
-  ["email", false],
-])("isEmailDelivery(%j) is %s", (delivery, expected) => {
-  expect(isEmailDelivery(delivery)).toBe(expected);
+describe("isEmailDelivery", () => {
+  it.each([
+    [{ medium: "email", recipient: "cliente@example.test" }, true],
+    [{ medium: "email" }, true],
+    [{ medium: "receipt" }, false],
+    [{ recipient: "cliente@example.test" }, false],
+    [null, false],
+    [undefined, false],
+    ["email", false],
+  ])("isEmailDelivery(%j) is %s", (delivery, expected) => {
+    expect(isEmailDelivery(delivery)).toBe(expected);
+  });
 });
 
 describe("invoice-choice email contact selection", () => {
