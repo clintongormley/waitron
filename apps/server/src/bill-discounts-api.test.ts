@@ -14,6 +14,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readPersonAuthority } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
+import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { updateHeldOrder } from "./working-order-held-write.js";
@@ -37,8 +38,7 @@ import { addTabRound } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
-// Remove on a held discount (plan A1621 D22), and the part-paid cancel's list of the discounts to
-// remove (D12), through the till's routes.
+// Held discounts through the till’s routes.
 let venue: AdjustmentVenue;
 
 useVenueDb({
@@ -125,7 +125,7 @@ function removedEntries(billId: string) {
   );
 }
 
-async function payInCash(billId: string, amount: string) {
+async function payInCash(billId: string, amount: string, ownReceipt = false) {
   const path = `/api/working-orders/${billId}/payments`;
   return send(
     venue.app,
@@ -140,6 +140,7 @@ async function payInCash(billId: string, amount: string) {
       tendered: amount,
       applied: amount,
       tip: "0.00",
+      ownReceipt,
     }),
   );
 }
@@ -488,57 +489,61 @@ describe("Remove a held discount (plan A1621 D22)", () => {
   });
 });
 
-describe("the part-paid cancel lists the discounts to remove (plan A1621 D12)", () => {
-  /** A 12.00 Burger and 8.00 of Water, 5.00 off the bill, 5.00 paid in cash. */
-  async function partPaid() {
-    const billId = await bill([{ name: "Burger" }, { name: "Water", quantity: "4" }]);
-    expect((await give(billId, { action: "discount_amount", amount: "5.00" })).status).toBe(200);
-    const [five] = await held(billId);
-    expect((await payInCash(billId, "5.00")).status).toBe(200);
-    return { billId, five: five! };
-  }
-
-  const linesAndPayments = async (billId: string) => ({
-    lines: await rowsOf(venue, billId),
-    payments: await inTx(venue, (tx) =>
-      tx
-        .select({ id: billPayments.id, state: billPayments.state, applied: billPayments.applied })
-        .from(billPayments)
-        .where(eq(billPayments.workingOrderId, billId)),
-    ),
-  });
-
-  it("refuses cancelling the Burger as leaving 3.00 against 5.00 paid, naming the 5.00 off the bill, and lets it through once that is removed", async () => {
-    const { billId, five } = await partPaid();
-    const before = await linesAndPayments(billId);
-
-    const refused = await inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, billId, 1)).then(
-      () => undefined,
-      (error: unknown) => error as { code: string; params: unknown },
-    );
-
-    expect(refused?.code).toBe("bill.received_exceeds_total");
-    expect(refused?.params).toEqual({
-      workingOrderId: billId,
-      excess: "2.00",
-      discounts: [
+describe("a part-paid bill with held discounts", () => {
+  it.each([false, true])(
+    "previews and cancels against the total after the held discount (advance: %s)",
+    async (ownReceipt) => {
+      const billId = await bill([{ name: "Burger" }, { name: "Water", quantity: "4" }]);
+      expect((await give(billId, { action: "discount_amount", amount: "5.00" })).status).toBe(200);
+      expect((await payInCash(billId, "5.00", ownReceipt)).status).toBe(200);
+      const lines = await rowsOf(venue, billId);
+      const discounts = await held(billId);
+      const preview = await send(
+        venue.app,
+        venue.cookie.staff,
+        "POST",
+        `/api/working-orders/${billId}/adjustments/preview`,
         {
-          discountId: five.id,
-          on: { kind: "bill", targetName: null },
-          action: "discount_amount",
-          percentBp: null,
-          amount: "5.00",
+          ...(await observed(billId)),
+          lineId: lines[0]!.id,
+          reasonId: venue.reasonId.houseVoid,
+          action: "cancel",
+          note: null,
         },
-      ],
-    });
-    expect(await linesAndPayments(billId)).toEqual(before);
+      );
+      expect(await rowsOf(venue, billId)).toEqual(lines);
+      expect(await held(billId)).toEqual(discounts);
 
-    expect((await remove(billId, five.id, await observed(billId))).status).toBe(200);
-    await inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, billId, 1));
-
-    expect(await shown(billId)).toBe("8.00");
-    expect((await linesAndPayments(billId)).payments).toEqual(before.payments);
-  });
+      const cancel = () => inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, billId, 1));
+      if (ownReceipt) {
+        const refusal = {
+          code: "bill.below_advances",
+          params: {
+            workingOrderId: billId,
+            advances: "5.00",
+            excess: "2.00",
+          },
+        };
+        expect(preview).toEqual({ status: 409, json: refusal });
+        await expect(cancel()).rejects.toMatchObject(refusal);
+        expect(await rowsOf(venue, billId)).toEqual(lines);
+        expect(await shown(billId)).toBe("15.00");
+      } else {
+        expect(preview).toMatchObject({
+          status: 200,
+          json: { billTotal: { before: "15.00", after: "3.00" }, reduction: "12.00" },
+        });
+        await cancel();
+        expect(await inTx(venue, (tx) => readBillBalance(tx, billId))).toMatchObject({
+          status: "open",
+          total: "3.00",
+          received: "5.00",
+          overpaid: "2.00",
+        });
+      }
+      expect(await held(billId)).toEqual(discounts);
+    },
+  );
 
   /** A 12.00 Burger and 8.00 of Water, `release`d, holding one discount given as 1.00 on each,
    * 15.00 paid in cash; answers the bill, its two rows and the Burger's discount row. */
@@ -550,8 +555,8 @@ describe("the part-paid cancel lists the discounts to remove (plan A1621 D12)", 
     );
     const [burger, water] = await rowsOf(venue, billId);
     const givenTogether = randomUUID();
-    const onBurger = await inTx(venue, async (tx) => {
-      const first = await holdDiscount(
+    await inTx(venue, async (tx) => {
+      await holdDiscount(
         tx,
         { reasonId: venue.reasonId, staffId: venue.staffId },
         {
@@ -574,87 +579,29 @@ describe("the part-paid cancel lists the discounts to remove (plan A1621 D12)", 
           position: 2,
         },
       );
-      return first;
     });
     expect(await shown(billId)).toBe("18.00");
     expect((await payInCash(billId, "15.00")).status).toBe(200);
-    return { billId, burger: burger!, water: water!, onBurger };
+    return { billId, water: water! };
   }
 
-  /** The refusal's list naming `onBurger` as the till's row shows it: the whole 2.00. */
-  const namedAsTheTillShows = (billId: string, onBurger: string) => ({
-    workingOrderId: billId,
-    discounts: [
-      {
-        discountId: onBurger,
-        on: { kind: "dish", targetName: "Burger" },
-        action: "discount_amount",
-        percentBp: null,
-        amount: "2.00",
-      },
-    ],
-  });
+  it("keeps the surviving share of a dish discount when saving a cheaper held order", async () => {
+    const { billId, water } = await oneDiscountOnTwoDishes("hold");
 
-  it("names a discount given as 1.00 on the Burger and 1.00 on the Water as the till shows it, by the Burger row and 2.00, when cancelling the Burger is refused", async () => {
-    const { billId, onBurger } = await oneDiscountOnTwoDishes("fire");
-
-    const refused = await inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, billId, 1)).then(
-      () => undefined,
-      (error: unknown) => error as { code: string; params: unknown },
-    );
-
-    expect(refused?.code).toBe("bill.received_exceeds_total");
-    expect(refused?.params).toMatchObject(namedAsTheTillShows(billId, onBurger));
-  });
-
-  it("names that discount the same way when a basket save dropping the held Burger is refused", async () => {
-    const { billId, water, onBurger } = await oneDiscountOnTwoDishes("hold");
-
-    const refused = await updateHeldOrder(
-      { db: venue.db, admission: testTradingAdmission() },
-      venue.cfg,
-      billId,
-      {
-        ...(await inTx(venue, async (tx) => ({
-          expectedEdit: await readBillEditState(tx, billId),
-          revision: await readOrderRevision(tx, billId),
-        }))),
-        operatorId: venue.staffId,
-        lines: [{ workingOrderLineId: water.id, menuItemId: venue.item("Water"), quantity: "4" }],
-      },
-    ).then(
-      () => undefined,
-      (error: unknown) => error as { code: string; params: unknown },
-    );
-
-    expect(refused?.code).toBe("bill.received_exceeds_total");
-    expect(refused?.params).toMatchObject(namedAsTheTillShows(billId, onBurger));
-  });
-
-  it("refuses a discount given past what was paid without naming the discount it would have given", async () => {
-    const billId = await bill([{ name: "Burger" }, { name: "Water", quantity: "4" }]);
-    expect((await payInCash(billId, "15.00")).status).toBe(200);
-
-    const refused = await give(billId, { action: "discount_amount", amount: "10.00" });
-
-    expect(refused.json).toMatchObject({ code: "bill.received_exceeds_total" });
-    expect((refused.json as { params: unknown }).params).toEqual({
-      workingOrderId: billId,
-      excess: "5.00",
+    await updateHeldOrder({ db: venue.db, admission: testTradingAdmission() }, venue.cfg, billId, {
+      ...(await inTx(venue, async (tx) => ({
+        expectedEdit: await readBillEditState(tx, billId),
+        revision: await readOrderRevision(tx, billId),
+      }))),
+      operatorId: venue.staffId,
+      lines: [{ workingOrderLineId: water.id, menuItemId: venue.item("Water"), quantity: "4" }],
     });
-    expect(await held(billId)).toEqual([]);
-  });
 
-  it("carries today's details on a bill holding no discount", async () => {
-    const billId = await bill([{ name: "Burger" }, { name: "Water", quantity: "4" }]);
-    expect((await payInCash(billId, "15.00")).status).toBe(200);
-
-    const refused = await inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, billId, 1)).then(
-      () => undefined,
-      (error: unknown) => error as { code: string; params: unknown },
-    );
-
-    expect(refused?.code).toBe("bill.received_exceeds_total");
-    expect(refused?.params).toEqual({ workingOrderId: billId, excess: "7.00" });
+    expect(await inTx(venue, (tx) => readBillBalance(tx, billId))).toMatchObject({
+      status: "open",
+      total: "7.00",
+      overpaid: "8.00",
+    });
+    expect(await held(billId)).toMatchObject([{ lineId: water.id, amount: 100 }]);
   });
 });

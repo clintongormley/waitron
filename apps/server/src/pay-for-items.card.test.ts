@@ -551,8 +551,9 @@ describe("A1515 pay for items on the card reader", () => {
     expect(await partyRevisionOf(venue, sourceId)).toBeGreaterThan(partyDuring);
   });
 
-  it("the answer carries the table's bill as the put-back left it", async () => {
+  it("a put-back after a declined card preserves the source's remaining advance", async () => {
     const sourceId = await coffeeAndTarta();
+    await contribute(sourceId, "3.00", true);
     venue.card.failNextCollect();
 
     const paid = await payTartaByReader(sourceId);
@@ -563,9 +564,9 @@ describe("A1515 pay for items on the card reader", () => {
       workingOrderId: sourceId,
       status: "open",
       total: "21.00",
-      received: "0.00",
+      received: "3.00",
       reserved: "0.00",
-      outstanding: "21.00",
+      outstanding: "18.00",
     });
   });
 

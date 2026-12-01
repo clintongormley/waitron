@@ -389,11 +389,11 @@ Choose **Refund** with the amount shown. If you cannot approve refunds yourself,
 manager enters their PIN. For a cash refund, hand the money to the guest when the result tells you
 to do so.
 
-If a change to a bill would leave it owing less than it has already received, the refusal offers
-**Refund** with the excess amount. Choose it to open the bill's payments. When only one payment
-can be refunded, its refund window opens with the excess amount selected. If several payments
-can be refunded, choose which one to refund. If the payments cannot be read, the window explains
-the failure; close it and open it again before choosing a payment.
+If an open bill shows more money than it comes to, choose **Refund** with the extra amount on that
+bill. If several payments can be refunded, choose one in the bill's payments.
+
+If an edit would leave the bill below the total of payments with their own tickets, [refund the
+shortfall on those tickets](table-service.md#give-money-back) before trying the edit again.
 
 If the card provider cannot refund the payment yet, this attempt returned no money.
 You can close the window and start a new refund later.
@@ -930,22 +930,21 @@ the **⋮** menu and choose **Move dishes**. It is there for a table's bill that
 when part of it is paid.
 
 Choose how many to move with **+** and **−**. Each row shows how many are on the bill. Extras go with
-their dish, and weighed dishes move whole. Leave enough on the bill to cover any payments.
+their dish, and weighed dishes move whole. The till limits how many you can pick so the bill
+covers its payments. Leave at least one dish on a bill that still holds money. To take the dishes
+and their payments together, use **Move this bill**.
 
 Under **Move them to**, choose one of the table's other open bills, **New bill** or **Another table…**.
 If you choose another table, the dishes go onto a new bill there and you stay at this table. The
 button at the bottom tells you how many dishes will move and where they will go. Press it to confirm.
 **New bill** opens the new bill at this table.
-Each dish keeps its course and stays sent, fired or served as it was. Moving dishes off a
-part-paid bill until its payments cover what is left leaves it paid in full, and its invoice is
-issued.
+Each dish keeps its course and stays sent, fired or served as it was. When the payments match what
+is left, the bill is paid in full and its invoice is issued.
 
 If a bill is set for a full invoice and you move every dish to a bill that does not name the same
 customer, the till asks first: choose the customer the dishes are invoiced to, or **Do not move**.
 
-If the
-move would leave the bill owing less than has been paid, the till says how much and offers a
-**Refund** button for that amount. If the move is refused because a card payment or refund is
+If the move is refused because a card payment or refund is
 still going through on the bill you chose, or because that bill was presented or paid in the
 meantime, the till names that bill before the reason, such as **Bill 2: This bill is closed**. If
 someone else has unsent dishes on either bill, choose **Take over draft** in the message.

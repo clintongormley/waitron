@@ -32,7 +32,7 @@ import {
   shareMovedDiscounts,
   type DiscountMove,
 } from "./bill-discounts-moves.js";
-import { assertLinesKeptExcess, readBillExcessBeforeEdit } from "./bill-payment-rows.js";
+import { refuseBelowAdvances } from "./bill-advances.js";
 import { copyAllergyWorkingTicks } from "./kitchen-allergy.js";
 import { copyKitchenJobLines, copyKitchenPrintLinks } from "./kitchen-ticket-links.js";
 import { splitLineServiceState, readLineCancellations } from "./line-service-state.js";
@@ -50,7 +50,11 @@ import { recordedSetMenusListing } from "./set-menu-links.js";
 import { endSetMenuDiscounts, setMenuDiscountsLeftBy } from "./set-menu-discount-ending.js";
 import { refuseMovingFrozenDishes } from "./set-menu-moves.js";
 import { regroupBills } from "./set-menu-regroup.js";
-import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
+import {
+  totalBeforeEdit,
+  refuseOrderOverSimplifiedLimit,
+  storedOrderTotal,
+} from "./stored-order-lines.js";
 import type { TradingContext } from "./trading-context.js";
 
 /**
@@ -85,8 +89,8 @@ function modesMatch(
  * keeping each line's id, modifier links and any fired ticket; returns the ids of the lines it
  * moved. A caller naming a set-menu line includes its dishes in the selection. It makes no
  * service-mode check: the caller has made {@link assertServiceModesMatch}'s, or copied the
- * source's context onto the destination. The destination's regrouping may not raise what it holds
- * over its total (`bill.received_exceeds_total`); the source's balance is its caller's to check.
+ * source's context onto the destination. The destination must cover its advances after regrouping;
+ * the caller checks the source.
  * With `deferTarget`, the caller works out the destination's set menus and checks its
  * simplified-invoice limit itself, after its last move into it. `discounts` says how the source's
  * whole-bill discounts, and the set menus' own discounts whose rows move, follow the lines;
@@ -196,7 +200,6 @@ export async function moveOrderLines(
   const base = agg!.next;
   const checksTarget = source.length > 0 && !deferTarget;
   const before = checksTarget ? await totalBeforeEdit(tx, cfg, toTabId) : null;
-  const targetExcess = checksTarget ? await readBillExcessBeforeEdit(tx, toTabId) : null;
 
   // Moved in place so every row keyed on the line id survives. Destination numbers start beyond its
   // current maximum, so no update collides on `(working_order_id, line_no)`.
@@ -228,8 +231,10 @@ export async function moveOrderLines(
       toOrderId: toTabId,
       actorId: opts.actorId ?? null,
     });
-    if (targetExcess !== null) await assertLinesKeptExcess(tx, targetExcess);
-    if (!deferTarget) await refuseOrderOverSimplifiedLimit(tx, cfg, toTabId, before);
+    if (!deferTarget) {
+      await refuseBelowAdvances(tx, toTabId, () => storedOrderTotal(tx, toTabId));
+      await refuseOrderOverSimplifiedLimit(tx, cfg, toTabId, before);
+    }
   }
   if (source.length > 0 || lineNos === undefined) await carryOrderedPeriods(tx, fromTabId, toTabId);
   return source.map((line) => line.id);

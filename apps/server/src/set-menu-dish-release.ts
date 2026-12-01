@@ -5,10 +5,10 @@ import type { Decimal } from "@waitron/shared";
 import { reprice, type Repriced } from "./adjustment-reprice.js";
 import type { Row } from "./adjustment-rows.js";
 import type { AdjustmentAsk, Plan } from "./adjustments-apply.js";
-import { assertBillInvariant } from "./bill-payment-rows.js";
+import { refuseBelowAdvances } from "./bill-advances.js";
 import { frozenLineIdSources } from "./set-menu-freeze.js";
 import { regroupBills } from "./set-menu-regroup.js";
-import { refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
+import { refuseOrderOverSimplifiedLimit, storedOrderTotal } from "./stored-order-lines.js";
 import type { TradingContext } from "./trading-context.js";
 
 /**
@@ -98,7 +98,7 @@ export async function writeDishAdjustment(
 }
 
 /**
- * Refuses, once {@link writeDishAdjustment} has written, a total the bill has received more than,
+ * Refuses, once {@link writeDishAdjustment} has written, a total below the bill’s advances,
  * or one raised from `before` ({@link totalBeforeEdit}) past the simplified-invoice limit: a dish
  * out of its set menu can make the bill dearer.
  */
@@ -108,6 +108,6 @@ export async function refuseAdjustedTotal(
   orderId: string,
   before: Decimal | null,
 ): Promise<void> {
-  await assertBillInvariant(tx, [orderId]);
+  await refuseBelowAdvances(tx, orderId, () => storedOrderTotal(tx, orderId));
   await refuseOrderOverSimplifiedLimit(tx, cfg, orderId, before);
 }

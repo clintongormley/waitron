@@ -411,11 +411,11 @@ Elige **Devolver** con el importe mostrado. Si no puedes aprobar devoluciones, u
 encargado introduce su PIN. En una devolución en efectivo, entrega el dinero al cliente cuando el
 resultado te lo indique.
 
-Si un cambio deja la cuenta debiendo menos de lo que ya ha recibido, el mensaje ofrece **Devolver**
-con el importe que sobra. Elígelo para abrir los pagos de la cuenta. Si solo se puede devolver un
-pago, se abre su ventana de devolución con el importe que sobra seleccionado. Si se pueden
-devolver varios pagos, elige cuál quieres devolver. Si no se pueden consultar los pagos, la
-ventana explica el problema; ciérrala y vuelve a abrirla antes de elegir un pago.
+Si una cuenta abierta muestra que se ha pagado de más, elige **Devolver** con el importe que sobra
+en esa cuenta. Si se pueden devolver varios pagos, elige uno en los pagos de la cuenta.
+
+Si un cambio dejara la cuenta por debajo del total de los pagos con ticket propio, [devuelve la
+diferencia en esos tickets](table-service.md#give-money-back) antes de volver a intentarlo.
 
 Si el proveedor de pagos aún no puede hacer la devolución, este intento no ha devuelto dinero.
 Puedes cerrar la ventana e iniciar una nueva devolución más tarde.
@@ -988,23 +988,22 @@ Cuando un cliente decide pagar sus propias bebidas, pasa esos platos a una cuent
 parte de ella ya esté pagada.
 
 Elige cuántos platos quieres mover con **+** y **−**. Cada fila muestra cuántos hay en la cuenta.
-Los extras van con su plato y los platos al peso pasan enteros. Deja en la cuenta lo necesario
-para cubrir los pagos.
+Los extras van con su plato y los platos al peso pasan enteros. La caja limita cuántos puedes
+elegir para que la cuenta cubra los pagos. Deja al menos un plato en una cuenta que aún tenga
+dinero. Para mover los platos junto con sus pagos, elige **Mover esta cuenta**.
 
 En **Mover a**, elige otra cuenta abierta de la mesa, **Cuenta nueva** u **Otra mesa…**. Si eliges
 otra mesa, los platos van a una cuenta nueva allí y sigues en esta mesa. El botón de abajo te dice
 cuántos platos vas a mover y adónde van. Púlsalo para confirmar. **Cuenta nueva** abre la nueva
 cuenta en esta mesa. Cada plato conserva su orden del plato y sigue enviado, marchado o servido
-como estaba. Si mueves
-platos de una cuenta pagada en parte hasta que sus pagos cubren lo que queda, la cuenta queda
-pagada del todo y se emite su factura.
+como estaba. Cuando los pagos coinciden con lo que queda en la cuenta, queda pagada del todo
+y se emite su factura.
 
 Si una cuenta está a nombre de un cliente para factura completa y mueves todos sus platos a una
 cuenta que no nombra al mismo cliente, la caja pregunta antes: elige el cliente al que se facturan
 los platos, o **No mover**.
 
-Si el cambio dejara la cuenta por debajo de lo que ya se ha pagado, la caja dice cuánto
-y ofrece un botón **Devolver** por ese importe. Si se rechaza el cambio porque la cuenta que
+Si se rechaza el cambio porque la cuenta que
 elegiste tiene un cobro o una devolución con tarjeta en curso, o porque entretanto se ha presentado
 o pagado, la caja nombra esa cuenta antes del motivo, por ejemplo **Cuenta 2: Esta cuenta ya está
 cerrada**. Si otra persona tiene platos sin enviar en alguna de las dos cuentas, elige

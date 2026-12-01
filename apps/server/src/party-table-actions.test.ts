@@ -3067,7 +3067,7 @@ describe("A803 split", () => {
         expect(await namesOn(result.billIds[0]!)).toEqual(["Burger"]);
       });
 
-      it("a loose pick leaving €39.99 of €52.00 with €40.00 received refuses bill.received_exceeds_total", async () => {
+      it("a loose pick leaving €39.99 with €40.00 received puts a cent over on the staying bill", async () => {
         const [m4, m5] = await tables("A803 Short", 4, 5);
         const anna = await seat(v, m4);
         await joinFree(anna.partyId, m5);
@@ -3081,46 +3081,40 @@ describe("A803 split", () => {
         await cashContribution(v, anna.tabId, "40.00");
         const steak = await lineOn(anna.tabId, "Steak");
 
-        const error = await refusedWithNoRowChanged(() =>
-          splitSelected(anna.partyId, m5, {
-            wholeBillIds: [],
-            loose: [loose(anna.tabId, steak.id)],
-          }),
-        );
+        const result = await splitSelected(anna.partyId, m5, {
+          wholeBillIds: [],
+          loose: [loose(anna.tabId, steak.id)],
+        });
 
-        expect(error).toMatchObject({
-          code: "bill.received_exceeds_total",
-          params: { workingOrderId: anna.tabId, excess: "0.01" },
+        expect(await namesOn(result.billIds[0]!)).toEqual(["Steak"]);
+        expect(await act((tx) => readBillBalance(tx, anna.tabId))).toMatchObject({
+          status: "open",
+          total: "39.99",
+          overpaid: "0.01",
         });
       });
 
-      it("with two sources, the second left a cent short refuses naming it, the first's dish staying too", async () => {
+      it("with two sources, the second giving up its last dish refuses and both keep their dishes", async () => {
         const [m4, m5] = await tables("A803 Second short", 4, 5);
         const anna = await seat(v, m4);
         await joinFree(anna.partyId, m5);
         await order(v, anna.tabId, "Burger", "Water");
         const b2 = await act((tx) => insertPartyBill(tx, v.cfg, anna.partyId));
-        await act((tx) =>
-          addTabRound(tx, v.cfg, b2, [
-            { menuItemId: extras.side, quantity: "1" },
-            { menuItemId: extras.steak, quantity: "1" },
-          ]),
-        );
-        expect(decimalToCents(await act((tx) => storedOrderTotal(tx, b2)))).toBe(5200);
-        await cashContribution(v, b2, "40.00");
+        await order(v, b2, "Flan");
+        await cashContribution(v, b2, "1.00");
         const water = await lineOn(anna.tabId, "Water");
-        const steak = await lineOn(b2, "Steak");
+        const flan = await lineOn(b2, "Flan");
 
         const error = await refusedWithNoRowChanged(() =>
           splitSelected(anna.partyId, m5, {
             wholeBillIds: [],
-            loose: [loose(b2, steak.id), loose(anna.tabId, water.id)],
+            loose: [loose(b2, flan.id), loose(anna.tabId, water.id)],
           }),
         );
 
         expect(error).toMatchObject({
           code: "bill.received_exceeds_total",
-          params: { workingOrderId: b2, excess: "0.01" },
+          params: { workingOrderId: b2, excess: "1.00" },
         });
       });
 

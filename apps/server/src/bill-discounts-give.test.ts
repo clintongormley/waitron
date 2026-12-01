@@ -2,7 +2,14 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { adjustments } from "@waitron/adjustments";
-import { activityLog, parties, sales, workingOrders, type Transaction } from "@waitron/db";
+import {
+  activityLog,
+  billPayments,
+  parties,
+  sales,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { TrustedClock } from "@waitron/fiscal";
@@ -343,7 +350,7 @@ describe("Give a different discount (plan A1621 D22)", () => {
     expect(await shown(fish)).toBe("29.23");
   });
 
-  it("refuses replacing a held 10% with 25% on a bill holding 40.00 of its 45.00, the 10% still held", async () => {
+  it("refuses replacing a held 10% with 25% on a bill with a 40.00 advance, the 10% still held", async () => {
     const billId = await bill([{ name: "Steak" }, { name: "Steak" }]);
     await give(billId, tenPercent);
     const [ten] = await held(billId);
@@ -361,6 +368,7 @@ describe("Give a different discount (plan A1621 D22)", () => {
         tendered: "40.00",
         applied: "40.00",
         tip: "0.00",
+        ownReceipt: true,
       }),
     );
     expect(paid.status).toBe(200);
@@ -372,8 +380,8 @@ describe("Give a different discount (plan A1621 D22)", () => {
     });
 
     expect(refused.json).toMatchObject({
-      code: "bill.received_exceeds_total",
-      params: { excess: "2.50" },
+      code: "bill.below_advances",
+      params: { workingOrderId: billId, advances: "40.00", excess: "2.50" },
     });
     expect(await held(billId)).toEqual([ten]);
     expect(await shown(billId)).toBe("45.00");
@@ -461,6 +469,43 @@ describe("Give a different discount (plan A1621 D22)", () => {
     });
     expect(await held(billId)).toEqual([]);
     expect(await held(other)).toEqual([elsewhere]);
+  });
+
+  it("refuses replacing a placed bill's discount while money is reserved on its card reader", async () => {
+    const billId = await bill([{ name: "Steak" }, { name: "Steak" }]);
+    expect((await give(billId, tenPercent)).status).toBe(200);
+    const [ten] = await held(billId);
+    await inTx(venue, async (tx) => {
+      await tx.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, billId));
+      await tx.insert(billPayments).values({
+        workingOrderId: billId,
+        submissionId: randomUUID(),
+        fingerprint: "pending reader",
+        kind: "contribution",
+        method: "card",
+        state: "pending",
+        applied: 4000,
+        requestedBy: venue.staffId,
+        source: "device",
+        deviceId: venue.deviceId,
+      });
+    });
+
+    const refused = await give(billId, {
+      action: "discount_percent",
+      percentBp: 2500,
+      replacesDiscountId: ten!.id,
+    });
+
+    expect(refused).toEqual({
+      status: 409,
+      json: {
+        code: "order.payment_in_flight",
+        params: { workingOrderId: billId },
+      },
+    });
+    expect(await held(billId)).toEqual([ten]);
+    expect(await shown(billId)).toBe("45.00");
   });
 
   it("accepts a replacement on a placed bill with no sale, and refuses a new discount there", async () => {

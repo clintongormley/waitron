@@ -908,28 +908,11 @@ declare module "@waitron/shared" {
      * `saleId`, numbered `invoiceNumber`, is still open: that correction is filed or closed first. */
     "advance.correction_open": { workingOrderId: string; saleId: string; invoiceNumber: string };
     "bill.unsent_dishes": { billId: string };
+    /** Moving the last dish off a bill would leave the applied money on an empty bill. */
+    "bill.received_exceeds_total": { workingOrderId: string; excess: string };
     /**
-     * A write would leave the bill's total below the money it has received or reserved; on a bill
-     * already below it, an edit of its lines is refused only for taking the total further below.
-     * `excess` is by how much; refunding that first lets the write through. `discounts`, present
-     * when the bill holds any, names each held discount, as `adjustment.no_longer_applies` does,
-     * so removing one can let it through instead.
-     */
-    "bill.received_exceeds_total": {
-      workingOrderId: string;
-      excess: string;
-      discounts?: {
-        discountId: string;
-        on: { kind: "dish" | "extra" | "set_menu" | "bill"; targetName: string | null };
-        action: "comp" | "discount_percent" | "discount_amount";
-        percentBp: number | null;
-        amount: string | null;
-      }[];
-    };
-    /**
-     * Paying for chosen items, or seating a counter order whose dishes then make a set menu, would
-     * leave the bill coming to less than the payments on account it took with their own receipts;
-     * `advances` is what they credit, and `excess` by how much more than the bill would come to.
+     * The bill would come to less than its payments on account with their own receipts.
+     * `advances` is what the receipts credit, and `excess` is the shortfall.
      */
     "bill.below_advances": { workingOrderId: string; advances: string; excess: string };
     /** Paying for chosen items chose every dish on the bill: that is paying the whole bill. */

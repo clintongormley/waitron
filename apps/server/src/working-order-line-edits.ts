@@ -23,7 +23,7 @@ import {
   decimalToCents,
 } from "@waitron/shared";
 import { eq, inArray, or, sql, and } from "drizzle-orm";
-import { readBillExcessBeforeEdit, assertLinesKeptExcess } from "./bill-payment-rows.js";
+import { refuseBelowAdvances } from "./bill-advances.js";
 import { isCustomLine, recordCustomLinesAdded } from "./custom-item.js";
 import { endRepricedDishDiscounts } from "./dish-discount-ending.js";
 import { copyAllergyWorkingTicks, refreshKitchenAllergyClashes } from "./kitchen-allergy.js";
@@ -56,7 +56,11 @@ import { expandPortionRows, carryLineReductions, cancelPortions } from "./order-
 import { endDiscountsCancelledWith } from "./set-menu-discount-ending.js";
 import { regroupBills } from "./set-menu-regroup.js";
 import { linkSetMenusFor } from "./set-menu-links.js";
-import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
+import {
+  totalBeforeEdit,
+  refuseOrderOverSimplifiedLimit,
+  storedOrderTotal,
+} from "./stored-order-lines.js";
 import type { TradingContext } from "./trading-context.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import {
@@ -201,8 +205,6 @@ export async function applyLineEdits(
   zoneConfirmation?: ClosedZoneConfirmation,
 ): Promise<{ changed: boolean; chargesUnchanged: boolean; at?: string }> {
   const before = await totalBeforeEdit(tx, cfg, orderId);
-  // An overpaid bill takes dishes that use up its excess.
-  const excessBefore = await readBillExcessBeforeEdit(tx, orderId);
   const routing = routingOnce(tx, new Date());
   const context = await VENUE_SERVICE.findOrderContext(tx, orderId);
   const {
@@ -793,9 +795,9 @@ export async function applyLineEdits(
   }
   if (changed && (await regroupBills(tx, [orderId])).has(orderId)) chargesUnchanged = false;
   await refuseChangedDishRemovalsPastLimits(tx, orderId, kept, operatorId);
-  await assertLinesKeptExcess(tx, excessBefore);
-  if (changed) await refuseOrderOverSimplifiedLimit(tx, cfg, orderId, before);
   if (changed) {
+    await refuseBelowAdvances(tx, orderId, () => storedOrderTotal(tx, orderId));
+    await refuseOrderOverSimplifiedLimit(tx, cfg, orderId, before);
     await partyAfterEdit(
       tx,
       orderId,

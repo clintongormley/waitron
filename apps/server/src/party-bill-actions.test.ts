@@ -1,3 +1,4 @@
+import { readBillBalance } from "./bill-balance.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { setRoutingCell } from "@waitron/venue-service";
 import { randomUUID } from "node:crypto";
@@ -312,22 +313,21 @@ describe("split a bill", () => {
     expect(await paymentsOf(made)).toEqual([]);
   });
 
-  it("refuses a split leaving less on the bill than it has received, changing nothing", async () => {
+  it("a split can leave a partly paid bill with more than it owes", async () => {
     const { partyId, tabId } = await seat(v, await v.table("Table 6c"));
     await order(v, tabId, "Burger", "Red wine bottle");
     await contribute(tabId, "20.00");
-    const before = await snapshot(partyId, [tabId]);
-    const billsBefore = v.db.all(sql`select id from working_orders order by id`);
 
-    // The Burger (12.00) left behind is less than the 20.00 received.
-    const error = await captureError(() => splitOff(partyId, tabId, [2]));
+    const made = await splitOff(partyId, tabId, [2]);
 
-    expect(error).toMatchObject({
-      code: "bill.received_exceeds_total",
-      params: { workingOrderId: tabId },
+    expect((await linesOf(v, made)).map((line) => line.name)).toEqual(["Red wine bottle"]);
+    expect(await paymentsOf(made)).toEqual([]);
+    expect((await paymentsOf(tabId)).map((p) => p.applied)).toEqual([2000]);
+    expect(await inTx(v, (tx) => readBillBalance(tx, tabId))).toMatchObject({
+      status: "open",
+      total: "12.00",
+      overpaid: "8.00",
     });
-    expect(await snapshot(partyId, [tabId])).toEqual(before);
-    expect(v.db.all(sql`select id from working_orders order by id`)).toEqual(billsBefore);
   });
 
   it("puts a dish held for the kitchen on the new bill, keeping its group", async () => {

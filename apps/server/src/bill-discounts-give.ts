@@ -12,7 +12,7 @@ import type { AdjustmentArgs, AdjustmentAsk, Plan } from "./adjustments-apply.js
 import { invalid, money } from "./bill-allocation.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { askedPosition } from "./bill-discounts-standing.js";
-import { assertBillInvariant } from "./bill-payment-rows.js";
+import { refuseBelowAdvances } from "./bill-advances.js";
 import { bumpPartyRevision, partyOfOrder } from "./parties.js";
 import { assertTabOpen } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
@@ -115,7 +115,7 @@ export async function giveBillDiscount(
   )!;
   if (worked.takes === 0)
     throw new AppError("adjustment.no_reduction", { workingOrderId: orderId });
-  await assertBillInvariant(tx, [orderId], { unlisted: discountId });
+  await refuseBelowAdvances(tx, orderId, async () => plan.asked!.after);
   await tx
     .update(workingOrders)
     .set({ revision: sql`${workingOrders.revision} + 1` })

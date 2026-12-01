@@ -1321,20 +1321,28 @@ describe("A803 split: the route", () => {
       expect(answer.json).toMatchObject({ code: "tab.line_not_found" });
     });
 
-    it("a pick leaving less than was received: 409 bill.received_exceeds_total", async () => {
+    it("a loose pick below an advance gives its shortfall, with nothing moved", async () => {
       const { anna, second } = await annaWith("Tarta", "Small beer");
       const paid = await pay(anna.tabId, {
         kind: "contribution",
         amount: "18.00",
         tendered: "18.00",
         applied: "18.00",
+        ownReceipt: true,
       });
       expect(paid.status, JSON.stringify(paid.json)).toBe(200);
 
       const answer = await refusal(anna, second, lineIdsOf(anna.tabId)[0]!);
 
       expect(answer.status).toBe(409);
-      expect(answer.json).toMatchObject({ code: "bill.received_exceeds_total" });
+      expect(answer.json).toEqual({
+        code: "bill.below_advances",
+        params: {
+          workingOrderId: anna.tabId,
+          advances: "18.00",
+          excess: "15.00",
+        },
+      });
     });
 
     it("an extra's id: 400 tab.transfer_modifier_line", async () => {

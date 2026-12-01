@@ -1881,18 +1881,22 @@ describe("a split after a contribution (design §8 test 6, §4.2)", () => {
     expect(filed.every((t) => t.billPaymentId !== null)).toBe(true);
   });
 
-  it("refuses a split that would leave the bill owing less than it has received, by the excess", async () => {
+  it("a split leaving the source overpaid carries the dishes but keeps its contribution", async () => {
     const billId = await bill120();
     expect((await contribute(billId, "100.00")).status).toBe(200);
 
-    const refused = await splitOff(billId, [1]);
+    const split = await splitOff(billId, [1]);
 
-    expect(refused.status).toBe(409);
-    expect(refused.json).toMatchObject({
-      code: "bill.received_exceeds_total",
-      params: { workingOrderId: billId, excess: "15.00" },
+    expect(split.status).toBe(200);
+    expect(await lineTotals(split.json.billId as string)).toEqual(["35.00"]);
+    expect(await lineTotals(billId)).toHaveLength(4);
+    expect((await balance(billId)).json).toMatchObject({
+      status: "open",
+      total: "85.00",
+      received: "100.00",
+      overpaid: "15.00",
     });
-    expect(await lineTotals(billId)).toHaveLength(5);
+    expect(fiscalRecordCount(billId)).toBe(0);
   });
 });
 
@@ -3940,13 +3944,12 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
     },
   );
 
-  it("refuses cutting part of a line when the rest would be less than the bill has received", async () => {
+  it("a partial cancel can leave the bill overpaid without issuing an invoice", async () => {
     const billId = await tabWith("Paella", "Beer");
     await raiseLine(billId, 2, "3");
     expect((await contribute(billId, "42.00")).status).toBe(200);
-    const before = await lineTotals(billId);
 
-    const refused = await cancelItemHttp(
+    const cancelled = await cancelItemHttp(
       suite.db,
       venue.app,
       venue.cookie,
@@ -3956,15 +3959,14 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
       await todayLine(suite, billId, 2),
     );
 
-    expect(refused.status).toBe(409);
-    expect(refused.json).toMatchObject({
-      code: "bill.received_exceeds_total",
-      params: { workingOrderId: billId, excess: "1.00" },
+    expect(cancelled.status).toBe(200);
+    expect((await balance(billId)).json).toMatchObject({
+      status: "open",
+      total: "41.00",
+      received: "42.00",
+      overpaid: "1.00",
     });
-    expect(await lineTotals(billId)).toEqual(before);
-    expect(before).toEqual(
-      before.length === 2 ? ["35.00", "9.00"] : ["35.00", "3.00", "3.00", "3.00"],
-    );
+    expect(fiscalRecordCount(billId)).toBe(0);
   });
 
   it("requires device proof to void a line of a bill with no payments", async () => {
@@ -5241,32 +5243,28 @@ function documentJobs() {
   );
 }
 
-describe("refund first (design §4.3, §6a)", () => {
+describe("giving back the excess from a reduction", () => {
   async function sixtyHoldingFifty(): Promise<{ billId: string; paymentId: string }> {
     const billId = await tabWith("Wine bottle", "Octopus", "Croquettes");
     const paymentId = paymentIdOf(await contribute(billId, "50.00"));
     return { billId, paymentId };
   }
 
-  it("refuses moving €30.00 out by the €20.00 excess, and moves it after a €20.00 refund (design §8 test 7)", async () => {
+  it("giving back the excess after splitting off €30.00 issues the original bill once", async () => {
     const { billId, paymentId } = await sixtyHoldingFifty();
 
-    const refused = await splitOff(billId, [2, 3]);
-    expect(refused.status).toBe(409);
-    expect(refused.json).toMatchObject({
-      code: "bill.received_exceeds_total",
-      params: { workingOrderId: billId, excess: "20.00" },
-    });
-    expect(await lineTotals(billId)).toEqual(["30.00", "20.00", "10.00"]);
+    const moved = await splitOff(billId, [2, 3]);
+    expect(moved.status).toBe(200);
+    expect(await lineTotals(moved.json.billId as string)).toEqual(["20.00", "10.00"]);
+    expect(await lineTotals(billId)).toEqual(["30.00"]);
+    expect(await statusOf(billId)).toBe("open");
+    expect(fiscalRecordCount(billId)).toBe(0);
 
     expect(
       (await refund(billId, paymentId, { appliedAmount: "20.00", tipAmount: "0.00" })).status,
     ).toBe(200);
-    const moved = await splitOff(billId, [2, 3]);
-
-    expect(moved.status).toBe(200);
-    expect(await lineTotals(billId)).toEqual(["30.00"]);
     expect(await statusOf(billId)).toBe("settled");
+    expect(fiscalRecordCount(billId)).toBe(1);
     const [sale] = await saleOf(billId);
     expect(sale!.total).toBe(3000);
     expect(await tendersOf(sale!.id)).toMatchObject([
@@ -5274,25 +5272,18 @@ describe("refund first (design §4.3, §6a)", () => {
     ]);
   });
 
-  it("refuses a €20.00 void by the €10.00 excess; after a €10.00 refund the void issues the €40.00 invoice with no tip (design §8 test 11)", async () => {
+  it("giving back €10.00 after a €20.00 void issues the €40.00 invoice with no tip", async () => {
     const { billId, paymentId } = await sixtyHoldingFifty();
 
-    const refused = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2);
-    expect(refused.status).toBe(409);
-    expect(refused.json).toMatchObject({
-      code: "bill.received_exceeds_total",
-      params: { workingOrderId: billId, excess: "10.00" },
-    });
-    expect(await lineTotals(billId)).toEqual(["30.00", "20.00", "10.00"]);
+    const voided = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2);
+    expect(voided.status).toBe(200);
+    expect(await lineTotals(billId)).toEqual(["30.00", "10.00"]);
     expect(fiscalRecordCount(billId)).toBe(0);
 
     expect(
       (await refund(billId, paymentId, { appliedAmount: "10.00", tipAmount: "0.00" })).status,
     ).toBe(200);
     const jobsBefore = new Set((await documentJobs()).map((job) => job.id));
-    const voided = await cancelItemHttp(suite.db, venue.app, venue.cookie, billId, 2);
-
-    expect(voided.status).toBe(200);
     expect(await statusOf(billId)).toBe("settled");
     expect(fiscalRecordCount(billId)).toBe(1);
     const [sale] = await saleOf(billId);

@@ -1,3 +1,4 @@
+import { readBillBalance } from "./bill-balance.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
@@ -524,9 +525,9 @@ async function staleDailyBill() {
   return bill;
 }
 
-it("checks a bill's excess payment against the grouped total after a line edit", async () => {
+it("a line edit cannot regroup the bill while a card capture is still pending locally", async () => {
   const bill = await staleDailyBill();
-  // 26.00 captured against 15.00: regrouping to 14.00 would raise the excess from 11.00 to 12.00.
+  // The reader captured, and the box has yet to complete the payment.
   await inTx(venue, (tx) => capturedCardPayment(tx, venue, bill.tabId));
   const soup = (await specRows(spec, bill.tabId)).find((row) => productOf(row) === "Soup")!;
   await expect(
@@ -545,7 +546,7 @@ it("checks a bill's excess payment against the grouped total after a line edit",
         },
       ),
     ),
-  ).rejects.toMatchObject({ code: "bill.received_exceeds_total" });
+  ).rejects.toMatchObject({ code: "order.payment_in_flight" });
   expect(await billTotal(bill.tabId)).toBe(1500);
 });
 
@@ -870,56 +871,39 @@ it("shows and records the bill's whole drop when a cancel takes part of a line (
   ).toEqual([{ reduction: 2400 }]);
 });
 
-it("accepts a cancel on a part-paid bill the regrouped total still covers, and refuses one it does not (D25)", async () => {
+it("keeps the Daily and its charge when cancelling the Soup on a part-paid bill (D25)", async () => {
   const bill = await seated();
   await sendDraft(bill, ["Soup", "Hake"]);
   await placeHeld(bill, [], { lines: [{ menuItemId: venue.item("Water") }] });
-  const total = await billTotal(bill.tabId);
   await cashContribution(venue, bill.tabId, "14.00");
 
-  // Hake alone keeps the Daily: 14.00 beats its own 16.00.
-  const kept = await seated();
-  await sendDraft(kept, ["Soup", "Hake"]);
-  await placeHeld(kept, [], { lines: [{ menuItemId: venue.item("Water") }] });
-  await cashContribution(venue, kept.tabId, "14.00");
-  await cancelDish(kept.tabId, (await rowsOf(kept.tabId, "Soup"))[0]!.id);
-  expect(await charged(kept.tabId)).toEqual([
+  await cancelDish(bill.tabId, (await rowsOf(bill.tabId, "Soup"))[0]!.id);
+
+  expect(await charged(bill.tabId)).toEqual([
     { what: "Hake", role: "dish", price: 0 },
     { what: "Daily menu", role: "set_menu", price: 1400 },
-    { what: "Water", role: null, price: total - 1400 },
+    { what: "Water", role: null, price: 200 },
   ]);
-
-  // Soup alone is 6.00, less than the 14.00 received.
-  const before = await saved(bill.tabId);
-  await expect(
-    cancelDish(bill.tabId, (await rowsOf(bill.tabId, "Hake"))[0]!.id),
-  ).rejects.toMatchObject({ code: "bill.received_exceeds_total" });
-  expect(await saved(bill.tabId)).toEqual(before);
 });
 
-it("refuses the preview of a cancel the apply refuses for leaving the bill below what it received", async () => {
+it("previews and cancels Hake on a part-paid Daily, leaving Soup and excess (D25)", async () => {
   const bill = await seated();
   await sendDraft(bill, ["Soup", "Hake"]);
   await cashContribution(venue, bill.tabId, "10.00");
   const [hake] = await rowsOf(bill.tabId, "Hake");
   const before = await saved(bill.tabId);
-  // Soup alone is 6.00 once the Daily breaks up.
-  const refusal = {
-    code: "bill.received_exceeds_total",
-    params: { workingOrderId: bill.tabId, excess: "4.00" },
-  };
 
-  await expect(previewCancel(bill.tabId, [hake!.id])).rejects.toMatchObject(refusal);
-  await expect(adjustmentCancel(bill.tabId, [hake!.id])).rejects.toMatchObject(refusal);
+  const previewed = await previewCancel(bill.tabId, [hake!.id]);
+  expect(previewed.billTotal).toEqual({ before: "14.00", after: "6.00" });
+  expect(previewed.reduction).toBe("8.00");
   expect(await saved(bill.tabId)).toEqual(before);
+  await adjustmentCancel(bill.tabId, [hake!.id]);
 
-  const covered = await seated();
-  await sendDraft(covered, ["Soup", "Hake"]);
-  await cashContribution(venue, covered.tabId, "6.00");
-  const [coveredHake] = await rowsOf(covered.tabId, "Hake");
-  expect((await previewCancel(covered.tabId, [coveredHake!.id])).billTotal).toEqual({
-    before: "14.00",
-    after: "6.00",
+  expect(await charged(bill.tabId)).toEqual([{ what: "Soup", role: null, price: 600 }]);
+  expect(await inTx(venue, (tx) => readBillBalance(tx, bill.tabId))).toMatchObject({
+    status: "open",
+    total: "6.00",
+    overpaid: "4.00",
   });
 });
 

@@ -16,7 +16,7 @@ import {
   readBillAdvances,
   refuseWhileAdvanceCorrectionOpen,
 } from "./bill-advances.js";
-import { type BillFunds, ZERO, money } from "./bill-allocation.js";
+import { type BillFunds, ZERO } from "./bill-allocation.js";
 import {
   type RefundMoney,
   netOfRefunds,
@@ -24,8 +24,8 @@ import {
   owedOf,
 } from "./bill-payment-money.js";
 import type { IssuedSale } from "./sale-due.js";
-import { namedHeld, refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
-import { readHeldBillDiscounts, type BillDiscounts } from "./bill-discounts-read.js";
+import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
+import type { BillDiscounts } from "./bill-discounts-read.js";
 import { storedOrderFigures } from "./stored-order-lines.js";
 import { readOutstandingSaleForOrder } from "./till-sale.js";
 import "./errors.js";
@@ -160,114 +160,6 @@ export function fundsOf(
 }
 /** The states in which a payment is held on its bill, one given back in full included. */
 export const HOLDING_STATES: readonly PaymentRow["state"][] = ["pending", "received"];
-/**
- * The invariant of design §4.4, for the money: the net applied of each bill's received payments
- * plus the applied of its pending ones is at most its total. The line writers that take lines off
- * a bill or lower a quantity call it, or {@link assertLinesKeptExcess} where the bill may be
- * above it already, before they commit. No trigger stands behind it, because the total is
- * computed, not stored, so a writer that forgets it is seen only by its own tests.
- */
-export async function assertBillInvariant(
-  tx: Transaction,
-  workingOrderIds: readonly string[],
-  {
-    unlisted,
-    named,
-  }: {
-    /** A held discount the write being checked adds, which the refusal does not name. */
-    unlisted?: string;
-    /** Each bill's discounts as {@link namedBeforeEdit} read them ahead of the write; a bill
-     * missing from it has its discounts read now. */
-    named?: ReadonlyMap<string, readonly NamedDiscount[]>;
-  } = {},
-): Promise<void> {
-  for (const [workingOrderId, excess] of await billExcesses(tx, workingOrderIds)) {
-    await refuseExcess(tx, workingOrderId, excess, undefined, {
-      unlisted,
-      named: named?.get(workingOrderId),
-    });
-  }
-}
-type NamedDiscount = ReturnType<typeof namedHeld>[number];
-/** The discounts `workingOrderId` holds, named as the till's rows name them. */
-async function namedDiscountsOf(tx: Transaction, workingOrderId: string): Promise<NamedDiscount[]> {
-  const { bill, worked } = await readHeldBillDiscounts(tx, workingOrderId);
-  return bill === undefined ? [] : namedHeld(bill, worked);
-}
-/** The discounts `workingOrderId` holds, read ahead of a write to its lines and named as the till
- * showing that bill names them, for the write's refusal to name; read only when the bill has a
- * payment, as only then can the write leave it paid past its total. */
-export async function namedBeforeEdit(
-  tx: Transaction,
-  workingOrderId: string,
-): Promise<readonly NamedDiscount[]> {
-  const { rows } = await readPaymentRows(tx, [workingOrderId]);
-  return rows.length === 0 ? [] : namedDiscountsOf(tx, workingOrderId);
-}
-/** Refuses an `excess` past `allowed`, naming the discounts the bill holds (`named`, when the
- * caller read them ahead of its write), so that removing one can let the write through (plan
- * A1621 D12). */
-async function refuseExcess(
-  tx: Transaction,
-  workingOrderId: string,
-  excess: Decimal,
-  allowed: Decimal | undefined,
-  { unlisted, named }: { unlisted?: string; named?: readonly NamedDiscount[] } = {},
-): Promise<void> {
-  if (compareDecimal(excess, allowed ?? ZERO) <= 0) return;
-  const discounts = (named ?? (await namedDiscountsOf(tx, workingOrderId))).filter(
-    ({ discountId }) => discountId !== unlisted,
-  );
-  throw new AppError("bill.received_exceeds_total", {
-    workingOrderId,
-    excess: money(excess),
-    ...(discounts.length === 0 ? {} : { discounts }),
-  });
-}
-/**
- * {@link assertBillInvariant} for one bill as an edit not yet written would leave it, `pricedMeal`
- * its priced total then, so a preview refuses what the edit's own check would.
- */
-export async function assertBillInvariantAt(
-  tx: Transaction,
-  workingOrderId: string,
-  pricedMeal: Decimal,
-): Promise<void> {
-  const { held, advances } = await readHeld(tx, [workingOrderId]);
-  const { excess } = await excessOf(tx, workingOrderId, held, advances, pricedMeal);
-  if (excess !== undefined) await refuseExcess(tx, workingOrderId, excess, undefined);
-}
-/** By how much the bill, holding these of its payments, has received and reserved more than its
- * total now, or at `pricedMeal` (undefined when it is not overpaid), and that total (undefined
- * when it holds no payment, as the total is then not read). */
-async function excessOf(
-  tx: Transaction,
-  workingOrderId: string,
-  held: readonly PaymentMoney[],
-  advances: BillAdvances,
-  pricedMeal?: Decimal,
-): Promise<{ excess: Decimal | undefined; total: Decimal | undefined }> {
-  if (held.length === 0) return { excess: undefined, total: undefined };
-  const total = await billPaymentTotal(tx, workingOrderId, advances, pricedMeal);
-  const funds = fundsOf(workingOrderId, total, held);
-  const excess = subtractDecimal(addDecimal(funds.received, funds.reserved), funds.total);
-  return { excess: compareDecimal(excess, ZERO) > 0 ? excess : undefined, total: funds.total };
-}
-/** By how much each of these bills holding a payment has received and reserved more than its
- * total; a bill that is not overpaid is left out. */
-async function billExcesses(
-  tx: Transaction,
-  workingOrderIds: readonly string[],
-): Promise<Map<string, Decimal>> {
-  const { held: payments, advances } = await readHeld(tx, workingOrderIds);
-  const excesses = new Map<string, Decimal>();
-  for (const workingOrderId of workingOrderIds) {
-    const held = payments.filter(({ row }) => row.workingOrderId === workingOrderId);
-    const { excess } = await excessOf(tx, workingOrderId, held, advances);
-    if (excess !== undefined) excesses.set(workingOrderId, excess);
-  }
-  return excesses;
-}
 /** One bill's {@link HeldMoney}, by how much it is paid over its total (undefined when it is
  * not), and its total (undefined when it holds no payment). */
 export interface BillExcess extends HeldMoney {
@@ -278,44 +170,18 @@ export interface BillExcess extends HeldMoney {
 /** The bill's {@link BillExcess}, read now. */
 export async function readBillExcess(tx: Transaction, workingOrderId: string): Promise<BillExcess> {
   const { held, advances } = await readHeld(tx, [workingOrderId]);
+  if (held.length === 0)
+    return { workingOrderId, held, advances, excess: undefined, total: undefined };
+  const total = await billPaymentTotal(tx, workingOrderId, advances);
+  const { received, reserved } = fundsOf(workingOrderId, total, held);
+  const excess = subtractDecimal(addDecimal(received, reserved), total);
   return {
     workingOrderId,
     held,
     advances,
-    ...(await excessOf(tx, workingOrderId, held, advances)),
+    excess: compareDecimal(excess, ZERO) > 0 ? excess : undefined,
+    total,
   };
-}
-/** {@link readBillExcess} ahead of a write to the bill's lines, with the discounts it holds then,
- * named as the till showing that bill names them; read only when the bill holds a payment, as
- * only then can the write leave it overpaid. */
-export interface BillExcessBeforeEdit extends BillExcess {
-  named: readonly NamedDiscount[];
-}
-export async function readBillExcessBeforeEdit(
-  tx: Transaction,
-  workingOrderId: string,
-): Promise<BillExcessBeforeEdit> {
-  const before = await readBillExcess(tx, workingOrderId);
-  return {
-    ...before,
-    named: before.held.length === 0 ? [] : await namedDiscountsOf(tx, workingOrderId),
-  };
-}
-/**
- * {@link assertBillInvariant} after a write that changed the bill's lines but none of its payments,
- * refunds or advances, against `before`, read ahead of the write: only the bill's new total is
- * read. The write may keep or lessen an excess the bill already had, but not raise it. The refusal
- * names the discounts as they stood before the write, by the ids the till holds.
- */
-export async function assertLinesKeptExcess(
-  tx: Transaction,
-  before: BillExcessBeforeEdit,
-): Promise<void> {
-  const { workingOrderId, held, advances, named } = before;
-  const { excess } = await excessOf(tx, workingOrderId, held, advances);
-  if (excess !== undefined) {
-    await refuseExcess(tx, workingOrderId, excess, before.excess, { named });
-  }
 }
 export function receivedHoldsMoney({ row, netApplied, netTip }: PaymentMoney): boolean {
   return row.state === "received" && compareDecimal(addDecimal(netApplied, netTip), ZERO) > 0;

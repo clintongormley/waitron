@@ -1,3 +1,4 @@
+import { readBillBalance } from "./bill-balance.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -585,20 +586,20 @@ it("counts a whole-bill €5.00 held on Soup, Soup and Hake on the Hake an amoun
   expect((await shape(tabId)).find(({ what }) => what === "Hake")).toMatchObject({ price: 800 });
 });
 
-it("refuses a comp that takes the bill below what it has received", async () => {
+it("a comp that releases a dish from a part-paid set menu leaves the extra on the bill", async () => {
   const { tabId } = await billOf(["Soup", "Hake"]);
   await cashContribution(venue, tabId, "10.00");
   const [hake] = await idsOf(tabId, "Hake");
   const before = await rows(tabId);
-  const refusal = {
-    code: "bill.received_exceeds_total",
-    params: { workingOrderId: tabId, excess: "4.00" },
-  };
 
-  await expect(preview(tabId, hake!, FREE)).rejects.toMatchObject(refusal);
-  await expect(adjust(tabId, hake!, FREE)).rejects.toMatchObject(refusal);
+  expect((await preview(tabId, hake!, FREE)).billTotal).toEqual({ before: "14.00", after: "6.00" });
   expect(await rows(tabId)).toEqual(before);
-  expect(await recorded(tabId)).toEqual([]);
+  await adjust(tabId, hake!, FREE);
+  expect(await inTx(venue, (tx) => readBillBalance(tx, tabId))).toMatchObject({
+    status: "open",
+    total: "6.00",
+    overpaid: "4.00",
+  });
 });
 
 it("previews and applies a comp that takes the bill down to what it has received", async () => {

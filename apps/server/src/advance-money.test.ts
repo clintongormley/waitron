@@ -285,29 +285,33 @@ async function statusOf(billId: string): Promise<string> {
 }
 
 describe("money and cards around an advance", () => {
-  it("the bill invariant counts an advance by what is left of it", async () => {
+  it("compares the new total with what is left of a corrected advance", async () => {
     const bill = await seated("Tasting menu", "Side dish", "Starter plate");
     const advanceId = await advanceOf(
       bill.billId,
       await cash(bill.billId, "30.00", { ownReceipt: true }),
     );
     await correctAdvance(advanceId, "10.00", { base: "9.09", tax: "0.91" });
-    // €141 of dishes, €20 left of the advance and €111 paid: €10 is still owed.
-    expect((await cash(bill.billId, "111.00")).status).toBe(200);
 
-    const refused = await removeDish(bill, "Starter plate");
-
-    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
-    expect(refused.json).toMatchObject({
-      code: "bill.received_exceeds_total",
-      params: { excess: "1.00" },
+    expect(await removeDish(bill, "Tasting menu")).toMatchObject({ status: 200 });
+    expect(await removeDish(bill, "Starter plate")).toEqual({
+      status: 409,
+      json: {
+        code: "bill.below_advances",
+        params: {
+          workingOrderId: bill.billId,
+          advances: "20.00",
+          excess: "10.00",
+        },
+      },
     });
-
-    const removed = await removeDish(bill, "Side dish");
-
-    expect(removed.status, JSON.stringify(removed.json)).toBe(200);
-    expect(await restOf(bill.billId)).toMatchObject({ total: 11100 });
-    expect(await statusOf(bill.billId)).toBe("settled");
+    expect(await inTx(venue, (tx) => readBillBalance(tx, bill.billId))).toMatchObject({
+      status: "open",
+      total: "21.00",
+      received: "20.00",
+      outstanding: "1.00",
+    });
+    expect(await restOf(bill.billId)).toBeUndefined();
   });
 
   it("card advance, then card payment of the rest: each card is linked to its own invoice", async () => {

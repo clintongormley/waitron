@@ -7,6 +7,8 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { SimulatorPaymentProvider } from "@waitron/payments";
 import type { SetMenuGroupingInput } from "@waitron/shared";
 import { applyAdjustment } from "./adjustments-apply.js";
+import { readBillBalance } from "./bill-balance.js";
+import { takeBillPayment } from "./bill-payments.js";
 import { readBillEditState } from "./bill-editing.js";
 import { frozenLineIdSources } from "./set-menu-freeze.js";
 import { splitHeldLineIntoUnits } from "./order-group-edits.js";
@@ -21,7 +23,6 @@ import { ensureOperator, GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-l
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { moveBill } from "./testing/move-bill-fixture.js";
 import {
-  cashContribution,
   commandFor,
   counterOrder,
   inTx,
@@ -713,11 +714,27 @@ it("refuses a placed dish to a counter order eaten here, and moves one charged a
 });
 
 /** A bill of Soup and Hake held as a not-cheapest Special at 20.00, with 18.00 received. */
-async function partPaidSpecial(): Promise<Bill> {
+async function partPaidSpecial(ownReceipt = false): Promise<Bill> {
   const bill = await seated();
   await send(bill, ["Soup", "Hake"]);
   await seedSpecial(bill.tabId);
-  await cashContribution(venue, bill.tabId, "18.00");
+  await takeBillPayment(
+    { admission: testTradingAdmission(), db: venue.db, backend: venue.backend, clock: venue.clock },
+    venue.cfg,
+    bill.tabId,
+    {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      method: "cash",
+      amount: "18.00",
+      applied: "18.00",
+      tendered: "18.00",
+      tip: "0.00",
+      ownReceipt,
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, bill.tabId)),
+    },
+    venue.operator,
+  );
   return bill;
 }
 
@@ -731,25 +748,25 @@ function sendWater(bill: Bill) {
   );
 }
 
-it("refuses moving a Water onto a part-paid bill whose regrouping would fall below what it received, changing neither bill (D25)", async () => {
+it("moves Water onto a part-paid bill that regroups below the plain contribution", async () => {
   const target = await partPaidSpecial();
   const source = await partyBill(target);
   await sendWater(source);
-  const targetBefore = await grouping(target.tabId);
-  const sourceBefore = await grouping(source.tabId);
-  expect(targetBefore.total).toBe(2000);
+  const water = await idOf(source.tabId, "Water");
 
-  // Regrouped, Soup and Hake become a Daily at 14.00: 16.00 with the Water, below the 18.00 received.
-  await expect(move(source, target, [await idOf(source.tabId, "Water")])).rejects.toMatchObject({
-    code: "bill.received_exceeds_total",
+  await move(source, target, [water]);
+
+  expect(await idOf(target.tabId, "Water")).toBe(water);
+  expect(await grouping(source.tabId)).toMatchObject({ total: 0 });
+  expect(await inTx(venue, (tx) => readBillBalance(tx, target.tabId))).toMatchObject({
+    status: "open",
+    total: "16.00",
+    overpaid: "2.00",
   });
-
-  expect(await grouping(target.tabId)).toEqual(targetBefore);
-  expect(await grouping(source.tabId)).toEqual(sourceBefore);
 });
 
-it("refuses merging a bill into a part-paid bill whose regrouping would fall below what it received (D25)", async () => {
-  const into = await partPaidSpecial();
+it("refuses merging into a bill whose regrouping would fall below its advance", async () => {
+  const into = await partPaidSpecial(true);
   const from = await partyBill(into);
   await sendWater(from);
   const intoBefore = await grouping(into.tabId);
@@ -758,17 +775,23 @@ it("refuses merging a bill into a part-paid bill whose regrouping would fall bel
 
   await expect(
     inTx(venue, (tx) => mergeBills(tx, venue.cfg, into.tabId, from.tabId, command)),
-  ).rejects.toMatchObject({ code: "bill.received_exceeds_total" });
+  ).rejects.toMatchObject({
+    code: "bill.below_advances",
+    params: { workingOrderId: into.tabId, advances: "18.00", excess: "2.00" },
+  });
 
   expect(await grouping(into.tabId)).toEqual(intoBefore);
   expect(await grouping(from.tabId)).toEqual(fromBefore);
 });
 
-it("refuses sending a Water to a part-paid bill whose regrouping would fall below what it received (D25)", async () => {
-  const bill = await partPaidSpecial();
+it("refuses sending Water to a bill whose regrouping would fall below its advance", async () => {
+  const bill = await partPaidSpecial(true);
   const before = await grouping(bill.tabId);
 
-  await expect(sendWater(bill)).rejects.toMatchObject({ code: "bill.received_exceeds_total" });
+  await expect(sendWater(bill)).rejects.toMatchObject({
+    code: "bill.below_advances",
+    params: { workingOrderId: bill.tabId, advances: "18.00", excess: "2.00" },
+  });
 
   expect(await grouping(bill.tabId)).toEqual(before);
 });
