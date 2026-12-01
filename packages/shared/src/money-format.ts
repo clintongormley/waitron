@@ -21,14 +21,18 @@ function euroFormatter(locale: string, whole = false): Intl.NumberFormat {
  * and not reliably beyond.
  */
 export function formatMoney(value: string, locale: string): string {
-  const formatter = euroFormatter(locale);
-  return formatter.format(Number(value));
+  return formatEuros(value, locale, false);
 }
 
 /** A whole number of euros as `locale` writes them, with no cents: "85.00" is "€85" in English.
  * For display only; a fraction is rounded. */
 export function formatWholeEuros(value: string, locale: string): string {
-  return euroFormatter(locale, true).format(Number(value));
+  return formatEuros(value, locale, true);
+}
+
+function formatEuros(value: string, locale: string, whole: boolean): string {
+  const formatter = euroFormatter(locale, whole);
+  return formatter.format(Number(value));
 }
 
 export interface CurrencySymbol {
