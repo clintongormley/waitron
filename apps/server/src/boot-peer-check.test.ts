@@ -25,7 +25,8 @@ import {
 import * as boxTransport from "./mirror-bundle-fetch.js";
 import type { PeerOperationStatus, PeerStatusBody } from "./peer-status-api.js";
 import { issueClientCert } from "./self-signed-cert.js";
-import { freePorts } from "./testing/free-ports.js";
+import { freeDualLoopbackPort, freePorts } from "./testing/free-ports.js";
+import { retainHttpListener } from "./testing/retained-http-listener.js";
 import {
   mintBoxAuthority,
   startBoxServer,
@@ -1224,13 +1225,18 @@ describe("askPeerStatus", () => {
   async function statusServer(
     authority: BoxAuthority,
     make: (query: { nonce: string; atMs: number }) => unknown,
+    port = 0,
   ) {
     let last = "";
-    const server = await startBoxServer(authority, (req) => {
-      const query = (JSON.parse(req.body) as { body: { nonce: string; atMs: number } }).body;
-      last = query.nonce;
-      return { status: 200, body: JSON.stringify(make(query)) };
-    });
+    const server = await startBoxServer(
+      authority,
+      (req) => {
+        const query = (JSON.parse(req.body) as { body: { nonce: string; atMs: number } }).body;
+        last = query.nonce;
+        return { status: 200, body: JSON.stringify(make(query)) };
+      },
+      port,
+    );
     servers.push(server);
     return { ...server, lastNonce: () => last };
   }
@@ -1614,7 +1620,8 @@ describe("askPeerStatus", () => {
       held.add(socket);
       socket.on("error", () => {});
     });
-    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const port = await freeDualLoopbackPort();
+    const listener = await retainHttpListener("127.0.0.1", server, port);
     const real = boxTransport.boxExchange;
     const addresses = vi.fn(() =>
       Promise.resolve({ addresses: ["::1", "127.0.0.1"], remembered: false }),
@@ -1625,7 +1632,6 @@ describe("askPeerStatus", () => {
         real(url, { ...options, lookup: addresses }, maxBytes),
       );
     try {
-      const { port } = server.address() as AddressInfo;
       const onSilent = vi.fn();
       expect(
         await realAsk({ timeoutMs: 1000, authorityOf: () => authorityX.caPem, onSilent })({
@@ -1639,7 +1645,7 @@ describe("askPeerStatus", () => {
     } finally {
       exchange.mockRestore();
       for (const socket of held) socket.destroy();
-      await new Promise<void>((done) => server.close(() => done()));
+      await listener.close();
     }
   });
 
@@ -1740,7 +1746,8 @@ describe("askPeerStatus", () => {
     });
 
     async function mainBox() {
-      const server = await statusServer(named, (q) => sign(body(q.nonce)));
+      const listenerPort = await freeDualLoopbackPort();
+      const server = await statusServer(named, (q) => sign(body(q.nonce)), listenerPort);
       const port = new URL(server.url).port;
       const switchOff = async () => {
         servers.splice(servers.indexOf(server), 1);
@@ -1858,7 +1865,8 @@ describe("askPeerStatus", () => {
     });
 
     it("a box under another authority, then the limit ending at an address that never starts its handshake, is a certificate refusal", async () => {
-      const wrong = await statusServer(authorityY, (q) => sign(body(q.nonce)));
+      const listenerPort = await freeDualLoopbackPort();
+      const wrong = await statusServer(authorityY, (q) => sign(body(q.nonce)), listenerPort);
       const port = new URL(wrong.url).port;
       const held = new Set<Socket>();
       const claimant = createTcpServer((socket) => {

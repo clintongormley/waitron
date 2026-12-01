@@ -24,6 +24,7 @@ import {
   type StoreListenerDeps,
   type StorePipeDeps,
 } from "./spare-pipe.js";
+import { freeDualLoopbackPort } from "./testing/free-ports.js";
 
 vi.mock("node:tls", async (original) => {
   const actual = await original<typeof import("node:tls")>();
@@ -321,7 +322,7 @@ describe("startStorePipe", () => {
   });
 
   it("asks for the store's host name and tries each address it answers to in turn", async () => {
-    await listen();
+    await listen({ port: await freeDualLoopbackPort() });
     const asked: string[] = [];
     const { loopbackUrl, problem } = await open({
       lookup: async (hostname) => {
@@ -403,7 +404,7 @@ describe("startStorePipe", () => {
   });
 
   it("clears the problem once a connection gets through again", async () => {
-    await listen();
+    await listen({ port: await freeDualLoopbackPort() });
     let addresses = ["::1"];
     const { loopbackUrl, problem } = await open({
       lookup: async () => ({ addresses, remembered: false }),
@@ -446,7 +447,7 @@ describe("startStorePipe", () => {
   });
 
   it("logs an address that keeps failing once, while the next one answers", async () => {
-    await listen();
+    await listen({ port: await freeDualLoopbackPort() });
     const { loopbackUrl, problem } = await open({
       lookup: async () => ({ addresses: ["::1", "127.0.0.1"], remembered: false }),
     });
@@ -460,7 +461,7 @@ describe("startStorePipe", () => {
   });
 
   it("moves on from an address that never completes the handshake", async () => {
-    const port = await listen();
+    const port = await listen({ port: await freeDualLoopbackPort() });
     const silent = createTcpServer(() => {});
     await new Promise<void>((resolve) => silent.listen(port, "::1", resolve));
     try {
@@ -483,7 +484,7 @@ describe("startStorePipe", () => {
   });
 
   it("tries the address that last completed a handshake first", async () => {
-    const port = await listen();
+    const port = await listen({ port: await freeDualLoopbackPort() });
     let dialed = 0;
     const silent = createTcpServer(() => (dialed += 1));
     await new Promise<void>((resolve) => silent.listen(port, "::1", resolve));

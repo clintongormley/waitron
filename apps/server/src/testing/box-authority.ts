@@ -5,6 +5,7 @@ import { createServer as createTcpServer, type AddressInfo, type Socket } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { caKeyPath, ensureBoxSecrets } from "../box-secrets.js";
+import { retainHttpListener } from "./retained-http-listener.js";
 
 /** A box's authority and the leaf it signed, minted as a real box mints its own. */
 export interface BoxAuthority {
@@ -59,6 +60,7 @@ export interface BoxServer {
 export async function startBoxServer(
   authority: BoxAuthority,
   answer: (req: SeenRequest) => BoxAnswer | Promise<BoxAnswer>,
+  port = 0,
 ): Promise<BoxServer> {
   const requests: SeenRequest[] = [];
   const server: Server = createServer(
@@ -91,16 +93,14 @@ export async function startBoxServer(
       });
     },
   );
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as AddressInfo;
+  const listener = await retainHttpListener("127.0.0.1", server, port);
   return {
-    url: `https://localhost:${port}`,
+    url: `https://localhost:${listener.port}`,
     requests,
-    close: () =>
-      new Promise<void>((resolve, reject) => {
-        server.closeAllConnections();
-        server.close((err) => (err ? reject(err) : resolve()));
-      }),
+    close: () => {
+      server.closeAllConnections();
+      return listener.close();
+    },
   };
 }
 

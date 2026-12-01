@@ -42,7 +42,9 @@ import {
   type BoxServer,
   type SilentServer,
 } from "./testing/box-authority.js";
+import { freeDualLoopbackPort } from "./testing/free-ports.js";
 import { PAIR_STORE } from "./testing/pair-bundle.js";
+import { retainHttpListener } from "./testing/retained-http-listener.js";
 
 vi.mock("node:fs/promises", { spy: true });
 
@@ -502,7 +504,7 @@ describe("a box is sent nothing over plain http unless it is on this machine", (
     while (closers.length > 0) await closers.pop()!();
   });
 
-  async function plainServer() {
+  async function plainServer(port = 0) {
     const asked: string[] = [];
     const server = createHttpServer((req, res) => {
       asked.push(req.url ?? "");
@@ -510,12 +512,12 @@ describe("a box is sent nothing over plain http unless it is on this machine", (
       res.setHeader("content-length", "8");
       res.end("answered");
     });
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    closers.push(async () => {
+    const listener = await retainHttpListener("127.0.0.1", server, port);
+    closers.push(() => {
       server.closeAllConnections();
-      await new Promise((resolve) => server.close(resolve));
+      return listener.close();
     });
-    return { port: (server.address() as AddressInfo).port, asked };
+    return { port: listener.port, asked };
   }
 
   const answering = (...addresses: string[]) =>
@@ -576,7 +578,7 @@ describe("a box is sent nothing over plain http unless it is on this machine", (
   });
 
   it("sends plain http to a loopback name the lookup answers with a loopback address", async () => {
-    const { port, asked } = await plainServer();
+    const { port, asked } = await plainServer(await freeDualLoopbackPort());
 
     const answer = await boxExchange(new URL(`http://localhost:${port}/x`), {
       method: "GET",
@@ -645,7 +647,8 @@ describe("a box named on the venue's network is found by asking it", () => {
   });
 
   async function serve(authority: BoxAuthority): Promise<BoxServer> {
-    const server = await startBoxServer(authority, () => ({ status: 200, body: "answered" }));
+    const port = await freeDualLoopbackPort();
+    const server = await startBoxServer(authority, () => ({ status: 200, body: "answered" }), port);
     closers.push(server.close);
     return server;
   }
@@ -671,15 +674,12 @@ describe("a box named on the venue's network is found by asking it", () => {
     const server = createTcpServer((socket) => {
       open.add(socket).add(joinTo(socket, onwardPort()));
     });
-    await new Promise<void>((resolve) => server.listen(port, host, resolve));
-    closers.push(
-      () =>
-        new Promise<void>((resolve) => {
-          for (const socket of open) socket.destroy();
-          server.close(() => resolve());
-        }),
-    );
-    return (server.address() as AddressInfo).port;
+    const listener = await retainHttpListener(host, server, port);
+    closers.push(() => {
+      for (const socket of open) socket.destroy();
+      return listener.close();
+    });
+    return listener.port;
   }
 
   it("connects to the address the lookup gave and checks the certificate against the name", async () => {
@@ -1082,7 +1082,8 @@ describe("a box named on the venue's network is found by asking it", () => {
 
   it("a final copy is asked for at the address the lookup gave", async () => {
     const refusal = '{"error":{"code":"handover.not_ready"}}';
-    const box = await startBoxServer(named, () => ({ status: 409, body: refusal }));
+    const port = await freeDualLoopbackPort();
+    const box = await startBoxServer(named, () => ({ status: 409, body: refusal }), port);
     closers.push(box.close);
     const folder = await mkdtemp(join(tmpdir(), "waitron-box-lookup-"));
     closers.push(() => rm(folder, { recursive: true, force: true }));
@@ -1287,7 +1288,9 @@ describe("a box named on the venue's network is found by asking it", () => {
       const right = await serve(named);
       const wrong = await serve(unnamed);
       let onwardPort = Number(portOf(right));
-      const port = String(await forwarder("127.0.0.1", 0, () => onwardPort));
+      const port = String(
+        await forwarder("127.0.0.1", await freeDualLoopbackPort(), () => onwardPort),
+      );
       const bothAuthorities = { ca: [named.caPem, unnamed.caPem], rejectUnauthorized: true };
       const checked = new CheckedAddresses();
       await call(port, checked, () => Promise.resolve(fresh("127.0.0.1")), bothAuthorities);

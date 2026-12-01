@@ -18,13 +18,13 @@ const slice = (Number.isInteger(poolId) && poolId > 0 ? poolId : process.pid) % 
 const sliceStart = RANGE_START + slice * SLICE_SIZE;
 let cursor: number | undefined;
 
-function bindOn(port: number): Promise<Server | undefined> {
+function bindOn(port: number, host: string): Promise<Server | undefined> {
   return new Promise((resolve, reject) => {
     const probe = createServer();
     probe.once("error", (error: NodeJS.ErrnoException) =>
       error.code === "EADDRINUSE" ? resolve(undefined) : reject(error),
     );
-    probe.listen(port, "127.0.0.1", () => resolve(probe));
+    probe.listen(port, host, () => resolve(probe));
   });
 }
 
@@ -34,16 +34,24 @@ function release(probe: Server): Promise<void> {
   );
 }
 
-async function nextPort(taken: Set<number>): Promise<number> {
+async function nextPort(taken: Set<number>, ipv6Loopback = false): Promise<number> {
   cursor ??= Math.floor(Math.random() * SLICE_SIZE);
   for (let tried = 0; tried < SLICE_SIZE; tried += 1) {
     const port = sliceStart + cursor;
     cursor = (cursor + 1) % SLICE_SIZE;
     if (taken.has(port)) continue;
-    const probe = await bindOn(port);
-    if (probe === undefined) continue;
-    await release(probe);
-    return port;
+    const ipv4 = await bindOn(port, "127.0.0.1");
+    if (ipv4 === undefined) continue;
+    try {
+      if (ipv6Loopback) {
+        const ipv6 = await bindOn(port, "::1");
+        if (ipv6 === undefined) continue;
+        await release(ipv6);
+      }
+      return port;
+    } finally {
+      await release(ipv4);
+    }
   }
   throw new Error(`no free port left from ${sliceStart} to ${sliceStart + SLICE_SIZE - 1}`);
 }
@@ -63,4 +71,9 @@ export async function freePorts(count: number): Promise<number[]> {
 export async function freePort(): Promise<number> {
   const [port] = await freePorts(1);
   return port as number;
+}
+
+/** A released port checked on both loopbacks when a fixture dials both on the same number. */
+export function freeDualLoopbackPort(): Promise<number> {
+  return nextPort(new Set(), true);
 }
