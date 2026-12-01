@@ -480,6 +480,79 @@ describe("set-menu folders", () => {
     expect(names(entries(el, "structure"))).toEqual(["Café"]);
   });
 
+  describe("under a menu filter", () => {
+    const noMeat = { diets: ["no-meat"], exclude: {} } as const;
+    const specialMember = { kind: "set_menu", menuId: special.menuId, name: special.name } as const;
+    const meatFree = (copy: typeof special) => ({
+      ...copy,
+      offers: copy.offers.map((offer) =>
+        offer.id === "sea-bass"
+          ? { ...offer, dietaryDeclarations: ["vegetarian" as const] }
+          : offer,
+      ),
+    });
+    const mountFiltered = (members: DocumentMember[], copy = special) =>
+      mount({
+        menu: lunch({ structure: { members: [...members, member("cafe")] } }),
+        products: [coffee],
+        unfilteredProducts: PRODUCTS,
+        filters: noMeat,
+        setMenuCopies: [{ copy, versionId: "lunch" }],
+      });
+    const greyed = (tile: Button) => [
+      tile.hasAttribute("data-filtered"),
+      tile.disabled,
+      tile.querySelector(".kind")?.textContent?.trim(),
+    ];
+
+    it("greys a set menu with a course the filter empties, on home and in search", async () => {
+      const { el } = await mountFiltered([specialMember]);
+      const tile = entry(el, "structure", special.name);
+      expect(greyed(tile)).toEqual([true, true, "Nothing matches the filter"]);
+      await tap(el, tile);
+      expect(root(el).querySelector("till-set-menu-folder")).toBeNull();
+
+      await search(el, special.name);
+      expect(greyed(entry(el, "results", special.name))).toEqual([
+        true,
+        true,
+        "Nothing matches the filter",
+      ]);
+    });
+
+    it("greys a section holding only set menus the filter rules out", async () => {
+      const { el } = await mountFiltered([
+        section("fixed-price", "Lunch choices", {}, [specialMember]),
+      ]);
+      expect(greyed(entry(el, "structure", "Lunch choices"))).toEqual([
+        true,
+        true,
+        "Nothing matches the filter",
+      ]);
+      el.filters = { diets: [], exclude: {} };
+      await el.updateComplete;
+      expect(greyed(entry(el, "structure", "Lunch choices"))).toEqual([false, false, undefined]);
+    });
+
+    it("keeps a set menu whose every course keeps a choice, and greys the ruled-out choice", async () => {
+      const { el } = await mountFiltered([specialMember], meatFree(special));
+      const tile = entry(el, "structure", special.name);
+      expect(greyed(tile)).toEqual([false, false, undefined]);
+      await tap(el, tile);
+      const folder = root(el).querySelector("till-set-menu-folder")!;
+      await folder.updateComplete;
+      expect(
+        Array.from(folder.shadowRoot!.querySelectorAll<Button>("wt-button"), (button) => [
+          button.textContent!.replace(/\s+/g, " ").trim(),
+          button.disabled,
+        ]),
+      ).toEqual([
+        ["Sirloin Included · Nothing matches the filter", true],
+        ["Sea bass Included", false],
+      ]);
+    });
+  });
+
   describe("a correction published while a set-menu dish is being added", () => {
     const declared = (allergens: TillProduct["allergens"], variants = false) => {
       const dish = { ...daily.offers[1]!, allergens: allergens ?? null };

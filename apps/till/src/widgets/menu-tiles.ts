@@ -85,20 +85,25 @@ export function dishTile(
   </wt-button>`;
 }
 
-/** A set menu's tile, or with no `price` the tile of the set-menu folders held on this bill. */
+/** A set menu's tile, or with no `price` the tile of the set-menu folders held on this bill. With
+ * no `onTap` it is greyed as one the menu filter rules out. */
 export function setMenuTile(
   name: string,
   price: string | undefined,
-  onTap: () => void,
+  onTap: (() => void) | undefined,
 ): TemplateResult {
+  const filtered = onTap === undefined;
   return html`<wt-button
     class="tile"
     data-kind=${price === undefined ? "section" : "set_menu"}
-    @click=${onTap}
+    ?data-filtered=${filtered}
+    ?disabled=${filtered}
+    @click=${onTap ?? nothing}
     ><span class="label">
       <wt-icon name="menu-section"></wt-icon>
       <span class="name">${name}</span>
       ${price === undefined ? nothing : html`<span class="price">${price}</span>`}
+      ${filtered ? html`<span class="kind">${t("menu.filtered_out")}</span>` : nothing}
     </span></wt-button
   >`;
 }

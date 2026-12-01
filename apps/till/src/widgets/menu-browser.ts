@@ -47,6 +47,7 @@ import { helpBadge } from "./help-badge.js";
 import { productName, soldByTheUnit } from "./product-name.js";
 import { hasSomethingToSell, pickProduct, setMenuProduct } from "./product-pick.js";
 import { setMenuLineOf, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
+import { memoAllowedSetMenus, setMenuAllowed } from "./set-menu-filter.js";
 import { type PickSetMenuDishDetail } from "./set-menu-folder.js";
 import {
   customItemTile,
@@ -305,6 +306,8 @@ export class TillMenuBrowser extends LitElement {
     { products: TillProduct[]; index: MenuIndex }
   >();
 
+  #allowedSetMenus = memoAllowedSetMenus();
+
   /** Each indexed product with its name folded for search. Keyed by the index alone because
    * {@link productName} reads no language. */
   #searchable = new WeakMap<MenuIndex, [TillProduct, string][]>();
@@ -316,14 +319,19 @@ export class TillMenuBrowser extends LitElement {
   #index(menu: TillZoneMenu): MenuIndex {
     const cached = this.#indexed;
     if (cached?.menu === menu && cached.products === this.products) return cached.index;
-    const index = indexMenu(menu, this.products, this.setMenuCopies);
+    const index = indexMenu(
+      menu,
+      this.products,
+      this.#allowedSetMenus(this.setMenuCopies, this.filters),
+    );
     this.#indexed = { menu, products: this.products, index };
     return index;
   }
 
   #unfilteredIndex(menu: TillZoneMenu): MenuIndex {
-    const products = this.unfilteredProducts;
-    if (products === undefined || products === this.products) return this.#index(menu);
+    const products = this.unfilteredProducts ?? this.products;
+    const allowed = this.#allowedSetMenus(this.setMenuCopies, this.filters);
+    if (products === this.products && allowed === this.setMenuCopies) return this.#index(menu);
     const cached = this.#unfilteredIndexed;
     if (cached?.menu === menu && cached.products === products) return cached.index;
     const index = indexMenu(menu, products, this.setMenuCopies);
@@ -361,6 +369,7 @@ export class TillMenuBrowser extends LitElement {
 
   /** The open section is judged before each render, so a menu that has lost it never draws it. */
   override willUpdate(changed: PropertyValues): void {
+    if (changed.has("filters")) this.#indexed = this.#unfilteredIndexed = undefined;
     if (changed.has("setMenuCopies")) {
       this.#indexed = undefined;
       this.#unfilteredIndexed = undefined;
@@ -782,9 +791,11 @@ export class TillMenuBrowser extends LitElement {
     return setMenuTile(
       copy?.name ?? t("set_menu.folders"),
       copy === undefined ? undefined : formatMoney(copy.terms.price, currentLocale()),
-      () => {
-        this.setMenuFolder = { id: copy?.menuId, held };
-      },
+      held || row === undefined || setMenuAllowed(row, this.filters)
+        ? () => {
+            this.setMenuFolder = { id: copy?.menuId, held };
+          }
+        : undefined,
     );
   }
 
@@ -808,6 +819,7 @@ export class TillMenuBrowser extends LitElement {
               .versionId=${row.versionId}
               .courseNames=${this.setMenuCourses}
               .busy=${this.store.editsLocked}
+              .filters=${this.filters}
               @pick-set-menu-dish=${(event: CustomEvent<PickSetMenuDishDetail>) => this.#pickSetMenu(event.detail)}
             ></till-set-menu-folder>`
       }

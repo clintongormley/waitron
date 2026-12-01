@@ -74,3 +74,44 @@ it("uses a listed variant's course and surcharge when a dish is sold as a varian
     "Wine +€2.00",
   );
 });
+
+function shownChoices(el: TillSetMenuFolder): [string, boolean][] {
+  return Array.from(el.shadowRoot!.querySelectorAll("wt-button"), (button) => [
+    button.textContent!.replace(/\s+/g, " ").trim(),
+    button.hasAttribute("disabled"),
+  ]);
+}
+
+it("greys a choice the menu filter rules out and keeps one it allows", async () => {
+  const [soup, sirloin] = daily.offers;
+  const { el } = await mountWidget<TillSetMenuFolder>("till-set-menu-folder", {
+    copy: { ...daily, offers: [{ ...soup!, dietaryDeclarations: ["vegetarian"] }, sirloin!] },
+    versionId: "lunch",
+    courseNames: courses,
+    filters: { diets: ["no-meat"], exclude: {} },
+  });
+  expect(shownChoices(el)).toEqual([
+    ["Soup Included", false],
+    ["Sirloin +€5.00 · Nothing matches the filter", true],
+  ]);
+});
+
+it("greys a choice holding an allergen the filter hides", async () => {
+  const [soup, sirloin] = daily.offers;
+  const { el } = await mountWidget<TillSetMenuFolder>("till-set-menu-folder", {
+    copy: {
+      ...daily,
+      offers: [
+        { ...soup!, allergens: { milk: {} } },
+        { ...sirloin!, allergens: {} },
+      ],
+    },
+    versionId: "lunch",
+    courseNames: courses,
+    filters: { diets: [], exclude: { milk: "all" } },
+  });
+  expect(shownChoices(el)).toEqual([
+    ["Soup Included · Nothing matches the filter", true],
+    ["Sirloin +€5.00", false],
+  ]);
+});
