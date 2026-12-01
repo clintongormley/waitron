@@ -303,6 +303,14 @@ describe("the staff roles page", () => {
       { liveData },
     );
     expect(cells(waiter.id)[1]).toBe("Everywhere");
+    const worksIn = row(waiter.id).querySelectorAll("td")[1]!;
+    const muted = document.createElement("span");
+    muted.style.color = "var(--wt-color-text-muted)";
+    host.append(muted);
+    expect(getComputedStyle(worksIn.firstElementChild ?? worksIn).color).toBe(
+      getComputedStyle(muted).color,
+    );
+    muted.remove();
     expect(cells(cook.id)[1]).toBe("Dining (department), Dining (prep station), Bar plus 1 more");
     expect(cells(runner.id)[1]).toBe("No places");
     const renamed = { ...dining, name: "Terrace" } as const;
@@ -367,7 +375,9 @@ describe("the staff roles page", () => {
         fakeRequest(() => [waiter]),
         { readOnly },
       );
-      await userEvent.click(row(waiter.id).querySelector("td")!);
+      const waiterRow = row(waiter.id);
+      expect(waiterRow.querySelector('button[aria-label="Edit Waiter"]') !== null).toBe(!readOnly);
+      await userEvent.click(waiterRow.querySelector("td")!);
       await settle();
       expect(el.shadowRoot!.querySelector("staff-role-dialog")?.open ?? false).toBe(!readOnly);
     },
