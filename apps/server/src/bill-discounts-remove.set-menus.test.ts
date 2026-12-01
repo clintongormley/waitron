@@ -10,7 +10,7 @@ import {
 import { workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { applyAdjustment, type AdjustmentAsk } from "./adjustments-apply.js";
+import { applyAdjustment, previewAdjustment, type AdjustmentAsk } from "./adjustments-apply.js";
 import { removeHeldDiscount } from "./bill-discounts-api.js";
 import { readBillEditState } from "./bill-editing.js";
 import { REASONS } from "./testing/adjustment-venue.js";
@@ -201,6 +201,38 @@ it("puts the Hake back in the Daily when 10% off the whole bill replaces its own
     expect(await held(billId)).toMatchObject([{ workingOrderId: billId, lineId: null }]);
     expect(await shown(billId)).toBe("12.60");
   }
+});
+
+it("previews 10% off the whole bill replacing the Hake's own 10% at the figures the apply leaves, the Hake back in the Daily", async () => {
+  const billId = await billOf(["Soup", "Hake"]);
+  await give(billId, await lineOf(billId, "Hake"), tenPercent);
+  const [ten] = await held(billId);
+  const ask = { ...tenPercent, replacesDiscountId: ten!.id };
+
+  const preview = await inTx(venue, async (tx) =>
+    previewAdjustment(
+      tx,
+      venue.cfg,
+      {
+        orderId: billId,
+        expectedEdit: await readBillEditState(tx, billId),
+        expectedRevision: await readOrderRevision(tx, billId),
+        lineId: null,
+        reasonId: house,
+        note: null,
+        operatorId: venue.operator.personId,
+        ...ask,
+      },
+      venue.cfg.locale,
+    ),
+  );
+  expect(await held(billId)).toMatchObject([{ id: ten!.id }]);
+  await give(billId, null, ask);
+
+  expect(preview.billTotal).toEqual({ before: "20.40", after: "12.60" });
+  expect(preview.reduction).toBe("1.40");
+  expect(await shown(billId)).toBe("12.60");
+  expect(await shape(billId)).toEqual(daily);
 });
 
 it("puts a Soup whose Bread holds 10% off in the Daily a Hake sent later makes", async () => {

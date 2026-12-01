@@ -65,7 +65,7 @@ import {
   type RoundLine,
 } from "./testing/adjustment-venue.js";
 import { send } from "./testing/bill-venue.js";
-import { crystallised } from "./testing/bill-discounts.js";
+import { crystallised, discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { createTable } from "./testing/live-table.js";
 import { addPortionRound } from "./testing/portion-bill.js";
@@ -244,7 +244,7 @@ async function describeIds(billId: string): Promise<Map<string, string>> {
   );
 }
 
-function recordedOn(billId: string) {
+function recordsOn(billId: string) {
   return inTx(venue, (tx) =>
     tx
       .select()
@@ -252,6 +252,12 @@ function recordedOn(billId: string) {
       .where(eq(adjustments.workingOrderId, billId))
       .orderBy(asc(adjustments.createdAt), asc(adjustments.id)),
   );
+}
+
+/** The bill's records once the discounts it holds are written, as its invoice writes them. */
+async function recordedOn(billId: string) {
+  await crystallised(venue, billId);
+  return recordsOn(billId);
 }
 
 /** The printed receipt's goods, from the first goods row to the rule under them: each row with the
@@ -275,6 +281,7 @@ const sortedJson = (values: readonly unknown[]) => values.map((v) => JSON.string
  * bill is paid in cash to file it.
  */
 async function outcomeOf(billId: string) {
+  await crystallised(venue, billId);
   const ids = await describeIds(billId);
   const [record, ...more] = await recordedOn(billId);
   expect(more).toEqual([]);
@@ -397,10 +404,43 @@ function expectSameMoney(
   expect(strip(portions)).toEqual(strip(grouped));
 }
 
+type Outcome = Awaited<ReturnType<typeof outcomeOf>>;
+
+/**
+ * As {@link expectSameMoney}, but for the fields `apart` names, each pinned as `[one line's, the
+ * row's]`: a row's percentage is worked out on each portion and an amount shared over them, the
+ * cents left over to the earlier portion (spec 6.1, 7.1 step 2; plan D10), so the two shapes can
+ * differ. Receipt lines are pinned as `[count, gross, adjustments]`.
+ */
+function expectSameMoneyBut(
+  grouped: Outcome,
+  portions: Outcome,
+  apart: Partial<Record<keyof Outcome, [unknown, unknown]>>,
+) {
+  const keys = Object.keys(apart) as (keyof Outcome)[];
+  const view = (outcome: Outcome, key: keyof Outcome) =>
+    key === "receiptLines"
+      ? outcome.receiptLines.map((line) => {
+          const { quantity, gross, adjustments } = JSON.parse(line) as Record<string, unknown>;
+          return [quantity, gross, adjustments ?? []];
+        })
+      : outcome[key];
+  expect(
+    Object.fromEntries(keys.map((key) => [key, [view(grouped, key), view(portions, key)]])),
+  ).toEqual(apart);
+  const rest = (outcome: Outcome) =>
+    Object.fromEntries(
+      Object.entries(outcome).filter(
+        ([key]) => key !== "blocks" && !keys.includes(key as keyof Outcome),
+      ),
+    );
+  expect(rest(portions)).toEqual(rest(grouped));
+}
+
 const bread: RoundLine = { name: "Bread" };
 
 describe("A803 portions: a discount or comp on a whole row of identical portions", () => {
-  it("A803 portions: 10% off a row of three €3.33 croquettes files 2 × €3.00 and 1 × €2.99 and prints one 10% line under the row, as one line of three does", async () => {
+  it("A803 portions: 10% off a row of three €3.33 croquettes takes 10% of each portion, filing 3 × €3.00 where one line of three files 2 × €3.00 and 1 × €2.99, and prints one 10% line under the row", async () => {
     // Taken away, so the Croquettes' 21% and the Bread's 10% print two rate letters.
     await takeawayRates(venue, { Croquettes: "21.00" });
     const {
@@ -416,8 +456,85 @@ describe("A803 portions: a discount or comp on a whole row of identical portions
 
     expect(grouped.record.reduction).toBe(100);
     expect(grouped.due).toBe("11.49");
-    expectSameMoney(grouped, portions);
-    // Each portion holds its own price, the higher to the earlier; the Bread keeps its own.
+    expectSameMoneyBut(grouped, portions, {
+      due: ["11.49", "11.50"],
+      record: [
+        {
+          lineId: "Croquettes 3.00",
+          action: "discount_percent",
+          quantity: 3000,
+          lineQuantity: 3000,
+          reduction: 100,
+          nominalValue: 999,
+          beforeAmount: 999,
+          afterAmount: 899,
+          stage: "fired",
+          lineName: "Croquettes",
+          lineListUnitPrice: 333,
+          splits: ['{"from":"Croquettes 3.00","to":"Croquettes 2.99"}'],
+        },
+        {
+          lineId: "Croquettes 3.00",
+          action: "discount_percent",
+          quantity: 3000,
+          lineQuantity: 3000,
+          reduction: 99,
+          nominalValue: 999,
+          beforeAmount: 999,
+          afterAmount: 900,
+          stage: "fired",
+          lineName: "Croquettes",
+          lineListUnitPrice: 333,
+          splits: [],
+        },
+      ],
+      filed: [
+        [
+          '{"name":"Bread","quantity":1000,"unit":227,"base":227,"gross":250,"listGross":null,"listUnit":null,"under":null}',
+          '{"name":"Croquettes","quantity":1000,"unit":247,"base":247,"gross":299,"listGross":333,"listUnit":333,"under":null}',
+          '{"name":"Croquettes","quantity":2000,"unit":248,"base":496,"gross":600,"listGross":666,"listUnit":333,"under":null}',
+        ],
+        [
+          '{"name":"Bread","quantity":1000,"unit":227,"base":227,"gross":250,"listGross":null,"listUnit":null,"under":null}',
+          '{"name":"Croquettes","quantity":3000,"unit":248,"base":744,"gross":900,"listGross":999,"listUnit":333,"under":null}',
+        ],
+      ],
+      total: [1149, 1150],
+      vat: [
+        [
+          { rate: "21.00", base: "7.43", tax: "1.56" },
+          { rate: "10.00", base: "2.27", tax: "0.23" },
+        ],
+        [
+          { rate: "21.00", base: "7.44", tax: "1.56" },
+          { rate: "10.00", base: "2.27", tax: "0.23" },
+        ],
+      ],
+      receiptLines: [
+        [
+          ["1", "2.50", []],
+          ["1", "2.99", []],
+          ["2", "6.00", [{ kind: "discount", percentBp: 1000, amount: "1.00" }]],
+        ],
+        [
+          ["1", "2.50", []],
+          ["3", "9.00", [{ kind: "discount", percentBp: 1000, amount: "0.99" }]],
+        ],
+      ],
+      printed: [
+        [
+          '["1  Country bread                    2,50 B"]',
+          '["1  Ham croquettes                   3,33 A"]',
+          '["2  Ham croquettes                   6,66 A","   3,33 € por unidad","  Descuento 10%                    -1,00 A"]',
+        ],
+        [
+          '["1  Country bread                    2,50 B"]',
+          '["3  Ham croquettes                   9,99 A","   3,33 € por unidad","  Descuento 10%                    -0,99 A"]',
+        ],
+      ],
+      printedTotal: ["TOTAL         11,49 €", "TOTAL         11,50 €"],
+    });
+    // Each portion takes 10% of its own €3.33, €0.33 rounded half up; the Bread keeps its own.
     expect(
       (await rowsOf(venue, bill.billId)).map((row) => [
         row.name,
@@ -427,12 +544,12 @@ describe("A803 portions: a discount or comp on a whole row of identical portions
     ).toEqual([
       ["Croquettes", "3.00", "3.33"],
       ["Croquettes", "3.00", "3.33"],
-      ["Croquettes", "2.99", "3.33"],
+      ["Croquettes", "3.00", "3.33"],
       ["Bread", "2.50", null],
     ]);
-    // Stated difference 1: today the cheaper part is numbered, and printed, after the Bread. Each
-    // goods row as its count, its amount before the discount line under it, and its rate's letter:
-    // the 21% Croquettes are filed first, so take A, and the 10% Bread B.
+    // One line's cheaper part is numbered, and printed, after the Bread. Each goods row as its count,
+    // its amount before the discount line under it, and its rate's letter: the 21% Croquettes are
+    // filed first, so take A, and the 10% Bread B.
     const countAndAmount = (blocks: string[][]) =>
       blocks.map((block) => {
         const words = block[0]!.split(" ");
@@ -444,8 +561,7 @@ describe("A803 portions: a discount or comp on a whole row of identical portions
       ["1", "3,33", "A"],
     ]);
     expect(countAndAmount(portions.blocks)).toEqual([
-      ["2", "6,66", "A"],
-      ["1", "3,33", "A"],
+      ["3", "9,99", "A"],
       ["1", "2,50", "B"],
     ]);
   });
@@ -459,7 +575,62 @@ describe("A803 portions: a discount or comp on a whole row of identical portions
 
     expect(grouped.record.reduction).toBe(100);
     expect(grouped.due).toBe("24.81");
-    expectSameMoney(grouped, portions);
+    expectSameMoneyBut(grouped, portions, {
+      record: [
+        {
+          lineId: "Croquettes 3.19",
+          action: "discount_amount",
+          quantity: 7000,
+          lineQuantity: 7000,
+          reduction: 100,
+          nominalValue: 2331,
+          beforeAmount: 2331,
+          afterAmount: 2231,
+          stage: "fired",
+          lineName: "Croquettes",
+          lineListUnitPrice: 333,
+          splits: ['{"from":"Croquettes 3.19","to":"Croquettes 3.18"}'],
+        },
+        {
+          lineId: "Croquettes 3.18",
+          action: "discount_amount",
+          quantity: 7000,
+          lineQuantity: 7000,
+          reduction: 100,
+          nominalValue: 2331,
+          beforeAmount: 2331,
+          afterAmount: 2231,
+          stage: "fired",
+          lineName: "Croquettes",
+          lineListUnitPrice: 333,
+          splits: [],
+        },
+      ],
+      receiptLines: [
+        [
+          ["1", "2.50", []],
+          ["2", "6.36", []],
+          ["5", "15.95", [{ kind: "discount", percentBp: 429, amount: "1.00" }]],
+        ],
+        [
+          ["1", "2.50", []],
+          ["2", "6.36", [{ kind: "discount", percentBp: 429, amount: "1.00" }]],
+          ["5", "15.95", []],
+        ],
+      ],
+      printed: [
+        [
+          '["1  Country bread                      2,50"]',
+          '["2  Ham croquettes                     6,66","   3,33 € por unidad"]',
+          '["5  Ham croquettes                    16,65","   3,33 € por unidad","  Descuento 4,29%                    -1,00"]',
+        ],
+        [
+          '["1  Country bread                      2,50"]',
+          '["2  Ham croquettes                     6,66","   3,33 € por unidad","  Descuento 4,29%                    -1,00"]',
+          '["5  Ham croquettes                    16,65","   3,33 € por unidad"]',
+        ],
+      ],
+    });
   });
 
   it("A803 portions: 10% off a row of three pizzas with two olives each takes €3.60 off €36.00, as one line of three does", async () => {
@@ -529,6 +700,7 @@ describe("A803 portions: a discount or comp on a whole row of identical portions
 
 /** Files the bill as a full invoice to a business, paid by card, and answers the invoice's lines. */
 async function invoiceOf(billId: string) {
+  await crystallised(venue, billId);
   const [taxpayerRow] = await inTx(venue, (tx) => tx.select().from(taxpayer));
   try {
     await inTx(venue, (tx) =>
@@ -645,26 +817,30 @@ async function threeWithAnOliveAt(price: string): Promise<Bill & { dish: string 
 }
 
 describe("A803 portions: a discount on portions takes exactly what was typed (owner, 2026-11-12, R6-4)", () => {
-  it("A803 portions: €0.05 off a row of three pizzas with an olive each takes exactly €0.05, where one line of three takes €0.03 (a stated difference)", async () => {
-    const {
-      grouped,
-      portions,
-      portionsBill: bill,
-    } = await bothShapes([{ name: "Pizza", quantity: "3", olives: 1 }, bread], "Pizza", {
-      action: "discount_amount",
-      amount: "0.05",
+  it("A803 portions: €0.05 off a row of three pizzas with an olive each takes exactly €0.05, where one line of three, which can take only €0.03, is refused (a stated difference)", async () => {
+    const lines = [{ name: "Pizza", quantity: "3", olives: 1 }, bread];
+    const ask = { action: "discount_amount", amount: "0.05" } as const;
+    const grouped = await groupedBill(lines);
+    const [line] = await dishesNamed(grouped.billId, "Pizza");
+    // A held amount its dish cannot take whole is refused when given (plan PR 7a).
+    await refusedWith(grouped.billId, { ...ask, lineId: line! }, "adjustment.exceeds_amount", {
+      requested: "0.05",
+      available: "0.03",
     });
+    const bill = await portionsBill(lines);
+    const members = await dishesNamed(bill.billId, "Pizza");
+    await adjust(bill.billId, { ...ask, lineId: members[0]!, lineIds: members });
+    const portions = await outcomeOf(bill.billId);
 
     expect(portions.record.reduction).toBe(5);
     expect(portions.due).toBe("33.95");
-    expect(grouped.record.reduction).toBe(3);
-    expect(grouped.due).toBe("33.97");
+    // The cent left over falls to the earlier portion (plan D10).
     expect(await pricesOf(bill.billId)).toEqual([
+      ["Pizza", "8.98", "9.00"],
+      ["Olives", "1.50", null],
+      ["Pizza", "8.98", "9.00"],
+      ["Olives", "1.50", null],
       ["Pizza", "8.99", "9.00"],
-      ["Olives", "1.50", null],
-      ["Pizza", "8.98", "9.00"],
-      ["Olives", "1.50", null],
-      ["Pizza", "8.98", "9.00"],
       ["Olives", "1.50", null],
       ["Bread", "2.50", null],
     ]);
@@ -681,12 +857,13 @@ describe("A803 portions: a discount on portions takes exactly what was typed (ow
     });
 
     expect((await recordedOn(bill.billId))[0]!.reduction).toBe(100);
+    // The cent left over falls to the earlier portion (plan D10).
     expect(await pricesOf(bill.billId)).toEqual([
-      ["Pizza", "8.72", "9.00"],
-      ["Olives", "1.45", "1.50"],
-      ["Pizza", "8.72", "9.00"],
-      ["Olives", "1.45", "1.50"],
       ["Pizza", "8.71", "9.00"],
+      ["Olives", "1.45", "1.50"],
+      ["Pizza", "8.72", "9.00"],
+      ["Olives", "1.45", "1.50"],
+      ["Pizza", "8.72", "9.00"],
       ["Olives", "1.45", "1.50"],
       ["Bread", "2.50", null],
     ]);
@@ -708,10 +885,11 @@ describe("A803 portions: a discount on portions takes exactly what was typed (ow
     ]);
   });
 
-  // A free dish has nothing to give, so its one-olive portions take the exact share, a cent apart.
+  // A free dish has nothing to give, so its one-olive portions take the exact share, a cent apart:
+  // on a row, the cent left over to the earlier portion (plan D10).
   it.each([
-    ["0.01", "row", ["1.50", "1.50", "1.49"]],
-    ["0.02", "row", ["1.50", "1.49", "1.49"]],
+    ["0.01", "row", ["1.49", "1.50", "1.50"]],
+    ["0.02", "row", ["1.49", "1.49", "1.50"]],
     ["0.01", "bill", ["1.50", "1.50", "1.49"]],
     ["0.02", "bill", ["1.50", "1.49", "1.49"]],
   ] as const)(
@@ -730,8 +908,8 @@ describe("A803 portions: a discount on portions takes exactly what was typed (ow
       expect(await pricesOf(bill.billId)).toEqual(
         olives.flatMap((price) => [
           [bill.dish, "0.00", null],
-          // A row's discount stamps every portion it priced; a bill's, only those it moved.
-          ["Olives", price, on === "row" || price !== "1.50" ? "1.50" : null],
+          // Only the portions a discount took from are stamped, on a row as on the bill.
+          ["Olives", price, price !== "1.50" ? "1.50" : null],
         ]),
       );
     },
@@ -750,11 +928,11 @@ describe("A803 portions: a discount on portions takes exactly what was typed (ow
     expect((await recordedOn(bill.billId))[0]!.reduction).toBe(2);
     expect(await pricesOf(bill.billId)).toEqual([
       [bill.dish, "0.01", null],
-      ["Olives", "1.50", "1.50"],
-      [bill.dish, "0.01", null],
       ["Olives", "1.49", "1.50"],
       [bill.dish, "0.01", null],
       ["Olives", "1.49", "1.50"],
+      [bill.dish, "0.01", null],
+      ["Olives", "1.50", null],
     ]);
   });
 
@@ -792,11 +970,13 @@ describe("A803 portions: a discount on portions takes exactly what was typed (ow
 
   const plain: RoundLine[] = [{ name: "Pizza", quantity: "3" }];
   const olive: RoundLine[] = [{ name: "Pizza", quantity: "3", olives: 1 }];
-  // 1.5% of €27.00 is €0.405, rounded to €0.41; 1% of €31.50 is €0.315, rounded to €0.32.
+  // On the bill, 1.5% of €27.00 is €0.405, rounded to €0.41, and 1% of €31.50 is €0.315, rounded to
+  // €0.32. A row's percentage is worked out on each portion (spec 6.1, 7.1 step 2): 1.5% of €9.00
+  // is €0.135, rounded to €0.14, three times; 1% of €10.50 is €0.105, rounded to €0.11, three times.
   it.each([
-    ["1.5% off the row of three plain pizzas takes €0.41", "row", plain, 150, 41],
+    ["1.5% off the row of three plain pizzas takes €0.42", "row", plain, 150, 42],
     ["1.5% off the bill of three plain pizzas takes €0.41", "bill", plain, 150, 41],
-    ["1% off the row of three pizzas with an olive each takes €0.32", "row", olive, 100, 32],
+    ["1% off the row of three pizzas with an olive each takes €0.33", "row", olive, 100, 33],
     ["1% off the bill of three pizzas with an olive each takes €0.32", "bill", olive, 100, 32],
   ] satisfies [string, string, RoundLine[], number, number][])(
     "A803 portions: %s, the percentage rounded to the cent, exactly with extras as without",
@@ -816,23 +996,22 @@ describe("A803 portions: a discount on portions takes exactly what was typed (ow
 });
 
 describe("A803 portions: part of a row, and a row's extras", () => {
-  it("A803 portions: 10% off 1 of a row of three takes the last portion, keeps the other two at €3.33 with their list price stamped, and records 1 of 3 on the row's first portion with a split to the portion taken", async () => {
+  it("A803 portions: 10% off 1 of a row of three takes the last portion, keeps the other two at €3.33, and records it on the portion taken, as one line records it on the part split off", async () => {
     const lines = [{ name: "Croquettes", quantity: "3" }, bread];
     const ask = { ...tenOff, quantity: "1" };
     const { grouped, portions, portionsBill: bill } = await bothShapes(lines, "Croquettes", ask);
 
-    expect(grouped.record).toMatchObject({ reduction: 33, quantity: 1000, lineQuantity: 3000 });
+    // The part is split off one line when the discount is given, and held there (plan PR 7c).
+    expect(grouped.record).toMatchObject({ reduction: 33, quantity: 1000, lineQuantity: 1000 });
     expectSameMoney(grouped, portions);
     expect(await pricesOf(bill.billId)).toEqual([
-      ["Croquettes", "3.33", "3.33"],
-      ["Croquettes", "3.33", "3.33"],
+      ["Croquettes", "3.33", null],
+      ["Croquettes", "3.33", null],
       ["Croquettes", "3.00", "3.33"],
       ["Bread", "2.50", null],
     ]);
     const members = await dishesNamed(bill.billId, "Croquettes");
-    expect(await recordedOn(bill.billId)).toMatchObject([
-      { lineId: members[0], splits: [{ from: members[0], to: members[2] }] },
-    ]);
+    expect(await recordedOn(bill.billId)).toMatchObject([{ lineId: members[2], splits: [] }]);
 
     // A full invoice places the entry under the portion taken and marks the family, as today.
     const groupedF1 = await groupedBill(lines);
@@ -846,7 +1025,7 @@ describe("A803 portions: part of a row, and a row's extras", () => {
     expect(invoiceRows(await invoiceOf(portionsF1.billId))).toEqual(invoiceRows(today));
   });
 
-  it("A803 portions: 10% off 2 of a row of three croquettes prices them €3.00 and €2.99 and records today's second-price split from the first portion taken", async () => {
+  it("A803 portions: 10% off 2 of a row of three croquettes prices each €3.00, 10% of each portion, where one line prices them €3.00 and €2.99 with a second-price split", async () => {
     const {
       grouped,
       portions,
@@ -856,23 +1035,99 @@ describe("A803 portions: part of a row, and a row's extras", () => {
       quantity: "2",
     });
 
-    expectSameMoney(grouped, portions);
-    expect(grouped.record.splits).toHaveLength(2);
+    expectSameMoneyBut(grouped, portions, {
+      due: ["11.82", "11.83"],
+      record: [
+        {
+          lineId: "Croquettes 3.00",
+          action: "discount_percent",
+          quantity: 2000,
+          lineQuantity: 2000,
+          reduction: 67,
+          nominalValue: 666,
+          beforeAmount: 666,
+          afterAmount: 599,
+          stage: "fired",
+          lineName: "Croquettes",
+          lineListUnitPrice: 333,
+          splits: ['{"from":"Croquettes 3.00","to":"Croquettes 2.99"}'],
+        },
+        {
+          lineId: "Croquettes 3.00",
+          action: "discount_percent",
+          quantity: 2000,
+          lineQuantity: 2000,
+          reduction: 66,
+          nominalValue: 666,
+          beforeAmount: 666,
+          afterAmount: 600,
+          stage: "fired",
+          lineName: "Croquettes",
+          lineListUnitPrice: 333,
+          splits: [],
+        },
+      ],
+      filed: [
+        [
+          '{"name":"Bread","quantity":1000,"unit":227,"base":227,"gross":250,"listGross":null,"listUnit":null,"under":null}',
+          '{"name":"Croquettes","quantity":1000,"unit":272,"base":272,"gross":299,"listGross":333,"listUnit":333,"under":null}',
+          '{"name":"Croquettes","quantity":1000,"unit":273,"base":273,"gross":300,"listGross":333,"listUnit":333,"under":null}',
+          '{"name":"Croquettes","quantity":1000,"unit":303,"base":303,"gross":333,"listGross":null,"listUnit":null,"under":null}',
+        ],
+        [
+          '{"name":"Bread","quantity":1000,"unit":227,"base":227,"gross":250,"listGross":null,"listUnit":null,"under":null}',
+          '{"name":"Croquettes","quantity":1000,"unit":303,"base":303,"gross":333,"listGross":null,"listUnit":null,"under":null}',
+          '{"name":"Croquettes","quantity":2000,"unit":273,"base":545,"gross":600,"listGross":666,"listUnit":333,"under":null}',
+        ],
+      ],
+      total: [1182, 1183],
+      vat: [
+        [{ rate: "10.00", base: "10.75", tax: "1.07" }],
+        [{ rate: "10.00", base: "10.75", tax: "1.08" }],
+      ],
+      receiptLines: [
+        [
+          ["1", "2.50", []],
+          ["1", "2.99", []],
+          ["1", "3.00", [{ kind: "discount", percentBp: 1000, amount: "0.67" }]],
+          ["1", "3.33", []],
+        ],
+        [
+          ["1", "2.50", []],
+          ["1", "3.33", []],
+          ["2", "6.00", [{ kind: "discount", percentBp: 1000, amount: "0.66" }]],
+        ],
+      ],
+      printed: [
+        [
+          '["1  Country bread                      2,50"]',
+          '["1  Ham croquettes                     3,33","  Descuento 10%                      -0,67"]',
+          '["1  Ham croquettes                     3,33"]',
+          '["1  Ham croquettes                     3,33"]',
+        ],
+        [
+          '["1  Country bread                      2,50"]',
+          '["1  Ham croquettes                     3,33"]',
+          '["2  Ham croquettes                     6,66","   3,33 € por unidad","  Descuento 10%                      -0,66"]',
+        ],
+      ],
+      printedTotal: ["TOTAL         11,82 €", "TOTAL         11,83 €"],
+    });
+    // The part is split off one line when given, so its record names only the second price's split.
+    expect(grouped.record.splits).toHaveLength(1);
     const members = await dishesNamed(bill.billId, "Croquettes");
     expect((await pricesOf(bill.billId)).map(([, unit]) => unit)).toEqual([
       "3.33",
       "3.00",
-      "2.99",
+      "3.00",
       "2.50",
     ]);
-    expect(await recordedOn(bill.billId)).toMatchObject([
-      {
-        splits: [
-          { from: members[0], to: members[1] },
-          { from: members[1], to: members[2] },
-        ],
-      },
-    ]);
+    const [record, ...more] = await recordedOn(bill.billId);
+    expect(more).toEqual([]);
+    expect({ lineId: record!.lineId, splits: record!.splits ?? [] }).toEqual({
+      lineId: members[1],
+      splits: [],
+    });
   });
 
   it("A803 portions: €0.01 off 2 of a row of three breads files the full-price bread taken with the one not taken, as one row (a stated difference from today's three rows)", async () => {
@@ -891,7 +1146,44 @@ describe("A803 portions: part of a row, and a row's extras", () => {
         .sort((x, y) => x[0]! - y[0]! || x[2]! - y[2]!);
 
     expect(portions.total).toBe(grouped.total);
-    expect(portions.record).toEqual(grouped.record);
+    // The cent is shared over the two portions, all of it to the earlier one (plan D10), so the
+    // record names that portion alone; one line records the part split off, with its split.
+    const taken = ({
+      lineId,
+      quantity,
+      lineQuantity,
+      nominalValue,
+      beforeAmount,
+      afterAmount,
+      splits,
+    }: Outcome["record"]) => ({
+      lineId,
+      quantity,
+      lineQuantity,
+      nominalValue,
+      beforeAmount,
+      afterAmount,
+      splits,
+    });
+    expect({ ...portions.record, ...taken(grouped.record) }).toEqual(grouped.record);
+    expect(taken(grouped.record)).toEqual({
+      lineId: "Bread 2.50",
+      quantity: 2000,
+      lineQuantity: 2000,
+      nominalValue: 500,
+      beforeAmount: 500,
+      afterAmount: 499,
+      splits: ['{"from":"Bread 2.50","to":"Bread 2.49"}'],
+    });
+    expect(taken(portions.record)).toEqual({
+      lineId: "Bread 2.49",
+      quantity: 1000,
+      lineQuantity: 1000,
+      nominalValue: 250,
+      beforeAmount: 250,
+      afterAmount: 249,
+      splits: [],
+    });
     expect(shape(grouped.filed)).toEqual([
       [1000, 226, 249],
       [1000, 227, 250],
@@ -972,6 +1264,7 @@ describe("A803 portions: part of a row, and a row's extras", () => {
     );
 
     await adjust(billId, { ...tenOff, lineId: members[0]!, lineIds: members, quantity: "1" });
+    await crystallised(venue, billId);
 
     expect((await pricesOf(billId)).map(([, unit]) => unit)).toEqual(["3.33", "3.00", "3.33"]);
   });
@@ -1032,7 +1325,12 @@ async function stateOf(billId: string) {
       .where(eq(workingOrders.id, billId));
     return { order };
   });
-  return { ...state, recorded: await recordedOn(billId), rows: await rowsOf(venue, billId) };
+  return {
+    ...state,
+    recorded: await recordsOn(billId),
+    held: await inTx(venue, (tx) => discountRowsHeldOn(tx, billId)),
+    rows: await rowsOf(venue, billId),
+  };
 }
 
 /** `ask` is refused with `code` (and `params`, when given), changing nothing. */
@@ -1320,7 +1618,8 @@ describe("A803 portions: a replayed row request", () => {
     );
 
     expect(again).toEqual(first);
-    expect(await recordedOn(billId)).toMatchObject([{ reduction: 100, lineQuantity: 3000 }]);
+    // 10% of each €3.33 portion, €0.33 rounded half up (spec 6.1, 7.1 step 2).
+    expect(await recordedOn(billId)).toMatchObject([{ reduction: 99, lineQuantity: 3000 }]);
   });
 });
 
@@ -1348,7 +1647,7 @@ describe("A803 portions: the adjustment routes name a row", () => {
     );
   }
 
-  it("A803 portions: 10% off a row through the route takes €1.00 off the three, and its preview names the row's first portion", async () => {
+  it("A803 portions: 10% off a row through the route takes €0.99 off the three, 10% of each portion, and its preview names the row's first portion", async () => {
     const { billId } = await portionsBill([{ name: "Croquettes", quantity: "3" }]);
     const members = await dishesNamed(billId, "Croquettes");
     const body = { ...tenOff, lineId: members[1], lineIds: [members[1], members[0], members[2]] };
@@ -1372,7 +1671,7 @@ describe("A803 portions: the adjustment routes name a row", () => {
     const applied = await post(billId, body);
     expect(applied.status, JSON.stringify(applied.json)).toBe(200);
     expect(await recordedOn(billId)).toMatchObject([
-      { lineId: members[0], reduction: 100, quantity: 3000, lineQuantity: 3000 },
+      { lineId: members[0], reduction: 99, quantity: 3000, lineQuantity: 3000 },
     ]);
   });
 
@@ -1475,12 +1774,15 @@ describe("A803 portions: the lines a comp or discount covered", () => {
         .map((row) => row.lineId)
         .sort(),
     );
-    expect(covered).toEqual([
-      [croquetteLineIds[1]!, croquetteLineIds[2]!].sort(),
-      [...olives].sort(),
-      [burger[0]!],
-      [croquetteLineIds[0]!],
-    ]);
+    // Written together at the invoice, the records' order is the working-out's, not the giving's.
+    expect(sortedJson(covered)).toEqual(
+      sortedJson([
+        [croquetteLineIds[1]!, croquetteLineIds[2]!].sort(),
+        [...olives].sort(),
+        [burger[0]!],
+        [croquetteLineIds[0]!],
+      ]),
+    );
   });
 
   it("A803 portions: a discount of the whole bill, and one on an unbound line, record what they took off each line", async () => {
@@ -1507,11 +1809,11 @@ describe("A803 portions: the lines a comp or discount covered", () => {
  * each record's rows, each prorated by the quantity its line holds now, add up to its reduction.
  * The sum cannot see a row's amount and quantity scaled alike; the strings do. */
 async function takenOn(billId: string, copied = false): Promise<string[][]> {
+  const records = await recordedOn(billId);
   const ids = await describeIds(billId);
   const quantityNow = new Map(
     (await rowsOf(venue, billId)).map((row) => [row.id, Number(row.quantity) * 1000]),
   );
-  const records = await recordedOn(billId);
   const rows = await inTx(venue, (tx) => tx.select().from(adjustmentLines));
   return records.map((record) => {
     const own = rows.filter((row) => row.adjustmentId === record.id);
@@ -1599,10 +1901,10 @@ describe("A803 portions: what each comp or discount took off each line (plan D37
     const [line] = await dishesNamed(billId, "Croquettes");
     await adjust(billId, { ...tenOff, lineId: line! });
 
-    expect(await dishesNamed(billId, "Croquettes")).toHaveLength(2);
     expect(await takenOn(billId)).toEqual([
       ["Croquettes 2.99 off 0.34 of 1.000", "Croquettes 3.00 off 0.66 of 2.000"],
     ]);
+    expect(await dishesNamed(billId, "Croquettes")).toHaveLength(2);
   });
 
   it("A803 portions: a part of an unbound line records its row on the part carved off", async () => {
@@ -1864,10 +2166,15 @@ describe("A803 portions: a row's approval verdicts are one line's", () => {
 
       expect(await asked(billId, fifth(rest!))).toBeNull();
       expect(await asked(billId, fifth(part!))).toMatchObject(ASKS);
-      expect(await takenOn(billId)).toEqual([
-        ["Burger 6.75 off 9.00 of 3.000", "Burger 9.00 off 9.00 of 3.000"],
-        ["Burger 6.75 off 2.25 of 1.000"],
-      ]);
+      // The first 25% is held on the line and copied to the part split off it (plan D10), so its
+      // record takes from each part what it holds there.
+      // Both written at the invoice, often in one millisecond, so in either order.
+      expect(sortedJson(await takenOn(billId))).toEqual(
+        sortedJson([
+          ["Burger 6.75 off 3.00 of 1.000", "Burger 9.00 off 6.00 of 2.000"],
+          ["Burger 6.75 off 2.25 of 1.000"],
+        ]),
+      );
     });
 
     it("A803 portions: H1c — 25% off 2 of 3, then 1 of that part: 20% on the last part asks", async () => {
@@ -1879,10 +2186,13 @@ describe("A803 portions: a row's approval verdicts are one line's", () => {
       const [, , last] = await dishesNamed(billId, "Burger");
 
       expect(await asked(billId, fifth(last!))).toMatchObject(ASKS);
-      expect(await takenOn(billId)).toEqual([
-        ["Burger 6.75 off 6.00 of 2.000", "Burger 9.00 off 6.00 of 2.000"],
-        ["Burger 6.75 off 2.25 of 1.000"],
-      ]);
+      // Both written at the invoice, often in one millisecond, so in either order.
+      expect(sortedJson(await takenOn(billId))).toEqual(
+        sortedJson([
+          ["Burger 6.75 off 3.00 of 1.000", "Burger 9.00 off 3.00 of 1.000"],
+          ["Burger 6.75 off 2.25 of 1.000"],
+        ]),
+      );
     });
   });
 
@@ -1931,11 +2241,23 @@ describe("A803 portions: a row of two sends", () => {
 
     const one = await outcomeOf(today.billId);
     const sends = await outcomeOf(twoSends.billId);
-    expect(sends.record).toEqual(one.record);
-    expect(sends.total).toBe(one.total);
-    // €13.32 less €1.33: three at €3.00 and one at €2.99. One line files two rows; each send's
-    // portions are filed apart, the €2.99 one with its send's €3.00 one apart from it.
+    // One line: €13.32 less €1.33, three at €3.00 and one at €2.99. The row: 10% of each portion,
+    // €0.33 rounded half up, four at €3.00 (spec 6.1, 7.1 step 2).
+    const taken = ({ reduction, afterAmount, splits }: Outcome["record"]) => ({
+      reduction,
+      afterAmount,
+      splits,
+    });
+    expect({ ...sends.record, ...taken(one.record) }).toEqual(one.record);
+    expect(taken(one.record)).toEqual({
+      reduction: 133,
+      afterAmount: 1199,
+      splits: ['{"from":"Croquettes 3.00","to":"Croquettes 2.99"}'],
+    });
+    expect(taken(sends.record)).toEqual({ reduction: 132, afterAmount: 1200, splits: [] });
     expect(one.total).toBe(1199);
+    expect(sends.total).toBe(1200);
+    // One line files two rows; each send's portions are filed apart.
     const shape = (filed: string[]) =>
       filed
         .map((row) => {
@@ -1948,8 +2270,7 @@ describe("A803 portions: a row of two sends", () => {
       [3000, 900],
     ]);
     expect(shape(sends.filed)).toEqual([
-      [1000, 299],
-      [1000, 300],
+      [2000, 600],
       [2000, 600],
     ]);
   });
@@ -1988,7 +2309,7 @@ describe("A803 portions: approval differences no single line can show", () => {
     }
   });
 
-  it("A803 portions: S7 — two parts carved off one row by different reasons at one price show as one row, and Crew meal's 10% more asks on the row and on the portion the other reason took to its floor", async () => {
+  it("A803 portions: S7 — two portions of one row given 50% by different reasons are two rows, and Crew meal's 10% more asks on the portion the other reason took to its floor", async () => {
     const { billId } = await portionsBill(burgers("3"));
     const row = await dishesNamed(billId, "Burger");
     await adjust(billId, crew(rowOf(row), "1"));
@@ -1996,15 +2317,19 @@ describe("A803 portions: approval differences no single line can show", () => {
       ...crew(rowOf(row.slice(0, 2)), "1"),
       reasonId: venue.reasonId.complaint,
     });
+
+    // Each portion holds its own reason's discount, so the till draws them apart (standInRow).
+    expect(await refusalOf(billId, crew(rowOf(row.slice(1)), undefined, 1000))).toEqual({
+      code: "management.request_invalid",
+    });
+    expect(await asked(billId, crew({ lineId: row[1]! }, undefined, 1000))).toMatchObject(ASKS);
+    await crystallised(venue, billId);
     expect((await pricesOf(billId)).map(([, unit]) => unit)).toEqual([
       "12.00",
       "6.00",
       "6.00",
       "2.50",
     ]);
-
-    expect(await asked(billId, crew(rowOf(row.slice(1)), undefined, 1000))).toMatchObject(ASKS);
-    expect(await asked(billId, crew({ lineId: row[1]! }, undefined, 1000))).toMatchObject(ASKS);
   });
   it("A803 portions: S5 with a bill discount — a reason's 20% off a row of three and its 10% off the whole bill, Split bill moving the first two away: 30% more on the one left goes through and 32.5% asks, on one line and on portions", async () => {
     const grouped = await groupedBill(burgers("3"));
@@ -2658,10 +2983,12 @@ describe("A803 portions: what a comp or discount took follows each line it is sp
       .sort();
   }
 
-  /** 10% off the bill's line of three burgers, as one unbound line; answers its id. */
+  /** 10% off the bill's line of three burgers, as one unbound line, written as its invoice writes
+   * it; answers its id. */
   async function tenOffThreeBurgers(bill: Bill): Promise<string> {
     const [line] = await dishesNamed(bill.billId, "Burger");
     await adjust(bill.billId, { ...tenOff, lineId: line! });
+    await crystallised(venue, bill.billId);
     return line!;
   }
 
@@ -2740,6 +3067,7 @@ describe("A803 portions: what a comp or discount took follows each line it is sp
     const { billId } = await groupedBill([{ name: "Pizza", quantity: "2", olives: 1 }]);
     const [line] = await dishesNamed(billId, "Pizza");
     await adjust(billId, { ...tenOff, lineId: line! });
+    await crystallised(venue, billId);
     await adjust(billId, { ...tenOff, lineId: line!, quantity: "1" });
 
     expect(await takenOn(billId)).toEqual([
@@ -3485,12 +3813,16 @@ describe("A803 portions: a whole-bill discount that prices a row two ways record
       ["Bottle", "20.99", "30.00"],
     ]);
     const [carved] = (await dishesNamed(grouped.billId, "Bottle")).slice(1);
-    expect((await recordedOn(grouped.billId))[1]).toMatchObject({
-      lineId: null,
+    // Written in one transaction, often in one millisecond, so found by what they name.
+    const onBill = async (billId: string) => {
+      const records = await recordedOn(billId);
+      expect(records.map((record) => record.lineId === null).sort()).toEqual([false, true]);
+      return records.find((record) => record.lineId === null);
+    };
+    expect(await onBill(grouped.billId)).toMatchObject({
       splits: [{ from: line, to: carved }],
     });
-    expect((await recordedOn(portions.billId))[1]).toMatchObject({
-      lineId: null,
+    expect(await onBill(portions.billId)).toMatchObject({
       splits: [{ from: row[0], to: row[2] }],
     });
 
@@ -3629,7 +3961,15 @@ describe("the preview's bill total", () => {
       0,
     );
 
-  it.each<[string, RoundLine[], string, Omit<Ask, "lineId" | "lineIds">, number]>([
+  it.each<
+    [
+      string,
+      RoundLine[],
+      string,
+      Omit<Ask, "lineId" | "lineIds">,
+      number | { line: number; row: number },
+    ]
+  >([
     [
       "one of three pizzas with an olive each comped",
       [{ name: "Pizza", quantity: "3", olives: 1 }],
@@ -3649,12 +3989,14 @@ describe("the preview's bill total", () => {
       [{ name: "Croquettes", quantity: "3" }],
       "Croquettes",
       { action: "discount_percent", percentBp: 1000 },
-      899,
+      // One line takes €1.00; a row 10% of each portion, €0.33 rounded half up (spec 6.1, 7.1).
+      { line: 899, row: 900 },
     ],
   ])(
     "is the total the apply leaves, today's line and portions alike: %s",
-    async (_, lines, dish, ask, after) => {
+    async (_, lines, dish, ask, shapes) => {
       for (const bound of [false, true]) {
+        const after = typeof shapes === "number" ? shapes : bound ? shapes.row : shapes.line;
         const { billId } = bound ? await portionsBill(lines) : await groupedBill(lines);
         const ids = await dishesNamed(billId, dish);
         const full: Ask = { ...ask, ...(bound ? rowOf(ids) : { lineId: ids[0]! }) };

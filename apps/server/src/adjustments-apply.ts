@@ -89,6 +89,7 @@ import {
   giveHeldDiscount,
   heldReplacement,
   heldDishTotal,
+  replacingDishTotal,
   heldTargetOf,
   type HeldTarget,
 } from "./bill-discounts-give.js";
@@ -746,7 +747,8 @@ export async function previewAdjustment(
             unitGross: money(row.unitGross),
           })),
         }));
-  const reduction = addDecimal(plan.reduction, centsToDecimal(regrouped));
+  const swapped = await replacingDishTotal(tx, cfg, ask, plan);
+  const reduction = swapped?.takes ?? addDecimal(plan.reduction, centsToDecimal(regrouped));
   const replaces = replacing?.replaces ?? (await heldReplacement(tx, ask, plan.held));
   // The trial write wakes commit observers even when its savepoint rolls back, so it runs only in the
   // cases below, where the lines alone show the wrong figures for a bill holding discounts.
@@ -763,7 +765,8 @@ export async function previewAdjustment(
         ? await previewDiscountedTotal(tx, cfg, ask, plan)
         : null;
   const billTotal =
-    plan.asked !== null
+    swapped ??
+    (plan.asked !== null
       ? { before: shownNow ?? plan.asked.now, after: plan.asked.after }
       : (shown ??
         (await billTotalOf(
@@ -772,7 +775,7 @@ export async function previewAdjustment(
           plan,
           ask.action === "cancel" ? reduction : null,
           ending,
-        )));
+        ))));
   await refuseBelowAdvances(tx, ask.orderId, async () => billTotal.after);
   if (ask.action !== "cancel") {
     await refuseOrderOverSimplifiedLimit(tx, cfg, ask.orderId, billTotal.before, billTotal.after);

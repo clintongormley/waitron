@@ -243,13 +243,47 @@ export async function heldDishTotal(
   ) {
     return null;
   }
+  const { before, after } = await givenAndUndone(tx, cfg, ask, plan, target);
+  return { before, after };
+}
+
+/**
+ * For the comp window, the bill's shown total now and once the discount on the whole bill or a set
+ * menu `plan` judged is held, and what it takes, where it replaces a dish's own discount: that
+ * dish may rejoin a set menu, which only giving it shows, so it is given, read and undone. Null
+ * for any other discount.
+ */
+export async function replacingDishTotal(
+  tx: Transaction,
+  cfg: TradingContext,
+  ask: AdjustmentAsk,
+  plan: Plan,
+): Promise<{ before: Decimal; after: Decimal; takes: Decimal } | null> {
+  const target = plan.held;
+  if (target == null || target.kind === "line" || ask.replacesDiscountId === undefined) return null;
+  const held = await readPendingDiscounts(tx, [ask.orderId]);
+  const { rows } = replacedBy(held, ask.replacesDiscountId, target);
+  if (!rows.some(({ lineId }) => lineId !== null)) return null;
+  return givenAndUndone(tx, cfg, ask, plan, target);
+}
+
+async function givenAndUndone(
+  tx: Transaction,
+  cfg: TradingContext,
+  ask: AdjustmentAsk,
+  plan: Plan,
+  target: HeldTarget,
+): Promise<{ before: Decimal; after: Decimal; takes: Decimal }> {
   const before = await storedOrderTotal(tx, ask.orderId);
-  const after = await withWriteUndone(tx, async () => {
+  const held = new Set((await readPendingDiscounts(tx, [ask.orderId])).map(({ id }) => id));
+  return withWriteUndone(tx, async () => {
     const args = { ...ask, submissionId: randomUUID() };
     await giveHeldDiscount(tx, cfg, args, plan, target, null, null, undefined, undefined);
-    return storedOrderTotal(tx, ask.orderId);
+    const takes = (await readHeldBillDiscounts(tx, ask.orderId)).worked.discounts
+      .filter(({ id }) => !held.has(id))
+      .reduce((sum, discount) => sum + discount.takes, 0);
+    return { before, after: await storedOrderTotal(tx, ask.orderId), takes: centsToDecimal(takes) };
   });
-  return { before, after };
 }
 
 /**

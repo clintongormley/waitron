@@ -53,7 +53,7 @@ import { mountTillApi } from "./till-api.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { updateHeldOrder } from "./working-order-held-write.js";
 import { parkOrder } from "./working-order-open.js";
-import { discountRowsHeldOn } from "./testing/bill-discounts.js";
+import { crystallised, discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import "./errors.js";
 import { watchDerivations, watchedOrder, watchingDerivations } from "./testing/watched-scrypt.js";
@@ -389,15 +389,6 @@ describe("weighed lines through the route (plan D4)", () => {
       "3.28",
       "29.20",
     ],
-    [
-      "€3.24 off the fish, the tie taking €29.25",
-      "Fish",
-      "2.5",
-      { action: "discount_amount", amount: "3.24" },
-      "11.70",
-      "3.23",
-      "29.25",
-    ],
   ] as const)("%s", async (_what, name, quantity, ask, unit, achieved, lineTotal) => {
     const { billId, partyId } = await billWith(venue, [{ name, quantity }]);
     const lineId = await lineIdOf(venue, billId, 1);
@@ -414,11 +405,13 @@ describe("weighed lines through the route (plan D4)", () => {
       ],
     });
     expect(applied.status).toBe(200);
+    // Held on the line until the invoice (plan A1621 PR 7c), which writes its price and record.
     expect(applied.json).toEqual({
-      adjustmentIds: [expect.any(String)],
+      adjustmentIds: [],
       revision: expect.any(Number),
       party: { id: partyId, revision: expect.any(Number) },
     });
+    await crystallised(venue, billId);
     const [row] = await rowsOf(venue, billId);
     expect(row).toMatchObject({
       unitPriceGross: unit,
@@ -427,6 +420,27 @@ describe("weighed lines through the route (plan D4)", () => {
     });
     const [recorded] = await recordedOn(billId);
     expect((recorded!.reduction / 100).toFixed(2)).toBe(achieved);
+  });
+
+  it("refuses €3.24 off the fish, which the line's whole-cent prices could take only as €3.23, in preview and apply alike, writing nothing", async () => {
+    const { billId } = await billWith(venue, [{ name: "Fish", quantity: "2.5" }]);
+    const lineId = await lineIdOf(venue, billId, 1);
+    const ask = { lineId, action: "discount_amount", amount: "3.24" };
+    const before = await rowsOf(venue, billId);
+
+    const preview = await post(billId, ask, { path: "/preview" });
+    const applied = await post(billId, ask);
+
+    for (const refused of [preview, applied]) {
+      expect(refused.status).toBe(409);
+      expect(refused.json).toMatchObject({
+        code: "adjustment.exceeds_amount",
+        params: { requested: "3.24", available: "3.23" },
+      });
+    }
+    expect(await inTx(venue, (tx) => discountRowsHeldOn(tx, billId))).toEqual([]);
+    expect(await recordedOn(billId)).toEqual([]);
+    expect(await rowsOf(venue, billId)).toEqual(before);
   });
 });
 
