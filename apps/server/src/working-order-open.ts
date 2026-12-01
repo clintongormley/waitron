@@ -163,6 +163,9 @@ export async function createOpenOrder(
   }
   const recipient =
     choice?.invoiceType === "F1" ? checkedInvoiceRecipient(choice, choice.recipient) : null;
+  if (recipient === null && choice?.recipient !== undefined && choice.recipient !== null) {
+    throw new AppError("management.request_invalid", { field: "recipient" });
+  }
   const deliveryTableId = placement.deliveryTableId ?? null;
   let effectiveZoneId = placement.zoneId;
   let copiedDining: Dining | undefined;

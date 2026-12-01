@@ -127,8 +127,8 @@ export class OverLimitChoice {
 type BoxInvoice = Pick<HeldOrder, "invoiceType" | "recipient" | "invoiceDelivery">;
 
 /** The box holds `choice` as the invoice-choice save writes it: a full invoice, every field of its
- * customer, and every field of the delivery the choice sets (the box's copy may add the device that
- * saved it), or no delivery when the choice sets none. */
+ * customer, and every field of the delivery the choice sets but its device, which the box writes as
+ * the device that saved it, or no delivery when the choice sets none. */
 function names(held: BoxInvoice, choice: HeldInvoiceChoice): boolean {
   const { recipient, delivery } = choice.invoice;
   return (
@@ -138,7 +138,8 @@ function names(held: BoxInvoice, choice: HeldInvoiceChoice): boolean {
     holds(recipient, held.recipient) &&
     (delivery === undefined
       ? held.invoiceDelivery === undefined
-      : held.invoiceDelivery !== undefined && holds(held.invoiceDelivery, delivery))
+      : held.invoiceDelivery !== undefined &&
+        holds(held.invoiceDelivery, { ...delivery, deviceId: undefined }))
   );
 }
 

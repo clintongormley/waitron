@@ -64,8 +64,8 @@ export function mountTillWorkingOrderRoutes(
   fiscal: TillSaleDeps,
   readEmailTransport: (tx: Transaction) => Promise<boolean>,
 ): void {
-  // Idempotent on the client-minted `body.id`: a re-sent park replays the existing open order's
-  // answer, marked `replayed`.
+  // Idempotent on the client-minted `body.id`: a re-sent park that collides on the primary key, or
+  // carries a choice, replays the existing open order's answer, marked `replayed`.
   app.post("/api/working-orders", (c) =>
     runBodyCourse(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });

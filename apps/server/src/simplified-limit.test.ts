@@ -1061,7 +1061,7 @@ describe("parking a basket over the limit with a full-invoice customer", () => {
     expect({ ...written(), orders: count("working_orders") }).toEqual(before);
   });
 
-  it("refuses a re-sent park without a choice that fails before its insert, though the id is open", async () => {
+  it("refuses a choice-less park reusing an open order's id that fails before its insert", async () => {
     const id = randomUUID();
     const first = await park(id, { invoiceType: "F1", recipient: customer });
     expect(first.status, JSON.stringify(first.json)).toBe(200);

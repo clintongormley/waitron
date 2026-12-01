@@ -173,9 +173,9 @@ describe("OverLimitChoice.saveFirst after a save whose answer may have been lost
 
   const email = (recipient: string) => ({ medium: "email" as const, recipient });
 
-  it("carries on when the box holds the choice's delivery with the device the box adds", async () => {
+  it("carries on when the box holds the choice's delivery under the device the box writes", async () => {
     const { store, choice } = savedAt3();
-    choice.invoice.delivery = { medium: "a4", pagePrinterId: "page-1" };
+    choice.invoice.delivery = { medium: "a4", pagePrinterId: "page-1", deviceId: "till-2" };
     const parks = new OverLimitChoice(store, () => ({
       choice,
       limit: "20.00",
