@@ -255,6 +255,8 @@ export const initialOwnerValencia = {
     "La configuració conté més dades de les que pot comprovar l’opció Torna a començar i no es pot esborrar. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restaures una còpia de seguretat.",
   wipeUnreadable:
     "El servidor no pot llegir alguns fitxers de la configuració i no et deixa esborrar-la. Si tries Torna a connectar, no es canvia res. Si reinstal·les Waitron, el servidor torna a començar de zero i es perden totes les dades, incloses les vendes, llevat que després restaures una còpia de seguretat.",
+  wipeFault:
+    "Un error de Waitron impedix esborrar la configuració. Si tries Torna a connectar, no es canvia res.",
   wipeInsecure:
     "Per a esborrar la configuració, establix una connexió segura amb el servidor i obri-hi esta pàgina.",
   setupFinished:

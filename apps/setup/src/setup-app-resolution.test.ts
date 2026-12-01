@@ -1785,43 +1785,65 @@ it("the stop confirmation says it cannot be undone and ends the setup for whoeve
   );
 });
 
-it("a stop the box refuses as Start again would draws the summary's refusal words", async () => {
-  const t = initialOwnerStrings.en;
-  const { app, requests } = await mount({
-    resolution: false,
-    intercept(path) {
-      if (path.endsWith("/resolution/stop"))
-        return Response.json({ error: { code: "setup.not_ready", params: {} } }, { status: 409 });
-    },
-  });
-  await click(app, "start-again");
-  await expect.poll(() => q(app, "confirm-stop")).not.toBeNull();
-  await click(app, "confirm-stop");
-  await expect.poll(() => q(app, "start-again-refused")?.textContent).toContain(t.wipeFault);
-  expect(stopRequests(requests)).toHaveLength(1);
-  expect(app.shadowRoot!.textContent).not.toContain(t.stopped);
-  expect(q(app, "confirm-stop")).toBeNull();
-});
+it.each([
+  ["en-GB", initialOwnerStrings.en.wipeFault, initialOwnerStrings.en.stopped],
+  [
+    "ca-ES-valencia",
+    "Un error de Waitron impedix esborrar la configuració. Si tries Torna a connectar, no es canvia res.",
+    "La configuració s’ha parat i no s’ha esborrat res.",
+  ],
+] as const)(
+  "a stop the box refuses as Start again would draws the summary's refusal words in %s",
+  async (locale, words, stopped) => {
+    const { app, requests } = await mount({
+      resolution: false,
+      intercept(path) {
+        if (path.endsWith("/resolution/stop"))
+          return Response.json({ error: { code: "setup.not_ready", params: {} } }, { status: 409 });
+      },
+    });
+    setLocale(locale);
+    await app.updateComplete;
+    await click(app, "start-again");
+    await expect.poll(() => q(app, "confirm-stop")).not.toBeNull();
+    await click(app, "confirm-stop");
+    await expect.poll(() => q(app, "start-again-refused")?.textContent).toContain(words);
+    expect(stopRequests(requests)).toHaveLength(1);
+    expect(app.shadowRoot!.textContent).not.toContain(stopped);
+    expect(q(app, "confirm-stop")).toBeNull();
+  },
+);
 
-it("a stop refused setup.attempt_conflict says the setup changed", async () => {
-  const t = initialOwnerStrings.en;
-  const { app } = await mount({
-    resolution: false,
-    intercept(path) {
-      if (path.endsWith("/resolution/stop"))
-        return Response.json(
-          { error: { code: "setup.attempt_conflict", params: {} } },
-          { status: 409 },
-        );
-    },
-  });
-  await click(app, "start-again");
-  await expect.poll(() => q(app, "confirm-stop")).not.toBeNull();
-  await click(app, "confirm-stop");
-  await expect.poll(() => formErrors(app).filter(Boolean)).toEqual([t.heldChanged]);
-  expect(app.shadowRoot!.textContent).not.toContain(t.stopped);
-  expect(q<WtButton>(app, "start-again").disabled).toBe(false);
-});
+it.each([
+  ["en-GB", initialOwnerStrings.en.heldChanged, initialOwnerStrings.en.stopped],
+  [
+    "ca-ES",
+    "La configuració ha canviat des que aquesta pàgina la va llegir. Torna-ho a provar.",
+    "La configuració s’ha aturat i no s’ha esborrat res.",
+  ],
+] as const)(
+  "a stop refused setup.attempt_conflict says the setup changed in %s",
+  async (locale, words, stopped) => {
+    const { app } = await mount({
+      resolution: false,
+      intercept(path) {
+        if (path.endsWith("/resolution/stop"))
+          return Response.json(
+            { error: { code: "setup.attempt_conflict", params: {} } },
+            { status: 409 },
+          );
+      },
+    });
+    setLocale(locale);
+    await app.updateComplete;
+    await click(app, "start-again");
+    await expect.poll(() => q(app, "confirm-stop")).not.toBeNull();
+    await click(app, "confirm-stop");
+    await expect.poll(() => formErrors(app).filter(Boolean)).toEqual([words]);
+    expect(app.shadowRoot!.textContent).not.toContain(stopped);
+    expect(q<WtButton>(app, "start-again").disabled).toBe(false);
+  },
+);
 
 it("on the repair page Start again goes straight to what it deletes", async () => {
   const { app, requests } = await mount({ resolution: true });

@@ -77,6 +77,13 @@ it.each([
     "Restaura des d’una còpia de seguretat",
   ],
   ["restore.drive.look_again", "Torna a cercar", "Torna a cercar"],
+  [
+    "restore.replace_warning",
+    "La restauració substitueix la base de dades que ja hi ha al servidor.",
+    "La restauració substituïx la base de dades que ja hi ha al servidor.",
+  ],
+  ["restore.environment_live", "Real", "Real"],
+  ["mode_pill.live", "Real", "Real"],
   ["handover.heading", "Traspassa el local", "Traspassa el local"],
   ["done.heading", "Configuració completada", "Configuració completada"],
   ["reset.submit", "Restableix aquest servidor", "Restablix este servidor"],
@@ -101,5 +108,15 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     expect(t("handover.emergency.main_answering_body", locale)).toContain(
       t("handover.emergency.leave", locale),
     );
+  },
+);
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "names the dashboard's actions in the completed join and switch wording in %s",
+  (locale) => {
+    expect(t("done.joining.ended_status", locale)).toContain("Retirar del local");
+    expect(t("done.joining.ended_status", locale)).toContain("Remove from venue");
+    expect(t("handover.emergency.done_action", locale)).toContain("Borrar y retirar");
+    expect(t("handover.emergency.done_action", locale)).toContain("Wipe and remove");
   },
 );

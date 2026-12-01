@@ -488,7 +488,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.environment_help_label": "Ajuda sobre l’entorn de la còpia de seguretat",
   "restore.environment_help":
     "Tria l’entorn d’on prové la còpia. Una còpia de preparació o de demostració no es pot convertir en una base de dades en funcionament.",
-  "restore.environment_live": "En funcionament",
+  "restore.environment_live": "Real",
   "restore.environment_preproduction": "Preparació o demostració",
   "restore.environment_followed":
     "La còpia és de l’entorn «{environment}». S’ha actualitzat el camp Entorn de la còpia de seguretat.",
@@ -649,6 +649,7 @@ export const restoreValencia = {
   "restore.allocation_download": "Guarda la sol·licitud",
   "restore.preview_no_master_key":
     "Esta còpia no té clau mestra i no es pot restaurar. Tria una còpia més recent.",
+  "restore.replace_warning": "La restauració substituïx la base de dades que ja hi ha al servidor.",
   "restore.preview_keep_keys":
     "Conserva les claus mestres antigues mentres quede alguna còpia que les faça servir.",
   "restore.preview_failed": "No s’ha pogut revisar esta còpia.",
