@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { parties, workingOrders } from "@waitron/db";
+import { departmentTransferRequests, departments, parties, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
+import { closeEmptyBill } from "./bill-close.js";
 import { readCancellationContext } from "./line-cancel-context.js";
 import { saveDraft } from "./order-drafts.js";
+import { TradingAdmission } from "./trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
 import {
@@ -112,12 +114,14 @@ describe("POST /api/bills/:id/close", () => {
     const otherBefore = await billOf(others[0]!);
     const filedBefore = fiscalRows();
     const revisionBefore = (await partyOf(p.partyId)).revision;
+    const billRevisionBefore = (await billOf(p.billId)).revision;
 
     const answer = await close(p.billId, await closeBody(p));
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(answer.json).toEqual({ state: "bill_closed" });
     expect((await billOf(p.billId)).status).toBe("abandoned");
+    expect((await billOf(p.billId)).revision).toBeGreaterThan(billRevisionBefore);
     const party = await partyOf(p.partyId);
     expect(party.state).toBe("open");
     expect(party.revision).toBeGreaterThan(revisionBefore);
@@ -241,5 +245,85 @@ describe("POST /api/bills/:id/close", () => {
       params: { workingOrderId: id },
     });
     expect((await billOf(id)).status).toBe("open");
+  });
+
+  it("withdraws a transfer to another department the bill was waiting on", async () => {
+    const p = await emptiedBill();
+    const [source, destination] = await venue.db
+      .insert(departments)
+      .values([
+        { name: "Close source", tradingName: "Close source" },
+        { name: "Close destination", tradingName: "Close destination" },
+      ])
+      .returning({ id: departments.id });
+    const [request] = await venue.db
+      .insert(departmentTransferRequests)
+      .values({
+        tabId: p.billId,
+        sourceDepartmentId: source!.id,
+        destinationDepartmentId: destination!.id,
+        senderId: venue.staffId,
+      })
+      .returning({ id: departmentTransferRequests.id });
+
+    const answer = await close(p.billId, await closeBody(p));
+
+    expect(answer.json).toEqual({ state: "bill_closed" });
+    const [after] = await venue.db
+      .select({ status: departmentTransferRequests.status })
+      .from(departmentTransferRequests)
+      .where(eq(departmentTransferRequests.id, request!.id));
+    expect(after!.status).toBe("withdrawn");
+  });
+
+  it("refuses a bill copied from the old box whose question nobody has answered", async () => {
+    const p = await emptiedBill();
+    await venue.db
+      .update(workingOrders)
+      .set({ beforeRestore: true })
+      .where(eq(workingOrders.id, p.billId));
+
+    const answer = await close(p.billId, await closeBody(p));
+
+    expect(answer.json).toMatchObject({
+      code: "copied_bill.unanswered",
+      params: { workingOrderId: p.billId },
+    });
+    expect((await billOf(p.billId)).status).toBe("open");
+  });
+
+  it("refuses an edit state another till moved on since this one read it", async () => {
+    const p = await emptiedBill();
+    const body = await closeBody(p);
+    const [edit] = body.expectedEdits;
+
+    const answer = await close(p.billId, {
+      ...body,
+      expectedEdits: [{ ...edit!, editorVersion: edit!.editorVersion + 1 }],
+    });
+
+    expect(answer.json).toMatchObject({ code: "draft.out_of_date", params: { billId: p.billId } });
+    expect((await billOf(p.billId)).status).toBe("open");
+  });
+
+  it("refuses while trading is not admitted", async () => {
+    const p = await emptiedBill();
+    const body = await closeBody(p);
+    const billBefore = await billOf(p.billId);
+
+    const refused = inTx(venue, (tx) =>
+      closeEmptyBill(tx, venue.cfg, p.billId, {
+        ...body,
+        operatorId: venue.staffId,
+        admission: new TradingAdmission(),
+      }),
+    );
+
+    await expect(refused).rejects.toMatchObject({
+      code: "venue.time_zone_not_ready",
+      params: { reason: "unchecked" },
+    });
+    expect(await billOf(p.billId)).toEqual(billBefore);
+    expect((await partyOf(p.partyId)).revision).toBe(body.expectedPartyRevision);
   });
 });

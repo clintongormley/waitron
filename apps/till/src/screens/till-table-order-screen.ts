@@ -171,6 +171,7 @@ import {
 import {
   billLabel,
   billLabelInText,
+  billClosable,
   billName,
   billNumberLabel,
   canCloseRefundedZeroBill,
@@ -306,7 +307,6 @@ import {
 import {
   billActionRow,
   billActions,
-  billClosable,
   billControlStyles,
   billSwitcher,
   discountBillRow,

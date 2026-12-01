@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
 import { workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
-import { guardPathParty, requireUntouched, type BillCommand } from "./bill-actions.js";
+import { guardPathParty, refuseClosedBill, type BillCommand } from "./bill-actions.js";
 import { requireBillEditors } from "./bill-editing.js";
+import { refuseBillWithPayments } from "./bill-payment-rows.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { VENUE_SERVICE } from "./modules.js";
 import type { BillEditExpected } from "./order-drafts.js";
-import { checkAndBumpParty } from "./parties.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { TradingContext } from "./trading-context.js";
 import { bumpRevision } from "./working-order-edit-state.js";
@@ -23,9 +24,11 @@ export async function closeEmptyBill(
   command: BillCommand & { expectedEdits: BillEditExpected[]; admission: TradingAdmission },
 ): Promise<{ state: "bill_closed" }> {
   await requireEconomicWrite(tx, cfg, command.admission);
-  const { partyId } = await guardPathParty(tx, billId, command, { bump: false });
+  const { partyId, status } = await guardPathParty(tx, billId, command);
   if (partyId === null) throw new AppError("bill.other_party", { workingOrderId: billId });
-  await requireUntouched(tx, billId);
+  refuseClosedBill(billId, status);
+  await refuseBillWithPayments(tx, billId);
+  await refuseUnansweredCopiedBill(tx, [billId]);
   // Sending a dish leaves the party's revision alone, so a dish sent from another till since this
   // one read the bill is found only here.
   const [line] = await tx
@@ -37,7 +40,6 @@ export async function closeEmptyBill(
   await requireBillEditors(tx, [billId], command.operatorId, command.expectedEdits);
   await assertBillHasNoUnsent(tx, billId);
 
-  await checkAndBumpParty(tx, partyId, command.expectedPartyRevision!, "open");
   await bumpRevision(tx, [billId]);
   await tx.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, billId));
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);

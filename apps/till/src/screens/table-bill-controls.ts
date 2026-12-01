@@ -257,12 +257,6 @@ export function discountBillRow(
   );
 }
 
-/** An open bill with no dish sent or waiting to send and nothing paid, which the server closes
- * without filing anything (`closeEmptyBill`, apps/server/src/bill-close.ts). */
-export function billClosable(bill: PartyBill, sentLines: number, draftLines: number): boolean {
-  return bill.status === "open" && !bill.hasPayments && sentLines === 0 && draftLines === 0;
-}
-
 export function billActions(
   bill: PartyBill,
   items: readonly (TemplateResult | typeof nothing)[],

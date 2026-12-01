@@ -4953,6 +4953,7 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
     it.each([
       ["a bill still owing money", bill("wo-7", 1)],
       ["a bill holding only a free dish", empty("wo-7", 1)],
+      ["a presented bill", bill("wo-7", 1, { status: "placed" })],
     ])("beside %s, closes the bill alone and shows that bill", async (_, other) => {
       const el = await closeEmpty([other]);
 
@@ -4965,6 +4966,64 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
       expect(tableOrder(el)!.orderId).toBe("wo-7");
       expect(rows(el)).toEqual(["wo-7"]);
       expect(banner(el)).toBeNull();
+      const [closing] = vi.mocked(api.closeBill).mock.invocationCallOrder;
+      expect(
+        vi.mocked(api.getPartyBills).mock.invocationCallOrder.filter((order) => order > closing!),
+      ).toHaveLength(1);
+    });
+
+    it("when another till paid the other bill meanwhile, finishes the table at the party's new revision", async () => {
+      const closed = () => vi.mocked(api.closeBill).mock.calls.length > 0;
+      const el = await closeEmpty([], {
+        getPartyBills: vi.fn(async () => [
+          bill("wo-7", 1, closed() ? { status: "settled", outstanding: "0.00" } : {}),
+          empty("wo-8", 2, closed() ? { status: "abandoned" } : {}),
+        ]),
+        getTablesState: vi.fn(async () => [
+          closed() ? { ...openTable, party: { ...openTable.party!, revision: 4 } } : openTable,
+        ]),
+      });
+
+      expect(api.closeBill).toHaveBeenCalledOnce();
+      expect(api.finishTable).toHaveBeenCalledWith("v-2", 4, expect.any(Array));
+      expect(tableOrder(el)).toBeNull();
+    });
+
+    it("when the other bill was paid meanwhile but the floor cannot be read, does not finish the table and says so", async () => {
+      const closed = () => vi.mocked(api.closeBill).mock.calls.length > 0;
+      const el = await closeEmpty([], {
+        getPartyBills: vi.fn(async () => [
+          bill("wo-7", 1, closed() ? { status: "settled", outstanding: "0.00" } : {}),
+          empty("wo-8", 2, closed() ? { status: "abandoned" } : {}),
+        ]),
+        getTablesState: vi.fn(async () => {
+          if (closed()) throw new Error("offline");
+          return [openTable];
+        }),
+      });
+
+      expect(api.closeBill).toHaveBeenCalledOnce();
+      expect(api.finishTable).not.toHaveBeenCalled();
+      expect(banner(el)?.textContent?.trim()).toBe(t("table.reread_failed"));
+    });
+
+    it("a copied bill nobody has answered asks Has this table paid? of it", async () => {
+      const el = await closeEmpty([], {
+        getPartyBills: vi
+          .fn()
+          .mockResolvedValue([bill("wo-7", 1), empty("wo-8", 2, { fromCopy: true, revision: 5 })]),
+        closeBill: vi.fn().mockRejectedValue({
+          code: "copied_bill.unanswered",
+          status: 409,
+          workingOrderId: "wo-8",
+        }),
+      });
+
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull(),
+      );
+      expect(banner(el)?.textContent ?? "").not.toContain(t("table.error"));
+      expect(tableOrder(el)!.orderId).toBe("wo-8");
     });
 
     it.each([

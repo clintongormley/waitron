@@ -18603,14 +18603,15 @@ export class TillApp extends LitElement {
     if (this.#billCompositionCurrent(asked)) await this.#refreshBillDraft();
   }
 
-  /** Close this bill. When no other bill of the party is one Finish table waits on, the table is
-   * finished through Finish table instead; otherwise this bill alone is closed and the bill
-   * {@link billToShow} picks is shown. */
+  /** Close this bill. When no other bill of the party is one Finish table waits on, before the
+   * close or in the bills read after it, the table is finished through Finish table; otherwise this
+   * bill alone is closed and the bill {@link billToShow} picks is shown. */
   async #onCloseBill(): Promise<void> {
     const billId = this.activeTabId;
     if (billId === undefined) return;
     if (!this.partyBills.some((bill) => bill.workingOrderId !== billId && finishWaitsOn(bill)))
       return this.#onFinishTable();
+    let finish = false;
     await this.#ownBillsChange(async () => {
       this.errorKey = undefined;
       const asked = this.#billComposition([billId]);
@@ -18621,23 +18622,44 @@ export class TillApp extends LitElement {
           expectedEdits: asked.expectedEdits,
         });
       } catch (error) {
-        if (!this.#billCompositionCurrent(asked) || this.#offerBillEditConflicts(error, asked))
+        if (!this.#billCompositionCurrent(asked)) return;
+        if (this.#copiedBills.refused(error, billId) || this.#offerBillEditConflicts(error, asked))
           return;
-        const code = (error as { code?: string } | undefined)?.code;
-        if (code === "bill.not_empty" || isPaymentsReceived(error)) {
-          this.errorKey = code === "bill.not_empty" ? { code } : "table.close_bill_paid";
+        if ((error as { code?: string } | undefined)?.code === "bill.not_empty") {
+          this.errorKey = { code: "bill.not_empty" };
+          await this.#loadLinesAndBills();
+        } else if (isPaymentsReceived(error)) {
+          this.errorKey = "table.close_bill_paid";
           await this.#loadLinesAndBills();
         } else await this.#onBillPairRefusal(error);
         return;
       }
       if (!this.#billCompositionCurrent(asked)) return;
+      const known = this.partyBills;
       const { bills } = await this.#loadPartyBills(undefined, false);
       if (!this.#billCompositionCurrent(asked)) return;
-      const next = billToShow(undefined, bills ?? []);
+      if (bills !== null && !bills.some(finishWaitsOn)) {
+        // Paying a bill leaves the party's revision alone, so another till's payment since this
+        // one read the bills is found only here; the close moved the revision Finish table sends.
+        const floorRead = await this.#refreshFloor();
+        if (!this.#billCompositionCurrent(asked)) return;
+        if (!floorRead) {
+          this.errorKey = "table.reread_failed";
+          return;
+        }
+        this.#rememberOrderParty();
+        finish = true;
+        return;
+      }
+      const next = billToShow(
+        undefined,
+        (bills ?? known).filter((bill) => bill.workingOrderId !== billId),
+      );
       if (next !== undefined) this.#chooseBill(next);
-      await this.#loadLinesAndBills();
+      await this.#loadTabLines();
       void this.#refreshFloor();
     });
+    if (finish) await this.#onFinishTable();
   }
 
   /** Opens the full-invoice question merging the event's bill into the one on screen raises in

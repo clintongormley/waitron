@@ -73,24 +73,6 @@ export function refuseClosedBill(billId: string, status: BillStatus): void {
 }
 
 /**
- * Refuse a bill that is not untouched: missing, paid, abandoned or presented, or holding any
- * payment, one given back in full included.
- */
-export async function requireUntouched(tx: Transaction, billId: string): Promise<void> {
-  const [bill] = await tx
-    .select({ status: workingOrders.status })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, billId));
-  if (bill === undefined) throw new AppError("tab.not_open", { tabId: billId });
-  await refuseTouched(tx, billId, bill.status);
-}
-
-async function refuseTouched(tx: Transaction, billId: string, status: BillStatus): Promise<void> {
-  refuseClosedBill(billId, status);
-  await refuseBillWithPayments(tx, billId);
-}
-
-/**
  * The party of the path bill, checked and moved on (`party.not_open`, then `party.out_of_date`).
  * A command naming a party the bill is not in is `party.out_of_date` whatever revision it sends,
  * or `party.not_open` when no party has that id; one that read the bill with no party
