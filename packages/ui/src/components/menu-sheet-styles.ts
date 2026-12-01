@@ -1,11 +1,8 @@
 import { css } from "lit";
 
-/* Declaration blocks for the till's bottom menu sheet, shared by `wt-row-actions` and
-   `wt-step-sheet`. Each component places them under its own selectors: the layer on the full-window
-   popover, the surface on the sheet inside it. */
+/* Each component places these under its own selectors: the layer on the full-window popover, the
+   surface on the sheet inside it. */
 
-/** The full-window popover: dims the page and docks the sheet above the keyboard, stopping
- * `--wt-row-actions-bottom` above the window's bottom. */
 export const sheetLayerStyles = css`
   --wt-row-actions-bottom: 0px;
   inset: 0 0 var(--wt-row-actions-bottom) 0;
@@ -29,7 +26,6 @@ export const sheetLayerOpenStyles = css`
   place-items: end center;
 `;
 
-/** The menu sheet's layer stops above the till's bottom bar. */
 export const menuSheetLayerStyles = css`
   --wt-row-actions-bottom: var(--wt-menu-sheet-bottom-offset);
 `;

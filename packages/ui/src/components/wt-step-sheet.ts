@@ -35,7 +35,7 @@ export class WtStepSheet extends LitElement {
         ${sheetLayerStyles}
         ${menuSheetLayerStyles}
       }
-      [popover]:popover-open {
+      [popover]:is(:popover-open, .\\:popover-open) {
         ${sheetLayerOpenStyles}
       }
       .sheet {
@@ -89,7 +89,7 @@ export class WtStepSheet extends LitElement {
         }
       }
       @media (prefers-reduced-motion: no-preference) {
-        [popover]:popover-open .sheet {
+        [popover]:is(:popover-open, .\\:popover-open) .sheet {
           ${sheetEnterStyles}
         }
       }
