@@ -156,9 +156,9 @@ export function mountMenuProductAvailabilityRoutes(
           correction,
           ...(seen === undefined ? {} : { seen }),
         });
-        const recorded = recordingId === null ? {} : { recordingId };
-        if (ids.length > 1) return recordingId === null ? null : recorded;
-        return { ...(await readTakeawayVatRatesOf(tx, ids[0]!, today)), ...recorded };
+        if (ids.length > 1) return recordingId === null ? null : { recordingId };
+        const rates = await readTakeawayVatRatesOf(tx, ids[0]!, today);
+        return recordingId === null ? rates : { ...rates, recordingId };
       });
       return answer === null ? c.body(null, 204) : c.json(answer);
     }),

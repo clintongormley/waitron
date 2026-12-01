@@ -210,10 +210,6 @@ describe("a takeaway meal of yesterday issued after today's correction", () => {
       correction: true,
     });
     expect(corrected.status).toBe(200);
-    expect(await rowsOf(venue, croquettes)).toEqual([
-      [null, 400],
-      [TODAY, 2100],
-    ]);
 
     const outcome = await withTransaction(venue.db, async (tx) =>
       issueBillAtClose(

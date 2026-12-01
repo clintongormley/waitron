@@ -563,6 +563,7 @@ describe("scheduleTakeawayVatRates", () => {
   afterEach(() => {
     batching.size = undefined;
     vi.mocked(batches).mockClear();
+    vi.restoreAllMocks();
   });
 
   const today = TUESDAY;
@@ -659,8 +660,8 @@ describe("scheduleTakeawayVatRates", () => {
     await seedTakeawayVatRate(suite.db, ids.slice(0, 300), { startsOn: today, rate: 1000 });
     batching.size = 250;
     const counts = await app(async (tx) => {
-      const insert = vi.spyOn(tx, "insert").mockClear();
-      const remove = vi.spyOn(tx, "delete").mockClear();
+      const insert = vi.spyOn(tx, "insert");
+      const remove = vi.spyOn(tx, "delete");
       const rateReads = countingReadsOf(tx, productTakeawayVatRates);
       const productReads = countingReadsOf(rateReads.tx, products);
       await scheduleTakeawayVatRates(productReads.tx, ids, MONDAY, "21.00", {
@@ -669,15 +670,12 @@ describe("scheduleTakeawayVatRates", () => {
         at: new Date(),
         correction: true,
       });
-      const counted = {
+      return {
         productReads: productReads.reads(),
         rateReads: rateReads.reads(),
         inserts: insert.mock.calls.length,
         deletes: remove.mock.calls.length,
       };
-      insert.mockRestore();
-      remove.mockRestore();
-      return counted;
     });
     // Three batches of rate rows from today, one statement of correction rows, one of activities.
     expect(counts).toEqual({ productReads: 2, rateReads: 1, inserts: 5, deletes: 1 });
