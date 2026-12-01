@@ -777,7 +777,7 @@ cannot establish the environment. The only way past the refusal on a genuinely p
 The command was designed and built in #314.
 
 A box whose join to another server stopped partway can also be reset from the setup wizard, without
-a terminal and with no sign-in; the server refuses it in any other state. The box
+a terminal and with no sign-in. The box
 restarts and, before the server opens the database, removes the venue's databases (`venue.db`,
 `node.db` and their side files, and Litestream's folder beside them),
 `pending-adoption.json`, the record of the stopped join and, last, its own request file,
@@ -792,6 +792,11 @@ the installation number reserved for it there. To take the box off that list, op
 server's dashboard, then System, then Servers, and in the box's row menu choose Remove from venue
 and then Clear from list (only Clear from list if the row already says Removed), before joining
 the box again.
+
+If the main box removed the spare before its first copy arrived, choose **Start again** on the
+spare's removal notice and confirm. The next start clears the ended join, including its local
+copy store. Open setup on the spare again to ask for a new join code. If the box holds restaurant
+data or a staged copy, it keeps them and refuses Start again.
 
 ### Wiping and installing in one run
 

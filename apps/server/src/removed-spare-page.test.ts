@@ -2,6 +2,7 @@ import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { Hono } from "hono";
 import { expect, it, vi } from "vitest";
+import { REMOVED_SPARE_WORDS } from "./i18n/removed-spare.js";
 import { mountRemovedSparePage } from "./removed-spare-page.js";
 
 it("links the whole Servers instruction when the main box has an HTTPS address", async () => {
@@ -57,9 +58,7 @@ it("keeps the language chosen in setup for the confirmation and the restart answ
     expect(body).toContain('<html lang="es">');
     expect(body).toContain('action="/join-ended/start-again?lang=es-ES"');
     expect(body).toContain('name="lang" value="es-ES"');
-    expect(body).toContain(
-      "Este servidor olvida esta unión y se reinicia, listo para recibir un código de unión nuevo.",
-    );
+    expect(body).toContain(REMOVED_SPARE_WORDS["es-ES"].confirm);
     expect(body).toMatch(
       /<button[^>]+formmethod="get"[^>]*>[^<]+<\/button>\s*<button[^>]+value="reset"/,
     );

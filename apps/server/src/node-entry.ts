@@ -212,11 +212,11 @@ async function releaseSpareToStart(deps: EntryDeps): Promise<void> {
  *    judges a database nothing has migrated yet, which the one-directional comparison in
  *    `assertNotAhead` makes safe. On the start that places a handover's accepted copy, in
  *    `bootServer`, this check has already run on the old file; the handover's compare checked the copy.
- *    A reset from Servers or from a replaced box (`finishReplacedReset`)
- *    runs after the full-disk clean-up and the spare's release, before
+ *    A reset from Servers or a replaced box (`finishReplacedReset`) or Start again on a removed
+ *    spare (`runRemovedSpareReset`) runs after the full-disk clean-up and the spare's release, before
  *    first-setup resolution and the counter, so a wipe that fails restarts into another try rather
- *    than the page. While its marker says it is wiping, the environment Move is not resumed: any
- *    Move record is that reset's own.
+ *    than the page. While the replaced-box marker says it is wiping, any environment Move
+ *    belongs to that reset.
  * 5. After the staged restore, the start holds the venue folder from clearing set-aside folders
  *    until `startServer` settles or an earlier step throws, so another process's placement cannot
  *    run in between: one that failed with the old database set aside would leave no `venue.db`,

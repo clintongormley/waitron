@@ -877,6 +877,7 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
       venue = false,
       taxpayerOnly = false,
       stagedCopy = false,
+      deleting = false,
     } = {}) {
       const box = await halfAdoptedBox(true, "production");
       const ring = loadKeyRing({
@@ -933,6 +934,7 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
         JSON.stringify({
           version: 2,
           removedSpareId: NODE_ID,
+          ...(deleting ? { phase: "deleting" } : {}),
         }),
       );
       const bucket = join(box.stateDir, "pair-store", "data", SPARE_STORE_BUCKET);
@@ -1001,6 +1003,8 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
       ["a venue exists", { venue: true }],
       ["a taxpayer exists without venue settings", { taxpayerOnly: true }],
       ["a copy is staged", { stagedCopy: true }],
+      ["a venue appears before deletion resumes", { venue: true, deleting: true }],
+      ["a copy is staged before deletion resumes", { stagedCopy: true, deleting: true }],
     ])("leaves the join files in place when %s", async (_label, options) => {
       const box = await removedSpare(options);
       const before = await snapshot(box.stateDir);
