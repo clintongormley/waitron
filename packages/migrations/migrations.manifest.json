@@ -18,6 +18,7 @@
       "bill_advances",
       "invoice_correction_refunds",
       "unpaid_departures",
+      "takeaway_vat_corrections",
       "sale_line_dishes",
       "order_amendments",
       "order_events",
