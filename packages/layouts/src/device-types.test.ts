@@ -12,9 +12,9 @@ import {
 const noDupes = (t: readonly string[]) => new Set(t).size === t.length;
 
 describe("menu tuples", () => {
-  it("form factors are unique and include till/phone/kds", () => {
+  it("form factors are unique and include pos/till/phone/kds", () => {
     expect(noDupes(FORM_FACTORS)).toBe(true);
-    for (const f of ["till", "phone-portrait", "kds"]) expect(FORM_FACTORS).toContain(f);
+    for (const f of ["pos", "till", "phone-portrait", "kds"]) expect(FORM_FACTORS).toContain(f);
   });
   it("capability flags are unique and include payment/drawer/kds/printing and the three screens", () => {
     expect(noDupes(CAPABILITY_FLAGS)).toBe(true);
@@ -90,6 +90,7 @@ describe("kindOfFormFactor", () => {
     kds: "kds_station",
     "phone-portrait": "handheld",
     "tablet-landscape": "handheld",
+    pos: "pos",
   };
 
   for (const ff of FORM_FACTORS) {

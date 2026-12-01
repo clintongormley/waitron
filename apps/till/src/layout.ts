@@ -16,6 +16,7 @@ export interface ReceiptConfig {
 }
 
 export type FormFactor = "till" | "phone-portrait" | "tablet-landscape" | "kds";
+export type WireFormFactor = "pos" | FormFactor;
 
 /** An unknown form factor returns `undefined`, which boot treats as a normal operator till. */
 export type DeviceKind = "kds_station" | "handheld" | "till";

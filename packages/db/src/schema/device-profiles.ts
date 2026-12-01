@@ -21,7 +21,13 @@ import { departments } from "./venue-service/service.js";
  * The values MUST equal `FORM_FACTORS` in `packages/layouts/src/device-types.ts`; @waitron/layouts owns
  * the type, this declaration is the storage.
  */
-export const deviceFormFactorEnum = enumType(["till", "phone-portrait", "tablet-landscape", "kds"]);
+export const deviceFormFactorEnum = enumType([
+  "pos",
+  "kds",
+  "till",
+  "phone-portrait",
+  "tablet-landscape",
+]);
 
 export const printerListRoles = ["receipt", "payment_slip", "cash_drawer", "invoice"] as const;
 export type PrinterListRole = (typeof printerListRoles)[number];
@@ -53,6 +59,7 @@ export const deviceProfiles = table(
     id: id("id").primaryKey().$defaultFn(newId),
     name: label("name").notNull(),
     formFactor: deviceFormFactorEnum("form_factor").notNull(),
+    starter: enumType(["counter", "waiter"])("starter"),
     capabilities: json("capabilities").notNull().default([]),
     // Auto-logout idle timeout in seconds; NULL = never.
     inactivityTimeoutSeconds: count("inactivity_timeout_seconds"),
@@ -77,6 +84,10 @@ export const deviceProfiles = table(
     uniqueIndex("device_profiles_live_name_key")
       .on(t.name)
       .where(sql`${t.retiredAt} is null`),
+    uniqueIndex("device_profiles_live_starter_key")
+      .on(t.starter)
+      .where(sql`${t.retiredAt} is null and ${t.starter} is not null`),
+    check("device_profiles_starter_ck", enumCheck(t.starter)),
     check("device_profiles_form_factor_ck", enumCheck(t.formFactor)),
     check("device_profiles_printer_lists_ck", jsonShapeCheck(t.printerLists, "object")),
     check("device_profiles_kitchen_views_ck", jsonShapeCheck(t.kitchenViews, "object")),

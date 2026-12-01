@@ -193,6 +193,10 @@ describe("validateInactivityTimeout", () => {
 });
 
 describe("DEFAULT_PROFILE_CAPABILITIES", () => {
+  it("uses the current Counter permissions for POS defaults", () => {
+    expect(DEFAULT_PROFILE_CAPABILITIES.pos).toEqual(DEFAULT_PROFILE_CAPABILITIES.till);
+  });
+
   it("covers every form factor with only known flags", () => {
     for (const ff of FORM_FACTORS) {
       const caps = DEFAULT_PROFILE_CAPABILITIES[ff];

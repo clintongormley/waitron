@@ -1336,6 +1336,7 @@ CREATE TABLE `device_profiles` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`form_factor` text NOT NULL,
+	`starter` text,
 	`capabilities` text DEFAULT '[]' NOT NULL,
 	`inactivity_timeout_seconds` integer,
 	`starting_screen` text,
@@ -1350,7 +1351,8 @@ CREATE TABLE `device_profiles` (
 	`retired_at` text,
 	FOREIGN KEY (`order_department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`order_starting_zone_id`) REFERENCES `floor_zones`(`id`) ON UPDATE no action ON DELETE no action,
-	CONSTRAINT "device_profiles_form_factor_ck" CHECK("device_profiles"."form_factor" in ('till', 'phone-portrait', 'tablet-landscape', 'kds')),
+	CONSTRAINT "device_profiles_starter_ck" CHECK("device_profiles"."starter" in ('counter', 'waiter')),
+	CONSTRAINT "device_profiles_form_factor_ck" CHECK("device_profiles"."form_factor" in ('pos', 'kds', 'till', 'phone-portrait', 'tablet-landscape')),
 	CONSTRAINT "device_profiles_printer_lists_ck" CHECK(json_valid("device_profiles"."printer_lists") and json_type("device_profiles"."printer_lists") = 'object'),
 	CONSTRAINT "device_profiles_kitchen_views_ck" CHECK(json_valid("device_profiles"."kitchen_views") and json_type("device_profiles"."kitchen_views") = 'object'),
 	CONSTRAINT "device_profiles_card_readers_ck" CHECK(json_valid("device_profiles"."card_readers") and json_type("device_profiles"."card_readers") = 'object'),
@@ -1360,6 +1362,7 @@ CREATE TABLE `device_profiles` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `device_profiles_live_name_key` ON `device_profiles` (`name`) WHERE "device_profiles"."retired_at" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX `device_profiles_live_starter_key` ON `device_profiles` (`starter`) WHERE "device_profiles"."retired_at" is null and "device_profiles"."starter" is not null;--> statement-breakpoint
 CREATE TABLE `custom_themes` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,

@@ -3506,6 +3506,7 @@ export const en = {
   "device_profiles.move_down": "Move down",
   // The `till` form factor is the cash register, the owner's chosen word.
   "device_profiles.form_factor": "Form factor",
+  "device_profiles.form_factor.pos": "POS device",
   "device_profiles.form_factor.till": "Cash register",
   "device_profiles.form_factor.phone-portrait": "Handheld phone",
   "device_profiles.form_factor.tablet-landscape": "Handheld tablet",
@@ -8770,6 +8771,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.move_up": "Subir",
   "device_profiles.move_down": "Bajar",
   "device_profiles.form_factor": "Formato",
+  "device_profiles.form_factor.pos": "Dispositivo TPV",
   "device_profiles.form_factor.till": "Caja registradora",
   "device_profiles.form_factor.phone-portrait": "Teléfono de mano",
   "device_profiles.form_factor.tablet-landscape": "Tableta de mano",

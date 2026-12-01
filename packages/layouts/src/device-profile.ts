@@ -86,22 +86,25 @@ export function validateInactivityTimeout(value: number | null): number | null {
   return value;
 }
 
+const counterCapabilities: CapabilityFlag[] = [
+  "integrated-card-payment",
+  "open-cash-drawer",
+  "print-receipt",
+  "show-station",
+  "show-expo",
+  "show-schedule",
+  "take-cash",
+  "take-orders",
+  "hand-keyed-card-payment",
+  "prepare-orders",
+  "hand-over-orders",
+  "run-the-pass",
+  "clock-in",
+];
+
 export const DEFAULT_PROFILE_CAPABILITIES: Record<FormFactor, CapabilityFlag[]> = {
-  till: [
-    "integrated-card-payment",
-    "open-cash-drawer",
-    "print-receipt",
-    "show-station",
-    "show-expo",
-    "show-schedule",
-    "take-cash",
-    "take-orders",
-    "hand-keyed-card-payment",
-    "prepare-orders",
-    "hand-over-orders",
-    "run-the-pass",
-    "clock-in",
-  ],
+  pos: counterCapabilities,
+  till: counterCapabilities,
   "phone-portrait": [
     "take-orders",
     "take-cash",
@@ -116,7 +119,11 @@ export const DEFAULT_PROFILE_CAPABILITIES: Record<FormFactor, CapabilityFlag[]> 
   kds: ["act-as-kds", "prepare-orders", "take-orders", "hand-over-orders"],
 };
 
+export const STARTER_PROFILES = ["counter", "waiter"] as const;
+export type StarterProfile = (typeof STARTER_PROFILES)[number];
+
 export interface DefaultDeviceProfile {
+  starter?: StarterProfile;
   formFactor: FormFactor;
   capabilities: CapabilityFlag[];
   /** Seconds; `null` or omitted means never. The operator-facing profiles carry one so the next

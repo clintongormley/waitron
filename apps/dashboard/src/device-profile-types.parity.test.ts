@@ -20,6 +20,8 @@ import {
   sharedDisplayMay,
 } from "./device-profile-types.js";
 
+import { en, es } from "./i18n/strings.js";
+
 describe("device profile browser contract", () => {
   it("preserves the server capability, form factor and navigation choices", () => {
     expect(CAPABILITY_FLAGS).toEqual(sourceCapabilities);
@@ -27,6 +29,11 @@ describe("device profile browser contract", () => {
     expect(PROFILE_ACTIONS).toEqual(sourceActions);
     expect(PROFILE_SCREENS).toEqual(sourceScreens);
     expect(NAVIGATION_SCREENS).toEqual(sourceNavigation);
+  });
+
+  it("labels the POS form factor in English and Spanish", () => {
+    expect(en["device_profiles.form_factor.pos"]).toBe("POS device");
+    expect(es["device_profiles.form_factor.pos"]).toBe("Dispositivo TPV");
   });
 
   it("shows only the actions and screens the server admits for a shared display", () => {
