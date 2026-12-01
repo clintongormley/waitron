@@ -167,7 +167,8 @@ export class TillPayInvoiceLine extends LitElement {
     if (language === null) return nothing;
     const words = fill(t(key), { language: receiptLanguageName(language, false) });
     return html`<p class="language" data-pay-receipt-language>
-      <span>${words}</span><span>·</span>
+      <span>${words}</span>
+      <span>·</span>
       <wt-button
         class="language-change"
         data-change-receipt-language
