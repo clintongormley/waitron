@@ -4,15 +4,19 @@ import { gunzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Database, NodeDatabase } from "@waitron/db";
+import { CORE_MIGRATIONS, type NodeDatabase } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { runOnce } from "./backup-sweep.js";
 import { parseBackupArchiveKey } from "./backup-keys.js";
 import { LocalFsBackend } from "./local-fs-backend.js";
 import { RECOVERY_FILES } from "./state-secrets.js";
-import { HELD_BACKUP_FRAME, openUnderHeldKey } from "./testing/recovery-key.js";
+import { HELD_BACKUP_FRAME, HELD_MASTER_KEY, openUnderHeldKey } from "./testing/recovery-key.js";
+import { mintMasterKey } from "./testing/master-key.js";
+import { unsealNodeState } from "./sealed-state.js";
 import { unpackArchive } from "./backup-archive.js";
 import { ARCHIVE_MAX_METADATA_BYTES } from "./backup-archive-file.js";
 import type { StorageCall } from "./storage-backend.js";
+const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const NODE_COPY = {
   archiveTo: (path: string) => writeFile(path, "NODE"),
 } as unknown as NodeDatabase;
@@ -34,7 +38,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
-async function fixture() {
+async function fixture({ recordMasterKey = true } = {}) {
+  if (recordMasterKey) await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
   const root = await mkdtemp(join(tmpdir(), "sweep-file-"));
   dirs.push(root);
   const stateDir = join(root, "state");
@@ -63,7 +68,7 @@ function deps(f: Awaited<ReturnType<typeof fixture>>, backends: LocalFsBackend[]
     nodeId: BACKUP_NODE_ID,
     ...f,
     backends,
-    db: {} as Database,
+    db: suite.db,
     node: NODE_COPY,
     modules: [],
     environment: "preproduction" as const,
@@ -112,10 +117,58 @@ it("streams capture once to independent file destinations and leaves no staging 
     "manifest.json",
     "db.dump",
     "node.dump",
-    ...RECOVERY_FILES.map((rel) => `secrets/${rel}`),
+    "secrets/trading.env",
+    "sealed.wsp",
   ]);
   expect(Buffer.from(entries[1].bytes).toString()).toBe("DATABASE");
   expect(await readdir(f.stagingDir)).toEqual([]);
+});
+it("keeps recovery files sealed even when a reader has the numbered archive key", async () => {
+  const f = await fixture();
+  await writeFile(join(f.stateDir, "backup.env"), "dedicated backup settings");
+  await mintMasterKey(suite.db);
+  const dir = join(f.root, "a");
+  const backend = new LocalFsBackend("a", dir);
+  await runOnce(deps(f, [backend]));
+  const entries = unpackArchive(
+    gunzipSync(openUnderHeldKey(await backend.get(await storedKey(dir), call))),
+  );
+  const byName = new Map(entries.map(({ name, bytes }) => [name, Buffer.from(bytes)]));
+  expect(byName.get("db.dump")?.toString()).toBe("DATABASE");
+  expect(entries.map(({ name }) => name)).toEqual([
+    "manifest.json",
+    "db.dump",
+    "node.dump",
+    "secrets/trading.env",
+    "sealed.wsp",
+  ]);
+  expect(byName.get("secrets/trading.env")?.toString()).toBe("trading.env-contents");
+  expect(
+    Object.fromEntries(
+      unsealNodeState(byName.get("sealed.wsp")!, HELD_MASTER_KEY).map(({ name, bytes }) => [
+        name,
+        Buffer.from(bytes).toString(),
+      ]),
+    ),
+  ).toEqual({
+    "secrets/secrets.env": "secrets.env-contents",
+    "secrets/tls/ca.crt": "tls/ca.crt-contents",
+    "secrets/tls/ca.key": "tls/ca.key-contents",
+    "secrets/tls/server.pem": "tls/server.pem-contents",
+    "secrets/backup.env": "dedicated backup settings",
+  });
+});
+it("refuses capture before copying the database when the archive key has no sealing key", async () => {
+  const f = await fixture({ recordMasterKey: false });
+  await mintMasterKey(suite.db);
+  const backend = new LocalFsBackend("a", join(f.root, "a"));
+  const run = deps(f, [backend]);
+  const archive = vi.fn(run.archive);
+  await expect(runOnce({ ...run, archive })).rejects.toMatchObject({
+    code: "backup.recovery_key_missing",
+  });
+  expect(archive).not.toHaveBeenCalled();
+  expect(await backend.list("waitron-", call)).toEqual([]);
 });
 it("isolates a failed copy, retains stored success after a prune refusal and cleans ciphertext", async () => {
   const f = await fixture();

@@ -26,6 +26,7 @@ import { makeMasterKeyRecoveryPack } from "./backup-recovery-pack-output.js";
 import { writeBackupKeyOne } from "./backup-key-record.js";
 import type { JoinedBox } from "./box-join-attempt.js";
 import { labelContactUrl } from "./box-name.js";
+import { cloudRestorePointId } from "./cloud-restore-request.js";
 import { isSecure } from "./encrypted-connection.js";
 import { errnoOf } from "./errno.js";
 import { resolveLoginLocale } from "./login-locale.js";
@@ -642,33 +643,33 @@ export function mountSetupOperationRoutes(
         try {
           const body = await readJsonBody<{
             pointId?: unknown;
+            masterKey?: unknown;
             oldBoxGone?: unknown;
             recoveryOperation?: unknown;
             nodeRecoverySecret?: unknown;
             recoveryContext?: unknown;
           }>(c);
-          if (
-            typeof body.pointId !== "string" ||
-            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(body.pointId)
-          )
-            invalidRequest("pointId");
+          const pointId = cloudRestorePointId(body.pointId);
           if (body.oldBoxGone !== undefined && typeof body.oldBoxGone !== "boolean") {
             invalidRequest("oldBoxGone");
           }
+          const masterKey = asMasterKey(body.masterKey, "masterKey");
           const credentials = recoveryCredentials(
             deps.recoveryOperationPath,
             body.recoveryOperation,
-            body.nodeRecoverySecret,
+            body.nodeRecoverySecret === undefined && body.recoveryOperation !== undefined
+              ? masterKey
+              : body.nodeRecoverySecret,
             body.recoveryContext,
           );
           c.header("Cache-Control", "no-store");
-          const pointId = body.pointId;
           const oldBoxGone = body.oldBoxGone === true;
           const binding = await deps.cloudRecovery!.binding();
           if (binding.pointId !== pointId) throw new AppError("setup.operation_conflict", {});
           const execute = async () => {
             await deps.cloudRecovery!.restore(
-              (request) => deps.stageRestore!({ ...request, ...credentials }, { oldBoxGone }),
+              (request) =>
+                deps.stageRestore!({ ...request, masterKey, ...credentials }, { oldBoxGone }),
               pointId,
             );
             mustRestart();
@@ -682,7 +683,7 @@ export function mountSetupOperationRoutes(
             .update(pointId)
             .update(oldBoxGone ? ":confirmed" : "")
             .update("\0")
-            .update(JSON.stringify(credentials))
+            .update(JSON.stringify([masterKey, credentials]))
             .digest("hex");
           return await runOperation(c.req.raw, "restore", requestHash, async (operation) => {
             if (operation.phase === "complete") {
@@ -742,14 +743,10 @@ export function mountSetupOperationRoutes(
     provisioning = true;
     return runRestore(c, log, async () => {
       try {
-        const body = await readJsonBody<{ pointId?: unknown }>(c);
-        if (
-          typeof body.pointId !== "string" ||
-          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(body.pointId)
-        )
-          invalidRequest("pointId");
+        const body = await readJsonBody<{ pointId?: unknown; masterKey?: unknown }>(c);
+        const pointId = cloudRestorePointId(body.pointId);
         c.header("Cache-Control", "no-store");
-        return c.json(await preview(body.pointId), 200);
+        return c.json(await preview(pointId, asMasterKey(body.masterKey, "masterKey")), 200);
       } finally {
         provisioning = false;
       }
@@ -834,6 +831,7 @@ export function mountSetupOperationRoutes(
                 artifactPath: upload!.artifactPath,
                 signal: c.req.raw.signal,
                 recoveryKey: await openingKeyFor(upload!, masterKey),
+                masterKey,
                 environment: rawEnvironment,
                 ...credentials,
               },

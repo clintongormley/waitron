@@ -22,8 +22,13 @@ import {
   noConfirmations,
   expectStartAgainRefused,
 } from "./start-again-deleted.js";
-import { agreeInternet, archiveForm, clock, restoreApp } from "./hour-recovery-host.js";
-import { stageRestoreRequest } from "../src/restore-request.js";
+import {
+  agreeInternet,
+  archiveForm,
+  clock,
+  restoreApp,
+  stageHourFixture,
+} from "./hour-recovery-host.js";
 import { createSelectedRecoveryPreparation } from "../src/recovery-preparation.js";
 import { recoverySelectPastWaits } from "../src/testing/hour-test-clock.js";
 
@@ -202,7 +207,7 @@ async function startAgainMissing(f: Held) {
 
 async function stageFreshRestore(f: Held, archive: Held["archive"] = f.archive) {
   const app = restoreApp({
-    stageRestore: (request) => stageRestoreRequest(f.roots.stateDir, request),
+    stageRestore: (request) => stageHourFixture(f.roots.stateDir, request),
   });
   const response = await app.request("https://box.test/setup-api/restore", {
     method: "POST",

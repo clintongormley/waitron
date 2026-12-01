@@ -20,11 +20,11 @@ import { sql, eq } from "drizzle-orm";
 import { ALL_MODULES } from "./modules.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
 import { buildManifest } from "./backup-manifest.js";
-import { packArchive } from "./backup-archive.js";
+import { packSealedArchive } from "./testing/master-key-archive.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { restoreFromArtifact } from "./restore.js";
 import { allocationFixture } from "@waitron/fiscal-verifactu/test/allocation-fixture.js";
-import { nodeId } from "@waitron/shared";
+import { decodeMasterKeyCode, nodeId } from "@waitron/shared";
 import { mintMasterKey } from "./testing/master-key.js";
 import { createRecoveryRestoreRunner } from "./recovery-module-operation.js";
 import { wipeVenueDatabases } from "./db-wipe.js";
@@ -94,29 +94,33 @@ describe("business-day timeline through cold restore and reset", () => {
         now: new Date("2026-11-08T12:00:00Z"),
       });
       const artifact = encryptArtifact(
-        packArchive([
-          { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
-          { name: "db.dump", bytes: await readFile(dump) },
-          await nodeDumpEntry(suite.node, root),
-          {
-            name: "secrets/secrets.env",
-            bytes: Buffer.from(
-              "WAITRON_CREDENTIALS_KEY=" +
-                Buffer.alloc(32, 5).toString("base64") +
-                "\nWAITRON_CREDENTIALS_KEY_VERSION=1\n",
-            ),
-          },
-          {
-            name: "secrets/trading.env",
-            bytes: Buffer.from(`WAITRON_NODE_ID=${venue.cfg.nodeId}\n`),
-          },
-        ]),
+        packSealedArchive(
+          [
+            { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
+            { name: "db.dump", bytes: await readFile(dump) },
+            await nodeDumpEntry(suite.node, root),
+            {
+              name: "secrets/secrets.env",
+              bytes: Buffer.from(
+                "WAITRON_CREDENTIALS_KEY=" +
+                  Buffer.alloc(32, 5).toString("base64") +
+                  "\nWAITRON_CREDENTIALS_KEY_VERSION=1\n",
+              ),
+            },
+            {
+              name: "secrets/trading.env",
+              bytes: Buffer.from(`WAITRON_NODE_ID=${venue.cfg.nodeId}\n`),
+            },
+          ],
+          decodeMasterKeyCode(secret),
+        ),
         "a495-recovery-key",
       );
       const venueDir = join(root, "venue");
       await restoreFromArtifact({
         artifact,
         recoveryKey: "a495-recovery-key",
+        masterKey: secret,
         stateDir: join(root, "state"),
         stagingDir: join(root, "staging"),
         venueDir,

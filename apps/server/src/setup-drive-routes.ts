@@ -83,6 +83,7 @@ export function mountSetupDriveRoutes(
               kind: "archive-file",
               artifactPath: upload.artifactPath,
               recoveryKey: await openingKeyFor(upload, masterKey),
+              masterKey,
               environment,
             }),
           );

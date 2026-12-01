@@ -506,6 +506,7 @@ it.each([
     "provisioning.database_ahead",
     (el: SetupRecoveryCopy) => {
       el.cloudPointId = "point";
+      el.masterKey = REVIEWED_BUCKET.masterKey;
     },
     "The snapshot was made by a different version of Waitron. This box's version cannot restore it. Install that version on this box and try again, or choose another copy.",
   ],

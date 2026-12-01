@@ -1,3 +1,4 @@
+import { useBackupCaptureDb } from "./testing/backup-capture-db.js";
 import { randomBytes } from "node:crypto";
 import { HELD_BACKUP_FRAME } from "./testing/recovery-key.js";
 import { BACKUP_NODE_ID } from "./testing/backup-node.js";
@@ -15,7 +16,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Database } from "@waitron/db";
 import { STUB_NODE } from "./testing/node-copy.js";
 import { VENUE_FILE, WAL_SUFFIX } from "@waitron/store";
 import { runOnce } from "./backup-sweep.js";
@@ -32,6 +32,8 @@ import { LocalFsBackend } from "./local-fs-backend.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import { RECOVERY_FILES } from "./state-secrets.js";
 import type { StorageBackend, StorageCall } from "./storage-backend.js";
+
+const capture = useBackupCaptureDb();
 
 const failWrites = vi.hoisted(() => ({ after: Infinity, writes: 0 }));
 vi.mock("./artifact-file-io.js", async (original) => {
@@ -72,7 +74,7 @@ function deps(f: Awaited<ReturnType<typeof fixture>>, backends: StorageBackend[]
     nodeId: BACKUP_NODE_ID,
     ...f,
     backends,
-    db: {} as Database,
+    db: capture.db,
     node: STUB_NODE,
     modules: [],
     environment: "preproduction" as const,

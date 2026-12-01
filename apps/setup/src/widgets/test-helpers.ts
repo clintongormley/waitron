@@ -256,7 +256,11 @@ export async function reviewBackup(
   screen: HTMLElement,
   preview: { sourceId: string; nodeId: string } = REVIEWED_PREVIEW,
 ): Promise<void> {
-  const copy = () => screen.shadowRoot!.querySelector<Updating>("setup-recovery-copy")!;
+  const copy = () => screen.shadowRoot!.querySelector("setup-recovery-copy")!;
+  if (screen.localName === "setup-cloud-restore-screen" && copy().masterKey === "") {
+    await typeMasterKey(screen, REVIEWED_CREDENTIALS.nodeRecoverySecret);
+    await (screen as Updating).updateComplete;
+  }
   const answer = async () => structuredClone(preview);
   Object.assign((copy() as Updating & { api: object }).api, {
     previewRestore: answer,

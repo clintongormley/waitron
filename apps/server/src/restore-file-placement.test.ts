@@ -20,11 +20,13 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BACKUP_ROOM_NOTE_FILE } from "@waitron/provisioning";
 import { encryptArtifact } from "./artifact-cipher.js";
-import { type ArchiveEntry, packArchive } from "./backup-archive.js";
+import type { ArchiveEntry } from "./backup-archive.js";
 import type { BackupManifest } from "./backup-manifest.js";
 import { ALL_MODULES } from "./modules.js";
 import { restoreFromArtifact, type RestoreDeps } from "./restore.js";
 import { restoreDatabase } from "./restore-file-placement.js";
+import { packSealedArchive } from "./testing/master-key-archive.js";
+import { HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -452,7 +454,7 @@ describe("a restore from an archive and the node copy", () => {
   const KEY = "correct horse battery staple";
   function artifact(entries: ArchiveEntry[]): Uint8Array {
     return encryptArtifact(
-      packArchive([
+      packSealedArchive([
         { name: "manifest.json", bytes: Buffer.from(JSON.stringify(MANIFEST)) },
         ...entries,
       ]),
@@ -472,6 +474,7 @@ describe("a restore from an archive and the node copy", () => {
     const deps = (entries: ArchiveEntry[], overrides: Partial<RestoreDeps> = {}): RestoreDeps => ({
       artifact: artifact(entries),
       recoveryKey: KEY,
+      masterKey: HELD_MASTER_KEY_TEXT,
       venueDir: placement.venueDir,
       stateDir: placement.stateDir,
       stagingDir,

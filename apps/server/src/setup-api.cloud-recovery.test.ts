@@ -8,6 +8,7 @@ import { AppError } from "@waitron/shared";
 import { mountSetup as mountSetupBase } from "./setup-api.js";
 import { createCloudRecoveryClient, type CloudRecoveryView } from "./cloud-recovery.js";
 import { createSetupOperationStore } from "./setup-operation.js";
+import { HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 
 function mountSetup(...[app, deps, log]: Parameters<typeof mountSetupBase>) {
   mountSetupBase(app, { recoveryOperationPath: "/run/recovery-operation.json", ...deps }, log);
@@ -143,6 +144,24 @@ async function approvedCloudRecovery() {
 const operationConflict = { error: { code: "setup.operation_conflict", params: {} } };
 
 describe("setup Cloud recovery", () => {
+  it.each(["preview", "restore"])("requires the master key before Cloud %s", async (action) => {
+    const f = await approvedCloudRecovery();
+    try {
+      const response = await f.app.request(`/setup-api/cloud-recovery/${action}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ pointId: cloudPointId }),
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: "setup.request_invalid", params: { field: "masterKey" } },
+      });
+      expect(f.download).not.toHaveBeenCalled();
+      expect(f.stageRestore).not.toHaveBeenCalled();
+    } finally {
+      await f.close();
+    }
+  });
   it("lists summaries and selects one copy by its point and venue IDs", async () => {
     const { app, cloudRecovery } = setup();
     const listed = await app.request("/setup-api/cloud-recovery/points");
@@ -234,7 +253,7 @@ describe("setup Cloud recovery", () => {
           const response = await f.app.request(`/setup-api/cloud-recovery/${route}`, {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ pointId: cloudPointId }),
+            body: JSON.stringify({ pointId: cloudPointId, masterKey: HELD_MASTER_KEY_TEXT }),
           });
           expect([route, response.status]).toEqual([route, 409]);
           expect(await response.json()).toEqual(operationConflict);
@@ -253,7 +272,7 @@ describe("setup Cloud recovery", () => {
       const response = await f.app.request("/setup-api/cloud-recovery/preview", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ pointId }),
+        body: JSON.stringify({ pointId, masterKey: HELD_MASTER_KEY_TEXT }),
       });
       expect(response.status).toBe(409);
       expect(await response.json()).toEqual(operationConflict);
@@ -290,7 +309,7 @@ describe("setup Cloud recovery", () => {
     const result = await app.request("/setup-api/cloud-recovery/restore", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ pointId }),
+      body: JSON.stringify({ pointId, masterKey: HELD_MASTER_KEY_TEXT }),
     });
     expect(result.status).toBe(202);
     expect(cloudRecovery.restore).toHaveBeenCalledWith(expect.any(Function), pointId);
@@ -302,7 +321,10 @@ describe("setup Cloud recovery", () => {
       managedCloud: { requestId, pointId },
     };
     await wrappedStage(candidate);
-    expect(stageRestore).toHaveBeenCalledWith(candidate, { oldBoxGone: false });
+    expect(stageRestore).toHaveBeenCalledWith(
+      { ...candidate, masterKey: HELD_MASTER_KEY_TEXT },
+      { oldBoxGone: false },
+    );
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(requestRestart).toHaveBeenCalledOnce();
   });
@@ -345,7 +367,7 @@ describe("setup Cloud recovery", () => {
             app.request("/setup-api/cloud-recovery/restore", {
               method: "POST",
               headers: { "content-type": "application/json" },
-              body: JSON.stringify({ pointId, ...extra }),
+              body: JSON.stringify({ pointId, masterKey: HELD_MASTER_KEY_TEXT, ...extra }),
             });
           const refused = await send({});
           expect([keepsProgress, refused.status]).toEqual([keepsProgress, 409]);
@@ -370,7 +392,7 @@ describe("setup Cloud recovery", () => {
       const response = await app.request("/setup-api/cloud-recovery/restore", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ pointId, oldBoxGone }),
+        body: JSON.stringify({ pointId, masterKey: HELD_MASTER_KEY_TEXT, oldBoxGone }),
       });
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({
@@ -401,7 +423,7 @@ describe("setup Cloud recovery", () => {
         target.request("/setup-api/cloud-recovery/restore", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
+          body: JSON.stringify({ masterKey: HELD_MASTER_KEY_TEXT, ...body }),
         });
       expect((await send(app, { pointId })).status).toBe(202);
       const hash = (await operations.read())?.requestHash;
@@ -432,7 +454,10 @@ describe("setup Cloud recovery", () => {
     const response = await app.request("/setup-api/cloud-recovery/restore", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ pointId: "715955bb-2dbd-4481-9746-f6d3e95a8651" }),
+      body: JSON.stringify({
+        pointId: "715955bb-2dbd-4481-9746-f6d3e95a8651",
+        masterKey: HELD_MASTER_KEY_TEXT,
+      }),
     });
     expect(response.status).toBe(409);
     expect((await response.json()).error.code).toBe("setup.operation_conflict");
@@ -456,7 +481,7 @@ describe("setup Cloud recovery", () => {
         },
         vi.fn(),
       );
-      const body = JSON.stringify({ pointId });
+      const body = JSON.stringify({ pointId, masterKey: HELD_MASTER_KEY_TEXT });
       expect(
         (
           await app.request("/setup-api/cloud-recovery/restore", {
@@ -513,7 +538,7 @@ describe("setup Cloud recovery", () => {
         },
         vi.fn(),
       );
-      const body = JSON.stringify({ pointId });
+      const body = JSON.stringify({ pointId, masterKey: HELD_MASTER_KEY_TEXT });
       const initial = await app.request("/setup-api/cloud-recovery/restore", {
         method: "POST",
         headers: { "content-type": "application/json" },

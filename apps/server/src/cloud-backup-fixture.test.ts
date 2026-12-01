@@ -9,7 +9,11 @@ import { openVenueDatabase, runMigrations } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { TRADING_ENV_FILE, VENUE_DIR_NAME } from "@waitron/store";
 import { decryptArtifact, readArtifactHeader } from "./artifact-cipher.js";
+import { writeBackupKey } from "./backup-env-writer.js";
 import { RECOVERY_FILES } from "./state-secrets.js";
+import { HELD_MASTER_KEY_DAY } from "./testing/backup-key.js";
+import { mintMasterKey } from "./testing/master-key.js";
+import { HELD_BACKUP_KEY, HELD_MASTER_KEY } from "./testing/recovery-key.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
 
 it.each([
@@ -43,6 +47,10 @@ it("capture writes the Cloud copy production makes: frame version 1 under Cloud'
       await runMigrations(store.venue, options);
     }
     await setupVenue(store.venue);
+    await mintMasterKey(store.venue, {
+      bytes: HELD_MASTER_KEY,
+      madeAt: new Date(HELD_MASTER_KEY_DAY),
+    });
   } finally {
     await store.close();
   }
@@ -52,6 +60,7 @@ it("capture writes the Cloud copy production makes: frame version 1 under Cloud'
     join(root, TRADING_ENV_FILE),
     `WAITRON_NODE_ID=${randomUUID()}\nWAITRON_ENV=preproduction\n`,
   );
+  await writeBackupKey(root, HELD_BACKUP_KEY);
   const recoveryKey = randomBytes(32).toString("base64url");
   const child = spawnSync(
     process.execPath,

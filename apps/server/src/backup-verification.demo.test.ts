@@ -1,4 +1,4 @@
-import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ALL_MODULES } from "@waitron/composition";
@@ -8,13 +8,16 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { VenueRequest } from "@waitron/provisioning";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { makeMasterKey, sealingPublicKey } from "@waitron/credentials";
+import { establishNodeSigningKey, loadKeyRing, sealingPublicKey } from "@waitron/credentials";
 import {
   buildBackupVerificationTarget,
   verifyBackupArtifact,
 } from "./backup-verification-entry.js";
 import type { BackupVerificationRequest } from "./backup-verification-protocol.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
+import { parseEnvFile } from "./env-file.js";
+import { mintMasterKey } from "./testing/master-key.js";
+import { HELD_MASTER_KEY } from "./testing/recovery-key.js";
 import { seedInstalledDemo } from "./demo-seed.js";
 import { provisionVenue, venueModuleConfig } from "./provision.js";
 import { createSealedStateRefresher } from "./sealed-state.js";
@@ -68,6 +71,13 @@ it("verifies a captured Demo backup with practice sales and no fiscal signing ce
     const { nodeId } = provisioned;
     const now = () => new Date();
     await ensureBoxSecrets({ stateDir, hostnames: ["localhost"], now, listIpv4: () => [] });
+    await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
+    await establishNodeSigningKey(
+      suite.db,
+      suite.node,
+      loadKeyRing(parseEnvFile(await readFile(join(stateDir, "secrets.env"), "utf8"))),
+      nodeId,
+    );
     await writeTradingEnv(stateDir, {
       nodeId,
       environment,
@@ -84,7 +94,7 @@ it("verifies a captured Demo backup with practice sales and no fiscal signing ce
       ...capture,
       nodeId,
       resolvers: {},
-      readSealingKey: async () => sealingPublicKey(makeMasterKey()),
+      readSealingKey: async () => sealingPublicKey(HELD_MASTER_KEY),
       now,
       log: () => {},
       status: { failedSince: null, errorCode: null },

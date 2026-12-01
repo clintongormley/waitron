@@ -2,7 +2,7 @@ import { REQUIRED_BACKUP_STATE as RECOVERY_FILES } from "@waitron/store";
 import { isFirstSetupHostPath } from "@waitron/provisioning";
 import { readArchiveStateFile, type ArchiveReadBudget } from "./archive-read-budget.js";
 import { chmod, lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, posix, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import { AppError } from "@waitron/shared";
 export type StateSecretFiles = Record<string, string>;
 import { mkdirDurable, syncNewFolders, writeFileDurable } from "./fs-atomic.js";
@@ -49,13 +49,14 @@ export async function collectStateSecrets(
  * caller keeps its own shipped error code. A parent this call creates is made 0700, so a secrets
  * tool adds no world-readable directory listing filenames; an existing one keeps its mode. With
  * `durable`, the folder holding each folder it creates is synced once the parent passes the guard.
+ * With `createParent: false`, resolve the destination through existing parents without creating them.
  */
 export async function resolveSafeEntryPath(
   name: string,
   destRoot: string,
   realDestRoot: string,
   onUnsafe: () => never,
-  { durable = false }: { durable?: boolean } = {},
+  { durable = false, createParent = true }: { durable?: boolean; createParent?: boolean } = {},
 ): Promise<string> {
   const root = resolve(destRoot);
   const target = resolve(join(destRoot, name));
@@ -68,7 +69,9 @@ export async function resolveSafeEntryPath(
   // deepest folder that already exists is checked before anything is created below it.
   let existing = parent;
   while (existing !== root && !(await entryExists(existing))) existing = dirname(existing);
-  if (!within(await realpath(existing))) onUnsafe();
+  const realExisting = await realpath(existing);
+  if (!within(realExisting)) onUnsafe();
+  if (!createParent) return join(realExisting, relative(existing, target));
   const created = await mkdir(parent, { recursive: true, mode: 0o700 });
   // Checked again before the write: `mkdir` follows a folder swapped for a link after the first
   // check.

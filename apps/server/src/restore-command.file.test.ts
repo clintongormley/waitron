@@ -40,7 +40,7 @@ import {
   collectStateParts,
   snapshotNodeDatabase,
 } from "./archive-entries.js";
-import { packArchive } from "./backup-archive.js";
+import type { ArchiveEntry } from "./backup-archive.js";
 import { writeBackupKey } from "./backup-env-writer.js";
 import { buildManifest } from "./backup-manifest.js";
 import { startServer } from "./boot.js";
@@ -55,7 +55,7 @@ import { runRestore } from "./restore-command.js";
 import { readStreamSettings, writeStreamSettings } from "./stream-host.js";
 import { HELD_MASTER_KEY_DAY, heldBackupKey } from "./testing/backup-key.js";
 import { mintMasterKey, WRONG_MASTER_KEY } from "./testing/master-key.js";
-import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
+import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
 import {
   retainHttpListener,
@@ -98,8 +98,9 @@ describe("waitron-restore restore <file>, end to end", () => {
   /** Every line any case printed, read once at the end for secrets. */
   const printed: string[] = [];
 
-  function sealed(plaintext: Uint8Array): Buffer {
-    return masterKeyArchiveBytes(plaintext, decodeMasterKeyCode(masterKey));
+  function sealed(entries: readonly ArchiveEntry[]): Buffer {
+    const key = decodeMasterKeyCode(masterKey);
+    return masterKeyArchiveBytes(packSealedArchive(entries, key), key);
   }
 
   beforeAll(async () => {
@@ -162,20 +163,18 @@ describe("waitron-restore restore <file>, end to end", () => {
       environment: "preproduction",
       now: new Date("2026-10-01T03:00:00Z"),
     });
-    artifactBytes = sealed(
-      packArchive([
-        { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
-        { name: "db.dump", bytes: await readFile(database) },
-        await nodeDumpEntry(suite.node, scratch),
-        { name: "secrets/trading.env", bytes: Buffer.from(`WAITRON_NODE_ID=${ids.node}\n`) },
-        {
-          name: "secrets/secrets.env",
-          bytes: Buffer.from(
-            `WAITRON_CREDENTIALS_KEY=${VAULT_KEY}\nWAITRON_CREDENTIALS_KEY_VERSION=1\n`,
-          ),
-        },
-      ]),
-    );
+    artifactBytes = sealed([
+      { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
+      { name: "db.dump", bytes: await readFile(database) },
+      await nodeDumpEntry(suite.node, scratch),
+      { name: "secrets/trading.env", bytes: Buffer.from(`WAITRON_NODE_ID=${ids.node}\n`) },
+      {
+        name: "secrets/secrets.env",
+        bytes: Buffer.from(
+          `WAITRON_CREDENTIALS_KEY=${VAULT_KEY}\nWAITRON_CREDENTIALS_KEY_VERSION=1\n`,
+        ),
+      },
+    ]);
   }, 120_000);
 
   afterAll(async () => {
@@ -415,7 +414,7 @@ describe("waitron-restore restore <file>, end to end", () => {
         await readFile(join(f.root, "stream-source.db")),
         parts,
       );
-      await writeFile(f.artifactPath, sealed(packArchive(entries)));
+      await writeFile(f.artifactPath, sealed(entries));
     } finally {
       await source.close();
     }

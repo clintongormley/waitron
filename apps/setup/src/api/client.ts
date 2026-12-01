@@ -262,7 +262,7 @@ export type RecoveryPreparationSource =
       environment: "production" | "preproduction";
     }
   | ({ kind: "bucket" } & BucketRestoreSource)
-  | { kind: "cloud"; pointId: string }
+  | { kind: "cloud"; pointId: string; masterKey: string }
   | { kind: "staged"; stagedId: string };
 
 export interface RecoveryBucket {
@@ -718,13 +718,17 @@ export class SetupApi {
   /** `oldBoxGone` answers `restore.stream_source_live`/`restore.stream_source_unchecked`. */
   restoreFromCloud(
     pointId: string,
+    masterKey: string,
     oldBoxGone: boolean,
     recovery: RecoveryRestoreCredentials,
   ): Promise<RestoreOutcome> {
+    const { nodeRecoverySecret, ...details } = recovery;
     return this.#request("/setup-api/cloud-recovery/restore", "POST", {
       pointId,
+      masterKey,
       ...(oldBoxGone ? { oldBoxGone } : {}),
-      ...recovery,
+      ...details,
+      ...(nodeRecoverySecret === masterKey ? {} : { nodeRecoverySecret }),
     });
   }
 
@@ -803,8 +807,8 @@ export class SetupApi {
     return this.#request("/setup-api/recovery/stage/discard", "POST", { stagedId });
   }
 
-  previewCloudRestore(pointId: string): Promise<RecoveryBackupPreview> {
-    return this.#request("/setup-api/cloud-recovery/preview", "POST", { pointId });
+  previewCloudRestore(pointId: string, masterKey: string): Promise<RecoveryBackupPreview> {
+    return this.#request("/setup-api/cloud-recovery/preview", "POST", { pointId, masterKey });
   }
 
   async previewRestore(

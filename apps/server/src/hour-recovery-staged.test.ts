@@ -30,9 +30,9 @@ import * as restore from "./restore.js";
 import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
 import { mountSetup } from "./setup-api.js";
 import { buildManifest } from "./backup-manifest.js";
-import { packArchive } from "./backup-archive.js";
+
 import { decodeMasterKeyCode } from "@waitron/shared";
-import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
+import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
 import { WRONG_MASTER_KEY } from "./testing/master-key.js";
 import { recoveryArchiveSourceId } from "./recovery-source.js";
 import { migrationsRootWith } from "./testing/migrations-ahead.js";
@@ -105,21 +105,24 @@ async function olderBackup() {
   manifest.modules["fiscal-verifactu"] = through.idx + 1;
   const dump = await readFile(database);
   const artifact = masterKeyArchiveBytes(
-    packArchive([
-      { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
-      { name: "db.dump", bytes: dump },
-      await nodeDumpEntry(suite.node, root),
-      {
-        name: "secrets/trading.env",
-        bytes: Buffer.from(`WAITRON_NODE_ID=${node.nodeId}\n`),
-      },
-      { name: "secrets/node-key.enc", bytes: Buffer.from("synthetic sealed node key") },
-      { name: "secrets/cluster-id", bytes: Buffer.from("cluster") },
-      {
-        name: "secrets/credentials.key",
-        bytes: Buffer.from(Buffer.alloc(32, 7).toString("base64")),
-      },
-    ]),
+    packSealedArchive(
+      [
+        { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
+        { name: "db.dump", bytes: dump },
+        await nodeDumpEntry(suite.node, root),
+        {
+          name: "secrets/trading.env",
+          bytes: Buffer.from(`WAITRON_NODE_ID=${node.nodeId}\n`),
+        },
+        { name: "secrets/node-key.enc", bytes: Buffer.from("synthetic sealed node key") },
+        { name: "secrets/cluster-id", bytes: Buffer.from("cluster") },
+        {
+          name: "secrets/credentials.key",
+          bytes: Buffer.from(Buffer.alloc(32, 7).toString("base64")),
+        },
+      ],
+      decodeMasterKeyCode(key.secret),
+    ),
     decodeMasterKeyCode(key.secret),
   );
   return { artifact, dumpSha: createHash("sha256").update(dump).digest("hex") };

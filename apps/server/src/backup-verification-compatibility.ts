@@ -11,8 +11,7 @@ import type { ArchiveEntry } from "./backup-archive.js";
 import type { BackupManifest } from "./backup-manifest.js";
 import type { BackupVerificationTarget } from "./backup-verification-protocol.js";
 import { buildBackupVerificationTarget } from "./backup-verification-target.js";
-import { RECOVERY_FILES } from "./state-secrets.js";
-import { OPTIONAL_BACKUP_STATE } from "./backup-optional-state.js";
+import { SEALED_RECOVERY_ENTRY, TRADING_ENV_ENTRY } from "./archive-entries.js";
 import { parseEnvFile } from "./env-file.js";
 import { readArtifactIdentity } from "./restore.js";
 
@@ -70,7 +69,7 @@ async function rows(query: BackupQuery, statement: string): Promise<BackupRow[]>
   for await (const row of query.rows(statement)) result.push(row);
   return result;
 }
-const HOST_ENTRIES = [...RECOVERY_FILES, ...OPTIONAL_BACKUP_STATE].map((name) => "secrets/" + name);
+const HOST_ENTRIES = [TRADING_ENV_ENTRY, SEALED_RECOVERY_ENTRY];
 export async function checkBackupVerificationCompatibility(input: {
   manifest: BackupManifest;
   target: BackupVerificationTarget;
@@ -175,10 +174,10 @@ async function reconcile(
   for (const entry of input.entries) {
     const name = normalized(entry.name);
     if (entries.has(name)) refuse("invalid");
-    if (!allowed.has(name)) refuse("unsupported");
     entries.set(name, { name, bytes: entry.bytes });
   }
-  for (const file of RECOVERY_FILES) if (!entries.has("secrets/" + file)) refuse("invalid");
+  for (const name of HOST_ENTRIES) if (!entries.has(name)) refuse("invalid");
+  for (const name of entries.keys()) if (!allowed.has(name)) refuse("unsupported");
   const tables = await schemaOf(before, venueOwned, venueJournals);
   const nodeDump = entries.get("node.dump");
   if (nodeDump === undefined)

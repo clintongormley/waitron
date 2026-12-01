@@ -1522,11 +1522,12 @@ async function bootServer(
         previewCloudRestore:
           cloudRecovery === undefined
             ? undefined
-            : (pointId) =>
+            : (pointId, masterKey) =>
                 cloudRecovery.preview(
                   (request) =>
                     previewRecoveryArchive({
                       ...request,
+                      masterKey,
                       stateDir: config.stateDir,
                       stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
                       migrationsRoot: config.migrationsRoot,

@@ -72,6 +72,7 @@ function action(
           ? {
               action: name,
               pointId: approved.point!.id,
+              masterKey: REVIEWED_CREDENTIALS.nodeRecoverySecret,
               oldBoxGone: false,
               ...REVIEWED_CREDENTIALS,
             }
@@ -144,6 +145,7 @@ describe("setup Cloud restore leave lifecycle", () => {
     await expect.poll(() => screen(el)).toBe("done");
     expect(api.restoreFromCloud).toHaveBeenCalledExactlyOnceWith(
       "f553b743-a56e-4c2d-9b15-11ae89130500",
+      REVIEWED_CREDENTIALS.nodeRecoverySecret,
       false,
       REVIEWED_CREDENTIALS,
     );

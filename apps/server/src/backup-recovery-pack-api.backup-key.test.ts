@@ -1,8 +1,9 @@
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, chmod } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { TLSSocket } from "node:tls";
 import { Hono } from "hono";
+import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   makeMasterKey,
@@ -554,9 +555,9 @@ describe("a backup written after a new master key", () => {
   async function newMasterKeyThenBackup() {
     const stateDir = await stateFolder(3);
     const dest = await folder("pack-backup-key-dest-");
-    const venueDir = await folder("pack-backup-key-venue-");
+    const database = suite.db.all<{ file: string }>(sql`pragma database_list`)[0]!.file;
     const sup = supervisorWithJob({
-      nodeId: BACKUP_NODE_ID,
+      nodeId: node.nodeId,
       buildConfig: async () =>
         loadBackupSettings({
           env: await loadBoxEnv({}, stateDir),
@@ -567,9 +568,9 @@ describe("a backup written after a new master key", () => {
           }),
         }),
       readSingletonRole: () => "primary",
-      venueDir,
+      venueDir: dirname(database),
       modules: ALL_MODULES,
-      environment: "production",
+      environment: "preproduction",
       stateDir,
       jitterSeed: "seed",
       readClock: async () => ({ timeZone: "UTC", dayCutover: "00:00", cutoverChanges: [] }),

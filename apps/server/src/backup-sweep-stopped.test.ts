@@ -1,3 +1,4 @@
+import { useBackupCaptureDb } from "./testing/backup-capture-db.js";
 import { driveSchedule } from "./testing/backup-schedule.js";
 import { HELD_BACKUP_FRAME } from "./testing/recovery-key.js";
 import { BACKUP_NODE_ID } from "./testing/backup-node.js";
@@ -6,7 +7,6 @@ import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Database } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import type { BackupOutcomeHolder } from "./alert-sources.js";
 import { BACKUP_ENCRYPT_DIR_PREFIX } from "./backup-keys.js";
@@ -17,6 +17,8 @@ import { RECOVERY_FILES } from "./state-secrets.js";
 import { LiveEvents } from "./live-api.js";
 import { publishState } from "./live-publish.js";
 import { STUB_NODE } from "./testing/node-copy.js";
+
+const capture = useBackupCaptureDb();
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -42,7 +44,7 @@ async function loopDeps(
   const deps: BackupSweepDeps = {
     nodeId: BACKUP_NODE_ID,
     backends: [backend],
-    db: {} as Database,
+    db: capture.db,
     node: STUB_NODE,
     modules: [],
     environment: "preproduction",

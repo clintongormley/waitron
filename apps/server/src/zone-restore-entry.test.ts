@@ -2,9 +2,11 @@ import { WRONG_MASTER_KEY } from "./testing/master-key.js";
 import { seriesWithNextNumber } from "@waitron/db/testing/seed.js";
 import { readSettings, BUSINESS_DAY_SETTINGS } from "@waitron/db";
 import { sql } from "drizzle-orm";
+import { decodeMasterKeyCode } from "@waitron/shared";
 import {
   archiveHost,
   bucketCommand,
+  key,
   recordedRecoveryRows,
   recoveryInvoices,
   suite,
@@ -16,7 +18,7 @@ import { expect, it } from "vitest";
 import { invoiceSeries, openVenueDatabase } from "@waitron/db";
 import { restoreFromArtifact } from "./restore.js";
 import { previewRecoveryArchive } from "./recovery-backup-preview.js";
-import { packArchive } from "./backup-archive.js";
+import { packSealedArchive } from "./testing/master-key-archive.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { runRestore } from "./restore-command.js";
 import { writeStreamRestore } from "./restore-stream.js";
@@ -158,7 +160,10 @@ it("an artifact naming an unknown recovery node still refuses before placement",
   const restore = {
     ...f.restore,
     artifact: encryptArtifact(
-      packArchive([...entries, { name: "db.dump", bytes: await readFile(f.database) }]),
+      packSealedArchive(
+        [...entries, { name: "db.dump", bytes: await readFile(f.database) }],
+        decodeMasterKeyCode(key.secret),
+      ),
       "archive password",
     ),
   };

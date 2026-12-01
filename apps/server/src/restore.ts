@@ -14,18 +14,8 @@ import {
 import { assertVenueFirstSetupAllowed, isFirstSetupHostPath } from "@waitron/provisioning";
 import { lstatSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import {
-  access,
-  copyFile,
-  lstat,
-  mkdir,
-  mkdtemp,
-  realpath,
-  rename,
-  rm,
-  writeFile,
-} from "node:fs/promises";
-import { basename, dirname, join, posix } from "node:path";
+import { access, copyFile, lstat, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { dirname, join, posix } from "node:path";
 import { eq } from "drizzle-orm";
 import { AppError, isAppError, nodeId as brandNodeId, readVariable } from "@waitron/shared";
 import {
@@ -70,6 +60,12 @@ import { parseEnvFile } from "./env-file.js";
 import { isUnset } from "./env-value.js";
 import { errnoOf } from "./errno.js";
 import { type ArchiveEntry } from "./backup-archive.js";
+import { SEALED_RECOVERY_ENTRY, TRADING_ENV_ENTRY } from "./archive-entries.js";
+import {
+  openArchiveRecovery,
+  SEALED_NAMES,
+  type OpenedArchiveRecovery,
+} from "./archive-recovery.js";
 import { decryptBackupFile, type ArchiveKeySlot } from "./artifact-cipher-file.js";
 import { recoveryStreamSourceId } from "./recovery-source.js";
 import { decodeArchiveFile } from "./backup-compression.js";
@@ -111,7 +107,6 @@ const MANIFEST_NAME = "manifest.json";
 /** Holds a whole copy of the box's own `node.db`, placed beside the venue file. */
 const NODE_DUMP_NAME = "node.dump";
 const SECRETS_PREFIX = "secrets/";
-const TRADING_ENV_ENTRY = `${SECRETS_PREFIX}trading.env`;
 
 /** Retains only the last replaced identity, overwriting any prior copy; boot reads only `trading.env`. */
 const REPLACED_SUFFIX = TRADING_ENV_REPLACED_SUFFIX;
@@ -180,6 +175,8 @@ export interface RestoreOperationRunner {
 export interface ValidationDeps {
   readonly artifact: Uint8Array;
   readonly recoveryKey: string;
+  readonly masterKey?: string;
+  readonly openedRecovery?: OpenedArchiveRecovery;
   readonly stateDir: string;
   readonly stagingDir: string;
   readonly migrationsRoot: string | null;
@@ -202,6 +199,8 @@ export interface ValidatedArtifact {
   readonly nodeDump: Uint8Array;
   readonly discard: () => Promise<void>;
   readonly secretEntries: readonly ArchiveEntry[];
+  readonly sealedRecovery?: Uint8Array;
+  readonly openedRecovery?: OpenedArchiveRecovery;
 }
 
 /**
@@ -295,7 +294,7 @@ export async function validateDatabaseEntries(
   databasePath: string,
   deps: EntryValidationDeps,
 ): Promise<ValidatedArtifact & { readonly sourceId: string }> {
-  const { manifest, nodeDump, secretEntries } = await validateEntryMetadata(
+  const { manifest, nodeDump, secretEntries, sealedRecovery } = await validateEntryMetadata(
     [...entries, { name: DB_DUMP_NAME, bytes: new Uint8Array() }],
     deps,
   );
@@ -304,6 +303,7 @@ export async function validateDatabaseEntries(
     databasePath,
     nodeDump,
     secretEntries,
+    sealedRecovery,
     discard: async () => {},
     sourceId: await recoveryStreamSourceId(databasePath, entries),
   };
@@ -317,6 +317,7 @@ async function validateEntryMetadata(
   dumpEntry: ArchiveEntry;
   nodeDump: Uint8Array;
   secretEntries: ArchiveEntry[];
+  sealedRecovery?: Uint8Array;
 }> {
   // Rejection precedence is the statement order below: missing manifest → manifest admission → missing dump → missing
   // node copy → compatibility gate → unexpected entry → path guard / duplicate destination → identity
@@ -325,12 +326,14 @@ async function validateEntryMetadata(
   let manifestEntry: ArchiveEntry | undefined;
   let dumpEntry: ArchiveEntry | undefined;
   let nodeEntry: ArchiveEntry | undefined;
+  let sealedRecovery: Uint8Array | undefined;
   const secretEntries: ArchiveEntry[] = [];
   let firstUnexpected: ArchiveEntry | undefined;
   for (const entry of entries) {
     if (entry.name === MANIFEST_NAME) manifestEntry ??= entry;
     else if (entry.name === DB_DUMP_NAME) dumpEntry ??= entry;
     else if (entry.name === NODE_DUMP_NAME) nodeEntry ??= entry;
+    else if (entry.name === SEALED_RECOVERY_ENTRY) sealedRecovery ??= entry.bytes;
     else if (
       entry.name.startsWith(SECRETS_PREFIX) &&
       !isFirstSetupHostPath(posix.normalize(entry.name.slice(SECRETS_PREFIX.length)))
@@ -378,6 +381,17 @@ async function validateEntryMetadata(
   await mkdir(deps.stagingDir, { recursive: true, mode: 0o700 });
   await mkdir(deps.stateDir, { recursive: true, mode: 0o700 });
 
+  await checkArchiveDestinations(entries, deps);
+
+  if (!deps.skipSecrets) readArtifactIdentity(secretEntries);
+
+  return { manifest, dumpEntry, nodeDump: nodeEntry.bytes, secretEntries, sealedRecovery };
+}
+
+async function checkArchiveDestinations(
+  entries: readonly ArchiveEntry[],
+  deps: Pick<EntryValidationDeps, "stateDir" | "stagingDir">,
+): Promise<void> {
   // Guard each entry against the same destination and stripped name used by its writer.
   const destinations = new Set<string>();
   for (const entry of entries) {
@@ -385,20 +399,15 @@ async function validateEntryMetadata(
     const root = prefix === SECRETS_PREFIX ? deps.stateDir : deps.stagingDir;
     const target = await assertSafeEntryName(entry.name.slice(prefix.length), root);
     // Two names for one file would share one staged and one set-aside copy, and the second publish
-    // would set the first one's new file aside over the box's old one. Resolved through links (the
-    // guard has made the parent), and the name in lower case because a case-insensitive filesystem
-    // treats `server.pem` and `SERVER.PEM` as one file.
-    const location = join(await realpath(dirname(target)), basename(target)).toLowerCase();
+    // would set the first one's new file aside over the box's old one. A case-insensitive
+    // filesystem treats `server.pem` and `SERVER.PEM` as one file.
+    const location = target.toLowerCase();
     if (destinations.has(location)) {
       throw new AppError("restore.unsafe_entry_path", { name: entry.name });
     }
     destinations.add(location);
     entry.name = posix.normalize(entry.name);
   }
-
-  if (!deps.skipSecrets) readArtifactIdentity(secretEntries);
-
-  return { manifest, dumpEntry, nodeDump: nodeEntry.bytes, secretEntries };
 }
 
 /**
@@ -888,11 +897,15 @@ export async function validateArtifactFile(
     await mkdir(deps.stagingDir, { recursive: true, mode: 0o700 });
     scratch = await mkdtemp(join(deps.stagingDir, ARCHIVE_VALIDATE_PREFIX));
     const plaintext = join(scratch, "plaintext");
+    let outerMasterKeyId: Buffer | undefined;
     const sourceId = await decryptBackupFile(
       deps.artifactPath,
       plaintext,
       deps.recoveryKey,
       deps.archiveKey,
+      (id) => {
+        outerMasterKeyId = id;
+      },
     );
     const archive = await decodeArchiveFile(plaintext, join(scratch, "decoded"));
     const inputs = await unpackArchiveFile(archive, scratch);
@@ -900,12 +913,34 @@ export async function validateArtifactFile(
     const entries = inputs.map((input) =>
       input.kind === "bytes" ? input.entry : { name: input.name, bytes: new Uint8Array() },
     );
-    const { manifest, nodeDump, secretEntries } = await validateEntryMetadata(entries, deps);
-    await writeStagedNodeCopy(join(scratch, VENUE_FILE), nodeDump);
+    const { manifest, nodeDump, secretEntries, sealedRecovery } = await validateEntryMetadata(
+      entries,
+      deps,
+    );
+    if (sealedRecovery === undefined)
+      throw new AppError("restore.archive_incomplete", { missing: SEALED_RECOVERY_ENTRY });
+    const plain = secretEntries.find(({ name }) => SEALED_NAMES.has(name));
+    if (plain !== undefined) throw new AppError("restore.unexpected_entry", { name: plain.name });
+    const databasePath = join(scratch, VENUE_FILE);
+    const openedRecovery = await openArchiveRecovery(
+      sealedRecovery,
+      outerMasterKeyId,
+      sourceId,
+      databasePath,
+      deps,
+    );
+    if (openedRecovery !== undefined)
+      await checkArchiveDestinations([...openedRecovery.entries, ...secretEntries], deps);
+    await writeStagedNodeCopy(databasePath, nodeDump);
     return {
       manifest,
-      secretEntries,
-      databasePath: join(scratch, VENUE_FILE),
+      secretEntries:
+        openedRecovery === undefined
+          ? secretEntries
+          : [...secretEntries, ...openedRecovery.entries],
+      sealedRecovery,
+      openedRecovery,
+      databasePath,
       nodeDump,
       discard,
       sourceId,

@@ -2830,7 +2830,7 @@ describe("the archive and Cloud restore routes, on the refusals they share with 
       const res = await app.request("/setup-api/cloud-recovery/restore", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ pointId }),
+        body: JSON.stringify({ pointId, masterKey: RESTORE_MASTER_KEY_TEXT }),
       });
       expect((await res.json()) as unknown).toMatchObject({ error: { code: error.code } });
       seen.push([error.code, res.status]);
@@ -2866,6 +2866,7 @@ describe("POST /setup-api/restore", () => {
           artifactPath: expect.stringContaining("upload-"),
           signal: expect.any(AbortSignal),
           recoveryKey: RESTORE_OPENING_KEY,
+          masterKey: RESTORE_MASTER_KEY_TEXT,
           environment: "production",
         },
         { oldBoxGone: false },
@@ -3230,6 +3231,7 @@ describe("POST /setup-api/restore-bucket", () => {
         artifactPath: expect.stringContaining("upload-"),
         signal: expect.any(AbortSignal),
         recoveryKey: RESTORE_OPENING_KEY,
+        masterKey: RESTORE_MASTER_KEY_TEXT,
         environment: "production",
       },
       { oldBoxGone: true },
@@ -3341,7 +3343,7 @@ describe("the restore routes restart only once their reply has been written", ()
           {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ pointId }),
+            body: JSON.stringify({ pointId, masterKey: RESTORE_MASTER_KEY_TEXT }),
           },
           env,
         ),
@@ -3799,7 +3801,7 @@ describe("POST /setup-api/adopt — Finish joining: adopt + restart, sharing pro
           app.request("/setup-api/cloud-recovery/restore", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ pointId: CLOUD_POINT_ID }),
+            body: JSON.stringify({ pointId: CLOUD_POINT_ID, masterKey: RESTORE_MASTER_KEY_TEXT }),
           }),
         202,
       ],
@@ -4552,6 +4554,7 @@ describe("setup routes — remaining refusals and resumption paths", () => {
           artifactPath: expect.stringContaining("upload-"),
           signal: expect.any(AbortSignal),
           recoveryKey: RESTORE_OPENING_KEY,
+          masterKey: RESTORE_MASTER_KEY_TEXT,
           environment: "preproduction",
         },
         { oldBoxGone: false },

@@ -19,10 +19,16 @@ import { decodeMasterKeyCode } from "@waitron/shared";
 import { createRecoveryRestoreRunner } from "./recovery-module-operation.js";
 import { runRestoreHooks } from "./restore.js";
 import { buildManifest } from "./backup-manifest.js";
-import { packArchive } from "./backup-archive.js";
+import { packSealedArchive } from "./testing/master-key-archive.js";
+import { hashPassword } from "@waitron/identity";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { recoveryArchiveSourceId, recoveryStreamSourceId } from "./recovery-source.js";
-import { runStagedRestore, stageRestoreRequest } from "./restore-request.js";
+import {
+  runStagedRestore,
+  stageRestoreRequest,
+  validateArchiveForStaging,
+} from "./restore-request.js";
 import { SERIES_BASES } from "@waitron/db/testing/series-bases.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
@@ -89,6 +95,11 @@ it.each(["archive", "stream"] as const)(
     await mkdir(venueDir);
     await mkdir(outside);
     const databasePath = join(root, "selected.db");
+    await seedPersons(suite.db, {
+      displayName: "Backup administrator",
+      role: "admin",
+      passwordHash: hashPassword("fixture-restore-password"),
+    });
     await suite.db.archiveTo(databasePath);
     const manifest = await buildManifest({
       db: suite.db,
@@ -106,7 +117,10 @@ it.each(["archive", "stream"] as const)(
       },
     ];
     const artifact = encryptArtifact(
-      packArchive([...entries, { name: "db.dump", bytes: await readFile(databasePath) }]),
+      packSealedArchive(
+        [...entries, { name: "db.dump", bytes: await readFile(databasePath) }],
+        decodeMasterKeyCode(secret),
+      ),
       "separate archive password",
     );
     const binding = {
@@ -157,12 +171,24 @@ it.each(["archive", "stream"] as const)(
       },
       nodeRecoverySecret: secret,
     };
-    await stageRestoreRequest(
-      stateDir,
-      kind === "archive"
-        ? { ...common, artifact, recoveryKey: "separate archive password" }
-        : { ...common, kind: "stream", databasePath, entries },
-    );
+    if (kind === "archive")
+      await stageRestoreRequest(
+        stateDir,
+        { ...common, artifact, recoveryKey: "separate archive password", masterKey: secret },
+        (candidate, authority) =>
+          validateArchiveForStaging(
+            candidate,
+            {
+              stateDir,
+              migrationsRoot: null,
+              modules: ALL_MODULES,
+              oldBoxGone: true,
+              now: () => new Date("2026-10-16T11:40:00.000Z"),
+            },
+            authority,
+          ),
+      );
+    else await stageRestoreRequest(stateDir, { ...common, kind: "stream", databasePath, entries });
     await writeFile(join(venueDir, "venue.db"), "existing destination database");
     await writeFile(join(stateDir, "trading.env"), "existing trading identity");
     const marker = await readFile(join(stateDir, "flows/restore/record.json"), "utf8");

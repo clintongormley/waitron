@@ -5886,10 +5886,10 @@ measures the ciphertext it consumes, authenticates the archive, migrates a separ
 and checks every declared owner through query-only handles. A passing result requires its owned
 handles to close and scratch to be removed; uncertain cleanup returns `unavailable`.
 You can run this entry with programs and worker threads denied. Placement writes the venue and
-node database copies inside the verification scratch folder. The verifier reads the archive's
-trading identity, checks that required recovery files are present and nonempty, and leaves legacy
-recovery files out of the placed copy. Module checks compare opaque credential rows and check
-their stored shape, references and public evidence. Use a test restore to check whether the
+node database copies inside the verification scratch folder. The verifier checks the archive's
+readable trading identity and looks up the sealed packet's recipient in the copy's `master_keys`.
+It checks and places the database without opening the packet. Module checks compare opaque
+credential rows and check their stored shape, references and public evidence. Use a test restore to check whether the
 credentials, TLS keys and fiscal certificate work. Venue-store opens on the copy take the
 exclusive venue lock without creating a holder heartbeat or watchdog thread.
 Keep an independent deadline on the verifier process: its cooperative checks

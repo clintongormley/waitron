@@ -1,4 +1,4 @@
-import { NODE_FILE } from "@waitron/store";
+import { NODE_FILE, TRADING_ENV_FILE } from "@waitron/store";
 import type { ArchiveReadBudget } from "./archive-read-budget.js";
 import type { WaitronModule } from "@waitron/module";
 import type { ArchiveEntry } from "./backup-archive.js";
@@ -9,6 +9,9 @@ import { collectStateSecrets } from "./state-secrets.js";
 import { readModulePreparationHistory, readModuleRecord } from "@waitron/provisioning";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
+
+export const SEALED_RECOVERY_ENTRY = "sealed.wsp";
+export const TRADING_ENV_ENTRY = `secrets/${TRADING_ENV_FILE}`;
 
 /** Everything a backup archive carries besides its manifest and the database copy, read off disk. */
 export interface StateParts {
@@ -82,28 +85,30 @@ export function snapshotNodeDatabase(
   };
 }
 
-/**
- * The archive's entries in their one order; a null `dump` leaves out `db.dump`. Optional state goes
- * under `secrets/` too, because the restore writes every `secrets/` entry back under the state folder.
- */
+/** A null `dump` leaves out `db.dump`. The bucket row seals all of these entries together. */
 export function assembleArchiveEntries(
   manifest: BackupManifest,
   dump: Uint8Array | null,
   parts: StateParts,
+  sealRecovery?: (entries: ArchiveEntry[]) => Uint8Array,
 ): ArchiveEntry[] {
-  return [
+  const stateEntries = Object.entries({ ...parts.secrets, ...parts.optionalState }).map(
+    ([name, contents]) => ({ name: `secrets/${name}`, bytes: Buffer.from(contents) }),
+  );
+  const entries = [
     { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
     ...(dump === null ? [] : [{ name: "db.dump", bytes: dump }]),
     // Not copied with db.dump: a change spanning both files between the two copies is in only one.
     { name: "node.dump", bytes: parts.nodeDump },
     ...parts.nonDbState,
-    ...Object.entries(parts.secrets).map(([path, contents]) => ({
-      name: `secrets/${path}`,
-      bytes: Buffer.from(contents),
-    })),
-    ...Object.entries(parts.optionalState).map(([name, contents]) => ({
-      name: `secrets/${name}`,
-      bytes: Buffer.from(contents),
-    })),
+  ];
+  if (sealRecovery === undefined) return [...entries, ...stateEntries];
+  return [
+    ...entries,
+    ...stateEntries.filter(({ name }) => name === TRADING_ENV_ENTRY),
+    {
+      name: SEALED_RECOVERY_ENTRY,
+      bytes: sealRecovery(stateEntries.filter(({ name }) => name !== TRADING_ENV_ENTRY)),
+    },
   ];
 }

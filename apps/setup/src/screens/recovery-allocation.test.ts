@@ -259,6 +259,7 @@ it.each(["bucket", "cloud"])("forwards the selected %s copy's credentials", asyn
           },
         });
   if (kind === "bucket") enterBucket(el);
+  else await typeMasterKey(el, nodeKey);
   await el.updateComplete;
   const copy = el.shadowRoot!.querySelector<LitElement>("setup-recovery-copy")!;
   await copy.updateComplete;

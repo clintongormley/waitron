@@ -41,13 +41,14 @@ import {
 } from "@waitron/migrations";
 import { modulesWithSets, type WaitronModule } from "@waitron/module";
 import { allocationFixture } from "@waitron/fiscal-verifactu/test/allocation-fixture.js";
-import { nodeId } from "@waitron/shared";
+import { decodeMasterKeyCode, nodeId } from "@waitron/shared";
 import { customerMenuTestFont } from "./testing/customer-menu-font.js";
 import { mintMasterKey } from "./testing/master-key.js";
+import { packSealedArchive } from "./testing/master-key-archive.js";
 import { createRecoveryRestoreRunner } from "./recovery-module-operation.js";
 import { ALL_MODULES } from "./modules.js";
 import { buildManifest, schemaVersionsByModule } from "./backup-manifest.js";
-import { packArchive, type ArchiveEntry } from "./backup-archive.js";
+import type { ArchiveEntry } from "./backup-archive.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import {
   restoreFromArtifact,
@@ -185,6 +186,7 @@ async function restoreDepsFor(
     recoveryKey: true,
   });
   const held = fixture.request("restore");
+  const masterKey = artifactSecrets.get(artifact);
   const modules = ALL_MODULES.map((module) =>
     module.name === "fiscal-verifactu" ? { ...module, operations: held.preparation } : module,
   );
@@ -192,10 +194,11 @@ async function restoreDepsFor(
     withModuleOperations: createRecoveryRestoreRunner(
       modules,
       { binding: held.binding, input: held.input },
-      artifactSecrets.get(artifact),
+      masterKey,
     ),
     artifact: await readFile(artifact),
     recoveryKey: RECOVERY_KEY,
+    masterKey,
     ...dirs,
     stagingDir: join(dirs.stateDir, "scratch/restore"),
     // The OLDER artifact is one migration behind ITS root, not behind the shipped one.
@@ -242,7 +245,8 @@ async function buildArtifact(older: boolean, artifact: string): Promise<void> {
   const store = await openVenueDatabase(baselineDir);
   try {
     await seedFiscalRecord(store.venue);
-    artifactSecrets.set(artifact, (await mintMasterKey(store.venue)).secret);
+    const { secret: masterKey } = await mintMasterKey(store.venue);
+    artifactSecrets.set(artifact, masterKey);
     await seedImage(store.venue);
     const font = customerMenuTestFont();
     await store.venue.insert(mediaFonts).values(font);
@@ -291,7 +295,10 @@ async function buildArtifact(older: boolean, artifact: string): Promise<void> {
       },
       { name: "secrets/secrets.env", bytes: Buffer.from("WAITRON_CREDENTIALS_KEY=deadbeef\n") },
     ];
-    await writeFile(artifact, encryptArtifact(packArchive(entries), RECOVERY_KEY));
+    await writeFile(
+      artifact,
+      encryptArtifact(packSealedArchive(entries, decodeMasterKeyCode(masterKey)), RECOVERY_KEY),
+    );
   } finally {
     await store.close();
   }

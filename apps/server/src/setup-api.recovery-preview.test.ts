@@ -67,6 +67,7 @@ it("returns selected-copy metadata without staging or restarting and keeps it ou
     kind: "archive-file",
     artifactPath: expect.stringContaining("upload-"),
     recoveryKey: OPENING_KEY,
+    masterKey: MASTER_KEY_TEXT,
     environment: "preproduction",
   });
   expect(stage).not.toHaveBeenCalled();
@@ -109,6 +110,7 @@ it("preview takes a drive file where it lies", async () => {
     kind: "archive-file",
     artifactPath: join(root, "sda1", "backups", name),
     recoveryKey: OPENING_KEY,
+    masterKey: MASTER_KEY_TEXT,
     environment: "preproduction",
   });
   expect(await readdir(staging)).toEqual([]);
@@ -392,6 +394,7 @@ it("previews the received file and disposes it after validation", async () => {
     kind: "archive-file",
     artifactPath: received.artifactPath,
     recoveryKey: OPENING_KEY,
+    masterKey: MASTER_KEY_TEXT,
     environment: "preproduction",
   });
   expect(dispose).toHaveBeenCalledOnce();

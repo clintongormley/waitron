@@ -10,7 +10,9 @@ import { openBackupQuery, type BackupQuery } from "@waitron/store";
 import { makeMasterKey, sealingPublicKey } from "@waitron/credentials";
 import { verifyBackupArtifact } from "./backup-verification-entry.js";
 import { buildBackupVerificationTarget } from "./backup-verification-target.js";
-import { createSealedStateRefresher } from "./sealed-state.js";
+import { createSealedStateRefresher, sealNodeState } from "./sealed-state.js";
+import { mintMasterKey } from "./testing/master-key.js";
+import { HELD_MASTER_KEY } from "./testing/recovery-key.js";
 import * as placement from "./backup-data-placement.js";
 import {
   logicalDatabase,
@@ -56,7 +58,7 @@ async function captureWithSealedState(f: BackupVerificationFixture, grantKey: st
     ...capture,
     nodeId: f.request.sourceNodeId,
     resolvers: {},
-    readSealingKey: async () => sealingPublicKey(makeMasterKey()),
+    readSealingKey: async () => sealingPublicKey(HELD_MASTER_KEY),
     now: f.deps.now,
     log: () => {},
     status: { failedSince: null, errorCode: null },
@@ -96,31 +98,54 @@ it.each([
   expect(answer.modules.every((module) => module.status === "passed")).toBe(true);
 });
 
-it("verifies a production archive without opening recovery credentials", async () => {
+it.each([
+  ["older key recorded in the copy", "passed", "none"],
+  ["foreign key", "invalid", "sealed_key_mismatch"],
+  ["missing packet", "invalid", "archive_invalid"],
+] as const)("checks a Cloud archive's sealed packet with %s", async (kind, status, reason) => {
   const f = await suite.create();
-  await f.seal([
-    ...f.entries.map((entry) =>
-      entry.name === "secrets/secrets.env" || entry.name.startsWith("secrets/tls/")
-        ? { ...entry, bytes: Buffer.from("unreadable recovery credentials") }
-        : entry,
-    ),
-    { name: "secrets/backup.env", bytes: Buffer.from("not an environment file") },
-  ]);
+  await mintMasterKey(f.db);
+  const path = join(f.root, "key-history.db");
+  await f.db.archiveTo(path);
+  const copy = await readFile(path);
+  const entries = f.entries.flatMap((entry) => {
+    if (entry.name === "db.dump") return [{ ...entry, bytes: copy }];
+    if (entry.name !== "sealed.wsp") return [entry];
+    if (kind === "missing packet") return [];
+    if (kind !== "foreign key") return [entry];
+    return [{ ...entry, bytes: sealNodeState([], sealingPublicKey(makeMasterKey())) }];
+  });
+  await f.seal(entries);
+  expect(await verify(f)).toMatchObject({ status, reason });
+});
+
+it("verifies data without opening the sealed recovery files", async () => {
+  const f = await suite.create();
+  await f.seal(
+    f.entries.map((entry) => {
+      if (entry.name !== "sealed.wsp") return entry;
+      const bytes = Buffer.from(entry.bytes);
+      bytes[bytes.length - 1] ^= 1;
+      return { ...entry, bytes };
+    }),
+  );
   expect(await verify(f)).toMatchObject({ status: "passed", reason: "none" });
 });
 
-it("accepts empty optional backup settings and leaves recovery files out of scratch placement", async () => {
+it("leaves recovery files out of scratch placement", async () => {
   const f = await suite.create();
-  const entries = [...f.entries, { name: "secrets/backup.env", bytes: Buffer.alloc(0) }];
-  await f.seal(entries);
   let placedFiles: string[] | undefined;
   vi.spyOn(fs, "rm").mockImplementation(async (target, options) => {
     if (dirname(String(target)) === f.deps.scratchRoot) {
       const state = join(String(target), "state");
-      placedFiles = entries
-        .filter((entry) => entry.name.startsWith("secrets/"))
-        .map((entry) => entry.name.slice("secrets/".length))
-        .filter((name) => existsSync(join(state, name)));
+      placedFiles = [
+        "secrets.env",
+        "trading.env",
+        "backup.env",
+        "tls/ca.crt",
+        "tls/ca.key",
+        "tls/server.pem",
+      ].filter((name) => existsSync(join(state, name)));
     }
     await realFs.rm(target, options);
   });
@@ -214,7 +239,7 @@ it("strict compatibility refuses an unclaimed captured table", async () => {
 });
 it.each(["traversal", "duplicate", "unclaimed"])("archive ownership refuses %s", async (kind) => {
   const f = await suite.create();
-  const entry = f.entries.find((e) => e.name === "secrets/secrets.env")!;
+  const entry = f.entries.find((e) => e.name === "secrets/trading.env")!;
   await f.seal([
     ...f.entries,
     {
@@ -231,21 +256,19 @@ it.each(["traversal", "duplicate", "unclaimed"])("archive ownership refuses %s",
   expect(answer.status).toBe(kind === "unclaimed" ? "unsupported" : "invalid");
   expect(answer.modules).toEqual([]);
 });
-it.each(["secrets.env", "tls/ca.crt", "tls/ca.key", "tls/server.pem"])(
-  "refuses an empty required recovery file %s",
-  async (name) => {
-    const f = await suite.create();
-    await f.seal(
-      f.entries.map((e) => (e.name === `secrets/${name}` ? { ...e, bytes: Buffer.alloc(0) } : e)),
-    );
-    const answer = await verify(f);
-    expect(answer).toMatchObject({
-      status: "unavailable",
-      reason: "secret_unavailable",
-      modules: [],
-    });
-  },
-);
+it("refuses an empty readable trading identity", async () => {
+  const f = await suite.create();
+  await f.seal(
+    f.entries.map((entry) =>
+      entry.name === "secrets/trading.env" ? { ...entry, bytes: Buffer.alloc(0) } : entry,
+    ),
+  );
+  expect(await verify(f)).toMatchObject({
+    status: "unavailable",
+    reason: "secret_unavailable",
+    modules: [],
+  });
+});
 it("full fiscal walk refuses an old damaged record beside an empty current registration", async () => {
   const f = await suite.create();
   await f.corrupt((db) =>

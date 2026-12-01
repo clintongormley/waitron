@@ -9,6 +9,7 @@ import {
   root,
   key,
   archiveHost,
+  stageHourFixture,
   bucketCommand,
   agreeInternet,
   interactiveHost,
@@ -36,7 +37,7 @@ import { measureDeviceReading, type ModuleOperationHost } from "@waitron/module"
 import { buildManifest } from "./backup-manifest.js";
 import { decryptArtifact, encryptArtifact } from "./artifact-cipher.js";
 import { writeStreamRestore } from "./restore-stream.js";
-import { runStagedRestore, stageRestoreRequest } from "./restore-request.js";
+import { runStagedRestore } from "./restore-request.js";
 import { Hono } from "hono";
 import { mountSetup } from "./setup-api.js";
 import { createHash } from "node:crypto";
@@ -48,7 +49,7 @@ describe("selected-hour admission before archive placement", () => {
     async (kind) => {
       const f = await archiveHost(kind);
       const recoveryOperation = { binding: f.options.binding, input: f.outcome.input };
-      await stageRestoreRequest(
+      await stageHourFixture(
         f.roots.stateDir,
         kind === "archive"
           ? {
@@ -83,7 +84,7 @@ describe("selected-hour admission before archive placement", () => {
 
   it("retains an unstored-credential request after its injected admission refuses", async () => {
     const f = await archiveHost();
-    await stageRestoreRequest(f.roots.stateDir, {
+    await stageHourFixture(f.roots.stateDir, {
       artifact: f.restore.artifact,
       recoveryKey: "archive password",
       environment: "preproduction",
@@ -337,7 +338,7 @@ describe("selected-hour admission before archive placement", () => {
           soleRecovery: true,
         },
       };
-      await stageRestoreRequest(
+      await stageHourFixture(
         f.roots.stateDir,
         kind === "archive"
           ? { ...credentials, artifact: f.restore.artifact, recoveryKey: "archive password" }
@@ -383,7 +384,7 @@ describe("selected-hour admission before archive placement", () => {
     "a staged restore's start with no internet clock takes its waiting page's reading: %s",
     async (supplied) => {
       const f = await archiveHost();
-      await stageRestoreRequest(f.roots.stateDir, {
+      await stageHourFixture(f.roots.stateDir, {
         environment: "preproduction",
         recoveryOperation: { binding: f.options.binding, input: f.outcome.input },
         nodeRecoverySecret: key.secret,
@@ -421,7 +422,7 @@ describe("selected-hour admission before archive placement", () => {
 
   it("a staged restore's start tells its waiting page when the chosen minute was issued", async () => {
     const f = await archiveHost();
-    await stageRestoreRequest(f.roots.stateDir, {
+    await stageHourFixture(f.roots.stateDir, {
       environment: "preproduction",
       recoveryOperation: { binding: f.options.binding, input: f.outcome.input },
       nodeRecoverySecret: key.secret,
@@ -482,7 +483,7 @@ describe("selected-hour admission before archive placement", () => {
       };
       const before = await readdir(f.roots.stateDir);
       await expect(
-        stageRestoreRequest(f.roots.stateDir, {
+        stageHourFixture(f.roots.stateDir, {
           artifact: f.restore.artifact,
           recoveryKey: "archive password",
           environment: "preproduction",
@@ -518,7 +519,7 @@ describe("selected-hour admission before archive placement", () => {
           soleRecovery: reason !== "parallel recovery",
         },
       };
-      await stageRestoreRequest(
+      await stageHourFixture(
         f.roots.stateDir,
         kind === "archive"
           ? { ...credentials, artifact: f.restore.artifact, recoveryKey: "archive password" }
@@ -603,16 +604,12 @@ describe("selected-hour admission before archive placement", () => {
     expect(
       JSON.stringify(await readModulePreparationHistory(f.roots, binding.module)),
     ).not.toContain(key.secret);
-    await stageRestoreRequest(
-      f.roots.stateDir,
-      {
-        ...f.restore,
-        recoveryOperation: { binding: f.request.binding, input: selected.input },
-        nodeRecoverySecret: key.secret,
-        recoveryContext: f.request.context,
-      },
-      async () => {},
-    );
+    await stageHourFixture(f.roots.stateDir, {
+      ...f.restore,
+      recoveryOperation: { binding: f.request.binding, input: selected.input },
+      nodeRecoverySecret: key.secret,
+      recoveryContext: f.request.context,
+    });
     agreeInternet();
     expect(await runStagedRestore(f.restore)).toBe(true);
     const restored = await openVenueDatabase(f.roots.venueDir);
@@ -761,7 +758,7 @@ describe("selected-hour admission before archive placement", () => {
             environment: "preproduction",
           }
         : kind === "cloud"
-          ? { kind: "cloud", pointId }
+          ? { kind: "cloud", pointId, masterKey: key.secret }
           : { kind: "archive", masterKey: key.secret, environment: "preproduction" };
       const prior = bucket
         ? JSON.parse(await readFile(bucket.command.operationPath, "utf8")).binding

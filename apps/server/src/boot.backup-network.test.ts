@@ -171,6 +171,7 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     venue = await provisionBillVenue(db);
+    await mintMasterKey(db, { bytes: HELD_MASTER_KEY });
     counter = await offerProducts(db, { zone: "counter", orderStart: "counter" });
   },
 });
@@ -576,8 +577,6 @@ describe("stream encryption checks at the real trading boot", () => {
           "https://localhost",
         );
         await withTransaction(suite.db, ensureStreamId);
-        // The master key backup.env names, which the start's refresh seals the row to.
-        await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
         await withTransaction(suite.db, (tx) =>
           writeStreamSettings(
             tx,
@@ -636,7 +635,6 @@ describe("stream encryption checks at the real trading boot", () => {
           "https://localhost",
         );
         await withTransaction(suite.db, ensureStreamId);
-        await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
         await withTransaction(suite.db, (tx) =>
           writeStreamSettings(
             tx,

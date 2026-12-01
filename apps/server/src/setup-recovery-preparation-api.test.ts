@@ -133,7 +133,11 @@ it("tells the preparation whether the request came from the box itself", async (
 });
 it("forwards a managed Cloud point without accepting client-supplied archive credentials", async () => {
   const { app, execute } = fixture();
-  const source = { kind: "cloud", pointId: "d0000000-0000-4000-8000-000000000002" };
+  const source = {
+    kind: "cloud",
+    pointId: "d0000000-0000-4000-8000-000000000002",
+    masterKey: FILE_MASTER_KEY_TEXT,
+  };
   const response = await app.request(path, request(source), tls());
   expect(response.status).toBe(200);
   expect(execute).toHaveBeenCalledWith(
@@ -156,6 +160,7 @@ it("reads a backup file's bytes from multipart input and opens it with the maste
     {
       kind: "archive",
       recoveryKey: OPENING_KEY,
+      masterKey: FILE_MASTER_KEY_TEXT,
       environment: "production",
       artifact: Uint8Array.from(FILE),
     },
@@ -363,6 +368,7 @@ it("stages a checked archive once for its restore event and answers only its id"
     kind: "archive-file",
     artifactPath: expect.stringContaining("upload-"),
     recoveryKey: OPENING_KEY,
+    masterKey: FILE_MASTER_KEY_TEXT,
     environment: "production",
   });
   expect(JSON.stringify(log.mock.calls)).not.toContain(FILE_MASTER_KEY_TEXT);
@@ -402,6 +408,7 @@ it("stage takes a drive file where it lies", async () => {
     kind: "archive-file",
     artifactPath: join(root, "sdb1", name),
     recoveryKey: OPENING_KEY,
+    masterKey: FILE_MASTER_KEY_TEXT,
     environment: "production",
   });
   expect(await readdir(staging)).toEqual([]);
@@ -810,7 +817,11 @@ function multipart(fields: Record<string, string | Blob>) {
   for (const [name, value] of Object.entries(fields)) form.append(name, value);
   return { method: "POST", body: form };
 }
-const cloud = { kind: "cloud", pointId: "d0000000-0000-4000-8000-000000000002" };
+const cloud = {
+  kind: "cloud",
+  pointId: "d0000000-0000-4000-8000-000000000002",
+  masterKey: FILE_MASTER_KEY_TEXT,
+};
 it.each([
   ["a preparation that is not an object", request(bucket, "restore please"), "body"],
   [

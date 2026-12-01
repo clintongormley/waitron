@@ -8,6 +8,8 @@ import {
   enterBucket,
   mountWidget,
   REVIEWED_BUCKET,
+  REVIEWED_CREDENTIALS,
+  typeMasterKey,
 } from "../widgets/test-helpers.js";
 import { SetupRestoreBucketScreen } from "./restore-bucket-screen.js";
 import { SetupCloudRestoreScreen } from "./cloud-restore-screen.js";
@@ -58,6 +60,10 @@ async function mount(kind: string, transport: typeof fetch) {
   await el.updateComplete;
   expect(child(el)).not.toBeNull();
   if (kind === "bucket") await folder(el);
+  else {
+    await typeMasterKey(el, REVIEWED_CREDENTIALS.nodeRecoverySecret);
+    await el.updateComplete;
+  }
   await child(el).updateComplete;
   return { el, host };
 }

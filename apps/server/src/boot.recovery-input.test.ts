@@ -11,10 +11,9 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { TEST_BUCKET, TEST_MASTER_KEY } from "../test/bucket-restore-command.js";
 import { authorityKey, makeMasterKey } from "@waitron/credentials";
 import { decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
-import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
+import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
 import { mintMasterKey } from "./testing/master-key.js";
 import { heldBackupKey } from "./testing/backup-key.js";
-import { packArchive } from "./backup-archive.js";
 import { recoveryArchiveSourceId, recoveryStreamSourceId } from "./recovery-source.js";
 import type { StartedServer } from "./boot.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
@@ -95,7 +94,10 @@ it.each(["archive", "bucket"])(
       },
     ];
     const artifact = masterKeyArchiveBytes(
-      packArchive([...entries, { name: "db.dump", bytes: await readFile(database) }]),
+      packSealedArchive(
+        [...entries, { name: "db.dump", bytes: await readFile(database) }],
+        ARCHIVE_MASTER_KEY,
+      ),
       ARCHIVE_MASTER_KEY,
     );
     download.mockResolvedValue({
@@ -215,28 +217,31 @@ async function restoreFile(current: Uint8Array, fields: Record<string, string>) 
   const minted = await mintMasterKey(suite.db, { bytes: current });
   await suite.db.archiveTo(database);
   const artifact = masterKeyArchiveBytes(
-    packArchive([
-      await nodeDumpEntry(suite.node, scratch),
-      {
-        name: "manifest.json",
-        bytes: Buffer.from(
-          JSON.stringify({
-            manifestVersion: 1,
-            createdAt: "2026-10-01T08:00:00.000Z",
-            environment: "preproduction",
-            modules: { core: 0 },
-          }),
-        ),
-      },
-      { name: "secrets/trading.env", bytes: Buffer.from(`WAITRON_NODE_ID=${NODE}\n`) },
-      { name: "secrets/node-key.enc", bytes: Buffer.from("sealed") },
-      { name: "secrets/cluster-id", bytes: Buffer.from("cluster") },
-      {
-        name: "secrets/credentials.key",
-        bytes: Buffer.from(Buffer.alloc(32, 7).toString("base64")),
-      },
-      { name: "db.dump", bytes: await readFile(database) },
-    ]),
+    packSealedArchive(
+      [
+        await nodeDumpEntry(suite.node, scratch),
+        {
+          name: "manifest.json",
+          bytes: Buffer.from(
+            JSON.stringify({
+              manifestVersion: 1,
+              createdAt: "2026-10-01T08:00:00.000Z",
+              environment: "preproduction",
+              modules: { core: 0 },
+            }),
+          ),
+        },
+        { name: "secrets/trading.env", bytes: Buffer.from(`WAITRON_NODE_ID=${NODE}\n`) },
+        { name: "secrets/node-key.enc", bytes: Buffer.from("sealed") },
+        { name: "secrets/cluster-id", bytes: Buffer.from("cluster") },
+        {
+          name: "secrets/credentials.key",
+          bytes: Buffer.from(Buffer.alloc(32, 7).toString("base64")),
+        },
+        { name: "db.dump", bytes: await readFile(database) },
+      ],
+      ARCHIVE_MASTER_KEY,
+    ),
     ARCHIVE_MASTER_KEY,
   );
   const operation = {

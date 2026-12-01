@@ -28,13 +28,13 @@ import {
 } from "@waitron/fiscal-verifactu/src/paper-evidence.js";
 import { fakeModule } from "@waitron/module/src/testing/fake-module.js";
 import type { WaitronModule } from "@waitron/module";
-import { nodeId } from "@waitron/shared";
+import { decodeMasterKeyCode, nodeId } from "@waitron/shared";
 import { mintMasterKey } from "../src/testing/master-key.js";
 import { runRestore } from "../src/restore-command.js";
 import { restoreFromArtifactFile } from "../src/restore.js";
 import { writeStreamRestore } from "../src/restore-stream.js";
 import { encryptArtifact } from "../src/artifact-cipher.js";
-import { packArchive } from "../src/backup-archive.js";
+import { packSealedArchive } from "../src/testing/master-key-archive.js";
 import {
   bucketRestoreArgs,
   bucketRestoreEnv,
@@ -242,7 +242,19 @@ it.each(["archive", "bucket"])(
       await writeFile(
         artifact,
         encryptArtifact(
-          packArchive([...entries, { name: "db.dump", bytes: await readFile(source) }]),
+          packSealedArchive(
+            [
+              ...entries,
+              { name: "db.dump", bytes: await readFile(source) },
+              {
+                name: "secrets/secrets.env",
+                bytes: Buffer.from(
+                  `WAITRON_CREDENTIALS_KEY=${Buffer.alloc(32, 5).toString("base64")}\n`,
+                ),
+              },
+            ],
+            decodeMasterKeyCode(secret),
+          ),
           backupKey,
         ),
       );

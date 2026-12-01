@@ -61,12 +61,13 @@ it("forwards Cloud recovery credentials in JSON, with no credential in the URL",
     Response.json({ restoreStaged: true, restarting: true }, { status: 202 }),
   );
   const api = new SetupApi("", transport);
-  await api.restoreFromCloud("selected-point", true, credentials);
+  const { nodeRecoverySecret: masterKey, ...recovery } = credentials;
+  await api.restoreFromCloud("selected-point", masterKey, true, credentials);
   expect(transport).toHaveBeenCalledWith("/setup-api/cloud-recovery/restore", {
     method: "POST",
     credentials: "include",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ pointId: "selected-point", oldBoxGone: true, ...credentials }),
+    body: JSON.stringify({ pointId: "selected-point", masterKey, oldBoxGone: true, ...recovery }),
   });
 });
 

@@ -2,6 +2,7 @@ import { supervisorWithJob } from "./testing/backup-supervisor.js";
 import { BACKUP_NODE_ID } from "./testing/backup-node.js";
 import { makeMasterKey } from "@waitron/credentials";
 import { heldBackupKey } from "./testing/backup-key.js";
+import { mintMasterKey } from "./testing/master-key.js";
 // What the supervisor's status says about each destination when one of them is slow or failing,
 // against a real migrated venue and real folder destinations.
 import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
@@ -36,6 +37,7 @@ beforeAll(async () => {
     for (const options of migrationOptionsFor(manifestSets(), null)) {
       await runMigrations(store.venue, options);
     }
+    await mintMasterKey(store.venue, { bytes: MASTER });
   } finally {
     await store.close();
   }

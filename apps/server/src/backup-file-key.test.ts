@@ -10,14 +10,13 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { encryptArtifact } from "./artifact-cipher.js";
-import { packArchive } from "./backup-archive.js";
 import { heldKeyOpens, openingKeyFor } from "./backup-file-key.js";
 import { buildManifest } from "./backup-manifest.js";
 import { ALL_MODULES } from "./modules.js";
 import { validateArtifactFile } from "./restore.js";
 import { heldBackupKey, heldBackupKeyName } from "./testing/backup-key.js";
 import { mintMasterKey } from "./testing/master-key.js";
-import { writeMasterKeyArchive } from "./testing/master-key-archive.js";
+import { packSealedArchive, writeMasterKeyArchive } from "./testing/master-key-archive.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
 
 vi.mock("@waitron/credentials", async (original) => {
@@ -71,20 +70,23 @@ async function archivePlaintext(root: string): Promise<Buffer> {
     environment: "preproduction",
     now: new Date("2026-11-26T00:00:00Z"),
   });
-  return packArchive([
-    { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
-    { name: "db.dump", bytes: await readFile(database) },
-    await nodeDumpEntry(suite.node, root),
-    { name: "secrets/trading.env", bytes: Buffer.from(`WAITRON_NODE_ID=${NODE_ID}\n`) },
-    {
-      name: "secrets/secrets.env",
-      bytes: Buffer.from(
-        "WAITRON_CREDENTIALS_KEY=" +
-          Buffer.alloc(32, 5).toString("base64") +
-          "\nWAITRON_CREDENTIALS_KEY_VERSION=1\n",
-      ),
-    },
-  ]);
+  return packSealedArchive(
+    [
+      { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
+      { name: "db.dump", bytes: await readFile(database) },
+      await nodeDumpEntry(suite.node, root),
+      { name: "secrets/trading.env", bytes: Buffer.from(`WAITRON_NODE_ID=${NODE_ID}\n`) },
+      {
+        name: "secrets/secrets.env",
+        bytes: Buffer.from(
+          "WAITRON_CREDENTIALS_KEY=" +
+            Buffer.alloc(32, 5).toString("base64") +
+            "\nWAITRON_CREDENTIALS_KEY_VERSION=1\n",
+        ),
+      },
+    ],
+    MASTER_KEY,
+  );
 }
 
 function validation(f: Awaited<ReturnType<typeof scratch>>, recoveryKey: string) {
@@ -93,6 +95,7 @@ function validation(f: Awaited<ReturnType<typeof scratch>>, recoveryKey: string)
     stagingDir: f.stagingDir,
     stateDir: f.stateDir,
     recoveryKey,
+    masterKey: encodeMasterKeyCode(MASTER_KEY),
     migrationsRoot: null,
     modules: ALL_MODULES,
     environment: "preproduction" as const,

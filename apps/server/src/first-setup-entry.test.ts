@@ -1,7 +1,7 @@
 import { nodeDumpEntry } from "./testing/node-copy.js";
 import { CORE_MIGRATIONS, taxpayer, openVenueDatabase } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { packArchive } from "./backup-archive.js";
+import { packSealedArchive } from "./testing/master-key-archive.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import * as fs from "node:fs/promises";
 import {
@@ -381,7 +381,7 @@ it.each(["pre-consumption-abandoned", "complete"])(
     const source = join(f.root, "archive-source.db");
     await suite.db.archiveTo(source);
     const artifact = encryptArtifact(
-      packArchive([
+      packSealedArchive([
         {
           name: "manifest.json",
           bytes: Buffer.from(

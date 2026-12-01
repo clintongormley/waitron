@@ -51,6 +51,7 @@ import {
 import type { DeviceOf } from "./disk-usage.js";
 import { SPACE_LOW_BYTES } from "./free-space-watch.js";
 import { compressArchive } from "./backup-compression.js";
+import { readSealingKeyById, sealNodeState } from "./sealed-state.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import type { StagingTurn } from "./backup-staging-turn.js";
 import type { StorageBackend, StorageCall } from "./storage-backend.js";
@@ -76,7 +77,7 @@ export interface BackupSweepDeps {
   backends: StorageBackend[];
   cloud?: { target: CloudArchiveTarget; readClock: () => Promise<ScheduleClock> };
   resumeCloudDeadline?: boolean;
-  /** Read only for the manifest; the copy goes through {@link BackupSweepDeps.archive}. */
+  /** Reads the manifest and sealing key; the copy goes through {@link BackupSweepDeps.archive}. */
   db: Database;
   /** Read for the manifest, and copied whole as the archive's `node.dump` through the state folder's scratch root. */
   node: NodeDatabase;
@@ -302,10 +303,15 @@ async function stageBackup(
     if (manifestRead.status === "rejected") throw manifestRead.reason;
     if (partsRead.status === "rejected") throw partsRead.reason;
     const manifest = manifestRead.value;
-    const parts = partsRead.value;
-
-    budget.addEntry("manifest.json", Buffer.byteLength(JSON.stringify(manifest)));
-    budget.addEntry("db.dump", 0);
+    const backupKey = deps.backupKey;
+    const sealingKey = await readSealingKeyById(deps.db, backupKey.masterKeyId);
+    if (sealingKey === null) throw new AppError("backup.recovery_key_missing", {});
+    const metadata = assembleArchiveEntries(manifest, null, partsRead.value, (entries) =>
+      sealNodeState(entries, sealingKey),
+    );
+    const packedBudget = new ArchiveReadBudget();
+    packedBudget.addEntry("db.dump", 0);
+    for (const { name, bytes } of metadata) packedBudget.addEntry(name, bytes.length);
     await mkdir(deps.stagingDir, { recursive: true, mode: 0o700 });
     let room: ((neededBytes: number) => Promise<void>) | undefined;
     let copies = 0;
@@ -353,7 +359,6 @@ async function stageBackup(
         ? (await stat(staged)).size
         : 0;
     if (deps.stagingEstimateBytes) await checkStagingSpace(deps, stagedSize);
-    const metadata = assembleArchiveEntries(manifest, null, parts);
     const entries: ArchiveInputEntry[] = [
       { kind: "bytes", entry: metadata[0] },
       { kind: "file", name: "db.dump", path: staged },
@@ -369,7 +374,7 @@ async function stageBackup(
       await encryptArtifactFileUnderBackupKey(
         compressArchive(packArchiveStream(entries), deps.signal),
         ciphertext,
-        deps.backupKey,
+        backupKey,
         deps.signal,
       );
       // The encrypted file can be larger than the estimate; each folder copy on the disk writes it

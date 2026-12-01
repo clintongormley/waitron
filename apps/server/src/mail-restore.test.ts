@@ -1,5 +1,11 @@
 import { BACKUP_NODE_ID } from "./testing/backup-node.js";
-import { HELD_BACKUP_FRAME, HELD_BACKUP_KEY } from "./testing/recovery-key.js";
+import {
+  HELD_BACKUP_FRAME,
+  HELD_BACKUP_KEY,
+  HELD_MASTER_KEY,
+  HELD_MASTER_KEY_TEXT,
+} from "./testing/recovery-key.js";
+import { mintMasterKey } from "./testing/master-key.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -24,6 +30,7 @@ describe("queued account mail after a real backup and restore", () => {
   const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
   it("expires the old reset and sends the still-valid invitation with a working link", async () => {
     await seedVenue(suite.db);
+    await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
     const nodeId = await seedNode(suite.db);
     await suite.db.insert(invoiceSeries).values([
       { nodeId, code: "FA" },
@@ -91,6 +98,7 @@ describe("queued account mail after a real backup and restore", () => {
       await restoreFromArtifactFile({
         artifactPath,
         recoveryKey: HELD_BACKUP_KEY.key,
+        masterKey: HELD_MASTER_KEY_TEXT,
         venueDir,
         stateDir: join(root, "restored-state"),
         stagingDir: join(root, "scratch/restore"),

@@ -23,7 +23,7 @@ import {
   type WaitronModule,
 } from "@waitron/module";
 import { fakeModule, fakeSetlessModule } from "@waitron/module/src/testing/fake-module.js";
-import { AppError } from "@waitron/shared";
+import { AppError, decodeMasterKeyCode } from "@waitron/shared";
 import { mintMasterKey, WRONG_MASTER_KEY } from "./testing/master-key.js";
 import { ALL_MODULES } from "./modules.js";
 import { runRestore } from "./restore-command.js";
@@ -33,7 +33,7 @@ import { bucketRestoreArgs, bucketRestoreEnv } from "../test/bucket-restore-comm
 import { withRecoveryKeyOperation } from "./operation-authentication.js";
 import { restoreFromArtifactFile, writeValidated, type PlacementDeps } from "./restore.js";
 import { encryptArtifact } from "./artifact-cipher.js";
-import { packArchive } from "./backup-archive.js";
+import { packSealedArchive } from "./testing/master-key-archive.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS],
@@ -502,16 +502,19 @@ it("carries the runner through encrypted file validation and placement with a se
   await writeFile(
     artifactPath,
     encryptArtifact(
-      packArchive([
-        { name: "manifest.json", bytes: Buffer.from(JSON.stringify(f.validated.manifest)) },
-        { name: "db.dump", bytes: await readFile(f.validated.databasePath) },
-        await nodeDumpEntry(suite.node, dirname(f.validated.databasePath)),
-        ...f.validated.secretEntries,
-      ]),
+      packSealedArchive(
+        [
+          { name: "manifest.json", bytes: Buffer.from(JSON.stringify(f.validated.manifest)) },
+          { name: "db.dump", bytes: await readFile(f.validated.databasePath) },
+          await nodeDumpEntry(suite.node, dirname(f.validated.databasePath)),
+          ...f.validated.secretEntries,
+        ],
+        decodeMasterKeyCode(nodeKey),
+      ),
       recoveryKey,
     ),
   );
-  await restoreFromArtifactFile({ ...f.deps, artifactPath, recoveryKey });
+  await restoreFromArtifactFile({ ...f.deps, artifactPath, recoveryKey, masterKey: nodeKey });
   const opened = await openVenueDatabase(f.deps.venueDir);
   try {
     expect((await readVenue(opened.venue)).name).toBe("Archive with authority");

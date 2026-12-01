@@ -531,7 +531,10 @@ export function createSetupRecoveryPreparation(
     if (source.kind === "archive") return archive(source);
     if (source.kind === "cloud") {
       if (options.cloudRecovery === undefined) throw new AppError("setup.not_ready", {});
-      return options.cloudRecovery.preview(archive, source.pointId);
+      return options.cloudRecovery.preview(
+        (input) => archive({ ...input, masterKey: source.masterKey }),
+        source.pointId,
+      );
     }
     const prepared = await prepareStreamRestore({
       ...options,

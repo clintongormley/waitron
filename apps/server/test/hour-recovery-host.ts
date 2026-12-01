@@ -1,3 +1,4 @@
+import { mintSelfSignedServerCert } from "../src/self-signed-cert.js";
 import { advanceSeriesTo, seriesWithNextNumber } from "@waitron/db/testing/seed.js";
 import { receiveSetupArchive } from "../src/setup-archive-upload.js";
 import { seedModuleSettings } from "./module-settings.js";
@@ -41,15 +42,22 @@ import {
 } from "../src/recovery-preparation.js";
 import "../src/operation-authentication.js";
 import { buildManifest } from "../src/backup-manifest.js";
-import { packArchive, unpackArchive } from "../src/backup-archive.js";
 import { sealFixtureArtifact } from "./fixture-salt.js";
 import { heldBackupKey } from "../src/testing/backup-key.js";
-import { masterKeyArchiveBytes } from "../src/testing/master-key-archive.js";
+import {
+  masterKeyArchiveBytes,
+  packSealedArchive,
+  stageArchiveFixture,
+} from "../src/testing/master-key-archive.js";
 import { previewRecoveryArchive, previewRecoveryStream } from "../src/recovery-backup-preview.js";
 import { restoreFromStream } from "../src/restore-stream.js";
 import { recoveryStreamSourceId } from "../src/recovery-source.js";
 import "../src/restore-command.js";
-import { stageRestoreRequest, stageStreamRestore } from "../src/restore-request.js";
+import {
+  stageRestoreRequest,
+  stageStreamRestore,
+  type RestoreRequest,
+} from "../src/restore-request.js";
 import { Hono } from "hono";
 import { mountSetup } from "../src/setup-api.js";
 import { type SetupDeps } from "../src/setup-api-deps.js";
@@ -304,6 +312,11 @@ export async function archiveHost(
 ) {
   const f = await host();
   await seedModuleSettings(suite.db, { "fiscal-none": false });
+  await seedPersons(suite.db, {
+    displayName: "Backup administrator",
+    role: "admin",
+    passwordHash: hashPassword("fixture-restore-password"),
+  });
   const manifest = await buildManifest({
     db: suite.db,
     node: suite.node,
@@ -313,7 +326,7 @@ export async function archiveHost(
   });
   const database = join(root, "archive.db");
   await suite.db.archiveTo(database);
-  const plaintext = packArchive([
+  const sourceEntries = [
     { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
     { name: "db.dump", bytes: await readFile(database) },
     await nodeDumpEntry(suite.node, root),
@@ -327,8 +340,28 @@ export async function archiveHost(
       name: "secrets/credentials.key",
       bytes: Buffer.from(Buffer.alloc(32, 7).toString("base64")),
     },
-  ]);
+  ];
   const masterKey = decodeMasterKeyCode(key.secret);
+  const tls = mintSelfSignedServerCert({
+    hostnames: ["localhost"],
+    ipAddresses: ["127.0.0.1"],
+    now: new Date("2026-10-16T11:40:00Z"),
+  });
+  const plaintext = packSealedArchive(
+    [
+      ...sourceEntries,
+      {
+        name: "secrets/secrets.env",
+        bytes: Buffer.from(
+          `WAITRON_CREDENTIALS_KEY=${Buffer.alloc(32, 7).toString("base64")}\nWAITRON_CREDENTIALS_KEY_VERSION=1\n`,
+        ),
+      },
+      { name: "secrets/tls/ca.crt", bytes: Buffer.from(tls.caCertPem) },
+      { name: "secrets/tls/ca.key", bytes: Buffer.from(tls.caKeyPem) },
+      { name: "secrets/tls/server.pem", bytes: Buffer.from(tls.serverCertPem + tls.serverKeyPem) },
+    ],
+    masterKey,
+  );
   const artifact =
     sealing === "master-key"
       ? masterKeyArchiveBytes(plaintext, masterKey)
@@ -341,11 +374,12 @@ export async function archiveHost(
     environment: "preproduction" as const,
     artifact,
     recoveryKey: sealing === "master-key" ? heldBackupKey(masterKey).key : "archive password",
+    masterKey: key.secret,
     log: () => {},
     readBoot,
   };
   let selected = await previewRecoveryArchive(restore);
-  const entries = unpackArchive(plaintext).filter((entry) => entry.name !== "db.dump");
+  const entries = sourceEntries.filter((entry) => entry.name !== "db.dump");
   if (kind === "stream")
     selected = {
       ...selected,
@@ -371,6 +405,19 @@ export async function archiveHost(
     input: unknown;
   };
   return { ...f, restore, options, isolation, service, outcome, database, entries, sealing };
+}
+
+/** Exercise the restart admission with the authority supplied by the test. */
+export function stageHourFixture(stateDir: string, request: RestoreRequest) {
+  return request.kind === "stream"
+    ? stageRestoreRequest(stateDir, request)
+    : stageArchiveFixture(
+        stateDir,
+        { ...request, masterKey: key.secret },
+        ALL_MODULES,
+        null,
+        false,
+      );
 }
 
 export async function archiveCommand(f: Awaited<ReturnType<typeof archiveHost>>) {
@@ -599,12 +646,6 @@ export function archiveForm(f: Awaited<ReturnType<typeof archiveHost>>, context:
  * Litestream. `given`: as `bucketCommand`'s.
  */
 export async function stageBucketRoute(given?: Awaited<ReturnType<typeof archiveHost>>) {
-  // Bucket staging refuses a backup with no administrator password to sign in with.
-  await seedPersons(suite.db, {
-    displayName: "Backup administrator",
-    role: "admin",
-    passwordHash: hashPassword("fixture-restore-password"),
-  });
   const { f, command, deps, bucket, selected } = await bucketCommand(given);
   const recoveryContext = {
     selectedSourceId: selected.sourceId,
@@ -787,7 +828,7 @@ export async function managedHttp(f: Awaited<ReturnType<typeof archiveHost>>) {
   await client().status();
   const app = restoreApp({
     cloudRecovery: client(),
-    stageRestore: (request) => stageRestoreRequest(f.roots.stateDir, request),
+    stageRestore: (request) => stageArchiveFixture(f.roots.stateDir, request),
   });
   const context = {
     selectedSourceId: f.options.selected.sourceId,
@@ -799,6 +840,7 @@ export async function managedHttp(f: Awaited<ReturnType<typeof archiveHost>>) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       pointId,
+      masterKey: key.secret,
       oldBoxGone: true,
       recoveryOperation: { binding: f.options.binding, input: f.outcome.input },
       nodeRecoverySecret: key.secret,

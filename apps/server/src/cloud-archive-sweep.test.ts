@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { mkdtemp, mkdir, writeFile, readFile, rm, readdir, stat } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { createHash } from "node:crypto";
@@ -21,9 +21,15 @@ import { unpackArchive } from "./backup-archive.js";
 import { captureCloudArchive, runCloudArchive } from "./testing/cloud-archive.js";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
 import { uploadCloudCaptureFile } from "./cloud-backup-upload.js";
+import { mintMasterKey } from "./testing/master-key.js";
+import { HELD_MASTER_KEY } from "./testing/recovery-key.js";
+import { unsealNodeState } from "./sealed-state.js";
 const db = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   resetPerTest: false,
+});
+beforeAll(async () => {
+  await mintMasterKey(db.db, { bytes: HELD_MASTER_KEY });
 });
 const dirs: string[] = [];
 afterEach(async () => {
@@ -118,7 +124,11 @@ it("keeps packing and uploads when Box status frees shared staging", async () =>
     environment: "preproduction",
   });
   expect(result.modules.core).toBeGreaterThan(0);
-  expect(entries.get("secrets/secrets.env")!.toString()).toBe("secrets.env contents");
+  expect(entries.has("secrets/secrets.env")).toBe(false);
+  expect(unsealNodeState(entries.get("sealed.wsp")!, HELD_MASTER_KEY)).toContainEqual({
+    name: "secrets/secrets.env",
+    bytes: Buffer.from("secrets.env contents"),
+  });
   expect(
     [...entries.keys()].some((k) => k.includes("cloud-connection") || k.includes("cloud-tls")),
   ).toBe(false);

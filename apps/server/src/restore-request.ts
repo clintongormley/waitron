@@ -36,6 +36,7 @@ import { removeReplacedResetMarker } from "./replaced-reset.js";
 import { join } from "node:path";
 import { authorityKey, authorityKeyMatches } from "@waitron/credentials";
 import { AppError, decodeMasterKeyCode } from "@waitron/shared";
+import type { OpenedArchiveRecovery } from "./archive-recovery.js";
 import {
   stagedAuthorityKey,
   wrongMasterKey,
@@ -214,6 +215,7 @@ export interface ArchiveRestoreRequest {
   kind?: "archive";
   artifact: Uint8Array;
   recoveryKey: string;
+  masterKey?: string;
   environment: DeploymentEnvironment;
   managedCloud?: { requestId: string; pointId: string };
   snapshotVerification?: SnapshotRecoveryVerification;
@@ -247,6 +249,7 @@ export type RestoreRequest = ArchiveRequest | StreamRestoreRequest;
 
 /** What staging's checks read from the copy being restored. */
 export interface StagingChecks {
+  openedRecovery?: OpenedArchiveRecovery;
   adminVerifiers: readonly string[];
   /** The copy's current master key's name, staged beside its key so the clock page can name it. */
   masterKeyName: string | null;
@@ -354,6 +357,14 @@ export async function stageRestoreRequest<R extends RestoreRequest>(
           await syncFolderHolding(request.artifactPath);
         } else await writeFileDurable(join(dir, ARTIFACT), request.artifact, 0o600);
         await writeFileDurable(join(dir, KEY), request.recoveryKey, 0o600);
+        if (checked?.openedRecovery !== undefined) {
+          const { sourceId, entries } = checked.openedRecovery;
+          await writeFileDurable(
+            join(dir, STREAM_ENTRIES),
+            packArchive([{ name: "source-id", bytes: Buffer.from(sourceId) }, ...entries]),
+            0o600,
+          );
+        }
       }
       await writeFileDurable(
         join(dir, "admin-verifiers"),
@@ -614,6 +625,8 @@ async function runHeld(
     operation === undefined
       ? deps.withModuleOperations
       : createRecoveryRestoreRunner(ALL_MODULES, operation, secret);
+  const openedRecovery =
+    marker.kind === "stream" ? undefined : await readOpenedArchiveRecovery(deps.stateDir);
   if (context !== undefined && operation !== undefined) {
     const validation = {
       ...deps,
@@ -648,6 +661,7 @@ async function runHeld(
             archiveKey,
             artifactPath: attachmentPath(deps.stateDir, ARTIFACT),
             recoveryKey: await readFile(attachmentPath(deps.stateDir, KEY), "utf8"),
+            openedRecovery,
           });
     try {
       withModuleOperations = await createRecoveryEntryRunner({
@@ -694,6 +708,7 @@ async function runHeld(
         ...common,
         artifactPath: attachmentPath(deps.stateDir, ARTIFACT),
         recoveryKey,
+        openedRecovery,
         archiveKey,
         ...(marker.managedCloud
           ? { managedCloud: marker.managedCloud as { requestId: string; pointId: string } }
@@ -727,6 +742,21 @@ async function runHeld(
   });
   await dropAttachments(deps.stateDir);
   return true;
+}
+
+async function readOpenedArchiveRecovery(
+  stateDir: string,
+): Promise<OpenedArchiveRecovery | undefined> {
+  const packed = await readFile(attachmentPath(stateDir, STREAM_ENTRIES)).catch(
+    (error: unknown) => {
+      if (errnoOf(error) !== "ENOENT") throw error;
+    },
+  );
+  if (packed === undefined) return undefined;
+  const [binding, ...entries] = unpackArchive(packed);
+  if (binding?.name !== "source-id")
+    throw new AppError("backup.artifact_invalid", { reason: "staged_source_changed" });
+  return { sourceId: Buffer.from(binding.bytes).toString("utf8"), entries };
 }
 
 /** Refuses an `authority` that is not the copy's current master key here, before the restart, as
@@ -792,6 +822,7 @@ export async function validateArchiveForStaging(
 ): Promise<StagingChecks> {
   const validation = {
     recoveryKey: candidate.recoveryKey,
+    masterKey: candidate.masterKey,
     stateDir: deps.stateDir,
     stagingDir: join(deps.stateDir, RESTORE_STAGING_DIR),
     migrationsRoot: deps.migrationsRoot,
@@ -805,7 +836,8 @@ export async function validateArchiveForStaging(
   try {
     await assertArchiveNotAhead(validated, deps);
     await refuseIfArchiveSourceLive({ ...deps, validated });
-    return await readStagingChecks(validated.databasePath, authority);
+    const checks = await readStagingChecks(validated.databasePath, authority);
+    return { ...checks, openedRecovery: validated.openedRecovery };
   } finally {
     await validated.discard();
   }

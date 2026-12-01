@@ -1,8 +1,10 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { BackupCheckUnavailable } from "@waitron/module";
 import { AppError, isAppError } from "@waitron/shared";
 import { decryptArtifactFile } from "./artifact-cipher-file.js";
+import { TRADING_ENV_ENTRY } from "./archive-entries.js";
 import { MAX_CLOUD_EXPANDED_BYTES } from "./cloud-backup-limits.js";
 import { decodeArchiveFile } from "./backup-compression.js";
 import { unpackArchiveFile } from "./backup-archive-file.js";
@@ -76,12 +78,16 @@ export async function validateBackupArtifactFile(
       migrationsRoot: input.migrationsRoot,
       modules: input.modules,
       environment: input.environment,
+      skipSecrets: true,
     });
+    if (validated.secretEntries.find(({ name }) => name === TRADING_ENV_ENTRY)?.bytes.length === 0)
+      throw new BackupCheckUnavailable("secret_unavailable");
     if (readArtifactIdentity(validated.secretEntries).node.nodeId !== input.expected.sourceNodeId)
       binding();
     return {
       manifest: validated.manifest,
       secretEntries: validated.secretEntries,
+      sealedRecovery: validated.sealedRecovery,
       databasePath: validated.databasePath,
       nodeDump: validated.nodeDump,
       discard,

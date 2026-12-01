@@ -69,7 +69,7 @@ import { schemaVersionsByModule } from "./backup-manifest.js";
 import { packArchive } from "./backup-archive.js";
 import { heldBackupKey } from "./testing/backup-key.js";
 import { WRONG_MASTER_KEY } from "./testing/master-key.js";
-import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
+import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
 import {
   buildConfigurationBundle,
   decodeConfigurationBundle,
@@ -1745,27 +1745,30 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       const dump = join(dumpDir, "venue.db");
       await source.store.venue.archiveTo(dump);
       const artifact = masterKeyArchiveBytes(
-        packArchive([
-          {
-            name: "manifest.json",
-            bytes: Buffer.from(
-              JSON.stringify({
-                manifestVersion: 1,
-                createdAt: "2026-10-12T00:00:00.000Z",
-                environment: "preproduction",
-                modules: {},
-              }),
-            ),
-          },
-          { name: "db.dump", bytes: await readFile(dump) },
-          await nodeDumpEntry(source.store.node, dumpDir),
-          {
-            name: "secrets/trading.env",
-            bytes: Buffer.from(
-              ["WAITRON_NODE_ID=c0000000-0000-4000-8000-000000000008", ""].join("\n"),
-            ),
-          },
-        ]),
+        packSealedArchive(
+          [
+            {
+              name: "manifest.json",
+              bytes: Buffer.from(
+                JSON.stringify({
+                  manifestVersion: 1,
+                  createdAt: "2026-10-12T00:00:00.000Z",
+                  environment: "preproduction",
+                  modules: {},
+                }),
+              ),
+            },
+            { name: "db.dump", bytes: await readFile(dump) },
+            await nodeDumpEntry(source.store.node, dumpDir),
+            {
+              name: "secrets/trading.env",
+              bytes: Buffer.from(
+                ["WAITRON_NODE_ID=c0000000-0000-4000-8000-000000000008", ""].join("\n"),
+              ),
+            },
+          ],
+          SEALING_MASTER_KEY,
+        ),
         SEALING_MASTER_KEY,
       );
       await withSetupBoot(
@@ -1842,27 +1845,30 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       const dump = join(dumpDir, "venue.db");
       await source.store.venue.archiveTo(dump);
       const artifact = masterKeyArchiveBytes(
-        packArchive([
-          {
-            name: "manifest.json",
-            bytes: Buffer.from(
-              JSON.stringify({
-                manifestVersion: 1,
-                createdAt: "2026-10-12T00:00:00.000Z",
-                environment: "preproduction",
-                modules: {},
-              }),
-            ),
-          },
-          { name: "db.dump", bytes: await readFile(dump) },
-          await nodeDumpEntry(source.store.node, dumpDir),
-          {
-            name: "secrets/trading.env",
-            bytes: Buffer.from(
-              ["WAITRON_NODE_ID=c0000000-0000-4000-8000-000000000008", ""].join("\n"),
-            ),
-          },
-        ]),
+        packSealedArchive(
+          [
+            {
+              name: "manifest.json",
+              bytes: Buffer.from(
+                JSON.stringify({
+                  manifestVersion: 1,
+                  createdAt: "2026-10-12T00:00:00.000Z",
+                  environment: "preproduction",
+                  modules: {},
+                }),
+              ),
+            },
+            { name: "db.dump", bytes: await readFile(dump) },
+            await nodeDumpEntry(source.store.node, dumpDir),
+            {
+              name: "secrets/trading.env",
+              bytes: Buffer.from(
+                ["WAITRON_NODE_ID=c0000000-0000-4000-8000-000000000008", ""].join("\n"),
+              ),
+            },
+          ],
+          SEALING_MASTER_KEY,
+        ),
         SEALING_MASTER_KEY,
       );
       const drive = await driveHolding(artifact);
@@ -2329,33 +2335,36 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         const dump = join(await mkdtemp(join(tmpdir(), "waitron-boot-archive-")), "venue.db");
         await source.store.venue.archiveTo(dump);
         const artifact = masterKeyArchiveBytes(
-          packArchive([
-            {
-              name: "manifest.json",
-              bytes: Buffer.from(
-                JSON.stringify({
-                  manifestVersion: 1,
-                  createdAt: "2026-09-23T09:00:00.000Z",
-                  environment: "preproduction",
-                  modules: {},
-                }),
-              ),
-            },
-            { name: "db.dump", bytes: await readFile(dump) },
-            await nodeDumpEntry(source.store.node, dirname(dump)),
-            {
-              name: "secrets/secrets.env",
-              bytes: Buffer.from(
-                `WAITRON_CREDENTIALS_KEY=${vaultKey}\nWAITRON_CREDENTIALS_KEY_VERSION=1\n`,
-              ),
-            },
-            {
-              name: "secrets/trading.env",
-              bytes: Buffer.from(
-                ["WAITRON_NODE_ID=c0000000-0000-4000-8000-000000000008", ""].join("\n"),
-              ),
-            },
-          ]),
+          packSealedArchive(
+            [
+              {
+                name: "manifest.json",
+                bytes: Buffer.from(
+                  JSON.stringify({
+                    manifestVersion: 1,
+                    createdAt: "2026-09-23T09:00:00.000Z",
+                    environment: "preproduction",
+                    modules: {},
+                  }),
+                ),
+              },
+              { name: "db.dump", bytes: await readFile(dump) },
+              await nodeDumpEntry(source.store.node, dirname(dump)),
+              {
+                name: "secrets/secrets.env",
+                bytes: Buffer.from(
+                  `WAITRON_CREDENTIALS_KEY=${vaultKey}\nWAITRON_CREDENTIALS_KEY_VERSION=1\n`,
+                ),
+              },
+              {
+                name: "secrets/trading.env",
+                bytes: Buffer.from(
+                  ["WAITRON_NODE_ID=c0000000-0000-4000-8000-000000000008", ""].join("\n"),
+                ),
+              },
+            ],
+            SEALING_MASTER_KEY,
+          ),
           SEALING_MASTER_KEY,
         );
         await rm(dirname(dump), { recursive: true, force: true });

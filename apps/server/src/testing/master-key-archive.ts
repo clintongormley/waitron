@@ -1,3 +1,12 @@
+import { sealingPublicKey } from "@waitron/credentials";
+import { SEALED_RECOVERY_ENTRY, TRADING_ENV_ENTRY } from "../archive-entries.js";
+import { SEALED_NAMES } from "../archive-recovery.js";
+import { packArchive, type ArchiveEntry } from "../backup-archive.js";
+import { sealNodeState } from "../sealed-state.js";
+import { RECOVERY_FILES } from "../state-secrets.js";
+import { HELD_MASTER_KEY, HELD_MASTER_KEY_TEXT } from "./recovery-key.js";
+import type { ArchiveRequest } from "../restore-request.js";
+import type { WaitronModule } from "@waitron/module";
 import { encryptArtifactFileUnderBackupKey } from "../artifact-cipher-file.js";
 import { encryptArtifactUnderBackupKey } from "../artifact-cipher.js";
 import { backupKeyFrameInput } from "../backup-key-record.js";
@@ -31,5 +40,51 @@ export function masterKeyArchiveBytes(
   return encryptArtifactUnderBackupKey(
     plaintext,
     backupKeyFrameInput(heldBackupKey(masterKey, n, day)),
+  );
+}
+
+/** Pack a restore fixture with the current archive layout. Supply explicit recovery files when a
+ * test uses their contents. */
+export function packSealedArchive(
+  entries: readonly ArchiveEntry[],
+  masterKey: Uint8Array = HELD_MASTER_KEY,
+): Buffer {
+  const recovery = entries.filter(({ name }) => SEALED_NAMES.has(name));
+  const present = new Set(recovery.map(({ name }) => name));
+  for (const relativePath of RECOVERY_FILES) {
+    const name = `secrets/${relativePath}`;
+    if (name !== TRADING_ENV_ENTRY && !present.has(name))
+      recovery.push({ name, bytes: Buffer.alloc(0) });
+  }
+  return packArchive([
+    ...entries.filter(({ name }) => !SEALED_NAMES.has(name)),
+    { name: SEALED_RECOVERY_ENTRY, bytes: sealNodeState(recovery, sealingPublicKey(masterKey)) },
+  ]);
+}
+
+export async function stageArchiveFixture(
+  stateDir: string,
+  candidate: ArchiveRequest,
+  modules?: readonly WaitronModule[],
+  migrationsRoot: string | null = null,
+  checkAuthority = true,
+) {
+  const activeModules = modules ?? (await import("../modules.js")).ALL_MODULES;
+  const { stageRestoreRequest, validateArchiveForStaging } = await import("../restore-request.js");
+  return stageRestoreRequest(
+    stateDir,
+    { ...candidate, masterKey: candidate.masterKey ?? HELD_MASTER_KEY_TEXT },
+    (request, authority) =>
+      validateArchiveForStaging(
+        request,
+        {
+          stateDir,
+          modules: activeModules,
+          migrationsRoot,
+          oldBoxGone: true,
+          now: () => new Date(),
+        },
+        checkAuthority ? authority : undefined,
+      ),
   );
 }

@@ -138,13 +138,16 @@ export async function decryptArtifactFileUnderBackupKey(
   artifactPath: string,
   outPath: string,
   backupKey: Uint8Array,
+  onMasterKeyId?: (id: Buffer) => void,
 ): Promise<string> {
   const input = await open(artifactPath, "r");
   try {
     const size = (await input.stat()).size;
     const header = parseArtifactHeader(await readLongestHeader(input, size), 2);
     const key = backupKeyFrameKey(backupKey, header.salt);
-    return await openFrameFile(input, size, header, key, outPath);
+    const sourceId = await openFrameFile(input, size, header, key, outPath);
+    if (header.version === 2) onMasterKeyId?.(header.masterKeyId);
+    return sourceId;
   } finally {
     await input.close();
   }
@@ -158,6 +161,7 @@ export async function decryptBackupFile(
   outPath: string,
   keyText: string,
   keySlot?: ArchiveKeySlot,
+  onMasterKeyId?: (id: Buffer) => void,
 ): Promise<string> {
   const version = await readArtifactFileHeader(artifactPath).then(
     (header) => header.version,
@@ -168,7 +172,7 @@ export async function decryptBackupFile(
   if (version !== 2) return decryptArtifactFile(artifactPath, outPath, keyText, keySlot);
   const backupKey = backupKeyBytes(keyText);
   if (backupKey === undefined) throw new AppError("recovery.passphrase_invalid", {});
-  return decryptArtifactFileUnderBackupKey(artifactPath, outPath, backupKey);
+  return decryptArtifactFileUnderBackupKey(artifactPath, outPath, backupKey, onMasterKeyId);
 }
 
 /** A backup key's 32 bytes, or `undefined` unless the text is exactly their base64url spelling. */

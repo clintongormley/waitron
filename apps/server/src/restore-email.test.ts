@@ -1,3 +1,4 @@
+import { mintMasterKey } from "./testing/master-key.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
 import {
   HELD_BACKUP_FRAME,
@@ -33,7 +34,12 @@ import { createSealedStateRefresher } from "./sealed-state.js";
 import { runRestore } from "./restore-command.js";
 import { restoreFromArtifactFile } from "./restore.js";
 import { restoreFromStream } from "./restore-stream.js";
-import { runStagedRestore, stageRestoreRequest, stageStreamRestore } from "./restore-request.js";
+import {
+  runStagedRestore,
+  stageRestoreRequest,
+  stageStreamRestore,
+  validateArchiveForStaging,
+} from "./restore-request.js";
 import { mountEmailSettingsApi } from "./email-settings-api.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { resolveInvoiceEmailDelivery } from "./email-delivery.js";
@@ -61,6 +67,7 @@ const suite = useVenueDb({
   resetPerTest: false,
   timeoutMs: 120_000,
   setup: async (db) => {
+    await mintMasterKey(db, { bytes: HELD_MASTER_KEY });
     await seedPersons(db, {
       displayName: "Backup administrator",
       role: "admin",
@@ -304,19 +311,29 @@ describe.each(paths)("invoice email after %s", (path) => {
           }),
         ).toBe(0);
       } else {
-        await stageRestoreRequest(stateDir, {
-          artifact: path === "managed Cloud staging" ? fixture.cloud : fixture.archive,
-          recoveryKey: RECOVERY_KEY,
-          environment,
-          ...(path === "managed Cloud staging"
-            ? {
-                managedCloud: {
-                  requestId: "c0000000-0000-4000-8000-000000000020",
-                  pointId: "c0000000-0000-4000-8000-000000000021",
-                },
-              }
-            : {}),
-        });
+        await stageRestoreRequest(
+          stateDir,
+          {
+            artifact: path === "managed Cloud staging" ? fixture.cloud : fixture.archive,
+            recoveryKey: RECOVERY_KEY,
+            masterKey: HELD_MASTER_KEY_TEXT,
+            environment,
+            ...(path === "managed Cloud staging"
+              ? {
+                  managedCloud: {
+                    requestId: "c0000000-0000-4000-8000-000000000020",
+                    pointId: "c0000000-0000-4000-8000-000000000021",
+                  },
+                }
+              : {}),
+          },
+          (candidate, authority) =>
+            validateArchiveForStaging(
+              candidate,
+              { ...common, oldBoxGone: true, now: () => NOW },
+              authority,
+            ),
+        );
         expect(await runStagedRestore({ ...common, log })).toBe(true);
       }
       const restoredRing = loadKeyRing(

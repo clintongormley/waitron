@@ -53,6 +53,7 @@ const request = JSON.parse(input) as {
   origin: string;
   storageCaBase64?: string;
   expectedPointId?: string;
+  masterKey?: string;
   expectedVenue?: string;
   expectedSourceNodeId?: string;
   expectedModules?: Record<string, number>;
@@ -89,11 +90,14 @@ if (request.command === "start") result = await client.start();
 else if (request.command === "status") result = await client.status();
 else if (request.command === "stage") {
   assert(request.expectedPointId);
+  const masterKey = request.masterKey;
+  assert(masterKey, "Staging needs the venue master key");
   await client.restore(async (candidate) => {
     const checked = await validateArtifactFile({
       ...validation,
       artifactPath: candidate.artifactPath,
       recoveryKey: candidate.recoveryKey,
+      masterKey,
     });
     try {
       if (request.expectedModules)
@@ -106,7 +110,11 @@ else if (request.command === "stage") {
           request.expectedSourceNodeId,
         );
       assert(!checked.secretEntries.some((entry) => entry.name.startsWith("secrets/cloud/")));
-      await stageRestoreRequest(stateDir, candidate);
+      await stageRestoreRequest(stateDir, { ...candidate, masterKey }, async () => ({
+        adminVerifiers: [],
+        masterKeyName: null,
+        openedRecovery: checked.openedRecovery,
+      }));
     } finally {
       await checked.discard();
     }

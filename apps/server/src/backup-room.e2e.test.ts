@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
-import type { Database } from "@waitron/db";
+import { useBackupCaptureDb } from "./testing/backup-capture-db.js";
 import { STUB_NODE } from "./testing/node-copy.js";
 import { backupArchiveKey } from "./backup-keys.js";
 import { runOnce } from "./backup-sweep.js";
@@ -17,6 +17,7 @@ import { RECOVERY_FILES } from "./state-secrets.js";
 import type { StorageCall } from "./storage-backend.js";
 import { REQUIRE_FULL_DISK, openSmallDisk, type SmallDisk } from "./testing/full-disk.js";
 
+const suite = useBackupCaptureDb();
 const MiB = 1024 * 1024;
 const D = 6 * MiB;
 const FLOOR = 1 * MiB;
@@ -81,7 +82,7 @@ async function runCase(small: SmallDisk, name: string, c: Case) {
       await runOnce({
         nodeId: BACKUP_NODE_ID,
         backends: [new Counting("box", backupDir)],
-        db: {} as Database,
+        db: suite.db,
         node: STUB_NODE,
         modules: [],
         environment: "preproduction",

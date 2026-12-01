@@ -33,7 +33,8 @@ import { runRestoreHooks } from "./restore.js";
 import { createSelectedRecoveryPreparation } from "./recovery-preparation.js";
 import { withRecoveryKeyAuthority } from "./operation-authentication.js";
 import { buildManifest } from "./backup-manifest.js";
-import { packArchive } from "./backup-archive.js";
+import { packSealedArchive } from "./testing/master-key-archive.js";
+import { HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { previewRecoveryArchive } from "./recovery-backup-preview.js";
 import { eq } from "drizzle-orm";
@@ -422,7 +423,7 @@ it("admits recovery from the real validated archive preview with its public spen
   const database = join(root, "backup.db");
   await suite.db.archiveTo(database);
   const artifact = encryptArtifact(
-    packArchive([
+    packSealedArchive([
       { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
       { name: "db.dump", bytes: await readFile(database) },
       await nodeDumpEntry(suite.node, root),
@@ -463,6 +464,7 @@ it("admits recovery from the real validated archive preview with its public spen
   const selected = await previewRecoveryArchive({
     artifact,
     recoveryKey: "separate archive password",
+    masterKey: HELD_MASTER_KEY_TEXT,
     stateDir: f.roots.stateDir,
     stagingDir: join(root, "preview"),
     modules: ALL_MODULES,

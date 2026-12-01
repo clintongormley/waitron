@@ -29,8 +29,7 @@ import { NODE_MIGRATIONS } from "@waitron/node-db";
 import { seedBusinessDay, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { makeMasterKey } from "@waitron/credentials";
 import { encodeMasterKeyCode } from "@waitron/shared";
-import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
-import { packArchive } from "./backup-archive.js";
+import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
@@ -370,28 +369,31 @@ it("boots real HTTPS first setup after Move and previews another backup", async 
   await suite.db.archiveTo(sourceCopy);
   const masterKey = makeMasterKey();
   const artifact = masterKeyArchiveBytes(
-    packArchive([
-      {
-        name: "manifest.json",
-        bytes: Buffer.from(
-          JSON.stringify({
-            manifestVersion: 1,
-            createdAt: new Date().toISOString(),
-            environment: "preproduction",
-            modules: { core: 0, node: 0 },
-          }),
-        ),
-      },
-      { name: "db.dump", bytes: await readFile(sourceCopy) },
-      await nodeDumpEntry(suite.node, f.stateDir),
-      { name: "secrets/trading.env", bytes: Buffer.from(`WAITRON_NODE_ID=${sourceNode}\n`) },
-      { name: "secrets/node-key.enc", bytes: Buffer.from("sealed") },
-      { name: "secrets/cluster-id", bytes: Buffer.from("cluster") },
-      {
-        name: "secrets/credentials.key",
-        bytes: Buffer.from(Buffer.alloc(32, 7).toString("base64")),
-      },
-    ]),
+    packSealedArchive(
+      [
+        {
+          name: "manifest.json",
+          bytes: Buffer.from(
+            JSON.stringify({
+              manifestVersion: 1,
+              createdAt: new Date().toISOString(),
+              environment: "preproduction",
+              modules: { core: 0, node: 0 },
+            }),
+          ),
+        },
+        { name: "db.dump", bytes: await readFile(sourceCopy) },
+        await nodeDumpEntry(suite.node, f.stateDir),
+        { name: "secrets/trading.env", bytes: Buffer.from(`WAITRON_NODE_ID=${sourceNode}\n`) },
+        { name: "secrets/node-key.enc", bytes: Buffer.from("sealed") },
+        { name: "secrets/cluster-id", bytes: Buffer.from("cluster") },
+        {
+          name: "secrets/credentials.key",
+          bytes: Buffer.from(Buffer.alloc(32, 7).toString("base64")),
+        },
+      ],
+      masterKey,
+    ),
     masterKey,
   );
   const migrations = join(f.stateDir, "test-migrations");

@@ -44,7 +44,13 @@ async function checkAndPlace(
   const { signal } = input;
   signal.throwIfAborted();
   const stateDir = join(root, "state");
-  const copy = await validateArtifactFile({ ...input, artifactPath, stagingDir: root, stateDir });
+  const copy = await validateArtifactFile({
+    ...input,
+    artifactPath,
+    stagingDir: root,
+    stateDir,
+    skipSecrets: true,
+  });
   signal.throwIfAborted();
   if (!(await checkCopyIntegrity(copy.databasePath, { signal, immutable: true })))
     throw new AppError("backup.archive_invalid", { reason: "sqlite_integrity" });

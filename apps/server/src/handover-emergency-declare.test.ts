@@ -41,7 +41,7 @@ import { packArchive } from "./backup-archive.js";
 import { buildManifest } from "./backup-manifest.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
 import { heldBackupKey, heldBackupKeyName } from "./testing/backup-key.js";
-import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
+import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
 import { placeFirstCopy } from "./spare-copy-placement.js";
 import { readNodeIdentityKey } from "./node-identity.js";
 import { SWITCH_PROOF_COOKIE, makeSwitchProof } from "./handover-switch-proof.js";
@@ -244,11 +244,14 @@ it("uploads a checked archive, waits for restart, then signs its provenance and 
     now: new Date(),
   });
   const artifact = masterKeyArchiveBytes(
-    packArchive([
-      { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
-      { name: "db.dump", bytes: await readFile(path) },
-      await nodeDumpEntry(mainBox.node, root),
-    ]),
+    packSealedArchive(
+      [
+        { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
+        { name: "db.dump", bytes: await readFile(path) },
+        await nodeDumpEntry(mainBox.node, root),
+      ],
+      masterKey,
+    ),
     masterKey,
   );
   const restart = vi.fn();
@@ -317,11 +320,14 @@ async function selectableBackup() {
     environment: "preproduction",
     now: new Date(),
   });
-  return packArchive([
-    { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
-    { name: "db.dump", bytes: await readFile(path) },
-    await nodeDumpEntry(mainBox.node, root),
-  ]);
+  return packSealedArchive(
+    [
+      { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
+      { name: "db.dump", bytes: await readFile(path) },
+      await nodeDumpEntry(mainBox.node, root),
+    ],
+    masterKey,
+  );
 }
 type Refusal = { code: string; params?: Record<string, unknown> };
 

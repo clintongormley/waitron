@@ -5,7 +5,7 @@ import { resolveSafeEntryPath } from "./state-secrets.js";
 import "./errors.js";
 
 /**
- * Returns the absolute path an archive entry may be written to, or throws
+ * Resolves an archive destination without creating directories, or throws
  * `restore.unsafe_entry_path`. An authentic archive proves its bytes, never that its entry names
  * stay inside `destRoot`. It does not refuse two names that alias one path inside `destRoot`.
  *
@@ -18,7 +18,13 @@ export async function assertSafeEntryName(
   realDestRoot?: string,
 ): Promise<string> {
   const realRoot = realDestRoot ?? (await realpath(resolve(destRoot)));
-  return resolveSafeEntryPath(name, destRoot, realRoot, () => {
-    throw new AppError("restore.unsafe_entry_path", { name });
-  });
+  return resolveSafeEntryPath(
+    name,
+    destRoot,
+    realRoot,
+    () => {
+      throw new AppError("restore.unsafe_entry_path", { name });
+    },
+    { createParent: false },
+  );
 }

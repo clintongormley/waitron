@@ -1,14 +1,10 @@
 import { applyMigrations, migrationOptionsFor } from "@waitron/migrations";
 import { orderedMigrationSets, type WaitronModule } from "@waitron/module";
-import { resolveBackupKeyInputs } from "@waitron/credentials";
 import { AppError } from "@waitron/shared";
-import { openBackupQuery } from "@waitron/store";
-import { loadRecoveryKey } from "./backup-config.js";
-import { OPTIONAL_BACKUP_STATE } from "./backup-optional-state.js";
+import { TRADING_ENV_ENTRY } from "./archive-entries.js";
 import type { Logger } from "./logger.js";
-import { readCopyNode, restoreSecrets, type ValidatedArtifact } from "./restore.js";
+import { readArtifactNode, type ValidatedArtifact } from "./restore.js";
 import { restoreDatabase } from "./restore-file-placement.js";
-import { RECOVERY_FILES } from "./state-secrets.js";
 import "./errors.js";
 
 interface PlacementInput {
@@ -43,8 +39,7 @@ export async function placeBackupData(
   input: PlacementInput,
 ): Promise<void> {
   const allowed = new Set([
-    ...RECOVERY_FILES.map((name) => "secrets/" + name),
-    ...OPTIONAL_BACKUP_STATE.map((name) => "secrets/" + name),
+    TRADING_ENV_ENTRY,
     ...input.modules.flatMap(
       (module) => module.backup?.verification?.entries.map((entry) => entry.name) ?? [],
     ),
@@ -53,24 +48,6 @@ export async function placeBackupData(
     if (!allowed.has(entry.name))
       throw new AppError("restore.unexpected_entry", { name: entry.name });
   }
-  const copy = await openBackupQuery(validated.databasePath);
-  await readCopyNode(copy.query, validated.secretEntries).finally(() => copy.close());
-  const read = (name: string) =>
-    validated.secretEntries.find((entry) => entry.name === "secrets/" + name)?.bytes;
-  const secretsEnv = read("secrets.env");
-  if (secretsEnv === undefined)
-    throw new AppError("recovery.state_incomplete", { missing: "secrets.env" });
-  const env = resolveBackupKeyInputs({
-    secretsEnv,
-    tradingEnv: read("trading.env")!,
-    backupEnv: read("backup.env") ?? null,
-  });
-  loadRecoveryKey(env);
+  await readArtifactNode(validated);
   await placeBackupDatabase(validated.databasePath, input, validated.nodeDump);
-  await restoreSecrets({
-    entries: validated.secretEntries.filter((entry) => entry.name !== "secrets/backup.env"),
-    stateDir: input.stateDir,
-    log: input.log,
-    durable: false,
-  });
 }

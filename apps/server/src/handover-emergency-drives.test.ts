@@ -15,7 +15,6 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { SCRATCH_DIR } from "@waitron/store";
 import { createPasswordThrottle } from "./password-throttle.js";
 import { mountHandoverEmergencyApi } from "./handover-emergency-api.js";
-import { packArchive } from "./backup-archive.js";
 import { backupArchiveKey } from "./backup-keys.js";
 import { buildManifest } from "./backup-manifest.js";
 import { createHostPlaces } from "./box-host-api.js";
@@ -26,7 +25,7 @@ import { SWITCH_PROOF_COOKIE, makeSwitchProof } from "./handover-switch-proof.js
 import { readStagedCopy } from "./handover-copy-selection.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
 import { heldBackupKey } from "./testing/backup-key.js";
-import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
+import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 import {
   ADMIN,
@@ -90,11 +89,14 @@ async function backupOnDrive(): Promise<{ drivesRoot: string; path: string; name
     now: new Date(),
   });
   const bytes = masterKeyArchiveBytes(
-    packArchive([
-      { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
-      { name: "db.dump", bytes: await readFile(archive) },
-      await nodeDumpEntry(mainBox.node, root),
-    ]),
+    packSealedArchive(
+      [
+        { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
+        { name: "db.dump", bytes: await readFile(archive) },
+        await nodeDumpEntry(mainBox.node, root),
+      ],
+      masterKey,
+    ),
     masterKey,
   );
   const drivesRoot = join(root, "drives");

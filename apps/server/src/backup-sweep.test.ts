@@ -4,15 +4,15 @@ import { BACKUP_NODE_ID, OTHER_BACKUP_NODE_ID } from "./testing/backup-node.js";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { withTransaction, type Database, type NodeDatabase } from "@waitron/db";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { withTransaction, type NodeDatabase } from "@waitron/db";
 import { setupVenue } from "./testing/venue-fixtures.js";
 import { readVenueDetails, writeVenueDetails } from "./venue-details.js";
 import { resolveVenueClock } from "./report-api.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { gunzipSync } from "node:zlib";
-import { HELD_BACKUP_FRAME, openUnderHeldKey } from "./testing/recovery-key.js";
+import { HELD_BACKUP_FRAME, HELD_MASTER_KEY, openUnderHeldKey } from "./testing/recovery-key.js";
 import { unpackArchive } from "./backup-archive.js";
 import type { BackupManifest } from "./backup-manifest.js";
 import type { ClockStep } from "@waitron/fiscal";
@@ -35,8 +35,17 @@ import { ALL_MODULES } from "./modules.js";
 import { RECOVERY_FILES } from "./state-secrets.js";
 import type { StorageBackend, StoredObject } from "./storage-backend.js";
 
-// Never touched under an injected manifest builder.
-const NO_DB = {} as Database;
+import { unsealNodeState } from "./sealed-state.js";
+import { mintMasterKey } from "./testing/master-key.js";
+
+const suite = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  resetPerTest: false,
+  timeoutMs: 60_000,
+});
+beforeAll(async () => {
+  await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
+});
 const NODE_COPY = {
   archiveTo: (path: string) => writeFile(path, "NODE"),
 } as unknown as NodeDatabase;
@@ -124,7 +133,7 @@ describe("runOnce (fan-out)", () => {
   const deps = (backends: StorageBackend[], log = vi.fn()) => ({
     nodeId: BACKUP_NODE_ID,
     backends,
-    db: NO_DB,
+    db: suite.db,
     node: NODE_COPY,
     modules: ALL_MODULES,
     environment: "preproduction" as const,
@@ -244,9 +253,14 @@ describe("runOnce (fan-out)", () => {
     expect(entries.has("db.dump")).toBe(true);
     expect(entries.has("media/abc123.jpg")).toBe(false);
     expect([...entries.values()].some((bytes) => bytes.toString() === "IMG")).toBe(false);
-    expect(entries.has("secrets/secrets.env")).toBe(true);
-    for (const rel of RECOVERY_FILES) expect(entries.has(`secrets/${rel}`)).toBe(true);
-    expect(entries.get("secrets/secrets.env")!.toString()).toBe("secrets.env-contents");
+    expect(entries.get("secrets/trading.env")!.toString()).toBe("trading.env-contents");
+    const sealed = unsealNodeState(entries.get("sealed.wsp")!, HELD_MASTER_KEY);
+    for (const rel of RECOVERY_FILES.filter((name) => name !== "trading.env")) {
+      expect(entries.has(`secrets/${rel}`)).toBe(false);
+      expect(sealed.find(({ name }) => name === `secrets/${rel}`)?.bytes).toEqual(
+        Buffer.from(`${rel}-contents`),
+      );
+    }
     expect(JSON.parse(entries.get("manifest.json")!.toString())).toEqual(FIXED_MANIFEST);
   });
 
@@ -255,7 +269,10 @@ describe("runOnce (fan-out)", () => {
     const a = new FakeBackend("a");
     await runOnce(deps([a]));
     const entries = entriesOf(a);
-    expect(entries.get("secrets/backup.env")!.toString()).toBe("ARCHIVE_FOLDER=/mnt/usb\n");
+    const sealed = unsealNodeState(entries.get("sealed.wsp")!, HELD_MASTER_KEY);
+    expect(sealed.find(({ name }) => name === "secrets/backup.env")?.bytes).toEqual(
+      Buffer.from("ARCHIVE_FOLDER=/mnt/usb\n"),
+    );
 
     // Absent, they are skipped and the tick still succeeds.
     const bare = await makeStateDir();
@@ -263,14 +280,17 @@ describe("runOnce (fan-out)", () => {
       const b = new FakeBackend("b");
       await runOnce({ ...deps([b]), stateDir: bare });
       const bareEntries = entriesOf(b);
-      expect(bareEntries.has("secrets/backup.env")).toBe(false);
-      expect(bareEntries.has("secrets/secrets.env")).toBe(true);
+      const bareSecrets = unsealNodeState(bareEntries.get("sealed.wsp")!, HELD_MASTER_KEY).map(
+        ({ name }) => name,
+      );
+      expect(bareSecrets).not.toContain("secrets/backup.env");
+      expect(bareSecrets).toContain("secrets/secrets.env");
     } finally {
       await rm(bare, { recursive: true, force: true });
     }
   });
 
-  it("packs the archive in a fixed entry order: manifest, database, node copy, required state, optional state", async () => {
+  it("packs the archive in a fixed entry order: manifest, database, node copy, trading identity, sealed packet", async () => {
     await writeFile(join(stateDir, "backup.env"), "ARCHIVE_FOLDER=/mnt/usb\n");
     const a = new FakeBackend("a");
     await runOnce(deps([a]));
@@ -281,8 +301,8 @@ describe("runOnce (fan-out)", () => {
       "manifest.json",
       "db.dump",
       "node.dump",
-      ...RECOVERY_FILES.map((rel) => `secrets/${rel}`),
-      "secrets/backup.env",
+      "secrets/trading.env",
+      "sealed.wsp",
     ]);
   });
 
@@ -297,10 +317,11 @@ describe("runOnce (fan-out)", () => {
         }
       })("a"),
     ]);
-    // The key is read once, as the encryption's argument, so the timer is set just before it
-    // starts. The read count below fails the test if an earlier read is ever added.
+    // The frame names the recipient before the copy. Start the timer when encryption reads the
+    // key bytes, so an earlier read of the id cannot satisfy the timing assertion.
     let keyReads = 0;
-    Object.defineProperty(sweepDeps, "backupKey", {
+    sweepDeps.backupKey = { ...sweepDeps.backupKey };
+    Object.defineProperty(sweepDeps.backupKey, "backupKey", {
       get: () => {
         keyReads += 1;
         timer = new Promise<void>((resolve) =>
@@ -309,7 +330,7 @@ describe("runOnce (fan-out)", () => {
             resolve();
           }, 0),
         );
-        return HELD_BACKUP_FRAME;
+        return HELD_BACKUP_FRAME.backupKey;
       },
     });
     await runOnce(sweepDeps);
@@ -853,7 +874,7 @@ describe("createBackupSchedule (passes driven with injected archive + sleep)", (
     return {
       nodeId: BACKUP_NODE_ID,
       backends: [backend],
-      db: NO_DB,
+      db: suite.db,
       node: NODE_COPY,
       modules: ALL_MODULES,
       environment: "preproduction",
@@ -2121,12 +2142,6 @@ describe("pruneBackend (which names it reads, in what order, and how it deletes)
 });
 
 // The default manifest builder, which every case above replaces, against a real migrated venue.
-const suite = useVenueDb({
-  migrations: migrationOptionsFor(manifestSets(), null),
-  resetPerTest: false,
-  timeoutMs: 60_000,
-});
-
 describe("runOnce with the real buildManifest (a migrated venue)", () => {
   let staging: string;
   let stateDir: string;
