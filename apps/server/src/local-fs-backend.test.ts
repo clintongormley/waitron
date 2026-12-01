@@ -251,7 +251,7 @@ describe("LocalFsBackend", () => {
     const older = "waitron-2.dump.enc";
     const newer = "waitron-1.dump.enc";
     await be.put(older, Buffer.from("2"), call);
-    await be.put(newer, Buffer.from("1"), call);
+    await be.put(newer, Buffer.from("new"), call);
     const earlier = new Date("2026-01-01T00:00:00Z");
     const later = new Date("2026-01-01T00:01:00Z");
     await utimes(join(dir, older), earlier, earlier);
@@ -259,7 +259,7 @@ describe("LocalFsBackend", () => {
     vi.mocked(readdir).mockResolvedValueOnce([older, newer]);
     const listed = await be.list("waitron-", call);
     expect(listed.map((o) => o.key)).toEqual([newer, older]);
-    expect(listed[0].size).toBe(1);
+    expect(listed[0].size).toBe(3);
   });
 
   it("lists keys with the same mtime in descending key order", async () => {
