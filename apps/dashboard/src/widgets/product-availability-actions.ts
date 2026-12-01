@@ -1,14 +1,43 @@
 import type { ReactiveControllerHost } from "lit";
 import type { DashboardApi, Product } from "../api/client.js";
+import type { CategorySummary, ProductSelection } from "../api/catalog-api.js";
 import { codeOf } from "../i18n/codes.js";
+import { activeProductIdsInCategories } from "./category-form.js";
 import type { ProductAvailabilityChange } from "./product-tree-availability.js";
 
 type AvailabilityHost = HTMLElement &
   ReactiveControllerHost & {
     api: DashboardApi;
     products: Product[];
+    categories: CategorySummary[];
     availabilitySaved?: (ids: readonly string[], available: boolean) => void;
   };
+
+/** The browser's selection, read when a selection-bar action starts. */
+export interface ProductSelectionSource {
+  keys(): readonly string[];
+  /** Changes whenever the selection is replaced rather than ticked. */
+  version(): number;
+  /** Whether the bar's actions may start: selecting, with no move or delete in progress. */
+  ready(): boolean;
+  keep(keys: string[]): void;
+}
+
+/** The products a selection-bar action changes, taken when it starts. */
+export interface SelectedProducts {
+  ids: string[];
+  hasCategories: boolean;
+  version: number;
+  /** Unticks what was selected when the action started, unless the selection was replaced since. */
+  clear(): void;
+}
+
+export function productSelectionOf(keys: readonly string[]): ProductSelection {
+  return {
+    productIds: keys.filter((key) => !key.startsWith("folder:")),
+    categoryIds: keys.filter((key) => key.startsWith("folder:")).map((key) => key.slice(7)),
+  };
+}
 
 export interface ProductAvailabilityRefusal {
   batch: boolean;
@@ -16,16 +45,67 @@ export interface ProductAvailabilityRefusal {
   error: unknown;
 }
 
-export type ProductBatchAvailabilityNotice =
-  ProductAvailabilityRefusal | { count: number; available: boolean };
+export type ProductBatchNotice =
+  | ProductAvailabilityRefusal
+  | { count: number; available: boolean }
+  /** `words` is called each time the notice is drawn, so it follows a change of language. */
+  | { words: () => string; refused: boolean };
 
 export class ProductAvailabilityActions {
   pending: ReadonlyMap<string, boolean> = new Map();
   batch: boolean | null = null;
   refusal: (ProductAvailabilityRefusal & { id: string }) | null = null;
-  batchNotice: ProductBatchAvailabilityNotice | null = null;
+  batchNotice: ProductBatchNotice | null = null;
+  /** The selection the batch notice and progress belong to; neither shows once it is replaced. */
+  selectionVersion?: number;
 
-  constructor(private readonly host: AvailabilityHost) {}
+  constructor(
+    private readonly host: AvailabilityHost,
+    private readonly selection: ProductSelectionSource,
+  ) {}
+
+  /** The selected products and the active products in selected categories, each once. */
+  ids(keys: readonly string[] = this.selection.keys()): string[] {
+    const { productIds, categoryIds } = productSelectionOf(keys);
+    return [
+      ...new Set([
+        ...productIds,
+        ...activeProductIdsInCategories(categoryIds, this.host.products, this.host.categories),
+      ]),
+    ];
+  }
+
+  /** Null while the bar's actions may not start or nothing would change. */
+  selected(): SelectedProducts | null {
+    const keys = [...this.selection.keys()];
+    const ids = this.ids(keys);
+    if (!this.selection.ready() || !ids.length) return null;
+    const version = this.selection.version();
+    return {
+      ids,
+      hasCategories: productSelectionOf(keys).categoryIds.length > 0,
+      version,
+      clear: () => {
+        if (!this.host.isConnected || version !== this.selection.version()) return;
+        const submitted = new Set(keys);
+        this.selection.keep(this.selection.keys().filter((key) => !submitted.has(key)));
+      },
+    };
+  }
+
+  /** Shows `notice` for the selection `version` names. */
+  notify(notice: ProductBatchNotice, version: number): void {
+    this.selectionVersion = version;
+    this.batchNotice = notice;
+    this.host.requestUpdate();
+  }
+
+  async markSelected(available: boolean): Promise<void> {
+    const chosen = this.selected();
+    if (!chosen) return;
+    if (this.batch === null) this.selectionVersion = chosen.version;
+    if (await this.changeSelected(chosen.ids, available, chosen.hasCategories)) chosen.clear();
+  }
 
   dismissBatchNotice(): void {
     if (!this.batchNotice) return;

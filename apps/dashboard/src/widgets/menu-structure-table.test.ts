@@ -165,6 +165,7 @@ function burgerWithVariants(): Product {
     kitchenName: "STANDARD",
     image: null,
     allergensInherited: true,
+    ownTakeawayVatRate: false,
     courseId: null,
     effective: {
       unitPrice: "2.00",

@@ -1499,6 +1499,7 @@ it("searches a folder's own name and a product's variant names, never a product'
             active: true,
             available: true,
             allergensInherited: true,
+            ownTakeawayVatRate: false,
             effective: {
               allergens: null,
               unitPrice: "2.00",
@@ -2109,6 +2110,7 @@ it("keeps a variant match on its parent until the manager expands it", async () 
             active: true,
             available: true,
             allergensInherited: true,
+            ownTakeawayVatRate: false,
             effective: {
               allergens: null,
               unitPrice: "2.00",
@@ -2677,6 +2679,7 @@ it("selects folders and products but never variants", async () => {
             active: true,
             available: true,
             allergensInherited: true,
+            ownTakeawayVatRate: false,
             effective: {
               allergens: {},
               unitPrice: "2.00",
@@ -5182,6 +5185,7 @@ it("A462 Products root reopening leaves product variants closed", async () => {
             active: true,
             available: true,
             allergensInherited: true,
+            ownTakeawayVatRate: false,
             effective: {
               allergens: null,
               unitPrice: "2.00",
@@ -5503,6 +5507,7 @@ it("names active descendant and variant extras only when deleting folder content
       active: true,
       available: true,
       allergensInherited: true,
+      ownTakeawayVatRate: false,
       effective: {
         allergens: null,
         unitPrice: "2.00",
@@ -5522,6 +5527,7 @@ it("names active descendant and variant extras only when deleting folder content
       active: false,
       available: true,
       allergensInherited: true,
+      ownTakeawayVatRate: false,
       effective: {
         allergens: null,
         unitPrice: "2.00",
@@ -6100,4 +6106,450 @@ it("retries a failed folder preview without saving and lets a refused destinatio
         .disabled,
     ).toBe(false),
   );
+});
+
+const takeawayVatButton = (el: ProductBrowser) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    '[data-test="change-takeaway-vat"]',
+  );
+const takeawayVatDialog = (el: ProductBrowser) =>
+  el.shadowRoot!.querySelector("dashboard-takeaway-vat-change-dialog")!;
+const takeawayVariant = (id: string, name: string, ownTakeawayVatRate: boolean) => ({
+  id,
+  name,
+  customerName: null,
+  kitchenName: null,
+  image: null,
+  unitPrice: null,
+  active: true,
+  available: true,
+  allergensInherited: true,
+  ownTakeawayVatRate,
+  effective: {
+    allergens: null,
+    unitPrice: "2.00",
+    takeawayVatRate: "10.00",
+    primaryCategoryId: "d",
+    courseId: null,
+  },
+  courseId: null,
+});
+async function mountTakeawayVat(overrides: Partial<ProductBrowser> = {}) {
+  const api = {
+    ...bulkApi(),
+    scheduleTakeawayVatRates: vi.fn().mockResolvedValue(undefined),
+    liveData: { invalidate: vi.fn() },
+  };
+  const el = await mountBrowser({
+    api: api as unknown as DashboardApi,
+    takeawayVat: true,
+    vatRates: ["10.00", "21.00"],
+    takeawayVatToday: "2026-12-01",
+    ...overrides,
+  });
+  return { el, api };
+}
+/** Opens Change takeaway VAT and chooses 21% from the day it offers. */
+async function chooseTakeawayVat(el: ProductBrowser) {
+  await userEvent.click(takeawayVatButton(el)!);
+  const vat = takeawayVatDialog(el);
+  await vi.waitFor(() => expect(vat.open).toBe(true));
+  await vat.updateComplete;
+  await chooseOption(
+    vat.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox")!,
+    "21.00",
+  );
+  await vat.updateComplete;
+  return vat;
+}
+const pressTakeawayVatSave = (vat: Element) =>
+  userEvent.click(vat.shadowRoot!.querySelector<HTMLElement>('[data-test="takeaway-vat-save"]')!);
+/** Opens Change takeaway VAT, chooses 21% from the day it offers, and presses Save. */
+async function saveTakeawayVat(el: ProductBrowser) {
+  const vat = await chooseTakeawayVat(el);
+  await pressTakeawayVatSave(vat);
+  return vat;
+}
+const takeawayVatBottom = (vat: Element) =>
+  vat.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!.error;
+const takeawayVatText = (vat: Element, test: string) =>
+  vat.shadowRoot!.querySelector(`[data-test="${test}"]`)?.textContent;
+
+it("changes the takeaway VAT of two selected products and the three active ones in a selected category in one request from today", async () => {
+  const { el, api } = await mountTakeawayVat({
+    products: [
+      ...PRODUCTS,
+      product("chips", "Chips", "f"),
+      product("salad", "Salad", "f"),
+      product("soup", "Soup", "f", false),
+    ],
+  });
+  const saved = pendingAvailability();
+  api.scheduleTakeawayVatRates.mockReturnValue(saved.promise);
+  await toggleCategory(el, "d");
+  await selectKeys(el, ["cola", "bread", "folder:f"]);
+  expect(takeawayVatButton(el)?.textContent?.trim()).toBe("Change takeaway VAT");
+  expect(takeawayVatButton(el)?.disabled).toBe(false);
+  const vat = await saveTakeawayVat(el);
+  const root = vat.shadowRoot!;
+  expect(root.querySelector('[data-test="takeaway-vat-subject"]')?.textContent).toBe("5 products");
+  expect(root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input")!.value).toBe(
+    "2026-12-01",
+  );
+  expect(root.querySelector('[data-test="takeaway-vat-note"]')?.textContent).toBe(
+    "A change already set for that day is replaced. Changes already set for later days still happen.",
+  );
+  expect(api.scheduleTakeawayVatRates).toHaveBeenCalledTimes(1);
+  const [ids, rate, from, ...rest] = api.scheduleTakeawayVatRates.mock.calls[0]!;
+  expect([[...(ids as string[])].sort(), rate, from, rest]).toEqual([
+    ["bread", "burger", "chips", "cola", "salad"],
+    "21.00",
+    "2026-12-01",
+    [],
+  ]);
+  await vi.waitFor(() => expect(vat.busy).toBe(true));
+  expect(count(el)).toBe("3 selected");
+  saved.resolve();
+  await vi.waitFor(() =>
+    expect(batchRefusal(el)?.message).toBe("Takeaway VAT for 5 products is 21% from 1 Dec 2026."),
+  );
+  expect(batchRefusal(el)?.tone).toBe("info");
+  await vi.waitFor(() => expect(vat.open).toBe(false));
+  expect(count(el)).toBe("0 selected");
+  expect(takeawayVatButton(el)?.disabled).toBe(true);
+});
+
+it("names a variant keeping its own rate, even one equal to its product's, and sends only the product", async () => {
+  const { el, api } = await mountTakeawayVat({
+    products: [
+      {
+        ...PRODUCTS[0]!,
+        variants: [
+          takeawayVariant("cola-zero", "Cola zero", true),
+          takeawayVariant("cola-light", "Cola light", false),
+        ],
+      },
+      ...PRODUCTS.slice(1),
+    ],
+  });
+  const saved = pendingAvailability();
+  api.scheduleTakeawayVatRates.mockReturnValue(saved.promise);
+  await toggleCategory(el, "d");
+  await selectKeys(el, ["cola"]);
+  const vat = await saveTakeawayVat(el);
+  expect(vat.shadowRoot!.querySelector('[data-test="takeaway-vat-note"]')?.textContent).toBe(
+    "A change already set for that day is replaced. Changes already set for later days still happen. Cola zero keeps its own rate.",
+  );
+  saved.resolve();
+  expect(api.scheduleTakeawayVatRates).toHaveBeenCalledExactlyOnceWith(
+    ["cola"],
+    "21.00",
+    "2026-12-01",
+  );
+  await vi.waitFor(() =>
+    expect(batchRefusal(el)?.message).toBe("Takeaway VAT for 1 product is 21% from 1 Dec 2026."),
+  );
+});
+
+it("names a deleted product, refreshes the list and keeps the selection when the change is refused", async () => {
+  const { el, api } = await mountTakeawayVat();
+  api.scheduleTakeawayVatRates.mockRejectedValueOnce({
+    code: "product.deleted",
+    params: { productId: "bread" },
+  });
+  await selectKeys(el, ["bread"]);
+  const vat = await saveTakeawayVat(el);
+  await vi.waitFor(() =>
+    expect(batchRefusal(el)?.message).toBe("No takeaway VAT was changed: Bread was deleted."),
+  );
+  expect(batchRefusal(el)?.tone).toBe("error");
+  expect(api.liveData.invalidate).toHaveBeenCalledExactlyOnceWith([{ type: "products" }]);
+  expect(vat.open).toBe(false);
+  expect(count(el)).toBe("1 selected");
+});
+
+it("keeps the dialog open with the clock's own words while the box waits for its time", async () => {
+  const { el, api } = await mountTakeawayVat();
+  api.scheduleTakeawayVatRates.mockRejectedValueOnce({ code: "clock.unconfirmed" });
+  await selectKeys(el, ["bread"]);
+  const vat = await saveTakeawayVat(el);
+  const bottom = () =>
+    vat.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
+      .error;
+  await vi.waitFor(() => expect(bottom()).toBe(codeMessage("clock.unconfirmed")));
+  expect(vat.open).toBe(true);
+  expect(vat.busy).toBe(false);
+  expect(batchRefusal(el)?.open).toBe(false);
+  expect(count(el)).toBe("1 selected");
+});
+
+it("offers Change takeaway VAT only where the area has takeaway VAT, and only with a product selected", async () => {
+  const plain = await mountBrowser();
+  await selectKeys(plain, ["bread"]);
+  expect(bulkButton(plain, "available")).not.toBeNull();
+  expect(takeawayVatButton(plain)).toBeNull();
+  cleanupWidgets();
+  const { el } = await mountTakeawayVat({ takeawayVatToday: null });
+  await toggleCategory(el, "d");
+  await selectKeys(el, []);
+  expect(takeawayVatButton(el)?.disabled).toBe(true);
+  (await tableOf(el))
+    .shadowRoot!.querySelector<HTMLInputElement>('[data-test="select-folder:b"]')!
+    .click();
+  await el.updateComplete;
+  expect(count(el)).toBe("1 selected");
+  expect(takeawayVatButton(el)?.disabled).toBe(true);
+});
+
+it("opens the change with Save held and the venue's date called unknown when the box cannot read its time zone", async () => {
+  const { el, api } = await mountTakeawayVat({ takeawayVatToday: null });
+  await selectKeys(el, ["bread"]);
+  await userEvent.click(takeawayVatButton(el)!);
+  const vat = takeawayVatDialog(el);
+  await vi.waitFor(() => expect(vat.open).toBe(true));
+  await vat.updateComplete;
+  expect(vat.earliest).toBeNull();
+  expect(
+    vat.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
+      .error,
+  ).toBe(t("takeaway_vat_change.day_unknown"));
+  expect(
+    vat.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      '[data-test="takeaway-vat-save"]',
+    )!.disabled,
+  ).toBe(true);
+  expect(api.scheduleTakeawayVatRates).not.toHaveBeenCalled();
+});
+
+it("names a product refused as not found, refreshes the list and keeps the selection", async () => {
+  const { el, api } = await mountTakeawayVat();
+  api.scheduleTakeawayVatRates.mockRejectedValueOnce({
+    code: "product.not_found",
+    params: { productId: "bread" },
+  });
+  await selectKeys(el, ["bread"]);
+  const vat = await saveTakeawayVat(el);
+  await vi.waitFor(() =>
+    expect(batchRefusal(el)?.message).toBe(
+      `No takeaway VAT was changed. ${codeMessage("product.not_found")}`,
+    ),
+  );
+  expect(batchRefusal(el)?.tone).toBe("error");
+  expect(api.liveData.invalidate).toHaveBeenCalledExactlyOnceWith([{ type: "products" }]);
+  expect(vat.open).toBe(false);
+  expect(count(el)).toBe("1 selected");
+});
+
+it("names a deleted product the list dropped while the change was being sent", async () => {
+  const { el, api } = await mountTakeawayVat();
+  const saved = pendingAvailability();
+  api.scheduleTakeawayVatRates.mockReturnValue(saved.promise);
+  await selectKeys(el, ["bread"]);
+  await saveTakeawayVat(el);
+  el.products = PRODUCTS.filter(({ id }) => id !== "bread");
+  await el.updateComplete;
+  saved.reject({ code: "product.deleted", params: { productId: "bread" } });
+  await vi.waitFor(() =>
+    expect(batchRefusal(el)?.message).toBe("No takeaway VAT was changed: Bread was deleted."),
+  );
+});
+
+it("sends one request when Save is pressed again while the change is being sent", async () => {
+  const { el, api } = await mountTakeawayVat();
+  const saved = pendingAvailability();
+  api.scheduleTakeawayVatRates.mockReturnValue(saved.promise);
+  await selectKeys(el, ["bread"]);
+  await userEvent.click(takeawayVatButton(el)!);
+  const vat = takeawayVatDialog(el);
+  await vi.waitFor(() => expect(vat.open).toBe(true));
+  await vat.updateComplete;
+  await chooseOption(
+    vat.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox")!,
+    "21.00",
+  );
+  await vat.updateComplete;
+  const save = vat.shadowRoot!.querySelector<HTMLElement>('[data-test="takeaway-vat-save"]')!;
+  save.click();
+  save.click();
+  // Past the dialog's own Save check, as a press landing before the host draws it busy would be.
+  vat.dispatchEvent(
+    new CustomEvent("takeaway-vat-save", {
+      detail: { rate: "21.00", from: "2026-12-01" },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await el.updateComplete;
+  expect(api.scheduleTakeawayVatRates).toHaveBeenCalledTimes(1);
+  saved.resolve();
+  await vi.waitFor(() => expect(vat.open).toBe(false));
+  expect(api.scheduleTakeawayVatRates).toHaveBeenCalledTimes(1);
+});
+
+it("words the saved takeaway VAT notice again when the language changes", async () => {
+  onTestFinished(() => setLocale("en-GB"));
+  const { el } = await mountTakeawayVat();
+  await selectKeys(el, ["bread"]);
+  await saveTakeawayVat(el);
+  await vi.waitFor(() =>
+    expect(batchRefusal(el)?.message).toBe("Takeaway VAT for 1 product is 21% from 1 Dec 2026."),
+  );
+  setLocale("es");
+  await el.updateComplete;
+  expect(batchRefusal(el)?.message).toBe(
+    "El IVA para llevar de 1 producto es del 21 % desde el 1 dic 2026.",
+  );
+});
+
+it("names a selected product's unavailable variant with its own rate, which keeps it when marked available again", async () => {
+  const { el, api } = await mountTakeawayVat({
+    products: [
+      {
+        ...PRODUCTS[0]!,
+        variants: [
+          takeawayVariant("cola-zero", "Cola zero", true),
+          { ...takeawayVariant("cola-old", "Old cola", true), available: false },
+          { ...takeawayVariant("cola-light", "Cola light", false), available: false },
+        ],
+      },
+      ...PRODUCTS.slice(1),
+    ],
+  });
+  const saved = pendingAvailability();
+  api.scheduleTakeawayVatRates.mockReturnValue(saved.promise);
+  await toggleCategory(el, "d");
+  await selectKeys(el, ["cola"]);
+  const vat = await saveTakeawayVat(el);
+  expect(vat.shadowRoot!.querySelector('[data-test="takeaway-vat-note"]')?.textContent).toBe(
+    "A change already set for that day is replaced. Changes already set for later days still happen. Cola zero and Old cola keep their own rates.",
+  );
+  saved.resolve();
+  expect(api.scheduleTakeawayVatRates).toHaveBeenCalledExactlyOnceWith(
+    ["cola"],
+    "21.00",
+    "2026-12-01",
+  );
+});
+
+it("hands focus to Done once a takeaway VAT change saves, and back to its button after Cancel", async () => {
+  const { el, api } = await mountTakeawayVat();
+  const focusChain = () => {
+    const chain: Element[] = [];
+    for (let at = document.activeElement; at; at = at.shadowRoot?.activeElement ?? null)
+      chain.push(at);
+    return chain;
+  };
+  // A disabled control loses focus when the page is next drawn, so look after two frames.
+  const twoFrames = async () => {
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  };
+  const closed = (vat: Element) =>
+    new Promise<void>((resolve) =>
+      vat.addEventListener("takeaway-vat-close", () => resolve(), { once: true }),
+    );
+  await selectKeys(el, ["bread"]);
+  takeawayVatButton(el)!.focus();
+  await userEvent.keyboard(" ");
+  const vat = takeawayVatDialog(el);
+  await vi.waitFor(() => expect(vat.open).toBe(true));
+  await vat.updateComplete;
+  const cancelled = closed(vat);
+  await userEvent.click(
+    vat.shadowRoot!.querySelector<HTMLElement>('wt-form-actions wt-button[slot="cancel"]')!,
+  );
+  await cancelled;
+  await el.updateComplete;
+  await twoFrames();
+  expect(focusChain()).toContain(takeawayVatButton(el));
+  const sent = pendingAvailability();
+  api.scheduleTakeawayVatRates.mockReturnValue(sent.promise);
+  const saved = closed(vat);
+  await saveTakeawayVat(el);
+  sent.resolve();
+  await sent.promise;
+  // Checked in the same turn as the update that disables the button, before the dialog's later
+  // close report can move focus on by itself.
+  await el.updateComplete;
+  const done = el.shadowRoot!.querySelector('[data-test="cancel-selection"]');
+  expect(el.shadowRoot!.activeElement).toBe(done);
+  await saved;
+  await el.updateComplete;
+  await twoFrames();
+  expect(count(el)).toBe("0 selected");
+  expect(focusChain()).toContain(done);
+});
+
+it("sends nothing when a list update changes the selected products while the change is open, and sends the new ones at the next Save", async () => {
+  const { el, api } = await mountTakeawayVat();
+  await selectKeys(el, ["folder:f"]);
+  const vat = await chooseTakeawayVat(el);
+  expect(takeawayVatText(vat, "takeaway-vat-subject")).toBe("1 product");
+  el.products = [
+    ...PRODUCTS.map((item) =>
+      item.id === "burger" ? { ...item, primaryCategoryId: "d", categoryId: "d" } : item,
+    ),
+    {
+      ...product("salad", "Salad", "f"),
+      variants: [takeawayVariant("salad-bowl", "Salad bowl", true)],
+    },
+    product("chips", "Chips", "f"),
+  ];
+  await el.updateComplete;
+  await pressTakeawayVatSave(vat);
+  await el.updateComplete;
+  await vat.updateComplete;
+  expect(api.scheduleTakeawayVatRates).not.toHaveBeenCalled();
+  expect(vat.open).toBe(true);
+  expect(vat.busy).toBe(false);
+  expect(takeawayVatBottom(vat)).toBe(
+    "The selected products changed while this window was open, so no takeaway VAT was changed. What is shown here is up to date; choose Save to try again.",
+  );
+  expect(takeawayVatText(vat, "takeaway-vat-subject")).toBe("2 products");
+  expect(takeawayVatText(vat, "takeaway-vat-note")).toBe(
+    "A change already set for that day is replaced. Changes already set for later days still happen. Salad bowl keeps its own rate.",
+  );
+  await pressTakeawayVatSave(vat);
+  await vi.waitFor(() => expect(vat.open).toBe(false));
+  expect(api.scheduleTakeawayVatRates).toHaveBeenCalledTimes(1);
+  const [ids, ...rest] = api.scheduleTakeawayVatRates.mock.calls[0]!;
+  expect([[...(ids as string[])].sort(), ...rest]).toEqual([
+    ["chips", "salad"],
+    "21.00",
+    "2026-12-01",
+  ]);
+  await vi.waitFor(() =>
+    expect(batchRefusal(el)?.message).toBe("Takeaway VAT for 2 products is 21% from 1 Dec 2026."),
+  );
+});
+
+it("sends the change when a list update leaves the same products selected in another order", async () => {
+  const { el, api } = await mountTakeawayVat({
+    products: [...PRODUCTS, product("chips", "Chips", "f")],
+  });
+  await selectKeys(el, ["folder:f"]);
+  const vat = await chooseTakeawayVat(el);
+  el.products = [product("chips", "Chips", "f"), ...PRODUCTS];
+  await el.updateComplete;
+  await pressTakeawayVatSave(vat);
+  await vi.waitFor(() => expect(vat.open).toBe(false));
+  const [ids] = api.scheduleTakeawayVatRates.mock.calls[0]!;
+  expect([...(ids as string[])].sort()).toEqual(["burger", "chips"]);
+  expect(api.scheduleTakeawayVatRates).toHaveBeenCalledTimes(1);
+});
+
+it("closes the change, saying nothing was changed, when a list update leaves no product selected", async () => {
+  const { el, api } = await mountTakeawayVat();
+  await selectKeys(el, ["bread", "folder:f"]);
+  const vat = await chooseTakeawayVat(el);
+  el.products = PRODUCTS.filter(({ id }) => id !== "bread" && id !== "burger");
+  await el.updateComplete;
+  await pressTakeawayVatSave(vat);
+  await vi.waitFor(() => expect(vat.open).toBe(false));
+  expect(api.scheduleTakeawayVatRates).not.toHaveBeenCalled();
+  expect(batchRefusal(el)?.message).toBe(
+    "No takeaway VAT was changed: the selection no longer holds any product.",
+  );
+  expect(batchRefusal(el)?.tone).toBe("error");
+  expect(count(el)).toBe("1 selected");
 });

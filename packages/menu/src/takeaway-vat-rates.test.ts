@@ -21,6 +21,7 @@ import {
   followParentTakeawayVatRate,
   readOwnTakeawayVatSchedules,
   readTakeawayVatSchedules,
+  readTakeawayVatSchedulesWithOwn,
   readVenueVatRates,
   removeTakeawayVatChange,
   scheduleTakeawayVatRates,
@@ -524,6 +525,20 @@ describe("readTakeawayVatSchedules", () => {
     const schedules = await app((tx) => readTakeawayVatSchedules(tx, [bare, rated]));
     expect([...schedules.keys()]).toEqual([rated]);
     expect((await app((tx) => readTakeawayVatSchedules(tx, []))).size).toBe(0);
+  });
+});
+
+describe("readTakeawayVatSchedulesWithOwn", () => {
+  it("names the products holding rows of their own beside the same schedules", async () => {
+    const parent = await product();
+    const following = await product(parent);
+    const own = await product(parent);
+    await seedTakeawayVatRate(suite.db, parent);
+    await seedTakeawayVatRate(suite.db, own, { rate: 1000 });
+    const ids = [parent, following, own];
+    const { schedules, withOwnRows } = await app((tx) => readTakeawayVatSchedulesWithOwn(tx, ids));
+    expect(schedules).toEqual(await app((tx) => readTakeawayVatSchedules(tx, ids)));
+    expect(withOwnRows).toEqual(new Set([parent, own]));
   });
 });
 

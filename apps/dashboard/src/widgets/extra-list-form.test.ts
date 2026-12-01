@@ -2354,6 +2354,7 @@ function variant(name: string, flags: { active: boolean; available: boolean }) {
     courseId: null,
     ...flags,
     allergensInherited: true,
+    ownTakeawayVatRate: false,
     effective: {
       allergens: null,
       unitPrice: "4.00",

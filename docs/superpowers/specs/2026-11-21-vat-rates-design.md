@@ -13,7 +13,9 @@ They come from reading the code, not from running it.
 This replaces the paused 16 November brainstorm, under "VAT rates per product, eaten in or taken
 away" in [docs/backlog/fiscal.md](../../backlog/fiscal.md). It also replaces the 18 November
 decision that a set menu carries its own two VAT rates
-([set-menus design](2026-11-17-set-menus-design.md), header note).
+([set-menus design](2026-11-17-set-menus-design.md), header note). _2026-12-01: that backlog
+entry was removed when piece C was built; the brainstorm's text is in `docs/backlog/fiscal.md` at
+`24315866f7`._
 
 ## What the owner decided
 
@@ -230,6 +232,8 @@ rate a ticket is filed at, so the owner lands them.
   its dishes (owner, 24 November)._
 - **C. Scheduled changes and changing many products at once.** The "Change from" field and the
   product list's "Change takeaway VAT". Needs A.
+  _2026-12-01: built in [VAT rates piece C](../plans/2026-11-28-vat-rates-c.md): PRs C1 (#4645),
+  C2 (#4742) and C3 (#4823)._
 
 A, then B and C side by side. Set menus piece 4 drops its Task 3 and can be built before or after
 B. Its other tasks do not depend on VAT.

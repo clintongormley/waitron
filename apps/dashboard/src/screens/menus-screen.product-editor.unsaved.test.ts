@@ -198,6 +198,7 @@ it("starts at the photo and returns there after opening a variant and pressing E
     available: true,
     active: true,
     allergensInherited: true,
+    ownTakeawayVatRate: false,
     effective: menuProduct,
     courseId: null,
   };

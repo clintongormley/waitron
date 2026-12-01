@@ -458,6 +458,7 @@ it("names the row and variant price that Save dropped from the submitted arrange
         kitchenName: "LARGE BURGER",
         image: null,
         allergensInherited: true,
+        ownTakeawayVatRate: false,
         courseId: null,
         effective: {
           unitPrice: "8.00",

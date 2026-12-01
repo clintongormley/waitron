@@ -238,6 +238,7 @@ describe.each(["light", "dark"] as const)("extra list form (%s)", (theme) => {
           active: true,
           courseId: null,
           allergensInherited: true,
+          ownTakeawayVatRate: false,
           effective: {
             allergens: null,
             unitPrice: "3.00",

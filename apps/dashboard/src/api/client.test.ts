@@ -840,6 +840,38 @@ describe("DashboardApi", () => {
     ]);
   });
 
+  it("changes several products' takeaway VAT in one request naming no rate seen", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(emptyResponse())
+      .mockResolvedValueOnce(
+        jsonResponse({
+          takeawayVatRate: "21.00",
+          takeawayVatRateWas: "10.00",
+          takeawayVatChanges: [],
+        }),
+      );
+    const api = new DashboardApi("", fetchImpl);
+    await expect(
+      api.scheduleTakeawayVatRates(["p1", "p2"], "21.00", "2027-01-01"),
+    ).resolves.toBeUndefined();
+    await expect(
+      api.scheduleTakeawayVatRates(["p1"], "21.00", "2027-01-01"),
+    ).resolves.toBeUndefined();
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
+      [
+        "/management-api/products/takeaway-vat",
+        "PUT",
+        JSON.stringify({ productIds: ["p1", "p2"], rate: "21.00", from: "2027-01-01" }),
+      ],
+      [
+        "/management-api/products/takeaway-vat",
+        "PUT",
+        JSON.stringify({ productIds: ["p1"], rate: "21.00", from: "2027-01-01" }),
+      ],
+    ]);
+  });
+
   it("removes a scheduled takeaway VAT change and answers the product's rates", async () => {
     const rates = {
       takeawayVatRate: "10.00",
