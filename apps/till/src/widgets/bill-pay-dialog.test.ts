@@ -787,6 +787,19 @@ describe("till-bill-pay-dialog: paying for items", () => {
     },
   );
 
+  it("offers another way to pay when Items becomes unavailable", async () => {
+    const el = await mount({ quiet: true });
+    expect(root(el).querySelectorAll("[data-quiet-pay-way]")).toHaveLength(1);
+
+    el.itemsBarred = "bill_pay.items_barred_found";
+    await el.updateComplete;
+    expect(root(el).querySelectorAll("[data-quiet-pay-way]")).toHaveLength(4);
+    expect(button(el, '[data-quiet-pay-way="items"]').disabled).toBe(true);
+    await userEvent.click(button(el, '[data-quiet-pay-way="whole"]'));
+    await el.updateComplete;
+    expect(button(el, '[data-quiet-pay-way="whole"]')).toHaveProperty("selected", true);
+  });
+
   it.each([
     ["en", "0.35"],
     ["es", "0,35"],
