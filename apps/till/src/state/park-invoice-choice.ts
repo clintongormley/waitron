@@ -4,7 +4,7 @@ import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.j
 import type { CounterError } from "./counter-error.js";
 import type { WorkingOrderStore } from "./working-order.js";
 import { definitelyRefused } from "./write-answer.js";
-import type { StoredInvoice } from "./held-invoice.js";
+import type { HeldOrder } from "../api/orders-api.js";
 
 /** This till's full-invoice choice for a Counter order; `saved` once the box holds it. */
 export interface HeldInvoiceChoice {
@@ -45,7 +45,7 @@ export class OverLimitChoice {
       choice: HeldInvoiceChoice | undefined;
       limit: string | null;
       /** What the box held when the basket's order was last read. */
-      stored: (StoredInvoice & { orderId: string }) | undefined;
+      stored: (BoxInvoice & { orderId: string }) | undefined;
     },
   ) {}
 
@@ -98,9 +98,10 @@ export class OverLimitChoice {
   }
 
   /** The box's revision when a save whose answer was lost, or refused as out of date, may have
-   * landed: the box is one revision on and names this customer where it did not before. That one
-   * write then set only the customer, so the update may follow it; the choice stays unsaved so the
-   * ordinary save sends it whole. */
+   * landed: the order last read did not hold this choice, and the box now holds it, as {@link names}
+   * compares, exactly one revision on. The update then sent at that revision is refused if the
+   * box's revision has moved since this read (apps/server/src/working-order-edit-state.ts:224).
+   * The choice stays unsaved so the ordinary save sends it whole. */
   async #landed(
     api: TillApi,
     orderId: string,
@@ -123,11 +124,28 @@ export class OverLimitChoice {
   }
 }
 
-function names(held: StoredInvoice, choice: HeldInvoiceChoice): boolean {
-  const { taxId, legalName } = choice.invoice.recipient;
+type BoxInvoice = Pick<HeldOrder, "invoiceType" | "recipient" | "invoiceDelivery">;
+
+/** The box holds `choice` as the invoice-choice save writes it: a full invoice, every field of its
+ * customer, and every field of the delivery the choice sets (the box's copy may add the device that
+ * saved it), or no delivery when the choice sets none. */
+function names(held: BoxInvoice, choice: HeldInvoiceChoice): boolean {
+  const { recipient, delivery } = choice.invoice;
   return (
     held.invoiceType === "F1" &&
-    held.recipient?.taxId === taxId &&
-    held.recipient.legalName === legalName
+    held.recipient !== undefined &&
+    holds(held.recipient, recipient) &&
+    holds(recipient, held.recipient) &&
+    (delivery === undefined
+      ? held.invoiceDelivery === undefined
+      : held.invoiceDelivery !== undefined && holds(held.invoiceDelivery, delivery))
+  );
+}
+
+/** Every field `part` sets holds the same value in `whole`. */
+function holds(whole: object, part: object): boolean {
+  const fields = new Map(Object.entries(whole));
+  return Object.entries(part).every(
+    ([key, value]) => value === undefined || fields.get(key) === value,
   );
 }

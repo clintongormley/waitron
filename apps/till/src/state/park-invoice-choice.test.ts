@@ -171,20 +171,99 @@ describe("OverLimitChoice.saveFirst after a save whose answer may have been lost
     },
   );
 
-  it.each([
-    ["the box is two revisions on", { revision: 5 }, undefined],
-    ["the box holds another customer", { recipient: { legalName: "Other" } }, undefined],
-    ["the box held this customer already when last read", {}, "Guest"],
-  ])("throws the save's error, revision unchanged, when %s", async (_, read, storedName) => {
+  const email = (recipient: string) => ({ medium: "email" as const, recipient });
+
+  it("carries on when the box holds the choice's delivery with the device the box adds", async () => {
     const { store, choice } = savedAt3();
+    choice.invoice.delivery = { medium: "a4", pagePrinterId: "page-1" };
+    const parks = new OverLimitChoice(store, () => ({
+      choice,
+      limit: "20.00",
+      stored: { orderId: store.id, invoiceType: "F2" as const },
+    }));
+    const retrieveWorkingOrder = vi.fn().mockResolvedValue({
+      revision: 4,
+      invoiceType: "F1",
+      recipient: choice.invoice.recipient,
+      invoiceDelivery: { medium: "a4", pagePrinterId: "page-1", deviceId: "till-1" },
+    });
+
+    expect(
+      await parks.saveFirst(
+        { retrieveWorkingOrder } as unknown as TillApi,
+        store.id,
+        () => Promise.reject(lost),
+        () => false,
+      ),
+    ).toBe(true);
+    expect(store.revision).toBe(4);
+  });
+
+  it.each([
+    ["the box is two revisions on", { revision: 5 }, undefined, undefined],
+    ["the box holds another customer", { recipient: { legalName: "Other" } }, undefined, undefined],
+    ["the box holds a simplified invoice", { invoiceType: "F2" }, undefined, undefined],
+    [
+      "the box holds another tax number under this name",
+      { recipient: { taxId: "87654321X" } },
+      undefined,
+      undefined,
+    ],
+    [
+      "the box holds another address under this name",
+      { recipient: { address: "2 Main Street" } },
+      undefined,
+      undefined,
+    ],
+    [
+      "the box holds another country under this name",
+      { recipient: { countryCode: "PT" } },
+      undefined,
+      undefined,
+    ],
+    [
+      "the box holds an identity document under this tax number",
+      { recipient: { identifierType: "passport" } },
+      undefined,
+      undefined,
+    ],
+    [
+      "the box holds a document country under this tax number",
+      { recipient: { identifierCountryCode: "FR" } },
+      undefined,
+      undefined,
+    ],
+    [
+      "the box holds a delivery the choice does not set",
+      { invoiceDelivery: email("other@example.com") },
+      undefined,
+      undefined,
+    ],
+    [
+      "the box holds another delivery than the choice's",
+      { invoiceDelivery: email("other@example.com") },
+      undefined,
+      email("guest@example.com"),
+    ],
+    [
+      "the box holds no delivery where the choice sets one",
+      {},
+      undefined,
+      email("guest@example.com"),
+    ],
+    ["the box held this customer already when last read", {}, "Guest", undefined],
+  ])("throws the save's error, revision unchanged, when %s", async (_, read, storedName, sends) => {
+    const { store, choice } = savedAt3();
+    if (sends !== undefined) choice.invoice.delivery = sends;
     const parks = new OverLimitChoice(store, () => ({
       choice,
       limit: "20.00",
       stored: {
         orderId: store.id,
         invoiceType: storedName === undefined ? ("F2" as const) : ("F1" as const),
-        recipient:
-          storedName === undefined ? null : { ...choice.invoice.recipient, legalName: storedName },
+        ...(storedName === undefined
+          ? {}
+          : { recipient: { ...choice.invoice.recipient, legalName: storedName } }),
       },
     }));
     const order = { revision: 4, invoiceType: "F1", recipient: choice.invoice.recipient };
