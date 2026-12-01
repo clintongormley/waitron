@@ -773,7 +773,14 @@ it.each([
       } else {
         expect(getComputedStyle(popup).overflow).toBe("hidden");
         expect(getComputedStyle(popup, "::after").content).toBe("none");
-        expect(getComputedStyle(sheet).boxShadow).not.toBe("none");
+        const paint = getComputedStyle(sheet);
+        expect(paint.boxShadow).not.toBe("none");
+        expect(parseFloat(paint.borderTopLeftRadius)).toBeGreaterThan(0);
+        expect(paint.borderTopRightRadius).toBe(paint.borderTopLeftRadius);
+        expect([paint.borderBottomLeftRadius, paint.borderBottomRightRadius]).toEqual([
+          "0px",
+          "0px",
+        ]);
         expect(getComputedStyle(popup.querySelector('[part="rows"]')!).paddingBottom).not.toBe(
           "0px",
         );

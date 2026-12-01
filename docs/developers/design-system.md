@@ -1175,7 +1175,8 @@ Use `bottom-sheet sheet-variant="menu"` on `wt-row-actions` for the till's menu 
 At up to 480 px it rises from the bottom. Above that width it draws a rounded 420 px panel and
 keeps the scrim. The panel opens above a visible trigger if it fits there. Otherwise it uses the
 side with more room. Only its rows scroll when they outgrow that space. A hidden trigger opens
-the panel centred in its available pane. The breakpoint and width read the shared
+the panel centred in its available pane. A wide panel opened from the Floor bottom bar has
+rounded top corners and square bottom corners. The breakpoint and width read the shared
 `--wt-menu-sheet-panel-breakpoint` and `--wt-menu-sheet-panel-width` tokens.
 
 Wrap related rows in a direct child with `data-sheet-group`. It draws a rounded surface on

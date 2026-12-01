@@ -188,6 +188,9 @@ export const floorBarStyles = css`
   .floor-bar wt-row-actions:not([data-sheet-panel])::part(sheet) {
     box-shadow: none;
   }
+  .floor-bar wt-row-actions[data-sheet-panel]::part(sheet) {
+    border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
+  }
   .floor-bar wt-row-actions:not([data-sheet-panel])::part(rows) {
     padding-block-end: 0;
   }

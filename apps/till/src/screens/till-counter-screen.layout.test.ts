@@ -583,7 +583,7 @@ it.each([
   [1920, 1080, 576],
   [390, 844, 390],
 ])(
-  "centres dish actions and the bill menu over Counter at %i × %i",
+  "centres dish actions and keeps the bill menu over Counter at %i × %i",
   async (width, height, sheetWidth) => {
     const el = await mountCounter(width, height);
     const basket = inShadow(el, "till-basket");
@@ -602,8 +602,17 @@ it.each([
     checkPlacement(inShadow(picker, "wt-full-screen-panel"));
     await userEvent.click(pickerCancel(picker));
     await expect.poll(() => basket.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
-    await userEvent.click(inShadow(menu, "button[part=trigger]"));
-    checkPlacement(inShadow(menu, '[part="sheet"]'));
+    const trigger = inShadow(menu, "button[part=trigger]");
+    await userEvent.click(trigger);
+    const sheet = inShadow(menu, '[part="sheet"]').getBoundingClientRect();
+    if (width === 390) {
+      expect(sheet).toMatchObject({ left: 0, right: 390 });
+    } else {
+      expect(sheet.width).toBe(420);
+      expect(sheet.left).toBeGreaterThanOrEqual(area.left - 0.5);
+      expect(sheet.right).toBeLessThanOrEqual(area.right + 0.5);
+      expect(sheet.top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 8, 0);
+    }
   },
 );
 
