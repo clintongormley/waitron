@@ -158,6 +158,7 @@ it("caps an eight-square table at 120 px and never zooms below fit", async () =>
   expect(await boxOf(el, "seat")).toEqual(fitted);
   expect(wheel(el, 20, 20, { deltaY: 100 }).defaultPrevented).toBe(false);
   expect(wheel(el, 20, 20, { deltaX: 3, deltaY: 100 }).defaultPrevented).toBe(false);
+  expect(wheel(el, 20, 20, { deltaX: 30, deltaY: 30 }).defaultPrevented).toBe(false);
   expect(wheel(el, 20, 20, { deltaX: 100, deltaY: 3 }).defaultPrevented).toBe(true);
   wheel(el, 20, 20, { ctrlKey: true, deltaY: 100 });
   expect(await boxOf(el, "seat")).toEqual(fitted);
@@ -404,6 +405,18 @@ it("a resize after a pinch or a wheel keeps the person's view", async () => {
   other.style.width = "300px";
   await settled(other);
   expect((await boxOf(other, "t1")).width).toBe(300);
+});
+
+it("uses the larger fit as the zoom floor after a zoomed map grows", async () => {
+  const el = await map([t1], false, "width: 120px");
+  expect((await boxOf(el, "t1")).width).toBe(80);
+  wheel(el, 60, 150, { deltaY: -100, ctrlKey: true });
+  expect((await boxOf(el, "t1")).width).toBe(160);
+  el.style.width = "240px";
+  await settled(el);
+  expect((await boxOf(el, "t1")).width).toBe(160);
+  wheel(el, 120, 150, { deltaY: 100 * Math.log2(1.6), ctrlKey: true });
+  expect((await boxOf(el, "t1")).width).toBe(120);
 });
 
 it("a new fitKey fits again, and a resize after it fits", async () => {

@@ -235,6 +235,40 @@ it("gives the phone map top space and fills both paging dots", async () => {
   }
 });
 
+it("keeps the phone's swipe hint clear of a wide row of tables", async () => {
+  const previous = { width: innerWidth, height: innerHeight };
+  try {
+    await page.viewport(390, 844);
+    const el = await mount({
+      useFloorFooter: true,
+      selectedZoneId: "z1",
+      zones: [zone(), zone({ id: "z2", name: "Patio" })],
+      tables: [
+        planned("t1"),
+        planned("t2", { today: today({ placement: { ...today().placement!, x: 70 } }) }),
+        planned("t3", { zoneId: "z2" }),
+      ],
+    });
+    const map = mapOf(el);
+    await vi.waitFor(() => expect(map.tableOpener("t2")).toBeTruthy());
+    const hint = map.shadowRoot!.querySelector("[data-page-next]")!;
+    expect(hint.checkVisibility()).toBe(true);
+    const shape = map.shadowRoot!.querySelector('[data-table-id="t2"] [part="shape"]')!;
+    const bar = hint.getBoundingClientRect();
+    const table = shape.getBoundingClientRect();
+    expect(bar.left - table.right).toBeGreaterThan(0);
+    expect(bar.bottom).toBeGreaterThan(table.top);
+    expect(bar.top).toBeLessThan(table.bottom);
+    el.zones = [zone()];
+    await el.updateComplete;
+    await map.updateComplete;
+    expect(map.shadowRoot!.querySelector("[data-page-next]")).toBeNull();
+    expect(shape.getBoundingClientRect().right).toBeGreaterThan(table.right);
+  } finally {
+    await page.viewport(previous.width, previous.height);
+  }
+});
+
 describe("till-floor-screen on the new map", () => {
   it("A669 names the allergy mark in the floor's language and removes it after a new read", async () => {
     const previous = currentLocale();

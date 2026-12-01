@@ -348,9 +348,7 @@ export class WtFloorMap extends LitElement {
   #observer = new ResizeObserver(([entry]) => {
     const size = entry!.contentBoxSize[0]!;
     this.#size = { width: size.inlineSize, height: size.blockSize };
-    const crop = this.#crop();
-    if (!this.#touched || (crop && this.#view!.scale <= this.#fitScale(crop, this.#size)))
-      this.#needsFit = true;
+    this.#refreshFit();
     this.requestUpdate();
   });
 
@@ -712,7 +710,7 @@ export class WtFloorMap extends LitElement {
   }
 
   readonly #onWheel = (e: WheelEvent): void => {
-    if (!e.ctrlKey && !this.#touched && Math.abs(e.deltaY) > Math.abs(e.deltaX)) return;
+    if (!e.ctrlKey && !this.#touched && Math.abs(e.deltaY) >= Math.abs(e.deltaX)) return;
     e.preventDefault();
     const deltaX = wheelPx(e.deltaX, e.deltaMode, this.clientWidth);
     const deltaY = wheelPx(e.deltaY, e.deltaMode, this.clientHeight);
@@ -862,18 +860,37 @@ export class WtFloorMap extends LitElement {
         if (!sameRect(before, this.#crop())) this.#needsFit = true;
       }
     }
+    if (changed.has("swipeZones")) {
+      const wasPaging = this.hasAttribute("data-room-paging");
+      const paging = Boolean(this.swipeZones?.previous || this.swipeZones?.next);
+      if (wasPaging !== paging) {
+        this.toggleAttribute("data-room-paging", paging);
+        this.#refreshFit();
+      }
+    }
     if (changed.has("fitKey") || changed.has("compact")) this.#needsFit = true;
     if (this.#needsFit) this.#fitView();
   }
 
+  #refreshFit(): void {
+    const crop = this.#crop();
+    if (!this.#touched) this.#needsFit = true;
+    else if (crop && this.#fit && this.#size) {
+      this.#fit.scale = this.#fitScale(crop, this.#size);
+      if (this.#view!.scale <= this.#fit.scale) this.#needsFit = true;
+    }
+  }
+
   #fitScale(crop: PlanRect, { width, height }: { width: number; height: number }): number {
-    const inset = this.compact ? compactFloor.inset(getComputedStyle(this)) : 0;
+    const styles = getComputedStyle(this);
+    const inset = this.compact ? compactFloor.inset(styles) : 0;
+    const sideInset = parseFloat(styles.getPropertyValue("--wt-floor-map-side-inset")) || inset;
     return Math.max(
       0,
       Math.min(
         MAX_FIT_SCALE,
         fitScale(crop, {
-          width: width - 2 * inset,
+          width: width - 2 * sideInset,
           height: height - 2 * inset,
         }),
       ),
@@ -921,9 +938,9 @@ export class WtFloorMap extends LitElement {
         </div>
         ${this.#renderSwipePreview()}
         ${overflows && this.copy.pan ? html`<span class="pan-hint" aria-hidden="true">${this.copy.pan}</span>` : nothing}
-      </div>
-      ${this.swipeZones?.previous ? html`<wt-icon part="page-hint" data-page-previous name="chevron-left" size="lg" aria-hidden="true"></wt-icon>` : nothing}
-      ${this.swipeZones?.next ? html`<wt-icon part="page-hint" data-page-next name="chevron-right" size="lg" aria-hidden="true"></wt-icon>` : nothing}`;
+        ${!this.#touched && this.swipeZones?.previous ? html`<wt-icon part="page-hint" data-page-previous name="chevron-left" size="lg" aria-hidden="true"></wt-icon>` : nothing}
+        ${!this.#touched && this.swipeZones?.next ? html`<wt-icon part="page-hint" data-page-next name="chevron-right" size="lg" aria-hidden="true"></wt-icon>` : nothing}
+      </div>`;
   }
 
   // Enlarging a tightly spaced row could route a tap to the neighbouring stool.

@@ -1,9 +1,9 @@
-import { floorZonePagingStyles } from "../screens/floor-zone-paging.js";
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { buildZoneTabs, type FloorCueIcon, type ZoneTab } from "@waitron/ui";
 import type { ResolvedKitchenScreen } from "../api/device-session-api.js";
 import type { WtRowActions } from "@waitron/ui/src/components/wt-row-actions.js";
 import type { ShellAffordance, TillShell } from "./till-shell.js";
+import { floorZonePagingStyles } from "../screens/floor-zone-paging.js";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
