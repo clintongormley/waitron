@@ -100,10 +100,10 @@ function floorTable(label: string, index: number, placed: boolean): TableState {
     today: placed
       ? {
           placement: {
-            x: (index % 6) * 3,
-            y: Math.floor(index / 6) * 3,
-            width: 2,
-            height: 2,
+            x: (index % 6) * 12,
+            y: Math.floor(index / 6) * 12,
+            width: 8,
+            height: 8,
             shape: "rect",
             rotation: 0,
           },
@@ -121,10 +121,11 @@ function floorTable(label: string, index: number, placed: boolean): TableState {
 }
 
 async function mountFloor(placed: boolean): Promise<TillFloorScreen> {
-  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+  const { el, host } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     zones: [terrace],
     tables: LABELS.map((label, index) => floorTable(label, index, placed)),
   });
+  if (placed) host.style.blockSize = "100dvh";
   await document.fonts.ready;
   return el;
 }

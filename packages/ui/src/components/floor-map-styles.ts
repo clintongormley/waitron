@@ -185,6 +185,8 @@ export const floorMapStyles = css`
   [part="page-hint"] {
     display: none;
     position: absolute;
+    inline-size: var(--wt-space-4);
+    block-size: var(--wt-space-4);
     inset-block-start: 50%;
     translate: 0 -50%;
     color: var(--wt-color-field-line);

@@ -884,9 +884,13 @@ export class WtFloorMap extends LitElement {
   #fitScale(crop: PlanRect, { width, height }: { width: number; height: number }): number {
     const styles = getComputedStyle(this);
     const inset = this.compact ? compactFloor.inset(styles) : 0;
-    const pageSpace = parseFloat(styles.getPropertyValue("--wt-floor-map-page-space")) || 0;
-    // Leave one space for the hint and another between the hint and the nearest table.
-    const sideInset = Math.max(inset, pageSpace * 2);
+    const pageGap = parseFloat(styles.getPropertyValue("--wt-floor-map-page-gap"));
+    const pageInset = pageGap
+      ? pageGap +
+        parseFloat(styles.getPropertyValue("--wt-space-2")) +
+        parseFloat(styles.getPropertyValue("--wt-space-4"))
+      : 0;
+    const sideInset = Math.max(inset, pageInset);
     return Math.max(
       0,
       Math.min(
@@ -940,8 +944,8 @@ export class WtFloorMap extends LitElement {
         </div>
         ${this.#renderSwipePreview()}
         ${overflows && this.copy.pan ? html`<span class="pan-hint" aria-hidden="true">${this.copy.pan}</span>` : nothing}
-        ${!this.#touched && this.swipeZones?.previous ? html`<wt-icon part="page-hint" data-page-previous name="chevron-left" size="lg" aria-hidden="true"></wt-icon>` : nothing}
-        ${!this.#touched && this.swipeZones?.next ? html`<wt-icon part="page-hint" data-page-next name="chevron-right" size="lg" aria-hidden="true"></wt-icon>` : nothing}
+        ${!this.#touched && this.swipeZones?.previous ? html`<wt-icon part="page-hint" data-page-previous name="chevron-left" aria-hidden="true"></wt-icon>` : nothing}
+        ${!this.#touched && this.swipeZones?.next ? html`<wt-icon part="page-hint" data-page-next name="chevron-right" aria-hidden="true"></wt-icon>` : nothing}
       </div>`;
   }
 
