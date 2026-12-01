@@ -690,7 +690,7 @@ export class FiscalFilingScreen extends LitElement {
   @state() private sending = false;
   @state() private refusal = "";
   @state() private caseChanged = false;
-  @state() private replacementIssued = false;
+  @state() private replacementIssued: "issued" | "issued_full" | null = null;
 
   #generation = 0;
   #unsubscribeLocale?: () => void;
@@ -722,7 +722,7 @@ export class FiscalFilingScreen extends LitElement {
   #open(row: FilingCaseView): void {
     this.#forget();
     this.caseChanged = false;
-    this.replacementIssued = false;
+    this.replacementIssued = null;
     this.viewing = row;
     const { kind } = (this.#fix = putRightFor(row, {
       fullInvoiceReplacement: this.fullInvoiceReplacement,
@@ -841,7 +841,14 @@ export class FiscalFilingScreen extends LitElement {
     const fix = marked === "" ? "" : t("fiscal_filing.put_right.fix_fields");
     const today = this.#serverDay();
     const device = this.#deviceDay();
-    const undated = replaces && today === null ? t("fiscal_filing.put_right.replace.undated") : "";
+    const undated =
+      replaces && today === null
+        ? t(
+            this.viewing?.record.tipoFactura === "F1"
+              ? "fiscal_filing.put_right.replace.undated_full"
+              : "fiscal_filing.put_right.replace.undated",
+          )
+        : "";
     const differs =
       replaces && today !== null && device !== null && today !== device
         ? t("fiscal_filing.put_right.replace.day_differs", {
@@ -935,7 +942,11 @@ export class FiscalFilingScreen extends LitElement {
     if (!sameOpening()) return;
     this.#scope?.commit(sent);
     this.#close();
-    this.replacementIssued = replaces;
+    this.replacementIssued = !replaces
+      ? null
+      : found.record.tipoFactura === "F1"
+        ? "issued_full"
+        : "issued";
   }
 
   #replacement(found: FilingCaseView, problem: string): TemplateResult {
@@ -1299,7 +1310,7 @@ export class FiscalFilingScreen extends LitElement {
       ${
         this.replacementIssued
           ? html`<p class="changed" role="status" data-test="replacement-issued">
-              ${t("fiscal_filing.put_right.replace.issued")}
+              ${t(`fiscal_filing.put_right.replace.${this.replacementIssued}`)}
             </p>`
           : nothing
       }

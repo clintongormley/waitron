@@ -287,12 +287,13 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   Qualify live AEAT
   reconciliation, production TLS and a till payment through a booted restored server. Of Task 8's
   disputed production remedies, the corrective invoice (the replacement) is built to file as an R5
-  "S" (owner's answers A–E, 2026-11-14) and offered on the case dialog for a simplified invoice refused for a future date, except a receipt's credit (plan N10); the others stay disabled
+  "S" (owner's answers A–E, 2026-11-14), and for a full invoice as an R4 "S" (A1407, switched on 2026-12-01), and offered on the case dialog for a simplified or full invoice refused for a future date, except a receipt's credit (plan N10); the others stay disabled
   pending Q35/Q38/Q40 or a case-specific owner decision. Once its original's
   correction is accepted, on any issuing chain, an administrator may release a held cancellation
   through a remedy, which only a test policy enables today (production's `ENABLED_REMEDIES` holds
-  only `record-correction` and `replacement-invoice`, for rejected records only,
-  `packages/fiscal-verifactu/src/record-remedy-routes.ts:32`).
+  only `record-correction`, `replacement-invoice` and `full-invoice-replacement`, for rejected
+  records, and adds the accepted-with-errors correction only for a former main box's records (the
+  returned-record allowance); `packages/fiscal-verifactu/src/record-remedy-routes.ts`).
   [Detail](backlog/fiscal.md#w41s-fiscal-prevention-and-offline-recovery--design-and-revised-plan-approved-2026-10-04).
 
 - **An incident record the venue can show the tax office: hardware faults, a break-in, lost data.** Owner, 2026-11-18 (question 10 of the

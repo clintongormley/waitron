@@ -41,7 +41,7 @@ import { openFilingCase } from "./filing-cases.js";
 import { readFilingOverview } from "./filing-overview.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
 import { putRightFor } from "./put-right.js";
-import { FULL_INVOICE_REPLACEMENT, type RemedyPolicy } from "./record-remedy.js";
+import type { RemedyPolicy } from "./record-remedy.js";
 import { mountRecordRemedies } from "./record-remedy-routes.js";
 import { decodeRegistroRow, fromRegistroRow } from "./registro-row.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
@@ -75,11 +75,6 @@ const CHIPS_BACK = clockAt("2026-10-05T10:00:00Z");
 
 const ACME = { taxId: "B12345674", legalName: "Acme SL", countryCode: "ES" };
 const ACME_ADDRESS = "Calle Mayor 2, 28013 Madrid";
-const FULL_INVOICES_ON: RemedyPolicy = new Set([
-  "record-correction",
-  "replacement-invoice",
-  FULL_INVOICE_REPLACEMENT,
-]);
 
 let node: SeededNode;
 let backend: VerifactuBackend;
@@ -447,7 +442,7 @@ describe("a refund after the swap", () => {
       kind: "replacement-invoice",
     });
 
-    const answer = await replaceThroughFilingPage(ff12Record, FULL_INVOICES_ON);
+    const answer = await replaceThroughFilingPage(ff12Record);
     const replaced = (await answer.json()) as { saleId: string };
     expect(answer.status, JSON.stringify(replaced)).toBe(200);
     const r4 = await altaOf(replaced.saleId);

@@ -1789,6 +1789,25 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
     expect(flat(action(simplifiedEs))).toBe("Enviar el rectificativo");
   });
 
+  it("names an invoice, in Spanish, when it cannot date the replacement and once it is issued", async () => {
+    setLocale("es");
+    const undated = await mountFull(replacementServer(fullInvoiceCase(), async () => ({}), null));
+    expect(bottomMessage(await openDetails(undated.screen))).toBe(
+      "El servidor no puede fechar una factura rectificativa ahora, así que no se puede enviar nada. Revisa la zona horaria del local en Ajustes del local, después elige Actualizar y vuelve a abrir este caso.",
+    );
+
+    const { screen } = await mountFull(replacementServer(fullInvoiceCase()));
+    const details = await openDetails(screen);
+    await pick(screen, details, "2026-11-02");
+    action(details).click();
+    await vi.waitFor(() => expect(details).toHaveProperty("open", false));
+    await vi.waitFor(() =>
+      expect(text(screen, "[data-test=replacement-issued]")).toBe(
+        "Factura rectificativa emitida. Para imprimir su original, ábrela en una caja en Buscar cuenta y elige Reimprimir. Las impresiones siguientes son copias.",
+      ),
+    );
+  });
+
   it("keeps the simplified invoice's intro for a simplified invoice", async () => {
     const { screen } = await mountFull(replacementServer(futureCase("2026-11-03")));
     const details = await openDetails(screen);

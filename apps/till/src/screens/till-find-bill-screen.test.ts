@@ -961,6 +961,24 @@ it.each([
     expect([tag("i"), tag("r")]).toEqual([invoice, receipt]);
   },
 );
+it("shows the customer, not Unpaid, on a full invoice's replacement, which takes no payment", async () => {
+  const { el } = await mount(
+    answering([
+      transactionRow({
+        transactionId: "i",
+        type: "full-replacement",
+        tableName: null,
+        orderNumber: 1,
+        zoneName: "Mostrador",
+        customerName: "Acme SL",
+        methods: [],
+      }),
+    ]),
+  );
+  await ready(el);
+  await el.updateComplete;
+  expect(words(row(el, "i").querySelector("[data-way] .detail"))).toBe("Acme SL");
+});
 it.each([
   ["en-GB", "Credit of a receipt"],
   ["es-ES", t("find_page.receipt-credit", "es-ES")],

@@ -58,7 +58,10 @@ function ways(row: TransactionRow): string {
 }
 
 function detail(row: TransactionRow, shownPlace: string): string {
-  const invoice = row.type === "full-invoice" || row.type === "full-correction";
+  const invoice =
+    row.type === "full-invoice" ||
+    row.type === "full-correction" ||
+    row.type === "full-replacement";
   return invoice && row.customerName && row.customerName !== shownPlace
     ? row.customerName
     : ways(row);
