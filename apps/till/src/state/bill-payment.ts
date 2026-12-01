@@ -261,12 +261,6 @@ export interface DialogRefusal {
 /** The longest reason a refund or an unpaid departure is sent with. */
 export const REASON_MAX = 500;
 
-/**
- * A refused request as the dialogs show it: its code, or `server.internal` when it carries none,
- * with the field it names, for a tip the venue does not take the most a card can be charged, and
- * the permission an `authorization.not_permitted` names.
- * A request that `changes` the bill and got no answer is `network`, as it may have been made.
- */
 /** The box found the cash handed over, or the tip left from it, too little for the payment. */
 export function cashShort(refusal: PayRefusal | null | undefined): boolean {
   return (
@@ -275,6 +269,12 @@ export function cashShort(refusal: PayRefusal | null | undefined): boolean {
   );
 }
 
+/**
+ * A refused request as the dialogs show it: its code, or `server.internal` when it carries none,
+ * with the field it names, for a tip the venue does not take the most a card can be charged, and
+ * the permission an `authorization.not_permitted` names.
+ * A request that `changes` the bill and got no answer is `network`, as it may have been made.
+ */
 export function refusalOf(error: unknown, changes = true): PayRefusal {
   if (changes && isNetworkFailure(error)) return { code: "network" };
   const refused = error as {

@@ -8020,14 +8020,15 @@ quiet and disabled, and an answer for cash chosen before is dropped. Before cash
 is the card figure without its tip. When To pay moves so that no tile offers the cash chosen, that
 cash shows in the typed-amount display, so the change always has its cash on screen; a key then
 starts a new amount. Cash the box finds short reads the amount again without it, and
-`bill_pay.tendered_short` shows under the typed amount, or under the tiles when a tile was chosen,
-and as the bottom message, with Continue disabled. Any other refusal of the read, or no answer,
-shows as the bottom message and leaves Continue enabled, as the Forms rule says of a request's
-refusal: Continue then asks the box itself, as it did before the screen read anything, and choosing
-the same cash again reads it again. Pay's notices show here too, with a handheld's card still in
-progress and the amount reserved for cards in progress. On a phone held sideways the figures sit
-left of the keypad. Continue, or Enter on a till's keyboard while Continue is enabled, opens the
-confirmation, which takes payment when the change is confirmed.
+`bill_pay.tendered_short` shows under the typed amount and as the bottom message, with Continue
+disabled; when Continue's own ask finds a chosen tile short, it shows under the tiles. Any other
+refusal of the read, or a read that failed without an answer, shows as the bottom message and
+leaves Continue enabled, as the Forms rule says of a request's refusal: Continue then asks the box
+itself, as it did before the screen read anything, and choosing the same cash again reads it again.
+Pay's notices show here too, with a handheld's card still in progress and the amount reserved for
+cards in progress. On a phone held sideways the figures sit left of the keypad. Continue, or Enter
+on a till's keyboard while Continue is enabled, opens the confirmation, which takes payment when the
+change is confirmed.
 Card and Other card machine open a form with the card tip (where tips are on) and the payment's details before confirmation. A presented bill uses its whole
 payment confirmation, with Pay in parts offered when it still has a balance and no issued invoice.
 Counter, retained whole-payment confirmations and zero-total completion use their existing windows.

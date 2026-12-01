@@ -452,16 +452,26 @@ it("ties what it says about the cash to the amount typed, or to the tiles", asyn
   ]);
   expect(find(el, ".cash-tiles")!.hasAttribute("aria-invalid")).toBe(false);
 
+  // Continue's own ask finds a tile short when the bill grew after the screen read it.
   tile(el, "€85")!.click();
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "85.00" });
-  await answer(el, seen.at(-1)!, short);
+  await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "4.48") });
+  foot(el).click();
+  el.busy = true;
+  await el.updateComplete;
+  el.busy = false;
+  el.refusal = { code: "management.request_invalid", field: "tendered" };
+  await el.updateComplete;
   const tiles = find(el, ".cash-tiles")!;
+  expect(chosen(el)).toEqual(["€85"]);
+  expect(find(el, "[data-cash-typed]")).toBeNull();
   expect([tiles.getAttribute("aria-invalid"), tiles.getAttribute("aria-describedby")]).toEqual([
     "true",
     "cash-error",
   ]);
 
-  await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "4.48") });
+  tile(el, "€90")!.click();
+  await el.updateComplete;
   expect(find(el, ".cash-tiles")!.hasAttribute("aria-invalid")).toBe(false);
   expect(find(el, ".cash-tiles")!.hasAttribute("aria-describedby")).toBe(false);
 });
