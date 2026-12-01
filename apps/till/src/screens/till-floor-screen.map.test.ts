@@ -256,7 +256,7 @@ it("keeps the phone's swipe hint clear of a wide row of tables", async () => {
     const shape = map.shadowRoot!.querySelector('[data-table-id="t2"] [part="shape"]')!;
     const bar = hint.getBoundingClientRect();
     const table = shape.getBoundingClientRect();
-    expect(bar.left - table.right).toBeGreaterThan(0);
+    expect(bar.left - table.right).toBeGreaterThanOrEqual(35);
     expect(bar.bottom).toBeGreaterThan(table.top);
     expect(bar.top).toBeLessThan(table.bottom);
     el.zones = [zone()];

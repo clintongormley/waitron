@@ -884,7 +884,9 @@ export class WtFloorMap extends LitElement {
   #fitScale(crop: PlanRect, { width, height }: { width: number; height: number }): number {
     const styles = getComputedStyle(this);
     const inset = this.compact ? compactFloor.inset(styles) : 0;
-    const sideInset = parseFloat(styles.getPropertyValue("--wt-floor-map-side-inset")) || inset;
+    const pageSpace = parseFloat(styles.getPropertyValue("--wt-floor-map-page-space")) || 0;
+    // Leave one space for the hint and another between the hint and the nearest table.
+    const sideInset = Math.max(inset, pageSpace * 2);
     return Math.max(
       0,
       Math.min(
