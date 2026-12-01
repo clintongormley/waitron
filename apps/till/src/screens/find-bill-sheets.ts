@@ -72,7 +72,7 @@ export const findBillSheetStyles = css`
     ${menuSheetHeadingStyles}
     position: sticky;
     top: 0;
-    background: var(--wt-color-bg);
+    background: var(--wt-color-menu-sheet-ground);
   }
   .strip [role="group"] [data-sheet-group] {
     ${menuSheetGroupStyles}

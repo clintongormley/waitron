@@ -1178,8 +1178,9 @@ side with more room. Only its rows scroll when they outgrow that space. A hidden
 the panel centred in its available pane. The breakpoint and width read the shared
 `--wt-menu-sheet-panel-breakpoint` and `--wt-menu-sheet-panel-width` tokens.
 
-Wrap related rows in a direct child with `data-sheet-group`. It draws a rounded surface on the
-sheet's page-coloured ground. A `data-sheet-heading` before the group draws a small muted heading.
+Wrap related rows in a direct child with `data-sheet-group`. It draws a rounded surface on
+`--wt-color-menu-sheet-ground`. Use dividers between rows. A `data-sheet-heading` before the group
+draws a small muted heading. The wide panel leaves `--wt-space-4` above its first block.
 The sheet leaves `--wt-space-5` under its last row, plus the phone's bottom safe area.
 A sheet taller than the room scrolls only its rows: the grab handle and heading stay at its top
 (`wt-row-actions.test.ts`, "a long menu sheet scrolls only its rows"). That space under the last
@@ -1775,8 +1776,8 @@ The bill picker and its actions sit together before the Eat here / Take away con
   muted position (with two or more bills) before the down chevron. The position counts the visible bills in number order.
   A settled bill shows “Paid” with an `aria-hidden` ✓, or “Deferred payment” if it was deferred.
   An unnumbered bill reads “Bill”. With no bill on screen, the label reads “Bills”.
-  Below the side-by-side width, the list opens in the shared menu sheet with its table or party
-  heading. At wider widths it opens by the trigger. The menu uses native `menuitemradio` buttons
+  The list opens in the shared menu sheet with its table or party heading at every width.
+  On a wide order the panel stays inside the order pane. The menu uses native `menuitemradio` buttons
   with shared `wt-menu-row` content, leading teal check on the current bill, and amounts aligned
   at the trailing edge. The wide list caps its width and gives the name and amount at least 16 px
   between them. The list follows the till's Text size setting with a 16 px minimum, puts a muted

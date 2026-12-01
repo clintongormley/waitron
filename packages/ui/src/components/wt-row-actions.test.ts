@@ -72,7 +72,7 @@ test("the menu sheet and its scrim stop above the bottom bar and read their pain
     );
     host.style.setProperty("--wt-color-scrim", "rgb(1, 2, 3)");
     host.style.setProperty("--wt-color-surface-sunken", "rgb(4, 5, 6)");
-    host.style.setProperty("--wt-color-bg", "rgb(7, 8, 9)");
+    host.style.setProperty("--wt-color-station-grey-pale", "rgb(7, 8, 9)");
     host.style.setProperty("--wt-color-surface", "rgb(10, 11, 12)");
     host.style.setProperty("--wt-radius-lg", "19px");
     const sheet = popup.querySelector(".actions")!;
@@ -119,6 +119,7 @@ test("the menu switches just above 480 px and puts the panel above a low trigger
     const button = trigger.getBoundingClientRect();
     expect(sheet.getBoundingClientRect().bottom).toBeCloseTo(button.top - 8, 0);
     expect(sheet.getBoundingClientRect().right).toBeCloseTo(button.right, 0);
+    expect(getComputedStyle(sheet).paddingTop).toBe("16px");
     expect(getComputedStyle(sheet, "::before").display).toBe("none");
     expect(popup.getBoundingClientRect()).toMatchObject({ left: 0, width: 481 });
 

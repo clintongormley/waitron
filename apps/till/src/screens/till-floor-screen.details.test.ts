@@ -192,6 +192,12 @@ describe("till-floor-screen's details sheet", () => {
     expect(layout.left).toBeCloseTo(open.left);
     expect(layout.right).toBeCloseTo(open.right);
     expect(actions[1]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(first.bottom);
+    const join = sheet.shadowRoot!.querySelector('[data-today-action="join-with"]')!;
+    const chevron = join
+      .querySelector("wt-menu-row")!
+      .shadowRoot!.querySelector('[part="chevron"]')!;
+    expect(join.getBoundingClientRect().width).toBe(first.width);
+    expect(join.getBoundingClientRect().right - chevron.getBoundingClientRect().right).toBe(16);
     el.canChangeToday = false;
     await el.updateComplete;
     await sheet.updateComplete;

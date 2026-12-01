@@ -54,6 +54,13 @@ export const menuSheetGroupStyles = css`
   overflow: clip;
 `;
 
+export const menuSheetGroupDividers = css`
+  [data-sheet-group] > wt-menu-row:last-child,
+  [data-sheet-group] > button:last-child > wt-menu-row {
+    border-block-end-color: transparent;
+  }
+`;
+
 export const menuSheetHeadingStyles = css`
   ${baseMenuSheetHeadingStyles}
   padding-block-start: var(--wt-space-4);
@@ -161,13 +168,13 @@ export class WtRowActions extends LitElement {
       }
       :host([bottom-sheet][sheet-variant="menu"]) .actions {
         ${menuSheetSurfaceStyles}
-        background: var(--wt-color-bg);
+        background: var(--wt-color-menu-sheet-ground);
       }
       :host([bottom-sheet][data-sheet-panel]) [popover]:is(:popover-open, .\\:popover-open) {
         place-items: center;
         box-shadow: none;
       }
-      :host([data-sheet-panel]) .actions {
+      :host([bottom-sheet][data-sheet-panel]) .actions {
         inline-size: var(--wt-menu-sheet-panel-width);
         max-inline-size: 100%;
         max-height: calc(
@@ -177,6 +184,7 @@ export class WtRowActions extends LitElement {
             2 * var(--wt-space-2)
         );
         border-radius: var(--wt-radius-lg);
+        padding-block-start: var(--wt-space-4);
         box-shadow: var(--wt-shadow-2);
       }
       .rows {

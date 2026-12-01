@@ -90,6 +90,21 @@ async function open(el: TillDeviceSheet): Promise<void> {
 }
 
 describe("till-device-sheet", () => {
+  it("keeps its focus ring for a keyboard opener and leaves it off after a pointer click", async () => {
+    const { el } = await mountSheet();
+    const opener = document.createElement("button");
+    opener.textContent = "Equipment";
+    opener.addEventListener("click", () => el.show());
+    el.parentElement!.append(opener);
+    const panel = popup(el).querySelector<HTMLElement>('[part="sheet"]')!;
+    await userEvent.click(opener);
+    expect(panel.matches(":focus-visible")).toBe(false);
+    await userEvent.keyboard("{Escape}");
+    opener.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(panel.matches(":focus-visible")).toBe(true);
+  });
+
   it("films only while open, and stops the camera on Done, a tap outside, Escape and removal", async () => {
     const closers: ((el: TillDeviceSheet) => void | Promise<void>)[] = [
       (el) => el.shadowRoot!.querySelector<HTMLElement>("[data-device-sheet-done]")!.click(),

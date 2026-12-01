@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -258,13 +258,12 @@ describe("A803 switcher: the table screen's bill switcher", () => {
     expect(seen).toEqual([]);
   });
 
-  it("keeps the wide drop-down under its trigger and the amount clear of a long name", async () => {
+  it("keeps the wide bill panel in the order pane and the amount clear of a long name", async () => {
     await pageAt(820, 1180, 130);
     try {
       const billName = "W".repeat(40);
       const el = await mountScreen([...one, partyBill("wo-2", 2, "54.00", { billName })], "wo-1");
       const picker = switcher(el)!;
-      await expect.poll(() => picker.hasAttribute("bottom-sheet")).toBe(false);
       const trigger = picker.shadowRoot!.querySelector("button")!;
       await userEvent.click(trigger);
       const popup = picker.shadowRoot!.querySelector("[popover]")!;
@@ -274,9 +273,9 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       const owes = row.querySelector(".value")!;
       expect(getComputedStyle(label).fontSize).toBe("18px");
       expect(getComputedStyle(owes).fontSize).toBe("18px");
-      const bounds = popup.getBoundingClientRect();
-      expect(bounds.left).toBeCloseTo(trigger.getBoundingClientRect().left);
-      expect(bounds.width).toBeLessThanOrEqual(384);
+      const bounds = popup.querySelector('[part="sheet"]')!.getBoundingClientRect();
+      expect(bounds.left).toBeGreaterThanOrEqual(el.orderPaneInset);
+      expect(bounds.width).toBeLessThanOrEqual(420);
       expect(
         owes.getBoundingClientRect().left - label.getBoundingClientRect().right,
       ).toBeGreaterThanOrEqual(16);
@@ -418,20 +417,20 @@ describe("A803 switcher: the table screen's bill switcher", () => {
     expect(switcher(el)).toBeNull();
   });
 
-  it.each([
-    [390, true],
-    [760, false],
-  ])("uses bottom-list mode at %ipx: %s", async (width, bottomSheet) => {
+  it.each([390, 760])("picks or adds a bill from a named menu sheet at %i px", async (width) => {
     await pageAt(width + 48, 740);
     try {
       const el = await mountScreen(three, "wo-1");
       el.style.width = `${width}px`;
-      await expect.poll(() => switcher(el)!.hasAttribute("bottom-sheet")).toBe(bottomSheet);
       const host = switcher(el)!;
       const trigger = host.shadowRoot!.querySelector("button")!;
       const switched = capture(el, "switch-bill");
       const created = capture(el, "new-bill");
       await userEvent.click(trigger);
+      expect(host.shadowRoot!.querySelector("h2")?.textContent).toBe("Bills on Table 4");
+      const dialog = page.getByRole("dialog", { name: "Bills on Table 4" });
+      await expect.element(dialog).toBeVisible();
+      expect(host.hasAttribute("data-sheet-panel")).toBe(width > 480);
       await userEvent.click(host.querySelector<HTMLElement>('[data-switch-bill="wo-3"]')!);
       expect(switched).toEqual([{ workingOrderId: "wo-3" }]);
       await userEvent.click(trigger);

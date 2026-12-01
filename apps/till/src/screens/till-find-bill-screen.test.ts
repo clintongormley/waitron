@@ -1978,7 +1978,7 @@ it("keeps the Counter orders heading at the top of the long bills sheet's scroll
       1,
     );
     expect(getComputedStyle(heading).backgroundColor).toBe(
-      tokenColour(el.shadowRoot!, "--wt-color-bg"),
+      tokenColour(el.shadowRoot!, "--wt-color-menu-sheet-ground"),
     );
     const box = heading.getBoundingClientRect();
     expect(el.shadowRoot!.elementFromPoint(box.left + box.width / 2, box.bottom - 1)).toBe(heading);

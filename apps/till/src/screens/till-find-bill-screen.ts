@@ -290,7 +290,6 @@ export class TillFindBillScreen extends LitElement {
     const counter = this.owed.filter((row) => row.partyId === null);
     const failed = this.owedError === "more";
     const pageRow = failed || this.owedMore;
-    const last = pageRow ? undefined : [...owed, ...counter].at(-1);
     const group = (rows: BillRow[], counterOrders: boolean, heading: string) =>
       rows.length === 0
         ? nothing
@@ -302,10 +301,10 @@ export class TillFindBillScreen extends LitElement {
           >
             <div data-section-heading aria-hidden="true">${heading}</div>
             <div data-sheet-group>
-              ${rows.map((row) =>
+              ${rows.map((row, index) =>
                 findBillSheetRow(
                   billLines(row, timeZone),
-                  row !== last,
+                  index < rows.length - 1,
                   this.busy,
                   () => this.#emit("find-bill-open", { row }),
                   { bill: row.workingOrderId },

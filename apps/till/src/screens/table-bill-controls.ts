@@ -1,7 +1,10 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
+import {
+  actionChoiceStyles,
+  menuSheetGroupDividers,
+} from "@waitron/ui/src/components/wt-row-actions.js";
 import { decimal, formatMoney, TABLE_SEPARATOR } from "@waitron/shared";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -87,7 +90,6 @@ function billSheetHeading(party: TableParty): string {
 export interface BillSwitcherOptions {
   party: TableParty | null;
   bills: readonly PartyBill[];
-  bottomSheet: boolean;
   /** The bill on screen. */
   billId: string | undefined;
   /** Who is signed in: another bill holding their unsent dishes is marked. */
@@ -98,16 +100,17 @@ export interface BillSwitcherOptions {
   shownOwes?: string | null;
   /** + New bill is out, so it is drawn quiet and a tap on it does nothing. */
   newBillBusy: boolean;
+  place(): void;
   onSwitch(workingOrderId: string): void;
   onNewBill(): void;
 }
 
 /**
- * The drop-down naming the bill on screen, listing the party's shown bills in number order and,
+ * The picker naming the bill on screen, listing the party's shown bills in number order and,
  * always last, New bill. Drawn whenever there is a party, even with one bill or none.
  */
 export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typeof nothing {
-  const { party, billId, bottomSheet } = options;
+  const { party, billId } = options;
   if (party === null) return nothing;
   const bills = shownBills(options.bills);
   const index = bills.findIndex((bill) => bill.workingOrderId === billId);
@@ -120,7 +123,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
     shown !== undefined && bills.length > 1
       ? fill(t("table.bill_position"), { position: String(index + 1), count: String(bills.length) })
       : undefined;
-  const heading = bottomSheet ? billSheetHeading(party) : undefined;
+  const heading = billSheetHeading(party);
   const marked = othersUnsent(bills, party, billId, options.personId);
   const words = marked.length === 0 ? undefined : unsentWords(marked);
   const label = [
@@ -132,13 +135,16 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
     .filter((piece) => piece !== undefined)
     .join(" · ");
   return html`<wt-row-actions
-    class="bill-switcher dropdown-box"
+    class="bill-switcher dropdown-box table-action-sheet"
     data-bill-switcher
-    .bottomSheet=${bottomSheet}
+    bottom-sheet
     sheet-variant="menu"
-    sheet-heading=${heading ?? nothing}
-    opens-below
+    sheet-heading=${heading}
     label=${label}
+    @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+      (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
+      if (event.detail.open) options.place();
+    }}
   >
     <span slot="trigger" class="bill-switcher-trigger">
       <span class="bill-switcher-closed">
@@ -169,12 +175,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
           : html`<span class="bill-unsent-mark" data-unsent-mark>${unsentIcon}${words}</span>`
       }
     </span>
-    <div
-      role="menu"
-      class="bill-switcher-menu"
-      aria-label=${heading ?? nothing}
-      ?data-sheet-group=${bottomSheet}
-    >
+    <div role="menu" class="bill-switcher-menu" aria-label=${heading} data-sheet-group>
       ${bills.map(
         (bill) =>
           html`<button
@@ -270,26 +271,18 @@ export function billActions(
 export const billControlStyles = css`
   ${actionChoiceStyles}
   ${dropdownBoxStyles}
+  ${menuSheetGroupDividers}
   .bill-switcher {
     --dropdown-box-padding-end: var(--wt-space-2);
   }
   .bill-switcher-menu {
     --wt-bill-row-text-size: max(var(--wt-menu-row-label-size), var(--wt-font-size-md));
-  }
-  .bill-switcher:not([bottom-sheet]) .bill-switcher-menu {
-    --wt-menu-row-height: var(--wt-tap-min);
-    --wt-menu-row-gap: var(--wt-space-4);
-  }
-  .bill-switcher:not([bottom-sheet])::part(popup) {
-    max-inline-size: min(
-      calc(100vw - 2 * var(--wt-space-2)),
-      calc(2 * var(--wt-row-menu-min-width))
-    );
-  }
-  .bill-switcher[bottom-sheet] .bill-switcher-menu {
     --wt-bill-switcher-row-height: var(--wt-menu-row-height);
   }
-  .bill-switcher[bottom-sheet]::part(rows) {
+  .bill-switcher[data-sheet-panel] .bill-switcher-menu {
+    --wt-menu-row-gap: var(--wt-space-4);
+  }
+  .bill-switcher::part(rows) {
     padding-block-end: max(
       calc(var(--wt-space-4) + var(--wt-space-1)),
       env(safe-area-inset-bottom)
@@ -300,7 +293,7 @@ export const billControlStyles = css`
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0;
   }
-  .bill-switcher[bottom-sheet] .bill-switcher-menu [data-row-choice] {
+  .bill-switcher .bill-switcher-menu [data-row-choice] {
     padding-inline-end: var(--wt-space-1);
   }
   .bill-switcher-menu [data-switch-bill] {
@@ -308,7 +301,7 @@ export const billControlStyles = css`
     border-block-end-color: var(--wt-color-border);
     border-radius: 0;
   }
-  .bill-switcher[bottom-sheet] [data-switch-bill] wt-menu-row {
+  .bill-switcher-menu [data-switch-bill] wt-menu-row {
     --wt-menu-row-height: calc(var(--wt-bill-switcher-row-height) - var(--wt-field-line-width));
   }
   .bill-switcher-menu [data-switch-bill][aria-checked="true"]:not(:hover, :active) {
@@ -318,14 +311,11 @@ export const billControlStyles = css`
     outline-offset: calc(-1 * var(--wt-focus-offset));
   }
   .bill-switcher-menu wt-menu-row {
-    --wt-menu-row-padding-start: var(--wt-space-2);
+    --wt-menu-row-padding-start: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
     --wt-menu-row-label-size: var(--wt-bill-row-text-size);
     --wt-font-size-md: var(--wt-bill-row-text-size);
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
-  }
-  .bill-switcher[bottom-sheet] .bill-switcher-menu wt-menu-row {
-    --wt-menu-row-padding-start: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
   }
   .bill-switcher-menu wt-menu-row::part(trailing) {
     white-space: nowrap;

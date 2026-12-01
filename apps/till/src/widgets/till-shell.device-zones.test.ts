@@ -654,6 +654,9 @@ it("walks from the last floor zone to the kitchen action with the arrow key", as
     expect(getComputedStyle(zone.querySelector("wt-menu-row")!).borderBlockEndWidth).toBe("0px");
     const kitchenHeading = chooser.querySelector("[data-menu-heading]")!;
     expect(getComputedStyle(kitchenHeading).borderBlockEndWidth).toBe("0px");
+    expect(getComputedStyle(kitchen.querySelector("wt-menu-row")!).borderBlockEndColor).toBe(
+      "rgba(0, 0, 0, 0)",
+    );
     zone.focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(
@@ -774,6 +777,17 @@ it.each([
         expect(getComputedStyle(popup.querySelector('[part="rows"]')!).paddingBottom).not.toBe(
           "0px",
         );
+        if (selector === ".floor-menu") {
+          expect(sheet.getBoundingClientRect().right).toBeCloseTo(
+            trigger.getBoundingClientRect().right,
+            0,
+          );
+        }
+      }
+      if (selector === ".floor-menu") {
+        expect(
+          getComputedStyle(menu.querySelector(".floor-operator")!.parentElement!).backgroundColor,
+        ).toBe("rgba(0, 0, 0, 0)");
       }
       expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
       if (selector === "[data-floor-zone-chooser]") {

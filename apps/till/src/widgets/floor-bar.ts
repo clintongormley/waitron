@@ -2,6 +2,7 @@ import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { buildZoneTabs, type FloorCueIcon, type ZoneTab } from "@waitron/ui";
 import type { ResolvedKitchenScreen } from "../api/device-session-api.js";
 import {
+  menuSheetGroupDividers,
   menuSheetGroupStyles,
   menuSheetHeadingStyles,
   type WtRowActions,
@@ -114,6 +115,7 @@ export const floorScreenLayoutStyles = css`
 
 export const floorBarStyles = css`
   ${floorZonePagingStyles}
+  ${menuSheetGroupDividers}
   .floor-controls {
     display: flex;
     flex-direction: column;
@@ -372,6 +374,7 @@ export function floorMoreSheet(
     class="floor-menu"
     data-test="more-menu"
     icon="hamburger"
+    align="end"
     bottom-sheet
     sheet-variant="menu"
     focus-sheet

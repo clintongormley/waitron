@@ -1397,7 +1397,7 @@ export class TillShell extends LitElement {
       this.transferCount,
       this.clockAvailable && this.clockState?.state === "on_break",
       html`
-        <section data-sheet-group aria-label=${t("floor.menu_you")}>
+        <section aria-label=${t("floor.menu_you")}>
           ${this.#operatorActions(false, true)}${waiterFloatMenu(this.waiterFloat)}${hoursApprovalMenuItem(this.hoursApprovalCount, () => this.#emit("hours-approval"), true)}
         </section>
         ${floor?.zonePlanRows() ?? nothing}

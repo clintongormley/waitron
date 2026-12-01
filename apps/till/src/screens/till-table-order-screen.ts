@@ -6660,12 +6660,12 @@ export class TillTableOrderScreen extends LitElement {
     return html`<div class="head-bill-controls">
       ${billSwitcher({
         party: this.party,
-        bottomSheet: !this.wide,
         bills: this.bills,
         billId: this.orderId,
         personId: this.personId,
         shownOwes: this.#payQuoteOut(this.#draftStore) ? null : owes,
         newBillBusy: this.newBillBusy,
+        place: () => this.#placeOrderPanels(),
         onSwitch: (workingOrderId) =>
           this.#leavingActions(() => this.#dispatch("switch-bill", { workingOrderId })),
         onNewBill: () => this.#leavingActions(() => this.#dispatch("new-bill", {})),
