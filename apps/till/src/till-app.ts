@@ -18016,6 +18016,10 @@ export class TillApp extends LitElement {
       await this.#onSplitBillChanged(sent, partyId, refused?.billId, code, here);
       return false;
     }
+    if (this.#copiedBills.refused(error, this.activeTabId)) {
+      if (here()) this.#saySplitRefused(sent);
+      return false;
+    }
     const rereadBills = async () => {
       await this.#loadPartyBills();
       if (here()) await this.#readSplitSources(partyId);
@@ -18553,6 +18557,7 @@ export class TillApp extends LitElement {
       else await asked.api.mergeBills(asked.billId, fromBillId, revisions, choice);
     } catch (error) {
       if (!this.#billCompositionCurrent(asked)) return;
+      if (this.#copiedBills.refused(error, asked.billId)) return;
       if (this.#offerBillEditConflicts(error, asked)) return;
       if ((error as { code?: string } | undefined)?.code === "bill.merge_invoice_choice_required") {
         const read = await this.#loadPartyBills();
@@ -18737,6 +18742,7 @@ export class TillApp extends LitElement {
       }
     } catch (error) {
       if (!this.#billCompositionCurrent(asked)) return;
+      if (this.#copiedBills.refused(error, asked.billId)) return;
       const checking = this.#billDiscounts.ask(error, {
         counter: false,
         wording: checkWording("move"),

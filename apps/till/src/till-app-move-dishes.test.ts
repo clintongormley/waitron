@@ -1694,3 +1694,88 @@ describe("A803 move dishes app:", () => {
     );
   });
 });
+
+describe("a copied bill still awaiting its answer", () => {
+  const copiedSheet = (el: TillApp) =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-copied-bill-dialog"]>(
+      "till-copied-bill-dialog",
+    );
+  const unanswered = (workingOrderId: string) => ({
+    code: "copied_bill.unanswered",
+    status: 409,
+    workingOrderId,
+  });
+  const free7 = table("t7", "7", null);
+
+  it.each([
+    { action: "Merge bills", write: "mergeBills", copied: "wo-4", label: "Bill 1" },
+    { action: "Merge bills", write: "mergeBills", copied: "bill-1", label: "Bill 2" },
+    { action: "Move to a new bill", write: "moveDishes", copied: "wo-4", label: "Bill 1" },
+    { action: "Move to Bill 2", write: "moveDishes", copied: "bill-1", label: "Bill 2" },
+    { action: "Move to table 7", write: "moveDishes", copied: "wo-4", label: "Bill 1" },
+  ] as const)(
+    "$action refused for $label asks Has this table paid? of it; Not paid sends nothing more, and pressing again sends once",
+    async ({ action, write, copied, label }) => {
+      const { el, order } = await open({
+        getPartyBills: vi
+          .fn()
+          .mockResolvedValue([
+            bill("wo-4", 1, copied === "wo-4" ? { fromCopy: true, revision: 5 } : {}),
+            bill("bill-1", 2, copied === "bill-1" ? { fromCopy: true, revision: 5 } : {}),
+          ]),
+        [write]: vi
+          .fn()
+          .mockRejectedValueOnce(unanswered(copied))
+          .mockResolvedValue(write === "mergeBills" ? undefined : { billId: "bill-1" }),
+        answerCopiedBill: vi.fn().mockResolvedValue({ revision: 6 }),
+        getTablesState: vi.fn().mockResolvedValue([table("t4", "4", seated), free7]),
+      });
+      const send = async () => {
+        if (write === "mergeBills") emit(order, "merge-bills", { fromBillId: "bill-1" });
+        else if (action !== "Move to table 7")
+          emit(order, "move-dishes", {
+            lineIds: [DISH.id],
+            toBillId: action === "Move to Bill 2" ? "bill-1" : null,
+          });
+        else {
+          const prompt = {};
+          const ready = vi.fn();
+          emit(tableOrder(el)!, "table-relocation-open", {
+            verb: "move-dishes",
+            table: free7,
+            prompt,
+            ready,
+          });
+          await vi.waitFor(() => expect(ready).toHaveBeenCalledOnce());
+          emit(tableOrder(el)!, "move-dishes", {
+            lineIds: [DISH.id],
+            toBillId: null,
+            toTableId: free7.id,
+            prompt,
+          });
+        }
+        await flush(el, 6);
+      };
+
+      await send();
+
+      await vi.waitFor(() => expect(copiedSheet(el)).not.toBeNull());
+      expect(copiedSheet(el)!.bill.label).toBe(label);
+      expect(bannerText(el)).not.toContain(codeMessage("copied_bill.unanswered"));
+      const asking = copiedSheet(el)!;
+      await asking.updateComplete;
+      asking.shadowRoot!.querySelector<HTMLElement>("[data-copied-normal]")!.click();
+      await flush(el, 8);
+      expect(api.answerCopiedBill).toHaveBeenCalledExactlyOnceWith(
+        copied,
+        expect.objectContaining({ answer: "normal" }),
+      );
+      expect(copiedSheet(el)).toBeNull();
+      expect(api[write]).toHaveBeenCalledOnce();
+
+      await send();
+      expect(api[write]).toHaveBeenCalledTimes(2);
+      expect(copiedSheet(el)).toBeNull();
+    },
+  );
+});
