@@ -487,7 +487,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.environment": "Entorn de la còpia de seguretat",
   "restore.environment_help_label": "Ajuda sobre l’entorn de la còpia de seguretat",
   "restore.environment_help":
-    "Tria l’entorn d’on prové la còpia. Una còpia de preparació o de demostració no es pot convertir en una base de dades en funcionament.",
+    "Tria l’entorn d’on prové la còpia. Una còpia de preparació o de demostració no es pot convertir en una base de dades real.",
   "restore.environment_live": "Real",
   "restore.environment_preproduction": "Preparació o demostració",
   "restore.environment_followed":
@@ -526,8 +526,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.environment": "Entorn",
   "restore_bucket.environment_help_label": "Ajuda sobre l’entorn",
   "restore_bucket.environment_help":
-    "Tria l’entorn en què funcionava el servidor antic. Una còpia de preparació no es pot convertir en una base de dades en funcionament.",
-  "restore_bucket.environment_live": "En funcionament",
+    "Tria l’entorn en què funcionava el servidor antic. Una còpia de preparació no es pot convertir en una base de dades real.",
+  "restore_bucket.environment_live": "Real",
   "restore_bucket.environment_preproduction": "Preparació",
   "restore_bucket.environment_followed":
     "La còpia és de l’entorn «{environment}». S’ha actualitzat el camp Entorn.",

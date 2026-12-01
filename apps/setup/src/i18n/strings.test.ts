@@ -83,6 +83,7 @@ it.each([
     "La restauració substituïx la base de dades que ja hi ha al servidor.",
   ],
   ["restore.environment_live", "Real", "Real"],
+  ["restore_bucket.environment_live", "Real", "Real"],
   ["mode_pill.live", "Real", "Real"],
   ["handover.heading", "Traspassa el local", "Traspassa el local"],
   ["done.heading", "Configuració completada", "Configuració completada"],
