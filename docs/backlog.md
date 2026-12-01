@@ -508,6 +508,18 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   needed for go-live. Waits for Google to approve Waitron's Google project (owner's application).
   [Design](superpowers/specs/2026-11-29-google-listing-hours-design.md)
 
+- **A1778. Edit zone and Department → Tables fixes** (owner, 1 December, "ok" to each).
+  (1) Edit zone shows "When counter service is used" and "Print a numbered collection ticket" only
+  while the zone ends up on counter service: Counter service chosen, or Inherit while its
+  department uses counter service. A hidden choice keeps its saved value. The department dialog
+  keeps showing both, since counter zones follow it. (2) Edit zone's Cancel and Save sit in the
+  dialog's footer like every other fixed-height dialog, so they stop moving when "Pay before
+  sending" appears or goes (`zone-edit-dialog.ts` puts its `wt-form-actions` in the body).
+  (3) The line under Department → Tables' "Warnings on the floor plan" reads "A table is flagged
+  only when nothing has happened. Held courses warn as set in **Courses**; late dishes as set in
+  **Prep stations**.", both linked, in English and Spanish. Kept as they are, same day: the
+  dashboard's black chosen joined buttons (A1671) and grey off switches.
+
 - **A1568. Last orders per prep station** (owner, 24 November). Lunch keeps its hours while each
   station stops taking its orders before or after the end. You can set the times on a period and
   see later station hours in Calendar. The till's ended menus and dish warnings, and the demo remain.
