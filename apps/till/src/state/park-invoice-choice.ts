@@ -27,6 +27,19 @@ export function overLimitRefusal(
   return fullInvoices ? { orderOverLimit: limit, fullInvoice: true } : { orderOverLimit: limit };
 }
 
+/** Whether the box takes a save of `store`'s saved order over the limit: one with no unsaved change,
+ * or one that does not raise the total the box last held (`refuseOrderOverSimplifiedLimit`,
+ * `apps/server/src/stored-order-lines.ts`). */
+export function savesWithoutRaise(
+  store: Pick<WorkingOrderStore, "persisted" | "dirty" | "savedSum" | "total">,
+): boolean {
+  return (
+    store.persisted &&
+    (!store.dirty ||
+      (store.savedSum !== undefined && compareDecimal(store.total, store.savedSum) <= 0))
+  );
+}
+
 /** `error`, unless it is an over-limit refusal, which a chosen full invoice answers. */
 export function withoutOverLimit(error: CounterError | undefined): CounterError | undefined {
   return typeof error === "object" && ("overLimit" in error || "orderOverLimit" in error)

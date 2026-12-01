@@ -86,8 +86,9 @@ const totalOf = (lines: readonly { menuItemId: string; quantity: string }[]) =>
   lines.reduce((sum, each) => sum + priceOf(each.menuItemId) * Number(each.quantity), 0);
 const over = { code: "sale.total_exceeds_simplified_limit", limit: LIMIT, status: 409 };
 
-/** The box's side: a park, an update and a choice save each refused as the box refuses them. A
- * park of an order it already holds answers that order as a replay and ignores the new body. */
+/** The box's side: a park, an update and a choice save each refused as the box refuses them (an
+ * update of a simplified order over the limit only when it raises the total). A park of an order
+ * it already holds answers that order as a replay and ignores the new body. */
 function fakeBox(held?: Stored) {
   const orders = new Map<string, Stored>(held === undefined ? [] : [[held.id, held]]);
   let lostAnswers = 0;
@@ -164,7 +165,12 @@ function fakeBox(held?: Stored) {
         ) => {
           const order = orders.get(id)!;
           if (request.revision !== order.revision) throw outOfDate;
-          if (totalOf(request.lines) > Number(LIMIT) && order.recipient === null) throw over;
+          if (
+            totalOf(request.lines) > Number(LIMIT) &&
+            totalOf(request.lines) > totalOf(order.lines) &&
+            order.recipient === null
+          )
+            throw over;
           order.lines = request.lines.map(({ menuItemId, quantity }) => ({ menuItemId, quantity }));
           order.revision++;
           return { revision: order.revision };
@@ -706,4 +712,83 @@ describe("a saved Counter order taken over the limit", () => {
       recipient: { legalName: SPANISH_CUSTOMER.legalName },
     });
   });
+});
+
+/** Starts a Counter basket in the ticket-then-pay flow, where Send places the order. */
+function sendingBox(held?: Stored) {
+  const box = fakeBox(held);
+  box.api.getTill.mockResolvedValue({
+    ...till,
+    orderFlow: "ticket_then_pay",
+    fullInvoices: true,
+    simplifiedInvoiceLimit: LIMIT,
+  });
+  const placeOrder = vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 7, revision: 1 });
+  const retrieve = box.api.retrieveWorkingOrder;
+  const retrieveWorkingOrder = vi.fn(async (id: string) => ({
+    ...(await retrieve(id)),
+    serviceMode: "ticket_then_pay",
+  }));
+  return { box, placeOrder, api: { ...box.api, placeOrder, retrieveWorkingOrder } };
+}
+
+type Action = "Pay" | "Hold" | "Send";
+
+async function press(el: TillApp, action: Action): Promise<void> {
+  if (action === "Pay") return pressPay(el);
+  emit(counter(el), action === "Hold" ? "park-order" : "place-order", {});
+  await flush(el, 6);
+}
+
+describe("a recalled simplified order over the limit", () => {
+  const held = (): Stored => ({
+    id: "wo-1",
+    revision: 3,
+    lines: [
+      { menuItemId: `offer-${product.id}`, quantity: "1.000" },
+      { menuItemId: `offer-${small.id}`, quantity: "1.000" },
+    ],
+    recipient: null,
+  });
+
+  async function recalled(action: "Hold" | "Send") {
+    const { box, placeOrder, api } = sendingBox(held());
+    const el = await mount(action === "Send" ? { api } : box);
+    emit(counter(el), "retrieve-order", { id: "wo-1" });
+    await flush(el, 6);
+    expect(counter(el).store.total).toBe("35.00");
+    return { box, placeOrder, el };
+  }
+
+  it.each(["Hold", "Send"] as const)(
+    "%s saves a reduction that leaves it over the limit, as the box accepts it",
+    async (action) => {
+      const { box, placeOrder, el } = await recalled(action);
+      counter(el).store.removeLine(1);
+      await flush(el);
+      expect(counter(el).store.total).toBe("30.00");
+
+      await press(el, action);
+
+      expect(banner(el)?.textContent ?? "").not.toContain(refusalText());
+      expect(box.api.updateWorkingOrder).toHaveBeenCalledTimes(1);
+      expect(totalOf(box.orders.get("wo-1")!.lines)).toBe(30);
+      if (action === "Send") expect(placeOrder).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(["Hold", "Send"] as const)(
+    "%s refuses a raise with no full invoice, saving nothing",
+    async (action) => {
+      const { box, placeOrder, el } = await recalled(action);
+      await tap(el, small);
+      expect(counter(el).store.total).toBe("40.00");
+
+      await press(el, action);
+
+      expect(banner(el)!.textContent).toContain(refusalText());
+      expect(box.api.updateWorkingOrder).not.toHaveBeenCalled();
+      expect(placeOrder).not.toHaveBeenCalled();
+    },
+  );
 });

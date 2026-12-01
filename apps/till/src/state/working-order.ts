@@ -285,6 +285,7 @@ export class WorkingOrderStore {
   /** The box's `total` for the order and the revision it holds for; see {@link holdBoxTotal} and
    * {@link markChoiceSaved}. */
   #boxTotal?: { total: string; revision: number };
+  #savedSum?: Decimal;
   /**
    * Whether {@link id} already names an OPEN row server-side. A persisted order must be synced with
    * `updateWorkingOrder`, never re-parked: park is idempotent, so a re-park with the same id discards
@@ -511,6 +512,13 @@ export class WorkingOrderStore {
   /** After a save of this copy landed, at the revision the server answered. */
   markSaved(revision: number): void {
     this.#revision = revision;
+    this.#savedSum = this.#linesSum;
+  }
+
+  /** The lines' sum when they last matched the box's copy, as loaded, read back or saved; undefined
+   * for a copy never saved or read. */
+  get savedSum(): Decimal | undefined {
+    return this.#savedSum;
   }
 
   /** {@link markSaved} for a save that leaves the order's lines and discounts alone (its label,
@@ -530,6 +538,7 @@ export class WorkingOrderStore {
     this.#lines.length = 0;
     this.#lines.push(...lines);
     this.#invalidatePricing();
+    this.#savedSum = this.#linesSum;
     this.#dirty = false;
     this.emit("changed");
   }
@@ -548,10 +557,12 @@ export class WorkingOrderStore {
 
   /** The VAT-inclusive total: {@link savedOrderTotal} of each line's {@link lineGross} summed. */
   get total(): Decimal {
-    if (this.#total === null) {
-      this.#total = sumDecimals(this.#lines.map((line) => lineGross(line)));
-    }
-    return savedOrderTotal(this.#total, this.#boxTotal, this);
+    return savedOrderTotal(this.#linesSum, this.#boxTotal, this);
+  }
+
+  get #linesSum(): Decimal {
+    this.#total ??= sumDecimals(this.#lines.map((line) => lineGross(line)));
+    return this.#total;
   }
 
   #invalidatePricing(): void {
@@ -1118,6 +1129,7 @@ export class WorkingOrderStore {
     this.#kitchenNoteScopeKey = undefined;
     this.#invalidatePricing();
     this.#boxTotal = undefined;
+    this.#savedSum = undefined;
     this.#persisted = false;
     this.#dirty = false;
     this.#revision = 0;
@@ -1146,6 +1158,8 @@ export class WorkingOrderStore {
     this.#boxTotal = undefined;
     this.#lines.length = 0;
     this.#lines.push(...lines);
+    this.#invalidatePricing();
+    this.#savedSum = this.#linesSum;
     this.#label = label;
     if (dining !== undefined) this.#dining = dining;
     this.#diningChosen = false;
@@ -1154,7 +1168,6 @@ export class WorkingOrderStore {
     this.#kitchenNoteRevision = kitchenNote?.revision ?? 0;
     this.#kitchenNoteOwnerRevision = kitchenNote?.ownerRevision ?? revision;
     this.#kitchenNoteScopeKey = kitchenNote?.scopeKey;
-    this.#invalidatePricing();
     this.#persisted = true;
     this.#dirty = false;
     this.#editLock = null;

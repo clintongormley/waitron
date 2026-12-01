@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { decimal } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
-import { OverLimitChoice, overLimitRefusal, withoutOverLimit } from "./park-invoice-choice.js";
+import {
+  OverLimitChoice,
+  overLimitRefusal,
+  savesWithoutRaise,
+  withoutOverLimit,
+} from "./park-invoice-choice.js";
 import type { HeldInvoiceChoice } from "./park-invoice-choice.js";
 import { WorkingOrderStore } from "./working-order.js";
 
@@ -355,5 +360,25 @@ describe("the over-limit refusal", () => {
     expect(withoutOverLimit({ overLimit: "20.00" })).toBeUndefined();
     expect(withoutOverLimit("place.error")).toBe("place.error");
     expect(withoutOverLimit(undefined)).toBeUndefined();
+  });
+});
+
+describe("a save of a saved order over the limit", () => {
+  it("is taken unchanged or lowered from the total last saved, and refused raised or never saved", () => {
+    const store = new WorkingOrderStore();
+    expect(savesWithoutRaise(store)).toBe(false);
+    store.addProduct(lunch, "1");
+    store.addProduct({ ...lunch, id: "tea", menuItemId: "offer-tea", unitPrice: "5.00" }, "1");
+    store.markPersisted(true);
+    expect(store.savedSum).toBeUndefined();
+    expect(savesWithoutRaise(store)).toBe(false);
+    store.markSaved(1);
+    expect(savesWithoutRaise(store)).toBe(true);
+    store.removeLine(1);
+    expect(savesWithoutRaise(store)).toBe(true);
+    store.addProduct(lunch, "1");
+    expect(savesWithoutRaise(store)).toBe(false);
+    store.markPersisted();
+    expect(savesWithoutRaise(store)).toBe(true);
   });
 });
