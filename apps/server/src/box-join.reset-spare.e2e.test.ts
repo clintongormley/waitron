@@ -72,6 +72,7 @@ describe("a reset spare and the main box's start", () => {
       expect(await readFile(join(tls, "ca.crt"), "utf8")).toBe(
         await readFile(join(pair.dirsM.state, "tls", "ca.crt"), "utf8"),
       );
+      expect(existsSync(join(tls, "install.json"))).toBe(false);
       await pair.resetStoppedJoin(await pairs.viaNow(pair.dirsS));
       const fresh = await fetch(`${pair.urlS}/setup-api/status`, await pairs.viaNow(pair.dirsS));
       expect(await fresh.json()).toMatchObject({ provisioned: false, needs: ["venue"] });
