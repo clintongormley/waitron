@@ -230,7 +230,6 @@ import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
 import type { ChangedDishAnswer, KitchenNoteSnapshot } from "./api/order-types.js";
 import { MAIN_SILENT_MS, NO_BOX_ANSWERING, type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
-import { trimQuantity } from "./widgets/dish-format.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import { heldRefusal } from "./state/held-refusal.js";
@@ -276,6 +275,9 @@ import {
   REASON_REFUSALS,
   type ReadBills,
   submittedText,
+  takeOverRemoteConflict,
+  cancelRefundFill,
+  basketPayload,
 } from "./till-app-helpers.js";
 import { renderClockOutSheet } from "./widgets/till-clock-out-sheet.js";
 import "./screens/till-attendance-questions.js";
@@ -348,7 +350,7 @@ import {
   type OverrideConfirmDetail,
 } from "./widgets/supervisor-override-dialog.js";
 import "./widgets/adjustment-dialog.js";
-import { cancelRefundOf, type CancelItemChoice } from "./widgets/cancel-item-dialog.js";
+import type { CancelItemChoice } from "./widgets/cancel-item-dialog.js";
 import "./widgets/finish-table-dialog.js";
 import type { FinishTableChoice } from "./widgets/finish-table-dialog.js";
 import type { FinishTableResolution, UnservedDish } from "./api/finish-table-types.js";
@@ -1437,26 +1439,7 @@ export class TillApp extends LitElement {
   #basketObserved?: string;
 
   #basketPayload(store = this.#store): string {
-    return JSON.stringify([
-      store.label ?? null,
-      store.lines.map((line) => [
-        line.product.id,
-        line.product.menuItemId ?? null,
-        line.product.variantId ?? null,
-        line.product.menuVersionId ?? null,
-        line.workingOrderLineId ?? null,
-        trimQuantity(line.quantity),
-        line.note ?? null,
-        line.makeAt ?? null,
-        (line.extras ?? [])
-          .map((pick) => JSON.stringify([pick.listId, pick.productId, pick.quantity]))
-          .sort(),
-        (line.options ?? [])
-          .map((answer) => JSON.stringify([answer.listId, answer.labelId]))
-          .sort(),
-      ]),
-      store.kitchenNote,
-    ]);
+    return basketPayload(store);
   }
 
   #syncBasketDraft(): void {
@@ -15714,7 +15697,7 @@ export class TillApp extends LitElement {
       else await this.#rereadAmounts(open.billId, open.visit);
       if (choice.outcome === "refund" && this.#cancellationCurrent(open)) {
         await this.updateComplete;
-        const fill = this.#cancelRefundFill(open, choice, answer.refundLinks ?? []);
+        const fill = cancelRefundFill(open, choice, answer.refundLinks ?? []);
         // Kitchen cancellation is committed before entering the independently retried refund flow.
         this.#requestLeave(() =>
           this.#openHistoricalReceipt(
@@ -15741,27 +15724,6 @@ export class TillApp extends LitElement {
     } finally {
       limit.done();
     }
-  }
-
-  #cancelRefundFill(
-    open: CancellingItem,
-    choice: CancelItemChoice,
-    links: RefundLink[],
-  ): GiveBackFill | undefined {
-    const ids = open.lineIds ?? [open.lineId];
-    const dishes = choice.consent.context.components.filter((row) => ids.includes(row.lineId));
-    if (dishes.length === 0) return undefined;
-    const own = cancelRefundOf(
-      choice.consent,
-      open.lineIds !== undefined,
-      sumDecimals(dishes.map((row) => decimal(row.cancelledQuantity))),
-      choice.quantity,
-    );
-    if (own === undefined) return undefined;
-    return {
-      cancellationIds: links.map((link) => link.adjustmentId),
-      reasonId: choice.reasonId ?? "",
-    };
   }
 
   async #refuseItemCancellation(
@@ -18312,7 +18274,7 @@ export class TillApp extends LitElement {
         })),
       ),
       () => current() && this.api === api && this.#operatorSession === operatorSession,
-      (row) => this.#takeOverRemoteConflict(api, row),
+      (row) => takeOverRemoteConflict(api, row),
     );
 
   #offerCounterMoveConflicts(
@@ -18337,7 +18299,7 @@ export class TillApp extends LitElement {
     return this.#showBillEditConflicts(
       rows,
       () => this.isConnected && this.#counterRelocationCurrent(asked),
-      (row) => this.#takeOverRemoteConflict(asked.api, row),
+      (row) => takeOverRemoteConflict(asked.api, row),
       chooseAgain === undefined ? undefined : { kind: "table", run: chooseAgain },
     );
   }
@@ -18427,7 +18389,7 @@ export class TillApp extends LitElement {
     current: () => boolean,
   ): Promise<string | TemplateResult | null> {
     const { partyId, edit } = row;
-    if (partyId !== asked.partyId) return this.#takeOverRemoteConflict(asked.api, row);
+    if (partyId !== asked.partyId) return takeOverRemoteConflict(asked.api, row);
     const { billId, draftId, draftRevision } = edit;
     if (draftId === null || draftRevision === null) return t("table.take_over_changed");
     const sync = asked.sync;
@@ -18448,36 +18410,6 @@ export class TillApp extends LitElement {
       this.checkTimeOffered,
       "panel",
     );
-  }
-
-  async #takeOverRemoteConflict(
-    api: TillApi,
-    { partyId, edit }: BillEditConflict,
-  ): Promise<string | null> {
-    const { draftId, draftRevision } = edit;
-    if (draftId === null || draftRevision === null) return t("table.take_over_changed");
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      await api.takeOverDraft(
-        partyId,
-        draftId,
-        { revision: draftRevision, expectedEdit: edit, submissionId: crypto.randomUUID() },
-        { signal: limit.signal },
-      );
-      return null;
-    } catch (error) {
-      const code = (error as { code?: string } | undefined)?.code;
-      if (
-        code === "draft.taken_over" ||
-        code === "draft.out_of_date" ||
-        code === "draft.not_found" ||
-        code === "draft.already_submitted"
-      )
-        return t("table.take_over_changed");
-      return code === undefined ? t("table.error") : codeMessage(code);
-    } finally {
-      limit.done();
-    }
   }
 
   readonly #relocationPrompts = new WeakMap<object, Promise<TableRelocation | null>>();

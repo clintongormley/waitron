@@ -10,6 +10,16 @@ import type { StringKey } from "./i18n/strings.js";
 import type { PartyBill } from "./api/floor-api.js";
 import type { BillPaymentResult } from "./api/payments-api.js";
 import { isOrderGone } from "./state/counter-copies-read.js";
+import { decimal, sumDecimals } from "@waitron/shared";
+import type { TillApi } from "./api/client.js";
+import type { RefundLink } from "./api/line-cancel-types.js";
+import type { BillEditConflict } from "./state/bill-edit-conflicts.js";
+import type { CancellingItem } from "./state/bill-windows.js";
+import { TABLE_REQUEST_LIMIT_MS, limited } from "./state/draft-sync.js";
+import type { WorkingOrderStore } from "./state/working-order.js";
+import { cancelRefundOf, type CancelItemChoice } from "./widgets/cancel-item-dialog.js";
+import { trimQuantity } from "./widgets/dish-format.js";
+import type { GiveBackFill } from "./widgets/give-back-dialog.js";
 
 /** The most dishes one move request may name (`POST /api/working-orders/:id/lines/move-station`). */
 export const MOVE_STATION_MAX_LINES = 100;
@@ -123,4 +133,76 @@ export function submittedText(tally: { fired: number; held: number; joined: numb
     ...count(tally.held, "table.submitted_held", "table.submitted_held_one"),
     ...(tally.joined === 0 ? [] : [t("table.submitted_joined")]),
   ].join(" ");
+}
+
+export async function takeOverRemoteConflict(
+  api: TillApi,
+  { partyId, edit }: BillEditConflict,
+): Promise<string | null> {
+  const { draftId, draftRevision } = edit;
+  if (draftId === null || draftRevision === null) return t("table.take_over_changed");
+  const limit = limited(TABLE_REQUEST_LIMIT_MS);
+  try {
+    await api.takeOverDraft(
+      partyId,
+      draftId,
+      { revision: draftRevision, expectedEdit: edit, submissionId: crypto.randomUUID() },
+      { signal: limit.signal },
+    );
+    return null;
+  } catch (error) {
+    const code = (error as { code?: string } | undefined)?.code;
+    if (
+      code === "draft.taken_over" ||
+      code === "draft.out_of_date" ||
+      code === "draft.not_found" ||
+      code === "draft.already_submitted"
+    )
+      return t("table.take_over_changed");
+    return code === undefined ? t("table.error") : codeMessage(code);
+  } finally {
+    limit.done();
+  }
+}
+
+export function cancelRefundFill(
+  open: CancellingItem,
+  choice: CancelItemChoice,
+  links: RefundLink[],
+): GiveBackFill | undefined {
+  const ids = open.lineIds ?? [open.lineId];
+  const dishes = choice.consent.context.components.filter((row) => ids.includes(row.lineId));
+  if (dishes.length === 0) return undefined;
+  const own = cancelRefundOf(
+    choice.consent,
+    open.lineIds !== undefined,
+    sumDecimals(dishes.map((row) => decimal(row.cancelledQuantity))),
+    choice.quantity,
+  );
+  if (own === undefined) return undefined;
+  return {
+    cancellationIds: links.map((link) => link.adjustmentId),
+    reasonId: choice.reasonId ?? "",
+  };
+}
+
+export function basketPayload(store: WorkingOrderStore): string {
+  return JSON.stringify([
+    store.label ?? null,
+    store.lines.map((line) => [
+      line.product.id,
+      line.product.menuItemId ?? null,
+      line.product.variantId ?? null,
+      line.product.menuVersionId ?? null,
+      line.workingOrderLineId ?? null,
+      trimQuantity(line.quantity),
+      line.note ?? null,
+      line.makeAt ?? null,
+      (line.extras ?? [])
+        .map((pick) => JSON.stringify([pick.listId, pick.productId, pick.quantity]))
+        .sort(),
+      (line.options ?? []).map((answer) => JSON.stringify([answer.listId, answer.labelId])).sort(),
+    ]),
+    store.kitchenNote,
+  ]);
 }
