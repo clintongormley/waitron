@@ -118,7 +118,7 @@ export class OverLimitChoice {
       carried.saved = true;
       this.#carried.add(carried);
     }
-    return { ...parked, behind: parked.replayed === true && this.#opened?.basket !== basket };
+    return { ...parked, behind: parked?.replayed === true && this.#opened?.basket !== basket };
   }
 
   /** Before an update takes a saved order over the limit, saves the choice with `save`; false when
