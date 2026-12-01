@@ -4,7 +4,7 @@ import type { BillEditExpected } from "../api/order-types.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import type { StoredInvoice } from "./held-invoice.js";
 import type * as PayDialog from "../widgets/bill-pay-dialog.js";
-import { refusalOf } from "./bill-payment.js";
+import { cashShort, refusalOf } from "./bill-payment.js";
 import { counterItemsEditFor, itemsRefusal, previewEdit, previewPayment } from "./pay-for-items.js";
 import type { BillNotice } from "./reopened-bill.js";
 
@@ -53,8 +53,6 @@ export interface TablePayQuote {
   cash: AllocationPreview | null;
   refusal: PayDialog.PayRefusal | null;
   revisions: BillRevisions;
-  /** What refused the Cash screen's read, unless only the cash handed over was short. */
-  error?: unknown;
 }
 
 export function tablePayContext(
@@ -84,15 +82,26 @@ export function tablePayContext(
   ]);
 }
 
-export async function readTablePayQuote(
+interface QuoteRead {
+  preview: AllocationPreview | null;
+  refusal: PayDialog.PayRefusal | null;
+  error?: unknown;
+}
+
+type QuoteArgs = [
   api: TillApi,
   billId: string,
   request: TablePayQuoteRequest,
   edit: BillEditExpected | null | undefined,
   revisions: BillRevisions,
   surface: PayingOrder["surface"],
-  current: () => boolean = () => true,
-): Promise<TablePayQuote> {
+  current?: () => boolean,
+];
+
+/** Reads `request`'s payment as asked, turning a refusal into what Pay shows of it. */
+function quoteReader(
+  ...[api, billId, request, edit, , surface, current = () => true]: QuoteArgs
+): (asked: PayDialog.PayRequest) => Promise<QuoteRead> {
   const editForQuote = async () => {
     const { expectedEdit, readCounterEdit } = previewEdit(edit, { surface }, request.asked.choice);
     return readCounterEdit
@@ -100,7 +109,7 @@ export async function readTablePayQuote(
       : expectedEdit;
   };
   let checkedEdit: Promise<BillEditExpected | null> | undefined;
-  const read = async (asked: PayDialog.PayRequest) => {
+  return async (asked) => {
     try {
       checkedEdit ??= editForQuote();
       const paidEdit = await checkedEdit;
@@ -114,30 +123,23 @@ export async function readTablePayQuote(
       return { preview: null, refusal: unread ? { code: "unread" } : refusal, error };
     }
   };
-  const { asked, card, cash } = request;
-  const withoutTender = (): PayDialog.PayRequest => ({
-    choice: asked.choice,
+}
+
+/** The amount the bill's way pays, asked without cash handed over. */
+function withoutTender({ choice }: PayDialog.PayRequest): PayDialog.PayRequest {
+  return {
+    choice,
     pay:
-      asked.choice.kind === "contribution"
-        ? { method: "cash", tendered: asked.choice.amount }
+      choice.kind === "contribution"
+        ? { method: "cash", tendered: choice.amount }
         : { method: "card" },
-  });
-  const revisionsRead = surface === "table" ? revisions : {};
-  if (asked.pay.method === "cash") {
-    const { error, ...tendered } = await read(asked);
-    const field = tendered.refusal?.field;
-    const short =
-      tendered.refusal?.code === "management.request_invalid" &&
-      (field === "tendered" || field === "addedTip");
-    if (short)
-      return {
-        request,
-        ...tendered,
-        cash: (await read(withoutTender())).preview,
-        revisions: revisionsRead,
-      };
-    return { request, ...tendered, cash: tendered.preview, revisions: revisionsRead, error };
-  }
+  };
+}
+
+export async function readTablePayQuote(...args: QuoteArgs): Promise<TablePayQuote> {
+  const [, , request, , revisions, surface] = args;
+  const read = quoteReader(...args);
+  const { asked, card, cash } = request;
   const checked = card ? await read(asked) : { preview: null, refusal: null };
   let cashPreview = cash ? checked.preview : null;
   let refusal = checked.refusal;
@@ -147,7 +149,7 @@ export async function readTablePayQuote(
     cash &&
     (!card || (readerItems && refusal !== null) || refusal?.code === "bill.tip_not_allowed")
   ) {
-    const answer = await read(withoutTender());
+    const answer = await read(withoutTender(asked));
     cashPreview = answer.preview;
     if (readerItems && refusal !== null && answer.refusal === null)
       refusal = { ...refusal, cashTakes: true };
@@ -158,8 +160,44 @@ export async function readTablePayQuote(
     preview: checked.preview,
     cash: cashPreview,
     refusal,
-    revisions: revisionsRead,
+    revisions: surface === "table" ? revisions : {},
   };
+}
+
+/** A read of `request` that came to nothing: no figures, and no refusal of its own to show. */
+export function unreadQuote(
+  request: TablePayQuoteRequest,
+  revisions: BillRevisions = {},
+): TablePayQuote {
+  return { request, preview: null, cash: null, refusal: null, revisions };
+}
+
+/** The Cash screen's read of the cash chosen. Cash found short is read again without it, so the
+ * screen can show the new amount to pay; any other refusal, that read's included, comes back as
+ * `error` for the app to handle as a refused Continue, with nothing in the quote. */
+export async function readCashQuote(
+  ...args: QuoteArgs
+): Promise<{ quote: TablePayQuote; error?: unknown }> {
+  const [, , request, , revisions, surface] = args;
+  const read = quoteReader(...args);
+  const quote = (answer: Omit<QuoteRead, "error">, cash = answer.preview): TablePayQuote => ({
+    request,
+    preview: answer.preview,
+    cash,
+    refusal: answer.refusal,
+    revisions: surface === "table" ? revisions : {},
+  });
+  const unread = (error: unknown) => ({
+    quote: unreadQuote(request, surface === "table" ? revisions : {}),
+    error,
+  });
+  const tendered = await read(request.asked);
+  if (!cashShort(tendered.refusal))
+    return tendered.error === undefined ? { quote: quote(tendered) } : unread(tendered.error);
+  const again = await read(withoutTender(request.asked));
+  return again.error === undefined
+    ? { quote: quote(tendered, again.preview) }
+    : unread(again.error);
 }
 
 export function sameCardAllocation(a: AllocationPreview | null, b: AllocationPreview): boolean {

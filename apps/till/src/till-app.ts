@@ -478,7 +478,9 @@ import {
   withItems,
 } from "./state/pay-for-items.js";
 import {
+  readCashQuote,
   readTablePayQuote,
+  unreadQuote,
   replaceCardAllocation,
   sameCardAllocation,
   tablePayContext,
@@ -10957,6 +10959,7 @@ export class TillApp extends LitElement {
         @pay-equipment-nfc=${() => this.#askNfc()}
         @bill-pay-preview=${(event: CustomEvent<PayRequest>) => void this.#onBillPayPreview(event.detail)}
         @bill-pay-quote=${(event: CustomEvent<TablePayQuoteRequest>) => void this.#onBillPayQuote(event.detail)}
+        @bill-pay-quote-stale=${() => (this.#quoteRead = undefined)}
         .readerStop=${stop?.status ?? null}
         .readerPaymentInFlight=${send?.dialogId === open.id && send.shown.asked.card?.entry === "reader"}
         .readerStopRefusal=${stop?.refusal ?? null}
@@ -22138,14 +22141,11 @@ export class TillApp extends LitElement {
     const session = this.#operatorSession;
     const visit = this.#orderVisit;
     this.#quoteRead = request;
-    if (
-      request.asked.pay.method === "cash" &&
-      open.surface === "table" &&
-      !(await this.#flushDraft())
-    ) {
+    const cash = request.asked.pay.method === "cash";
+    if (cash && open.surface === "table" && !(await this.#flushDraft())) {
       const now = this.#billPayingNow(open.id);
       if (now !== null && this.#quoteRead === request)
-        this.billPaying = { ...now, refusal: this.#saidInDialog() };
+        this.billPaying = { ...now, quote: unreadQuote(request), refusal: this.#saidInDialog() };
       return;
     }
     const current = (now: BillPaying | null): now is BillPaying =>
@@ -22156,7 +22156,7 @@ export class TillApp extends LitElement {
       this.#orderVisit === visit &&
       this.#quoteRead === request &&
       this.#billPayQuoteContext(now) === request.context;
-    const quote = await readTablePayQuote(
+    const args = [
       api,
       open.billId,
       request,
@@ -22164,17 +22164,18 @@ export class TillApp extends LitElement {
       this.#billRevisions(),
       open.surface,
       () => current(this.#billPayingNow(open.id)),
-    );
+    ] as const;
+    const { quote, error } = cash
+      ? await readCashQuote(...args)
+      : { quote: await readTablePayQuote(...args), error: undefined };
     const now = this.#billPayingNow(open.id);
     if (!current(now)) return;
-    const { error, ...read } = quote;
     if (error === undefined) {
-      if (!(await this.#checkDiscounts(now, quote.refusal)))
-        this.billPaying = { ...now, quote: read };
+      if (!(await this.#checkDiscounts(now, quote.refusal))) this.billPaying = { ...now, quote };
       return;
     }
-    this.billPaying = { ...now, quote: { ...read, refusal: null } };
-    await this.#onBillPayRefused(now.id, error, read.request.asked, "preview");
+    this.billPaying = { ...now, quote };
+    await this.#onBillPayRefused(now.id, error, request.asked, "preview");
   }
 
   /** A refusal because discounts on the bill no longer apply closes Pay for their question. */
