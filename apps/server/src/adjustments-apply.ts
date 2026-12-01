@@ -67,6 +67,7 @@ import {
 } from "./adjustment-rows.js";
 import { invalid, money } from "./bill-allocation.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
+import { readPaymentRows } from "./bill-payment-rows.js";
 import { runServiceCommand } from "./parties.js";
 import { requireOrderBillEditor, parseBillEditExpected } from "./bill-editing.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -736,10 +737,12 @@ export async function previewAdjustment(
           })),
         }));
   const reduction = addDecimal(plan.reduction, centsToDecimal(regrouped));
+  // The trial write wakes commit observers even when its savepoint rolls back.
   const billTotal =
     plan.asked !== null
       ? { before: plan.asked.now, after: plan.asked.after }
-      : (await readPendingDiscounts(tx, [ask.orderId])).length > 0
+      : (await readPendingDiscounts(tx, [ask.orderId])).length > 0 &&
+          (await readPaymentRows(tx, [ask.orderId])).rows.some(({ state }) => state === "received")
         ? await previewDiscountedTotal(tx, cfg, ask, plan)
         : await billTotalOf(
             tx,
