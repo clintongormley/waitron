@@ -1253,6 +1253,7 @@ Choose **Split equally** for one equal share, **Items** for particular dishes, o
 a contribution. For an equal share on a table, set the number of guests with − and +, then press
 **Start** for the next guest's share. Their Pay screen lists every guest and shows who has paid.
 To pay another way or refund a payment, go back to **Split equally**, then back to **Pay**. At the Counter, enter how many people are still to pay, including this guest. For items, choose the dishes and adjust the quantity when only some are being paid for.
+On the Pay screen, press **Items** again to show all payment choices.
 Choosing every dish pays the whole bill. If the card is declined or you choose **Cancel payment**,
 check this bill for the dishes before trying again. If they are on a separate bill, pay that bill
 from the table's bill switcher.
