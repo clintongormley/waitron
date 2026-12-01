@@ -192,6 +192,22 @@ function jobsFor(...saleIds: string[]) {
     .map((job) => ({ saleId: job.saleId, printerId: job.printerId }));
 }
 
+/** Sets the operation description of `saleId`'s receipt department until the test ends. */
+function describeDepartmentOf(saleId: string, text: string): void {
+  const department = sql`(select receipt_department_id from sales where id = ${saleId})`;
+  const [{ was }] = venue.db.all<{ was: string | null }>(
+    sql`select operation_description as was from departments where id = ${department}`,
+  ) as [{ was: string | null }];
+  venue.db.run(
+    sql`update departments set operation_description = ${text} where id = ${department}`,
+  );
+  onTestFinished(() => {
+    venue.db.run(
+      sql`update departments set operation_description = ${was} where id = ${department}`,
+    );
+  });
+}
+
 const receiptPrinterId = () =>
   venue.db.all<{ id: string }>(
     sql`select receipt_printer_id as id from devices where id = ${venue.deviceId}`,
@@ -576,10 +592,26 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
       );
     const [filed] = description(saleId);
     expect(filed!.text).toBeTruthy();
-    venue.db.run(
-      sql`update departments set operation_description = 'Changed wording'
-          where id = (select receipt_department_id from sales where id = ${saleId})`,
-    );
+    describeDepartmentOf(saleId, "Changed wording");
+
+    const answer = await write(saleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    expect(description(creditSaleId!)).toEqual([filed]);
+    expect(description(invoiceSaleId!)).toEqual([filed]);
+  });
+
+  it("files a receipt whose department has since lost its description, without reading the department", async () => {
+    const { saleId } = await receipt();
+    const description = (id: string) =>
+      venue.db.all<{ text: string | null }>(
+        sql`select descripcion_operacion as text from verifactu_records
+            where sale_id = ${id} and tipo_registro = 'alta'`,
+      );
+    const [filed] = description(saleId);
+    expect(filed!.text).toBeTruthy();
+    expect(venue.cfg.operationDescriptionDefault).toBeUndefined();
+    describeDepartmentOf(saleId, "");
 
     const answer = await write(saleId, request());
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -592,10 +624,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     const { saleId } = await receipt();
     const none = vi.spyOn(venue.backend, "filedOperationDescription").mockResolvedValue(undefined);
     onTestFinished(() => none.mockRestore());
-    venue.db.run(
-      sql`update departments set operation_description = 'Changed wording'
-          where id = (select receipt_department_id from sales where id = ${saleId})`,
-    );
+    describeDepartmentOf(saleId, "Changed wording");
 
     const answer = await write(saleId, request());
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -614,11 +643,17 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     const replacement = await inTx(venue, (tx) => insertCorrective(tx, saleId, { replaces: true }));
     const asked = vi
       .spyOn(venue.backend, "filedOperationDescription")
-      .mockResolvedValue("Restaurante");
+      .mockResolvedValue("Replacement wording");
     onTestFinished(() => asked.mockRestore());
 
-    await write(saleId, request());
+    const before = written();
+    // The replacement here has no filed record, so the press is refused after the seat is asked.
+    expect(await write(saleId, request())).toEqual({
+      status: 409,
+      json: { code: "sale.reissue_not_admitted", params: { saleId, reason: "missing" } },
+    });
     expect(asked.mock.calls.map(([, id]) => id)).toEqual([replacement]);
+    expect(written()).toEqual(before);
   });
 
   it("refuses an A4 printer the till's profile does not list, writing nothing", async () => {

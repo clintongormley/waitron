@@ -508,8 +508,8 @@ export interface FiscalBackend {
   creditAdmissionFor?(tx: Transaction, saleId: SaleId): Promise<CreditAdmission>;
 
   /**
-   * The operation description of the sale's latest filed record, a fix of that record included;
-   * `undefined` when the sale has none. Optional: a caller without it reads the description afresh.
+   * The operation description of the sale's newest registration (alta) record, a description fix
+   * included, never a cancellation; `undefined` when the sale has none. Optional: a caller without it reads the description afresh.
    */
   filedOperationDescription?(tx: Transaction, saleId: SaleId): Promise<string | undefined>;
 
