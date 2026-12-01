@@ -7,6 +7,7 @@ import {
   rm,
   stat,
   symlink,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -114,7 +115,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
     },
     chmod: during("chmod", actual.chmod),
     rename: during("rename", actual.rename),
-    readdir: during("readdir", actual.readdir as (path: string) => Promise<string[]>),
+    readdir: vi.fn(during("readdir", actual.readdir as (path: string) => Promise<string[]>)),
     rm: during("rm", actual.rm),
     writeFile: during("writeFile", actual.writeFile),
     stat: vi.fn(async (path: Parameters<typeof actual.stat>[0], ...rest: unknown[]) => {
@@ -133,6 +134,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
 /** Never cancelled. */
 const call = { signal: new AbortController().signal };
+const readNamesMock = vi.mocked<(path: string) => Promise<string[]>>(readdir);
 
 afterEach(() => {
   hooks.during = undefined;
@@ -247,12 +249,32 @@ describe("LocalFsBackend", () => {
 
   it("lists matching keys newest-first by mtime", async () => {
     const be = new LocalFsBackend("d1", dir);
-    await be.put("waitron-1.dump.enc", Buffer.from("1"), call);
-    await new Promise((r) => setTimeout(r, 5));
-    await be.put("waitron-2.dump.enc", Buffer.from("2"), call);
+    const older = "waitron-2.dump.enc";
+    const newer = "waitron-1.dump.enc";
+    await be.put(older, Buffer.from("2"), call);
+    await be.put(newer, Buffer.from("new"), call);
+    const earlier = new Date("2026-01-01T00:00:00Z");
+    const later = new Date("2026-01-01T00:01:00Z");
+    await utimes(join(dir, older), earlier, earlier);
+    await utimes(join(dir, newer), later, later);
+    readNamesMock.mockResolvedValueOnce([older, newer]);
     const listed = await be.list("waitron-", call);
-    expect(listed.map((o) => o.key)).toEqual(["waitron-2.dump.enc", "waitron-1.dump.enc"]);
-    expect(listed[0].size).toBe(1);
+    expect(listed.map((o) => o.key)).toEqual([newer, older]);
+    expect(listed[0].size).toBe(3);
+  });
+
+  it("lists keys with the same mtime in descending key order", async () => {
+    const be = new LocalFsBackend("d1", dir);
+    const first = "waitron-1.dump.enc";
+    const second = "waitron-2.dump.enc";
+    await be.put(first, Buffer.from("1"), call);
+    await be.put(second, Buffer.from("2"), call);
+    const mtime = new Date("2026-01-01T00:00:00Z");
+    await utimes(join(dir, first), mtime, mtime);
+    await utimes(join(dir, second), mtime, mtime);
+    readNamesMock.mockResolvedValueOnce([first, second]);
+
+    expect((await be.list("waitron-", call)).map(({ key }) => key)).toEqual([second, first]);
   });
 
   it("delete removes a key", async () => {
