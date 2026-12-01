@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import { devices, type Transaction } from "@waitron/db";
 import {
   computeTopSellers,
@@ -8,7 +8,13 @@ import {
   type DailyClose,
   type DailyCloseInput,
 } from "@waitron/reporting";
-import { addDecimal, decimal, type NodeId } from "@waitron/shared";
+import {
+  addDecimal,
+  businessDayBounds,
+  decimal,
+  rawCentsToDecimal,
+  type NodeId,
+} from "@waitron/shared";
 import { listOutsidePayments } from "./outside-payments-report.js";
 
 export async function readDailySalesFigures(
@@ -21,6 +27,30 @@ export async function readDailySalesFigures(
   const cash = await namedCashUp(tx, close.cash);
   const outsidePayments = await listOutsidePayments(tx, validatedRangeWindow(range), input.nodeIds);
   return { close, cash, topSellers, closureSummary: summariseClosures(close), outsidePayments };
+}
+
+/** Extra held at cutover on the receipts the day close issued for that day. */
+export async function readHeldToGiveBack(
+  tx: Transaction,
+  input: DailyCloseInput & { nodeIds: readonly NodeId[] },
+) {
+  const { startAt, endAt } = businessDayBounds(input, input.businessDay);
+  const [row] = tx.all<{ total: string }>(sql`
+    select cast(coalesce(sum(max(coalesce((
+      select sum(p.applied - coalesce((
+        select sum(r.applied_amount) from refunds r
+        where r.bill_payment_id = p.id and r.state = 'completed' and r.completed_at < ${endAt}
+      ), 0))
+      from bill_payments p
+      where p.working_order_id = wo.id and p.state = 'received' and p.received_at < ${endAt}
+        and not exists (select 1 from bill_advances a where a.bill_payment_id = p.id)
+    ), 0) - s.total, 0)), 0) as text) as total
+    from sales s
+    join working_orders wo on wo.id = s.working_order_id
+    where s.source = 'business_day_close' and ${inArray(sql`s.node_id`, [...input.nodeIds])}
+      and wo.trusted_opened_at >= ${startAt} and wo.trusted_opened_at < ${endAt}
+  `);
+  return rawCentsToDecimal(row!.total);
 }
 
 /** A deferred line is a final classification, never money received, so it stays out of `received`. */

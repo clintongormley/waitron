@@ -1,7 +1,16 @@
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { and, eq } from "drizzle-orm";
-import { billAdvances, refunds, billPayments, withTransaction } from "@waitron/db";
+import { and, eq, isNull } from "drizzle-orm";
+import {
+  billAdvances,
+  refunds,
+  billPayments,
+  sales,
+  saleSettlements,
+  saleVoids,
+  withTransaction,
+  workingOrders,
+} from "@waitron/db";
 import { refuseAdvanceRefund } from "./advance-taken-off.js";
 import type { Database, Transaction } from "@waitron/db";
 import { authorize, type PinAttempts } from "@waitron/identity";
@@ -16,7 +25,7 @@ import { withIssuanceTransaction } from "@waitron/core";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillBalance, toRefundView } from "./bill-balance.js";
-import { readOnePaymentMoney } from "./bill-payment-rows.js";
+import { readOnePaymentMoney, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import type { BillBalance, BillRefundView } from "./bill-balance.js";
 import {
   claimTenderRefund,
@@ -120,6 +129,25 @@ async function resultOf(tx: Transaction, refund: RefundRow, workingOrderId: stri
   return { refund: toRefundView(refund), balance: await readBillBalance(tx, workingOrderId) };
 }
 
+async function unpaidDayCloseSale(tx: Transaction, workingOrderId: string) {
+  const [sale] = await tx
+    .select({ total: sales.total })
+    .from(sales)
+    .innerJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+    .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
+    .leftJoin(saleVoids, eq(saleVoids.saleId, sales.id))
+    .where(
+      and(
+        eq(sales.workingOrderId, workingOrderId),
+        eq(sales.source, "business_day_close"),
+        eq(workingOrders.status, "placed"),
+        isNull(saleSettlements.saleId),
+        isNull(saleVoids.id),
+      ),
+    );
+  return sale;
+}
+
 /**
  * How the payment was taken, for the profile check a refund makes before its transaction: cash, a
  * card keyed on a separate terminal (a `manual` provider row), or a card on a connected reader.
@@ -143,11 +171,9 @@ export async function refundTender(
 }
 
 /**
- * Give money back from one bill payment of a bill with no invoice yet (open, sent or presented),
- * needing from the operator or the override the permission {@link refundPermission} names; where
- * that is `payment.take`, a hand-keyed card needs no approver's PIN. A completed refund issues the
- * bill if it leaves it paid. A payment gives back up to its net applied money; its tip comes back
- * only with the whole of what is left of it.
+ * Give back a bill payment before invoicing under {@link refundPermission}, or the extra applied
+ * money on an unpaid day-close receipt under `sale.refund`. When a refund leaves the bill exactly
+ * paid, issue it or settle its existing receipt.
  *
  * Keyed by `submissionId` across the whole bill (design §5.1): the same refund again answers the
  * first and writes nothing, except that a card refund still pending is resumed; the id with another
@@ -205,13 +231,17 @@ export async function refundBillPayment(
             provided?.provider === MANUAL_PROVIDER && req.manualConfirmed === true,
           );
           const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
+          const dayClose =
+            earlier.refund === undefined ? await unpaidDayCloseSale(tx, workingOrderId) : undefined;
           // A resend repeats a refund its first request was already authorised for, and what the
           // bill is overpaid by may have changed since, so it needs only what every give-back
           // needs.
           const permission =
             earlier.refund?.fingerprint === print
               ? "payment.take"
-              : await refundPermission(tx, workingOrderId, centsToDecimal(applied + tip));
+              : dayClose === undefined
+                ? await refundPermission(tx, workingOrderId, centsToDecimal(applied + tip))
+                : "sale.refund";
           const authorization = await authorize(
             tx,
             { sessionId: operator.sessionId, permission, override },
@@ -239,7 +269,10 @@ export async function refundBillPayment(
           const reading = deps.clock.now();
           await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
 
-          if ((await requireRefundableBill(tx, workingOrderId)) === "placed") {
+          if (
+            dayClose !== undefined ||
+            (await requireRefundableBill(tx, workingOrderId)) === "placed"
+          ) {
             await refuseRefundInProgress(tx, [workingOrderId]);
             await refusePendingPartPayment(tx, [workingOrderId], "any");
           } else {
@@ -249,12 +282,20 @@ export async function refundBillPayment(
           const held = await readOnePaymentMoney(tx, payment);
           const [refundable, refundableTip] =
             payment.state === "received" ? [held.netApplied, held.netTip] : [ZERO, ZERO];
-          const refundableCents = decimalToCents(refundable);
-          if (!refundAmountsFit(applied, tip, refundableCents, decimalToCents(refundableTip))) {
+          const owed =
+            dayClose === undefined
+              ? undefined
+              : await stillOwedOnIssuedBill(tx, workingOrderId, centsToDecimal(dayClose.total));
+          const appliedLimit =
+            owed === undefined
+              ? decimalToCents(refundable)
+              : Math.min(decimalToCents(refundable), Math.max(0, -decimalToCents(owed)));
+          const tipLimit = dayClose === undefined ? decimalToCents(refundableTip) : 0;
+          if (!refundAmountsFit(applied, tip, appliedLimit, tipLimit)) {
             throw new AppError("bill.refund_exceeds_payment", {
               paymentId,
-              applied: money(refundable),
-              tip: money(refundableTip),
+              applied: centsToDecimal(appliedLimit),
+              tip: centsToDecimal(tipLimit),
             });
           }
 
@@ -318,6 +359,7 @@ export async function refundBillPayment(
           if (refund.state === "completed") {
             await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
               unattended: true,
+              refundCompletedAt: refund.completedAt!,
             });
             return { kind: "done" as const, result: await resultOf(tx, refund, workingOrderId) };
           }

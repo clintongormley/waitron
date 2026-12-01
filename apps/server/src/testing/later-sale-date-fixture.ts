@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { billPayments, saleLines, sales, withTransaction } from "@waitron/db";
+import {
+  billPayments,
+  readVenueClock,
+  saleLines,
+  sales,
+  withTransaction,
+  workingOrders,
+} from "@waitron/db";
 import { loadKeyRing, putCredential } from "@waitron/credentials";
 import type { TrustedClock } from "@waitron/fiscal";
 import { startManagementSession } from "@waitron/identity";
@@ -9,7 +16,14 @@ import { insertCapturedPayment, payments, recordAttemptResolution } from "@waitr
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { createStripeCardProvider, type MakeStripe } from "@waitron/payments-stripe";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { centsToDecimal, decimal, workingOrderId as brandWorkingOrderId } from "@waitron/shared";
+import {
+  businessDayAt,
+  businessDayBounds,
+  centsToDecimal,
+  decimal,
+  workingOrderId as brandWorkingOrderId,
+} from "@waitron/shared";
+import { closeOfDayConfig, issueBillAtClose } from "../close-of-day.js";
 import { mountPaymentsApi } from "../payments-api.js";
 import { readTransactionReceipt } from "../transaction-receipt.js";
 import { send, type BillVenue } from "./bill-venue.js";
@@ -19,6 +33,27 @@ import { testTradingAdmission } from "./trading-admission.js";
 /** A clock whose every reading is the instant `iso`. */
 export function clockAtIso(iso: string): TrustedClock {
   return clockAt(Date.parse(iso));
+}
+
+export function closeBillOnNextDay(venue: BillVenue, billId: string) {
+  return withTransaction(venue.db, async (tx) => {
+    const [{ openedAt }] = await tx
+      .select({ openedAt: workingOrders.trustedOpenedAt })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId));
+    const venueClock = await readVenueClock(tx);
+    const day = businessDayAt(venueClock, new Date(openedAt!));
+    const dayStartedAt = new Date(businessDayBounds(venueClock, day).endAt);
+    const clock = clockAt(dayStartedAt.getTime() + 60_000);
+    const outcome = await issueBillAtClose(
+      tx,
+      { db: venue.db, backend: venue.backend, clock, admission: testTradingAdmission() },
+      closeOfDayConfig(venue.cfg),
+      billId,
+      { dayStartedAt, venueClock },
+    );
+    return { outcome, closedAt: clock.now().instant };
+  });
 }
 
 /** What the order's sale stored, printed and filed, and the VAT rate of each of its lines. */

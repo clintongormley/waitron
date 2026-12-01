@@ -168,13 +168,17 @@ export interface BillExcess extends HeldMoney {
   total: Decimal | undefined;
 }
 /** The bill's {@link BillExcess}, read now. */
-export async function readBillExcess(tx: Transaction, workingOrderId: string): Promise<BillExcess> {
+export async function readBillExcess(
+  tx: Transaction,
+  workingOrderId: string,
+  { receivedOnly = false }: { receivedOnly?: boolean } = {},
+): Promise<BillExcess> {
   const { held, advances } = await readHeld(tx, [workingOrderId]);
   if (held.length === 0)
     return { workingOrderId, held, advances, excess: undefined, total: undefined };
   const total = await billPaymentTotal(tx, workingOrderId, advances);
   const { received, reserved } = fundsOf(workingOrderId, total, held);
-  const excess = subtractDecimal(addDecimal(received, reserved), total);
+  const excess = subtractDecimal(receivedOnly ? received : addDecimal(received, reserved), total);
   return {
     workingOrderId,
     held,

@@ -1,5 +1,5 @@
 import type { BusinessDayClock } from "@waitron/shared";
-import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
 import { correctivesOf, diningTables, partyTables, workingOrderLines } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
@@ -559,13 +559,13 @@ export async function readCorrectiveNumbers(
 }
 
 /**
- * The names of every table each party holds or held, once each, in the order the party joined
- * them; a party with no `party_tables` row has no entry. A closing party stores this list
- * (`closePartyTables`), which the order list then reads in its place.
+ * The names of each party's tables in the order it joined them. Include tables it left when
+ * reading the history that `closePartyTables` stores for the order list.
  */
 export async function readPartyTables(
   tx: Transaction,
   partyIds: readonly string[],
+  { currentOnly = false }: { currentOnly?: boolean } = {},
 ): Promise<Map<string, string[]>> {
   const tables = new Map<string, string[]>();
   if (partyIds.length === 0) return tables;
@@ -573,7 +573,12 @@ export async function readPartyTables(
     .select({ partyId: partyTables.partyId, label: diningTables.label })
     .from(partyTables)
     .innerJoin(diningTables, eq(diningTables.id, partyTables.tableId))
-    .where(inArray(partyTables.partyId, [...partyIds]))
+    .where(
+      and(
+        inArray(partyTables.partyId, [...partyIds]),
+        currentOnly ? isNull(partyTables.leftAt) : undefined,
+      ),
+    )
     .orderBy(partyTables.joinedAt, sql`${partyTables}.rowid`);
   for (const row of rows) {
     const held = tables.get(row.partyId) ?? [];

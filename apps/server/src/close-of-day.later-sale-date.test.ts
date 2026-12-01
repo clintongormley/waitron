@@ -1,10 +1,12 @@
-import { sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { readVenueClock, withTransaction } from "@waitron/db";
+import { readVenueClock, sales, withTransaction } from "@waitron/db";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
-import { provisionBillVenue, seatedWith, type BillVenue } from "./testing/bill-venue.js";
+import { provisionBillVenue, seatedWith, send, type BillVenue } from "./testing/bill-venue.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
 import { clockAtIso as clockAt, filedFor } from "./testing/later-sale-date-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
@@ -41,8 +43,8 @@ const TUE_0501 = "2026-03-17T04:01:00.000Z";
 const THU_0500 = "2026-03-19T04:00:00.000Z";
 const THU_1200 = "2026-03-19T11:00:00.000Z";
 
-async function mondayBill(venue: BillVenue): Promise<string> {
-  const party = await seatedWith(venue, "Croquettes");
+async function mondayBill(venue: BillVenue, ...dishes: string[]): Promise<string> {
+  const party = await seatedWith(venue, ...dishes);
   venue.db.run(
     sql`update working_orders set trusted_opened_at = ${MON_2200} where id = ${party.tabId}`,
   );
@@ -69,7 +71,7 @@ function closeAt(venue: BillVenue, billId: string, at: string, dayStartedAt: str
 describe("a close-of-day ticket's sale date", () => {
   it("is the close's day, at that day's VAT rate, when the box was off over the day's end and issues it two days later", async () => {
     const venue = await provisionBillVenue(suite.db);
-    const billId = await mondayBill(venue);
+    const billId = await mondayBill(venue, "Croquettes");
 
     const outcome = await closeAt(venue, billId, THU_1200, THU_0500);
 
@@ -84,7 +86,7 @@ describe("a close-of-day ticket's sale date", () => {
 
   it("is not carried by a ticket the close issues on time", async () => {
     const venue = await provisionBillVenue(suite.db);
-    const billId = await mondayBill(venue);
+    const billId = await mondayBill(venue, "Croquettes");
 
     const outcome = await closeAt(venue, billId, TUE_0501, TUE_0500);
 
@@ -93,5 +95,37 @@ describe("a close-of-day ticket's sale date", () => {
     expect(supplyDay).toBeNull();
     expect(ticket).not.toHaveProperty("saleDay");
     expect(record).toEqual({ operationDate: null, issueDate: "2026-03-17" });
+  });
+
+  it("uses the same operation date and the actual issue time when the bill is overpaid", async () => {
+    const venue = await provisionBillVenue(suite.db);
+    const billId = await mondayBill(venue, "Croquettes", "Croquettes");
+    const app = venue.appAt(clockAt(MON_2200));
+    const paid = await send(app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "15.00",
+      method: "cash",
+      tendered: "15.00",
+      applied: "15.00",
+      tip: "0.00",
+    });
+    expect(paid.status).toBe(200);
+    expect(await cancelItemHttp(venue.db, app, venue.cookie, billId, 1)).toMatchObject({
+      status: 200,
+    });
+
+    expect((await closeAt(venue, billId, THU_1200, THU_0500)).kind).toBe("issued");
+    expect((await filedFor(venue, billId)).record).toEqual({
+      operationDate: "2026-03-17",
+      issueDate: "2026-03-19",
+    });
+    expect(
+      venue.db
+        .select({ issuedAt: sales.issuedAt })
+        .from(sales)
+        .where(eq(sales.workingOrderId, billId))
+        .get(),
+    ).toEqual({ issuedAt: THU_1200 });
   });
 });

@@ -4,6 +4,7 @@ import { CORE_MIGRATIONS, withTransaction, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   seedBillPayment,
+  seedBillRefund,
   seedNodeAndSeries,
   seedOpenOrder,
   seedSale,
@@ -93,6 +94,19 @@ describe("department closed bills", () => {
       .update(workingOrders)
       .set({ openedAt: evening, trustedOpenedAt: evening })
       .where(eq(workingOrders.id, orderId));
+    const billPaymentId = await seedBillPayment(
+      suite.db,
+      {
+        workingOrderId: orderId,
+        deviceId: venue.deviceId,
+      },
+      { method: "cash", applied: "5.00", state: "received", at: noon },
+    );
+    await seedBillRefund(
+      suite.db,
+      { billPaymentId, deviceId: venue.deviceId, nodeId: venue.nodeId },
+      { applied: "5.00", state: "completed", at: evening },
+    );
     await seedSale(suite.db, venue, {
       invoiceNumber: 1,
       source: "business_day_close",
@@ -105,6 +119,37 @@ describe("department closed bills", () => {
 
     expect(await run()).toEqual({ count: 1, total: "0.00" });
     expect(await run({ businessDay: NEXT_DAY })).toEqual({ count: 0, total: "0.00" });
+  });
+
+  it("counts a zero day-close receipt when the remaining extra is refunded after issue", async () => {
+    const { orderId } = await seedOpenOrder(suite.db, venue, 1);
+    await suite.db
+      .update(workingOrders)
+      .set({ openedAt: noon, trustedOpenedAt: noon })
+      .where(eq(workingOrders.id, orderId));
+    const billPaymentId = await seedBillPayment(
+      suite.db,
+      { workingOrderId: orderId, deviceId: venue.deviceId },
+      { method: "cash", applied: "15.00", state: "received", at: noon },
+    );
+    const ref = { billPaymentId, deviceId: venue.deviceId, nodeId: venue.nodeId };
+    await seedBillRefund(suite.db, ref, { applied: "5.00", state: "completed", at: evening });
+    await seedSale(suite.db, venue, {
+      invoiceNumber: 1,
+      source: "business_day_close",
+      issuedAt: "2026-08-05T04:00:00.000Z",
+      total: "0.00",
+      lines: [{ vatRate: "10.00", lineTotal: "0.00" }],
+      workingOrderId: orderId,
+    });
+
+    expect(await run()).toEqual({ count: 0, total: "0.00" });
+    expect(await run({ businessDay: NEXT_DAY })).toEqual({ count: 0, total: "0.00" });
+
+    await seedBillRefund(suite.db, ref, { applied: "10.00", state: "completed", at: nextNoon });
+    await settleOrder(suite.db, orderId, nextNoon);
+    expect(await run()).toEqual({ count: 0, total: "0.00" });
+    expect(await run({ businessDay: NEXT_DAY })).toEqual({ count: 1, total: "0.00" });
   });
 
   it("counts a nonzero automatic close bill when staff settle it later", async () => {

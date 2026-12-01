@@ -56,7 +56,11 @@ import { readWrongVatRates } from "./wrong-vat-rates.js";
 import { listFreeItems } from "./free-items.js";
 import { workbookDownloadHeaders } from "./xlsx-workbook.js";
 import { resolveSessionLocale } from "./session-locale.js";
-import { readDailySalesFigures, summariseClosures } from "./daily-sales-figures.js";
+import {
+  readDailySalesFigures,
+  readHeldToGiveBack,
+  summariseClosures,
+} from "./daily-sales-figures.js";
 import { readHandoverIntervals } from "./handover-intervals.js";
 import { listDrawerCloses, readDrawerCloseForPrint } from "./drawer-close-report.js";
 import { formatDrawerCloseTicket } from "./drawer-close-ticket.js";
@@ -439,11 +443,13 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
         };
         const { close, cash, topSellers, closureSummary, outsidePayments } =
           await readDailySalesFigures(tx, input);
+        const heldToGiveBack = await readHeldToGiveBack(tx, input);
         return {
           businessDay,
           vat: close.vat,
           cash,
           outsidePayments,
+          heldToGiveBack,
           timeZone: clock.timeZone,
           closureSummary,
           departmentTakings: close.departmentTakings,

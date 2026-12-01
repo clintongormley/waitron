@@ -233,6 +233,7 @@ import {
   passScreenAlertSource,
   printingAlertSource,
   drawerCloseAlertSource,
+  overpaidBillAlertSource,
   contentSuggestionsAlertSource,
   jobFailingAlertSource,
   stationOutputAlertSource,
@@ -4012,6 +4013,7 @@ async function bootServer(
     identityChangeBlockedAlertSource(identityChangeIsBlocked),
     printingAlertSource(tradingContext.nodeId),
     drawerCloseAlertSource(),
+    overpaidBillAlertSource(),
     contentSuggestionsAlertSource(translationContext),
     invoiceDeliveryAlertSource({ testPages }),
     stationOutputAlertSource({

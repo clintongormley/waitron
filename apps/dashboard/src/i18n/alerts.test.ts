@@ -174,6 +174,7 @@ const UNMARKED_SLOTS: readonly string[] = [
   "recordEnvironment",
   "seconds",
   "station",
+  "table",
   "timeZone",
   "wallClockDeltaSeconds",
 ];

@@ -46,6 +46,7 @@ import {
   provisionBillVenue,
   fiscalRecordCount,
   send as rawSend,
+  seatedWith,
   statusOf,
   tabWith,
   tendersOfBill,
@@ -53,6 +54,7 @@ import {
   type BillVenue,
   partyRevisionOf,
 } from "./testing/bill-venue.js";
+import { clockAtIso, closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { systemClock } from "./till-backend.js";
 import { printSaleReceipt } from "./till-sale.js";
 import { parkOrder } from "./working-order-open.js";
@@ -312,6 +314,49 @@ function expectRefusedInProgress(answers: Record<string, Answer>, billId: string
     expect(answer.json.params).toEqual({ workingOrderId: billId });
   }
 }
+
+it("settles an issued day-close bill only when recovery confirms its card refund", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const card = await pay(billId, "card", "15.00");
+  expect(card.answer.status).toBe(200);
+  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
+    status: 200,
+  });
+  const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
+  expect(outcome).toMatchObject({ kind: "issued" });
+  const drawers = () =>
+    venue.db.select({ id: printJobs.id }).from(printJobs).where(eq(printJobs.kind, "drawer")).all();
+  const before = drawers();
+  venue.card.scriptNextRefund({ made: "completed", answer: LOST });
+
+  const askedAt = new Date(closedAt.getTime() + 60_000).toISOString();
+  const asked = await refund(billId, card.id, {
+    applied: "5.00",
+    app: venue.appAt(clockAtIso(askedAt)),
+  });
+  expect(asked.answer).toMatchObject({
+    status: 200,
+    json: { refund: { state: "pending" }, balance: { status: "placed" } },
+  });
+  expect(await tendersOfBill(venue, billId)).toEqual([]);
+  const recoveredAt = new Date(closedAt.getTime() + HOUR).toISOString();
+  await runLoop(clockAtIso(recoveredAt));
+
+  expect(await onlyRefundOf(card.id)).toMatchObject({
+    state: "completed",
+    completedAt: recoveredAt,
+  });
+  expect(
+    venue.db
+      .select({ status: workingOrders.status, settledAt: workingOrders.settledAt })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId))
+      .get(),
+  ).toEqual({ status: "settled", settledAt: recoveredAt });
+  expect(await tendersOfBill(venue, billId)).toMatchObject([{ method: "card", amount: 1000 }]);
+  expect(fiscalRecordCount(venue, billId)).toBe(1);
+  expect(drawers()).toEqual(before);
+});
 
 describe("the evidence table (design §6b)", () => {
   const outcome = (kind: "completed" | "failed" | "pending"): RefundAnswer => ({
