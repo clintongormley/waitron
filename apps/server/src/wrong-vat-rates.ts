@@ -23,11 +23,8 @@ import {
   basisPointsToDecimal,
   centsToDecimal,
   compareDecimal,
-  decimal,
-  divideDecimal,
   isZeroDecimal,
   MONEY_SCALE,
-  multiplyDecimal,
   negateDecimal,
   shareByWeight,
   subtractDecimal,
@@ -219,22 +216,24 @@ function soldRows(
 }
 
 /**
- * A dish row's part of the set menus filed whole at one rate that it stands for. `share` is null, and
- * the row is checked by hand, where the set menu's filed row cannot be told apart from another of its
- * name, its price does not split into whole cents per set menu, or none of its dishes has a weight.
+ * A dish row's part of a set menu filed whole at one rate. `share` is null, and the row is checked by
+ * hand, where the sale's same-name whole set menu rows differ in price or rate, or none of the set
+ * menu's dishes has a price a la carte.
  */
 interface SetMenuShare {
   name: string;
-  /** One set menu's filed price, when known. */
+  /** One set menu's filed price, when the same-name rows agree on it. */
   price: Decimal | null;
+  /** Null when the same-name rows were charged different rates. */
   vatRate: number | null;
   quantity: number;
   share: Decimal | null;
-  /** The filed set menu rows the share was taken from. */
+  /** The sale's whole set menu rows of this name. */
   menuRowIds: string[];
 }
 
 interface DishLink {
+  saleId: string;
   dishRowId: string;
   instanceId: string;
   name: string;
@@ -246,111 +245,77 @@ interface MenuRow {
   id: string;
   saleId: string;
   name: string;
-  quantity: number;
-  gross: number | null;
+  gross: number;
+  vatRate: number;
 }
 
-/** Each filed dish of `saleIds` placed in a set menu, by its working line, and each set menu row
- * of theirs filed whole at one rate. */
+/**
+ * Each undivided dish row of `saleIds` by the working line it stands for in a set menu, in the
+ * order `shareSetMenus` weighs them, and each set menu row of theirs filed whole, for one set menu,
+ * at one rate.
+ */
 function setMenuRows(tx: Transaction, saleIds: readonly string[]) {
-  if (saleIds.length === 0) return { links: new Map<string, DishLink[]>(), menus: [] };
+  if (saleIds.length === 0) return { links: [], menus: [] };
   const sold = JSON.stringify([...new Set(saleIds)]);
-  const links = new Map<string, DishLink[]>();
-  for (const link of tx.all<DishLink & { saleId: string }>(sql`
+  const links = tx.all<DishLink>(sql`
     select dl.sale_id as saleId, dl.id as dishRowId, dish.set_menu_line_id as instanceId,
       menu.name as name, dish.quantity as quantity, dish.a_la_carte_unit_price as weight
     from sale_lines dl
     join sale_line_dishes dd on dd.sale_line_id = dl.id
     join working_order_lines dish on dish.id = dd.dish_line_id
     join working_order_lines menu on menu.id = dish.set_menu_line_id
-    where dl.sale_id in (select value from json_each(${sold}))
-      and dish.set_menu_role = 'dish' and dish.product_id is not null`)) {
-    const held = links.get(link.saleId);
-    if (held === undefined) links.set(link.saleId, [link]);
-    else held.push(link);
-  }
-  const menus = tx.all<MenuRow & { vatRate: number }>(sql`
-    select id, sale_id as saleId, name, quantity, line_gross as gross, vat_rate as vatRate
+    where dl.sale_id in (select value from json_each(${sold})) and dl.set_menu_part is null
+      and dish.set_menu_role = 'dish' and dish.product_id is not null
+    order by dl.sale_id, dish.line_no`);
+  const menus = tx.all<MenuRow>(sql`
+    select id, sale_id as saleId, name, line_gross as gross, vat_rate as vatRate
     from sale_lines
     where sale_id in (select value from json_each(${sold}))
-      and set_menu_role = 'set_menu' and set_menu_part is null`);
+      and set_menu_role = 'set_menu' and set_menu_part is null
+      and quantity = 1000 and line_gross is not null`);
   return { links, menus };
 }
 
 /**
- * Each dish row's share of the set menus it stands for that were filed whole at one rate: one set
- * menu's filed price divided between that set menu's filed dishes by their a la carte prices, as
- * `readLineVatRates` weighs them and `shareSetMenus` divides. The filed row is the sale's one
- * whole set menu row of the set menu's name (the issue path files a line under its working line's
- * name); same-name rows of one price and rate are interchangeable.
+ * Each dish row's share of the set menus filed whole at one rate that it stands for: the set menu's
+ * filed price divided between its filed dishes by their a la carte prices, as `readLineVatRates`
+ * weighs them and `shareSetMenus` divides. The filed row is found by the set menu's name (the issue
+ * path files a line under its working line's name, and nothing links the two); the sale's
+ * same-name rows stand in for each other when they agree on price and rate.
  */
-function setMenuShares(
-  { links, menus }: ReturnType<typeof setMenuRows>,
-  grosses: ReadonlyMap<string, Decimal>,
-): Map<string, SetMenuShare[]> {
+function setMenuShares({ links, menus }: ReturnType<typeof setMenuRows>) {
+  const instances = new Map<string, DishLink[]>();
+  for (const link of links) {
+    const dishes = instances.get(link.instanceId);
+    if (dishes === undefined) instances.set(link.instanceId, [link]);
+    else dishes.push(link);
+  }
   const shares = new Map<string, SetMenuShare[]>();
-  for (const [saleId, saleLinks] of links) {
-    const instances = new Map<string, DishLink[]>();
-    for (const link of saleLinks) {
-      const dishes = instances.get(link.instanceId);
-      if (dishes === undefined) instances.set(link.instanceId, [link]);
-      else dishes.push(link);
-    }
-    for (const dishes of instances.values()) {
-      const { name } = dishes[0]!;
-      const rows = menus.filter((row) => row.saleId === saleId && row.name === name);
-      const each = rows.map((row) => {
-        const gross = row.gross === null ? grosses.get(row.id)! : centsToDecimal(row.gross);
-        const count = row.quantity / 1000;
-        if (!Number.isInteger(count) || count === 0) return null;
-        const price = divideDecimal(gross, decimal(String(count)), MONEY_SCALE);
-        return compareDecimal(multiplyDecimal(price, decimal(String(count))), gross) === 0
-          ? `${price} ${row.vatRate}`
-          : null;
-      });
-      const kinds = new Set(each);
-      const known = kinds.size === 1 && !kinds.has(null) ? [...kinds][0]!.split(" ") : null;
-      const weighed = dishes.filter((dish) => dish.weight > 0);
-      const parts =
-        known === null || weighed.length === 0
-          ? null
-          : shareByWeight(
-              decimal(known[0]!),
-              weighed.map((dish) => centsToDecimal(dish.weight)),
-            );
-      const rates = new Set(rows.map((row) => row.vatRate));
-      for (const dish of dishes) {
-        const at = weighed.indexOf(dish);
-        const share = parts === null ? null : at === -1 ? ZERO : parts[at]!;
-        const vatRate = rates.size === 1 ? [...rates][0]! : null;
-        const price = known === null ? null : decimal(known[0]!);
-        const held = shares.get(dish.dishRowId) ?? [];
-        const same = held.find(
-          (other) =>
-            other.name === name &&
-            other.vatRate === vatRate &&
-            (other.share === null) === (share === null) &&
-            (other.price === null
-              ? price === null
-              : price !== null && compareDecimal(other.price, price) === 0),
-        );
-        if (same === undefined) {
-          held.push({
-            name,
+  for (const dishes of instances.values()) {
+    const { saleId, name } = dishes[0]!;
+    const rows = menus.filter((row) => row.saleId === saleId && row.name === name);
+    const agreed = new Set(rows.map((row) => `${row.gross} ${row.vatRate}`)).size === 1;
+    const price = agreed ? centsToDecimal(rows[0]!.gross) : null;
+    const rates = new Set(rows.map((row) => row.vatRate));
+    const parts =
+      price === null || !dishes.some((dish) => dish.weight > 0)
+        ? null
+        : shareByWeight(
             price,
-            vatRate,
-            quantity: dish.quantity,
-            share,
-            menuRowIds: rows.map((row) => row.id),
-          });
-        } else {
-          same.quantity += dish.quantity;
-          if (same.share !== null) same.share = addDecimal(same.share, share!);
-          same.menuRowIds = [...new Set([...same.menuRowIds, ...rows.map((row) => row.id)])];
-        }
-        shares.set(dish.dishRowId, held);
-      }
-    }
+            dishes.map((dish) => centsToDecimal(dish.weight)),
+          );
+    dishes.forEach((dish, at) => {
+      const held = shares.get(dish.dishRowId) ?? [];
+      held.push({
+        name,
+        price,
+        vatRate: rates.size === 1 ? rows[0]!.vatRate : null,
+        quantity: dish.quantity,
+        share: parts === null ? null : parts[at]!,
+        menuRowIds: rows.map((row) => row.id),
+      });
+      shares.set(dish.dishRowId, held);
+    });
   }
   return shares;
 }
@@ -534,10 +499,9 @@ export async function readWrongVatRates(
   const grosses = await missingGrosses(tx, [
     ...new Set([
       ...[...sold, ...correctives].filter((row) => row.lineGross === null).map((row) => row.saleId),
-      ...menuRows.menus.filter((row) => row.gross === null).map((row) => row.saleId),
     ]),
   ]);
-  const shares = setMenuShares(menuRows, grosses);
+  const shares = setMenuShares(menuRows);
   const corrected = await invoiceNumbers(tx, [
     ...new Set(correctives.map((row) => row.correctsId)),
   ]);
@@ -597,7 +561,7 @@ export async function readWrongVatRates(
       line: WrongVatRateLine | WrongVatRateHandCheck;
     }[] = [];
     const roots = new Map<string, SoldRow>();
-    const menusShared = new Map<string, { name: string; price: Decimal }>();
+    const menusShared = new Map<string, { name: string; price: Decimal | null }>();
     for (const row of soldOf.get(correction.productId) ?? []) {
       if (
         row.ownDay < correction.startsOn ||
@@ -625,24 +589,26 @@ export async function readWrongVatRates(
       for (const share of shares.get(row.lineId) ?? []) {
         if (!owned(share.vatRate)) continue;
         const head = about(row, row, null, share.quantity);
+        const setMenu = { name: share.name, price: share.price };
         if (share.share === null) {
           push({
             ...head,
             rateCharged: share.vatRate === null ? null : basisPointsToDecimal(share.vatRate),
             ...UNWORKED,
-            setMenu: { name: share.name, price: share.price },
+            setMenu,
           });
-        } else if (!isZeroDecimal(share.share)) {
+        } else if (isZeroDecimal(share.share)) {
+          continue;
+        } else {
           const rate = basisPointsToDecimal(share.vatRate!);
-          const setMenu = { name: share.name, price: share.price! };
           push({
             ...head,
             rateCharged: rate,
             ...figures(share.share, subtractDecimal(share.share, baseFromGross(share.share, rate))),
-            setMenu,
+            setMenu: { name: share.name, price: share.price! },
           });
-          for (const id of share.menuRowIds) menusShared.set(`${row.saleId} ${id}`, setMenu);
         }
+        for (const id of share.menuRowIds) menusShared.set(`${row.saleId} ${id}`, setMenu);
       }
     }
     for (const root of roots.values()) {

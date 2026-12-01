@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import {
+  kitchenCourses,
   productTakeawayVatRates,
   products,
   readLiveSeriesIdTx,
@@ -17,7 +18,9 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { previewCorrectionAmounts, recordCorrection, recordVoid } from "@waitron/core";
 import { loginWithPin } from "@waitron/identity";
 import {
+  addSetMenuDishes,
   createOptionList,
+  menuItems,
   createProduct,
   setProductVariants,
   setTakeawayVatRate,
@@ -39,6 +42,7 @@ import {
   addSpecLunch,
   discountSpecLine,
   groupLunchBillByHand,
+  groupSpecBillByHand,
   lunchBill,
   setupSetMenuSpecVenue,
   specGrouping,
@@ -52,6 +56,7 @@ import { reissue } from "./testing/reissued-receipt.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { parkOrder } from "./working-order-open.js";
 import { readWrongVatRates } from "./wrong-vat-rates.js";
 import {
@@ -1094,22 +1099,48 @@ describe("readWrongVatRates, variants and overlaps", () => {
 describe("readWrongVatRates, takeaway set menus", () => {
   /**
    * The Lunch menu at 14.00 (Soup 5.50 and Hake 12.50 at 10%, Lemonade 3.50 at `lemonade`), or two of
-   * them, taken away and paid now after `beforePaying`: answers the filed rows.
+   * them, taken away and paid now after `beforePaying`: answers the filed rows. `withWine` adds Wine
+   * (3.50 at 21%) to the Lunch menu, and the second Lunch menu takes it in place of the Lemonade.
    */
   async function lunchSold(
     lemonade: string,
     {
       twice = false,
+      withWine = false,
       prices = [550, 1250, 350],
       beforePaying,
     }: {
       twice?: boolean;
+      withWine?: boolean;
       prices?: [number, number, number];
       beforePaying?: (spec: SpecVenue, billId: string, lunch: SpecLunch) => Promise<void>;
     } = {},
   ) {
     const spec = await setupSetMenuSpecVenue(suite.db);
     const lunch = await addSpecLunch(spec);
+    const wine = withWine
+      ? await partyInTx(spec.venue, async (tx) => {
+          const { id } = await createProduct(tx, {
+            categoryId: null,
+            name: "Wine",
+            pricingUnit: "each",
+            unitPrice: "3.50",
+            takeawayVatRate: "21.00",
+          });
+          const [drink] = await tx
+            .select({ id: kitchenCourses.id })
+            .from(kitchenCourses)
+            .where(eq(kitchenCourses.name, "Drink"));
+          await tx.update(products).set({ courseId: drink!.id }).where(eq(products.id, id));
+          await addSetMenuDishes(tx, lunch.menuId, [{ productId: id, excludedVariantIds: [] }]);
+          const [item] = await tx
+            .select({ id: menuItems.id })
+            .from(menuItems)
+            .where(sql`${menuItems.menuId} = ${lunch.menuId} and ${menuItems.productId} = ${id}`);
+          lunch.versionId = await publishWorkingMenu(tx, spec.venue.tables.menuId);
+          return item!.id;
+        })
+      : null;
     await partyInTx(spec.venue, async (tx) => {
       for (const [productId, price] of [
         [spec.productIds.Soup, prices[0]],
@@ -1119,7 +1150,12 @@ describe("readWrongVatRates, takeaway set menus", () => {
         await tx.update(products).set({ unitPrice: price }).where(eq(products.id, productId));
       await setTakeawayVatRate(tx, lunch.lemonadeId, lemonade);
     });
-    const more = twice ? [lunch.items.Soup, lunch.items.Hake, lunch.items.Lemonade] : [];
+    const more =
+      wine !== null
+        ? [lunch.items.Soup, lunch.items.Hake, wine]
+        : twice
+          ? [lunch.items.Soup, lunch.items.Hake, lunch.items.Lemonade]
+          : [];
     const bill = await lunchBill(spec, lunch, lunch.versionId, more);
     await beforePaying?.(spec, bill.tabId, lunch);
     const { total } = await specGrouping(spec, bill.tabId);
@@ -1131,17 +1167,21 @@ describe("readWrongVatRates, takeaway set menus", () => {
     block.periods.flatMap((period) => period.lines);
 
   /** Corrects `productId` to 21% from 1 Nov 2026, recorded far ahead, and reads its one block. */
-  async function correctedToTwentyOne(spec: SpecVenue, productId: string) {
+  async function correctedToTwentyOne(
+    spec: SpecVenue,
+    productId: string,
+    { rate = 2100, recordedAt = "2099-01-01T10:00:00.000Z" } = {},
+  ) {
     const recordingId = randomUUID();
     await partyInTx(spec.venue, (tx) =>
       tx.insert(takeawayVatCorrections).values({
         recordingId,
         productId,
-        rate: 2100,
+        rate,
         recordedBy: spec.venue.operator.personId,
         startsOn: "2026-11-01",
         recordedOn: "2099-01-01",
-        recordedAt: "2099-01-01T10:00:00.000Z",
+        recordedAt,
       }),
     );
     const blocks = await partyInTx(spec.venue, (tx) => readWrongVatRates(tx, { recordingId }));
@@ -1214,7 +1254,7 @@ describe("readWrongVatRates, takeaway set menus", () => {
     });
   });
 
-  it("sums the shares of two identical Lunch menus on one sale, one row each", async () => {
+  it("lists each of two identical Lunch menus' Lemonade at its own share, one line each", async () => {
     const { spec, lunch, rows } = await lunchSold("10.00", { twice: true });
     expect(
       rows
@@ -1325,5 +1365,132 @@ describe("readWrongVatRates, takeaway set menus", () => {
       },
     ]);
     expect(block.totals.priceCharged).toBe("2.28");
+  });
+
+  it("lists a dish of a divided and of an undivided Lunch menu on one sale once each", async () => {
+    const { spec, rows } = await lunchSold("10.00", { withWine: true });
+    expect(rows.map((row) => [row.name, row.lineGross, row.setMenuPart, row.vatRate])).toEqual([
+      ["Soup", 0, null, 1000],
+      ["Hake", 0, null, 1000],
+      ["Lemonade", 0, null, 1000],
+      ["Soup", 358, 358, 1000],
+      ["Hake", 814, 814, 1000],
+      ["Wine", 228, 228, 2100],
+      ["Lunch menu", 1400, null, 1000],
+      ["Lunch menu", 0, -1400, 1000],
+    ]);
+
+    const block = await correctedToTwentyOne(spec, spec.productIds.Soup);
+
+    expect(
+      lemonadeLines(block).map((line) => [line.priceCharged, line.setMenu?.name ?? null]),
+    ).toEqual([
+      ["3.58", "Lunch menu"],
+      ["3.58", null],
+    ]);
+    expect(block.totals.priceCharged).toBe("7.16");
+  });
+
+  it("lists to check by hand, with no rate, the Lemonade of Lunch menus of one name filed at different rates", async () => {
+    const { spec, lunch } = await lunchSold("21.00", {
+      beforePaying: async (venue, billId, menus) => {
+        const dishes = (await specRows(venue, billId)).filter((row) => row.setMenuRole === "dish");
+        const of = (productId: string) => dishes.find((row) => row.productId === productId)!.id;
+        await groupSpecBillByHand(venue, billId, [
+          { menuId: menus.menuId, lineIds: [of(venue.productIds.Soup), of(venue.productIds.Hake)] },
+          { menuId: menus.menuId, lineIds: [of(menus.lemonadeId)] },
+        ]);
+      },
+    });
+
+    const block = await correctedToTwentyOne(spec, lunch.lemonadeId, { rate: 1000 });
+
+    expect(lemonadeLines(block)).toMatchObject([
+      { rateCharged: null, priceCharged: null, checkByHand: true, setMenu: { price: null } },
+    ]);
+  });
+
+  it("leaves out a give-back of the set menu issued after the recording, beside a correction recorded later", async () => {
+    const { spec, lunch, rows } = await lunchSold("10.00");
+    const recordedAt = new Date().toISOString();
+    const menu = rows.find((row) => row.setMenuRole === "set_menu")!;
+    await giveBackCash(spec.venue, brandSaleId(menu.saleId), "14.00", [menu.id]);
+    await correctedToTwentyOne(spec, lunch.lemonadeId, { recordedAt });
+    await correctedToTwentyOne(spec, spec.productIds.Soup);
+
+    const blocks = await partyInTx(spec.venue, (tx) =>
+      readWrongVatRates(tx, { year: 2099, period: { kind: "quarter", quarter: 1 } }),
+    );
+
+    const lemonade = blocks.find((block) => block.productId === lunch.lemonadeId)!;
+    expect(lemonadeLines(lemonade).map((line) => line.priceCharged)).toEqual(["2.28"]);
+  });
+
+  it("keeps a set menu share with the earlier of two corrections that both cover it", async () => {
+    const { spec, lunch } = await lunchSold("10.00");
+
+    const first = await correctedToTwentyOne(spec, lunch.lemonadeId, {
+      recordedAt: "2099-01-01T09:00:00.000Z",
+    });
+    const second = await correctedToTwentyOne(spec, lunch.lemonadeId);
+
+    expect(lemonadeLines(first).map((line) => line.priceCharged)).toEqual(["2.28"]);
+    expect(lemonadeLines(second)).toEqual([]);
+  });
+
+  it("lists to check by hand a give-back of a Lunch menu whose Lemonade was checked by hand", async () => {
+    const { spec, lunch, rows } = await lunchSold("10.00", {
+      twice: true,
+      beforePaying: async (venue, billId) => {
+        const [menu] = (await specRows(venue, billId)).filter(
+          (row) => row.setMenuRole === "set_menu",
+        );
+        await discountSpecLine(venue, billId, menu!.id, 5000);
+      },
+    });
+    const menu = rows.find((row) => row.setMenuRole === "set_menu" && row.lineGross === 1400)!;
+    await giveBackCash(spec.venue, brandSaleId(menu.saleId), "14.00", [menu.id]);
+
+    const block = await correctedToTwentyOne(spec, lunch.lemonadeId);
+
+    expect(
+      lemonadeLines(block).map((line) => ["checkByHand" in line, line.corrects === null]),
+    ).toEqual([
+      [true, true],
+      [true, true],
+      [true, false],
+    ]);
+  });
+
+  it("never lists a dish whose share is 0.00 because it costs nothing a la carte", async () => {
+    const { spec, lunch, rows } = await lunchSold("10.00", {
+      prices: [550, 1250, 0],
+      beforePaying: (venue, billId, menus) =>
+        groupLunchBillByHand(venue, menus, billId).then(() => {}),
+    });
+    expect(rows.map((row) => [row.name, row.lineGross, row.setMenuRole])).toContainEqual([
+      "Lunch menu",
+      1400,
+      "set_menu",
+    ]);
+    expect(rows.find((row) => row.name === "Lemonade")!.setMenuRole).toBe("dish");
+
+    const block = await correctedToTwentyOne(spec, lunch.lemonadeId);
+
+    expect(lemonadeLines(block)).toEqual([]);
+  });
+
+  it("signs an overpaid block's worked lines and leaves its lines to check by hand as they are", async () => {
+    const { spec, lunch, rows } = await lunchSold("10.00");
+    const menu = rows.find((row) => row.setMenuRole === "set_menu")!;
+    await giveBackCash(spec.venue, brandSaleId(menu.saleId), "14.00", [menu.id]);
+
+    const block = await correctedToTwentyOne(spec, lunch.lemonadeId, { rate: 400 });
+
+    expect(block.direction).toBe("overpaid");
+    expect(lemonadeLines(block).map((line) => [line.priceCharged, line.difference])).toEqual([
+      ["2.28", "0.12"],
+      [null, null],
+    ]);
   });
 });
