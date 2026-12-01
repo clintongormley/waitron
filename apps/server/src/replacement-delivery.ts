@@ -11,11 +11,11 @@ const replacementRequestKey = (saleId: string) => `replacement:${saleId}`;
 
 /**
  * Emails the replacement `saleId` of a full invoice, filed by Put this right under `personId`
- * (request key `replacement:<saleId>`), to the address the invoice it replaced last went to by
- * email (or the newest corrective of it, {@link readWayOf}), while this box can email it. Any other
- * way sends nothing. When the way was email but it cannot be sent, or reading the way or sending
- * threw, it records a failed attempt so the replacement shows as undelivered. It never throws: the
- * filing is kept whatever happens here.
+ * (request key `replacement:<saleId>`), when the way {@link readWayOf} reads for the invoice it
+ * replaced is email and this box can email it now. Any other way sends nothing. When the way was
+ * email but it cannot be sent, or reading the way or sending threw, it records a failed attempt so
+ * the replacement shows as undelivered. An error its own reads or writes raise is reported, not
+ * thrown, unless the engine ended the whole transaction.
  */
 export async function sendFiledReplacement(
   tx: Transaction,
@@ -61,8 +61,6 @@ export async function sendFiledReplacement(
     reportOptionalDocumentFailure({ operation: "sendFiledReplacement", saleId, code: outcome });
 }
 
-/** "email" while the replacement `saleId`'s send at filing is queued, sending or sent as an email;
- * null when there was none, or it failed. */
 export async function readSentReplacement(
   tx: Transaction,
   saleId: string,
