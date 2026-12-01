@@ -6,7 +6,14 @@ import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, touchContextMenu } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { current, groups } from "./till-table-order-screen.current-orders.test-helpers.js";
-import { open, places, point, pointer, q } from "./till-table-order-screen.drag.test-helpers.js";
+import {
+  hold,
+  open,
+  places,
+  point,
+  pointer,
+  q,
+} from "./till-table-order-screen.drag.test-helpers.js";
 import { orderPane, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
@@ -22,13 +29,6 @@ afterEach(() => {
 });
 
 const lead = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-select="${index}"]`);
-async function hold(target: HTMLElement) {
-  const at = point(target);
-  vi.useFakeTimers();
-  pointer(target, "pointerdown", at);
-  await vi.advanceTimersByTimeAsync(500);
-  return at;
-}
 async function drop(el: TillTableOrderScreen, target: HTMLElement, destination: HTMLElement) {
   await hold(target);
   const at = point(destination);

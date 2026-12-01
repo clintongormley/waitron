@@ -1,4 +1,4 @@
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
@@ -61,3 +61,12 @@ export function pointer(target: EventTarget, type: string, at: { x: number; y: n
 }
 
 export const places = (draft: DraftStore) => draft.lines.map((line) => line.place);
+
+/** Presses `target` and holds it past the hold time, on fake timers the caller restores. */
+export async function hold(target: Element) {
+  const at = point(target);
+  vi.useFakeTimers();
+  pointer(target, "pointerdown", at);
+  await vi.advanceTimersByTimeAsync(500);
+  return at;
+}

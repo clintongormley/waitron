@@ -9,6 +9,7 @@ import { cleanupWidgets } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import {
   baskets,
+  hold,
   open,
   places,
   point,
@@ -312,13 +313,7 @@ it.each([
     const at = point(select);
     if (shown) await take(el, 1, at);
     else {
-      vi.useFakeTimers();
-      pointer(
-        q(el, '[data-draft-select="1"]'),
-        "pointerdown",
-        point(q(el, '[data-draft-select="1"]')),
-      );
-      await vi.advanceTimersByTimeAsync(500);
+      await hold(q(el, '[data-draft-select="1"]'));
       pointer(window, "pointermove", at);
       vi.useRealTimers();
       await el.updateComplete;
@@ -339,12 +334,9 @@ it("in the narrow order panel beside the menu, no grip is drawn and a held row s
   expect(basket.getBoundingClientRect().width).toBeLessThan(315);
   expect(grip(el, 0).checkVisibility()).toBe(false);
   q(el, '[data-draft-select="0"]').scrollIntoView({ block: "center" });
-  const start = point(q(el, '[data-draft-select="0"]'));
   const at = point(heading(el, "new:1"));
   expect(at.y).toBeLessThan(innerHeight);
-  vi.useFakeTimers();
-  pointer(q(el, '[data-draft-select="0"]'), "pointerdown", start);
-  await vi.advanceTimersByTimeAsync(500);
+  await hold(q(el, '[data-draft-select="0"]'));
   pointer(window, "pointermove", at);
   pointer(window, "pointerup", at);
   vi.useRealTimers();
