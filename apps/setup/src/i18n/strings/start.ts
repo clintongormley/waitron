@@ -488,3 +488,285 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "server_fields.series_code":
     "Usa solo letras, números y los caracteres / _ . y - (hasta 21 caracteres).",
 };
+
+export const startCa: Record<keyof typeof startEn, string> = {
+  "admin.password.held_hint": "Deixa el camp en blanc per conservar la contrasenya.",
+  "admin.pin.held_hint": "Deixa el camp en blanc per conservar el PIN.",
+  "admin.cloud_expired":
+    "El servidor ja no conserva les teves credencials d’administració. Torna a introduir la contrasenya i el PIN per continuar.",
+  "cloud_sign_in.heading": "Connecta’t a Waitron Cloud",
+  "cloud_sign_in.copy":
+    "Inicia sessió o crea un compte. Waitron connectarà aquest servidor quan desis el local.",
+  "cloud_sign_in.sign_in": "Inicia sessió a Waitron Cloud",
+  "cloud_sign_in.skip": "Omet",
+  "cloud_sign_in.error":
+    "No s’ha completat l’inici de sessió al Cloud. Torna-ho a provar o tria Omet per acabar la configuració manualment.",
+
+  "emergency.heading": "Inicia el local al núvol",
+  "emergency.authenticator":
+    "Necessites una aplicació d’autenticació que hagis configurat a Waitron abans que fallés el servidor. Aquí no la pots configurar.",
+  "emergency.no_passkeys": "Aquí no pots fer servir claus d’accés.",
+  "emergency.email": "Correu electrònic",
+  "emergency.email_invalid": "Introdueix una adreça electrònica vàlida.",
+  "emergency.password": "Contrasenya",
+  "emergency.code": "Codi de l’autenticador",
+  "emergency.recovery_code": "Codi de recuperació",
+  "emergency.use_recovery": "Fes servir un codi de recuperació",
+  "emergency.use_authenticator": "Fes servir un codi de l’autenticador",
+  "emergency.sign_in": "Inicia sessió",
+  "emergency.invalid": "El correu electrònic, la contrasenya o el codi són incorrectes.",
+  "emergency.permission":
+    "El teu rol no et permet iniciar el local en un altre servidor. Inicia sessió amb un altre compte o fes servir el compte del propietari al Cloud.",
+  "emergency.expired": "La teva sessió ha caducat. No s’ha iniciat res. Torna a iniciar sessió.",
+  "emergency.throttled": "Massa intents d’iniciar sessió. Espera un minut i torna-ho a provar.",
+  "emergency.unavailable":
+    "No s’ha pogut contactar amb aquesta còpia. Torna-ho a provar o obre el compte del propietari al Cloud.",
+  "emergency.account": "Inicia sessió al compte del propietari al Cloud",
+  "emergency.not_started":
+    "El local encara no s’ha iniciat aquí. La declaració i l’activació no estan disponibles de moment.",
+  "emergency.actor": "Sessió iniciada com a {name}.",
+  "emergency.stops": "Aquesta còpia deixarà de funcionar com a molt tard el",
+  "emergency.sign_out": "Tanca la sessió",
+  "emergency.fix_fields": "Corregeix els camps marcats per iniciar sessió.",
+  "emergency.required": "Introdueix aquest valor.",
+  "emergency.loading": "S’està llegint aquesta còpia…",
+  "emergency.retry": "Torna-ho a provar",
+  "emergency.source_contact": "Últim contacte del Cloud amb el servidor anterior:",
+  "emergency.source_contact_unknown":
+    "El Cloud no sap quan va ser l’últim contacte amb el servidor anterior.",
+  "emergency.status_unavailable": "No s’ha pogut consultar l’estat al Cloud.",
+  "emergency.status_source_recent":
+    "El Cloud ha detectat un contacte recent amb el servidor anterior. Torna a carregar la pàgina per comprovar-ho.",
+  "emergency.status_setting_off":
+    "L’arrencada d’emergència està desactivada. Obre el compte del propietari al Cloud per activar-la.",
+  "emergency.status_level_inactive":
+    "L’arrencada d’emergència necessita un pla Connectat actiu. Consulta el pla al compte del Cloud.",
+  "emergency.status_no_payment_method":
+    "L’arrencada d’emergència necessita un mètode de pagament. Obre el compte del propietari al Cloud per afegir-n’hi un.",
+  "emergency.status_not_provisioned":
+    "El Cloud encara no pot iniciar aquest local. Consulta’n la disponibilitat al compte del Cloud.",
+  "emergency.status_state_not_ready":
+    "El Cloud no ha pogut comprovar si l’arrencada d’emergència està disponible.",
+  "emergency.check_status": "Torna-ho a comprovar",
+
+  "connection.heading": "És segura aquesta pàgina?",
+  "connection.check_address_bar": "Mira la barra d’adreces del navegador. Si hi diu",
+  "connection.warning_words": "No segur",
+  "connection.install_before_continuing":
+    ", instal·la el certificat d’aquest servidor abans de continuar.",
+  "connection.install_certificate": "Instal·la el certificat",
+  "connection.checking": "S’està comprovant la connexió…",
+  "connection.continue": "Continua amb la configuració",
+  "connection.join": "Uneix-te o recupera",
+  "connection.join_hint": "Per unir-te a un restaurant o recuperar-lo no et cal el certificat.",
+
+  "role.heading": "Uneix-te a un restaurant existent o recupera’l",
+  "role.intro":
+    "Restaura una còpia de seguretat en aquest servidor quan no n’hi hagi cap altre en funcionament amb dades més recents del restaurant. Si el servidor anterior ja no hi és, pots reconstruir el restaurant a partir de la còpia contínua del teu contenidor. Una rèplica només pot prendre el relleu després d’incorporar-se a un servidor principal en funcionament.",
+  "role.mirror.heading": "Afegeix un node rèplica",
+  "role.mirror.copy":
+    "Aquest servidor s’incorpora al servidor principal i conserva una còpia de les dades del restaurant. Un cop incorporat, pot prendre el relleu mitjançant un traspàs des de la pàgina Servidors del servidor principal o amb un canvi d’emergència si el servidor principal falla. Un servidor nou no es pot incorporar a un servidor principal que ja no hi és. En aquest cas, tria Restaura des d’una còpia de seguretat o Restaura des del meu contenidor.",
+  "role.restore.heading": "Restaura des d’una còpia de seguretat",
+  "role.restore.copy":
+    "Recupera el restaurant en aquest servidor nou des d’una còpia de seguretat xifrada de Waitron quan no hi hagi cap altre servidor en funcionament amb dades més recents del restaurant.",
+  "role.bucket.heading": "Restaura des del meu contenidor",
+  "role.bucket.copy":
+    "Reconstrueix el restaurant en aquest servidor nou a partir de la còpia contínua del teu contenidor quan el servidor anterior ja no hi sigui. Necessites les dades del contenidor, les claus d’accés i la clau mestra.",
+  "role.back": "Enrere",
+
+  "connect.heading": "Uneix-te al servidor principal",
+  "connect.intro":
+    "Aquest servidor s’incorpora al servidor principal com a servidor de reserva. Manté al dia una còpia de les dades del local. Pot prendre el relleu si el servidor principal falla o si tries fer un traspàs planificat.",
+  "connect.primary_url.label": "Adreça del servidor principal",
+  "connect.primary_url.error": "Introdueix l’adreça del servidor principal.",
+  "connect.primary_url.refused":
+    "Aquesta adreça no es pot fer servir. Introdueix el nom del servidor principal començant per https://, per exemple https://waitron.local. No s’accepten adreces IP de la xarxa del local com ara https://192.168.1.10.",
+  "connect.primary_url.hint": "https://waitron.local",
+  "connect.fix_fields": "Corregeix els camps marcats per continuar.",
+  "connect.back": "Enrere",
+  "connect.join": "Uneix-te",
+  "connect.start_again": "Torna a començar",
+  "connect.no": "No",
+  "connect.try_again": "Torna-ho a provar",
+  "connect.finish.bundle_fetch_failed":
+    "Aquest servidor no ha pogut obtenir del servidor principal una còpia que superi les comprovacions. No s’ha instal·lat res. A la pàgina Servidors del servidor principal, tria Treu del local a la fila d’aquest servidor i després Treu de la llista. A continuació, tria Torna a començar aquí per obtenir un codi nou.",
+  "connect.confirm.bundle_fetch_failed":
+    "Aquest servidor no ha rebut una resposta vàlida del servidor principal a la sol·licitud d’incorporació. Comprova que el servidor principal estigui encès i torna a triar Uneix-te.",
+  "connect.reading": "S’està comprovant la incorporació d’aquest servidor…",
+  "connect.waiting.open_link": "Obre la pàgina Servidors del servidor principal",
+  "connect.waiting.open_after": " i tria Comprova al costat de la sol·licitud d’aquest servidor.",
+  "connect.waiting.lead": "El servidor principal mostra aquest codi?",
+  "connect.waiting.confirmed": "Ara tria Afegeix com a servidor de reserva al servidor principal.",
+  "connect.waiting.time_left": "Temps restant: {minutes} min",
+  "connect.approved": "El servidor principal ha afegit aquest servidor.",
+  "connect.approved.finishing": "Aquest servidor s’està acabant d’incorporar…",
+  "connect.elsewhere":
+    "S’ha iniciat una incorporació des d’una altra pàgina o dispositiu. Aquesta pàgina no en pot mostrar el codi. Si tries Torna a començar per iniciar-ne una aquí, es tancarà la de l’altra pàgina.",
+  "connect.replaced":
+    "La incorporació d’aquesta pàgina s’ha tancat des d’una altra pàgina o dispositiu. El codi ja no és vàlid. Tria Torna a començar per obtenir un codi nou.",
+  "connect.ended.dismissed":
+    "Al servidor principal s’ha descartat aquesta sol·licitud o s’ha respost No. Tria Torna a començar per tornar-ho a demanar.",
+  "connect.ended.cancelled":
+    "S’ha cancel·lat la sol·licitud. El codi ja no és vàlid i no s’ha enviat res. Tria Torna a començar per obtenir un codi nou.",
+  "connect.ended.stopped":
+    "El servidor principal s’ha aturat mentre aprovava aquest servidor. No s’ha instal·lat res. A la pàgina Servidors del servidor principal, tria Treu del local a la fila d’aquest servidor i després Treu de la llista. A continuació, tria Torna a començar aquí.",
+  "connect.ended.membership_full": "La llista de servidors del servidor principal és plena.",
+  "connect.ended.membership_full_after_link":
+    " i inicia sessió. Si ja hi ha un servidor retirat, tria Treu de la llista a la seva fila. Si no, tria Treu del local en un servidor que ja no facis servir i després Treu de la llista. A continuació, tria Torna a començar aquí.",
+  "connect.ended.unknown":
+    "El servidor principal ha tancat la sol·licitud. El codi ja no és vàlid i no s’ha enviat res. Tria Torna a començar per obtenir un codi nou.",
+  "connect.ended.code_taken":
+    "El servidor principal necessita que aquest servidor torni a sol·licitar la incorporació. Tria Torna a començar.",
+  "connect.ended.invalid":
+    "El servidor principal no ha pogut llegir la sol·licitud d’aquest servidor. Tria Torna a començar. Si torna a passar, comprova que tots dos servidors tinguin la mateixa versió de Waitron.",
+  "connect.failed":
+    "La incorporació s’ha interromput. El codi ja no és vàlid i no s’ha enviat res. Tria Torna a començar per obtenir un codi nou.",
+  "connect.failed.not_found":
+    "El servidor principal ja no té aquesta sol·licitud. El termini s’ha esgotat o el servidor principal s’ha reiniciat. Tria Torna a començar.",
+  "connect.failed.copy_invalid":
+    "El servidor principal ha aprovat aquest servidor, però la còpia que ha enviat no ha superat les comprovacions. No s’ha instal·lat res. A la pàgina Servidors del servidor principal, tria Treu del local a la fila d’aquest servidor i després Treu de la llista. A continuació, tria Torna a començar aquí.",
+  "connect.refusal.join_invalid":
+    "El servidor principal no ha pogut llegir la sol·licitud d’aquest servidor. Torna a triar Uneix-te. Si torna a passar, comprova que tots dos servidors tinguin la mateixa versió de Waitron.",
+  "connect.refusal.join_not_found":
+    "El servidor principal ja no té aquesta sol·licitud. El termini s’ha esgotat o el servidor principal s’ha reiniciat. Torna a triar Uneix-te.",
+  "connect.refusal.join_address_mismatch":
+    "El servidor principal ha rebut la sol·licitud des d’una adreça de xarxa que no pertany a aquest servidor. Pot ser que algun element de la xarxa la reenviï. Torna a triar Uneix-te. Si torna a passar, comprova què hi ha connectat entre els dos servidors.",
+  "connect.refusal.join_code_taken":
+    "El servidor principal necessita que aquest servidor torni a sol·licitar la incorporació. Torna a triar Uneix-te.",
+  "connect.refusal.join_full_address":
+    "El servidor principal ha rebut massa sol·licituds des de l’adreça d’aquest servidor en l’últim minut. Espera un minut i torna a triar Uneix-te.",
+  "connect.refusal.join_full_network":
+    "El servidor principal ha rebut massa sol·licituds d’incorporació des de la xarxa en l’últim minut. Espera un minut i torna a triar Uneix-te. Si continua passant, algun element de la xarxa les està enviant.",
+  "connect.refusal.join_full_listed":
+    "Ja hi ha {max} servidors més que han demanat incorporar-se al servidor principal. A la seva pàgina Servidors, descarta les sol·licituds que no reconeguis i torna a triar Uneix-te aquí.",
+  "connect.refusal.join_full_recent":
+    "El servidor principal ha rebut {max} sol·licituds d’incorporació en els últims {minutes} minuts. S’hi compten les que s’han tancat amb No o Torna a començar, que ja no apareixen a la pàgina Servidors. Espera fins a {retryAt} i torna a triar Uneix-te. Si descartes una sol·licitud a la pàgina Servidors, alliberaràs un lloc abans.",
+  "connect.refusal.join_waiting":
+    "Aquest servidor ja està esperant per incorporar-se o encara està tancant l’última sol·licitud. Tria Torna a començar per cancel·lar-la i fer-ne una de nova.",
+  "connect.refusal.join_approving":
+    "El servidor principal ja està afegint aquest servidor. La sol·licitud no es pot tancar des d’aquí. Espera un moment. Aquest servidor s’acabarà d’incorporar o la pàgina et dirà què ha fallat.",
+  "connect.refusal.join_in_use":
+    "La incorporació d’aquest servidor està oberta en una altra pàgina o dispositiu. Continua allà. Si la pàgina està tancada, espera 15 segons i tria Torna a començar aquí.",
+  "connect.refusal.join_handle_invalid":
+    "La incorporació s’ha iniciat en una altra pàgina o dispositiu. Aquesta pàgina no la pot acabar. Continua allà o tria Torna a començar.",
+  "connect.refusal.unreachable":
+    "Aquest servidor no ha rebut cap resposta vàlida del servidor principal en aquesta adreça. Comprova l’adreça i que el servidor principal estigui encès. Després, torna a triar Uneix-te.",
+  "connect.refusal.clocks_apart":
+    "Hi ha més de 10 minuts de diferència entre els rellotges dels dos servidors. El principal marca {primaryAt} i aquest servidor marca {standbyAt}. Si l’hora d’aquest servidor és incorrecta, connecta’l a internet durant un minut perquè posi el rellotge a l’hora i torna a triar Uneix-te.",
+  "connect.refusal.name_taken":
+    "Aquest servidor ha triat un nom que ja fa servir un altre servidor del local. No s’ha canviat res. Torna a triar Uneix-te perquè triï un nom nou.",
+  "connect.refusal.insecure":
+    "Aquesta pàgina no fa servir una connexió segura, així que no pots incorporar el servidor des d’aquí. Obre la pàgina de configuració d’aquest servidor en una adreça que comenci per https:// i torna-ho a provar.",
+  "connect.refusal.adopt_incomplete":
+    "Un intent anterior d’incorporar aquest servidor es va interrompre. Torna a carregar la pàgina per veure com resoldre-ho.",
+  "connect.refusal.generic":
+    "El servidor no ha pogut completar l’acció ara mateix. Comprova l’adreça i que el servidor principal estigui encès. Després, torna-ho a provar.",
+
+  "mode.heading": "Configura aquest servidor",
+  "mode.other_box":
+    "En aquesta xarxa ja hi ha un altre servidor Waitron amb un restaurant en funcionament.",
+  "mode.join_spare.heading": "Uneix-te com a servidor de reserva",
+  "mode.join_spare.copy":
+    "Afegeix aquest servidor com a reserva del restaurant que ja està en funcionament. Pot prendre el relleu si el servidor principal falla.",
+  "mode.others.heading": "Altres opcions",
+  "mode.demo.heading": "Demostració",
+  "mode.demo.copy":
+    "Un servidor per practicar. No s’envia res a l’Agència Tributària. Pots provar-lo i descartar-lo amb tranquil·litat.",
+  "mode.prepare.heading": "Prepara el teu restaurant",
+  "mode.prepare.copy":
+    "Introdueix les cartes, el personal i els plànols del teu restaurant i practica amb pagaments de prova. No s’envia res a l’Agència Tributària.",
+  "mode.live.heading": "Inicia un restaurant nou",
+  "mode.live.copy":
+    "Cada venda s’envia a l’Agència Tributària (AEAT). Més endavant no ho podràs canviar.",
+  "mode.existing.heading": "Uneix-te a un restaurant o recupera’l",
+  "mode.existing.copy":
+    "Afegeix aquest servidor com a reserva d’un restaurant que ja està en funcionament o recupera’n un des d’una còpia de seguretat.",
+  "mode.recover.heading": "Recupera un restaurant",
+  "mode.recover.copy": "Recupera un restaurant des d’una còpia de seguretat.",
+  "mode.confirm.heading": "Aquesta decisió és permanent",
+  "mode.confirm.warning":
+    "Un restaurant nou envia cada venda a l’Agència Tributària (AEAT) i MAI es pot convertir en un restaurant de demostració. És una decisió permanent.",
+  "mode.confirm.understand": "Entenc que no es pot desfer",
+  "mode.confirm.back": "Enrere",
+  "mode.confirm.button": "Inicia un restaurant nou",
+
+  "admin.heading": "El teu compte",
+  "admin.intro":
+    "Crea el compte que gestionarà aquest servidor. Més endavant hi podràs afegir més persones.",
+  "admin.first_names.label": "Nom o noms",
+  "admin.first_names.error": "Introdueix el teu nom o noms.",
+  "admin.first_names.hint": "Tal com consta al document d’identitat",
+  "admin.last_names.label": "Cognom o cognoms",
+  "admin.last_names.error": "Introdueix el teu cognom o cognoms.",
+  "admin.last_names.hint": "Tal com consta al document d’identitat",
+  "admin.display_name.label": "Nom visible",
+  "admin.display_name.error": "Introdueix el teu nom visible.",
+  "admin.display_name.hint": "El nom que veu la resta del personal",
+  "admin.email.label": "Correu electrònic",
+  "admin.email.error": "Introdueix el teu correu electrònic.",
+  "admin.email.hint": "Per iniciar sessió i recuperar el compte",
+  "admin.password.label": "Contrasenya",
+  "admin.password.error": "Introdueix la teva contrasenya.",
+  "admin.password.hint": "Per iniciar sessió al tauler",
+  "admin.pin.label": "PIN",
+  "admin.pin.error": "Introdueix el teu PIN.",
+  "admin.pin.hint": "Xifres per iniciar sessió a la caixa",
+  "admin.show_password": "Mostra la contrasenya",
+  "admin.hide_password": "Amaga la contrasenya",
+  "admin.password_shown": "Contrasenya visible",
+  "admin.password_hidden": "Contrasenya amagada",
+  "admin.show_pin": "Mostra el PIN",
+  "admin.hide_pin": "Amaga el PIN",
+  "admin.fix_fields": "Corregeix els camps marcats per continuar.",
+  "admin.back": "Enrere",
+  "admin.next": "Següent",
+
+  "old_box.problem": "Confirma que el servidor anterior està apagat definitivament.",
+  "old_box.wrote_at": "El servidor anterior va escriure dades al seu contenidor el",
+  "old_box.unchecked":
+    "No s’ha pogut comprovar si el servidor anterior continua escrivint al seu contenidor.",
+  "old_box.consequence":
+    "Si encara funciona, dos servidors farien vendes a partir dels mateixos registres, i això no es pot desfer. Apaga’l definitivament abans de continuar.",
+  "old_box.gone": "El servidor anterior està apagat definitivament.",
+
+  "server_fields.legal_name":
+    "El nom pot tenir com a màxim 120 caràcters. Elimina els caràcters ocults que els registres de l’Agència Tributària no admeten. Normalment n’hi ha prou d’escriure el nom en lloc d’enganxar-lo.",
+  "server_fields.tax_id": "Comprova el NIF. Cada negoci nou ha de tenir el seu.",
+  "server_fields.taxpayer_domicile": "Introdueix el domicili fiscal complet del negoci.",
+  "server_fields.day_cutover":
+    "Aquesta hora no és vàlida. Introdueix una hora entre les 00:00 i les 23:59, per exemple 04:00.",
+  "server_fields.series_code":
+    "Fes servir només lletres, números i els caràcters / _ . i -, fins a un màxim de 21 caràcters.",
+};
+
+export const startValencia = {
+  "admin.cloud_expired":
+    "El servidor ja no conserva les teues credencials d’administració. Torna a introduir la contrasenya i el PIN per a continuar.",
+  "cloud_sign_in.copy":
+    "Inicia sessió o crea un compte. Waitron connectarà este servidor quan guardes el local.",
+  "emergency.authenticator":
+    "Necessites una aplicació d’autenticació que hages configurat a Waitron abans que fallara el servidor. Ací no la pots configurar.",
+  "emergency.no_passkeys": "Ací no pots fer servir claus d’accés.",
+  "emergency.expired": "La teua sessió ha caducat. No s’ha iniciat res. Torna a iniciar sessió.",
+  "emergency.not_started":
+    "El local encara no s’ha iniciat ací. La declaració i l’activació no estan disponibles de moment.",
+  "emergency.required": "Introduïx este valor.",
+  "connection.heading": "És segura esta pàgina?",
+  "connection.install_before_continuing":
+    ", instal·la el certificat d’este servidor abans de continuar.",
+  "connect.primary_url.error": "Introduïx l’adreça del servidor principal.",
+  "connect.waiting.lead": "El servidor principal mostra este codi?",
+  "mode.heading": "Configura este servidor",
+  "mode.other_box":
+    "En esta xarxa ja hi ha un altre servidor Waitron amb un restaurant en funcionament.",
+  "mode.confirm.heading": "Esta decisió és permanent",
+  "admin.first_names.error": "Introduïx el teu nom o noms.",
+  "admin.last_names.error": "Introduïx el teu cognom o cognoms.",
+  "admin.display_name.error": "Introduïx el teu nom visible.",
+  "admin.email.error": "Introduïx el teu correu electrònic.",
+  "admin.password.error": "Introduïx la teua contrasenya.",
+  "admin.pin.error": "Introduïx el teu PIN.",
+  "server_fields.taxpayer_domicile": "Introduïx el domicili fiscal complet del negoci.",
+  "server_fields.day_cutover":
+    "Esta hora no és vàlida. Introduïx una hora entre les 00:00 i les 23:59, per exemple 04:00.",
+} satisfies Partial<typeof startCa>;

@@ -5,6 +5,7 @@ import { restoreEn } from "./strings/restore.js";
 import { shellEn } from "./strings/shell.js";
 import { startEn } from "./strings/start.js";
 import { venueEn } from "./strings/venue.js";
+import { t } from "./t.js";
 
 const areas: Record<string, object> = {
   shell: shellEn,
@@ -59,4 +60,18 @@ it("keeps the Spanish source-wait wording broad enough for local and server-list
   expect(es["handover.source"]).toBe(
     "El último intento no pudo completar este paso del traspaso. Comprueba la alimentación, las conexiones y el espacio libre de ambos servidores, y la entrada del servidor antiguo en la lista de servidores.",
   );
+});
+
+it.each([
+  [
+    "shell.document_title",
+    "Waitron — configura el teu servidor",
+    "Waitron — configura el teu servidor",
+  ],
+  ["file_input.drop", "Arrossega un fitxer aquí", "Arrossega un fitxer ací"],
+  ["connection.heading", "És segura aquesta pàgina?", "És segura esta pàgina?"],
+  ["venue.heading", "La teva botiga", "La teua botiga"],
+] as const)("looks up the staged setup words for %s", (key, catalan, valencian) => {
+  expect(t(key, "ca-ES")).toBe(catalan);
+  expect(t(key, "ca-ES-valencia")).toBe(valencian);
 });
