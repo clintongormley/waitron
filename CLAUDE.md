@@ -530,8 +530,9 @@ Receipts moved on 2026-11-24 are in [conventions-ui](docs/developers/conventions
   `venue.db` first and `node.db` after, so a re-run repairs `node.db` (a signing key is the stated
   exception); write `node.db` through `withNodeTransaction`, since `withTransaction` refuses the node
   handle at compile time.** Nothing guards the first two. [Rules and sites](docs/developers/conventions-data.md#a-local-row-belongs-to-one-node-so-no-foreign-key-may-join-a-local-table-to-a-ledgerstate-one).
-- **Housekeeping writes must not take reads down on a full disk.** Last-seen stamps give way;
-  reads that must answer while a change waits use `withWriteLock` turns without draining, a stated
+- **Housekeeping writes must not take reads down on a full disk.** Last-seen stamps give way.
+  A read that writes nothing reads committed rows through `deps.db` (see conventions-data.md), and a
+  read that must see this box's waiting change uses `withWriteLock` turns without draining, a stated
   exception to one transaction per route. Guard: `apps/server/src/start-full-disk.e2e.test.ts`,
   weaker than the rule.
 - **A read taken while ANOTHER caller's write transaction is open sees committed rows only.** Three

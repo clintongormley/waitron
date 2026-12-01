@@ -401,11 +401,15 @@ it("writes a keepalive while another caller holds the write lock", async () => {
 });
 
 const nextTransactions = [
-  ["an empty transaction", () => {}],
+  ["an empty transaction", () => undefined],
   [
     "a writing transaction",
-    async (tx: Transaction) => {
-      await tx.insert(menus).values({ name: "Next write" });
+    async (tx: Transaction, zoneId: string) => {
+      const [table] = await tx
+        .insert(diningTables)
+        .values({ zoneId, label: "T10" })
+        .returning({ id: diningTables.id });
+      return table!.id;
     },
   ],
 ] as const;
@@ -464,13 +468,14 @@ it.each(nextTransactions)("delivers an outside change on %s", async (_, next) =>
     );
     expect(stillWaiting.rows[0]!.n).toBe(2);
     const beforeWrite = bus.position;
-    await withTransaction(suite.db, next);
+    const nextTableId = await withTransaction(suite.db, (tx) => next(tx, zone.id));
     expect(bus.changedSince(beforeWrite, [{ type: "dining_tables" }])).toEqual([
       { type: "dining_tables" },
     ]);
     const delivered = new TextDecoder().decode((await reader.read()).value);
     expect(delivered).toContain("event: change");
     expect(delivered).toContain(table!.id);
+    if (nextTableId !== undefined) expect(delivered).toContain(nextTableId);
   } finally {
     await reader.cancel();
     unsubscribe();

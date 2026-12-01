@@ -344,7 +344,7 @@ process serving the dashboard, not "the server": promotion and deployment stampi
 `db.transaction`, and provisioning, the cold restore and the dev scripts write a venue database from
 their own process. A write outside `withTransaction` is late rather than lost, because the drain
 takes every row it finds on the next `withTransaction` in the serving process
-(`apps/server/src/live-api.test.ts`, "delivers an outside change on"). The event
+(`apps/server/src/live-api.test.ts`, "delivers an outside change on an empty transaction"). The event
 stream's session re-checks and reads through the venue database handle alone leave those rows
 waiting. A write through `withTransaction` in a different process drains the rows there,
 so the dashboard misses them.
