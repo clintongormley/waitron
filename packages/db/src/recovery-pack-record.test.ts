@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { CORE_MIGRATIONS } from "./migrations.js";
+import { RECOVERY_PACK_SETTINGS, readPackRecord, savePackRecord } from "./index.js";
+import { settings } from "./schema/settings.js";
+import { seedPerson } from "./testing/seed.js";
+import { useVenueDb } from "./testing/venue-db.js";
+import { withTransaction } from "./tenancy.js";
+
+const record = {
+  number: 3,
+  madeAt: "2026-11-30T10:15:00.000Z",
+  madeBy: null,
+  cloudQr: true,
+  masterKeyPack: 2,
+};
+
+describe("the recovery pack record", () => {
+  const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+
+  it("answers null while nothing is saved", async () => {
+    expect(await readPackRecord(suite.db)).toBeNull();
+  });
+
+  it("reads back what was saved, with the maker as the document's saver", async () => {
+    const madeBy = await seedPerson(suite.db);
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, { ...record, madeBy }));
+    expect(await readPackRecord(suite.db)).toEqual({ ...record, madeBy });
+    const next = { ...record, number: 4, madeBy: null, cloudQr: false };
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, next));
+    expect(await withTransaction(suite.db, (tx) => readPackRecord(tx))).toEqual(next);
+    expect(await suite.db.select().from(settings)).toMatchObject([
+      { module: "recovery_pack", revision: 2, updatedBy: null },
+    ]);
+  });
+
+  it("is declared as a core document that never travels in an export", () => {
+    expect(RECOVERY_PACK_SETTINGS).toMatchObject({
+      module: "recovery_pack",
+      version: 1,
+      transfers: false,
+    });
+  });
+
+  it("refuses any other field, a master key pack outside 1 to its number, and a non-yes/no cloudQr", () => {
+    const parse = RECOVERY_PACK_SETTINGS.parse;
+    expect(parse(record)).toEqual({ ok: true, doc: record });
+    expect(parse({ ...record, masterKeyPack: 3 })).toEqual({
+      ok: true,
+      doc: { ...record, masterKeyPack: 3 },
+    });
+    expect(parse({ ...record, masterKeyPack: 1 }).ok).toBe(true);
+    expect(parse({ ...record, received: true })).toEqual({ ok: false, field: "received" });
+    expect(parse({ ...record, masterKeyPack: 4 })).toEqual({ ok: false, field: "masterKeyPack" });
+    expect(parse({ ...record, masterKeyPack: 0 })).toEqual({ ok: false, field: "masterKeyPack" });
+    expect(parse({ ...record, masterKeyPack: 1.5 })).toEqual({
+      ok: false,
+      field: "masterKeyPack",
+    });
+    expect(parse({ ...record, cloudQr: "yes" })).toEqual({ ok: false, field: "cloudQr" });
+    expect(parse({ ...record, cloudQr: 1 })).toEqual({ ok: false, field: "cloudQr" });
+    expect(parse({ ...record, number: 0, masterKeyPack: 0 })).toEqual({
+      ok: false,
+      field: "number",
+    });
+    expect(parse({ ...record, number: "3" })).toEqual({ ok: false, field: "number" });
+    expect(parse({ ...record, madeAt: "yesterday" })).toEqual({ ok: false, field: "madeAt" });
+    expect(parse({ ...record, madeBy: "Ana" })).toEqual({ ok: false, field: "madeBy" });
+    expect(parse({ ...record, cloudQr: undefined })).toEqual({ ok: false, field: "cloudQr" });
+    expect(parse([record])).toEqual({ ok: false, field: "doc" });
+    expect(parse(null)).toEqual({ ok: false, field: "doc" });
+  });
+
+  it("refuses to save a record its parse refuses", async () => {
+    await expect(
+      withTransaction(suite.db, (tx) => savePackRecord(tx, { ...record, masterKeyPack: 9 })),
+    ).rejects.toMatchObject({
+      code: "settings.invalid",
+      params: { module: "recovery_pack", field: "masterKeyPack" },
+    });
+    expect(await readPackRecord(suite.db)).toBeNull();
+  });
+});

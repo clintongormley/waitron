@@ -7,7 +7,6 @@ import {
   insertRecoveryPack,
   markRecoveryPackReceived,
   nextMasterKeyNumber,
-  nextRecoveryPackNumber,
   readRecoveryPack,
   readCurrentMasterKey,
   readRecoveryPacks,
@@ -39,6 +38,8 @@ import {
 import {
   drawRecoveryPack,
   masterKeyHolders,
+  nextPackNumber,
+  savePrintedPack,
   type PackMasterKey,
 } from "./backup-recovery-pack-output.js";
 import { keepOldPackUntil, namedMasterKeyPack, packStatus } from "./backup-recovery-pack-status.js";
@@ -200,7 +201,7 @@ async function makePack(
       ? await printedMasterKey(tx, (request as { masterKey: string }).masterKey)
       : { ...newMasterKey.made, number: await nextMasterKeyNumber(tx) };
   const venue = await readVenue(tx);
-  const number = await nextRecoveryPackNumber(tx, nodeId);
+  const { number, record: previous } = await nextPackNumber(tx, nodeId);
   const { pdf, record } = await drawRecoveryPack(
     {
       locale: request.locale,
@@ -216,6 +217,8 @@ async function makePack(
     },
   );
   await insertRecoveryPack(tx, record);
+  if (newMasterKey === undefined)
+    await savePrintedPack(tx, record, previous?.masterKeyPack ?? number);
   return {
     number,
     madeAt,

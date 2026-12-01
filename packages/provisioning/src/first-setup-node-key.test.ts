@@ -8,9 +8,9 @@ import { sql } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
   insertMasterKey,
-  insertRecoveryPack,
   masterKeys,
   readCurrentMasterKey,
+  readPackRecord,
   readRecoveryPacks,
   recoveryPacks,
   stampDeployment,
@@ -356,58 +356,56 @@ it("answers the staged master key as printed, with its name, and never writes it
   expect(written).not.toContain(masterKey.replaceAll(" ", ""));
 });
 
-it("a re-run finds pack 1 and writes nothing", async () => {
+it("a re-run finds master key row 1 and writes nothing", async () => {
   const f = await fixture();
   const state = await f.committed();
   const stage = f.staged!.stage;
   await stampDeployment(database.db, "preproduction");
   await f.keys.installStagedNodeKey(database.db, state, stage);
+  const record = await readPackRecord(database.db);
+  const [masterKey] = await storedMasterKeys();
+  expect(record).toEqual({
+    number: 1,
+    madeAt: masterKey!.madeAt.toISOString(),
+    madeBy: null,
+    cloudQr: false,
+    masterKeyPack: 1,
+  });
   const packs = await readRecoveryPacks(database.db, stage.nodeId);
   const masterKeys = await storedMasterKeys();
   const keys = await storedKeys();
   await f.coordinator.run((hold) => f.keys.installStagedNodeKey(database.db, state, stage, hold));
+  expect(await readPackRecord(database.db)).toEqual(record);
   expect(await readRecoveryPacks(database.db, stage.nodeId)).toEqual(packs);
   expect(await storedMasterKeys()).toEqual(masterKeys);
   expect(await storedKeys()).toEqual(keys);
 });
 
-it.each(["no master key", "another master key"] as const)(
-  "refuses a re-run that finds pack 1 and %s, writing nothing",
-  async (current) => {
-    const f = await fixture();
-    const state = await f.committed();
-    const stage = f.staged!.stage;
-    await stampDeployment(database.db, "preproduction");
-    await withTransaction(database.db, async (tx) => {
-      await insertRecoveryPack(tx, {
-        nodeId: stage.nodeId,
-        number: 1,
-        madeAt: new Date(),
-        madeBy: null,
-        parts: [],
-      });
-      if (current === "another master key") {
-        const other = makeMasterKey();
-        const publicKey = sealingPublicKey(other);
-        await insertMasterKey(tx, {
-          name: masterKeyName(publicKey, "2026-10-16"),
-          checkValue: masterKeyCheckValue(other),
-          publicKey,
-          madeAt: new Date(),
-          madeBy: null,
-        });
-      }
+it("refuses a re-run finding another master key, writing nothing", async () => {
+  const f = await fixture();
+  const state = await f.committed();
+  const stage = f.staged!.stage;
+  await stampDeployment(database.db, "preproduction");
+  await withTransaction(database.db, async (tx) => {
+    const other = makeMasterKey();
+    const publicKey = sealingPublicKey(other);
+    await insertMasterKey(tx, {
+      name: masterKeyName(publicKey, "2026-10-16"),
+      checkValue: masterKeyCheckValue(other),
+      publicKey,
+      madeAt: new Date(),
+      madeBy: null,
     });
-    const packs = await readRecoveryPacks(database.db, stage.nodeId);
-    const masterKeys = await storedMasterKeys();
-    await expect(f.keys.installStagedNodeKey(database.db, state, stage)).rejects.toMatchObject({
-      code: "setup.attempt_uncertain",
-    });
-    expect(await readRecoveryPacks(database.db, stage.nodeId)).toEqual(packs);
-    expect(await storedMasterKeys()).toEqual(masterKeys);
-    expect(await storedKeys()).toEqual([]);
-  },
-);
+  });
+  const masterKeys = await storedMasterKeys();
+  await expect(f.keys.installStagedNodeKey(database.db, state, stage)).rejects.toMatchObject({
+    code: "setup.attempt_uncertain",
+  });
+  expect(await readPackRecord(database.db)).toBeNull();
+  expect(await storedPacks()).toEqual([]);
+  expect(await storedMasterKeys()).toEqual(masterKeys);
+  expect(await storedKeys()).toEqual([]);
+});
 
 it("reissues a lost unfinished key only after a separate password confirmation, keeping the attempt intact", async () => {
   const f = await fixture();

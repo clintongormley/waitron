@@ -8,7 +8,7 @@ import {
   insertRecoveryPack,
   markRecoveryPackReceived,
   readCurrentMasterKey,
-  readRecoveryPack,
+  savePackRecord,
   withTransaction,
   type Database,
 } from "@waitron/db";
@@ -188,11 +188,13 @@ export function createFirstSetupNodeKeys(options: Options) {
           !isDeepStrictEqual(stage, await read(state))
         )
           uncertain();
-        // Pack 1 and the master key are written in one venue.db transaction, so a publication
-        // retry that finds pack 1 finds this stage's master key with it and writes nothing.
+        // The master key and pack 1's record are written in one venue.db transaction, so a
+        // publication retry that finds a master key finds this stage's pack with it and writes
+        // nothing.
         await withTransaction(db, async (tx) => {
-          if ((await readRecoveryPack(tx, stage.nodeId, 1)) !== null) {
-            if ((await readCurrentMasterKey(tx))?.name !== stage.masterKeyName) uncertain();
+          const current = await readCurrentMasterKey(tx);
+          if (current !== null) {
+            if (current.name !== stage.masterKeyName) uncertain();
             return;
           }
           const at = new Date();
@@ -219,6 +221,13 @@ export function createFirstSetupNodeKeys(options: Options) {
           });
           // The first-hour step's Continue confirmed this pack reached the person.
           await markRecoveryPackReceived(tx, stage.nodeId, 1, at);
+          await savePackRecord(tx, {
+            number: 1,
+            madeAt: at.toISOString(),
+            madeBy: null,
+            cloudQr: false,
+            masterKeyPack: 1,
+          });
         });
       });
     },

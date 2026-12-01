@@ -2,11 +2,15 @@ import {
   insertRecoveryPack,
   nextMasterKeyNumber,
   nextRecoveryPackNumber,
+  readPackRecord,
   readVenue,
+  savePackRecord,
   withTransaction,
   type Database,
   type MasterKeyRecord,
+  type PackRecord,
   type RecoveryPackRecord,
+  type Transaction,
 } from "@waitron/db";
 import type { MadeMasterKey } from "@waitron/provisioning";
 import { renderRecoveryPack, type PackLocale, type RenderPackInput } from "@waitron/recovery-pack";
@@ -38,6 +42,34 @@ export function masterKeyHolders(
   );
   const holders = atInstant.length === 1 ? [...shown, atInstant[0]!] : shown;
   return holders.map((pack) => pack.number).sort((a, b) => b - a);
+}
+
+/**
+ * The next pack's number: one past the venue's record, and past this node's own rows, which share
+ * the number while they are still written.
+ */
+export async function nextPackNumber(
+  tx: Transaction,
+  nodeId: string,
+): Promise<{ number: number; record: PackRecord | null }> {
+  const record = await readPackRecord(tx);
+  const rows = await nextRecoveryPackNumber(tx, nodeId);
+  return { number: Math.max((record?.number ?? 0) + 1, rows), record };
+}
+
+/** Saves `made` as the venue's latest pack; `masterKeyPack` names the pack that showed the key. */
+export async function savePrintedPack(
+  tx: Transaction,
+  made: Omit<RecoveryPackRecord, "receivedAt">,
+  masterKeyPack: number,
+): Promise<void> {
+  await savePackRecord(tx, {
+    number: made.number,
+    madeAt: made.madeAt.toISOString(),
+    madeBy: made.madeBy,
+    cloudQr: made.parts.some((part) => part.part === "emergency" && part.state === "included"),
+    masterKeyPack,
+  });
 }
 
 /**
@@ -110,7 +142,7 @@ export async function makeMasterKeyRecoveryPack(
 ): Promise<string | undefined> {
   return withTransaction(db, async (tx) => {
     const { name: venueName, timeZone } = await readVenue(tx);
-    const number = await nextRecoveryPackNumber(tx, nodeId);
+    const { number } = await nextPackNumber(tx, nodeId);
     // The setup route writes the key's row after this pack, in a later transaction, so it takes
     // this number.
     const masterKeyNumber = await nextMasterKeyNumber(tx);
@@ -132,6 +164,7 @@ export async function makeMasterKeyRecoveryPack(
       return undefined;
     }
     await insertRecoveryPack(tx, output.record);
+    await savePrintedPack(tx, output.record, number);
     return Buffer.from(output.pdf).toString("base64");
   });
 }

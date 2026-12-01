@@ -10,7 +10,13 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VenueResult } from "@waitron/provisioning";
-import { masterKeys, readCurrentMasterKey, readRecoveryPacks, type Database } from "@waitron/db";
+import {
+  masterKeys,
+  readCurrentMasterKey,
+  readPackRecord,
+  readRecoveryPacks,
+  type Database,
+} from "@waitron/db";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { AppError, decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
 import { PDFDocument } from "pdf-lib";
@@ -636,6 +642,29 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
       ),
     ).toEqual([]);
     expect(namedMasterKeyPack(packs, masterKeyHolders(current!, packs))).toBe(number);
+  });
+
+  it("a retried Preparation saves the venue's pack record under the pack it returned, which shows the master key", async () => {
+    const post = realApp(PREPRODUCTION_BOX, {
+      persistTrading: vi
+        .fn<NonNullable<SetupDeps["persistTrading"]>>()
+        .mockRejectedValueOnce(new Error("write refused"))
+        .mockResolvedValue(undefined),
+    });
+    expect((await post(body("prepare"))).status).toBe(500);
+    expect(await readPackRecord(venueDb.db)).toMatchObject({ number: 1, masterKeyPack: 1 });
+    const retried = await post(body("prepare"));
+    expect(retried.status).toBe(200);
+    const { recoveryPackPdf } = await retried.json();
+    const file = await readRecoveryPackPdf(Buffer.from(recoveryPackPdf, "base64"));
+    expect(await readPackRecord(venueDb.db)).toEqual({
+      number: file.number,
+      madeAt: file.madeAt,
+      madeBy: null,
+      cloudQr: false,
+      masterKeyPack: file.number,
+    });
+    expect(file.number).toBe(2);
   });
 
   it("a Demo retried after its publishing step failed keeps the unshown key's row, and the current key is the one the retry showed", async () => {

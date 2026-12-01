@@ -28,7 +28,9 @@ import {
   markRecoveryPackReceived,
   masterKeys,
   readCurrentMasterKey,
+  readPackRecord,
   readRecoveryPacks,
+  savePackRecord,
   removeChangeFeed,
   subscribeToChanges,
   withTransaction,
@@ -1537,6 +1539,45 @@ it("prints the Cloud QR code for a person without node.manage, since the address
   expect(response.status).toBe(200);
   expect((await firstPageCodes(await response.arrayBuffer()))[1]).toBe(CLOUD_ADDRESS);
   expect((await packs())[0]!.parts[0]).toEqual({ part: "emergency", state: "included" });
+});
+
+describe("the venue's pack record", () => {
+  it("Print on a venue with a key and no record names its own pack as the master key's pack", async () => {
+    expect(await readPackRecord(suite.db)).toBeNull();
+    const response = await print(fixture());
+    const file = await readRecoveryPackPdf(new Uint8Array(await response.arrayBuffer()));
+    expect(await readPackRecord(suite.db)).toEqual({
+      number: file.number,
+      madeAt: "2026-10-30T09:00:00.000Z",
+      madeBy: admin.personId,
+      cloudQr: false,
+      masterKeyPack: file.number,
+    });
+    expect(file.number).toBe(1);
+  });
+
+  it("a later Print takes the record's next number and keeps the master key's pack", async () => {
+    await withTransaction(suite.db, (tx) =>
+      savePackRecord(tx, {
+        number: 4,
+        madeAt: "2026-10-20T09:00:00.000Z",
+        madeBy: null,
+        cloudQr: false,
+        masterKeyPack: 2,
+      }),
+    );
+    const response = await print(fixture({ cloud: cloudPack() }));
+    const file = await readRecoveryPackPdf(new Uint8Array(await response.arrayBuffer()));
+    expect(file.number).toBe(5);
+    expect(response.headers.get("x-waitron-recovery-pack")).toBe("5");
+    expect(await readPackRecord(suite.db)).toEqual({
+      number: 5,
+      madeAt: "2026-10-30T09:00:00.000Z",
+      madeBy: admin.personId,
+      cloudQr: true,
+      masterKeyPack: 2,
+    });
+  });
 });
 
 it("waits for Cloud before the backup turn or either write lock, then rechecks that the box is primary", async () => {

@@ -1,4 +1,4 @@
-import { VENUE_SETTINGS, BUSINESS_DAY_SETTINGS } from "@waitron/db";
+import { VENUE_SETTINGS, BUSINESS_DAY_SETTINGS, RECOVERY_PACK_SETTINGS } from "@waitron/db";
 import { CARD_PROVIDERS } from "./card-providers.js";
 import { MEDIA_MODULE } from "@waitron/media";
 import { CREDENTIALS_BACKUP_VERIFICATION } from "./credentials-backup-verification.js";
@@ -165,7 +165,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     classification: CORE_CLASSIFICATION,
     changes: CORE_CHANGE_SOURCES,
     configurationTransfer: CORE_TRANSFER,
-    settings: [VENUE_SETTINGS, BUSINESS_DAY_SETTINGS],
+    settings: [VENUE_SETTINGS, BUSINESS_DAY_SETTINGS, RECOVERY_PACK_SETTINGS],
     backup: { verification: CORE_BACKUP_VERIFICATION },
     // An unfinished setup's master key is thrown away with it; the setup that follows makes a new one.
     startAgainDeletable: ["master_keys"],
