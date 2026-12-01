@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import {
   kitchenCourses,
@@ -34,6 +34,7 @@ import {
   provisionBillVenue,
   seatedWith,
   send,
+  tabWith,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { giveBackCash } from "./testing/invoice-correction.js";
@@ -54,7 +55,9 @@ import {
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { reissue } from "./testing/reissued-receipt.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { capturedPending, clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { openTillSession } from "./testing/session-device.js";
+import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { parkOrder } from "./working-order-open.js";
@@ -1334,6 +1337,49 @@ describe("readWrongVatRates, takeaway set menus", () => {
     ]);
   });
 
+  it("takes a Lemonade checked by hand off again, to check by hand, when its sale is voided after the recording", async () => {
+    const { spec, lunch, rows } = await lunchSold("10.00", {
+      prices: [0, 0, 0],
+      beforePaying: (venue, billId, lunch) =>
+        groupLunchBillByHand(venue, lunch, billId).then(() => {}),
+    });
+    await correctedToTwentyOne(spec, lunch.lemonadeId);
+    vi.setSystemTime(new Date("2099-01-05T12:00:00.000Z"));
+    try {
+      const sessionId = await openTillSession(spec.venue.db, {
+        deviceId: spec.venue.cfg.origin.deviceId,
+        personId: spec.venue.operator.personId,
+      });
+      await partyInTx(spec.venue, (tx) =>
+        recordVoid(
+          tx,
+          spec.venue.backend,
+          brandSaleId(rows[0]!.saleId),
+          "rung in error",
+          { sessionId },
+          spec.venue.cfg.nodeId,
+        ),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+
+    const blocks = await partyInTx(spec.venue, (tx) =>
+      readWrongVatRates(tx, { year: 2099, period: { kind: "quarter", quarter: 1 } }),
+    );
+
+    expect(blocks.flatMap((block) => block.found.flatMap((period) => period.lines))).toEqual([
+      expect.objectContaining({
+        quantity: "-1.000",
+        priceCharged: null,
+        difference: null,
+        checkByHand: true,
+        voided: true,
+        setMenu: { name: "Lunch menu", price: "14.00" },
+      }),
+    ]);
+  });
+
   it("lists a give-back of the set menu itself to check by hand under the Lemonade", async () => {
     const { spec, lunch, rows } = await lunchSold("10.00");
     const menu = rows.find((row) => row.setMenuRole === "set_menu")!;
@@ -1491,6 +1537,222 @@ describe("readWrongVatRates, takeaway set menus", () => {
     expect(lemonadeLines(block).map((line) => [line.priceCharged, line.difference])).toEqual([
       ["2.28", "0.12"],
       [null, null],
+    ]);
+  });
+});
+
+describe("readWrongVatRates, found since it was recorded", () => {
+  const recordedInThirdQuarter = {
+    startsOn: "2026-09-15",
+    recordedOn: "2026-09-29",
+    recordedAt: "2026-09-29T10:00:00.000Z",
+  };
+  const quarter = (venue: BillVenue, year: number, q: 1 | 2 | 3 | 4) =>
+    inTx(venue, (tx) => readWrongVatRates(tx, { year, period: { kind: "quarter", quarter: q } }));
+
+  it("reads nothing for a recording that does not exist, or a sheet before any correction", async () => {
+    const s = await shop();
+    await correct(s, s.wine, 2100, recordedInThirdQuarter);
+
+    expect(await read(s.venue, randomUUID())).toEqual([]);
+    expect(await quarter(s.venue, 2026, 2)).toEqual([]);
+  });
+
+  it("keeps the instant download's direction when a refund issued after the recording would turn it", async () => {
+    const s = await shop();
+    const rated = (rate: string) =>
+      inTx(s.venue, async (tx) => {
+        await setTakeawayVatRate(tx, s.wine, rate);
+        await offerProducts(tx);
+      });
+    await rated("4.00");
+    await sell(s, "2026-10-01T12:00:00.000Z", "takeaway", [{ productId: s.wine, quantity: "1" }]);
+    await rated("21.00");
+    await sell(s, "2026-10-02T12:00:00.000Z", "takeaway", [{ productId: s.wine, quantity: "1" }]);
+    const overpaid = await soldAt(s, "2026-10-02T12:00:00.000Z", s.wine);
+    const recordingId = await correct(s, s.wine, 1000, RECORDED);
+    const before = await read(s.venue, recordingId);
+    expect([before[0]!.ratesCharged, before[0]!.direction]).toEqual([
+      ["4.00", "21.00"],
+      "overpaid",
+    ]);
+
+    await giveBack(s, "2026-11-30T12:00:00.000Z", overpaid.saleId, "8.00", overpaid.lineIds);
+
+    expect(await read(s.venue, recordingId)).toEqual(before);
+  });
+
+  it("lists a recovered card sale of a day in the window issued the next quarter only in that quarter's sheet, under the first correction", async () => {
+    const s = await shop();
+    const croquettes = (
+      await s.venue.db
+        .select({ id: products.id })
+        .from(products)
+        .where(eq(products.name, "Croquettes"))
+    )[0]!.id;
+    await inTx(s.venue, async (tx) => {
+      await tx
+        .delete(productTakeawayVatRates)
+        .where(eq(productTakeawayVatRates.productId, croquettes));
+      await tx
+        .insert(productTakeawayVatRates)
+        .values({ productId: croquettes, startsOn: null, rate: 1000 });
+    });
+    const billId = await tabWith(s.venue, "Croquettes");
+    await inTx(s.venue, (tx) =>
+      tx.update(workingOrders).set({ dining: "takeaway" }).where(eq(workingOrders.id, billId)),
+    );
+    // Europe/Madrid, UTC+2: the card taken on Mon 28 Sep, found and completed on Fri 2 Oct.
+    await capturedPending(s.venue, billId, 1000, {
+      bill: "2026-09-28T12:00:00.000Z",
+      card: "2026-09-28T12:00:00.000Z",
+    });
+    const first = await correct(s, croquettes, 2100, recordedInThirdQuarter);
+    const instantBefore = await read(s.venue, first);
+    const thirdBefore = await quarter(s.venue, 2026, 3);
+
+    expect(
+      await settlePendingBillPayments({
+        admission: testTradingAdmission(),
+        db: s.venue.db,
+        backend: s.venue.backend,
+        clock: clockAtIso("2026-10-02T10:00:00.000Z"),
+        cfg: s.venue.cfg,
+      }),
+    ).toMatchObject({ received: 1 });
+    const [sale] = await s.venue.db
+      .select({ supplyDay: sales.supplyDay, issuedAt: sales.issuedAt })
+      .from(sales)
+      .where(eq(sales.workingOrderId, billId));
+    expect(sale).toEqual({ supplyDay: "2026-09-28", issuedAt: "2026-10-02T10:00:00.000Z" });
+    expect(
+      (await quarter(s.venue, 2026, 4)).map((block) => [
+        block.recordingId,
+        block.found.flatMap((period) => period.lines.map((line) => line.mealDay)),
+      ]),
+    ).toEqual([[first, ["2026-09-28"]]]);
+    const second = await correct(s, croquettes, 2100, {
+      startsOn: "2026-09-01",
+      recordedOn: "2026-10-05",
+      recordedAt: "2026-10-05T10:00:00.000Z",
+    });
+
+    expect(await read(s.venue, first)).toEqual(instantBefore);
+    expect(await quarter(s.venue, 2026, 3)).toEqual(thirdBefore);
+    expect(thirdBefore.map((block) => [block.recordingId, block.periods, block.found])).toEqual([
+      [first, [], []],
+    ]);
+    expect(
+      (await quarter(s.venue, 2026, 4)).map((block) => [
+        block.recordingId,
+        block.periods,
+        block.found.map((period) => [
+          period.period,
+          period.lines.map((line) => [line.period, line.mealDay, line.priceCharged]),
+          period.totals,
+        ]),
+      ]),
+    ).toEqual([
+      [
+        first,
+        [],
+        [
+          [
+            "2026-3T",
+            [["2026-3T", "2026-09-28", "10.00"]],
+            {
+              priceCharged: "10.00",
+              vatCharged: "0.91",
+              vatAtRightRate: "1.74",
+              difference: "0.83",
+            },
+          ],
+        ],
+      ],
+      [second, [], []],
+    ]);
+    expect(await quarter(s.venue, 2027, 1)).toEqual([]);
+  });
+
+  it("lists a refund and a void of listed lines issued the next quarter there as minus rows, in their sales' period", async () => {
+    const s = await shop();
+    await sell(s, "2026-09-20T12:00:00.000Z", "takeaway", [{ productId: s.wine, quantity: "2" }]);
+    await sell(s, "2026-09-21T12:00:00.000Z", "takeaway", [{ productId: s.wine, quantity: "1" }]);
+    const refunded = await soldAt(s, "2026-09-20T12:00:00.000Z", s.wine);
+    const voided = await soldAt(s, "2026-09-21T12:00:00.000Z", s.wine);
+    const recordingId = await correct(s, s.wine, 2100, recordedInThirdQuarter);
+    const instantBefore = await read(s.venue, recordingId);
+    const thirdBefore = await quarter(s.venue, 2026, 3);
+    expect(await quarter(s.venue, 2026, 4)).toEqual([]);
+
+    const refund = await giveBack(
+      s,
+      "2026-10-10T12:00:00.000Z",
+      refunded.saleId,
+      "8.00",
+      refunded.lineIds,
+    );
+    vi.setSystemTime(new Date("2026-10-12T12:00:00.000Z"));
+    try {
+      await voidSale(s, voided.saleId);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(await read(s.venue, recordingId)).toEqual(instantBefore);
+    expect(await quarter(s.venue, 2026, 3)).toEqual(thirdBefore);
+    expect(
+      thirdBefore[0]!.periods.flatMap((period) =>
+        period.lines.map((line) => [line.mealDay, line.priceCharged]),
+      ),
+    ).toEqual([
+      ["2026-09-20", "16.00"],
+      ["2026-09-21", "8.00"],
+    ]);
+    const number = async (id: string) =>
+      (
+        await s.venue.db.select({ number: sales.invoiceNumber }).from(sales).where(eq(sales.id, id))
+      )[0]!.number;
+    const [block] = await quarter(s.venue, 2026, 4);
+    expect(block!.periods).toEqual([]);
+    expect(block!.direction).toBe("short");
+    expect(block!.found).toEqual([
+      {
+        period: "2026-3T",
+        lines: [
+          {
+            period: "2026-3T",
+            mealDay: "2026-09-20",
+            invoice: { seriesCode: expect.any(String), number: await number(refund) },
+            corrects: { seriesCode: "A", number: await number(refunded.saleId) },
+            quantity: "-2.000",
+            priceCharged: "-8.00",
+            rateCharged: "10.00",
+            vatCharged: "-0.73",
+            vatAtRightRate: "-1.39",
+            difference: "-0.66",
+          },
+          {
+            period: "2026-3T",
+            mealDay: "2026-09-21",
+            invoice: { seriesCode: "A", number: await number(voided.saleId) },
+            corrects: null,
+            voided: true,
+            quantity: "-1.000",
+            priceCharged: "-8.00",
+            rateCharged: "10.00",
+            vatCharged: "-0.73",
+            vatAtRightRate: "-1.39",
+            difference: "-0.66",
+          },
+        ],
+        totals: {
+          priceCharged: "-16.00",
+          vatCharged: "-1.46",
+          vatAtRightRate: "-2.78",
+          difference: "-1.32",
+        },
+      },
     ]);
   });
 });

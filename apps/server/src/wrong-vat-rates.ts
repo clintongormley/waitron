@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lt, lte, sql } from "drizzle-orm";
+import { and, asc, eq, lt, lte, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   correctivesOf,
@@ -57,6 +57,8 @@ export interface WrongVatRateLine extends WrongVatRateFigures {
   rateCharged: Decimal;
   /** On a dish of a set menu filed whole at one rate: that set menu, whose price is shared. */
   setMenu?: { name: string; price: Decimal };
+  /** On the row that takes a listed line off again when its invoice is voided. */
+  voided?: true;
 }
 
 /**
@@ -109,10 +111,15 @@ export interface WrongVatRateBlock {
   recordedAt: string;
   /** The distinct rates the listed lines were charged, lowest first. */
   ratesCharged: Decimal[];
-  /** Each period with listed lines, earliest first. */
+  /** Each period with lines listed as at the recording, earliest first; none on a period's sheet
+   * for a correction recorded before that period. */
   periods: WrongVatRatePeriod[];
   totals: WrongVatRateFigures;
-  /** `short` when the right rate's VAT is at least what was charged, over the block. */
+  /** On a period's sheet, the lines it owns, and the refunds and voids of its lines, issued in that
+   * period after the recording, by the period of their meal day; none on the instant download. */
+  found: WrongVatRatePeriod[];
+  /** `short` when the right rate's VAT is at least what was charged, over the lines issued by the
+   * recording, or on a period's sheet by the period's end. */
   direction: "short" | "overpaid";
 }
 
@@ -120,8 +127,8 @@ type Which = { recordingId: string } | { year: number; period: LiquidationPeriod
 
 const ZERO = toScale("0" as Decimal, MONEY_SCALE);
 
-const dayBefore = (day: string): string =>
-  new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+const dayAfter = (day: string, days: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 async function readCorrections(tx: Transaction, which: Which) {
   const parent = alias(products, "parent");
@@ -130,11 +137,7 @@ async function readCorrections(tx: Transaction, which: Which) {
       ? eq(takeawayVatCorrections.recordingId, which.recordingId)
       : (() => {
           validatePeriod(which.year, which.period);
-          const { first, next } = periodDays(which.year, which.period);
-          return and(
-            gte(takeawayVatCorrections.recordedOn, first),
-            lt(takeawayVatCorrections.recordedOn, next),
-          );
+          return lt(takeawayVatCorrections.recordedOn, periodDays(which.year, which.period).next);
         })();
   return tx
     .select({
@@ -167,6 +170,7 @@ async function readCorrections(tx: Transaction, which: Which) {
 interface SoldRow {
   saleId: string;
   issuedAt: string;
+  issueDay: string;
   ownDay: string;
   seriesCode: string;
   number: number;
@@ -180,33 +184,53 @@ interface SoldRow {
   setMenuRole: string | null;
   setMenuPart: number | null;
   voidedAt: string | null;
+  voidDay: string | null;
 }
 
+type Window = { startsOn: string; recordedOn: string };
+
 /**
- * The ordinary takeaway invoices' rows of `productIds` issued from the day before `from` (a stamp's
- * civil date is at most a day from it) to the instant `until`, with each row's own day.
+ * The ordinary takeaway invoices' rows of `productIds` issued by `until` whose own day may lie in
+ * one of `windows`: stamped from the day before its first day to two days after its last (a
+ * stamp's civil date is at most a day from it), or later with a supply day in it, since an invoice
+ * keeps a supply day only when it is earlier than its issue day.
  */
 function soldRows(
   tx: Transaction,
   productIds: readonly string[],
-  from: string,
+  windows: readonly Window[],
   until: string,
 ): SoldRow[] {
+  const seeds = sql.join(
+    [...new Map(windows.map((w) => [`${w.startsOn} ${w.recordedOn}`, w])).values()].map(
+      ({ startsOn, recordedOn }) => sql`
+        select id from sales indexed by sales_issued_idx
+        where issued_at >= ${dayAfter(startsOn, -1)} and issued_at < ${dayAfter(recordedOn, 2)}
+          and issued_at <= ${until}
+        union
+        select id from sales indexed by sales_supply_day_idx
+        where supply_day >= ${startsOn} and supply_day <= ${recordedOn} and issued_at <= ${until}`,
+    ),
+    sql` union `,
+  );
+  const issueDay = (stamp: SQL) => stampDate(stamp, sql`s.issued_offset_minutes`);
   // The box gathers no planner statistics.
   return tx.all<SoldRow>(sql`
-    select s.id as saleId, s.issued_at as issuedAt,
-      coalesce(s.supply_day, ${stampDate(sql`s.issued_at`, sql`s.issued_offset_minutes`)}) as ownDay,
+    with seeds(id) as (${seeds})
+    select s.id as saleId, s.issued_at as issuedAt, ${issueDay(sql`s.issued_at`)} as issueDay,
+      coalesce(s.supply_day, ${issueDay(sql`s.issued_at`)}) as ownDay,
       ser.code as seriesCode, s.invoice_number as number,
       sl.id as lineId, sl.line_no as lineNo, sl.product_id as productId, sl.quantity as quantity,
       sl.vat_rate as vatRate, sl.line_total as lineTotal, sl.line_gross as lineGross,
-      sl.set_menu_role as setMenuRole, sl.set_menu_part as setMenuPart, v.voided_at as voidedAt
-    from sales s indexed by sales_issued_idx
+      sl.set_menu_role as setMenuRole, sl.set_menu_part as setMenuPart, v.voided_at as voidedAt,
+      ${issueDay(sql`v.voided_at`)} as voidDay
+    from seeds x
+    join sales s on s.id = x.id
     join invoice_series ser on ser.id = s.series_id
     join working_orders wo on wo.id = s.working_order_id
     join sale_lines sl on sl.sale_id = s.id
     left join sale_voids v on v.sale_id = s.id
-    where s.issued_at >= ${dayBefore(from)} and s.issued_at <= ${until}
-      and s.corrects_sale_id is null and s.credits_sale_id is null
+    where s.corrects_sale_id is null and s.credits_sale_id is null
       and not exists (select 1 from sale_reissues ri where ri.invoice_sale_id = s.id)
       and wo.dining = 'takeaway'
       and sl.advance_role is null
@@ -340,14 +364,13 @@ interface CorrectiveRow {
 
 /**
  * The rows of `productIds`, and those correcting `menuRowIds`, on the correctives (`correctivesOf`)
- * of `rootIds` issued by `until`.
+ * of `rootIds`.
  */
 function correctiveRows(
   tx: Transaction,
   rootIds: readonly string[],
   productIds: readonly string[],
   menuRowIds: readonly string[],
-  until: string,
 ): CorrectiveRow[] {
   if (rootIds.length === 0) return [];
   return tx.all<CorrectiveRow>(sql`
@@ -361,7 +384,6 @@ function correctiveRows(
     join invoice_series ser on ser.id = c.series_id
     join sale_lines sl on sl.sale_id = c.id
     where s.id in (select value from json_each(${JSON.stringify([...new Set(rootIds)])}))
-      and c.issued_at <= ${until}
       and sl.advance_role is null
       and (sl.line_gross is null or sl.line_gross <> 0)
       and (sl.product_id in (select value from json_each(${JSON.stringify([...new Set(productIds)])}))
@@ -446,6 +468,20 @@ async function missingGrosses(
   return grosses;
 }
 
+/** The row that takes `line` off again when its invoice is voided. */
+function voidOf<Line extends WrongVatRateLine | WrongVatRateHandCheck>(line: Line): Line {
+  const negated =
+    line.priceCharged === null
+      ? {}
+      : {
+          priceCharged: negateDecimal(line.priceCharged),
+          vatCharged: negateDecimal(line.vatCharged!),
+          vatAtRightRate: negateDecimal(line.vatAtRightRate!),
+          difference: negateDecimal(line.difference!),
+        };
+  return { ...line, quantity: negateDecimal(line.quantity), ...negated, voided: true };
+}
+
 function sumFigures(lines: readonly WrongVatRateFigures[]): WrongVatRateFigures {
   return lines.reduce<WrongVatRateFigures>(
     (sum, line) => ({
@@ -459,12 +495,16 @@ function sumFigures(lines: readonly WrongVatRateFigures[]): WrongVatRateFigures 
 }
 
 /**
- * The wrong takeaway VAT rate blocks of one recording, or of every correction recorded in a period,
- * each listing the takeaway lines of its product on ordinary invoices issued by its `recorded_at`,
- * of a meal day from its `starts_on` to its `recorded_on`, charged another rate, not voided by then
- * and not owned by an earlier-recorded correction (D3), with their sales' correctives' rows of the
- * product issued by then, in issue order. A dish of a set menu filed whole at one rate is listed at
- * its share of that set menu (D9). Reads only.
+ * The wrong takeaway VAT rate blocks of one recording, or of a period's sheet (D4), each listing the
+ * takeaway lines of its product on ordinary invoices issued by its `recorded_at`, of a meal day from
+ * its `starts_on` to its `recorded_on`, charged another rate, not voided by then and not owned by an
+ * earlier-recorded correction (D3), with their sales' correctives' rows of the product issued by
+ * then, in issue order. A period's sheet lists so each correction recorded in the period, and under
+ * each one recorded by the period's end, as `found`, what was issued in the period after its
+ * recording: lines it owns, their correctives' rows, and a minus row for each listed line of a sale
+ * voided then. Everything a sheet lists was issued by the period's end, so a finished period's
+ * sheet never changes. A dish of a set menu filed whole at one rate is listed at its share of that
+ * set menu (D9). Reads only.
  */
 export async function readWrongVatRates(
   tx: Transaction,
@@ -474,12 +514,14 @@ export async function readWrongVatRates(
   const corrections = await readCorrections(tx, which);
   if (corrections.length === 0) return [];
 
-  const from = corrections.map((row) => row.startsOn).reduce((a, b) => (a < b ? a : b));
-  const until = corrections.map((row) => row.recordedAt).reduce((a, b) => (a > b ? a : b));
+  const sheet = "recordingId" in which ? null : periodDays(which.year, which.period);
+  // One recording's rows share their instant. A stamp's civil date is at most a day from it, so the
+  // day after a sheet's last day bounds the sheet.
+  const until = sheet === null ? corrections[0]!.recordedAt : dayAfter(sheet.next, 1);
   const sold = soldRows(
     tx,
     corrections.map((row) => row.productId),
-    from,
+    corrections,
     until,
   );
   const productIds = corrections.map((row) => row.productId);
@@ -494,7 +536,6 @@ export async function readWrongVatRates(
     sold.map((row) => row.saleId),
     productIds,
     menuRows.menus.map((row) => row.id),
-    until,
   );
   const grosses = await missingGrosses(tx, [
     ...new Set([
@@ -528,7 +569,7 @@ export async function readWrongVatRates(
   const filed = (row: SoldRow | CorrectiveRow): Decimal =>
     row.lineGross === null ? grosses.get(row.lineId)! : centsToDecimal(row.lineGross);
 
-  return corrections.map((correction) => {
+  return corrections.flatMap((correction) => {
     const rightRate = basisPointsToDecimal(correction.rate);
     const earlier = (ownersOf.get(correction.productId) ?? []).filter((owner) =>
       recordedBefore(owner, correction),
@@ -554,9 +595,12 @@ export async function readWrongVatRates(
       corrects,
       quantity: thousandthsToDecimal(quantity),
     });
-    // Issue order: a sale's lines by its own day, a corrective's by the day it was issued.
+    // Issue order: a sale's lines by its own day, a corrective's or a void's by the day it was
+    // issued.
     const entries: {
       day: string;
+      issuedAt: string;
+      issueDay: string;
       row: SoldRow | CorrectiveRow;
       line: WrongVatRateLine | WrongVatRateHandCheck;
     }[] = [];
@@ -566,7 +610,6 @@ export async function readWrongVatRates(
       if (
         row.ownDay < correction.startsOn ||
         row.ownDay > correction.recordedOn ||
-        row.issuedAt > correction.recordedAt ||
         (row.voidedAt !== null && row.voidedAt <= correction.recordedAt)
       ) {
         continue;
@@ -575,8 +618,23 @@ export async function readWrongVatRates(
         vatRate !== correction.rate &&
         !earlier.some((owner) => matches(owner, row.ownDay, vatRate));
       const push = (line: WrongVatRateLine | WrongVatRateHandCheck) => {
-        entries.push({ day: row.ownDay, row, line });
+        entries.push({
+          day: row.ownDay,
+          issuedAt: row.issuedAt,
+          issueDay: row.issueDay,
+          row,
+          line,
+        });
         roots.set(row.saleId, row);
+        if (row.voidedAt !== null) {
+          entries.push({
+            day: row.voidDay!,
+            issuedAt: row.voidedAt,
+            issueDay: row.voidDay!,
+            row,
+            line: voidOf(line),
+          });
+        }
       };
       const price = filed(row);
       if (!isZeroDecimal(price) && owned(row.vatRate)) {
@@ -614,9 +672,11 @@ export async function readWrongVatRates(
     for (const root of roots.values()) {
       for (const row of correctivesOfSale.get(`${root.saleId} ${correction.productId}`) ?? []) {
         const price = filed(row);
-        if (row.issuedAt > correction.recordedAt || isZeroDecimal(price)) continue;
+        if (isZeroDecimal(price)) continue;
         entries.push({
           day: row.issueDay,
+          issuedAt: row.issuedAt,
+          issueDay: row.issueDay,
           row,
           line: {
             ...about(root, row, corrected.get(row.correctsId)!, row.quantity),
@@ -629,9 +689,10 @@ export async function readWrongVatRates(
     for (const [key, setMenu] of menusShared) {
       const root = roots.get(key.split(" ")[0]!)!;
       for (const row of correctivesOfSale.get(key) ?? []) {
-        if (row.issuedAt > correction.recordedAt) continue;
         entries.push({
           day: row.issueDay,
+          issuedAt: row.issuedAt,
+          issueDay: row.issueDay,
           row,
           line: {
             ...about(root, row, corrected.get(row.correctsId)!, row.quantity),
@@ -650,26 +711,44 @@ export async function readWrongVatRates(
         a.row.saleId.localeCompare(b.row.saleId) ||
         a.row.lineNo - b.row.lineNo,
     );
-    const listed = entries.map((entry) => entry.line);
+    const listed = entries.filter((entry) =>
+      sheet === null ? entry.issuedAt <= correction.recordedAt : entry.issueDay < sheet.next,
+    );
     const figured = (line: WrongVatRateLine | WrongVatRateHandCheck): line is WrongVatRateLine =>
       line.priceCharged !== null;
-    const overpaid = compareDecimal(sumFigures(listed.filter(figured)).difference, ZERO) < 0;
-    const lines = overpaid
-      ? listed.map((line) =>
-          figured(line) ? { ...line, difference: negateDecimal(line.difference) } : line,
-        )
-      : listed;
-    const byPeriod = new Map<string, (WrongVatRateLine | WrongVatRateHandCheck)[]>();
-    for (const line of lines) {
-      const periodLines = byPeriod.get(line.period);
-      if (periodLines === undefined) byPeriod.set(line.period, [line]);
-      else periodLines.push(line);
-    }
-    const periods = [...byPeriod].map(([period, periodLines]) => ({
-      period,
-      lines: periodLines,
-      totals: sumFigures(periodLines.filter(figured)),
-    }));
+    const overpaid =
+      compareDecimal(
+        sumFigures(listed.map((entry) => entry.line).filter(figured)).difference,
+        ZERO,
+      ) < 0;
+    const signed = (line: WrongVatRateLine | WrongVatRateHandCheck) =>
+      overpaid && figured(line) ? { ...line, difference: negateDecimal(line.difference) } : line;
+    const recordedInSheet = sheet === null || correction.recordedOn >= sheet.first;
+    const lines = listed
+      .filter((entry) => recordedInSheet && entry.issuedAt <= correction.recordedAt)
+      .map((entry) => signed(entry.line));
+    const found =
+      sheet === null
+        ? []
+        : listed
+            .filter(
+              (entry) => entry.issuedAt > correction.recordedAt && entry.issueDay >= sheet.first,
+            )
+            .map((entry) => signed(entry.line));
+    if (!recordedInSheet && found.length === 0) return [];
+    const byPeriod = (shown: typeof lines): WrongVatRatePeriod[] => {
+      const periods = new Map<string, typeof lines>();
+      for (const line of shown) {
+        const periodLines = periods.get(line.period);
+        if (periodLines === undefined) periods.set(line.period, [line]);
+        else periodLines.push(line);
+      }
+      return [...periods].map(([period, periodLines]) => ({
+        period,
+        lines: periodLines,
+        totals: sumFigures(periodLines.filter(figured)),
+      }));
+    };
     return {
       correctionId: correction.id,
       recordingId: correction.recordingId,
@@ -682,11 +761,16 @@ export async function readWrongVatRates(
       recordedOn: correction.recordedOn,
       recordedAt: correction.recordedAt,
       ratesCharged: [
-        ...new Set(lines.flatMap((line) => (line.rateCharged === null ? [] : [line.rateCharged]))),
+        ...new Set(
+          [...lines, ...found].flatMap((line) =>
+            line.rateCharged === null ? [] : [line.rateCharged],
+          ),
+        ),
       ].sort((a, b) => compareDecimal(a, b)),
-      periods,
+      periods: byPeriod(lines),
       totals: sumFigures(lines.filter(figured)),
-      direction: overpaid ? "overpaid" : "short",
+      found: byPeriod(found),
+      direction: overpaid ? ("overpaid" as const) : ("short" as const),
     };
   });
 }
