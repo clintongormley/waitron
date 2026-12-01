@@ -23,7 +23,7 @@ import { VerifactuBackend } from "./backend.js";
 import { appendToChain, readChainHead } from "./chain.js";
 import { openFilingCase, listFilingCases } from "./filing-cases.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
-import { FULL_INVOICE_REPLACEMENT, type RemedyPolicy } from "./record-remedy.js";
+import type { RemedyPolicy } from "./record-remedy.js";
 import { mountRecordRemedies } from "./record-remedy-routes.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
@@ -43,11 +43,6 @@ let correctiveId: string;
 let fullCorrectiveId: string;
 let body: Record<string, unknown>;
 let enabledRemedies: RemedyPolicy | undefined;
-const FULL_INVOICES_ON: RemedyPolicy = new Set([
-  "record-correction",
-  "replacement-invoice",
-  FULL_INVOICE_REPLACEMENT,
-]);
 const CUSTOMER = { taxId: "B12345674", legalName: "Cliente SL", countryCode: "ES" };
 
 const backend = () =>
@@ -458,7 +453,6 @@ it("replaces a full invoice with an R4 'S' naming the same customer by default, 
 });
 
 it("refuses a full invoice when the business has no registered address, using no number", async () => {
-  enabledRemedies = FULL_INVOICES_ON;
   const original = await refusedOriginal(undefined, { customer: CUSTOMER });
   await suite.db.update(taxpayer).set({ taxpayerDomicile: " " });
   await refuses(
@@ -469,7 +463,6 @@ it("refuses a full invoice when the business has no registered address, using no
 });
 
 it("refuses an exchanged ticket (F3) with full-invoice replacement switched on", async () => {
-  enabledRemedies = FULL_INVOICES_ON;
   const ticket = await refusedOriginal(undefined, { codigo: "1100" });
   const id = await seedSale(suite.db, node, 501);
   const exchanged = await withTransaction(suite.db, async (tx) => {
@@ -601,7 +594,6 @@ it("refuses when this node has no live corrective series", async () => {
 });
 
 it("refuses a full invoice when this node has no live full-invoice corrective series", async () => {
-  enabledRemedies = FULL_INVOICES_ON;
   const original = await refusedOriginal(undefined, { customer: CUSTOMER });
   await suite.db
     .update(invoiceSeries)
