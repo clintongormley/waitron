@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { createServer as createTcpServer, type AddressInfo, type Socket } from "node:net";
@@ -26,7 +27,6 @@ import * as boxTransport from "./mirror-bundle-fetch.js";
 import type { PeerOperationStatus, PeerStatusBody } from "./peer-status-api.js";
 import { issueClientCert } from "./self-signed-cert.js";
 import { freeDualLoopbackPort, freePorts } from "./testing/free-ports.js";
-import { retainHttpListener } from "./testing/retained-http-listener.js";
 import {
   mintBoxAuthority,
   startBoxServer,
@@ -1621,7 +1621,7 @@ describe("askPeerStatus", () => {
       socket.on("error", () => {});
     });
     const port = await freeDualLoopbackPort();
-    const listener = await retainHttpListener("127.0.0.1", server, port);
+    await once(server.listen(port, "127.0.0.1"), "listening");
     const real = boxTransport.boxExchange;
     const addresses = vi.fn(() =>
       Promise.resolve({ addresses: ["::1", "127.0.0.1"], remembered: false }),
@@ -1645,7 +1645,7 @@ describe("askPeerStatus", () => {
     } finally {
       exchange.mockRestore();
       for (const socket of held) socket.destroy();
-      await listener.close();
+      await new Promise<void>((done) => server.close(() => done()));
     }
   });
 

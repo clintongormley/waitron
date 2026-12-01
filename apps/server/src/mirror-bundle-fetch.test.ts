@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { createServer as createHttpServer, type ServerResponse } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { Readable } from "node:stream";
@@ -44,7 +45,6 @@ import {
 } from "./testing/box-authority.js";
 import { freeDualLoopbackPort } from "./testing/free-ports.js";
 import { PAIR_STORE } from "./testing/pair-bundle.js";
-import { retainHttpListener } from "./testing/retained-http-listener.js";
 
 vi.mock("node:fs/promises", { spy: true });
 
@@ -512,12 +512,12 @@ describe("a box is sent nothing over plain http unless it is on this machine", (
       res.setHeader("content-length", "8");
       res.end("answered");
     });
-    const listener = await retainHttpListener("127.0.0.1", server, port);
-    closers.push(() => {
+    await once(server.listen(port, "127.0.0.1"), "listening");
+    closers.push(async () => {
       server.closeAllConnections();
-      return listener.close();
+      await new Promise((resolve) => server.close(resolve));
     });
-    return { port: listener.port, asked };
+    return { port: (server.address() as AddressInfo).port, asked };
   }
 
   const answering = (...addresses: string[]) =>
@@ -674,12 +674,15 @@ describe("a box named on the venue's network is found by asking it", () => {
     const server = createTcpServer((socket) => {
       open.add(socket).add(joinTo(socket, onwardPort()));
     });
-    const listener = await retainHttpListener(host, server, port);
-    closers.push(() => {
-      for (const socket of open) socket.destroy();
-      return listener.close();
-    });
-    return listener.port;
+    await once(server.listen(port, host), "listening");
+    closers.push(
+      () =>
+        new Promise<void>((resolve) => {
+          for (const socket of open) socket.destroy();
+          server.close(() => resolve());
+        }),
+    );
+    return (server.address() as AddressInfo).port;
   }
 
   it("connects to the address the lookup gave and checks the certificate against the name", async () => {

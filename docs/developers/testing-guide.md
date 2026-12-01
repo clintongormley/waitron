@@ -543,8 +543,10 @@ server"). A Waitron server using its configured port is not retried: a taken HTT
 `server.listen_failed` (the `EADDRINUSE` case in `apps/server/src/boot.test.ts`).
 
 Use `freeDualLoopbackPort()` when the same port number serves on `127.0.0.1` and must refuse
-on `::1`. It checks both loopbacks before returning a port from the worker’s slice. A fixture
-that binds to IPv4 alone can otherwise share its port number with a listener on IPv6.
+on `::1`. It checks both loopbacks and the IPv6 wildcard before returning a port from the
+worker’s slice. On macOS a bind to `::1` can succeed while a listener on `::` already holds
+that port. The IPv6 port stays unbound after the check, so a later explicit bind can still
+answer the test’s call.
 
 ### Keep a process fixture’s socket bound through handoff
 

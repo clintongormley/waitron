@@ -21,10 +21,13 @@ let cursor: number | undefined;
 function bindOn(port: number, host: string): Promise<Server | undefined> {
   return new Promise((resolve, reject) => {
     const probe = createServer();
+    const ipv6Only = host === "::";
+    // Traffic to the wildcard probe must not delay releasing the port.
+    if (ipv6Only) probe.on("connection", (socket) => socket.destroy());
     probe.once("error", (error: NodeJS.ErrnoException) =>
       error.code === "EADDRINUSE" ? resolve(undefined) : reject(error),
     );
-    probe.listen(port, host, () => resolve(probe));
+    probe.listen({ port, host, ipv6Only }, () => resolve(probe));
   });
 }
 
@@ -47,6 +50,10 @@ async function nextPort(taken: Set<number>, ipv6Loopback = false): Promise<numbe
         const ipv6 = await bindOn(port, "::1");
         if (ipv6 === undefined) continue;
         await release(ipv6);
+        // On macOS an IPv6 wildcard listener can coexist with a loopback listener.
+        const wildcard = await bindOn(port, "::");
+        if (wildcard === undefined) continue;
+        await release(wildcard);
       }
       return port;
     } finally {

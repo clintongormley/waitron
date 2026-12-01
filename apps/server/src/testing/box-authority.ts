@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer, type Server } from "node:https";
 import type { IncomingHttpHeaders } from "node:http";
@@ -5,7 +6,6 @@ import { createServer as createTcpServer, type AddressInfo, type Socket } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { caKeyPath, ensureBoxSecrets } from "../box-secrets.js";
-import { retainHttpListener } from "./retained-http-listener.js";
 
 /** A box's authority and the leaf it signed, minted as a real box mints its own. */
 export interface BoxAuthority {
@@ -93,14 +93,16 @@ export async function startBoxServer(
       });
     },
   );
-  const listener = await retainHttpListener("127.0.0.1", server, port);
+  await once(server.listen(port, "127.0.0.1"), "listening");
+  const address = server.address() as AddressInfo;
   return {
-    url: `https://localhost:${listener.port}`,
+    url: `https://localhost:${address.port}`,
     requests,
-    close: () => {
-      server.closeAllConnections();
-      return listener.close();
-    },
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        server.closeAllConnections();
+        server.close((err) => (err ? reject(err) : resolve()));
+      }),
   };
 }
 
