@@ -482,24 +482,36 @@ describe("the menu box's cover on a till", () => {
     return { el, root, menu, switcher };
   }
 
-  /** A till whose New order runs past its pane, with the menu box's panel open. */
+  /** A till whose New order runs past its pane and whose menu runs past the window, with the menu
+   * box's panel open. */
   async function longOrderOpened() {
+    const tapas = Array.from({ length: 80 }, (_, n) => ({
+      ...beer,
+      id: `tapa-${n}`,
+      menuItemId: `offer-tapa-${n}`,
+      name: `Tapa ${n}`,
+    }));
     const draftStore = new DraftStore();
     draftStore.loadFrom(
       draftStore.id,
-      Array.from(
-        { length: 30 },
-        (_, n) =>
-          ({
-            product: products[n % products.length],
-            quantity: "1",
-            noMerge: true,
-          }) as unknown as OrderLine,
-      ),
+      tapas
+        .slice(0, 30)
+        .map((product) => ({ product, quantity: "1", noMerge: true }) as unknown as OrderLine),
     );
-    const { el, root } = await tillAt(1280, 800, products, menus, { draftStore });
+    const { el, root } = await tillAt(
+      1280,
+      800,
+      tapas,
+      menuOf(tapas, () => "Tapas"),
+      { draftStore },
+    );
+    const browser = root.querySelector("till-menu-browser")!;
+    browser.shadowRoot!.querySelector<HTMLElement>('wt-button[data-kind="section"]')!.click();
+    await resized(el);
     const pane = orderPane(el);
+    const menu = wideMenuBody(el)!;
     expect(pane.scrollHeight).toBeGreaterThan(pane.clientHeight);
+    expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight);
     const switcher = menuSwitcherOf(root);
     await openMenuBox(switcher);
     await el.updateComplete;
@@ -508,7 +520,7 @@ describe("the menu box's cover on a till", () => {
     const at = box(pane);
     const spot = new DOMRect(at.left + at.width / 2 - 10, at.top + at.height / 2 - 10, 20, 20);
     expect(hitAtPoint(spot.x + 10, spot.y + 10)).toBe(menuClearOf(root));
-    return { el, root, pane, switcher, spot };
+    return { el, root, pane, menu, switcher, spot };
   }
 
   it("scrolling the menu closes the panel and takes the cover away", async () => {
@@ -520,17 +532,30 @@ describe("the menu box's cover on a till", () => {
   });
 
   it("a wheel turned over the order while the panel is open closes the panel and scrolls the order", async () => {
-    const { root, pane, switcher, spot } = await longOrderOpened();
-    const before = pane.scrollTop;
+    const { root, pane, menu, switcher, spot } = await longOrderOpened();
+    const [before, menuAt] = [pane.scrollTop, menu.scrollTop];
     await wheelAt(spot, 200);
     await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
     await vi.waitFor(() => expect(isShown(menuClearOf(root))).toBe(false));
     expect(pane.scrollTop).toBeGreaterThan(before);
+    expect(menu.scrollTop).toBe(menuAt);
+  });
+
+  it("a wheel turned over Pay while the panel is open closes the panel and scrolls nothing", async () => {
+    const { root, pane, menu, switcher } = await longOrderOpened();
+    const pay = root.querySelector<HTMLElement>("[data-pay-sheet]")!;
+    expect(hitAt(pay)).toBe(menuClearOf(root));
+    const [paneAt, menuAt] = [pane.scrollTop, menu.scrollTop];
+    await wheelAt(box(pay), 200);
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    expect([pane.scrollTop, menu.scrollTop]).toEqual([paneAt, menuAt]);
   });
 
   it("a touch on the order while the panel is open only closes the panel, and a swipe there scrolls the order", async () => {
-    const { el, root, pane, spot } = await longOrderOpened();
+    const { el, root, pane, menu, spot } = await longOrderOpened();
+    const menuAt = menu.scrollTop;
     await expectTouchOverCover(el, pane, { layer: menuClearOf(root)!, spot });
+    expect(menu.scrollTop).toBe(menuAt);
   });
 
   it("a wheel turned over the cover closes the panel and scrolls the menu", async () => {
