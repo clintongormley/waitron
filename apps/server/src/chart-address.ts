@@ -42,5 +42,5 @@ export async function proposePrimaryChartAddress(
     signerNodeId: nodeId,
     verifyHeld: "stored-keys",
   });
-  return { peer, document };
+  return { peer, held, document };
 }

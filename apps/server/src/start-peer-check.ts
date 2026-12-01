@@ -188,7 +188,7 @@ export async function runStartPeerCheck(deps: StartPeerCheckDeps): Promise<Start
     return undefined;
   });
   if (proposal === undefined) return first.outcome;
-  const { peer, document } = proposal;
+  const { peer, held, document } = proposal;
   const waiting: StartPeerCheckOutcome = {
     result: "wait",
     hasCountedPeer: true,
@@ -196,7 +196,13 @@ export async function runStartPeerCheck(deps: StartPeerCheckDeps): Promise<Start
     successorNodeId: null,
   };
   const ca = await first.authority;
-  if (ca === undefined || first.agreedSignature(peer.nodeId) === undefined) return waiting;
+  const peerChart = first.agreedChart(peer.nodeId);
+  if (
+    ca === undefined ||
+    peerChart === undefined ||
+    (peerChart.body.term >= held.body.term && peerChart.signature !== held.signature)
+  )
+    return waiting;
   // The spare saves first. If delivery's acknowledgement is lost, its signed status can still
   // confirm the chart and the ordinary start check can save it here.
   try {
@@ -215,7 +221,7 @@ export async function runStartPeerCheck(deps: StartPeerCheckDeps): Promise<Start
   }
   const second = await checkStartupPeers(deps);
   if (second.outcome.result !== "proceed") return second.outcome;
-  if (second.agreedSignature(peer.nodeId) !== document.signature) return waiting;
+  if (second.agreedChart(peer.nodeId)?.signature !== document.signature) return waiting;
   return (await readNodeMembership(deps.db))?.signature === document.signature
     ? second.outcome
     : waiting;
@@ -299,10 +305,10 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
   return {
     outcome,
     authority,
-    agreedSignature: (id: string) => {
+    agreedChart: (id: string) => {
       const answer = answers.find((entry) => entry.nodeId === id);
       if (answer?.counted && (answer.answer === "=" || answer.answer === "N"))
-        return charts.get(id)?.signature;
+        return charts.get(id);
     },
   };
 }

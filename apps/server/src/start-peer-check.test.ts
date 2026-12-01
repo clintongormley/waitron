@@ -887,9 +887,19 @@ describe("the real start check's transport", () => {
     expect(servers[0]!.requests).toHaveLength(1);
   });
 
-  it("answers a moved main with the confirmed chart even when the spare started a term behind", async () => {
+  it.each([
+    {
+      name: "opens after a spare a term behind confirms the new chart",
+      term: 1,
+      result: "proceed",
+    },
+    {
+      name: "waits while a spare holds a different chart at the same term",
+      term: 2,
+      result: "wait",
+    },
+  ])("$name", async ({ term, result }) => {
     let spareChart: SignedMembershipDocument;
-    let trust: Record<string, string>;
     const url = await httpsPeer(
       () => spareChart,
       (document) => {
@@ -899,15 +909,17 @@ describe("the real start check's transport", () => {
       },
     );
     const b = await box(suite, { peerUrl: url });
-    spareChart = b.held;
-    trust = await readMembershipTrustSet(suite.db);
-    await writeNodeMembership(
-      suite.db,
-      b.chart(2, [
-        [b.nodeId, "serving-primary", OWN_URL],
-        [PEER.nodeId, "serving-secondary", url],
-      ]),
-    );
+    const spareBefore = b.chart(term, [
+      [b.nodeId, "serving-primary", "https://old.example"],
+      [PEER.nodeId, "serving-secondary", url],
+    ]);
+    const mainBefore = b.chart(2, [
+      [b.nodeId, "serving-primary", OWN_URL],
+      [PEER.nodeId, "serving-secondary", url],
+    ]);
+    spareChart = spareBefore;
+    const trust = await readMembershipTrustSet(suite.db);
+    await writeNodeMembership(suite.db, mainBefore);
     await withNodeTransaction(suite.node, (tx) =>
       writePairLinkTx(tx, RING, b.nodeId, {
         role: "streams",
@@ -931,7 +943,12 @@ describe("the real start check's transport", () => {
       log: vi.fn(),
       publishAddress: true,
     });
-    expect(outcome.result).toBe("proceed");
+    expect(outcome.result).toBe(result);
+    if (result === "wait") {
+      expect(spareChart).toEqual(spareBefore);
+      expect(await readNodeMembership(suite.db)).toEqual(mainBefore);
+      return;
+    }
     expect(spareChart.body).toMatchObject({
       term: 3,
       nodes: [{ contactUrl: moved }, { contactUrl: url }],
