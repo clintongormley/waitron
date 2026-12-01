@@ -68,6 +68,10 @@ export type BillEditExpected = Pick<
   "billId" | "editorVersion" | "draftId" | "draftRevision"
 >;
 
+/** An answer to "Has this table paid?" for a bill copied from the old box. */
+export type CopiedBillAnswer =
+  { answer: "normal" } | { answer: "paid_on_old_box"; oldInvoiceNumber: string | null };
+
 /** An answer about a fixed amount off a dish whose price a save changes, naming the discount the
  * `adjustment.amount_on_changed_dish` refusal listed; `edit`'s amount is the discount's new total. */
 export type ChangedDishAnswer =

@@ -1,0 +1,90 @@
+import { css } from "lit";
+import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
+
+/** The till app's own styles, after the shared notice and base styles it lists first. */
+export const tillAppStyles = css`
+  .finish-refund-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-3);
+  }
+
+  ${tillAppLayoutStyles}
+
+  .error {
+    margin: 0 0 var(--wt-space-3);
+    padding: var(--wt-space-3);
+    border-radius: var(--wt-radius-md);
+    background: var(--wt-color-danger);
+    color: var(--wt-color-on-danger);
+    font-weight: var(--wt-font-weight-bold);
+    text-align: center;
+  }
+
+  .error-part {
+    display: block;
+  }
+
+  /* Over the header rather than in the page's flow: it stays until dismissed, and must not move
+     the pay buttons. */
+  .equipment-toast {
+    position: fixed;
+    inset-inline: var(--wt-space-3);
+    top: calc(var(--wt-space-3) + env(safe-area-inset-top));
+    z-index: 10;
+  }
+
+  .error-action {
+    display: block;
+    margin-top: var(--wt-space-2);
+  }
+
+  .error-part + .error-part {
+    margin-top: var(--wt-space-2);
+    padding-top: var(--wt-space-2);
+    border-top: 1px solid var(--wt-color-on-danger);
+  }
+
+  .refresh-message {
+    margin: 0;
+  }
+
+  .refresh-notice[data-active] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wt-space-2) var(--wt-space-3);
+    margin: 0 0 var(--wt-space-3);
+    padding: var(--wt-space-3);
+    border-radius: var(--wt-radius-md);
+    background: var(--wt-color-warning);
+    color: var(--wt-color-on-warning);
+  }
+
+  .refresh-notice[data-active] .refresh-message {
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  .refresh-countdown {
+    flex: 1;
+    margin: 0;
+  }
+
+  .mode-indicator {
+    margin: 0;
+    padding: var(--wt-space-1) var(--wt-space-3);
+    border-bottom: 1px solid var(--wt-color-border);
+    background: var(--wt-color-surface-raised);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-bold);
+    text-align: center;
+  }
+
+  .edit-dead-ends-actions {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--wt-space-3);
+    inline-size: 100%;
+  }
+`;

@@ -1,3 +1,4 @@
+import { isUnansweredCopy } from "./copied-bill-mark.js";
 import "./errors.js";
 import { discountNoticesOf, readBillsDiscountNotices } from "./discount-notices.js";
 import {
@@ -551,9 +552,7 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
         ? {}
         : { invoiceDelivery: billInvoiceDelivery(order.invoiceDelivery) }),
       ...(order.invoiced ? { invoiced: true as const } : {}),
-      ...(order.beforeRestore && (order.status === "open" || order.status === "placed")
-        ? { fromCopy: true as const }
-        : {}),
+      ...(isUnansweredCopy(order) ? { fromCopy: true as const } : {}),
       ...(await readOrderDinings(tx, [order.id])).get(order.id)!,
       ...(order.hasSetMenus ? (await readBillsSetMenus(tx, [id], "published")).get(id)! : {}),
       ...discountNoticesOf(await readBillsDiscountNotices(tx, [id]), id),

@@ -175,6 +175,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "That department has no usable receiving desk. It can be chosen in the dashboard, under Departments and zones, in the department's Transfers.",
     es: "Ese departamento no tiene un mostrador receptor disponible. Se puede elegir en el panel, en Departamentos y zonas, en los Traslados del departamento.",
   },
+  "copied_bill.unanswered": {
+    en: "This bill came from the copy this box started from. Answer “Has this table paid?” on it, then try again.",
+    es: "Esta cuenta viene de la copia con la que arrancó este servidor. Responde a «¿Ha pagado esta mesa?» en ella y vuelve a intentarlo.",
+  },
+  "copied_bill.not_marked": {
+    en: "This bill no longer needs that answer: another till has answered it, or it is closed. Go back to the bill.",
+    es: "Esta cuenta ya no necesita esa respuesta: otra caja la ha respondido o está cerrada. Vuelve a la cuenta.",
+  },
   "working_order.out_of_date": {
     en: "Someone else changed this order. Reload it and make your change again",
     es: "Otra persona ha cambiado este pedido. Vuelve a cargarlo y repite el cambio",
@@ -1127,10 +1135,6 @@ const DEFERRED_INELIGIBLE: Record<string, { en: string; es: string }> = {
   sold_by_old_box: {
     en: "The old main box already invoiced a card payment for this bill{invoice} before it returned its records here. Check that invoice in Find a bill before you charge this bill.",
     es: "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta{invoice} antes de devolver aquí sus registros. Revisa esa factura en Buscar cuenta antes de cobrar esta cuenta.",
-  },
-  copied_from_old_box: {
-    en: "This bill can't be closed as a deferred payment: it came to this box in the copy an emergency switch or a restore started from, so it may have been changed or charged after that copy was made. Ask the guests whether they have paid. If they have not, take payment with Pay.",
-    es: "Esta cuenta no se puede cerrar como pago aplazado: llegó a este servidor en la copia con la que empezó un traspaso de emergencia o una restauración, así que puede haberse modificado o cobrado después de hacerse esa copia. Pregunta a los clientes si ya han pagado. Si no, cóbrala con Cobrar.",
   },
   prior_tender: DEFERRED_TAKEN,
   final_without_deferral: DEFERRED_TAKEN,

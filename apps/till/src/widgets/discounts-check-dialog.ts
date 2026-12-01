@@ -1,16 +1,12 @@
-import { LitElement, css, html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { baseStyles } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-dialog.js";
-import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
-import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import { t } from "../i18n/t.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import type { CheckWords } from "../state/discount-check-words.js";
 import "./supervisor-override-dialog.js";
 import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
-import { trackDialog } from "./track-dialog.js";
+import { BottomSheet } from "./bottom-sheet.js";
 
 export interface DiscountCheckItem {
   discountId: string;
@@ -37,9 +33,6 @@ export interface DiscountCheckView {
 export interface DiscountCheckDetail {
   discountId: string;
 }
-
-/** How far a press from the top of the sheet must travel down before it closes the sheet. */
-const SWIPE_CLOSE_PX = 60;
 
 /** The sheet while `view` asks something; nothing once it is closed. */
 export function discountsCheck(view: DiscountCheckView | null) {
@@ -70,49 +63,17 @@ export function discountApproval(
   ></till-supervisor-override-dialog>`;
 }
 
-/** A question about a bill's discounts, rising from the bottom over the bill it is about; Back, a
- * swipe down from its top or a press on the dimmed bill closes it, sending `closeEvent`. */
-export abstract class DiscountSheet extends LitElement {
+/** A question about a bill's discounts, as a bottom sheet; Back closes it like the sheet's own
+ * gestures, and every close sends `closeEvent`. */
+export abstract class DiscountSheet extends BottomSheet {
   static override styles = [
-    baseStyles,
+    ...BottomSheet.styles,
     css`
-      wt-dialog {
-        --wt-dialog-surface: transparent;
-      }
-      wt-dialog::part(body) {
-        display: grid;
-        grid-template-rows: minmax(0, 1fr);
-        place-items: end center;
-      }
-      wt-full-screen-panel {
-        inline-size: 100%;
-        block-size: auto;
-        max-block-size: 100%;
-        background: var(--wt-color-surface);
-        box-shadow: var(--wt-shadow-2);
-      }
-      @media (min-width: 800px) {
-        wt-full-screen-panel {
-          max-inline-size: var(--wt-dialog-max-width);
-        }
-      }
       section {
-        display: grid;
-        padding: 0 var(--wt-space-4) var(--wt-space-5);
         --check-action-height: calc(var(--wt-tap-min) + var(--wt-space-2));
-      }
-      /* The browser would take a drag here as a scroll and cancel the swipe down that closes. */
-      wt-full-screen-panel::part(handle),
-      .top {
-        touch-action: none;
-      }
-      .top {
-        padding-block-start: var(--wt-space-3);
       }
       h2 {
         margin: 0 0 var(--wt-space-3);
-        font-size: var(--wt-font-size-lg);
-        font-weight: var(--wt-font-weight-bold);
       }
       .block {
         display: grid;
@@ -163,71 +124,19 @@ export abstract class DiscountSheet extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
-  #press?: { pointerId: number; y: number; on: "dimmed" | "top" | "sheet" };
-
-  #close(reason: "cancel" | "backdrop"): void {
-    void this.renderRoot.querySelector<WtDialog>("wt-dialog")!.requestClose(reason);
-  }
-
-  #inSheet(event: Event): boolean {
-    return event.composedPath().includes(this.renderRoot.querySelector("wt-full-screen-panel")!);
-  }
-
-  #pressed(event: PointerEvent): void {
-    if (!event.isPrimary) {
-      this.#press = undefined;
-      return;
-    }
-    const path = event.composedPath();
-    const top = path.some((node) => node instanceof Element && node.matches("[part=handle], .top"));
-    this.#press = {
-      pointerId: event.pointerId,
-      y: event.clientY,
-      on: !this.#inSheet(event) ? "dimmed" : top ? "top" : "sheet",
-    };
-  }
-
-  #released(event: PointerEvent): void {
-    const press = this.#press;
-    if (press?.on !== "top" || press.pointerId !== event.pointerId) return;
-    this.#press = undefined;
-    if (event.clientY - press.y >= SWIPE_CLOSE_PX) this.#close("cancel");
-  }
-
-  // wt-dialog's dismiss-on-backdrop never fires here: a full-screen dialog covers the whole screen,
-  // so the dimmed bill above the sheet is inside the dialog, not its backdrop. Like that option, a
-  // press must start on the dimmed bill, so a press that starts on the sheet does not close it.
-  #clicked(event: MouseEvent): void {
-    const press = this.#press;
-    this.#press = undefined;
-    if (press?.on === "dimmed" && !this.#inSheet(event)) this.#close("backdrop");
+  protected sheetClosed(): void {
+    this.emit(this.closeEvent);
   }
 
   protected sheet(heading: string, back: string, body: unknown) {
-    return html`<wt-dialog
-      ${trackDialog()}
-      open
-      full-screen
-      aria-label=${heading}
-      @pointerdown=${(event: PointerEvent) => this.#pressed(event)}
-      @pointerup=${(event: PointerEvent) => this.#released(event)}
-      @pointercancel=${() => (this.#press = undefined)}
-      @click=${(event: MouseEvent) => this.#clicked(event)}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        this.emit(this.closeEvent);
-      }}
-    >
-      <wt-full-screen-panel rising body-label=${heading}>
-        <section>
-          <div class="top"><h2 data-check-heading>${heading}</h2></div>
-          ${body}
-          <wt-button data-check-back variant="ghost" @click=${() => this.#close("cancel")}
-            >${back}</wt-button
-          >
-        </section>
-      </wt-full-screen-panel>
-    </wt-dialog>`;
+    return this.frame(
+      heading,
+      html`<h2 data-check-heading>${heading}</h2>`,
+      html`${body}
+        <wt-button data-check-back variant="ghost" @click=${() => this.closeSheet("cancel")}
+          >${back}</wt-button
+        >`,
+    );
   }
 }
 

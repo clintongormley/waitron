@@ -43,6 +43,7 @@ import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js
 import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { isReleased } from "./working-order-serving.js";
 import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import "./errors.js";
 
 export interface EndMealRequest {
@@ -107,6 +108,7 @@ export async function endMeal(
       if (bill === undefined)
         throw new AppError("working_order.not_open", { workingOrderId: req.billId });
       await refuseChangedInvoice(tx, req.billId, req.shownInvoice);
+      await refuseUnansweredCopiedBill(tx, [req.billId]);
       const revision = await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "open");
       await requireBillEditors(
         tx,

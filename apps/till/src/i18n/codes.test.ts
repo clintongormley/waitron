@@ -210,6 +210,22 @@ it("degrades a knock overtaken by another knock or by Pair to the generic try-ag
   expect(codeMessage("device.join_stale", "es")).toBe("Algo salió mal, inténtalo de nuevo");
 });
 
+it.each([
+  [
+    "copied_bill.unanswered",
+    "This bill came from the copy this box started from. Answer “Has this table paid?” on it, then try again.",
+    "Esta cuenta viene de la copia con la que arrancó este servidor. Responde a «¿Ha pagado esta mesa?» en ella y vuelve a intentarlo.",
+  ],
+  [
+    "copied_bill.not_marked",
+    "This bill no longer needs that answer: another till has answered it, or it is closed. Go back to the bill.",
+    "Esta cuenta ya no necesita esa respuesta: otra caja la ha respondido o está cerrada. Vuelve a la cuenta.",
+  ],
+])("words %s for a bill copied from the old box in both languages", (code, english, spanish) => {
+  expect(codeMessage(code, "en")).toBe(english);
+  expect(codeMessage(code, "es")).toBe(spanish);
+});
+
 it("tells staff about a card payment and an unavailable item or variant in both languages", () => {
   expect(codeMessage("order.payment_in_flight", "en")).toBe(
     "A card payment for this order is in progress. Wait for it to finish before changing the order",
@@ -1053,11 +1069,6 @@ it.each([
     "sold_by_old_box",
     "The old main box already invoiced a card payment for this bill before it returned its records here. Check that invoice in Find a bill before you charge this bill.",
     "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta antes de devolver aquí sus registros. Revisa esa factura en Buscar cuenta antes de cobrar esta cuenta.",
-  ],
-  [
-    "copied_from_old_box",
-    "This bill can't be closed as a deferred payment: it came to this box in the copy an emergency switch or a restore started from, so it may have been changed or charged after that copy was made. Ask the guests whether they have paid. If they have not, take payment with Pay.",
-    "Esta cuenta no se puede cerrar como pago aplazado: llegó a este servidor en la copia con la que empezó un traspaso de emergencia o una restauración, así que puede haberse modificado o cobrado después de hacerse esa copia. Pregunta a los clientes si ya han pagado. Si no, cóbrala con Cobrar.",
   ],
   ["prior_tender", ...deferredTaken],
   ["final_without_deferral", ...deferredTaken],

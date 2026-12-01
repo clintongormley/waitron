@@ -52,7 +52,6 @@ import {
   isPartyOutOfDate,
   lineWriteError,
   lostNothing,
-  profileZoneRefusal,
   refusedBillIn,
   tableWarningError,
   tableWriteError,
@@ -142,7 +141,7 @@ import type { OpenInvoiceCorrection } from "./api/invoice-correction-types.js";
 import "./screens/till-find-bill-screen.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
 import { isTillDestination, type TillDestination, tillPath } from "./navigation.js";
-import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
@@ -173,7 +172,7 @@ import {
   type Dining,
   type PendingDiscountView,
 } from "@waitron/shared";
-import { countText, currentLocale, differentPeopleText, fill, setLocale, t } from "./i18n/t.js";
+import { currentLocale, differentPeopleText, fill, setLocale, t } from "./i18n/t.js";
 import { codeMessage, freeItemAtFinishMessage } from "./i18n/codes.js";
 import {
   SENT_DISH_SAVE_REFUSALS,
@@ -232,7 +231,6 @@ import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
 import type { ChangedDishAnswer, KitchenNoteSnapshot } from "./api/order-types.js";
 import { MAIN_SILENT_MS, NO_BOX_ANSWERING, type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
-import { trimQuantity } from "./widgets/dish-format.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import { heldRefusal } from "./state/held-refusal.js";
@@ -261,7 +259,31 @@ import {
 import { fromDraftLine, rebuildReturned } from "./state/draft-lines.js";
 import "./screens/till-lock-screen.js";
 import { renderClockInScreen } from "./screens/till-clock-in-screen.js";
-import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
+import { tillAppStyles } from "./till-app-styles.js";
+import {
+  CopiedBillQuestion,
+  type CopiedBillSurface,
+  type ShownBill,
+} from "./state/copied-bill-question.js";
+import {
+  MOVE_STATION_MAX_LINES,
+  allergyFieldRefusal,
+  dishesKey,
+  PRESENTED_CARD_REFUSALS,
+  guestField,
+  heldOrderLoadRefusal,
+  sameFinishContext,
+  READER_REFUSED_BEFORE_LOOKUP,
+  NOT_CHARGED_OUTCOMES,
+  TYPED_FIELDS,
+  CANCEL_MAY_HAVE_LANDED,
+  REASON_REFUSALS,
+  type ReadBills,
+  submittedText,
+  takeOverRemoteConflict,
+  cancelRefundFill,
+  basketPayload,
+} from "./till-app-helpers.js";
 import { renderClockOutSheet } from "./widgets/till-clock-out-sheet.js";
 import "./screens/till-attendance-questions.js";
 import "./screens/till-hours-screen.js";
@@ -333,7 +355,7 @@ import {
   type OverrideConfirmDetail,
 } from "./widgets/supervisor-override-dialog.js";
 import "./widgets/adjustment-dialog.js";
-import { cancelRefundOf, type CancelItemChoice } from "./widgets/cancel-item-dialog.js";
+import type { CancelItemChoice } from "./widgets/cancel-item-dialog.js";
 import "./widgets/finish-table-dialog.js";
 import type { FinishTableChoice } from "./widgets/finish-table-dialog.js";
 import type { FinishTableResolution, UnservedDish } from "./api/finish-table-types.js";
@@ -795,117 +817,6 @@ registerIcons({
   hamburger: "M2 3.5H14V4.8H2ZM2 7.35H14V8.65H2ZM2 11.2H14V12.5H2Z",
 });
 
-/** The most dishes one move request may name (`POST /api/working-orders/:id/lines/move-station`). */
-const MOVE_STATION_MAX_LINES = 100;
-
-function allergyFieldRefusal(error: unknown): AllergyFieldRefusal | undefined {
-  if (
-    typeof error !== "object" ||
-    error === null ||
-    !("field" in error) ||
-    typeof error.field !== "string"
-  )
-    return undefined;
-  const path = /^guests\.(\d+)\.(who|allergens|note)$/.exec(error.field);
-  const field = path?.[2];
-  const guestIndex = path === null ? NaN : Number(path[1]);
-  return Number.isSafeInteger(guestIndex) &&
-    (field === "who" || field === "allergens" || field === "note")
-    ? { guestIndex, field, message: codeMessage(asRefusal(error)?.refused ?? "allergy.invalid") }
-    : undefined;
-}
-const dishesKey = (view: PartyAllergyRead) => JSON.stringify(view.dishes);
-
-const PRESENTED_CARD_REFUSALS = {
-  declined: "declined",
-  network_unavailable: "card_network",
-  timeout: "card_timeout",
-} as const;
-
-function guestField(count: number | null): string {
-  return count === null ? "" : String(count);
-}
-
-function heldOrderLoadRefusal(error: unknown): CounterError {
-  if (isOrderGone(error)) return "held.stale";
-  return profileZoneRefusal(error) ?? "held.open_failed";
-}
-
-function sameFinishContext(
-  a: CancellationRead["context"],
-  b: CancellationRead["context"],
-): boolean {
-  const values = (context: CancellationRead["context"]) => [
-    context.billStatus,
-    context.stage,
-    context.components
-      .map((row) => [
-        row.id,
-        row.lineId,
-        row.state,
-        row.firedAt,
-        row.requestedAt,
-        row.stationId,
-        row.quantity,
-        row.kitchenQuantity,
-        row.servedQuantity,
-        row.cancelledQuantity,
-      ])
-      .sort(
-        (x, y) =>
-          String(x[1]).localeCompare(String(y[1])) || String(x[0]).localeCompare(String(y[0])),
-      ),
-  ];
-  return JSON.stringify(values(a)) === JSON.stringify(values(b));
-}
-
-/** Refusals the server can raise before it looks the submission id up (`resolvePayReader`,
- * `apps/server/src/till-card-collector.ts`). */
-const READER_REFUSED_BEFORE_LOOKUP: ReadonlySet<unknown> = new Set([
-  "reader.not_held",
-  "reader.payment_in_progress",
-]);
-
-/** A card the reader did not charge: nothing was recorded on the bill. */
-const NOT_CHARGED_OUTCOMES = new Set<BillPaymentResult["outcome"]>([
-  "declined",
-  "failed",
-  "network_unavailable",
-]);
-
-/** Fields of a payment's ask that a preview refuses for what was typed alone. */
-const TYPED_FIELDS = new Set(["tendered", "amount", "shareOf", "addedTip"]);
-
-/** Refusals after which the bill may already be cancelled: no answer, and `working_order.not_placed`,
- * which a cancel gets once an earlier cancel of the same bill has been made. */
-const CANCEL_MAY_HAVE_LANDED = new Set(["network", "working_order.not_placed"]);
-
-/** Refusals about the reason chosen, after which the reasons are read again. */
-const REASON_REFUSALS = new Set(["adjustment.action_not_allowed", "adjustment_reason.not_found"]);
-
-/** A read of the party's bills: the party it was for (null when there was none), the bills (null
- * when the read failed), and its generation, current until a later read starts or
- * {@link #forgetParty} clears the order. */
-interface ReadBills {
-  /** The read's number; -1 for a read not made, which no read's number can equal. */
-  read: number;
-  partyId: string | null;
-  bills: PartyBill[] | null;
-  /** A background read not made, or set aside, because of this till's own change to the bills. */
-  setAside?: true;
-  balance?: Promise<boolean>;
-}
-
-function submittedText(tally: { fired: number; held: number; joined: number }): string {
-  const count = (n: number, many: StringKey, one: StringKey) =>
-    n === 0 ? [] : [countText(n, many, one)];
-  return [
-    ...count(tally.fired, "table.submitted_fired", "table.submitted_fired_one"),
-    ...count(tally.held, "table.submitted_held", "table.submitted_held_one"),
-    ...(tally.joined === 0 ? [] : [t("table.submitted_joined")]),
-  ].join(" ");
-}
-
 /**
  * Owns the one {@link WorkingOrderStore}, which belongs to the till and survives a change of operator,
  * and the one {@link TillApi}. Screens emit composed events; this element decides what happens next. A
@@ -922,92 +833,7 @@ export class TillApp extends LitElement {
     firstReadNoticeStyles,
     floorToastStyles,
     baseStyles,
-    css`
-      .finish-refund-list {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-3);
-      }
-
-      ${tillAppLayoutStyles}
-
-      .error {
-        margin: 0 0 var(--wt-space-3);
-        padding: var(--wt-space-3);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-danger);
-        color: var(--wt-color-on-danger);
-        font-weight: var(--wt-font-weight-bold);
-        text-align: center;
-      }
-
-      .error-part {
-        display: block;
-      }
-
-      /* Over the header rather than in the page's flow: it stays until dismissed, and must not move
-         the pay buttons. */
-      .equipment-toast {
-        position: fixed;
-        inset-inline: var(--wt-space-3);
-        top: calc(var(--wt-space-3) + env(safe-area-inset-top));
-        z-index: 10;
-      }
-
-      .error-action {
-        display: block;
-        margin-top: var(--wt-space-2);
-      }
-
-      .error-part + .error-part {
-        margin-top: var(--wt-space-2);
-        padding-top: var(--wt-space-2);
-        border-top: 1px solid var(--wt-color-on-danger);
-      }
-
-      .refresh-message {
-        margin: 0;
-      }
-
-      .refresh-notice[data-active] {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2) var(--wt-space-3);
-        margin: 0 0 var(--wt-space-3);
-        padding: var(--wt-space-3);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-warning);
-        color: var(--wt-color-on-warning);
-      }
-
-      .refresh-notice[data-active] .refresh-message {
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      .refresh-countdown {
-        flex: 1;
-        margin: 0;
-      }
-
-      .mode-indicator {
-        margin: 0;
-        padding: var(--wt-space-1) var(--wt-space-3);
-        border-bottom: 1px solid var(--wt-color-border);
-        background: var(--wt-color-surface-raised);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-        text-align: center;
-      }
-
-      .edit-dead-ends-actions {
-        display: flex;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        inline-size: 100%;
-      }
-    `,
+    tillAppStyles,
   ];
 
   @property({ attribute: false }) api: TillApi = new TillApi();
@@ -1618,26 +1444,7 @@ export class TillApp extends LitElement {
   #basketObserved?: string;
 
   #basketPayload(store = this.#store): string {
-    return JSON.stringify([
-      store.label ?? null,
-      store.lines.map((line) => [
-        line.product.id,
-        line.product.menuItemId ?? null,
-        line.product.variantId ?? null,
-        line.product.menuVersionId ?? null,
-        line.workingOrderLineId ?? null,
-        trimQuantity(line.quantity),
-        line.note ?? null,
-        line.makeAt ?? null,
-        (line.extras ?? [])
-          .map((pick) => JSON.stringify([pick.listId, pick.productId, pick.quantity]))
-          .sort(),
-        (line.options ?? [])
-          .map((answer) => JSON.stringify([answer.listId, answer.labelId]))
-          .sort(),
-      ]),
-      store.kitchenNote,
-    ]);
+    return basketPayload(store);
   }
 
   #syncBasketDraft(): void {
@@ -1895,6 +1702,23 @@ export class TillApp extends LitElement {
   });
   readonly #counterDiscounts = billDiscountsViews();
   readonly #changedDish = new ChangedDishQuestion(this);
+  readonly #copiedBills = new CopiedBillQuestion(this, {
+    api: () => this.api,
+    session: () => this.#operatorSession,
+    shown: (billId, surface) => this.#shownBill(billId, surface),
+    reread: async (billId, surface, outcome) => {
+      if (surface === "found") this.findingBill &&= outcome === "normal";
+      else if (surface === "table") await this.#loadPartyBills();
+      else await this.#reloadCounterOrder(billId, this.#operatorSession);
+    },
+    showing: (billId, surface) =>
+      (surface === "table" ? this.activeTabId : this.#store.id) === billId,
+    settled: (billId, surface, invoice) => {
+      this.result = invoice;
+      this.#showTicket(billId, true, { surface, cashChange: null });
+    },
+    say: (error) => (this.errorKey = error),
+  });
 
   /** Asks about a refused counter save's or payment's amount off a dish whose price it changed. */
   #askChangedDish(error: unknown, request: ChangedDishRequest["request"], resend: () => unknown) {
@@ -2537,6 +2361,7 @@ export class TillApp extends LitElement {
     visit: number;
     expectedEdit: BillEditExpected | null;
     name?: string;
+    fromCopy?: true;
   };
 
   #counterBillName(): string | undefined {
@@ -7931,12 +7756,15 @@ export class TillApp extends LitElement {
       .composedPath()
       .find((node) => node instanceof HTMLElement && node.localName === "till-tender-pay") as
       HTMLElementTagNameMap["till-tender-pay"] | undefined;
+    const id = this.#store.id;
+    const ours = () => this.#store.id === id;
+    const going = this.#copiedBills.goOn(id, "counter", ours);
+    if (going !== true && (!(await going) || this.submitting)) return;
     this.submitting = true;
     this.#counterSends++;
     const session = this.#operatorSession;
     const tender = (event as CustomEvent<ConfirmPaymentDetail>).detail;
     this.sendingTender = tender.method;
-    const id = this.#store.id;
     this.errorKey = undefined;
     let collected = false;
     try {
@@ -7958,6 +7786,7 @@ export class TillApp extends LitElement {
       // permanent refusal takes `sale.refused`.
       const unknown = this.#saleSendEnded(id, error);
       if (session !== this.#operatorSession) return;
+      if (!unknown && this.#copiedBills.refused(error, id, "counter")) return;
       if (
         tender.method === "card" &&
         (error as { code?: string }).code === "bill.tip_not_allowed"
@@ -8647,6 +8476,7 @@ export class TillApp extends LitElement {
         this.#unansweredWholePayments.delete(key);
       if (!current()) return;
       if (isInvoiceChanged(error)) void this.#rereadFoundInvoice(workingOrderId);
+      if (this.#copiedBills.refused(error, workingOrderId, "found")) return;
       this.findBillError = unknownAfterRefusalBeforeRoute(error, unanswered !== undefined)
         ? "sale.unconfirmed"
         : (saleRefusalOf(error, { manualCard: (payment?.tender ?? tender).method === "card" }) ??
@@ -9086,6 +8916,7 @@ export class TillApp extends LitElement {
       visit: this.#store.loadGeneration,
       expectedEdit: structuredClone(order.expectedEdit),
       name: order.billName,
+      fromCopy: order.fromCopy,
     };
     this.#counterStoredInvoice = storedInvoiceOf(order.id, order);
     this.counterDiningChoice = { orderId: order.id, choice: order.diningChoice };
@@ -11399,7 +11230,7 @@ export class TillApp extends LitElement {
     }
     if (this.#hasLeftOrder(open.billId, open.visit)) return;
     if (open.reread) void this.#loadPartyBills();
-    else if (open.from === "presented") this.#openPresented(open.billId);
+    else if (open.from === "presented") void this.#openPresented(open.billId);
     else
       void this.#openBillPaying("whole", this.#payLinesOnScreen(), undefined, {
         surface: "table",
@@ -11743,6 +11574,11 @@ export class TillApp extends LitElement {
             : this.#loadPartyBills(),
       });
     if (checking) return void (await checking);
+    if (
+      open &&
+      this.#copiedBills.refused(error, open.billId, open.from === "counter" ? "counter" : "table")
+    )
+      return void (this.deferredClosing = null);
     if (open?.from === "counter") {
       // The Counter's bill is not read back into the window: it closes, the screen says why, and
       // the basket is read again ({@link #rereadCounterDeferred}).
@@ -15889,7 +15725,7 @@ export class TillApp extends LitElement {
       else await this.#rereadAmounts(open.billId, open.visit);
       if (choice.outcome === "refund" && this.#cancellationCurrent(open)) {
         await this.updateComplete;
-        const fill = this.#cancelRefundFill(open, choice, answer.refundLinks ?? []);
+        const fill = cancelRefundFill(open, choice, answer.refundLinks ?? []);
         // Kitchen cancellation is committed before entering the independently retried refund flow.
         this.#requestLeave(() =>
           this.#openHistoricalReceipt(
@@ -15916,27 +15752,6 @@ export class TillApp extends LitElement {
     } finally {
       limit.done();
     }
-  }
-
-  #cancelRefundFill(
-    open: CancellingItem,
-    choice: CancelItemChoice,
-    links: RefundLink[],
-  ): GiveBackFill | undefined {
-    const ids = open.lineIds ?? [open.lineId];
-    const dishes = choice.consent.context.components.filter((row) => ids.includes(row.lineId));
-    if (dishes.length === 0) return undefined;
-    const own = cancelRefundOf(
-      choice.consent,
-      open.lineIds !== undefined,
-      sumDecimals(dishes.map((row) => decimal(row.cancelledQuantity))),
-      choice.quantity,
-    );
-    if (own === undefined) return undefined;
-    return {
-      cancellationIds: links.map((link) => link.adjustmentId),
-      reasonId: choice.reasonId ?? "",
-    };
   }
 
   async #refuseItemCancellation(
@@ -18206,6 +18021,10 @@ export class TillApp extends LitElement {
       await this.#onSplitBillChanged(sent, partyId, refused?.billId, code, here);
       return false;
     }
+    if (this.#copiedBills.refused(error, this.activeTabId)) {
+      if (here()) this.#saySplitRefused(sent);
+      return false;
+    }
     const rereadBills = async () => {
       await this.#loadPartyBills();
       if (here()) await this.#readSplitSources(partyId);
@@ -18487,7 +18306,7 @@ export class TillApp extends LitElement {
         })),
       ),
       () => current() && this.api === api && this.#operatorSession === operatorSession,
-      (row) => this.#takeOverRemoteConflict(api, row),
+      (row) => takeOverRemoteConflict(api, row),
     );
 
   #offerCounterMoveConflicts(
@@ -18512,7 +18331,7 @@ export class TillApp extends LitElement {
     return this.#showBillEditConflicts(
       rows,
       () => this.isConnected && this.#counterRelocationCurrent(asked),
-      (row) => this.#takeOverRemoteConflict(asked.api, row),
+      (row) => takeOverRemoteConflict(asked.api, row),
       chooseAgain === undefined ? undefined : { kind: "table", run: chooseAgain },
     );
   }
@@ -18602,7 +18421,7 @@ export class TillApp extends LitElement {
     current: () => boolean,
   ): Promise<string | TemplateResult | null> {
     const { partyId, edit } = row;
-    if (partyId !== asked.partyId) return this.#takeOverRemoteConflict(asked.api, row);
+    if (partyId !== asked.partyId) return takeOverRemoteConflict(asked.api, row);
     const { billId, draftId, draftRevision } = edit;
     if (draftId === null || draftRevision === null) return t("table.take_over_changed");
     const sync = asked.sync;
@@ -18623,36 +18442,6 @@ export class TillApp extends LitElement {
       this.checkTimeOffered,
       "panel",
     );
-  }
-
-  async #takeOverRemoteConflict(
-    api: TillApi,
-    { partyId, edit }: BillEditConflict,
-  ): Promise<string | null> {
-    const { draftId, draftRevision } = edit;
-    if (draftId === null || draftRevision === null) return t("table.take_over_changed");
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      await api.takeOverDraft(
-        partyId,
-        draftId,
-        { revision: draftRevision, expectedEdit: edit, submissionId: crypto.randomUUID() },
-        { signal: limit.signal },
-      );
-      return null;
-    } catch (error) {
-      const code = (error as { code?: string } | undefined)?.code;
-      if (
-        code === "draft.taken_over" ||
-        code === "draft.out_of_date" ||
-        code === "draft.not_found" ||
-        code === "draft.already_submitted"
-      )
-        return t("table.take_over_changed");
-      return code === undefined ? t("table.error") : codeMessage(code);
-    } finally {
-      limit.done();
-    }
   }
 
   readonly #relocationPrompts = new WeakMap<object, Promise<TableRelocation | null>>();
@@ -18773,6 +18562,7 @@ export class TillApp extends LitElement {
       else await asked.api.mergeBills(asked.billId, fromBillId, revisions, choice);
     } catch (error) {
       if (!this.#billCompositionCurrent(asked)) return;
+      if (this.#copiedBills.refused(error, asked.billId)) return;
       if (this.#offerBillEditConflicts(error, asked)) return;
       if ((error as { code?: string } | undefined)?.code === "bill.merge_invoice_choice_required") {
         const read = await this.#loadPartyBills();
@@ -18957,6 +18747,7 @@ export class TillApp extends LitElement {
       }
     } catch (error) {
       if (!this.#billCompositionCurrent(asked)) return;
+      if (this.#copiedBills.refused(error, asked.billId)) return;
       const checking = this.#billDiscounts.ask(error, {
         counter: false,
         wording: checkWording("move"),
@@ -19853,6 +19644,7 @@ export class TillApp extends LitElement {
         );
         return;
       }
+      if (this.#copiedBills.refused(error, open.bill.workingOrderId)) return this.#closeDeparting();
       await this.#onDepartureRefused(
         sending,
         error,
@@ -20290,6 +20082,7 @@ export class TillApp extends LitElement {
       sayError(tableWriteError(error));
       return;
     }
+    if (this.#copiedBills.refused(error, request.billId)) return;
     if (said === "meal_end.unconfirmed" || !this.#billDiscounts.ask(error, { counter: false }))
       sayError(said);
     const { bills } = await this.#rereadBillsAfterPrint();
@@ -20398,6 +20191,8 @@ export class TillApp extends LitElement {
           signal: limit.signal,
         });
     } catch (error) {
+      if (this.#copiedBills.refused(error, open.workingOrderId))
+        return this.#closeCancelCrediting();
       await this.#onCancelCreditRefused(
         sending,
         error,
@@ -20752,16 +20547,15 @@ export class TillApp extends LitElement {
   }
 
   #billChoiceEdit(billId: string): BillEditExpected | null {
-    const sync = this.#draftSync;
-    const edit =
-      sync?.partyId === this.orderParty?.id && this.#draftReady
-        ? sync?.expectedEditFor(billId)
-        : null;
-    if (edit == null) {
-      this.errorKey = { code: "draft.out_of_date" };
-      return null;
-    }
+    const edit = this.#knownBillEdit(billId);
+    if (edit === null) this.errorKey = { code: "draft.out_of_date" };
     return edit;
+  }
+
+  #knownBillEdit(billId: string): BillEditExpected | null {
+    const sync = this.#draftSync;
+    const ready = sync?.partyId === this.orderParty?.id && this.#draftReady;
+    return (ready ? sync?.expectedEditFor(billId) : null) ?? null;
   }
 
   #billChoiceCurrent(expected: BillEditExpected): boolean {
@@ -21142,6 +20936,7 @@ export class TillApp extends LitElement {
     this.#closePresented();
     this.#closeDeparting();
     this.#closeCancelCrediting();
+    this.#copiedBills.close();
     this.#cancelFindBillRead();
     this.historicalReceipt = null;
     this.#fullInvoice.close();
@@ -21318,12 +21113,18 @@ export class TillApp extends LitElement {
       void this.#openBillPaying("whole", this.#payLinesOnScreen());
       return;
     }
-    this.#openPresented(workingOrderId);
+    void this.#openPresented(workingOrderId);
   }
 
-  /** A whole payment already sent and unanswered reopens locked on it while payments are paused. */
-  #openPresented(workingOrderId: string): void {
-    if (!this.#unansweredWholePayments.has(workingOrderId) && this.#paymentsPaused()) return;
+  /** A whole payment already sent and unanswered reopens locked on it while payments are paused;
+   * otherwise a bill from the copy is asked about first. */
+  async #openPresented(workingOrderId: string): Promise<void> {
+    const sent = this.#unansweredWholePayments.has(workingOrderId);
+    if (!sent && this.#paymentsPaused()) return;
+    const here = () => this.activeTabId === workingOrderId;
+    const going = sent || this.#copiedBills.goOn(workingOrderId, "table", here);
+    if (going !== true && !(await going)) return;
+    if (!here()) return;
     this.presentedPaying = {
       id: ++this.#presentedPays,
       billId: workingOrderId,
@@ -21391,6 +21192,10 @@ export class TillApp extends LitElement {
           };
     const paid = await this.#payWholeTab(tender, (error, earlierUnanswered) => {
       if (this.#presentedNow(open.id) === null) return false;
+      if (this.#copiedBills.refused(error, open.billId)) {
+        this.#closePresented(open.id);
+        return true;
+      }
       if (isNetworkFailure(error)) {
         this.#closePresented(open.id);
         return false;
@@ -21514,6 +21319,7 @@ export class TillApp extends LitElement {
       );
     } catch (error) {
       if (left()) return;
+      if (this.#copiedBills.refused(error, billId)) return this.#closePresented(id);
       paidMeanwhile = isPaymentsReceived(error);
       readerLost =
         this.handheldMode &&
@@ -21876,6 +21682,14 @@ export class TillApp extends LitElement {
     const out = this.#paymentsOut.get(billId);
     if (!refunding && pending?.unconfirmed !== true && out === undefined && this.#paymentsPaused())
       return null;
+    // The box refuses to answer while a payment is under way, so that payment is shown instead.
+    const here = () => order.surface !== "table" || this.activeTabId === billId;
+    const going =
+      refunding || pending !== undefined || out !== undefined
+        ? true
+        : this.#copiedBills.goOn(billId, order.surface, here);
+    if (going !== true && !(await going)) return null;
+    if (this.billPaying !== null) return null;
     const open: BillPaying = {
       id: ++this.#billPays,
       ...order,
@@ -21910,6 +21724,30 @@ export class TillApp extends LitElement {
     });
     await this.#rereadBillPaying(open.id, billId, order);
     return open;
+  }
+
+  /** What this till shows of `billId` for "Has this table paid?". */
+  #shownBill(billId: string, surface: CopiedBillSurface): ShownBill {
+    const held = this.#counterBillEdit;
+    const waiting = this.counterWaiting.find((row) => row.id === billId);
+    if (surface === "counter" && held?.id === billId && held.visit === this.#store.loadGeneration) {
+      const sent = { revision: this.#store.revision, expectedEdit: held.expectedEdit };
+      return {
+        fromCopy: held.fromCopy === true,
+        label: held.name || this.#store.label || t("station.counter"),
+        invoiceNumber: waiting?.invoiceNumber,
+        ...(held.fromCopy === true ? { sent } : {}),
+      };
+    }
+    const bill = this.partyBills.find((row) => row.workingOrderId === billId);
+    const found = this.collectionBill?.workingOrderId === billId ? this.collectionBill : undefined;
+    const edit = surface === "table" && bill !== undefined ? this.#knownBillEdit(billId) : null;
+    return {
+      fromCopy: surface === "table" && bill?.fromCopy === true,
+      label: bill && billLabel(bill),
+      invoiceNumber: found?.invoiceNumber ?? bill?.invoiceNumber ?? waiting?.invoiceNumber,
+      ...(edit === null ? {} : { sent: { revision: bill!.revision, expectedEdit: edit } }),
+    };
   }
 
   #billPayingNow(id: number): BillPaying | null {
@@ -22745,6 +22583,9 @@ export class TillApp extends LitElement {
     const retained = stage === "take" ? this.#unansweredPayments.get(now.billId) : undefined;
     const unconfirmed = retained?.unconfirmed === true;
     if (!unconfirmed && (await this.#checkDiscounts(now, error))) return;
+    const surface = now.found === undefined ? now.surface : "found";
+    if (!unconfirmed && this.#copiedBills.refused(error, now.billId, surface))
+      return this.#closeBillPaying();
     const refusal =
       (unconfirmed ? retained.pendingRefusal : undefined) ?? refusalOf(error, stage === "take");
     if (

@@ -1,17 +1,14 @@
 import type { Hono } from "hono";
 import { and, eq, isNull } from "drizzle-orm";
-import { devices, deviceProfiles, withTransaction, type Transaction } from "@waitron/db";
+import { devices, deviceProfiles, type Transaction } from "@waitron/db";
+import { withIssuanceTransaction } from "@waitron/core";
 import { canUseDeviceProfile } from "@waitron/identity";
 import { readRawJsonBody } from "@waitron/server-kit";
-import { AppError, isUuid } from "@waitron/shared";
+import { AppError, isUuid, OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { parseBillEditExpected } from "./bill-editing.js";
 import { asObject } from "./bill-payments-api.js";
-import {
-  answerCopiedBill,
-  OLD_INVOICE_NUMBER_MAX,
-  type CopiedBillAnswer,
-} from "./copied-bill-answer.js";
+import { answerCopiedBill, type CopiedBillAnswer } from "./copied-bill-answer.js";
 import {
   assertProfileAction,
   deviceBindingColumns,
@@ -19,6 +16,7 @@ import {
   toDeviceBinding,
 } from "./device-session.js";
 import type { Logger } from "./logger.js";
+import { sendingCfg } from "./made-here.js";
 import { requestCfg } from "./request-config.js";
 import { requireRevision } from "./till-request-fields.js";
 import type { Run } from "./till-api-errors.js";
@@ -91,10 +89,22 @@ export function mountCopiedBillAnswerApi(
       if (!isUuid(rawId)) throw new AppError("working_order.not_found", { workingOrderId: rawId });
       const id = rawId.toLowerCase();
       const request = parseAnswer(asObject(await readRawJsonBody<unknown>(c)));
-      const result = await withTransaction(deps.db, async (tx) => {
-        const device = await stillAllowed(tx, session, id);
-        return answerCopiedBill(tx, requestCfg(deps.cfg, device), id, request, session.personId);
-      });
+      const fiscal = {
+        db: deps.db,
+        backend: deps.backend,
+        clock: deps.clock,
+        admission: deps.admission,
+        log,
+      };
+      const result = await withIssuanceTransaction(
+        deps.db,
+        async (tx) => {
+          const device = await stillAllowed(tx, session, id);
+          const cfg = sendingCfg(requestCfg(deps.cfg, device), c, device);
+          return answerCopiedBill(tx, fiscal, cfg, id, request, session.personId);
+        },
+        log,
+      );
       return c.json(result);
     }),
   );

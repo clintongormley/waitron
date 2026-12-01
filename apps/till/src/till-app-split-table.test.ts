@@ -2514,6 +2514,48 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
     });
 
     describe("what each row says and reads again", () => {
+      it.each(["wo-4", "b2"])(
+        "copied_bill.unanswered naming %s asks Has this table paid? of it, and Split sends again only when pressed again",
+        async (copied) => {
+          const unanswered = {
+            code: "copied_bill.unanswered",
+            status: 409,
+            workingOrderId: copied,
+          };
+          const el = await panelWith({
+            splitTable: vi
+              .fn()
+              .mockRejectedValueOnce(unanswered)
+              .mockResolvedValue({ partyId: "v-split", billIds: ["b9"] }),
+            answerCopiedBill: vi.fn().mockResolvedValue({ revision: 1 }),
+          });
+          await tick(el, "b2");
+          await pressSplit(el);
+          const copiedSheet = () =>
+            el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-copied-bill-dialog"]>(
+              "till-copied-bill-dialog",
+            );
+
+          await vi.waitFor(() => expect(copiedSheet()).not.toBeNull());
+          expect(copiedSheet()!.bill.label).toBe(copied === "b2" ? "Bill 2" : "Bill 1");
+          expect(said(el) ?? "").not.toContain(codeMessage("copied_bill.unanswered"));
+          expect(banner(el)).toBeNull();
+          await copiedSheet()!.updateComplete;
+          copiedSheet()!.shadowRoot!.querySelector<HTMLElement>("[data-copied-normal]")!.click();
+          await flush(el, 8);
+          expect(api.answerCopiedBill).toHaveBeenCalledExactlyOnceWith(
+            copied,
+            expect.objectContaining({ answer: "normal" }),
+          );
+          expect(copiedSheet()).toBeNull();
+          expect(api.splitTable).toHaveBeenCalledOnce();
+          expect(panelOpen(el)).toBe(true);
+
+          await pressSplit(el);
+          expect(api.splitTable).toHaveBeenCalledTimes(2);
+        },
+      );
+
       it.each([
         "bill.received_exceeds_total",
         "bill.refund_in_progress",

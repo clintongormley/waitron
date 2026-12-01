@@ -22,6 +22,7 @@ import { setRoutingCell, setZoneSalePolicyOverride } from "@waitron/venue-servic
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { getBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
+import { answerCopiedBill } from "./copied-bill-answer.js";
 import { moveBill } from "./move-bill.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
 import {
@@ -40,6 +41,7 @@ import {
   setupPartyVenue,
   type PartyVenue,
 } from "./testing/party-venue.js";
+import { tableSnapshot } from "./testing/table-snapshot.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { printSaleReceipt } from "./till-sale.js";
 import { attachedPrinter } from "./testing/working-order.test-support.js";
@@ -401,6 +403,42 @@ describe("Pay for items on a sent Counter order", () => {
 
     expect(await rowsOf(orderId)).toEqual(before);
     expect(before.bill.status).toBe("placed");
+  });
+
+  it("a sent Counter order copied from the old box is refused copied_bill.unanswered with nothing written, and served after a normal answer", async () => {
+    const orderId = await sentOrder("Burger", "Paella");
+    await inTx(v, (tx) =>
+      tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, orderId)),
+    );
+    const pay = async () =>
+      payInCash(orderId, [{ lineId: await lineOf(orderId, "Burger") }], "12.00");
+    const before = await tableSnapshot(v.db);
+
+    await expect(pay()).rejects.toMatchObject({
+      code: "copied_bill.unanswered",
+      params: { workingOrderId: orderId },
+    });
+
+    expect(await tableSnapshot(v.db)).toEqual(before);
+    await inTx(v, async (tx) => {
+      const [row] = await tx
+        .select({ revision: workingOrders.revision })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, orderId));
+      await answerCopiedBill(
+        tx,
+        deps(),
+        v.cfg,
+        orderId,
+        {
+          expectedRevision: row!.revision,
+          expectedEdit: await readBillEditState(tx, orderId),
+          answer: "normal",
+        },
+        OPERATOR,
+      );
+    });
+    await expect(pay()).resolves.toMatchObject({ payment: { balance: { outstanding: "0.00" } } });
   });
 
   it("a sent Counter order with a receipt is still refused bill.not_at_table", async () => {

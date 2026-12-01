@@ -903,8 +903,8 @@ Una cuenta que sigue abierta al terminar el día de trabajo recibe entonces su t
 imprimirlo. Cóbrala con **Cobrar** o registra una salida sin pagar. Una cuenta con platos en espera
 o sin enviar sigue abierta. Una cuenta con una devolución en curso de un pago que tiene su propio
 ticket sigue abierta hasta que esa devolución se termine o se anule. Una cuenta que este servidor
-encontró abierta tras un traspaso de emergencia o una restauración sigue abierta: pregunta a los
-clientes si ya han pagado antes de cobrarla con **Cobrar**.
+encontró abierta tras un traspaso de emergencia o una restauración sigue abierta hasta que
+[respondas **¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella.
 
 Si la cuenta se emitió al terminar el día de trabajo, selecciona el día en que se abrió en
 **Ventas y recaudación**. Para los impuestos, consulta [Modelo 303 (IVA)](invoices.md#vat-return). Las fechas registradas
@@ -968,6 +968,26 @@ Cuando un cliente ya ha pagado una parte de la cuenta con
 ese pago con el número de su ticket, su fecha y su importe.
 
 Cobra con **Cobrar** como siempre, de una vez o por partes.
+
+## Responder «¿Ha pagado esta mesa?» {#copied-bill}
+
+Tras un traspaso de emergencia o una restauración, este servidor arranca con una copia de los datos
+del servidor anterior. Una cuenta que estaba abierta en esa copia puede haberse pagado después en el
+servidor anterior, así que antes de cobrar, imprimir, reabrir o cerrar una de esas cuentas, o de
+pasarle platos o sacarlos de ella, la caja pregunta **¿Ha pagado esta mesa?** Pregunta a los clientes y elige una respuesta. **Volver a la
+cuenta** no responde nada, y la caja vuelve a preguntar la próxima vez.
+
+- **No ha pagado: tratar como una cuenta normal** la convierte de nuevo en una cuenta normal. Cóbrala
+  con **Cobrar** como siempre.
+- **Pagada en el servidor anterior** pide el **Número de factura** del ticket de los clientes, ya
+  rellenado si la cuenta se imprimió antes del traspaso. Elige **Cerrar como pagada en el servidor
+  anterior**, o **No se sabe** si los clientes no tienen el ticket. Waitron cierra la cuenta sin
+  registrar ningún pago ni emitir un ticket nuevo.
+
+Si los clientes solo pagaron una parte de la cuenta en el servidor anterior, elige **No ha pagado**.
+Después, en **Cobrar**, registra a mano lo que pagaron allí, el efectivo como **Efectivo** y la
+tarjeta como un pago en [otro datáfono](table-service.md#outside-card), y cobra el resto como
+siempre.
 
 ## Falló la comprobación de un cobro con tarjeta {#card-check-failed}
 

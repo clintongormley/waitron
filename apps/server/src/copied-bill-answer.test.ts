@@ -9,6 +9,7 @@ import { AppError } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
+import { completeBillPayment } from "./bill-payment-settlement.js";
 import { answerCopiedBill, type CopiedBillAnswer } from "./copied-bill-answer.js";
 import { saveDraft } from "./order-drafts.js";
 import {
@@ -78,7 +79,9 @@ async function requestFor(billId: string, choice: Choice): Promise<CopiedBillAns
 }
 
 function answer(billId: string, request: CopiedBillAnswer) {
-  return inTx(venue, (tx) => answerCopiedBill(tx, venue.cfg, billId, request, venue.operatorId));
+  return inTx(venue, (tx) =>
+    answerCopiedBill(tx, deps(), venue.cfg, billId, request, venue.operatorId),
+  );
 }
 
 async function ask(billId: string, choice: Choice) {
@@ -354,7 +357,13 @@ describe("answerCopiedBill", () => {
 
     it("a settled bill still carrying the mark", async () => {
       const billId = await copiedBill();
-      expect((await cashPayment(venue, venue.cookie, billId, "500.00")).status).toBe(200);
+      // A card payment already under way settles a marked bill; a new payment waits for the answer.
+      const paymentId = await strandedPending(venue, billId, 3500);
+      await inTx(venue, (tx) =>
+        completeBillPayment(tx, deps(), venue.cfg, paymentId, new Date(), {
+          attestation: { attestedBy: venue.adminId, note: "Charged" },
+        }),
+      );
       expect(await bill(billId)).toMatchObject({ status: "settled", beforeRestore: true });
       const request = await requestFor(billId, { answer: "normal" });
 
@@ -414,7 +423,7 @@ describe("answerCopiedBill", () => {
     });
 
     it("money held on the bill", async () => {
-      const billId = await copiedBill();
+      const billId = await copiedBill({ marked: false });
       const paid = await send(
         venue.app,
         venue.cookie,
@@ -431,6 +440,7 @@ describe("answerCopiedBill", () => {
         },
       );
       expect(paid.status).toBe(200);
+      await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx));
       const request = await requestFor(billId, {
         answer: "paid_on_old_box",
         oldInvoiceNumber: null,

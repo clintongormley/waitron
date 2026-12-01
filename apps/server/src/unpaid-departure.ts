@@ -92,6 +92,8 @@ export async function recordUnpaidDeparture(
   if (bill === undefined || !billOwes(bill))
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
   await refuseChangedInvoice(tx, req.billId, req.shownInvoice);
+  // An issued bill files nothing here, so the refusal cannot wait for issueUnpaidInvoice.
+  if (bill.fromCopy) throw new AppError("copied_bill.unanswered", { workingOrderId: req.billId });
   await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "open");
   const expectedEdits = parseBillEditExpecteds(req.expectedEdits);
   await requireBillEditors(

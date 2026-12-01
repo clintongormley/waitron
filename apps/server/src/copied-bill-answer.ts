@@ -1,14 +1,16 @@
 import { eq, sql } from "drizzle-orm";
 import { copiedBillAnswers, nowIso, sales, workingOrders, type Transaction } from "@waitron/db";
-import { AppError } from "@waitron/shared";
+import { AppError, OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { bumpPartyRevision, ensureFamilyBill } from "./parties.js";
+import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
-import type { OriginConfig } from "./trading-context.js";
+import type { DeviceRequestConfig } from "./trading-context.js";
+import type { TillSaleDeps } from "./working-order-context.js";
 import { VENUE_SERVICE } from "./modules.js";
 import "./errors.js";
 
@@ -17,8 +19,6 @@ export type CopiedBillAnswer = {
   expectedEdit: BillEditExpected | null;
 } & ({ answer: "normal" } | { answer: "paid_on_old_box"; oldInvoiceNumber: string | null });
 
-export const OLD_INVOICE_NUMBER_MAX = 60;
-
 function oldInvoiceNumber(value: string | null): string | null {
   const trimmed = value?.trim() ?? "";
   if (trimmed === "") return null;
@@ -26,11 +26,12 @@ function oldInvoiceNumber(value: string | null): string | null {
   return trimmed;
 }
 
-/** Records a copied bill's answer to "Has this table paid?": `normal` clears its mark, and
- * `paid_on_old_box` ends it, keeping any receipt it holds. */
+/** Records a copied bill's answer to "Has this table paid?": `normal` clears its mark and issues
+ * the bill if it is already paid, and `paid_on_old_box` ends it, keeping any receipt it holds. */
 export async function answerCopiedBill(
   tx: Transaction,
-  cfg: OriginConfig,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
   billId: string,
   request: CopiedBillAnswer,
   personId: string,
@@ -74,9 +75,10 @@ export async function answerCopiedBill(
       .update(workingOrders)
       .set({ beforeRestore: false })
       .where(eq(workingOrders.id, billId));
-    const revision = await bumpBillRevision(tx, billId);
+    await bumpBillRevision(tx, billId);
     if (order.partyId !== null) await bumpPartyRevision(tx, order.partyId);
-    return { revision };
+    await issueIfFullyPaid(tx, deps, cfg, billId, personId);
+    return { revision: await billRevision(tx, billId) };
   }
 
   await refuseBillHoldingMoney(tx, [billId]);
@@ -109,11 +111,17 @@ export async function answerCopiedBill(
   return { revision: ended!.revision };
 }
 
-async function bumpBillRevision(tx: Transaction, billId: string): Promise<number> {
-  const [bumped] = await tx
+async function bumpBillRevision(tx: Transaction, billId: string): Promise<void> {
+  await tx
     .update(workingOrders)
     .set({ revision: sql`${workingOrders.revision} + 1` })
-    .where(eq(workingOrders.id, billId))
-    .returning({ revision: workingOrders.revision });
-  return bumped!.revision;
+    .where(eq(workingOrders.id, billId));
+}
+
+async function billRevision(tx: Transaction, billId: string): Promise<number> {
+  const [row] = await tx
+    .select({ revision: workingOrders.revision })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, billId));
+  return row!.revision;
 }

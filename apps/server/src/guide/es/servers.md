@@ -189,7 +189,8 @@ conserva los datos de ambos servidores.
 Cuando el local se haya iniciado, **Este servidor lleva ahora el local** te pide que no restablezcas el
 servidor principal antiguo: puede tener datos que este servidor no tiene. Cuando se vuelva a
 encender, envía aquí sus registros de facturación y sus horas trabajadas por sí solo y se retira. Después, elige [**Borrar y retirar**](servers.md#old-box-returns)
-para él en la página Servidores de este servidor, en el panel.
+para él en la página Servidores de este servidor, en el panel. En la caja, una cuenta que estaba abierta
+en la copia pregunta [**¿Ha pagado esta mesa?**](table-service.md#copied-bill) antes de cobrarla.
 
 Si el alojamiento de emergencia está disponible para tu local, la pantalla roja también ofrece **Iniciar el local en la nube**, incluso sin servidor de reserva. La opción aparece en la pantalla de acceso y para todo el personal. [Comprueba qué necesitas](servers.md#cloud-emergency) antes de abrirla.
 

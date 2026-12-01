@@ -1751,6 +1751,27 @@ export const en = {
   "bill_discount.giving_over":
     "With this discount, {reason} discounts take {takes}, {over} over its limit.",
   "bill_discount.giving_past": "With this discount, {reason} discounts go past its limit.",
+  "copied_bill.heading": "Has this table paid?",
+  "copied_bill.body":
+    "This bill came from the copy this box started from. It may have been paid on the old box after that. Ask the guests.",
+  "copied_bill.normal": "Not paid: treat as a normal bill",
+  "copied_bill.paid": "Paid on the old box",
+  "copied_bill.back": "Back to the bill",
+  "copied_bill.number_body": "The guests' receipt shows the old box's invoice number.",
+  "copied_bill.number_label": "Invoice number",
+  "copied_bill.close": "Close as paid on the old box",
+  "copied_bill.unknown": "Not known",
+  "copied_bill.refused_payments":
+    "This bill already holds a payment, so it cannot be closed as paid on the old box. Choose Not paid and take what is left, or refund the payment first.",
+  "copied_bill.refused_payment_in_flight":
+    "A card payment on this bill has no outcome yet. Check it in the dashboard, under Check card payments, then answer again.",
+  "copied_bill.refused_refund_in_progress":
+    "A card refund on this bill is still waiting for the card provider. Check it in the dashboard, under Check card payments, then answer again.",
+  "copied_bill.refused_unsent":
+    "This bill has dishes not yet sent, so it cannot be closed as paid on the old box. Go back to the bill, send or remove them, then answer again.",
+  "copied_bill.number_too_long": "Use at most {max} characters",
+  "copied_bill.answered_elsewhere":
+    "“Has this table paid?” no longer needs answering for this bill: it was answered, or the bill closed, on another device. Check the bill before trying again.",
   "discount_check.heading": "Check the discount",
   "discount_check.heading_many": "Check {n} discounts",
   "discount_check.remove": "Remove it",
@@ -4724,6 +4745,28 @@ export const es: Record<StringKey, string> = {
   "bill_discount.giving_over":
     "Con este descuento, los descuentos «{reason}» suman {takes}, {over} más de su límite.",
   "bill_discount.giving_past": "Con este descuento, los descuentos «{reason}» pasan de su límite.",
+  "copied_bill.heading": "¿Ha pagado esta mesa?",
+  "copied_bill.body":
+    "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado después en el servidor anterior. Pregunta a los clientes.",
+  "copied_bill.normal": "No ha pagado: tratar como una cuenta normal",
+  "copied_bill.paid": "Pagada en el servidor anterior",
+  "copied_bill.back": "Volver a la cuenta",
+  "copied_bill.number_body":
+    "El ticket de los clientes muestra el número de factura del servidor anterior.",
+  "copied_bill.number_label": "Número de factura",
+  "copied_bill.close": "Cerrar como pagada en el servidor anterior",
+  "copied_bill.unknown": "No se sabe",
+  "copied_bill.refused_payments":
+    "Esta cuenta ya tiene un pago, así que no se puede cerrar como pagada en el servidor anterior. Elige «No ha pagado» y cobra lo que falta, o devuelve antes el pago.",
+  "copied_bill.refused_payment_in_flight":
+    "Un pago con tarjeta de esta cuenta aún no tiene resultado. Revísalo en el panel, en Comprobar pagos con tarjeta, y vuelve a responder.",
+  "copied_bill.refused_refund_in_progress":
+    "Una devolución con tarjeta de esta cuenta sigue esperando al proveedor de pagos. Revísala en el panel, en Comprobar pagos con tarjeta, y vuelve a responder.",
+  "copied_bill.refused_unsent":
+    "Esta cuenta tiene platos sin enviar, así que no se puede cerrar como pagada en el servidor anterior. Vuelve a la cuenta, envía o quita esos platos y vuelve a responder.",
+  "copied_bill.number_too_long": "Usa como máximo {max} caracteres",
+  "copied_bill.answered_elsewhere":
+    "Esta cuenta ya no necesita respuesta a «¿Ha pagado esta mesa?»: se respondió, o se cerró la cuenta, en otro dispositivo. Revisa la cuenta antes de volver a intentarlo.",
   "discount_check.heading": "Revisa el descuento",
   "discount_check.heading_many": "Revisa {n} descuentos",
   "discount_check.remove": "Quitarlo",

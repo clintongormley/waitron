@@ -26,6 +26,7 @@ import type {
   GroupCommand,
   CustomItemApproval,
   CustomItemRate,
+  CopiedBillAnswer,
 } from "./order-types.js";
 import type { TillSaleResult, BillParty } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
@@ -417,6 +418,17 @@ export class OrdersApi extends FloorApi {
    */
   async abandonWorkingOrder(id: string, expectedEdit: BillEditExpected | null): Promise<void> {
     await this.#request<void>(`/api/working-orders/${id}`, "DELETE", { expectedEdit });
+  }
+  /** Answer "Has this table paid?" for a bill copied from the old box →
+   * `POST /api/working-orders/:id/copied-bill-answer`. */
+  answerCopiedBill(
+    id: string,
+    request: {
+      expectedRevision: number;
+      expectedEdit: BillEditExpected | null;
+    } & CopiedBillAnswer,
+  ): Promise<{ revision: number }> {
+    return this.#request(`/api/working-orders/${id}/copied-bill-answer`, "POST", request);
   }
   /**
    * Place a working order → `POST /api/working-orders/:id/place` (`open → placed`): freezes its

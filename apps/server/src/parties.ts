@@ -1,3 +1,4 @@
+import { isUnansweredCopy } from "./copied-bill-mark.js";
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import type { RecipientIdentifierType } from "@waitron/country-packs";
 import { storedRecipientIdentifier } from "./invoice-selection.js";
@@ -815,7 +816,7 @@ async function readFamilyBills(
       billName: identity?.name ?? null,
       status: row.status,
       leftUnpaid: row.leftUnpaid,
-      ...(row.beforeRestore && owing ? { fromCopy: true as const } : {}),
+      ...(isUnansweredCopy(row) ? { fromCopy: true as const } : {}),
       total,
       outstanding: overpaid === undefined ? outstanding : ZERO,
       ...(overpaid === undefined ? {} : { overpaid }),
