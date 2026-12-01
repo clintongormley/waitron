@@ -495,14 +495,14 @@ it.each([
     "en-GB",
     "This box has lost its list of boxes",
     "Retry a normal boot",
-    "Keep taking sales on the main box",
+    "If another box is already serving as the main box",
     "points to a fault in Waitron or this box’s storage",
   ],
   [
     SPANISH,
     "Este servidor ha perdido su lista de servidores",
     "Reintentar un arranque normal",
-    "Sigue cobrando en el servidor principal",
+    "Si otro servidor ya funciona como servidor principal",
     "indica un fallo en Waitron o en el almacenamiento de este servidor",
   ],
 ] as const)(

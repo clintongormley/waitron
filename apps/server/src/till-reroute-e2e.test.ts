@@ -72,6 +72,7 @@ vi.mock("./handover-activation.js", async (original) => {
           deps.appDb,
           signedMembershipDoc(1, {
             signerNodeId: NODE_B,
+            nodes: [{ nodeId: NODE_B, contactUrl: "", standing: "serving-primary" }],
             keyPair: { privateKey, publicKey: nodeSigningPublicKey(privateKey) },
           }),
         );
