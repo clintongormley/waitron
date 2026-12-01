@@ -12,6 +12,7 @@ import { SimulatorPaymentProvider } from "@waitron/payments";
 import { decimal, decimalToCents } from "@waitron/shared";
 import { readRows } from "./adjustment-rows.js";
 import { applyAdjustment, previewAdjustment, type CheckedApprover } from "./adjustments-apply.js";
+import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { readBillEditState } from "./bill-editing.js";
 import { insertPartyBill } from "./parties.js";
 import { payForItems, previewPayForItems } from "./pay-for-items.js";
@@ -23,7 +24,7 @@ import { storedOrderTotal } from "./stored-order-lines.js";
 import { atReleasedPrices } from "./set-menu-dish-release.js";
 import type { TradingContext } from "./trading-context.js";
 import { approverPin, REASONS } from "./testing/adjustment-venue.js";
-import { crystallised } from "./testing/bill-discounts.js";
+import { crystallised, discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
 import { cancelLine, cancelReasonId, ensureOperator } from "./testing/cancel-line.js";
 import { FULL_INVOICE_DOCUMENT_FIXTURE } from "./testing/full-invoice-fixture.js";
@@ -464,6 +465,7 @@ it.each(["first", "second"] as const)(
     const comped = hakes[which === "first" ? 0 : 1]!.setMenuLineId!;
     expect(hakes[0]!.setMenuLineId).not.toBe(hakes[1]!.setMenuLineId);
     await adjust(tabId, comped, FREE);
+    await crystallised(venue, tabId);
     expect(await total(tabId)).toBe(1400);
 
     const lineIds = hakes.map(({ id }) => id);
@@ -475,6 +477,7 @@ it("reads none of a row a la carte when one of its dishes is held, though all ha
   const { tabId } = await billOf(["Soup", "Soup", "Hake", "Hake"]);
   const hakes = await linesOf(tabId, "Hake");
   await adjust(tabId, hakes[1]!.setMenuLineId!, FREE);
+  await crystallised(venue, tabId);
   const lineIds = hakes.map(({ id }) => id);
   const released = await inTx(venue, async (tx) => {
     await tx
@@ -688,6 +691,7 @@ it("still takes nothing off a dish of a comped Daily", async () => {
   const { tabId } = await billOf(["Soup", "Hake"]);
   const [daily] = await menuIds(tabId);
   await adjust(tabId, daily!, FREE);
+  await crystallised(venue, tabId);
   const [hake] = await idsOf(tabId, "Hake");
   await expectNoReduction(tabId, hake!);
 });
@@ -709,6 +713,58 @@ it("still takes nothing off a dish whose set menu holds a cancel that kept its c
   await expectNoReduction(tabId, hake!);
 });
 
+it("takes a dish out of a Daily whose Free is still held, at its own price less its discount, and asks about the Free at the invoice", async () => {
+  const { tabId } = await billOf(["Soup", "Hake"]);
+  const [daily] = await menuIds(tabId);
+  await adjust(tabId, daily!, FREE);
+  const [hake] = await idsOf(tabId, "Hake");
+
+  expect(await expectPreviewAsApplied(tabId, hake!, percent(1000))).toEqual({
+    before: 0,
+    after: 600 + 1440,
+  });
+  expect(await shape(tabId)).toEqual([
+    { what: "Soup", price: 600, list: null, in: null },
+    { what: "Hake", price: 1440, list: 1600, in: null },
+  ]);
+  expect(await inTx(venue, (tx) => discountRowsHeldOn(tx, tabId))).toMatchObject([
+    { action: "comp", setMenuLineId: null },
+  ]);
+  await expect(crystallised(venue, tabId)).rejects.toMatchObject({
+    code: "adjustment.no_longer_applies",
+    params: { discounts: [{ action: "comp", why: "set_menu_gone" }] },
+  });
+
+  await inTx(venue, (tx) => crystalliseBillDiscounts(tx, venue.cfg, tabId, { asked: false }));
+  expect(await total(tabId)).toBe(600 + 1440);
+  expect(await recorded(tabId)).toEqual([{ before: 1600, after: 1440, reduction: 160 }]);
+});
+
+it("keeps the Free held on one Daily when a dish of the other Daily takes its own discount, and writes it at the invoice", async () => {
+  const { tabId } = await billOf(["Soup", "Hake", "Soup", "Hake"]);
+  const [free] = await menuIds(tabId);
+  await adjust(tabId, free!, FREE);
+  const hake = (await linesOf(tabId, "Hake")).find(({ setMenuLineId }) => setMenuLineId !== free)!;
+
+  expect(await expectPreviewAsApplied(tabId, hake.id, percent(1000))).toEqual({
+    before: 1400,
+    after: 600 + 1440,
+  });
+  await crystallised(venue, tabId);
+
+  expect(await shape(tabId)).toEqual([
+    { what: "Soup", price: 0, list: null, in: 0 },
+    { what: "Soup", price: 600, list: null, in: null },
+    { what: "Hake", price: 0, list: null, in: 0 },
+    { what: "Hake", price: 1440, list: 1600, in: null },
+    { what: "Daily menu", price: 0, list: 1400, in: null },
+  ]);
+  expect(await recorded(tabId)).toEqual([
+    { before: 1600, after: 1440, reduction: 160 },
+    { before: 1400, after: 0, reduction: 1400 },
+  ]);
+});
+
 it("still records a cancelled set-menu dish as the bill's whole drop (D24)", async () => {
   const { tabId } = await billOf(["Soup", "Soup", "Hake", "Hake"]);
   const [second] = (await linesOf(tabId, "Hake")).slice(-1);
@@ -725,12 +781,12 @@ it("still records a cancelled set-menu dish as the bill's whole drop (D24)", asy
 
 const money = (cents: number) => (cents / 100).toFixed(2);
 
-/** The preview answers the bill's total now and as applying the action leaves it, writing nothing. */
 /** The bill's shown total in cents: its lines less what its held discounts take off. */
 async function shownTotal(billId: string) {
   return decimalToCents(await inTx(venue, (tx) => storedOrderTotal(tx, billId)));
 }
 
+/** The preview answers the bill's total now and as applying the action leaves it, writing nothing. */
 async function expectPreviewAsApplied(
   billId: string,
   lineId: string | null,

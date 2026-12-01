@@ -354,12 +354,13 @@ Recommendations, each with why. None changes what the owner decided, except wher
 - **D15. The dashboard's order detail lists an open bill's pending discounts** (it shows each line
   and a total, `apps/dashboard/src/widgets/order-detail-dialog.ts:42-45`, `:435`; without them, an
   open bill's lines would not add up to its total). Small; in 3.
-- **D16. The grouping's tie-break** (spec 6.7: between equally cheap groupings, keep a discounted
-  set-menu row): a failing test first, with its control: two groupings of equal price, the discounted
-  row kept; and a grouping one cent cheaper without it, the cheaper one chosen (so a test that passes
-  because the grouping never moves anything fails the control). The calculation already prefers
-  keeping saved places (`packages/shared/src/set-menu-grouping.ts:470-479` (†)); if that passes both,
-  no code.
+- **D16. The grouping's tie-break** (spec 6.7: between groupings equally cheap and keeping as many
+  dishes where they were, keep a discounted set-menu row; watcher, 2026-12-01 05:47 and 07:58: keeping
+  dishes in place comes first; a discounted row decides only between groupings that keep as many
+  dishes where they were, even when that puts another diner's dish under its discount): a failing test first, with its control: two groupings of equal price and equal
+  dishes kept in place, the discounted row kept; and a grouping one cent cheaper without it, the
+  cheaper one chosen (so a test that passes because the grouping never moves anything fails the
+  control).
 - **D17. Reopen to split** (spec 8, builder's call on the mechanism): copies take their list prices;
   each of the printed bill's comps and discounts is given again as a pending row on the copies, same
   action and percentage (an amount as its recorded `reduction`), same reason, people and note; when it
@@ -511,7 +512,7 @@ in PR 2b's page (the payment path) and PR 3's (lists and screens); the invoice p
 | `judgeComp`'s `billComped` (`adjustments-apply.ts:831-836` (†)) | The bill's comp limit | Adds pending discounts (7a) |
 | `readRows`, `listValue`, `standInRow` (`adjustment-rows.ts:58-122`, `:208`) | The comp window's base, nominal value, till rows | Kept for giving; base reads the shown figures (7a–7d); `ending` parameter goes (9) |
 | `billTotalOf`/`rowsAfter` (`adjustment-bill-total.ts:38-147` (†)) | The comp window's "bill goes from … to …" | Built on the working-out (7a); release simulation kept (7c) |
-| `atReleasedPrices` (`set-menu-dish-release.ts:19-54` (†)) | A dish with its own discount leaves its set menu | Kept; its frozen test reads pending set-menu discounts (7b) |
+| `atReleasedPrices` (`set-menu-dish-release.ts:19-54` (†)) | A dish with its own discount leaves its set menu | Kept |
 | `setMenuReplacement`, `endReplacedOnSetMenu` (`set-menu-adjustment.ts:82-108` (†)) | A set menu's second discount replaces the first | Replacement deletes the pending row (7b); ending goes (9) |
 | `placedSetMenuDishes` (`set-menu-bill.ts:338-388`) | Which set-menu dishes may move alone (`movable`) | Reads pending dish discounts (7c); ending parts go (9) |
 | `resolveMoveLines` (`bill-actions.ts:210`, `:241-271`) | A discounted set menu moves whole with its dishes | Reads pending set-menu discounts and shares of a bill held on set-menu rows (4a, D8) |
@@ -1533,6 +1534,8 @@ non-portion line is split off when given. A change that alters a dish's price (v
 asks about its own amount, Keep, Edit or Remove (PR 5). Owner lands.
 
 _2026-11-30, from 6c's finish review: 6c's changed-dish sheet tells a person who chooses Change amount or Remove that only Keep is open to them, with no manager sign-in, when they lack `adjustment.apply` or the box refuses the answer as past a limit (`adjustment.approval_required`), because the counter's save and payment requests and a sent dish's change take no discount approver. 7c, which makes the question common, adds a discount approver to those requests and offers the sign-in in the sheet for both refusals (CLAUDE.md: a refusal offers any needed sign-in in place)._
+
+_2026-12-01, from 7b's finish review: the comp window's "bill goes from … to …" for a dish's discount on a bill holding a whole-bill discount is worked out from the lines alone (`billTotalOf`), so with 10% held on the bill it says 14.00 → 20.40 where the bill shows 12.60 → 18.36. 7b shows the true figures only where a set menu holds a discount, by writing the change and undoing it as a cancel's preview does; doing that for every held discount would make dish previews take the write lock that `order-portions.adjustments.test.ts`'s "a preview commits nothing…" case keeps them from. 7c, where a dish's discount is held, works these figures out with the held discounts._
 
 **Today (read).** `planAdjustment`'s line branch (`adjustments-apply.ts:600-742` (†)): the release
 from the set menu at its à la carte price (`atReleasedPrices`, `set-menu-dish-release.ts:19-54` (†)),

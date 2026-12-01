@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { computeAdjustmentReport } from "@waitron/adjustments";
 import { adjustments, kitchenCourses, products, type Transaction } from "@waitron/db";
@@ -21,7 +21,7 @@ import { readOrderRevision } from "./working-order-context.js";
 import { getHeldOrder } from "./working-order-held-read.js";
 import { updateHeldOrder, updateOrderLine } from "./working-order-held-write.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
-import { discountRowsHeldOn } from "./testing/bill-discounts.js";
+import { crystallised, discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import {
   cancelReasonId,
@@ -157,7 +157,7 @@ async function askOf(
   }));
 }
 
-/** Gives, or cancels, `lineId` through the comp window; answers the adjustment's id. */
+/** Gives, or cancels, `lineId` through the comp window; answers the adjustment's id, or undefined for a set menu's, which is held. */
 async function give(billId: string, lineId: string, given: Given | "cancel", reapplies?: string) {
   const ask = await askOf(billId, lineId, given, reapplies);
   const { adjustmentIds } = await inTx(venue, (tx) =>
@@ -169,6 +169,20 @@ async function give(billId: string, lineId: string, given: Given | "cancel", rea
     ),
   );
   return adjustmentIds[0]!;
+}
+
+/** Gives `lineId`, a set menu, its comp or discount through the comp window and writes it into
+ * the bill's lines and records, as its invoice does; answers the record's id. */
+async function giveWritten(billId: string, lineId: string, given: Given) {
+  await give(billId, lineId, given);
+  await crystallised(venue, billId);
+  const [written] = await venue.db
+    .select({ id: adjustments.id })
+    .from(adjustments)
+    .where(and(eq(adjustments.workingOrderId, billId), eq(adjustments.lineId, lineId)))
+    .orderBy(desc(sql`${adjustments}.rowid`))
+    .limit(1);
+  return written!.id;
 }
 
 async function preview(billId: string, lineId: string, given: Given, reapplies?: string) {
@@ -226,7 +240,7 @@ async function editExtras(billId: string, lineNo: number, extras: ExtraSelection
 
 it("answers the 50% a Daily lost when its Hake was cancelled, offering it again nowhere, until 50% on the Soup gives it again", async () => {
   const bill = await billOf([dish("Soup"), dish("Hake")]);
-  const given = await give(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 5000);
+  const given = await giveWritten(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 5000);
   await give(bill.tabId, (await rowOf(bill.tabId, "Hake")).id, "cancel");
 
   expect(await noticesOn(bill)).toEqual([
@@ -258,7 +272,7 @@ it("answers the 50% a Daily lost when its Hake was cancelled, offering it again 
 
 it("refuses giving a Daily's lost 50% again on the whole bill, the notice left open and nothing held", async () => {
   const bill = await billOf([dish("Soup"), dish("Hake")]);
-  const given = await give(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 5000);
+  const given = await giveWritten(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 5000);
   await give(bill.tabId, (await rowOf(bill.tabId, "Hake")).id, "cancel");
   const notices = await noticesOn(bill);
   const ask = {
@@ -363,7 +377,7 @@ it("offers a glass's 10% again on the new line once a basket save changed its si
 
 it("keeps a free Daily's notice once the Soup its Hake left is cancelled too", async () => {
   const bill = await billOf([dish("Soup"), dish("Hake")]);
-  const given = await give(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, "free");
+  const given = await giveWritten(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, "free");
   await give(bill.tabId, (await rowOf(bill.tabId, "Hake")).id, "cancel");
   expect(await noticesOn(bill)).toEqual([
     expect.objectContaining({ adjustmentId: given, action: "comp", reapplyOn: null }),
@@ -377,7 +391,7 @@ it("keeps a free Daily's notice once the Soup its Hake left is cancelled too", a
 
 it("answers the 10% a Daily lost when its Sirloin moved alone on the bill it left, not the one it went to", async () => {
   const bill = await billOf([dish("Soup"), dish("Sirloin")]);
-  const given = await give(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 1000);
+  const given = await giveWritten(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 1000);
   const target = await otherBill(bill);
 
   await move(bill, target, [(await rowOf(bill.tabId, "Sirloin")).id]);
@@ -397,7 +411,7 @@ it("answers the 10% a Daily lost when its Sirloin moved alone on the bill it lef
 
 it("answers a 10% Daily's notice on the bill it moved to whole once its Sirloin is cancelled there", async () => {
   const bill = await billOf([dish("Soup"), dish("Sirloin")]);
-  const given = await give(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 1000);
+  const given = await giveWritten(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 1000);
   const target = await otherBill(bill);
   await move(bill, target, [
     (await rowOf(bill.tabId, "Soup")).id,
@@ -425,7 +439,7 @@ it.each<{ name: string; build: () => Promise<Bill> }>([
     name: "a Daily's 10% replaced by 20%",
     build: async () => {
       const bill = await billOf([dish("Soup"), dish("Hake")]);
-      await give(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 1000);
+      await giveWritten(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 1000);
       await give(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 2000);
       return bill;
     },
@@ -434,7 +448,7 @@ it.each<{ name: string; build: () => Promise<Bill> }>([
     name: "a lone Hake Daily at 10% cancelled whole",
     build: async () => {
       const bill = await billOf([dish("Hake")]);
-      await give(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 1000);
+      await giveWritten(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 1000);
       await give(bill.tabId, (await rowOf(bill.tabId, "Hake")).id, "cancel");
       return bill;
     },
@@ -464,7 +478,7 @@ it("refuses to give again a comp or discount that still stands", async () => {
 
 it("answers no notice on a paid bill while its party stays open", async () => {
   const bill = await billOf([dish("Soup"), dish("Sirloin")]);
-  await give(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 1000);
+  await giveWritten(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 1000);
   const target = await otherBill(bill);
   await move(bill, target, [(await rowOf(bill.tabId, "Sirloin")).id]);
   expect(await noticesOn(bill)).toHaveLength(1);

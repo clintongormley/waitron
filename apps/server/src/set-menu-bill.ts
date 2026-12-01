@@ -353,7 +353,7 @@ async function placedSetMenuDishes(
     .select({ lineId: adjustments.lineId, chargeKept: adjustments.chargeKept })
     .from(adjustments)
     .where(and(inArray(adjustments.workingOrderId, billValues), eq(adjustments.action, "cancel")));
-  // A set menu's own comp or discount comes off when one of its dishes moves alone (D50).
+  // A set menu's own written comp or discount comes off when one of its dishes moves alone (D50).
   const fixed = new Set(
     await reducedLineIds(
       tx,

@@ -207,6 +207,7 @@ export function planBillGrouping(
   copies: readonly GroupingCopy[],
   newId: () => string,
   calculate: (input: SetMenuGroupingInput) => SetMenuGrouping = groupInLineOrder(lines),
+  discounted: ReadonlySet<string> = new Set(),
 ): GroupingPlan {
   const byId = new Map(lines.map((line) => [line.id, line]));
   const extrasCents = new Map<string, number>();
@@ -243,6 +244,7 @@ export function planBillGrouping(
               id: row.id,
               offerId: copyKey(copies, row),
               discountId: null,
+              ...(discounted.has(row.id) ? { discounted: true } : {}),
             })),
             dishes: groupingDishes.map(({ id, setMenuLineId, setMenuPlace }) => ({
               id,

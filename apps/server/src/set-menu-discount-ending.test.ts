@@ -18,6 +18,7 @@ import { frozenLineIdSources } from "./set-menu-freeze.js";
 import { regroupDropAfter, totalAfterAdjusting } from "./set-menu-regroup.js";
 import { insertPartyBill } from "./parties.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { commandFor, inTx, seatWithNoAllergies } from "./testing/party-venue.js";
 import {
   compSpecLine,
@@ -36,7 +37,8 @@ useVenueDb({
   },
 });
 
-/** A table's bill holding a Soup and Hake Daily (14.00), given away: its Daily row and the Free. */
+/** A table's bill holding a Soup and Hake Daily (14.00), given away through the comp window and
+ * written into its lines and records, as its invoice writes it: its Daily row and the Free. */
 async function freeDaily() {
   const bill = await seatWithNoAllergies(spec.venue, await spec.venue.table(crypto.randomUUID()));
   await sendSpecDishes(spec, bill, [
@@ -47,6 +49,7 @@ async function freeDaily() {
     ({ name }) => name === "Hake",
   )!.setMenuLineId!;
   await compSpecLine(spec, bill.tabId, dailyId);
+  await crystallised(spec.venue, bill.tabId);
   const [free] = await spec.venue.db
     .select({ id: adjustments.id, reasonId: adjustments.reasonId })
     .from(adjustments)
@@ -197,6 +200,7 @@ it("a Free that came off a Soup and Sirloin Daily stays off once its dishes move
     ({ setMenuRole }) => setMenuRole === "set_menu",
   )!.id;
   await compSpecLine(spec, bill.tabId, dailyId);
+  await crystallised(spec.venue, bill.tabId);
   const [free] = await spec.venue.db
     .select({ id: adjustments.id, reasonId: adjustments.reasonId })
     .from(adjustments)

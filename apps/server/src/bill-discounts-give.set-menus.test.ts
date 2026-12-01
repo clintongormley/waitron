@@ -9,8 +9,7 @@ import { decimal } from "@waitron/shared";
 import { applyAdjustment, type AdjustmentAsk } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
 import { payForItems, type ItemPick } from "./pay-for-items.js";
-import { storedOrderTotal } from "./stored-order-lines.js";
-import { discountsHeldOn } from "./testing/bill-discounts.js";
+import { billDiscountReads, discountsHeldOn } from "./testing/bill-discounts.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { cancelLine } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
@@ -94,7 +93,7 @@ function giveOffBill(billId: string, ask: Pick<AdjustmentAsk, "action" | "percen
   );
 }
 
-const shown = (billId: string) => inTx(venue, (tx) => storedOrderTotal(tx, billId));
+const { shown } = billDiscountReads(() => venue);
 
 async function lineNoOf(billId: string, lineId: string): Promise<number> {
   return (await specRows(spec, billId)).find(({ id }) => id === lineId)!.lineNo;

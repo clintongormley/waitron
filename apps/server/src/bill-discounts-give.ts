@@ -11,9 +11,10 @@ import { AppError, centsToDecimal, decimalToCents, MONEY_SCALE, toScale } from "
 import type { AdjustmentArgs, AdjustmentAsk, Plan } from "./adjustments-apply.js";
 import { invalid, money } from "./bill-allocation.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
-import { askedPosition } from "./bill-discounts-standing.js";
+import { askedPosition, replacedBy, type AskedTarget } from "./bill-discounts-standing.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { bumpPartyRevision, partyOfOrder } from "./parties.js";
+import { setMenuRowOf, type Replaced } from "./set-menu-adjustment.js";
 import { assertTabOpen } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import {
@@ -23,17 +24,67 @@ import {
 } from "./working-order-context.js";
 import "./errors.js";
 
+/** What a comp or discount held on the bill is given on: the whole bill, or a set-menu row. */
+export type HeldTarget =
+  | Extract<AskedTarget, { kind: "bill" }>
+  | (Extract<AskedTarget, { kind: "set_menu" }> & { setMenuId: string; name: string });
+
+/** What `ask` holds its comp or discount on; null for a cancel, and for a dish's or an extra's,
+ * which are written onto their lines. */
+export async function heldTargetOf(
+  tx: Transaction,
+  ask: Pick<AdjustmentAsk, "orderId" | "lineId" | "action">,
+): Promise<HeldTarget | null> {
+  if (ask.lineId === null) return { kind: "bill" };
+  if (ask.action === "cancel") return null;
+  const setMenu = await setMenuRowOf(tx, ask.orderId, ask.lineId);
+  if (setMenu?.setMenuId == null) return null;
+  return { kind: "set_menu", lineId: ask.lineId, setMenuId: setMenu.setMenuId, name: setMenu.name };
+}
+
+/** The held discount on a set menu that `ask` on `target` replaces, as a preview names it, with
+ * what it takes off now; null when it replaces none, or is given on the whole bill. */
+export async function heldReplacement(
+  tx: Transaction,
+  ask: AdjustmentAsk,
+  target: HeldTarget | null,
+): Promise<Replaced | null> {
+  if (target?.kind !== "set_menu") return null;
+  const { bill, worked } = await readHeldBillDiscounts(tx, ask.orderId);
+  const held = [...(bill?.held.values() ?? [])];
+  const replaced = replacedBy(held, ask.replacesDiscountId, target).named;
+  if (replaced === undefined) return null;
+  const ids = new Set(
+    held.filter((row) => row.givenTogether === replaced.givenTogether).map(({ id }) => id),
+  );
+  const takes = worked.discounts
+    .filter(({ id }) => ids.has(id))
+    .reduce((sum, discount) => sum + discount.takes, 0);
+  return {
+    action: replaced.action,
+    percentBp: replaced.percentBp,
+    amount: money(centsToDecimal(takes)),
+  };
+}
+
 /**
- * The bill's revision once it is shown to take the discount `ask` asks: an open bill; or, for a
- * whole-bill discount that replaces one (plan A1621 D22, D23 point 2), a placed bill with no sale,
- * whose lines a held discount does not write. A whole-bill discount gives no notice's discount
+ * The bill's revision once it is shown to take the discount `ask` asks on `target`: an open bill;
+ * or, for a held discount that replaces one (plan A1621 D22, D23 point 2), a placed bill with no
+ * sale, whose lines a held discount does not write. A held discount gives no notice's discount
  * again: a held row records no `reapplies`, so the notice would stay open.
  */
-export async function discountableRevision(tx: Transaction, ask: AdjustmentAsk): Promise<number> {
-  if (ask.lineId === null && ask.reapplies !== undefined) throw invalid("reapplies");
+export async function discountableRevision(
+  tx: Transaction,
+  ask: AdjustmentAsk,
+  target: HeldTarget | null,
+): Promise<number> {
+  if (target !== null && ask.reapplies !== undefined) throw invalid("reapplies");
   if (ask.replacesDiscountId === undefined) return assertTabOpen(tx, ask.orderId);
-  // Until a dish's or a set menu's discount is held too (7b-7d), only one on the bill replaces.
-  if (ask.lineId !== null) throw invalid("replacesDiscountId");
+  if (target === null) throw invalid("replacesDiscountId");
+  const held = await readPendingDiscounts(tx, [ask.orderId]);
+  if (replacedBy(held, ask.replacesDiscountId, target).named?.id !== ask.replacesDiscountId) {
+    throw invalid("replacesDiscountId");
+  }
   return heldDiscountBillRevision(tx, ask.orderId);
 }
 
@@ -55,40 +106,46 @@ export async function heldDiscountBillRevision(tx: Transaction, orderId: string)
   return order.revision;
 }
 
-/** Deletes the discount `id` held on `orderId` and every row given together with it, answering
- * the position the new discount takes; else refuses the request as naming none. */
-async function deleteReplaced(tx: Transaction, orderId: string, id: string): Promise<number> {
+/** Deletes the discounts held on `orderId` that one given on `target` replaces
+ * ({@link replacedBy}), answering the id of the one it names and the position the new discount
+ * takes. {@link discountableRevision} has refused a `replaces` naming none it may. */
+async function deleteReplaced(
+  tx: Transaction,
+  orderId: string,
+  replaces: string | undefined,
+  target: HeldTarget,
+): Promise<{ replaced: string | null; position: number }> {
   const held = await readPendingDiscounts(tx, [orderId]);
-  const replaced = held.find((row) => row.id === id);
-  if (replaced === undefined) throw invalid("replacesDiscountId");
-  const gone = held.filter((row) => row.givenTogether === replaced.givenTogether);
+  const { named, rows: gone } = replacedBy(held, replaces, target);
   await deletePendingDiscounts(
     tx,
     gone.map((row) => row.id),
   );
-  return askedPosition(held, gone);
+  return {
+    replaced: named?.id ?? null,
+    position: askedPosition(held, gone),
+  };
 }
 
 /**
- * Holds the whole-bill discount `plan` judged on the bill as a row of its own (plan A1621 PR 7a),
- * its lines left at their prices, first deleting the one it replaces in the same transaction. The
- * plan has already refused an amount the bill cannot take (`refuseExceedingAmount`); one that takes
- * nothing is refused `adjustment.no_reduction`. Moves the bill's and its party's revisions on and
- * records `discount.given`.
+ * Holds the comp or discount `plan` judged on `target`, the whole bill or a set menu, as a row of
+ * its own, the lines left at their prices, first deleting what it replaces in the same
+ * transaction. The plan has already refused an amount its target cannot take
+ * (`refuseExceedingAmount`); one that takes nothing is refused `adjustment.no_reduction`. Moves
+ * the bill's and its party's revisions on and records `discount.given`.
  */
-export async function giveBillDiscount(
+export async function giveHeldDiscount(
   tx: Transaction,
   args: AdjustmentArgs,
   plan: Plan,
+  target: HeldTarget,
   approvedBy: string | null,
   attendance: OrderAttendance | undefined,
   complete: (() => Promise<TillSaleResult | null>) | undefined,
 ): Promise<{ adjustmentIds: string[]; revision: number; invoice?: TillSaleResult }> {
   const { orderId } = args;
-  const position =
-    args.replacesDiscountId === undefined
-      ? askedPosition(await readPendingDiscounts(tx, [orderId]), [])
-      : await deleteReplaced(tx, orderId, args.replacesDiscountId);
+  const action = args.action as Exclude<AdjustmentArgs["action"], "cancel">;
+  const { replaced, position } = await deleteReplaced(tx, orderId, args.replacesDiscountId, target);
   const at = attendance?.clock.now().instant;
   const amount = args.action === "discount_amount" ? toScale(args.amount!, MONEY_SCALE) : undefined;
   const reason = {
@@ -98,7 +155,10 @@ export async function giveBillDiscount(
   };
   const discountId = await insertPendingDiscount(tx, {
     workingOrderId: orderId,
-    action: args.action as "discount_percent" | "discount_amount",
+    ...(target.kind === "set_menu"
+      ? { setMenuLineId: target.lineId, setMenuId: target.setMenuId, setMenuName: target.name }
+      : {}),
+    action,
     percentBp: args.action === "discount_percent" ? args.percentBp! : null,
     amount: amount === undefined ? null : decimalToCents(amount),
     origin: "given",
@@ -129,8 +189,11 @@ export async function giveBillDiscount(
     personId: args.operatorId,
     data: {
       discountId,
-      on: { kind: "bill", targetName: null },
-      action: args.action as "discount_percent" | "discount_amount",
+      on:
+        target.kind === "set_menu"
+          ? { kind: "set_menu", targetName: target.name }
+          : { kind: "bill", targetName: null },
+      action,
       percentBp: args.action === "discount_percent" ? args.percentBp! : null,
       amount: amount === undefined ? null : money(amount),
       takes: centsToDecimal(worked.takes),
@@ -138,7 +201,7 @@ export async function giveBillDiscount(
       reasonName: reason.reasonName,
       requestedBy: args.operatorId,
       approvedBy,
-      replaces: args.replacesDiscountId ?? null,
+      replaces: replaced,
     },
   });
   const revision = await readOrderRevision(tx, orderId);

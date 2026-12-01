@@ -26,7 +26,7 @@ import {
   workOutHeldBill,
   type HeldBill,
 } from "./bill-discounts-read.js";
-import { ASKED, heldAsAsked, withAsked } from "./bill-discounts-standing.js";
+import { ASKED, heldAsAsked, withAsked, type AskedTarget } from "./bill-discounts-standing.js";
 import { priceStoredOrder } from "./stored-order-lines.js";
 import "./errors.js";
 
@@ -143,18 +143,21 @@ export async function removalPastLimits(
   };
 }
 
-/** {@link removalPastLimits} for Give a different discount: `ask`, a whole-bill discount replacing
- * one held on its bill, judged elsewhere itself, taking the others past their limits. */
+/** {@link removalPastLimits} for `ask`, a discount held on `target` that replaces one held on its
+ * bill, judged elsewhere itself, taking the others past their limits. A whole-bill discount
+ * replaces only the one it names; a set menu's, also the one given on that set menu. */
 export async function replacementPastLimits(
   tx: Transaction,
   ask: AdjustmentAsk,
+  target: AskedTarget | null,
 ): Promise<RemovalPastLimits | null> {
-  if (ask.lineId !== null || ask.replacesDiscountId === undefined) return null;
+  if (target === null) return null;
+  if (target.kind === "bill" && ask.replacesDiscountId === undefined) return null;
   const before = (await gatherHeldBills(tx, [ask.orderId])).get(ask.orderId);
   if (before === undefined) return null;
   return removalPastLimits(tx, ask.orderId, {
     before,
-    after: withAsked(before, ask),
+    after: withAsked(before, ask, target),
     changed: new Set([ASKED]),
     operatorId: ask.operatorId,
   });

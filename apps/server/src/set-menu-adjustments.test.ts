@@ -106,6 +106,7 @@ it("comping a set menu keeps its dishes covered", async () => {
   const daily = await hakeDaily(tab.tabId);
   const before = await specRows(spec, tab.tabId);
   await adjust(tab.tabId, daily, { action: "comp" });
+  await crystallised(venue, tab.tabId);
   const after = await specRows(spec, tab.tabId);
   expect(after.find(({ id }) => id === daily)).toMatchObject({
     unitPriceGross: 0,

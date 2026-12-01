@@ -397,9 +397,9 @@ it("a replacement after an AEAT refusal repeats the divided rows and their parts
   expect(await figuresOf(replacementId)).toEqual(await figuresOf(saleId));
 });
 
-/** Comps the bill's row named `name`, or takes 100% off the whole bill for null; answers the adjustment's ids. */
 /** Comps the row named `name`, or with `discount` takes 100% off it; a null name takes 100% off the
- * whole bill and writes it into the lines, as the bill's invoice does. Answers the records' ids. */
+ * whole bill. A set menu's or the whole bill's is held until the invoice, so it is written into the
+ * lines as the bill's invoice does. Answers the records' ids. */
 async function compRow(tabId: string, name: string | null, discount = false) {
   const row =
     name === null ? null : (await specRows(spec, tabId)).find((line) => line.name === name)!;
@@ -426,12 +426,18 @@ async function compRow(tabId: string, name: string | null, discount = false) {
       venue.cfg.locale,
     ),
   );
-  if (row !== null) return adjustmentIds;
+  if (row !== null && row.setMenuRole !== "set_menu") return adjustmentIds;
+  expect(adjustmentIds).toEqual([]);
   await crystallised(venue, tabId);
   const records = await venue.db
     .select({ id: adjustments.id })
     .from(adjustments)
-    .where(and(eq(adjustments.workingOrderId, tabId), isNull(adjustments.lineId)));
+    .where(
+      and(
+        eq(adjustments.workingOrderId, tabId),
+        row === null ? isNull(adjustments.lineId) : eq(adjustments.lineId, row.id),
+      ),
+    );
   expect(records).toHaveLength(1);
   return records.map(({ id }) => id);
 }

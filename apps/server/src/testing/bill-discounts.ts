@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { expect } from "vitest";
 import {
   adjustmentLines,
   adjustments,
@@ -15,7 +16,11 @@ import {
   workingOrderLines,
   type Transaction,
 } from "@waitron/db";
-import { crystalliseBillDiscounts } from "../bill-discounts-crystallise.js";
+import {
+  crystalliseBillDiscounts,
+  refuseDiscountsNotHolding,
+} from "../bill-discounts-crystallise.js";
+import { storedOrderTotal } from "../stored-order-lines.js";
 import type { TradingContext } from "../trading-context.js";
 import { inTx, lineIdOf, type AdjustmentVenue } from "./adjustment-venue.js";
 
@@ -142,6 +147,30 @@ export function discountRowsHeldOn(tx: Transaction, billId: string) {
     )
     .$dynamic();
 }
+
+/** Reads of a bill on the venue `venueOf` answers, read when called, so a suite can name its
+ * venue before its setup makes it. */
+export function billDiscountReads(venueOf: () => Pick<AdjustmentVenue, "db">) {
+  return {
+    /** Every discount row still held on the bill. */
+    held: (billId: string) => inTx(venueOf(), (tx) => discountRowsHeldOn(tx, billId)),
+    /** The bill's total as the till shows it before the invoice. */
+    shown: (billId: string) => inTx(venueOf(), (tx) => storedOrderTotal(tx, billId)),
+    /** The bill's held discounts that no longer apply, as Pay or Print asks about them; null when
+     * it asks about none. */
+    askedAbout: (billId: string) =>
+      inTx(venueOf(), (tx) => refuseDiscountsNotHolding(tx, billId)).then(
+        () => null,
+        (error: unknown) => error,
+      ),
+  };
+}
+
+/** Asked about `id`, a set-menu discount whose set menu is gone, and about nothing else. */
+export const goneSetMenu = (id: string) => ({
+  code: "adjustment.no_longer_applies",
+  params: { discounts: [expect.objectContaining({ discountId: id, why: "set_menu_gone" })] },
+});
 
 /**
  * Every adjustment record on `billId` in the order written, with its adjustment lines, every

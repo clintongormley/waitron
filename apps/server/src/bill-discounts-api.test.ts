@@ -2,14 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import {
-  activityLog,
-  billPayments,
-  parties,
-  personRoles,
-  workingOrders,
-  type Transaction,
-} from "@waitron/db";
+import { activityLog, billPayments, parties, personRoles, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readPersonAuthority } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -19,9 +12,8 @@ import { readBillEditState } from "./bill-editing.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { updateHeldOrder } from "./working-order-held-write.js";
 import type { Logger } from "./logger.js";
-import { storedOrderTotal } from "./stored-order-lines.js";
 import { mountTillApi } from "./till-api.js";
-import { discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
+import { billDiscountReads, holdDiscount } from "./testing/bill-discounts.js";
 import { cancelItemForTest } from "./testing/cancel-line.js";
 import { send } from "./testing/bill-venue.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
@@ -110,11 +102,7 @@ function remove(
   );
 }
 
-const shown = (billId: string) => inTx(venue, (tx) => storedOrderTotal(tx, billId));
-
-function held(billId: string) {
-  return inTx(venue, (tx: Transaction) => discountRowsHeldOn(tx, billId));
-}
+const { held, shown } = billDiscountReads(() => venue);
 
 function removedEntries(billId: string) {
   return inTx(venue, (tx) =>

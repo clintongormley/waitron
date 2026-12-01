@@ -12,8 +12,9 @@ Para aplicar un descuento a toda la cuenta de una mesa, elige **Descuento en la 
 junto al selector de cuentas. Elige **Revisar descuento** para ver el importe antes de aplicarlo.
 Usa la flecha para volver y cambiar el importe o el motivo.
 
-Un descuento en toda la cuenta aparece en su propia línea, en **Descuentos**, al pie de la cuenta.
-Para quitarlo, pulsa **Quitar** junto a él antes de cobrar o imprimir la cuenta.
+Un descuento en toda la cuenta aparece en su propia línea, en **Descuentos**, al pie de la cuenta, y
+el de un menú aparece bajo el menú en **Cuenta**. Para quitar uno, pulsa **Quitar** junto a él antes
+de cobrar o imprimir la cuenta.
 En un pedido del mostrador enviado antes de cobrar, puedes quitarlo hasta que el cliente pague. Si al
 quitar un descuento, o al dar otro en su lugar, otro descuento superara el límite de su motivo o el
 de la cuenta, pide a alguien con **Aprobar descuentos** que introduzca su PIN.
@@ -754,9 +755,11 @@ El total incluye los platos que has añadido y aún están sin enviar. Si en **C
 Para invitar a un menú, abre su línea en **Cuenta** y pulsa **Descuento…**. Para cancelar o mover algo
 de un menú, elige el plato en **Platos**.
 
-Un descuento en un menú cubre su precio y sus suplementos, no los extras de pago.
-Si se cancelan, se mueven o se pagan aparte algunos de sus platos, el descuento se quita; si mueves o
-pagas todos, se va con ellos.
+Un descuento en un menú cubre su precio y sus suplementos, no los extras de pago. Un menú tiene un
+solo descuento: si le das otro, sustituye al primero, y **Descuento…** indica a cuál sustituye. Si
+cancelar, mover o pagar aparte algunos de sus platos deshace el menú, el descuento sigue en la
+cuenta pero no descuenta nada, y **Cobrar** o **Imprimir la cuenta** te pide quitarlo o dar otro
+descuento. Si mueves o pagas el menú entero, su descuento se va con él.
 
 Para pasar un menú a otra cuenta, abre **Mover platos** y selecciona el menú. Sus platos se
 mueven con él.

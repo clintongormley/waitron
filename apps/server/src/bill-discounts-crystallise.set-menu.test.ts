@@ -10,7 +10,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { readBillDiscounts } from "./bill-discounts-read.js";
 import { priceStoredOrder, storedOrderTotal } from "./stored-order-lines.js";
-import { holdDiscount, writtenAdjustments } from "./testing/bill-discounts.js";
+import { crystallised, holdDiscount, writtenAdjustments } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import type { AdjustmentVenue } from "./testing/adjustment-venue.js";
 import { inTx } from "./testing/party-venue.js";
@@ -75,11 +75,12 @@ it("writes a set menu's discount on its row and the dishes it covers, recorded o
   expect(seen.written).toEqual([{ lineId: row, reduction: seen.shown.takes }]);
 });
 
-it("records a set menu's discount as applyAdjustment records it", async () => {
+it("records a set menu's discount the same whether given in the comp window or held through the store", async () => {
   const { venue } = spec;
   const applied = await specBill(spec, "fire");
   const held = await specBill(spec, "fire");
   const reason = await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON));
+  const person = venue.operator.personId;
   await inTx(venue, async (tx) =>
     applyAdjustment(
       tx,
@@ -91,7 +92,7 @@ it("records a set menu's discount as applyAdjustment records it", async () => {
         lineId: applied.daily[0]!,
         reasonId: reason,
         note: null,
-        operatorId: venue.operator.personId,
+        operatorId: person,
         action: "discount_percent",
         percentBp: 1000,
         submissionId: randomUUID(),
@@ -100,28 +101,58 @@ it("records a set menu's discount as applyAdjustment records it", async () => {
       venue.cfg.locale,
     ),
   );
-  const [record] = await inTx(venue, (tx) => writtenAdjustments(tx, applied.tabId));
+  await crystallised(venue, applied.tabId);
   await inTx(venue, async (tx) => {
     await holdDiscount(
       tx,
-      {
-        reasonId: { complaint: reason } as AdjustmentVenue["reasonId"],
-        staffId: venue.operator.personId,
-      },
+      { reasonId: { complaint: reason } as AdjustmentVenue["reasonId"], staffId: person },
       {
         workingOrderId: held.tabId,
         setMenuId: spec.daily.menuId,
         setMenuName: "Daily menu",
         setMenuLineId: held.daily[0]!,
-        reasonName: record!.reasonName,
-        policySnapshot: record!.policySnapshot,
-        requestedBy: record!.requestedBy,
-        approvedBy: record!.approvedBy,
-        note: record!.note,
+        reasonName: "Bill comped in a test",
       },
     );
     await crystalliseBillDiscounts(tx, venue.cfg, held.tabId, { asked: true });
   });
-  expect(record!.lines).not.toEqual([]);
-  expect(await inTx(venue, (tx) => writtenAdjustments(tx, held.tabId))).toEqual([record]);
+  // As a78bd505f3's applyAdjustment wrote it on this bill, read from a run of this case there.
+  const asGiven = {
+    lineName: "Daily menu",
+    lineQuantity: 1000,
+    lineListUnitPrice: 1400,
+    creditedTo: person,
+    reasonId: reason,
+    reasonName: "Bill comped in a test",
+    policySnapshot: {
+      kind: "comp",
+      actions: ["comp", "discount_percent"],
+      maxPercentBp: null,
+      maxAmount: null,
+      maxBillComp: null,
+      noteRequired: false,
+    },
+    action: "discount_percent",
+    quantity: 1000,
+    percentBp: 1000,
+    beforeAmount: 1400,
+    afterAmount: 1260,
+    reduction: 140,
+    nominalValue: 1400,
+    requestedBy: person,
+    approvedBy: null,
+    note: null,
+    stage: "served",
+    byGuest: false,
+    chargeKept: false,
+    preparationStarted: null,
+    refundHandoff: false,
+    refundValue: null,
+    reappliesAdjustmentId: null,
+    line: 9,
+    splits: [],
+    lines: [{ lineId: 9, reduction: 140, quantity: 1000 }],
+  };
+  expect(await inTx(venue, (tx) => writtenAdjustments(tx, applied.tabId))).toEqual([asGiven]);
+  expect(await inTx(venue, (tx) => writtenAdjustments(tx, held.tabId))).toEqual([asGiven]);
 });

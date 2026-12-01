@@ -12,6 +12,7 @@ import { splitAfterPrint } from "./split-after-print.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { updateHeldOrder } from "./working-order-held-write.js";
 import { markServed } from "./working-order-serving.js";
+import { billDiscountReads, goneSetMenu } from "./testing/bill-discounts.js";
 import {
   cancelItemForTest,
   cancelReasonId,
@@ -91,12 +92,12 @@ function everyEnding() {
 }
 
 /** Gives the bill's set menu, or the one `dailyId` names, `given`; answers the comp's or
- * discount's id. */
+ * discount's id, held on the bill. */
 async function giveDaily(billId: string, given: Given, dailyId?: string): Promise<string> {
   const daily = (await specRows(spec, billId)).find(({ id, setMenuRole }) =>
     dailyId === undefined ? setMenuRole === "set_menu" : id === dailyId,
   )!;
-  const { adjustmentIds } = await inTx(venue, async (tx) =>
+  await inTx(venue, async (tx) =>
     applyAdjustment(
       tx,
       venue.cfg,
@@ -120,11 +121,15 @@ async function giveDaily(billId: string, given: Given, dailyId?: string): Promis
       venue.cfg.locale,
     ),
   );
-  return adjustmentIds[0]!;
+  const [row] = (await held(billId)).filter(({ setMenuLineId }) => setMenuLineId === daily.id);
+  return row!.id;
 }
 
+const { held, shown, askedAbout } = billDiscountReads(() => venue);
+
 /** Previews cancelling the dish in the comp window, or `row`'s last portion, checking it wrote
- * nothing, then cancels it; answers the preview and the cancel's recorded reduction, in cents. */
+ * nothing, then cancels it; answers the preview, the cancel's recorded reduction, in cents, and the
+ * total the bill showed before the cancel and shows after it. */
 async function previewThenCancel(billId: string, dish: SpecDish, row?: string[]) {
   const target = await rowOf(billId, dish);
   const ask: AdjustmentAsk = await inTx(venue, async (tx) => ({
@@ -138,11 +143,17 @@ async function previewThenCancel(billId: string, dish: SpecDish, row?: string[])
     note: null,
     operatorId: await ensureOperator(tx, venue.operator.personId),
   }));
-  const before = { rows: await specRows(spec, billId), endings: await everyEnding() };
+  const read = async () => ({
+    rows: await specRows(spec, billId),
+    endings: await everyEnding(),
+    held: await held(billId),
+    shown: await shown(billId),
+  });
+  const before = await read();
   const preview = await inTx(venue, (tx) =>
     previewAdjustment(tx, venue.cfg, ask, venue.cfg.locale),
   );
-  expect({ rows: await specRows(spec, billId), endings: await everyEnding() }).toEqual(before);
+  expect(await read()).toEqual(before);
   const { adjustmentIds } = await inTx(venue, (tx) =>
     applyAdjustment(
       tx,
@@ -155,7 +166,11 @@ async function previewThenCancel(billId: string, dish: SpecDish, row?: string[])
     .select({ reduction: adjustments.reduction })
     .from(adjustments)
     .where(eq(adjustments.id, adjustmentIds[0]!));
-  return { preview, recorded: recorded!.reduction };
+  return {
+    preview,
+    recorded: recorded!.reduction,
+    shown: { before: before.shown, after: await shown(billId) },
+  };
 }
 
 it.each<{
@@ -163,7 +178,6 @@ it.each<{
   dishes: SpecDish[];
   given: Given;
   cancelled: SpecDish;
-  why: string;
   before: string;
   recorded: number;
   after: number;
@@ -173,18 +187,16 @@ it.each<{
     dishes: ["Soup", "Hake"],
     given: 5000,
     cancelled: "Hake",
-    why: "dish_cancelled",
     before: "7.00",
     recorded: 800,
     after: 600,
   },
   {
-    // 19.00 less the Soup's 6.00 (D48); planned before the ending it would record 8.00.
+    // 19.00 less the Soup's 6.00 (D48).
     name: "a free Soup and Sirloin Daily (0.00), the Sirloin cancelled",
     dishes: ["Soup", "Sirloin"],
     given: "free",
     cancelled: "Sirloin",
-    why: "dish_cancelled",
     before: "0.00",
     recorded: 1300,
     after: 600,
@@ -194,7 +206,6 @@ it.each<{
     dishes: ["Soup", "Hake"],
     given: "free",
     cancelled: "Hake",
-    why: "dish_cancelled",
     before: "0.00",
     recorded: 800,
     after: 600,
@@ -204,60 +215,96 @@ it.each<{
     dishes: ["Hake"],
     given: 1000,
     cancelled: "Hake",
-    why: "set_menu_cancelled",
     before: "12.60",
     recorded: 1400,
     after: 0,
   },
 ])(
-  "takes the set menu's discount off before the comp window cancels its dish: $name",
-  async ({ dishes, given, cancelled, why, before, recorded, after }) => {
+  "keeps the set menu's discount, taking nothing, and asks about it when the comp window's cancel of its dish breaks the set menu up: $name",
+  async ({ dishes, given, cancelled, before, recorded, after }) => {
     const { tabId } = await billOf(dishes);
     const id = await giveDaily(tabId, given);
 
     const cancel = await previewThenCancel(tabId, cancelled);
 
-    expect(await endingsOn(tabId)).toEqual([{ adjustmentId: id, why, dishName: cancelled }]);
+    expect(await endingsOn(tabId)).toEqual([]);
+    expect(await held(tabId)).toMatchObject([
+      { id, setMenuLineId: null, setMenuName: "Daily menu" },
+    ]);
+    expect(await askedAbout(tabId)).toMatchObject(goneSetMenu(id));
+    expect(await shown(tabId)).toBe(centsToDecimal(after));
     expect(cancel.recorded).toBe(recorded);
     expect(cancel.preview.reduction).toBe(centsToDecimal(recorded));
-    expect(cancel.preview.billTotal).toEqual({
-      before,
-      after: centsToDecimal(after),
-    });
     expect(await total(tabId)).toBe(after);
     if (after > 0) expect((await rowOf(tabId, "Soup")).lineTotal).toBe(600);
+    expect(cancel.shown).toEqual({ before, after: centsToDecimal(after) });
+    expect(cancel.preview.billTotal).toEqual(cancel.shown);
   },
 );
 
-it("ends nothing more when the Soup a free Daily's Hake left is cancelled too", async () => {
+it("still holds a free Daily's comp, taking nothing and asked about, when the Soup its Hake left is cancelled too", async () => {
   const { tabId } = await billOf(["Soup", "Hake"]);
-  await giveDaily(tabId, "free");
+  const id = await giveDaily(tabId, "free");
   await previewThenCancel(tabId, "Hake");
-  const ended = await endingsOn(tabId);
 
   const cancel = await previewThenCancel(tabId, "Soup");
 
   expect(cancel.recorded).toBe(600);
-  expect(await endingsOn(tabId)).toEqual(ended);
+  expect(cancel.preview.billTotal).toEqual({ before: "6.00", after: "0.00" });
+  expect(await endingsOn(tabId)).toEqual([]);
+  expect(await held(tabId)).toMatchObject([{ id, setMenuLineId: null }]);
+  expect(await askedAbout(tabId)).toMatchObject(goneSetMenu(id));
   expect(await total(tabId)).toBe(0);
+  expect(await shown(tabId)).toBe("0.00");
 });
 
-it("takes a Daily's Free off when the comp window cancels one portion of a till row of two Hakes", async () => {
+it("keeps a Daily's Free, taking nothing and asked about, when the comp window cancels its Hake, one portion of a till row of two Hakes (D16)", async () => {
   const { tabId } = await billOf(["Soup", "Soup", "Hake", "Hake"]);
   const rows = await specRows(spec, tabId);
   const hakes = rows.filter((row) => specDishOf(spec, row) === "Hake").map(({ id }) => id);
   const last = rows.find(({ id }) => id === hakes.at(-1))!;
   const id = await giveDaily(tabId, "free", last.setMenuLineId!);
-  expect(await total(tabId)).toBe(1400);
+  expect(await shown(tabId)).toBe("14.00");
 
   const cancel = await previewThenCancel(tabId, "Hake", hakes);
 
-  expect(await endingsOn(tabId)).toEqual([
-    { adjustmentId: id, why: "dish_cancelled", dishName: "Hake" },
-  ]);
+  expect(await endingsOn(tabId)).toEqual([]);
   expect(cancel.recorded).toBe(800);
-  expect(cancel.preview.billTotal).toEqual({ before: "14.00", after: "20.00" });
   expect(await total(tabId)).toBe(2000);
+  expect(await held(tabId)).toMatchObject([{ id, setMenuLineId: null }]);
+  expect(await askedAbout(tabId)).toMatchObject(goneSetMenu(id));
+  expect(cancel.shown).toEqual({ before: "14.00", after: "20.00" });
+  expect(cancel.preview.billTotal).toEqual(cancel.shown);
+});
+
+it("previews a cancel on a bill holding 10% off the whole of it at the totals the bill shows, before and after", async () => {
+  const { tabId } = await billOf(["Soup", "Hake"]);
+  await inTx(venue, async (tx) =>
+    applyAdjustment(
+      tx,
+      venue.cfg,
+      {
+        admission: testTradingAdmission(),
+        orderId: tabId,
+        expectedEdit: await readBillEditState(tx, tabId),
+        submissionId: randomUUID(),
+        expectedRevision: await readOrderRevision(tx, tabId),
+        lineId: null,
+        reasonId: await reasonIdOf(tx, COMP_BILL_REASON),
+        action: "discount_percent",
+        percentBp: 1000,
+        note: null,
+        operatorId: venue.operator.personId,
+      },
+      venue.cfg.locale,
+    ),
+  );
+
+  const cancel = await previewThenCancel(tabId, "Hake");
+
+  expect(cancel.recorded).toBe(800);
+  expect(cancel.shown).toEqual({ before: "12.60", after: "5.40" });
+  expect(cancel.preview.billTotal).toEqual(cancel.shown);
 });
 
 it("leaves a dish's own discount alone when the comp window cancels the dish (3a)", async () => {
@@ -292,23 +339,24 @@ it("leaves a dish's own discount alone when the comp window cancels the dish (3a
   expect(await endingsOn(tabId)).toEqual([]);
 });
 
-it("takes a Daily's 50% off when Cancel item takes its unstarted Hake off", async () => {
+it("keeps a Daily's 50%, taking nothing, and asks about it when Cancel item takes its unstarted Hake off", async () => {
   const { tabId } = await billOf(["Soup", "Hake"]);
   const given = await giveDaily(tabId, 5000);
   const hake = await rowOf(tabId, "Hake");
 
   await inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, tabId, hake.lineNo));
 
-  expect(await endingsOn(tabId)).toEqual([
-    { adjustmentId: given, why: "dish_cancelled", dishName: "Hake" },
-  ]);
+  expect(await endingsOn(tabId)).toEqual([]);
+  expect(await held(tabId)).toMatchObject([{ id: given, setMenuLineId: null }]);
+  expect(await askedAbout(tabId)).toMatchObject(goneSetMenu(given));
   expect((await rowOf(tabId, "Soup")).lineTotal).toBe(600);
   expect(await total(tabId)).toBe(600);
+  expect(await shown(tabId)).toBe("6.00");
 });
 
-it("takes a Daily's 50% off the reopened bill when reopening stops its unserved Hake", async () => {
+it("takes a Daily's 50%, written when its bill was printed, off the reopened bill when reopening stops its unserved Hake", async () => {
   const bill = await billOf(["Soup", "Hake"], "fire");
-  const given = await giveDaily(bill.tabId, 5000);
+  await giveDaily(bill.tabId, 5000);
   const soup = await rowOf(bill.tabId, "Soup");
   const command = await commandFor(venue, bill.partyId);
   await inTx(venue, (tx) =>
@@ -321,6 +369,10 @@ it("takes a Daily's 50% off the reopened bill when reopening stops its unserved 
     ),
   );
   await printSpecBill(spec, bill.partyId, bill.tabId);
+  const [given] = await venue.db
+    .select({ id: adjustments.id })
+    .from(adjustments)
+    .where(eq(adjustments.workingOrderId, bill.tabId));
 
   const { billId } = await splitAfterPrint(
     specDeps(spec),
@@ -331,14 +383,14 @@ it("takes a Daily's 50% off the reopened bill when reopening stops its unserved 
   );
 
   expect(await endingsOn(billId)).toEqual([
-    { adjustmentId: given, why: "dish_cancelled", dishName: "Hake" },
+    { adjustmentId: given!.id, why: "dish_cancelled", dishName: "Hake" },
   ]);
   expect(await endingsOn(bill.tabId)).toEqual([]);
   expect((await rowOf(billId, "Soup")).lineTotal).toBe(600);
   expect(await total(billId)).toBe(600);
 });
 
-it("takes a Daily's 50% off when a basket save drops its Hake", async () => {
+it("keeps a Daily's 50%, taking nothing, and asks about it when a basket save drops its Hake", async () => {
   const { tabId } = await billOf(["Soup", "Hake"]);
   const given = await giveDaily(tabId, 5000);
   const soup = await rowOf(tabId, "Soup");
@@ -352,9 +404,10 @@ it("takes a Daily's 50% off when a basket save drops its Hake", async () => {
     lines: [{ workingOrderLineId: soup.id, ...line("Soup") }],
   });
 
-  expect(await endingsOn(tabId)).toEqual([
-    { adjustmentId: given, why: "dish_cancelled", dishName: "Hake" },
-  ]);
+  expect(await endingsOn(tabId)).toEqual([]);
+  expect(await held(tabId)).toMatchObject([{ id: given, setMenuLineId: null }]);
+  expect(await askedAbout(tabId)).toMatchObject(goneSetMenu(given));
   expect((await rowOf(tabId, "Soup")).lineTotal).toBe(600);
   expect(await total(tabId)).toBe(600);
+  expect(await shown(tabId)).toBe("6.00");
 });

@@ -11,8 +11,9 @@ To adjust the whole table bill, choose **Discount the bill** from **⋮** beside
 Choose **Review discount** to see the amount before you apply it. Use the back arrow to change the
 amount or reason.
 
-A discount on the whole bill shows as its own line under **Discounts** at the foot of the bill.
-To take it off, choose **Remove** beside it before the bill is paid or printed. On a Counter order
+A discount on the whole bill shows as its own line under **Discounts** at the foot of the bill, and a
+set menu's shows under the set menu in **Bill**. To take one off, choose **Remove** beside it before
+the bill is paid or printed. On a Counter order
 sent before payment, you can remove it until the guest pays. If removing a discount, or giving a
 different one in its place, would take another discount past its reason's limit or the bill's
 discount limit, ask someone with **Approve discounts** to enter their PIN.
@@ -709,9 +710,11 @@ before quoting it.
 To give a set menu on the house, open its row in **Bill** and choose **Discount…**. To cancel or move
 something in a set menu, choose its dish in **Courses**.
 
-A discount on a set menu covers its price and its supplements, not paid extras. If some
-of its dishes are cancelled, moved or paid for on their own, the discount comes off; moving or
-paying for all of them takes it along.
+A discount on a set menu covers its price and its supplements, not paid extras. A set menu has one
+discount: giving it another replaces the first, and **Discount…** says what it replaces. If
+cancelling, moving or paying for some of its dishes breaks the set menu up, the discount stays on
+the bill but takes nothing off, and **Pay** or **Print the bill** asks you to remove it or give a
+different discount. Moving or paying for the whole set menu takes its discount along.
 
 To move a set menu to another bill, open **Move dishes** and select the set menu. Its dishes move
 with it.

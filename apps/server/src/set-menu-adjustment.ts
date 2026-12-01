@@ -27,26 +27,36 @@ export interface Replaced {
   amount: string;
 }
 
+/** Line `lineId` of `orderId` when it is a set-menu row: its set menu and its name. */
+export async function setMenuRowOf(
+  tx: Transaction,
+  orderId: string,
+  lineId: string,
+): Promise<{ setMenuId: string | null; name: string } | undefined> {
+  const [setMenu] = await tx
+    .select({ setMenuId: workingOrderLines.setMenuId, name: workingOrderLines.name })
+    .from(workingOrderLines)
+    .where(
+      and(
+        eq(workingOrderLines.id, lineId),
+        eq(workingOrderLines.workingOrderId, orderId),
+        eq(workingOrderLines.setMenuRole, "set_menu"),
+      ),
+    );
+  return setMenu;
+}
+
 interface Held {
   id: string;
   setMenuName: string;
   replaced: Replaced;
 }
 
-/** The comps or discounts given on the set-menu row `ask` names that still take something off it
- * or its dishes, found as {@link ownSetMenuDiscountIds} finds them. */
+/** The written comps or discounts on the set-menu row `ask` names that still take something off
+ * it or its dishes, found as {@link ownSetMenuDiscountIds} finds them. */
 async function heldBySetMenu(tx: Transaction, ask: AdjustmentAsk): Promise<Held[]> {
   if (ask.action === "cancel" || ask.lineId === null) return [];
-  const [setMenu] = await tx
-    .select({ name: workingOrderLines.name })
-    .from(workingOrderLines)
-    .where(
-      and(
-        eq(workingOrderLines.id, ask.lineId),
-        eq(workingOrderLines.workingOrderId, ask.orderId),
-        eq(workingOrderLines.setMenuRole, "set_menu"),
-      ),
-    );
+  const setMenu = await setMenuRowOf(tx, ask.orderId, ask.lineId);
   if (setMenu === undefined) return [];
   const ids = await ownSetMenuDiscountIds(tx, [ask.lineId]);
   if (ids.length === 0) return [];
@@ -74,7 +84,7 @@ async function heldBySetMenu(tx: Transaction, ask: AdjustmentAsk): Promise<Held[
 }
 
 /**
- * What a preview of `ask` works out as ended, writing nothing (D59): the comp or discount its
+ * What a preview of `ask` works out as ended, writing nothing (D59): the written comp or discount its
  * set-menu row holds, which the new one replaces (D52). Null when it holds none.
  */
 export async function setMenuReplacement(
@@ -93,7 +103,7 @@ export async function setMenuReplacement(
   };
 }
 
-/** Ends, `replaced`, the comp or discount the set-menu row `ask` names holds (D52). */
+/** Ends, `replaced`, the written comp or discount the set-menu row `ask` names holds (D52). */
 export async function endReplacedOnSetMenu(tx: Transaction, ask: AdjustmentAsk): Promise<void> {
   for (const { id, setMenuName } of await heldBySetMenu(tx, ask)) {
     await endAdjustment(tx, {

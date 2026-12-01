@@ -11,8 +11,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
-import { storedOrderTotal } from "./stored-order-lines.js";
-import { discountRowsHeldOn } from "./testing/bill-discounts.js";
+import { billDiscountReads } from "./testing/bill-discounts.js";
 import { send } from "./testing/bill-venue.js";
 import {
   billWith,
@@ -77,8 +76,7 @@ async function give(billId: string, body: Record<string, unknown>, cookie = venu
 const remove = (billId: string, discountId: string, body: object, cookie = venue.cookie.staff) =>
   send(venue.app, cookie, "DELETE", `/api/working-orders/${billId}/discounts/${discountId}`, body);
 
-const held = (billId: string) => inTx(venue, (tx) => discountRowsHeldOn(tx, billId));
-const shown = (billId: string) => inTx(venue, (tx) => storedOrderTotal(tx, billId));
+const { held, shown } = billDiscountReads(() => venue);
 
 const removedEntries = (billId: string) =>
   inTx(venue, (tx) =>

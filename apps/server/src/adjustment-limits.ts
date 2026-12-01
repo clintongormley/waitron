@@ -31,7 +31,7 @@ const ZERO = decimal("0");
 
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
 
-/** The changes `asked`, a whole-bill discount, makes to the bill's lines `rows`, as a request's
+/** The changes `asked`, a discount on the whole bill or a set menu, makes to the bill's lines `rows`, as a request's
  * writes. */
 export function askedChanges(asked: AskedDiscount, rows: readonly Row[]): Change[] {
   return asked.lines.flatMap(({ lineId, reduction, rows: priced }) => {
@@ -48,7 +48,7 @@ export interface CompAsk {
   action: CompAction;
   /** Every line of the bill, as {@link readRows} reads it. */
   rows: readonly Row[];
-  /** What this request writes, on the bill's own lines; a whole-bill discount's lines as the
+  /** What this request writes, on the bill's own lines; a held discount's lines as the
    * working-out moves them. */
   writes: readonly Change[];
   carve: Carve | null;
@@ -59,8 +59,8 @@ export interface CompAsk {
   maxBillComp: Decimal | null;
   note: string | null;
   replaces: string | undefined;
-  /** A whole-bill discount as the held discounts' working-out gives it, `reduction` what it
-   * takes itself; null on a line. */
+  /** A discount on the whole bill or a set menu as the held discounts' working-out gives it,
+   * `reduction` what it takes itself; null on a dish or an extra. */
   asked: AskedDiscount | null;
   /** Runs `read` on the bill as the request on a line writes it, the write then undone; `partOf`
    * names the line each part of a row is on. Called only under a percentage limit below 100% on a
@@ -143,9 +143,7 @@ export async function compRequestOf(
     actorPermissions: ask.actorPermissions,
     note: ask.note,
     takesAll:
-      ask.asked === null
-        ? compareDecimal(ask.reduction, ask.before) === 0
-        : compareDecimal(ask.asked.after, ZERO) === 0,
+      ask.asked === null ? compareDecimal(ask.reduction, ask.before) === 0 : ask.asked.takesAll,
     standingOnBill,
     dishes: floorBites && !floorUntried ? dishPrices(ask.writes, rows, ask.carve, afterOf) : [],
     billComped,
