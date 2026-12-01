@@ -864,21 +864,26 @@ describe("the till through its real client", () => {
     }
   });
 
-  it("says on the lock that somebody else logged in on this device, when a request is refused for naming Ana", async () => {
-    const server = tillServer();
-    const { el } = await mountTill(server);
-    await signInAsAna(el);
-    server.refuse("PUT /api/session/locale", 409, SESSION_PERSON_REFUSAL);
+  it.each(["en", "es"])(
+    "says on the lock that somebody else logged in when a request starting in %s is refused for naming Ana",
+    async (locale) => {
+      const server = tillServer();
+      const { el } = await mountTill(server);
+      await signInAsAna(el);
+      setLocale(locale);
+      server.refuse("PUT /api/session/locale", 409, SESSION_PERSON_REFUSAL);
 
-    chooseLocale(el);
-    await vi.waitFor(() => expect(loggedOutLine(el)).not.toBeNull());
+      chooseLocale(el, currentLocale() === "es" ? "en" : "es");
+      await vi.waitFor(() => expect(server.sentTo("PUT /api/session/locale")).toHaveLength(1));
+      await vi.waitFor(() => expect(loggedOutLine(el)).not.toBeNull());
 
-    expect(loggedOutLine(el)!.getAttribute("role")).toBe("status");
-    expect(loggedOutLine(el)!.textContent!.trim()).toBe(t("login.logged_out_by_other"));
-    expect(t("login.logged_out_by_other")).toBe(
-      "You have been logged out because somebody else has logged in on this device.",
-    );
-  });
+      expect(loggedOutLine(el)!.getAttribute("role")).toBe("status");
+      expect(loggedOutLine(el)!.textContent!.trim()).toBe(t("login.logged_out_by_other"));
+      expect(t("login.logged_out_by_other")).toBe(
+        "You have been logged out because somebody else has logged in on this device.",
+      );
+    },
+  );
 
   it("says nothing of somebody else on the lock after an ordinary sign-out", async () => {
     const server = tillServer();
