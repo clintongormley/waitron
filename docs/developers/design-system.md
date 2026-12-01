@@ -1682,7 +1682,10 @@ under an unmet group. The × and Escape ask before dropping changes. Where it di
 1, on purpose: the hint is `sm` (12) where `f` 1 draws 13; the foot's shadow is lighter (the menu
 sheet's edge colour, black at about 3%, where `f` 1 draws 6%); the counted rows, an amount other than
 one piece and the allergen marks are not drawn in `f` 1, nor a chosen priced tile's corner check; Counter and the wide till show the panel full width until
-PR 12, as it sets no `--wt-dialog-inset-inline-start`. A list at its maximum disables its unpicked
+PR 12, as it sets no `--wt-dialog-inset-inline-start`; on a screen wider than a form, the choices,
+the note, the message and the foot's controls keep to one centred column of `--wt-form-max-width`,
+the foot's 12 at the sides measured from that column, while the top bar and the foot's shaded edge
+run the full width. A list at its maximum disables its unpicked
 tiles, which the shared tile dims, except a list allowing one extra, whose tiles never disable
 because a tap moves the pick. Guards, under `apps/till/src/`: `widgets/dish-options.look.test.ts`
 (sizes, wrapping only at spaces and the price at the tile's end, at 390 × 844 in English and
