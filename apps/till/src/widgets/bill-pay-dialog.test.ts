@@ -1015,13 +1015,12 @@ describe("till-bill-pay-dialog: its own checks", () => {
     const asked = capture<PayRequest>(el, "bill-pay-preview");
     await click(el, "[data-pay-continue]");
 
-    expect(text(root(el).querySelector('[data-error-for="lines"]'))).toBe(
-      t("bill_pay.items_required"),
-    );
+    const items = root(el).querySelector("[data-pay-lines]")!;
+    const itemsError = root(el).querySelector('[data-error-for="lines"]')!;
+    expect(text(itemsError)).toBe(t("bill_pay.items_required"));
+    expect(items.getAttribute("aria-describedby")).toBe(itemsError.id);
     expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_invalid"));
-    await expect
-      .poll(() => root(el).activeElement)
-      .toBe(root(el).querySelector("[data-pay-lines]"));
+    await expect.poll(() => root(el).activeElement).toBe(items);
     expect(actions(el).error).toBe(t("form.fix_fields"));
     expect(button(el, "[data-pay-continue]").disabled).toBe(true);
     expect(asked).toEqual([]);
@@ -4098,6 +4097,18 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     expect(tip.disabled).toBe(false);
     expect(amount.getBoundingClientRect().height).toBe(height);
     expect(items.getBoundingClientRect().top).toBe(top);
+  });
+
+  it("does not show a bill-plus-tip amount before the first Items price", async () => {
+    const el = await mount({ quiet: true, way: "whole", cardReader: "simulator" });
+    const breakdown = () => text(root(el).querySelector("[data-quiet-pay-breakdown]"));
+    await click(el, "[data-quiet-pay-tip]");
+    await type(el, "cardTip", "2.00");
+    expect(breakdown()).toContain(`Bill ${money("120.00")} + tip ${money("2.00")}`);
+    await click(el, '[data-quiet-pay-way="items"]');
+    expect(breakdown()).toBe(t("bill_pay.quiet_tip"));
+    await pick(el, "line", "1");
+    expect(breakdown()).toBe(t("bill_pay.quiet_tip"));
   });
 
   it("keeps the previous priced amount when the changed Items price is refused", async () => {

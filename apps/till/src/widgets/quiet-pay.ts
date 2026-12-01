@@ -163,6 +163,10 @@ export const quietPayStyles = css`
     font-size: var(--wt-font-size-md);
     color: var(--wt-color-primary-text);
   }
+
+  [data-quiet-pay-tip][disabled]::part(button) {
+    color: var(--wt-color-text-muted);
+  }
 `;
 
 export function quietPay(panel: {

@@ -1197,9 +1197,9 @@ export class TillBillPayDialog extends LitElement {
         this.quietEntry || !this.tipsEnabled || !card || (base === null && !items)
           ? undefined
           : quietTipBreakdown({
-              amount: this.#money(base ?? "0.00"),
+              amount: base === null ? "" : this.#money(base),
               wording: sharePay ? "bill_pay.quiet_breakdown_share" : "bill_pay.quiet_breakdown",
-              tip: tip === null ? undefined : this.#money(tip),
+              tip: tip === null || base === null ? undefined : this.#money(tip),
               busy: this.busy || itemsUnpriced,
               expanded: this.quietTip,
               edit: () => (this.quietTip = !this.quietTip),
