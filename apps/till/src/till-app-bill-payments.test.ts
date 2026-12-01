@@ -6731,6 +6731,7 @@ describe("till-app: a bill payment on the card reader", () => {
   it.each([
     ["requested", "declined", "No payment was taken.", "stripe"],
     ["unknown", "declined", "No payment was taken.", "stripe"],
+    ["unknown", "declined", null, "stripe", "expired_card"],
     ["requested", "declined", "No payment was taken."],
     ["requested", "received", null],
     ["refused", "declined", null],
@@ -6741,7 +6742,13 @@ describe("till-app: a bill payment on the card reader", () => {
     ["disconnected", "declined", null],
   ] as const)(
     "keeps waiting after a %s stop and uses the original %s payment answer (case %#)",
-    async (stopOutcome, finalOutcome, message, provider: "sumup" | "stripe" = "sumup") => {
+    async (
+      stopOutcome,
+      finalOutcome,
+      message,
+      provider: "sumup" | "stripe" = "sumup",
+      failureReason?: string,
+    ) => {
       let settle!: (result: BillPaymentResult) => void;
       const takeBillPayment = vi.fn(
         () =>
@@ -6804,7 +6811,7 @@ describe("till-app: a bill payment on the card reader", () => {
         settle(
           finalOutcome === "received"
             ? onReader("received", "received", { received: "40.00", outstanding: "80.00" })
-            : onReader("declined", "failed", {}),
+            : { ...onReader("declined", "failed", {}), failureReason },
         );
         await flush(el);
       }

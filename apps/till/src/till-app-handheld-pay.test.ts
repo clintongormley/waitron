@@ -708,13 +708,21 @@ describe("a presented bill on a handheld", () => {
   it.each([
     ["requested", "declined", "stripe"],
     ["unknown", "declined", "stripe"],
+    ["unknown", "declined", "stripe", "bill_pay.card_declined", "expired_card"],
+    ["unknown", "declined", "sumup", "bill_pay.card_declined"],
     ["requested", "declined"],
     ["requested", "captured"],
     ["refused", "declined"],
     ["sending", "declined"],
   ] as const)(
     "keeps presented Pay open for the result after stop %s, then shows %s (case %#)",
-    async (stopOutcome, outcome, provider: "sumup" | "stripe" = "sumup") => {
+    async (
+      stopOutcome,
+      outcome,
+      provider: "sumup" | "stripe" = "sumup",
+      message?: "bill_pay.card_declined",
+      failureReason?: string,
+    ) => {
       let resolve!: (outcome: PayOutcome) => void;
       const promise = new Promise<PayOutcome>((settle) => {
         resolve = settle;
@@ -771,7 +779,9 @@ describe("a presented bill on a handheld", () => {
         expect(presented(el)!.shadowRoot!.activeElement).toBe(status);
         expect(presented(el)!.busy).toBe(true);
       } finally {
-        resolve(outcome === "captured" ? { outcome, ticket: ticket() } : { outcome });
+        resolve(
+          outcome === "captured" ? { outcome, ticket: ticket() } : { outcome, failureReason },
+        );
         await flush(el);
       }
       if (outcome === "captured") {
@@ -781,7 +791,10 @@ describe("a presented bill on a handheld", () => {
         expect(presented(el)!.busy).toBe(false);
         expect(stop()).toBeNull();
         expect(await sheetMessage(el)).toBe(
-          t(stopOutcome === "refused" ? "bill_pay.card_declined" : "bill_pay.no_payment_taken"),
+          t(
+            message ??
+              (stopOutcome === "refused" ? "bill_pay.card_declined" : "bill_pay.no_payment_taken"),
+          ),
         );
         expect(inPresented(el, "[data-presented-pay-take]")).toHaveProperty("disabled", false);
       }

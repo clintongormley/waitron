@@ -53,6 +53,13 @@ describe("stopping a Stripe reader through the installed HTTP client", () => {
     { name: "different intent", stop: "unavailable", state: "failed", otherIntent: true },
     { name: "busy reader", stop: "refused", state: "failed", error: [400, "terminal_reader_busy"] },
     {
+      name: "refused stop followed by an empty reader",
+      stop: "refused",
+      state: "attempting",
+      error: [400, "terminal_reader_busy"],
+      readerClears: true,
+    },
+    {
       name: "reader timeout",
       stop: "unknown",
       state: "failed",
@@ -102,7 +109,10 @@ describe("stopping a Stripe reader through the installed HTTP client", () => {
           reads++;
           if (reads === 2 && "readerReadFailed" in scenario)
             return answer(res, { error: { type: "api_error", message: "unavailable" } }, 500);
-          if (reads === 3 && ("lost" in scenario || "readerReadFailed" in scenario))
+          if (
+            reads === 3 &&
+            ("lost" in scenario || "readerReadFailed" in scenario || "readerClears" in scenario)
+          )
             return answer(res, { id: "reader_http", action: null });
           const action = {
             type: "process_payment_intent",
@@ -226,7 +236,13 @@ describe("stopping a Stripe reader through the installed HTTP client", () => {
       expect(reads).toBe(scenario.stop === "requested" && scenario.race === undefined ? 2 : 3);
       expect(intentReads).toBe(scenario.stop === "requested" || "lost" in scenario ? 1 : 0);
       expect(cancels).toBe(
-        scenario.stop === "unavailable" ? 0 : "lost" in scenario ? staffCancels : 1,
+        scenario.stop === "unavailable"
+          ? 0
+          : "lost" in scenario
+            ? staffCancels
+            : "readerClears" in scenario
+              ? 2
+              : 1,
       );
     } finally {
       await new Promise<void>((resolve, reject) =>
