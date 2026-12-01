@@ -1922,16 +1922,17 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           previewItemPayment: vi.fn().mockResolvedValue(itemsPreview()),
           payForItems: vi.fn().mockResolvedValue(paidOnWo9({}, onWo1)),
         },
-        [counterEdit, fresh],
+        [counterEdit, counterEdit, fresh],
       );
       await chooseFirst(el);
-      expect(api.getFindBill).toHaveBeenCalledExactlyOnceWith("wo-1", {
+      expect(api.getFindBill).toHaveBeenCalledTimes(2);
+      expect(api.getFindBill).toHaveBeenNthCalledWith(1, "wo-1", {
         signal: expect.any(AbortSignal),
       });
       await press(el, "[data-pay-continue]");
 
-      expect(api.getFindBill).toHaveBeenCalledTimes(2);
-      expect(api.previewItemPayment).toHaveBeenCalledTimes(2);
+      expect(api.getFindBill).toHaveBeenCalledTimes(3);
+      expect(api.previewItemPayment).toHaveBeenCalledTimes(3);
       await press(el, "[data-pay-confirm]");
       await flush(el);
       expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
@@ -1959,7 +1960,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     it("at the Counter with no edit state the order is read again before items are paid", async () => {
       const el = await retrieved(
         { previewItemPayment: vi.fn().mockResolvedValue(itemsPreview()) },
-        [counterEdit, null, counterEdit],
+        [counterEdit, counterEdit, null, counterEdit],
       );
       await chooseFirst(el);
       const orderReads = vi.mocked(api.retrieveWorkingOrder).mock.calls.length;
@@ -1967,13 +1968,20 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await press(el, "[data-pay-continue]");
       await flush(el);
 
-      expect(api.previewItemPayment).toHaveBeenCalledOnce();
+      const [, , unedited, next = Infinity] = vi.mocked(api.getFindBill).mock.invocationCallOrder;
+      expect(
+        vi
+          .mocked(api.previewItemPayment)
+          .mock.invocationCallOrder.filter((order) => order > unedited! && order < next),
+      ).toEqual([]);
       expect(api.previewBillPayment).toHaveBeenCalledTimes(wholeReads);
       expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
       expect(vi.mocked(api.retrieveWorkingOrder).mock.calls.length).toBeGreaterThan(orderReads);
 
+      await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+      const before = vi.mocked(api.previewItemPayment).mock.calls.length;
       await press(el, "[data-pay-continue]");
-      expect(api.previewItemPayment).toHaveBeenCalledTimes(2);
+      expect(api.previewItemPayment).toHaveBeenCalledTimes(before + 1);
       expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
     });
 
@@ -1983,7 +1991,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       const getFindBill = vi.fn(
         (_billId: string, options?: { signal?: AbortSignal }) =>
           new Promise((resolve, reject) => {
-            if (reads++ === 1) {
+            if (reads++ === 2) {
               options?.signal?.addEventListener("abort", () =>
                 reject(new DOMException("aborted", "AbortError")),
               );
@@ -2015,13 +2023,21 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await flush(el, 4);
       expect(dialog(el)!.busy).toBe(false);
       expect(formError(el)).toBe(codeMessage("server.internal"));
-      expect(api.previewItemPayment).toHaveBeenCalledOnce();
+      const [, , unanswered, next = Infinity] = getFindBill.mock.invocationCallOrder;
+      expect(
+        vi
+          .mocked(api.previewItemPayment)
+          .mock.invocationCallOrder.filter((order) => order > unanswered! && order < next),
+      ).toEqual([]);
       expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
 
+      await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+      const finds = getFindBill.mock.calls.length;
+      const previews = vi.mocked(api.previewItemPayment).mock.calls.length;
       await press(el, "[data-pay-continue]");
       await flush(el);
-      expect(getFindBill).toHaveBeenCalledTimes(3);
-      expect(api.previewItemPayment).toHaveBeenCalledTimes(2);
+      expect(getFindBill).toHaveBeenCalledTimes(finds + 1);
+      expect(api.previewItemPayment).toHaveBeenCalledTimes(previews + 1);
       expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
     });
 
@@ -2031,7 +2047,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       const previewItemPayment = vi.fn(
         (_billId: string, _ask: unknown, options?: { signal?: AbortSignal }) =>
           new Promise<ItemPaymentPreview>((resolve, reject) => {
-            if (previews++ === 1) {
+            if (previews++ === 2) {
               options?.signal?.addEventListener("abort", () =>
                 reject(new DOMException("aborted", "AbortError")),
               );
@@ -2058,9 +2074,11 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       expect(formError(el)).toBe(codeMessage("server.internal"));
       expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
 
+      await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+      const asked = previewItemPayment.mock.calls.length;
       await press(el, "[data-pay-continue]");
       await flush(el);
-      expect(previewItemPayment).toHaveBeenCalledTimes(3);
+      expect(previewItemPayment).toHaveBeenCalledTimes(asked + 1);
       expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
     });
 
@@ -2093,18 +2111,19 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
             .fn()
             .mockResolvedValueOnce(itemsPreview())
             .mockResolvedValueOnce(itemsPreview())
+            .mockResolvedValueOnce(itemsPreview())
             .mockResolvedValue(itemsPreview({ tip: "20.00", change: "0.00" })),
           payForItems: vi.fn().mockResolvedValue(paidOnWo9({}, onWo1)),
         },
-        [counterEdit, counterEdit, { ...counterEdit, editorVersion: 3 }],
+        [counterEdit, counterEdit, counterEdit, { ...counterEdit, editorVersion: 3 }],
       );
       await chooseFirst(el);
       await press(el, "[data-pay-continue]");
       await press(el, 'input[name="leaveTip"][value="all"]');
       await flush(el);
 
-      expect(api.previewItemPayment).toHaveBeenCalledTimes(3);
-      expect(api.getFindBill).toHaveBeenCalledTimes(2);
+      expect(api.previewItemPayment).toHaveBeenCalledTimes(4);
+      expect(api.getFindBill).toHaveBeenCalledTimes(3);
       await press(el, "[data-pay-confirm]");
       await flush(el);
       expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
@@ -2122,18 +2141,21 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
             .mockRejectedValueOnce({ code: "draft.out_of_date", status: 409 })
             .mockResolvedValue(paidOnWo9({}, onWo1)),
         },
-        [counterEdit, counterEdit, fresh],
+        [counterEdit, counterEdit, counterEdit, fresh],
       );
       await chooseFirst(el);
       await takeBillPaymentFromDialog(el);
       await flush(el);
       expect(formError(el)).toBe(codeMessage("draft.out_of_date"));
       expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
-      expect(api.getFindBill).toHaveBeenCalledTimes(2);
+      expect(api.getFindBill).toHaveBeenCalledTimes(4);
 
+      await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+      const finds = vi.mocked(api.getFindBill).mock.calls.length;
+      const previews = vi.mocked(api.previewItemPayment).mock.calls.length;
       await press(el, "[data-pay-continue]");
-      expect(api.getFindBill).toHaveBeenCalledTimes(3);
-      expect(api.previewItemPayment).toHaveBeenCalledTimes(3);
+      expect(api.getFindBill).toHaveBeenCalledTimes(finds + 1);
+      expect(api.previewItemPayment).toHaveBeenCalledTimes(previews + 1);
       await press(el, "[data-pay-confirm]");
       await flush(el);
 

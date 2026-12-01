@@ -22,7 +22,6 @@ import {
   lock,
   offers,
   openDialog,
-  press,
   openTable,
   resetBillPayDrafts,
   shell,
@@ -303,7 +302,6 @@ it("asks when Pay's preview is refused for a bill read before it was copied, and
   await openDialog(el, "contribution");
   await type(el, "amount", "40.00");
   await type(el, "tendered", "40.00");
-  await press(el, "[data-pay-continue]");
   await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
   expect(dialog(el)).toBeNull();
   await inSheet(el, "[data-copied-normal]");

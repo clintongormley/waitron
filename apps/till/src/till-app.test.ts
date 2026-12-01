@@ -12105,7 +12105,7 @@ describe("till-app", () => {
         expect(pay).not.toBeNull();
         await choosePayMethod(el, "cash");
         expect(askSaleDeadEnds).not.toHaveBeenCalled();
-        expect(pay.shadowRoot!.querySelector('wt-input[name="tendered"]')).not.toBeNull();
+        expect(pay.shadowRoot!.querySelector("[data-cash-pay]")).not.toBeNull();
       });
 
       it("a failed tab pay keeps the operator on the screen with a non-fatal error", async () => {

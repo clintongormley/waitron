@@ -593,7 +593,28 @@ async function stepPayDish(el: TillBillPayDialog, lineNo: number, step: -1 | 1 =
   await el.updateComplete;
 }
 
+/** Chooses cash on the Cash screen's keypad and answers the box's read of it. */
+async function typeCash(el: TillBillPayDialog, value: string): Promise<void> {
+  const reads = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
+  el.quoteContext ||= "table bill";
+  const pad = root(el).querySelector("till-numeric-pad")!.shadowRoot!;
+  for (const key of value) {
+    pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+    await el.updateComplete;
+  }
+  await expect.poll(() => reads.length).toBeGreaterThan(0);
+  el.checkedQuote = {
+    request: reads.at(-1)!,
+    preview: { kind: "allocated", applied: value, tip: "0.00", charged: null, change: "0.00" },
+    cash: null,
+    refusal: null,
+    revisions: {},
+  };
+  await el.updateComplete;
+}
+
 async function type(el: TillBillPayDialog, name: string, value: string): Promise<void> {
+  if (name === "tendered" && field(el, name) === null) return typeCash(el, value);
   const input = field(el, name)!.shadowRoot!.querySelector("input")!;
   input.value = value;
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));

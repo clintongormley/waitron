@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { currencySymbol, formatMoney } from "./money-format.js";
+import { currencySymbol, formatMoney, formatWholeEuros } from "./money-format.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -84,4 +84,28 @@ it("shares one formatter per locale with formatMoney", () => {
   formatMoney("1.00", "it-IT");
   currencySymbol("it-IT");
   expect(built).toEqual(["it-IT"]);
+});
+
+it("writes whole euros with no cents, and keeps cents where formatMoney asks for them", () => {
+  expect(formatWholeEuros("85.00", "en")).toBe("€85");
+  expect(formatWholeEuros("1500", "en")).toBe("€1,500");
+  expect(norm(formatWholeEuros("100.00", "es-ES"))).toBe("100 €");
+  expect(formatMoney("85.00", "en")).toBe("€85.00");
+});
+
+it("builds one whole-euro formatter per locale and reuses it", () => {
+  const Original = Intl.NumberFormat;
+  const built: string[] = [];
+  vi.spyOn(Intl, "NumberFormat").mockImplementation(function (
+    locale?: Intl.LocalesArgument,
+    options?: Intl.NumberFormatOptions,
+  ) {
+    built.push(`${String(locale)} ${options?.maximumFractionDigits ?? "-"}`);
+    return new Original(locale, options);
+  } as typeof Intl.NumberFormat);
+  formatWholeEuros("1.00", "it-IT");
+  formatWholeEuros("2.00", "it-IT");
+  expect(built).toEqual(["it-IT 0"]);
+  formatWholeEuros("1.00", "pt-PT");
+  expect(built).toEqual(["it-IT 0", "pt-PT 0"]);
 });

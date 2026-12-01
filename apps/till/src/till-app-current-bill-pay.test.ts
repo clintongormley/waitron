@@ -233,7 +233,10 @@ it.each(["live", "fallback"])(
       2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
     ]);
     expect(dialog(el)!.balance!.outstanding).toBe("33.00");
+    inDialog(el, "[data-cash-pay] wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
+    await flush(el);
     expect(payDishStepper(dialog(el)!, 2).value).toBe(1);
+    await type(el, "tendered", "10");
     await press(el, "[data-pay-continue]");
     expect(previewItemPayment.mock.calls.at(-1)?.[1]).toMatchObject({
       picks: [{ lineId: "line-2" }],
@@ -258,8 +261,8 @@ it.each(["en", "es"])(
     await openDialog(el, "items");
     setLocale(locale);
     await pressPayDish(el, 1);
-    await type(el, "tendered", "10");
     getTabLines.mockResolvedValue({ lines: [], revision: 1 });
+    await type(el, "tendered", "10");
     await press(el, "[data-pay-continue]");
     await flush(el, 8);
     expect(dialog(el)!.lines).toEqual([]);

@@ -411,7 +411,7 @@ export const inDialog = (el: TillApp, selector: string) => {
 };
 export const shownBalance = (el: TillApp) => {
   const balance = dialog(el)?.balance;
-  if (inDialog(el, "[data-quiet-pay]") !== null && balance != null)
+  if (inDialog(el, "[data-quiet-pay], [data-cash-pay]") !== null && balance != null)
     return balanceShows(balance.total, balance.received, balance.outstanding, balance.reserved);
   return {
     total: text(inDialog(el, "[data-pay-total] dd")),
@@ -476,9 +476,41 @@ export async function showBillFooter(order: TillTableOrderScreen): Promise<void>
   await showView(order, "order", { ifShown: true });
 }
 
+/** Chooses cash on Pay's Cash screen with its keypad, and waits for the box's read of it unless
+ * `answered` is false. */
+export async function typeCash(el: TillApp, value: string, answered = true): Promise<void> {
+  if (inDialog(el, "[data-cash-pay]") === null) await press(el, "[data-quiet-pay-cash]");
+  const numericPad = inDialog(el, "till-numeric-pad") as unknown as HTMLElement & { value: string };
+  const pad = numericPad.shadowRoot!;
+  const typed = [...numericPad.value].map(() => "backspace");
+  const tendered = value.replace(",", ".");
+  const said = () => inDialog(el, "[data-cash-pay] wt-form-actions")?.error ?? "";
+  const before = said();
+  const refusal = dialog(el)!.refusal;
+  for (const key of [...typed, ...tendered]) {
+    pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+    await flush(el);
+  }
+  if (!answered) return;
+  await expect
+    .poll(
+      () =>
+        dialog(el) === null ||
+        inDialog(el, "[data-pay-continue]")?.disabled === false ||
+        inDialog(el, "[data-cash-error]") !== null ||
+        (said() !== "" && said() !== before) ||
+        dialog(el)!.refusal !== refusal,
+    )
+    .toBe(true);
+}
+
+/** What the Cash screen says beside the cash chosen; empty when it says nothing. */
+export const cashError = (el: TillApp) =>
+  (inDialog(el, "[data-cash-error]")?.textContent ?? "").trim();
+
 export async function type(el: TillApp, name: string, value: string): Promise<void> {
   if (inDialog(el, `wt-input[name="${name}"]`) === null) {
-    if (name === "tendered") await press(el, "[data-quiet-pay-cash]");
+    if (name === "tendered") return typeCash(el, value);
     if (name === "cardTip") await press(el, "[data-quiet-pay-tip]");
     if (name === "externalRef") await press(el, "[data-quiet-pay-manual]");
   }

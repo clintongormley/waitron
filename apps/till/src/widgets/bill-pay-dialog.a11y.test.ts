@@ -386,6 +386,73 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
     await expectNoA11yViolations(host);
   });
 
+  it("has no violations on the Cash screen: nothing chosen, a tile with its change, typed, short", async () => {
+    const { el, host } = await mount({
+      quiet: true,
+      way: "whole",
+      cardReader: "simulator",
+      quoteContext: "table bill",
+    });
+    const reads: TablePayQuoteRequest[] = [];
+    el.addEventListener("bill-pay-quote", (event) =>
+      reads.push((event as CustomEvent<TablePayQuoteRequest>).detail),
+    );
+    const answer = async (over: Partial<NonNullable<TillBillPayDialog["checkedQuote"]>>) => {
+      el.checkedQuote = {
+        request: reads.at(-1)!,
+        preview: null,
+        cash: null,
+        refusal: null,
+        revisions: {},
+        ...over,
+      };
+      await el.updateComplete;
+    };
+    const cashGiven = (change: string): AllocationPreview => ({
+      kind: "allocated",
+      applied: "20.80",
+      tip: "0.00",
+      change,
+      charged: null,
+    });
+    const keys = async (...pressedKeys: string[]) => {
+      const pad = el.shadowRoot!.querySelector("till-numeric-pad")!.shadowRoot!;
+      for (const key of pressedKeys) {
+        pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+        await el.updateComplete;
+      }
+    };
+    await expect.poll(() => reads.length).toBeGreaterThan(0);
+    await answer({ preview: shareOf3, cash: shareOf3 });
+    await pressed(el, "[data-quiet-pay-cash]");
+    expect(el.shadowRoot!.querySelector("[data-cash-pay]")).not.toBeNull();
+    await expectNoA11yViolations(host);
+
+    el.shadowRoot!.querySelectorAll<HTMLElement>("[data-cash-tile]")[3]!.click();
+    await expect.poll(() => reads.at(-1)?.asked.pay.method).toBe("cash");
+    await answer({ preview: cashGiven("19.20") });
+    expect(
+      [
+        ...el.shadowRoot!.querySelectorAll<HTMLElement & { selected: boolean }>("[data-cash-tile]"),
+      ].map((tile) => tile.selected),
+    ).toEqual([false, false, false, true]);
+    await expectNoA11yViolations(host);
+
+    await keys("1", "0", "0");
+    await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "100" });
+    await answer({ preview: cashGiven("79.20") });
+    await expectNoA11yViolations(host);
+
+    await keys("backspace", "backspace", "backspace", "2", "0");
+    await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "20" });
+    await answer({
+      cash: shareOf3,
+      refusal: { code: "management.request_invalid", field: "tendered" },
+    });
+    expect(el.shadowRoot!.querySelector("[data-cash-error]")).not.toBeNull();
+    await expectNoA11yViolations(host);
+  });
+
   it("has no violations with every field marked after an empty submission", async () => {
     const { el, host } = await mount();
     await pressed(el, "[data-pay-continue]");

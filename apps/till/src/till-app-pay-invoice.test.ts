@@ -1174,6 +1174,7 @@ describe.each(["en", "es"] as const)(
       expect(takeBillPayment).toHaveBeenCalledTimes(2);
       await vi.waitFor(() => expect(dialog(el)!.invoice).toBeNull());
       await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false));
+      await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
       await press(el, "[data-pay-continue]");
       emit(dialog(el)!, "bill-pay-confirm", {});
       await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledTimes(3));

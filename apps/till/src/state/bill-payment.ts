@@ -57,7 +57,9 @@ export const PAYMENT_STATES: Record<BillPaymentView["state"], StringKey> = {
   declined: "bill_pay.state_declined",
 };
 
-const TYPED_AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
+/** The most whole digits a typed amount takes. */
+export const TYPED_WHOLE_DIGITS = 9;
+const TYPED_AMOUNT = new RegExp(`^\\d{1,${TYPED_WHOLE_DIGITS}}(\\.\\d{1,2})?$`);
 
 export function typedAmount(value: string): string | null {
   const typed = parseDecimalInput(value);
@@ -258,6 +260,14 @@ export interface DialogRefusal {
 
 /** The longest reason a refund or an unpaid departure is sent with. */
 export const REASON_MAX = 500;
+
+/** The box found the cash handed over, or the tip left from it, too little for the payment. */
+export function cashShort(refusal: PayRefusal | null | undefined): boolean {
+  return (
+    refusal?.code === "management.request_invalid" &&
+    (refusal.field === "tendered" || refusal.field === "addedTip")
+  );
+}
 
 /**
  * A refused request as the dialogs show it: its code, or `server.internal` when it carries none,
