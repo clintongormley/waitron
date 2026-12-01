@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 
 describe("QUERY_DEPENDENCIES", () => {
-  it("reads the staff roles again when a role, a holder or a person changes", () => {
+  it("reads the staff roles again when a role, a holder, a person or a place changes", () => {
     expect(QUERY_DEPENDENCIES["staff-roles"]).toEqual([
       "staff_roles",
       "person_staff_roles",
       "persons",
+      "departments",
+      "kitchen_stations",
     ]);
   });
 

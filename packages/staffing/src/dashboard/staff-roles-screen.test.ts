@@ -9,7 +9,13 @@ import {
 } from "@waitron/dashboard-kit";
 import { applyTokens, type DataTableColumn } from "@waitron/ui";
 import { chooseOptions, formMessageOf } from "@waitron/ui/src/test-helpers.js";
-import { StaffingApi, type ListedStaffRole, type StaffPerson, type StaffRole } from "./client.js";
+import {
+  StaffingApi,
+  type ListedStaffRole,
+  type StaffingArea,
+  type StaffPerson,
+  type StaffRole,
+} from "./client.js";
 import { HOLDER_NAMES_SHOWN, type StaffRolesScreen } from "./staff-roles-screen.js";
 import { STAFFING_STRINGS } from "./strings.js";
 import "./staff-roles-screen.js";
@@ -78,6 +84,7 @@ const listed = (
   worksIn,
   holderIds,
   holderNames: holderIds.map(nameOf),
+  places: [],
 });
 
 type Answer = (body: unknown) => unknown;
@@ -90,7 +97,7 @@ function fakeRequest(roles: () => Role[], routes: Routes = {}) {
     if (route) return route(body);
     if (method === "GET" && path.endsWith("/empty-devices")) return { profiles: [] };
     if (method === "GET" && path === BASE)
-      return { staffRoles: roles().map((role) => listed(role)) };
+      return { staffRoles: roles().map((role) => listed(role)), areas: [] };
     if (method === "GET" && path === "/management-api/staff") return people;
     if (method === "DELETE")
       return {
@@ -275,6 +282,96 @@ async function confirmAndClose() {
 }
 
 describe("the staff roles page", () => {
+  it("shows named places, distinguishes shared names, and updates a renamed department live", async () => {
+    const dining = { area: { kind: "department", id: "dining" }, name: "Dining" } as const;
+    const station = { area: { kind: "station", id: "station" }, name: "Dining" } as const;
+    const bar = { area: { kind: "station", id: "bar" }, name: "Bar" } as const;
+    const grill = { area: { kind: "station", id: "grill" }, name: "Grill" } as const;
+    let areas: StaffingArea[] = [dining, station, bar, grill];
+    const liveData = new LiveData();
+    await mount(
+      fakeRequest(() => [], {
+        [`GET ${BASE}`]: () => ({
+          staffRoles: [
+            { ...listed(waiter), places: [] },
+            { ...listed(cook), worksIn: areas.map(({ area }) => area), places: areas },
+            { ...listed(runner), worksIn: [], places: [] },
+          ],
+          areas,
+        }),
+      }),
+      { liveData },
+    );
+    expect(cells(waiter.id)[1]).toBe("Everywhere");
+    expect(cells(cook.id)[1]).toBe("Dining (department), Dining (prep station), Bar plus 1 more");
+    expect(cells(runner.id)[1]).toBe("No places");
+    const renamed = { ...dining, name: "Terrace" } as const;
+    areas = [renamed, station, bar, grill];
+    liveData.invalidate([{ type: "departments" }]);
+    await vi.waitFor(() => expect(cells(cook.id)[1]).toBe("Terrace, Dining, Bar plus 1 more"));
+    liveData.clear();
+  });
+
+  it("filters by any chosen place and keeps Everywhere for an unused place", async () => {
+    const dining = { area: { kind: "department", id: "dining" }, name: "Dining" } as const;
+    const bar = { area: { kind: "station", id: "bar" }, name: "Dining" } as const;
+    await mount(
+      fakeRequest(() => [], {
+        [`GET ${BASE}`]: () => ({
+          staffRoles: [
+            { ...listed(waiter), places: [] },
+            { ...listed(cook), worksIn: [dining.area], places: [dining] },
+            { ...listed(runner), worksIn: [], places: [] },
+          ],
+          areas: [dining, bar],
+        }),
+      }),
+    );
+    const root = table()!.shadowRoot!;
+    expect(root.querySelector(".filters-trigger")).not.toBeNull();
+    await userEvent.click(root.querySelector<HTMLButtonElement>(".filters-trigger")!);
+    const filter = root.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      '[data-filter="works-in"]',
+    )!;
+    expect(filter.options.map(({ label }) => label)).toContain("Dining (prep station)");
+    await chooseOptions(filter, ["station:bar"]);
+    await settle();
+    expect(rowKeys()).toEqual([waiter.id]);
+    await chooseOptions(filter, ["station:bar", "department:dining"]);
+    await settle();
+    expect(rowKeys()).toEqual([cook.id, waiter.id]);
+  });
+
+  it.each([
+    ["works-in", "Ana, Marc"],
+    ["people", "Everywhere"],
+  ])("remembers when the %s column is hidden", async (key, remaining) => {
+    const request = fakeRequest(() => [waiter]);
+    await mount(request);
+    const root = table()!.shadowRoot!;
+    await userEvent.click(root.querySelector<HTMLButtonElement>(".columns-trigger")!);
+    const choice = root.querySelector<HTMLInputElement>(
+      `.columns-panel input[data-column="${key}"]`,
+    )!;
+    expect(choice.disabled).toBe(false);
+    await userEvent.click(choice.closest("label")!);
+    host.remove();
+    await mount(request);
+    expect(cells(waiter.id).slice(0, -1)).toEqual(["Waiter", remaining]);
+  });
+
+  it.each([false, true])(
+    "opens Edit from a row only for managers (read only %s)",
+    async (readOnly) => {
+      await mount(
+        fakeRequest(() => [waiter]),
+        { readOnly },
+      );
+      await userEvent.click(row(waiter.id).querySelector("td")!);
+      await settle();
+      expect(el.shadowRoot!.querySelector("staff-role-dialog")?.open ?? false).toBe(!readOnly);
+    },
+  );
   it("lists each staff role's swatch and name, and who holds it, by name", async () => {
     await mount(fakeRequest(() => [runner, waiter, cook]));
     const title = el.shadowRoot!.querySelector("h1");
@@ -292,10 +389,10 @@ describe("the staff roles page", () => {
     expect(rowKeys()).toEqual(["role-c", "role-r", "role-w"]);
     expect(
       (table()!.columns as readonly DataTableColumn<StaffRole>[]).map((column) => column.key),
-    ).toEqual(["name", "people", "actions"]);
-    expect(cells("role-w").slice(0, 2)).toEqual(["Waiter", "Ana, Marc"]);
-    expect(cells("role-c").slice(0, 2)).toEqual(["Cook", "Ana"]);
-    expect(cells("role-r").slice(0, 2)).toEqual(["Runner", "No people"]);
+    ).toEqual(["name", "works-in", "people", "actions"]);
+    expect(cells("role-w").slice(0, 3)).toEqual(["Waiter", "Everywhere", "Ana, Marc"]);
+    expect(cells("role-c").slice(0, 3)).toEqual(["Cook", "Everywhere", "Ana"]);
+    expect(cells("role-r").slice(0, 3)).toEqual(["Runner", "Everywhere", "No people"]);
     const nameCell = row("role-c").querySelector("td")!;
     const swatch = nameCell.querySelector<HTMLElement>("[part~=swatch]")!;
     expect(nameCell.textContent!.trim()).toBe("Cook");
@@ -319,20 +416,23 @@ describe("the staff roles page", () => {
     const exact = { ...cook, holderIds: holders(HOLDER_NAMES_SHOWN) };
     const request = () =>
       fakeRequest(() => [many, exact], {
-        [`GET ${BASE}`]: () => ({ staffRoles: [many, exact].map((role) => listed(role, nameOf)) }),
+        [`GET ${BASE}`]: () => ({
+          staffRoles: [many, exact].map((role) => listed(role, nameOf)),
+          areas: [],
+        }),
       });
     const shown = holders(HOLDER_NAMES_SHOWN).map(nameOf).join(", ");
     for (const readOnly of [false, true]) {
       host?.remove();
       await mount(request(), { readOnly });
-      expect(cells("role-w")[1], `readOnly ${readOnly}`).toBe(`${shown} plus 2 more`);
-      expect(cells("role-c")[1], `readOnly ${readOnly}`).toBe(shown);
+      expect(cells("role-w")[2], `readOnly ${readOnly}`).toBe(`${shown} plus 2 more`);
+      expect(cells("role-c")[2], `readOnly ${readOnly}`).toBe(shown);
     }
     host.remove();
     setLocale("es");
     await mount(request());
-    expect(cells("role-w")[1]).toBe(`${shown} y 2 más`);
-    expect(cells("role-c")[1]).toBe(shown);
+    expect(cells("role-w")[2]).toBe(`${shown} y 2 más`);
+    expect(cells("role-c")[2]).toBe(shown);
   });
 
   it("keeps the People names visible beside actions on a phone", async () => {
@@ -340,11 +440,11 @@ describe("the staff roles page", () => {
     const role = { ...waiter, holderIds: names };
     await mount(
       fakeRequest(() => [role], {
-        [`GET ${BASE}`]: () => ({ staffRoles: [listed(role, (name) => name)] }),
+        [`GET ${BASE}`]: () => ({ staffRoles: [listed(role, (name) => name)], areas: [] }),
       }),
     );
     host.style.width = "390px";
-    const [, peopleCell, actions] = [...row(role.id).querySelectorAll("td")];
+    const [, , peopleCell, actions] = [...row(role.id).querySelectorAll("td")];
     const text = document.createRange();
     text.selectNodeContents(peopleCell!);
     const lines = [...text.getClientRects()];
@@ -356,7 +456,7 @@ describe("the staff roles page", () => {
 
   it("centres the swatch on the name, and keeps the name on the row's text line", async () => {
     await mount(fakeRequest(() => [waiter]));
-    const [nameCell, peopleCell] = [...row("role-w").querySelectorAll("td")];
+    const [nameCell, , peopleCell] = [...row("role-w").querySelectorAll("td")];
     const textBox = (cell: Element) => {
       const range = document.createRange();
       const text = [...cell.querySelectorAll("*"), cell]
@@ -405,7 +505,7 @@ describe("the staff roles page", () => {
     await mount(request);
     expect(table()!.loading).toBe(true);
     expect(table()!.loadingMessage).toBe("Loading staff roles…");
-    answer({ staffRoles: [listed(waiter)] });
+    answer({ staffRoles: [listed(waiter)], areas: [] });
     await settle();
     expect(table()!.loading).toBe(false);
     expect(rowKeys()).toEqual(["role-w"]);
@@ -422,7 +522,7 @@ describe("the staff roles page", () => {
     const request = fakeRequest(() => [waiter], {
       [`GET ${BASE}`]: () => {
         if (fail) throw { code: "connection.failed" };
-        return { staffRoles: [listed(waiter)] };
+        return { staffRoles: [listed(waiter)], areas: [] };
       },
     });
     const liveData = new LiveData();
@@ -442,7 +542,7 @@ describe("the staff roles page", () => {
     const request = fakeRequest(() => [waiter], {
       [`GET ${BASE}`]: () => {
         if (fail) throw { code: "connection.failed" };
-        return { staffRoles: [listed(waiter)] };
+        return { staffRoles: [listed(waiter)], areas: [] };
       },
     });
     const liveData = new LiveData();
@@ -831,6 +931,7 @@ describe("the staff roles page", () => {
     expect(el.shadowRoot!.querySelector("[data-test=new-staff-role]")).toBeNull();
     expect((table()!.columns as readonly DataTableColumn<StaffRole>[]).map((c) => c.key)).toEqual([
       "name",
+      "works-in",
       "people",
     ]);
     expect(row("role-w").querySelector("wt-row-actions")).toBeNull();
@@ -840,8 +941,8 @@ describe("the staff roles page", () => {
     setLocale("es");
     await mount(fakeRequest(() => [waiter, runner]));
     expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Roles de personal");
-    expect(cells("role-w").slice(0, 2)).toEqual(["Waiter", "Ana, Marc"]);
-    expect(cells("role-r").slice(0, 2)).toEqual(["Runner", "Nadie"]);
+    expect(cells("role-w").slice(0, 3)).toEqual(["Waiter", "En todas partes", "Ana, Marc"]);
+    expect(cells("role-r").slice(0, 3)).toEqual(["Runner", "En todas partes", "Nadie"]);
     expect(el.shadowRoot!.querySelector("[data-test=new-staff-role]")!.textContent!.trim()).toBe(
       "Añadir rol de personal",
     );

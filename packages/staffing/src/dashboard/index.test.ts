@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 async function mount(readOnly?: boolean, permissions?: string[]) {
-  const request = vi.fn(async () => ({ staffRoles: [] }));
+  const request = vi.fn(async () => ({ staffRoles: [], areas: [] }));
   const handle = STAFFING_DASHBOARD.create({
     request: request as unknown as DashboardRequest,
     permissionContinuation:

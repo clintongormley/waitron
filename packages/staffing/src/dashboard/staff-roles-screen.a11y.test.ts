@@ -34,6 +34,7 @@ const listed = ({ id, name, colour, worksIn, holderIds }: Role): ListedStaffRole
   worksIn,
   holderIds,
   holderNames: holderIds.map(() => "Ana"),
+  places: [],
 });
 const staffRoleList = staffRoles.map(listed);
 
@@ -80,11 +81,11 @@ const states: Record<string, () => Promise<void>> = {
     expect(table(el).loading).toBe(true);
   },
   empty: async () => {
-    const el = await screen(async () => ({ staffRoles: [] }));
+    const el = await screen(async () => ({ staffRoles: [], areas: [] }));
     expect(table(el).shadowRoot!.textContent).toContain("No staff roles yet.");
   },
   "a list of every colour": async () => {
-    const el = await screen(async () => ({ staffRoles: staffRoleList }));
+    const el = await screen(async () => ({ staffRoles: staffRoleList, areas: [] }));
     expect(table(el).shadowRoot!.querySelectorAll("tbody tr[data-row-key]")).toHaveLength(6);
   },
   "a load failure": async () => {
@@ -97,7 +98,7 @@ const states: Record<string, () => Promise<void>> = {
     const el = await screen(
       async () => {
         if (fail) throw { code: "connection.failed" };
-        return { staffRoles: staffRoleList };
+        return { staffRoles: staffRoleList, areas: [] };
       },
       { liveData },
     );
@@ -109,7 +110,7 @@ const states: Record<string, () => Promise<void>> = {
     liveData.clear();
   },
   "a role deleted elsewhere": async () => {
-    const el = await screen(async () => ({ staffRoles: staffRoleList }), {
+    const el = await screen(async () => ({ staffRoles: staffRoleList, areas: [] }), {
       write: refuse("staff_role.not_found"),
     });
     await press(el, "delete-role-grey");
@@ -118,12 +119,12 @@ const states: Record<string, () => Promise<void>> = {
     expect(el.shadowRoot!.querySelector("[data-test=action-alert]")).not.toBeNull();
   },
   "the delete question": async () => {
-    const el = await screen(async () => ({ staffRoles: staffRoleList }));
+    const el = await screen(async () => ({ staffRoles: staffRoleList, areas: [] }));
     await press(el, "delete-role-grey");
     expect(dialogText(el)).toContain("1 person holds this role.");
   },
   "a refused delete inside the question": async () => {
-    const el = await screen(async () => ({ staffRoles: staffRoleList }), {
+    const el = await screen(async () => ({ staffRoles: staffRoleList, areas: [] }), {
       write: refuse("connection.failed"),
     });
     await press(el, "delete-role-grey");
@@ -132,7 +133,9 @@ const states: Record<string, () => Promise<void>> = {
     expect(deleteDialog(el).actionError).toContain("Could not delete the staff role");
   },
   "the read-only page": async () => {
-    const el = await screen(async () => ({ staffRoles: staffRoleList }), { readOnly: true });
+    const el = await screen(async () => ({ staffRoles: staffRoleList, areas: [] }), {
+      readOnly: true,
+    });
     expect(el.shadowRoot!.querySelector("[data-test=new-staff-role]")).toBeNull();
   },
 };

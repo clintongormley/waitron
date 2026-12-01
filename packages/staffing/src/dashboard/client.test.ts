@@ -42,24 +42,28 @@ const host = () =>
   >[0];
 
 describe("StaffingApi", () => {
-  it.each(["staff_roles", "person_staff_roles", "persons"])(
+  it.each(["staff_roles", "person_staff_roles", "persons", "departments", "kitchen_stations"])(
     "watches staff roles passively and re-reads after %s changes",
     async (type) => {
-      const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ staffRoles: [waiter] }));
+      const areas = [{ area: { kind: "department", id: "dining" }, name: "Dining room" }];
+      const list = { staffRoles: [{ ...waiter, holderNames: [], places: [] }], areas };
+      const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(list));
       const liveData = new LiveData();
       const queries = new QueryController(host(), () => liveData, vi.fn());
       const apply = vi.fn();
       await api(fetchImpl, liveData).watchStaffRoles(queries, apply);
-      expect(apply).toHaveBeenCalledWith([waiter]);
+      expect(apply).toHaveBeenCalledWith(list);
       expect(sent(fetchImpl)).toMatchObject({ path: BASE, method: "GET", live: "1" });
       expect(liveData.interests).toEqual([
         { type: "staff_roles" },
         { type: "person_staff_roles" },
         { type: "persons" },
+        { type: "departments" },
+        { type: "kitchen_stations" },
       ]);
-      fetchImpl.mockResolvedValue(jsonResponse({ staffRoles: [] }));
+      fetchImpl.mockResolvedValue(jsonResponse({ staffRoles: [], areas }));
       liveData.invalidate([{ type }]);
-      await vi.waitFor(() => expect(apply).toHaveBeenLastCalledWith([]));
+      await vi.waitFor(() => expect(apply).toHaveBeenLastCalledWith({ staffRoles: [], areas }));
       queries.hostDisconnected();
     },
   );
@@ -85,7 +89,8 @@ describe("StaffingApi", () => {
   });
 
   it("reads the staff roles once when there is no live data", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ staffRoles: [waiter] }));
+    const list = { staffRoles: [{ ...waiter, holderNames: [], places: [] }], areas: [] };
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(list));
     const client = api(fetchImpl);
     expect(client.liveData).toBeUndefined();
     const apply = vi.fn();
@@ -93,7 +98,7 @@ describe("StaffingApi", () => {
       new QueryController(host(), () => client.liveData, vi.fn()),
       apply,
     );
-    expect(apply).toHaveBeenCalledWith([waiter]);
+    expect(apply).toHaveBeenCalledWith(list);
     expect(sent(fetchImpl).live).toBe("1");
   });
 

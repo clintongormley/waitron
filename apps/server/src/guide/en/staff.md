@@ -165,9 +165,10 @@ venue's other duties, see [Data protection](data-protection.md#who-does-what).
 
 ## Choose where a staff role works {#staff-role-areas}
 
-In **Staff roles**, add a role or open **Edit** from its row menu. For **Works in**, choose
-**Everywhere** or **Only in these places**, then pick the departments and prep stations that use
-the role. In Calendar, those are the places where you can paint staffing for it.
+In **Staff roles**, the **Works in** column shows where each role applies. Open **Filters** to
+find roles by place. To change where a role works, select its row and choose **Everywhere** or
+**Only in these places**. If you limit the role, select at least one department or prep station.
+In Calendar, those are the places where you can paint staffing for it.
 
 To take a place off a role, first remove that role's paint from the place in the season or special
 day where you painted it. Then return to **Staff roles** and save the shorter list.

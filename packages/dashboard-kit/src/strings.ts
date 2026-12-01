@@ -15,6 +15,10 @@ export const TABLE_NO_MATCHES = {
 
 export const TABLE_CUSTOMISATION_STRINGS = {
   en: {
+    "table.filters": "Filters",
+    "table.filtered_column": "Filtered",
+    "table.filters_clear_all": "Clear all",
+    "table.filters_close": "Close filters",
     "table.customise_columns": "Customise columns",
     "table.customise": "Customise",
     "table.restore_columns": "Restore defaults",
@@ -27,6 +31,10 @@ export const TABLE_CUSTOMISATION_STRINGS = {
     "table.column_position": "{position} of {total}",
   },
   es: {
+    "table.filters": "Filtros",
+    "table.filtered_column": "Filtrada",
+    "table.filters_clear_all": "Borrar todo",
+    "table.filters_close": "Cerrar filtros",
     "table.customise_columns": "Personalizar columnas",
     "table.customise": "Personalizar",
     "table.restore_columns": "Restaurar valores predeterminados",

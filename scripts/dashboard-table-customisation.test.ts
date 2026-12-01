@@ -97,10 +97,6 @@ const allowed = new Map<string, Reason>([
     "nothing to offer",
   ],
   [
-    'packages/staffing/src/dashboard/staff-roles-screen.ts | ${t("staffing.role.title")}',
-    "nothing to offer",
-  ],
-  [
     'packages/venue-service/src/dashboard/departments-list.ts | ${t("nav.departments_zones")}',
     "owner decision",
   ],

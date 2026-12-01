@@ -156,7 +156,7 @@ const en = {
 
   "nav.staff_roles": "Staff roles",
   "staffing.role.title": "Staff roles",
-  "staffing.role.intro": "The jobs your staff do, and who can do each.",
+  "staffing.role.intro": "The jobs your staff do, who can do each, and where.",
   "staffing.role.new": "Add staff role",
   "staffing.role.empty": "No staff roles yet.",
   "staffing.role.loading": "Loading staff roles…",
@@ -167,8 +167,11 @@ const en = {
   "staffing.role.actions": "Actions for {name}",
   "staffing.role.edit": "Edit",
   "staffing.role.edit_dialog": "Edit…",
+  "staffing.role.edit_named": "Edit {name}",
   "staffing.role.works_in": "Works in",
   "staffing.role.everywhere": "Everywhere",
+  "staffing.role.no_places": "No places",
+  "staffing.role.any_place": "Any place",
   "staffing.role.restricted": "Only in these places",
   "staffing.role.places": "Places",
   "staffing.role.places_placeholder": "Choose places",
@@ -422,7 +425,7 @@ const es: Record<keyof typeof en, string> = {
 
   "nav.staff_roles": "Roles de personal",
   "staffing.role.title": "Roles de personal",
-  "staffing.role.intro": "Los puestos de tu personal y quién puede cubrir cada uno.",
+  "staffing.role.intro": "Los puestos de tu personal, quién puede cubrir cada uno y dónde.",
   "staffing.role.new": "Añadir rol de personal",
   "staffing.role.empty": "Todavía no hay roles de personal.",
   "staffing.role.loading": "Cargando roles de personal…",
@@ -433,8 +436,11 @@ const es: Record<keyof typeof en, string> = {
   "staffing.role.actions": "Acciones de {name}",
   "staffing.role.edit": "Editar",
   "staffing.role.edit_dialog": "Editar…",
+  "staffing.role.edit_named": "Editar {name}",
   "staffing.role.works_in": "Trabaja en",
   "staffing.role.everywhere": "En todas partes",
+  "staffing.role.no_places": "Sin sitios",
+  "staffing.role.any_place": "Cualquier sitio",
   "staffing.role.restricted": "Solo en estos sitios",
   "staffing.role.places": "Sitios",
   "staffing.role.places_placeholder": "Elige sitios",
@@ -547,6 +553,10 @@ export const STAFFING_STRINGS = { en, es };
 
 /** Only the codes the staff roles page can meet; the rest are the app's. */
 export const STAFFING_CODE_MESSAGES: Record<string, { en: string; es: string }> = {
+  "staff_role.places_required": {
+    en: "Choose at least one place",
+    es: "Elige al menos un sitio",
+  },
   "staff_role.name_taken": {
     en: "Another staff role has this name",
     es: "Ya hay otro rol de personal con este nombre",

@@ -4,6 +4,7 @@ declare module "@waitron/shared" {
   interface ErrorParams {
     "staff_role.not_found": { staffRoleId: string };
     "staff_role.name_taken": { name: string };
+    "staff_role.places_required": Record<string, never>;
     "staff_role.areas_in_use": {
       role: string;
       places: { areaLabel: string; kind: "department" | "station" }[];

@@ -22,6 +22,12 @@ export interface StaffRole {
 export interface ListedStaffRole extends StaffRole {
   /** Every holder's display name, whatever their status, in name order. */
   holderNames: string[];
+  places: StaffingArea[];
+}
+
+export interface StaffRolesList {
+  staffRoles: ListedStaffRole[];
+  areas: StaffingArea[];
 }
 
 /** A period's opening or sending range, drawn behind the staffing paint. */

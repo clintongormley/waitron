@@ -153,6 +153,7 @@ export class StaffRoleDialog extends LitElement {
       this.draft = draftOf(this.staffRole, this.others());
       this.baseline = copy(this.draft);
       this.#feedback.reset();
+      if (this.draft.worksIn?.length === 0) this.#feedback.press();
       this.busy = false;
       this.refusal = undefined;
       this.holdersRefusal = undefined;
@@ -233,6 +234,8 @@ export class StaffRoleDialog extends LitElement {
   private refused(refusal: Refusal | undefined): { field: Field; message: string } | undefined {
     if (refusal?.code === "staff_role.name_taken")
       return { field: "name", message: codeMessage(refusal.code) };
+    if (refusal?.code === "staff_role.places_required")
+      return { field: "worksIn", message: codeMessage(refusal.code) };
     if (refusal?.code === "staff_role.areas_in_use") {
       const { role, places } = refusal.params as StaffRoleAreasInUse;
       const labels = places.map(({ areaLabel: name, kind }) => {
@@ -270,10 +273,12 @@ export class StaffRoleDialog extends LitElement {
     }
     if (field === "name" && this.#feedback.attempted && this.draft.name.trim() === "")
       return t("staffing.role.name_required");
+    if (field === "worksIn" && this.#feedback.attempted && this.draft.worksIn?.length === 0)
+      return codeMessage("staff_role.places_required");
     return "";
   }
   private get failsOwnChecks(): boolean {
-    return this.draft.name.trim() === "";
+    return this.draft.name.trim() === "" || this.draft.worksIn?.length === 0;
   }
   private bottomMessage(): string {
     const messages: string[] = [];
@@ -423,6 +428,7 @@ export class StaffRoleDialog extends LitElement {
         restricted
           ? html`<wt-combobox
                 name="places"
+                required
                 label=${t("staffing.role.places")}
                 multiple
                 preserve-order

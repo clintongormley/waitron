@@ -491,15 +491,20 @@ describe("permanent station deletion", () => {
         })
         .returning({ id: staffRoles.id }),
     );
-    await inTx(v, (tx) => deleteStation(tx, deleted));
-    expect(
-      await inTx(v, (tx) =>
+    const scope = () =>
+      inTx(v, (tx) =>
         tx
-          .select({ stations: staffRoles.worksInStationIds })
+          .select({
+            departments: staffRoles.worksInDepartmentIds,
+            stations: staffRoles.worksInStationIds,
+          })
           .from(staffRoles)
           .where(eq(staffRoles.id, role!.id)),
-      ),
-    ).toEqual([{ stations: [kept.id] }]);
+      );
+    await inTx(v, (tx) => deleteStation(tx, deleted));
+    expect(await scope()).toEqual([{ departments: [], stations: [kept.id] }]);
+    await inTx(v, (tx) => deleteStation(tx, kept.id));
+    expect(await scope()).toEqual([{ departments: [], stations: [] }]);
   });
   it("removes module settings without changing other stations or dates", async () => {
     const { v, id } = await fixture();
