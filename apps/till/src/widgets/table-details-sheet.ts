@@ -7,6 +7,7 @@ import type { PartyAllergyRead } from "@waitron/module";
 import type { TillApi } from "../api/client.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import type { UnsentDraft } from "../api/drafts-api.js";
+import type { StringKey } from "../i18n/strings.js";
 import { countText, currentLocale, named, t } from "../i18n/t.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
@@ -425,16 +426,15 @@ export class TillTableDetailsSheet extends LitElement {
       this.#allergy === null && table.hasAllergy
         ? t("floor.allergy")
         : allergySummary(this.#allergy);
-    const pick = (_: Event, action: FloorPartyAction) => choose(action);
+    const row = (action: FloorPartyAction, key: StringKey, value: string | number | null = null) =>
+      partyActionRow(action, key, value, () => choose(action), true, this.billBusy);
     const requested = billRequestOf(this.tables, party.id) !== undefined;
     return html`<div data-keep-open>
-      ${partyActionRow("allergy", "allergy.title", allergy, pick)}
-      ${partyActionRow("guests", "table.action_guests", party.guestCount, pick)}
-      ${partyActionRow("name", "table.action_name", party.name, pick)}
-      ${billRequestRow(requested, this.billBusy, (_, checked) =>
-        this.requestPartyBill?.(party, checked),
-      )}
-      ${partyActionRow("move", "table.action_move_to_table", null, pick)}
+      ${row("allergy", "allergy.title", allergy)}
+      ${row("guests", "table.action_guests", party.guestCount)}
+      ${row("name", "table.action_name", party.name)}
+      ${billRequestRow(requested, this.billBusy, (_, checked) => this.requestPartyBill?.(party, checked), true)}
+      ${row("move", "table.action_move_to_table")}
     </div>`;
   }
 
@@ -464,7 +464,7 @@ export class TillTableDetailsSheet extends LitElement {
         ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
         ${party === null ? nothing : this.#partyActions(table, party, choose)}
         ${this.#todayActions(table)}
-        ${party === null ? nothing : html`<div data-keep-open>${finishTableButton(() => choose("finish"))}</div>`}
+        ${party === null ? nothing : html`<div data-keep-open>${finishTableButton(() => choose("finish"), this.billBusy)}</div>`}
       </wt-row-actions>`;
     }
     return html`<wt-dialog

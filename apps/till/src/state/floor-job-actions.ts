@@ -1,7 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { TableState, TableParty } from "../api/floor-api.js";
-import type { CapabilityFlag } from "../layout.js";
 import type { OrderGroup } from "../api/kitchen-api.js";
 import type { FloorCollectionJob } from "./floor-jobs.js";
 import { reminderDueAt } from "./release-reminder.js";
@@ -35,19 +34,6 @@ export function floorOrderAction(table: TableState, kind: string): FloorOrderAct
     return { kind: "pay", partyId: party.id, billId: party.openingBillId };
 }
 
-export function canPayFromFloor(
-  permissions: readonly string[],
-  capabilities: readonly CapabilityFlag[],
-  takesCash: boolean,
-): boolean {
-  return (
-    permissions.includes("payment.take") &&
-    (takesCash ||
-      capabilities.includes("integrated-card-payment") ||
-      capabilities.includes("hand-keyed-card-payment"))
-  );
-}
-
 export function floorFireDue(
   tables: readonly TableState[],
   tableId: string,
@@ -64,7 +50,7 @@ export function floorFireDue(
 }
 
 type Items = Parameters<TillApi["markServed"]>[1];
-export type FloorServeSettled = (
+export type FloorJobSettled = (
   scope: Scope,
   partyId: string,
   answer?: { items: Items | null; sent: number; revision: number },
@@ -73,7 +59,7 @@ export type FloorServeSettled = (
 export type FloorBillRequest = (
   party: TableParty,
   requested: boolean,
-  current: () => boolean,
+  scope: Scope,
 ) => Promise<unknown>;
 
 interface Host extends ReactiveControllerHost {
@@ -83,7 +69,7 @@ interface Host extends ReactiveControllerHost {
   canCollectFloorJobs: boolean;
   canChangeToday: boolean;
   floorBillRequest?: FloorBillRequest;
-  floorServeSettled?: FloorServeSettled;
+  floorJobSettled?: FloorJobSettled;
 }
 
 interface Scope {
@@ -169,12 +155,13 @@ export class FloorJobActions implements ReactiveController {
     this.refusal(null);
     this.host.requestUpdate();
     try {
-      await floorBillRequest(party, requested, current);
-    } catch (error) {
-      if (current()) {
-        close();
-        this.refusal(error);
-      }
+      await floorBillRequest(party, requested, scope).catch((error: unknown) => {
+        if (current()) {
+          close();
+          this.refusal(error);
+        }
+      });
+      await this.host.floorJobSettled?.(scope, party.id);
     } finally {
       if (this.#running === scope) {
         this.#running = undefined;
@@ -200,7 +187,7 @@ export class FloorJobActions implements ReactiveController {
     const { partyId, items, revision } = collection;
     try {
       const command = { expectedPartyRevision: revision, submissionId: crypto.randomUUID() };
-      let outcome: Parameters<FloorServeSettled>[2];
+      let outcome: Parameters<FloorJobSettled>[2];
       try {
         const answer = undo
           ? await api.unmarkServed(partyId, items, command)
@@ -212,7 +199,7 @@ export class FloorJobActions implements ReactiveController {
       }
       scope.refreshing = true;
       if (current()) this.host.requestUpdate();
-      await this.host.floorServeSettled?.(scope, partyId, outcome);
+      await this.host.floorJobSettled?.(scope, partyId, outcome);
     } finally {
       if (this.#running === scope) {
         this.#running = undefined;

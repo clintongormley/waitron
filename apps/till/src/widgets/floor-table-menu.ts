@@ -166,27 +166,26 @@ export const floorTableMenuStyles = css`
     font-size: var(--wt-font-size-xl);
     font-weight: var(--wt-font-weight-bold);
   }
-  .table-menu-primary,
+  .table-menu-primary {
+    display: block;
+    inline-size: auto;
+    margin: 0 var(--wt-space-4) var(--wt-space-2);
+  }
+  .table-menu-primary::part(button) {
+    inline-size: 100%;
+    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
+    font-size: var(--wt-menu-row-label-size);
+    font-weight: var(--wt-font-weight-bold);
+  }
   .floor-table-menu [data-finish-table] {
     display: block;
     inline-size: auto;
-    margin-inline: var(--wt-space-4);
+    margin: var(--wt-space-2) var(--wt-space-4) 0;
   }
-  .table-menu-primary {
-    margin-block-end: var(--wt-space-2);
-  }
-  .floor-table-menu [data-finish-table] {
-    margin-block-start: var(--wt-space-2);
-  }
-  .table-menu-primary::part(button),
   .floor-table-menu [data-finish-table]::part(button) {
     inline-size: 100%;
     min-block-size: var(--wt-menu-row-height);
     font-size: var(--wt-menu-row-label-size);
-  }
-  .table-menu-primary::part(button) {
-    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
-    font-weight: var(--wt-font-weight-bold);
   }
   .floor-table-menu .table-menu-jobs {
     margin-block-start: var(--wt-space-1);

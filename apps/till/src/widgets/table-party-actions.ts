@@ -1,4 +1,4 @@
-import { css, html } from "lit";
+import { css, html, noChange } from "lit";
 import { live } from "lit/directives/live.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -30,11 +30,13 @@ export function partyActionRow<Action extends string>(
   value: string | number | null,
   choose: (event: Event, action: Action) => void,
   divider = true,
+  disabled = false,
 ) {
   return html`<button
     type="button"
     data-row-choice
     data-action=${action}
+    ?disabled=${disabled}
     @click=${(event: Event) => choose(event, action)}
   >
     <wt-menu-row label=${t(key)} .value=${value ?? ""} chevron ?divider=${divider}></wt-menu-row>
@@ -45,6 +47,7 @@ export function billRequestRow(
   requested: boolean,
   commandBusy: boolean,
   change: (element: HTMLElement, requested: boolean) => void,
+  keepPendingValue = false,
 ) {
   return html`<wt-menu-row
     class="bill-request-row"
@@ -52,15 +55,17 @@ export function billRequestRow(
     label=${t("signal.bill_requested")}
     divider
     @click=${(event: MouseEvent) => {
-      if (event.target === event.currentTarget)
-        change(event.currentTarget as HTMLElement, !requested);
+      if (commandBusy || event.target !== event.currentTarget) return;
+      const row = event.currentTarget as HTMLElement;
+      if (keepPendingValue) row.querySelector("wt-switch")!.checked = !requested;
+      change(row, !requested);
     }}
   >
     <wt-switch
       data-bill-request
       hide-label
       label=${t("signal.bill_requested")}
-      .checked=${live(requested)}
+      .checked=${keepPendingValue && commandBusy ? noChange : live(requested)}
       .disabled=${commandBusy}
       @wt-change=${(event: CustomEvent<{ checked: boolean }>) =>
         change(event.currentTarget as HTMLElement, event.detail.checked)}
@@ -68,8 +73,13 @@ export function billRequestRow(
   </wt-menu-row>`;
 }
 
-export function finishTableButton(finish: () => void) {
-  return html`<wt-button icon="" variant="secondary" data-finish-table @click=${finish}
+export function finishTableButton(finish: () => void, disabled = false) {
+  return html`<wt-button
+    icon=""
+    variant="secondary"
+    data-finish-table
+    ?disabled=${disabled}
+    @click=${finish}
     >${t("table.finish")}</wt-button
   >`;
 }

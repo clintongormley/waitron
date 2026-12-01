@@ -82,12 +82,11 @@ import { CustomItemRatesAsk } from "./widgets/custom-item-rates-dialog.js";
 import { ZoneMenuMemory, type ZoneMenuIdentity } from "./state/zone-menu-memory.js";
 import { menusMoved, ZoneOfferIndex } from "./state/zone-offer-index.js";
 import {
-  canPayFromFloor,
   floorFireDue,
   newestOpeningParty,
   type FloorBillRequest,
   type FloorOrderAction,
-  type FloorServeSettled,
+  type FloorJobSettled,
   type OpenTableDetail,
 } from "./state/floor-job-actions.js";
 import { floorViewChoices, type FloorViewChoices } from "./state/floor-view-memory.js";
@@ -12412,9 +12411,18 @@ export class TillApp extends LitElement {
     }
   }
 
+  #canPayFromFloor(): boolean {
+    return (
+      this.permissions.includes("payment.take") &&
+      (this.#takesCash() ||
+        this.capabilities.includes("integrated-card-payment") ||
+        this.capabilities.includes("hand-keyed-card-payment"))
+    );
+  }
+
   #allowsFloorAction(action: FloorOrderAction): boolean {
     return action.kind === "pay"
-      ? canPayFromFloor(this.permissions, this.capabilities, this.#takesCash())
+      ? this.#canPayFromFloor()
       : this.capabilities.includes("take-orders");
   }
 
@@ -12423,7 +12431,6 @@ export class TillApp extends LitElement {
     tableId: string,
     current: () => boolean,
   ): Promise<void> {
-    if (!current()) return;
     if (action.kind === "fire") {
       const due = () =>
         current() &&
@@ -14887,10 +14894,12 @@ export class TillApp extends LitElement {
     ).finally(done);
   }
 
-  readonly #floorBillRequest: FloorBillRequest = (party, requested, current) =>
-    this.#sendBillRequest(party, requested, current).finally(async () => {
-      if (current()) await this.#refreshFloor();
-    });
+  readonly #floorBillRequest: FloorBillRequest = (party, requested, { api, session }) =>
+    this.#sendBillRequest(
+      party,
+      requested,
+      () => this.isConnected && this.api === api && this.#operatorSession === session,
+    );
 
   /** Records or takes back the party's bill request, then reads the floor, which carries it. A
    * request that got no answer is sent again under its submission id before the floor is read. Once
@@ -14972,7 +14981,7 @@ export class TillApp extends LitElement {
     });
   }
 
-  readonly #floorServeSettled: FloorServeSettled = async ({ api, session }, partyId, answer) => {
+  readonly #floorJobSettled: FloorJobSettled = async ({ api, session }, partyId, answer) => {
     const current = () => this.isConnected && api === this.api && session === this.#operatorSession;
     if (!current()) return;
     const read = this.#refreshFloor();
@@ -23732,10 +23741,10 @@ export class TillApp extends LitElement {
         .canChangeToday=${!signingIn && this.capabilities.includes("take-orders")}
         .canSnoozeWarnings=${!signingIn && this.capabilities.includes("take-orders")}
         .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
-        .canPayFloorJobs=${!signingIn && canPayFromFloor(this.permissions, this.capabilities, this.#takesCash())}
+        .canPayFloorJobs=${!signingIn && this.#canPayFromFloor()}
         .floorBillRequest=${this.#floorBillRequest}
         .hasSavedFloorDraft=${this.#hasSavedFloorDraft}
-        .floorServeSettled=${this.#floorServeSettled}
+        .floorJobSettled=${this.#floorJobSettled}
         .handheld=${kindOfFormFactor(this.formFactor ?? "") === "handheld"}
         .viewMemory=${this.#floorViewChoices()}
       ></till-floor-screen>`;

@@ -171,7 +171,7 @@ import {
   FloorJobActions,
   type FloorBillRequest,
   type FloorOrderOpen,
-  type FloorServeSettled,
+  type FloorJobSettled,
 } from "../state/floor-job-actions.js";
 
 import {
@@ -793,7 +793,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) canSnoozeWarnings = false;
   @property({ attribute: false }) canCollectFloorJobs = false;
   @property({ attribute: false }) floorBillRequest?: FloorBillRequest;
-  @property({ attribute: false }) floorServeSettled?: FloorServeSettled;
+  @property({ attribute: false }) floorJobSettled?: FloorJobSettled;
   @property({ attribute: false }) canPayFloorJobs = false;
   @property({ attribute: false }) hasSavedFloorDraft?: (
     party: NonNullable<TableState["party"]>,
