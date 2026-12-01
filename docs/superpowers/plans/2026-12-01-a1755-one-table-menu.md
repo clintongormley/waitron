@@ -1,35 +1,39 @@
 # A1755 · One table menu from the order screen
 
-Staff can press the table name or its status pin to reach the same bottom-rising menu. At the top
-are the party, guests, amount due, bill count, seating time, chips and warning from the Floor.
-The pin keeps its 44 px icon-only treatment in the wide order bar. The Floor keeps its **Open the
-order** row, and each surface keeps its existing actions. Source: Lane H queue A1755, owner’s
-1 December design session `waitron-42`, and [the till design, §6 and §9.5](../specs/2026-11-26-till-handheld-redesign-design.md).
+Staff can press the table name or its status pin to reach one bottom-rising menu. At the top are
+its Floor summary (party, guests, amount due, bill count and seating time), chips and warning.
+The wide pin stays a 44 px icon-only button and the phone pin keeps its words. **Open the order**
+stays on the Floor. Source: Lane H queue A1755, the owner’s 1 December design session `waitron-42`,
+and [the till design, §6 and §9.5](../specs/2026-11-26-till-handheld-redesign-design.md).
 
 1. Start with a failing Chromium check in `apps/till/src/screens/till-table-order-screen.table-menu.test.ts`.
-   At 390 px and in a wide order column, open by name, dismiss, then open by pin. Assert that the
-   same popover opens from both controls, shows the populated Floor summary and warning in the
-   header, preserves the order actions, and returns focus to the control used on dismissal. Use
-   a named party with a nonzero amount, multiple bills, a seating time and a current warning.
-   Keep the existing wide pin size and order action assertions. Refresh the chip and accessibility
-   checks in `till-table-order-screen.parties.test.ts` and `till-table-order-screen.a11y.test.ts` to
-   use the live menu. Check the Floor’s own **Open the order** in `till-floor-screen.details.test.ts`.
-2. Keep the order’s existing `wt-row-actions` in `screens/table-party-menu.ts` as its sole menu.
-   Have `widgets/table-status.ts` open that instance via `screens/till-table-order-screen.ts`,
-   retaining the status swatch, accessible label and toast. The shared `widgets/floor-table-menu.ts`
-   header and the details markup/styles from `widgets/table-details-sheet.ts` supply the summary,
-   chips and warning on both surfaces. Use the same current table row that supplies the order’s
-   heading, with the existing draft menu available while there is no Floor row. Keep the order
-   layout’s existing placement and action handlers, including the guard for leaving an unsaved
-   action. The Floor continues to own its seating, clearing, layout and Snooze actions.
-3. Once the pin opens the shared menu, remove the `wt-dialog` path and `floorMenu` switch from
-   `widgets/table-details-sheet.ts` after tracing every caller. `floorDetailsSheet` in
-   `widgets/floor-table-menu.ts` continues to mount that component on the Floor. Move existing
-   Floor details, action and accessibility assertions to its bottom-sheet path where they still
-   describe product behaviour. Update `apps/server/src/guide/{en,es}/table-service.md` and the two
-   pin references in `docs/developers/design-system.md`. Other order controls belong to A1767.
-4. Run the changed Till test files, the guide checks, and Lane H’s unchanged golden fiscal and
-   published-menu gates. Capture the Floor and both order triggers at 390 px and wide in light and
-   dark for Lane P, then the owner. Keep picture files out of Git. Allow about 220 production lines
-   added or moved, with obsolete dialog lines removed, and about 180 changed test lines. Use one
-   Claude run-it review and the normal finish and landing checks.
+   At 390 px and in a wide order column, open by name, dismiss, then open by pin. Check that the
+   same popover shows the Floor header and real order actions from both buttons. Use a named party
+   with a nonzero amount, two bills, a seating time and a current warning. Escape from the menu
+   returns focus to its opener. Keep the existing wide pin size and order action assertions.
+2. In `screens/table-party-menu.ts`, keep the current `wt-row-actions`, placement and action handlers.
+   Give it a `sheet-label` and `floorTableHeader` for a table row of the party on screen. Use the row
+   that supplies the order’s name, also for joined tables and the swatch. Keep the current menu
+   heading on a draft or without a matching row. Share the details markup and styles from
+   `widgets/table-details-sheet.ts`. The order warning stays read-only and the Bill requested switch
+   shows the request state. The Floor keeps its existing Snooze permission and actions.
+3. In `widgets/table-status.ts`, keep the swatch, accessible label and toast. Send the pin’s open
+   request to `screens/till-table-order-screen.ts`, which calls `show()` on the existing order menu.
+   On dismissal, return focus through the pin’s public `focus()` when that pin opened the menu and
+   focus is returning to the name trigger. Keep the existing focus path after choosing a menu action
+   and the guard for leaving an unsaved action. Leave the shared `wt-row-actions` API as it is.
+4. Delete the `wt-dialog` path and `floorMenu` switch after the pin is rewired. `floorDetailsSheet`
+   in `widgets/floor-table-menu.ts` is the remaining production caller. Keep the Floor’s Mark cleared
+   action and the existing shared exports. Check consumers before removing old dialog strings from
+   `i18n/strings.ts`. Move live assertions in both `widgets/table-details-sheet{,.actions,.a11y}.test.ts`
+   and `widgets/table-status{,.a11y}.test.ts` to the surviving surfaces, dropping cases for the removed
+   footer and duplicate detail lines. Update order `parties.test.ts` to check the bill request switch
+   and order `a11y.test.ts` to exercise the shared sheet. Run `till-floor-screen.details.test.ts`.
+5. Update `apps/server/src/guide/{en,es}/table-service.md` and the pin references in
+   `docs/developers/design-system.md`. Run changed Till tests, guide checks and Lane H’s unchanged
+   golden fiscal and published-menu gates. Capture the old order menus, the new one and the Floor
+   at 390 px and wide in light and dark for Lane P, then the owner. Keep pictures out of Git.
+
+One pull request and one Claude run-it review. Estimate about 220 production lines added or moved,
+150 removed, and 350 changed test lines, mostly moving live assertions from the dialog. A1767 owns
+other order controls.
