@@ -1180,7 +1180,8 @@ the panel centred in its available pane. The breakpoint and width read the share
 
 Wrap related rows in a direct child with `data-sheet-group`. It draws a rounded surface on
 `--wt-color-menu-sheet-ground`. Use dividers between rows. A `data-sheet-heading` before the group
-draws a small muted heading. The wide panel leaves `--wt-space-4` above its first block.
+draws a small muted heading. The wide panel leaves `--wt-space-4` above its first block. In a panel
+without `sheet-heading`, the gap scrolls with the rows so they can reach the rounded top edge.
 The sheet leaves `--wt-space-5` under its last row, plus the phone's bottom safe area.
 A sheet taller than the room scrolls only its rows: the grab handle and heading stay at its top
 (`wt-row-actions.test.ts`, "a long menu sheet scrolls only its rows"). That space under the last

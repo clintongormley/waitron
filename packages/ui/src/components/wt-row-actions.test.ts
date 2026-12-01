@@ -72,7 +72,6 @@ test("the menu sheet and its scrim stop above the bottom bar and read their pain
     );
     host.style.setProperty("--wt-color-scrim", "rgb(1, 2, 3)");
     host.style.setProperty("--wt-color-surface-sunken", "rgb(4, 5, 6)");
-    host.style.setProperty("--wt-color-station-grey-pale", "rgb(7, 8, 9)");
     host.style.setProperty("--wt-color-surface", "rgb(10, 11, 12)");
     host.style.setProperty("--wt-radius-lg", "19px");
     const sheet = popup.querySelector(".actions")!;
@@ -81,6 +80,8 @@ test("the menu sheet and its scrim stop above the bottom bar and read their pain
     expect(exposed().width).toBe(390);
     expect(popup.getBoundingClientRect().bottom).toBe(764);
     expect(getComputedStyle(popup).backgroundColor).toBe("rgb(1, 2, 3)");
+    expect(getComputedStyle(sheet).backgroundColor).toBe("rgb(241, 243, 246)");
+    host.style.setProperty("--wt-color-menu-sheet-ground", "rgb(7, 8, 9)");
     expect(getComputedStyle(sheet).backgroundColor).toBe("rgb(7, 8, 9)");
     expect(getComputedStyle(sheet).borderTopLeftRadius).toBe("19px");
     const [first, second] = el.querySelectorAll("[data-sheet-group]");
@@ -106,7 +107,7 @@ test("the menu sheet and its scrim stop above the bottom bar and read their pain
 test("the menu switches just above 480 px and puts the panel above a low trigger", async () => {
   await page.viewport(480, 600);
   try {
-    const { popup, trigger } = await menuSheet(
+    const { el, popup, trigger } = await menuSheet(
       "<button>Edit</button>",
       'style="position: fixed; bottom: 40px; right: 12px" align="end"',
     );
@@ -119,7 +120,8 @@ test("the menu switches just above 480 px and puts the panel above a low trigger
     const button = trigger.getBoundingClientRect();
     expect(sheet.getBoundingClientRect().bottom).toBeCloseTo(button.top - 8, 0);
     expect(sheet.getBoundingClientRect().right).toBeCloseTo(button.right, 0);
-    expect(getComputedStyle(sheet).paddingTop).toBe("16px");
+    const first = el.querySelector("button")!;
+    expect(first.getBoundingClientRect().top - sheet.getBoundingClientRect().top).toBe(16);
     expect(getComputedStyle(sheet, "::before").display).toBe("none");
     expect(popup.getBoundingClientRect()).toMatchObject({ left: 0, width: 481 });
 
@@ -261,6 +263,26 @@ test("the menu sheet leaves --wt-space-5 under its last row", async () => {
     const last = el.querySelector<HTMLElement>("button:last-of-type")!;
     await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(844, 0);
     expect(sheet.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom).toBe(27);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
+test("rows in a wide menu without a fixed heading scroll through its top gap", async () => {
+  await page.viewport(700, 500);
+  try {
+    const buttons = Array.from({ length: 20 }, (_, index) => `<button>Bill ${index + 1}</button>`);
+    const { el, popup } = await menuSheet(buttons.join(""));
+    const panel = popup.querySelector<HTMLElement>('[part="sheet"]')!;
+    const rows = popup.querySelector<HTMLElement>('[part="rows"]')!;
+    const first = el.querySelector("button")!;
+    const panelTop = panel.getBoundingClientRect().top;
+    const firstTop = () => first.getBoundingClientRect().top;
+    expect(firstTop() - panelTop).toBe(16);
+
+    rows.scrollTop = 16;
+    expect(firstTop()).toBeCloseTo(panelTop, 1);
+    expect(rows.getBoundingClientRect().top).toBeCloseTo(panelTop, 1);
   } finally {
     await page.viewport(1280, 900);
   }

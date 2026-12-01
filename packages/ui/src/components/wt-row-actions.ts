@@ -184,7 +184,6 @@ export class WtRowActions extends LitElement {
             2 * var(--wt-space-2)
         );
         border-radius: var(--wt-radius-lg);
-        padding-block-start: var(--wt-space-4);
         box-shadow: var(--wt-shadow-2);
       }
       .rows {
@@ -193,6 +192,12 @@ export class WtRowActions extends LitElement {
       :host([bottom-sheet][sheet-variant="menu"]) .rows {
         ${menuSheetRowsStyles}
         padding-inline: var(--wt-space-3);
+      }
+      :host([bottom-sheet][data-sheet-panel]) .rows:first-child {
+        padding-block-start: var(--wt-space-4);
+      }
+      :host([bottom-sheet][data-sheet-panel]) h2 {
+        margin-block-start: var(--wt-space-4);
       }
       :host([bottom-sheet][sheet-variant="menu"]) .actions::before {
         ${menuSheetHandleStyles}

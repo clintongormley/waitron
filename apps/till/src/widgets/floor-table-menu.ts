@@ -1,6 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { floorMapFillStyles } from "@waitron/ui";
-import { menuSheetGroupDividers } from "@waitron/ui/src/components/wt-row-actions.js";
+import { floorMapFillStyles, menuSheetGroupDividers } from "@waitron/ui";
 import { decimal, formatMoney } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";

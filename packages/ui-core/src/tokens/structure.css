@@ -49,7 +49,7 @@
   --wt-menu-sheet-bottom-offset: 0px;
   --wt-menu-sheet-panel-breakpoint: 480px;
   --wt-menu-sheet-panel-width: 420px;
-  --wt-color-menu-sheet-ground: light-dark(var(--wt-color-station-grey-pale), var(--wt-color-bg));
+  --wt-color-menu-sheet-ground: light-dark(#f1f3f6, var(--wt-color-bg));
   --wt-row-actions-bottom-offset: 0px;
   --wt-row-actions-offset: 0px;
   --wt-menu-sheet-handle-width: 40px;
