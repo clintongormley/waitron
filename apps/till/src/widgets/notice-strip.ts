@@ -6,13 +6,13 @@ import type { StaffNotice } from "../api/device-session-api.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { checksTime, staffNoticeText } from "../i18n/staff-notices.js";
 import { countText, t } from "../i18n/t.js";
+import "./notice-warning-icon.js";
 
 const TONES = ["error", "warning", "notice"] as const;
 type Tone = (typeof TONES)[number];
 
 registerIcons({
   "staff-notice-error": "M8 1a7 7 0 1 0 0 14A7 7 0 1 0 8 1ZM7 4h2v5H7ZM7 10h2v2H7Z",
-  "staff-notice-warning": "M8 1 15 14H1ZM7 5v5h2V5ZM7 11v2h2v-2Z",
   "staff-notice-notice": "M8 1a7 7 0 1 0 0 14A7 7 0 1 0 8 1ZM7 4h2v2H7ZM7 7h2v5H7Z",
 });
 

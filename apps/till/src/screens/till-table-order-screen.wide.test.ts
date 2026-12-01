@@ -652,10 +652,6 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     );
   });
 
-  /* The second case stands in for the box's price of the New order arriving while the reveal
-     scrolls: on a menu with set menus the Courses / Bill switch leaves the top of the order when a
-     dish is added and comes back with the price about 0.4 s later in the demo, making the order 70 px
-     taller. */
   it.each([
     ["", false],
     [", even when the order above it grows while it scrolls there", true],
@@ -1311,12 +1307,7 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
     expect(pane(el).scrollTop).toBe(0);
   });
 
-  /* On a menu with set menus the Courses / Bill switch leaves the top of the order when a dish is
-     added and comes back with the New order's price, after a short reveal has
-     ended, and below the order's lead, which scroll anchoring then holds in
-     place. Here the bill gaining and losing its set menus stands in for the price coming and
-     going. */
-  it("at 1280 × 800, on a table with only sent dishes, a dish added as the Courses / Bill switch comes back after the reveal is shown whole above the dock", async () => {
+  it("at 1280 × 800, a newly added dish stays whole above the dock when the bill gains set menus after scrolling settles", async () => {
     const plain = partyBill("wo-4", 1, "47.00");
     const priced = partyBill("wo-4", 1, "47.00", { setMenus: setMenuState });
     const fresh = dishesOf(2);
