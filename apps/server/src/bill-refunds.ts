@@ -26,6 +26,7 @@ import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillBalance, toRefundView } from "./bill-balance.js";
 import { readOnePaymentMoney, stillOwedOnIssuedBill } from "./bill-payment-rows.js";
+import { overpaidBy } from "./bill-payment-money.js";
 import type { BillBalance, BillRefundView } from "./bill-balance.js";
 import {
   claimTenderRefund,
@@ -129,7 +130,7 @@ async function resultOf(tx: Transaction, refund: RefundRow, workingOrderId: stri
   return { refund: toRefundView(refund), balance: await readBillBalance(tx, workingOrderId) };
 }
 
-async function unpaidDayCloseSale(tx: Transaction, workingOrderId: string) {
+async function excessOnDayCloseSale(tx: Transaction, workingOrderId: string) {
   const [sale] = await tx
     .select({ total: sales.total })
     .from(sales)
@@ -145,7 +146,8 @@ async function unpaidDayCloseSale(tx: Transaction, workingOrderId: string) {
         isNull(saleVoids.id),
       ),
     );
-  return sale;
+  if (sale === undefined) return undefined;
+  return overpaidBy(await stillOwedOnIssuedBill(tx, workingOrderId, centsToDecimal(sale.total)));
 }
 
 /**
@@ -231,15 +233,17 @@ export async function refundBillPayment(
             provided?.provider === MANUAL_PROVIDER && req.manualConfirmed === true,
           );
           const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
-          const dayClose =
-            earlier.refund === undefined ? await unpaidDayCloseSale(tx, workingOrderId) : undefined;
+          const dayCloseExtra =
+            earlier.refund === undefined
+              ? await excessOnDayCloseSale(tx, workingOrderId)
+              : undefined;
           // A resend repeats a refund its first request was already authorised for, and what the
           // bill is overpaid by may have changed since, so it needs only what every give-back
           // needs.
           const permission =
             earlier.refund?.fingerprint === print
               ? "payment.take"
-              : dayClose === undefined
+              : dayCloseExtra === undefined
                 ? await refundPermission(tx, workingOrderId, centsToDecimal(applied + tip))
                 : "sale.refund";
           const authorization = await authorize(
@@ -270,7 +274,7 @@ export async function refundBillPayment(
           await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
 
           if (
-            dayClose !== undefined ||
+            dayCloseExtra !== undefined ||
             (await requireRefundableBill(tx, workingOrderId)) === "placed"
           ) {
             await refuseRefundInProgress(tx, [workingOrderId]);
@@ -282,15 +286,12 @@ export async function refundBillPayment(
           const held = await readOnePaymentMoney(tx, payment);
           const [refundable, refundableTip] =
             payment.state === "received" ? [held.netApplied, held.netTip] : [ZERO, ZERO];
-          const owed =
-            dayClose === undefined
-              ? undefined
-              : await stillOwedOnIssuedBill(tx, workingOrderId, centsToDecimal(dayClose.total));
+          const paymentLimit = decimalToCents(refundable);
           const appliedLimit =
-            owed === undefined
-              ? decimalToCents(refundable)
-              : Math.min(decimalToCents(refundable), Math.max(0, -decimalToCents(owed)));
-          const tipLimit = dayClose === undefined ? decimalToCents(refundableTip) : 0;
+            dayCloseExtra === undefined
+              ? paymentLimit
+              : Math.min(paymentLimit, decimalToCents(dayCloseExtra));
+          const tipLimit = dayCloseExtra === undefined ? decimalToCents(refundableTip) : 0;
           if (!refundAmountsFit(applied, tip, appliedLimit, tipLimit)) {
             throw new AppError("bill.refund_exceeds_payment", {
               paymentId,
@@ -300,7 +301,6 @@ export async function refundBillPayment(
           }
 
           const manual = provided?.provider === MANUAL_PROVIDER && req.manualConfirmed === true;
-          // An overpaid bill's excess goes back with no approver's PIN (owner, 2026-11-24).
           const approver =
             manual && permission === "sale.refund"
               ? await confirmManualRefundAuthority(

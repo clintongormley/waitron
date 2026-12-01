@@ -13,6 +13,7 @@ import {
   CORE_MIGRATIONS,
   billPayments,
   diningTables,
+  partyTables,
   devices,
   printAgents,
   printJobs,
@@ -72,6 +73,7 @@ import {
   strandedPending,
 } from "./testing/bill-venue.js";
 import { closeBillOnNextDay, clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { createTable } from "./testing/live-table.js";
 import { deleteCardReader } from "./card-reader-delete.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { createDiskFullState } from "./disk-full-state.js";
@@ -92,6 +94,14 @@ describe("overpaid table bills after closing time", () => {
     const held = await seatedHeldWith(venue, "Croquettes");
     const empty = await seatedWith(venue);
     const pending = await seatedWith(venue, "Croquettes");
+    const left = await withTransaction(suite.db, (tx) =>
+      createTable(tx, { label: "Terrace 5", zoneId: venue.zoneId }),
+    );
+    await suite.db.insert(partyTables).values({
+      partyId: served.partyId,
+      tableId: left.id,
+      leftAt: new Date().toISOString(),
+    });
     for (const [table, label] of [
       [served, "Table 7"],
       [held, "Table 8"],
@@ -123,6 +133,7 @@ describe("overpaid table bills after closing time", () => {
     const paymentId = await addCash(served.tabId, 1500);
     await addCash(held.tabId, 1500);
     await addCash(empty.tabId, 500);
+    await addCash(pending.tabId, 500);
     await strandedPending(venue, pending.tabId, 1500);
 
     const source = overpaidBillAlertSource();

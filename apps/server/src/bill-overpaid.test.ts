@@ -115,12 +115,13 @@ async function overpaidBill(
   method: "cash" | "card" | "hand-keyed" = "cash",
   extra = false,
   amounts = [extra ? "18.00" : "15.00"],
+  tip = "0.00",
 ) {
   const party = await seatedWith(venue, "Croquettes", "Croquettes");
   const billId = party.tabId;
   if (extra) expect((await sendDish(party.partyId, billId, coffee)).status).toBe(200);
   const paymentIds: string[] = [];
-  for (const amount of amounts) paymentIds.push(await take(billId, method, amount));
+  for (const amount of amounts) paymentIds.push(await take(billId, method, amount, tip));
   const paymentId = paymentIds[0]!;
   await payForCroquettes(party.partyId, billId);
   return { billId, partyId: party.partyId, paymentId, paymentIds };
@@ -481,7 +482,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
   });
 
   it("only lets a manager give back the extra on an issued day-close bill", async () => {
-    const { partyId, billId, paymentId } = await overpaidBill();
+    const { partyId, billId, paymentId } = await overpaidBill("cash", false, ["15.00"], "1.00");
     await inTx(venue, (tx) =>
       saveDraft(tx, partyId, venue.operatorId, {
         billId,
@@ -510,7 +511,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     });
     for (const [applied, tip] of [
       ["5.01", "0.00"],
-      ["5.00", "0.01"],
+      ["5.00", "1.00"],
     ]) {
       await expect(
         giveBack(billId, paymentId, applied!, randomUUID(), { ...manager, tip }),
@@ -544,6 +545,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     });
     expect(drawers()).toHaveLength(before + 1);
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
+    expect(await tendersOfBill(venue, billId)).toMatchObject([{ amount: 1100, tip: 100 }]);
     expect(fiscalRecordCount(venue, billId)).toBe(1);
     expect(
       venue.db
@@ -559,6 +561,19 @@ describe("A1515 a bill left owing less than it was paid", () => {
         .where(eq(printJobs.saleId, outcome.saleId))
         .all(),
     ).toEqual([]);
+  });
+
+  it("keeps the existing refund refusal on an issued day-close bill that still owes money", async () => {
+    const { tabId: billId } = await seatedWith(venue, "Croquettes");
+    const paymentId = await take(billId, "cash", "5.00");
+    expect((await closeBillOnNextDay(venue, billId)).outcome).toMatchObject({ kind: "issued" });
+
+    await expect(
+      giveBack(billId, paymentId, "1.00", randomUUID(), { asManager: true }),
+    ).resolves.toEqual({
+      status: 409,
+      json: { code: "working_order.not_open", params: { workingOrderId: billId } },
+    });
   });
 
   it("settles an issued zero receipt when all the extra goes back", async () => {
