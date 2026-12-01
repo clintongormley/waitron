@@ -10,7 +10,7 @@ import { ChangeObserver } from "../change-observer.js";
 import { subscribePageLanguage } from "../page-language.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
 import { CHECK_ICON_PATH } from "./wt-icon.js";
-import { popupIndex, popupPlacement } from "../popup-helpers.js";
+import { cutThroughRow, popupIndex, popupPlacement, scrollForThreeRows } from "../popup-helpers.js";
 
 export interface ComboboxOption {
   value: string;
@@ -484,7 +484,8 @@ export class WtCombobox extends LitElement {
   @property({ type: Boolean, attribute: "open-below" }) openBelow = false;
   /** Opens the list below the field, or above it when the room below is short and there is more
    * above, measuring that room inside the nearest scrolling box (and the window) rather than the
-   * window alone, and never scrolls that box. */
+   * window alone. It adds no room to that box, and scrolls it only when neither side has room for
+   * three rows. */
   @property({ type: Boolean, attribute: "stay-in-box" }) stayInBox = false;
   /** "boxed" draws a bordered box on the surface instead of the filled field (design-system.md →
    * Forms). */
@@ -928,6 +929,10 @@ export class WtCombobox extends LitElement {
       maxHeight = this.makeRoomBelow(natural.height);
       anchor = this.trigger.getBoundingClientRect();
     } else {
+      if (this.stayInBox && !keepTop) {
+        scrollForThreeRows(this.scrollingBox(), this.listbox, anchor, bounds, natural);
+        anchor = this.trigger.getBoundingClientRect();
+      }
       const local = { top: anchor.top - bounds.top, bottom: anchor.bottom - bounds.top };
       const span = bounds.bottom - bounds.top;
       const placement = popupPlacement(local, natural.height, span, "above");
@@ -937,7 +942,9 @@ export class WtCombobox extends LitElement {
         : popupPlacement(local, natural.height, span, "below").maxHeight;
     }
     const extra = natural.height - this.listbox.getBoundingClientRect().height;
-    this.listbox.style.maxHeight = `${Math.max(0, Math.min(this.listbox.getBoundingClientRect().height, maxHeight - extra))}px`;
+    const listHeight = this.listbox.getBoundingClientRect().height;
+    const room = Math.max(0, Math.min(listHeight, maxHeight - extra));
+    this.listbox.style.maxHeight = `${this.stayInBox && room < listHeight ? cutThroughRow(this.listbox, room) : room}px`;
     const popup = this.popup.getBoundingClientRect();
     const maxLeft = Math.max(0, innerWidth - popup.width - 8);
     this.popup.style.left = `${Math.max(0, Math.min(anchor.left, maxLeft))}px`;

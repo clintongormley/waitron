@@ -666,22 +666,43 @@ describe("till-device-sheet: the Invoice printer row", () => {
     },
   );
 
-  it("on a phone held sideways keeps its list inside the sheet's scrolling part, with Done in view below it", async () => {
+  it("on a phone held sideways shows at least three rows of its list, cutting the next part-way, inside the sheet's scrolling part and with no room added, Done in view below it", async () => {
     film();
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     try {
       await page.viewport(844, 390);
-      const { el } = await mountInvoice();
+      const { el } = await mountInvoice({
+        capabilities: ["print-receipt", "integrated-card-payment"],
+      });
       await open(el);
       const scroller = el.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+      const contentHeight = scroller.scrollHeight;
+      // Scrolled to the end, as a person scrolls to reach the field: 95 px above it, 56 below.
+      scroller.scrollTop = contentHeight;
       const { field } = await openInvoiceList(el);
       const list = field.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
+      const listbox = field.shadowRoot!.querySelector<HTMLElement>(".list")!;
+      const shown = listbox.getBoundingClientRect();
+      const rows = [...listbox.querySelectorAll(".group-heading, [role=option]")].map((row) =>
+        row.getBoundingClientRect(),
+      );
       const done = el
         .shadowRoot!.querySelector("[data-device-sheet-done]")!
         .getBoundingClientRect();
-      expect(list.height).toBeGreaterThan(0);
+      expect(
+        rows.filter((row) => row.top >= shown.top - 0.5 && row.bottom <= shown.bottom + 0.5).length,
+      ).toBeGreaterThanOrEqual(3);
+      const quarter = (row: DOMRect) => row.height / 4 - 0.5;
+      expect(
+        rows.some(
+          (row) =>
+            shown.bottom - row.top >= quarter(row) && row.bottom - shown.bottom >= quarter(row),
+        ),
+      ).toBe(true);
+      expect(scroller.scrollHeight).toBe(contentHeight);
+      expect(getComputedStyle(field).marginBottom).toBe("0px");
       expect(list.top).toBeGreaterThanOrEqual(scroller.getBoundingClientRect().top);
-      expect(list.bottom).toBeLessThanOrEqual(done.top);
+      expect(list.bottom).toBeLessThanOrEqual(scroller.getBoundingClientRect().bottom);
       expect(done.bottom).toBeLessThanOrEqual(390);
     } finally {
       await page.viewport(viewport.width, viewport.height);
