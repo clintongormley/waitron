@@ -287,6 +287,27 @@ describe("startSpareJoin", () => {
     expect(r.reload).not.toHaveBeenCalled();
   });
 
+  it("a successful probe cannot bring back a removed spare", async () => {
+    await link(SPARE, spareKeys.publicKey);
+    const closed = vi.fn(async () => {});
+    const probe = Object.assign(
+      async () => {
+        await withNodeTransaction(suite.node, (tx) => deletePairLinkTx(tx, MAIN));
+        return true;
+      },
+      { close: closed },
+    );
+    const r = run({ probe, intervalMs: 1 });
+    await vi.waitFor(() =>
+      expect(closed.mock.calls.length + r.reload.mock.calls.length).toBeGreaterThan(0),
+    );
+    await r.stop();
+
+    expect(await nodeRow(SPARE)).toBeNull();
+    expect(await readPairLink(suite.node, MAIN)).toBeNull();
+    expect(r.reload).not.toHaveBeenCalled();
+  });
+
   it("with no pending link, reads it once and asks nothing until a join wakes it", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const probe = vi.fn(async () => false);
