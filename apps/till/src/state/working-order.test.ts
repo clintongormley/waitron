@@ -592,6 +592,17 @@ describe("WorkingOrderStore", () => {
     expect(s.total).toBe("4.50"); // 1.50 × 3
   });
 
+  it("expects the box to total an edited saved order at its total moved by the lines' change", () => {
+    const s = new WorkingOrderStore();
+    s.loadFrom("held-1", [{ product: coffee, quantity: "2" }], undefined, 4);
+    s.holdBoxTotal("2.70");
+    expect(s.expectedTotal).toBe("2.70");
+    s.setLineQuantity(0, "3");
+    expect(s.expectedTotal).toBe("4.20"); // 2.70 + 1.50
+    s.markSaved(5);
+    expect(s.expectedTotal, "the box's figure is out of date once the edit is saved").toBe("4.50");
+  });
+
   it("charges the lines' sum once a save moves the revision past the box's read", () => {
     const s = new WorkingOrderStore();
     s.loadFrom("held-1", [{ product: coffee, quantity: "2" }], undefined, 4);

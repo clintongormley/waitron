@@ -81,6 +81,9 @@ interface Stored {
   recipient: { legalName: string; taxId: string; address: string; countryCode: string } | null;
   /** The order's kitchen note and its own revision; none and 0 when absent. */
   note?: { note: string | null; revision: number };
+  /** What a discount held on the order's Lunch takes off its lines' sum, as a fixed amount; none
+   * when absent. Taking the Lunch off ends it, as the box deletes a held discount with its dish. */
+  takes?: number;
 }
 
 const priceOf = (menuItemId: string) =>
@@ -88,6 +91,10 @@ const priceOf = (menuItemId: string) =>
 const totalOf = (lines: readonly { menuItemId: string; quantity: string }[]) =>
   lines.reduce((sum, each) => sum + priceOf(each.menuItemId) * Number(each.quantity), 0);
 const over = { code: "sale.total_exceeds_simplified_limit", limit: LIMIT, status: 409 };
+/** What the box totals `lines` of `order` at: their sum less what its held discounts take off. */
+const boxTotalOf = (order: Pick<Stored, "takes">, lines: Stored["lines"]) =>
+  totalOf(lines) -
+  (lines.some(({ menuItemId }) => menuItemId === `offer-${product.id}`) ? (order.takes ?? 0) : 0);
 
 /** The box's side: a park, an update and a choice save each refused as the box refuses them (an
  * update of a simplified order over the limit only when it raises the total). A park of an order
@@ -180,11 +187,12 @@ function fakeBox(held?: Stored) {
           const order = orders.get(id)!;
           if (request.revision !== order.revision) throw outOfDate;
           if (
-            totalOf(request.lines) > Number(LIMIT) &&
-            totalOf(request.lines) > totalOf(order.lines) &&
+            boxTotalOf(order, request.lines) > Number(LIMIT) &&
+            boxTotalOf(order, request.lines) > boxTotalOf(order, order.lines) &&
             order.recipient === null
           )
             throw over;
+          if (boxTotalOf(order, request.lines) === totalOf(request.lines)) delete order.takes;
           order.lines = request.lines.map(({ menuItemId, quantity }) => ({ menuItemId, quantity }));
           order.revision++;
           return { revision: order.revision };
@@ -218,6 +226,9 @@ function fakeBox(held?: Stored) {
           expectedEdit: null,
           kitchenNote: noteOf(id),
           lines: order.lines.map(dishOf),
+          ...(order.takes === undefined
+            ? {}
+            : { total: boxTotalOf(order, order.lines).toFixed(2) }),
         };
       }),
       getKitchenNote: vi.fn(async ({ workingOrderId }: { workingOrderId: string }) =>
@@ -1147,4 +1158,136 @@ describe("a recalled simplified order over the limit", () => {
       expect(placeOrder).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("a recalled order whose held discount keeps it within the limit", () => {
+  /** A €30 Lunch whose own €15 discount the box holds under it, so the box totals it at €15. */
+  const held = (): Stored => ({
+    id: "wo-1",
+    revision: 3,
+    lines: [{ menuItemId: `offer-${product.id}`, quantity: "1.000" }],
+    recipient: null,
+    takes: 15,
+  });
+
+  async function recalled(action: Action) {
+    const { box, placeOrder, api } = sendingBox(held());
+    const el = await mount(action === "Send" ? { api } : box);
+    emit(counter(el), "retrieve-order", { id: "wo-1" });
+    await flush(el, 6);
+    expect(counter(el).store.total).toBe("15.00");
+    return { box, placeOrder, el };
+  }
+
+  it.each(["Pay", "Hold", "Send"] as const)(
+    "%s of an added Tea, which the box totals at the limit, saves it with no refusal",
+    async (action) => {
+      const { box, placeOrder, el } = await recalled(action);
+      await tap(el, small);
+
+      await press(el, action);
+
+      expect(banner(el)?.textContent ?? "").not.toContain(refusalText());
+      expect(box.api.updateWorkingOrder).toHaveBeenCalledTimes(1);
+      expect(boxTotalOf(box.orders.get("wo-1")!, box.orders.get("wo-1")!.lines)).toBe(20);
+      if (action === "Send") expect(placeOrder).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(["Pay", "Hold", "Send"] as const)(
+    "%s of two added Teas, which the box totals over the limit, refuses and saves nothing",
+    async (action) => {
+      const { box, placeOrder, el } = await recalled(action);
+      await tap(el, small);
+      await tap(el, small);
+
+      await press(el, action);
+
+      expect(banner(el)!.textContent).toContain(refusalText());
+      expect(box.api.updateWorkingOrder).not.toHaveBeenCalled();
+      expect(placeOrder).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["Pay", 7],
+    ["Hold", 7],
+    ["Send", 7],
+    ["Pay", 6],
+    ["Hold", 6],
+    ["Send", 6],
+  ] as const)(
+    "%s with the Lunch, and so its discount, taken off and %i Teas added, which the box totals over the limit and above €15, shows the refusal with Full invoice",
+    async (action, teas) => {
+      const { box, placeOrder, el } = await recalled(action);
+      counter(el).store.removeLine(0);
+      for (let tea = 0; tea < teas; tea++) await tap(el, small);
+
+      await press(el, action);
+
+      await vi.waitFor(() => expect(banner(el)?.textContent ?? "").toContain(refusalText()));
+      expect(refusalFullInvoice(el)).not.toBeNull();
+      expect(box.orders.get("wo-1")).toMatchObject({ revision: 3, takes: 15 });
+      expect(placeOrder).not.toHaveBeenCalled();
+      expect(payDialog(el)).toBeNull();
+    },
+  );
+
+  it.each(["Pay", "Hold", "Send"] as const)(
+    "%s: the box's refusal stays when, with the Lunch taken off, seven Teas become six, which the box still totals over the limit",
+    async (action) => {
+      const { el } = await recalled(action);
+      counter(el).store.removeLine(0);
+      for (let tea = 0; tea < 7; tea++) await tap(el, small);
+      await press(el, action);
+      await vi.waitFor(() => expect(refusalFullInvoice(el)).not.toBeNull());
+
+      counter(el).store.setLineQuantity(0, "6");
+      await flush(el);
+
+      expect(banner(el)?.textContent ?? "").toContain(refusalText());
+      expect(refusalFullInvoice(el)).not.toBeNull();
+    },
+  );
+
+  it("the box's refusal stays when the order is named, which leaves its total alone", async () => {
+    const { el } = await recalled("Hold");
+    counter(el).store.removeLine(0);
+    for (let tea = 0; tea < 6; tea++) await tap(el, small);
+    await press(el, "Hold");
+    await vi.waitFor(() => expect(refusalFullInvoice(el)).not.toBeNull());
+
+    counter(el).store.label = "Ana";
+    await flush(el);
+
+    expect(banner(el)?.textContent ?? "").toContain(refusalText());
+    expect(refusalFullInvoice(el)).not.toBeNull();
+  });
+
+  it("the box's refusal goes once the Teas are cut to what the limit allows", async () => {
+    const { el } = await recalled("Hold");
+    counter(el).store.removeLine(0);
+    for (let tea = 0; tea < 6; tea++) await tap(el, small);
+    await press(el, "Hold");
+    await vi.waitFor(() => expect(refusalFullInvoice(el)).not.toBeNull());
+
+    counter(el).store.setLineQuantity(0, "4");
+    await flush(el);
+
+    expect(banner(el)?.textContent ?? "").not.toContain(refusalText());
+  });
+
+  it("the refusal goes once the Teas are taken off, back to what the box totals at €15", async () => {
+    const { el } = await recalled("Hold");
+    await tap(el, small);
+    await tap(el, small);
+    await press(el, "Hold");
+    expect(banner(el)!.textContent).toContain(refusalText());
+
+    counter(el).store.removeLine(1);
+    await flush(el);
+
+    expect(counter(el).store.lineCount).toBe(1);
+    expect(banner(el)?.textContent ?? "").not.toContain(refusalText());
+  });
 });

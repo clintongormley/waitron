@@ -1609,7 +1609,11 @@ export class TillApp extends LitElement {
     // Subscribed before any widget, so the marks this sets inside the basket's own notification
     // reach every later listener in that same notification.
     this.#store.subscribe(() => {
-      this.errorKey = parkInvoice.unlessWithinLimit(this.errorKey, this.#store.total);
+      this.errorKey = parkInvoice.unlessWithinLimit(
+        this.errorKey,
+        this.#store.expectedTotal,
+        this.#store.total,
+      );
       this.#evaluateBasket(false);
       this.#syncBasketDraft();
       this.#reconcileSavedDeviceZones();
@@ -5987,7 +5991,7 @@ export class TillApp extends LitElement {
     const id = this.#store.id;
     const refusal = parkInvoice.overLimitRefusal(
       this.#simplifiedInvoiceLimit,
-      this.#store.total,
+      this.#store.expectedTotal,
       this.fullInvoices,
       this.invoiceChoice?.orderId === id ||
         this.#storedFullInvoice(id) !== undefined ||
@@ -7429,6 +7433,11 @@ export class TillApp extends LitElement {
       const sentDish = code === undefined ? undefined : SENT_DISH_SAVE_REFUSALS.get(code);
       if (sentDish !== undefined) {
         await this.#reloadChangedOrder(id, sentDish, stationNameOf(error));
+        return false;
+      }
+      const overLimit = parkInvoice.boxOverLimitRefusal(error, this.fullInvoices);
+      if (overLimit !== undefined) {
+        this.errorKey = overLimit;
         return false;
       }
       if (await this.#recoverSettlingEdit(id, error, "counter", () => !movedOn())) return false;

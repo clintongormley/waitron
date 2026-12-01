@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decimal } from "@waitron/shared";
-import { openBillTotal, savedOrderTotal } from "./bill-total.js";
+import { editedOrderTotal, openBillTotal, savedOrderTotal } from "./bill-total.js";
 
 const linesSum = decimal("20.00");
 
@@ -44,5 +44,26 @@ describe("savedOrderTotal", () => {
   it("keeps the lines' sum for an unsaved basket, or one the box gave no figure for", () => {
     expect(savedOrderTotal(linesSum, box, { ...held, persisted: false })).toBe("20.00");
     expect(savedOrderTotal(linesSum, undefined, held)).toBe("20.00");
+  });
+});
+
+describe("editedOrderTotal", () => {
+  const box = { total: "18.00", revision: 7 };
+  const held = { persisted: true, revision: 7, savedSum: decimal("20.00") };
+
+  it("takes the box's total, moved by what the lines' sum moved since the save", () => {
+    expect(editedOrderTotal(decimal("25.00"), box, held)).toBe("23.00");
+    expect(editedOrderTotal(decimal("12.00"), box, held)).toBe("10.00");
+    expect(editedOrderTotal(linesSum, box, held)).toBe("18.00");
+  });
+
+  it("keeps the lines' sum once the basket's revision has moved past the box's read", () => {
+    expect(editedOrderTotal(decimal("25.00"), box, { ...held, revision: 8 })).toBe("25.00");
+  });
+
+  it("keeps the lines' sum for an unsaved basket, one with no saved sum, or one the box gave no figure for", () => {
+    expect(editedOrderTotal(decimal("25.00"), box, { ...held, persisted: false })).toBe("25.00");
+    expect(editedOrderTotal(decimal("25.00"), box, { ...held, savedSum: undefined })).toBe("25.00");
+    expect(editedOrderTotal(decimal("25.00"), undefined, held)).toBe("25.00");
   });
 });

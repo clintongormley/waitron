@@ -3,6 +3,7 @@ import { decimal } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import {
   OverLimitChoice,
+  boxOverLimitRefusal,
   overLimitRefusal,
   savesWithoutRaise,
   unlessWithinLimit,
@@ -432,15 +433,34 @@ describe("the over-limit refusal", () => {
     expect(overLimitRefusal("20.00", decimal("20.01"), true, true)).toBeUndefined();
   });
 
+  it("gives the box's refusal of a save over the limit as its own, and nothing for other errors", () => {
+    const over = { code: "sale.total_exceeds_simplified_limit", limit: "20.00", status: 409 };
+    expect(boxOverLimitRefusal(over, true)).toEqual({
+      orderOverLimit: "20.00",
+      fullInvoice: true,
+      byBox: true,
+    });
+    expect(boxOverLimitRefusal(over, false)).toEqual({ orderOverLimit: "20.00", byBox: true });
+    expect(boxOverLimitRefusal({ code: "working_order.out_of_date" }, true)).toBeUndefined();
+    expect(boxOverLimitRefusal(new TypeError("Failed to fetch"), true)).toBeUndefined();
+  });
+
   it("is cleared once the basket is within its limit; other messages are kept", () => {
     const refusal = { orderOverLimit: "20.00", fullInvoice: true as const };
-    expect(unlessWithinLimit(refusal, decimal("20.01"))).toBe(refusal);
-    expect(unlessWithinLimit(refusal, decimal("20.00"))).toBeUndefined();
-    expect(unlessWithinLimit({ overLimit: "20.00" }, decimal("0.00"))).toEqual({
+    const zero = decimal("0.00");
+    expect(unlessWithinLimit(refusal, decimal("20.01"), zero)).toBe(refusal);
+    expect(unlessWithinLimit(refusal, decimal("20.00"), decimal("30.00"))).toBeUndefined();
+    expect(unlessWithinLimit({ overLimit: "20.00" }, zero, zero)).toEqual({
       overLimit: "20.00",
     });
-    expect(unlessWithinLimit("place.error", decimal("0.00"))).toBe("place.error");
-    expect(unlessWithinLimit(undefined, decimal("0.00"))).toBeUndefined();
+    expect(unlessWithinLimit("place.error", zero, zero)).toBe("place.error");
+    expect(unlessWithinLimit(undefined, zero, zero)).toBeUndefined();
+  });
+
+  it("clears the box's refusal by the basket's total, not the till's estimate", () => {
+    const refusal = { orderOverLimit: "20.00", fullInvoice: true as const, byBox: true as const };
+    expect(unlessWithinLimit(refusal, decimal("15.00"), decimal("30.00"))).toBe(refusal);
+    expect(unlessWithinLimit(refusal, decimal("25.00"), decimal("20.00"))).toBeUndefined();
   });
 
   it("is cleared by a chosen full invoice, whether Pay's or the box's; other messages are kept", () => {
