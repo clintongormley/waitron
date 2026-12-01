@@ -257,6 +257,26 @@ it.each(["direct", "staged"] as const)(
   },
 );
 
+it("finishes restore when writing the disk root fails after database placement", async () => {
+  const f = await fixture(regime(async () => ({ report: "restored" })));
+  await writeFile(join(f.deps.stateDir, "disk-root"), "blocks the root folder");
+  const retire = vi.fn(async () => {});
+  const log = vi.fn();
+  await expect(
+    writeValidated(f.validated, {
+      ...f.deps,
+      log,
+      enrolRestoreDiskKey: enrolRestoreDiskKey(async () => {}, nodeKey),
+      retireRestoreDiskKey: retire,
+    }),
+  ).resolves.toBeUndefined();
+  expect(await readFile(join(f.deps.stateDir, "trading.env"), "utf8")).toContain(NODE);
+  expect(retire).toHaveBeenCalledOnce();
+  expect(log).toHaveBeenCalledWith("warn", "restore.disk_root_write_failed", {
+    errorCode: "EEXIST",
+  });
+});
+
 it.each(["superseded key", "host refusal"] as const)(
   "keeps the previous installation when a local disk backup restore has a %s",
   async (reason) => {

@@ -470,8 +470,7 @@ async function placeValidated(
       const masterKey = await readCurrentMasterKey(opened.db);
       const keyId =
         masterKey === null ? undefined : masterKeyId(masterKey.publicKey).toString("hex");
-      if (keyId !== undefined && deps.retireRestoreDiskKey !== undefined)
-        restoredDiskKey = { boxId: node.nodeId, keyId };
+      if (keyId !== undefined) restoredDiskKey = { boxId: node.nodeId, keyId };
       const name = masterKey?.name;
       if (name?.trim()) log("info", "restore.recovery_key_selected", { name });
       await runRestoreHooks({
@@ -482,7 +481,6 @@ async function placeValidated(
         log,
         withModuleOperations: deps.withModuleOperations,
       });
-      if (diskRoot !== undefined) await publishRestoreDiskRoot(deps.stateDir, keyId, diskRoot);
     } finally {
       await opened.close();
     }
@@ -492,17 +490,29 @@ async function placeValidated(
   }
   await staged.publish();
   await staged.finish();
-  if (restoredDiskKey !== undefined) {
-    const { boxId, keyId } = restoredDiskKey;
-    try {
-      await deps.retireRestoreDiskKey?.(boxId, keyId);
-      if (diskRoot !== undefined) await pruneDiskRoots(deps.stateDir, keyId);
-    } catch (error) {
-      log("warn", "restore.disk_slot_retire_failed", {
-        errorCode: isAppError(error) ? error.code : "unknown",
-      });
-    }
+  // Printing a recovery pack can recreate the root after a local storage failure.
+  if (diskRoot !== undefined)
+    await publishRestoreDiskRoot(deps.stateDir, restoredDiskKey?.keyId, diskRoot).catch(
+      (error: unknown) => {
+        log("warn", "restore.disk_root_write_failed", {
+          errorCode: isAppError(error) ? error.code : (errnoOf(error) ?? "unknown"),
+        });
+      },
+    );
+  if (restoredDiskKey === undefined || deps.retireRestoreDiskKey === undefined) return;
+  const { boxId, keyId } = restoredDiskKey;
+  try {
+    await deps.retireRestoreDiskKey(boxId, keyId);
+  } catch (error) {
+    log("warn", "restore.disk_slot_retire_failed", {
+      errorCode: isAppError(error) ? error.code : "unknown",
+    });
+    return;
   }
+  if (diskRoot !== undefined)
+    await pruneDiskRoots(deps.stateDir, keyId).catch((error: unknown) => {
+      log("warn", "restore.disk_root_prune_failed", { errorCode: errnoOf(error) ?? "unknown" });
+    });
 }
 
 /**
