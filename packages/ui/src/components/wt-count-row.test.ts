@@ -60,13 +60,13 @@ describe("counting", () => {
   });
 
   it("names the buttons with the page's own words", async () => {
-    const { el } = await countRow('label="Cuántos" value="1" min="1" max="3"');
-    el.decreaseLabel = (label) => `Menos ${label}`;
-    el.increaseLabel = (label) => `Más ${label}`;
+    const { el } = await countRow('label="Portions" value="1" min="1" max="3"');
+    el.decreaseLabel = (label) => `Fewer ${label}`;
+    el.increaseLabel = (label) => `More ${label}`;
     await el.updateComplete;
     await stepper(el).updateComplete;
-    await expect.element(page.getByRole("button", { name: "Más Cuántos" })).toBeVisible();
-    await expect.element(page.getByRole("button", { name: "Menos Cuántos" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "More Portions" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Fewer Portions" })).toBeVisible();
   });
 });
 

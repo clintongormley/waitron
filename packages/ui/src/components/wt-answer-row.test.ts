@@ -67,7 +67,7 @@ describe("a whole-row button", () => {
 describe("a long unbroken word", () => {
   it("breaks the label and description and keeps the amount at the end, inside a 320px box", async () => {
     const { el } = await row(
-      'label="Croquetasdejamonibericoconbechamelcaseraymuchomas" description="Cocinadasconmuchocariñoporelequipodelacocina" amount="€15.60" current',
+      'label="Croquettesofibericohamwithhomemadebechamelandmore" description="Cookedwithgreatcarebythewholekitchenteam" amount="€15.60" current',
     );
     host.style.width = "320px";
     const box = el.getBoundingClientRect();
