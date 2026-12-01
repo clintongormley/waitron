@@ -779,9 +779,8 @@ export async function previewAdjustment(
         }));
   const reduction = addDecimal(plan.reduction, centsToDecimal(regrouped));
   const replaces = replacing?.replaces ?? (await heldReplacement(tx, ask, plan.held));
-  // The trial write wakes commit observers even when its savepoint rolls back, so it runs only where
-  // the lines alone would show the wrong figures: a cancel or a dish change can break up a set menu
-  // whose discount the bill holds, and money received must be judged against the held discounts.
+  // The trial write wakes commit observers even when its savepoint rolls back, so it runs only in the
+  // cases below, where the lines alone show the wrong figures for a bill holding discounts.
   const pending = plan.asked === null ? await readPendingDiscounts(tx, [ask.orderId]) : [];
   const shown =
     pending.length > 0 &&
