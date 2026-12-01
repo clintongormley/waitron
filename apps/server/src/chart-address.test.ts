@@ -102,6 +102,22 @@ describe("refreshing the primary's address", () => {
     },
   );
 
+  it("reuses a custom address that only an evicted box still has", async () => {
+    const address = "https://register.example:9443";
+    const removed = { nodeId: "removed", standing: "evicted" as const, contactUrl: address };
+    const withRemoved = { ...body, nodes: [...body.nodes, removed] };
+    await writeNodeMembership(suite.db, {
+      ...held,
+      body: withRemoved,
+      signature: signDocumentBody(withRemoved, main.privateKey),
+    });
+    expect((await propose(address))?.document.body.nodes).toEqual([
+      { ...body.nodes[0], contactUrl: address },
+      body.nodes[1],
+      removed,
+    ]);
+  });
+
   it("cannot sign over a chart that the main does not trust", async () => {
     const untrusted = { ...held, signature: signDocumentBody(body, spare.privateKey) };
     await writeNodeMembership(suite.db, untrusted);

@@ -294,6 +294,7 @@ that design).
   on its new port, while the main box’s list kept its old port. The main box’s next start waited
   for the spare with sales closed. The spare needs to report its new address even while the main
   waits, and the backup copy needs to follow the new list’s term.
+  Address updates to other boxes outside the active backup pair still need a publishing path.
 - **Restore restart and promotion.** A persistent wiped-state marker and in-process mirror
   promotion remain open. In-process promotion will need to complete any deferred first start or
   raise its failure alert. Role repair from a committed chart is tested by `promoted-role.test.ts`.

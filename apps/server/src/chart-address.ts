@@ -27,7 +27,12 @@ export async function proposePrimaryChartAddress(
   const peer = held.body.nodes.find(
     (entry) => entry.nodeId === link.peerNodeId && entry.standing === "serving-secondary",
   );
-  if (peer === undefined || held.body.nodes.some((entry) => originOf(entry.contactUrl) === origin))
+  if (
+    peer === undefined ||
+    held.body.nodes.some(
+      (entry) => entry.standing !== "evicted" && originOf(entry.contactUrl) === origin,
+    )
+  )
     return;
   const document = await mintNextMembershipDocument(deps, {
     heldDocument: held,
@@ -37,5 +42,5 @@ export async function proposePrimaryChartAddress(
     signerNodeId: nodeId,
     verifyHeld: "stored-keys",
   });
-  return { peer, held, document };
+  return { peer, document };
 }
