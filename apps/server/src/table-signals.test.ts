@@ -1382,6 +1382,23 @@ describe("a bill request", () => {
 });
 
 describe("Take the order", () => {
+  it("reports Take the order before sending and only the forgotten dish after it ages", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Mesa 4");
+    const { partyId, tabId } = await seat(v, table);
+    await setOpenedAt(v, partyId, new Date(Date.now() - 15 * 60_000).toISOString());
+    expect((await floorRow(v, table)).signals).toContainEqual(
+      expect.objectContaining({ kind: "no_order_yet" }),
+    );
+
+    await orderForParty(v, partyId, ["Burger"], tabId);
+    await queuedAgo(v, tabId, 20);
+
+    const row = await floorRow(v, table);
+    expect(row.timingBand).toBe("forgotten");
+    expect(row.signals).toEqual([{ kind: "long_wait", band: "forgotten" }]);
+  });
+
   it("starts at the seated deadline, survives a draft, and clears on placement", async () => {
     const v = await setupPartyVenue(suite.db);
     const table = await v.table("Mesa 1");
