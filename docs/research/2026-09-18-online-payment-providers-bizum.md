@@ -337,15 +337,21 @@ payment through Sipay and about €0.27 + 0,10 % through Mollie:
 - Against a card on the waiter's reader at SumUp's 0,75 %, Bizum is dearer below about €36 (Sipay) or
   about €42 (Mollie). Hence the decision above.
 
-**Sipay's own card prices, from `sipay.es/precios/`.** In person: _"Tarjetas de Consumo Doméstico
-0,60%"_, EEA consumer cards 0,70 %, EEA business cards 1,60 %, cards from outside the EEA 2,80 %; a
-plan at _"15 € / mes Precio por terminal*. Hasta 2.500 € procesados al mes incluidos"_. The in-person lines carry
-no fixed fee on that page, while every online card line adds _"+ 0,10 €"_; if a quote adds €0.10 in
-person too, SumUp's 0,75 % is cheaper on every Spanish personal card payment under about €67. As
-published, cheaper than SumUp's Pagos Plus on Spanish personal cards, but nearly twice SumUp's flat 1,49 % on a tourist's
-card. My arithmetic: setting the 0,15-point saving on Spanish personal cards against the 1,31-point
-extra on cards from outside the EEA, SumUp comes out cheaper once roughly a tenth of card takings
-are on such cards. The deli's card mix is still unmeasured.
+**Sipay's own card prices, from `sipay.es/precios/`.** In person, with no fixed fee: _"Tarjetas de
+Consumo Doméstico 0,60%"_, EEA consumer cards 0,70 %, EEA business cards 1,60 %, cards from outside
+the EEA 2,80 %. Every online card line instead adds _"+ 0,10 €"_. The plan is _"15 € / mes Precio por
+terminal*. Hasta 2.500 € procesados al mes incluidos. A partir de ahí, paga por lo que uses"_ — the
+owner reads it as the first €2,500 a month carrying no fee, like SumUp's Tarifa Plana (2026-12-01).
+Whether Sipay's allowance covers every card type, as SumUp's covers only EEA consumer cards in
+person, the page does not say.
+
+My arithmetic, under that reading, taking the allowance to cover every card type and every card not
+from outside the EEA at the Spanish personal rate: against SumUp's Tarifa Plana, Sipay is cheaper
+until cards from outside the EEA pass about 31 % of in-person card takings at €8 000 a month, or
+about 18 % at €20 000; at €4 000 a month Sipay is cheaper whatever the mix. The cheaper Spanish rate
+(0,60 % against 0,79 %) and the €10 lower monthly fee outweigh the dearer tourist rate (2,80 % against
+1,49 %) until tourists are a large share. The deli's mix is still unmeasured, and these are
+published prices, not a quote.
 
 **Can Waitron drive a Sipay terminal? The documentation says yes, three ways**
 (`developer.sipay.es`, read 2026-12-01; nothing was tried):
