@@ -1066,6 +1066,12 @@ have to be set there rather than in the box's own state, because the image's `EN
 the boot: the box comes up, and then no passkey can ever be registered, because the browser checks
 the relying party against the name in the address bar and raises `SecurityError` at registration.
 
+If you change `WAITRON_MANAGEMENT_ORIGIN` on a joined spare, the main box still looks for it at
+the previous address and may wait on startup with sales closed. Restore the spare’s previous
+origin and restart the spare with that setting. The main box checks the saved address again while
+it waits. For a permanent change, follow [Remove a spare box](../apps/server/src/guide/en/servers.md#remove-a-spare-box-remove-a-spare),
+configure the new origin before joining, and follow [Add a spare box](../apps/server/src/guide/en/servers.md#add-a-spare-box-adding-a-spare).
+
 The image also sets `WAITRON_VENUE_DOMAIN=waitron.local`, so a till's device cookie names the
 venue's domain and still reaches each server at its own name (`box-….waitron.local`) after a
 switch. It can be overridden in `.env`, like the two above. A till that reaches the box at a name or
