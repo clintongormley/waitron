@@ -427,6 +427,39 @@ describe("wt-language-chooser", () => {
     expect(codeTextOf(el)).toBe("EU");
   });
 
+  it.each([
+    ["ca-ES", "Català", "CA"],
+    ["ca-ES-valencia", "Valencià", "VA"],
+  ])(
+    "names a staged %s on the trigger while keeping the offered choices",
+    async (active, label, short) => {
+      const el = await mountChooser({ active });
+      await triggerOf(el).updateComplete;
+      await expect.element(page.elementLocator(innerTriggerOf(el))).toHaveAccessibleName(label);
+      expect(nameOf(el)).toBe(label);
+      expect(codeTextOf(el)).toBe(short);
+      expect(hiddenNameOf(el).textContent!.trim()).toBe(label);
+
+      await open(el);
+      const options = menuOf(el)!.querySelectorAll('[role="menuitemradio"]');
+      expect([...options].map((option) => option.textContent!.trim())).toEqual([
+        "Español",
+        "English",
+      ]);
+      expect(nameOf(el)).toBe(label);
+    },
+  );
+
+  it("uses the loaded option name for a staged language when available", async () => {
+    const el = await mountChooser({
+      active: "ca-ES",
+      loadLocales: async () => [{ code: "ca-ES", label: "Català (server)" }],
+    });
+    expect(nameOf(el)).toBe("Català");
+    await open(el);
+    expect(nameOf(el)).toBe("Català (server)");
+  });
+
   it.each(["light", "dark"] as const)(
     "keeps a hovered choice visible against the %s popup",
     async (theme) => {

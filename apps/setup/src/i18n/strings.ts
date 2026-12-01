@@ -1,13 +1,11 @@
 import { handoverEn, handoverEs } from "./strings/handover.js";
 import { finishEn, finishEs } from "./strings/finish.js";
 import { restoreEn, restoreEs } from "./strings/restore.js";
-import { shellEn, shellEs } from "./strings/shell.js";
-import { startEn, startEs } from "./strings/start.js";
-import { venueEn, venueEs } from "./strings/venue.js";
+import { shellCa, shellEn, shellEs, shellValencia } from "./strings/shell.js";
+import { startCa, startEn, startEs, startValencia } from "./strings/start.js";
+import { venueCa, venueEn, venueEs, venueValencia } from "./strings/venue.js";
 
-// English is the source of truth: `StringKey` is derived from `en`'s keys, and `es` is typed
-// `Record<StringKey, string>`, so a key added without its Spanish sibling fails typecheck.
-export const en = {
+export const commonEn = {
   "unsaved.heading": "Discard unsaved changes?",
   "unsaved.message": "Your changes have not been saved.",
   "unsaved.keep": "Keep editing",
@@ -16,6 +14,27 @@ export const en = {
   "file_input.choose": "Choose file",
   "file_input.replace": "Choose another file",
   "file_input.preview": "Selected file preview",
+} as const;
+
+export const commonCa: Record<keyof typeof commonEn, string> = {
+  "unsaved.heading": "Vols descartar els canvis sense desar?",
+  "unsaved.message": "Els canvis encara no s’han desat.",
+  "unsaved.keep": "Continua editant",
+  "unsaved.discard": "Descarta els canvis",
+  "file_input.drop": "Arrossega un fitxer aquí",
+  "file_input.choose": "Tria un fitxer",
+  "file_input.replace": "Tria un altre fitxer",
+  "file_input.preview": "Previsualització del fitxer seleccionat",
+};
+
+export const commonValencia = {
+  "unsaved.heading": "Vols descartar els canvis sense guardar?",
+  "unsaved.message": "Els canvis encara no s’han guardat.",
+  "file_input.drop": "Arrossega un fitxer ací",
+} satisfies Partial<typeof commonCa>;
+
+export const en = {
+  ...commonEn,
   ...shellEn,
   ...startEn,
   ...venueEn,
@@ -46,4 +65,6 @@ export const es: Record<StringKey, string> = {
 export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
   "en-GB": en,
   "es-ES": es,
+  "ca-ES": { ...commonCa, ...shellCa, ...startCa, ...venueCa },
+  "ca-ES-valencia": { ...commonValencia, ...shellValencia, ...startValencia, ...venueValencia },
 };

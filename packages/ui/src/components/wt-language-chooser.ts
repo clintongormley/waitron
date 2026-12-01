@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
+import { stagedLocaleLabels } from "../i18n/language-chooser.js";
 import { MenuPopover, menuPopoverStyles } from "../menu-popover.js";
 import "./wt-button.js";
 import "./wt-icon.js";
@@ -280,13 +281,14 @@ export class WtLanguageChooser extends LitElement {
   }
 
   #shortCode(code: string): string {
-    return code.split("-")[0]!.toUpperCase();
+    return stagedLocaleLabels.get(code)?.short ?? code.split("-")[0]!.toUpperCase();
   }
 
   #label(code: string): string {
     return (
       this.locales?.find((l) => l.code === code)?.label ??
       SUPPORTED_LOCALES.find((l) => l.code === code)?.label ??
+      stagedLocaleLabels.get(code)?.name ??
       code
     );
   }

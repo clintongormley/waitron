@@ -65,6 +65,20 @@ it("writes the time the old server wrote in the wizard's language", () => {
   );
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "introduces the date with a complete label in %s",
+  (locale) => {
+    const iso = "2026-12-01T10:00:00.000Z";
+    setLocale(locale);
+    const host = mount({ liveSince: iso, liveUnknown: false });
+    const time = host.querySelector("time")!;
+    expect(time.dateTime).toBe(iso);
+    expect(text(host.querySelector("[data-test=live-warning]")!)).toContain(
+      `Data i hora en què el servidor anterior va escriure dades al seu contenidor: ${text(time)} (${iso}).`,
+    );
+  },
+);
+
 it("shows the server's refusal under the checkbox and points the checkbox at it", () => {
   const host = mount({ invalid: false, refusal: "Check your answer about the old box." });
   expect(text(host.querySelector("#old-box-gone-error")!)).toBe(

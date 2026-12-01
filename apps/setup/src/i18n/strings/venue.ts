@@ -597,3 +597,332 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "cert_help.firefox.step3":
     "Introduce la contraseña principal de Firefox si te la pide y, después, escribe y confirma una contraseña para la copia exportada. Elige abajo ese archivo .p12 e introduce la contraseña de exportación.",
 };
+
+export const venueCa: Record<keyof typeof venueEn, string> = {
+  "email.required":
+    "Abans d’acabar la configuració, envia un missatge de prova que el servidor de correu accepti.",
+  "email.show_password": "Mostra la contrasenya",
+  "email.hide_password": "Amaga la contrasenya",
+  "email.heading": "Configura el correu electrònic",
+  "email.cloud_checking":
+    "S’està comprovant el correu del personal a Cloud… Si continues ara, es farà servir el teu servidor de correu.",
+  "email.cloud_expired":
+    "La sessió de Cloud ha deixat d’estar disponible. Torna a iniciar sessió a Waitron Cloud o configura el teu servidor de correu més avall. Si tornes a iniciar sessió, tornaràs a les dades del local.",
+  "email.cloud_failed":
+    "El servidor no ha pogut comprovar el correu del personal a Cloud. Torna-ho a provar o configura el teu servidor de correu més avall.",
+  "email.cloud_imported":
+    "El correu del personal a Cloud no està disponible quan importes una configuració. Configura el teu servidor de correu més avall.",
+  "email.cloud_not_configured":
+    "El servidor no admet l’inici de sessió a Cloud. Configura el teu servidor de correu més avall.",
+  "email.cloud_signed_out":
+    "Si vols enviar el correu del personal amb Cloud, inicia sessió a Waitron Cloud. En fer-ho tornaràs a les dades del local. També pots configurar el teu servidor de correu més avall.",
+  "email.cloud_unavailable":
+    "El correu del personal a Cloud no està disponible durant la configuració. Configura el teu servidor de correu més avall. Si després connectes el servidor a Cloud, comprova el correu del personal a Sistema → Correu.",
+  "email.cloud_retry": "Torna-ho a provar",
+  "email.cloud_sign_in": "Inicia sessió a Waitron Cloud",
+  "email.cloud_staff_email": "Envia el correu del personal a través de Waitron Cloud",
+  "email.cloud_staff_email_detail":
+    "Si vols enviar per Cloud les invitacions al personal, els missatges de restabliment de contrasenya, els codis de canvi d’adreça electrònica i alguns avisos, deixa en blanc el servidor de correu, l’adreça del remitent, el nom d’usuari i la contrasenya. Si configures el teu servidor de correu, Waitron l’utilitzarà per als missatges indicats.",
+  "email.intro":
+    "Envia un missatge de prova a {recipient} abans de continuar. Fes servir els paràmetres del teu proveïdor de correu.",
+  "email.intro_optional":
+    "Si vols afegir el teu servidor de correu, indica’n els paràmetres i envia un missatge de prova a {recipient}.",
+  "email.server.label": "Servidor de correu",
+  "email.server.hint": "smtp.example.com",
+  "email.server.error": "Indica el nom del servidor de correu.",
+  "email.port.label": "Port",
+  "email.port.hint": "p. ex. {port}",
+  "email.port.error": "Indica un número de port enter entre 1 i 65535.",
+  "email.encryption.label": "Xifratge",
+  "email.encryption.error": "Tria STARTTLS o TLS.",
+  "email.user.label": "Nom d’usuari",
+  "email.user.hint": "El nom d’usuari del servidor de correu",
+  "email.user.error": "Indica el nom d’usuari del teu servidor de correu.",
+  "email.password.label": "Contrasenya",
+  "email.password.hint": "La contrasenya del servidor de correu",
+  "email.password.error": "Indica la contrasenya del teu servidor de correu.",
+  "email.from.label": "Adreça electrònica del remitent",
+  "email.from.hint": "invoices@example.com",
+  "email.from.error": "Indica una adreça electrònica vàlida per al remitent.",
+  "email.fix_fields": "Cal corregir els camps marcats abans de continuar.",
+  "email.accepted":
+    "El servidor de correu ha acceptat el missatge de prova. Revisa la bústia d’entrada.",
+  "email.test_host_not_found":
+    "No s’ha trobat cap servidor de correu amb el nom indicat. Comprova com està escrit.",
+  "email.test_connection_refused":
+    "Comprova el port. El servidor de correu no hi accepta connexions.",
+  "email.test_starttls_refused":
+    "El servidor de correu no ha iniciat el xifratge al port indicat. Prova TLS al port 465 o STARTTLS al port 587, o torna-ho a provar més tard.",
+  "email.test_tls_refused": "La connexió al port indicat no comença amb TLS. Prova-hi STARTTLS.",
+  "email.test_certificate_untrusted":
+    "El certificat d’aquest servidor de correu no és de confiança i Waitron no li enviarà la teva contrasenya.",
+  "email.test_login_refused":
+    "El servidor de correu ha rebutjat el nom d’usuari i la contrasenya. Comprova’ls i torna a enviar el missatge de prova.",
+  "email.test_login_required":
+    "El servidor de correu no permet iniciar sessió amb nom d’usuari i contrasenya al port indicat. Comprova el port (normalment el 587 o el 465). Si el servidor accepta correu sense iniciar sessió, fes la configuració amb un altre servidor de correu. Després podràs tornar al servidor que volies a Sistema → Correu, al tauler.",
+  "email.test_timeout":
+    "El servidor de correu no ha respost a temps. Comprova el port i el xifratge.",
+  "email.test_refused":
+    "El servidor de correu ha rebutjat el missatge de prova. Revisa els paràmetres i torna-ho a provar.",
+  "email.failed": "No s’ha pogut completar la prova. Torna-ho a provar.",
+  "email.back": "Enrere",
+  "email.next": "Continua",
+  "email.test": "Envia un missatge de prova",
+  "email.testing": "S’està enviant el missatge de prova…",
+  "email.test_help": "Ajuda sobre el resultat de la prova",
+
+  "venue.heading": "La teva botiga",
+  "venue.intro": "Indica les dades del negoci que emet les factures i l’adreça del local.",
+  "venue.intro_demo":
+    "Posa un nom al local de demostració i indica’n l’adreça. Waitron hi posa unes dades fictícies del negoci i uns paràmetres de facturació. Els pots revisar abans d’acabar la configuració.",
+  "venue.section.business": "Negoci",
+  "venue.section.venue": "Local",
+  "venue.section.invoicing": "Facturació",
+
+  "venue.label.country": "País",
+  "venue.label.tax_id": "Número d’identificació fiscal",
+  "venue.label.legal_name": "Nom legal",
+  "venue.label.taxpayer_domicile": "Domicili fiscal del negoci",
+  "venue.label.registered_same": "Fes servir l’adreça del local",
+  "venue.hint.registered_same": "Indica l’adreça del local més avall, a l’apartat Local.",
+  "venue.label.registered_province": "Província (opcional)",
+  "venue.hint.registered_province": "Província o regió",
+  "venue.error.registered_postal_code": "Indica un codi postal vàlid.",
+  "venue.error.registered_same_refused":
+    "L’adreça del local no s’ha acceptat com a domicili fiscal del negoci. Revisa l’adreça més avall o desmarca «Fes servir l’adreça del local» i indica el domicili fiscal.",
+  "venue.error.city_comma": "Escriu el municipi sense comes.",
+  "venue.label.venue_name": "Nom del local",
+  "venue.label.invoice_locales": "Llengua dels tiquets",
+  "venue.label.staff_language": "Llengua de treball",
+  "venue.field.staff_language": "la llengua de treball",
+  "venue.staff_language.en": "Anglès",
+  "venue.staff_language.es": "Castellà",
+  "venue.staff_language.ca": "Català",
+  "venue.staff_language.ca-ES-valencia": "Valencià",
+  "venue.staff_language.gl": "Gallec",
+  "venue.staff_language.eu": "Basc",
+  "venue.staff_language.help":
+    "Waitron fa servir la llengua de treball en els noms de la carta inicial, dels grups de plats i de la resta d’elements inicials. La demostració també la fa servir per als noms dels plats de mostra i de les estacions de preparació. Tria per separat la llengua de la pantalla i la dels tiquets.",
+  "venue.error.staff_language": "Tria una de les llengües de treball disponibles.",
+  "review.staff_language": "Llengua de treball",
+  "venue.label.address_line1": "Adreça (línia 1)",
+  "venue.label.address_line2": "Adreça (línia 2, opcional)",
+  "venue.label.postal_code": "Codi postal",
+  "venue.label.city": "Municipi",
+  "venue.label.province": "Província",
+  "venue.label.province_region": "Província / regió",
+  "venue.label.day_cutover": "Hora de canvi de dia comercial",
+  "venue.label.series_code": "Sèrie de factures simplificades (tiquets)",
+  "venue.label.full_series_code": "Sèrie de factures completes",
+  "venue.label.corrective_series_code": "Sèrie de tiquets rectificatius",
+  "venue.label.full_corrective_series_code": "Sèrie de factures rectificatives",
+
+  "venue.select_province": "Tria la província",
+  "venue.combobox_search": "Cerca",
+  "venue.combobox_no_results": "Cap resultat",
+  "venue.fiscal_territory": "Territori fiscal: {territory}",
+  "venue.time_zone": "Fus horari: {zone}",
+  "venue.invoice_locales_help_label": "Ajuda sobre la llengua dels tiquets",
+  "venue.invoice_locales_help": "Tria la llengua predeterminada per als tiquets impresos.",
+
+  "venue.field.country": "el país",
+  "venue.field.tax_id": "el número d’identificació fiscal",
+  "venue.field.legal_name": "el nom legal",
+  "venue.field.name": "el nom del local",
+  "venue.field.address_line1": "el carrer i el número",
+  "venue.field.address_line2": "el detall de l’adreça",
+  "venue.field.postal_code": "el codi postal",
+  "venue.field.city": "el municipi",
+  "venue.field.province": "la província",
+  "venue.field.day_cutover": "l’hora de canvi de dia comercial",
+  "venue.field.series_code": "el codi de la sèrie de factures simplificades (tiquets)",
+  "venue.field.full_series_code": "el codi de la sèrie de factures completes",
+  "venue.field.corrective_series_code": "el codi de la sèrie de tiquets rectificatius",
+  "venue.field.full_corrective_series_code": "el codi de la sèrie de factures rectificatives",
+  "venue.enter_field": "Indica {field}.",
+  "venue.check_field": "Revisa {field}.",
+  "venue.help_with_field": "Ajuda sobre {field}",
+
+  "venue.help.country":
+    "Tria el país on està registrat el negoci. El país determina els paràmetres d’adreça i d’impostos disponibles.",
+  "venue.hint.tax_id": "Del negoci que emet les factures",
+  "venue.hint.legal_name": "Tal com figura als documents fiscals",
+  "venue.hint.name": "El nom que fas servir per al local",
+  "venue.help.name":
+    "El nom que fas servir per al local. Pots deixar el nom proposat o canviar-lo.",
+  "venue.hint.address_line1": "Carrer i número",
+  "venue.hint.address_line2": "Pis, porta o altres detalls",
+  "venue.address_lookup.unavailable": "No s’ha pogut emplenar l’adreça. Escriu-la a mà.",
+  "venue.address_lookup.other_country":
+    "L’adreça no és a {country}. Tria’n una altra o edita el carrer i el número.",
+  "venue.hint.postal_code": "Waitron proposa la província a partir del codi postal",
+  "venue.hint.city": "Poble o ciutat",
+  "venue.help.province":
+    "La província ha de correspondre al codi postal. Determina el territori fiscal i el fus horari.",
+  "venue.help.day_cutover":
+    "Les vendes fetes abans d’aquesta hora compten per al dia comercial anterior. Tria una hora en què el local estigui tancat. Quan arriba aquesta hora, Waitron emet el tiquet dels comptes de taula que encara estan oberts sense imprimir-lo.",
+  "venue.help.series_codes": "Deixa els valors predeterminats si no tens cap motiu per al canvi.",
+
+  "venue.error.invoice_locales": "Tria la llengua dels tiquets.",
+  "venue.error.tax_id": "Indica un número d’identificació fiscal vàlid per al país triat.",
+  "venue.error.postal_code": "Indica un codi postal vàlid que correspongui a la província.",
+  "venue.error.territory_unsupported": "El territori fiscal triat encara no admet la configuració.",
+  "venue.error.province": "Tria la província que correspon al codi postal.",
+  "venue.error.series_codes": "Fes servir un codi diferent per a cada sèrie de factures.",
+  "venue.fix_fields": "Cal corregir els camps marcats abans de continuar.",
+
+  "venue.locale.es_es": "Castellà (España)",
+  "venue.locale.ca_es": "Català",
+  "venue.locale.ca_es_valencia": "Valencià",
+  "venue.locale.gl_es": "Gallec (Galego)",
+  "venue.locale.eu_es": "Basc (Euskara)",
+
+  "venue.back": "Enrere",
+  "venue.next": "Següent",
+
+  "review.error_reports": "Envia informes d’errors automàticament a Waitron Cloud",
+  "review.error_reports_detail":
+    "Ajuda a corregir errors de Waitron enviant-ne els codis, els orígens, la versió de Waitron, els moments en què s’han produït i el nombre de vegades. Els informes queden vinculats al registre del servidor a Cloud. Pots canviar l’opció a Serveis Cloud.",
+  "review.heading": "Revisa i activa el servidor",
+  "review.intro": "Revisa les dades de més avall i activa aquest servidor.",
+  "review.demo_defaults":
+    "El nom legal i el número d’identificació fiscal són dades fictícies que Waitron fa servir en totes les demostracions. Waitron també ha emplenat la resta de dades del negoci i de la facturació. La demostració no envia factures a l’Agència Tributària.",
+  "review.country": "País",
+  "review.tax_id": "Número d’identificació fiscal",
+  "review.legal_name": "Nom legal",
+  "review.taxpayer_domicile": "Domicili fiscal del negoci",
+  "review.venue_name": "Local",
+  "review.address": "Adreça",
+  "review.invoice_locales": "Llengua dels tiquets",
+  "review.day_cutover": "Hora de canvi de dia comercial",
+  "review.series_base": "Base de la sèrie de factures simplificades (tiquets)",
+  "review.full_series_base": "Base de la sèrie de factures completes",
+  "review.corrective_series_base": "Base de la sèrie de tiquets rectificatius",
+  "review.full_corrective_series_base": "Base de la sèrie de factures rectificatives",
+  "review.series": "Sèrie de factures simplificades (tiquets)",
+  "review.full_series": "Sèrie de factures completes",
+  "review.corrective_series": "Sèrie de tiquets rectificatius",
+  "review.full_corrective_series": "Sèrie de factures rectificatives",
+  "review.group.business": "Negoci",
+  "review.group.venue": "Local",
+  "review.group.invoicing": "Facturació",
+  "review.group.account": "El teu compte",
+  "review.edit": "Edita",
+  "review.help.business":
+    "Les factures i els registres fiscals identifiquen el negoci amb les dades del resum.",
+  "review.help.venue": "Les dades del local indiquen on es fan les vendes i s’emeten els tiquets.",
+  "review.help.invoicing":
+    "La numeració i les dades impreses a les factures depenen dels paràmetres de facturació.",
+  "review.help.account":
+    "Després de la configuració, amb aquest compte podràs iniciar sessió i gestionar el local.",
+  "review.operator": "Operador",
+  "review.operator_display_name": "Nom visible de l’operador",
+  "review.operator_email": "Correu electrònic de l’operador",
+  "review.cert": "Certificat de l’AEAT",
+  "review.cert_attached": "adjunt",
+  "review.cert_not_attached": "sense adjuntar",
+  "review.back": "Enrere",
+  "review.provision": "Activa aquest servidor",
+
+  "cert.heading": "Certificat de l’AEAT",
+  "cert.before_venue":
+    "Tria el certificat i indica’n la contrasenya. Waitron emplena el NIF i el nom legal si consten al certificat.",
+  "cert.intro":
+    "A Espanya, els locals en funcionament envien els registres de facturació a l’AEAT amb un certificat. Carrega el fitxer del certificat i indica’n la contrasenya.",
+  "cert.file_label": "Fitxer del certificat (.pfx o .p12)",
+  "cert.file_help_label": "Ajuda sobre el fitxer del certificat",
+  "cert.file_help":
+    "Tria el certificat de signatura que has exportat amb la clau privada. El servidor el necessita per a la signatura dels registres fiscals.",
+  "cert.file_required": "Tria el fitxer del certificat.",
+  "cert.loaded": "S’ha carregat el certificat.",
+  "cert.loaded_named": "S’ha carregat el certificat — {name}.",
+  "cert.passphrase_label": "Contrasenya del certificat",
+  "cert.passphrase_required": "Indica la contrasenya del certificat.",
+  "cert.passphrase_hint": "La contrasenya que vas triar en exportar-lo",
+  "cert.show_passphrase": "Mostra la contrasenya del certificat",
+  "cert.hide_passphrase": "Amaga la contrasenya del certificat",
+  "cert.fix_fields": "Cal corregir els camps marcats abans de continuar.",
+  "cert.file_unreadable": "No s’ha pogut llegir el fitxer. Torna a triar el fitxer del certificat.",
+  "cert.refusal.passphrase_wrong": "La contrasenya del certificat és incorrecta.",
+  "cert.refusal.unreadable": "Tria un fitxer de certificat .pfx o .p12 vàlid.",
+  "cert.refusal.too_large": "El fitxer és massa gran per ser un certificat.",
+  "cert.refusal.unavailable": "El servidor no ha pogut comprovar el certificat. Torna-ho a provar.",
+  "cert.refusal.busy":
+    "El servidor està comprovant un altre certificat. Espera un moment i torna-ho a provar.",
+  "cert.checking": "S’està comprovant el certificat…",
+  "venue.hint.certificate_tax_id": "El NIF prové del certificat.",
+  "cert.refusal.setup_stopped":
+    "La configuració s’ha aturat després de crear les sèries de facturació. No s’ha emès cap factura. Tria «Torna a connectar» i després «Torna a començar». Aquesta opció esborra la configuració incompleta perquè puguis tornar a introduir les dades.",
+  "cert.refusal.old_encryption": "Torna a exportar el certificat amb un xifratge modern.",
+  "cert.refusal.no_private_key": "Torna a exportar el certificat amb la clau privada inclosa.",
+  "cert.refusal.expired": "El certificat ha caducat. Tria el certificat que el substitueix.",
+  "cert.refusal.invalid_tax_id":
+    "El certificat conté un NIF que no és vàlid. Tria un altre certificat.",
+  "cert.refusal.not_yet_valid":
+    "El certificat encara no és vàlid. Comprova la data o tria un altre fitxer.",
+  "cert.refusal.other_taxpayer":
+    "El certificat correspon al NIF {certificateTaxId} però el NIF del local és {taxId}. Tria el certificat corresponent al NIF {taxId}. Si el NIF del local és incorrecte, prem «Enrere» i torna a indicar les dades de configuració.",
+  "cert.guide": "Ajuda amb el certificat",
+  "cert.back": "Enrere",
+  "cert.next": "Següent",
+
+  "cert_help.aria_label": "Exporta el certificat de signatura",
+  "cert_help.heading": "Obtén el fitxer del certificat",
+  "cert_help.intro": "Exporta el certificat de signatura a l’ordinador on està instal·lat.",
+  "cert_help.choose": "Tria les instruccions que corresponen a l’ordinador o al navegador.",
+  "cert_help.transfer":
+    "Si tens el certificat en un altre ordinador, exporta’l allà i passa el fitxer al dispositiu que fas servir ara.",
+  "cert_help.other_guides": "L’exportes des d’un altre ordinador o navegador?",
+  "cert_help.fnmt_link": "Instruccions d’exportació de la FNMT",
+  "cert_help.windows.title": "Windows (Chrome)",
+  "cert_help.windows.step1":
+    "A la configuració de Chrome, ves a «Privadesa i seguretat», «Seguretat» i «Gestiona els certificats». Obre l’opció de gestió dels certificats importats des de Windows.",
+  "cert_help.windows.step2":
+    "Selecciona el certificat de signatura i tria l’opció d’exportació. A l’assistent de Windows, tria exportar la clau privada i deixa el format d’exportació predeterminat.",
+  "cert_help.windows.step3":
+    "Escriu i confirma una contrasenya d’exportació, tria on guardar el fitxer i acaba l’assistent. Tria més avall el fitxer .pfx o .p12 que has guardat i escriu la contrasenya d’exportació.",
+  "cert_help.mac.title": "macOS (Accés a Clauers)",
+  "cert_help.mac.step1":
+    "Obre l’app Accés a Clauers des d’Aplicacions, a Utilitats. Selecciona el certificat de signatura a l’apartat «Els meus certificats».",
+  "cert_help.mac.step2":
+    "Al menú Arxiu, tria l’opció d’exportació. Tria un nom i una carpeta per al fitxer .p12.",
+  "cert_help.mac.step3":
+    "Escriu i confirma una contrasenya d’exportació. Tria més avall el fitxer .p12 que has guardat i escriu la contrasenya.",
+  "cert_help.firefox.title": "Firefox",
+  "cert_help.firefox.step1":
+    "Obre la configuració de Firefox i cerca «Certificats». Al gestor de certificats, obre la pestanya «Els vostres certificats».",
+  "cert_help.firefox.step2":
+    "Selecciona el certificat de signatura i tria «Fes-ne còpia de seguretat…». Tria una carpeta i un nom de fitxer que acabi en .p12.",
+  "cert_help.firefox.step3":
+    "Si Firefox et demana la contrasenya principal, escriu-la. Després, escriu i confirma una contrasenya per a la còpia exportada. Tria més avall el fitxer .p12 i escriu la contrasenya d’exportació.",
+};
+
+export const venueValencia = {
+  "email.required":
+    "Abans d’acabar la configuració, envia un missatge de prova que el servidor de correu accepte.",
+  "email.test_certificate_untrusted":
+    "El certificat d’este servidor de correu no és de confiança i Waitron no li enviarà la teua contrasenya.",
+  "venue.heading": "La teua botiga",
+  "venue.staff_language.en": "Anglés",
+  "venue.hint.postal_code": "Servix per a suggerir la província",
+  "venue.help.day_cutover":
+    "Les vendes fetes abans d’esta hora compten per al dia comercial anterior. Tria una hora en què el local estiga tancat. Quan arriba esta hora, Waitron emet el tiquet dels comptes de taula que encara estan oberts sense imprimir-lo.",
+  "venue.error.postal_code": "Indica un codi postal vàlid que corresponga a la província.",
+  "review.intro": "Revisa les dades de més avall i activa este servidor.",
+  "review.help.account":
+    "Després de la configuració, amb este compte podràs iniciar sessió i gestionar el local.",
+  "review.provision": "Activa este servidor",
+  "cert.refusal.too_large": "El fitxer és massa gran per a ser un certificat.",
+  "cert.refusal.setup_stopped":
+    "La configuració s’ha parat després de crear les sèries de facturació. No s’ha emés cap factura. Tria «Torna a connectar» i després «Torna a començar». Esta opció esborra la configuració incompleta perquè pugues tornar a introduir les dades.",
+  "cert.refusal.expired": "El certificat ha caducat. Tria el certificat que el substituïx.",
+  "cert_help.heading": "Obtín el fitxer del certificat",
+  "cert_help.windows.step1":
+    "A la configuració de Chrome, ves a «Privadesa i seguretat», «Seguretat» i «Gestiona els certificats». Obri l’opció de gestió dels certificats importats des de Windows.",
+  "cert_help.mac.step1":
+    "Obri l’app Accés a Clauers des d’Aplicacions, a Utilitats. Selecciona el certificat de signatura a l’apartat «Els meus certificats».",
+  "cert_help.firefox.step1":
+    "Obri la configuració de Firefox i cerca «Certificats». Al gestor de certificats, obri la pestanya «Els vostres certificats».",
+  "cert_help.firefox.step2":
+    "Selecciona el certificat de signatura i tria «Fes-ne còpia de seguretat…». Tria una carpeta i un nom de fitxer que acabe en .p12.",
+} satisfies Partial<typeof venueCa>;
