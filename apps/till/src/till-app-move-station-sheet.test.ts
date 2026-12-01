@@ -1,0 +1,184 @@
+import { describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import type { WtAnswerRow, WtStepSheet } from "@waitron/ui";
+import { flush, mountApp, openPartyTable, tabLine } from "../test/party-app-fixture.js";
+import { openSentDetails } from "../test/open-sent-row.js";
+import { expectNoA11yViolations } from "./widgets/test-helpers.js";
+import { setLocale, t } from "./i18n/t.js";
+import { row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
+import type { Station } from "./api/kitchen-api.js";
+import type { TillApp } from "./till-app.js";
+import type { TillSentOrders } from "./widgets/sent-orders.js";
+
+const station = (id: string, name: string, isDefault: boolean): Station => ({
+  id,
+  name,
+  isDefault,
+  active: true,
+  open: true,
+  byHand: null,
+  sendsTo: null,
+  why: "open",
+});
+const stations = [station("kitchen", "Kitchen", true), station("bar", "Upstairs bar", false)];
+const fired = "2026-09-28T19:50:00.000Z";
+const sentWine = {
+  ...tabLine,
+  stationId: "kitchen",
+  movable: true,
+  sentAt: fired,
+  firedAt: fired,
+  state: "queued" as const,
+};
+const orders = {
+  hasGroups: false,
+  nextDisplayNumber: 1,
+  retainedCourses: [],
+  revision: 1,
+  reminder: null,
+  groups: [],
+  ungrouped: [
+    row("line-1", "Vino", "1.000", {
+      kitchen: { stationId: "kitchen", movable: true, state: "queued", firedAt: fired },
+    }),
+  ],
+};
+
+async function tableWithSentWine(overrides: Record<string, unknown> = {}) {
+  const moveDishStation = vi.fn().mockResolvedValue({
+    revision: 2,
+    stationId: "bar",
+    moved: [{ workingOrderLineId: "line-1", fromStationId: "kitchen" }],
+  });
+  const { el } = await mountApp({
+    getTabLines: vi.fn().mockResolvedValue({ lines: [sentWine], revision: 1 }),
+    readCurrentOrders: vi.fn().mockResolvedValue(orders),
+    listStations: vi.fn().mockResolvedValue(stations),
+    moveDishStation,
+    ...overrides,
+  });
+  const screen = await openPartyTable(el);
+  screen.style.width = "1280px";
+  await flush(el);
+  return { el, screen, moveDishStation };
+}
+
+const panelOf = (el: TillApp) =>
+  el
+    .shadowRoot!.querySelector("till-table-order-screen")!
+    .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+const stationSheet = (el: TillApp) =>
+  el.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet[data-move-station-sheet]");
+const stationRow = (el: TillApp, id: string) =>
+  stationSheet(el)!.querySelector<WtAnswerRow>(`wt-answer-row[data-station="${id}"]`)!;
+const dishSheetOpen = (el: TillApp) =>
+  panelOf(el)
+    .shadowRoot!.querySelector("li[data-open] [data-sent-more]")
+    ?.shadowRoot!.querySelector("[popover]")
+    ?.matches(":popover-open") === true;
+
+/** Opens the wine's ⋮ sheet and taps Move to station…, then waits for the station sheet. */
+async function openStationSheet(el: TillApp) {
+  await openSentDetails(panelOf(el), "line-1");
+  await flush(el);
+  await userEvent.click(
+    panelOf(el).shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!,
+  );
+  await expect.poll(() => stationSheet(el)?.open).toBe(true);
+  await stationSheet(el)!.updateComplete;
+  return stationSheet(el)!;
+}
+
+describe("a table's sent dish moves station in a step sheet", () => {
+  it("lists the stations, the current one marked as making it now, under the step's heading", async () => {
+    const { el } = await tableWithSentWine();
+    const sheet = await openStationSheet(el);
+    expect(el.shadowRoot!.querySelector("till-station-choice-dialog")).toBeNull();
+    expect(sheet.heading).toBe(t("table.move_station_heading"));
+    expect(sheet.backLabel).toBe("Vino");
+    const rows = [...sheet.querySelectorAll<WtAnswerRow>("wt-answer-row")];
+    expect(
+      rows.map((each) => [each.dataset.station, each.label, each.description, each.current]),
+    ).toEqual([
+      ["kitchen", "Kitchen", t("table.station_making"), true],
+      ["bar", "Upstairs bar", "", false],
+    ]);
+  });
+
+  it("moves the dish with one tap on another station, then closes", async () => {
+    const { el, moveDishStation } = await tableWithSentWine();
+    await openStationSheet(el);
+    await userEvent.click(stationRow(el, "bar"));
+    await flush(el);
+    expect(moveDishStation).toHaveBeenCalledOnce();
+    expect(moveDishStation).toHaveBeenCalledWith(
+      "wo-4",
+      {
+        submissionId: expect.any(String),
+        lineIds: ["line-1"],
+        stationId: "bar",
+        expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
+      },
+      expect.any(Object),
+    );
+    expect(stationSheet(el)).toBeNull();
+  });
+
+  it("sends nothing for a tap on the station already making it", async () => {
+    const { el, moveDishStation } = await tableWithSentWine();
+    await openStationSheet(el);
+    await userEvent.click(stationRow(el, "kitchen"));
+    await flush(el);
+    expect(moveDishStation).not.toHaveBeenCalled();
+    expect(stationSheet(el)?.open).toBe(true);
+  });
+
+  it("is busy while the box answers, and keeps a refusal in the sheet in today's words", async () => {
+    let refuse!: (reason: unknown) => void;
+    const moveDishStation = vi.fn(() => new Promise((_, reject) => (refuse = reject)));
+    const { el } = await tableWithSentWine({ moveDishStation });
+    await openStationSheet(el);
+    await userEvent.click(stationRow(el, "bar"));
+    await flush(el);
+    expect(stationSheet(el)!.busy).toBe(true);
+    refuse({ code: "ticket.already_started" });
+    await flush(el);
+    const sheet = stationSheet(el)!;
+    expect(sheet.open).toBe(true);
+    expect(sheet.busy).toBe(false);
+    expect(sheet.message).toBe(t("move_station.refused.ticket.already_started"));
+    expect(sheet.shadowRoot!.querySelector("[role='alert']")!.textContent).toBe(
+      t("move_station.refused.ticket.already_started"),
+    );
+  });
+
+  it("goes Back to the dish's ⋮ sheet", async () => {
+    const { el } = await tableWithSentWine();
+    const sheet = await openStationSheet(el);
+    expect(dishSheetOpen(el)).toBe(false);
+    await userEvent.click(sheet.shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
+    await flush(el);
+    expect(stationSheet(el)).toBeNull();
+    await expect.poll(() => dishSheetOpen(el)).toBe(true);
+    expect(
+      panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-line-station]"),
+    ).not.toBeNull();
+  });
+
+  it("closes on Escape, moving nothing", async () => {
+    const { el, moveDishStation } = await tableWithSentWine();
+    await openStationSheet(el);
+    await userEvent.keyboard("{Escape}");
+    await flush(el);
+    expect(stationSheet(el)).toBeNull();
+    expect(moveDishStation).not.toHaveBeenCalled();
+  });
+
+  it.each(["light", "dark"] as const)("is accessible in the %s theme", async (theme) => {
+    setLocale("en");
+    const { el } = await tableWithSentWine();
+    const sheet = await openStationSheet(el);
+    el.parentElement!.setAttribute("data-theme", theme);
+    await expectNoA11yViolations(sheet);
+  });
+});

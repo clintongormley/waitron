@@ -5,7 +5,10 @@ import { portionLineFacts } from "../state/portion-groups.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import { type SentRow, sentPortionId } from "../state/sent-sections.js";
 import { quantityText, trimQuantity } from "./dish-format.js";
-import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
+import {
+  type WtRowActions,
+  actionChoiceStyles,
+} from "@waitron/ui/src/components/wt-row-actions.js";
 import { OPEN_INSET, OPEN_LEAD, openRowBox } from "./row-text.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -231,6 +234,16 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
       >${view.sheet}</wt-row-actions
     >
   </div>`;
+}
+
+/** Opens the open row's More sheet again, when the open row in `root` is `lineId`'s. */
+export function showOpenSheet(root: ParentNode, lineId: string): boolean {
+  const box = root.querySelector("li[data-open]");
+  const more = box?.querySelector<WtRowActions>("[data-sent-more]");
+  if (box?.querySelector("[data-sent-row]")?.getAttribute("data-sent-row") !== lineId || !more)
+    return false;
+  more.show();
+  return true;
 }
 
 export interface SentRowControls {

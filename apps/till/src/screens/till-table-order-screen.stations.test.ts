@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations } from "../widgets/test-helpers.js";
 import { userEvent } from "vitest/browser";
-import { openSentDish, openSentMore } from "./till-table-order-screen.sent.test-helpers.js";
+import { sentPanelFor } from "./till-table-order-screen.sent.test-helpers.js";
+import { openSentDetails } from "../../test/open-sent-row.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
 import type { Station, TabLine } from "../api/kitchen-api.js";
@@ -13,9 +14,19 @@ import {
   store,
 } from "./till-table-order-screen.test-helpers.js";
 import { current, row } from "./till-table-order-screen.current-orders.test-helpers.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
+
+/** Opens `lineId`'s row in Sent and its ⋮ sheet, and returns the Sent panel's root, which holds
+ * the sheet's actions. */
+async function openDishSheet(el: TillTableOrderScreen, lineId: string): Promise<ShadowRoot> {
+  const panel = await sentPanelFor(el);
+  await openSentDetails(panel, lineId);
+  await el.updateComplete;
+  return panel.shadowRoot!;
+}
 
 it("A738 omits the obsolete draft station selector from the row's panel", async () => {
   const el = await draft([bar, kitchen], "bar");
@@ -113,17 +124,15 @@ it("offers a movable Sent dish once and dispatches its bill, line and station", 
   });
   const events: unknown[] = [];
   el.addEventListener("move-station", (event) => events.push((event as CustomEvent).detail));
-  await openSentDish(el, "line-1");
-  await openSentMore(el);
-  expect(el.shadowRoot!.querySelectorAll("[data-sent-line-station]")).toHaveLength(1);
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!);
+  const sheet = await openDishSheet(el, "line-1");
+  expect(sheet.querySelectorAll("[data-sent-line-station]")).toHaveLength(1);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-sent-line-station]")!);
   expect(events).toEqual([
     { workingOrderId: "wo-4", lineId: "line-1", name: "Beer", stationId: "bar" },
   ]);
   el.lines = [{ ...sent, movable: false, state: "preparing" }];
   await el.updateComplete;
-  await openSentDish(el, "line-1");
-  expect(el.shadowRoot!.querySelector("[data-sent-line-station]")).toBeNull();
+  expect((await openDishSheet(el, "line-1")).querySelector("[data-sent-line-station]")).toBeNull();
 });
 
 it("offers the sent-read dish with empty editable bill lines", async () => {
@@ -141,10 +150,10 @@ it("offers the sent-read dish with empty editable bill lines", async () => {
   });
   const events: unknown[] = [];
   el.addEventListener("move-station", (event) => events.push((event as CustomEvent).detail));
-  await openSentDish(el, "line-paid");
-  const button = el.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!;
+  const button = (await openDishSheet(el, "line-paid")).querySelector<HTMLElement>(
+    "[data-sent-line-station]",
+  )!;
   expect(button).not.toBeNull();
-  await openSentMore(el);
   await userEvent.click(button);
   expect(events).toEqual([
     { workingOrderId: "wo-4", lineId: "line-paid", name: "Beer", stationId: "bar" },
@@ -159,8 +168,9 @@ it("does not offer a station move for a Sent row without a kitchen record", asyn
       ungrouped: [row("made-here", "Beer", "1.000", { kitchen: null })],
     }),
   });
-  await openSentDish(el, "made-here");
-  expect(el.shadowRoot!.querySelector("[data-sent-line-station]")).toBeNull();
+  expect(
+    (await openDishSheet(el, "made-here")).querySelector("[data-sent-line-station]"),
+  ).toBeNull();
 });
 
 it.each(["light", "dark"] as const)(
@@ -195,10 +205,10 @@ it("moves a presented bill's queued dish through Sent with no editable line copy
   });
   const events: unknown[] = [];
   el.addEventListener("move-station", (event) => events.push((event as CustomEvent).detail));
-  await openSentDish(el, "presented-dish");
-  const button = el.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]");
+  const button = (await openDishSheet(el, "presented-dish")).querySelector<HTMLElement>(
+    "[data-sent-line-station]",
+  );
   expect(button).not.toBeNull();
-  await openSentMore(el);
   await userEvent.click(button!);
   expect(events).toEqual([
     { workingOrderId: "wo-4", lineId: "presented-dish", name: "Beer", stationId: "bar" },
@@ -236,9 +246,9 @@ it.each([
     });
     const events: unknown[] = [];
     el.addEventListener("move-station", (event) => events.push((event as CustomEvent).detail));
-    await openSentDish(el, "fallback");
-    await openSentMore(el);
-    const move = el.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!;
+    const move = (await openDishSheet(el, "fallback")).querySelector<HTMLElement>(
+      "[data-sent-line-station]",
+    )!;
     expect(move).not.toBeNull();
     if (change === "owner") draftStore.ownershipLocked = true;
     if (change === "loading") draftStore.lockEdits();

@@ -73,6 +73,8 @@ export class WtStepSheet extends LitElement {
         cursor: pointer;
       }
       .back wt-icon {
+        /* The chevron's stroke ends at 11.6 of its 16-unit box; the gap starts there. */
+        margin-inline-end: calc(var(--wt-font-size-sm) * (11.6 / 16 - 1));
         color: inherit;
       }
       .back:focus-visible {

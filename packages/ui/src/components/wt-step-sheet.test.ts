@@ -307,6 +307,23 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     expect(getComputedStyle(back(el)!.querySelector("wt-icon")!).color).toBe(primaryText);
     expect(getComputedStyle(page.getByRole("alert").element()).color).toBe(text);
   });
+
+  it("leaves 6 px between the chevron's drawn stroke and Back's label, as the frame's ‹ does", async () => {
+    const el = (await mountThemed(
+      '<wt-step-sheet heading="Why?" back-label="Void 1 Croquettes"><button>Entry error</button></wt-step-sheet>',
+      theme,
+    )) as WtStepSheet;
+    el.open = true;
+    await el.updateComplete;
+    const icon = back(el)!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+      "wt-icon",
+    )!;
+    await icon.updateComplete;
+    const stroke = icon.shadowRoot!.querySelector("path")!.getBoundingClientRect();
+    const label = back(el)!.querySelector("span")!.getBoundingClientRect();
+    expect(stroke.width).toBeGreaterThan(0);
+    expect(label.left - stroke.right).toBeCloseTo(6, 0);
+  });
 });
 
 describe("keeping focus in the sheet", () => {

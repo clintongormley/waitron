@@ -46,6 +46,7 @@ import {
   rowPortions,
   sentRowControls,
   sentRowDrawn,
+  showOpenSheet,
 } from "./sent-row-open.js";
 import { sentPortions, unfolds } from "../state/sent-portions.js";
 import { boxState, portionsBelow, unfoldArrow } from "./sent-row-unfold.js";
@@ -681,6 +682,10 @@ export class TillSentOrders extends LitElement {
     }
     this.#releasePointer();
     if (this.#open.is(this.#opening, row.id)) void this.revealOpen();
+  }
+  /** Opens the open row's More sheet again while the open row is `lineId`'s. */
+  showSheet(lineId: string): boolean {
+    return showOpenSheet(this.renderRoot, lineId);
   }
   /** The opened row's box, once drawn, above the bar at the foot of the area the list scrolls in,
    * by its last Serve button's clearance when it has one; a box too tall for that brings its last

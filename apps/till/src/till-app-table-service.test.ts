@@ -39,7 +39,7 @@ import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillModifierPicker } from "./widgets/modifier-picker.js";
 import type { TillSentOrders } from "./widgets/sent-orders.js";
 import { row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
-import type { WtDialog, WtTextarea } from "@waitron/ui";
+import type { WtDialog, WtStepSheet, WtTextarea } from "@waitron/ui";
 import type { FormFactor, CapabilityFlag } from "./layout.js";
 import type { MadeHereItem, TillApi } from "./api/client.js";
 import type { FloorZone, PartyBill, TableState } from "./api/floor-api.js";
@@ -351,6 +351,17 @@ async function flush(el: TillApp): Promise<void> {
   await el.updateComplete;
 }
 
+/** A table dish's Move to station sheet, while the app draws one. */
+function stationSheet(el: TillApp): WtStepSheet | null {
+  return el.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet[data-move-station-sheet]");
+}
+
+/** Taps `stationId`'s row in `sheet`. */
+async function chooseStation(sheet: Element, stationId: string): Promise<void> {
+  await (sheet as WtStepSheet).updateComplete;
+  await userEvent.click(sheet.querySelector<HTMLElement>(`[data-station="${stationId}"]`)!);
+}
+
 function emit(source: Element, type: string, detail?: unknown): void {
   if (
     (type === "change-line" || type === "set-line-course" || type === "send-lines") &&
@@ -639,9 +650,9 @@ it.each([
     stationId: "bar",
   });
   await flush(el);
-  const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-station-choice-dialog")!;
+  const dialog = stationSheet(el)!;
   expect(dialog).not.toBeNull();
-  emit(dialog, "station-chosen", { stationId: "kitchen" });
+  await chooseStation(dialog, "kitchen");
   await flush(el);
   expect(moveDishStation).toHaveBeenCalledOnce();
   expect(moveDishStation).toHaveBeenCalledWith(
@@ -654,7 +665,7 @@ it.each([
     },
     expect.any(Object),
   );
-  expect(el.shadowRoot!.querySelector("till-station-choice-dialog")).toBeNull();
+  expect(stationSheet(el)).toBeNull();
   expect(readCurrentOrders.mock.calls.length).toBeGreaterThan(readsBefore);
 });
 
@@ -697,7 +708,7 @@ describe("opening a table station move while its station list is pending", () =>
     await flush(el);
     answer(listed);
     await flush(el);
-    expect(el.shadowRoot!.querySelector("till-station-choice-dialog")).toBeNull();
+    expect(stationSheet(el)).toBeNull();
     expect((el as unknown as { stations: Station[] }).stations).toEqual([]);
   });
 
@@ -739,7 +750,7 @@ describe("opening a table station move while its station list is pending", () =>
     expect(tableOrder(el)!.orderId).toBe("wo-8");
     answer(listed);
     await flush(el);
-    expect(el.shadowRoot!.querySelector("till-station-choice-dialog")).toBeNull();
+    expect(stationSheet(el)).toBeNull();
   });
 
   it("loads stations once for two rapid presses on the same dish", async () => {
@@ -762,10 +773,10 @@ describe("opening a table station move while its station list is pending", () =>
     expect(listStations.mock.calls.length).toBe(reads + 1);
     answer(listed);
     await flush(el);
-    expect(el.shadowRoot!.querySelectorAll("till-station-choice-dialog")).toHaveLength(1);
-    emit(el.shadowRoot!.querySelector("till-station-choice-dialog")!, "station-chosen", {
-      stationId: "kitchen",
-    });
+    expect(el.shadowRoot!.querySelectorAll("wt-step-sheet[data-move-station-sheet]")).toHaveLength(
+      1,
+    );
+    await chooseStation(stationSheet(el)!, "kitchen");
     await flush(el);
     expect(moveDishStation).toHaveBeenCalledOnce();
   });
@@ -816,10 +827,8 @@ describe("A773 table station moves retain their bill observation", () => {
     };
     const open = async () => {
       emit(screen, "move-station", move);
-      await expect
-        .poll(() => el.shadowRoot!.querySelector("till-station-choice-dialog"))
-        .not.toBeNull();
-      return el.shadowRoot!.querySelector("till-station-choice-dialog")!;
+      await expect.poll(() => stationSheet(el)).not.toBeNull();
+      return stationSheet(el)!;
     };
     return { el, screen, listDrafts, listStations, moveDishStation, refresh, open };
   }
@@ -830,7 +839,7 @@ describe("A773 table station moves retain their bill observation", () => {
       await refresh();
       throw new TypeError("No answer");
     });
-    emit(await open(), "station-chosen", { stationId: "kitchen" });
+    await chooseStation(await open(), "kitchen");
     await expect.poll(() => moveDishStation.mock.calls.length, { timeout: 10000 }).toBe(2);
     const first = moveDishStation.mock.calls[0]![1];
     expect(first.expectedEdit).toEqual(observation(7));
@@ -844,7 +853,7 @@ describe("A773 table station moves retain their bill observation", () => {
     const replacement = vi.fn();
     el.api = stubApi({ moveDishStation: replacement });
     await flush(el);
-    emit(target, "station-chosen", { stationId: "kitchen" });
+    await chooseStation(target, "kitchen");
     await flush(el);
     expect(moveDishStation).not.toHaveBeenCalled();
     expect(replacement).not.toHaveBeenCalled();
@@ -859,7 +868,7 @@ describe("A773 table station moves retain their bill observation", () => {
           answer = resolve;
         }),
     );
-    emit(await open(), "station-chosen", { stationId: "kitchen" });
+    await chooseStation(await open(), "kitchen");
     await expect.poll(() => moveDishStation.mock.calls.length).toBe(1);
     emit(screen, "back-to-floor");
     await waitForTableExit(el);
@@ -882,12 +891,12 @@ describe("A773 table station moves retain their bill observation", () => {
       });
       if (outcome === "refusal")
         moveDishStation.mockRejectedValueOnce({ code: "draft.out_of_date" });
-      emit(first, "station-chosen", { stationId: "kitchen" });
+      await chooseStation(first, "kitchen");
       await flush(el);
-      const remaining = el.shadowRoot!.querySelector("till-station-choice-dialog");
-      if (remaining !== null) emit(remaining, "close");
+      const remaining = stationSheet(el);
+      if (remaining !== null) emit(remaining, "wt-step-sheet-dismiss", { reason: "escape" });
       await flush(el);
-      emit(await open(), "station-chosen", { stationId: "kitchen" });
+      await chooseStation(await open(), "kitchen");
       await expect.poll(() => moveDishStation.mock.calls.length).toBe(2);
       expect(moveDishStation.mock.calls[1]![1].expectedEdit).toEqual(observation(8));
     },
@@ -895,7 +904,7 @@ describe("A773 table station moves retain their bill observation", () => {
 
   it("sends the bill version that was shown when choosing a destination", async () => {
     const { el, open, moveDishStation } = await fixture();
-    emit(await open(), "station-chosen", { stationId: "kitchen" });
+    await chooseStation(await open(), "kitchen");
     await expect.poll(() => moveDishStation.mock.calls.length).toBe(1);
     expect(moveDishStation.mock.calls[0]![1]).toEqual({
       submissionId: expect.any(String),
@@ -920,23 +929,17 @@ describe("A773 table station moves retain their bill observation", () => {
     await refresh();
     answer(stations);
     await flush(el);
-    expect(el.shadowRoot!.querySelector("till-station-choice-dialog")).toBeNull();
+    expect(stationSheet(el)).toBeNull();
   });
 
   it("refuses an already-open destination choice after its bill version changes", async () => {
     const { el, open, moveDishStation, refresh } = await fixture();
     const dialog = await open();
     await refresh();
-    emit(dialog, "station-chosen", { stationId: "kitchen" });
+    await chooseStation(dialog, "kitchen");
     await flush(el);
     expect(moveDishStation).not.toHaveBeenCalled();
-    expect(
-      (
-        el.shadowRoot!.querySelector("till-station-choice-dialog") as HTMLElement & {
-          refusal: string;
-        }
-      ).refusal,
-    ).toBe("draft.out_of_date");
+    expect(stationSheet(el)!.message).toBe(codeMessage("draft.out_of_date"));
   });
 });
 
@@ -1035,11 +1038,9 @@ it("keeps the move dialog open with a raced start refusal and rereads the lines"
     stationId: "bar",
   });
   await flush(el);
-  emit(el.shadowRoot!.querySelector("till-station-choice-dialog")!, "station-chosen", {
-    stationId: "kitchen",
-  });
+  await chooseStation(stationSheet(el)!, "kitchen");
   await flush(el);
-  const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-station-choice-dialog")!;
+  const dialog = stationSheet(el)!;
   expect(dialog).not.toBeNull();
   expect(dialog.shadowRoot!.querySelector("[role='alert']")?.textContent).toContain(
     "se queda donde está",
@@ -1092,9 +1093,7 @@ it("reuses the submission id when a station move gets no answer", async () => {
     stationId: "bar",
   });
   await flush(el);
-  emit(el.shadowRoot!.querySelector("till-station-choice-dialog")!, "station-chosen", {
-    stationId: "kitchen",
-  });
+  await chooseStation(stationSheet(el)!, "kitchen");
   // One pause before the second try runs on real time; wait for that try.
   await vi.waitFor(() => expect(moveDishStation).toHaveBeenCalledTimes(2), {
     timeout: 4000,
@@ -1881,6 +1880,8 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     const panel = screen.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
     await panel.updateComplete;
     await openSentDetails(panel, lineId);
+    await flush(el);
+    await userEvent.click(panel.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-change]")!);
     await flush(el);
     const dialog = screen.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
     await expect.poll(() => dialog.open).toBe(true);

@@ -544,6 +544,7 @@ import {
 } from "./widgets/held-orders.js";
 import { waitingScope, type PayWaitingOrderDetail } from "./widgets/counter-waiting.js";
 import { moveRefusalKey } from "./widgets/station-choice-dialog.js";
+import { moveStationSheet } from "./widgets/move-station-sheet.js";
 import { otherPartyRead, type SeatedRead } from "./widgets/table-targets.js";
 import { movesEveryDish, writeDishMove } from "./widgets/move-dishes-request.js";
 import type {
@@ -24090,6 +24091,27 @@ export class TillApp extends LitElement {
   }
 
   #renderMoveStationDialog(open: DishMove | WaitingOrderMove) {
+    if (open.kind !== "waiting" && open.counter !== true)
+      return moveStationSheet({
+        open,
+        stations: this.stations,
+        choose: (stationId) =>
+          void this.#onStationChosen(
+            new CustomEvent("station-chosen", { detail: { stationId } }),
+            open,
+          ),
+        back: () => {
+          if (this.movingStation !== open || open.busy) return;
+          this.movingStation = null;
+          this.renderRoot
+            .querySelector("till-table-order-screen")
+            ?.shadowRoot?.querySelector("till-sent-orders")
+            ?.showSheet(open.lineId);
+        },
+        dismiss: () => {
+          if (this.movingStation === open) this.movingStation = null;
+        },
+      });
     return html`<till-station-choice-dialog
       mode="move"
       .dishName=${open.name}
