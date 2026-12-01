@@ -379,9 +379,9 @@ describe("when the Counter may not take the custom item", () => {
     await fillIn(el, dialog, { name: "Birthday cake", price: "12.50" });
 
     expect(windowOf(counter())).toBeNull();
-    expect(counter().store.lines.map((line) => [line.product.name, line.product.unitPrice])).toEqual(
-      [["Birthday cake", "12.50"]],
-    );
+    expect(
+      counter().store.lines.map((line) => [line.product.name, line.product.unitPrice]),
+    ).toEqual([["Birthday cake", "12.50"]]);
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
   });
 

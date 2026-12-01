@@ -361,7 +361,11 @@ describe("an over-limit walk-up at the Counter", () => {
 
   it("with full invoices off, the dish goes in and Pay shows the refusal without a button, saving nothing", async () => {
     const box = fakeBox();
-    box.api.getTill.mockResolvedValue({ ...till, fullInvoices: false, simplifiedInvoiceLimit: LIMIT });
+    box.api.getTill.mockResolvedValue({
+      ...till,
+      fullInvoices: false,
+      simplifiedInvoiceLimit: LIMIT,
+    });
     const el = await mount(box);
     await tap(el);
     expect(counter(el).store.lineCount).toBe(1);

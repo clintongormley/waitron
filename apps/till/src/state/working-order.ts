@@ -7,13 +7,7 @@
  * and with it `@waitron/db` and Node builtins. A deep import is safe only while the module it reaches
  * pulls in nothing at runtime beyond `@waitron/shared` and its own siblings.
  */
-import {
-  addDecimal,
-  compareDecimal,
-  decimal,
-  newRowId,
-  sumDecimals,
-} from "@waitron/shared";
+import { addDecimal, compareDecimal, decimal, newRowId, sumDecimals } from "@waitron/shared";
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import type { Decimal, Dining, OptionSelection, OptionSnapshot } from "@waitron/shared";
 import { lineGross, takesExtras } from "./order-line.js";
