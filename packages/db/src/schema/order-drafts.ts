@@ -82,6 +82,7 @@ export const orderDraftLines = table(
     slot: count("slot").notNull().default(0),
     joinGroupId: id("join_group_id"),
     afterGroupId: id("after_group_id"),
+    beforeGroupId: id("before_group_id"),
     // `normaliseDraftLines` never adds this row to another, nor another to it.
     noMerge: flag("no_merge").notNull().default(false),
     setMenuId: id("set_menu_id"),
@@ -118,6 +119,11 @@ export const orderDraftLines = table(
       name: "order_draft_lines_after_group_fk",
     }),
     foreignKey({
+      columns: [t.beforeGroupId],
+      foreignColumns: [orderGroups.id],
+      name: "order_draft_lines_before_group_fk",
+    }),
+    foreignKey({
       columns: [t.setMenuId],
       foreignColumns: [menus.id],
       name: "order_draft_lines_set_menu_fk",
@@ -128,5 +134,9 @@ export const orderDraftLines = table(
     check("order_draft_lines_slot_ck", sql`${t.slot} >= 0`),
     check("order_draft_lines_place_ck", sql`${t.joinGroupId} is null or ${t.slot} = 0`),
     check("order_draft_lines_after_ck", sql`${t.afterGroupId} is null or ${t.slot} >= 1`),
+    check(
+      "order_draft_lines_before_ck",
+      sql`${t.beforeGroupId} is null or (${t.slot} >= 1 and ${t.afterGroupId} is null)`,
+    ),
   ],
 );

@@ -117,6 +117,25 @@ describe("per-group submission destinations", () => {
     );
   });
 
+  it("inserts Mains before Desserts when the table has no preceding group", async () => {
+    const v = await setupVenue();
+    const { partyId } = await seated(v);
+    const desserts = await submit(v, partyId, [{ release: "hold", lines: [line(v, "flan")] }]);
+    const dessertGroup = desserts.groups[0]!;
+    const result = await submit(v, partyId, [
+      { release: "fire", lines: [line(v, "cold")] },
+      { release: "hold", beforeGroupId: dessertGroup.id, lines: [line(v, "fish")] },
+    ]);
+    expect(
+      (await groupsOf(partyId)).groups
+        .filter((group) => group.state === "held")
+        .map(({ id, displayNumber }) => [id, displayNumber]),
+    ).toEqual([
+      [result.groups[1]!.id, 3],
+      [dessertGroup.id, 1],
+    ]);
+  });
+
   it("inserts after a held group without changing existing permanent numbers", async () => {
     const v = await setupVenue();
     const s = await specExample(v);

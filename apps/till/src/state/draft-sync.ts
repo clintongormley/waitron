@@ -76,7 +76,7 @@ export class DraftStore extends WorkingOrderStore {
     return this.compositionLocked || this.#billStatus !== "open";
   }
 
-  declare firstOrderPlacement?: () => DraftPlacement | undefined;
+  declare draftPlacement?: DraftPlacement;
   declare placer?: (courseId: string | null, exceptIndex?: number) => ReturnType<typeof placeFor>;
   /** {@link DraftSync.holdSaves} of the sync that owns this draft. */
   declare holdSaves?: (onEnded: () => void) => SaveHold | undefined;
@@ -256,6 +256,7 @@ function lineKey(input: DraftLineInput): string {
     input.slot,
     input.joinGroupId,
     input.afterGroupId,
+    input.beforeGroupId,
     (input.options ?? []).map((answer) => `${answer.listId} ${answer.labelId}`).sort(),
     (input.extras ?? [])
       .flatMap(({ listId, picks }) =>

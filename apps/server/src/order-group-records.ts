@@ -11,7 +11,7 @@ import {
 } from "@waitron/db";
 import type { AllergyPatch } from "@waitron/module";
 import { AppError, partyTablesName } from "@waitron/shared";
-import { and, eq, sql, gt, ne, inArray, notExists, isNull, or } from "drizzle-orm";
+import { and, eq, sql, gte, ne, inArray, notExists, isNull, or } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { readPartyTables } from "./orders-list.js";
 
@@ -74,17 +74,19 @@ export async function nextFireKind(
   return group === undefined ? "new_order" : "added";
 }
 
-export async function startGroupAfter(
+export async function startGroupBeside(
   tx: Transaction,
   partyId: string,
-  afterGroupId: string,
+  anchorId: string,
   operatorId: string,
+  side: "before" | "after",
 ): Promise<string> {
-  await requireHeldGroup(tx, partyId, afterGroupId);
+  await requireHeldGroup(tx, partyId, anchorId);
   const [anchor] = await tx
     .select({ position: orderGroups.position })
     .from(orderGroups)
-    .where(eq(orderGroups.id, afterGroupId));
+    .where(eq(orderGroups.id, anchorId));
+  const position = anchor!.position + (side === "after" ? 1 : 0);
   const groupId = await startGroup(tx, partyId, "hold", operatorId, "next_course");
   await tx
     .update(orderGroups)
@@ -92,14 +94,11 @@ export async function startGroupAfter(
     .where(
       and(
         eq(orderGroups.partyId, partyId),
-        gt(orderGroups.position, anchor!.position),
+        gte(orderGroups.position, position),
         ne(orderGroups.id, groupId),
       ),
     );
-  await tx
-    .update(orderGroups)
-    .set({ position: anchor!.position + 1 })
-    .where(eq(orderGroups.id, groupId));
+  await tx.update(orderGroups).set({ position }).where(eq(orderGroups.id, groupId));
   return groupId;
 }
 /**

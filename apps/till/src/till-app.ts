@@ -112,7 +112,7 @@ import "./widgets/cloud-emergency-dialog.js";
 import type { DeviceZonesRefusal } from "./widgets/device-zones-dialog.js";
 import { deviceZoneNavigation } from "./state/device-zones.js";
 import { emptyCounterOffers } from "./state/empty-counter-offers.js";
-import { placeFirstOrder, type DraftPlacement } from "./state/draft-place.js";
+import { placeDraftLines, type DraftPlacement } from "./state/draft-place.js";
 import {
   draftPlacementContext,
   placeCarriedLines,
@@ -12465,9 +12465,9 @@ export class TillApp extends LitElement {
           if (carried && opened?.sync?.personId === carried.carrier && carried.lines.length > 0) {
             const lines = carried.lines.map((line) => ({ ...line }));
             if (opened.read && !opened.sync.store.editsLocked)
-              opened.sync.store.appendLines(lines, this.#placeFirstOrder);
+              opened.sync.store.appendLines(lines, this.#placeNewPartyDraft);
             else {
-              this.#placeFirstOrder(new Map(), lines);
+              this.#placeNewPartyDraft(new Map(), lines);
               this.#draftCandidates.set(JSON.stringify([carried.carrier, tabId]), {
                 personId: carried.carrier,
                 partyId,
@@ -12516,16 +12516,21 @@ export class TillApp extends LitElement {
     }
   }
 
-  #placeFirstOrder: DraftPlacement = (before, lines) =>
-    placeFirstOrder(this.#draftPlacementContext([...before.keys(), ...lines]), before, lines);
+  #placeNewPartyDraft: DraftPlacement = (before, lines) =>
+    placeDraftLines(
+      draftPlacementContext(lines, this.courses, this.#tableZoneId, null, [], true),
+      before,
+      lines,
+    );
 
   #draftPlacementContext(lines: readonly OrderLine[]) {
+    const here = this.#groupsReadFor === this.orderParty?.id;
     return draftPlacementContext(
       lines,
       this.courses,
       this.#tableZoneId,
-      this.currentOrders,
-      this.tabGroups,
+      here ? this.currentOrders : null,
+      here ? this.tabGroups : [],
     );
   }
 
@@ -12945,12 +12950,7 @@ export class TillApp extends LitElement {
         }),
       requestLimitMs: TABLE_REQUEST_LIMIT_MS,
     });
-    wireDraftPlacement(
-      sync.store,
-      () => this.currentOrders?.hasGroups === false,
-      (lines) => this.#draftPlacementContext(lines),
-      this.#placeFirstOrder,
-    );
+    wireDraftPlacement(sync.store, (lines) => this.#draftPlacementContext(lines));
     this.#draftSync = sync;
     this.#syncDraftBillStatus();
     // Subscribed before any screen, so a line's mark is set before the draft is drawn.
@@ -13656,7 +13656,6 @@ export class TillApp extends LitElement {
       carried,
       this.#draftPlacementContext([...lines, ...carried]),
       destination !== undefined,
-      this.currentOrders?.hasGroups === false,
     );
     this.#draftCandidates.delete(fromKey);
     this.#draftCandidates.set(toKey, {
@@ -13748,7 +13747,8 @@ export class TillApp extends LitElement {
       !sync.store.lines.some(
         (line) =>
           line.place?.kind === "join" ||
-          (line.place?.kind === "new" && line.place.afterGroupId !== undefined),
+          (line.place?.kind === "new" &&
+            (line.place.beforeGroupId ?? line.place.afterGroupId) !== undefined),
       )
     )
       return false;
@@ -13854,7 +13854,10 @@ export class TillApp extends LitElement {
     if (
       (joinGroupId !== undefined ||
         groups?.some(
-          (group) => group.joinGroupId !== undefined || group.afterGroupId !== undefined,
+          (group) =>
+            group.joinGroupId !== undefined ||
+            group.afterGroupId !== undefined ||
+            group.beforeGroupId !== undefined,
         )) &&
       (await this.#refuseWithGroupsUnread())
     )
@@ -14293,7 +14296,10 @@ export class TillApp extends LitElement {
         (isGroupGone(error) ||
           (isPartyOutOfDate(error) &&
             groups.some(
-              (group) => group.joinGroupId !== undefined || group.afterGroupId !== undefined,
+              (group) =>
+                group.joinGroupId !== undefined ||
+                group.afterGroupId !== undefined ||
+                group.beforeGroupId !== undefined,
             ))) &&
         (await this.#recoverDraftTargets(sync, live))
       )

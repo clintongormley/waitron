@@ -1,12 +1,6 @@
 import type { TillCourse } from "../api/device-session-api.js";
 import type { CurrentOrders, OrderGroup } from "../api/kitchen-api.js";
-import {
-  heldViews,
-  lineCourseId,
-  placeFirstOrder,
-  placeFor,
-  type DraftPlacement,
-} from "./draft-place.js";
+import { heldViews, lineCourseId, placeDraftLines, placeFor, type Place } from "./draft-place.js";
 import type { DraftStore } from "./draft-sync.js";
 import type { OrderLine } from "./working-order.js";
 
@@ -16,6 +10,7 @@ export function draftPlacementContext(
   zoneId: string | undefined,
   currentOrders: CurrentOrders | null,
   groups: readonly OrderGroup[],
+  knownEmpty = false,
 ) {
   const courses = new Map([
     ...lines.flatMap((line) =>
@@ -25,23 +20,26 @@ export function draftPlacementContext(
     ...liveCourses.map((course) => [course.id, course] as const),
   ]);
   return {
-    zoneId: zoneId,
+    zoneId,
     courses: [...courses.values()],
     held: heldViews(currentOrders, groups),
+    sent: knownEmpty
+      ? []
+      : currentOrders === null
+        ? null
+        : [...currentOrders.ungrouped, ...currentOrders.groups.flatMap((group) => group.rows)],
   };
 }
 
 export function wireDraftPlacement(
   store: DraftStore,
-  firstOrder: () => boolean,
   contextFor: (lines: readonly OrderLine[]) => ReturnType<typeof draftPlacementContext>,
-  firstOrderPlacement: DraftPlacement,
 ): void {
-  store.firstOrderPlacement = () => (firstOrder() ? firstOrderPlacement : undefined);
+  store.draftPlacement = (before, lines) =>
+    placeDraftLines(contextFor([...before.keys(), ...lines]), before, lines);
   store.placer = (courseId, exceptIndex) =>
     placeFor(courseId, {
       ...contextFor(store.lines),
-      firstOrder: firstOrder(),
       placed: store.lines.flatMap((line, index) =>
         index === exceptIndex
           ? []
@@ -55,28 +53,10 @@ export function placeCarriedLines(
   carried: readonly OrderLine[],
   context: ReturnType<typeof draftPlacementContext>,
   hasDestination: boolean,
-  firstOrder: boolean,
 ): void {
-  if (!hasDestination) lines.push(...carried);
-  else if (firstOrder) {
-    const before = new Map(lines.map((line) => [line, lineCourseId(line)]));
-    lines.push(...carried);
-    placeFirstOrder(context, before, lines, carried);
-  } else {
-    for (const line of carried) {
-      if (line.place?.kind !== "fire") {
-        line.place = placeFor(lineCourseId(line), {
-          ...context,
-          firstOrder: false,
-          placed: lines.map((row) => ({
-            courseId: lineCourseId(row),
-            place: row.place ?? { kind: "fire" },
-          })),
-        }).place;
-      }
-      lines.push(line);
-    }
-  }
+  const before = new Map(lines.map((line) => [line, lineCourseId(line)]));
+  lines.push(...carried);
+  if (hasDestination) placeDraftLines(context, before, lines, carried);
 }
 
 export function replaceInvalidDraftPlaces(
@@ -86,50 +66,35 @@ export function replaceInvalidDraftPlaces(
   orders: CurrentOrders,
   groups: readonly OrderGroup[],
 ) {
-  const held = heldViews(orders, groups);
-  const heldIds = new Set(held.map((group) => group.id));
+  const context = draftPlacementContext(lines, liveCourses, zoneId, orders, groups);
+  const heldIds = new Set(context.held.map((group) => group.id));
   const invalid = new Map<number, string>();
+  const placed = new Map<number, { courseId: string | null; place: Place }>();
   for (const [index, line] of lines.entries()) {
-    const place = line.place;
+    const place = line.place ?? { kind: "fire" };
     const target =
-      place?.kind === "join"
+      place.kind === "join"
         ? place.groupId
-        : place?.kind === "new"
-          ? place.afterGroupId
+        : place.kind === "new"
+          ? (place.beforeGroupId ?? place.afterGroupId)
           : undefined;
     if (target !== undefined && !heldIds.has(target)) invalid.set(index, target);
+    else placed.set(index, { courseId: lineCourseId(line), place });
   }
-  if (invalid.size === 0) return { invalid, replacements: new Map<number, OrderLine>() };
-  const courses = new Map([
-    ...lines.flatMap((line) =>
-      line.course === undefined ? [] : [[line.course.id, line.course] as const],
-    ),
-    ...orders.retainedCourses.map((course) => [course.id, course] as const),
-    ...liveCourses.map((course) => [course.id, course] as const),
-  ]);
-  const placed = lines.flatMap((line, index) =>
-    invalid.has(index)
-      ? []
-      : [
-          {
-            courseId: line.courseId ?? line.product.courseId ?? null,
-            place: line.place ?? { kind: "fire" as const },
-          },
-        ],
-  );
   const replacements = new Map<number, OrderLine>();
   for (const index of invalid.keys()) {
     const line = lines[index]!;
-    const courseId = line.courseId ?? line.product.courseId ?? null;
-    const { place } = placeFor(courseId, {
-      zoneId: zoneId,
-      courses: [...courses.values()],
-      held,
-      firstOrder: false,
-      placed,
-    });
+    const courseId = lineCourseId(line);
+    const { place, shift } = placeFor(courseId, { ...context, placed: [...placed.values()] });
+    if (shift !== undefined) {
+      for (const [at, row] of placed) {
+        if (row.place.kind !== "new" || row.place.slot < shift.from) continue;
+        row.place = { ...row.place, slot: row.place.slot + 1 };
+        replacements.set(at, { ...lines[at]!, place: row.place });
+      }
+    }
     replacements.set(index, { ...line, place });
-    placed.push({ courseId, place });
+    placed.set(index, { courseId, place });
   }
   return { invalid, replacements };
 }

@@ -1,5 +1,11 @@
 # Table course timing and controls
 
+The watcher cleared this plan with a split on 1 December at 15:16. The first PR covers the move
+out of `till-app.ts`, served-course placement and insertion ahead of an existing held course.
+The second adds **Fire now, any time** and its effect on reminders. A1759 gets its own plan.
+The existing after-group destination has no predecessor when Desserts is the only held group.
+The first PR stores an optional before-group destination for that insertion.
+
 ## A1765. Wait for earlier courses to be served
 
 After this PR, a second round of sharing plates and mains sends the sharing plates and holds the

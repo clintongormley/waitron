@@ -4,7 +4,7 @@ import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import {
   heldViews,
-  placeFirstOrder,
+  placeDraftLines,
   placeFor,
   samePlace,
   type Place,
@@ -13,6 +13,7 @@ import {
 import type { OrderLine } from "./working-order.js";
 import { draftLayout, sendAllGroups } from "./draft-layout.js";
 import { DraftStore } from "./draft-sync.js";
+import { replaceInvalidDraftPlaces } from "./table-draft-placement.js";
 
 const courses: TillCourse[] = [
   { id: "starters", name: "Starters", displayOrder: 1, fireNowZoneIds: ["dining"] },
@@ -24,7 +25,7 @@ const context = (changes: Partial<PlaceContext> = {}): PlaceContext => ({
   courses,
   zoneId: "dining",
   held: [],
-  firstOrder: true,
+  sent: [],
   placed: [],
   ...changes,
 });
@@ -81,13 +82,13 @@ describe("placeFor: the first order", () => {
   });
 
   it.each([true, false])(
-    "fires an unlisted course before considering matching held work (first order: %s)",
-    (firstOrder) => {
+    "fires an unlisted course before considering matching held work (orders read: %s)",
+    (read) => {
       expect(
         placeFor(
           "switched-off",
           context({
-            firstOrder,
+            sent: read ? [] : null,
             held: [{ id: "old-held", position: 1, courseIds: new Set(["switched-off"]) }],
             placed: [{ courseId: "switched-off", place: { kind: "new", slot: 2 } }],
           }),
@@ -142,11 +143,11 @@ describe("placeFor: the first order", () => {
       courseId: "starters",
       quantity: "1",
     };
-    placeFirstOrder(context(), new Map([[main, "mains"]]), [main, starter]);
+    placeDraftLines(context(), new Map([[main, "mains"]]), [main, starter]);
     expect([main.place, starter.place]).toEqual([{ kind: "new", slot: 4 }, { kind: "fire" }]);
   });
 
-  it("holds Mains behind Drinks even when Drinks fires", () => {
+  it("holds Mains behind Drinks with the existing Fire now timing", () => {
     const drinks = { id: "drinks", name: "Drinks", displayOrder: 0, fireNowZoneIds: ["dining"] };
     expect(
       placeFor(
@@ -242,28 +243,58 @@ describe("placeFor: the first order", () => {
   });
 });
 
-describe("placeFor: later additions", () => {
+describe("placeFor: sent dishes", () => {
   const held = [{ id: "g3", position: 3, courseIds: new Set(["mains"]) }];
+  const unservedStarter = () => row("earlier", "starters");
+  const unservedMain = () => row("earlier", "mains");
 
   it.each(["starters", "mains", "desserts"])(
-    "puts %s in Fire now when nothing remains held",
+    "puts %s in Fire now when no earlier dish is unserved",
     (id) => {
-      expect(placeFor(id, context({ firstOrder: false }))).toEqual({ place: { kind: "fire" } });
+      expect(placeFor(id, context())).toEqual({ place: { kind: "fire" } });
     },
   );
 
+  it.each([
+    ["served", "1.250", undefined, "fire"],
+    ["partly served", "1.249", undefined, "new"],
+    ["cancelled remainder", "0.500", "0.750", "fire"],
+    ["wholly cancelled", "0", "1.250", "fire"],
+    ["unserved", "0", undefined, "new"],
+  ] as const)(
+    "places Desserts after a %s earlier dish",
+    (_, servedQuantity, cancelledQuantity, kind) => {
+      const sent = [
+        { ...row("main", "mains"), quantity: "1.250", servedQuantity, cancelledQuantity },
+      ];
+      expect(placeFor("desserts", context({ sent })).place.kind).toBe(kind);
+    },
+  );
+
+  it("anchors Mains before Desserts when it is the first sent group", () => {
+    expect(
+      placeFor(
+        "mains",
+        context({
+          sent: [row("starter", "starters")],
+          held: [{ id: "desserts", position: 1, courseIds: new Set(["desserts"]) }],
+        }),
+      ),
+    ).toEqual({ place: { kind: "new", slot: 1, beforeGroupId: "desserts" } });
+  });
+
   it("joins the table's held Mains", () => {
-    expect(placeFor("mains", context({ firstOrder: false, held }))).toEqual({
+    expect(placeFor("mains", context({ held, sent: [unservedStarter()] }))).toEqual({
       place: { kind: "join", groupId: "g3" },
     });
   });
 
   it.each([null, "starters"])("keeps %s in Fire now beside held Mains", (id) => {
-    expect(placeFor(id, context({ firstOrder: false, held }))).toEqual({ place: { kind: "fire" } });
+    expect(placeFor(id, context({ held }))).toEqual({ place: { kind: "fire" } });
   });
 
   it("makes a new Desserts group after held Mains", () => {
-    expect(placeFor("desserts", context({ firstOrder: false, held }))).toEqual({
+    expect(placeFor("desserts", context({ held, sent: [unservedMain()] }))).toEqual({
       place: { kind: "new", slot: 1 },
     });
   });
@@ -273,56 +304,55 @@ describe("placeFor: later additions", () => {
       placeFor(
         "mains",
         context({
-          firstOrder: false,
           held: [{ id: "dessert-group", position: 4, courseIds: new Set(["desserts"]) }],
         }),
       ),
     ).toEqual({ place: { kind: "fire" } });
   });
 
-  it("compares a late main with every held course, not only the last group", () => {
+  it("inserts Mains before held Desserts while late Starters are unserved", () => {
     expect(
       placeFor(
         "mains",
         context({
-          firstOrder: false,
+          sent: [unservedStarter()],
           held: [
             { id: "dessert-group", position: 4, courseIds: new Set(["desserts"]) },
             { id: "manually-late-starter", position: 8, courseIds: new Set(["starters"]) },
           ],
         }),
       ),
-    ).toEqual({ place: { kind: "fire" } });
+    ).toEqual({ place: { kind: "new", slot: 1, beforeGroupId: "dessert-group" } });
   });
 
-  it("includes later courses in a mixed held group when placing a late main", () => {
+  it("places Mains ahead of a mixed group containing Desserts while Starters are unserved", () => {
     expect(
       placeFor(
         "mains",
         context({
-          firstOrder: false,
+          sent: [unservedStarter()],
           held: [{ id: "mixed", position: 4, courseIds: new Set(["starters", "desserts"]) }],
         }),
       ),
-    ).toEqual({ place: { kind: "fire" } });
+    ).toEqual({ place: { kind: "new", slot: 1, beforeGroupId: "mixed" } });
   });
 
   it("fires a retained course with no known rank when it has no existing destination", () => {
-    expect(placeFor("retained", context({ firstOrder: false, held }))).toEqual({
+    expect(placeFor("retained", context({ held }))).toEqual({
       place: { kind: "fire" },
     });
   });
 
-  it("fires a new dessert when a retained held course has no known rank", () => {
+  it("holds Desserts behind unserved Mains even with an unranked group", () => {
     expect(
       placeFor(
         "desserts",
         context({
-          firstOrder: false,
+          sent: [unservedMain()],
           held: [...held, { id: "retained-group", position: 5, courseIds: new Set(["retained"]) }],
         }),
       ),
-    ).toEqual({ place: { kind: "fire" } });
+    ).toEqual({ place: { kind: "new", slot: 1 } });
   });
 
   it("does not place a different course with the same rank after a held course", () => {
@@ -330,7 +360,6 @@ describe("placeFor: later additions", () => {
       placeFor(
         "another-main",
         context({
-          firstOrder: false,
           courses: [
             ...courses,
             { id: "another-main", name: "Another main", displayOrder: 2, fireNowZoneIds: [] },
@@ -346,7 +375,6 @@ describe("placeFor: later additions", () => {
       placeFor(
         "retained",
         context({
-          firstOrder: false,
           held: [{ id: "retained-group", position: 5, courseIds: new Set(["retained"]) }],
         }),
       ),
@@ -358,7 +386,6 @@ describe("placeFor: later additions", () => {
       placeFor(
         "retained",
         context({
-          firstOrder: false,
           held,
           placed: [{ courseId: "retained", place: { kind: "new", slot: 2, afterGroupId: "g3" } }],
         }),
@@ -371,7 +398,6 @@ describe("placeFor: later additions", () => {
       placeFor(
         "desserts",
         context({
-          firstOrder: false,
           held,
           placed: [{ courseId: "desserts", place: { kind: "new", slot: 2, afterGroupId: "g3" } }],
         }),
@@ -384,8 +410,8 @@ describe("placeFor: later additions", () => {
       placeFor(
         "desserts",
         context({
-          firstOrder: false,
           held,
+          sent: [unservedMain()],
           placed: [{ courseId: "desserts", place: { kind: "join", groupId: "g3" } }],
         }),
       ),
@@ -397,7 +423,7 @@ describe("placeFor: later additions", () => {
       placeFor(
         "mains",
         context({
-          firstOrder: false,
+          sent: [unservedStarter()],
           held: [{ id: "g9", position: 9, courseIds: new Set(["mains"]) }, ...held],
         }),
       ),
@@ -409,7 +435,6 @@ describe("placeFor: later additions", () => {
       placeFor(
         "desserts",
         context({
-          firstOrder: false,
           held: [...held, { id: "g9", position: 9, courseIds: new Set(["desserts"]) }],
           placed: [{ courseId: "desserts", place: { kind: "new", slot: 1, afterGroupId: "g3" } }],
         }),
@@ -422,7 +447,6 @@ describe("placeFor: later additions", () => {
       placeFor(
         "desserts",
         context({
-          firstOrder: false,
           held,
           placed: [
             { courseId: "desserts", place: { kind: "new", slot: 8 } },
@@ -438,7 +462,6 @@ describe("placeFor: later additions", () => {
       placeFor(
         "mains",
         context({
-          firstOrder: false,
           placed: [{ courseId: "mains", place: { kind: "new", slot: 3 } }],
         }),
       ),
@@ -540,6 +563,37 @@ describe("heldViews", () => {
   it("keeps held groups when their rows have not arrived", () => {
     expect(heldViews(null, [group("g3", 3)])).toEqual([
       { id: "g3", position: 3, courseIds: new Set() },
+    ]);
+  });
+});
+
+describe("recovering a missing draft destination", () => {
+  it("keeps recovered Mains separate from a draft Desserts slot that must follow it", () => {
+    const product: TillProduct = {
+      id: "dish",
+      name: "Dish",
+      unitPrice: "2.00",
+      pricingUnit: "each",
+      category: null,
+      allergens: null,
+    };
+    const lines: OrderLine[] = [
+      { product, courseId: "mains", quantity: "1", place: { kind: "join", groupId: "gone" } },
+      { product, courseId: "desserts", quantity: "1", place: { kind: "new", slot: 1 } },
+    ];
+    const orders: CurrentOrders = {
+      revision: 3,
+      hasGroups: true,
+      nextDisplayNumber: 3,
+      retainedCourses: [],
+      reminder: null,
+      groups: [],
+      ungrouped: [row("starter", "starters")],
+    };
+    const { replacements } = replaceInvalidDraftPlaces(lines, courses, "dining", orders, []);
+    expect(lines.map((line, index) => replacements.get(index)?.place ?? line.place)).toEqual([
+      { kind: "new", slot: 1 },
+      { kind: "new", slot: 2 },
     ]);
   });
 });

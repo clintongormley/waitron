@@ -294,9 +294,10 @@ export function joinGroupOf(body: Record<string, unknown>): { joinGroupId?: stri
 function groupDestinationOf(body: Record<string, unknown>): {
   joinGroupId?: string;
   afterGroupId?: string;
+  beforeGroupId?: string;
 } {
-  const result: { joinGroupId?: string; afterGroupId?: string } = {};
-  for (const field of ["joinGroupId", "afterGroupId"] as const) {
+  const result: { joinGroupId?: string; afterGroupId?: string; beforeGroupId?: string } = {};
+  for (const field of ["joinGroupId", "afterGroupId", "beforeGroupId"] as const) {
     if (body[field] !== undefined)
       result[field] = requireBodyUuid(body[field], field).toLowerCase();
   }

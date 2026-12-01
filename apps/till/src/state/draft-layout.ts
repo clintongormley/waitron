@@ -32,6 +32,7 @@ export interface SubmitGroup {
   indexes: number[];
   joinGroupId?: string;
   afterGroupId?: string;
+  beforeGroupId?: string;
 }
 
 interface PlacedGroup {
@@ -114,7 +115,11 @@ export function draftLayout({ lines, courses, groups, locale }: LayoutInput): La
               a.course.id.localeCompare(b.course.id),
       );
     const targetId =
-      place.kind === "join" ? place.groupId : place.kind === "new" ? place.afterGroupId : undefined;
+      place.kind === "join"
+        ? place.groupId
+        : place.kind === "new"
+          ? (place.beforeGroupId ?? place.afterGroupId)
+          : undefined;
     const target = groups.find((group) => group.id === targetId);
     return {
       key,
@@ -143,6 +148,9 @@ export function sendAllGroups(
         ...(place.kind === "join" ? { joinGroupId: place.groupId } : {}),
         ...(place.kind === "new" && place.afterGroupId !== undefined
           ? { afterGroupId: place.afterGroupId }
+          : {}),
+        ...(place.kind === "new" && place.beforeGroupId !== undefined
+          ? { beforeGroupId: place.beforeGroupId }
           : {}),
       },
     ];

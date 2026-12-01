@@ -181,9 +181,11 @@ const mount = async (over: Partial<TillTableOrderScreen> & {} = {}) => {
     placeFor(courseId, {
       courses: [earlier, ...mounted.el.courses],
       held: heldViews(mounted.el.currentOrders, mounted.el.groups),
-      firstOrder: mounted.el.currentOrders?.hasGroups !== true && mounted.el.groups.length === 0,
+      sent: [],
       placed: [
-        { courseId: earlier.id, place: { kind: "fire" } },
+        ...(mounted.el.currentOrders?.hasGroups !== true && mounted.el.groups.length === 0
+          ? [{ courseId: earlier.id, place: { kind: "fire" as const } }]
+          : []),
         ...draftStore.lines.flatMap((line, index) =>
           index === exceptIndex
             ? []

@@ -253,6 +253,7 @@ export async function submit(
     release: GroupRelease;
     joinGroupId?: string;
     afterGroupId?: string;
+    beforeGroupId?: string;
   }[],
   opts: CommandOptions & { joinGroupId?: string } = {},
 ) {

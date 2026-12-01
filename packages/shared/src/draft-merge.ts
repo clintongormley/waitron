@@ -13,6 +13,7 @@ export interface MergeableDraftLine {
   slot?: number;
   joinGroupId?: string | null;
   afterGroupId?: string | null;
+  beforeGroupId?: string;
   note: string | null;
   options: readonly OptionSelection[];
   extras: readonly ExtraSelection[];
@@ -59,6 +60,7 @@ export function draftLineMergeKey(line: MergeableDraftLine): string | null {
     line.slot ?? 0,
     line.joinGroupId ?? null,
     line.afterGroupId ?? null,
+    line.beforeGroupId ?? null,
     line.note,
     options,
     extras,
