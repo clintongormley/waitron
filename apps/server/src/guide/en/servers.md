@@ -62,7 +62,7 @@ A switch first brings this spare's copy up to date. Check the copy offered on th
 The bell and **Box status** warn when sending or applying changes is delayed, or the spare cannot be reached for two minutes.
 
 If the spare offers **Reset this box** after an interrupted join, open it and use the address
-shown there to find the matching row in **Servers** on the main box. Use **Remove from venue**
+shown there to find the matching row on the main box’s **Servers** page. Use **Remove from venue**
 and **Clear from list** as directed on the reset page.
 
 ## Print a QR code for each box {#switch-label}
