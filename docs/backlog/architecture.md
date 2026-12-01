@@ -15,17 +15,6 @@ handle. A differently named handle can escape it; expanding that detector needs 
 control and the ordinary `Set.delete` control. The allowance list remains JSON, with the reasons
 beside its reader in `scripts/write-path-tables.test.ts`.
 
-## Every read route now takes the venue's exclusive write lock and issues a DELETE
-
-**OPEN.** `withTransaction` (`packages/db/src/tenancy.ts`) runs its body
-inside `withWriteLock` and then drains `change_log` unconditionally, which is a `delete … returning`.
-Plain GETs are among its callers — `GET /api/box/status`, the unauthenticated content-languages route, and two
-management reads. The single writer is the engine's and is not removable. The unconditional DELETE
-on a read-only body is: `node:sqlite` exposes a change counter. But it interacts with a documented
-behaviour — the drain deliberately collects the rows an orphaned writer left — so this is a design
-decision, not a cleanup. **Next action:** decide whether a read-only body should take the lock at
-all.
-
 ## Unselected fiscal modules' append-only tables are neither re-protected nor checked
 
 **Left open by A483: unselected provision-only fiscal modules.** Boot repairs missing triggers,

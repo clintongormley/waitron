@@ -1588,11 +1588,6 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
   territory picker in the setup wizard (it offers `ES-common` only).
 
 
-- **Every read route now takes the venue's exclusive write lock and issues a DELETE** — OPEN.
-  **Next action:** decide whether a read-only body should take the lock at all.
-  [Detail](backlog/architecture.md#every-read-route-now-takes-the-venues-exclusive-write-lock-and-issues-a-delete)
-
-
 - **Loose ends left by A483 (#1544).** Unselected fiscal protection, changed-trigger repair and
   the recursive-trigger check remain open.
   [Detail](backlog/architecture.md#loose-ends-left-by-a483-1544).

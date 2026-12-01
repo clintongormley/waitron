@@ -15,6 +15,7 @@ import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it } from "vitest";
 import { mountManagementApi } from "./management-api.js";
+import { readDuringWrite } from "./testing/read-during-write.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 
@@ -330,6 +331,19 @@ it("a default Manager invites several roles but cannot hand out Admin", async ()
   expect(
     await suite.db.select().from(persons).where(eq(persons.email, "forbidden@example.test")),
   ).toEqual([]);
+});
+
+it("answers the access-role list while a venue write is open", async () => {
+  const f = await fixture("email", "waiter", false);
+  const response = await readDuringWrite(
+    suite.db,
+    (tx) =>
+      tx
+        .insert(roles)
+        .values({ name: "Auditor", nameFolded: "auditor", permissions: ["report.view"] }),
+    () => f.send("/management-api/access-roles", "GET"),
+  );
+  expect(response.status).toBe(200);
 });
 
 it("refuses the access-role list to a staff session", async () => {

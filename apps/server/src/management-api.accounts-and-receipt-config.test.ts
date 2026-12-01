@@ -34,6 +34,7 @@ import {
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  dashboardSessions,
   loginWithPin,
   ensureBuiltInRoles,
   defaultPermissionsFor,
@@ -49,6 +50,7 @@ import { AppError, jobOrigin, nodeId as brandNodeId } from "@waitron/shared";
 import type { Logger } from "./logger.js";
 import type { AccountEmail } from "./account-email.js";
 import { flushAccountMail } from "./testing/account-mail.js";
+import { readDuringWrite } from "./testing/read-during-write.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import type { MailTransport } from "./mail-sender.js";
 import type { TradingContext } from "./trading-context.js";
@@ -3465,6 +3467,35 @@ it("requires a real session for the staff roster through the remote entrance", a
   expect(await signed.json()).toEqual(
     expect.arrayContaining([{ personId: expect.any(String), displayName: "The Manager" }]),
   );
+});
+
+it("answers the signed-in remote roster while a venue write is open without touching the session", async () => {
+  const { managerId, staffId } = await setupVenue();
+  const local = mountApp();
+  const staff = createStaffApp(local, async () => "https://staff.example.test");
+  const cookie = await login(local, MANAGER_EMAIL);
+  const session = eq(dashboardSessions.personId, managerId);
+  const lastSeenAt = new Date(Date.now() - 60_000).toISOString();
+  await suite.db.update(dashboardSessions).set({ lastSeenAt }).where(session);
+  const response = await readDuringWrite(
+    suite.db,
+    (tx) =>
+      tx
+        .update(persons)
+        .set(withFoldedPersonChanges({ displayName: "Renamed" }))
+        .where(eq(persons.id, staffId)),
+    () =>
+      staff.request("https://staff.example.test/management-api/staff-roster", {
+        headers: { cookie },
+      }),
+  );
+  expect(response.status).toBe(200);
+  expect(
+    await suite.db
+      .select({ lastSeenAt: dashboardSessions.lastSeenAt })
+      .from(dashboardSessions)
+      .where(session),
+  ).toEqual([{ lastSeenAt }]);
 });
 
 it("keeps the remote Google ceremony and its return on the staff origin", async () => {

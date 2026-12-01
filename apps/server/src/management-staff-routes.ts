@@ -56,7 +56,7 @@ export function mountManagementStaffRoutes(
   app.get("/management-api/access-roles", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      return c.json(await withTransaction(deps.db, (tx) => listAccessRoles(tx, sessionId)));
+      return c.json(await listAccessRoles(deps.db, sessionId));
     }),
   );
 

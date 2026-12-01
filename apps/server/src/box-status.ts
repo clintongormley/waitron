@@ -1,12 +1,6 @@
 import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import {
-  withTransaction,
-  type Database,
-  type DeploymentEnvironment,
-  type DeploymentMode,
-  type SingletonRole,
-} from "@waitron/db";
+import type { Database, DeploymentEnvironment, DeploymentMode, SingletonRole } from "@waitron/db";
 import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
 import { AppError } from "@waitron/shared";
 import { SHUTDOWN_PATH, type AdminShutdown } from "./admin-shutdown.js";
@@ -212,13 +206,12 @@ export function mountBoxStatusApi(app: Hono, deps: BoxStatusDeps, log: Logger): 
   app.get("/api/box/status", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const chain = await withTransaction(deps.db, async (tx) => {
-        await authorizeManager(tx, {
-          managementSessionId: sessionId,
-          permission: "system.manage",
-        });
-        return readChainHeight(tx, deps.cfg.nodeId);
+      await authorizeManager(deps.db, {
+        managementSessionId: sessionId,
+        permission: "system.manage",
+        touch: false,
       });
+      const chain = await readChainHeight(deps.db, deps.cfg.nodeId);
       const certPath = deps.tlsCertPath;
       const status = await collectBoxStatus({
         mode: () => Promise.resolve(deps.readMode()),

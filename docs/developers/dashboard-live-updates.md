@@ -38,10 +38,9 @@ and bucket-copy state transitions publish their own resource changes. Printer sc
 invoice-delivery timers remain because their answers also age with time.
 
 When you add a dashboard read, subscribe to the data it displays. You should not need to know which
-button, background worker or other client will change that data. "Other client" carries one
-condition: a database change reaches the dashboard only when the write went through `withTransaction`
-in this server process. What falls outside that, and what it costs, is in `workflow-guide.md` under _The
-development stack from a worktree_.
+button, background worker or other client will change that data. The dashboard receives a database
+change when `withTransaction` drains it in the serving process. A later drain can collect a
+change an outside writer left behind. See `workflow-guide.md` under _The development stack from a worktree_.
 
 The shared `LiveConnection` owns the document lifecycle. When you leave the document, `pagehide`
 closes its stream and pauses the shared cache's queued and timed reads without clearing observers

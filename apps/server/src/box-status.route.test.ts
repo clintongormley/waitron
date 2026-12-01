@@ -12,7 +12,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { IDLE_TIMEOUT_MS, persons } from "@waitron/identity";
+import { IDLE_TIMEOUT_MS, endManagementSession, persons } from "@waitron/identity";
 import { jobOrigin } from "@waitron/shared";
 import { WorkforceBackend } from "@waitron/workforce";
 import { readShutdownStaff } from "./admin-shutdown-duties.js";
@@ -31,6 +31,7 @@ import { ALL_MODULES } from "./modules.js";
 import { FIXTURE_CERT_PEM } from "./testing/tls-fixture.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 import { createAdminShutdown } from "./admin-shutdown.js";
+import { readDuringWrite } from "./testing/read-during-write.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 
 // Exercise box-status authorization and the composed status read over a manager login. The full
@@ -478,6 +479,17 @@ describe("GET /api/box/status", () => {
     expect(body.stream).toEqual({ state: "off" });
     expect(body.configConflicts).toBeUndefined();
     expect(body.time.source).toMatch(/timedatectl|unavailable/);
+  });
+
+  it("answers Box status while a venue write is open", async () => {
+    const cookie = await login(app, MANAGER_EMAIL);
+    const token = cookie.split("=")[1]!;
+    const response = await readDuringWrite(
+      suite.db,
+      (tx) => endManagementSession(tx, token, "signed_out"),
+      () => app.request("/api/box/status", { headers: { cookie } }),
+    );
+    expect(response.status).toBe(200);
   });
 
   it("carries the bucket copy's state from its reader", async () => {

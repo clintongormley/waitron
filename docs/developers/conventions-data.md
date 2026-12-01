@@ -2727,6 +2727,13 @@ which gives the later floor design precedence over the original immediate-table 
 
 ## A read taken while ANOTHER caller's write transaction is open sees committed rows only
 
+In a server route, read through `deps.db` when the request writes nothing. Use
+`withTransaction` for writes. Public content languages, signed-in Box status, the staff roster
+and the management access-role list can answer while another request writes. Box status and the
+remote staff roster check the session without extending it. These four reads leave pending
+`change_log` rows for the next `withTransaction` in the serving process. Read routes that still
+call `withTransaction` still take the write lock and drain those rows.
+
 The store opens two connections per database file: the single writer, and a reader opened
 `readOnly: true` beside it (`packages/store/src/index.ts` → `openReadConnection`). A statement goes
 to the reader only while one of the store's own transactions is running AND the caller's
