@@ -1564,11 +1564,12 @@ test("a narrower grid keeps a period label out of an overlapping lane", async ()
   );
   const label = column(el, "mon").querySelector(".guide-label")!;
   const visible = () => label.checkVisibility({ visibilityProperty: true });
-  el.style.width = "720px";
+  el.style.setProperty("--wt-font-size-sm", "16px");
+  el.style.width = "1200px";
   await expect.poll(visible).toBe(true);
   el.style.width = "220px";
   await expect.poll(visible).toBe(false);
-  el.style.width = "720px";
+  el.style.width = "1200px";
   await expect.poll(visible).toBe(true);
 });
 

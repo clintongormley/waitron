@@ -2700,17 +2700,18 @@ for (const locale of ["en", "es"] as const) {
               : Object.values(DEMO_JOB_ROLE_NAMES).map((row) => row.es)
             : []),
         ];
+        const colours = ["blue", "green", "purple", "amber"];
         const roleId = (name: string) => `@staff_roles:${stable([name])}`;
         expected[phase].tables.staff_roles!.rows = Object.fromEntries(
           names
-            .map((name) => {
+            .map((name, index) => {
               const id = roleId(name);
               return [
                 id,
                 {
                   id,
                   name,
-                  colour: "grey",
+                  colour: colours[index],
                   works_in_department_ids: null,
                   works_in_station_ids: null,
                   hidden_at: null,
