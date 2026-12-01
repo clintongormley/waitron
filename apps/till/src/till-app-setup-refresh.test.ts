@@ -678,7 +678,7 @@ describe("A768 the till follows the venue's setup revision", () => {
     expect(currentShell().activeScreen).toBe("counter");
 
     api.getDeviceZones.mockResolvedValue({
-      ...deviceZonesFixture(["z1"], ["room"]),
+      ...deviceZonesFixture(["z1"], ["room"], null),
       profileId: "handheld",
       snapshot: "tablet-profile",
     });

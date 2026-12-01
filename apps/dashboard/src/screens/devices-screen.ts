@@ -140,8 +140,9 @@ export function deviceSettingIsOffered(
     case "paymentSlipPrinterId":
     case "cashDrawerPrinterId":
     case "invoicePrinterId":
-    case "madeHereStationIds":
       return profile?.formFactor !== SHARED_DISPLAY;
+    case "madeHereStationIds":
+      return profile !== undefined && profile.formFactor !== SHARED_DISPLAY;
     default:
       return true;
   }
@@ -680,11 +681,7 @@ export class DevicesScreen extends LitElement {
         a.invoicePrinterId === b.invoicePrinterId &&
         (a.approvedProfileIds ?? []).length === (b.approvedProfileIds ?? []).length &&
         (a.approvedProfileIds ?? []).every((id) => b.approvedProfileIds?.includes(id)) &&
-        (a.madeHereStationIds === undefined
-          ? b.madeHereStationIds === undefined
-          : b.madeHereStationIds !== undefined &&
-            a.madeHereStationIds.length === b.madeHereStationIds.length &&
-            a.madeHereStationIds.every((id) => b.madeHereStationIds!.includes(id))),
+        this.#sameMadeHere(a.madeHereStationIds, b.madeHereStationIds),
       restore: () => {},
     });
     this.#editLeave = coordinator;
@@ -1394,6 +1391,16 @@ export class DevicesScreen extends LitElement {
     return stations
       .filter((station) => station.active && this.editForm.madeHere.includes(station.id))
       .map((station) => station.id);
+  }
+
+  #sameMadeHere(saved: string[] | undefined, draft: string[] | undefined): boolean {
+    if (saved === undefined || draft === undefined) return saved === draft;
+    return (
+      this.stations?.every(
+        ({ id, active }) => !active || saved.includes(id) === draft.includes(id),
+      ) ??
+      (saved.length === draft.length && saved.every((id) => draft.includes(id)))
+    );
   }
 
   /** Another device's hold on a reader, or its payment in progress there, as a mark on its name. */
@@ -2138,7 +2145,7 @@ export class DevicesScreen extends LitElement {
               </section>`
         }
         ${
-          kitchen || this.stations === undefined
+          profile === undefined || kitchen || this.stations === undefined
             ? nothing
             : html`<section
                 class="edit-section"
