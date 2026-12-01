@@ -179,7 +179,10 @@ at 1 and the draft bar's Remove get the same bar.
     - the last-added strip's − at 1 (`widgets/last-added.ts:166–170`): it shows on the Menu view,
       where a phone hides the dock (`:3237–3238`), and Counter shares it;
     - the basket's ×: it is not drawn on the table's new rows (`basket.ts:592–593`, screen `:4636`);
-    - removals that answer a refusal (`:4750`, `:4799`).
+    - removals that answer a refusal (`:4750`, `:4799`);
+    - a removal while a save that Send, Pay, a bill switch, leaving, Cancel or a place correction
+      asked for is waiting or out (`DraftSync.holdSaves` grants no hold), or after the 30 s of an
+      earlier removal still unsaved have run out; the removal saves as any edit does.
 
 **Strings (EN / ES):**
 
