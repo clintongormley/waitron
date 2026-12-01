@@ -1,6 +1,21 @@
 import { css } from "lit";
 
 export const staffingGridStyles = css`
+  .scroll {
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline-start: var(--times-width);
+  }
+  .scroll.per-date {
+    scroll-padding-inline-start: 0;
+  }
+  :host([data-overflow="start"]) .scroll,
+  :host([data-overflow="both"]) .scroll {
+    --fade-start: var(--wt-space-3);
+  }
+  :host([data-overflow="end"]) .scroll,
+  :host([data-overflow="both"]) .scroll {
+    --fade-end: var(--wt-space-3);
+  }
   .layout {
     width: 100%;
     min-width: var(--staffing-min-width);
@@ -8,6 +23,10 @@ export const staffingGridStyles = css`
   /* The browser pans across days while the painter owns vertical strokes. */
   .day {
     touch-action: pan-x;
+  }
+  .layout > .day,
+  .dated-column {
+    scroll-snap-align: start;
   }
   .block,
   .preview {
@@ -63,6 +82,11 @@ export const staffingGridStyles = css`
   .block .text::before {
     content: "";
     block-size: 100%;
+  }
+  /* The times wrap out of sight together when the block has room for only one of them. */
+  .block-times {
+    flex: none;
+    inline-size: 100%;
   }
   .block[data-colour] {
     border-color: transparent;

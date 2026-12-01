@@ -329,16 +329,17 @@ test("a crowded day keeps three lanes at least as wide as the touch target", asy
   }
 });
 
-test("at 390×844 a narrow block shows both its times or neither", async () => {
+test.each([390, 1280])("at %i pixels narrow blocks show both times or neither", async (width) => {
   const old = [window.innerWidth, window.innerHeight];
   try {
-    await page.viewport(390, 844);
+    await page.viewport(width, 844);
     const dinner: StaffingBlock[] = [
       { staffRoleId: "hc", headcount: 1, startsAt: "18:00", endsAt: "00:00" },
       { staffRoleId: "sc", headcount: 1, startsAt: "18:00", endsAt: "00:00" },
-      { staffRoleId: "dw", headcount: 1, startsAt: "20:00", endsAt: "00:00" },
+      { staffRoleId: "dw", headcount: 1, startsAt: "20:00", endsAt: "22:00" },
     ];
     const el = await grid({ mon: [], tue: dinner, wed: [], thu: [], fri: [], sat: [], sun: [] });
+    el.style.setProperty("--paint-grid-fill", "660px");
     const texts = blockTexts(el);
     const visible = (text: string, index: number) => {
       const at = block(el, "tue", index).getBoundingClientRect();
@@ -352,6 +353,7 @@ test("at 390×844 a narrow block shows both its times or neither", async () => {
     };
     for (const [index, { startsAt, endsAt }] of dinner.entries())
       expect(visible(startsAt, index), `block ${index}`).toBe(visible(endsAt, index));
+    expect(visible("18:00", 0)).toBe(true);
   } finally {
     await page.viewport(old[0]!, old[1]!);
   }
@@ -1703,6 +1705,23 @@ test("scrolling sideways fades the side that has columns hidden beyond it", asyn
   scroll.scrollLeft = scroll.scrollWidth;
   await scrolled;
   expect(el.dataset.overflow).toBe("start");
+  expect(getComputedStyle(scroll).getPropertyValue("--fade-start").trim()).toBe("12px");
+});
+
+test("sideways scrolling puts a whole day's start beside the pinned time ruler", async () => {
+  const el = await grid({ mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] });
+  el.style.width = "390px";
+  const root = el.shadowRoot!;
+  const scroll = root.querySelector<HTMLElement>(".scroll")!;
+  const ruler = root.querySelector<HTMLElement>(".times")!;
+  scroll.scrollLeft = 150;
+  await expect
+    .poll(() =>
+      Math.abs(
+        ruler.getBoundingClientRect().right - column(el, "tue").getBoundingClientRect().left,
+      ),
+    )
+    .toBeLessThan(1);
 });
 
 test("a sideways swipe on a day reveals more of the week without painting", async () => {

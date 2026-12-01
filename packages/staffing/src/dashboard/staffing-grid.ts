@@ -515,8 +515,10 @@ export class StaffingGrid extends LitElement {
     // The line breaks between spans draw nothing inside the flex block, but read as word breaks.
     return html`<span class="text name">${initials}</span>
       <span class="text">${headcount}</span>
-      <span class="text">${startsAt}</span>
-      <span class="text">${endsAt}</span>`;
+      <span class="block-times">
+        <span class="text">${startsAt}</span>
+        <span class="text">${endsAt}</span>
+      </span>`;
   }
   #block(
     column: StaffingColumn,
