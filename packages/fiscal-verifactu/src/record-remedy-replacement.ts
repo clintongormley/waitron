@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { recordReplacement } from "@waitron/core";
 import { readLiveSeriesIdTx, type Transaction } from "@waitron/db";
 import type { ModuleRouteContext } from "@waitron/module";
+import type { Logger } from "@waitron/server-kit";
 import { AppError, isCalendarDate, jobOrigin, localCalendarDate, seriesId } from "@waitron/shared";
 import { applyCorrectiveInvoice } from "./record-remedy-corrective.js";
 import { FULL_INVOICE_REPLACEMENT, type RemedyPolicy } from "./record-remedy.js";
@@ -20,6 +21,34 @@ function operationDateOf(value: unknown): string {
 }
 
 /**
+ * Runs a host seat in a savepoint, so a throw undoes only what the seat wrote, never the filing.
+ * Only the seat's own error is contained, as in the server's `withRecoverableWrite`: any other
+ * error leaving the savepoint escapes.
+ */
+async function hostSeat<T>(
+  tx: Transaction,
+  seat: () => Promise<T>,
+  failed: (error: unknown) => T,
+): Promise<T> {
+  let thrown: { error: unknown } | undefined;
+  try {
+    return await tx.transaction(async () => {
+      try {
+        return await seat();
+      } catch (error) {
+        thrown = { error };
+        throw error;
+      }
+    });
+  } catch (error) {
+    if (thrown === undefined || error !== thrown.error) throw error;
+    return failed(error);
+  }
+}
+
+const errorCode = (error: unknown) => (error instanceof AppError ? error.code : null);
+
+/**
  * Puts right an invoice AEAT refused for a future issue date (`1112`) with a replacement corrective
  * carrying the day the sale really happened: an R5 "S" for a simplified invoice (F2), and, only
  * where the policy carries `FULL_INVOICE_REPLACEMENT`, an R4 "S" naming the same customer for a
@@ -32,6 +61,7 @@ export async function applyReplacementInvoiceRequest(
   token: string,
   enabledRemedies: RemedyPolicy,
   raw: Record<string, unknown>,
+  log: Logger,
 ) {
   only(raw, ["kind", "caseRegistroId", "registroId", "actionKey", "reason", "operationDate"]);
   const registroId = text(raw.registroId);
@@ -65,7 +95,16 @@ export async function applyReplacementInvoiceRequest(
           (target.tipoFactura === "F1" && enabledRemedies.has(FULL_INVOICE_REPLACEMENT))),
       ...(sendReplacement !== undefined && {
         async afterIssue(tx, { saleId, personId, target }) {
-          if (target.tipoFactura === "F1") await sendReplacement(tx, { saleId, personId });
+          if (target.tipoFactura !== "F1") return;
+          await hostSeat(
+            tx,
+            () => sendReplacement(tx, { saleId, personId }),
+            (error) =>
+              log("warn", "fiscal.replacement_send_failed", {
+                saleId,
+                errorCode: errorCode(error),
+              }),
+          );
         },
       }),
       async issue(tx, { correctsSaleId, target, clock }) {
@@ -102,13 +141,25 @@ export async function applyReplacementInvoiceRequest(
       },
     },
   });
-  const [issued] = await tx
+  const replacementSent = ctx.replacementSent?.bind(ctx);
+  if (replacementSent === undefined) return { ...result, sent: null };
+  const [original] = await tx
     .select({ tipoFactura: verifactuRecords.tipoFactura })
     .from(verifactuRecords)
-    .where(eq(verifactuRecords.id, result.registroId));
+    .where(eq(verifactuRecords.id, registroId));
   const sent =
-    issued?.tipoFactura === "R4" && ctx.replacementSent !== undefined
-      ? await ctx.replacementSent(tx, result.saleId)
+    original?.tipoFactura === "F1"
+      ? await hostSeat(
+          tx,
+          () => replacementSent(tx, result.saleId),
+          (error) => {
+            log("warn", "fiscal.replacement_sent_unread", {
+              saleId: result.saleId,
+              errorCode: errorCode(error),
+            });
+            return null;
+          },
+        )
       : null;
   return { ...result, sent };
 }

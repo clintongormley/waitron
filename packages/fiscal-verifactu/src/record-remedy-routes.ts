@@ -111,6 +111,7 @@ export function mountRecordRemedies(
             token,
             enabledRemedies,
             body,
+            log,
           );
         if (kind === "release-held-cancellation")
           return releaseHeldCancellation(tx, ctx.recordGeneration, token, enabledRemedies, body);

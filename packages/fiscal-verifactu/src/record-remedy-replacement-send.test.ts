@@ -1,10 +1,9 @@
-import { seriesWithNextNumber } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
 import { recordSale } from "@waitron/core";
-import { invoiceSeries, sales, taxpayer, withTransaction, type Transaction } from "@waitron/db";
+import { invoiceSeries, taxpayer, withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import type { ModuleRouteContext } from "@waitron/module";
@@ -14,7 +13,7 @@ import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
-import { listFilingCases, openFilingCase } from "./filing-cases.js";
+import { caseEventByActionKey, openFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
 import { mountRecordRemedies } from "./record-remedy-routes.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
@@ -30,6 +29,10 @@ let node: SeededNode;
 let generation: NonNullable<ModuleRouteContext["recordGeneration"]>;
 let sendCalls: { saleId: string; personId: string }[];
 let sentCalls: string[];
+let seenInTransaction: unknown[];
+/** Sales the fake send finished handing over, which the fake read answers from. */
+let delivered: string[];
+let logs: { level: string; event: string; fields: unknown }[];
 let seats: Pick<ModuleRouteContext, "sendReplacement" | "replacementSent">;
 
 const backend = () =>
@@ -112,14 +115,27 @@ beforeEach(async () => {
   };
   sendCalls = [];
   sentCalls = [];
+  seenInTransaction = [];
+  delivered = [];
+  logs = [];
   seats = {
     async sendReplacement(tx: Transaction, input) {
-      expect(tx).toBeDefined();
       sendCalls.push(input);
+      const [record] = await tx
+        .select({ id: verifactuRecords.id, tipoFactura: verifactuRecords.tipoFactura })
+        .from(verifactuRecords)
+        .where(eq(verifactuRecords.saleId, input.saleId));
+      const event = await caseEventByActionKey(tx, "replace-1");
+      seenInTransaction.push({
+        tipoFactura: record?.tipoFactura,
+        resolvedBy: event?.kind === "resolved" ? event.remedyRegistroId : undefined,
+        recordId: record?.id,
+      });
+      delivered.push(input.saleId);
     },
     async replacementSent(_tx, saleId) {
       sentCalls.push(saleId);
-      return "email";
+      return delivered.includes(saleId) ? "email" : null;
     },
   };
   await withTransaction(suite.db, async (tx) => {
@@ -142,7 +158,11 @@ beforeEach(async () => {
 
 function send(registroId: string, actionKey = "replace-1") {
   const app = new Hono();
-  mountRecordRemedies(app, { db: suite.db, recordGeneration: generation, ...seats }, () => {});
+  mountRecordRemedies(
+    app,
+    { db: suite.db, recordGeneration: generation, ...seats },
+    (level, event, fields) => logs.push({ level, event, fields }),
+  );
   return app.request("/management-api/fiscal-records/remedy", {
     method: "POST",
     headers: { cookie: `${MANAGEMENT_COOKIE}=${token}`, "content-type": "application/json" },
@@ -168,8 +188,25 @@ it("hands a full invoice's replacement to the host once, with the person, and an
     .where(eq(verifactuRecords.id, result.registroId));
   expect(record).toEqual({ tipoFactura: "R4" });
   expect(sendCalls).toEqual([{ saleId: result.saleId, personId }]);
+  expect(seenInTransaction).toEqual([
+    { tipoFactura: "R4", resolvedBy: result.registroId, recordId: result.registroId },
+  ]);
   expect(sentCalls).toEqual([result.saleId]);
   expect(result.sent).toBe("email");
+});
+
+it("answers a first request with what the host says, even when that is nothing", async () => {
+  seats.replacementSent = async (_tx, saleId) => {
+    sentCalls.push(saleId);
+    return null;
+  };
+  const registroId = await refusedOriginal(CUSTOMER);
+  const res = await send(registroId);
+  expect(res.status).toBe(200);
+  const result = (await res.json()) as { saleId: string; sent: unknown };
+  expect(sendCalls).toHaveLength(1);
+  expect(sentCalls).toEqual([result.saleId]);
+  expect(result.sent).toBeNull();
 });
 
 it("answers a repeat from the host's record without handing the replacement over again", async () => {
@@ -208,20 +245,86 @@ it("answers that nothing was sent when the host has no seats", async () => {
   expect(((await res.json()) as { sent: unknown }).sent).toBeNull();
 });
 
-it("undoes the whole put-right when the host's send throws, so a host's send must contain its own failures", async () => {
+it("keeps the replacement and the case's resolution when the host's send throws, undoing only what the send wrote", async () => {
   const registroId = await refusedOriginal(CUSTOMER);
-  seats.sendReplacement = () =>
-    Promise.reject(new AppError("fiscal.remedy_invalid", { registroId }));
-  const snapshot = async () => ({
-    records: await suite.db.select().from(verifactuRecords),
-    sales: await suite.db.select().from(sales),
-    series: await suite.db.select(seriesWithNextNumber).from(invoiceSeries),
-    events: await withTransaction(suite.db, async (tx) =>
-      (await listFilingCases(tx)).flatMap((item) => item.events),
-    ),
-  });
-  const before = await snapshot();
+  seats.sendReplacement = async (tx, input) => {
+    sendCalls.push(input);
+    await recordCaseEvent(tx, {
+      caseRegistroId: registroId,
+      actionKey: "written-by-the-send",
+      kind: "note",
+      personId: input.personId,
+      action: "written before the send failed",
+      now: TODAY,
+    });
+    throw new AppError("fiscal.remedy_invalid", { registroId });
+  };
   const res = await send(registroId);
-  expect(res.status).toBe(400);
-  expect(await snapshot()).toEqual(before);
+  expect(res.status).toBe(200);
+  const result = (await res.json()) as { saleId: string; registroId: string; sent: unknown };
+  expect(result.sent).toBeNull();
+  const [record] = await suite.db
+    .select({ tipoFactura: verifactuRecords.tipoFactura })
+    .from(verifactuRecords)
+    .where(eq(verifactuRecords.id, result.registroId));
+  expect(record).toEqual({ tipoFactura: "R4" });
+  await withTransaction(suite.db, async (tx) => {
+    expect(await caseEventByActionKey(tx, "replace-1")).toMatchObject({
+      kind: "resolved",
+      remedyRegistroId: result.registroId,
+    });
+    expect(await caseEventByActionKey(tx, "written-by-the-send")).toBeUndefined();
+  });
+  expect(sendCalls).toEqual([{ saleId: result.saleId, personId }]);
+  expect(logs).toEqual([
+    {
+      level: "warn",
+      event: "fiscal.replacement_send_failed",
+      fields: { saleId: result.saleId, errorCode: "fiscal.remedy_invalid" },
+    },
+  ]);
+});
+
+it("answers that nothing was sent when reading how the replacement went throws, first time and on a repeat", async () => {
+  const registroId = await refusedOriginal(CUSTOMER);
+  seats.replacementSent = async (tx, saleId) => {
+    sentCalls.push(saleId);
+    await recordCaseEvent(tx, {
+      caseRegistroId: registroId,
+      actionKey: `written-by-the-read-${String(sentCalls.length)}`,
+      kind: "note",
+      personId,
+      action: "written before the read failed",
+      now: TODAY,
+    });
+    throw new Error("the host's record could not be read");
+  };
+  const first = await send(registroId);
+  expect(first.status).toBe(200);
+  const result = (await first.json()) as { saleId: string; registroId: string; sent: unknown };
+  expect(result.sent).toBeNull();
+  const replay = await send(registroId);
+  expect(replay.status).toBe(200);
+  expect(await replay.json()).toEqual(result);
+  await withTransaction(suite.db, async (tx) => {
+    expect(await caseEventByActionKey(tx, "replace-1")).toMatchObject({
+      kind: "resolved",
+      remedyRegistroId: result.registroId,
+    });
+    expect(await caseEventByActionKey(tx, "written-by-the-read-1")).toBeUndefined();
+    expect(await caseEventByActionKey(tx, "written-by-the-read-2")).toBeUndefined();
+  });
+  expect(sendCalls).toHaveLength(1);
+  expect(logs).toEqual([
+    {
+      level: "warn",
+      event: "fiscal.replacement_sent_unread",
+      fields: { saleId: result.saleId, errorCode: null },
+    },
+    {
+      level: "warn",
+      event: "fiscal.replacement_sent_unread",
+      fields: { saleId: result.saleId, errorCode: null },
+    },
+  ]);
 });
