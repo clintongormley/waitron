@@ -320,7 +320,7 @@ Select a name to open that product's own page. You can still publish or schedule
 the warning. Cancelling the scheduled confirmation keeps the date and time you entered.
 
 While someone at the till uses **Filter** to hide an allergen, unreviewed dishes and sizes are
-hidden too. Review the declarations for each size you sell, or choose **Contains none of the 14**,
+hidden too, and greyed in a set menu. Review the declarations for each size you sell, or choose **Contains none of the 14**,
 save, then publish the menu.
 
 With a diet chosen in the till's **Filter**, only dishes with that tick under **Dietary** are shown,

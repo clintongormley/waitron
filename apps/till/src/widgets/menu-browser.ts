@@ -692,8 +692,9 @@ export class TillMenuBrowser extends LitElement {
   }
 
   /** The button for a section or product the index holds, a greyed one for a section only the
-   * unfiltered index holds or a set menu the filter rules out, else nothing; `opens` is the path a section tile opens. A structural
-   * section is drawn from itself, a section shortcut from the copy it opens. */
+   * unfiltered index holds or a set menu the filter rules out, else nothing; `opens` is the path a
+   * section tile opens. A structural section is drawn from itself, a section shortcut from the copy
+   * it opens. */
   #tile(
     ref: DocumentTile | DocumentMember,
     opens: SectionStep[],

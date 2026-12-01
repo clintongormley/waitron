@@ -345,7 +345,7 @@ programar después de leer el aviso. Si cancelas la confirmación de programaci�
 fecha y la hora que introdujiste.
 
 Mientras alguien en la caja usa **Filtros** para ocultar un alérgeno, también se ocultan los platos
-y tamaños sin revisar. Revisa los alérgenos de cada tamaño que vendes, o elige **No contiene
+y tamaños sin revisar, y en un menú aparecen en gris. Revisa los alérgenos de cada tamaño que vendes, o elige **No contiene
 ninguno de los 14**, guarda y publica la carta.
 
 Con una dieta elegida en **Filtros** de la caja, solo se muestran los platos con esa marca en
