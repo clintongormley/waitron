@@ -144,7 +144,8 @@ whose private half only the master key can calculate, owner, 2026-11-04); the ro
 
 Kept for now: `node_id`, `number` (unique together), `made_at`, `made_by`, `received_at`, `parts` JSON (an
 allow-list with no ids or secrets, `packages/db/src/recovery-packs.ts:28-49`). Product code reads the
-whole history back (`packStatus`, `apps/server/src/backup-recovery-pack-status.ts:221`). Rows: 1–3,
+whole history back (`packStatus`, `apps/server/src/backup-recovery-pack-status.ts:221`) (pointer,
+2026-12-01: nothing reads it since A1323 PR 9a). Rows: 1–3,
 plus one per pack remade.
 
 It goes with A1323's one master key, replaced by one saved date on `box` (owner, 2026-11-04).

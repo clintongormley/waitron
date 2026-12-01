@@ -244,7 +244,6 @@ export class RecoveryPackCard extends LitElement {
     return this.status !== null && !this.failed && this.status.masterKey === null;
   }
 
-  /** Offered only once a status has loaded: the dialog's keep date comes from that status. */
   #makeMasterKey(): void {
     if (this.status === null || this.failed) return;
     this.dispatchEvent(new CustomEvent("recovery-pack-make", { bubbles: true, composed: true }));

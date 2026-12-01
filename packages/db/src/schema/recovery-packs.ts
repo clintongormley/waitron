@@ -3,8 +3,9 @@ import { count, id, json, table, ts } from "./columns.js";
 import type { RecoveryPackPartRecord } from "../recovery-packs.js";
 
 /**
- * One row per recovery pack a node has made: what each part held and the checks `packStatus`
- * compares against now, never a key, code, label or fingerprint (`insertRecoveryPack` refuses one).
+ * One row per recovery pack a node made before A1323 PR 9a, never a key, code, label or
+ * fingerprint. Nothing reads or writes it since (the venue's latest pack is the `recovery_pack`
+ * settings document); PR 9b deletes it.
  */
 export const recoveryPacks = table(
   "recovery_packs",
@@ -19,7 +20,6 @@ export const recoveryPacks = table(
     // establishes the person exists when the row is written, and nothing ensures they still exist
     // later, so every reader treats a missing person as "no name".
     madeBy: id("made_by"),
-    // Set once, by `POST /api/backup/recovery-pack/<n>/received` from the person who made the pack.
     receivedAt: ts("received_at"),
     parts: json<RecoveryPackPartRecord[]>("parts").notNull(),
   },

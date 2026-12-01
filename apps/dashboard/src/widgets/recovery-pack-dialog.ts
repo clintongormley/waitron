@@ -113,7 +113,6 @@ export class RecoveryPackDialog extends LitElement {
 
   /**
    * Opens the dialog; `status` is the card's latest answer, which names the pack holding the key.
-   * A new master key needs one: its keep date is that answer's.
    */
   show(status: RecoveryPackStatus, kind?: RecoveryPackDialogKind): void;
   show(status: RecoveryPackStatus | null, kind?: "pack"): void;

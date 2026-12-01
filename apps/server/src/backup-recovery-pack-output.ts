@@ -13,7 +13,8 @@ import { loadRecoveryPackFonts } from "./invoice-font.js";
 import type { Logger } from "./logger.js";
 
 /** The next pack's number, one past the venue's record, and the revision a save of it names. A
- * new-key make only reserves it, so a Print while that key waits can print the same number. */
+ * new-key make does not save it until its confirm, so a Print while that key waits can print the
+ * same number. */
 export async function nextPackNumber(
   tx: Transaction,
 ): Promise<{ number: number; record: PackRecord | null; revision: number }> {

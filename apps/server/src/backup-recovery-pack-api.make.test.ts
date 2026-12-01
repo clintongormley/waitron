@@ -1052,7 +1052,7 @@ describe("the live change", () => {
     expect(new Set(heard.map((r) => r.type))).toEqual(new Set(["settings.recovery_pack"]));
   });
 
-  it("does not come for a refused make or a refused receipt", async () => {
+  it("does not come for a refused make or a refused confirm", async () => {
     const f = fixture();
     await (await f.make(true)).arrayBuffer();
     const heard = await packChanges(async () => {
