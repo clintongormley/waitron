@@ -23,14 +23,20 @@ const LIFT_STYLES = css`
   .draft-row-grip {
     --wt-action-native-icon-color: var(--wt-color-text-muted);
   }
+  /* The tick box's column is empty in the copy, so the quantity follows the grip. */
+  :host .draft-row > .draft-row-open {
+    grid-column: 2 / 4;
+  }
 `;
 
 /**
- * The copy of a dragged row that follows the finger, its centre at the finger. Nothing in it takes
- * focus, and hit-testing passes through it.
+ * The copy of a dragged row that follows the finger, centred across it and hanging below it, so
+ * the heading under the finger stays readable. Nothing in it takes focus, and hit-testing passes
+ * through it.
  */
 export class DraftLift {
   #element?: HTMLElement;
+  #below = 0;
 
   show(parent: Node, row: Element, at: { x: number; y: number }): void {
     this.hide();
@@ -46,6 +52,8 @@ export class DraftLift {
     lines.className = "order-lines";
     const copy = row.cloneNode(true) as Element;
     copy.removeAttribute("data-draft-dragging");
+    copy.removeAttribute("data-last-added");
+    copy.querySelector(".draft-row-lead")?.remove();
     for (const node of copy.querySelectorAll("[data-draft-row]")) {
       node.removeAttribute("data-draft-row");
       node.removeAttribute("data-line-detail");
@@ -59,7 +67,10 @@ export class DraftLift {
     root.append(lines);
     // The basket's styles make the lift their size container too, so it takes the basket's width
     // and the copy sits inset inside it: the copy's rows then lay out as the basket's do.
-    const inset = Number.parseFloat(getComputedStyle(row).getPropertyValue("--wt-space-1")) * 2.5;
+    const tokens = getComputedStyle(row);
+    const inset = Number.parseFloat(tokens.getPropertyValue("--wt-space-1")) * 2.5;
+    // Clears half a one-line course heading and the copy's tilt.
+    this.#below = Number.parseFloat(tokens.getPropertyValue("--wt-space-6"));
     element.style.width = `${containerWidth(basketRoot.host)}px`;
     element.style.height = `${box.height}px`;
     lines.style.width = `${box.width - 2 * inset}px`;
@@ -73,7 +84,7 @@ export class DraftLift {
     const element = this.#element;
     if (element === undefined) return;
     element.style.left = `${at.x - element.offsetWidth / 2}px`;
-    element.style.top = `${at.y - element.offsetHeight / 2}px`;
+    element.style.top = `${at.y + this.#below}px`;
   }
 
   hide(): void {
@@ -114,5 +125,9 @@ export const draftNewCourseStyles = css`
     color: var(--wt-color-primary-text);
     --wt-action-native-icon-color: currentColor;
     font-weight: var(--wt-font-weight-bold);
+  }
+  .draft-new-course[dropping] {
+    border-color: var(--wt-color-primary);
+    background: var(--wt-color-surface-lifted);
   }
 `;

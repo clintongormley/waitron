@@ -41,7 +41,7 @@ export interface DraftPress {
 }
 
 type DropTarget =
-  | { kind: "end" }
+  | { kind: "end"; box: Element }
   | { kind: "group"; group: LayoutGroup; heading: Element | null }
   | { kind: "held"; id: string; heading: Element | null };
 
@@ -246,15 +246,17 @@ export class DraftDrag implements ReactiveController {
     this.#light(this.#target(at));
   }
 
-  /** Lights the course the row would join, not where it cannot go. */
+  /** Lights the course the row would join, or + New course, not where it cannot go. */
   #light(target: DropTarget | undefined): void {
-    const heading =
-      target?.kind === "held" || (target?.kind === "group" && !target.group.invalidTarget)
-        ? target.heading
-        : undefined;
-    if (heading === this.#dropping) return;
+    const lit =
+      target?.kind === "end"
+        ? target.box
+        : target?.kind === "held" || (target?.kind === "group" && !target.group.invalidTarget)
+          ? target.heading
+          : undefined;
+    if (lit === this.#dropping) return;
     this.#dropping?.removeAttribute("dropping");
-    this.#dropping = heading ?? undefined;
+    this.#dropping = lit ?? undefined;
     this.#dropping?.setAttribute("dropping", "");
   }
 
@@ -285,7 +287,8 @@ export class DraftDrag implements ReactiveController {
   #under({ x, y }: { x: number; y: number }, press: DraftPress): DropTarget | undefined {
     const path = pointerElementsAt(x, y);
     if (!path.includes(this.#host)) return undefined;
-    if (path.some((node) => node.hasAttribute("data-draft-new-course"))) return { kind: "end" };
+    const end = path.find((node) => node.hasAttribute("data-draft-new-course"));
+    if (end !== undefined) return { kind: "end", box: end };
     const section = path.find((node) => node.hasAttribute("data-draft-group")) as
       HTMLElement | undefined;
     if (section !== undefined) {

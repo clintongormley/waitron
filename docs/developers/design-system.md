@@ -7166,9 +7166,11 @@ where Remove would refuse, − is disabled at 1 instead), then
 note field focused. A press on the grip that moves `SLOP_PX` drags the row at once, and a press held
 on the row and then moved drags it too; a hold released without moving opens the details and closes
 any opened row. While a row is dragged (`apps/till/src/screens/draft-drag.ts`), a copy of it follows
-the finger, its centre at the finger, nothing in it focusable
-(`apps/till/src/screens/draft-lift.ts`: a `--wt-field-line-width-active` `--wt-color-primary` outline, `--wt-radius-md`, `--wt-shadow-2`, turned −1.5°, `--wt-space-1` × 2.5
-in from each side, laid out at the basket's width so it shows the grip exactly when the row does);
+the finger, centred across it with its top `--wt-space-6` below it, so a course heading under the
+finger reads in full above the copy, nothing in it focusable
+(`apps/till/src/screens/draft-lift.ts`: on `--wt-color-surface` even when it is the newest dish, a `--wt-field-line-width-active` `--wt-color-primary` outline, `--wt-radius-md`, `--wt-shadow-2`, turned −1.5°, `--wt-space-1` × 2.5
+in from each side, laid out at the basket's width so it shows the grip exactly when the row does,
+with no selection box: the quantity follows the grip);
 the row it left is a slot, a `--wt-field-line-width-active` dashed `--wt-color-border` edge with
 `--wt-radius-md` and its content hidden; the course it would join sets its heading's `dropping`,
 never its own course, where a drop changes nothing; the
@@ -7176,7 +7178,9 @@ list scrolls near its edges (`DragEdgeScroll`). After the last course, **+ New c
 (`[data-draft-new-course]`, hidden from assistive technology) is a drop target only: `menu-add` (`lg`) and
 the words in bold `--wt-color-primary-text`, inside a `--wt-field-line-width-active` dashed
 `--wt-color-border` edge,
-`--wt-tap-min` + `--wt-space-1` tall, `--wt-radius-sm` × 2.5, its top `--wt-space-1` × 2.5 below the last row. Remove, Move to… and Fire in the draft bar act on the ticked rows. The selection box is
+`--wt-tap-min` + `--wt-space-1` tall, `--wt-radius-sm` × 2.5, its top `--wt-space-1` × 2.5 below the last row;
+while a drop there would make a new course, its edge turns `--wt-color-primary` on
+`--wt-color-surface-lifted`, as a lit heading does. Remove, Move to… and Fire in the draft bar act on the ticked rows. The selection box is
 a `checkbox` named by the dish, its quantity, its guest and its second line, with each answer after
 its question (“Doneness: Medium”), so rows of one dish that differ in any of those read differently.
 Spec: §4 and §14.4 of `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
