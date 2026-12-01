@@ -34,6 +34,11 @@ export const basketStyles = [
       z-index: 1;
     }
 
+    /* The shared bar caps Back at a third of its width; here the order's title gives way instead. */
+    wt-top-bar::part(back) {
+      max-inline-size: none;
+    }
+
     @media ${unsafeCSS(LANDSCAPE_PHONE)} {
       wt-top-bar::part(back-label) {
         font-size: var(--wt-font-size-sm);
