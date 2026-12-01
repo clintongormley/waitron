@@ -295,6 +295,21 @@ describe("takeFirstCopy", () => {
     },
   );
 
+  it("takes its first copy when the membership read reaches its deadline", async () => {
+    await writeKey();
+    const good = await fixture("membership-timeout", [
+      { id: SPARE, publicKey: spareKeys.publicKey },
+    ]);
+    const objectStore = await storeWithPointer(generation(1));
+    const read = (signal: AbortSignal) =>
+      new Promise<never>((_, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    const r = run({ membership: { db, read }, objectStore, restoreGeneration: copyOf(good) });
+
+    await expect(r.done).resolves.toBe("ready");
+  }, 10_000);
+
   it("ignores a pointer another key signed", async () => {
     await writeKey();
     const good = await fixture("good-other-key", [{ id: SPARE, publicKey: spareKeys.publicKey }]);
