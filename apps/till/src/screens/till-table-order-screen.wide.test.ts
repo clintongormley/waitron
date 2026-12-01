@@ -1,6 +1,7 @@
 /// <reference types="@vitest/browser-playwright" />
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
+import { noOrderWarning } from "../../test/table-warning.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import type { TillProduct } from "../api/menu-api.js";
@@ -8,7 +9,7 @@ import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { OPENING_LIMIT_MS } from "./order-columns.js";
 import {
@@ -21,6 +22,7 @@ import {
   openRowControls,
   PAGE_PADDING,
   resized,
+  showView,
   tap,
   scrollSettled,
   wideMenuBody,
@@ -160,6 +162,35 @@ const paying = () => ({
   bills: [footerBill],
   lines: [storedDish, storedExtra, storedServed],
   draftStore: draftOf([beer]),
+});
+
+it("aligns the phone bill row and order headings with the warning strip's content", async () => {
+  await page.viewport(390, 844);
+  const { el } = await mountWidget<TillTableOrderScreen>("till-table-order-screen", {
+    ...paying(),
+    draftStore: new DraftStore(),
+    lines: [],
+    orderId: footerBill.workingOrderId,
+    tables: [{ ...seated, readyToServe: 0, signals: [noOrderWarning()] }],
+    canSnoozeWarnings: true,
+    allergyView: allergic,
+  });
+  await showView(el, "order");
+  const band = root(el).querySelector("till-table-warning-band")!;
+  await band.updateComplete;
+  const strip = band.shadowRoot!.querySelector("[data-table-warning-band]")!;
+  const box = (el: Element) => el.getBoundingClientRect();
+  const bill = box(root(el).querySelector(".head-bill-controls")!);
+  const allergy = box(root(el).querySelector("[data-allergy-heading] .allergy-summary")!);
+  const draft = box(root(el).querySelector("#draft-title")!);
+  const charge = box(root(el).querySelector(".pay h2")!);
+  const start = box(strip.querySelector("span")!).left;
+  const end = box(strip.querySelector("button")!).right;
+  expect(start).toBeGreaterThan(box(strip).left);
+  expect(end).toBeLessThan(box(strip).right);
+  expect([bill.left, allergy.left, draft.left, charge.left]).toEqual([start, start, start, start]);
+  expect(bill.right).toBeCloseTo(end);
+  expect(bill.top).toBeGreaterThanOrEqual(box(strip).bottom);
 });
 
 describe.each(kinds)("the table order side by side on %s", (_, handheld) => {

@@ -1,4 +1,6 @@
-import { css } from "lit";
+import { css, unsafeCSS } from "lit";
+import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { DRAFT_GRIP_MIN_WIDTH } from "../widgets/draft-row.js";
 
 export const orderLayoutStyles = css`
   .ordering {
@@ -25,6 +27,17 @@ export const orderLayoutStyles = css`
 
   .screen {
     --order-end-reach: calc(var(--screen-inline) + var(--wt-screen-edge, 0px));
+  }
+
+  @media ${unsafeCSS(PHONE_WIDTH)} {
+    .screen:not(.columns) :is(.head-actions, .allergy-heading, .draft-pane) {
+      padding-inline: var(--wt-space-2);
+    }
+
+    /* Give the draft rows room for their grip without taking the gutter from the headings. */
+    .screen:not(.columns) .draft-section > till-basket {
+      margin-inline: clamp(calc(-1 * var(--wt-space-2)), (100% - ${DRAFT_GRIP_MIN_WIDTH}) / 2, 0px);
+    }
   }
 
   [data-order-top-bar] {
