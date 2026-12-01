@@ -49,7 +49,7 @@ it("asks of the bill a refusal names when this till holds no edit state for it, 
   expect(host.say).not.toHaveBeenCalled();
 });
 
-it("says another till has answered when the bill read after the refusal no longer needs asking", async () => {
+it("says the question no longer needs answering when the read after a refusal finds nothing to ask", async () => {
   const retrieveWorkingOrder = vi.fn().mockResolvedValue({ id: "wo-4", revision: 9 });
   const { asking, host, sheet } = await question({ retrieveWorkingOrder }, { fromCopy: false });
 
@@ -59,7 +59,7 @@ it("says another till has answered when the bill read after the refusal no longe
   expect(host.say).toHaveBeenCalledOnce();
   expect(sheet()).toBeNull();
   expect(en["copied_bill.answered_elsewhere"]).toBe(
-    "Another till has answered “Has this table paid?” for this bill. Try again.",
+    "“Has this table paid?” no longer needs answering for this bill: it was answered, or the bill closed, on another device. Check the bill before trying again.",
   );
   expect(es["copied_bill.answered_elsewhere"]).toContain(`«${es["copied_bill.heading"]}»`);
   expect(es["copied_bill.answered_elsewhere"]).not.toBe(en["copied_bill.answered_elsewhere"]);
