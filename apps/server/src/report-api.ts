@@ -51,7 +51,8 @@ import { requirePeriod, requireRange } from "@waitron/server-kit";
 import { formatCategorySalesPage } from "./category-sales-page.js";
 import { toLanguage } from "./personal-data-export-api.js";
 import { listAccountantExport, renderAccountantWorkbook } from "./accountant-export.js";
-import { renderCorrectionsWorkbook } from "./corrections-report.js";
+import { renderCorrectionsWorkbook, renderWrongVatRatesWorkbook } from "./corrections-report.js";
+import { readWrongVatRates } from "./wrong-vat-rates.js";
 import { listFreeItems } from "./free-items.js";
 import { workbookDownloadHeaders } from "./xlsx-workbook.js";
 import { resolveSessionLocale } from "./session-locale.js";
@@ -334,7 +335,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
       const sessionId = requireManagementSession(c);
       const year = requireYear(c.req.query("year"));
       const { period } = requireLiquidationPeriod(c.req.query("period"));
-      const { corrections, free } = await gated(
+      const { corrections, free, wrong } = await gated(
         sessionId,
         REPORT_EXPORT_PERMISSION,
         async (tx) => ({
@@ -343,12 +344,31 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
             year,
             period,
           }),
+          wrong: await readWrongVatRates(tx, { year, period }),
         }),
       );
       return c.body(
-        await renderCorrectionsWorkbook(corrections, free, toLanguage(deps.venueLocale)),
+        await renderCorrectionsWorkbook(corrections, free, toLanguage(deps.venueLocale), wrong),
         200,
         workbookDownloadHeaders(`corrections-${corrections.madeIn}.xlsx`),
+      );
+    }),
+  );
+
+  app.get("/management-api/reports/wrong-vat-rates", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const recordingId = requireBodyUuid(c.req.query("recording"), "recording");
+      const blocks = await gated(sessionId, REPORT_EXPORT_PERMISSION, (tx) =>
+        readWrongVatRates(tx, { recordingId }),
+      );
+      if (blocks.length === 0) {
+        throw new AppError("management.request_invalid", { field: "recording" });
+      }
+      return c.body(
+        await renderWrongVatRatesWorkbook(blocks, toLanguage(deps.venueLocale)),
+        200,
+        workbookDownloadHeaders(`wrong-vat-rates-${blocks[0]!.recordedOn}.xlsx`),
       );
     }),
   );

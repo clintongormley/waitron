@@ -1,13 +1,156 @@
 import { formatInvoiceNumber } from "@waitron/core";
 import type { VatCorrections } from "@waitron/reporting";
+import { toScale, type Decimal } from "@waitron/shared";
 import type { FreeItem } from "./free-items.js";
 import { CORRECTIONS_REPORT_WORDS } from "./i18n/corrections-report.js";
-import { numeric, renderWorkbook, type Cell } from "./xlsx-workbook.js";
+import { numeric, renderWorkbook, type Cell, type WorkbookSheet } from "./xlsx-workbook.js";
+import type {
+  WrongVatRateBlock,
+  WrongVatRateFigures,
+  WrongVatRatePeriod,
+} from "./wrong-vat-rates.js";
+
+type Words = (typeof CORRECTIONS_REPORT_WORDS)["en" | "es"];
+
+const invoiceText = (invoice: { seriesCode: string; number: number } | null): string | null =>
+  invoice === null ? null : formatInvoiceNumber(invoice.seriesCode, invoice.number);
+
+function percent(words: Words, rate: Decimal): string {
+  return words.wrongPercent(rate.replace(/\.?0+$/, ""));
+}
+
+function dayText(words: Words, day: string, withYear = true): string {
+  const [year, month, date] = day.split("-");
+  const text = `${Number(date)} ${words.wrongMonths[Number(month) - 1]}`;
+  return withYear ? `${text} ${year}` : text;
+}
+
+function wrongTable(
+  words: Words,
+  block: WrongVatRateBlock,
+  periods: readonly WrongVatRatePeriod[],
+  periodHeading: string,
+): Cell[][] {
+  const right = percent(words, block.rightRate);
+  const amounts = (figures: WrongVatRateFigures | { [K in keyof WrongVatRateFigures]: null }) =>
+    [figures.priceCharged, figures.vatCharged, figures.vatAtRightRate, figures.difference].map(
+      (value) => (value === null ? null : numeric(value)),
+    );
+  const rows: Cell[][] = [
+    [
+      periodHeading,
+      ...words.wrongColumns,
+      block.direction === "short" ? words.wrongShort : words.wrongOverpaid,
+    ],
+  ];
+  for (const { period, lines, totals } of periods) {
+    for (const line of lines) {
+      const [price, charged, atRight, difference] = amounts(line);
+      const menu =
+        line.setMenu === undefined
+          ? null
+          : line.setMenu.name +
+            (line.setMenu.price === null ? "" : words.wrongMenuPrice(line.setMenu.price));
+      const note =
+        "checkByHand" in line
+          ? words.wrongCheckByHand(menu!)
+          : menu !== null
+            ? words.wrongShare(menu)
+            : line.voided
+              ? words.wrongVoided
+              : undefined;
+      rows.push([
+        line.period,
+        line.mealDay,
+        invoiceText(line.invoice),
+        invoiceText(line.corrects),
+        { number: toScale(line.quantity, 3), places: 3 },
+        price,
+        line.rateCharged === null ? null : percent(words, line.rateCharged),
+        charged,
+        right,
+        atRight,
+        difference,
+        note,
+      ]);
+    }
+    const bold = (value: Decimal): Cell => ({ number: toScale(value, 2), bold: true });
+    rows.push([
+      { text: period, bold: true },
+      { text: words.wrongLines(lines.length), bold: true },
+      null,
+      null,
+      null,
+      bold(totals.priceCharged),
+      null,
+      bold(totals.vatCharged),
+      null,
+      bold(totals.vatAtRightRate),
+      bold(totals.difference),
+    ]);
+  }
+  return rows;
+}
+
+/** The accountant's sheet of wrong takeaway VAT rates: each block a bold title, two plain lines and
+ * its table, with what was found since its recording below under its own heading. */
+export function wrongVatRatesSheet(
+  blocks: readonly WrongVatRateBlock[],
+  language: "en" | "es",
+  periodKind: "quarter" | "month",
+): WorkbookSheet {
+  const words = CORRECTIONS_REPORT_WORDS[language];
+  const periodHeading = periodKind === "quarter" ? words.wrongQuarter : words.wrongMonth;
+  const rows: Cell[][] = blocks.length === 0 ? [[words.wrongNothing]] : [];
+  for (const [index, block] of blocks.entries()) {
+    if (index > 0) rows.push([]);
+    const right = percent(words, block.rightRate);
+    rows.push(
+      [
+        {
+          text: words.wrongTitle(
+            block.variant === null ? block.product : `${block.product}, ${block.variant}`,
+          ),
+          bold: true,
+        },
+      ],
+      [
+        words.wrongStory({
+          charged:
+            block.ratesCharged.length === 0
+              ? null
+              : block.ratesCharged.map((rate) => percent(words, rate)).join(words.wrongAnd),
+          right,
+          startsOn: dayText(words, block.startsOn),
+          recordedOn: dayText(words, block.recordedOn),
+          recordedBy: block.recordedBy,
+          salesFrom: dayText(words, block.recordedOn, false),
+        }),
+      ],
+      [`${words.wrongDirection[block.direction]} ${words.wrongBasis}`],
+    );
+    if (block.periods.length > 0)
+      rows.push(...wrongTable(words, block, block.periods, periodHeading));
+    if (block.found.length > 0) {
+      rows.push([words.wrongFound], ...wrongTable(words, block, block.found, periodHeading));
+    }
+  }
+  return { name: words.wrongSheet, rows };
+}
+
+/** The download offered straight after a correction is recorded: its sheet alone. */
+export function renderWrongVatRatesWorkbook(
+  blocks: readonly WrongVatRateBlock[],
+  language: "en" | "es",
+): Promise<Uint8Array<ArrayBuffer>> {
+  return renderWorkbook([wrongVatRatesSheet(blocks, language, "quarter")]);
+}
 
 export function renderCorrectionsWorkbook(
   corrections: VatCorrections,
   free: readonly FreeItem[],
   language: "en" | "es",
+  wrong: readonly WrongVatRateBlock[],
 ): Promise<Uint8Array<ArrayBuffer>> {
   const words = CORRECTIONS_REPORT_WORDS[language];
   const summary: Cell[][] =
@@ -54,5 +197,6 @@ export function renderCorrectionsWorkbook(
     { name: words.summarySheet, rows: [words.summaryColumns, ...summary] },
     { name: words.rowsSheet, rows: [words.rowColumns, ...rows] },
     { name: words.freeSheet, rows: [words.freeColumns, ...given] },
+    wrongVatRatesSheet(wrong, language, corrections.madeIn.endsWith("T") ? "quarter" : "month"),
   ]);
 }

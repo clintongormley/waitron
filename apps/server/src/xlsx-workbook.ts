@@ -6,11 +6,17 @@ const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const SHEET = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const WORKSHEET_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
-const STYLES = `${XML}<styleSheet xmlns="${SHEET}"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.000"/></numFmts><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+const STYLES = `${XML}<styleSheet xmlns="${SHEET}"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.000"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="2" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
 /** Undefined omits a cell without shifting later columns. A number shows two places by default;
  * zero selects General format. */
-export type Cell = string | null | undefined | { number: Decimal; places?: 0 | 3 };
+export type Cell =
+  | string
+  | null
+  | undefined
+  | { text: string; bold: true }
+  | { number: Decimal; places?: 0 | 3 }
+  | { number: Decimal; bold: true };
 const numberStyle = { 0: 0, 2: 1, 3: 2 };
 export const numeric = (value: string): Cell => ({ number: toScale(decimal(value), 2) });
 
@@ -47,9 +53,13 @@ async function worksheet(rows: readonly (readonly Cell[])[]): Promise<string> {
         .map((cell, column) => {
           if (cell === undefined) return "";
           const reference = `${columnName(column)}${index + 1}`;
-          return cell !== null && typeof cell === "object"
-            ? `<c r="${reference}" t="n" s="${numberStyle[cell.places ?? 2]}"><v>${cell.number}</v></c>`
-            : `<c r="${reference}" t="inlineStr"><is><t xml:space="preserve">${xmlText(cell ?? "")}</t></is></c>`;
+          if (cell !== null && typeof cell === "object" && "number" in cell) {
+            const style = "bold" in cell ? 4 : numberStyle[cell.places ?? 2];
+            return `<c r="${reference}" t="n" s="${style}"><v>${cell.number}</v></c>`;
+          }
+          const [text, style] =
+            cell !== null && typeof cell === "object" ? [cell.text, ' s="3"'] : [cell ?? "", ""];
+          return `<c r="${reference}" t="inlineStr"${style}><is><t xml:space="preserve">${xmlText(text)}</t></is></c>`;
         })
         .join("")}</row>`,
     );

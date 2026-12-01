@@ -2,7 +2,8 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { strFromU8, unzipSync } from "fflate";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it } from "vitest";
-import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
+import { CORE_MIGRATIONS, takeawayVatCorrections, withTransaction } from "@waitron/db";
+import { createProduct } from "@waitron/menu";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { seedSale, seedVenueWithSeries, TICKET } from "@waitron/reporting/test/fixtures.js";
@@ -11,12 +12,13 @@ import type { SupportedLocale } from "@waitron/shared";
 import { CORRECTIONS_REPORT_WORDS } from "./i18n/corrections-report.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { mountReportApi } from "./report-api.js";
-import { row } from "./testing/xlsx-rows.js";
+import { row, sheetNamed, worksheetRows } from "./testing/xlsx-rows.js";
 
 describe("corrections download", () => {
   let nodeId = "";
   let managerCookie = "";
   let supervisorCookie = "";
+  let managerId = "";
   const suite = useVenueDb({ migrations: [CORE_MIGRATIONS], timeoutMs: 60_000 });
 
   beforeEach(async () => {
@@ -56,17 +58,45 @@ describe("corrections download", () => {
           personId: person!.id,
         });
         const cookie = `${MANAGEMENT_COOKIE}=${session.token}`;
-        if (role === "manager") managerCookie = cookie;
-        else supervisorCookie = cookie;
+        if (role === "manager") {
+          managerCookie = cookie;
+          managerId = person!.id;
+        } else supervisorCookie = cookie;
       }
     });
   });
 
-  const send = (query: string, cookie: string, venueLocale: SupportedLocale = "en-GB") => {
+  const send = (
+    query: string,
+    cookie: string,
+    venueLocale: SupportedLocale = "en-GB",
+    report = "corrections",
+  ) => {
     const app = new Hono();
     mountReportApi(app, { db: suite.db, cfg: { nodeId }, venueLocale }, () => {});
-    return app.request(`/management-api/reports/corrections?${query}`, { headers: { cookie } });
+    return app.request(`/management-api/reports/${report}?${query}`, { headers: { cookie } });
   };
+
+  const RECORDING = "0b5f2b9e-7c1d-4d0e-9a51-3f7a3d2c9e10";
+  const recordWine = () =>
+    withTransaction(suite.db, async (tx) => {
+      const wine = await createProduct(tx, {
+        categoryId: null,
+        name: "Bottle of house red",
+        pricingUnit: "each",
+        unitPrice: "8.00",
+        takeawayVatRate: "10.00",
+      });
+      await tx.insert(takeawayVatCorrections).values({
+        recordingId: RECORDING,
+        productId: wine.id,
+        rate: 2100,
+        startsOn: "2026-09-15",
+        recordedOn: "2026-11-29",
+        recordedAt: "2026-11-29T10:00:00.000Z",
+        recordedBy: managerId,
+      });
+    });
 
   const sheets = async (response: Response) => {
     const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
@@ -185,5 +215,73 @@ describe("corrections download", () => {
       expect(body.error.code).toBe(code);
       if (field !== undefined) expect(body.error.params).toEqual({ field });
     }
+  });
+
+  describe("wrong VAT rates", () => {
+    it.each([
+      ["en-GB", "en"],
+      ["es-ES", "es"],
+    ] as const)(
+      "serves the instant download of one recording as its sheet alone (%s)",
+      async (locale, language) => {
+        const words = CORRECTIONS_REPORT_WORDS[language];
+        await recordWine();
+        const response = await send(
+          `recording=${RECORDING}`,
+          managerCookie,
+          locale,
+          "wrong-vat-rates",
+        );
+        expect(response.status).toBe(200);
+        expect(response.headers.get("content-disposition")).toBe(
+          'attachment; filename="wrong-vat-rates-2026-11-29.xlsx"',
+        );
+        expect(response.headers.get("cache-control")).toBe("no-store");
+        const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
+        expect(strFromU8(files["xl/workbook.xml"]!).match(/<sheet /g)).toHaveLength(1);
+        const rows = worksheetRows(sheetNamed(files, words.wrongSheet)!);
+        expect(rows[0]).toEqual([words.wrongTitle("Bottle of house red")]);
+        expect(rows).toHaveLength(3);
+      },
+    );
+
+    it("adds the sheet to the corrections workbook of the quarter it was recorded in, and says nothing was recorded in another", async () => {
+      await recordWine();
+      const words = CORRECTIONS_REPORT_WORDS.en;
+      const fourth = unzipSync(
+        new Uint8Array(await (await send("year=2026&period=4T", managerCookie)).arrayBuffer()),
+      );
+      expect(worksheetRows(sheetNamed(fourth, words.wrongSheet)!)[0]).toEqual([
+        words.wrongTitle("Bottle of house red"),
+      ]);
+      const third = unzipSync(
+        new Uint8Array(await (await send("year=2026&period=3T", managerCookie)).arrayBuffer()),
+      );
+      expect(worksheetRows(sheetNamed(third, words.wrongSheet)!)).toEqual([[words.wrongNothing]]);
+    });
+
+    it("refuses a person without report.export, a missing session, and a missing, malformed or unknown recording", async () => {
+      await recordWine();
+      for (const [query, cookie, status, code, field] of [
+        [`recording=${RECORDING}`, supervisorCookie, 403, "authorization.not_permitted", undefined],
+        [`recording=${RECORDING}`, "", 401, "management_session.required", undefined],
+        ["", managerCookie, 400, "management.request_invalid", "recording"],
+        ["recording=wine", managerCookie, 400, "management.request_invalid", "recording"],
+        [
+          "recording=7e0c1a52-4b3f-4f8e-8d2a-1c9b0e6f5a43",
+          managerCookie,
+          400,
+          "management.request_invalid",
+          "recording",
+        ],
+      ] as const) {
+        const response = await send(query, cookie, "en-GB", "wrong-vat-rates");
+        expect(response.status).toBe(status);
+        expect(response.headers.get("content-disposition")).toBeNull();
+        const body = (await response.json()) as { error: { code: string; params?: unknown } };
+        expect(body.error.code).toBe(code);
+        if (field !== undefined) expect(body.error.params).toEqual({ field });
+      }
+    });
   });
 });

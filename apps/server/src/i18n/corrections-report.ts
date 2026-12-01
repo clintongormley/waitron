@@ -1,3 +1,14 @@
+/** A wrong-rate block's dates and rates, already written in the sheet's language. */
+export interface WrongVatStory {
+  /** Null when no listed line names a rate. */
+  charged: string | null;
+  right: string;
+  startsOn: string;
+  recordedOn: string;
+  recordedBy: string;
+  salesFrom: string;
+}
+
 export const CORRECTIONS_REPORT_WORDS = {
   en: {
     summarySheet: "Summary",
@@ -47,6 +58,55 @@ export const CORRECTIONS_REPORT_WORDS = {
       "Reason",
       "Note",
     ],
+    wrongSheet: "Wrong VAT rates",
+    wrongNothing: "No wrong VAT rates recorded in this period",
+    wrongTitle: (product: string) => `Wrong takeaway VAT rate — ${product}`,
+    wrongMonths: [
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
+    ],
+    wrongPercent: (rate: string) => `${rate}%`,
+    wrongAnd: " and ",
+    wrongStory: (story: WrongVatStory) =>
+      `${story.charged === null ? "Should" : `Charged ${story.charged}; should`} have been ${story.right} from ${story.startsOn}. Recorded ${story.recordedOn} by ${story.recordedBy}; sales from ${story.salesFrom} take ${story.right}.`,
+    wrongDirection: {
+      short: "Rate too low: the VAT short is owed.",
+      overpaid:
+        "Rate too high: the VAT overpaid was declared in an earlier return, and your accountant decides whether to ask for that return to be corrected.",
+    },
+    wrongBasis:
+      "Customers' tickets stay as they were and nothing was sent to AEAT. Each line is worked out treating the price charged as including the right rate.",
+    wrongFound: "Found since it was recorded",
+    wrongQuarter: "Quarter",
+    wrongMonth: "Month",
+    wrongColumns: [
+      "Meal day",
+      "Invoice",
+      "Corrects",
+      "Qty",
+      "Price charged",
+      "Rate charged",
+      "VAT charged",
+      "Right rate",
+      "VAT at right rate",
+    ],
+    wrongShort: "VAT short",
+    wrongOverpaid: "VAT overpaid",
+    wrongLines: (count: number) => (count === 1 ? "1 line" : `${count} lines`),
+    wrongShare: (menu: string) => `Share of ${menu}`,
+    wrongCheckByHand: (menu: string) => `Check by hand: share of ${menu}`,
+    wrongMenuPrice: (price: string) => ` (set menu ${price})`,
+    wrongVoided: "Invoice voided",
   },
   es: {
     summarySheet: "Resumen",
@@ -96,5 +156,54 @@ export const CORRECTIONS_REPORT_WORDS = {
       "Motivo",
       "Nota",
     ],
+    wrongSheet: "Tipos de IVA erróneos",
+    wrongNothing: "No hay tipos de IVA erróneos registrados en este periodo",
+    wrongTitle: (product: string) => `Tipo de IVA para llevar erróneo — ${product}`,
+    wrongMonths: [
+      "ene",
+      "feb",
+      "mar",
+      "abr",
+      "may",
+      "jun",
+      "jul",
+      "ago",
+      "sep",
+      "oct",
+      "nov",
+      "dic",
+    ],
+    wrongPercent: (rate: string) => `${rate.replace(".", ",")} %`,
+    wrongAnd: " y ",
+    wrongStory: (story: WrongVatStory) =>
+      `${story.charged === null ? "Debía" : `Se cobró el ${story.charged}; debía`} ser el ${story.right} desde el ${story.startsOn}. Registrado el ${story.recordedOn} por ${story.recordedBy}; las ventas desde el ${story.salesFrom} llevan el ${story.right}.`,
+    wrongDirection: {
+      short: "Tipo demasiado bajo: se debe el IVA que falta.",
+      overpaid:
+        "Tipo demasiado alto: el IVA pagado de más se declaró en una autoliquidación anterior, y su asesor decide si pide que se rectifique.",
+    },
+    wrongBasis:
+      "Los tiques de los clientes quedan como estaban y no se envió nada a la AEAT. Cada línea se calcula tomando el precio cobrado como si incluyera el tipo correcto.",
+    wrongFound: "Encontrado después de registrarlo",
+    wrongQuarter: "Trimestre",
+    wrongMonth: "Mes",
+    wrongColumns: [
+      "Día de la comida",
+      "Factura",
+      "Rectifica",
+      "Cant.",
+      "Precio cobrado",
+      "Tipo cobrado",
+      "IVA cobrado",
+      "Tipo correcto",
+      "IVA al tipo correcto",
+    ],
+    wrongShort: "IVA que falta",
+    wrongOverpaid: "IVA pagado de más",
+    wrongLines: (count: number) => (count === 1 ? "1 línea" : `${count} líneas`),
+    wrongShare: (menu: string) => `Parte de ${menu}`,
+    wrongCheckByHand: (menu: string) => `Revisar a mano: parte de ${menu}`,
+    wrongMenuPrice: (price: string) => ` (menú ${price})`,
+    wrongVoided: "Factura anulada",
   },
 } as const;

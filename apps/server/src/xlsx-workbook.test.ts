@@ -80,7 +80,30 @@ describe("renderWorkbook", () => {
     expect(styles).toContain('<numFmt numFmtId="164" formatCode="0.000"/>');
     const formats = [...styles.matchAll(/<cellXfs count="(\d+)">([\s\S]*?)<\/cellXfs>/g)][0]!;
     const xfs = [...formats[2]!.matchAll(/<xf numFmtId="(\d+)"/g)].map((xf) => xf[1]);
-    expect(xfs).toEqual(["0", "2", "164"]);
-    expect(formats[1]).toBe("3");
+    expect(xfs).toEqual(["0", "2", "164", "0", "2"]);
+    expect(formats[1]).toBe("5");
+  });
+  it("a bold text cell and a bold two-place number cell use the bold font", async () => {
+    const files = unzipSync(
+      await renderWorkbook([
+        {
+          name: "Bold",
+          rows: [[{ text: "Total", bold: true }, { number: decimal("1.50"), bold: true }, "plain"]],
+        },
+      ]),
+    );
+    const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]!);
+    expect(sheet).toContain(
+      '<c r="A1" t="inlineStr" s="3"><is><t xml:space="preserve">Total</t></is></c>',
+    );
+    expect(sheet).toContain('<c r="B1" t="n" s="4"><v>1.50</v></c>');
+    expect(sheet).toContain('<c r="C1" t="inlineStr"><is>');
+    const styles = strFromU8(files["xl/styles.xml"]!);
+    expect(styles).toContain(
+      '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>',
+    );
+    const xfs = [...styles.match(/<cellXfs[\s\S]*?<\/cellXfs>/)![0].matchAll(/<xf [^>]*>/g)];
+    expect(xfs[3]![0]).toContain('numFmtId="0" fontId="1"');
+    expect(xfs[4]![0]).toContain('numFmtId="2" fontId="1"');
   });
 });
