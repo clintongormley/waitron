@@ -11,7 +11,6 @@ import {
   takeawayVatCorrections,
   withTransaction,
   workingOrders,
-  workingOrderLines,
   type Transaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -38,9 +37,14 @@ import { giveBackCash } from "./testing/invoice-correction.js";
 import { cashContribution, inTx as partyInTx } from "./testing/party-venue.js";
 import {
   addSpecLunch,
+  discountSpecLine,
+  groupLunchBillByHand,
   lunchBill,
   setupSetMenuSpecVenue,
+  specGrouping,
+  specRows,
   specSaleLines,
+  type SpecLunch,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
@@ -210,7 +214,8 @@ async function giveBack(
 /**
  * Files a corrective of `gross` off `lineIds` of `saleId` on a clock reading `iso` through core's
  * `recordCorrection`, with no money moved: a full invoice made from a receipt is never settled
- * itself, so the Give back press refuses it.
+ * itself, so the Give back press refuses it. `withoutGross` files the lines with no gross and no
+ * VAT split, as the corrective-invoice remedy's request may (`record-remedy-corrective-http.ts`).
  */
 async function fileCorrective(
   s: Shop,
@@ -218,6 +223,7 @@ async function fileCorrective(
   saleId: string,
   gross: string,
   lineIds: string[],
+  withoutGross = false,
 ): Promise<string> {
   const sessionId = await adminSession(s);
   return inTx(s.venue, async (tx) => {
@@ -243,12 +249,16 @@ async function fileCorrective(
       ),
       correctsSaleId: brandSaleId(saleId),
       total: negateDecimal(preview.gross),
-      lines: preview.lines,
-      partialVatBreakdown: preview.vatBreakdown.map(({ rate, base, tax }) => ({
-        rate,
-        base: negateDecimal(base),
-        tax: negateDecimal(tax),
-      })),
+      ...(withoutGross
+        ? { lines: preview.lines.map((line) => ({ ...line, lineGross: null })) }
+        : {
+            lines: preview.lines,
+            partialVatBreakdown: preview.vatBreakdown.map(({ rate, base, tax }) => ({
+              rate,
+              base: negateDecimal(base),
+              tax: negateDecimal(tax),
+            })),
+          }),
       authz: { sessionId },
       clock: clockAtIso(iso),
       ...(full && { fullInvoice: true as const }),
@@ -829,6 +839,31 @@ describe("readWrongVatRates, correctives and voids", () => {
     });
   });
 
+  it("lists a corrective filed without a gross at the gross its VAT group gives it", async () => {
+    const s = await shop();
+    const iso = "2026-11-07T12:00:00.000Z";
+    await sell(s, iso, "takeaway", [{ productId: s.wine, quantity: "2" }]);
+    const sold = await soldAt(s, iso, s.wine);
+    await fileCorrective(s, "2026-11-10T12:00:00.000Z", sold.saleId, "8.00", sold.lineIds, true);
+    const [filed] = await s.venue.db
+      .select({ lineGross: saleLines.lineGross })
+      .from(saleLines)
+      .where(sql`${saleLines.correctsLineId} = ${sold.lineIds[0]!}`);
+    expect(filed!.lineGross).toBeNull();
+    const recordingId = await correct(s, s.wine, 2100, RECORDED);
+
+    const [block] = await read(s.venue, recordingId);
+
+    expect(
+      block!.periods
+        .flatMap((period) => period.lines)
+        .map((line) => [line.priceCharged, line.vatCharged, line.vatAtRightRate, line.difference]),
+    ).toEqual([
+      ["16.00", "1.45", "2.78", "1.33"],
+      ["-8.00", "-0.73", "-1.39", "-0.66"],
+    ]);
+  });
+
   it("leaves out a refund issued after the recording, keeping its sale, beside a correction recorded later", async () => {
     const s = await shop();
     const iso = "2026-11-07T12:00:00.000Z";
@@ -1058,27 +1093,42 @@ describe("readWrongVatRates, variants and overlaps", () => {
 
 describe("readWrongVatRates, takeaway set menus", () => {
   /**
-   * The Lunch menu at 14.00 (Soup 5.50 and Hake 12.50 at 10%, Lemonade 3.50 at `lemonade`) taken
-   * away and paid now: answers the filed rows.
+   * The Lunch menu at 14.00 (Soup 5.50 and Hake 12.50 at 10%, Lemonade 3.50 at `lemonade`), or two of
+   * them, taken away and paid now after `beforePaying`: answers the filed rows.
    */
-  async function lunchSold(lemonade: string) {
+  async function lunchSold(
+    lemonade: string,
+    {
+      twice = false,
+      prices = [550, 1250, 350],
+      beforePaying,
+    }: {
+      twice?: boolean;
+      prices?: [number, number, number];
+      beforePaying?: (spec: SpecVenue, billId: string, lunch: SpecLunch) => Promise<void>;
+    } = {},
+  ) {
     const spec = await setupSetMenuSpecVenue(suite.db);
     const lunch = await addSpecLunch(spec);
     await partyInTx(spec.venue, async (tx) => {
-      for (const [dish, price] of [
-        ["Soup", 550],
-        ["Hake", 1250],
+      for (const [productId, price] of [
+        [spec.productIds.Soup, prices[0]],
+        [spec.productIds.Hake, prices[1]],
+        [lunch.lemonadeId, prices[2]],
       ] as const)
-        await tx
-          .update(products)
-          .set({ unitPrice: price })
-          .where(eq(products.id, spec.productIds[dish]));
+        await tx.update(products).set({ unitPrice: price }).where(eq(products.id, productId));
       await setTakeawayVatRate(tx, lunch.lemonadeId, lemonade);
     });
-    const bill = await lunchBill(spec, lunch);
-    await cashContribution(spec.venue, bill.tabId, "14.00");
+    const more = twice ? [lunch.items.Soup, lunch.items.Hake, lunch.items.Lemonade] : [];
+    const bill = await lunchBill(spec, lunch, lunch.versionId, more);
+    await beforePaying?.(spec, bill.tabId, lunch);
+    const { total } = await specGrouping(spec, bill.tabId);
+    await cashContribution(spec.venue, bill.tabId, (total / 100).toFixed(2));
     return { spec, lunch, bill, rows: await specSaleLines(spec, bill.tabId) };
   }
+
+  const lemonadeLines = (block: Awaited<ReturnType<typeof correctedToTwentyOne>>) =>
+    block.periods.flatMap((period) => period.lines);
 
   /** Corrects `productId` to 21% from 1 Nov 2026, recorded far ahead, and reads its one block. */
   async function correctedToTwentyOne(spec: SpecVenue, productId: string) {
@@ -1164,36 +1214,109 @@ describe("readWrongVatRates, takeaway set menus", () => {
     });
   });
 
-  it("lists the same menu as a row to check by hand, with no difference, when a dish's weight cannot be read", async () => {
-    const { spec, lunch, bill, rows } = await lunchSold("10.00");
-    // Issue refuses a weighed dish with no a la carte price, so the state is made after it, past
-    // the trigger that keeps a closed order's lines as they were.
-    const guard = "working_order_lines_require_open_parent_update";
-    await partyInTx(spec.venue, async (tx) => {
-      const [{ ddl }] = tx.all<{ ddl: string }>(
-        sql`select sql as ddl from sqlite_master where type = 'trigger' and name = ${guard}`,
-      );
-      tx.run(sql.raw(`drop trigger ${guard}`));
-      await tx
-        .update(workingOrderLines)
-        .set({ aLaCarteUnitPrice: null })
-        .where(
-          sql`${workingOrderLines.workingOrderId} = ${bill.tabId} and ${workingOrderLines.productId} = ${spec.productIds.Hake}`,
+  it("sums the shares of two identical Lunch menus on one sale, one row each", async () => {
+    const { spec, lunch, rows } = await lunchSold("10.00", { twice: true });
+    expect(
+      rows
+        .filter((row) => row.setMenuRole === "set_menu")
+        .map((row) => [row.name, row.quantity, row.lineGross]),
+    ).toEqual([
+      ["Lunch menu", 1000, 1400],
+      ["Lunch menu", 1000, 1400],
+    ]);
+
+    const block = await correctedToTwentyOne(spec, lunch.lemonadeId);
+
+    expect(
+      lemonadeLines(block).map((line) => [line.priceCharged, line.vatCharged, line.setMenu]),
+    ).toEqual([
+      ["2.28", "0.21", { name: "Lunch menu", price: "14.00" }],
+      ["2.28", "0.21", { name: "Lunch menu", price: "14.00" }],
+    ]);
+    expect(block.totals).toEqual({
+      priceCharged: "4.56",
+      vatCharged: "0.42",
+      vatAtRightRate: "0.80",
+      difference: "0.38",
+    });
+  });
+
+  it("lists to check by hand the Lemonade of two Lunch menus filed at different prices", async () => {
+    const { spec, lunch, rows } = await lunchSold("10.00", {
+      twice: true,
+      beforePaying: async (venue, billId) => {
+        const [menu] = (await specRows(venue, billId)).filter(
+          (row) => row.setMenuRole === "set_menu",
         );
-      tx.run(sql.raw(ddl!));
+        await discountSpecLine(venue, billId, menu!.id, 5000);
+      },
+    });
+    expect(
+      rows.filter((row) => row.setMenuRole === "set_menu").map((row) => row.lineGross),
+    ).toEqual([700, 1400]);
+
+    const block = await correctedToTwentyOne(spec, lunch.lemonadeId);
+
+    const hand = {
+      period: expect.stringMatching(/^\d{4}-[1-4]T$/u),
+      mealDay: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u),
+      invoice: { seriesCode: "A", number: await invoiceOf(spec, rows[0]!.saleId) },
+      corrects: null,
+      quantity: "1.000",
+      rateCharged: "10.00",
+      priceCharged: null,
+      vatCharged: null,
+      vatAtRightRate: null,
+      difference: null,
+      setMenu: { name: "Lunch menu", price: null },
+      checkByHand: true,
+    };
+    expect(lemonadeLines(block)).toEqual([hand, hand]);
+    expect(block.totals).toEqual({
+      priceCharged: "0.00",
+      vatCharged: "0.00",
+      vatAtRightRate: "0.00",
+      difference: "0.00",
+    });
+  });
+
+  it("lists to check by hand the Lemonade of a Lunch menu grouped by hand whose dishes cost nothing a la carte", async () => {
+    const { spec, lunch } = await lunchSold("10.00", {
+      prices: [0, 0, 0],
+      beforePaying: (venue, billId, lunch) =>
+        groupLunchBillByHand(venue, lunch, billId).then(() => {}),
     });
 
     const block = await correctedToTwentyOne(spec, lunch.lemonadeId);
 
-    expect(block.periods.flatMap((period) => period.lines)).toEqual([
+    expect(lemonadeLines(block)).toMatchObject([
+      { priceCharged: null, checkByHand: true, setMenu: { name: "Lunch menu", price: "14.00" } },
+    ]);
+  });
+
+  it("lists a give-back of the set menu itself to check by hand under the Lemonade", async () => {
+    const { spec, lunch, rows } = await lunchSold("10.00");
+    const menu = rows.find((row) => row.setMenuRole === "set_menu")!;
+    const { correction } = await giveBackCash(spec.venue, brandSaleId(menu.saleId), "14.00", [
+      menu.id,
+    ]);
+
+    const block = await correctedToTwentyOne(spec, lunch.lemonadeId);
+
+    const original = await invoiceOf(spec, menu.saleId);
+    expect(lemonadeLines(block)).toEqual([
+      expect.objectContaining({ priceCharged: "2.28", corrects: null }),
       {
         period: expect.stringMatching(/^\d{4}-[1-4]T$/u),
         mealDay: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/u),
-        invoice: { seriesCode: "A", number: await invoiceOf(spec, rows[0]!.saleId) },
-        corrects: null,
-        quantity: "1.000",
-        priceCharged: null,
+        invoice: {
+          seriesCode: expect.any(String),
+          number: await invoiceOf(spec, correction.correctiveSaleId!),
+        },
+        corrects: { seriesCode: "A", number: original },
+        quantity: "-1.000",
         rateCharged: "10.00",
+        priceCharged: null,
         vatCharged: null,
         vatAtRightRate: null,
         difference: null,
@@ -1201,11 +1324,6 @@ describe("readWrongVatRates, takeaway set menus", () => {
         checkByHand: true,
       },
     ]);
-    expect(block.totals).toEqual({
-      priceCharged: "0.00",
-      vatCharged: "0.00",
-      vatAtRightRate: "0.00",
-      difference: "0.00",
-    });
+    expect(block.totals.priceCharged).toBe("2.28");
   });
 });
