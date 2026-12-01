@@ -34,7 +34,6 @@ export const extraListFormPhoneStyles = css`
     }
     .card-label {
       display: block;
-      margin-block-end: var(--wt-space-1);
       color: var(--wt-color-text-muted);
       font-size: var(--wt-font-size-sm);
     }
@@ -48,8 +47,22 @@ export const extraListFormPhoneStyles = css`
       padding-block-start: calc((var(--wt-tap-min) - 1lh) / 2);
       font-weight: var(--wt-font-weight-bold);
     }
+    .table-wrap tbody td:is(:nth-child(3), :nth-child(5), :nth-child(6)) {
+      display: grid;
+      grid-template-rows: auto auto;
+      grid-template-rows: subgrid;
+      row-gap: var(--wt-space-1);
+      align-self: stretch;
+      align-items: start;
+    }
+    .table-wrap tbody td:is(:nth-child(3), :nth-child(5), :nth-child(6)) .card-label {
+      align-self: end;
+    }
     .table-wrap tbody td:nth-child(3) {
-      grid-area: 2 / 2;
+      grid-area: 2 / 2 / 4;
+    }
+    .table-wrap tbody wt-number-stepper {
+      justify-self: start;
     }
     .table-wrap tbody tr:has(wt-input) td:nth-child(3) .card-label {
       max-inline-size: var(--wt-stepper-field-width);
@@ -64,23 +77,25 @@ export const extraListFormPhoneStyles = css`
       gap: var(--wt-space-2);
     }
     .table-wrap tbody td:nth-child(4) .card-label {
-      margin: 0;
       overflow-wrap: anywhere;
     }
     .table-wrap tbody td:nth-child(4) wt-switch {
       flex-shrink: 0;
     }
     .table-wrap tbody td:nth-child(5) {
-      grid-area: 2 / 2 / 3 / 5;
+      grid-area: 2 / 2 / 4 / 5;
       contain: inline-size;
       margin-inline-start: calc(var(--wt-stepper-field-width) + var(--wt-space-2));
       margin-inline-end: calc(var(--price-width) + var(--wt-space-2));
+    }
+    .table-wrap tbody td:nth-child(5):has(:where(.portion-warning)) {
+      grid-row-end: 5;
     }
     .table-wrap tbody td:nth-child(5):not(:has(wt-input)) {
       display: none;
     }
     .table-wrap tbody td:nth-child(6) {
-      grid-area: 2 / 2 / 3 / 5;
+      grid-area: 2 / 2 / 4 / 5;
       justify-self: end;
       inline-size: var(--price-width);
       max-inline-size: calc(100% - var(--wt-stepper-field-width) - var(--wt-space-2));
@@ -109,7 +124,8 @@ export const extraListFormPhoneStyles = css`
   }
   @container (max-width: 350px) {
     .table-wrap tbody td:nth-child(5) {
-      grid-area: 3 / 2 / 4 / 5;
+      grid-area: 4 / 2 / 5 / 5;
+      grid-template-rows: auto;
       max-inline-size: var(--price-width);
       margin-inline: 0;
     }

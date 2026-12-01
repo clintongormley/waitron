@@ -349,7 +349,12 @@ it.each([390, 310])(
     onTestFinished(() => page.viewport(width, height));
     const { el } = await mount({
       value: { ...addons, items: [addons.items[0]!, { ...addons.items[1]!, portion: "0.250" }] },
-      products: [products[0]!, product({ ...products[1]!, unitId: KG.id, unit: KG })],
+      products: [
+        frame === 310
+          ? product({ unit: { ...products[0]!.unit!, staffAbbreviation: "bottle" } })
+          : products[0]!,
+        product({ ...products[1]!, unitId: KG.id, unit: KG }),
+      ],
     });
     const wrap = el.shadowRoot!.querySelector<HTMLElement>(".table-wrap")!;
     expect(wrap.scrollWidth).toBe(wrap.clientWidth);
@@ -361,9 +366,11 @@ it.each([390, 310])(
       .toBeVisible();
     const box = (row: Element, tag: string) => row.querySelector(tag)!.getBoundingClientRect();
     const price = box(whole!, "wt-price-input");
+    const wholeQuantity = box(whole!, "wt-number-stepper");
+    if (frame === 310) expect(price.height).toBeGreaterThan(wholeQuantity.height);
     expect(box(whole!, "wt-switch").bottom).toBeLessThanOrEqual(price.top);
-    expect(box(whole!, "wt-number-stepper").top).toBe(price.top);
-    expect(box(whole!, "wt-number-stepper").right).toBeLessThan(price.left);
+    expect(wholeQuantity.top).toBe(price.top);
+    expect(wholeQuantity.right).toBeLessThan(price.left);
     const measuredPrice = box(measured!, "wt-price-input");
     expect(measuredPrice.left).toBeCloseTo(price.left, 0);
     expect(measuredPrice.right).toBeCloseTo(price.right, 0);
