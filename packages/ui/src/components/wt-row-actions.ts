@@ -4,6 +4,18 @@ import { baseStyles, disabledStyles } from "../base-styles.js";
 import { popupIndex, popupPlacement } from "../popup-helpers.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import { tabbables } from "../tabbable.js";
+import {
+  menuSheetForcedEdgeStyles,
+  menuSheetHandleStyles,
+  menuSheetHeadingStyles,
+  menuSheetLayerStyles,
+  menuSheetRowsStyles,
+  menuSheetSurfaceStyles,
+  sheetEnterStyles,
+  sheetLayerOpenStyles,
+  sheetLayerStyles,
+  sheetSurfaceStyles,
+} from "./menu-sheet-styles.js";
 import "./wt-icon.js";
 import type { WtIconSize } from "./wt-icon.js";
 
@@ -125,102 +137,41 @@ export class WtRowActions extends LitElement {
         min-width: 0;
       }
       :host([bottom-sheet]) [popover] {
-        --wt-row-actions-bottom: 0px;
-        inset: 0 0 var(--wt-row-actions-bottom) 0;
-        height: auto;
-        width: auto;
-        max-width: none;
-        min-width: 0;
-        max-height: none;
-        --bottom-sheet-inset: max(var(--wt-keyboard-inset), var(--wt-row-actions-bottom-offset));
-        padding-block: var(--wt-keyboard-top) var(--bottom-sheet-inset);
-        padding-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
-        overflow: hidden;
-        border: 0;
-        border-radius: 0;
-        background: var(--wt-color-scrim);
+        ${sheetLayerStyles}
       }
       :host([bottom-sheet]) [popover]:is(:popover-open, .\\:popover-open) {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        place-items: end center;
+        ${sheetLayerOpenStyles}
       }
       :host([bottom-sheet]) .actions {
-        box-sizing: border-box;
-        inline-size: 100%;
-        max-inline-size: var(--wt-form-max-width);
-        max-height: calc(
-          100dvh - var(--wt-keyboard-top) - var(--bottom-sheet-inset) - var(--wt-tap-min) - var(
-              --wt-row-actions-bottom
-            )
-        );
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        padding: var(--wt-space-1);
-        padding-right: max(var(--wt-space-1), env(safe-area-inset-right));
-        padding-bottom: max(var(--wt-space-1), env(safe-area-inset-bottom));
-        padding-left: max(var(--wt-space-1), env(safe-area-inset-left));
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
-        background: var(--wt-color-surface);
-        box-shadow: var(--wt-shadow-2);
+        ${sheetSurfaceStyles}
       }
       :host([bottom-sheet][sheet-variant="menu"]) [popover] {
-        --wt-row-actions-bottom: var(--wt-menu-sheet-bottom-offset);
+        ${menuSheetLayerStyles}
       }
       :host([bottom-sheet][sheet-variant="menu"]) .actions {
-        padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
-        overflow: hidden;
-        border: 0;
-        box-shadow: var(--wt-menu-sheet-shadow);
+        ${menuSheetSurfaceStyles}
       }
       .rows {
         display: contents;
       }
-      /* Only the rows scroll, so the grab handle and heading stay at the sheet's top. */
       :host([bottom-sheet][sheet-variant="menu"]) .rows {
-        display: flex;
-        flex: 1 1 auto;
-        flex-direction: column;
-        min-height: 0;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        /* Inside the scroller, so a long list runs to the sheet's edge and the gap follows its last row. */
-        padding-bottom: calc(var(--wt-space-5) + env(safe-area-inset-bottom));
+        ${menuSheetRowsStyles}
       }
       :host([bottom-sheet][sheet-variant="menu"]) .actions::before {
-        content: "";
-        flex: none;
-        align-self: center;
-        width: var(--wt-menu-sheet-handle-width);
-        height: var(--wt-menu-sheet-handle-height);
-        margin-block: var(--wt-space-2) calc(var(--wt-space-1) / 2);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-surface-sunken);
+        ${menuSheetHandleStyles}
       }
       :host([bottom-sheet][sheet-variant="menu"]) h2,
       :host([bottom-sheet][sheet-variant="menu"]) ::slotted([data-sheet-heading]) {
-        margin: 0;
-        padding-block: var(--wt-menu-sheet-heading-padding-top) var(--wt-space-1);
-        padding-inline: var(--wt-menu-row-padding-start);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-        letter-spacing: var(--wt-letter-spacing-caps);
-        text-transform: uppercase;
+        ${menuSheetHeadingStyles}
       }
       @media (forced-colors: active) {
         :host([bottom-sheet][sheet-variant="menu"]) .actions {
-          border-block-start: var(--wt-field-line-width) solid CanvasText;
+          ${menuSheetForcedEdgeStyles}
         }
       }
       @media (prefers-reduced-motion: no-preference) {
         :host([bottom-sheet]) [popover]:popover-open .actions {
-          transition: translate var(--wt-duration-move);
-          translate: 0 0;
-          @starting-style {
-            translate: 0 var(--wt-space-4);
-          }
+          ${sheetEnterStyles}
         }
       }
       .actions {
