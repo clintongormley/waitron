@@ -3,7 +3,7 @@
 Internal copy, for the owner. Rewritten with the owner on 18 November 2026: the 26 questions of the
 earlier version became 11, written to the adviser, with internal references removed. The shared
 Google Doc "Waitron adviser meeting, 19 November 2026" holds the two parts below side by side,
-English beside Spanish; this header and everything after Part 2 are not in it. Questions 12 to 15
+English beside Spanish; this header and everything after Part 2 are not in it. Questions 12 to 16
 were added to both parts after the meeting (see [Added after the meeting](#added-after-the-meeting)).
 
 **Decisions taken while rewriting (owner, 18 November).**
@@ -403,6 +403,10 @@ Every example starts from one ticket, S/101 of 20 March: 1 beer at €3.00 and 2
 
   *Is each of these right?*
 
+**16. A counter bill that comes to €0.00** (added 1 December)
+
+- **What Waitron does.** At the counter a bill can come to €0.00, for example a member of staff's meal given free in full. Waitron then issues a simplified invoice (ticket) for €0.00 and files it with the tax agency like any other; no money is taken. Staff are not offered a full invoice for such a bill, and if they chose one before the bill fell to €0.00 (by taking items off or giving them free), the bill is issued as a €0.00 ticket instead. One case is still different: a counter order sent to the kitchen to be paid later, with a full invoice already chosen, and then given free in full, is issued as a full invoice for €0.00 to that customer, unless staff choose **Receipt instead** on the payment screen. *Is a €0.00 ticket the right document for a bill given free in full? Is the €0.00 full invoice in the last case acceptable, or should it also be a ticket? If the customer asks for a full invoice for a €0.00 bill, should Waitron issue one?*
+
 ## Part 2: Español
 
 **1. Cuándo se expide el tique de la mesa** (a partir de sus respuestas 1.1, 1.3, 1.4 y 1.8)
@@ -669,6 +673,12 @@ Todos los ejemplos parten de un mismo tique, S/101 del 20 de marzo: 1 cerveza a 
 
 Nota: ____
 
+**16. Una cuenta de barra que suma 0,00 €** (añadida el 1 de diciembre)
+
+- **Lo que hace Waitron.** En la barra, una cuenta puede sumar 0,00 €, por ejemplo la comida de un empleado invitada por completo. Waitron expide entonces una factura simplificada (tique) de 0,00 € y la remite a la AEAT como cualquier otra; no se cobra nada. Al personal no se le ofrece factura completa para esa cuenta, y si la eligió antes de que la cuenta bajara a 0,00 € (quitando artículos o invitándolos), la cuenta se expide como tique de 0,00 €. Hay un caso que todavía es distinto: un pedido de barra enviado a cocina para pagarlo después, con la factura completa ya elegida, y después invitado por completo, se expide como factura completa de 0,00 € a ese cliente, salvo que el personal elija **Ticket en su lugar** en la pantalla de cobro. *¿Es un tique de 0,00 € el documento correcto para una cuenta invitada por completo? ¿Es aceptable la factura completa de 0,00 € del último caso, o debería ser también un tique? Si el cliente pide factura completa de una cuenta de 0,00 €, ¿debe Waitron expedirla?*
+
+Nota: ____
+
 ## Old question numbers
 
 Plans and queues written before 18 November cite the earlier numbers. Record each answer under both.
@@ -825,3 +835,16 @@ and time (below the heading on receipt paper), as the existing «Sustituye ínte
 factura» line does, instead of one sentence (owner, 30 November 17:31, choosing "Heading, then
 number"; lane A `questions.md`, "WATCHER 2026-11-30 17:31"). Copy it into the shared Google Doc
 before sending.
+
+Question 16, in both parts, was added on 1 December from the owner's words of that day on landing
+#4819 (A1697; lane A `questions.md`, "WATCHER 2026-12-01 09:29"): "Ask the advisor to confirm what
+we do in this situation". What it describes is read from the code as #4819 leaves it: the till
+offers no full invoice on a counter bill of €0.00 and turns a chosen one into a ticket; the box
+refuses a full invoice on a counter payment that carries its basket (the A555 decision,
+`docs/backlog/fiscal.md`); a bill owing nothing is settled with one €0.00 record filed and no money
+taken (`apps/server/src/pay-owing-nothing.test.ts`). The different case, a placed counter order
+with a full invoice saved before it was given free in full, is the one #4819 left open under A231,
+shown there by two throwaway server tests (settled, F1), not by a committed test; on that
+bill Pay keeps the saved full invoice's line with **Receipt instead** (`payInvoiceChoiceFor`,
+`apps/till/src/state/pay-invoice-choice.ts`). Copy it into the
+shared Google Doc before sending.
