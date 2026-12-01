@@ -348,7 +348,7 @@ export async function runStreamPauseScenario(fixture: StreamPauseFixture): Promi
       const [profile] = await seeding.venue
         .select({ id: deviceProfiles.id })
         .from(deviceProfiles)
-        .where(eq(deviceProfiles.formFactor, "till"));
+        .where(eq(deviceProfiles.starter, "counter"));
       const { deviceId } = await seedDevice(seeding.venue, {
         profileId: profile!.id,
         label: "Caja 1",

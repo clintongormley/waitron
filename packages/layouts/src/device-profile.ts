@@ -136,9 +136,10 @@ export interface DefaultDeviceProfile {
 /** Seeded by provisioning's `planVenue`, which `dev:setup` also runs. */
 export const DEFAULT_DEVICE_PROFILES: readonly DefaultDeviceProfile[] = [
   {
-    formFactor: "till",
-    capabilities: DEFAULT_PROFILE_CAPABILITIES.till,
+    formFactor: "pos",
+    capabilities: DEFAULT_PROFILE_CAPABILITIES.pos,
     name: "Counter",
+    starter: "counter",
     inactivityTimeoutSeconds: 300,
   },
   {
@@ -147,9 +148,10 @@ export const DEFAULT_DEVICE_PROFILES: readonly DefaultDeviceProfile[] = [
     name: "Kitchen",
   },
   {
-    formFactor: "phone-portrait",
+    formFactor: "pos",
     capabilities: DEFAULT_PROFILE_CAPABILITIES["phone-portrait"],
-    name: "Handheld",
+    name: "Waiter",
+    starter: "waiter",
     inactivityTimeoutSeconds: 300,
   },
 ];

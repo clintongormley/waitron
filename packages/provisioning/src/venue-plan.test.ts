@@ -93,7 +93,8 @@ describe("planVenue", () => {
       profiles: [
         {
           name: STARTER_PROFILE_NAMES.Counter.es,
-          formFactor: "till",
+          formFactor: "pos",
+          starter: "counter",
           capabilities: [
             "integrated-card-payment",
             "open-cash-drawer",
@@ -114,12 +115,14 @@ describe("planVenue", () => {
         {
           name: STARTER_PROFILE_NAMES.Kitchen.es,
           formFactor: "kds",
+          starter: null,
           capabilities: ["act-as-kds", "prepare-orders", "take-orders", "hand-over-orders"],
           inactivityTimeoutSeconds: null,
         },
         {
-          name: STARTER_PROFILE_NAMES.Handheld.es,
-          formFactor: "phone-portrait",
+          name: "Camarero",
+          formFactor: "pos",
+          starter: "waiter",
           capabilities: [
             "take-orders",
             "take-cash",
@@ -163,11 +166,7 @@ describe("planVenue", () => {
     );
     expect(
       profiles?.kind === "seed-device-profiles" && profiles.profiles.map((p) => p.name),
-    ).toEqual([
-      STARTER_PROFILE_NAMES.Counter.es,
-      STARTER_PROFILE_NAMES.Kitchen.es,
-      STARTER_PROFILE_NAMES.Handheld.es,
-    ]);
+    ).toEqual([STARTER_PROFILE_NAMES.Counter.es, STARTER_PROFILE_NAMES.Kitchen.es, "Camarero"]);
   });
 
   it("resolves the starter profiles' names in English for an en venue", () => {
@@ -177,21 +176,17 @@ describe("planVenue", () => {
     expect(action?.kind === "seed-device-profiles" && action.profiles.map((p) => p.name)).toEqual([
       "Counter",
       "Kitchen",
-      "Handheld",
+      "Waiter",
     ]);
   });
 
   it.each([
-    ["es-ES", "en", "Kitchen", ["Counter", "Kitchen", "Handheld"]],
+    ["es-ES", "en", "Kitchen", ["Counter", "Kitchen", "Waiter"]],
     [
       "en-GB",
       "es",
       STARTER_STATION_NAMES.Kitchen.es,
-      [
-        STARTER_PROFILE_NAMES.Counter.es,
-        STARTER_PROFILE_NAMES.Kitchen.es,
-        STARTER_PROFILE_NAMES.Handheld.es,
-      ],
+      [STARTER_PROFILE_NAMES.Counter.es, STARTER_PROFILE_NAMES.Kitchen.es, "Camarero"],
     ],
   ] as const)(
     "names the station and profiles in explicit %s / %s staff language",
@@ -517,7 +512,7 @@ describe("describeVenueAction", () => {
     expect(lines).toEqual([
       "ensure taxpayer ES/B12345678 (Deli SL)",
       "seed admin Owner",
-      `seed device profiles ${STARTER_PROFILE_NAMES.Counter.es}, ${STARTER_PROFILE_NAMES.Kitchen.es}, ${STARTER_PROFILE_NAMES.Handheld.es}`,
+      `seed device profiles ${STARTER_PROFILE_NAMES.Counter.es}, ${STARTER_PROFILE_NAMES.Kitchen.es}, Camarero`,
       "create venue Mostrador in ES-common (es-ES)",
       "create node Mostrador filing=verifactu tax=vat",
       "create standard series A",

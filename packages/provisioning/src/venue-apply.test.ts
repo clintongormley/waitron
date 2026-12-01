@@ -204,13 +204,13 @@ it.each([
 });
 
 it.each([
-  ["Barcelona", "ca", "Cafè", "Carta", "Cuina", "Àpat del personal"],
-  ["Valencia", "ca-ES-valencia", "Café", "Carta", "Cuina", "Menjar del personal"],
-  ["A Coruña", "gl", "Café", "Carta", "Cociña", "Comida do persoal"],
-  ["Madrid", "eu", "Kafea", "Menua", "Sukaldea", "Langileen otordua"],
+  ["Barcelona", "ca", "Cafè", "Carta", "Cuina", "Àpat del personal", "Cambrer"],
+  ["Valencia", "ca-ES-valencia", "Café", "Carta", "Cuina", "Menjar del personal", "Cambrer"],
+  ["A Coruña", "gl", "Café", "Carta", "Cociña", "Comida do persoal", "Camareiro"],
+  ["Madrid", "eu", "Kafea", "Menua", "Sukaldea", "Langileen otordua", "Zerbitzaria"],
 ] as const)(
   "writes starters in %s with working language %s",
-  async (province, staffLanguage, course, menu, station, reason) => {
+  async (province, staffLanguage, course, menu, station, reason, waiter) => {
     const venue = { ...request(), province, staffLanguage };
     await applyVenue(planVenue(venue, ALL_MODULES), { db: suite.db, modules: ALL_MODULES });
     const [lastCourse] = await suite.db
@@ -231,6 +231,9 @@ it.each([
       .soft(suite.db.all(sql`select name from kitchen_stations where is_default = 1`))
       .toEqual([{ name: station }]);
     expect(suite.db.all(sql`select name from adjustment_reasons`)).toContainEqual({ name: reason });
+    expect(suite.db.all(sql`select name from device_profiles where starter = 'waiter'`)).toEqual([
+      { name: waiter },
+    ]);
   },
 );
 
@@ -676,7 +679,7 @@ describe("applyVenue", () => {
     ]);
   });
 
-  it("puts the seeded counter and handheld profiles in the venue's department, starting at its counter zone, and the kitchen in none", async () => {
+  it("scopes Counter to the venue's counter zone, with Waiter and Kitchen unscoped", async () => {
     const venue = request("B10101010");
     await applyVenue(planVenue({ ...venue, name: "Harbour Bar" }, ALL_MODULES), {
       db: suite.db,
@@ -685,34 +688,38 @@ describe("applyVenue", () => {
 
     const scopes = await suite.db.execute<{
       name: string;
+      starter: string | null;
       department: string | null;
       starting_zone: string | null;
       every_zone: number | null;
     }>(sql`
-      select p.name, d.name as department, z.name as starting_zone,
+      select p.name, p.starter, d.name as department, z.name as starting_zone,
              case when p.order_department_id is not null then p.order_zone_ids is null end as every_zone
       from device_profiles p
       left join departments d on d.id = p.order_department_id
       left join floor_zones z on z.id = p.order_starting_zone_id
-      order by p.name`);
+      order by p.starter`);
     expect(scopes.rows).toEqual([
       {
         name: STARTER_PROFILE_NAMES.Kitchen.es,
+        starter: null,
         department: null,
         starting_zone: null,
         every_zone: null,
       },
       {
         name: STARTER_PROFILE_NAMES.Counter.es,
+        starter: "counter",
         department: "Harbour Bar",
         starting_zone: STARTER_ZONE_NAMES.Counter.es,
         every_zone: 1,
       },
       {
-        name: STARTER_PROFILE_NAMES.Handheld.es,
-        department: "Harbour Bar",
-        starting_zone: STARTER_ZONE_NAMES.Counter.es,
-        every_zone: 1,
+        name: "Camarero",
+        starter: "waiter",
+        department: null,
+        starting_zone: null,
+        every_zone: null,
       },
     ]);
   });
@@ -751,19 +758,25 @@ describe("applyVenue", () => {
     const profiles = await suite.db
       .select({
         name: deviceProfiles.name,
+        starter: deviceProfiles.starter,
+        formFactor: deviceProfiles.formFactor,
         capabilities: deviceProfiles.capabilities,
         inactivity_timeout_seconds: deviceProfiles.inactivityTimeoutSeconds,
       })
       .from(deviceProfiles)
-      .orderBy(deviceProfiles.name);
+      .orderBy(deviceProfiles.starter);
     expect(profiles).toEqual([
       {
         name: STARTER_PROFILE_NAMES.Kitchen.es,
+        starter: null,
+        formFactor: "kds",
         capabilities: ["act-as-kds", "prepare-orders", "take-orders", "hand-over-orders"],
         inactivity_timeout_seconds: null,
       },
       {
         name: STARTER_PROFILE_NAMES.Counter.es,
+        starter: "counter",
+        formFactor: "pos",
         capabilities: [
           "integrated-card-payment",
           "open-cash-drawer",
@@ -782,7 +795,9 @@ describe("applyVenue", () => {
         inactivity_timeout_seconds: 300,
       },
       {
-        name: STARTER_PROFILE_NAMES.Handheld.es,
+        name: "Camarero",
+        starter: "waiter",
+        formFactor: "pos",
         capabilities: [
           "take-orders",
           "take-cash",

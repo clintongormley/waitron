@@ -1,7 +1,12 @@
 import { requireCountryTimeZone } from "@waitron/country-packs";
 import { AppError, assertSupportedLocale, type StarterStaffLanguage } from "@waitron/shared";
 import { resolveInstalledStarterLanguages, starterName } from "@waitron/country-packs";
-import { DEFAULT_DEVICE_PROFILES, type CapabilityFlag, type FormFactor } from "@waitron/layouts";
+import {
+  DEFAULT_DEVICE_PROFILES,
+  type CapabilityFlag,
+  type FormFactor,
+  type StarterProfile,
+} from "@waitron/layouts";
 import type { WaitronModule } from "@waitron/module";
 import { resolveFiscalModules } from "./fiscal-modules.js";
 import { DEFAULT_SERIES_CODES } from "./default-series-codes.js";
@@ -107,6 +112,7 @@ export type VenueAction =
       profiles: {
         name: string;
         formFactor: FormFactor;
+        starter: StarterProfile | null;
         capabilities: CapabilityFlag[];
         inactivityTimeoutSeconds: number | null;
       }[];
@@ -216,6 +222,7 @@ export function planVenue(request: VenueRequest, modules: readonly WaitronModule
       profiles: DEFAULT_DEVICE_PROFILES.map((profile) => ({
         name: starterName(STARTER_PROFILE_NAMES, profile.name, staffLanguage),
         formFactor: profile.formFactor,
+        starter: profile.starter ?? null,
         capabilities: profile.capabilities,
         inactivityTimeoutSeconds: profile.inactivityTimeoutSeconds ?? null,
       })),

@@ -13,7 +13,7 @@ import { ALL_MODULES } from "./modules.js";
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
 describe("installed starter clock profiles", () => {
-  it("seeds clocking on Counter and Handheld only and keeps it through the demo seed", async () => {
+  it("seeds clocking on Counter and Waiter only and keeps it through the demo seed", async () => {
     const identity = getCountryPack("ES")!.demo!;
     const request: VenueRequest = {
       country: "ES",
@@ -46,21 +46,23 @@ describe("installed starter clock profiles", () => {
       suite.db
         .select({
           formFactor: deviceProfiles.formFactor,
+          starter: deviceProfiles.starter,
           capabilities: deviceProfiles.capabilities,
         })
         .from(deviceProfiles)
-        .orderBy(deviceProfiles.formFactor);
+        .orderBy(deviceProfiles.starter);
     const assertClocking = async () => {
       const profiles = await readProfiles();
       expect(
         profiles.map((p) => [
           p.formFactor,
+          p.starter,
           validateCapabilities(p.capabilities, p.formFactor).includes("clock-in"),
         ]),
       ).toEqual([
-        ["kds", false],
-        ["phone-portrait", true],
-        ["till", true],
+        ["kds", null, false],
+        ["pos", "counter", true],
+        ["pos", "waiter", true],
       ]);
       return profiles;
     };

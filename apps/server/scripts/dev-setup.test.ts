@@ -402,7 +402,17 @@ describe("devSetup against a real venue directory", () => {
         ],
       },
       {
-        name: "Handheld",
+        name: "Kitchen",
+        capabilities: [
+          "act-as-kds",
+          "prepare-orders",
+          "take-orders",
+          "hand-over-orders",
+          "run-the-pass",
+        ],
+      },
+      {
+        name: "Waiter",
         capabilities: [
           "take-orders",
           "take-cash",
@@ -412,16 +422,6 @@ describe("devSetup against a real venue directory", () => {
           "prepare-orders",
           "hand-over-orders",
           "clock-in",
-        ],
-      },
-      {
-        name: "Kitchen",
-        capabilities: [
-          "act-as-kds",
-          "prepare-orders",
-          "take-orders",
-          "hand-over-orders",
-          "run-the-pass",
         ],
       },
     ]);
@@ -453,7 +453,7 @@ describe("devSetup against a real venue directory", () => {
     expect(rows).toEqual([
       {
         label: "Counter",
-        form_factor: "till",
+        form_factor: "pos",
         screen: null,
         every_station: null,
         station_names: null,
@@ -461,7 +461,7 @@ describe("devSetup against a real venue directory", () => {
       },
       {
         label: "Handheld 1",
-        form_factor: "phone-portrait",
+        form_factor: "pos",
         screen: null,
         every_station: null,
         station_names: null,
