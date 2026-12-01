@@ -566,10 +566,12 @@ describe("A1515 a bill left owing less than it was paid", () => {
   it("keeps the existing refund refusal on an issued day-close bill that still owes money", async () => {
     const { tabId: billId } = await seatedWith(venue, "Croquettes");
     const paymentId = await take(billId, "cash", "5.00");
-    expect((await closeBillOnNextDay(venue, billId)).outcome).toMatchObject({ kind: "issued" });
+    const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
+    expect(outcome).toMatchObject({ kind: "issued" });
+    const at = new Date(closedAt.getTime() + 60_000).toISOString();
 
     await expect(
-      giveBack(billId, paymentId, "1.00", randomUUID(), { asManager: true }),
+      giveBack(billId, paymentId, "1.00", randomUUID(), { asManager: true, at }),
     ).resolves.toEqual({
       status: 409,
       json: { code: "working_order.not_open", params: { workingOrderId: billId } },
