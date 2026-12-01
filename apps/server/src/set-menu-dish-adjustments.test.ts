@@ -279,17 +279,31 @@ it("charges a comped dish of a Daily a la carte less its comp, and works out the
   expect(await recorded(tabId)).toEqual([{ before: 1600, after: 0, reduction: 1600 }]);
 });
 
-it("takes a percentage off a Daily's dish from its a la carte price, though the bill rises", async () => {
+it("takes a percentage off a Daily's dish from its a la carte price, though the bill rises: held under the Hake out of its Daily, and written at the invoice", async () => {
   const { tabId } = await billOf(["Soup", "Hake"]);
   expect(await total(tabId)).toBe(1400);
   const [hake] = await idsOf(tabId, "Hake");
   expect(await preview(tabId, hake!, percent(1000))).toMatchObject({
     reduction: "1.60",
     nominalValue: "16.00",
+    billTotal: { before: "14.00", after: "20.40" },
     lines: [{ lineId: hake, reduction: "1.60", rows: [{ quantity: "1.000", unitGross: "14.40" }] }],
   });
 
   await adjust(tabId, hake!, percent(1000));
+
+  expect(await shape(tabId)).toEqual([
+    { what: "Soup", price: 600, list: null, in: null },
+    { what: "Hake", price: 1600, list: null, in: null },
+  ]);
+  expect(await total(tabId)).toBe(2200);
+  expect(await shownTotal(tabId)).toBe(2040);
+  expect(await inTx(venue, (tx) => discountRowsHeldOn(tx, tabId))).toMatchObject([
+    { lineId: hake, action: "discount_percent", percentBp: 1000, origin: "given" },
+  ]);
+  expect(await recorded(tabId)).toEqual([]);
+
+  await crystallised(venue, tabId);
 
   expect(await shape(tabId)).toEqual([
     { what: "Soup", price: 600, list: null, in: null },
@@ -305,6 +319,7 @@ it("takes an amount off a Daily's dish with a supplement from its a la carte pri
   const [sirloin] = await idsOf(tabId, "Sirloin");
 
   await adjust(tabId, sirloin!, off("4.00"));
+  await crystallised(venue, tabId);
 
   expect(await shape(tabId)).toEqual([
     { what: "Soup", price: 600, list: null, in: null },
@@ -321,6 +336,7 @@ it("leaves the Daily row for row when the a la carte Soup beside it is discounte
   const loose = (await linesOf(tabId, "Soup")).find(({ setMenuRole }) => setMenuRole === null)!;
 
   await adjust(tabId, loose.id, percent(5000));
+  await crystallised(venue, tabId);
 
   const after = await rows(tabId);
   expect(after.find(({ id }) => id === loose.id)).toMatchObject({
@@ -344,6 +360,7 @@ it("gives a discounted Soup's place in the Daily to the other Soup", async () =>
   const daily = await menuIds(tabId);
 
   await adjust(tabId, placed.id, percent(5000));
+  await crystallised(venue, tabId);
 
   const after = await linesOf(tabId, "Soup");
   expect(after.find(({ id }) => id === placed.id)).toMatchObject({
@@ -402,6 +419,7 @@ it("keeps a discounted Hake out of a Daily another Hake then makes with the Soup
   await adjust(bill.tabId, hake!, percent(1000));
 
   await send(bill, ["Hake"]);
+  await crystallised(venue, bill.tabId);
 
   expect(await shape(bill.tabId)).toEqual([
     { what: "Soup", price: 0, list: null, in: 0 },
@@ -630,6 +648,7 @@ it("refuses a discount that raises the bill over the simplified-invoice limit", 
   expect(await recorded(tabId)).toEqual([]);
 
   await adjust(tabId, hake!, percent(1000), limitedTo("20.40"));
+  await crystallised(venue, tabId);
   expect(await total(tabId)).toBe(2040);
 });
 
@@ -640,6 +659,7 @@ it("discounts a bill already over the simplified-invoice limit when it does not 
   await adjust(tabId, loose.id, percent(5000), {
     cfg: { ...venue.cfg, simplifiedInvoiceLimit: decimal("10.00") },
   });
+  await crystallised(venue, tabId);
 
   expect(await total(tabId)).toBe(1700);
 });
@@ -723,12 +743,9 @@ it("takes a dish out of a Daily whose Free is still held, at its own price less 
     before: 0,
     after: 600 + 1440,
   });
-  expect(await shape(tabId)).toEqual([
-    { what: "Soup", price: 600, list: null, in: null },
-    { what: "Hake", price: 1440, list: 1600, in: null },
-  ]);
   expect(await inTx(venue, (tx) => discountRowsHeldOn(tx, tabId))).toMatchObject([
     { action: "comp", setMenuLineId: null },
+    { action: "discount_percent", lineId: hake },
   ]);
   await expect(crystallised(venue, tabId)).rejects.toMatchObject({
     code: "adjustment.no_longer_applies",
@@ -736,6 +753,10 @@ it("takes a dish out of a Daily whose Free is still held, at its own price less 
   });
 
   await inTx(venue, (tx) => crystalliseBillDiscounts(tx, venue.cfg, tabId, { asked: false }));
+  expect(await shape(tabId)).toEqual([
+    { what: "Soup", price: 600, list: null, in: null },
+    { what: "Hake", price: 1440, list: 1600, in: null },
+  ]);
   expect(await total(tabId)).toBe(600 + 1440);
   expect(await recorded(tabId)).toEqual([{ before: 1600, after: 1440, reduction: 160 }]);
 });
@@ -920,7 +941,7 @@ async function oneLineOfHakes(hakes: string) {
 
 it.each<[string, string, Action, string, number, number]>([
   ["10% off one of a line of two Hakes beside a Soup", "2", percent(1000), "1", 3800, 2840],
-  ["0.01 off 2 of a line of three Hakes beside a Soup", "3", off("0.01"), "2", 5400, 4399],
+  ["0.01 off 2 of a line of three Hakes beside a Soup", "3", off("0.01"), "2", 5400, 4599],
 ])(
   "previews the bill's total as applying it leaves it, carving one stored line: %s",
   async (_, hakes, action, quantity, before, after) => {
@@ -963,6 +984,7 @@ it("moves a discounted Hake to a bill holding a Soup, where it joins no set menu
   await inTx(venue, (tx) =>
     moveDishes(tx, venue.cfg, source.tabId, target.tabId, [source.hake], command),
   );
+  await crystallised(venue, target.tabId);
 
   expect(await shape(source.tabId)).toEqual([LOOSE_SOUP]);
   expect(await shape(target.tabId)).toEqual([LOOSE_SOUP, DISCOUNTED_HAKE]);
@@ -975,6 +997,7 @@ it("merges a bill holding a discounted Hake into one holding a Soup, and the Hak
   const command = await commandFor(venue, from.partyId);
 
   await inTx(venue, (tx) => mergeBills(tx, venue.cfg, into.tabId, from.tabId, command));
+  await crystallised(venue, into.tabId);
 
   expect(await shape(from.tabId)).toEqual([]);
   expect(await shape(into.tabId)).toEqual([LOOSE_SOUP, LOOSE_SOUP, DISCOUNTED_HAKE]);
@@ -1005,6 +1028,7 @@ it("splits a table taking a discounted Hake and another bill's Soup: the new bil
       command,
     ),
   );
+  await crystallised(venue, moved.billId);
 
   expect(await shape(first.tabId)).toEqual([LOOSE_SOUP]);
   expect(await shape(second.tabId)).toEqual([]);
@@ -1134,6 +1158,7 @@ describe("a takeaway Lunch whose Lemonade is given something off", () => {
     const bill = await lunchBill(spec, lunch);
     expect(await total(bill.tabId)).toBe(1400);
     await adjust(bill.tabId, await lemonadeOf(bill.tabId), percent(5000));
+    await crystallised(venue, bill.tabId);
 
     expect(await storedAndFiled(bill.tabId, bill.partyId)).toEqual({
       stored: [

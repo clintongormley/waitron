@@ -3663,6 +3663,7 @@ describe("the preview's bill total", () => {
           previewAdjustment(tx, venue.cfg, await argsFor(tx, billId, full), venue.venueLocale),
         );
         await adjust(billId, full);
+        await crystallised(venue, billId);
         expect(await totalOf(billId), `bound ${bound}`).toBe(after);
         expect(preview.billTotal, `bound ${bound}`).toEqual({
           before: (before / 100).toFixed(2),

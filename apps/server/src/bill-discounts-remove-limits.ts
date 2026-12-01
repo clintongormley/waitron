@@ -152,7 +152,7 @@ export async function replacementPastLimits(
   target: AskedTarget | null,
 ): Promise<RemovalPastLimits | null> {
   if (target === null) return null;
-  if (target.kind === "bill" && ask.replacesDiscountId === undefined) return null;
+  if (target.kind !== "set_menu" && ask.replacesDiscountId === undefined) return null;
   const before = (await gatherHeldBills(tx, [ask.orderId])).get(ask.orderId);
   if (before === undefined) return null;
   return removalPastLimits(tx, ask.orderId, {

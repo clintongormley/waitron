@@ -37,16 +37,18 @@ export function askedPosition(
   return Math.max(0, ...held.map(({ position }) => position)) + 1;
 }
 
-/** What a discount the comp window holds is given on: the whole bill, or a set-menu row. */
-export type AskedTarget = { kind: "bill" } | { kind: "set_menu"; lineId: string };
+/** What a discount the comp window holds is given on: the whole bill, a set-menu row or a dish. */
+export type AskedTarget =
+  { kind: "bill" } | { kind: "set_menu"; lineId: string } | { kind: "line"; lineId: string };
 
 const WHOLE_BILL: AskedTarget = { kind: "bill" };
 
 /**
  * What a discount on `target` replaces among `held`. `named` is the row `replaces` names when a
- * discount on `target` may name it (on a set menu, only one given on that set menu), else the one
- * given on its set menu (one discount per set menu, spec 6.7). `rows` are the one `replaces` names
- * and, on a set menu, every one given on it, each with every row given together with it.
+ * discount on `target` may name it (on a set menu, only one given on that set menu; on a dish, one
+ * on that dish or on the whole bill), else the one given on its set menu (one discount per set
+ * menu, spec 6.7). `rows` are the one `replaces` names and, on a set menu, every one given on it,
+ * each with every row given together with it.
  */
 export function replacedBy(
   held: Iterable<PendingDiscount>,
@@ -56,9 +58,12 @@ export function replacedBy(
   const all = [...held];
   const onTarget = (row: PendingDiscount) =>
     target.kind === "set_menu" && row.setMenuLineId === target.lineId;
-  const named =
-    all.find((row) => row.id === replaces && (target.kind === "bill" || onTarget(row))) ??
-    all.find(onTarget);
+  const mayName = (row: PendingDiscount) =>
+    target.kind === "bill" ||
+    onTarget(row) ||
+    (target.kind === "line" &&
+      (row.lineId === target.lineId || (row.lineId === null && row.setMenuId === null)));
+  const named = all.find((row) => row.id === replaces && mayName(row)) ?? all.find(onTarget);
   const groups = new Set(
     all
       .filter((row) => row.id === replaces || onTarget(row))

@@ -88,6 +88,7 @@ import {
   discountableRevision,
   giveHeldDiscount,
   heldReplacement,
+  heldDishTotal,
   heldTargetOf,
   type HeldTarget,
 } from "./bill-discounts-give.js";
@@ -434,7 +435,7 @@ export async function planAdjustment(
   let nominal: Decimal;
   let before: Decimal;
   let asked: AskedDiscount | null = null;
-  if (held !== null) {
+  if (held !== null && held.kind !== "line") {
     // The till names a whole bill or a set menu by `lineId` alone: neither is a row of portions.
     if (ask.lineIds !== undefined) throw invalid("lineIds");
     if (held.kind === "bill") {
@@ -749,12 +750,16 @@ export async function previewAdjustment(
   // cases below, where the lines alone show the wrong figures for a bill holding discounts.
   const pending = plan.asked === null ? await readPendingDiscounts(tx, [ask.orderId]) : [];
   const shown =
-    pending.length > 0 &&
-    (ask.action === "cancel" ||
-      pending.some(({ setMenuId }) => setMenuId !== null) ||
-      (await readPaymentRows(tx, [ask.orderId])).rows.some(({ state }) => state === "received"))
-      ? await previewDiscountedTotal(tx, cfg, ask, plan)
-      : null;
+    plan.held?.kind === "line"
+      ? await heldDishTotal(tx, cfg, ask, plan)
+      : pending.length > 0 &&
+          (ask.action === "cancel" ||
+            pending.some(({ setMenuId }) => setMenuId !== null) ||
+            (await readPaymentRows(tx, [ask.orderId])).rows.some(
+              ({ state }) => state === "received",
+            ))
+        ? await previewDiscountedTotal(tx, cfg, ask, plan)
+        : null;
   const billTotal =
     plan.asked !== null
       ? { before: shownNow ?? plan.asked.now, after: plan.asked.after }
@@ -883,7 +888,17 @@ export async function applyAdjustment(
       requireNoticedLineTaken(noticed, plan.writes);
       const approved = await approvedBy(tx, plan.approval, approver, plan.pastLimits ?? {});
       if (plan.held !== null) {
-        return giveHeldDiscount(tx, args, plan, plan.held, approved, attendance, complete);
+        return giveHeldDiscount(
+          tx,
+          cfg,
+          args,
+          plan,
+          plan.held,
+          before,
+          approved,
+          attendance,
+          complete,
+        );
       }
       const activity =
         attendance === undefined
