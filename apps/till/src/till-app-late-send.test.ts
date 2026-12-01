@@ -1924,7 +1924,7 @@ describe("counter pay", () => {
       overrides: integratedCard(),
     },
   ])(
-    "asks for the invoice's recipient before the window at $way on a bill over the simplified-invoice limit",
+    "refuses at $way on a bill over the simplified-invoice limit, and its Full invoice asks for the recipient before the window",
     async ({ event, detail, paid, sent, overrides }) => {
       const el = await counterBasket(
         {
@@ -1948,7 +1948,6 @@ describe("counter pay", () => {
         },
         { products: [] },
       );
-      // Loaded rather than added: the basket refuses an add that takes it past the limit.
       counterScreen(el).store.loadFrom(
         "large",
         ["Omelette", "Coffee"].map((product) => ({
@@ -1963,6 +1962,12 @@ describe("counter pay", () => {
         undefined,
       ]);
       emit(counterScreen(el), event, detail);
+      await flush(el, 6);
+      expect(invoiceScreen(el)).toBeNull();
+      expect(paid()).not.toHaveBeenCalled();
+      el.shadowRoot!.querySelector<HTMLElement>(
+        '[role="alert"] [data-over-limit-full-invoice]',
+      )!.click();
       await flush(el, 6);
 
       const recipient = invoiceScreen(el);

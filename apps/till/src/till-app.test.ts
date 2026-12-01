@@ -987,6 +987,19 @@ async function terraceRetrieve(overrides: Record<string, unknown> = {}) {
   return { el, c, listZoneOffers: currentApi.listZoneOffers as typeof listZoneOffers };
 }
 
+/** The Full invoice button on the refusal Pay shows for a Counter basket over the limit. */
+const refusalFullInvoice = (el: TillApp) =>
+  el.shadowRoot!.querySelector<HTMLElement>('[role="alert"] [data-over-limit-full-invoice]');
+
+/** Pay refused the basket for the limit without opening the customer form; opens it from the
+ * refusal's Full invoice. */
+async function fullInvoiceFromRefusal(el: TillApp): Promise<void> {
+  expect(invoiceScreen(el)).toBeNull();
+  expect(refusalFullInvoice(el)).not.toBeNull();
+  refusalFullInvoice(el)!.click();
+  await flush(el);
+}
+
 describe("till-app", () => {
   it("asks before Counter Pay and saves a chosen station before opening the window", async () => {
     const order: string[] = [];
@@ -3983,6 +3996,8 @@ describe("till-app", () => {
 
     emit(c, "confirm-payment", { method: "cash", amount: "3001.50" });
     await flush(el);
+    expect(currentApi.recordSale).not.toHaveBeenCalled();
+    await fullInvoiceFromRefusal(el);
 
     expect(invoiceScreen(el)).not.toBeNull();
     expect(currentApi.recordSale).not.toHaveBeenCalled();
@@ -4031,6 +4046,8 @@ describe("till-app", () => {
 
     emit(c, "collect-card", {});
     await flush(el);
+    expect(currentApi.pay).not.toHaveBeenCalled();
+    await fullInvoiceFromRefusal(el);
 
     expect(invoiceScreen(el)).not.toBeNull();
     expect(currentApi.pay).not.toHaveBeenCalled();
@@ -4270,6 +4287,7 @@ describe("till-app", () => {
 
     emit(c, "collect-card", {});
     await flush(el);
+    await fullInvoiceFromRefusal(el);
     emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
       invoiceType: "F1",
       recipient: {
@@ -4429,9 +4447,12 @@ describe("till-app", () => {
         "[data-counter-pay], .pay-card",
       )!;
     expect(pay().disabled).toBe(false);
+    pay().click();
+    await flush(el);
+    expect(currentApi.pay).not.toHaveBeenCalled();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      pay().click();
+      refusalFullInvoice(el)!.click();
       await vi.advanceTimersByTimeAsync(0);
       await el.updateComplete;
       await tenderPay(el).updateComplete;

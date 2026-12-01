@@ -568,6 +568,52 @@ describe("a saved Counter order taken over the limit", () => {
     expect(banner(el)?.textContent ?? "").not.toContain(t("held.changed_elsewhere"));
   });
 
+  it("recalled over the limit, held by the box as a full invoice, takes another item and holds again", async () => {
+    const box = fakeBox({
+      id: "wo-1",
+      revision: 3,
+      lines: [{ menuItemId: `offer-${product.id}`, quantity: "1.000" }],
+      recipient: {
+        legalName: SPANISH_CUSTOMER.legalName,
+        taxId: SPANISH_CUSTOMER.taxId,
+        address: "1 Main Street",
+        countryCode: "ES",
+      },
+    });
+    const el = await mount(box);
+    emit(counter(el), "retrieve-order", { id: "wo-1" });
+    await flush(el, 6);
+    await tap(el, small);
+
+    emit(counter(el), "park-order", {});
+    await flush(el, 6);
+
+    expect(banner(el)).toBeNull();
+    expect(box.api.updateWorkingOrder).toHaveBeenCalledTimes(1);
+    expect(box.orders.get("wo-1")!.lines).toHaveLength(2);
+  });
+
+  it("recalled over the limit with no unsaved change, holds again without a refusal", async () => {
+    const box = fakeBox({
+      id: "wo-1",
+      revision: 3,
+      lines: [
+        { menuItemId: `offer-${product.id}`, quantity: "1.000" },
+        { menuItemId: `offer-${small.id}`, quantity: "1.000" },
+      ],
+      recipient: null,
+    });
+    const el = await mount(box);
+    emit(counter(el), "retrieve-order", { id: "wo-1" });
+    await flush(el, 6);
+    expect(counter(el).store.total).toBe("35.00");
+
+    emit(counter(el), "park-order", {});
+    await flush(el, 6);
+
+    expect(banner(el)?.textContent ?? "").not.toContain(refusalText());
+  });
+
   it("recalled, given Full invoice and taken over the limit, holds again", async () => {
     const box = fakeBox({
       id: "wo-1",
