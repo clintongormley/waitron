@@ -390,13 +390,7 @@ export function mountSetupOperationRoutes(
           ) === "es-ES"
             ? "es"
             : "en";
-        recoveryPackPdf = await makeMasterKeyRecoveryPack(
-          db,
-          result.nodeId,
-          packLocale,
-          log,
-          shown,
-        );
+        recoveryPackPdf = await makeMasterKeyRecoveryPack(db, packLocale, log, shown);
         const trading: TradingConfig = {
           nodeId: result.nodeId,
           environment,

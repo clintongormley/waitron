@@ -25,6 +25,9 @@ describe("the recovery pack record", () => {
     const madeBy = await seedPerson(suite.db);
     await withTransaction(suite.db, (tx) => savePackRecord(tx, { ...record, madeBy }));
     expect(await readPackRecord(suite.db)).toEqual({ ...record, madeBy });
+    expect(await suite.db.select().from(settings)).toMatchObject([
+      { module: "recovery_pack", revision: 1, updatedBy: madeBy },
+    ]);
     const next = { ...record, number: 4, madeBy: null, cloudQr: false };
     await withTransaction(suite.db, (tx) => savePackRecord(tx, next));
     expect(await withTransaction(suite.db, (tx) => readPackRecord(tx))).toEqual(next);

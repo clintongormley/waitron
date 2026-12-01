@@ -4,11 +4,9 @@ import type { Context, Hono } from "hono";
 import { masterKeyMatches, type KeyRing } from "@waitron/credentials";
 import {
   insertMasterKey,
-  insertRecoveryPack,
-  markRecoveryPackReceived,
   nextMasterKeyNumber,
-  readRecoveryPack,
   readCurrentMasterKey,
+  readPackRecord,
   readRecoveryPacks,
   readVenue,
   withTransaction,
@@ -39,7 +37,7 @@ import {
   drawRecoveryPack,
   masterKeyHolders,
   nextPackNumber,
-  savePrintedPack,
+  saveLatestPack,
   type PackMasterKey,
 } from "./backup-recovery-pack-output.js";
 import { keepOldPackUntil, namedMasterKeyPack, packStatus } from "./backup-recovery-pack-status.js";
@@ -180,8 +178,8 @@ type MakeInput = {
   newMasterKey: NewMasterKey | undefined;
 };
 
-/** Builds, renders and records one pack inside the caller's venue transaction. A new master key it
- * shows is not saved here: it waits for the browser to confirm the pack arrived. */
+/** Builds and renders one pack inside the caller's venue transaction, and records a Print. A new
+ * master key's pack is recorded with the key, once the browser confirms the pack arrived. */
 async function makePack(
   tx: Transaction,
   deps: BackupRecoveryPackMakeDeps,
@@ -190,10 +188,10 @@ async function makePack(
   number: number;
   madeAt: string;
   pdf: Uint8Array<ArrayBuffer>;
+  cloudQr: boolean;
   parts: { part: string; state: string }[];
 }> {
   const { request, madeAt, newMasterKey } = input;
-  const nodeId = deps.node.nodeId;
   await authorizeManager(tx, { managementSessionId: input.token, permission: "system.manage" });
   await requireFreshManagementSignIn(tx, input.token);
   const masterKey: PackMasterKey =
@@ -201,30 +199,23 @@ async function makePack(
       ? await printedMasterKey(tx, (request as { masterKey: string }).masterKey)
       : { ...newMasterKey.made, number: await nextMasterKeyNumber(tx) };
   const venue = await readVenue(tx);
-  const { number, record: previous } = await nextPackNumber(tx, nodeId);
-  const { pdf, record } = await drawRecoveryPack(
+  const { number, record: previous } = await nextPackNumber(tx);
+  const { pdf, cloudQr, parts } = await drawRecoveryPack(
     {
       locale: request.locale,
       timeZone: venue.timeZone,
       loadFonts: deps.loadFonts,
       pack: { venueName: venue.name, madeAt, number },
     },
-    {
-      nodeId,
-      madeBy: input.personId,
-      cloudAddress: deps.cloud?.isPrimary() ? input.cloudAddress : null,
-      masterKey,
-    },
+    { cloudAddress: deps.cloud?.isPrimary() ? input.cloudAddress : null, masterKey },
   );
-  await insertRecoveryPack(tx, record);
   if (newMasterKey === undefined)
-    await savePrintedPack(tx, record, previous?.masterKeyPack ?? number);
-  return {
-    number,
-    madeAt,
-    pdf,
-    parts: record.parts.map(({ part, state }) => ({ part, state })),
-  };
+    await saveLatestPack(
+      tx,
+      { number, madeAt, madeBy: input.personId, cloudQr },
+      previous?.masterKeyPack ?? number,
+    );
+  return { number, madeAt, pdf, cloudQr, parts };
 }
 
 export function mountBackupRecoveryPackMakeApi(
@@ -290,6 +281,7 @@ export function mountBackupRecoveryPackMakeApi(
               checkValue: newMasterKey.checkValue,
               publicKey: newMasterKey.publicKey,
               madeAt: pack.madeAt,
+              cloudQr: pack.cloudQr,
               backupKeyNumber: nextKey.keyNumber,
             });
           }
@@ -385,8 +377,9 @@ export function mountBackupRecoveryPackMakeApi(
     });
   });
 
-  /** Takes the waiting key as the venue's master key once the browser sends back the key its pack
-   * showed. A confirm repeated after its answer was lost answers again and writes nothing. */
+  /** Takes the waiting key as the venue's master key, and its pack as the venue's latest, once the
+   * browser sends back the key its pack showed. A confirm repeated after its answer was lost
+   * answers again and writes nothing. */
   async function confirmNewMasterKey(
     token: string,
     number: number,
@@ -406,14 +399,12 @@ export function mountBackupRecoveryPackMakeApi(
           managementSessionId: token,
           permission: "system.manage",
         });
-        const pack = await readRecoveryPack(tx, nodeId, number);
+        const record = await readPackRecord(tx);
         const current = await readCurrentMasterKey(tx);
         if (
-          pack === null ||
-          pack.madeBy !== authorizedBy ||
-          pack.receivedAt === null ||
+          record?.masterKeyPack !== number ||
           current === null ||
-          current.madeAt.getTime() !== pack.madeAt.getTime() ||
+          current.madeBy !== authorizedBy ||
           bytes === null ||
           !masterKeyMatches(bytes, current.checkValue)
         )
@@ -437,7 +428,16 @@ export function mountBackupRecoveryPackMakeApi(
         madeAt: new Date(waiting.madeAt),
         madeBy: waiting.personId,
       });
-      await markRecoveryPackReceived(tx, nodeId, number, deps.now());
+      await saveLatestPack(
+        tx,
+        {
+          number,
+          madeAt: waiting.madeAt,
+          madeBy: waiting.personId,
+          cloudQr: waiting.cloudQr,
+        },
+        number,
+      );
     });
     holder.forget();
     await takeBackupKey(waiting, bytes);
@@ -475,29 +475,10 @@ export function mountBackupRecoveryPackMakeApi(
       const body = await readRawJsonBody<unknown>(c);
       const number = Number(c.req.param("number"));
       if (body === null || typeof body !== "object") invalid("shape");
-      const keys = Object.keys(body);
-      if (keys.length > 0) {
-        const typed = (body as { masterKey?: unknown }).masterKey;
-        if (keys.length > 1 || typeof typed !== "string") invalid("shape");
-        if (!Number.isSafeInteger(number)) invalid("unknown_pack");
-        await deps.turns(() => confirmNewMasterKey(token, number, typed, c.req.raw.signal));
-        return c.body(null, 204);
-      }
-      await withTransaction(deps.db, async (tx) => {
-        const { authorizedBy } = await authorizeManager(tx, {
-          managementSessionId: token,
-          permission: "system.manage",
-        });
-        const pack = Number.isSafeInteger(number)
-          ? await readRecoveryPack(tx, nodeId, number)
-          : null;
-        // Another person's pack answers as an unknown one: only the person who asked for a
-        // pack can have received it, and the answer does not say whether the number exists.
-        // A waiting master key's pack is received only with the key it showed.
-        if (pack === null || pack.madeBy !== authorizedBy || holder.waiting?.pack === number)
-          invalid("unknown_pack");
-        await markRecoveryPackReceived(tx, nodeId, number, deps.now());
-      });
+      const typed = (body as { masterKey?: unknown }).masterKey;
+      if (Object.keys(body).length !== 1 || typeof typed !== "string") invalid("shape");
+      if (!Number.isSafeInteger(number)) invalid("unknown_pack");
+      await deps.turns(() => confirmNewMasterKey(token, number, typed, c.req.raw.signal));
       return c.body(null, 204);
     });
   });

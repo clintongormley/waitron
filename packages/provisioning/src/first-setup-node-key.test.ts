@@ -11,8 +11,6 @@ import {
   masterKeys,
   readCurrentMasterKey,
   readPackRecord,
-  readRecoveryPacks,
-  recoveryPacks,
   stampDeployment,
   withTransaction,
 } from "@waitron/db";
@@ -39,7 +37,6 @@ const database = useVenueDb({
 });
 const storedKeys = () => database.node.select().from(box);
 const storedMasterKeys = () => database.db.select().from(masterKeys);
-const storedPacks = () => database.db.select().from(recoveryPacks);
 const otherPublicKey = () => sealingPublicKey(makeMasterKey()).toString("base64");
 const roots: string[] = [];
 afterEach(async () => {
@@ -228,7 +225,7 @@ it.each(["uncommitted", "missing result", "different node"])(
       f.keys.installStagedNodeKey(database.db, state, f.staged!.stage),
     ).rejects.toMatchObject({ code: "setup.attempt_uncertain" });
     expect(await storedKeys()).toEqual([]);
-    expect(await storedPacks()).toEqual([]);
+    expect(await readPackRecord(database.db)).toBeNull();
     expect(await storedMasterKeys()).toEqual([]);
   },
 );
@@ -252,13 +249,13 @@ it.each(["stale state", "supplied stage", "stored stage", "changed frozen reques
       code: "setup.attempt_uncertain",
     });
     expect(await storedKeys()).toEqual([]);
-    expect(await storedPacks()).toEqual([]);
+    expect(await readPackRecord(database.db)).toBeNull();
     expect(await storedMasterKeys()).toEqual([]);
     expect(await readFile(f.path)).toEqual(retained);
   },
 );
 
-it("installing the staged key writes pack 1 and the master key in one venue transaction and nothing in node.db", async () => {
+it("installing the staged key writes pack 1's record and the master key in one venue transaction and nothing in node.db", async () => {
   const f = await fixture();
   const state = await f.committed();
   const stage = f.staged!.stage;
@@ -266,43 +263,38 @@ it("installing the staged key writes pack 1 and the master key in one venue tran
   const before = await storedKeys();
   await f.keys.installStagedNodeKey(database.db, state, stage);
   expect(await storedKeys()).toEqual(before);
-  const [pack] = await readRecoveryPacks(database.db, stage.nodeId);
+  const record = await readPackRecord(database.db);
   expect(await readCurrentMasterKey(database.db)).toMatchObject({
     name: stage.masterKeyName,
-    madeAt: pack!.madeAt,
+    madeAt: new Date(record!.madeAt),
   });
 });
 
-it("records recovery pack 1 as received beside the installed key, once across a publication retry", async () => {
+it("records recovery pack 1 beside the installed key, once across a publication retry", async () => {
   const f = await fixture();
   const state = await f.committed();
   await stampDeployment(database.db, "preproduction");
   const before = Date.now();
   await f.keys.installStagedNodeKey(database.db, state, f.staged!.stage);
   const after = Date.now();
-  const { masterKeyName } = f.staged!.stage;
-  const packs = await readRecoveryPacks(database.db, state.frozen.nodeId);
-  expect(packs).toEqual([
-    {
-      nodeId: state.frozen.nodeId,
-      number: 1,
-      madeAt: expect.any(Date),
-      madeBy: null,
-      receivedAt: expect.any(Date),
-      parts: [{ part: "master-key", state: "included", masterKeyNumber: 1, masterKeyName }],
-    },
-  ]);
-  const receivedAt = packs[0]!.receivedAt!.getTime();
-  expect(receivedAt).toBeGreaterThanOrEqual(before);
-  expect(receivedAt).toBeLessThanOrEqual(after);
-  expect(packs[0]!.madeAt.getTime()).toBe(receivedAt);
+  const record = await readPackRecord(database.db);
+  expect(record).toEqual({
+    number: 1,
+    madeAt: expect.any(String),
+    madeBy: null,
+    cloudQr: false,
+    masterKeyPack: 1,
+  });
+  const madeAt = Date.parse(record!.madeAt);
+  expect(madeAt).toBeGreaterThanOrEqual(before);
+  expect(madeAt).toBeLessThanOrEqual(after);
   await f.coordinator.run((hold) =>
     f.keys.installStagedNodeKey(database.db, state, f.staged!.stage, hold),
   );
-  expect(await readRecoveryPacks(database.db, state.frozen.nodeId)).toEqual(packs);
+  expect(await readPackRecord(database.db)).toEqual(record);
 });
 
-it("Live setup installs the master_keys row with pack 1 in one venue transaction, once across a re-run", async () => {
+it("Live setup installs the master_keys row with pack 1's record in one venue transaction, once across a re-run", async () => {
   const f = await fixture();
   const state = await f.committed();
   const stage = f.staged!.stage;
@@ -317,17 +309,17 @@ it("Live setup installs the master_keys row with pack 1 in one venue transaction
   } finally {
     database.db.run(sql`drop trigger interrupt_master_key`);
   }
-  expect(await readRecoveryPacks(database.db, stage.nodeId)).toEqual([]);
+  expect(await readPackRecord(database.db)).toBeNull();
   expect(await storedMasterKeys()).toEqual([]);
   expect(await storedKeys()).toEqual([]);
   await f.coordinator.run((hold) => f.keys.installStagedNodeKey(database.db, state, stage, hold));
-  const [pack] = await readRecoveryPacks(database.db, stage.nodeId);
+  const record = await readPackRecord(database.db);
   expect(await readCurrentMasterKey(database.db)).toEqual({
     number: 1,
     name: stage.masterKeyName,
     checkValue: stage.masterKeyCheckValue,
     publicKey: new Uint8Array(Buffer.from(stage.masterKeyPublicKey, "base64")),
-    madeAt: pack!.madeAt,
+    madeAt: new Date(record!.madeAt),
     madeBy: null,
   });
   await f.coordinator.run((hold) => f.keys.installStagedNodeKey(database.db, state, stage, hold));
@@ -371,12 +363,10 @@ it("a re-run finds master key row 1 and writes nothing", async () => {
     cloudQr: false,
     masterKeyPack: 1,
   });
-  const packs = await readRecoveryPacks(database.db, stage.nodeId);
   const masterKeys = await storedMasterKeys();
   const keys = await storedKeys();
   await f.coordinator.run((hold) => f.keys.installStagedNodeKey(database.db, state, stage, hold));
   expect(await readPackRecord(database.db)).toEqual(record);
-  expect(await readRecoveryPacks(database.db, stage.nodeId)).toEqual(packs);
   expect(await storedMasterKeys()).toEqual(masterKeys);
   expect(await storedKeys()).toEqual(keys);
 });
@@ -402,7 +392,7 @@ it("refuses a re-run finding another master key, writing nothing", async () => {
     code: "setup.attempt_uncertain",
   });
   expect(await readPackRecord(database.db)).toBeNull();
-  expect(await storedPacks()).toEqual([]);
+  expect(await readPackRecord(database.db)).toBeNull();
   expect(await storedMasterKeys()).toEqual(masterKeys);
   expect(await storedKeys()).toEqual([]);
 });

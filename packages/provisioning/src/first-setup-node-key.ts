@@ -5,8 +5,6 @@ import { AppError, isCalendarDate } from "@waitron/shared";
 import { masterKeyName } from "@waitron/credentials";
 import {
   insertMasterKey,
-  insertRecoveryPack,
-  markRecoveryPackReceived,
   readCurrentMasterKey,
   savePackRecord,
   withTransaction,
@@ -198,29 +196,13 @@ export function createFirstSetupNodeKeys(options: Options) {
             return;
           }
           const at = new Date();
-          const masterKeyNumber = await insertMasterKey(tx, {
+          await insertMasterKey(tx, {
             name: stage.masterKeyName,
             checkValue: stage.masterKeyCheckValue,
             publicKey: Buffer.from(stage.masterKeyPublicKey, "base64"),
             madeAt: at,
             madeBy: null,
           });
-          await insertRecoveryPack(tx, {
-            nodeId: stage.nodeId,
-            number: 1,
-            madeAt: at,
-            madeBy: null,
-            parts: [
-              {
-                part: "master-key",
-                state: "included",
-                masterKeyNumber,
-                masterKeyName: stage.masterKeyName,
-              },
-            ],
-          });
-          // The first-hour step's Continue confirmed this pack reached the person.
-          await markRecoveryPackReceived(tx, stage.nodeId, 1, at);
           await savePackRecord(tx, {
             number: 1,
             madeAt: at.toISOString(),

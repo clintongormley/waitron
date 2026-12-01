@@ -1,7 +1,5 @@
 import {
-  insertRecoveryPack,
   nextMasterKeyNumber,
-  nextRecoveryPackNumber,
   readPackRecord,
   readVenue,
   savePackRecord,
@@ -44,49 +42,38 @@ export function masterKeyHolders(
   return holders.map((pack) => pack.number).sort((a, b) => b - a);
 }
 
-/**
- * The next pack's number: one past the venue's record, and past this node's own rows, which share
- * the number while they are still written.
- */
+/** The next pack's number, one past the venue's record. A new-key make only reserves it, so a
+ * Print while that key waits can print the same number. */
 export async function nextPackNumber(
   tx: Transaction,
-  nodeId: string,
 ): Promise<{ number: number; record: PackRecord | null }> {
   const record = await readPackRecord(tx);
-  const rows = await nextRecoveryPackNumber(tx, nodeId);
-  return { number: Math.max((record?.number ?? 0) + 1, rows), record };
+  return { number: (record?.number ?? 0) + 1, record };
 }
 
-/** Saves `made` as the venue's latest pack; `masterKeyPack` names the pack that showed the key. */
-export async function savePrintedPack(
+/** Saves `pack` as the venue's latest; `masterKeyPack` names the pack that showed the key. */
+export async function saveLatestPack(
   tx: Transaction,
-  made: Omit<RecoveryPackRecord, "receivedAt">,
+  pack: Omit<PackRecord, "masterKeyPack">,
   masterKeyPack: number,
 ): Promise<void> {
-  await savePackRecord(tx, {
-    number: made.number,
-    madeAt: made.madeAt.toISOString(),
-    madeBy: made.madeBy,
-    cloudQr: made.parts.some((part) => part.part === "emergency" && part.state === "included"),
-    masterKeyPack,
-  });
+  await savePackRecord(tx, { ...pack, masterKeyPack });
 }
 
 /**
  * `cloudAddress` is given only by packs that could print the Cloud QR code: `null` records that this
- * one did not.
+ * one did not. `parts` is what the pack printed, for the log.
  */
 export async function drawRecoveryPack(
   input: Omit<RenderPackInput, "parts" | "file" | "cloudAddress">,
-  details: {
-    nodeId: string;
-    madeBy: string | null;
-    masterKey: PackMasterKey;
-    cloudAddress?: string | null;
-  },
-): Promise<{ pdf: Uint8Array<ArrayBuffer>; record: Omit<RecoveryPackRecord, "receivedAt"> }> {
+  details: { masterKey: PackMasterKey; cloudAddress?: string | null },
+): Promise<{
+  pdf: Uint8Array<ArrayBuffer>;
+  cloudQr: boolean;
+  parts: { part: string; state: string }[];
+}> {
   const { number, madeAt } = input.pack;
-  const { nodeId, madeBy, cloudAddress } = details;
+  const { cloudAddress } = details;
   const pdf = await renderRecoveryPack({
     ...input,
     ...(typeof cloudAddress === "string" ? { cloudAddress } : {}),
@@ -104,28 +91,13 @@ export async function drawRecoveryPack(
   });
   return {
     pdf,
-    record: {
-      nodeId,
-      number,
-      madeAt: new Date(madeAt),
-      madeBy,
-      parts: [
-        ...(cloudAddress === undefined
-          ? []
-          : [
-              {
-                part: "emergency" as const,
-                state: cloudAddress === null ? ("absent" as const) : ("included" as const),
-              },
-            ]),
-        {
-          part: "master-key",
-          state: "included",
-          masterKeyNumber: details.masterKey.number,
-          masterKeyName: details.masterKey.masterKeyName,
-        },
-      ],
-    },
+    cloudQr: typeof cloudAddress === "string",
+    parts: [
+      ...(cloudAddress === undefined
+        ? []
+        : [{ part: "emergency", state: cloudAddress === null ? "absent" : "included" }]),
+      { part: "master-key", state: "included" },
+    ],
   };
 }
 
@@ -135,14 +107,13 @@ export async function drawRecoveryPack(
  */
 export async function makeMasterKeyRecoveryPack(
   db: Database,
-  nodeId: string,
   locale: PackLocale,
   log: Logger,
   shown: { made: MadeMasterKey; madeAt: string },
 ): Promise<string | undefined> {
   return withTransaction(db, async (tx) => {
     const { name: venueName, timeZone } = await readVenue(tx);
-    const { number } = await nextPackNumber(tx, nodeId);
+    const { number } = await nextPackNumber(tx);
     // The setup route writes the key's row after this pack, in a later transaction, so it takes
     // this number.
     const masterKeyNumber = await nextMasterKeyNumber(tx);
@@ -151,11 +122,7 @@ export async function makeMasterKeyRecoveryPack(
     try {
       output = await drawRecoveryPack(
         { locale, timeZone, loadFonts: loadRecoveryPackFonts, pack: { venueName, madeAt, number } },
-        {
-          nodeId,
-          madeBy: null,
-          masterKey: { ...shown.made, number: masterKeyNumber },
-        },
+        { masterKey: { ...shown.made, number: masterKeyNumber } },
       );
     } catch (error) {
       log("warn", "setup.recovery_pack_drawing_failed", {
@@ -163,8 +130,7 @@ export async function makeMasterKeyRecoveryPack(
       });
       return undefined;
     }
-    await insertRecoveryPack(tx, output.record);
-    await savePrintedPack(tx, output.record, number);
+    await saveLatestPack(tx, { number, madeAt, madeBy: null, cloudQr: output.cloudQr }, number);
     return Buffer.from(output.pdf).toString("base64");
   });
 }

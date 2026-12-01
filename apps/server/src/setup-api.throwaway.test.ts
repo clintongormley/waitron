@@ -10,13 +10,7 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VenueResult } from "@waitron/provisioning";
-import {
-  masterKeys,
-  readCurrentMasterKey,
-  readPackRecord,
-  readRecoveryPacks,
-  type Database,
-} from "@waitron/db";
+import { masterKeys, readCurrentMasterKey, readPackRecord, type Database } from "@waitron/db";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { AppError, decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
 import { PDFDocument } from "pdf-lib";
@@ -33,8 +27,6 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { parseModuleConfig } from "@waitron/module";
 import { NODE_FILE, VENUE_FILE } from "@waitron/store";
 import { buildManifest } from "./backup-manifest.js";
-import { masterKeyHolders } from "./backup-recovery-pack-output.js";
-import { namedMasterKeyPack } from "./backup-recovery-pack-status.js";
 import { readRecoveryCopyPreview } from "./recovery-backup-preview.js";
 import type { DeploymentEnvironment } from "./config.js";
 import { createFiscalReadinessStore } from "./fiscal-readiness.js";
@@ -596,15 +588,13 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
         name,
         null,
       ]);
-      const [{ id }] = venueDb.db.all<{ id: string }>(sql`select id from nodes`);
-      const [pack] = await readRecoveryPacks(venueDb.db, id);
-      const [row] = await storedMasterKeys();
-      expect(pack).toMatchObject({ number: pdf.number, madeAt: new Date(pdf.madeAt) });
-      expect(pack!.parts.find((p) => p.part === "master-key")).toEqual({
-        part: "master-key",
-        state: "included",
-        masterKeyNumber: row!.number,
-        masterKeyName: name,
+      expect(await storedMasterKeys()).toMatchObject([{ name }]);
+      expect(await readPackRecord(venueDb.db)).toEqual({
+        number: pdf.number,
+        madeAt: pdf.madeAt,
+        madeBy: null,
+        cloudQr: false,
+        masterKeyPack: pdf.number,
       });
     },
   );
@@ -622,26 +612,12 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
     expect(retried.status).toBe(200);
     const { masterKeyName: name, recoveryPackPdf } = await retried.json();
     expect(await storedMasterKeys()).toMatchObject([{ number: 1, name }]);
-    const { number } = await readRecoveryPackPdf(Buffer.from(recoveryPackPdf, "base64"));
-    const [{ id }] = venueDb.db.all<{ id: string }>(sql`select id from nodes`);
-    const packs = await readRecoveryPacks(venueDb.db, id);
-    expect(packs.map((pack) => pack.number)).toEqual([2, 1]);
+    const { number, masterKeyName: printed } = await readRecoveryPackPdf(
+      Buffer.from(recoveryPackPdf, "base64"),
+    );
     expect(number).toBe(2);
-    const entryOf = (n: number) =>
-      packs.find((pack) => pack.number === n)!.parts.find((p) => p.part === "master-key");
-    expect(entryOf(2)).toMatchObject({ masterKeyNumber: 1, masterKeyName: name });
-    // Pack 1 showed the first attempt's key, which was never saved but took the same row number.
-    expect(entryOf(1)).toMatchObject({ masterKeyNumber: 1, masterKeyName: expect.any(String) });
-    expect(entryOf(1)!.masterKeyName).not.toBe(name);
-    const current = await readCurrentMasterKey(venueDb.db);
-    expect(masterKeyHolders(current!, packs)).toEqual([2]);
-    expect(
-      masterKeyHolders(
-        current!,
-        packs.filter((pack) => pack.number === 1),
-      ),
-    ).toEqual([]);
-    expect(namedMasterKeyPack(packs, masterKeyHolders(current!, packs))).toBe(number);
+    expect(printed).toBe(name);
+    expect(await readPackRecord(venueDb.db)).toMatchObject({ number: 2, masterKeyPack: 2 });
   });
 
   it("a retried Preparation saves the venue's pack record under the pack it returned, which shows the master key", async () => {
@@ -766,13 +742,8 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(recoveryPackPdf).toEqual(expect.any(String));
     const pdf = await readRecoveryPackPdf(Buffer.from(recoveryPackPdf, "base64"));
-    const [pack] = await readRecoveryPacks(venueDb.db, id);
     expect(pdf).toMatchObject({ number: 1, masterKeyName: shownMasterKeyName });
-    expect(pack).toMatchObject({
-      number: 1,
-      madeAt: new Date(pdf.madeAt),
-      receivedAt: null,
-    });
+    expect(await readPackRecord(venueDb.db)).toMatchObject({ number: 1, madeAt: pdf.madeAt });
 
     const copyDir = join(stateDir, "selected");
     await mkdir(copyDir);
@@ -838,8 +809,7 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
       expect(response.status).toBe(200);
       const result = await response.json();
       expect(result).not.toHaveProperty("recoveryPackPdf");
-      const [{ id }] = venueDb.db.all<{ id: string }>(sql`select id from nodes`);
-      expect(await readRecoveryPacks(venueDb.db, id)).toEqual([]);
+      expect(await readPackRecord(venueDb.db)).toBeNull();
       expect(await storedMasterKeys()).toMatchObject([
         {
           name: result.masterKeyName,
