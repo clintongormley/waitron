@@ -10,6 +10,8 @@ import type { DeviceSheetPick, TillDeviceSheet } from "./device-sheet.js";
 import type { DeviceEquipment, EquipmentItem } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
+import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
+import { invoicePrinterOptions } from "../state/invoice-printer-options.js";
 
 const R2 = equipmentItem("r2", "Reader 2", { portable: true, provider: "sumup" });
 const R3 = equipmentItem("r3", "Reader 3", { portable: true, provider: "sumup" });
@@ -496,5 +498,77 @@ describe("till-device-sheet", () => {
     el.notice = { message: "Picked up Reader 3", tone: "info" };
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-pay-nfc]")).not.toBeNull();
+  });
+});
+
+describe("till-device-sheet: the Invoice printer row", () => {
+  const OPTIONS: InvoiceDeliveryOptions = {
+    printers: [
+      { id: "pp-office", name: "Office", kind: "a4", own: "invoice" },
+      { id: "pp-back", name: "Back office", kind: "a4", own: null },
+      { id: "p1", name: "Bar", kind: "receipt", own: "receipt" },
+      { id: "p2", name: "Terrace", kind: "receipt", own: null },
+    ],
+    emailAvailable: false,
+    emailNeedsReceiptContact: false,
+  };
+  const listed = (name: string) => ({ name, options: invoicePrinterOptions(OPTIONS, true) });
+
+  async function mountInvoice(props: Partial<TillDeviceSheet> = {}) {
+    const mounted = await mountSheet({ invoicePrinter: listed("Office"), ...props });
+    const invoicePicks: { value: string }[] = [];
+    mounted.el.addEventListener("device-sheet-invoice-pick", (event) =>
+      invoicePicks.push((event as CustomEvent<{ value: string }>).detail),
+    );
+    return { ...mounted, invoicePicks };
+  }
+
+  it("takes Receipt printer's place, closed on the printer Pay's line names, listing the full invoice screen's Printer rows", async () => {
+    const { el } = await mountInvoice();
+    expect(rows(el)).toEqual([
+      "cardReaderId",
+      "invoicePrinterId",
+      "paymentSlipPrinterId",
+      "cashDrawerPrinterId",
+    ]);
+    const row = box(el, "invoicePrinterId");
+    expect(row.label).toBe(t("equipment.invoice"));
+    expect(row.options).toEqual(invoicePrinterOptions(OPTIONS, true));
+    expect(row.value).toBe("a4");
+    el.invoicePrinter = null;
+    await el.updateComplete;
+    expect(rows(el)).toContain("receiptPrinterId");
+    expect(rows(el)).not.toContain("invoicePrinterId");
+  });
+
+  it("shows the named printer alone while the rows are unread", async () => {
+    const { el } = await mountInvoice({ invoicePrinter: { name: "Office", options: [] } });
+    const row = box(el, "invoicePrinterId");
+    expect(row.options.map((option) => option.label)).toEqual(["Office"]);
+    expect(row.options.find((option) => option.value === row.value)?.label).toBe("Office");
+  });
+
+  it("raises its own event for a pick, never a device pick, and shows the pick while it saves", async () => {
+    const { el, picks, invoicePicks } = await mountInvoice();
+    await open(el);
+    await chooseOption(box(el, "invoicePrinterId"), "p2");
+    expect(invoicePicks).toEqual([{ value: "p2" }]);
+    expect(picks).toEqual([]);
+    el.saving = { role: "invoice", id: "p2" };
+    await el.updateComplete;
+    expect(box(el, "invoicePrinterId").value).toBe("p2");
+    expect(el.shadowRoot!.querySelector("[data-pay-note=invoice]")).not.toBeNull();
+  });
+
+  it("shows its refusal under it, and the switched-off warning only when it names the receipt printer", async () => {
+    const off = equipmentItem("p1", "Bar", { available: false });
+    const switchedOff = { ...equipment(), roles: [roleOf("receipt", off, [off])] };
+    const { el } = await mountInvoice({ equipment: switchedOff, errors: { invoice: "Gone" } });
+    expect(box(el, "invoicePrinterId").error).toBe("Gone");
+    const warning = () => el.shadowRoot!.querySelector("[data-pay-printer-warning]");
+    expect(warning()).toBeNull();
+    el.invoicePrinter = listed("Bar");
+    await el.updateComplete;
+    expect(warning()).not.toBeNull();
   });
 });

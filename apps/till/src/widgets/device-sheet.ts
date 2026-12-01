@@ -17,6 +17,7 @@ import "./equipment-scanner.js";
 import { equipmentTakeover, listedRole } from "./equipment-dialog.js";
 import { optionLabel } from "./equipment-labels.js";
 import { type PayNotice, payNotice, payNoticeStyles, printerWarning } from "./pay-equipment.js";
+import type { InvoicePrinterOption } from "./invoice-details-fields.js";
 import { t } from "../i18n/t.js";
 import type {
   DeviceEquipment,
@@ -38,6 +39,16 @@ registerIcons({
 export type DeviceSheetPick =
   | { role: EquipmentRole; id: string; takeOver: boolean; via: "list" }
   | { kind: EquipmentCode["kind"]; id: string; via: "scan" };
+
+/** Pay's Invoice printer row: the printer Pay's line names, and the full invoice screen's Printer
+ * rows, none while they are unread. A pick raises `device-sheet-invoice-pick` with the row. */
+export interface SheetInvoicePrinter {
+  name: string;
+  options: InvoicePrinterOption[];
+}
+
+/** The row of a printer only Pay's line names. */
+const NAMED = "named";
 
 type SheetRole = "card_terminal" | "receipt" | "payment_slip" | "cash_drawer";
 
@@ -226,6 +237,8 @@ export class TillDeviceSheet extends LitElement {
   /** Why this device no longer has the reader it had, and what to do about it. */
   @property({ attribute: false }) readerReason: string | null = null;
   @property({ attribute: false }) readerHint: string | null = null;
+  /** Shown in Receipt printer's place while a full invoice is printed. */
+  @property({ attribute: false }) invoicePrinter: SheetInvoicePrinter | null = null;
   /** A practice payment's reader: shown, never chosen. */
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
   @state() private open = false;
@@ -325,8 +338,6 @@ export class TillDeviceSheet extends LitElement {
     }));
     if (shown !== null && !role.choices.some((choice) => choice.id === shown.id))
       options.unshift({ value: shown.id, fixed: true, label: shown.name });
-    const note = saving === null ? "" : t("pay_equipment.saving");
-    const error = this.errors[row.role] ?? "";
     const warning = row.role === "receipt" ? printerWarning(payPrinterOf(this.equipment)) : null;
     const placeholder =
       row.role === "card_terminal"
@@ -334,16 +345,56 @@ export class TillDeviceSheet extends LitElement {
         : row.role === "cash_drawer"
           ? t("device_sheet.drawer_placeholder")
           : t("pay_equipment.printer_placeholder");
+    return this.#dropdown({ ...row, label, placeholder, options, value, warning }, (picked) =>
+      this.#onPick(role, value, picked),
+    );
+  }
+
+  #invoiceField(invoice: SheetInvoicePrinter): TemplateResult {
+    const options: ComboboxOption[] = [...invoice.options];
+    const named = options.find((option) => option.label === invoice.name)?.value;
+    if (named === undefined) options.unshift({ value: NAMED, fixed: true, label: invoice.name });
+    const value = (this.saving?.role === "invoice" ? this.saving.id : undefined) ?? named ?? NAMED;
+    const printer = payPrinterOf(this.equipment);
+    const warning =
+      printer.kind === "switched_off" && printer.id === value ? printerWarning(printer) : null;
+    const row = {
+      role: "invoice" as const,
+      name: "invoicePrinterId",
+      label: t("equipment.invoice"),
+      placeholder: t("pay_equipment.printer_placeholder"),
+    };
+    return this.#dropdown({ ...row, options, value, warning }, (picked) => {
+      if (picked !== "" && picked !== value)
+        this.#emit<{ value: string }>("device-sheet-invoice-pick", { value: picked });
+    });
+  }
+
+  #dropdown(
+    field: {
+      role: EquipmentRole;
+      name: string;
+      label: string;
+      placeholder: string;
+      options: ComboboxOption[];
+      value: string;
+      warning: string | null;
+    },
+    pick: (value: string) => void,
+  ): TemplateResult {
+    const { role, name, label, placeholder, options, value, warning } = field;
+    const note = this.saving?.role === role ? t("pay_equipment.saving") : "";
+    const error = this.errors[role] ?? "";
     // wt-combobox draws its hint for screen readers only; the note under the field is what is seen.
-    return html`<div data-device-sheet-row=${row.role}>
+    return html`<div data-device-sheet-row=${role}>
       <wt-combobox
         variant="boxed"
-        name=${row.name}
+        name=${name}
         search="never"
         label=${label}
         placeholder=${placeholder}
         ?disabled=${this.disabled}
-        ?highlight=${this.highlighted.has(row.role)}
+        ?highlight=${this.highlighted.has(role)}
         .options=${options}
         .value=${live(value)}
         .hint=${note}
@@ -351,11 +402,11 @@ export class TillDeviceSheet extends LitElement {
         .invalid=${error !== ""}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           event.stopPropagation();
-          this.#onPick(role, value, event.detail.value);
+          pick(event.detail.value);
           this.requestUpdate();
         }}
       ></wt-combobox
-      >${note === "" ? nothing : html`<p class="note" aria-hidden="true" data-pay-note=${row.role}>${note}</p>`}${
+      >${note === "" ? nothing : html`<p class="note" aria-hidden="true" data-pay-note=${role}>${note}</p>`}${
         warning === null
           ? nothing
           : html`<p class="warning" role="status" data-pay-printer-warning>${warning}</p>`
@@ -365,6 +416,8 @@ export class TillDeviceSheet extends LitElement {
 
   #fields(): TemplateResult[] {
     return ROWS.flatMap((row) => {
+      if (row.role === "receipt" && this.invoicePrinter !== null)
+        return [this.#invoiceField(this.invoicePrinter)];
       if (!this.capabilities.includes(row.needs)) return [];
       const role =
         listedRole(this.equipment, row.role, this.capabilities) ?? this.#unlisted(row.role);
