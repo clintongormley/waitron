@@ -106,24 +106,31 @@ describe("fixed Counter menu browser", () => {
     expect(shownNames(browser, "shortcuts")).toEqual(["Salad", "Steak"]);
   });
 
-  it("omits Custom item after last orders in a closed zone", async () => {
-    const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
-      store: new WorkingOrderStore(),
-      stage: "order",
-      customItem: true,
-      menus: [{ ...lunchMenu, orderable: false }],
-      service: {
-        open: true,
-        zoneOpen: false,
-        periodName: "Lunch",
-        periodOccurrenceKey: '["department","2026-10-12","Lunch","08:00"]',
-        keepOpen: null,
-        closedZoneName: "Terrace",
-      },
-    });
-    expect(el.shadowRoot!.querySelector("[data-last-orders-ended]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector('[data-kind="custom_item"]')).toBeNull();
-  });
+  it.each([
+    { when: "the zone is closed", zoneOpen: false, customItem: true, stage: "order" },
+    { when: "the device cannot serve the zone", zoneOpen: true, customItem: false, stage: "order" },
+    { when: "the till is collecting payment", zoneOpen: true, customItem: true, stage: "collect" },
+  ] as const)(
+    "omits Custom item after last orders when $when",
+    async ({ zoneOpen, customItem, stage }) => {
+      const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
+        store: new WorkingOrderStore(),
+        stage,
+        customItem,
+        menus: [{ ...lunchMenu, orderable: false }],
+        service: {
+          open: true,
+          zoneOpen,
+          periodName: "Lunch",
+          periodOccurrenceKey: '["department","2026-10-12","Lunch","08:00"]',
+          keepOpen: null,
+          closedZoneName: zoneOpen ? null : "Terrace",
+        },
+      });
+      expect(el.shadowRoot!.querySelector("[data-last-orders-ended]")).not.toBeNull();
+      expect(el.shadowRoot!.querySelector('[data-kind="custom_item"]')).toBeNull();
+    },
+  );
 
   it("shows the selected menu, only that menu's products, and hands it the store", async () => {
     const store = new WorkingOrderStore();
