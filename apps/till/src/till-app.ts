@@ -52,7 +52,6 @@ import {
   isPartyOutOfDate,
   lineWriteError,
   lostNothing,
-  profileZoneRefusal,
   refusedBillIn,
   tableWarningError,
   tableWriteError,
@@ -141,7 +140,7 @@ import type { OpenInvoiceCorrection } from "./api/invoice-correction-types.js";
 import "./screens/till-find-bill-screen.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
 import { isTillDestination, type TillDestination, tillPath } from "./navigation.js";
-import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
@@ -172,7 +171,7 @@ import {
   type Dining,
   type PendingDiscountView,
 } from "@waitron/shared";
-import { countText, currentLocale, differentPeopleText, fill, setLocale, t } from "./i18n/t.js";
+import { currentLocale, differentPeopleText, fill, setLocale, t } from "./i18n/t.js";
 import { codeMessage, freeItemAtFinishMessage } from "./i18n/codes.js";
 import {
   SENT_DISH_SAVE_REFUSALS,
@@ -260,7 +259,23 @@ import {
 import { fromDraftLine, rebuildReturned } from "./state/draft-lines.js";
 import "./screens/till-lock-screen.js";
 import { renderClockInScreen } from "./screens/till-clock-in-screen.js";
-import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
+import { tillAppStyles } from "./till-app-styles.js";
+import {
+  MOVE_STATION_MAX_LINES,
+  allergyFieldRefusal,
+  dishesKey,
+  PRESENTED_CARD_REFUSALS,
+  guestField,
+  heldOrderLoadRefusal,
+  sameFinishContext,
+  READER_REFUSED_BEFORE_LOOKUP,
+  NOT_CHARGED_OUTCOMES,
+  TYPED_FIELDS,
+  CANCEL_MAY_HAVE_LANDED,
+  REASON_REFUSALS,
+  type ReadBills,
+  submittedText,
+} from "./till-app-helpers.js";
 import { renderClockOutSheet } from "./widgets/till-clock-out-sheet.js";
 import "./screens/till-attendance-questions.js";
 import "./screens/till-hours-screen.js";
@@ -794,117 +809,6 @@ registerIcons({
   hamburger: "M2 3.5H14V4.8H2ZM2 7.35H14V8.65H2ZM2 11.2H14V12.5H2Z",
 });
 
-/** The most dishes one move request may name (`POST /api/working-orders/:id/lines/move-station`). */
-const MOVE_STATION_MAX_LINES = 100;
-
-function allergyFieldRefusal(error: unknown): AllergyFieldRefusal | undefined {
-  if (
-    typeof error !== "object" ||
-    error === null ||
-    !("field" in error) ||
-    typeof error.field !== "string"
-  )
-    return undefined;
-  const path = /^guests\.(\d+)\.(who|allergens|note)$/.exec(error.field);
-  const field = path?.[2];
-  const guestIndex = path === null ? NaN : Number(path[1]);
-  return Number.isSafeInteger(guestIndex) &&
-    (field === "who" || field === "allergens" || field === "note")
-    ? { guestIndex, field, message: codeMessage(asRefusal(error)?.refused ?? "allergy.invalid") }
-    : undefined;
-}
-const dishesKey = (view: PartyAllergyRead) => JSON.stringify(view.dishes);
-
-const PRESENTED_CARD_REFUSALS = {
-  declined: "declined",
-  network_unavailable: "card_network",
-  timeout: "card_timeout",
-} as const;
-
-function guestField(count: number | null): string {
-  return count === null ? "" : String(count);
-}
-
-function heldOrderLoadRefusal(error: unknown): CounterError {
-  if (isOrderGone(error)) return "held.stale";
-  return profileZoneRefusal(error) ?? "held.open_failed";
-}
-
-function sameFinishContext(
-  a: CancellationRead["context"],
-  b: CancellationRead["context"],
-): boolean {
-  const values = (context: CancellationRead["context"]) => [
-    context.billStatus,
-    context.stage,
-    context.components
-      .map((row) => [
-        row.id,
-        row.lineId,
-        row.state,
-        row.firedAt,
-        row.requestedAt,
-        row.stationId,
-        row.quantity,
-        row.kitchenQuantity,
-        row.servedQuantity,
-        row.cancelledQuantity,
-      ])
-      .sort(
-        (x, y) =>
-          String(x[1]).localeCompare(String(y[1])) || String(x[0]).localeCompare(String(y[0])),
-      ),
-  ];
-  return JSON.stringify(values(a)) === JSON.stringify(values(b));
-}
-
-/** Refusals the server can raise before it looks the submission id up (`resolvePayReader`,
- * `apps/server/src/till-card-collector.ts`). */
-const READER_REFUSED_BEFORE_LOOKUP: ReadonlySet<unknown> = new Set([
-  "reader.not_held",
-  "reader.payment_in_progress",
-]);
-
-/** A card the reader did not charge: nothing was recorded on the bill. */
-const NOT_CHARGED_OUTCOMES = new Set<BillPaymentResult["outcome"]>([
-  "declined",
-  "failed",
-  "network_unavailable",
-]);
-
-/** Fields of a payment's ask that a preview refuses for what was typed alone. */
-const TYPED_FIELDS = new Set(["tendered", "amount", "shareOf", "addedTip"]);
-
-/** Refusals after which the bill may already be cancelled: no answer, and `working_order.not_placed`,
- * which a cancel gets once an earlier cancel of the same bill has been made. */
-const CANCEL_MAY_HAVE_LANDED = new Set(["network", "working_order.not_placed"]);
-
-/** Refusals about the reason chosen, after which the reasons are read again. */
-const REASON_REFUSALS = new Set(["adjustment.action_not_allowed", "adjustment_reason.not_found"]);
-
-/** A read of the party's bills: the party it was for (null when there was none), the bills (null
- * when the read failed), and its generation, current until a later read starts or
- * {@link #forgetParty} clears the order. */
-interface ReadBills {
-  /** The read's number; -1 for a read not made, which no read's number can equal. */
-  read: number;
-  partyId: string | null;
-  bills: PartyBill[] | null;
-  /** A background read not made, or set aside, because of this till's own change to the bills. */
-  setAside?: true;
-  balance?: Promise<boolean>;
-}
-
-function submittedText(tally: { fired: number; held: number; joined: number }): string {
-  const count = (n: number, many: StringKey, one: StringKey) =>
-    n === 0 ? [] : [countText(n, many, one)];
-  return [
-    ...count(tally.fired, "table.submitted_fired", "table.submitted_fired_one"),
-    ...count(tally.held, "table.submitted_held", "table.submitted_held_one"),
-    ...(tally.joined === 0 ? [] : [t("table.submitted_joined")]),
-  ].join(" ");
-}
-
 /**
  * Owns the one {@link WorkingOrderStore}, which belongs to the till and survives a change of operator,
  * and the one {@link TillApi}. Screens emit composed events; this element decides what happens next. A
@@ -921,92 +825,7 @@ export class TillApp extends LitElement {
     firstReadNoticeStyles,
     floorToastStyles,
     baseStyles,
-    css`
-      .finish-refund-list {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-3);
-      }
-
-      ${tillAppLayoutStyles}
-
-      .error {
-        margin: 0 0 var(--wt-space-3);
-        padding: var(--wt-space-3);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-danger);
-        color: var(--wt-color-on-danger);
-        font-weight: var(--wt-font-weight-bold);
-        text-align: center;
-      }
-
-      .error-part {
-        display: block;
-      }
-
-      /* Over the header rather than in the page's flow: it stays until dismissed, and must not move
-         the pay buttons. */
-      .equipment-toast {
-        position: fixed;
-        inset-inline: var(--wt-space-3);
-        top: calc(var(--wt-space-3) + env(safe-area-inset-top));
-        z-index: 10;
-      }
-
-      .error-action {
-        display: block;
-        margin-top: var(--wt-space-2);
-      }
-
-      .error-part + .error-part {
-        margin-top: var(--wt-space-2);
-        padding-top: var(--wt-space-2);
-        border-top: 1px solid var(--wt-color-on-danger);
-      }
-
-      .refresh-message {
-        margin: 0;
-      }
-
-      .refresh-notice[data-active] {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2) var(--wt-space-3);
-        margin: 0 0 var(--wt-space-3);
-        padding: var(--wt-space-3);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-warning);
-        color: var(--wt-color-on-warning);
-      }
-
-      .refresh-notice[data-active] .refresh-message {
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      .refresh-countdown {
-        flex: 1;
-        margin: 0;
-      }
-
-      .mode-indicator {
-        margin: 0;
-        padding: var(--wt-space-1) var(--wt-space-3);
-        border-bottom: 1px solid var(--wt-color-border);
-        background: var(--wt-color-surface-raised);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-        text-align: center;
-      }
-
-      .edit-dead-ends-actions {
-        display: flex;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        inline-size: 100%;
-      }
-    `,
+    tillAppStyles,
   ];
 
   @property({ attribute: false }) api: TillApi = new TillApi();
