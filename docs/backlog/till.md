@@ -416,7 +416,8 @@ A508. Show the owner, on the running till:
     draws only the right one. The mark pulses like the tab it stands for. Default: both ends.
   - **The order screen's status pin no longer says "N to serve"**; it says the table's most urgent
     state, so a seated table with dishes in the kitchen and nothing late reads "Nothing needed".
-    Default: as built.
+    Default: as built. On 1 December, [floor plan decision 11](../superpowers/specs/2026-12-01-till-floor-plan-fit-swipe-design.md#11-the-order-screen-says-what-the-table-needs-owner)
+    replaced the pin with a band for tables that need attention.
   - **New short words on the map:** "Out" («Agotado»), "Fire" («Marchar»), "Bill" («Cuenta»),
     "Clear" («Recoger») and "Move" («Mover»); Not sent reuses the unplaced token's "Unsent" («Sin
     enviar») where the picture says "Not sent". Default: these words.
