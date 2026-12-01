@@ -22,7 +22,7 @@ afterEach(async () => {
   await resizeViewport(1280, 800);
 });
 
-function model() {
+function model(specialDayName = LONG_WORD) {
   const base = monthModel();
   return {
     ...base,
@@ -30,7 +30,7 @@ function model() {
       day.date === "2026-12-08"
         ? { ...day, holidays: [holiday(day.date, HOLIDAY)] }
         : day.date === "2026-12-14"
-          ? { ...day, specialDay: { id: "company", name: LONG_WORD } }
+          ? { ...day, specialDay: { id: "company", name: specialDayName } }
           : day,
     ),
   };
@@ -97,13 +97,14 @@ describe.each(["en", "es"] as const)("a day's name at a phone's width (%s)", (lo
 
   it("the Month breaks a name only between words, cutting a word too wide for its date", async () => {
     await phone();
-    const el = await mount("opening-hours-month", { model: model(), departments: DEPARTMENTS });
+    const word = LONG_WORD.repeat(3);
+    const el = await mount("opening-hours-month", { model: model(word), departments: DEPARTMENTS });
     const name = (date: string) =>
       el.shadowRoot!.querySelector(`[data-date="${date}"] [data-test="name"]`)!;
     expect(name("2026-12-08").textContent!.replace(/\s+/g, " ").trim()).toBe(HOLIDAY);
     const cut = expectWholeWords([...el.shadowRoot!.querySelectorAll('[data-test="name"]')]);
-    expect(cut).toContain(LONG_WORD);
-    expect(name("2026-12-14").getAttribute("title")).toBe(LONG_WORD);
+    expect(cut).toContain(word);
+    expect(name("2026-12-14").getAttribute("title")).toBe(word);
     expect(name("2026-12-08").getAttribute("title")).toBe(HOLIDAY);
   });
 
