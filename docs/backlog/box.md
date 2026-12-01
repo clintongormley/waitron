@@ -1284,11 +1284,11 @@ Before that it also holds the copy made when it opened: up to three copies, the 
 weeks old. The run-it review of this change saw those counts on a compressed run of Litestream
 0.5.18, not at the real values.
 
-Two other windows stay at a week: a generation the box has left is deleted after a week untouched
-(`PRUNE_WINDOW_MS`, `packages/stream/src/supervisor.ts`), and a recovery pack under an older key
-is listed as worth keeping for at least a week after the key changed (`BUCKET_COPY_KEEP`,
-`apps/server/src/backup-recovery-pack-status.ts`; gone since A1323 PR 9a, 2026-12-01, when the
-Backups card stopped giving a date after which an older pack may go). The plan moved both to two weeks. The review
+One other window stays at a week: a generation the box has left is deleted after a week untouched
+(`PRUNE_WINDOW_MS`, `packages/stream/src/supervisor.ts`). A second, which listed a recovery pack
+under an older key as worth keeping for at least a week after the key changed (`BUCKET_COPY_KEEP`),
+went in A1323 PR 9a (2026-12-01), when the Backups card stopped giving a date after which an older
+pack may go. The plan moved these to two weeks. The review
 found nothing in the owner's answer that asks for it, and with them data would stay in the bucket
 about five weeks, past the 30 days
 [adviser question P4](../compliance/2026-11-06-adviser-questions.md) proposes. As built it can

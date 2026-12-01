@@ -9,7 +9,8 @@ import { blankComments } from "../packages/shared/src/source-comments.js";
  * `node_handover_operations`, `node_handover_events` and `node_handover_restriction`.
  *
  * `packages/db/src/settings.ts` saveSettings is the one settings writer: every document passes
- * its module’s checker and revision check.
+ * its module’s checker and revision check. `removeSettings` there deletes a document outright,
+ * with no revision check; only `removePackRecord` calls it.
  *
  * `packages/db/src/activity-log.ts` owns activity_log recording and pruning; new rows pass
  * through the kind registry (packages/db/src/activity-kinds.ts).

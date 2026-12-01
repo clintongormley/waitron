@@ -7087,7 +7087,9 @@ then saves the flag in the same transaction. The transferring document is checke
 format 31 refuses earlier exports after the core reset.
 
 Declare a document with `defineSettingsDocument`, read it with `readSettings`, and save it through
-`saveSettings`, the only writer (`packages/db/src/settings.ts`). The checker returns the normalised
+`saveSettings`, the only writer (`packages/db/src/settings.ts`). The one exception is
+`removeSettings` in the same file, which deletes a document with no revision check and no activity
+entry; only `removePackRecord` calls it, when a retried setup draws no recovery pack. The checker returns the normalised
 value that is stored. A save names the revision you read; map `settings.out_of_date` to HTTP 409.
 Map `settings.invalid` to HTTP 500 when reading a stored document: the box holds data its code
 refuses. See the fixed interfaces in
