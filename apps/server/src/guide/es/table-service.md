@@ -1138,9 +1138,9 @@ cuando te pidan la cuenta y desactívala si cambian de opinión. Usa **Mover a o
 cambia de mesa o **Cerrar mesa** cuando se vaya.
 
 Toca una mesa libre para sentar a un grupo. Elige el número de comensales o toca **8 +** para indicar
-un grupo más grande. Si quieres encontrar al grupo por su nombre, escríbelo. Toca **Sentar** para
-abrir el pedido con la carta. Toca una mesa ocupada para abrir su pedido o una mesa pendiente de
-recoger para marcarla como recogida.
+un grupo más grande. Escribe un nombre si quieres verlo en **Sala** y en el pedido. Toca **Sentar a
+3 comensales** si son tres. Se abre el pedido con la carta. Toca una mesa ocupada para abrir su
+pedido o una mesa pendiente de recoger para marcarla como recogida.
 
 En una pantalla estrecha, abre **Lista** para ver las tareas de la zona. **Para recoger** agrupa las
 mesas por estación de preparación y muestra primero la que más lleva esperando. Cuando hayas servido

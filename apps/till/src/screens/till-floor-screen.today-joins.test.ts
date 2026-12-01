@@ -420,6 +420,19 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(el.shadowRoot!.querySelector("till-seat-dialog")).toBeNull();
   });
 
+  it("counts an existing join's seats once when seating a fixed table beside it", async () => {
+    const join = { joinId: "j1", joinSeats: 6 };
+    const tables = [
+      planned("t1", 2, { fixed: true }),
+      planned("t2", 20, join),
+      planned("t3", 24, join),
+    ];
+    const el = await mount(tables, stubApi());
+    el.canChangeToday = true;
+    await drop(el, { tableId: "t1", x: 17, y: 3, targetId: "t2" });
+    expect(el.renderRoot.querySelector("till-seat-dialog")?.seats).toBe(10);
+  });
+
   it("a fixed table and a seated one join without a merge", async () => {
     const api = stubApi();
     const seated = party("P", 3, ["F1"]);

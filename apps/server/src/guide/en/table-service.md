@@ -1067,7 +1067,8 @@ Switch **Bill requested** on when the guests ask for the bill, and off if they c
 Use **Move to another table** to take the party to a new table, or **Finish table** when they leave.
 
 Tap a free table to seat a party. Choose the guest count, or tap **8 +** to enter a larger group.
-Add a name if you want to find the party by name. Tap **Seat** to open the order with the menu.
+Add a name if you want it to appear on Floor and on the order. Tap **Seat 3 guests** for a party
+of three. The order opens with its menu.
 Tap a seated table to open its order or a table that needs clearing to mark it cleared.
 
 On a narrow screen, open **List** to see the room's jobs. **To collect** groups the tables by prep

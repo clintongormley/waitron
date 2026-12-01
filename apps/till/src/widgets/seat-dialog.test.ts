@@ -25,10 +25,7 @@ const count = (el: TillSeatDialog, value: string) =>
 const seat = (el: TillSeatDialog) =>
   el.renderRoot.querySelector<HTMLElement & { disabled: boolean }>("[data-seat-confirm]")!;
 const bar = (el: TillSeatDialog) => el.renderRoot.querySelector("wt-top-bar")!;
-const pad = (el: TillSeatDialog) =>
-  el.renderRoot.querySelector<HTMLElement & { value: string; updateComplete: Promise<unknown> }>(
-    "till-numeric-pad",
-  )!;
+const pad = (el: TillSeatDialog) => el.renderRoot.querySelector("till-numeric-pad")!;
 const details = (el: TillSeatDialog) => {
   const seen: SeatConfirmDetail[] = [];
   el.addEventListener("seat-confirm", (event) => {

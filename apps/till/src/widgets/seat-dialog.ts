@@ -43,7 +43,7 @@ export class TillSeatDialog extends LitElement {
       }
 
       .caption {
-        margin: 0 0 var(--wt-space-2);
+        margin: 0 0 calc(var(--wt-space-3) + var(--wt-field-line-width));
         color: var(--wt-color-text-muted);
         font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
         font-weight: var(--wt-font-weight-bold);
@@ -52,7 +52,8 @@ export class TillSeatDialog extends LitElement {
       }
 
       #seat-guests {
-        margin-block-end: var(--wt-space-3);
+        margin-block: calc(-1 * var(--wt-space-1) / 2)
+          calc(var(--wt-space-3) + var(--wt-space-1) / 2);
       }
 
       .optional {
@@ -184,9 +185,8 @@ export class TillSeatDialog extends LitElement {
   async #backFromPad(): Promise<void> {
     this.#change({ pad: null });
     await this.updateComplete;
-    const tile = this.renderRoot.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-      '[data-count="more"]',
-    );
+    const tile =
+      this.renderRoot.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>('[data-count="more"]');
     await tile?.updateComplete;
     tile?.shadowRoot?.querySelector("button")?.focus();
   }
