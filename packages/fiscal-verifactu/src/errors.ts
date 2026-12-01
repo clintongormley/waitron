@@ -319,8 +319,8 @@ declare module "@waitron/shared" {
     "fiscal.environment_unknown": { registroId: string; hostEnvironment: string };
 
     /**
-     * Thrown by `VerifactuBackend.recordCorrection` (./backend.ts) when a correction by differences
-     * has no record type under `correctionRecordType` (./correction-record-type.ts): an `F1`, or an
+     * Thrown by `VerifactuBackend.recordCorrection` (./backend.ts) when a correction by differences,
+     * or a restatement, has no record type under `correctionRecordType` (./correction-record-type.ts): an `F1`, or an
      * `R4` by replacement, is corrected only naming a customer, an `F2`, or an `R5` by replacement,
      * only naming none, and any other original never. Filing the wrong rectificativa is
      * unrepairable, so this refuses rather than mis-types it. Also thrown, with `replaces: true`, for a replacement
@@ -329,9 +329,27 @@ declare module "@waitron/shared" {
      * (an `R5`). A full invoice's replacement is an `R4` (AEAT's FAQ: «Cuando se haya consignado
      * erróneamente algún dato no monetario de la factura»;
      * docs/compliance/research/2026-11-06-adviser-clock.md); that a wrong date is such a detail is
-     * Waitron's reading. `tipoFactura` is the original's type.
+     * Waitron's reading. `tipoFactura` is the original's type. Thrown with `reason:
+     * "restated_figures_invalid"` by `restatementFields`, and with `reason:
+     * "filed_figures_unreadable"` or `"replaced_figures_differ"` by `restatementFor`, as their
+     * docs in ./restatement-record.ts state. Thrown by `recordCorrection` with `reason:
+     * "named_version_unrelated"` when the version a corrective names (`rectifiesSaleId`) is
+     * neither the invoice it corrects nor a restatement of that invoice, and `reason:
+     * "named_version_superseded"` when a sale other than the corrective restates that version,
+     * so it is no longer the invoice's latest; a replacement naming the original it replaces is
+     * exempt.
      */
-    "fiscal.correction_unsupported": { saleId: string; tipoFactura: string; replaces?: true };
+    "fiscal.correction_unsupported": {
+      saleId: string;
+      tipoFactura: string;
+      replaces?: true;
+      reason?:
+        | "restated_figures_invalid"
+        | "replaced_figures_differ"
+        | "filed_figures_unreadable"
+        | "named_version_unrelated"
+        | "named_version_superseded";
+    };
 
     /** Invalid identity with a non-ES postal country and neither document field supplied. */
     "fiscal.foreign_recipient_unsupported": { countryCode: string };

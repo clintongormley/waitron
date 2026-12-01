@@ -1,17 +1,18 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { recordSale } from "@waitron/core";
 import { sales, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { Counterparty, SaleForFiscalRecord } from "@waitron/fiscal";
-import { deviceOrigin, jobOrigin } from "@waitron/shared";
+import { AppError, deviceOrigin, jobOrigin } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { decimal, saleId as brandSaleId } from "@waitron/shared";
 import { validate } from "@waitron/verifactu";
 import type { RegistroAlta } from "@waitron/verifactu";
 import { VerifactuBackend } from "./backend.js";
 import { appendToChain } from "./chain.js";
+import { correctionRecordType } from "./correction-record-type.js";
 import { decodeRegistroRow, fromRegistroRow } from "./registro-row.js";
 import { seedTaxpayerWithSif } from "../test/fixtures.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
@@ -43,9 +44,15 @@ const handedCustomer: Counterparty = {
   countryCode: "ES",
 };
 
-type Original = { tipoFactura: string; tipoRectificativa?: "S" | "I" };
+/** An "S" original is a replacement unless `restatement` says it is a restatement. */
+type Original = { tipoFactura: string; tipoRectificativa?: "S" | "I"; restatement?: true };
 
-async function insertSale(id: SaleId, invoiceNumber: number, issuedAt: Date) {
+async function insertSale(
+  id: SaleId,
+  invoiceNumber: number,
+  issuedAt: Date,
+  links: Partial<typeof sales.$inferInsert> = {},
+) {
   await suite.db.insert(sales).values({
     id,
     source: "device",
@@ -61,16 +68,45 @@ async function insertSale(id: SaleId, invoiceNumber: number, issuedAt: Date) {
     invoiceLocales: ["es-ES"],
     fiscalBackend: "verifactu",
     fiscalState: "recorded",
+    ...links,
   });
 }
 
+/**
+ * How core stores an "S" original's sale: a replacement of `earlier`, or a restatement of it
+ * restating its figures. Any other original links to nothing.
+ */
+async function linksOf(
+  earlier: SaleId,
+  tipoRectificativa: Original["tipoRectificativa"],
+  restatement: Original["restatement"],
+): Promise<Partial<typeof sales.$inferInsert>> {
+  if (tipoRectificativa !== "S") return {};
+  if (restatement === undefined) return { correctsSaleId: earlier, replacesOriginal: true };
+  const [filed] = await suite.db
+    .select({ total: sales.total, vatBreakdown: sales.vatBreakdown })
+    .from(sales)
+    .where(eq(sales.id, earlier));
+  return {
+    correctsSaleId: earlier,
+    restatesSaleId: earlier,
+    restatedTotal: filed!.total,
+    restatedVatBreakdown: filed!.vatBreakdown,
+  };
+}
+
 /** An original alta of the given type, built on a filed simplified invoice's own fields. */
-async function originalOf({ tipoFactura, tipoRectificativa }: Original) {
+async function originalOf({ tipoFactura, tipoRectificativa, restatement }: Original) {
   const { saleId: earlier } = await withTransaction(suite.db, (tx) =>
     recordSale(tx, backend, saleInput({ nodeId, seriesId, origin: deviceOrigin(deviceId) })),
   );
   const issuedAt = new Date("2026-03-02T10:00:00+01:00");
-  await insertSale(originalId, 700, issuedAt);
+  await insertSale(
+    originalId,
+    700,
+    issuedAt,
+    await linksOf(earlier, tipoRectificativa, restatement),
+  );
   await withTransaction(suite.db, async (tx) => {
     const { rows } = await tx.execute<Record<string, unknown>>(
       sql`select * from verifactu_records where sale_id = ${earlier}`,
@@ -152,6 +188,19 @@ async function registroCount() {
   return rows[0]!.n;
 }
 
+/** `filing` refused for the original's type alone, with no reason and no `replaces`. */
+async function expectRefused(filing: Promise<unknown>, tipoFactura: string) {
+  const refusal = await filing.then(
+    () => undefined,
+    (caught: unknown) => caught,
+  );
+  expect(refusal).toBeInstanceOf(AppError);
+  expect({ code: (refusal as AppError).code, params: (refusal as AppError).params }).toEqual({
+    code: "fiscal.correction_unsupported",
+    params: { saleId: originalId, tipoFactura },
+  });
+}
+
 const originals: (Original & { label: string })[] = [
   { label: "F1", tipoFactura: "F1" },
   { label: "F2", tipoFactura: "F2" },
@@ -222,12 +271,51 @@ describe("recordCorrection — the record type a correction files", () => {
       await originalOf({ tipoFactura, ...(tipoRectificativa && { tipoRectificativa }) });
       const before = await registroCount();
 
-      await expect(correct(sale === "customer" ? handedCustomer : null)).rejects.toMatchObject({
-        code: "fiscal.correction_unsupported",
-        params: { saleId: originalId, tipoFactura },
-      });
+      await expectRefused(correct(sale === "customer" ? handedCustomer : null), tipoFactura);
       expect(await filedCorrective()).toEqual([]);
       expect(await registroCount()).toBe(before);
     },
   );
+});
+
+describe("recordCorrection — a restatement is not corrected as an invoice", () => {
+  it.each([
+    { tipoFactura: "R4", sale: "customer" },
+    { tipoFactura: "R5", sale: "none" },
+  ] as const)(
+    "refuses a correction of an $tipoFactura by substitution that replaces nothing, the sale naming $sale, and records nothing",
+    async ({ tipoFactura, sale }) => {
+      await originalOf({ tipoFactura, tipoRectificativa: "S", restatement: true });
+      const before = await registroCount();
+
+      await expectRefused(correct(sale === "customer" ? handedCustomer : null), tipoFactura);
+      expect(await filedCorrective()).toEqual([]);
+      expect(await registroCount()).toBe(before);
+    },
+  );
+});
+
+describe("correctionRecordType", () => {
+  it.each([
+    { tipo_factura: "R5", namesCustomer: false, files: "R5" },
+    { tipo_factura: "R4", namesCustomer: true, files: "R1" },
+  ] as const)(
+    "answers $files for an $tipo_factura by substitution only when it is a replacement",
+    ({ tipo_factura, namesCustomer, files }) => {
+      const original = { tipo_factura, tipo_rectificativa: "S" };
+      expect(correctionRecordType({ ...original, replacement: true }, namesCustomer)).toBe(files);
+      expect(correctionRecordType({ ...original, replacement: false }, namesCustomer)).toBe(
+        undefined,
+      );
+    },
+  );
+
+  it("answers nothing for a correction by differences, whatever its sale says", () => {
+    expect(
+      correctionRecordType(
+        { tipo_factura: "R5", tipo_rectificativa: "I", replacement: true },
+        false,
+      ),
+    ).toBe(undefined);
+  });
 });

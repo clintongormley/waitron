@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import type { CorrectionAdmission } from "@waitron/fiscal";
 import type { SaleId } from "@waitron/shared";
@@ -27,8 +28,10 @@ export async function correctionAdmissionFor(
       numSerieFactura: verifactuRecords.numSerieFactura,
       fechaExpedicionFactura: verifactuRecords.fechaExpedicionFactura,
       estado: verifactuSubmissions.estado,
+      replacement: sales.replacesOriginal,
     })
     .from(verifactuRecords)
+    .innerJoin(sales, eq(sales.id, verifactuRecords.saleId))
     .leftJoin(verifactuSubmissions, eq(verifactuSubmissions.registroId, verifactuRecords.id))
     .where(eq(verifactuRecords.saleId, saleId));
 
@@ -42,8 +45,9 @@ export async function correctionAdmissionFor(
   const latest = rows.filter((row) => !fixed.has(row.id));
   if (latest.length !== 1) return { eligible: false, reason: "filing_versions_unusable" };
   const alta = latest[0]!;
-  // A replacement (an R5 or R4 by replacement) stands in for the invoice it replaced.
-  const byReplacement = alta.tipoRectificativa === "S";
+  // A replacement (an R5 or R4 by replacement) stands in for the invoice it replaced; a
+  // restatement's "S" record does not, and is refused as a correction by differences is.
+  const byReplacement = alta.tipoRectificativa === "S" && alta.replacement;
   const full = alta.tipoFactura === "F1" || (alta.tipoFactura === "R4" && byReplacement);
   const marked = full ? { fullInvoice: true as const } : {};
   if (!full && alta.tipoFactura !== "F2" && !(alta.tipoFactura === "R5" && byReplacement)) {

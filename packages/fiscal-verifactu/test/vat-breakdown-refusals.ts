@@ -1,7 +1,7 @@
 import { buildAltaRecord, validate } from "@waitron/verifactu";
 import { sumDecimals } from "@waitron/shared";
 import type { VatBreakdownLine } from "@waitron/fiscal";
-import { toDetalleDesglose } from "../src/backend.js";
+import { toDetalleDesglose } from "../src/detalle-desglose.js";
 
 /** The code `@waitron/verifactu`'s `validate` gives a VAT line whose VAT has the wrong sign. */
 export const VAT_SIGN_REFUSAL = "S1_CUOTA_REPERCUTIDA_SIGN";

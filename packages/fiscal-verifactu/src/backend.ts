@@ -2,9 +2,11 @@ import { correctionAdmissionFor } from "./correction-admission.js";
 import { creditAdmissionFor, recordCredit } from "./credit-record.js";
 import { refuseMalformedOperationDate } from "./operation-date.js";
 import { correctionRecordType } from "./correction-record-type.js";
+import { restatementFor } from "./restatement-record.js";
 import { hasReturnedInvoices, returnedInvoices } from "./returned-invoices.js";
 import { filedFiguresFor } from "./filed-figures.js";
 import { readDeviceReceiptEvidence } from "./device-receipt-evidence.js";
+import { toDetalleDesglose } from "./detalle-desglose.js";
 // Registers this package's own error codes on the shared registry.
 import "./errors.js";
 import { and, eq, sql } from "drizzle-orm";
@@ -46,7 +48,6 @@ import type {
   AltaInput,
   AnulacionInput,
   Destinatario,
-  DetalleDesgloseInput,
   Environment,
   RegistroAlta,
   SistemaInformatico,
@@ -115,8 +116,9 @@ type OriginalAlta = Pick<
 >;
 
 /**
- * The columns `recordCorrection` reads off the alta being corrected. An R1 or R4 names the
- * customer the original's stored `destinatarios` named.
+ * The columns `recordCorrection` reads off a sale's newest alta, whether the sale replaces an
+ * invoice (`sales.replaces_original`), and what the sale corrects and restates. An R1 or R4 names
+ * the customer the original's stored `destinatarios` named.
  */
 type OriginalAltaForCorrection = Pick<
   RegistroRow,
@@ -127,7 +129,49 @@ type OriginalAltaForCorrection = Pick<
   | "tipo_factura"
   | "tipo_rectificativa"
   | "destinatarios"
->;
+> & { replacement: boolean; correctsSaleId: unknown; restatesSaleId: unknown };
+
+/** The sale's newest alta: the one no correction record (subsanación) of it fixes. */
+async function newestAltaFor(
+  tx: Transaction,
+  saleId: SaleId,
+): Promise<OriginalAltaForCorrection | undefined> {
+  const { rows } = await tx.execute<Record<string, unknown>>(sql`
+    select r.id, r.id_emisor_factura, r.num_serie_factura, r.fecha_expedicion_factura,
+      r.tipo_factura, r.tipo_rectificativa, r.destinatarios, s.replaces_original,
+      s.corrects_sale_id, s.restates_sale_id
+    from verifactu_records r
+    join sales s on s.id = r.sale_id
+    where r.sale_id = ${saleId} and r.tipo_registro = 'alta'
+      and not exists (
+        select 1 from verifactu_records fix where fix.corrects_registro_id = r.id
+      )
+    limit 1
+  `);
+  const row = rows[0];
+  if (row === undefined) return undefined;
+  return {
+    ...decodeRegistroRow(row),
+    replacement: row["replaces_original"] === 1,
+    correctsSaleId: row["corrects_sale_id"],
+    restatesSaleId: row["restates_sale_id"],
+  };
+}
+
+/**
+ * Whether a sale other than `corrective` restates `saleId`, so `saleId` is no longer the latest
+ * version of its invoice.
+ */
+async function restatedElsewhere(
+  tx: Transaction,
+  saleId: SaleId,
+  corrective: SaleId,
+): Promise<boolean> {
+  const { rows } = await tx.execute(sql`
+    select 1 from sales where restates_sale_id = ${saleId} and id <> ${corrective} limit 1
+  `);
+  return rows.length > 0;
+}
 
 /**
  * `day` (`YYYY-MM-DD`) as the instant `formatDate` renders as that calendar day at `offsetMinutes`,
@@ -141,23 +185,6 @@ export function fechaOperacionFor(
   if (toAeatDate(day) === formatDate(issuedAt, offsetMinutes)) return undefined;
   // The same offset cancellation as `recordVoid`'s `FechaExpedicionFacturaAnulada`.
   return new Date(Date.parse(`${day}T00:00:00Z`) - offsetMinutes * 60_000);
-}
-
-/**
- * One filed VAT line. "S1" is sujeta y no exenta, sin inversión del sujeto pasivo, the ordinary
- * domestic sale; a rectificativa por diferencias files the same shape with negative figures. No
- * exempt, reverse-charge or recargo de equivalencia line is filed today. `Impuesto` is omitted,
- * which AEAT reads as IVA, and IVA requires a regime: "01" is the general regime (AEAT
- * validation §3.1.3.15.6, enforced by `@waitron/verifactu` from 0.2.0). Not a huella input.
- */
-export function toDetalleDesglose(line: VatBreakdownLine): DetalleDesgloseInput {
-  return {
-    ClaveRegimen: "01",
-    CalificacionOperacion: "S1",
-    BaseImponibleOimporteNoSujeto: line.base,
-    TipoImpositivo: line.rate,
-    CuotaRepercutida: line.tax,
-  };
 }
 
 /**
@@ -584,27 +611,43 @@ export class VerifactuBackend implements FiscalBackend {
     sale: SaleForFiscalRecord,
     correction: CorrectionRequest,
   ): Promise<FiscalRecordRef> {
-    if (correction.restatement !== undefined) {
-      throw new Error("VerifactuBackend.recordCorrection: a restatement is not filed yet");
-    }
-    const { operationDate } = correction;
+    const { operationDate, restatement } = correction;
     refuseMalformedOperationDate(operationDate);
     const chart = await this.admitIssuance(tx, sale.nodeId);
-    const { rows } = await tx.execute<Record<string, unknown>>(sql`
-      select id, id_emisor_factura, num_serie_factura, fecha_expedicion_factura, tipo_factura,
-        tipo_rectificativa, destinatarios
-      from verifactu_records
-      where sale_id = ${correction.correctsSaleId} and tipo_registro = 'alta'
-        and not exists (
-          select 1 from verifactu_records replacement
-          where replacement.corrects_registro_id = verifactu_records.id
-        )
-      limit 1
-    `);
-    const original: OriginalAltaForCorrection | undefined =
-      rows[0] === undefined ? undefined : decodeRegistroRow(rows[0]);
+    // The type and the customer come from the invoice corrected; the record names `named`.
+    const original = await newestAltaFor(tx, correction.correctsSaleId);
     if (original === undefined) {
       throw new AppError("fiscal.sale_not_recorded", { saleId: correction.correctsSaleId });
+    }
+    const refused = {
+      saleId: correction.correctsSaleId,
+      // Non-null on every alta; only an anulación stores NULL.
+      tipoFactura: original.tipo_factura as string,
+    };
+    const namedSaleId = correction.rectifiesSaleId ?? correction.correctsSaleId;
+    const named =
+      namedSaleId === correction.correctsSaleId ? original : await newestAltaFor(tx, namedSaleId);
+    if (named === undefined) {
+      throw new AppError("fiscal.sale_not_recorded", { saleId: namedSaleId });
+    }
+    if (
+      namedSaleId !== correction.correctsSaleId &&
+      (named.restatesSaleId === null || named.correctsSaleId !== correction.correctsSaleId)
+    ) {
+      throw new AppError("fiscal.correction_unsupported", {
+        ...refused,
+        reason: "named_version_unrelated",
+      });
+    }
+    // A replacement names the refused original it replaces, not that invoice's latest version.
+    if (
+      !(correction.replaces === true && namedSaleId === correction.correctsSaleId) &&
+      (await restatedElsewhere(tx, namedSaleId, sale.saleId))
+    ) {
+      throw new AppError("fiscal.correction_unsupported", {
+        ...refused,
+        reason: "named_version_superseded",
+      });
     }
     // A full invoice's replacement names its customer and a simplified one's names none.
     const replacesFull = original.tipo_factura === "F1" && sale.counterparty !== null;
@@ -622,12 +665,20 @@ export class VerifactuBackend implements FiscalBackend {
         : correctionRecordType(original, sale.counterparty !== null);
     if (correction.replaces === true ? !replacesRefused : byDifferences === undefined) {
       throw new AppError("fiscal.correction_unsupported", {
-        saleId: correction.correctsSaleId,
-        // Non-null on every alta; only an anulación stores NULL.
-        tipoFactura: original.tipo_factura as string,
+        ...refused,
         ...(correction.replaces === true ? { replaces: true as const } : {}),
       });
     }
+    const restated =
+      restatement === undefined
+        ? undefined
+        : await restatementFor(
+            tx,
+            namedSaleId,
+            restatement,
+            { total: sale.total, vatBreakdown: [...sale.vatBreakdown] },
+            refused,
+          );
 
     const sif = await currentSif(tx, sale.nodeId);
     const taxpayer = await this.taxpayer(tx);
@@ -635,7 +686,7 @@ export class VerifactuBackend implements FiscalBackend {
     const desglose = sale.vatBreakdown.map(toDetalleDesglose);
     const cuotaTotal = sumDecimals(sale.vatBreakdown.map((line) => line.tax));
     const fechaOperacion =
-      replacesRefused && operationDate !== undefined
+      (replacesRefused || restated !== undefined) && operationDate !== undefined
         ? fechaOperacionFor(operationDate, sale.issuedAt, sale.offsetMinutes)
         : undefined;
 
@@ -649,12 +700,11 @@ export class VerifactuBackend implements FiscalBackend {
       TipoRectificativa: replacesRefused ? "S" : "I",
       FacturasRectificadas: [
         {
-          IDEmisorFactura: original.id_emisor_factura,
-          NumSerieFactura: original.num_serie_factura,
+          IDEmisorFactura: named.id_emisor_factura,
+          NumSerieFactura: named.num_serie_factura,
           // The same offset cancellation as `recordVoid`'s `FechaExpedicionFacturaAnulada`.
           FechaExpedicionFactura: new Date(
-            Date.parse(`${original.fecha_expedicion_factura}T00:00:00Z`) -
-              sale.offsetMinutes * 60_000,
+            Date.parse(`${named.fecha_expedicion_factura}T00:00:00Z`) - sale.offsetMinutes * 60_000,
           ),
         },
       ],
@@ -670,6 +720,7 @@ export class VerifactuBackend implements FiscalBackend {
       Desglose: desglose,
       CuotaTotal: cuotaTotal,
       ImporteTotal: sale.total,
+      ...restated,
       SistemaInformatico: this.buildSistemaInformatico(sif, {
         legalName: taxpayer.legalName,
         nif: sif.nif,

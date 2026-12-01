@@ -137,7 +137,6 @@ it("stores the operation date of a replacement corrective (R5 by replacement)", 
 });
 
 it.each([
-  { name: "an R1 by replacement", type: { TipoFactura: "R1", TipoRectificativa: "S" } },
   { name: "an R2 by replacement", type: { TipoFactura: "R2", TipoRectificativa: "S" } },
   { name: "an R3 by replacement", type: { TipoFactura: "R3", TipoRectificativa: "S" } },
   { name: "an R4 by differences", type: { TipoFactura: "R4", TipoRectificativa: "I" } },
@@ -153,6 +152,16 @@ it.each([
       params: { fields: ["FechaOperacion"], codes: ["UNSUPPORTED_FIELD"] },
     }),
   );
+});
+
+it("stores the operation date of a full invoice's restatement (R1 by substitution)", () => {
+  const row = altaRowWithOperationDate({
+    TipoFactura: "R1",
+    TipoRectificativa: "S",
+    ImporteRectificacion: { BaseRectificada: "8.18", CuotaRectificada: "0.82" },
+  });
+
+  expect(row.fechaOperacion).toBe("2026-07-18");
 });
 
 it("stores the operation date of a full invoice's replacement (R4 by replacement)", () => {

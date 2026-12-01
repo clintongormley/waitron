@@ -130,6 +130,67 @@ describe("registro-row round-trip of the four AEAT rectificativa fields", () => 
     expect(fromRegistroRow(row)).toEqual(built);
   });
 
+  /** A restatement of a full invoice: an R1 by substitution naming its customer. */
+  function r1RestatementInput(): AltaInput {
+    return {
+      ...r5RectificativaInput(),
+      TipoFactura: "R1",
+      TipoRectificativa: "S",
+      Destinatarios: {
+        IDDestinatario: [{ NombreRazon: "Cliente Empresarial SL", NIF: "B12345678" }],
+      },
+      FechaOperacion: new Date("2026-07-18T00:00:00+02:00"),
+      Desglose: [
+        {
+          BaseImponibleOimporteNoSujeto: "5.45",
+          CuotaRepercutida: "0.55",
+          TipoImpositivo: "10",
+          CalificacionOperacion: "S1",
+        },
+      ],
+      CuotaTotal: "0.55",
+      ImporteTotal: "6.00",
+      ImporteRectificacion: { BaseRectificada: "8.18", CuotaRectificada: "0.82" },
+    };
+  }
+
+  it("round-trips an R1 restatement with its operation date and non-zero rectified amounts", async () => {
+    const built = buildAltaRecord(r1RestatementInput());
+    const row = await storeAndReadBack(built);
+
+    const rebuilt = fromRegistroRow(row);
+    expect(rebuilt).toEqual(built);
+    expect((rebuilt as RegistroAlta).ImporteRectificacion).toEqual(
+      expect.objectContaining({ BaseRectificada: "8.18", CuotaRectificada: "0.82" }),
+    );
+    expect(row.fecha_operacion).not.toBeNull();
+  });
+
+  it("refuses an operation date on an R1 by differences", () => {
+    const built = buildAltaRecord({
+      ...r1RestatementInput(),
+      TipoRectificativa: "I",
+      ImporteRectificacion: undefined,
+    });
+
+    expect(() =>
+      toRegistroRow(built, {
+        origin: deviceOrigin(node.deviceId),
+        nodeId: node.nodeId,
+        sifId: node.sifId,
+        saleId: "unused" as never,
+        secuencia: 1,
+        offsetMinutes: 120,
+        entorno: "production",
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: "fiscal.record_invalid",
+        params: { fields: ["FechaOperacion"], codes: ["UNSUPPORTED_FIELD"] },
+      }),
+    );
+  });
+
   it("round-trips an F3 canje carrying FacturasSustituidas and Destinatarios", async () => {
     // The fourth conditional-spread "present" arm, plus the recipient: FacturasSustituidas names
     // the substituted simplified tickets on an F3 canje, and Destinatarios carries the recipient an
