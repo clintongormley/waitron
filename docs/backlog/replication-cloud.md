@@ -267,12 +267,6 @@ Cloud's production store still needs its own run.
   (`assertHeldDocumentTrusted`, `apps/server/src/membership-trust.ts`; limits A1275, A1276). A
   restored mirror's own start is not covered.
 
-## Ordinary startup does not check the full membership document
-
-- Boot's early membership check accepts stored JSON null as no document. For a chart, it checks
-  that `body.nodes` is an array. In the boot probe, a list containing a null entry still reached
-  the generic `unknown` refusal. Whether ordinary boot should check the full document shape is open.
-
 ## Replication, membership & failover — residuals (Afterwards)
 
 A spare can join a Veri*Factu venue and take over. `handover-two-boxes.test.ts` exercises the
@@ -1013,7 +1007,6 @@ Receipts in
 - A sell-only local secondary that is not fenced runs the first start and signs the next term.
 - [Trust in the restored copy’s own keys](#the-restored-membership-rows-check-assertrestoredmembershipvalid-678-trusts-the-keys-the-restored-copy-holds).
 - [Signature checks on a mirror, fenced or adopting start](#a-mirror-fenced-or-adopting-start-does-not-check-the-held-rows-signature).
-- [Full shape checks on ordinary startup](#ordinary-startup-does-not-check-the-full-membership-document).
 
 ## If a later slice moves local tables into node.db
 

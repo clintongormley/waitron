@@ -66,8 +66,8 @@ export async function assertRestoredMembershipValid(db: Database): Promise<void>
 }
 
 /**
- * Boot needs a readable list of boxes before it can check peers. A restored row needs the full
- * document shape as well, even when boot defers its signature check.
+ * Boot checks the document shape before using the box list to check peers. Stored JSON null
+ * means no document on an ordinary start, but is malformed in a pending restore's saved row.
  */
 export async function assertHeldMembershipReadable(stateDir: string, db: Database): Promise<void> {
   const pending = await firstStartPending(stateDir);
@@ -82,10 +82,8 @@ export async function assertHeldMembershipReadable(stateDir: string, db: Databas
   }
   if (row === null) return;
   const { document } = row;
-  const valid = pending
-    ? isMembershipDocument(document)
-    : document === null || Array.isArray((document as { body?: { nodes?: unknown } })?.body?.nodes);
-  if (!valid) {
+  if (pending === null && document === null) return;
+  if (!isMembershipDocument(document)) {
     throw new AppError("restore.membership_invalid", { reason: "malformed" });
   }
 }

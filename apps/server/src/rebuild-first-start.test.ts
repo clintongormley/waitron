@@ -1014,6 +1014,16 @@ describe("assertHeldMembershipReadable", () => {
     },
   );
 
+  it("refuses an ordinary start when the membership list contains a null entry", async () => {
+    const stateDir = await rebuiltStateDir(false);
+    const held = (await readNodeMembership(suite.db))!;
+    await storeDocumentText(JSON.stringify({ ...held, body: { ...held.body, nodes: [null] } }));
+    await expect(assertHeldMembershipReadable(stateDir, suite.db)).rejects.toMatchObject({
+      code: "restore.membership_invalid",
+      params: { reason: "malformed" },
+    });
+  });
+
   it("passes an ordinary start with stored JSON null", async () => {
     const stateDir = await rebuiltStateDir(false);
     await storeDocumentText("null");
