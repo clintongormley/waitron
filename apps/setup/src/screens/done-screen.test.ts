@@ -1910,9 +1910,13 @@ describe("the joining page", () => {
     expect(link.textContent).toBe("Open the Servers page on the main box.");
     expect(link.href).toBe(SERVERS);
     expect(stateText(el, "join")).toBe("Ended");
-    expect(q(el, 'a[href="/join-ended/start-again?lang=en-GB"]')?.textContent?.trim()).toBe(
-      "Start again",
-    );
+    const startAgain = q(el, 'a[href="/join-ended/start-again?lang=en-GB"]')!;
+    expect(startAgain.textContent?.trim()).toBe("Start again");
+    const helpGap = help.getBoundingClientRect().top - liveStatus.getBoundingClientRect().bottom;
+    const restartGap =
+      startAgain.parentElement!.getBoundingClientRect().top - help.getBoundingClientRect().bottom;
+    expect(helpGap).toBeGreaterThan(0);
+    expect(restartGap).toBeGreaterThanOrEqual(helpGap);
     const lastPoll = nodeCalls();
     await new Promise((resolve) => setTimeout(resolve, 25));
     expect(nodeCalls()).toBe(lastPoll);

@@ -1,6 +1,6 @@
 import { SETUP_OPERATION_FILE } from "@waitron/store";
 import { RESET_REQUEST_FILE, TRADING_ENV_FILE } from "@waitron/store";
-import { assertVenueFirstSetupAllowed, beginEnvironmentMove } from "@waitron/provisioning";
+import { assertVenueFirstSetupAllowed } from "@waitron/provisioning";
 import { existsSync } from "node:fs";
 import { lstat, readFile, readdir, rm, rmdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -32,6 +32,7 @@ import { joinedAnotherBox } from "./box-tls-install.js";
 import type { Logger } from "./logger.js";
 import { createSetupOperationStore, isUnfinishedAdopt } from "./setup-operation.js";
 import { copyNeededLink, signedJoinRemoval } from "./spare-copy.js";
+import { reachDisk } from "./sync-path.js";
 
 const MARKER = RESET_REQUEST_FILE;
 
@@ -63,6 +64,13 @@ async function writeResetMarker(stateDir: string, request: object): Promise<void
   }
 }
 
+function noStagedCopy(stateDir: string): Promise<boolean> {
+  return lstat(join(stateDir, PAIR_COPY_DIR)).then(
+    () => false,
+    (err: NodeJS.ErrnoException) => err.code === "ENOENT",
+  );
+}
+
 export async function canResetRemovedSpare(
   stateDir: string,
   db: Database,
@@ -77,16 +85,13 @@ export async function canResetRemovedSpare(
     pin !== null &&
     pin.primaryNodeId === pending.originNodeId &&
     signedJoinRemoval(await readNodeMembership(db), pin, nodeId) &&
-    (await lstat(join(stateDir, PAIR_COPY_DIR)).then(
-      () => false,
-      (err: NodeJS.ErrnoException) => err.code === "ENOENT",
-    )) &&
+    (await noStagedCopy(stateDir)) &&
     (await readTaxpayerIdentities(db)).length === 0 &&
     !(await hasOperationalVenue(db))
   );
 }
 
-/** A reset is carried out before setup reads the files, with no store open during the Move. */
+/** Finish clearing the join before setup opens either database. */
 export async function runRemovedSpareReset(deps: StagedResetDeps): Promise<boolean> {
   const marker = join(deps.stateDir, MARKER);
   if (parseResetMarker(await readResetMarker(deps.stateDir))?.version !== 2) return false;
@@ -94,11 +99,15 @@ export async function runRemovedSpareReset(deps: StagedResetDeps): Promise<boole
   try {
     const request = parseResetMarker(await readResetMarker(deps.stateDir));
     if (request?.version !== 2 || typeof request.removedSpareId !== "string") return false;
+    if (request.phase !== undefined && request.phase !== "deleting") return false;
+    const deleting = request.phase === "deleting";
     let allowed = false;
     let reason = "removed_spare_changed";
     try {
       await assertVenueFirstSetupAllowed(deps.venueDir, deps.stateDir);
-      if ([VENUE_FILE, NODE_FILE].every((file) => existsSync(join(deps.venueDir, file)))) {
+      if (deleting) {
+        allowed = (await noStagedCopy(deps.stateDir)) && !(await holdsVenue(deps.venueDir));
+      } else if ([VENUE_FILE, NODE_FILE].every((file) => existsSync(join(deps.venueDir, file)))) {
         const store = await openVenueDatabase(deps.venueDir);
         try {
           allowed = await canResetRemovedSpare(
@@ -120,7 +129,17 @@ export async function runRemovedSpareReset(deps: StagedResetDeps): Promise<boole
       deps.log("warn", "setup.reset_discarded", { reason });
       return false;
     }
-    await beginEnvironmentMove(deps);
+    // A1735: the owner's choice "2" (Lane D, 1 Dec 11:52) clears only an empty, removed join.
+    // Keep that decision on disk before erasing the signed chart, so a restart can finish it.
+    if (!deleting) await writeResetMarker(deps.stateDir, { ...request, phase: "deleting" });
+    await wipeVenueDatabases(deps.venueDir, deps.stateDir);
+    await clearJoinedSetup(deps.stateDir);
+    await rm(join(deps.stateDir, TRADING_ENV_FILE), { force: true });
+    await reachDisk(deps.venueDir);
+    await reachDisk(deps.stateDir);
+    await rm(marker, { force: true });
+    await reachDisk(deps.stateDir);
+    deps.log("info", "setup.reset_done", {});
     return true;
   } finally {
     hold.release();
@@ -129,7 +148,7 @@ export async function runRemovedSpareReset(deps: StagedResetDeps): Promise<boole
 
 function parseResetMarker(
   raw: string | null,
-): { version?: unknown; operationId?: unknown; removedSpareId?: unknown } | null {
+): { version?: unknown; operationId?: unknown; removedSpareId?: unknown; phase?: unknown } | null {
   try {
     return raw === null ? null : JSON.parse(raw);
   } catch {
@@ -213,6 +232,19 @@ export async function removeJoinedTls(stateDir: string): Promise<void> {
   if (await emptyRealFolder(tlsDir)) await rmdir(tlsDir);
 }
 
+async function clearJoinedSetup(stateDir: string): Promise<void> {
+  // The joined authority, vault key and backup settings can belong to the main box.
+  if (await joinedAnotherBox(stateDir)) {
+    await rm(join(stateDir, TLS_REPAIR_FLOW_DIR), { recursive: true, force: true });
+    await rm(join(stateDir, SECRETS_ENV_FILE), { force: true });
+    await rm(join(stateDir, BACKUP_ENV_FILE), { force: true });
+  }
+  await removeJoinedTls(stateDir);
+  for (const file of [PENDING_ADOPTION_FILE, SETUP_OPERATION_FILE]) {
+    await rm(join(stateDir, file), { force: true });
+  }
+}
+
 /**
  * Whether a staged reset passes `refusal`'s marker, `trading.env` and operation-record checks and
  * will empty `tls/` because this box joined another, or will remove the empty real `tls/` that
@@ -254,18 +286,7 @@ export async function runStagedReset(
       return false;
     }
     await wipeVenueDatabases(deps.venueDir, deps.stateDir);
-    // The other venue's authority and key ring may be here, so the box's own go with them and the
-    // next setup start mints a fresh set; `backup.env` may hold the other venue's recovery key.
-    // Before the operation record, whose removal makes a re-run discard.
-    if (await joinedAnotherBox(deps.stateDir)) {
-      await rm(join(deps.stateDir, TLS_REPAIR_FLOW_DIR), { recursive: true, force: true });
-      await rm(join(deps.stateDir, SECRETS_ENV_FILE), { force: true });
-      await rm(join(deps.stateDir, BACKUP_ENV_FILE), { force: true });
-    }
-    await removeJoinedTls(deps.stateDir);
-    for (const file of [PENDING_ADOPTION_FILE, SETUP_OPERATION_FILE]) {
-      await rm(join(deps.stateDir, file), { force: true });
-    }
+    await clearJoinedSetup(deps.stateDir);
     // Last, so a start cut short re-runs the reset; once the record is gone a re-run discards.
     await rm(markerPath, { force: true });
     deps.log("info", "setup.reset_done", {});

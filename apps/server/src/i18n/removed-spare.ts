@@ -6,15 +6,15 @@ export const REMOVED_SPARE_WORDS = {
     startAgain: "Start again",
     confirmHeading: "Start again?",
     confirm:
-      "Move files and restart puts this box's join files in a separate folder and restarts the box. Nothing changes on the main box. After the restart, open setup on this box and ask the main box for a new join code.",
-    move: "Move files and restart",
+      "This box forgets this join and restarts, ready for a new join code. Nothing changes on the main box.",
     stop: "Stop",
     stopHelp: "Stop changes nothing and takes you back to the notice.",
     connectionRefused: "Open this box's address beginning with https:// and choose Start again.",
-    openSecure: "Open this box’s secure address.",
+    openSecure: "Open this box's secure address.",
     unavailable:
-      "This box has kept its files. Start again here is only for a removed box with no restaurant data or copy waiting to be installed. Choose Stop to return to the notice.",
-    saveFailed: "This box could not save the restart request. Choose Stop to return to the notice.",
+      "Nothing changed. Start again here is only for a removed box before its first copy arrives. Choose Stop to return to the notice.",
+    saveFailed:
+      "This box could not check or save the restart request. Nothing changed. Choose Start again to try again, or Stop to return to the notice.",
     restarting: "This box is restarting. Open its setup page again to ask for a new code.",
   },
   "es-ES": {
@@ -25,17 +25,16 @@ export const REMOVED_SPARE_WORDS = {
     startAgain: "Empezar de nuevo",
     confirmHeading: "¿Empezar de nuevo?",
     confirm:
-      "Apartar archivos y reiniciar guarda los archivos de la unión de este servidor en otra carpeta y reinicia el servidor. En el servidor principal no cambia nada. Después del reinicio, abre la configuración de este servidor y pide un código de unión nuevo al servidor principal.",
-    move: "Apartar archivos y reiniciar",
+      "Este servidor olvida esta unión y se reinicia, listo para recibir un código de unión nuevo. En el servidor principal no cambia nada.",
     stop: "Parar",
     stopHelp: "Parar no cambia nada y te devuelve al aviso.",
     connectionRefused:
       "Abre la dirección de este servidor que empieza por https:// y elige Empezar de nuevo.",
     openSecure: "Abre la dirección segura de este servidor.",
     unavailable:
-      "Este servidor ha conservado sus archivos. Aquí solo puedes empezar de nuevo en un servidor retirado sin datos del restaurante ni una copia pendiente de instalar. Elige Parar para volver al aviso.",
+      "No ha cambiado nada. Aquí solo puedes empezar de nuevo si el servidor fue retirado antes de recibir su primera copia. Elige Parar para volver al aviso.",
     saveFailed:
-      "Este servidor no pudo guardar la solicitud de reinicio. Elige Parar para volver al aviso.",
+      "Este servidor no pudo comprobar o guardar la solicitud de reinicio. No ha cambiado nada. Elige Empezar de nuevo para volver a intentarlo o Parar para volver al aviso.",
     restarting:
       "Este servidor se está reiniciando. Vuelve a abrir su página de configuración para pedir un código nuevo.",
   },

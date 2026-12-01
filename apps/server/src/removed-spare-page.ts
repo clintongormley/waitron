@@ -48,16 +48,19 @@ export function mountRemovedSparePage(
         ? `<a href="${escapeHtml(url.href)}" target="_blank" rel="noopener noreferrer">${servers}</a>`
         : servers;
     const stop = `<a href="/?lang=${locale}">${escapeHtml(words.stop)}</a>`;
+    const startAgain = `<p><a href="${retryUrl}">${escapeHtml(words.startAgain)}</a></p>`;
     let detail: string;
     if (step === "notice")
-      detail = `<p>${escapeHtml(words.notice)}</p>\n<p>${action}</p>\n<p><a href="${retryUrl}">${escapeHtml(words.startAgain)}</a></p>`;
+      detail = `<p>${escapeHtml(words.notice)}</p>\n<p>${action}</p>\n${startAgain}`;
     else if (step === "confirm")
       detail = `<p>${escapeHtml(words.confirm)}</p>\n<p>${escapeHtml(words.stopHelp)}</p>
 <form class="box-form recovery-actions" action="${retryUrl}" method="post">
   <input type="hidden" name="lang" value="${locale}">
   <button class="secondary" type="submit" formaction="/" formmethod="get">${escapeHtml(words.stop)}</button>
-  <button class="danger" type="submit" name="choice" value="move">${escapeHtml(words.move)}</button>
+  <button class="danger" type="submit" name="choice" value="reset">${escapeHtml(words.startAgain)}</button>
 </form>`;
+    else if (step === "saveFailed")
+      detail = `<p>${escapeHtml(words.saveFailed)}</p>${startAgain}<p>${stop}</p>`;
     else {
       const secure = deps.ownOrigin && URL.parse(`/?lang=${locale}`, deps.ownOrigin);
       detail = `<p>${escapeHtml(words[step])}</p>${
@@ -90,7 +93,7 @@ export function mountRemovedSparePage(
     if (!isSecure(c) || c.req.header("Origin") === undefined || !sentFromThisOrigin(c))
       return draw(c, "connectionRefused", 403);
     const form = await formBody(c).catch(() => "");
-    if (new URLSearchParams(form).get("choice") !== "move") return draw(c, "confirm", 400);
+    if (new URLSearchParams(form).get("choice") !== "reset") return draw(c, "confirm", 400);
     try {
       if (!(await deps.stage())) return draw(c, "unavailable", 409);
     } catch (error) {

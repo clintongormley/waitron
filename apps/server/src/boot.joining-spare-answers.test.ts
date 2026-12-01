@@ -280,7 +280,8 @@ async function joinedPair({ recordSpare = true } = {}) {
   const startSpare = async ({
     restarting = false,
     membershipIntervalMs,
-  }: { restarting?: boolean; membershipIntervalMs?: number } = {}) => {
+    managementOrigin,
+  }: { restarting?: boolean; membershipIntervalMs?: number; managementOrigin?: string } = {}) => {
     const listeners = restarting
       ? ([await retainHttpListener(spareListener.host, undefined, sparePort)] as const)
       : ([spareListener, storeListener] as const);
@@ -295,6 +296,7 @@ async function joinedPair({ recordSpare = true } = {}) {
           WAITRON_MIGRATIONS_DIR: migrationsRoot,
           WAITRON_HTTP_PORT: String(sparePort),
           WAITRON_HTTP_LANDING_PORT: "0",
+          WAITRON_MANAGEMENT_ORIGIN: managementOrigin,
           WAITRON_NODE_ID: spareId,
           WAITRON_ENV: "preproduction",
           WAITRON_VERSITYGW_BIN: versitygw,
@@ -517,7 +519,7 @@ describe("a main box whose spare is still joining (D19)", () => {
     });
     await pair.closeBox(main);
     await pair.closeBox(spare);
-    await pair.startSpare({ restarting: true });
+    await pair.startSpare({ restarting: true, managementOrigin: "https://127.0.0.1:8443" });
     expect(await pair.spareStatus()).toEqual(ended);
     const page = await pair.spareRequest("/");
     expect(page.status).toBe(200);
@@ -531,12 +533,18 @@ describe("a main box whose spare is still joining (D19)", () => {
     expect(confirm.status).toBe(200);
     expect(confirm.text).toContain("<h1>Start again?</h1>");
     expect(confirm.text).toContain('formaction="/" formmethod="get">Stop</button>');
-    expect((await pair.startAgain("")).status).toBe(400);
-    expect((await pair.startAgain("move", null)).status).toBe(403);
-    expect((await pair.startAgain("move", "https://another.example")).status).toBe(403);
-    expect((await pair.startAgain("move", undefined, false)).status).toBe(403);
+    const missingChoice = await pair.startAgain("");
+    expect(missingChoice.status).toBe(400);
+    expect(await missingChoice.text()).toContain('name="choice" value="reset"');
+    expect((await pair.startAgain("reset", null)).status).toBe(403);
+    expect((await pair.startAgain("reset", "https://another.example")).status).toBe(403);
+    const insecure = await pair.startAgain("reset", undefined, false);
+    expect(insecure.status).toBe(403);
+    const insecurePage = await insecure.text();
+    expect(insecurePage).toContain("beginning with https://");
+    expect(insecurePage).not.toContain('href="https://127.0.0.1:8443/');
     expect(pair.restartSpare).not.toHaveBeenCalled();
-    expect((await pair.startAgain("move")).status).toBe(200);
+    expect((await pair.startAgain("reset")).status).toBe(200);
     expect(pair.restartSpare).toHaveBeenCalledOnce();
     expect(JSON.parse(await readFile(join(spareState, "reset-request.json"), "utf8"))).toEqual({
       version: 2,

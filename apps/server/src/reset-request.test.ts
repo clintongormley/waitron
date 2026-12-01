@@ -41,7 +41,7 @@ import { PENDING_ADOPTION_FILE, type PendingAdoption } from "./finish-adoption.j
 import type { Logger } from "./logger.js";
 import type { MirrorBundle } from "./mirror-bundle.js";
 import { writeModuleConfig } from "./module-config.js";
-import { runStagedReset, stageResetRequest } from "./reset-request.js";
+import { runRemovedSpareReset, runStagedReset, stageResetRequest } from "./reset-request.js";
 import { mountSetup } from "./setup-api.js";
 import { type SetupDeps } from "./setup-api-deps.js";
 import { spareStoreUrl } from "./box-name.js";
@@ -937,20 +937,44 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
       return box;
     }
 
-    it("sets the production join files aside and starts setup on the next boot", async () => {
+    it("clears the production join and starts setup on the next boot", async () => {
       const box = await removedSpare();
+      await mkdir(join(box.stateDir, "records"));
+      await writeFile(join(box.stateDir, "records", "existing"), "previous recovery");
       const { served, reset } = await start(box);
       expect(served).toEqual([]);
       expect(reset).toHaveBeenCalledOnce();
-      expect(existsSync(join(box.stateDir, "trading.env"))).toBe(false);
+      for (const file of [
+        "trading.env",
+        PENDING_ADOPTION_FILE,
+        "reset-request.json",
+        "venue/venue.db",
+        "venue/node.db",
+        "tls",
+        "secrets.env",
+        "backup.env",
+        "flows/setup/operation.json",
+        "records/set-aside",
+      ]) {
+        expect(existsSync(join(box.stateDir, file)), file).toBe(false);
+      }
+      expect(await readFile(join(box.stateDir, "records", "existing"), "utf8")).toBe(
+        "previous recovery",
+      );
+    });
+
+    it("finishes clearing the join when a restart interrupted the cleanup after the database went", async () => {
+      const box = await removedSpare();
+      watchRemovals(join(box.venueDir, "node.db"));
+      await expect(runRemovedSpareReset({ ...box, log: () => {} })).rejects.toThrow("power lost");
+      expect(existsSync(join(box.venueDir, "venue.db"))).toBe(false);
+      expect(existsSync(join(box.venueDir, "node.db"))).toBe(true);
+      const { served, reset } = await start(box);
+      expect(served).toEqual([]);
+      expect(reset).toHaveBeenCalledOnce();
+      expect(existsSync(join(box.venueDir, "node.db"))).toBe(false);
       expect(existsSync(join(box.stateDir, PENDING_ADOPTION_FILE))).toBe(false);
       expect(existsSync(join(box.stateDir, "reset-request.json"))).toBe(false);
-      expect(existsSync(join(box.venueDir, "venue.db"))).toBe(false);
-      const folder = join(box.stateDir, "records", "set-aside");
-      const [moved] = await readdir(folder);
-      expect(await readFile(join(folder, moved!, "state", "trading.env"), "utf8")).toContain(
-        "WAITRON_ENV=production",
-      );
     });
 
     it.each([

@@ -258,9 +258,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
   let environmentMoveError: AppError | undefined;
   if (!wiping)
     try {
-      let resumed = await resumeEnvironmentRecovery(deps);
-      if (resumed === null && (await runRemovedSpareReset(deps)))
-        resumed = await resumeEnvironmentRecovery(deps);
+      const resumed = await resumeEnvironmentRecovery(deps);
       if (resumed !== null)
         deps = {
           ...deps,
@@ -334,6 +332,16 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
       );
     } catch (error) {
       deps.log("error", "replaced-reset.wipe_failed", {
+        errorCode: codeOf(error),
+        errno: errnoOf(error) ?? null,
+      });
+      throw error;
+    }
+  else if (environmentMoveError === undefined)
+    try {
+      await runRemovedSpareReset(deps);
+    } catch (error) {
+      deps.log("error", "setup.removed_spare_reset_failed", {
         errorCode: codeOf(error),
         errno: errnoOf(error) ?? null,
       });

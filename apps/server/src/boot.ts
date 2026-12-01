@@ -461,7 +461,7 @@ import {
   BOX_LEAF_HOSTNAMES,
   boxHostnameFor,
   leafHostnamesFor,
-  ownContactUrl,
+  labelContactUrl,
 } from "./box-name.js";
 import { createJobRunner } from "./job-runner.js";
 import { menuActivationJob } from "./menu-activation.js";
@@ -1888,7 +1888,7 @@ async function bootServer(
       mountRemovedSparePage(app, {
         removed: () => copyStatus?.copy === "removed",
         mainOrigin: main.originUrl,
-        ownOrigin: ownContactUrl(config.managementOrigin, ownNodeId),
+        ownOrigin: labelContactUrl(config.managementOrigin, ownNodeId).contactUrl,
         stage: async () => {
           if (!(await canResetRemovedSpare(config.stateDir, db, store.node, ownNodeId)))
             return false;

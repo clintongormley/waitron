@@ -22,6 +22,25 @@ it("links the whole Servers instruction when the main box has an HTTPS address",
   );
 });
 
+it("offers the box's secure address and keeps the selected language on a connection refusal", async () => {
+  const app = new Hono();
+  mountRemovedSparePage(app, {
+    removed: () => true,
+    ownOrigin: "https://spare.waitron.local:8443",
+    stage: async () => false,
+    restart: () => {},
+    log: () => {},
+  });
+  const page = await app.request("http://spare.waitron.local/join-ended/start-again?lang=en-GB", {
+    headers: { "Accept-Language": "es-ES" },
+  });
+  expect(page.status).toBe(403);
+  const body = await page.text();
+  expect(body).toContain(
+    '<a href="https://spare.waitron.local:8443/?lang=en-GB">Open this box&#39;s secure address.</a>',
+  );
+});
+
 it("keeps the language chosen in setup for the confirmation and the restart answer", async () => {
   const app = new Hono();
   const stage = vi.fn(async () => true);
@@ -38,13 +57,16 @@ it("keeps the language chosen in setup for the confirmation and the restart answ
     expect(body).toContain('<html lang="es">');
     expect(body).toContain('action="/join-ended/start-again?lang=es-ES"');
     expect(body).toContain('name="lang" value="es-ES"');
+    expect(body).toContain(
+      "Este servidor olvida esta unión y se reinicia, listo para recibir un código de unión nuevo.",
+    );
     expect(body).toMatch(
-      /<button[^>]+formmethod="get"[^>]*>[^<]+<\/button>\s*<button[^>]+value="move"/,
+      /<button[^>]+formmethod="get"[^>]*>[^<]+<\/button>\s*<button[^>]+value="reset"/,
     );
     expect(stage).not.toHaveBeenCalled();
     const answer = await app.request(
       url,
-      { method: "POST", headers, body: new URLSearchParams({ choice: "move" }) },
+      { method: "POST", headers, body: new URLSearchParams({ choice: "reset" }) },
       env,
     );
     expect(answer.status).toBe(200);
@@ -56,14 +78,19 @@ it("keeps the language chosen in setup for the confirmation and the restart answ
 });
 
 it.each([
-  ["the box holds files", async () => false, 409, "This box has kept its files."],
+  [
+    "the box holds files",
+    async () => false,
+    409,
+    "Nothing changed. Start again here is only for a removed box before its first copy arrives.",
+  ],
   [
     "the request cannot be saved",
     async () => {
       throw new Error("request could not be saved");
     },
     503,
-    "This box could not save the restart request.",
+    "This box could not check or save the restart request. Nothing changed.",
   ],
 ])("shows a way to stop when %s", async (_condition, stage, status, message) => {
   const app = new Hono();
@@ -77,7 +104,7 @@ it.each([
       {
         method: "POST",
         headers: { Origin: origin },
-        body: new URLSearchParams({ choice: "move" }),
+        body: new URLSearchParams({ choice: "reset" }),
       },
       { incoming: { socket } },
     );
@@ -85,6 +112,9 @@ it.each([
     const body = await page.text();
     expect(body).toContain(message);
     expect(body).toContain('<a href="/?lang=en-GB">Stop</a>');
+    const tryAgain = '<a href="/join-ended/start-again?lang=en-GB">Start again</a>';
+    if (status === 503) expect(body).toContain(tryAgain);
+    else expect(body).not.toContain(tryAgain);
     expect(restart).not.toHaveBeenCalled();
   } finally {
     socket.destroy();
