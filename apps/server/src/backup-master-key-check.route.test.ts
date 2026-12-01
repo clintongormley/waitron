@@ -172,7 +172,7 @@ it("names an older archive key and accepts it on the next attempt", async () => 
   expect(refused.status).toBe(403);
   expect(await errorOf(refused)).toEqual({
     code: "backup.check_older_key",
-    params: { masterKeyLabel: old.name },
+    params: { masterKeyReference: old.name },
   });
   expect((await f.post(check, { masterKey: old.secret })).status).toBe(200);
   expect(await (await f.status()).json()).toMatchObject({ lastBackupCheck: { keyName: old.name } });

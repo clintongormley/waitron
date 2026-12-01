@@ -290,11 +290,12 @@ export class RecoveryPackDialog extends LitElement {
     } catch (error) {
       if (request !== this.#checkRequest || api !== this.api) return;
       const code = codeOf(error, "connection.failed");
-      const { masterKeyLabel } = (error as { params?: { masterKeyLabel?: string } }).params ?? {};
+      const { masterKeyReference } =
+        (error as { params?: { masterKeyReference?: string } }).params ?? {};
       if (code === "promotion.break_glass_invalid") this.keyRefusal = { keyName: null };
       else if (code === "backup.check_no_archive") this.refusal = t("backup_check.no_archive");
-      else if (code === "backup.check_older_key" && typeof masterKeyLabel === "string")
-        this.refusal = fill("backup_check.older_key", { keyName: masterKeyLabel });
+      else if (code === "backup.check_older_key" && typeof masterKeyReference === "string")
+        this.refusal = fill("backup_check.older_key", { keyName: masterKeyReference });
       else if (code === "backup.check_secrets_unopenable") {
         this.refusal = t("backup_check.secrets");
         this.step = "check-secrets";

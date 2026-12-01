@@ -60,7 +60,7 @@ async function openArchiveKey(artifactPath: string, input: CheckInput) {
     if (!isAppError(error) || !hasCode(error, "promotion.break_glass_invalid")) throw error;
     const keys = await readMasterKeyPublicKeys(input.db);
     if (keys.slice(0, -1).some((key) => masterKeyId(key).equals(header.masterKeyId)))
-      throw new AppError("backup.check_older_key", { masterKeyLabel: keyName });
+      throw new AppError("backup.check_older_key", { masterKeyReference: keyName });
     const current = await readCurrentMasterKey(input.db);
     throw new AppError(
       "promotion.break_glass_invalid",

@@ -10,7 +10,7 @@ If the master key is lost, or someone who should not have it may have seen it, c
 
 Check this card after you open emergency start in Cloud or make a new master key. Follow its instructions to print a new pack and keep the older packs it asks you to keep. For a lost or exposed pack, follow [Common losses](data-protection.md#breach-losses). For emergency start, see [Check emergency start in Cloud](servers.md#cloud-emergency).
 
-### Check a backup {#check-a-backup}
+## Check a backup {#check-a-backup}
 
 Check that you have the key you need before the box fails. On the **Recovery pack** card, choose **Check a backup**, enter the master key and choose **Check the backup**. The box checks the newest scheduled backup in your configured folder or archive bucket. The card shows the date of the last successful check and the key you used.
 

@@ -1288,7 +1288,7 @@ it("names the older key and shows the date only after a successful archive check
   api.checkBackup
     .mockRejectedValueOnce({
       code: "backup.check_older_key",
-      params: { masterKeyLabel: "2026-10-02 · RW7M" },
+      params: { masterKeyReference: "2026-10-02 · RW7M" },
     })
     .mockResolvedValueOnce({ archiveAt: "2026-11-25T02:00:00.000Z" });
   const el = await mount(api);

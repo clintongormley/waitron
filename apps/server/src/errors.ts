@@ -1849,7 +1849,7 @@ declare module "@waitron/shared" {
      * (`STATUS_READ_TIMEOUT_MS`, `backup-status.ts`). */
     "backup.destination_timed_out": { timeoutMs: number };
     "backup.check_no_archive": Record<string, never>;
-    "backup.check_older_key": { masterKeyLabel: string };
+    "backup.check_older_key": { masterKeyReference: string };
     "backup.check_secrets_unopenable": Record<string, never>;
     /** The backup staging folder's filesystem reported fewer than `neededBytes` free, so the tick
      * stopped before writing more there. `neededBytes` is what the step needed: from a room step

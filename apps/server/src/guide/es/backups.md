@@ -10,7 +10,7 @@ Si la clave maestra se ha perdido o alguien que no debía ha podido verla, elige
 
 Revisa esta tarjeta después de abrir el arranque de emergencia en Cloud o de crear una clave maestra nueva. Sigue sus indicaciones para imprimir un paquete nuevo y conserva los paquetes anteriores que te pida conservar. Si pierdes un paquete o queda expuesto, sigue [Pérdidas habituales](data-protection.md#breach-losses). Para el arranque de emergencia, consulta [Consultar el arranque de emergencia en Cloud](servers.md#cloud-emergency).
 
-### Comprueba una copia {#check-a-backup}
+## Comprueba una copia {#check-a-backup}
 
 Comprueba que tienes la clave que necesitas antes de que falle el servidor. En la tarjeta **Paquete de recuperación**, elige **Comprobar una copia**, introduce la clave maestra y elige **Comprobar la copia**. El servidor comprueba la copia programada más reciente de la carpeta o el bucket que hayas configurado para las copias. La tarjeta muestra la fecha de la última comprobación correcta y la clave que usaste.
 
