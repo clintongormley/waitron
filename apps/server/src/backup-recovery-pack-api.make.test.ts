@@ -1195,6 +1195,8 @@ describe("the status route", () => {
     // Daily archives keeping 7: those made with the earlier key are gone 8 days after the change.
     expect(await read(f)).toMatchObject({
       latest: { number: 2 },
+      upToDate: true,
+      cloudMissing: false,
       masterKey: { name: shownMasterKey(made).masterKeyName, pack: 2 },
       keep: { keyName: earlier.name, until: "2026-11-07T09:00:00.000Z" },
       keepOldPackUntil: "2026-11-08T09:00:00.000Z",
@@ -1220,7 +1222,10 @@ describe("the status route", () => {
     });
     boxEnv = { ...boxEnv, WAITRON_BACKUP_KEY_ROTATED_AT: "2026-10-29T08:00:00.000Z" };
     expect(await read(f)).toMatchObject({
-      ...{ latest: { number: 1 }, upToDate: true, cloudMissing: false, masterKey: { pack: 1 } },
+      latest: { number: 1 },
+      upToDate: true,
+      cloudMissing: false,
+      masterKey: { pack: 1 },
       backupsUseOlderKey: false,
     });
   });
@@ -1243,7 +1248,10 @@ describe("the status route", () => {
     expect(await record()).toMatchObject({ number: 1 });
     const answer = await read(f);
     expect(answer).toMatchObject({
-      ...{ latest: { number: 1 }, upToDate: true, cloudMissing: false, masterKey: { pack: 1 } },
+      latest: { number: 1 },
+      upToDate: true,
+      cloudMissing: false,
+      masterKey: { pack: 1 },
       backupsUseOlderKey: false,
     });
     for (const key of [KEY, "short"])
@@ -1299,8 +1307,14 @@ describe("the status route", () => {
     await (await print(fixture())).arrayBuffer();
     const other = { nodeId: await seedNode(suite.db) };
     expect(other.nodeId).not.toBe(node.nodeId);
+    const name = (
+      await suite.db
+        .select({ name: persons.displayName })
+        .from(persons)
+        .where(eq(persons.id, admin.personId))
+    )[0]!.name;
     expect(await read(fixture({ node: other }))).toMatchObject({
-      latest: { number: 1, madeAt: "2026-10-30T09:00:00.000Z", madeByName: expect.any(String) },
+      latest: { number: 1, madeAt: "2026-10-30T09:00:00.000Z", madeByName: name },
       upToDate: true,
       masterKey: { pack: 1 },
     });

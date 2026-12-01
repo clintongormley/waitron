@@ -1855,6 +1855,14 @@ describe("backup settings and the database module list round-trip", () => {
     }
     const bytes = await readFile(join(source, "venue.db"));
     await seedModuleSettings(venueDir, {});
+    const destination = await openVenueDatabase(venueDir);
+    try {
+      await withTransaction(destination.venue, (tx) =>
+        savePackRecord(tx, { ...pack, number: 9, cloudQr: false, masterKeyPack: 9 }),
+      );
+    } finally {
+      await destination.close();
+    }
     await restoreFromArtifact(
       makeRestoreDeps({
         skipSecrets: true,

@@ -105,7 +105,10 @@ describe("keeping the pack with the earlier master key", () => {
   });
 
   it("is never given for the first master key", () => {
-    expect(status({ now: new Date("2026-10-01T09:00:00.000Z") }).keep).toBeNull();
+    expect(
+      status({ earlierKeyName: "2026-09-01 · ZZZZ", now: new Date("2026-10-01T09:00:00.000Z") })
+        .keep,
+    ).toBeNull();
   });
 });
 

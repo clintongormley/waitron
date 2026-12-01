@@ -1816,7 +1816,7 @@ export const en = {
   "cloud.emergency_print_pack": "Print the recovery pack",
   "recovery_pack.title": "Recovery pack",
   "recovery_pack.intro": "Keep the recovery pack somewhere safe, away from the box.",
-  "recovery_pack.none": "No recovery pack has been made on this box.",
+  "recovery_pack.none": "No recovery pack has been made yet.",
   "recovery_pack.up_to_date": "Recovery pack {number}, made on {date} by {name}, is up to date.",
   "recovery_pack.up_to_date_unnamed": "Recovery pack {number}, made on {date}, is up to date.",
   "recovery_pack.keep":
@@ -7005,7 +7005,7 @@ export const es: Record<StringKey, string> = {
   "recovery_pack.title": "Paquete de recuperación",
   "recovery_pack.intro":
     "Guarda el paquete de recuperación en un lugar seguro, lejos del servidor.",
-  "recovery_pack.none": "Aún no se ha hecho ningún paquete de recuperación en este servidor.",
+  "recovery_pack.none": "Aún no se ha hecho ningún paquete de recuperación.",
   "recovery_pack.up_to_date":
     "El paquete de recuperación {number}, hecho el {date} por {name}, está al día.",
   "recovery_pack.up_to_date_unnamed":

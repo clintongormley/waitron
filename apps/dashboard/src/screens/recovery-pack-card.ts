@@ -370,13 +370,9 @@ export class RecoveryPackCard extends LitElement {
     }
     const keep = status.keep;
     return html`
-      ${
-        lines.length === 0
-          ? nothing
-          : html`<div class="line ${warn ? "warn" : ""}" data-test="pack-status">
-              ${lines.map((words) => html`<p>${words}</p>`)}
-            </div>`
-      }
+      <div class="line ${warn ? "warn" : ""}" data-test="pack-status">
+        ${lines.map((words) => html`<p>${words}</p>`)}
+      </div>
       ${
         keep === null
           ? nothing

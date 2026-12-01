@@ -173,8 +173,6 @@
           "MadeRecoveryPack",
           "decodedName",
           "isInstant",
-          "RecoveryPackPart",
-          "RecoveryPackReason",
           "RecoveryPackStatus",
           "StreamSettingsView",
           "StreamBucketBody",

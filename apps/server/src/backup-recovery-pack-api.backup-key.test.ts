@@ -420,7 +420,7 @@ describe("a new master key whose pack never arrived", () => {
       WAITRON_BACKUP_RECOVERY_KEY: heldBackupKey(secondBytes, 4).key,
       WAITRON_BACKUP_KEY_NUMBER: "4",
     });
-    expect(await f.status()).toMatchObject({ masterKey: { name: secondName } });
+    expect(await f.status()).toMatchObject({ masterKey: { name: secondName, pack: 1 } });
     expect(await readPackRecord(suite.db)).toMatchObject({ number: 1, masterKeyPack: 1 });
   });
 });

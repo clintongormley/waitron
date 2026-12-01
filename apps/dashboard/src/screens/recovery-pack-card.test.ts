@@ -211,7 +211,9 @@ function stubApi(at: RecoveryPackStatus = status()) {
     makeRecoveryPack: vi
       .fn<(body: unknown) => Promise<MadeRecoveryPack>>()
       .mockResolvedValue({ pdf: pdf(), number: 4, madeAt: MADE_AT }),
-    markRecoveryPackReceived: vi.fn<(n: number) => Promise<void>>().mockResolvedValue(undefined),
+    markRecoveryPackReceived: vi
+      .fn<(n: number, masterKey: string, signal?: AbortSignal) => Promise<void>>()
+      .mockResolvedValue(undefined),
     liveData: new LiveData(),
   };
 }
