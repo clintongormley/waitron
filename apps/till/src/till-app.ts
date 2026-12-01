@@ -6210,8 +6210,8 @@ export class TillApp extends LitElement {
   }
 
   /** False, paying nothing, unless the box answered that it saved the receipt. A lost answer, or a
-   * refusal naming another revision, reads the order to learn whether it landed, leaving the basket's
-   * unsaved lines alone; other refusals throw. */
+   * refusal naming another revision, reads the order to learn whether it landed; the basket's unsaved
+   * lines stay unless another device changed the order. Other refusals throw. */
   async #saveReceiptForNothing(id: string): Promise<boolean> {
     const session = this.#operatorSession;
     const revision = this.#store.revision;
