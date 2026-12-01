@@ -3,7 +3,7 @@
 Internal copy, for the owner. Rewritten with the owner on 18 November 2026: the 26 questions of the
 earlier version became 11, written to the adviser, with internal references removed. The shared
 Google Doc "Waitron adviser meeting, 19 November 2026" holds the two parts below side by side,
-English beside Spanish; this header and everything after Part 2 are not in it. Questions 12 to 16
+English beside Spanish; this header and everything after Part 2 are not in it. Questions 12 to 17
 were added to both parts after the meeting (see [Added after the meeting](#added-after-the-meeting)).
 
 **Decisions taken while rewriting (owner, 18 November).**
@@ -407,6 +407,17 @@ Every example starts from one ticket, S/101 of 20 March: 1 beer at €3.00 and 2
 
 - **What Waitron does.** At the counter a bill can come to €0.00, for example a member of staff's meal given free in full. Waitron then issues a simplified invoice (ticket) for €0.00 and files it with the tax agency like any other; no money is taken. Staff are not offered a full invoice for such a bill, and if they chose one before the bill fell to €0.00 (by taking items off or giving them free), the bill is issued as a €0.00 ticket instead. One case is still different: a counter order sent to the kitchen to be paid later, with a full invoice already chosen, and then given free in full, is issued as a full invoice for €0.00 to that customer, unless staff choose **Receipt instead** on the payment screen. *Is a €0.00 ticket the right document for a bill given free in full? Is the €0.00 full invoice in the last case acceptable, or should it also be a ticket? If the customer asks for a full invoice for a €0.00 bill, should Waitron issue one?*
 
+**17. Replacing a refused full invoice, and the credit made with it** (added 1 December)
+
+- **A full invoice the tax agency refused as dated in the future.** When the server's clock runs ahead, the tax agency refuses an invoice dated in the future (error 1112) and holds no record of it. For a ticket, Waitron already issues a corrective by substitution (R5 "S"), as question 8's wrong day describes. Since 1 December it does the same for a full invoice: an administrator gives the day the sale really happened, and Waitron issues an R4 by substitution, dated the day it is made, to the same customer and for the same amounts. It names the refused invoice and states €0.00 as replaced. Its date of operation is the day the sale really happened, when that differs from its own date. It goes in the series for full invoices' correctives, apart from the tickets'. For example, the server's clock runs a day ahead, so a meal on 31 March is invoiced to Acme SL dated 1 April; the tax agency refuses it, and the invoice is put right on 2 April:
+  1. F/12, F1, dated 1 April, to Acme SL (NIF B12345674): €9.00 (base €8.18, VAT €0.82). The tax agency refuses it (error 1112).
+  2. FR/3, R4 "S", issued 2 April, date of operation 31 March, to Acme SL (NIF B12345674): €9.00 (base €8.18, VAT €0.82). Names F/12; states €0.00 as replaced.
+- **The credit made when a ticket becomes a full invoice.** When a ticket is made a full invoice (question 15), Waitron issues together a credit that cancels the ticket and a full invoice to the customer. If the tax agency refuses both as dated in the future, Waitron puts the full invoice right as above, but today offers nothing for the credit: its case says that you decide what to issue. We plan to replace the credit, once the full invoice has been put right, with a negative R5 by substitution carrying the credit's figures, naming it and stating €0.00 as replaced.
+
+  The tax agency's test service accepted both replacements: a full invoice and a credit, each refused as dated in the future, then an R4 "S" replacing the full invoice and an R5 "S" replacing the credit, in that order.
+
+  *Are the R4 by substitution for the full invoice and the R5 by substitution for the credit the right documents here?*
+
 ## Part 2: Español
 
 **1. Cuándo se expide el tique de la mesa** (a partir de sus respuestas 1.1, 1.3, 1.4 y 1.8)
@@ -679,6 +690,19 @@ Nota: ____
 
 Nota: ____
 
+**17. Sustituir una factura completa rechazada, y el abono expedido con ella** (añadida el 1 de diciembre)
+
+- **Una factura completa que la AEAT rechazó por tener fecha futura.** Cuando el reloj del servidor va adelantado, la AEAT rechaza la factura con fecha posterior a la actual (error 1112) y no guarda ningún registro de ella. Para un tique, Waitron ya expide una rectificativa por sustitución (R5 "S"), como describe la fecha errónea de la pregunta 8. Desde el 1 de diciembre hace lo mismo con una factura completa: un administrador indica el día en que se hizo de verdad la venta, y Waitron expide una R4 por sustitución, con fecha del día en que se hace, al mismo cliente y por los mismos importes. Identifica la factura rechazada e indica 0,00 € como importes sustituidos. Su fecha de operación es el día en que se hizo de verdad la venta, cuando es distinto de su propia fecha. Va en la serie de las rectificativas de facturas completas, aparte de la de los tiques. Por ejemplo, el reloj del servidor va un día adelantado, así que una comida del 31 de marzo se factura a Acme SL con fecha de 1 de abril; la AEAT la rechaza, y la factura se corrige el 2 de abril:
+  1. F/12, F1, con fecha de 1 de abril, a Acme SL (NIF B12345674): 9,00 € (base 8,18 €, cuota 0,82 €). La AEAT la rechaza (error 1112).
+  2. FR/3, R4 "S", expedida el 2 de abril, fecha de operación 31 de marzo, a Acme SL (NIF B12345674): 9,00 € (base 8,18 €, cuota 0,82 €). Identifica F/12; importes sustituidos: 0,00 €.
+- **El abono expedido al convertir un tique en factura completa.** Cuando un tique se convierte en factura completa (pregunta 15), Waitron expide a la vez un abono que anula el tique y una factura completa al cliente. Si la AEAT rechaza los dos por tener fecha futura, Waitron corrige la factura completa como arriba, pero hoy no ofrece nada para el abono: su caso indica que usted decide qué expedir. Proponemos sustituir el abono, una vez corregida la factura completa, por una R5 por sustitución en negativo con los importes del abono, que lo identifique e indique 0,00 € como importes sustituidos.
+
+  El entorno de pruebas de la AEAT aceptó las dos sustituciones: una factura completa y un abono, rechazados ambos por tener fecha futura, y después una R4 "S" que sustituye a la factura completa y una R5 "S" que sustituye al abono, en ese orden.
+
+  *¿Son la R4 por sustitución para la factura completa y la R5 por sustitución para el abono los documentos correctos en este caso?*
+
+Nota: ____
+
 ## Old question numbers
 
 Plans and queues written before 18 November cite the earlier numbers. Record each answer under both.
@@ -848,3 +872,18 @@ shown there by two throwaway server tests (settled, F1), not by a committed test
 bill Pay keeps the saved full invoice's line with **Receipt instead** (`payInvoiceChoiceFor`,
 `apps/till/src/state/pay-invoice-choice.ts`). Copy it into the
 shared Google Doc before sending.
+
+Question 17, in both parts, was added on 1 December from the owner's words of that day (lane L
+`questions.md`, "WATCHER 2026-12-01 10:11": "Switch on + ask adviser (Recommended)"), which switched
+on the R4 by substitution for a full invoice the tax agency refused as dated in the future (A1407).
+What it says Waitron does is read from the code as A1407's switch leaves it: the R4 "S", its
+customer, figures, rectified amounts 0.00, date of operation and series are pinned in
+`packages/fiscal-verifactu/src/record-remedy-replacement.test.ts`; a refused credit is offered
+nothing (`put-right.ts`, plan N10 of
+[2026-11-28-full-invoice-for-a-receipt.md](../superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md)).
+Replacing the credit with a negative R5 "S" after the full invoice is that plan's PR 6b, awaiting
+the owner's approval and not built. Switching the R4 on rests on the owner's words; the R4 "S" and
+the planned R5 "S" as the right documents are our best guess. AEAT's test service accepted both, in
+that order, in verifactu run
+[46607297856](https://github.com/waitron-io/verifactu/actions/runs/46607297856) (A1715). Copy it
+into the shared Google Doc before sending.
