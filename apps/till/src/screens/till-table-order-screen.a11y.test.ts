@@ -402,7 +402,6 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
     );
     const sheet = el.shadowRoot!.querySelector("[data-party-menu]")!;
     expect(sheet.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
-    expect(sheet.querySelector("[data-table-summary]")).not.toBeNull();
     expect(sheet.querySelector("wt-switch")!.checked).toBe(true);
     await expectNoA11yViolations(host);
   });

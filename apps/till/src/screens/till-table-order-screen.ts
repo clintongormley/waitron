@@ -3181,14 +3181,18 @@ export class TillTableOrderScreen extends LitElement {
     const shownId = this.orderId ?? undefined;
     const estimate = this.#payEstimate(draft);
     if (this.party === null || !stillToPayShows(this.bills, shownId, estimate)) return nothing;
-    const pay = this.#payAmount(draft);
-    const owed = pay === null ? null : tableStillToPay(this.bills, shownId, pay);
+    const owed = this.#tableOwes(draft);
     return html`<div class="total-row" data-order-summary data-party-outstanding-row>
       <span class="label">${t("table.still_to_pay")}</span>
       <span class="amount" data-party-outstanding
         >${owed === null ? nothing : this.#money(owed)}</span
       >
     </div>`;
+  }
+
+  #tableOwes(draft: WorkingOrderStore | null): string | null {
+    const pay = this.#payAmount(draft);
+    return pay === null ? null : tableStillToPay(this.bills, this.orderId, pay);
   }
 
   #sentOrders(): TemplateResult {
@@ -6797,6 +6801,7 @@ export class TillTableOrderScreen extends LitElement {
       back: () => this.#back(),
       party,
       table: party !== null && table?.party?.id === party.id ? table : undefined,
+      outstanding: this.bills.length === 0 ? undefined : this.#tableOwes(this.#draftStore),
       allergy: this.#allergy() ?? null,
       kitchenNote: party === null ? this.#draftStore?.kitchenNote : this.kitchenNote,
       kitchenNoteBusy: this.busy,

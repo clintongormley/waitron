@@ -134,7 +134,7 @@ export const signalChipStyles = [
       color: var(--wt-color-on-table-bill);
     }
 
-    .chip {
+    .chip[data-chip] {
       max-width: 100%;
       overflow-wrap: anywhere;
     }

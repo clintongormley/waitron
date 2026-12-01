@@ -176,25 +176,22 @@ describe("Table and bill actions", () => {
       const status = el.shadowRoot!.querySelector("till-table-status")!;
       const pin = status.shadowRoot!.querySelector<HTMLButtonElement>("[data-status-pin]")!;
       const popup = sheet.shadowRoot!.querySelector("[popover]")!;
+      const summary = `Table 5 · Ana 3 guests · €64.00 · 2 bills · seated ${clockTime(new Date(openedAt))}`;
 
       for (const opener of [name, pin]) {
         await userEvent.click(opener);
         expect(popup.matches(":popover-open")).toBe(true);
-        expect.soft(sheet.querySelector("h2")?.textContent).toBe("Table 5 · Ana");
-        expect
-          .soft(sheet.querySelector("[data-table-summary]")?.textContent)
-          .toBe(`3 guests · €38.50 · 2 bills · seated ${clockTime(new Date(openedAt))}`);
-        expect
-          .soft(sheet.querySelector('[data-chip="table-warning"]')?.textContent ?? "")
-          .toContain("Take the order");
-        expect.soft(sheet.querySelector('[data-action="allergy"]')?.checkVisibility()).toBe(true);
+        expect.soft(textOf(sheet.querySelector("header")!)).toContain(summary);
+        expect.soft(sheet.textContent).toContain("Take the order");
         expect.soft(sheet.querySelector("[data-warning-snooze]")).toBeNull();
-        expect
-          .soft(page.getByRole("button", { name: "Open the order", exact: true }).query())
-          .toBeNull();
+        expect.soft(sheet.textContent).not.toContain("Open the order");
         await userEvent.keyboard("{Escape}");
         await expect.poll(() => opener.matches(":focus")).toBe(true);
       }
+      await userEvent.click(pin);
+      await userEvent.click(sheet.querySelector('[data-action="allergy"]')!);
+      await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
+      expect(focusOnMenu(el, sheet)).toBe(true);
     } finally {
       await page.viewport(...before);
     }
@@ -432,6 +429,7 @@ describe("Table and bill actions", () => {
     ).toBe("3 guests");
     await userEvent.click(trigger);
     await expect.element(page.getByRole("dialog", { name: "Terrace long" })).toBeVisible();
+    expect(sheet.querySelector("[data-saved-name]")?.textContent?.trim()).toBe("Saved as 4");
   });
 
   it.each([

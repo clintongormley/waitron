@@ -31,6 +31,7 @@ interface TablePartyMenuOptions {
   back(): void;
   party: TableParty | null;
   table?: TableState | undefined;
+  outstanding?: string | null | undefined;
   allergy: PartyAllergyRead | null;
   kitchenNote: string | null | undefined;
   kitchenNoteBusy: boolean;
@@ -59,6 +60,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
             savedName: savedNameUnder(table, heading),
             showBillRequestChip: false,
           }),
+          options.outstanding,
         );
   const subtitle = [
     party?.guestCount == null
@@ -154,6 +156,7 @@ const partyMenuStyles = css`
   }
   .party-menu::part(trigger) {
     display: flex;
+    align-items: center;
     max-inline-size: 100%;
     min-inline-size: 0;
     min-block-size: var(--wt-tap-min);
