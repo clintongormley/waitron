@@ -21,6 +21,7 @@ import { lineGross, takesExtras } from "./order-line.js";
 import { savedOrderTotal } from "./bill-total.js";
 import { deriveOptionSelections } from "./held-options.js";
 import { orderLineMergeKey } from "./draft-lines.js";
+import { putBackLines, snapshotLines, type LinesSnapshot } from "./lines-snapshot.js";
 import { refreshProductDeclarations, type BlockReason } from "./menu-refresh.js";
 import { setMenuLineOf, type OwnSetMenuOffers } from "./set-menus.js";
 import type { EndedPeriod } from "./late-send.js";
@@ -281,13 +282,6 @@ function replaceLineSelection(line: OrderLine, selection: LineSelection): void {
 /** A basket held because its stored copy could not be read, or because a card reader has not
  * answered a payment of it. */
 export type EditsHeldFor = "unread" | "card_unanswered";
-
-/** What {@link WorkingOrderStore.restoreLines} puts back; taken by `snapshotForUndo`. */
-export type LinesSnapshot = readonly {
-  readonly line: OrderLine;
-  readonly place: Place | undefined;
-  readonly family: readonly OrderLine[] | undefined;
-}[];
 
 export class WorkingOrderStore {
   protected placer?: (courseId: string | null, exceptIndex?: number) => ReturnType<typeof placeFor>;
@@ -1034,25 +1028,12 @@ export class WorkingOrderStore {
   }
 
   snapshotForUndo(): LinesSnapshot {
-    return this.#lines.map((line) => ({
-      line,
-      place: line.place === undefined ? undefined : { ...line.place },
-      family: this.#splitFamilies.get(line),
-    }));
+    return snapshotLines(this.#lines, this.#splitFamilies);
   }
 
-  /** Puts back the line objects, their places and their split families as the snapshot holds them,
-   * so a removed line returns under its old draft line id. */
   restoreLines(snapshot: LinesSnapshot): void {
     if (this.#refusesEdits) return;
-    this.#lines.length = 0;
-    for (const { line, place, family } of snapshot) {
-      this.#lines.push(line);
-      if (place === undefined) delete line.place;
-      else line.place = { ...place };
-      if (family === undefined) this.#splitFamilies.delete(line);
-      else this.#splitFamilies.set(line, family);
-    }
+    putBackLines(this.#lines, this.#splitFamilies, snapshot);
     this.#changedLines();
   }
 

@@ -2,7 +2,8 @@ import { type TemplateResult, css, html, nothing } from "lit";
 import { fill, t } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { newOrderItems } from "../state/new-order-count.js";
-import type { LinesSnapshot, OrderLine, WorkingOrderStore } from "../state/working-order.js";
+import type { LinesSnapshot } from "../state/lines-snapshot.js";
+import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { lineProductName } from "../widgets/product-name.js";
 
 export const UNDO_SHOWN_MS = 5_000;
