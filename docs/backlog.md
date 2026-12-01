@@ -109,7 +109,7 @@ and run [the till's physical power-cut test before go-live](backlog/architecture
 2026-11-17):
 the handover bundles.
 
-- [Series and module-preparation gaps at handover](backlog/replication-cloud.md#bundle-series-and-module-preparation-gaps-at-handover)
+- [Module preparation room at handover](backlog/replication-cloud.md#bundle-module-preparation-room-at-handover)
 - [Finish the clock work: a check at every start and every change](backlog/box.md#bundle-finish-the-clock-work-a-check-at-every-start-and-every-change)
 - [Remaining setup and failover gaps](backlog/replication-cloud.md#bundle-remaining-setup-and-failover-gaps)
 - [Everything needing a third box or a Cloud peer](backlog/replication-cloud.md#bundle-everything-needing-a-third-box-or-a-cloud-peer)
@@ -1238,7 +1238,7 @@ Not in any track until the standalone primary is done.
   third-box cases from A1342 need their own approved scope; the owner accepted the two-box bucket
   stop as clearing A947 3b-6 on 2026-11-09. [Detail](backlog/replication-cloud.md#a-box-the-chart-no-longer-names-main-keeps-filing-its-earlier-records)
 
-- **Series and module-preparation gaps at handover** (bundle of 2, at least 1 go-live, size M, waits for another entry). [Detail](backlog/replication-cloud.md#bundle-series-and-module-preparation-gaps-at-handover)
+- **Module preparation room at handover** (1 entry, go-live list, size M, waits for another entry). [Detail](backlog/replication-cloud.md#bundle-module-preparation-room-at-handover)
 
 
 - **Two safe handover states stay open for good.** A box handed a fencing chart between the role and

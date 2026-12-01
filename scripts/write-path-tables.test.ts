@@ -5,7 +5,7 @@ import { blankComments } from "../packages/shared/src/source-comments.js";
 
 /**
  * The tables whose writes live only in the files `write-path-tables.json` names: venue.db's `taxpayer`, `nodes` and
- * `deployment`, `settings`, `master_keys`, `activity_log`, `invoice_corrections`, `invoice_correction_refunds`, `bill_advances`, `bill_discounts`, `roles`, `person_roles`, `product_takeaway_vat_rates` and `sale_reissues`, and node.db's `box`, `node_pair_link`, `node_take_failures`,
+ * `deployment`, `settings`, `master_keys`, `activity_log`, `invoice_corrections`, `invoice_correction_refunds`, `invoice_series`, `bill_advances`, `bill_discounts`, `roles`, `person_roles`, `product_takeaway_vat_rates` and `sale_reissues`, and node.db's `box`, `node_pair_link`, `node_take_failures`,
  * `node_handover_operations`, `node_handover_events` and `node_handover_restriction`.
  *
  * `packages/db/src/settings.ts` saveSettings is the one settings writer: every document passes
@@ -48,17 +48,18 @@ const REPO_ROOT = join(import.meta.dirname, "..");
 /**
  * table -> the files allowed to write it, repo-relative. Why each entry is allowed:
  *
- *   `packages/provisioning/src/venue-apply.ts`   creates the taxpayer row and the node, under the
- *                                                setup-mode provision route, the
- *                                                `waitron-provision` command line, and the
- *                                                fiscal-readiness runner's throwaway database.
+ *   `packages/provisioning/src/venue-apply.ts`   creates taxpayer and node rows for setup, the CLI
+ *                                                and the fiscal-readiness runner. It creates
+ *                                                invoice series when no module owns them.
  *   `packages/provisioning/src/taxpayer-name.ts` changes the taxpayer's legal name or registered
  *                                                address, from the dashboard's legal-name and
  *                                                registered-address routes.
  *   `packages/db/src/node-identity.ts`           stamps a node's public key, from the setup-mode
  *                                                provision route.
- *   `packages/db/src/reserved-identity.ts`       writes a standby's dormant node row, from the boot
- *                                                adoption worker.
+ *   `packages/db/src/reserved-identity.ts`       writes dormant node rows for spare join and replaces
+ *                                                invoice series for restore.
+ *   `packages/fiscal-verifactu/src/allocation.ts`
+ *       retires and opens series in one activation.
  *   `packages/db/src/deployment.ts`              stamps the environment.
  *   `packages/node-db/src/box.ts`                writes each box column group and sweeps abandoned
  *                                                rows. Its signing writer and sweep are public;
@@ -198,6 +199,7 @@ describe("no source writes a listed table outside the files the JSON names", () 
       "deployment",
       "invoice_correction_refunds",
       "invoice_corrections",
+      "invoice_series",
       "master_keys",
       "node_handover_events",
       "node_handover_operations",
