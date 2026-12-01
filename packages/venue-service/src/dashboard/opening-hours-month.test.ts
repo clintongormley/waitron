@@ -743,13 +743,19 @@ describe("Opening hours month", () => {
     expect(tick("2026-12-02").checked).toBe(true);
   });
 
-  it("keeps focus on a date that is still drawn after the Month changes layout", async () => {
-    const el = await mountAt(DESKTOP);
-    dayButton(el, "2026-12-09").focus();
-    el.parentElement!.style.width = `${PHONE}px`;
-    await expect.poll(() => cell(el, "2026-11-30")).toBeNull();
-    expect(root(el).activeElement).toBe(dayButton(el, "2026-12-09"));
-  });
+  it.each([
+    { from: DESKTOP, to: PHONE, date: "2026-12-07" },
+    { from: PHONE, to: DESKTOP, date: "2026-12-03" },
+  ])(
+    "keeps the focused date when Month goes from $from to $to pixels",
+    async ({ from, to, date }) => {
+      const el = await mountAt(from);
+      dayButton(el, date).focus();
+      el.parentElement!.style.width = `${to}px`;
+      await expect.poll(() => Boolean(cell(el, "2026-11-30"))).toBe(to === DESKTOP);
+      expect(root(el).activeElement).toBe(dayButton(el, date));
+    },
+  );
 
   it("marks today with a ring and a mark that is never cut off, at a phone's width and a desktop's", async () => {
     for (const locale of ["en", "es"] as const)

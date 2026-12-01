@@ -421,18 +421,20 @@ export class OpeningHoursMonthView extends LitElement {
 
   #setLayout(narrow: boolean): void {
     if (this.narrow === narrow) return;
-    const before = this.shadowRoot?.activeElement?.closest<HTMLElement>("td[data-date]");
+    const date =
+      this.shadowRoot?.activeElement?.closest<HTMLElement>("td[data-date]")?.dataset.date;
     this.narrow = narrow;
-    if (before)
-      void this.updateComplete.then(() => {
-        const active = (this.getRootNode() as Document | ShadowRoot).activeElement;
-        if (active && active !== this && active !== document.body) return;
-        const date = before.dataset.date!;
-        (
-          this.#dayButton(date) ??
-          this.renderRoot.querySelector<HTMLElement>('td :is(button, input)[tabindex="0"]')
-        )?.focus();
-      });
+    void this.updateComplete.then(() => {
+      if (!this.isConnected) return;
+      this.#emit("month-layout-change", undefined);
+      if (!date) return;
+      const active = (this.getRootNode() as Document | ShadowRoot).activeElement;
+      if (active && active !== this && active !== document.body) return;
+      (
+        this.#dayButton(date) ??
+        this.renderRoot.querySelector<HTMLElement>('td :is(button, input)[tabindex="0"]')
+      )?.focus();
+    });
   }
 
   protected override willUpdate(changes: PropertyValues<this>): void {

@@ -1559,6 +1559,30 @@ describe("Month view", () => {
     return box;
   }
 
+  it("keeps an open day box and its return focus with its date when Month changes layout", async () => {
+    await useViewport(1280, 1000);
+    const { el, view } = await monthMount("/opening-hours/view/month/month/2026-12");
+    const month = await shown(view);
+    const date = "2026-12-03";
+    const box = await openBox(el, month, date);
+    const popup = box.shadowRoot!.querySelector("[popover]")!;
+
+    await resizeViewport(390, 1000);
+    await expect
+      .poll(() => month.shadowRoot!.querySelector("table")?.getAttribute("role"))
+      .toBe("grid");
+    expect(box.shown).toBe(true);
+    const dateAt = () => dateButton(month, date);
+    await expect
+      .poll(() =>
+        Math.abs(popup.getBoundingClientRect().top - dateAt().getBoundingClientRect().bottom),
+      )
+      .toBeLessThanOrEqual(1);
+
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => month.shadowRoot!.activeElement).toBe(dateAt());
+  });
+
   it("draws the month the address names from that month's read", async () => {
     const { el, view, data, months } = await monthMount("/opening-hours/view/month/month/2026-12");
     const month = await shown(view);

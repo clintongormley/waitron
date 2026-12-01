@@ -1623,6 +1623,7 @@ export class OpeningHoursScreen extends LitElement {
         .selection=${this.readOnly ? undefined : this.selection.ticks}
         @calendar-day-open=${this.openDayBox}
         @calendar-days-open=${this.openDays}
+        @month-layout-change=${this.placeDayBox}
         @month-today=${this.jumpToToday}
         @month-change=${(event: CustomEvent<{ month: string }>) => {
           event.stopPropagation();
