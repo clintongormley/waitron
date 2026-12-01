@@ -509,6 +509,47 @@ describe("the dish options panel while adding", () => {
     expect(host.submitted.map((detail) => detail.note)).toEqual(["No salt"]);
   });
 
+  it.each([
+    [390, 844],
+    [1920, 1080],
+  ])(
+    "at %i × %i, lines the tiles, the note and the foot's buttons up in one column, centred and no wider than a form",
+    async (width, height) => {
+      await pageAt(width, height);
+      const { picker } = await mount();
+      const token = (name: string) => getComputedStyle(picker).getPropertyValue(name).trim();
+      expect(token("--wt-form-max-width")).toMatch(/^\d+rem$/);
+      expect(token("--wt-space-3")).toMatch(/^\d+px$/);
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const column =
+        Math.min(width, parseFloat(token("--wt-form-max-width")) * rem) -
+        2 * parseFloat(token("--wt-space-3"));
+
+      const row = [...picker.shadowRoot!.querySelectorAll(".choice-tiles")[0]!.children].map(
+        (child) => child.getBoundingClientRect(),
+      );
+      const tiles = {
+        left: row[0]!.left,
+        right: row[1]!.right,
+        width: row[1]!.right - row[0]!.left,
+      };
+      const note = picker
+        .shadowRoot!.querySelector('wt-input[data-test="line-note"]')!
+        .getBoundingClientRect();
+      const actions = picker
+        .shadowRoot!.querySelector(".dish-options-foot")!
+        .shadowRoot!.querySelector(".actions")!
+        .getBoundingClientRect();
+
+      expect(tiles.width).toBeCloseTo(column, 0);
+      expect(tiles.left + tiles.width / 2).toBeCloseTo(width / 2, 0);
+      for (const edges of [note, actions]) {
+        expect(edges.left).toBeCloseTo(tiles.left, 0);
+        expect(edges.right).toBeCloseTo(tiles.right, 0);
+      }
+    },
+  );
+
   describe.each([
     ["×", (picker: TillModifierPicker) => pickerCancel(picker).click()],
     ["Escape", () => userEvent.keyboard("{Escape}")],

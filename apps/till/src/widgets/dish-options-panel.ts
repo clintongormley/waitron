@@ -53,8 +53,17 @@ export const dishOptionsPanelStyles = [
   dishOptionsRecordedStyles,
   formMessageStyles,
   css`
+    /* On a screen wider than a form, the choices, the note and the foot's buttons keep to one
+       centred column of form width. The edge is a padding, so the percentage reads the panel's
+       width wherever it is used. */
+    .dish-options-panel {
+      --dish-options-edge: calc(max(0%, (100% - var(--wt-form-max-width)) / 2) + var(--wt-space-3));
+    }
+
     .dish-options-body {
       --wt-dish-note-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+      max-inline-size: var(--wt-form-max-width);
+      margin-inline: auto;
     }
 
     /* A field the keyboard brings into view stops this far above the foot rather than against it. */
@@ -69,10 +78,10 @@ export const dishOptionsPanelStyles = [
       --wt-tap-min: var(--wt-dish-note-height);
     }
 
-    /* Frame f 1's foot: 4 above the buttons, 22 below, 12 at the sides, and a soft shadow above
+    /* Frame f 1's foot: 4 above the buttons, 22 below, 12 inside the column's sides, and a soft shadow above
        instead of a line, from the shadow colour the menu sheet's edge already uses. */
     .dish-options-foot {
-      --wt-foot-padding-inline: var(--wt-space-3);
+      --wt-foot-padding-inline: var(--dish-options-edge);
       --wt-foot-padding-bottom: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
     }
 
@@ -133,7 +142,7 @@ export const dishOptionsPanelStyles = [
     }
 
     .dish-options-error {
-      padding-inline: var(--wt-space-3);
+      padding-inline: var(--dish-options-edge);
     }
 
     .dish-options-error .form-message {
