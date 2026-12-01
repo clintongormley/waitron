@@ -4340,7 +4340,7 @@ export const es: Record<StringKey, string> = {
   "device_sheet.caption": "Apunta al QR de un equipo · escanea los que necesites",
   "device_sheet.hint": "O elige abajo.",
   "device_sheet.hint_nfc":
-    "En un teléfono con NFC, también puedes acercarlo a una pegatina en cualquier pantalla.",
+    "En un móvil con NFC, también puedes acercarlo a una pegatina en cualquier pantalla.",
   "device_sheet.reader_placeholder": "Elige un lector",
   "device_sheet.drawer_placeholder": "Elige un cajón",
   "device_sheet.done": "Listo",

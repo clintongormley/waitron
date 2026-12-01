@@ -630,11 +630,11 @@ describe("till-device-sheet: the Invoice printer row", () => {
   });
 
   it.each([
-    [390, 844],
-    [1024, 768],
-  ])(
-    "opens its list whole, below the field and ending above Done, at %ipx by %ipx",
-    async (width, height) => {
+    [390, 844, "below"],
+    [1024, 768, "above"],
+  ] as const)(
+    "at %ipx by %ipx opens its list whole, %s the field and above Done, leaving the camera and rows where they were",
+    async (width, height, side) => {
       film();
       const viewport = { width: window.innerWidth, height: window.innerHeight };
       try {
@@ -643,11 +643,21 @@ describe("till-device-sheet: the Invoice printer row", () => {
           invoicePrinter: { name: "Office", options: invoicePrinterOptions(OPTIONS, width < 800) },
         });
         await open(el);
+        const scroller = el.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+        const slip = el.shadowRoot!.querySelector("[data-device-sheet-row=payment_slip]")!;
+        const cameraTop = scanner(el)!.getBoundingClientRect().top;
+        const slipTop = slip.getBoundingClientRect().top;
         const { field, trigger } = await openInvoiceList(el);
         const list = field.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
         const rows = field.shadowRoot!.querySelector<HTMLElement>(".list")!;
         const done = el.shadowRoot!.querySelector("[data-device-sheet-done]")!;
-        expect(list.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+        expect(scroller.scrollTop).toBe(0);
+        expect(scanner(el)!.getBoundingClientRect().top).toBeCloseTo(cameraTop, 0);
+        expect(slip.getBoundingClientRect().top).toBeCloseTo(slipTop, 0);
+        const anchor = trigger.getBoundingClientRect();
+        if (side === "below") expect(list.top).toBeCloseTo(anchor.bottom, 0);
+        else expect(list.bottom).toBeCloseTo(anchor.top, 0);
+        expect(list.top).toBeGreaterThanOrEqual(scroller.getBoundingClientRect().top);
         expect(list.bottom).toBeLessThanOrEqual(done.getBoundingClientRect().top);
         expect(rows.scrollHeight - rows.clientHeight).toBeLessThanOrEqual(1);
       } finally {
@@ -655,6 +665,28 @@ describe("till-device-sheet: the Invoice printer row", () => {
       }
     },
   );
+
+  it("on a phone held sideways keeps its list inside the sheet's scrolling part, with Done in view below it", async () => {
+    film();
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      await page.viewport(844, 390);
+      const { el } = await mountInvoice();
+      await open(el);
+      const scroller = el.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+      const { field } = await openInvoiceList(el);
+      const list = field.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
+      const done = el
+        .shadowRoot!.querySelector("[data-device-sheet-done]")!
+        .getBoundingClientRect();
+      expect(list.height).toBeGreaterThan(0);
+      expect(list.top).toBeGreaterThanOrEqual(scroller.getBoundingClientRect().top);
+      expect(list.bottom).toBeLessThanOrEqual(done.top);
+      expect(done.bottom).toBeLessThanOrEqual(390);
+    } finally {
+      await page.viewport(viewport.width, viewport.height);
+    }
+  });
 
   it.each([
     ["invoice", "invoicePrinterId"],
@@ -682,4 +714,19 @@ describe("till-device-sheet: the Invoice printer row", () => {
       expect(refusal.getBoundingClientRect().right).toBeLessThanOrEqual(fieldBox.right);
     },
   );
+
+  it("starts its Saving… note where its refusal starts, under the label", async () => {
+    const { el } = await mountInvoice({ saving: { role: "invoice", id: "pp-back" } });
+    await open(el);
+    const field = box(el, "invoicePrinterId");
+    const start = (node: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getClientRects()[0]!.left;
+    };
+    const label = start(field.shadowRoot!.querySelector(".field-label")!);
+    const note = el.shadowRoot!.querySelector("[data-pay-note=invoice]")!;
+    expect(note.textContent).toBe(t("pay_equipment.saving"));
+    expect(Math.abs(start(note) - label)).toBeLessThanOrEqual(1);
+  });
 });

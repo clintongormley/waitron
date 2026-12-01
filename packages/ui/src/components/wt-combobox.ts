@@ -482,6 +482,10 @@ export class WtCombobox extends LitElement {
    * `auto` or `scroll` (never the page) to make room, and ending the list inside both that box and
    * the window, whichever ends higher. */
   @property({ type: Boolean, attribute: "open-below" }) openBelow = false;
+  /** Opens the list below the field, or above it when the room below is short and there is more
+   * above, measuring that room inside the nearest scrolling box (and the window) rather than the
+   * window alone, and never scrolls that box. */
+  @property({ type: Boolean, attribute: "stay-in-box" }) stayInBox = false;
   /** "boxed" draws a bordered box on the surface instead of the filled field (design-system.md →
    * Forms). */
   @property({ reflect: true }) variant: WtComboboxVariant = "filled";
@@ -918,16 +922,19 @@ export class WtCombobox extends LitElement {
     this.popup.style.maxWidth = `${innerWidth - 16}px`;
     this.listbox.style.maxHeight = "";
     const natural = this.popup.getBoundingClientRect();
+    const bounds = this.stayInBox ? this.boxBounds() : { top: 0, bottom: innerHeight };
     let maxHeight: number;
     if (this.openBelow) {
       maxHeight = this.makeRoomBelow(natural.height);
       anchor = this.trigger.getBoundingClientRect();
     } else {
-      const placement = popupPlacement(anchor, natural.height, innerHeight, "above");
-      if (!keepTop) this.panelAbove = placement.top < anchor.top;
+      const local = { top: anchor.top - bounds.top, bottom: anchor.bottom - bounds.top };
+      const span = bounds.bottom - bounds.top;
+      const placement = popupPlacement(local, natural.height, span, "above");
+      if (!keepTop) this.panelAbove = placement.top < local.top;
       maxHeight = this.panelAbove
-        ? Math.max(0, anchor.top - 8)
-        : popupPlacement(anchor, natural.height, innerHeight, "below").maxHeight;
+        ? Math.max(0, local.top - 8)
+        : popupPlacement(local, natural.height, span, "below").maxHeight;
     }
     const extra = natural.height - this.listbox.getBoundingClientRect().height;
     this.listbox.style.maxHeight = `${Math.max(0, Math.min(this.listbox.getBoundingClientRect().height, maxHeight - extra))}px`;
@@ -937,11 +944,11 @@ export class WtCombobox extends LitElement {
     this.popup.style.top = `${
       this.panelAbove
         ? Math.max(
-            8,
+            bounds.top + 8,
             keepTop ? Math.min(previousTop, anchor.top - popup.height) : anchor.top - popup.height,
           )
         : keepTop && !this.openBelow
-          ? Math.min(previousTop, innerHeight - popup.height - 8)
+          ? Math.min(previousTop, bounds.bottom - popup.height - 8)
           : anchor.bottom
     }px`;
     this.listbox.scrollTop = scrollTop;
@@ -976,6 +983,15 @@ export class WtCombobox extends LitElement {
       box.scrollTop += scroll;
     }
     return bottom - this.trigger.getBoundingClientRect().bottom - 8;
+  }
+
+  /** The part of the window the nearest scrolling box shows, inside its borders; the window when
+   * there is no such box. */
+  private boxBounds(): { top: number; bottom: number } {
+    const box = this.scrollingBox();
+    if (!box) return { top: 0, bottom: innerHeight };
+    const top = box.getBoundingClientRect().top + box.clientTop;
+    return { top: Math.max(0, top), bottom: Math.min(innerHeight, top + box.clientHeight) };
   }
 
   /** The host's own inline `margin-block-end`, held while `makeRoomBelow` has replaced it. */

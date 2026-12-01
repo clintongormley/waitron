@@ -133,8 +133,8 @@ export class TillDeviceSheet extends LitElement {
         color: var(--wt-color-text);
       }
 
-      /* Done stays outside the scroller, so the Invoice printer list, which opens below its field
-         and ends inside its scrolling box, ends above Done. */
+      /* Done stays outside the scroller, so the Invoice printer list, which stays inside its
+         scrolling box, never covers Done. */
       .scroll {
         display: flex;
         flex: 1 1 auto;
@@ -209,7 +209,8 @@ export class TillDeviceSheet extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
 
-      /* The refusal's text starts under the boxed field's label. */
+      /* The saving note's and the refusal's text start under the boxed field's label. */
+      .note,
       wt-combobox::part(error) {
         padding-inline: calc(var(--wt-space-3) + var(--wt-field-line-width));
       }
@@ -403,7 +404,7 @@ export class TillDeviceSheet extends LitElement {
       options: ComboboxOption[];
       value: string;
       warning: string | null;
-      /** The full invoice screen's Printer list, in its order, opened as that field opens it. */
+      /** The full invoice screen's Printer list, in its order. */
       invoice?: boolean;
     },
     pick: (value: string) => void,
@@ -420,7 +421,7 @@ export class TillDeviceSheet extends LitElement {
         label=${label}
         placeholder=${placeholder}
         ?preserve-order=${invoice}
-        ?open-below=${invoice}
+        ?stay-in-box=${invoice}
         ?disabled=${this.disabled}
         ?highlight=${this.highlighted.has(role)}
         .options=${options}
