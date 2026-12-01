@@ -246,15 +246,6 @@ export {
 export type { DeploymentEnvironment, DeploymentMode, SingletonRole } from "./deployment.js";
 export * from "./schema/deployment.js";
 export * from "./schema/node-sealed-state.js";
-export * from "./schema/recovery-packs.js";
-export {
-  insertRecoveryPack,
-  markRecoveryPackReceived,
-  nextRecoveryPackNumber,
-  readRecoveryPack,
-  readRecoveryPacks,
-} from "./recovery-packs.js";
-export type { RecoveryPackPartRecord, RecoveryPackRecord } from "./recovery-packs.js";
 export * from "./schema/master-keys.js";
 export {
   insertMasterKey,

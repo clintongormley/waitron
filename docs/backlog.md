@@ -1010,7 +1010,6 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   The owner keeps one key, printed in the recovery pack, in place of the backup key, the server key, the Cloud emergency code and the disk key; the box keeps only a check value and numbered backup keys calculated from it. The emergency start in Cloud needs the master key typed in, and the pack no longer holds the storage password.
   Backups can check the newest scheduled archive in a configured folder or archive bucket with that archive's master key and displays the date and key from the latest successful check.
   Build it beside A1187 and A1188, which change the same restore steps. It changes the fiscal authority check, so the owner lands it.
-  Still to do: PR 9b deletes the `recovery_packs` table, unused since PR 9a, and resets every venue.
   The main box can use the venue master key on its own screen when its security chip refuses. Earlier installations get a slot after a key change or a reset and fresh setup on a compatible host. While the chip keeps refusing, enter the key at each restart. The spare handoff, installer slot removal and returning to unattended starts remain open.
   [Detail](backlog/box.md#a1323-one-master-key-for-the-venue)
 

@@ -1854,7 +1854,7 @@ _2026-11-14 (A1308 5h):_ `locations` and its interim id accessor are removed; ve
 
 **What ties a `local` row to its node, and which ties are pinned.** A `local` table's reason says
 which of three ties it uses: a `node_id` column every read and write names (`join_requests`,
-`node_sealed_state`, `recovery_packs`; every `node.db` table carries one too, though a key-ring
+`node_sealed_state`; every `node.db` table carries one too, though a key-ring
 rotation reads every populated signing-key group in `box` and `node_pair_link` whole), a seal only a box holding the key ring opens
 (`venue_credentials`, whose ring a joining spare receives from the main box), or rows the
 transaction that wrote them deletes (`change_log`). `verifactu_certificates` reads the first tie across `readHistoryNodes(tx, thisNode)`, which lists this box and every box it took over from. Identity has no `local` table: slice-2

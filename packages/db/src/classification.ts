@@ -259,11 +259,6 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
     "local",
     "this node's own state files, sealed to the master key; one row per node, keyed by its node id",
   ),
-  classify(
-    "recovery_packs",
-    "local",
-    "one node's recovery packs, keyed by its node id; a node holding another node's copy reads its own or none",
-  ),
 ];
 
 const MENU_STATE = "menu configuration; copied to a standby, never drained back";
