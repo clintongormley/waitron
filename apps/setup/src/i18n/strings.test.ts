@@ -112,12 +112,16 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   },
 );
 
-it.each(["ca-ES", "ca-ES-valencia"])(
-  "names the dashboard's actions in the completed join and switch wording in %s",
-  (locale) => {
-    expect(t("done.joining.ended_status", locale)).toContain("Retirar del local");
-    expect(t("done.joining.ended_status", locale)).toContain("Remove from venue");
-    expect(t("handover.emergency.done_action", locale)).toContain("Borrar y retirar");
-    expect(t("handover.emergency.done_action", locale)).toContain("Wipe and remove");
+it.each([
+  ["ca-ES", "Treu del local", "Esborra i treu del local"],
+  ["ca-ES-valencia", "Trau del local", "Esborra i trau del local"],
+] as const)(
+  "names the planned dashboard actions in the completed join and switch wording in %s",
+  (locale, remove, wipe) => {
+    expect(t("done.joining.ended_status", locale)).toContain(remove);
+    expect(t("handover.emergency.done_action", locale)).toBe(wipe);
+    expect(t("done.joining.ended_help", locale)).toContain("pàgina Servidors");
+    expect(t("handover.emergency.done_servers", locale)).toBe("pàgina Servidors");
+    expect(t("done.joining.lost_link", locale)).toBe("pàgina Servidors");
   },
 );

@@ -10,6 +10,7 @@ import type {
 } from "./api/first-setup-types.js";
 import "./screens/initial-setup-screen.js";
 import { initialOwnerWords } from "./screens/initial-owner-strings.js";
+import { helpLinkStyles } from "./form-styles.js";
 import {
   LeaveController,
   ThemeChoiceController,
@@ -774,6 +775,7 @@ export class SetupApp extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    helpLinkStyles,
     css`
       /* Keeps the card's margins inside the wizard rather than collapsing into the page's. */
       :host {

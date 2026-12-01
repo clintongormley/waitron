@@ -90,25 +90,21 @@ describe("setup-reset-screen", () => {
   });
 
   it.each([
-    ["ca-ES", undefined],
-    ["ca-ES", "https://waitron.local/servers"],
-    ["ca-ES-valencia", undefined],
-    ["ca-ES-valencia", "https://waitron.local/servers"],
+    ["ca-ES", "Treu", undefined],
+    ["ca-ES", "Treu", "https://waitron.local/servers"],
+    ["ca-ES-valencia", "Trau", undefined],
+    ["ca-ES-valencia", "Trau", "https://waitron.local/servers"],
   ] as const)(
-    "names the dashboard's English and Spanish actions in %s (%s)",
-    async (locale, serversUrl) => {
+    "names the planned dashboard actions in %s (%s, %s)",
+    async (locale, action, serversUrl) => {
       setLocale(locale);
       const { el } = await mountWidget<SetupResetScreen>("setup-reset-screen", { serversUrl });
       const directions = q(el, "[data-test=remove-from-list]")!.textContent!;
       for (const label of [
-        "Servidores",
-        "Servers",
-        "Retirar del local",
-        "Remove from venue",
-        "Quitar de la lista",
-        "Clear from list",
-        "Retirado",
-        "Removed",
+        "Servidors",
+        `${action} del local`,
+        `${action} de la llista`,
+        "Retirat",
       ]) {
         expect(directions).toContain(label);
       }

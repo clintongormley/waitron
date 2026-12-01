@@ -263,13 +263,13 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "reset.explanation":
     "El restabliment només afecta aquest servidor. Esborra el que va deixar la incorporació a mig fer i el reinicia amb la configuració des de zero. El servidor principal pot continuar mostrant aquest servidor a la llista.",
   "reset.remove_plain":
-    "Per treure’l de la llista, obre el tauler del servidor principal i ves a «Sistema → Servidores» («System → Servers»). Al menú de la fila d’aquest servidor, tria «Retirar del local» («Remove from venue»). Torna a obrir el menú i tria «Quitar de la lista» («Clear from list»). Si la fila ja diu «Retirado» («Removed»), fes només el segon pas. Fes-ho abans de tornar a incorporar aquest servidor. Si no, la incorporació afegirà una segona fila difícil de distingir d’aquesta o es rebutjarà si la llista és plena.",
+    "Per treure’l de la llista, obre el tauler del servidor principal i ves a «Sistema → Servidors». Al menú de la fila d’aquest servidor, tria «Treu del local». Torna a obrir el menú i tria «Treu de la llista». Si la fila ja diu «Retirat», fes només el segon pas. Fes-ho abans de tornar a incorporar aquest servidor. Si no, la incorporació afegirà una segona fila difícil de distingir d’aquesta o es rebutjarà si la llista és plena.",
   "reset.remove_before": "Per treure’l de la llista, obre la",
-  "reset.servers_link": "pàgina «Servidores» («Servers»)",
+  "reset.servers_link": "pàgina Servidors",
   "reset.remove_after":
-    "del servidor principal. Al menú de la fila d’aquest servidor, tria «Retirar del local» («Remove from venue»). Torna a obrir el menú i tria «Quitar de la lista» («Clear from list»). Si la fila ja diu «Retirado» («Removed»), fes només el segon pas. Fes-ho abans de tornar a incorporar aquest servidor. Si no, la incorporació afegirà una segona fila difícil de distingir d’aquesta o es rebutjarà si la llista és plena.",
+    "del servidor principal. Al menú de la fila d’aquest servidor, tria «Treu del local». Torna a obrir el menú i tria «Treu de la llista». Si la fila ja diu «Retirat», fes només el segon pas. Fes-ho abans de tornar a incorporar aquest servidor. Si no, la incorporació afegirà una segona fila difícil de distingir d’aquesta o es rebutjarà si la llista és plena.",
   "reset.find_address":
-    "A la pàgina «Servidores» («Servers») del servidor principal, la fila d’aquest servidor mostra aquesta adreça:",
+    "A la pàgina Servidors del servidor principal, la fila d’aquest servidor mostra aquesta adreça:",
   "reset.back": "Enrere",
   "reset.submit": "Restableix aquest servidor",
   "reset.busy": "S’està restablint…",
@@ -343,8 +343,8 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
     "El servidor s’està incorporant. La còpia s’ha completat i el servidor s’està reiniciant.",
   "done.joining.ended_heading": "El servidor principal ha retirat aquest servidor",
   "done.joining.ended_status":
-    "Algú ha triat «Retirar del local» («Remove from venue») al servidor principal abans que arribés la primera còpia de les dades del restaurant. Aquest servidor ha deixat d’esperar i no serà el servidor de reserva.",
-  "done.joining.ended_help": "Obre la pàgina «Servidores» («Servers») del servidor principal.",
+    "Algú ha triat «Treu del local» al servidor principal abans que arribés la primera còpia de les dades del restaurant. Aquest servidor ha deixat d’esperar i no serà el servidor de reserva.",
+  "done.joining.ended_help": "Obre la pàgina Servidors del servidor principal.",
   "done.joining.lost_before":
     "Aquesta pàgina ja no pot connectar-se al servidor. Sol passar quan es reinicia per incorporar-se, perquè aleshores fa servir el certificat de seguretat del restaurant i el navegador encara no l’ha acceptat. Per comprovar-ho, obre la",
   "done.joining.lost_link": "pàgina Servidors",
@@ -379,12 +379,12 @@ export const finishValencia = {
   "reset.explanation":
     "El restabliment només afecta este servidor. Esborra el que va deixar la incorporació a mitjan procés i el reinicia amb la configuració des de zero. El servidor principal pot continuar mostrant este servidor en la llista.",
   "reset.remove_plain":
-    "Per a traure’l de la llista, obri el tauler del servidor principal i ves a «Sistema → Servidores» («System → Servers»). En el menú de la fila d’este servidor, tria «Retirar del local» («Remove from venue»). Torna a obrir el menú i tria «Quitar de la lista» («Clear from list»). Si la fila ja diu «Retirado» («Removed»), fes només el segon pas. Fes-ho abans de tornar a incorporar este servidor. Si no, la incorporació afegirà una segona fila difícil de distingir d’esta o es rebutjarà si la llista està plena.",
+    "Per a traure’l de la llista, obri el tauler del servidor principal i ves a «Sistema → Servidors». En el menú de la fila d’este servidor, tria «Trau del local». Torna a obrir el menú i tria «Trau de la llista». Si la fila ja diu «Retirat», fes només el segon pas. Fes-ho abans de tornar a incorporar este servidor. Si no, la incorporació afegirà una segona fila difícil de distingir d’esta o es rebutjarà si la llista està plena.",
   "reset.remove_before": "Per a traure’l de la llista, obri la",
   "reset.remove_after":
-    "del servidor principal. En el menú de la fila d’este servidor, tria «Retirar del local» («Remove from venue»). Torna a obrir el menú i tria «Quitar de la lista» («Clear from list»). Si la fila ja diu «Retirado» («Removed»), fes només el segon pas. Fes-ho abans de tornar a incorporar este servidor. Si no, la incorporació afegirà una segona fila difícil de distingir d’esta o es rebutjarà si la llista està plena.",
+    "del servidor principal. En el menú de la fila d’este servidor, tria «Trau del local». Torna a obrir el menú i tria «Trau de la llista». Si la fila ja diu «Retirat», fes només el segon pas. Fes-ho abans de tornar a incorporar este servidor. Si no, la incorporació afegirà una segona fila difícil de distingir d’esta o es rebutjarà si la llista està plena.",
   "reset.find_address":
-    "En la pàgina «Servidores» («Servers») del servidor principal, la fila d’este servidor mostra esta adreça:",
+    "En la pàgina Servidors del servidor principal, la fila d’este servidor mostra esta adreça:",
   "reset.submit": "Restablix este servidor",
   "done.cloud_staff_email_unavailable":
     "No s’ha pogut confirmar el correu del personal de Waitron Cloud. Quan el servidor estiga a punt, tria Configura el servidor de correu. Per a tornar a provar Cloud, tria Activa el correu del personal de Cloud i després Comprova el correu del personal de Cloud.",
@@ -422,8 +422,8 @@ export const finishValencia = {
     "El servidor s’està incorporant. Espera que el servidor principal envie la còpia de les dades del restaurant.",
   "done.joining.ended_heading": "El servidor principal ha retirat este servidor",
   "done.joining.ended_status":
-    "Algú ha triat «Retirar del local» («Remove from venue») en el servidor principal abans que arribara la primera còpia de les dades del restaurant. Este servidor ha deixat d’esperar i no serà el servidor de reserva.",
-  "done.joining.ended_help": "Obri la pàgina «Servidores» («Servers») del servidor principal.",
+    "Algú ha triat «Trau del local» en el servidor principal abans que arribara la primera còpia de les dades del restaurant. Este servidor ha deixat d’esperar i no serà el servidor de reserva.",
+  "done.joining.ended_help": "Obri la pàgina Servidors del servidor principal.",
   "done.joining.lost_before":
     "Esta pàgina ja no pot connectar-se al servidor. Sol passar quan es reinicia per a incorporar-se, perquè llavors fa servir el certificat de seguretat del restaurant i el navegador encara no l’ha acceptat. Per a comprovar-ho, obri la",
   "done.joining.lost_after": "del servidor principal i consulta la fila d’este servidor.",

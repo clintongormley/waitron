@@ -559,8 +559,8 @@ export const handoverCa: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.done_old_box":
     "Pot contenir dades que aquest servidor encara necessita. Quan el tornis a engegar, enviarà els registres de facturació i els registres de jornada a aquest servidor i deixarà de fer de principal.",
   "handover.emergency.done_afterwards": "Després pots triar {action} a la {page} del tauler.",
-  "handover.emergency.done_action": "«Borrar y retirar» («Wipe and remove»)",
-  "handover.emergency.done_servers": "pàgina «Servidores» («Servers»)",
+  "handover.emergency.done_action": "Esborra i treu del local",
+  "handover.emergency.done_servers": "pàgina Servidors",
   "handover.emergency.open_till": "Obre la caixa",
 };
 
@@ -675,5 +675,6 @@ export const handoverValencia = {
   "handover.emergency.done_old_box":
     "Pot contindre dades que este servidor encara necessita. Quan el tornes a encendre, enviarà els registres de facturació i els registres de jornada a este servidor i deixarà de fer de principal.",
   "handover.emergency.done_afterwards": "Després pots triar {action} en la {page} del tauler.",
+  "handover.emergency.done_action": "Esborra i trau del local",
   "handover.emergency.open_till": "Obri la caixa",
 } satisfies Partial<typeof handoverCa>;
