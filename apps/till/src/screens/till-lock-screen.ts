@@ -90,7 +90,9 @@ export class TillLockScreen extends LitElement {
         margin-inline: auto;
       }
 
-      .pin-screen {
+      /* Both full-screen steps fill the window, so the device choice sits in one place on each. */
+      .pin-screen,
+      .chooser-screen {
         display: flex;
         flex: 1;
         flex-direction: column;
@@ -104,9 +106,13 @@ export class TillLockScreen extends LitElement {
         contain: size;
       }
 
-      .pin-screen .switch-device {
+      .switch-place {
+        margin-block-start: auto;
+        padding-block-start: var(--wt-space-6);
+      }
+
+      [data-kitchen-retry] {
         align-self: start;
-        margin-block-start: var(--wt-space-3);
       }
 
       .pin-notices > :first-child {
@@ -228,8 +234,16 @@ export class TillLockScreen extends LitElement {
         gap: var(--wt-space-2);
       }
 
+      .chooser-screen .roster {
+        grid-auto-rows: minmax(var(--wt-till-keypad-row-height), auto);
+      }
+
       .operator-button {
         width: 100%;
+      }
+
+      .chooser-screen .operator-button::part(button) {
+        block-size: 100%;
       }
 
       .pin-heading,
@@ -511,7 +525,7 @@ export class TillLockScreen extends LitElement {
         ></wt-language-chooser>
       </div>
       ${!pinScreen && this.noBoxAnswering ? this.#renderServers() : nothing}
-      <div class=${pinScreen ? "screen pin-screen" : "screen"}>
+      <div class=${pinScreen ? "screen pin-screen" : "screen chooser-screen"}>
         ${this.#renderLogo()}
         ${
           this.kitchenUnavailable
@@ -529,14 +543,15 @@ export class TillLockScreen extends LitElement {
         ${pinScreen ? nothing : this.#renderNotices()}
         ${
           this.canChooseDevice
-            ? html`<wt-button
-                class="switch-device"
-                data-switch-device
-                variant="secondary"
-                @click=${() => this.#switchDevice()}
-              >
-                ${t("device.switch")}
-              </wt-button>`
+            ? html`<div class="switch-place">
+                <wt-button
+                  data-switch-device
+                  variant="secondary"
+                  @click=${() => this.#switchDevice()}
+                >
+                  ${t("device.switch")}
+                </wt-button>
+              </div>`
             : nothing
         }
         ${this.#renderPoweredBy()}
@@ -703,6 +718,7 @@ export class TillLockScreen extends LitElement {
           (person) => html`
             <wt-button
               class="operator-button"
+              size=${this.compact ? "md" : "lg"}
               data-person=${person.personId}
               @click=${() => this.#select(person)}
             >

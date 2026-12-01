@@ -1454,7 +1454,7 @@ describe("the venue logo and Powered by on the sign-in", () => {
       query(el, ".roster")!.compareDocumentPosition(switchDevice) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    await expectPoweredByLast(el, switchDevice);
+    await expectPoweredByLast(el, switchDevice.closest(".switch-place")!);
   });
 
   it("Powered by comes last after the PIN pad and Switch device", async () => {
@@ -1470,7 +1470,7 @@ describe("the venue logo and Powered by on the sign-in", () => {
     expect(pad.compareDocumentPosition(switchDevice) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    await expectPoweredByLast(el, switchDevice, true);
+    await expectPoweredByLast(el, switchDevice.closest(".switch-place")!, true);
   });
 
   it("without dev mode, Powered by sits 16 px under the names", async () => {
@@ -1595,5 +1595,147 @@ describe("typing on the sign-in PIN pad with a keyboard", () => {
     const el = await pinFor(stubApi());
     expect(query(el, "till-numeric-pad")).not.toBeNull();
     expect(textFieldsIn(el.shadowRoot!)).toEqual([]);
+  });
+});
+
+describe("the staff chooser and the PIN screen share one frame", () => {
+  let width = 0;
+  let height = 0;
+  beforeEach(async () => {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    await page.viewport(1024, 900);
+  });
+  afterEach(async () => {
+    window.scrollTo(0, 0);
+    await page.viewport(width, height);
+  });
+
+  const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+  /** Stands in for the till shell: a flex column at least the window's height, with the screen as a growing child (`flex: 1 0 auto`, as till-app-layout-styles.ts sets). */
+  async function mountInShell(
+    staff: StaffMember[] = [ana, ben],
+    props: Partial<TillLockScreen> = {},
+  ): Promise<TillLockScreen> {
+    const { el, host } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api: stubApi({ listStaff: vi.fn().mockResolvedValue(staff) }),
+      canChooseDevice: true,
+      ...props,
+    });
+    host.style.display = "flex";
+    host.style.flexDirection = "column";
+    host.style.minBlockSize = "100dvh";
+    el.style.flex = "1 0 auto";
+    await flush(el);
+    return el;
+  }
+
+  const rect = (el: TillLockScreen, selector: string) =>
+    el.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+
+  /** The button people actually see and tap, inside the wt-button host. */
+  async function visibleButton(el: TillLockScreen, selector: string): Promise<DOMRect> {
+    const button = el.shadowRoot!.querySelector(selector) as HTMLElement & {
+      updateComplete: Promise<unknown>;
+    };
+    await button.updateComplete;
+    return button.shadowRoot!.querySelector('[part="button"]')!.getBoundingClientRect();
+  }
+
+  async function keyRect(el: TillLockScreen): Promise<DOMRect> {
+    const pad = el.shadowRoot!.querySelector("till-numeric-pad")!;
+    await (pad as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    return pad.shadowRoot!.querySelector('[data-key="1"]')!.getBoundingClientRect();
+  }
+
+  for (const [w, h] of [
+    [1024, 900],
+    [390, 844],
+  ] as const) {
+    describe(`at ${w}×${h}`, () => {
+      beforeEach(async () => {
+        await page.viewport(w, h);
+        await frame();
+      });
+
+      it("draws a short name as tall as a PIN key", async () => {
+        const el = await mountInShell();
+        const name = await visibleButton(el, '[data-person="p1"]');
+        click(el, '[data-person="p1"]');
+        await flush(el);
+        const key = await keyRect(el);
+        expect(name.height).toBeCloseTo(key.height, 0);
+      });
+
+      it("puts Choose another device in the same place on both screens", async () => {
+        const el = await mountInShell();
+        const onChooser = rect(el, "[data-switch-device]");
+        click(el, '[data-person="p1"]');
+        await flush(el);
+        const onPin = rect(el, "[data-switch-device]");
+        expect(onChooser.top).toBeCloseTo(onPin.top, 0);
+        expect(onChooser.left).toBeCloseTo(onPin.left, 0);
+        expect(onChooser.width).toBeCloseTo(onPin.width, 0);
+      });
+    });
+  }
+
+  it("keeps a long name that wraps inside its button at phone width", async () => {
+    await page.viewport(390, 600);
+    await frame();
+    const long: StaffMember = {
+      personId: "p3",
+      displayName: "Alexandra Elizabeth Montgomery-Fitzgerald of Worthington Hall",
+    };
+    const el = await mountInShell([ana, long]);
+    const range = document.createRange();
+    range.selectNodeContents(query(el, '[data-person="p3"]')!);
+    const label = range.getBoundingClientRect();
+    const button = await visibleButton(el, '[data-person="p3"]');
+    expect(label.height).toBeGreaterThan(30);
+    expect(label.top).toBeGreaterThanOrEqual(button.top);
+    expect(label.bottom).toBeLessThanOrEqual(button.bottom);
+  });
+
+  it("keeps the kitchen Retry button its own width at the start edge", async () => {
+    await page.viewport(390, 600);
+    await frame();
+    const el = await mountInShell([ana, ben], { kitchenUnavailable: true });
+    const retry = rect(el, "[data-kitchen-retry]");
+    const column = rect(el, ".screen");
+    expect(retry.width).toBeLessThan(column.width / 2);
+    expect(retry.left).toBeCloseTo(column.left, 0);
+  });
+
+  it("keeps Choose another device well apart from the names and the PIN actions", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      personId: `m${i}`,
+      displayName: `Person ${i}`,
+    }));
+    const el = await mountInShell(many);
+    const lastName = rect(el, '[data-person="m29"]');
+    expect(rect(el, "[data-switch-device]").top - lastName.bottom).toBeGreaterThanOrEqual(32);
+    click(el, '[data-person="m0"]');
+    await flush(el);
+    expect(
+      rect(el, "[data-switch-device]").top - rect(el, ".actions").bottom,
+    ).toBeGreaterThanOrEqual(32);
+  });
+
+  it("does not clip a long list, so the page can scroll to its last name", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      personId: `m${i}`,
+      displayName: `Person ${i}`,
+    }));
+    const el = await mountInShell(many);
+    expect(document.documentElement.scrollHeight).toBeGreaterThan(window.innerHeight);
+    const last = query(el, '[data-person="m29"]')!;
+    expect(last.getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
+    last.scrollIntoView({ block: "end" });
+    await frame();
+    const box = last.getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(window.innerHeight + 1);
   });
 });
