@@ -1286,6 +1286,199 @@ taken off already is refused; a give-back of the advance after the swap files an
 
 - [ ] Steps: failing tests, implement, rerun, commit.
 
+### PR 7 as expanded (2026-12-01, lane A; supersedes Task 7.1's file list where they differ)
+
+Status: **for approval.** Revised the same night after one fresh-context review (eleven findings,
+all taken). Nobody has cleared this section yet; the owner lands PR 7. Base `main` `45495c0392`;
+every line number below is that commit's and was read, not run. The reader trace behind it read
+every product file that
+`rg -n "deductsSaleId|deducts_sale_id|advanceRole|advance_role|advanceSaleId|advance_sale_id|billAdvances|payment_on_account" packages apps -g '!*.test.ts'`
+lists; no test was run for it.
+
+**What staff can do when it lands:** a payer who took their own receipt for a payment on account
+(FS/12, €30.00 on 19/11/2026) and wants it in a company's name has it made a full invoice from Find
+a bill, as any receipt (PR 6): Waitron issues the credit and FF/13, both filed with the advance's
+own description «Pago a cuenta — consumo en mesa 7». When the table's bill is printed later, its
+paper takes the advance off as «Pago a cuenta n.º FF/13, <FF/13's issue date> −30,00», the
+document the payer now holds; the bill's record still carries only what is left (€90.00). Money
+given back on the advance afterwards goes on FF/13 as an R1. An advance that a table's invoice has
+taken off, or once took off before its bill was reopened, is refused with its own line. **Still
+refused:** a receipt that took an advance off (PR 8) and one still unpaid (PR 9).
+
+**What already works, with no change** (each read at the cited lines):
+- **The lines.** The standing lines carry `advance_role` (`storedLineFacts`,
+  `sale-line-rows.ts:92-94`, spread at `receipt-standing.ts:123`); the credit keeps it through
+  `negatedLine` and FF/13 through `recordSale`. The database refuses neither: `sale_lines_advance_ck`
+  (`schema/sales.ts:360-363`) only ties `deduction` to a `deducts_sale_id`, and no file under
+  `packages/*/triggers` names `advance_role`. An advance's lines carry no `deducts_sale_id`, so
+  neither document can be named as the invoice that took an advance off (`advancesTakenOff`,
+  `advance-taken-off.ts:42-80`, reads `deducts_sale_id` only).
+- **The money.** `readBillAdvances` values the advance through `correctivesOf`
+  (`bill-advances.ts:290-294`), which counts FF/13's correctives once and never the credit or FF/13
+  themselves (`packages/db/src/correctives-of.ts:19-33`); `deductAdvances` takes that value and
+  stores the receipt's id in `deducts_sale_id` (`advance-deduction.ts:150`). So an R1 on FF/13
+  lowers what the bill later takes off, as a correction of the advance does today.
+- **Money back after the swap.** The four give-back routes and both refund routes turn FF/13 back
+  into the receipt (`correctionSaleOf`, `sale-payments.ts:24-30`; `give-back-api.ts:92`, `:108`,
+  `:143`, `:174`, `tender-refund-api.ts:136`, `:152`); the Correct invoice routes work from a
+  correction's stored receipt id (`invoice-correction-api.ts:79`, `:125`), and
+  `refuseTakenOffAdvance` runs at `invoice-corrections.ts:162`, `:263` and
+  `tender-refund-reservation.ts:372`. `recordCorrection` files on `correctionTargetFor`'s answer,
+  FF/13 (`record-correction.ts:213`). Task 7.4 pins this by test rather than trusting the read.
+- **AEAT.** The table's bill's record carries no advance number: `packages/fiscal-verifactu/src`
+  names advances only in `record-remedy-corrective-http.ts:33-67`, which passes the fields through.
+  (The credit's and FF/13's own records are P7-7.)
+- **Every other reader, unaffected because it keys on the receipt, reaches it through
+  `correctionSaleOf`, or meets FF/13 and the credit only where the reports already leave them out:**
+  `bill_advances` keeps naming the receipt; Find a bill lists the credit and FF/13 once under the
+  table's bill (`find-bill-transactions.ts:36-55`, `:88-125`) and reads deduction lines on the
+  bill's own sale only (`find-bill-bills.ts:70`, `:109`; FF/13 has no working order); neither is
+  queued as an owed receipt (`owed-receipts.ts:230-262`); the daily reports leave both out
+  (`issuedSalesClause`, `packages/reporting/src/business-day.ts:244`), so `top-sellers.ts:72` and
+  `category-sales.ts:259-341` count the advance once, an R1 on FF/13 counting under Payments on
+  account; `correction-history.ts:352`, `:407` and `cancelled-lines.ts:229` treat FF/13's advance
+  line as a correction of the advance is treated today; `cancel-credit.ts:145` copies deduction
+  lines naming the receipt; `invoice-document.ts:90` and `transaction-receipt.ts:134` print
+  deduction lines through `readFiledLines` (Task 7.2a); `wrong-vat-rates.ts:245`, `:413` skip
+  advance lines; `bill-payment-rows.ts:67`, `bill-refunds.ts:218-257`, `bill-balance.ts:207`,
+  `:243`, `tender-refund-reservation.ts:261`, `invoice-corrections.ts:679` (`issueAdvanceBill`)
+  and `close-of-day.ts:108` key on the bill payment or the receipt.
+
+**Decisions** (mine; the owner or the watcher may overrule):
+- **P7-1. Which advances.** Refused when any `sale_lines` row names the receipt (or its replacement)
+  in `deducts_sale_id`, not only when `advancesTakenOff` answers. The stricter test also refuses an
+  advance whose bill was reopened after its invoice took it off and has not been reprinted: that
+  abandoned invoice and its whole credit carry a deduction line naming FS/12, and P7-2's mapping
+  would make their reprints say FF/13, which they did not say when issued. With P7-1 every sale
+  that deducts a reissued advance was issued after the swap, so the mapping is always right. The
+  refusal is its own reason, `advance_taken_off`, worded for both cases (Task 7.1).
+- **P7-2. Paper names FF/13** by its number and its issue date. Not its R4 "S" replacement, if
+  FF/13 was refused: today's paper does not follow an advance's own replacement either
+  (`receipt-adjustments.ts:132` joins `deducts_sale_id` straight to the sale).
+- **P7-3. The same document wherever staff see it beside that paper:** the Pay window's advance
+  list, with FF/13's own figures (`bill-advances.ts:340-360`); the "taken off by" note on an opened
+  receipt, which also answers for FF/13 (`transaction-receipt-api.ts:297`); and the accountant
+  workbook. In the workbook the table's invoice's "takes off" names FF/13, and FF/13's row carries
+  the same payment-on-account cell as the receipt's ("paid by", "taken off by"), so each cell
+  points at the other; the receipt's row keeps its cell, since it keeps the money (N2).
+- **P7-4. Left naming the receipt (FS/12):** the advance refusals' wording
+  (`advance-taken-off.ts:223-235`) and `refundableAdvanceNumbersTakenOffBy` (`:86-106`), staff-only
+  lines; Find a bill opens either document by number. One line in the PR thread.
+- **P7-5. Guide.** No change: `table-service.md`'s "Make it a full invoice" paragraph (English
+  :198-202) covers any receipt, and the till's refusal line covers the advance left refused.
+- **P7-6. Adviser.** One sub-point added to question 15 (English and Spanish) in
+  `docs/compliance/2026-11-19-adviser-meeting.md`: an advance's ticket made a full invoice, both new
+  records describing the operation as the advance's ticket did, and the table's ticket then taking
+  off the full invoice by its number and date. Nothing waits for it; if the adviser says no, PR 7's
+  admission goes back to refusing every advance.
+- **P7-7. The credit and FF/13 copy the receipt's filed description.** Today the swap route reads
+  the department's description afresh (`full-invoice-reissue-api.ts:141`,
+  `sale-operation-description.ts:25-41`), while an advance is filed with its own words
+  (`advanceOperationDescription`, `bill-advances.ts:71-81`, `:173-177`, built from the bill's tables
+  at payment, which are not kept). N15 promises a copy. So the fiscal seat gains an optional read of
+  the description a sale was filed with, and the route passes it for every swap, falling back to
+  today's read where the seat has none (`fiscal-none`). A filed record cannot be edited, so this is
+  fixed before advances are admitted.
+
+**Task 7.1 (one implementer): the filed description (P7-7).**
+- `packages/fiscal/src/backend.ts` (beside `creditAdmissionFor?`, `:508`): optional
+  `filedOperationDescription?(tx, saleId): Promise<string | undefined>`, the description of the
+  sale's latest record. `packages/fiscal-verifactu`: read `verifactu_records.descripcion_operacion`
+  by `verifactu_records_sale_idx`, latest record. `fiscal-none` leaves it out. The fake backend
+  (`packages/fiscal/src/testing/`) gains it only if a test needs it.
+- `apps/server/src/full-invoice-reissue-api.ts:141`: the seat's answer for the receipt (its
+  replacement's, where `correctionTargetFor` stands it as one), else today's read.
+- Tests, failing first: the verifactu read answers the filed description, and the latest one after
+  a 1100 description fix; in `full-invoice-reissue-api.test.ts`, a receipt filed under one
+  department description, then the description changed, is made a full invoice: the credit's and
+  FF/13's records carry the receipt's.
+- Run: those suites, `scripts/module-seams.test.ts`, golden huella and `inmutabilidad` unedited.
+
+**Task 7.2 (one implementer, after 7.1): admit the advance (P7-1).**
+- `packages/core/src/record-reissue.ts:277-282`: today line 282 refuses `takes_off_advance` for
+  **any** advance role, `payment_on_account` included. Make it test for a `deduction` line
+  explicitly (PR 8's case). Replace line 281's refusal with: refuse `advance_taken_off` when a
+  `sale_lines` row has `deducts_sale_id` in `either` (`:238`). `sale_lines_deducts_sale_idx`
+  (`schema/sales.ts:370`); name it with `indexed by` only if `.toSQL()` shows the planner taking
+  another (CLAUDE.md §3). The `advance` reason goes from `ReissueRefusal`.
+- `apps/till/src/i18n/codes.ts:1238-1241`: `advance` becomes `advance_taken_off`, EN "This payment
+  is on the table's bill, so it cannot become a full invoice. Give the customer the receipt as it
+  is." / ES «Este pago está en la cuenta de la mesa, así que no se puede convertir en factura
+  completa. Entrega al cliente el ticket tal como está.» (`AS_IT_IS`, `:1181-1184`).
+- Tests, failing first, in `packages/core/src/record-reissue.test.ts`: a €30.00 advance at 10 %
+  (base €27.27, VAT €2.73) not yet taken off is made a full invoice: the credit's line is −€30.00
+  with `advance_role = 'payment_on_account'`, FF/13's €30.00 with the same role and the receipt's
+  `lineNo`, neither with a `deducts_sale_id`; an advance a printed bill took off, and one whose bill
+  took it off and was reopened but not reprinted, are refused `advance_taken_off`; a receipt with a
+  `deduction` line is still refused `takes_off_advance`.
+- **Tests that pin today's refusal and change by this decision** (named in the PR's "Changed test
+  checks"): `record-reissue.test.ts:811`; `full-invoice-reissue-api.test.ts:355-356` (an advance
+  not taken off is now admitted; the case becomes one taken off, refused `advance_taken_off`);
+  `apps/till/src/screens/till-receipt-full-invoice.test.ts:84`; `apps/till/src/i18n/codes.test.ts:1941`,
+  `:2000`.
+- Run those five files, golden huella and `inmutabilidad` unedited.
+
+**Task 7.3a (one implementer, after 7.2): the paper and the Pay window name FF/13.** The swap in
+every test happens on a later day than the advance (advance 19/11/2026, swap 25/11/2026), so a
+version printing the advance's date, or FF/13's date of operation (the receipt's day), fails.
+- One helper beside `correctionSaleOf` in `apps/server/src/sale-payments.ts`: for advance sale ids,
+  the full invoice each was made into (`sale_reissues.original_sale_id` → `invoice_sale_id`), with
+  its code, number, issue instant and offset; one read per `SQL_VARIABLE_LIMIT` ids.
+- `receipt-adjustments.ts:104-153` (`readFiledLines`): a deduction line's `advance.invoiceNumber`
+  and `issuedOn` come from that full invoice when there is one (a `left join` of `sale_reissues` on
+  `deducts_sale_id` keeps the one query).
+- `bill-advances.ts:340-360`: `invoiceNumber`, `issuedAt` and the whole `ticket` (number, total,
+  VAT split) are FF/13's when there is one; `saleId` stays the receipt (every money reader keys on
+  it).
+- Tests, failing first: the €120.00 bill printed after the swap prints «Pago a cuenta n.º FF/13,
+  25/11/2026» −€30.00, total €90.00, and its stored and filed figures are €81.82 base and €8.18 VAT,
+  as the same bill without the swap; the Pay window lists FF/13, 25/11/2026, €30.00; with €5.00
+  given back on FS/12 before the swap, it lists FF/13 at €25.00 (the R5's figures are not FF/13's);
+  a control, the same bill without a swap, still prints FS/12, 19/11/2026.
+- Run each changed suite, `scripts/corrective-sums.test.ts`, golden huella, `inmutabilidad`.
+
+**Task 7.3b (one implementer, after 7.3a): the receipt note, the heading and the workbook.**
+- `transaction-receipt-api.ts:297`: for an opened FF/13, ask `advancesTakenOff` about its receipt
+  (`correctionSaleOf`).
+- `transaction-receipt.ts:193-200`: the credit, FF/13 and an R1 of FF/13 look up `bill_advances`
+  also by the reissue's original receipt (the credit's `credits_sale_id`; `sale_reissues` for FF/13
+  and for the sale an R1 corrects), so they keep the bill's label frozen when the advance was
+  issued (`bill_advances.order_label`, `bill-advances.ts:200`). The A4 and email copy of FF/13
+  (`invoice-document.ts:182`, which reads `readReceiptOrder(sale.workingOrderId)`, null for FF/13)
+  takes the same label.
+- `accountant-export.ts:196-251` (`partPaymentsAmong`, `linkPaymentsOnAccount`) and `:606-614`:
+  P7-3's two cells.
+- Tests, failing first: opening FF/13 after the table's invoice took the advance off shows "taken
+  off by" that invoice; the receipt view and the A4 copy of FF/13 and of the credit carry the frozen
+  label «Mesa 7» after the bill was renamed «Terraza 2» (not the line's own «Pago a cuenta …» text,
+  which is copied either way); the workbook's table invoice "takes off" FF/13, and FF/13's row is
+  paid by cash and taken off by the table's invoice.
+- Run each changed suite.
+
+**Task 7.4 (one implementer, after 7.3b): money back after the swap, and the docs.**
+- Tests, in `apps/server/src/advance-corrections.test.ts` (extend): after the swap and before the
+  bill takes the advance off, a €10.00 give-back on the advance files an R1 of FF/13 (−€9.09,
+  −€0.91), and the bill printed afterwards takes off €20.00; after the bill took it off, Refund on
+  the advance's payment and a give-back opened from FF/13 are both refused
+  `advance.taken_off_final_invoice`. If one of these already passes, it stays as the pin of the read
+  above; if one fails, map FF/13 to its receipt there with `correctionSaleOf` before the refusal
+  check, and say so in the PR.
+- Docs: P7-6's adviser sub-point; the plan's §1 "Still unavailable" sentence and row A-D7 (built by
+  PR 7 for an advance). No backlog entry names PRs 7–9 (`rg -n -i "took an advance off|PRs? 7.?9"
+  docs/backlog.md docs/backlog/` found none), so the backlog does not change.
+- Run the suite, golden huella, `inmutabilidad`.
+
+**Size, estimated:** about +110 product lines (fiscal seat and verifactu read ~20, core ~15, server
+~70, till ~4), +450 test lines, +20 doc lines; no schema change, no migration. Review: FISCAL, the
+full wave with two Codex angles; the owner lands it. The seat read is a cross-package contract
+change.
+
+**Alternatives.** Map the paper only for sales issued after the credit instead of P7-1's stricter
+refusal: it admits the reopened-bill case at the cost of an issue-time comparison in every
+deduction reader. For P7-7, rebuild the advance's words from what `bill_advances` keeps: the bill's
+tables at payment are not kept, so the rebuild could differ from what was filed. Or keep refusing
+every advance (A-D7 as built): the payer is told to keep the receipt.
+
 ## PR 8 (FISCAL; about +100 product lines, +250 test lines, to be re-estimated): a receipt that took an advance off
 
 **Expand before dispatch** (as PR 7).
