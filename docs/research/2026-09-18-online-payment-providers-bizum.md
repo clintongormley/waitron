@@ -316,3 +316,59 @@ one standard API across all the Redsys banks, and whether Waitron can integrate 
 Two written quotes, both specifically for Bizum: one from Mollie and one from the deli's own bank.
 The whole comparison turns on a single unpublished number worth roughly €0.70 a bill, and a quote
 resolves it in a way that reading websites cannot.
+
+## Prices checked again, Bizum's place decided, and Sipay's terminals (added 2026-12-01)
+
+**Decision (owner, 2026-12-01): Bizum is only for a payment the guest makes on their own phone** —
+online, or at the table from a QR code. It is not offered on the waiter's card reader. Bizum needs a
+Spanish bank account, so it never replaces a tourist's card.
+
+**Prices read again on 2026-12-01 from each provider's own page.** Mollie's Bizum line is unchanged
+(_"Tarifas del adquirente + 0,10% + 0,10 €"_), and still gives no number for the acquirer's part.
+Sipay's is unchanged (_"Tarifa de servicio + 0,10 €"_). MONEI's fee page now also lists Bizum Pay in
+person as coming soon, at the same €0.17 acquiring fee plus _"0.90% + €0.00"_. SumUp's page still
+gives Pagos Plus as 0,75 % for EEA consumer cards in person, 1,49 % for premium and international
+cards, and 1,95 % online.
+
+My arithmetic, assuming the unpublished acquirer part is MONEI's €0.17, so Bizum costs about €0.27 a
+payment through Sipay and about €0.27 + 0,10 % through Mollie:
+
+- On the guest's own phone, Bizum through Sipay beats SumUp's 1,95 % online card rate above about €14.
+- Against a card on the waiter's reader at SumUp's 0,75 %, Bizum is dearer below about €36 (Sipay) or
+  about €42 (Mollie). Hence the decision above.
+
+**Sipay's own card prices, from `sipay.es/precios/`.** In person: _"Tarjetas de Consumo Doméstico
+0,60%"_, EEA consumer cards 0,70 %, EEA business cards 1,60 %, cards from outside the EEA 2,80 %; a
+plan at _"15 € / mes Precio por terminal*. Hasta 2.500 € procesados al mes incluidos"_. Cheaper than
+SumUp's Pagos Plus on Spanish personal cards, but nearly twice SumUp's flat 1,49 % on a tourist's
+card. My arithmetic: setting the 0,15-point saving on Spanish personal cards against the 1,31-point
+extra on cards from outside the EEA, SumUp comes out cheaper once roughly a tenth of card takings
+are on such cards. The deli's card mix is still unmeasured.
+
+**Can Waitron drive a Sipay terminal? The documentation says yes, three ways**
+(`developer.sipay.es`, read 2026-12-01; nothing was tried):
+
+- **PayGate**, an app on Sipay's Android terminals that serves a JSON web API from the terminal
+  itself, at `https://terminal-ip:8081/api/v1`, with an `X-API-Key` header and a required
+  `Idempotency-Key`. Endpoints include `POST /init`, `POST /payments` (amount in cents, an order
+  reference, an optional `callback_url`), `DELETE /payments/{request_id}` to cancel, `POST /refunds`,
+  `POST /preauths` and `POST /offline`. A successful payment answers with the authorisation code,
+  the processor (Redsys in the example), whether the card is `corporate` or `consumer`, the issuer,
+  and data for printing the slip. The page notes the terminal may need a fixed address on the local
+  network. A "cloud" mode through Sipay's servers is described, but the page read gives only the
+  local address. This is the shape that fits Waitron: the box on the restaurant's network calling
+  the terminal directly.
+- **DeviceHub**, older: Sipay software installed on a Windows or Linux machine beside a USB PIN pad,
+  spoken to with SOAP XML on `http://localhost:17000`. Results arrive asynchronously, by repeatedly
+  asking for the next message, and the installer comes from a Sipay contact.
+- **Sipay Softpos** (tap to pay on an Android phone), driven only from a native Android app through
+  an Android intent, so not from a web page.
+
+Not found in the public pages: a price for Sipay's terminals, a test environment for in-person
+payments, and how the cloud mode is addressed. Credentials come with a contract: _"deberás activar
+el servicio con uno de nuestros agentes"_.
+
+Sipay also documents **Bizum "Request to Pay"** online (`POST /altp/v1/methods` with the guest's
+phone number). The guest gets a notification in their bank app and approves there. The page says that
+for this flow Sipay sends no result message, so the merchant asks a status endpoint until the payment
+is confirmed, rather than waiting for a webhook.

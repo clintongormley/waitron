@@ -18,10 +18,12 @@ procurement (SP20; the AI forecast waits for the deterministic system) ·
 [2026-09-18-online-payment-providers-bizum.md](../research/2026-09-18-online-payment-providers-bizum.md)).
 A Bizum payment costs a FLAT per-payment fee, not a percentage, so a provider that passes the
 acquiring cost through and marks it up thinly (Mollie, Sipay) beats one charging a percentage on top
-(Stripe at 1,5 % + 0,25 €, MONEI); SumUp offers Bizum on none of its plans. **To close:** a written
-quote from Mollie and one from the deli's bank (the pass-through figures that would decide it are
-unpublished); and, for in-person Bizum, confirm whether a SumUp or Stripe Tap-to-Pay phone can accept
-a Bizum tap before designing any UX.
+(Stripe at 1,5 % + 0,25 €, MONEI); SumUp offers Bizum on none of its plans. **Bizum is only for a
+payment the guest makes on their own phone** — online, or at the table from a QR code (owner,
+2026-12-01): there, at about €0.27 a payment, it beats every online card rate above about €14, while
+a card on the waiter's reader at 0,75 % stays cheaper below about €36–42. So no in-person Bizum tap on
+a terminal. **To close:** a written quote from Mollie and one from the deli's bank (the pass-through
+figures that would decide it are unpublished).
 
 ## A1507. Google sign-in, built in, through one Waitron-owned Google setup
 
