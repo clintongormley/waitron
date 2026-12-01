@@ -176,15 +176,21 @@ describe("Table and bill actions", () => {
       const status = el.shadowRoot!.querySelector("till-table-status")!;
       const pin = status.shadowRoot!.querySelector<HTMLButtonElement>("[data-status-pin]")!;
       const popup = sheet.shadowRoot!.querySelector("[popover]")!;
-      const summary = `Table 5 · Ana 3 guests · €64.00 · 2 bills · seated ${clockTime(new Date(openedAt))}`;
+      const summary = `3 guests · €64.00 · 2 bills · seated ${clockTime(new Date(openedAt))}`;
 
       for (const opener of [name, pin]) {
         await userEvent.click(opener);
         expect(popup.matches(":popover-open")).toBe(true);
-        expect.soft(textOf(sheet.querySelector("header")!)).toContain(summary);
-        expect.soft(sheet.textContent).toContain("Take the order");
-        expect.soft(sheet.querySelector("[data-warning-snooze]")).toBeNull();
-        expect.soft(sheet.textContent).not.toContain("Open the order");
+        expect(sheet.querySelector("h2")?.textContent).toBe("Table 5 · Ana");
+        expect(sheet.querySelector("[data-table-summary]")?.textContent).toBe(summary);
+        expect(sheet.querySelector('[data-chip="table-warning"]')?.textContent ?? "").toContain(
+          "Take the order",
+        );
+        expect(sheet.querySelector("[data-warning-snooze]")).toBeNull();
+        expect(
+          page.getByRole("button", { name: "Open the order", exact: true }).query(),
+        ).toBeNull();
+        expect(sheet.querySelector('[data-action="allergy"]')?.checkVisibility()).toBe(true);
         await userEvent.keyboard("{Escape}");
         await expect.poll(() => opener.matches(":focus")).toBe(true);
       }
@@ -192,6 +198,11 @@ describe("Table and bill actions", () => {
       await userEvent.click(sheet.querySelector('[data-action="allergy"]')!);
       await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
       expect(focusOnMenu(el, sheet)).toBe(true);
+
+      el.bills = [];
+      await el.updateComplete;
+      await userEvent.click(name);
+      expect(sheet.querySelector("[data-table-summary]")?.textContent).toContain("€38.50");
     } finally {
       await page.viewport(...before);
     }
