@@ -1,4 +1,3 @@
-import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { eq, inArray, and, isNull, sql } from "drizzle-orm";
 import {
   invoiceDeliveries,
@@ -108,7 +107,6 @@ export async function endMeal(
       if (bill === undefined)
         throw new AppError("working_order.not_open", { workingOrderId: req.billId });
       await refuseChangedInvoice(tx, req.billId, req.shownInvoice);
-      await refuseUnansweredCopiedBill(tx, req.billId);
       const revision = await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "open");
       await requireBillEditors(
         tx,

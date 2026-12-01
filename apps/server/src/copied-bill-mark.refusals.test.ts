@@ -337,6 +337,14 @@ describe("a marked bill refuses money and invoices until it is answered", () => 
     expect(await statusOf(venue, billId)).toBe("abandoned");
   });
 
+  it("an unpaid invoice is refused copied_bill.unanswered whichever action files it", async () => {
+    const billId = await tab();
+
+    await refusedWithNothingWritten(billId, () =>
+      direct(() => printOrderForTest(deps(), venue.cfg, billId, venue.operatorId)),
+    );
+  });
+
   it("does not refuse a settled bill that still carries the mark", async () => {
     const billId = await tab();
     const paymentId = await strandedPending(venue, billId, 5300);

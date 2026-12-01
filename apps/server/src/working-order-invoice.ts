@@ -25,6 +25,7 @@ import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import type { BillDiscounts } from "./bill-discounts-read.js";
 import { type OrderEditAuthority, requireOrderBillEditor } from "./bill-editing.js";
 import { linkBillCardPaymentsToSale } from "./bill-payment-rows.js";
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import {
   type InvoiceChoiceDeliveryContext,
@@ -343,6 +344,7 @@ export interface IssuedInvoice {
  * File the priced invoice without taking payment. On an order still open, save the label it was
  * issued under. A placed order's label can change
  * only in the update that moves it to settled or abandoned (`working_orders_enforce_transition`).
+ * Refuses a copied bill still awaiting staff's answer, which the old box may already have invoiced.
  */
 export async function issueUnpaidInvoice(
   tx: Transaction,
@@ -354,6 +356,7 @@ export async function issueUnpaidInvoice(
 ): Promise<IssuedInvoice> {
   await requireEconomicWrite(tx, cfg, admission);
   const { id, priced, meal, clock, operationDate, language } = invoice;
+  await refuseUnansweredCopiedBill(tx, id);
   await backend.refuseNewIssuance(tx, cfg.nodeId);
   const selected = await selectOrderInvoice(tx, backend, cfg, id, meal.total, invoice.choice);
   const operationDescription = await readSaleOperationDescription(tx, cfg, {
