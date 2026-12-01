@@ -372,7 +372,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
     },
   );
 
-  it("has no violations with the bill requested in the table menu opened from the status pin", async () => {
+  it("has no violations with the bill requested in the table menu opened from the table name", async () => {
     const asked: TableState = {
       id: "t4",
       label: "Table 4",
@@ -396,11 +396,8 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
       theme,
     );
     await showView(el, "order", { ifShown: true });
-    const status = el.shadowRoot!.querySelector("till-table-status")!;
-    await userEvent.click(
-      status.shadowRoot!.querySelector<HTMLButtonElement>("[data-status-pin]")!,
-    );
     const sheet = el.shadowRoot!.querySelector("[data-party-menu]")!;
+    await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
     expect(sheet.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
     expect(sheet.querySelector("[data-table-summary]")).not.toBeNull();
     expect(sheet.querySelector("wt-switch")!.checked).toBe(true);

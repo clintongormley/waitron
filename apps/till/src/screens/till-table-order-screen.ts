@@ -323,12 +323,12 @@ import {
 } from "./table-order-sources.js";
 import { orderFootStyles, renderOrderFoot } from "../widgets/order-foot.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
+import { tableStatusNotice } from "../widgets/table-status.js";
 import {
   orderMenuTable,
   orderTableHeading,
   tablePartyMenu,
   tablePartyMenuStyles,
-  TableMenuPin,
   type TablePartyAction,
 } from "./table-party-menu.js";
 import {
@@ -1333,6 +1333,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) backLabelKey: "tab.floor" | "tab.counter" = "tab.floor";
   /** The move and join target lists read this. Merge and Move dishes offer {@link bills}. */
   @property({ attribute: false }) tables: TableState[] = [];
+  @property({ attribute: false }) canSnoozeWarnings = false;
   @property({ attribute: false }) activeTableId?: string;
   /** The floor's zones, whose service mode decides whether a free table there may take guests. */
   @property({ attribute: false }) zones: FloorZone[] = [];
@@ -2936,9 +2937,14 @@ export class TillTableOrderScreen extends LitElement {
   #head(sheetUp: boolean, columns: boolean): HTMLElement {
     this.#headBox.inert = sheetUp;
     render(
-      html`<div class="head-actions">
-          ${columns ? nothing : this.#tableMenuPin.render(this.tables, this.party)}
-          ${this.#billControls()} ${columns ? nothing : this.#headControls()}
+      html`<till-table-warning-band
+          .tables=${this.tables}
+          .party=${this.party}
+          .canSnoozeWarnings=${this.canSnoozeWarnings}
+        ></till-table-warning-band>
+        <div class="head-actions">
+          ${columns ? nothing : tableStatusNotice(this.tables, this.party)} ${this.#billControls()}
+          ${columns ? nothing : this.#headControls()}
         </div>
         ${sheetUp ? nothing : columns ? this.#printProblem() : this.#notices()}
         ${columns && !this.#allergyRecorded() ? nothing : this.#allergyLine()}`,
@@ -6613,7 +6619,6 @@ export class TillTableOrderScreen extends LitElement {
 
   #fromMenu(event: Event, choose: () => void): void {
     if (!this.#actionControlCurrent(event)) return;
-    this.#tableMenuPin.clear();
     const opener = (event.currentTarget as HTMLElement).closest("[data-party-menu]")
       ? "[data-party-menu]"
       : "[data-table-menu]";
@@ -6750,15 +6755,13 @@ export class TillTableOrderScreen extends LitElement {
     ></till-order-kitchen-note>`;
   }
 
-  readonly #tableMenuPin = new TableMenuPin(() => this.renderRoot as ShadowRoot);
-
   #orderTopBar(inert: boolean, columns: boolean): TemplateResult {
     const party = this.party;
     const table = orderMenuTable(this.tables, this.activeTableId, party);
     return tablePartyMenu({
       heading: this.tableHeading,
       inert,
-      status: columns ? this.#tableMenuPin.render(this.tables, party, true) : nothing,
+      status: columns ? tableStatusNotice(this.tables, party, true) : nothing,
       backLabel: t(this.backLabelKey),
       back: () => this.#back(),
       party,
@@ -6771,7 +6774,7 @@ export class TillTableOrderScreen extends LitElement {
       commandBusy: this.groupCommandBusy,
       choose: (event, action) => this.#fromMenu(event, () => this.#chooseTableAction(action)),
       place: () => this.#placeOrderPanels(),
-      pin: this.#tableMenuPin,
+      canSnoozeWarnings: this.canSnoozeWarnings,
       requestBill: (requested) => this.#dispatch("request-bill", { requested }),
       finish: () => this.#dispatch("finish-table", {}),
     });

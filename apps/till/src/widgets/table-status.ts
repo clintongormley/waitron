@@ -1,13 +1,27 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { type WtToast, baseStyles, floorMapFillStyles } from "@waitron/ui";
+import { type WtToast, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
-import { type PinLook, pinLook, readyCount, readyText } from "../state/floor-look.js";
+import {
+  nextMapJobMinute,
+  pinLook,
+  readyCount,
+  readyText,
+  type PinLook,
+} from "../state/floor-look.js";
 import { lateBand } from "../state/table-precedence.js";
-import { signalOf } from "../state/table-signals.js";
+import {
+  signalOf,
+  tableWarning,
+  warningLabel,
+  warningWords,
+  type TableWarning,
+} from "../state/table-signals.js";
+import { delayUntil } from "../state/release-reminder.js";
+import { snoozeWarningDetail } from "./step-chip.js";
 
 /** The party's tables in its table order. */
 function partyRows(tables: readonly TableState[], party: TableParty): TableState[] {
@@ -31,43 +45,175 @@ function flashMessage(rows: readonly TableState[]): string {
   return parts.join(" · ");
 }
 
-/** The order screen's status pin, which opens the table menu, and the notice shown once per
- * party when it has dishes ready, a forgotten order or a bill requested. */
-@customElement("till-table-status")
-export class TillTableStatus extends LitElement {
+export const tableWarningBandStyles = css`
+  .table-warning-bands {
+    display: grid;
+    gap: var(--wt-space-2);
+  }
+  .table-warning-band {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wt-space-2);
+    padding: var(--wt-space-2);
+    border-radius: var(--wt-radius-md);
+    background: var(--wt-color-tab-warning-tint);
+    color: var(--wt-color-text);
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .table-warning-band[data-fill="danger"] {
+    background: var(--wt-color-tab-danger-tint);
+  }
+  .table-warning-band[data-fill="bill"] {
+    background: var(--wt-color-tab-bill-tint);
+  }
+  .table-warning-band[data-fill="ready"] {
+    background: var(--wt-color-tab-ready-tint);
+  }
+  .table-warning-band > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+  }
+  .table-warning-band wt-icon {
+    flex: none;
+  }
+  .table-warning-band button {
+    margin-inline-start: auto;
+    min-height: var(--wt-tap-min);
+    padding-inline: var(--wt-space-3);
+    border: var(--wt-field-line-width) solid var(--wt-color-border);
+    border-radius: var(--wt-radius-sm);
+    background: var(--wt-color-surface-raised);
+    color: var(--wt-color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+  .table-warning-band button:focus-visible {
+    outline: var(--wt-focus-ring);
+  }
+`;
+
+type WarningTarget = { table: TableState; warning: TableWarning };
+
+export function showsTableWarningBand(fill: PinLook["fill"]): boolean {
+  return fill === "warning" || fill === "danger" || fill === "bill" || fill === "ready";
+}
+
+export function tableWarningBand(tables: readonly TableState[], now: number, canSnooze: boolean) {
+  const primary = pinLook(tables, now);
+  const { fill, top } = primary;
+  if (!showsTableWarningBand(fill)) return nothing;
+  const target = tables
+    .flatMap((table) => {
+      const warning = table.party === null ? undefined : tableWarning(table.signals);
+      return warning === undefined ? [] : [{ table, warning }];
+    })
+    .sort((a, b) => Date.parse(a.warning.dueAt) - Date.parse(b.warning.dueAt))[0];
+  const snooze = canSnooze ? target : undefined;
+  return html`<div class="table-warning-bands">
+    ${warningStrip(primary, top === "table-warning" ? snooze : undefined)}
+    ${
+      top === "table-warning" || target === undefined
+        ? nothing
+        : warningStrip(
+            { fill: "warning", icon: "floor-timer", text: warningWords(target.warning, now) },
+            snooze,
+          )
+    }
+  </div>`;
+}
+
+function warningStrip({ fill, icon, text }: Omit<PinLook, "top">, snooze?: WarningTarget) {
+  return html`<div
+    class="table-warning-band"
+    data-table-warning-band
+    data-fill=${fill}
+    data-keep-open
+  >
+    <span
+      >${icon === null ? nothing : html`<wt-icon name=${icon} size="sm" aria-hidden="true"></wt-icon>`}${text}</span
+    >
+    ${
+      snooze === undefined
+        ? nothing
+        : html`<button
+            type="button"
+            data-warning-snooze
+            aria-label=${`${t("floor.snooze_warning")} · ${warningLabel(snooze.warning)}`}
+            @click=${(event: Event) => {
+              event.stopPropagation();
+              event.currentTarget!.dispatchEvent(
+                new CustomEvent("table-warning-snooze", {
+                  detail: snoozeWarningDetail(snooze.table, snooze.warning),
+                  bubbles: true,
+                  composed: true,
+                }),
+              );
+            }}
+          >
+            ${t("floor.snooze_warning")}
+          </button>`
+    }
+  </div>`;
+}
+
+@customElement("till-table-warning-band")
+export class TillTableWarningBand extends LitElement {
   static override styles = [
     baseStyles,
-    floorMapFillStyles,
+    tableWarningBandStyles,
     css`
       :host {
         display: contents;
       }
+    `,
+  ];
 
-      .status-pin {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        min-height: var(--wt-tap-min);
-        padding: 0 var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface-raised);
-        color: var(--wt-color-text);
-        font: inherit;
-        cursor: pointer;
-      }
+  @property({ attribute: false }) tables: readonly TableState[] = [];
+  @property({ attribute: false }) party: TableParty | null = null;
+  @property({ attribute: false }) canSnoozeWarnings = false;
 
-      :host([compact]) .status-pin {
-        inline-size: var(--wt-tap-min);
-        justify-content: center;
-        padding: 0;
-      }
+  #timer?: ReturnType<typeof setTimeout>;
 
-      .swatch {
-        width: var(--wt-space-3);
-        height: var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-sm);
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this.requestUpdate();
+  }
+
+  override disconnectedCallback(): void {
+    clearTimeout(this.#timer);
+    super.disconnectedCallback();
+  }
+
+  override render() {
+    clearTimeout(this.#timer);
+    if (this.party === null) return nothing;
+    const tables = partyRows(this.tables, this.party);
+    const now = Date.now();
+    const next = Math.min(...tables.map((table) => nextMapJobMinute(table, now, "table-warning")));
+    if (this.isConnected && Number.isFinite(next))
+      this.#timer = setTimeout(() => this.requestUpdate(), delayUntil(next));
+    return tableWarningBand(tables, now, this.canSnoozeWarnings);
+  }
+}
+
+export function tableStatusNotice(tables: TableState[], party: TableParty | null, wide = false) {
+  return html`<till-table-status
+    slot=${wide ? "action" : nothing}
+    .tables=${tables}
+    .party=${party}
+  ></till-table-status>`;
+}
+
+/** The order's notice is shown once per party. */
+@customElement("till-table-status")
+export class TillTableStatus extends LitElement {
+  static override styles = [
+    baseStyles,
+    css`
+      :host {
+        display: contents;
       }
 
       .flash-notice {
@@ -86,14 +232,12 @@ export class TillTableStatus extends LitElement {
     `,
   ];
 
-  @property({ type: Boolean }) compact = false;
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) party: TableParty | null = null;
 
   #judgedPartyId: string | null = null;
   #partyRows: TableState[] = [];
   #message = "";
-  #pin: PinLook | null = null;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -105,15 +249,9 @@ export class TillTableStatus extends LitElement {
     super.disconnectedCallback();
   }
 
-  override focus(options?: FocusOptions): void {
-    this.renderRoot.querySelector("button")?.focus(options);
-  }
-
   override willUpdate(): void {
-    const now = Date.now();
     const party = this.party;
     this.#partyRows = party === null ? [] : partyRows(this.tables, party);
-    this.#pin = this.#partyRows.length === 0 ? null : pinLook(this.#partyRows, now);
     this.#message = flashMessage(this.#partyRows);
   }
 
@@ -131,35 +269,20 @@ export class TillTableStatus extends LitElement {
     const party = this.party;
     const rows = this.#partyRows;
     if (party === null || rows.length === 0) return nothing;
-    const { fill, icon, text } = this.#pin!;
-    return html`<button
-        type="button"
-        class="status-pin"
-        data-status-pin
-        aria-haspopup="dialog"
-        aria-label=${t("table.status_pin").replace("{status}", () => text)}
-        @click=${() => this.dispatchEvent(new CustomEvent("table-menu-open", { bubbles: true, composed: true }))}
-      >
-        ${
-          this.compact && icon !== null
-            ? nothing
-            : html`<span class="swatch" data-fill=${fill} aria-hidden="true"></span>`
-        }
-        <wt-icon name=${icon!} size="sm"></wt-icon> ${this.compact ? nothing : text}
-      </button>
-      <wt-toast
-        class="flash-notice"
-        data-flash-notice
-        tone="info"
-        .duration=${4000}
-        .message=${this.#message}
-        close-label=${t("table.flash_close")}
-      ></wt-toast>`;
+    return html`<wt-toast
+      class="flash-notice"
+      data-flash-notice
+      tone="info"
+      .duration=${4000}
+      .message=${this.#message}
+      close-label=${t("table.flash_close")}
+    ></wt-toast>`;
   }
 }
 
 declare global {
   interface HTMLElementTagNameMap {
     "till-table-status": TillTableStatus;
+    "till-table-warning-band": TillTableWarningBand;
   }
 }

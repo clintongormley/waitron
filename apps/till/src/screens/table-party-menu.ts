@@ -4,9 +4,8 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { countText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { tableWarning } from "../state/table-signals.js";
 import { detailsHeading, groupName, mergeMembersOf, savedNameUnder } from "../state/floor-today.js";
-import "../widgets/table-status.js";
-import type { TillTableStatus } from "../widgets/table-status.js";
 import {
   floorMenuHeading,
   floorTableHeader,
@@ -48,41 +47,6 @@ export function orderTableHeading(
     : (party?.displayName ?? t("table.actions_title"));
 }
 
-export class TableMenuPin {
-  #opener: TillTableStatus | null = null;
-
-  constructor(private readonly root: () => ShadowRoot) {}
-
-  readonly #open = (event: Event): void => {
-    event.stopPropagation();
-    const menu =
-      this.root().querySelector<HTMLElementTagNameMap["wt-row-actions"]>("[data-party-menu]");
-    if (menu === null || menu.hasAttribute("data-open")) return;
-    this.#opener = event.currentTarget as TillTableStatus;
-    menu.show();
-  };
-
-  clear(): void {
-    this.#opener = null;
-  }
-
-  closed(menu: HTMLElement): void {
-    const opener = this.#opener;
-    this.clear();
-    if (this.root().activeElement === menu) opener?.focus();
-  }
-
-  render(tables: TableState[], party: TableParty | null, compact = false): TemplateResult {
-    return html`<till-table-status
-      slot=${compact ? "action" : nothing}
-      ?compact=${compact}
-      .tables=${tables}
-      .party=${party}
-      @table-menu-open=${this.#open}
-    ></till-table-status>`;
-  }
-}
-
 interface TablePartyMenuOptions {
   heading: string;
   inert: boolean;
@@ -99,7 +63,7 @@ interface TablePartyMenuOptions {
   commandBusy: boolean;
   choose(event: Event, action: TablePartyAction): void;
   place(): void;
-  pin: TableMenuPin;
+  canSnoozeWarnings: boolean;
   requestBill(requested: boolean): void;
   finish(): void;
 }
@@ -121,6 +85,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
             showBillRequestChip: false,
           }),
           options.outstanding,
+          options.canSnoozeWarnings,
         );
   const subtitle = [
     party?.guestCount == null
@@ -134,12 +99,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
   const requestBill = (element: HTMLElement, checked: boolean) => {
     if (commandBusy) return;
     element.closest("wt-row-actions")?.hide({ restoreFocus: true });
-    options.pin.clear();
     options.requestBill(checked);
-  };
-  const finish = () => {
-    options.pin.clear();
-    options.finish();
   };
   const row = (action: TablePartyAction, key: StringKey, value: string | number | null = null) =>
     partyActionRow(action, key, value, options.choose, party !== null || action !== "join");
@@ -174,6 +134,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
       data-move-split
       bottom-sheet
       sheet-variant="menu"
+      ?focus-sheet=${options.canSnoozeWarnings && table !== undefined && tableWarning(table.signals) !== undefined}
       panel
       label=${heading}
       sheet-heading=${header === nothing ? heading : nothing}
@@ -181,10 +142,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
         const menu = event.currentTarget as HTMLElement;
         menu.toggleAttribute("data-open", event.detail.open);
-        if (!event.detail.open) {
-          options.pin.closed(menu);
-          return;
-        }
+        if (!event.detail.open) return;
         options.place();
         const control = menu.querySelector("wt-switch");
         if (control !== null) control.checked = requested;
@@ -195,7 +153,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
         <wt-icon name="chevron-down"></wt-icon>
       </span>
       ${header}
-      <div data-table-menu-table>
+      <div class="table-menu-actions" data-table-menu-table>
         ${
           party === null
             ? note
@@ -207,7 +165,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
         ${row("move", "table.action_move_to_table")} ${row("join", "table.action_join")}
         ${hasSplit ? row("split-table", "table.action_split_table") : nothing}
       </div>
-      ${party === null ? nothing : finishTableButton(finish)}
+      ${party === null ? nothing : finishTableButton(options.finish)}
     </wt-row-actions>
     ${options.status}
   </wt-top-bar>`;
@@ -272,14 +230,6 @@ const partyMenuStyles = css`
     flex: none;
   }
   ${tablePartyActionStyles}
-  .party-menu [data-finish-table] {
-    margin: var(--wt-space-2) var(--wt-space-4) 0;
-    width: auto;
-  }
-  .party-menu [data-finish-table]::part(button) {
-    min-height: var(--wt-menu-row-height);
-    font-size: var(--wt-menu-row-label-size);
-  }
 `;
 
 export const tablePartyMenuStyles = [

@@ -489,27 +489,25 @@ export function mapLook(members: readonly TableState[], now: number): MapLook {
 }
 
 export interface PinLook {
+  top: MapKind | undefined;
   fill: FloorMapFill;
   icon: FloorCueIcon | null;
   text: string;
 }
 
 /**
- * The order screen's status pin: the map's fill, then the top kind's cue icon and words. It has no
- * minute timer of its own, so a held course is said without its countdown.
+ * The table band uses the map's fill and the top job's cue and words.
  */
 export function pinLook(rows: readonly TableState[], now: number): PinLook {
   const { fill, cue, job, top } = mapLook(rows, now);
-  if (top === undefined) return { fill, icon: null, text: "" };
+  if (top === undefined) return { top, fill, icon: null, text: "" };
   const text =
     top === "held"
       ? heldChip(soonestHeld(rows, now).member.signals, Number.POSITIVE_INFINITY, now)!.text
-      : top === "table-warning"
-        ? warningLabel(earliestWarning(rows)!)
-        : top === "ready" && oldestStation(rows) !== undefined
-          ? job!.text
-          : kindWords(top, rows, now);
-  return { fill, icon: cue?.icon ?? null, text };
+      : top === "ready" && oldestStation(rows) !== undefined
+        ? job!.text
+        : kindWords(top, rows, now);
+  return { top, fill, icon: cue?.icon ?? null, text };
 }
 
 /** The kinds a zone's tab shows while another zone is on screen: every kind above Held. */

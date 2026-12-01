@@ -588,8 +588,9 @@ La primera petición puede haberse completado.
 ## Tomar nota {#service-steps}
 
 Busca **Tomar nota** en el plano cuando una mesa ocupada aún espera su primer pedido. Abre la mesa
-para tomar nota o toca **Posponer 5 min** en su tarjeta o en sus detalles si los clientes necesitan
-más tiempo. Envía el pedido para quitar el aviso, incluso si dejas platos para después.
+para tomar nota. Si los clientes necesitan más tiempo, toca **Posponer 5 min** junto a
+**Tomar nota**, en la tarjeta de la mesa, en su menú o en la parte superior del pedido. Envía el
+pedido para quitar el aviso, incluso si dejas platos para después.
 
 En el panel, abre **Mesas** en un departamento que tome pedidos en mesa. Elige el tiempo de espera
 en **Sin pedido** o selecciona **Desactivado** para quitar el aviso. Pulsa **Guardar**.
@@ -597,8 +598,8 @@ en **Sin pedido** o selecciona **Desactivado** para quitar el aviso. Pulsa **Gua
 ## Pasar por la mesa {#quiet-table}
 
 Busca **Pasar por la mesa** en el plano cuando lleve un rato sin actividad. Abre la mesa para
-atender a los clientes o toca **Posponer 5 min** en su tarjeta o en sus detalles para volver más
-tarde.
+atender a los clientes. Toca **Posponer 5 min** junto a **Pasar por la mesa**, en la tarjeta de la
+mesa, en su menú o en la parte superior del pedido para volver más tarde.
 
 Para cambiar cuánto tiempo puede pasar sin actividad, ajusta **Mesa sin actividad** en la pestaña
 **Mesas** del departamento en el panel. Elige **Desactivado** para quitar el aviso y pulsa
@@ -824,7 +825,7 @@ En la sala, usa **Sin enviar** o el acceso directo de una mesa para retomar otro
 pedido. En la parte superior del pedido ves el nombre de la mesa, el número de comensales y el
 nombre del grupo.
 
-Toca el nombre de la mesa o el botón de estado para abrir el menú de la mesa. Arriba puedes ver los
+Toca el nombre de la mesa para abrir su menú. Arriba puedes ver los
 comensales, el importe pendiente, las cuentas, la hora a la que se sentaron y los avisos activos. Puedes consultar
 **Alergias**, cambiar **Comensales** o **Poner nombre a los clientes**, y activar o desactivar
 **Cuenta pedida**. Usa **Mover a otra mesa**, **Unir mesas** o **Separar la mesa** para cambiar

@@ -1386,6 +1386,29 @@ describe("a bill request", () => {
 });
 
 describe("Take the order", () => {
+  it("reports Take the order before sending and only the forgotten dish after it ages", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Mesa 4");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
+    try {
+      const { partyId, tabId } = await seat(v, table);
+      vi.setSystemTime(new Date("2026-11-28T20:05:00.000Z"));
+      expect((await floorRow(v, table)).signals).toContainEqual({
+        kind: "no_order_yet",
+        dueAt: "2026-11-28T20:05:00.000Z",
+      });
+
+      await orderForParty(v, partyId, ["Burger"], tabId);
+      vi.setSystemTime(new Date("2026-11-28T20:24:00.000Z"));
+
+      const row = await floorRow(v, table);
+      expect(row.timingBand).toBe("forgotten");
+      expect(row.signals).toEqual([{ kind: "long_wait", band: "forgotten" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("starts at the seated deadline, survives a draft, and clears on placement", async () => {
     const v = await setupPartyVenue(suite.db);
     const table = await v.table("Mesa 1");

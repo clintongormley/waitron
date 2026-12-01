@@ -220,6 +220,10 @@ the action rows' text, chevrons and divider do not line up with **Open the order
 - The actions (`sheetActions`, `apps/till/src/state/floor-today.ts:363`) in one white group whose
   edges match the button, rows as the menu sheets' (decision 4 of the menu spec), today's labels.
 
+On 1 December the owner clarified the layout. When a table warning and a more urgent job both show,
+the job is above the table warning. **Snooze 5 min** belongs on the table warning's own strip, in the
+sheet and at the top of the order. [Decision on PR #4898](https://github.com/clintongormley/waitron/pull/4898#issuecomment-7323543423)
+
 ### 11. The order screen says what the table needs (owner)
 
 The owner: "when i click into table 3 i don't see the warning anywhere". On the wide order screen

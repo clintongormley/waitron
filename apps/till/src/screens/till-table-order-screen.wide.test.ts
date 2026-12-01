@@ -261,12 +261,14 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
     },
   );
 
-  it("draws no title, keeps the status pin, and still flashes what is ready", async () => {
+  it("draws no title, shows the band and still flashes what is ready", async () => {
     const { el } = await inWideShell(1280, 800, { handheld, ...paying() });
     expect(root(el).querySelector(".title")?.checkVisibility() ?? false).toBe(false);
-    const status = root(el).querySelector("till-table-status")!;
-    await status.updateComplete;
-    expect(status.shadowRoot!.querySelector("[data-status-pin]")?.checkVisibility()).toBe(true);
+    const band = root(el).querySelector("till-table-warning-band")!;
+    await band.updateComplete;
+    expect(band.shadowRoot!.querySelector("[data-table-warning-band]")?.checkVisibility()).toBe(
+      true,
+    );
     await expectReadyNoticeAboveDock(el);
   });
 
@@ -749,7 +751,7 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
   }
 
   it.each(["en", "es"] as const)(
-    "at 1280 × 800 in %s the name and the status pin share one line, the bill box and ⋮ the next, the box filling it to ⋮, both lines and the line under them at most 126 px tall",
+    "at 1280 × 800 in %s the name has its own line, the bill box and ⋮ the next, the box filling it to ⋮, both lines and the line under them at most 126 px tall",
     async (locale) => {
       setLocale(locale);
       const { el } = await inWideShell(1280, 800, {
@@ -768,22 +770,11 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
       expect(bar.left).toBeCloseTo(box(head).left, 0);
       expect(bar.right).toBeCloseTo(box(head).right, 0);
       expect(bar.bottom).toBeCloseTo(box(head).top, 0);
-      const status = root(el).querySelector("till-table-status")!;
-      await status.updateComplete;
-      const pin = box(status.shadowRoot!.querySelector("[data-status-pin]")!);
       const picker = root(el).querySelector<HTMLElement>("[data-bill-switcher]")!;
       const chip = box(picker.shadowRoot!.querySelector('[part="trigger"]')!);
       const menu = box(root(el).querySelector("[data-table-menu]")!);
       const { left, right } = inner(head);
-      // One line: the pin sits beside the name, at the line's end.
-      expect(pin.top, "pin under the name's top").toBeLessThan(name.bottom);
-      expect(pin.bottom, "pin above the name's bottom").toBeGreaterThan(name.top);
-      expect(pin.left).toBeGreaterThan(name.left);
-      expect(pin.right).toBeLessThanOrEqual(bar.right);
-      expect(pin.width).toBeCloseTo(token(el, "--wt-tap-min"), 0);
-      expect(pin.height).toBeCloseTo(pin.width, 0);
-      // The next line: the bill box from the line's start to 8 px before ⋮, ⋮ at its end.
-      expect(chip.top).toBeGreaterThanOrEqual(Math.max(name.bottom, pin.bottom) - 0.5);
+      expect(chip.top).toBeGreaterThanOrEqual(name.bottom - 0.5);
       expect(menu.top).toBeLessThan(chip.bottom);
       expect(chip.left).toBeCloseTo(left, 0);
       expect(menu.left - chip.right).toBeCloseTo(8, 0);

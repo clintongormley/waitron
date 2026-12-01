@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { orderDraftLines, workingOrders } from "@waitron/db";
+import { orderDraftLines, workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
@@ -8,7 +8,15 @@ import { splitDraft } from "./order-drafts.js";
 import { readBillSetMenus } from "./set-menu-bill.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { moveBill } from "./testing/move-bill-fixture.js";
-import { commandFor, inTx, join, seatWithNoAllergies } from "./testing/party-venue.js";
+import {
+  commandFor,
+  floorRow,
+  inTx,
+  join,
+  revisionOf,
+  seatWithNoAllergies,
+  setOpenedAt,
+} from "./testing/party-venue.js";
 import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
 import { setMenuBill, setupSetMenuReaders } from "./testing/set-menu-readers-fixture.js";
 import { splitTable } from "./testing/table-action-fixture.js";
@@ -79,6 +87,33 @@ it("keeps the recorded menu and dish places when a whole bill moves to another t
   expect(moved.billId).toBe(source.billId);
   expect(moved.partyId).not.toBe(source.partyId);
   expect(await read(moved.billId)).toEqual(before);
+});
+
+it("clears Take the order when a bill containing only set-menu dishes moves in", async () => {
+  const { venue } = fixture;
+  const source = await setMenuBill(fixture);
+  const rows = await venue.db
+    .select({ role: workingOrderLines.setMenuRole })
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, source.billId));
+  expect(rows.map(({ role }) => role).sort()).toEqual(["dish", "set_menu"]);
+
+  const tableId = await venue.table("Waiting table");
+  const target = await seatWithNoAllergies(venue, tableId);
+  await setOpenedAt(venue, target.partyId, new Date(Date.now() - 15 * 60_000).toISOString());
+  const warning = expect.objectContaining({ kind: "no_order_yet" });
+  expect((await floorRow(venue, tableId)).signals).toContainEqual(warning);
+
+  const command = {
+    ...(await commandFor(venue, source.partyId)),
+    otherPartyId: target.partyId,
+    expectedOtherPartyRevision: await revisionOf(venue, target.partyId),
+  };
+  await inTx(venue, (tx) => moveBill(tx, venue.cfg, source.billId, { tableId }, command));
+
+  const row = await floorRow(venue, tableId);
+  expect(row.party?.id).toBe(target.partyId);
+  expect(row.signals).not.toContainEqual(warning);
 });
 
 it("splits a table taking a set-menu dish alone, and both bills work out their set menus", async () => {

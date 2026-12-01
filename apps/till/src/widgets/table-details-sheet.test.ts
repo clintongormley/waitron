@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
@@ -620,32 +620,115 @@ describe("till-table-details-sheet", () => {
     expect(getComputedStyle(find(el, ".chips")!).marginTop).toBe("0px");
   });
 
+  it("aligns the swatch with the table name and the action group with Open the order", async () => {
+    const el = await mount({
+      table: table({ ...seated, party: party() }),
+      actions: true,
+      primary: { label: "floor.menu_open", run() {} },
+    });
+    await vi.waitFor(() => expect(find(el, ".table-menu-primary")!.checkVisibility()).toBe(true));
+    const box = (selector: string) => find(el, selector)!.getBoundingClientRect();
+    expect(box(".table-menu-swatch").top).toBeCloseTo(box("h2").top);
+    expect(box(".table-menu-actions").left).toBeCloseTo(box(".table-menu-primary").left);
+    expect(box(".table-menu-actions").right).toBeCloseTo(box(".table-menu-primary").right);
+    const surface = find(el, "wt-row-actions")!.shadowRoot!.querySelector('[part="sheet"]')!;
+    expect(getComputedStyle(surface).backgroundColor).not.toBe(
+      getComputedStyle(find(el, ".table-menu-actions")!).backgroundColor,
+    );
+  });
+
   describe("the order warning", () => {
     const now = Date.parse("2026-10-22T20:05:00.000Z");
     const warned = table({
       ...seated,
       party: party(),
-      signals: [
-        noOrderWarning("2026-10-22T20:00:00.000Z"),
-        { kind: "bill_requested", requestedAt: "2026-10-22T20:04:00.000Z" },
-      ],
+      signals: [noOrderWarning("2026-10-22T20:00:00.000Z"), { kind: "long_wait", band: "warm" }],
     });
 
     it("draws a single warning with its elapsed time and action beside the other chips", async () => {
       const el = await mount({ table: warned, canSnoozeWarnings: true, now });
-      const chip = find(el, '[data-chip="table-warning"]')!;
-      expect(chip.querySelector(".step-name")!.textContent!.trim()).toBe("Take the order · 5 min");
+      const bands = el.shadowRoot!.querySelectorAll("[data-table-warning-band]");
+      expect(bands).toHaveLength(1);
+      const [band] = bands;
+      expect(band!.firstElementChild!.textContent!.trim()).toBe("Take the order · 5 min");
       expect(text(el, "[data-warning-snooze]")).toBe(en["floor.snooze_warning"]);
-      expect(el.shadowRoot!.querySelectorAll('[data-chip="table-warning"]')).toHaveLength(1);
-      expect(find(el, '.chips [data-chip="bill-requested"]')).not.toBeNull();
+      expect(find(el, '[data-chip="table-warning"]')).toBeNull();
+      expect(find(el, '.chips [data-chip="long-wait"]')).not.toBeNull();
+    });
+
+    it("opens with focus on the sheet so Enter does not snooze the warning", async () => {
+      const el = await mount({ table: warned, canSnoozeWarnings: true, now });
+      const menu = find(el, "wt-row-actions")!;
+      const surface = menu.shadowRoot!.querySelector('[part="sheet"]')!;
+      const snooze = vi.fn();
+      el.addEventListener("table-warning-snooze", snooze);
+      await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
+      await userEvent.keyboard("{Enter}");
+      expect(snooze).not.toHaveBeenCalled();
+      expect(menu.shadowRoot!.activeElement).toBe(surface);
+    });
+
+    it("puts the quiet-table warning and its Snooze on their own strip beneath Forgotten", async () => {
+      const el = await mount({
+        table: {
+          ...warned,
+          timingBand: "forgotten",
+          signals: [
+            { kind: "quiet_table", dueAt: "2026-10-22T20:00:00.000Z" },
+            { kind: "long_wait", band: "forgotten" },
+          ],
+        },
+        canSnoozeWarnings: true,
+        now,
+      });
+      const bands = [...el.shadowRoot!.querySelectorAll("[data-table-warning-band]")];
+      expect(
+        bands.map((strip) => [
+          strip.firstElementChild?.textContent?.trim(),
+          strip.querySelector("button")?.textContent?.trim() ?? null,
+        ]),
+      ).toEqual([
+        ["Forgotten", null],
+        ["Check the table · 5 min", "Snooze 5 min"],
+      ]);
+      expect(find(el, '[data-chip="table-warning"]')).toBeNull();
+      expect(find(el, '[data-chip="long-wait"]')).toBeNull();
+
+      el.table = { ...el.table!, readyToServe: 1 };
+      await el.updateComplete;
+      expect(text(el, '[data-chip="long-wait"]')).toBe("Forgotten");
+    });
+
+    it("keeps the Overdue chip only when the strip does not already say Overdue", async () => {
+      const overdue = { kind: "long_wait", band: "overdue" } as const;
+      const table = { ...warned, timingBand: "overdue" as const, signals: [overdue] };
+      const el = await mount({
+        table: {
+          ...table,
+          signals: [overdue, { kind: "quiet_table", dueAt: "2026-10-22T20:00:00.000Z" }],
+        },
+        canSnoozeWarnings: true,
+        now,
+      });
+      const bands = [...el.shadowRoot!.querySelectorAll("[data-table-warning-band]")];
+      expect(bands.map((strip) => strip.firstElementChild?.textContent?.trim())).toEqual([
+        "Overdue",
+        "Check the table · 5 min",
+      ]);
+      expect(find(el, '[data-chip="long-wait"]')).toBeNull();
+
+      el.table = table;
+      await el.updateComplete;
+      expect(find(el, "[data-table-warning-band]")).toBeNull();
+      expect(text(el, '[data-chip="long-wait"]')).toBe("Overdue");
     });
 
     it("shows the warning to a device that cannot snooze it", async () => {
       const el = await mount({ table: warned, canSnoozeWarnings: false, now });
       expect(find(el, "[data-warning-snooze]")).toBeNull();
-      const chip = find(el, '.chips [data-chip="table-warning"]')!;
-      expect(chip.textContent!.trim()).toBe("Take the order · 5 min");
-      expect(chip.classList.contains("tone-warning")).toBe(true);
+      const band = find(el, "[data-table-warning-band]")!;
+      expect(band.textContent!.trim()).toBe("Take the order · 5 min");
+      expect(band.dataset.fill).toBe("warning");
     });
   });
 
