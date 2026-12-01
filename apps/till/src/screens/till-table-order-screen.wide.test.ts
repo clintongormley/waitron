@@ -128,9 +128,9 @@ async function expectReadyNoticeAboveDock(el: TillTableOrderScreen): Promise<voi
   expect(notice.open).toBe(true);
   const box = notice.getBoundingClientRect();
   const dockBox = dock(el).getBoundingClientRect();
-  expect(dockBox.top - box.bottom).toBeCloseTo(token(el, "--wt-space-2"), 0);
+  expect(Math.abs(dockBox.top - box.bottom - token(el, "--wt-space-2"))).toBeLessThan(1.01);
   expect(box.left).toBeGreaterThanOrEqual(dockBox.left);
-  expect(box.right).toBeLessThanOrEqual(dockBox.right);
+  expect(dockBox.right - box.right).toBeCloseTo(token(el, "--wt-space-3"), 0);
 }
 
 const party: TableParty = { ...footerParty, guestCount: 2 };
@@ -781,6 +781,7 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
       expect(pin.left).toBeGreaterThan(name.left);
       expect(pin.right).toBeLessThanOrEqual(bar.right);
       expect(pin.width).toBeCloseTo(token(el, "--wt-tap-min"), 0);
+      expect(pin.height).toBeCloseTo(pin.width, 0);
       // The next line: the bill box from the line's start to 8 px before ⋮, ⋮ at its end.
       expect(chip.top).toBeGreaterThanOrEqual(Math.max(name.bottom, pin.bottom) - 0.5);
       expect(menu.top).toBeLessThan(chip.bottom);

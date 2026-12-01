@@ -12,6 +12,7 @@ import {
   inWideShell,
   leaveMenuSheet,
   menuOf,
+  resized,
 } from "./till-table-order-screen.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
 
@@ -422,24 +423,51 @@ describe("Table and bill actions", () => {
     expect(control.checked).toBe(true);
   });
 
-  it("keeps the bill controls in place when the bill-request notice closes", async () => {
-    const el = await mountScreen({ requested: true });
-    const actions = el.shadowRoot!.querySelector(".head-actions")!;
-    const status = el.shadowRoot!.querySelector("till-table-status")!.shadowRoot!;
-    const notice = status.querySelector<HTMLElementTagNameMap["wt-toast"]>("wt-toast")!;
-    await notice.updateComplete;
-    expect(notice.open).toBe(true);
-    const controls = actions.querySelector(".head-bill-controls")!;
-    const top = controls.getBoundingClientRect().top;
-    const noticeTop = notice.getBoundingClientRect().top;
-    const border = getComputedStyle(notice.shadowRoot!.querySelector('[part="toast"]')!);
-    expect(border.borderInlineStartColor).toBe(border.borderInlineEndColor);
+  it("keeps the bill controls still and allergy Change uncovered by the phone's bill-request notice", async () => {
+    const before = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    try {
+      const el = await mountScreen({ requested: true });
+      el.allergyView = {
+        partyId: twoTables.id,
+        snapshot: {
+          answer: "none",
+          revision: 1,
+          changedAt: null,
+          changedBy: null,
+          guests: [],
+          ticks: [],
+        },
+        dishes: [],
+      };
+      await resized(el);
+      expect(el.wide).toBe(false);
+      const actions = el.shadowRoot!.querySelector(".head-actions")!;
+      const status = el.shadowRoot!.querySelector("till-table-status")!.shadowRoot!;
+      const notice = status.querySelector<HTMLElementTagNameMap["wt-toast"]>("wt-toast")!;
+      await notice.updateComplete;
+      expect(notice.open).toBe(true);
+      const controls = actions.querySelector(".head-bill-controls")!;
+      const allergy = el.shadowRoot!.querySelector("[data-allergy-heading]")!;
+      const change = allergy.querySelector("[data-allergy-change]")!;
+      expect(change.checkVisibility()).toBe(true);
+      expect(notice.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        allergy.getBoundingClientRect().bottom + 7.5,
+      );
+      expect(notice.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+      const top = controls.getBoundingClientRect().top;
+      const noticeTop = notice.getBoundingClientRect().top;
+      const border = getComputedStyle(notice.shadowRoot!.querySelector('[part="toast"]')!);
+      expect(border.borderInlineStartColor).toBe(border.borderInlineEndColor);
 
-    await userEvent.click(notice.shadowRoot!.querySelector("button")!);
-    await notice.updateComplete;
-    expect(notice.open).toBe(false);
-    expect(controls.getBoundingClientRect().top).toBe(top);
-    expect(noticeTop).toBeGreaterThanOrEqual(controls.getBoundingClientRect().bottom);
+      await userEvent.click(notice.shadowRoot!.querySelector("button")!);
+      await notice.updateComplete;
+      expect(notice.open).toBe(false);
+      expect(controls.getBoundingClientRect().top).toBe(top);
+      expect(noticeTop).toBeGreaterThanOrEqual(controls.getBoundingClientRect().bottom);
+    } finally {
+      await page.viewport(...before);
+    }
   });
 
   it.each([false, true])(

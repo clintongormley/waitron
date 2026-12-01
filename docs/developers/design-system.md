@@ -1452,7 +1452,8 @@ the whole round passed to Pay.
 order column, 420 px wide, or 400 px when the window is upright (`--order-column-width`). The order
 column starts with the 56 px order bar, flush with the top edge. Back returns to Floor or, if the
 order opened from Counter, to Counter. The table name opens its menu, with guests and party name
-on the line below. The status pin is a 44 px icon button at the bar’s trailing edge. The bill box fills its row up to ⋮.
+on the line below. The status pin is a 44 px button at the bar’s trailing edge. It shows the status
+icon or the table’s colour and opens table details. The bill box fills its row up to ⋮.
 A kitchen printing problem (`[data-print-problem]`) and a recorded allergy sit under the bill line,
 above a 1 px `--wt-color-border` divider. The allergy's words scroll in their own box past twice
 `--wt-tap-min`. Change stays beside them, so longer notes leave room for the rows and dock.
@@ -1462,7 +1463,8 @@ window because the kitchen may be missing the ticket. The dining choice, bill no
 element as it moves so Change can take focus back after the width crosses 768 px.
 The menu and order pane scroll independently. The bar and dock stay in place from the first row to
 the last. The wide status notice sits above the dock, at the trailing edge so the dish checkboxes
-stay in reach. The order column reaches through the page’s padding to the window’s right and bottom edges.
+stay in reach. On a narrow phone the status notice opens below allergy Change. The order column
+reaches through the page’s padding to the window’s right and bottom edges.
 The foot's buttons are 56 px tall (`--wt-field-height`) with `--wt-space-3` under them, where narrow they are
 52. An opened or newly added row stops `--wt-space-2` above the pane's bottom. In ordinary table
 service the draft bar (Move to…, Remove, Fire) is drawn in the dock only while at least one new row
