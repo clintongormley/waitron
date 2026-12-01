@@ -41,7 +41,7 @@ export interface CopiedBillHost {
   /** Shows a bill the answer settled as any bill just paid is shown. */
   settled(billId: string, surface: "table" | "counter", invoice: TillSaleResult): void;
   /** Says what went wrong where the screen says a refusal. */
-  say(error: { code: string } | "held.reread_failed"): void;
+  say(error: { code: string } | "held.reread_failed" | "copied_bill.answered_elsewhere"): void;
 }
 
 /** The answer route's refusals (apps/server/src/copied-bill-answer.ts), worded for this question. */
@@ -175,8 +175,7 @@ export class CopiedBillQuestion {
         return false;
       }
       if (!still()) return false;
-      // Answered elsewhere since the refusal: what the box said still stands until pressed again.
-      if (target === null && refused) this.host.say({ code: "copied_bill.unanswered" });
+      if (target === null && refused) this.host.say("copied_bill.answered_elsewhere");
       if (target === null) return false;
     }
     const outcome = await askCopiedBill(this.element, api, target, asking.signal);

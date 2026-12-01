@@ -1770,6 +1770,8 @@ export const en = {
   "copied_bill.refused_unsent":
     "This bill has dishes not yet sent, so it cannot be closed as paid on the old box. Go back to the bill, send or remove them, then answer again.",
   "copied_bill.number_too_long": "Use at most {max} characters",
+  "copied_bill.answered_elsewhere":
+    "Another till has answered “Has this table paid?” for this bill. Try again.",
   "discount_check.heading": "Check the discount",
   "discount_check.heading_many": "Check {n} discounts",
   "discount_check.remove": "Remove it",
@@ -4763,6 +4765,8 @@ export const es: Record<StringKey, string> = {
   "copied_bill.refused_unsent":
     "Esta cuenta tiene platos sin enviar, así que no se puede cerrar como pagada en el servidor anterior. Vuelve a la cuenta, envía o quita esos platos y vuelve a responder.",
   "copied_bill.number_too_long": "Usa como máximo {max} caracteres",
+  "copied_bill.answered_elsewhere":
+    "Otra caja ya ha respondido a «¿Ha pagado esta mesa?» para esta cuenta. Vuelve a intentarlo.",
   "discount_check.heading": "Revisa el descuento",
   "discount_check.heading_many": "Revisa {n} descuentos",
   "discount_check.remove": "Quitarlo",
