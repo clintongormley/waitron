@@ -620,6 +620,7 @@ CREATE TABLE `order_draft_lines` (
 	`slot` integer DEFAULT 0 NOT NULL,
 	`join_group_id` text,
 	`after_group_id` text,
+	`before_group_id` text,
 	`no_merge` integer DEFAULT false NOT NULL,
 	`set_menu_id` text,
 	FOREIGN KEY (`draft_id`) REFERENCES `order_drafts`(`id`) ON UPDATE no action ON DELETE no action,
@@ -628,11 +629,13 @@ CREATE TABLE `order_draft_lines` (
 	FOREIGN KEY (`make_at_station_id`) REFERENCES `kitchen_stations`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`join_group_id`) REFERENCES `order_groups`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`after_group_id`) REFERENCES `order_groups`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`before_group_id`) REFERENCES `order_groups`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`set_menu_id`) REFERENCES `menus`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "order_draft_lines_quantity_ck" CHECK("order_draft_lines"."quantity" > 0),
 	CONSTRAINT "order_draft_lines_slot_ck" CHECK("order_draft_lines"."slot" >= 0),
 	CONSTRAINT "order_draft_lines_place_ck" CHECK("order_draft_lines"."join_group_id" is null or "order_draft_lines"."slot" = 0),
-	CONSTRAINT "order_draft_lines_after_ck" CHECK("order_draft_lines"."after_group_id" is null or "order_draft_lines"."slot" >= 1)
+	CONSTRAINT "order_draft_lines_after_ck" CHECK("order_draft_lines"."after_group_id" is null or "order_draft_lines"."slot" >= 1),
+	CONSTRAINT "order_draft_lines_before_ck" CHECK("order_draft_lines"."before_group_id" is null or ("order_draft_lines"."slot" >= 1 and "order_draft_lines"."after_group_id" is null))
 );
 --> statement-breakpoint
 CREATE INDEX `order_draft_lines_draft_idx` ON `order_draft_lines` (`draft_id`);--> statement-breakpoint

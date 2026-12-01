@@ -276,20 +276,24 @@ describe("toDraftLineInput", () => {
       { slot: 2, joinGroupId: null, afterGroupId: "g1" },
     ],
     [
+      { kind: "new", slot: 1, beforeGroupId: "g1" },
+      { slot: 1, joinGroupId: null, afterGroupId: null, beforeGroupId: "g1" },
+    ],
+    [
       { kind: "join", groupId: "g2" },
       { slot: 0, joinGroupId: "g2", afterGroupId: null },
     ],
-  ] satisfies [Place, Pick<FreshDraftLineInput, "slot" | "joinGroupId" | "afterGroupId">][])(
-    "round-trips the %j place through a saved draft",
-    (place, wire) => {
-      const line: OrderLine = { ...burgerLine(), place };
-      const input = toDraftLineInput(line);
-      expect(input).toMatchObject(wire);
-      const restored = fromDraftLine({ ...saved(input, "2.000"), ...wire }, offers);
-      expect(restored.place ?? { kind: "fire" }).toEqual(place);
-      expect(toDraftLineInput(restored)).toEqual({ ...input, id: "dl-1" });
-    },
-  );
+  ] satisfies [
+    Place,
+    Pick<FreshDraftLineInput, "slot" | "joinGroupId" | "afterGroupId" | "beforeGroupId">,
+  ][])("round-trips the %j place through a saved draft", (place, wire) => {
+    const line: OrderLine = { ...burgerLine(), place };
+    const input = toDraftLineInput(line);
+    expect(input).toMatchObject(wire);
+    const restored = fromDraftLine({ ...saved(input, "2.000"), ...wire }, offers);
+    expect(restored.place ?? { kind: "fire" }).toEqual(place);
+    expect(toDraftLineInput(restored)).toEqual({ ...input, id: "dl-1" });
+  });
 
   it("keeps identical dishes in different places separate in the till's merge key", () => {
     const line = burgerLine();

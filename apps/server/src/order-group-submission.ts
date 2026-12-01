@@ -16,7 +16,7 @@ import {
   type GroupRelease,
   requireHeldGroup,
   nextFireKind,
-  startGroupAfter,
+  startGroupBeside,
   startGroup,
   recordGroupEvent,
   currentRevision,
@@ -53,6 +53,7 @@ export interface SubmitGroupsInput {
     release: GroupRelease;
     joinGroupId?: string;
     afterGroupId?: string;
+    beforeGroupId?: string;
   }[];
   /** Add to this HELD group instead of creating one: then `groups` holds one group, `hold`. */
   joinGroupId?: string;
@@ -184,13 +185,17 @@ export async function placeGroups(
   if (input.groups.length === 0) {
     throw new AppError("management.request_invalid", { field: "groups" });
   }
+  const hasDestination = ({
+    joinGroupId,
+    afterGroupId,
+    beforeGroupId,
+  }: SubmitGroupsInput["groups"][number]) =>
+    joinGroupId !== undefined || afterGroupId !== undefined || beforeGroupId !== undefined;
   if (
     input.joinGroupId !== undefined &&
     (input.groups.length !== 1 ||
       input.groups[0]!.release !== "hold" ||
-      input.groups.some(
-        (group) => group.joinGroupId !== undefined || group.afterGroupId !== undefined,
-      ))
+      input.groups.some(hasDestination))
   )
     throw new AppError("management.request_invalid", { field: "joinGroupId" });
   const groups = input.groups.map((group) => ({
@@ -199,18 +204,21 @@ export async function placeGroups(
   }));
   const joined = new Set<string>();
   for (const group of groups) {
-    const { joinGroupId, afterGroupId } = group;
-    if ((joinGroupId !== undefined || afterGroupId !== undefined) && group.release !== "hold") {
+    const { joinGroupId, afterGroupId, beforeGroupId } = group;
+    if (hasDestination(group) && group.release !== "hold") {
       throw new AppError("management.request_invalid", { field: "release" });
     }
+    if (beforeGroupId !== undefined && afterGroupId !== undefined)
+      throw new AppError("management.request_invalid", { field: "beforeGroupId" });
+    const anchorId = beforeGroupId ?? afterGroupId;
     if (joinGroupId !== undefined) {
-      if (afterGroupId !== undefined || joined.has(joinGroupId)) {
+      if (anchorId !== undefined || joined.has(joinGroupId)) {
         throw new AppError("management.request_invalid", { field: "joinGroupId" });
       }
       joined.add(joinGroupId);
       await requireHeldGroup(tx, partyId, joinGroupId);
     }
-    if (afterGroupId !== undefined) await requireHeldGroup(tx, partyId, afterGroupId);
+    if (anchorId !== undefined) await requireHeldGroup(tx, partyId, anchorId);
   }
   const lines = input.groups.flatMap((group) => group.lines);
   const empty = (group: PlaceGroupsInput["groups"][number]) =>
@@ -245,33 +253,26 @@ export async function placeGroups(
       ? null
       : { ...priced, rows: expanded.rows, lineContexts: expanded.lineContexts };
   const requestOfRow = expanded?.requestOfRow ?? [];
-  if (
-    payAndSend &&
-    (input.joinGroupId !== undefined ||
-      groups.some((group) => group.joinGroupId !== undefined || group.afterGroupId !== undefined))
-  )
+  if (payAndSend && (input.joinGroupId !== undefined || groups.some(hasDestination)))
     throw new AppError("management.request_invalid", { field: "groups" });
   const groupIds: string[] = [];
   const insertedAfter = new Map<string, string>();
   const fireKind =
-    !payAndSend &&
-    groups.some(
-      (group) =>
-        group.release === "fire" &&
-        group.joinGroupId === undefined &&
-        group.afterGroupId === undefined,
-    )
+    !payAndSend && groups.some((group) => group.release === "fire" && !hasDestination(group))
       ? await nextFireKind(tx, partyId)
       : undefined;
   for (const group of payAndSend ? [] : groups) {
     let groupId: string;
     if (group.joinGroupId !== undefined) groupId = group.joinGroupId;
-    else if (group.afterGroupId !== undefined) {
-      groupId = await startGroupAfter(
+    else if (group.beforeGroupId !== undefined) {
+      groupId = await startGroupBeside(tx, partyId, group.beforeGroupId, operatorId, "before");
+    } else if (group.afterGroupId !== undefined) {
+      groupId = await startGroupBeside(
         tx,
         partyId,
         insertedAfter.get(group.afterGroupId) ?? group.afterGroupId,
         operatorId,
+        "after",
       );
       insertedAfter.set(group.afterGroupId, groupId);
     } else

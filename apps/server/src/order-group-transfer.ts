@@ -291,6 +291,15 @@ async function pointDraftsAtCopies(
         inArray(orderDraftLines.afterGroupId, sourceIds),
       ),
     );
+  await tx
+    .update(orderDraftLines)
+    .set({ beforeGroupId: toCopy(orderDraftLines.beforeGroupId) })
+    .where(
+      and(
+        inArray(orderDraftLines.draftId, drafts),
+        inArray(orderDraftLines.beforeGroupId, sourceIds),
+      ),
+    );
 }
 
 export async function activeGroupLines(tx: Transaction, groupId: string) {

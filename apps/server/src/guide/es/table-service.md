@@ -705,9 +705,11 @@ nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
 En **Pedido**, la parte de abajo de la pantalla mantiene **Carta**, **Cobrar** con el importe de la
 cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Cada título de orden del
 plato en **Nuevo pedido** lleva una etiqueta: **sale ya** va a cocina al enviar y **en espera**
-espera hasta que lo marches. En el primer pedido, los Platos principales solos salen ya. Si pides
-también Bebidas, los principales configurados para esperar quedan en espera. Para que se preparen
-con las bebidas, marca sus platos, pulsa **Mover a…** y elige el orden del plato que sale ya.
+espera hasta que lo marches. En cualquier ronda, envía Pica pica y Platos principales juntos para
+que salga primero el Pica pica. Cuando marques todos los platos anteriores como servidos, pulsa **Marchar**
+para enviar los principales en espera. Los principales que añadas después pueden salir ya. Para
+preparar los principales con el Pica pica desde el principio, márcalos, pulsa **Mover a…** y elige
+el orden del plato que sale ya.
 **+ Nuevo orden del plato** deja los platos marcados en espera en un orden del plato nuevo.
 Después de enviarlo todo, el terminal de camarero se queda en la mesa hasta que tocas **Sala**.
 

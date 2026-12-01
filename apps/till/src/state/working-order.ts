@@ -285,7 +285,7 @@ export type EditsHeldFor = "unread" | "card_unanswered";
 
 export class WorkingOrderStore {
   protected placer?: (courseId: string | null, exceptIndex?: number) => ReturnType<typeof placeFor>;
-  protected firstOrderPlacement?: () => DraftPlacement | undefined;
+  protected draftPlacement?: DraftPlacement;
   readonly #lines: OrderLine[] = [];
   readonly #splitFamilies = new WeakMap<OrderLine, readonly OrderLine[]>();
   readonly #listeners = new Map<WorkingOrderEvent, Set<WorkingOrderListener>>();
@@ -625,7 +625,7 @@ export class WorkingOrderStore {
     this.#changedLines();
   }
 
-  #placementAfterEdit(placer = this.firstOrderPlacement?.()): (() => void) | undefined {
+  #placementAfterEdit(placer = this.draftPlacement): (() => void) | undefined {
     if (placer === undefined) return;
     const before = new Map(this.#lines.map((line) => [line, lineCourseId(line)]));
     return () => placer(before, this.#lines);

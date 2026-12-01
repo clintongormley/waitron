@@ -2085,6 +2085,12 @@ for (const locale of ["en", "es"] as const) {
         0,
         { name: "added_at", type: "TEXT", notnull: 1, dflt_value: null, pk: 0 },
       );
+      draftLines.columns.splice(
+        draftLines.columns.findIndex((column) => column.name === "after_group_id") + 1,
+        0,
+        { name: "before_group_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      for (const row of Object.values(draftLines.rows)) row.before_group_id = null;
       draftLines.columns.push({
         name: "set_menu_id",
         type: "TEXT",
@@ -2120,7 +2126,17 @@ for (const locale of ["en", "es"] as const) {
           on_delete: "NO ACTION",
           match: "NONE",
         },
-        ...draftLineKeys.map((key) => ({ ...key, id: key.id + 1 })),
+        {
+          id: 1,
+          seq: 0,
+          table: "order_groups",
+          from: "before_group_id",
+          to: "id",
+          on_update: "NO ACTION",
+          on_delete: "NO ACTION",
+          match: "NONE",
+        },
+        ...draftLineKeys.map((key) => ({ ...key, id: key.id + 2 })),
       ];
       const invoiceChoiceTable = expected[phase].tables.devices!;
       invoiceChoiceTable.columns = invoiceChoiceTable.columns.filter(

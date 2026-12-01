@@ -40,7 +40,7 @@ async function holding() {
     placeFor(courseId, {
       courses: [earlier, ...mounted.el.courses],
       held: heldViews(mounted.el.currentOrders, mounted.el.groups),
-      firstOrder: true,
+      sent: [],
       placed: [
         { courseId: earlier.id, place: { kind: "fire" } },
         ...draft.lines.flatMap((line, index) =>

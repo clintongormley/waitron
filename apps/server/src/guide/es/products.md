@@ -198,11 +198,9 @@ puedes cambiar su orden de plato.
 
 En **Orden de platos**, usa **Al pedirlo en mesa** para elegir cuándo se marcha ese orden de plato
 en todo el local. Elige **Marchar ya** para enviar ese orden de plato directamente a su estación.
-Elige una opción de **Dejar** para que espere si hay un orden de plato anterior en el primer pedido.
-Por ejemplo, los Platos principales solos se marchan enseguida. Si pides también Bebidas, los
-principales quedan en espera mientras las bebidas van a la barra. Antes de enviar, puedes usar
-**Mover a…** para pasar los principales al orden de plato que sale ya. En pedidos posteriores, comprueba el grupo propuesto antes de
-enviar. Pulsa **Añadir orden de plato**, escribe el nombre y elige cuándo se marcha. Pulsa Intro en el nombre o sal de la
+Elige una opción de **Dejar** para que espere a que pulses **Marchar** si quedan platos anteriores
+por servir. Antes de enviar, usa **Mover a…** si quieres que esos platos salgan juntos a cocina.
+Pulsa **Añadir orden de plato**, escribe el nombre y elige cuándo se marcha. Pulsa Intro en el nombre o sal de la
 fila para guardar. Abre el menú ⋮ de la fila para cambiar el nombre o eliminar ese orden de plato.
 Elige **Nombres para el cliente** en el mismo menú para poner un nombre en cada idioma.
 Para publicar cambios en esos nombres, revisa y publica la carta que ofrece el menú.
@@ -216,9 +214,10 @@ En la lista de Productos, abre **Personalizar** para mostrar la columna **Orden 
 local tiene órdenes de plato, usa **Orden de plato** en **Filtros** para elegir uno o varios, o
 **Sin orden de plato**.
 
-En una mesa de la demostración española, envía un primer pedido con bebidas y platos
-principales. Las bebidas van directamente a la barra y los platos principales esperan hasta
-que pulses **Marchar**. Los postres enviados en ese primer pedido esperan en su propio grupo.
+En una mesa de la demostración española, pide Pica pica y Platos principales juntos. Cuando pulses
+**Enviar**, el Pica pica va a cocina y los principales esperan a que pulses **Marchar**. Cuando
+marques todos los platos anteriores como servidos, pulsa **Marchar** para enviar los principales
+en espera. Los principales que añadas después pueden salir directamente a cocina.
 
 ## Añade variantes cuando un producto se vende de varias formas {#variants}
 

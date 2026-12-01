@@ -37,6 +37,7 @@ export interface GroupSubmission extends GroupCommand {
     release: GroupRelease;
     joinGroupId?: string;
     afterGroupId?: string;
+    beforeGroupId?: string;
   }[];
   joinGroupId?: string;
 }
@@ -73,6 +74,7 @@ export interface FreshDraftLine {
   slot: number;
   joinGroupId: string | null;
   afterGroupId: string | null;
+  beforeGroupId?: string;
   unavailable: boolean;
 }
 
@@ -205,6 +207,7 @@ export interface DraftSubmission extends GroupCommand {
     release: GroupRelease;
     joinGroupId?: string;
     afterGroupId?: string;
+    beforeGroupId?: string;
   }[];
   joinGroupId?: string;
   billId?: string;
@@ -219,11 +222,12 @@ export function draftSubmissionGroups(
   })[],
   ids: readonly string[],
 ): DraftSubmission["groups"] {
-  return groups.map(({ release, lineIndexes, joinGroupId, afterGroupId }) => ({
+  return groups.map(({ release, lineIndexes, joinGroupId, afterGroupId, beforeGroupId }) => ({
     release,
     lineIds: lineIndexes.map((index) => ids[index]!),
     ...(joinGroupId === undefined ? {} : { joinGroupId }),
     ...(afterGroupId === undefined ? {} : { afterGroupId }),
+    ...(beforeGroupId === undefined ? {} : { beforeGroupId }),
   }));
 }
 

@@ -184,10 +184,9 @@ in another course, or **+ New course** to hold them in a new course. You can cha
 unsent dish's course before sending it.
 
 On **Courses**, use **When ordered at a table** to set the same timing across the venue.
-Choose **Fire now** to send a course straight to its station. Choose a **Hold** option to make it
-wait behind an earlier course in the first order. For example, Mains on its own fires now, and
-Mains ordered with Drinks waits while the drinks go to the bar. Before sending, you can use
-**Move to…** to put Mains in the course that sends now. On later orders, check the proposed group before sending.
+Choose **Fire now** to send a course straight to its station. Choose a **Hold** option to keep
+it for **Fire** when earlier dishes are still to be served. Before sending, use **Move to…**
+if you want those dishes to go to the kitchen together.
 To add a course, choose **Add course**, enter its name and choose its timing.
 Press Enter in the name field or leave the row to save. Open the row’s ⋮ menu to rename or delete a
 course. Choose **Customer-facing names** in the same menu to name the course in each language.
@@ -201,9 +200,9 @@ unsaved product fields stay as they were.
 In the Products list, open **Customise** to show the **Course** column. If your venue has courses,
 use **Course** in **Filters** to choose one or more of them or find products with **No course**.
 
-At a table in the Spanish demo, send a first order with drinks and mains. The drinks go
-straight to the bar, and the mains wait for **Fire**. Desserts sent with that first order
-wait in their own group.
+At a table in the Spanish demo, order sharing plates and mains together. When you tap **Send**,
+the sharing plates go to the kitchen and the mains wait for **Fire**. After you mark all earlier
+dishes served, tap **Fire** for the held mains. New mains can then go straight to the kitchen.
 
 ## Add variants when one product has several sellable forms {#variants}
 

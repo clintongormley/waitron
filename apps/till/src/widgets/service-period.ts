@@ -12,6 +12,11 @@ export const servicePeriodStyles = css`
     padding-block: var(--wt-space-3);
   }
 
+  [data-table-order-service] {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+
   /* Its margins would part the line's rows by more than the line's own space above the menu box
      once it wraps, so the second row reads as the box's label. */
   .service-period > p {
@@ -26,7 +31,7 @@ export function servicePeriod(
   receiptEquipment?: RoleEquipment["resolved"],
 ) {
   if (!service) return nothing;
-  return html`<div class="service-period">
+  return html`<div class="service-period" data-table-order-service>
     ${serviceStatus(service, departmentName, zoneName)}
     ${zoneName ? html`<span data-service-zone>${zoneName}</span>` : nothing}
     ${receiptStatus(receiptEquipment)}

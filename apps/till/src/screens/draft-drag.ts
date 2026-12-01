@@ -379,12 +379,7 @@ export function placeInGap(
   const first = layout[next];
   const sourcePlace =
     previous === undefined ? undefined : store.lines[previous.sections[0]!.indexes[0]!]!.place;
-  const afterGroupId =
-    previous?.kind === "join"
-      ? previous.groupId!
-      : sourcePlace?.kind === "new"
-        ? sourcePlace.afterGroupId
-        : undefined;
+
   const slot =
     previous?.kind === "new"
       ? previous.slot! + 1
@@ -393,9 +388,18 @@ export function placeInGap(
         : first?.kind === "new"
           ? first.slot!
           : 1;
-  store.setLinePlaces(
-    indexes,
-    { kind: "new", slot, ...(afterGroupId === undefined ? {} : { afterGroupId }) },
-    { from: slot },
-  );
+  const nextPlace =
+    first?.kind === "new" ? store.lines[first.sections[0]!.indexes[0]!]!.place : undefined;
+  const beforeGroupId =
+    previous?.kind !== "join" && nextPlace?.kind === "new" ? nextPlace.beforeGroupId : undefined;
+  const place =
+    sourcePlace?.kind === "new"
+      ? { ...sourcePlace, slot }
+      : {
+          kind: "new" as const,
+          slot,
+          ...(previous?.kind === "join" ? { afterGroupId: previous.groupId! } : {}),
+          ...(beforeGroupId === undefined ? {} : { beforeGroupId }),
+        };
+  store.setLinePlaces(indexes, place, { from: slot });
 }

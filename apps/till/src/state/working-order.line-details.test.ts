@@ -113,7 +113,7 @@ function courseDraft() {
     placeFor(courseId, {
       courses: [drinks, starter, mains],
       held: [],
-      firstOrder: true,
+      sent: [],
       placed: [
         { courseId: drinks.id, place: { kind: "fire" } },
         ...store.lines.flatMap((line, index) =>

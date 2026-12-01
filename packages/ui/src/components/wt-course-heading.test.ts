@@ -196,6 +196,19 @@ it.each([
   expect(pill.borderTopLeftRadius).toBe("77px");
 });
 
+it("draws the held pill's edge when its fill matches the heading", async () => {
+  const el = await mount(
+    '<wt-course-heading mark="held" mark-label="Held">Mains</wt-course-heading>',
+  );
+  el.style.setProperty("--wt-color-bg", "rgb(16, 18, 22)");
+  el.style.setProperty("--wt-color-surface-sunken", "rgb(16, 18, 22)");
+  el.style.setProperty("--wt-color-field-line", "rgb(125, 131, 144)");
+  el.style.setProperty("--wt-field-line-width", "1px");
+  const pill = getComputedStyle(mark(el)!);
+  expect(pill.backgroundColor).toBe(getComputedStyle(el).backgroundColor);
+  expect(pill.boxShadow).toBe("rgb(125, 131, 144) 0px 0px 0px 1px inset");
+});
+
 it("reflects dropping, and paints it from tokens as a dashed outline inside a lifted wash", async () => {
   const el = (await mount("<wt-course-heading>Mains</wt-course-heading>")) as WtCourseHeading;
   el.style.setProperty("--wt-color-surface-lifted", "rgb(31, 32, 33)");

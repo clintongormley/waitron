@@ -97,6 +97,7 @@ export interface FreshDraftLine {
   slot: number;
   joinGroupId: string | null;
   afterGroupId: string | null;
+  beforeGroupId?: string;
   unavailable: boolean;
 }
 export type DraftLine = FreshDraftLine & {
@@ -878,6 +879,7 @@ export interface SubmitDraftInput extends PartyCommandArgs {
     release: GroupRelease;
     joinGroupId?: string;
     afterGroupId?: string;
+    beforeGroupId?: string;
   }[];
   /** As `submitGroups` takes it: add the one held group's lines to this held group. */
   joinGroupId?: string;
@@ -907,12 +909,15 @@ export async function submitDraft(
   const expectedEdit = parseBillEditExpected(input.expectedEdit);
   if (expectedEdit.draftId !== id) throw invalid("expectedEdit.draftId");
   if (input.draftRevision !== expectedEdit.draftRevision) throw invalid("draftRevision");
-  const groups = input.groups.map(({ lineIds, release, joinGroupId, afterGroupId }) => ({
-    lineIds: lineIds.map(foldIfUuid),
-    release,
-    ...(joinGroupId === undefined ? {} : { joinGroupId: foldIfUuid(joinGroupId) }),
-    ...(afterGroupId === undefined ? {} : { afterGroupId: foldIfUuid(afterGroupId) }),
-  }));
+  const groups = input.groups.map(
+    ({ lineIds, release, joinGroupId, afterGroupId, beforeGroupId }) => ({
+      lineIds: lineIds.map(foldIfUuid),
+      release,
+      ...(joinGroupId === undefined ? {} : { joinGroupId: foldIfUuid(joinGroupId) }),
+      ...(afterGroupId === undefined ? {} : { afterGroupId: foldIfUuid(afterGroupId) }),
+      ...(beforeGroupId === undefined ? {} : { beforeGroupId: foldIfUuid(beforeGroupId) }),
+    }),
+  );
   const joinGroupId = input.joinGroupId === undefined ? undefined : foldIfUuid(input.joinGroupId);
   return runServiceCommand(
     tx,
@@ -981,11 +986,12 @@ export async function submitDraft(
         cfg,
         partyId,
         {
-          groups: groups.map(({ release, joinGroupId, afterGroupId }, index) => {
+          groups: groups.map(({ release, joinGroupId, afterGroupId, beforeGroupId }, index) => {
             return {
               release,
               joinGroupId,
               afterGroupId,
+              beforeGroupId,
               lines: freshGroups[index]!.map((line) =>
                 draftPricingLine(line, positionOf.get(line.id)!),
               ),
@@ -1118,17 +1124,22 @@ async function validateDraftPlaces(
   partyId: string,
   lines: readonly DraftLineInput[],
 ): Promise<void> {
-  const anchors = new Map<number, string | null>();
+  const anchors = new Map<number, readonly [string | null, string | undefined]>();
   const ids = new Set<string>();
   for (const [index, line] of lines.entries()) {
     if (line.slot > 0) {
-      if (anchors.has(line.slot) && anchors.get(line.slot) !== line.afterGroupId) {
+      const anchor = anchors.get(line.slot);
+      if (
+        anchor !== undefined &&
+        (anchor[0] !== line.afterGroupId || anchor[1] !== line.beforeGroupId)
+      ) {
         throw invalid(`lines.${index}.slot`);
       }
-      anchors.set(line.slot, line.afterGroupId);
+      anchors.set(line.slot, [line.afterGroupId, line.beforeGroupId]);
     }
     if (line.joinGroupId !== null) ids.add(line.joinGroupId);
     if (line.afterGroupId !== null) ids.add(line.afterGroupId);
+    if (line.beforeGroupId !== undefined) ids.add(line.beforeGroupId);
   }
   if (ids.size === 0) return;
   const rows = await tx
@@ -1216,8 +1227,11 @@ function parseDraftLines(value: unknown): DraftLineInput[] {
     }
     const joinGroupId = optionalId(entry.joinGroupId, field("joinGroupId"));
     const afterGroupId = optionalId(entry.afterGroupId, field("afterGroupId"));
+    const beforeGroupId = optionalId(entry.beforeGroupId, field("beforeGroupId"));
     if (joinGroupId !== null && slot !== 0) throw invalid(field("slot"));
     if (afterGroupId !== null && slot === 0) throw invalid(field("afterGroupId"));
+    if (beforeGroupId !== null && (slot === 0 || afterGroupId !== null))
+      throw invalid(field("beforeGroupId"));
     if (entry.sourceLineId !== undefined && entry.sourceLineId !== null)
       throw invalid(field("sourceLineId"));
     const setMenuId = optionalId(entry.setMenuId, field("setMenuId"));
@@ -1238,6 +1252,7 @@ function parseDraftLines(value: unknown): DraftLineInput[] {
       slot,
       joinGroupId,
       afterGroupId,
+      ...(beforeGroupId === null ? {} : { beforeGroupId }),
     };
   });
 }
@@ -1450,6 +1465,7 @@ async function storedLines(
           slot: row.slot,
           joinGroupId: row.joinGroupId,
           afterGroupId: row.afterGroupId,
+          ...(row.beforeGroupId === null ? {} : { beforeGroupId: row.beforeGroupId }),
           ...(row.setMenuId === null ? {} : { setMenuId: row.setMenuId }),
           unavailable: false,
         },
@@ -1498,6 +1514,7 @@ async function replaceLines(
     slot: line.slot,
     joinGroupId: line.joinGroupId,
     afterGroupId: line.afterGroupId,
+    beforeGroupId: line.beforeGroupId,
     setMenuId: line.setMenuId,
   }));
   for (const chunk of statementChunks(orderDraftLines, rows)) {
@@ -1523,6 +1540,7 @@ async function replaceLines(
           slot: sql`excluded.slot`,
           joinGroupId: sql`excluded.join_group_id`,
           afterGroupId: sql`excluded.after_group_id`,
+          beforeGroupId: sql`excluded.before_group_id`,
           setMenuId: sql`excluded.set_menu_id`,
         },
       });

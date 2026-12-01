@@ -112,13 +112,13 @@ import "./widgets/cloud-emergency-dialog.js";
 import type { DeviceZonesRefusal } from "./widgets/device-zones-dialog.js";
 import { deviceZoneNavigation } from "./state/device-zones.js";
 import { emptyCounterOffers } from "./state/empty-counter-offers.js";
+import { placeDraftLines, type DraftPlacement } from "./state/draft-place.js";
 import {
-  heldViews,
-  lineCourseId,
-  placeFirstOrder,
-  placeFor,
-  type DraftPlacement,
-} from "./state/draft-place.js";
+  draftPlacementContext,
+  placeCarriedLines,
+  replaceInvalidDraftPlaces,
+  wireDraftPlacement,
+} from "./state/table-draft-placement.js";
 import {
   activeReaderOf,
   autoPickReader,
@@ -12466,9 +12466,9 @@ export class TillApp extends LitElement {
           if (carried && opened?.sync?.personId === carried.carrier && carried.lines.length > 0) {
             const lines = carried.lines.map((line) => ({ ...line }));
             if (opened.read && !opened.sync.store.editsLocked)
-              opened.sync.store.appendLines(lines, this.#placeFirstOrder);
+              opened.sync.store.appendLines(lines, this.#placeNewPartyDraft);
             else {
-              this.#placeFirstOrder(new Map(), lines);
+              this.#placeNewPartyDraft(new Map(), lines);
               this.#draftCandidates.set(JSON.stringify([carried.carrier, tabId]), {
                 personId: carried.carrier,
                 partyId,
@@ -12517,22 +12517,22 @@ export class TillApp extends LitElement {
     }
   }
 
-  #placeFirstOrder: DraftPlacement = (before, lines) =>
-    placeFirstOrder(this.#draftPlacementContext([...before.keys(), ...lines]), before, lines);
+  #placeNewPartyDraft: DraftPlacement = (before, lines) =>
+    placeDraftLines(
+      draftPlacementContext(lines, this.courses, this.#tableZoneId, null, [], true),
+      before,
+      lines,
+    );
 
   #draftPlacementContext(lines: readonly OrderLine[]) {
-    const courses = new Map([
-      ...lines.flatMap((line) =>
-        line.course === undefined ? [] : [[line.course.id, line.course] as const],
-      ),
-      ...(this.currentOrders?.retainedCourses ?? []).map((course) => [course.id, course] as const),
-      ...this.courses.map((course) => [course.id, course] as const),
-    ]);
-    return {
-      zoneId: this.#tableZoneId,
-      courses: [...courses.values()],
-      held: heldViews(this.currentOrders, this.tabGroups),
-    };
+    const here = this.#groupsReadFor === this.orderParty?.id;
+    return draftPlacementContext(
+      lines,
+      this.courses,
+      this.#tableZoneId,
+      here ? this.currentOrders : null,
+      here ? this.tabGroups : [],
+    );
   }
 
   async #refreshTableLines(isCurrent?: () => boolean): Promise<void> {
@@ -12951,18 +12951,7 @@ export class TillApp extends LitElement {
         }),
       requestLimitMs: TABLE_REQUEST_LIMIT_MS,
     });
-    sync.store.firstOrderPlacement = () =>
-      this.currentOrders?.hasGroups === false ? this.#placeFirstOrder : undefined;
-    sync.store.placer = (courseId, exceptIndex) =>
-      placeFor(courseId, {
-        ...this.#draftPlacementContext(sync.store.lines),
-        firstOrder: this.currentOrders?.hasGroups === false,
-        placed: sync.store.lines.flatMap((line, index) =>
-          index === exceptIndex
-            ? []
-            : [{ courseId: lineCourseId(line), place: line.place ?? { kind: "fire" as const } }],
-        ),
-      });
+    wireDraftPlacement(sync.store, (lines) => this.#draftPlacementContext(lines));
     this.#draftSync = sync;
     this.#syncDraftBillStatus();
     // Subscribed before any screen, so a line's mark is set before the draft is drawn.
@@ -13663,27 +13652,12 @@ export class TillApp extends LitElement {
     const destination = this.#draftCandidates.get(toKey);
     const lines = structuredClone([...(destination?.lines ?? [])]);
     const carried = structuredClone(kept.lines);
-    const context = this.#draftPlacementContext([...lines, ...carried]);
-    if (destination === undefined) lines.push(...carried);
-    else if (this.currentOrders?.hasGroups === false) {
-      const before = new Map(lines.map((line) => [line, lineCourseId(line)]));
-      lines.push(...carried);
-      placeFirstOrder(context, before, lines, carried);
-    } else {
-      for (const line of carried) {
-        if (line.place?.kind !== "fire") {
-          line.place = placeFor(lineCourseId(line), {
-            ...context,
-            firstOrder: false,
-            placed: lines.map((row) => ({
-              courseId: lineCourseId(row),
-              place: row.place ?? { kind: "fire" },
-            })),
-          }).place;
-        }
-        lines.push(line);
-      }
-    }
+    placeCarriedLines(
+      lines,
+      carried,
+      this.#draftPlacementContext([...lines, ...carried]),
+      destination !== undefined,
+    );
     this.#draftCandidates.delete(fromKey);
     this.#draftCandidates.set(toKey, {
       ...(destination ?? kept),
@@ -13774,7 +13748,8 @@ export class TillApp extends LitElement {
       !sync.store.lines.some(
         (line) =>
           line.place?.kind === "join" ||
-          (line.place?.kind === "new" && line.place.afterGroupId !== undefined),
+          (line.place?.kind === "new" &&
+            (line.place.beforeGroupId ?? line.place.afterGroupId) !== undefined),
       )
     )
       return false;
@@ -13811,51 +13786,14 @@ export class TillApp extends LitElement {
         this.errorKey = { code: "party.out_of_date" };
         return true;
       }
-      const held = heldViews(orders, groups.groups);
-      const heldIds = new Set(held.map((group) => group.id));
-      const invalid = new Map<number, string>();
-      for (const [index, line] of sync.store.lines.entries()) {
-        const place = line.place;
-        const target =
-          place?.kind === "join"
-            ? place.groupId
-            : place?.kind === "new"
-              ? place.afterGroupId
-              : undefined;
-        if (target !== undefined && !heldIds.has(target)) invalid.set(index, target);
-      }
-      if (invalid.size === 0) return false;
-      const courses = new Map([
-        ...sync.store.lines.flatMap((line) =>
-          line.course === undefined ? [] : [[line.course.id, line.course] as const],
-        ),
-        ...orders.retainedCourses.map((course) => [course.id, course] as const),
-        ...this.courses.map((course) => [course.id, course] as const),
-      ]);
-      const placed = sync.store.lines.flatMap((line, index) =>
-        invalid.has(index)
-          ? []
-          : [
-              {
-                courseId: line.courseId ?? line.product.courseId ?? null,
-                place: line.place ?? { kind: "fire" as const },
-              },
-            ],
+      const { invalid, replacements } = replaceInvalidDraftPlaces(
+        sync.store.lines,
+        this.courses,
+        this.#tableZoneId,
+        orders,
+        groups.groups,
       );
-      const replacements = new Map<number, OrderLine>();
-      for (const index of invalid.keys()) {
-        const line = sync.store.lines[index]!;
-        const courseId = line.courseId ?? line.product.courseId ?? null;
-        const { place } = placeFor(courseId, {
-          zoneId: this.#tableZoneId,
-          courses: [...courses.values()],
-          held,
-          firstOrder: false,
-          placed,
-        });
-        replacements.set(index, { ...line, place });
-        placed.push({ courseId, place });
-      }
+      if (invalid.size === 0) return false;
       const outcome = await sync.correctPlaces(replacements, limit.signal, current);
       if (!current()) return true;
       if (outcome !== "saved") {
@@ -13917,7 +13855,10 @@ export class TillApp extends LitElement {
     if (
       (joinGroupId !== undefined ||
         groups?.some(
-          (group) => group.joinGroupId !== undefined || group.afterGroupId !== undefined,
+          (group) =>
+            group.joinGroupId !== undefined ||
+            group.afterGroupId !== undefined ||
+            group.beforeGroupId !== undefined,
         )) &&
       (await this.#refuseWithGroupsUnread())
     )
@@ -14356,7 +14297,10 @@ export class TillApp extends LitElement {
         (isGroupGone(error) ||
           (isPartyOutOfDate(error) &&
             groups.some(
-              (group) => group.joinGroupId !== undefined || group.afterGroupId !== undefined,
+              (group) =>
+                group.joinGroupId !== undefined ||
+                group.afterGroupId !== undefined ||
+                group.beforeGroupId !== undefined,
             ))) &&
         (await this.#recoverDraftTargets(sync, live))
       )

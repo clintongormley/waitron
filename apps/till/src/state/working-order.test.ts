@@ -51,7 +51,7 @@ describe("WorkingOrderStore", () => {
     const store = new DraftStore();
     store.loadFrom("draft", [{ product: coffee, quantity: "1", courseId: "mains" }]);
     const calls: [string[], string[]][] = [];
-    store.firstOrderPlacement = () => (before, after) => {
+    store.draftPlacement = (before, after) => {
       calls.push([
         [...before.values()].map((id) => id ?? ""),
         after.map((line) => line.courseId ?? ""),
@@ -1607,7 +1607,7 @@ describe("WorkingOrderStore.restoreLines", () => {
       { product: coffee, quantity: "1", courseId: "starters", place: { kind: "fire" } },
       { product: burger, quantity: "1", courseId: "mains", place: { kind: "new", slot: 1 } },
     ]);
-    store.firstOrderPlacement = () => (_before, after) => {
+    store.draftPlacement = (_before, after) => {
       const starter = after.some((line) => line.courseId === "starters");
       for (const line of after)
         if (line.courseId === "mains")

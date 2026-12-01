@@ -4068,7 +4068,7 @@ describe("till-app: how long a send may take", () => {
   });
 });
 
-describe("till-app: a later addition is decided from the table's own groups", () => {
+describe("till-app: course placement follows what the table has ordered", () => {
   const placementCourses = [
     { id: "drinks", name: "Drinks", displayOrder: 0, fireNowZoneIds: ["z1"] },
     { id: "mains", name: "Mains", displayOrder: 1, fireNowZoneIds: [] },
@@ -4090,6 +4090,7 @@ describe("till-app: a later addition is decided from the table's own groups", ()
     hasGroups: boolean,
     groups: OrderGroup[] = [],
     retainedCourses = placementCourses,
+    ungrouped: ReturnType<typeof row>[] = [],
   ) {
     const mounted = await mountApp({
       getTill: vi.fn().mockResolvedValue({ ...till(drillFormFactor), courses: placementCourses }),
@@ -4099,8 +4100,17 @@ describe("till-app: a later addition is decided from the table's own groups", ()
         hasGroups,
         nextDisplayNumber: Math.max(0, ...groups.map((g) => g.displayNumber)) + 1,
         retainedCourses,
-        groups: [],
-        ungrouped: [],
+        groups: groups.map((group) =>
+          currentGroup(
+            group.id,
+            group.position,
+            group.state,
+            group.courseIds.map((courseId) =>
+              row(`${group.id}-${courseId}`, courseId, "1", { courseId }),
+            ),
+          ),
+        ),
+        ungrouped,
         reminder: null,
       }),
     });
@@ -4125,7 +4135,8 @@ describe("till-app: a later addition is decided from the table's own groups", ()
       place: { kind: "fire" },
     },
     {
-      story: "matching Mains",
+      story: "matching Mains with earlier Drinks unserved",
+      earlier: "drinks",
       hasGroups: true,
       groups: [placementGroup("g-main", 2, ["mains"])],
       dish: "Steak",
@@ -4153,7 +4164,8 @@ describe("till-app: a later addition is decided from the table's own groups", ()
       place: { kind: "fire" },
     },
     {
-      story: "matching Desserts",
+      story: "matching Desserts with earlier Mains unserved",
+      earlier: "mains",
       hasGroups: true,
       groups: [placementGroup("g-dessert", 3, ["desserts"])],
       dish: "Flan",
@@ -4161,14 +4173,42 @@ describe("till-app: a later addition is decided from the table's own groups", ()
     },
   ])(
     "places a tapped dish using the server's table history: $story",
-    async ({ hasGroups, groups, dish, place }) => {
-      const { el } = await placementApp(hasGroups, groups);
+    async ({ hasGroups, groups, dish, place, earlier }) => {
+      const ungrouped =
+        earlier === undefined ? [] : [row("earlier", earlier, "1", { courseId: earlier })];
+      const { el } = await placementApp(hasGroups, groups, undefined, ungrouped);
       await tap(el, dish);
       expect(draft(el).lines.map((line) => line.place)).toEqual([place]);
     },
   );
 
-  it("sends the saved first-order arrangement with its acquired bill observation", async () => {
+  it.each([
+    ["Beer", "Steak"],
+    ["Steak", "Beer"],
+  ] as const)(
+    "sends the earlier course and holds Mains in a later round when tapping %s then %s",
+    async (first, second) => {
+      const earlier = currentGroup("g-previous", 1, "fired", [
+        row("served-beer", "Beer", "1", { courseId: "drinks", servedQuantity: "1" }),
+      ]);
+      const { el } = await mountApp({
+        getTill: vi.fn().mockResolvedValue({ ...till(drillFormFactor), courses: placementCourses }),
+        readCurrentOrders: vi.fn().mockResolvedValue({
+          ...current({ groups: [earlier], revision: 3, hasGroups: true }),
+        }),
+      });
+      await openTable(el);
+      await tap(el, first);
+      await tap(el, second);
+      await act(el, "send-all");
+      expect(api.submitDraft.mock.calls[0]![2].groups).toEqual([
+        { release: "fire", lineIds: [first === "Beer" ? "line-2" : "line-3"] },
+        { release: "hold", lineIds: [first === "Steak" ? "line-2" : "line-3"] },
+      ]);
+    },
+  );
+
+  it("sends the saved draft arrangement with its acquired bill observation", async () => {
     const { el } = await placementApp(false);
     await tap(el, "Flan");
     await tap(el, "Beer");
@@ -4229,7 +4269,7 @@ describe("till-app: a later addition is decided from the table's own groups", ()
     ]);
   });
 
-  it("sends Mains now after removing the only earlier dish", async () => {
+  it("keeps Mains held after removing the only earlier dish", async () => {
     const { el } = await placementApp(false);
     await tap(el, "Steak");
     await tap(el, "Beer");
@@ -4238,7 +4278,7 @@ describe("till-app: a later addition is decided from the table's own groups", ()
     await flush(el);
     await act(el, "send-all");
     expect(api.submitDraft.mock.calls[0]![2].groups).toEqual([
-      { release: "fire", lineIds: ["line-2"] },
+      { release: "hold", lineIds: ["line-2"] },
     ]);
   });
 
@@ -4258,8 +4298,9 @@ describe("till-app: a later addition is decided from the table's own groups", ()
     ]);
   });
 
-  it("sends everything at once if reading the table's current orders fails", async () => {
+  it("holds Mains when the till cannot read the table's current orders", async () => {
     const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till(drillFormFactor), courses: placementCourses }),
       readCurrentOrders: vi.fn().mockRejectedValue(new TypeError("offline")),
     });
     await openTable(el);
@@ -4267,7 +4308,8 @@ describe("till-app: a later addition is decided from the table's own groups", ()
     await tap(el, "Steak");
     await act(el, "send-all");
     expect(api.submitDraft.mock.calls[0]![2].groups).toEqual([
-      { release: "fire", lineIds: ["line-2", "line-3"] },
+      { release: "fire", lineIds: ["line-2"] },
+      { release: "hold", lineIds: ["line-3"] },
     ]);
   });
 

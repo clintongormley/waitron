@@ -1392,6 +1392,21 @@ describe("draft placement persistence", () => {
     expect(await storedLines(draft.id)).toMatchObject(places);
   });
 
+  it("saves and reloads a draft slot before an existing held course", async () => {
+    const v = await setupVenue();
+    const { partyId } = await seated(v);
+    const groupId = randomUUID();
+    await db
+      .insert(orderGroups)
+      .values({ id: groupId, partyId, position: 1, state: "held", submittedBy: ALEX });
+    const draft = await save(v, partyId, ALEX, null, 0, [
+      { ...item(v, "fish"), slot: 1, beforeGroupId: groupId.toUpperCase() },
+    ]);
+    expect((await draftsOf(partyId))[0]!.lines).toMatchObject([
+      { id: draft.lines[0]!.id, slot: 1, beforeGroupId: groupId },
+    ]);
+  });
+
   it("returns explicit Fire-now defaults when a caller leaves the placement fields out", async () => {
     const v = await setupVenue();
     const { partyId } = await seated(v);

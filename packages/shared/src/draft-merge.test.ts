@@ -238,6 +238,11 @@ describe("normaliseDraftLines (D10)", () => {
       { slot: 1, afterGroupId: "held-1" },
       { slot: 1, afterGroupId: "held-2" },
     ],
+    [
+      "new groups before different held groups",
+      { slot: 1, beforeGroupId: "held-1" },
+      { slot: 1, beforeGroupId: "held-2" },
+    ],
   ])("keeps identical dishes separate in %s", (_place, firstPlace, secondPlace) => {
     const first = { ...line({ menuItemId: BURGER }), ...firstPlace };
     const second = { ...line({ menuItemId: BURGER }), ...secondPlace };

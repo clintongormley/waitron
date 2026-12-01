@@ -25,6 +25,9 @@ export function toDraftLineInput(line: OrderLine): DraftLineInput {
     slot: line.place?.kind === "new" ? line.place.slot : 0,
     joinGroupId: line.place?.kind === "join" ? line.place.groupId : null,
     afterGroupId: line.place?.kind === "new" ? (line.place.afterGroupId ?? null) : null,
+    ...(line.place?.kind === "new" && line.place.beforeGroupId !== undefined
+      ? { beforeGroupId: line.place.beforeGroupId }
+      : {}),
   };
   const { product } = line;
   if (product.menuItemId === undefined) {
@@ -107,6 +110,7 @@ export function fromDraftLine(
               kind: "new" as const,
               slot: line.slot,
               ...(line.afterGroupId === null ? {} : { afterGroupId: line.afterGroupId }),
+              ...(line.beforeGroupId === undefined ? {} : { beforeGroupId: line.beforeGroupId }),
             },
           }
         : {}),

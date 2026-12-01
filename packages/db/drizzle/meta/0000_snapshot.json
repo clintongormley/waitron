@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f2211c8f-2c25-490f-ac2a-f0b6cbf6f9f5",
+  "id": "f52b16c5-a65f-422f-90ee-4f534457c421",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -4136,6 +4136,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "before_group_id": {
+          "name": "before_group_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "no_merge": {
           "name": "no_merge",
           "type": "integer",
@@ -4247,6 +4254,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "order_draft_lines_before_group_fk": {
+          "name": "order_draft_lines_before_group_fk",
+          "tableFrom": "order_draft_lines",
+          "tableTo": "order_groups",
+          "columnsFrom": [
+            "before_group_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "order_draft_lines_set_menu_fk": {
           "name": "order_draft_lines_set_menu_fk",
           "tableFrom": "order_draft_lines",
@@ -4279,6 +4299,10 @@
         "order_draft_lines_after_ck": {
           "name": "order_draft_lines_after_ck",
           "value": "\"order_draft_lines\".\"after_group_id\" is null or \"order_draft_lines\".\"slot\" >= 1"
+        },
+        "order_draft_lines_before_ck": {
+          "name": "order_draft_lines_before_ck",
+          "value": "\"order_draft_lines\".\"before_group_id\" is null or (\"order_draft_lines\".\"slot\" >= 1 and \"order_draft_lines\".\"after_group_id\" is null)"
         }
       }
     },

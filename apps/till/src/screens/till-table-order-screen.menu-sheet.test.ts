@@ -809,7 +809,12 @@ describe("till-table-order-screen: the menu sheet's header", () => {
     el.menus = [...el.menus, { ...el.menus[0]!, id: "menu-late", name: "Late", isDefault: false }];
     host.style.width = "800px";
     await resized(el);
-    for (const line of lines) expect(shown(found(el, line)), line).toBe(true);
+    for (const line of lines) {
+      const status = found(el, line);
+      expect(shown(status), line).toBe(true);
+      const style = getComputedStyle(status!);
+      expect([style.fontSize, style.color], line).toEqual(["13px", "rgb(1, 2, 3)"]);
+    }
     // Side by side, the lines keep the usual gap above the menu picker.
     const picker = browser(el).querySelector("till-menu-switcher")!.getBoundingClientRect();
     const gap = picker.top - found(el, ".service-period")!.getBoundingClientRect().bottom;

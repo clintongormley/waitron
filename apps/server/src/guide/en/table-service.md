@@ -662,9 +662,11 @@ new · +€36.50**: tap it to see the order and send it from there.
 On **Order**, the bottom of the screen keeps **Menu**, **Pay** with the bill's amount, and **Send**
 with the number of dishes it will send, such as **Send 5**. Each course heading in **New order**
 has a pill: **sends now** goes to the kitchen when you send, and **held · fire later** waits until
-you fire it. On the first order, Mains on its own sends now. With Drinks, Mains set to Hold is held.
-To have it prepared with the drinks, tick its dishes, tap **Move to…** and choose the course that
-sends now. **+ New course** holds the ticked dishes in a new course. After you send
+you fire it. On any round, send sharing plates and mains together to start the sharing plates and
+hold the mains. After you mark all earlier dishes served, tap **Fire** for the held mains. New mains
+can then send now. To prepare the mains with the sharing plates in the first place, tick them,
+tap **Move to…** and choose the course that sends now.
+**+ New course** holds the ticked dishes in a new course. After you send
 everything, a handheld stays on the table until you tap **Floor**.
 
 On a wider screen, such as a till's or a tablet's, the order sits in its own column to the right of

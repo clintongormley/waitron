@@ -346,7 +346,7 @@ export { DRAFT_SIDE_BY_SIDE_MIN_WIDTH };
 export interface SubmitDraftDetail {
   intent?: "pay-and-send";
   lines: GroupLine[];
-  groups: (DraftGroup & Pick<SubmitGroup, "joinGroupId" | "afterGroupId">)[];
+  groups: (DraftGroup & Pick<SubmitGroup, "joinGroupId" | "afterGroupId" | "beforeGroupId">)[];
   joinGroupId?: string;
   billId?: string;
   store: WorkingOrderStore;
@@ -4833,7 +4833,8 @@ export class TillTableOrderScreen extends LitElement {
           ({ place }) =>
             place?.kind === "new" &&
             place.slot === target.slot &&
-            place.afterGroupId === target.afterGroupId,
+            place.afterGroupId === target.afterGroupId &&
+            place.beforeGroupId === target.beforeGroupId,
         )
       )
         return;
