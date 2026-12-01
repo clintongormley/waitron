@@ -10,6 +10,11 @@ export type InvoiceScreen = HTMLElementTagNameMap["till-invoice-details-screen"]
 export const invoiceScreen = (el: TillApp): InvoiceScreen | null =>
   el.shadowRoot!.querySelector(INVOICE_SCREEN);
 
+/** The Full invoice button on the refusal Pay, Send and Hold show for a Counter basket over the
+ * simplified-invoice limit, or null. */
+export const refusalFullInvoice = (el: TillApp): HTMLElement | null =>
+  el.shadowRoot!.querySelector<HTMLElement>('[role="alert"] [data-over-limit-full-invoice]');
+
 /** The one message above the screen's foot, "" when there is none. */
 export function invoiceMessage(screen: Element): string {
   return [...screen.shadowRoot!.querySelectorAll("wt-foot-button-bar [data-error]")]

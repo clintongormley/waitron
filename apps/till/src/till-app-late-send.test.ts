@@ -1,4 +1,4 @@
-import { invoiceScreen } from "../test/invoice-screen.js";
+import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1965,9 +1965,7 @@ describe("counter pay", () => {
       await flush(el, 6);
       expect(invoiceScreen(el)).toBeNull();
       expect(paid()).not.toHaveBeenCalled();
-      el.shadowRoot!.querySelector<HTMLElement>(
-        '[role="alert"] [data-over-limit-full-invoice]',
-      )!.click();
+      refusalFullInvoice(el)!.click();
       await flush(el, 6);
 
       const recipient = invoiceScreen(el);

@@ -1,4 +1,4 @@
-import { invoiceScreen } from "../test/invoice-screen.js";
+import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import {
@@ -986,10 +986,6 @@ async function terraceRetrieve(overrides: Record<string, unknown> = {}) {
   const c = await toCounter(el);
   return { el, c, listZoneOffers: currentApi.listZoneOffers as typeof listZoneOffers };
 }
-
-/** The Full invoice button on the refusal Pay shows for a Counter basket over the limit. */
-const refusalFullInvoice = (el: TillApp) =>
-  el.shadowRoot!.querySelector<HTMLElement>('[role="alert"] [data-over-limit-full-invoice]');
 
 /** Pay refused the basket for the limit without opening the customer form; opens it from the
  * refusal's Full invoice. */

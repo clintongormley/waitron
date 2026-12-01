@@ -11,7 +11,7 @@ import {
   till,
 } from "../test/bill-pay-app.js";
 import { SPANISH_CUSTOMER, fill, useFullInvoice } from "../test/invoice-choice-requests-app.js";
-import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
+import { invoiceBack, invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import {
   cleanupWidgets,
   mountWidget,
@@ -251,8 +251,6 @@ async function mount(box: { api: object }) {
 const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
 const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>("p.error[role=alert]");
-const bannerButton = (el: TillApp) =>
-  banner(el)?.querySelector<HTMLElement>("[data-over-limit-full-invoice]") ?? null;
 const tender = (el: TillApp) => counter(el).shadowRoot!.querySelector("till-tender-pay")!;
 const payDialog = (el: TillApp) => el.shadowRoot!.querySelector("till-bill-pay-dialog");
 
@@ -304,12 +302,12 @@ describe("an over-limit walk-up at the Counter", () => {
 
       await pressPay(el);
       expect(banner(el)!.textContent).toContain(refusalText());
-      expect(bannerButton(el)!.textContent!.trim()).toBe(t("invoice.full"));
+      expect(refusalFullInvoice(el)!.textContent!.trim()).toBe(t("invoice.full"));
       expect(invoiceScreen(el)).toBeNull();
       expect(payDialog(el)).toBeNull();
       expect(box.api.parkOrder).not.toHaveBeenCalled();
 
-      await userEvent.click(bannerButton(el)!);
+      await userEvent.click(refusalFullInvoice(el)!);
       await useFullInvoice(el, await fillCustomer(el));
       expect(invoiceScreen(el)).toBeNull();
       expect(banner(el)).toBeNull();
@@ -350,7 +348,7 @@ describe("an over-limit walk-up at the Counter", () => {
     const el = await mount(box);
     await tap(el);
     await pressPay(el);
-    await userEvent.click(bannerButton(el)!);
+    await userEvent.click(refusalFullInvoice(el)!);
     await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
     await invoiceScreen(el)!.updateComplete;
     await userEvent.click(invoiceBack(invoiceScreen(el)!));
@@ -409,7 +407,7 @@ describe("an over-limit walk-up at the Counter", () => {
     await pressPay(el);
     await new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled)));
 
-    const button = bannerButton(el)!;
+    const button = refusalFullInvoice(el)!;
     const { x, y, width, height } = button.getBoundingClientRect();
     const hit = el.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2);
     expect(hit !== null && button.contains(hit)).toBe(true);
@@ -428,7 +426,7 @@ describe("an over-limit walk-up at the Counter", () => {
 
     await pressPay(el);
     expect(banner(el)!.textContent!.trim()).toBe(refusalText());
-    expect(bannerButton(el)).toBeNull();
+    expect(refusalFullInvoice(el)).toBeNull();
     expect(payDialog(el)).toBeNull();
     expect(box.api.parkOrder).not.toHaveBeenCalled();
   });
@@ -442,7 +440,7 @@ describe("an over-limit walk-up at the Counter", () => {
     await flush(el, 6);
 
     expect(banner(el)!.textContent).toContain(refusalText());
-    expect(bannerButton(el)).not.toBeNull();
+    expect(refusalFullInvoice(el)).not.toBeNull();
     expect(box.api.parkOrder).not.toHaveBeenCalled();
     expect(counter(el).store.lineCount).toBe(1);
   });
@@ -463,7 +461,7 @@ describe("an over-limit walk-up at the Counter", () => {
     await flush(el, 6);
 
     expect(banner(el)!.textContent).toContain(refusalText());
-    expect(bannerButton(el)).not.toBeNull();
+    expect(refusalFullInvoice(el)).not.toBeNull();
     expect(placeOrder).not.toHaveBeenCalled();
     expect(box.api.parkOrder).not.toHaveBeenCalled();
     expect(counter(el).store.lineCount).toBe(1);
@@ -474,7 +472,7 @@ describe("an over-limit walk-up at the Counter", () => {
     const el = await mount(box);
     await tap(el);
     await pressPay(el);
-    await userEvent.click(bannerButton(el)!);
+    await userEvent.click(refusalFullInvoice(el)!);
     await useFullInvoice(el, await fillCustomer(el, "First Customer"));
     box.loseNextAnswer();
     await pressPay(el);
@@ -500,7 +498,7 @@ describe("an over-limit walk-up at the Counter", () => {
     const el = await mount(box);
     await tap(el);
     await pressPay(el);
-    await userEvent.click(bannerButton(el)!);
+    await userEvent.click(refusalFullInvoice(el)!);
     await useFullInvoice(el, await fillCustomer(el, "First Customer"));
     box.loseNextAnswer();
     await pressPay(el);
@@ -798,7 +796,7 @@ describe("a park pressed again after its answer was lost", () => {
       const el = await mount(action === "Send" ? { api } : box);
       await tap(el);
       await press(el, "Hold");
-      await userEvent.click(bannerButton(el)!);
+      await userEvent.click(refusalFullInvoice(el)!);
       await useFullInvoice(el, await fillCustomer(el));
       box.loseNextAnswer();
       await press(el, action);
