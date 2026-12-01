@@ -190,7 +190,7 @@ full review path with two Codex angles; **the owner lands both.**
   dish's working line with no à la carte price): period, meal day, invoice, the set menu's name and its
   price, no worked-out VAT, and the row says the weights could not be read. Zero-price dish rows are never
   listed as lines on their own.
-- **D11. A correction is asked for explicitly (ruling while building, 2026-12-01).** The request carries
+- **D11. A correction is asked for explicitly (watcher, 2026-12-01 04:55).** The request carries
   `correction: true`; without it a day before today is refused as before. With it, a day on or after today
   is refused with the same day error. Why: D2 makes a correction permanent, and a page loaded before the
   venue's midnight and saved after it would otherwise record yesterday as a correction by its date alone.
