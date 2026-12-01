@@ -14,14 +14,14 @@ export type PackStatus = {
   latest: null | { number: number; madeAt: string; madeByName: string | null };
   cloudMissing: boolean;
   masterKey: null | { name: string; pack: number | null };
-  keep: null | { keyName: string; since: string };
+  keep: null | { keyName: string };
   backupsUseOlderKey: boolean;
 };
 
 /**
  * Backups made before the current master key took over still need the earlier keys, and the box
  * cannot know which of those copies (a kept archive, another box's, a person's own) still exist,
- * so the pack with the key just before the current one is named with no end date. Only a key
+ * so the pack with the key just before the current one is named with no date. Only a key
  * changed from the Backups card has a maker; a key with none is setup's, and any row before it
  * is a setup attempt whose key nobody was shown.
  */
@@ -29,7 +29,7 @@ async function keepOf(input: PackStatusInput): Promise<PackStatus["keep"]> {
   if (input.masterKey === null || input.masterKey.madeBy === null || input.record === null)
     return null;
   const keyName = await input.readKeyName(input.masterKey.number - 1);
-  return keyName === null ? null : { keyName, since: input.record.masterKeySince };
+  return keyName === null ? null : { keyName };
 }
 
 export async function packStatus(input: PackStatusInput): Promise<PackStatus> {

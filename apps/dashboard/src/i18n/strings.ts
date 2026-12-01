@@ -1820,7 +1820,7 @@ export const en = {
   "recovery_pack.up_to_date": "Recovery pack {number}, made on {date} by {name}, is up to date.",
   "recovery_pack.up_to_date_unnamed": "Recovery pack {number}, made on {date}, is up to date.",
   "recovery_pack.keep":
-    "Keep the pack with master key {name}, and every earlier pack, for as long as you keep backups made before {date}.",
+    "Keep the pack with master key {name}, and every earlier pack, for as long as you keep any backup that might need one of those keys.",
   "recovery_pack.out_of_date_cloud":
     "Recovery pack {number}, made on {date}, is out of date: it has no Waitron Cloud QR code.",
   "recovery_pack.make_new": "Print the recovery pack.",
@@ -1862,7 +1862,7 @@ export const en = {
   "recovery_pack.make_master_key": "Make a new master key",
   "master_key_dialog.heading": "Make a new master key?",
   "master_key_dialog.text":
-    "Do this only if the master key is lost, or someone who should not have it may have seen it. Backups made before now still need the old key. Keep the old pack, and every earlier pack, for as long as you keep those backups. The new key is shown once, in a new recovery pack.",
+    "Do this only if the master key is lost, or someone who should not have it may have seen it. Backups made before now still need the old key. Keep the old pack, and every earlier pack, for as long as you keep any backup that might need it. The new key is shown once, in a new recovery pack.",
   "master_key_dialog.make": "Make a new master key",
   "master_key_dialog.stop": "Stop",
   "master_key_shown.heading": "Recovery pack",
@@ -7011,7 +7011,7 @@ export const es: Record<StringKey, string> = {
   "recovery_pack.up_to_date_unnamed":
     "El paquete de recuperación {number}, hecho el {date}, está al día.",
   "recovery_pack.keep":
-    "Guarda el paquete con la clave maestra {name}, y todos los anteriores, mientras guardes copias de seguridad hechas antes del {date}.",
+    "Guarda el paquete con la clave maestra {name}, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.",
   "recovery_pack.out_of_date_cloud":
     "El paquete de recuperación {number}, hecho el {date}, no está al día: no tiene el código QR de Waitron Cloud.",
   "recovery_pack.make_new": "Imprime el paquete de recuperación.",
@@ -7052,7 +7052,7 @@ export const es: Record<StringKey, string> = {
   "recovery_pack.make_master_key": "Crear una clave maestra nueva",
   "master_key_dialog.heading": "¿Crear una clave maestra nueva?",
   "master_key_dialog.text":
-    "Hazlo solo si la clave maestra se ha perdido o si alguien que no debía ha podido verla. Las copias anteriores siguen necesitando la clave antigua. Guarda el paquete antiguo, y todos los anteriores, mientras guardes esas copias. La clave nueva se muestra una sola vez, en un paquete de recuperación nuevo.",
+    "Hazlo solo si la clave maestra se ha perdido o si alguien que no debía ha podido verla. Las copias anteriores siguen necesitando la clave antigua. Guarda el paquete antiguo, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitarla. La clave nueva se muestra una sola vez, en un paquete de recuperación nuevo.",
   "master_key_dialog.make": "Crear una clave maestra nueva",
   "master_key_dialog.stop": "Parar",
   "master_key_shown.heading": "Paquete de recuperación",

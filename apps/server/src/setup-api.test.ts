@@ -75,7 +75,6 @@ vi.mock("./backup-recovery-pack-output.js", async (original) => ({
         madeBy: null,
         cloudQr: false,
         masterKeyPack: 1,
-        masterKeySince: "",
       },
       revision: 0,
     };

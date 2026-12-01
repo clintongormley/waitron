@@ -1844,7 +1844,6 @@ describe("backup settings and the database module list round-trip", () => {
       madeBy: null,
       cloudQr: true,
       masterKeyPack: 2,
-      masterKeySince: "2026-10-12T15:00:00.000Z",
     };
     const source = join(stagingDir, "archive-venue");
     await seedModuleSettings(source, {});
@@ -1864,7 +1863,6 @@ describe("backup settings and the database module list round-trip", () => {
           number: 9,
           cloudQr: false,
           masterKeyPack: 9,
-          masterKeySince: "2026-11-01T10:00:00.000Z",
         }),
       );
     } finally {

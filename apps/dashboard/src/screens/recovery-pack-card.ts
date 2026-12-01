@@ -376,12 +376,7 @@ export class RecoveryPackCard extends LitElement {
         keep === null
           ? nothing
           : html`<div class="line warn" data-test="pack-keep">
-              <p>
-                ${fill("recovery_pack.keep", {
-                  name: keep.keyName,
-                  date: keepDate(keep.since, status.timeZone),
-                })}
-              </p>
+              <p>${fill("recovery_pack.keep", { name: keep.keyName })}</p>
             </div>`
       }
     `;

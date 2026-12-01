@@ -696,7 +696,6 @@ it("publication records recovery pack 1 as the venue's latest, showing the maste
     madeBy: null,
     cloudQr: false,
     masterKeyPack: 1,
-    masterKeySince: masterKey!.madeAt.toISOString(),
   });
 });
 

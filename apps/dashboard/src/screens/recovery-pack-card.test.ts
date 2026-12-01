@@ -360,23 +360,22 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
     expect(el.shadowRoot!.querySelector("[data-test=pack-keep]")).toBeNull();
   });
 
-  it("draws the keep line naming the earlier key, with no end date, and the day the current key took over", async () => {
+  it("draws the keep line naming the earlier key, with no date", async () => {
     setLocale(locale);
     const el = await mount(
       stubApi(
         status({
           latest: latest({ number: 4 }),
           masterKey: { name: "2026-11-23 · QZJV", pack: 4 },
-          // 00:30 on 23 December in Madrid, still the 22nd in UTC.
-          keep: { keyName: "2026-10-02 · RW7M", since: "2026-12-22T23:30:00.000Z" },
+          keep: { keyName: "2026-10-02 · RW7M" },
         }),
       ),
     );
     const keep = el.shadowRoot!.querySelector("[data-test=pack-keep]");
     expect(words(keep)).toBe(
       locale === "en-GB"
-        ? "Keep the pack with master key 2026-10-02 · RW7M, and every earlier pack, for as long as you keep backups made before 23 December 2026."
-        : "Guarda el paquete con la clave maestra 2026-10-02 · RW7M, y todos los anteriores, mientras guardes copias de seguridad hechas antes del 23 de diciembre de 2026.",
+        ? "Keep the pack with master key 2026-10-02 · RW7M, and every earlier pack, for as long as you keep any backup that might need one of those keys."
+        : "Guarda el paquete con la clave maestra 2026-10-02 · RW7M, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.",
     );
     expect(keep?.classList).toContain("warn");
     expect(line(el)).toBe(
@@ -403,27 +402,6 @@ describe("dates", () => {
     const el = await mount(stubApi(status({ timeZone, latest: latest({ madeAt }) })));
     expect(row(el, "last")).toBe(
       fill("recovery_pack.last_value", { number: "3", date: day, name: "Marta Puig" }),
-    );
-  });
-  it.each([
-    // 00:30 on 24 December at the venue; 23 December in any zone from UTC-11 to UTC+13.
-    ["Pacific/Kiritimati", "2026-12-23T10:30:00.000Z", "24 December 2026"],
-    // 23:30 on 23 December at the venue; 24 December in any zone from UTC to UTC+14.
-    ["Pacific/Pago_Pago", "2026-12-24T10:30:00.000Z", "23 December 2026"],
-  ])("of the keep line are the venue's (%s), not the browser's", async (timeZone, since, day) => {
-    setLocale("en-GB");
-    const el = await mount(
-      stubApi(
-        status({
-          timeZone,
-          latest: latest({ number: 4 }),
-          masterKey: { name: "2026-11-23 · QZJV", pack: 4 },
-          keep: { keyName: "2026-10-02 · RW7M", since },
-        }),
-      ),
-    );
-    expect(words(el.shadowRoot!.querySelector("[data-test=pack-keep]"))).toContain(
-      `for as long as you keep backups made before ${day}.`,
     );
   });
 });
@@ -1247,7 +1225,7 @@ it.each([
     "a keep line",
     status({
       latest: latest({ number: 4 }),
-      keep: { keyName: "2026-10-02 · RW7M", since: "2026-12-23T10:00:00.000Z" },
+      keep: { keyName: "2026-10-02 · RW7M" },
     }),
   ],
 ] as [string, RecoveryPackStatus][])("draws no emergency code row (%s)", async (_state, at) => {

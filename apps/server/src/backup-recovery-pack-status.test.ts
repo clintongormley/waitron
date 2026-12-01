@@ -8,7 +8,6 @@ const RECORD: PackRecord = {
   madeBy: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   cloudQr: false,
   masterKeyPack: 2,
-  masterKeySince: "2026-10-11T16:00:00.000Z",
 };
 
 const base: PackStatusInput = {
@@ -78,24 +77,20 @@ describe("keeping the pack with the earlier master key", () => {
   const keepWith = async (over: Partial<PackStatusInput> = {}) =>
     (await status({ masterKey: second, readKeyName, ...over })).keep;
 
-  it("names the key just before the current one, since the record's take-over time", async () => {
+  it("names the key just before the current one, and no date", async () => {
     readKeyName.mockClear();
-    expect(await keepWith()).toEqual({
-      keyName: "2026-10-01 · AAAA",
-      since: "2026-10-11T16:00:00.000Z",
-    });
+    expect(await keepWith()).toStrictEqual({ keyName: "2026-10-01 · AAAA" });
     expect(readKeyName.mock.calls).toEqual([[1]]);
   });
 
-  it("names the key just before a later key, with that later key's take-over time", async () => {
+  it("names the key just before a later key", async () => {
     readKeyName.mockClear();
     names.set(2, "2026-10-20 · BBBB");
     expect(
       await keepWith({
         masterKey: { number: 3, name: "2026-11-02 · CCCC", madeBy: RECORD.madeBy },
-        record: { ...RECORD, masterKeySince: "2026-11-02T10:00:00.000Z" },
       }),
-    ).toEqual({ keyName: "2026-10-20 · BBBB", since: "2026-11-02T10:00:00.000Z" });
+    ).toStrictEqual({ keyName: "2026-10-20 · BBBB" });
     expect(readKeyName.mock.calls).toEqual([[2]]);
   });
 

@@ -158,7 +158,6 @@ it("a saved pack reaches a subscriber of settings.recovery_pack", async () => {
         madeBy: null,
         cloudQr: false,
         masterKeyPack: 1,
-        masterKeySince: "2026-10-30T09:00:00.000Z",
       }),
     );
     expect(await readWithin(reader)).toBe(

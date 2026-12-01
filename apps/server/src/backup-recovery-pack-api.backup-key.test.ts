@@ -656,9 +656,6 @@ describe("a new master key takes over only once its pack's arrival is confirmed"
 
     const confirmed = await f.confirm(made);
     expect(confirmed.status).toBe(204);
-    // The box's last clock reading, taken by the confirm.
-    const confirmedAt = new Date(at).toISOString();
-    expect(confirmedAt).not.toBe(madeAt);
     const current = await withTransaction(suite.db, (tx) => readCurrentMasterKey(tx));
     expect(current).toMatchObject({
       number: 2,
@@ -680,7 +677,6 @@ describe("a new master key takes over only once its pack's arrival is confirmed"
       madeBy: admin.personId,
       cloudQr: false,
       masterKeyPack: 1,
-      masterKeySince: confirmedAt,
     });
     expect((await f.status()).newKeyWaiting).toBeUndefined();
   });

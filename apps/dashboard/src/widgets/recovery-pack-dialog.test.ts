@@ -258,14 +258,14 @@ describe("the form", () => {
     [
       "en-GB",
       "Make a new master key?",
-      "Do this only if the master key is lost, or someone who should not have it may have seen it. Backups made before now still need the old key. Keep the old pack, and every earlier pack, for as long as you keep those backups. The new key is shown once, in a new recovery pack.",
+      "Do this only if the master key is lost, or someone who should not have it may have seen it. Backups made before now still need the old key. Keep the old pack, and every earlier pack, for as long as you keep any backup that might need it. The new key is shown once, in a new recovery pack.",
       "Make a new master key",
       "Stop",
     ],
     [
       "es-ES",
       "¿Crear una clave maestra nueva?",
-      "Hazlo solo si la clave maestra se ha perdido o si alguien que no debía ha podido verla. Las copias anteriores siguen necesitando la clave antigua. Guarda el paquete antiguo, y todos los anteriores, mientras guardes esas copias. La clave nueva se muestra una sola vez, en un paquete de recuperación nuevo.",
+      "Hazlo solo si la clave maestra se ha perdido o si alguien que no debía ha podido verla. Las copias anteriores siguen necesitando la clave antigua. Guarda el paquete antiguo, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitarla. La clave nueva se muestra una sola vez, en un paquete de recuperación nuevo.",
       "Crear una clave maestra nueva",
       "Parar",
     ],

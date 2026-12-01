@@ -153,17 +153,10 @@ async function readCloudAddress(
   }
 }
 
-/** The typed key, refused unless it is the venue's current master key, as the pack prints it,
- * and when that key was made. */
-async function printedMasterKey(
-  tx: Transaction,
-  typed: string,
-): Promise<{ made: MadeMasterKey; madeAt: Date }> {
+/** The typed key, refused unless it is the venue's current master key, as the pack prints it. */
+async function printedMasterKey(tx: Transaction, typed: string): Promise<MadeMasterKey> {
   const { bytes, current } = await checkTypedMasterKey(tx, typed);
-  return {
-    made: { masterKey: encodeMasterKeyCode(bytes), masterKeyName: current.name },
-    madeAt: current.madeAt,
-  };
+  return { masterKey: encodeMasterKeyCode(bytes), masterKeyName: current.name };
 }
 
 type MakeInput = {
@@ -185,11 +178,9 @@ async function makePack(
   const { request, madeAt, newMasterKey } = input;
   await authorizeManager(tx, { managementSessionId: input.token, permission: "system.manage" });
   await requireFreshManagementSignIn(tx, input.token);
-  const printed =
-    newMasterKey === undefined
-      ? await printedMasterKey(tx, (request as { masterKey: string }).masterKey)
-      : undefined;
-  const masterKey = newMasterKey?.made ?? printed!.made;
+  const masterKey =
+    newMasterKey?.made ??
+    (await printedMasterKey(tx, (request as { masterKey: string }).masterKey));
   const venue = await readVenue(tx);
   const { number, record: previous, revision } = await nextPackNumber(tx);
   const { pdf, cloudQr } = await drawRecoveryPack(
@@ -201,7 +192,7 @@ async function makePack(
     },
     { cloudAddress: deps.cloud?.isPrimary() ? input.cloudAddress : null, masterKey },
   );
-  if (printed !== undefined)
+  if (newMasterKey === undefined)
     await savePackRecord(
       tx,
       {
@@ -210,7 +201,6 @@ async function makePack(
         madeBy: input.personId,
         cloudQr,
         masterKeyPack: previous?.masterKeyPack ?? number,
-        masterKeySince: previous?.masterKeySince ?? printed.madeAt.toISOString(),
       },
       revision,
     );
@@ -414,7 +404,6 @@ export function mountBackupRecoveryPackMakeApi(
         madeBy: waiting.personId,
         cloudQr: waiting.cloudQr,
         masterKeyPack: number,
-        masterKeySince: deps.now().toISOString(),
       });
     });
     holder.forget();

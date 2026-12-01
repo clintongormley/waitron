@@ -284,7 +284,6 @@ it("records recovery pack 1 beside the installed key, once across a publication 
     madeBy: null,
     cloudQr: false,
     masterKeyPack: 1,
-    masterKeySince: record!.madeAt,
   });
   const madeAt = Date.parse(record!.madeAt);
   expect(madeAt).toBeGreaterThanOrEqual(before);
@@ -363,7 +362,6 @@ it("a re-run finds master key row 1 and writes nothing", async () => {
     madeBy: null,
     cloudQr: false,
     masterKeyPack: 1,
-    masterKeySince: masterKey!.madeAt.toISOString(),
   });
   const masterKeys = await storedMasterKeys();
   const keys = await storedKeys();
