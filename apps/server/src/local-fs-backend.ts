@@ -107,7 +107,10 @@ export class LocalFsBackend implements StorageBackend {
       signal.throwIfAborted();
       if (info.isFile()) out.push({ key: name, size: info.size, mtimeMs: info.mtimeMs });
     }
-    return out.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    // Archive keys start with the run's timestamp, so prefer the higher key when mtimes tie.
+    return out.sort(
+      (a, b) => b.mtimeMs - a.mtimeMs || (a.key < b.key ? 1 : a.key > b.key ? -1 : 0),
+    );
   }
 
   async delete(key: string, call: StorageCall): Promise<void> {
