@@ -84,21 +84,35 @@ async function settled(el: TillTableStatus): Promise<void> {
   if (notice) await notice.updateComplete;
 }
 
-it("shows the forgotten dish in the danger band and still offers to snooze the table warning", async () => {
-  const p = party();
-  const { el } = await mountBand({
-    party: p,
-    tables: [
-      row(p, { timingBand: "forgotten", signals: [{ ...noOrderWarning(), kind: "quiet_table" }] }),
-    ],
-    canSnoozeWarnings: true,
-  });
-  expect(band(el)?.getAttribute("data-fill")).toBe("danger");
-  expect(words(el)).toContain("Forgotten");
-  const action = band(el)?.querySelector("[data-warning-snooze]");
-  expect(action?.textContent).toContain("Snooze 5 min");
-  expect(action?.textContent).toContain("Check the table");
-});
+it.each([true, false])(
+  "puts the quiet-table warning below Forgotten with Snooze permission %s",
+  async (canSnoozeWarnings) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-10T11:10:00Z"));
+    const p = party();
+    const { el } = await mountBand({
+      party: p,
+      tables: [
+        row(p, {
+          timingBand: "forgotten",
+          signals: [{ kind: "quiet_table", dueAt: "2026-10-10T11:00:00Z" }],
+        }),
+      ],
+      canSnoozeWarnings,
+    });
+    const bands = [...el.shadowRoot!.querySelectorAll("[data-table-warning-band]")];
+    expect(
+      bands.map((strip) => [
+        strip.getAttribute("data-fill"),
+        strip.firstElementChild?.textContent?.trim(),
+        strip.querySelector("button")?.textContent?.trim() ?? null,
+      ]),
+    ).toEqual([
+      ["danger", "Forgotten", null],
+      ["warning", "Check the table · 10 min", canSnoozeWarnings ? "Snooze 5 min" : null],
+    ]);
+  },
+);
 
 it("updates the warning’s elapsed minutes while the order stays open", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });

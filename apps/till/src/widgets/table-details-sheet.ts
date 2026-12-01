@@ -11,7 +11,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { countText, named, t } from "../i18n/t.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
-import { mapLook, readyText } from "../state/floor-look.js";
+import { readyText } from "../state/floor-look.js";
 import { seatsFor } from "../state/floor-map.js";
 import { type SheetAction, sheetActions, shownUnder } from "../state/floor-today.js";
 import { fireWarningWords, reminderDueAt } from "../state/release-reminder.js";
@@ -132,11 +132,10 @@ export function tableMenuDetails(
   { now, savedName, showBillRequestChip }: TableMenuDetailsOptions,
 ): TemplateResult | typeof nothing {
   const party = table.party;
-  const bandShowsWarning = party !== null && mapLook([table], now).top === "table-warning";
   const chips = byPrecedence(
     signalChips(table.signals, { now }).filter(
       (chip) =>
-        (!bandShowsWarning || chip.key !== "table-warning") &&
+        (party === null || chip.key !== "table-warning") &&
         (showBillRequestChip || chip.key !== "bill-requested"),
     ),
     (chip) => chipState(chip, table.signals),

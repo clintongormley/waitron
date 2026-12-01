@@ -211,11 +211,11 @@ export const floorTableMenuStyles = css`
     font-size: var(--wt-menu-row-label-size);
     font-weight: var(--wt-font-weight-bold);
   }
-  .table-warning-band,
+  .table-warning-bands,
   .table-menu-actions {
     margin-inline: var(--wt-space-4);
   }
-  .table-warning-band {
+  .table-warning-bands {
     margin-block-end: var(--wt-space-2);
   }
   .table-menu-actions {

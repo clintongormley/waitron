@@ -170,6 +170,7 @@ describe("mapLook", () => {
       job: { text: "Collect from Bar", time: "9 min", compact: "Bar", compactTime: "9′" },
     });
     expect(pinLook(members, now)).toEqual({
+      top: "ready",
       fill: "danger",
       icon: "floor-ready",
       text: "Collect from Bar",
@@ -864,6 +865,7 @@ describe("mapLook's description", () => {
 describe("pinLook", () => {
   it("says the order warning with the minutes since it fell due", () => {
     expect(pinLook([table({ signals: [noOrderWarning(inMinutes(-5))] })], now)).toEqual({
+      top: "table-warning",
       fill: "warning",
       icon: "floor-timer",
       text: "Take the order · 5 min",
@@ -876,16 +878,19 @@ describe("pinLook", () => {
 
   it("the pin says the top job with its own icon and the map's fill", () => {
     expect(pin([table({ signals: [bill], readyToServe: 2 })])).toEqual({
+      top: "ready",
       fill: "bill",
       icon: "floor-ready",
       text: readyText(2),
     });
     expect(pin([table({ pendingToServe: 3 })])).toEqual({
+      top: "nothing-needed",
       fill: "calm",
       icon: "floor-check",
       text: en["floor.nothing_needed"],
     });
     expect(pin([table({ party: due(4), signals: [held(2)] })])).toEqual({
+      top: "held",
       fill: "calm",
       icon: "floor-held",
       text: en["floor.held"].replace("{n}", "2"),
@@ -901,6 +906,7 @@ describe("pinLook", () => {
     for (const order of [members, [...members].reverse()]) {
       expect(pin(order).fill).toBe(mapLook(order, now).fill);
       expect(pin(order)).toEqual({
+        top: "overdue",
         fill: "bill",
         icon: "floor-timer",
         text: en["signal.wait_overdue"],
@@ -909,8 +915,14 @@ describe("pinLook", () => {
   });
 
   it("a free table is free, a booked free one reserved", () => {
-    expect(pin([table(free)])).toEqual({ fill: "free", icon: null, text: en["floor.free"] });
+    expect(pin([table(free)])).toEqual({
+      top: "free",
+      fill: "free",
+      icon: null,
+      text: en["floor.free"],
+    });
     expect(pin([table({ ...free, nextReservation: { time: "20:30" } })])).toEqual({
+      top: "reserved",
       fill: "reserved",
       icon: null,
       text: `${en["floor.reserved"]} 20:30`,
@@ -919,6 +931,7 @@ describe("pinLook", () => {
 
   it("a table with no state says nothing", () => {
     expect(pin([table({ ...free, state: "open-tab" })])).toEqual({
+      top: undefined,
       fill: "plain",
       icon: null,
       text: "",
@@ -927,11 +940,13 @@ describe("pinLook", () => {
 
   it("a party is Nothing needed and a delivery seated, even when booked", () => {
     expect(pin([table({ nextReservation: { time: "20:30" } })])).toEqual({
+      top: "nothing-needed",
       fill: "calm",
       icon: "floor-check",
       text: en["floor.nothing_needed"],
     });
     expect(pin([table({ ...free, state: "delivery-pending", pendingDeliveries: 2 })])).toEqual({
+      top: "delivery",
       fill: "seated",
       icon: "floor-step",
       text: `2 ${en["floor.pending_delivery"]}`,
@@ -941,6 +956,7 @@ describe("pinLook", () => {
   it("a bill beats seated, and beats needs clearing", () => {
     expect(pin([table({ signals: [bill] })]).text).toBe(en["signal.bill_requested"]);
     expect(pin([table({ condition: "needs_clearing", signals: [bill] })])).toEqual({
+      top: "bill",
       fill: "bill",
       icon: "floor-bill",
       text: en["signal.bill_requested"],
@@ -949,17 +965,20 @@ describe("pinLook", () => {
 
   it("collection takes the pin over a forgotten wait, while an overdue wait can still lead", () => {
     expect(pin([table({ readyToServe: 2 })])).toEqual({
+      top: "ready",
       fill: "ready",
       icon: "floor-ready",
       text: readyText(2),
     });
     expect(pin([table({ readyToServe: 2, timingBand: "forgotten" })])).toEqual({
+      top: "ready",
       fill: "danger",
       icon: "floor-ready",
       text: readyText(2),
     });
     expect(pin([table({ signals: [wait("forgotten")], readyToServe: 2 })]).text).toBe(readyText(2));
     expect(pin([table({ timingBand: "overdue" })])).toEqual({
+      top: "overdue",
       fill: "calm",
       icon: "floor-timer",
       text: en["signal.wait_overdue"],
@@ -972,7 +991,12 @@ describe("pinLook", () => {
     );
     expect(
       pin([table({ id: "a", signals: [bill] }), table({ id: "b", timingBand: "forgotten" })]),
-    ).toEqual({ fill: "danger", icon: "floor-timer", text: en["floor.forgotten"] });
+    ).toEqual({
+      top: "forgotten",
+      fill: "danger",
+      icon: "floor-timer",
+      text: en["floor.forgotten"],
+    });
   });
 
   it("says one ready dish in the singular", () => {
@@ -1011,22 +1035,26 @@ describe("pinLook", () => {
 
   it("a table that needs moving says Move's words over the next fill, and a bill beats it", () => {
     expect(pin([table({ ...free, today: moving })])).toEqual({
+      top: "moving",
       fill: "free",
       icon: "floor-move",
       text: en["floor.needs_moving"],
     });
     expect(pin([table({ ...free, today: moving, nextReservation: { time: "20:30" } })])).toEqual({
+      top: "moving",
       fill: "reserved",
       icon: "floor-move",
       text: en["floor.needs_moving"],
     });
     expect(pin([table({ ...free, condition: "needs_clearing", today: moving })])).toEqual({
+      top: "clearing",
       fill: "plain",
       icon: "floor-clear",
       text: en["floor.needs_clearing"],
     });
     const billed = table({ id: "b", signals: [bill] });
     expect(pin([billed, table({ id: "a", ...free, today: moving })])).toEqual({
+      top: "bill",
       fill: "bill",
       icon: "floor-bill",
       text: en["signal.bill_requested"],

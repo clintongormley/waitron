@@ -555,8 +555,9 @@ already have succeeded.
 ## Take the order {#service-steps}
 
 Look for **Take the order** on the floor when a seated table is still waiting for its first order.
-Open the table to take the order. If the guests need more time, tap **Snooze 5 min** on the Floor
-card, in the table menu or at the top of the order. Send the order to clear the warning, including when you hold dishes for later.
+Open the table to take the order. If the guests need more time, tap **Snooze 5 min** next to
+**Take the order**, on the Floor card, in the table menu or at the top of the order. Send the
+order to clear the warning, including when you hold dishes for later.
 
 In the dashboard, open **Tables** for a department that takes orders at tables. Set a delay under
 **No order yet** or choose **Off** to turn off the warning. Select **Save**.
@@ -564,8 +565,8 @@ In the dashboard, open **Tables** for a department that takes orders at tables. 
 ## Check the table {#quiet-table}
 
 Look for **Check the table** on the floor when a seated party has been quiet. Open the table to
-check on the guests. Tap **Snooze 5 min** on the Floor card, in the table menu or at the top of
-the order to come back later.
+check on the guests. Tap **Snooze 5 min** next to **Check the table**, on the Floor card, in the
+table menu or at the top of the order to come back later.
 
 To change how long the table can go quiet, set **Quiet table** on the department's **Tables** tab in
 the dashboard. Choose **Off** to turn the warning off there, then select **Save**.

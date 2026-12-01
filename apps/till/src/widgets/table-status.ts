@@ -5,9 +5,21 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
-import { nextMapJobMinute, pinLook, readyCount, readyText } from "../state/floor-look.js";
+import {
+  nextMapJobMinute,
+  pinLook,
+  readyCount,
+  readyText,
+  type PinLook,
+} from "../state/floor-look.js";
 import { lateBand } from "../state/table-precedence.js";
-import { signalOf, tableWarning, warningLabel, warningWords } from "../state/table-signals.js";
+import {
+  signalOf,
+  tableWarning,
+  warningLabel,
+  warningWords,
+  type TableWarning,
+} from "../state/table-signals.js";
 import { delayUntil } from "../state/release-reminder.js";
 import { snoozeWarningDetail } from "./step-chip.js";
 
@@ -34,6 +46,10 @@ function flashMessage(rows: readonly TableState[]): string {
 }
 
 export const tableWarningBandStyles = css`
+  .table-warning-bands {
+    display: grid;
+    gap: var(--wt-space-2);
+  }
   .table-warning-band {
     display: flex;
     flex-wrap: wrap;
@@ -73,28 +89,39 @@ export const tableWarningBandStyles = css`
     font: inherit;
     cursor: pointer;
   }
-  .table-warning-band button small {
-    display: block;
-    font-size: var(--wt-font-size-sm);
-    font-weight: var(--wt-font-weight-normal);
-  }
   .table-warning-band button:focus-visible {
     outline: var(--wt-focus-ring);
   }
 `;
 
+type WarningTarget = { table: TableState; warning: TableWarning };
+
 export function tableWarningBand(tables: readonly TableState[], now: number, canSnooze: boolean) {
-  const { fill, icon, text } = pinLook(tables, now);
+  const primary = pinLook(tables, now);
+  const { fill, top } = primary;
   if (fill !== "warning" && fill !== "danger" && fill !== "bill" && fill !== "ready")
     return nothing;
-  const eligible = canSnooze
-    ? tables
-        .flatMap((table) => {
-          const warning = table.party === null ? undefined : tableWarning(table.signals);
-          return warning === undefined ? [] : [{ table, warning }];
-        })
-        .sort((a, b) => Date.parse(a.warning.dueAt) - Date.parse(b.warning.dueAt))[0]
-    : undefined;
+  const target = tables
+    .flatMap((table) => {
+      const warning = table.party === null ? undefined : tableWarning(table.signals);
+      return warning === undefined ? [] : [{ table, warning }];
+    })
+    .sort((a, b) => Date.parse(a.warning.dueAt) - Date.parse(b.warning.dueAt))[0];
+  const snooze = canSnooze ? target : undefined;
+  return html`<div class="table-warning-bands">
+    ${warningStrip(primary, top === "table-warning" ? snooze : undefined)}
+    ${
+      top === "table-warning" || target === undefined
+        ? nothing
+        : warningStrip(
+            { fill: "warning", icon: "floor-timer", text: warningWords(target.warning, now) },
+            snooze,
+          )
+    }
+  </div>`;
+}
+
+function warningStrip({ fill, icon, text }: Omit<PinLook, "top">, snooze?: WarningTarget) {
   return html`<div
     class="table-warning-band"
     data-table-warning-band
@@ -105,17 +132,17 @@ export function tableWarningBand(tables: readonly TableState[], now: number, can
       >${icon === null ? nothing : html`<wt-icon name=${icon} size="sm" aria-hidden="true"></wt-icon>`}${text}</span
     >
     ${
-      eligible === undefined
+      snooze === undefined
         ? nothing
         : html`<button
             type="button"
             data-warning-snooze
-            aria-label=${`${t("floor.snooze_warning")} · ${warningLabel(eligible.warning)}`}
+            aria-label=${`${t("floor.snooze_warning")} · ${warningLabel(snooze.warning)}`}
             @click=${(event: Event) => {
               event.stopPropagation();
               event.currentTarget!.dispatchEvent(
                 new CustomEvent("table-warning-snooze", {
-                  detail: snoozeWarningDetail(eligible.table, eligible.warning),
+                  detail: snoozeWarningDetail(snooze.table, snooze.warning),
                   bubbles: true,
                   composed: true,
                 }),
@@ -123,11 +150,6 @@ export function tableWarningBand(tables: readonly TableState[], now: number, can
             }}
           >
             ${t("floor.snooze_warning")}
-            ${
-              text === warningWords(eligible.warning, now)
-                ? nothing
-                : html`<small>${warningLabel(eligible.warning)}</small>`
-            }
           </button>`
     }
   </div>`;

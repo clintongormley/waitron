@@ -588,8 +588,9 @@ La primera petición puede haberse completado.
 ## Tomar nota {#service-steps}
 
 Busca **Tomar nota** en el plano cuando una mesa ocupada aún espera su primer pedido. Abre la mesa
-para tomar nota. Si los clientes necesitan más tiempo, toca **Posponer 5 min** en la tarjeta de la
-mesa, en su menú o en la parte superior del pedido. Envía el pedido para quitar el aviso, incluso si dejas platos para después.
+para tomar nota. Si los clientes necesitan más tiempo, toca **Posponer 5 min** junto a
+**Tomar nota**, en la tarjeta de la mesa, en su menú o en la parte superior del pedido. Envía el
+pedido para quitar el aviso, incluso si dejas platos para después.
 
 En el panel, abre **Mesas** en un departamento que tome pedidos en mesa. Elige el tiempo de espera
 en **Sin pedido** o selecciona **Desactivado** para quitar el aviso. Pulsa **Guardar**.
@@ -597,8 +598,8 @@ en **Sin pedido** o selecciona **Desactivado** para quitar el aviso. Pulsa **Gua
 ## Pasar por la mesa {#quiet-table}
 
 Busca **Pasar por la mesa** en el plano cuando lleve un rato sin actividad. Abre la mesa para
-atender a los clientes. Toca **Posponer 5 min** en la tarjeta de la mesa, en su menú o en la parte
-superior del pedido para volver más tarde.
+atender a los clientes. Toca **Posponer 5 min** junto a **Pasar por la mesa**, en la tarjeta de la
+mesa, en su menú o en la parte superior del pedido para volver más tarde.
 
 Para cambiar cuánto tiempo puede pasar sin actividad, ajusta **Mesa sin actividad** en la pestaña
 **Mesas** del departamento en el panel. Elige **Desactivado** para quitar el aviso y pulsa

@@ -666,15 +666,23 @@ describe("till-table-details-sheet", () => {
       expect(menu.shadowRoot!.activeElement).toBe(surface);
     });
 
-    it("keeps the first-order warning visible when a forgotten dish leads the band", async () => {
+    it("puts the first-order warning and its Snooze on their own strip beneath Forgotten", async () => {
       const el = await mount({
         table: { ...warned, timingBand: "forgotten" },
         canSnoozeWarnings: true,
         now,
       });
-      expect(text(el, "[data-table-warning-band]")).toContain("Forgotten");
-      expect(find(el, "[data-warning-snooze]")).not.toBeNull();
-      expect(text(el, '[data-chip="table-warning"]')).toBe("Take the order · 5 min");
+      const bands = [...el.shadowRoot!.querySelectorAll("[data-table-warning-band]")];
+      expect(
+        bands.map((strip) => [
+          strip.firstElementChild?.textContent?.trim(),
+          strip.querySelector("button")?.textContent?.trim() ?? null,
+        ]),
+      ).toEqual([
+        ["Forgotten", null],
+        ["Take the order · 5 min", "Snooze 5 min"],
+      ]);
+      expect(find(el, '[data-chip="table-warning"]')).toBeNull();
     });
 
     it("shows the warning to a device that cannot snooze it", async () => {
