@@ -1,5 +1,4 @@
 import { html, type TemplateResult } from "lit";
-import { ref } from "lit/directives/ref.js";
 import { formatMoney } from "@waitron/shared";
 import type { TillZoneMenu } from "../api/menu-api.js";
 import type { TableState } from "../api/floor-api.js";
@@ -27,11 +26,6 @@ const chooseFullInvoice = (event: Event): void => {
   event.currentTarget!.dispatchEvent(
     new CustomEvent("choose-invoice", { bubbles: true, composed: true }),
   );
-};
-
-const bringIntoView = (button?: Element): void => {
-  if (button !== undefined)
-    requestAnimationFrame(() => button.scrollIntoView({ block: "nearest" }));
 };
 
 export function errorText(
@@ -144,7 +138,6 @@ export function errorText(
               variant="secondary"
               size="sm"
               data-over-limit-full-invoice
-              ${ref(bringIntoView)}
               @click=${chooseFullInvoice}
               >${t("invoice.full")}</wt-button
             ></span

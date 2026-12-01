@@ -384,6 +384,37 @@ describe("an over-limit walk-up at the Counter", () => {
     expect(banner(el)).toBeNull();
   });
 
+  it("on a phone, Pay's refusal under a long basket shows its Full invoice button where staff can tap it", async () => {
+    await page.viewport(390, 844);
+    const el = await mount(fakeBox());
+    for (let index = 0; index < 25; index++)
+      counter(el).store.addProduct(
+        {
+          ...product,
+          id: `${product.id}-${index}`,
+          name: `Lunch ${index}`,
+          menuItemId: `offer-${product.id}`,
+          menuId,
+          pricingUnit: "each",
+          unitPrice: product.price,
+          category: null,
+          allergens: null,
+        },
+        "1",
+      );
+    await flush(el);
+    expect(counter(el).store.lineCount).toBe(25);
+    tender(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.scrollIntoView();
+
+    await pressPay(el);
+    await new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled)));
+
+    const button = bannerButton(el)!;
+    const { x, y, width, height } = button.getBoundingClientRect();
+    const hit = el.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2);
+    expect(hit !== null && button.contains(hit)).toBe(true);
+  });
+
   it("with full invoices off, the dish goes in and Pay shows the refusal without a button, saving nothing", async () => {
     const box = fakeBox();
     box.api.getTill.mockResolvedValue({
