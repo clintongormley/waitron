@@ -303,6 +303,8 @@ Drag is never the only way:
 
 - Holding a row to select, and the selecting header.
 - `af` 3's tick boxes in the grips' place.
+- Drawing the grip again under 315 px (`draft-row.ts`'s `@container (width < 315px)`, added by 9c-1b)
+  once the tick box leaves the row.
 - `bi` 1's foot: the bin, **Move** and its "Move to" sheet, **Send these N now**, Comp, Void, Move to
   station.
 - Retiring the draft bar. 9d's bin calls 9c-2's removal, hold and bar.
