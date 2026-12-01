@@ -1,6 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { floorMapFillStyles } from "@waitron/ui";
-import { formatMoney } from "@waitron/shared";
+import { decimal, formatMoney } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import { trackDialog } from "./track-dialog.js";
@@ -10,13 +10,17 @@ import type { StringKey } from "../i18n/strings.js";
 import { mapLook } from "../state/floor-look.js";
 import { needsMovingToday } from "../state/floor-today.js";
 import { seatsFor } from "../state/floor-map.js";
+import { owing } from "../state/bill-state.js";
+import { tableStillToPay, unsentAdds, withLeftUnsent } from "../state/foot-amounts.js";
 
 export interface FloorMenuPrimary {
   label: StringKey;
   run(): void;
 }
 
-interface FloorDetailsOptions {
+export type PendingFloorDraftSave = (partyId: string) => Promise<boolean> | undefined;
+
+export interface FloorDetailsOptions {
   table: TableState;
   heading: string;
   savedName: string | null;
@@ -27,6 +31,7 @@ interface FloorDetailsOptions {
   tables: readonly TableState[];
   offersJoinWith: boolean;
   api: TillApi | undefined;
+  pendingDraftSave: PendingFloorDraftSave | undefined;
   billBusy: boolean;
   choose: (action: FloorPartyAction, partyId: string) => void;
   requestBill: (party: TableParty, requested: boolean) => void;
@@ -47,6 +52,7 @@ export function floorDetailsSheet(options: FloorDetailsOptions): TemplateResult 
     .tables=${options.tables}
     .offersJoinWith=${options.offersJoinWith}
     .api=${options.api}
+    .pendingDraftSave=${options.pendingDraftSave}
     .billBusy=${options.billBusy}
     .choosePartyAction=${options.choose}
     .requestPartyBill=${options.requestBill}
@@ -61,6 +67,29 @@ export function floorDetailsSheet(options: FloorDetailsOptions): TemplateResult 
 export function floorMenuHeading(table: TableState, heading: string): string {
   const name = table.party?.name;
   return name && name !== heading ? `${heading} · ${name}` : heading;
+}
+
+export async function readFloorTableOwes(
+  api: TillApi,
+  party: TableParty,
+  saveWasPending: boolean,
+  signal: AbortSignal,
+) {
+  const bills = await api.getPartyBills(party.id, { signal });
+  const unpaid = bills.filter((bill) => owing(bill) && !bill.leftUnpaid);
+  const bill = unpaid[0];
+  if (
+    unpaid.length !== 1 ||
+    bill?.status !== "open" ||
+    signal.aborted ||
+    (!saveWasPending && !party.unsentDrafts.some(({ billId }) => billId === bill.workingOrderId))
+  )
+    return tableStillToPay(bills, undefined, "0");
+  const quote = await api.getDraftPreview(party.id, bill.workingOrderId, { signal });
+  if (quote.billId !== bill.workingOrderId || quote.billRevision !== bill.revision)
+    return undefined;
+  const adds = unsentAdds(bill, decimal(bill.total), [], quote.total);
+  return tableStillToPay(withLeftUnsent(bills, bill.workingOrderId, adds), undefined, "0");
 }
 
 function summary(table: TableState, outstanding: string | null | undefined): string {

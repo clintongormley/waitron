@@ -9,6 +9,8 @@ import {
   draft,
   emit,
   flush,
+  floor,
+  menu,
   mountApp,
   openTable,
   party,
@@ -17,7 +19,7 @@ import {
   table,
 } from "../test/allergy-app-fixture.js";
 import { liveReadFixture } from "../test/live-connection.js";
-import { checkBill, tabBill } from "../test/party-app-fixture.js";
+import { checkBill, tabBill, tabLine, zone } from "../test/party-app-fixture.js";
 import {
   closePartyMenu,
   openPartyMenu,
@@ -365,3 +367,126 @@ it("reads the bills again after leaving a bill emptied by an edit not yet saved"
   expect(order.orderId).toBe("wo-check");
   expect(stillToPay(order)).toBe(formatMoney("44.00", "en"));
 });
+
+it.each([1, 2])(
+  "shows the same €44.00 on Floor and in the order with %i unpaid bills",
+  async (count) => {
+    let bill: PartyBill = {
+      ...tabBill,
+      total: count === 1 ? "38.50" : "8.50",
+      outstanding: count === 1 ? "38.50" : "8.50",
+    };
+    const seated = {
+      ...table("t4", "4", party({ billCount: count, outstanding: "38.50" })),
+      today: {
+        placement: { x: 1, y: 1, width: 2, height: 2, shape: "round" as const, rotation: 0 },
+        seats: 4,
+        fixed: false,
+        takenOff: false,
+        joinId: null,
+        joinSeats: null,
+        zoneRevision: 0,
+      },
+    };
+    const saved = () =>
+      server.drafts.find(({ billId, lines }) => billId === bill.workingOrderId && lines.length > 0);
+    const getDraftPreview = vi.fn(async () => ({
+      billId: bill.workingOrderId,
+      billRevision: bill.revision,
+      draftId: saved()?.id ?? null,
+      draftRevision: saved()?.revision ?? null,
+      exact: true,
+      total: saved() ? (bill.total === "40.00" ? "45.50" : "44.00") : bill.total,
+      discounts: [],
+      menus: [],
+      copies: [],
+      lines: [],
+    }));
+    let finishSave!: () => void;
+    const saving = new Promise<void>((resolve) => {
+      finishSave = resolve;
+    });
+    const saveDraft = server.saveDraft.getMockImplementation()!;
+    server.saveDraft.mockImplementation(async (partyId, save) => {
+      if (save.lines.length > 0) await saving;
+      return saveDraft(partyId, save);
+    });
+    const { el } = await mountApp({
+      getTablesState: vi.fn().mockResolvedValue([seated]),
+      listZones: vi.fn().mockResolvedValue([{ ...zone, hasPlan: true }]),
+      getPartyBills: vi.fn(async () =>
+        count === 1
+          ? [bill]
+          : bill.status === "settled"
+            ? [bill, { ...checkBill, status: "settled", outstanding: "0.00" }]
+            : [{ ...bill, unsentAmount: saved() ? "5.50" : undefined }, checkBill],
+      ),
+      getTabLines: vi.fn().mockResolvedValue({
+        lines: [{ ...tabLine, unitPriceGross: bill.total }],
+        revision: bill.revision,
+      }),
+      listZoneOffers: vi.fn().mockResolvedValue(menu("v1", { Steak: "5.50" })),
+      ...(count === 1 ? { getDraftPreview } : {}),
+    });
+    const order = await openTable(el);
+    await showView(order, "menu");
+    await addDish(el);
+    await openPartyMenu(order);
+    expect(order.shadowRoot!.querySelector("[data-table-summary]")?.textContent).toContain(
+      "€44.00",
+    );
+    await closePartyMenu(order);
+    emit(order, "back-to-floor");
+    await vi.waitFor(() =>
+      expect(floor(el)?.shadowRoot?.querySelector("wt-floor-map")).toBeTruthy(),
+    );
+    const root = floor(el)!.shadowRoot!;
+    emit(root.querySelector("wt-floor-map")!, "wt-table-details", { tableId: "t4" });
+    const floorAmount = () =>
+      root
+        .querySelector("till-table-details-sheet")
+        ?.shadowRoot?.querySelector("[data-table-summary]")?.textContent;
+    try {
+      await expect.poll(floorAmount).toContain("€38.50");
+      expect(api.getPartyBills?.mock.calls.some(([, options]) => options?.signal)).toBe(false);
+    } finally {
+      finishSave();
+    }
+    await expect.poll(floorAmount).toContain("€44.00");
+
+    bill = {
+      ...bill,
+      total: count === 1 ? "40.00" : "10.00",
+      outstanding: count === 1 ? "40.00" : "10.00",
+      revision: bill.revision + 1,
+    };
+    api.getTablesState!.mockResolvedValue([
+      {
+        ...seated,
+        party: {
+          ...seated.party!,
+          outstanding: "40.00",
+          unsentDrafts: [
+            {
+              billId: bill.workingOrderId,
+              billNumber: 1,
+              ownerId: "clerk",
+              ownerName: "Cashier",
+              lineCount: 1,
+              savedAt: "2026-10-10T18:24:00.000Z",
+            },
+          ],
+        },
+      },
+    ]);
+    emit(floor(el)!, "floor-refresh");
+    await expect.poll(floorAmount).toContain("€45.50");
+
+    bill = { ...bill, status: "settled", outstanding: "0.00" };
+    api.getTablesState!.mockResolvedValue([
+      { ...seated, party: { ...seated.party!, outstanding: "0.00" } },
+    ]);
+    emit(floor(el)!, "floor-refresh");
+    await expect.poll(floorAmount).toContain("€0.00");
+  },
+);

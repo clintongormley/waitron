@@ -11933,7 +11933,7 @@ export class TillApp extends LitElement {
     if (leftOrder || (wasLoadingOrder && !this.#orderScreenShown())) this.#orderVisit++;
     if (!wasShowingOrder && this.#tableMenuActive()) this.#shownOnVisit = this.#orderVisit;
     const session = this.#operatorSession;
-    const flushed = leftOrder ? this.#flushDraft(true) : Promise.resolve();
+    const flushed = leftOrder ? this.#flushDraftForFloor() : Promise.resolve();
     if (tab === "floor") {
       void flushed.then(async () => {
         if (session !== this.#operatorSession) return;
@@ -23181,12 +23181,31 @@ export class TillApp extends LitElement {
       });
   }
 
+  readonly #floorDraftSaves = new Map<string, { session: number; done: Promise<boolean> }>();
+
+  readonly #pendingFloorDraft = (partyId: string): Promise<boolean> | undefined => {
+    const save = this.#floorDraftSaves.get(partyId);
+    return save?.session === this.#operatorSession ? save.done : undefined;
+  };
+
+  #flushDraftForFloor(): Promise<boolean> {
+    const sync = this.#draftSync;
+    const partyId = sync?.ownEditWaiting ? sync.partyId : undefined;
+    const done = this.#flushDraft(true).finally(() => {
+      if (partyId !== undefined && this.#floorDraftSaves.get(partyId)?.done === done)
+        this.#floorDraftSaves.delete(partyId);
+    });
+    if (partyId !== undefined)
+      this.#floorDraftSaves.set(partyId, { session: this.#operatorSession, done });
+    return done;
+  }
+
   #onBackToFloor(): void {
     if (!this.#inShell()) return;
     this.#orderVisit++;
     this.changeRefusal = null;
     const session = this.#operatorSession;
-    const flushed = this.#flushDraft(true);
+    const flushed = this.#flushDraftForFloor();
     this.#clearErrorKeepingLateChange();
     this.#popDrill();
     void flushed.then(() => (session !== this.#operatorSession ? undefined : this.#refreshFloor()));
@@ -23516,6 +23535,7 @@ export class TillApp extends LitElement {
         .canOpenStation=${!signingIn && this.#allowsDestination("station")}
         .canChangeToday=${!signingIn && this.capabilities.includes("take-orders")}
         .canSnoozeWarnings=${!signingIn && this.capabilities.includes("take-orders")}
+        .pendingDraftSave=${this.#pendingFloorDraft}
         .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
         .canPayFloorJobs=${!signingIn && this.#canPayFromFloor()}
         .floorBillRequest=${this.#billRequests.fromFloor}
