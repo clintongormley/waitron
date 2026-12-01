@@ -27,6 +27,7 @@ import { writeBackupKeyOne } from "./backup-key-record.js";
 import type { JoinedBox } from "./box-join-attempt.js";
 import { labelContactUrl } from "./box-name.js";
 import { isSecure } from "./encrypted-connection.js";
+import { errnoOf } from "./errno.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import { saveNewMasterKey } from "./master-key-record.js";
 import { sentFromThisOrigin } from "./own-page.js";
@@ -430,8 +431,11 @@ export function mountSetupOperationRoutes(
         await operation?.complete(publicResult);
       } catch (error) {
         if (madeMasterKey === undefined) throw error;
-        // Trading and the key are already saved. Only this reply can give the owner the key.
-        log("warn", "setup.provision_completion_write_failed", { errorCode: codeOf(error) });
+        // The saved result omits the master key, so a failed write must not discard this reply.
+        log("warn", "setup.provision_completion_write_failed", {
+          errorCode: codeOf(error),
+          errno: errnoOf(error) ?? null,
+        });
       }
       if (madeMasterKey === undefined) return c.json(publicResult);
       c.header("Cache-Control", "no-store");

@@ -473,6 +473,7 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
       operations = createSetupOperationStore(stateDir),
       requestRestart = () => {},
       log = () => {},
+      outgoing,
     }: {
       fiscalGate?: "box" | "passed";
       provision?: (req: ProvisionRequest) => Promise<VenueResult>;
@@ -480,6 +481,7 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
       operations?: SetupOperationStore;
       requestRestart?: SetupDeps["requestRestart"];
       log?: Logger;
+      outgoing?: ServerResponse;
     } = {},
   ) {
     const app = new Hono();
@@ -520,20 +522,7 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
       },
       log,
     );
-    return (
-      payload: unknown,
-      {
-        secure = true,
-        origin = "https://box.test",
-        headers = {},
-        outgoing,
-      }: {
-        secure?: boolean;
-        origin?: string;
-        headers?: Record<string, string>;
-        outgoing?: ServerResponse;
-      } = {},
-    ) =>
+    return (payload: unknown, { secure = true, origin = "https://box.test", headers = {} } = {}) =>
       app.request(
         `${secure ? "https" : "http"}://box.test/setup-api/provision`,
         {
@@ -881,27 +870,32 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
     const request = body("prepare");
     const store = createSetupOperationStore(stateDir);
     const requestRestart = vi.fn();
-    const post = realApp(PREPRODUCTION_BOX, {
-      requestRestart,
-      operations: {
-        ...store,
-        run(kind, hash, body, hold) {
-          return store.run(
-            kind,
-            hash,
-            async (operation) => {
-              operation.complete = async () => {
-                throw new Error("operation completion write refused");
-              };
-              return body(operation);
-            },
-            hold,
-          );
-        },
+    const log = vi.fn<Logger>();
+    const operations: SetupOperationStore = {
+      ...store,
+      run(kind, hash, body, hold) {
+        return store.run(
+          kind,
+          hash,
+          async (operation) => {
+            operation.complete = async () => {
+              throw Object.assign(new Error("operation completion write refused"), {
+                code: "ENOSPC",
+              });
+            };
+            return body(operation);
+          },
+          hold,
+        );
       },
-    });
+    };
     const outgoing = new ServerResponse(new IncomingMessage(secureSocket));
-    const response = await post(request, { outgoing });
+    const response = await realApp(PREPRODUCTION_BOX, {
+      log,
+      operations,
+      requestRestart,
+      outgoing,
+    })(request);
     expect((await store.read())?.phase).toBe("publishing");
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -920,11 +914,24 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
     outgoing.emit("finish");
     expect(requestRestart).toHaveBeenCalledOnce();
 
+    const resumeRestart = vi.fn();
+    const refused = await realApp(PREPRODUCTION_BOX, { operations, requestRestart: resumeRestart })(
+      request,
+    );
+    expect(refused.status).toBe(500);
+    expect(await refused.json()).toEqual({ error: { code: "server.internal" } });
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(resumeRestart).not.toHaveBeenCalled();
+
     const retried = await realApp(PREPRODUCTION_BOX)(request);
     expect(retried.status).toBe(200);
     expect(await retried.json()).toEqual({ provisioned: true, restarting: true });
     expect(await storedMasterKeys()).toEqual(keys);
     expect((await store.read())?.phase).toBe("complete");
+    expect(log).toHaveBeenCalledWith("warn", "setup.provision_completion_write_failed", {
+      errorCode: "unknown",
+      errno: "ENOSPC",
+    });
   });
 
   it("Live on a dev box with no initialOperations makes a throwaway venue", async () => {
