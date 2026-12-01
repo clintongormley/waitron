@@ -338,7 +338,8 @@ declare module "@waitron/shared" {
      * `reason: "replaced_figures_differ"` when the restatement's `replaced` differs from them.
      * Thrown by `recordCorrection` with `reason: "named_version_unrelated"` when the version a
      * corrective names (`rectifiesSaleId`) is neither the invoice it corrects nor a restatement
-     * of that invoice.
+     * of that invoice, and `reason: "named_version_superseded"` when a sale other than the
+     * corrective restates that version, so it is no longer the invoice's latest.
      */
     "fiscal.correction_unsupported": {
       saleId: string;
@@ -348,7 +349,8 @@ declare module "@waitron/shared" {
         | "restated_figures_invalid"
         | "replaced_figures_differ"
         | "filed_figures_unreadable"
-        | "named_version_unrelated";
+        | "named_version_unrelated"
+        | "named_version_superseded";
     };
 
     /** Invalid identity with a non-ES postal country and neither document field supplied. */

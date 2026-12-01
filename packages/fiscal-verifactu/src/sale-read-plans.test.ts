@@ -4,7 +4,13 @@ import { describe, expect, it, vi } from "vitest";
 import { newId, withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
-import { saleId as brandSaleId } from "@waitron/shared";
+import type { SaleForFiscalRecord } from "@waitron/fiscal";
+import {
+  decimal,
+  deviceOrigin,
+  saleId as brandSaleId,
+  seriesId as brandSeriesId,
+} from "@waitron/shared";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { steadyClock } from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
@@ -17,6 +23,7 @@ import { FISCAL_PERMISSIONS } from "./permissions.js";
 import { applyAbsentOriginalCancellation } from "./record-remedy-absent.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { altaFor, seedNode, seedSale } from "./testing/seed.js";
+import type { SeededNode } from "./testing/seed.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 
@@ -109,6 +116,66 @@ describe("reads of a sale's filed alta", () => {
     );
     expect(plan).toEqual([
       "SEARCH verifactu_records USING INDEX verifactu_records_sale_idx (sale_id=?)",
+    ]);
+  });
+
+  /** A corrective sale of `node`'s, for `recordCorrection` to refuse before it records it. */
+  function corrective(node: SeededNode): SaleForFiscalRecord {
+    return {
+      origin: deviceOrigin(node.deviceId),
+      nodeId: node.nodeId,
+      saleId: brandSaleId(newId()),
+      seriesId: brandSeriesId(node.seriesId),
+      seriesCode: "R",
+      invoiceNumber: 1,
+      issuedAt: new Date("2026-07-21T10:00:00+02:00"),
+      offsetMinutes: 120,
+      descriptionOfOperation: "Venta en establecimiento",
+      total: decimal("-1.21"),
+      vatBreakdown: [{ rate: decimal("21.00"), base: decimal("-1.00"), tax: decimal("-0.21") }],
+      counterparty: null,
+    };
+  }
+
+  it("finds the alta a correction names through the sale index", async () => {
+    const node = await seedNode(suite.db);
+    const plan = await planOf((tx) =>
+      expect(
+        backend().recordCorrection(tx, corrective(node), { correctsSaleId: brandSaleId(newId()) }),
+      ).rejects.toMatchObject({ code: "fiscal.sale_not_recorded" }),
+    );
+    expect(plan).toEqual([
+      "SEARCH s USING INDEX sqlite_autoindex_sales_1 (id=?)",
+      "SEARCH r USING INDEX verifactu_records_sale_idx (sale_id=?)",
+      "CORRELATED SCALAR SUBQUERY 1",
+      "SEARCH fix USING COVERING INDEX verifactu_records_corrects_registro_uq (corrects_registro_id=?)",
+    ]);
+  });
+
+  it("finds whether another sale restates the named version through its one-restatement index", async () => {
+    const node = await seedNode(suite.db);
+    const original = await seedSale(suite.db, node, 1);
+    await withTransaction(suite.db, (tx) =>
+      appendToChain(tx, node.nodeId, altaFor(node, original, 1, 1)),
+    );
+    await seedSale(suite.db, node, 2, {
+      correctsSaleId: original,
+      restatesSaleId: original,
+      restatedTotal: 12345,
+      restatedVatBreakdown: [{ rate: "21.00", base: "102.02", tax: "21.43" }],
+    });
+    const plan = await planOf(
+      (tx) =>
+        expect(
+          backend().recordCorrection(tx, corrective(node), { correctsSaleId: original }),
+        ).rejects.toMatchObject({
+          code: "fiscal.correction_unsupported",
+          params: { reason: "named_version_superseded" },
+        }),
+      /restates_sale_id = \?/,
+    );
+    expect(plan).toEqual([
+      "SEARCH sales USING INDEX sales_one_restatement_uq (restates_sale_id=?)",
     ]);
   });
 

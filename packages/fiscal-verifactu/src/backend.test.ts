@@ -1850,11 +1850,7 @@ describe("recordCorrection — a restatement", () => {
   it("files against a readable newest version whose accepted predecessor is unreadable", async () => {
     const ticket = await ticketOfNine();
     const [ticketRow] = await stored(ticket);
-    const unreadable = await fixOf(
-      ticketRow!,
-      oneRateTwice,
-      new Date("2026-03-02T10:00:00+01:00"),
-    );
+    const unreadable = await fixOf(ticketRow!, oneRateTwice, new Date("2026-03-02T10:00:00+01:00"));
     await suite.db.insert(verifactuSubmissions).values({
       registroId: unreadable.id,
       estado: "aceptado",
@@ -1920,6 +1916,44 @@ describe("recordCorrection — a restatement", () => {
       expect(await registroCount()).toBe(before);
     },
   );
+
+  it.each([
+    ["the restatement a later one restates", "first"],
+    ["the invoice a restatement restates", "ticket"],
+  ] as const)("refuses a corrective naming %s, and records nothing", async (_name, superseded) => {
+    const ticket = await ticketOfNine();
+    const first = await file(
+      {
+        correctsSaleId: ticket,
+        rectifiesSaleId: ticket,
+        restatement: { replaced: nine, restated: six },
+      },
+      lessThree,
+    );
+    await file(
+      {
+        correctsSaleId: ticket,
+        rectifiesSaleId: first,
+        restatement: { replaced: six, restated: three },
+      },
+      lessThree,
+    );
+    const named = superseded === "first" ? first : ticket;
+    const before = await registroCount();
+
+    const refusal = await refusalOf(
+      file(
+        { correctsSaleId: ticket, rectifiesSaleId: named },
+        figures("-1.10", at("10.00", "-1.00", "-0.10")),
+      ),
+    );
+
+    expect(refusal).toEqual({
+      code: "fiscal.correction_unsupported",
+      params: { saleId: ticket, tipoFactura: "F2", reason: "named_version_superseded" },
+    });
+    expect(await registroCount()).toBe(before);
+  });
 
   it("refuses a named version it holds no record of", async () => {
     const ticket = await ticketOfNine();

@@ -159,6 +159,21 @@ async function newestAltaFor(
 }
 
 /**
+ * Whether a sale other than `corrective` restates `saleId`, so `saleId` is no longer the latest
+ * version of its invoice.
+ */
+async function restatedElsewhere(
+  tx: Transaction,
+  saleId: SaleId,
+  corrective: SaleId,
+): Promise<boolean> {
+  const { rows } = await tx.execute(sql`
+    select 1 from sales where restates_sale_id = ${saleId} and id <> ${corrective} limit 1
+  `);
+  return rows.length > 0;
+}
+
+/**
  * `day` (`YYYY-MM-DD`) as the instant `formatDate` renders as that calendar day at `offsetMinutes`,
  * or `undefined` when it is the issue day itself, so only a different day is filed.
  */
@@ -619,6 +634,14 @@ export class VerifactuBackend implements FiscalBackend {
         // Non-null on every alta; only an anulación stores NULL.
         tipoFactura: original.tipo_factura as string,
         reason: "named_version_unrelated",
+      });
+    }
+    if (await restatedElsewhere(tx, namedSaleId, sale.saleId)) {
+      throw new AppError("fiscal.correction_unsupported", {
+        saleId: correction.correctsSaleId,
+        // Non-null on every alta; only an anulación stores NULL.
+        tipoFactura: original.tipo_factura as string,
+        reason: "named_version_superseded",
       });
     }
     // A full invoice's replacement names its customer and a simplified one's names none.
