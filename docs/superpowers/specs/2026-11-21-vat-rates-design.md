@@ -13,7 +13,9 @@ They come from reading the code, not from running it.
 This replaces the paused 16 November brainstorm, under "VAT rates per product, eaten in or taken
 away" in [docs/backlog/fiscal.md](../../backlog/fiscal.md). It also replaces the 18 November
 decision that a set menu carries its own two VAT rates
-([set-menus design](2026-11-17-set-menus-design.md), header note).
+([set-menus design](2026-11-17-set-menus-design.md), header note). _2026-12-01: that backlog
+entry was removed when piece C was built; the brainstorm's text is in `docs/backlog/fiscal.md` at
+`24315866f7`._
 
 ## What the owner decided
 

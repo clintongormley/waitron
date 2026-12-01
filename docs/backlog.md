@@ -324,7 +324,8 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 
 - **Takeaway set menus and drinks without food: waiting for the adviser.** He is asked to confirm
   dividing a takeaway set menu's price between its dishes, and to say which rule makes drinks
-  served without food 21%; until then they stay at the dine-in rate.
+  served without food 21%; until then every drink served on the premises stays at the one dine-in
+  rate, and a takeaway set menu's price is divided as built.
   [Detail](backlog/fiscal.md#takeaway-set-menus-and-drinks-without-food-waiting-for-the-adviser)
 
 - **Offer 2%, 5% and 7.5% taken away once modelo 303 can report them.** Spain's pick list for a

@@ -944,7 +944,7 @@ each case goes on a report for the accountant, who decides what to file.
 - **A VAT rate set too high** (question 5): "we just produce a correction report which goes to
   the accountant", who decides whether to ask for the earlier return to be corrected.
 - A wrong rate is corrected on the product from the day of the edit; meals of earlier days keep the rate they had
-  ([VAT rates piece C](../superpowers/plans/2026-11-28-vat-rates-c.md), its D1).
+  ([developer guide](../developers/products.md#what-a-sold-line-freezes)).
 
 ## "No tax (0%)" is an open fiscal question, and it must be answered before the first live filing
 
