@@ -51,8 +51,10 @@ La que sustituye a una factura completa solo se imprime en una impresora de tick
 envía por correo ni la imprime en una impresora de oficina.
 Solo un administrador puede hacer cualquiera de estos envíos; cualquier otra
 persona puede iniciar sesión como administrador desde el caso. Cuando la factura simplificada
-rechazada es el abono emitido al pasar un ticket a factura completa, Remisión a la AEAT no
-ofrece ningún rectificativo: tu asesor fiscal decide qué emitir.
+rechazada es el abono emitido al pasar un ticket a factura completa, Remisión a la AEAT solo
+ofrece su rectificativo cuando la AEAT ya tiene ese ticket y esa factura completa. Si la AEAT
+también rechazó la factura completa, el abono solo puede sustituirse cuando la factura completa
+esté corregida; si Waitron no puede corregirla, tu asesor fiscal decide qué emitir.
 
 Si la AEAT rechaza un ticket ya anulado en Waitron, su caso sigue abierto junto a un caso
 **Anulación apartada**, y Remisión a la AEAT no ofrece ninguna corrección para ninguno de los dos.

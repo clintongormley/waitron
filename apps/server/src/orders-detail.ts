@@ -75,10 +75,11 @@ export interface OrderInvoice {
   rungBy: string | null;
 }
 
-/** The swap that made a paid receipt a full invoice: the full invoice and the receipt's credit. */
+/** The swap that made a paid receipt a full invoice: the full invoice and the receipt's credit,
+ * with the number of the credit's replacement when it has one. */
 export interface OrderReissue {
   invoice: { number: string; customer: string };
-  credit: { number: string };
+  credit: { number: string; replacement: string | null };
 }
 
 export interface OrderTender {
@@ -512,19 +513,35 @@ async function readReissue(tx: Transaction, saleId: string): Promise<OrderReissu
       number: sales.invoiceNumber,
       code: invoiceSeries.code,
       customer: sales.counterpartyLegalName,
+      correctsSaleId: sales.correctsSaleId,
+      replacesOriginal: sales.replacesOriginal,
     })
     .from(sales)
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .where(inArray(sales.id, [link.creditId, link.invoiceId]));
+    .where(
+      or(
+        inArray(sales.id, [link.creditId, link.invoiceId]),
+        and(eq(sales.correctsSaleId, link.creditId), eq(sales.replacesOriginal, true)),
+      ),
+    );
   const credit = documents.find((document) => document.id === link.creditId)!;
   const invoice = documents.find((document) => document.id === link.invoiceId)!;
+  const replacement = documents.find(
+    (document) => document.correctsSaleId === link.creditId && document.replacesOriginal,
+  );
   return {
     // recordReissue files the full invoice through checkedCounterparty, which refuses a blank name.
     invoice: {
       number: formatInvoiceNumber(invoice.code, invoice.number),
       customer: invoice.customer!,
     },
-    credit: { number: formatInvoiceNumber(credit.code, credit.number) },
+    credit: {
+      number: formatInvoiceNumber(credit.code, credit.number),
+      replacement:
+        replacement === undefined
+          ? null
+          : formatInvoiceNumber(replacement.code, replacement.number),
+    },
   };
 }
 

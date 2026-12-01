@@ -4291,21 +4291,22 @@ the copy say `KOPIA` or `BIKOIZKARIA` on its own, or does it also need to say `D
 (F1) carry the same issue date and usually go to AEAT in the same request. If the box's clock had run
 into the next day, AEAT refuses both (error 1112) and holds only the ticket. On 30 November 2026 its
 test service accepted a negative R5 "S" naming a refused credit, with the credit's figures and
-rectified amounts of 0.00 (verifactu run 46505646480), but it has not been sent the order proposed
-here: first an R4 "S" replacing the full invoice, same customer, then the negative R5 "S" replacing
-the credit, both carrying the ticket's date of operation. Between the two AEAT counts the sale twice;
-in the other order it would hold the ticket and its cancellation, counting it zero.
+rectified amounts of 0.00 (verifactu run 46505646480), and on 1 December 2026 it accepted the order
+proposed here, both records `Correcto` (verifactu run 46607297856): first an R4 "S" replacing the
+full invoice, same customer, then the negative R5 "S" replacing the credit, both carrying the
+ticket's date of operation. Between the two AEAT counts the sale twice; in the other order it would
+hold the ticket and its cancellation, counting it zero.
 [Plan, PR 6b](../superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md).
 
 > Al pasar un tique a factura completa, el abono (un F2 negativo) y la factura completa (F1) llevan la
 > misma fecha de expedición y normalmente se envían a la AEAT juntos. Si el reloj del servidor se
 > había adelantado al día siguiente, la AEAT rechaza los dos (error 1112) y solo tiene el tique. El
 > 30 de noviembre de 2026 su entorno de pruebas aceptó una R5 "S" negativa que identificaba un abono
-> rechazado, con los importes del abono y los importes rectificados a 0,00, pero aún no se ha probado
-> el orden que proponemos: primero una R4 "S" que sustituye la factura completa, al mismo cliente, y
-> después la R5 "S" negativa que sustituye el abono, ambas con la fecha de operación del tique. Entre
-> una y otra, la AEAT cuenta la venta dos veces; en el orden inverso tendría el tique y su anulación,
-> y la contaría como cero.
+> rechazado, con los importes del abono y los importes rectificados a 0,00, y el 1 de diciembre de
+> 2026 aceptó también el orden que proponemos, los dos registros «Correcto»: primero una R4 "S" que
+> sustituye la factura completa, al mismo cliente, y después la R5 "S" negativa que sustituye el
+> abono, ambas con la fecha de operación del tique. Entre una y otra, la AEAT cuenta la venta dos
+> veces; en el orden inverso tendría el tique y su anulación, y la contaría como cero.
 >
 > **(a)** ¿Es correcto sustituir el abono rechazado por una R5 "S" negativa con sus mismos importes y
 > los importes rectificados a 0,00, o debe emitirse otra cosa, o nada, puesto que la AEAT conserva el
@@ -4313,7 +4314,7 @@ in the other order it would hold the ticket and its cancellation, counting it ze
 >
 > **(b)** ¿Es aceptable ese orden?
 
-**Proposed interim treatment:** build it after AEAT's test service has accepted that order (the
+**Proposed interim treatment:** build it after AEAT's test service has accepted that order (accepted 2026-12-01; the
 owner, 2026-11-30, "Land + try the fix"), without waiting for this answer (the watcher, 2026-11-30
 21:35).
 
@@ -4321,6 +4322,8 @@ This records a question; no enquiry has been sent.
 _2026-12-01: AEAT's test service accepted that order, the R4 "S" and then the credit's R5 "S" (verifactu run
 46607297856, A1715). Waitron now files the R4 "S" (A1407); it does not yet file the credit's R5 "S".
 Question 17 of the [19 November sheet](2026-11-19-adviser-meeting.md) carries this question._
+_2026-12-01 (PR 6b, #4869): Waitron now files the credit's R5 "S" too, once AEAT holds the ticket and
+the full invoice, or the replacement of either._
 
 ---
 

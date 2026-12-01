@@ -52,6 +52,7 @@
     "@vitest/coverage-v8": "^4.1.12",
     "@waitron/menu": "workspace:*",
     "@waitron/migrations": "workspace:*",
+    "@waitron/reporting": "workspace:*",
     "axe-core": "^4.14.1",
     "drizzle-kit": "^0.31.11",
     "esbuild": "^0.28.2",

@@ -152,6 +152,27 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
       "finds a receipt's replacement written before its credit, to name it on the credit and the full invoice; it sums nothing",
   },
   {
+    file: "apps/server/src/orders-detail.ts",
+    fragment: "eq(sales.correctsSaleId, link.creditId), eq(sales.replacesOriginal, true)",
+    lines: 1,
+    reason: "finds the credit's replacement itself, to name it beside the credit",
+  },
+  {
+    file: "apps/server/src/find-bill-transactions.ts",
+    fragment: "select 1 from sales credit where credit.id = s.corrects_sale_id",
+    lines: 1,
+    reason:
+      "tests whether the sale a replacement replaces is a credit, to type the row; it sums nothing",
+  },
+  {
+    file: "packages/fiscal-verifactu/src/receipt-and-invoice-held.ts",
+    fragment:
+      "where replacement.corrects_sale_id = ${saleId} and replacement.replaces_original = 1",
+    lines: 1,
+    reason:
+      "finds a receipt's or full invoice's replacement, whose filing says whether AEAT holds it; it sums nothing",
+  },
+  {
     file: "packages/db/src/correctives-of.ts",
     fragment: "ownCorrectivesOf(",
     lines: 2,

@@ -87,7 +87,9 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition): SQL {
   ), invoices as (
     select s.id, s.working_order_id, s.issued_at,
       sr.code || '/' || s.invoice_number as invoice_number,
-      case when s.credits_sale_id is not null then 'receipt-credit'
+      case when s.credits_sale_id is not null or (s.replaces_original = 1 and exists(
+          select 1 from sales credit where credit.id = s.corrects_sale_id
+            and credit.credits_sale_id is not null)) then 'receipt-credit'
         when s.replaces_original = 1 and s.counterparty_tax_id is not null
           then 'full-replacement'
         when s.replaces_original = 1 then 'replacement'

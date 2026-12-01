@@ -1060,6 +1060,33 @@ describe("Find a bill after a receipt is made a full invoice", () => {
     expect(methodsOf(unpaid)).toEqual([]);
   });
 
+  it("types the credit's replacement `receipt-credit`, with no way of paying, and an ordinary replacement still `replacement`", async () => {
+    const billId = await parked(venue, "Small beer");
+    const swap = await seedReissuedReceipt(venue, billId);
+    const creditReplacement = await invoice({
+      correctsSaleId: swap.credit.saleId,
+      replacesOriginal: true,
+      total: -900,
+    });
+    const original = await saleOf(await placedIssuedBill(venue, "Small beer"));
+    const replacement = await invoice({
+      correctsSaleId: original,
+      replacesOriginal: true,
+      total: 300,
+    });
+    const rows = (await list()).rows;
+    expect(rows.find((r) => r.saleId === creditReplacement)).toMatchObject({
+      type: "receipt-credit",
+      amount: "-9.00",
+      methods: [],
+      scopeOrderIds: [billId],
+    });
+    expect(rows.find((r) => r.saleId === replacement)).toMatchObject({ type: "replacement" });
+    expect(new Set((await list({ type: "receipt-credit" })).rows.map((r) => r.saleId))).toEqual(
+      new Set([swap.credit.saleId, creditReplacement]),
+    );
+  });
+
   it("finds the receipt and its full invoice, never the credit, by the receipt's card digits", async () => {
     const billId = await parked(venue, "Small beer");
     const swap = await seedReissuedReceipt(venue, billId);

@@ -467,11 +467,20 @@ export class OrderDetailDialog extends LitElement {
                     ${
                       detail.reissue
                         ? html`<li data-reissue>
-                            ${fill("orders.detail.reissued", {
-                              invoice: detail.reissue.invoice.number,
-                              customer: detail.reissue.invoice.customer,
-                              credit: detail.reissue.credit.number,
-                            })}
+                            ${
+                              detail.reissue.credit.replacement === null
+                                ? fill("orders.detail.reissued", {
+                                    invoice: detail.reissue.invoice.number,
+                                    customer: detail.reissue.invoice.customer,
+                                    credit: detail.reissue.credit.number,
+                                  })
+                                : fill("orders.detail.reissued_credit_replaced", {
+                                    invoice: detail.reissue.invoice.number,
+                                    customer: detail.reissue.invoice.customer,
+                                    credit: detail.reissue.credit.number,
+                                    replacement: detail.reissue.credit.replacement,
+                                  })
+                            }
                           </li>`
                         : nothing
                     }

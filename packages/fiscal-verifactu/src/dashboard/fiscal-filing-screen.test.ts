@@ -1010,22 +1010,42 @@ describe("putting a case right", () => {
     );
   });
 
-  it("offers no replacement for a credit of a receipt made a full invoice refused for a future date, in English and Spanish", async () => {
+  it("offers no replacement for a credit of a receipt made a full invoice refused for a future date, naming the receipt and the full invoice, in English and Spanish", async () => {
     const request = server({
       ...refusedCase(1112, "Fecha superior a la actual"),
       receiptCredit: true,
+      creditOf: { receipt: "FS/123", invoice: "FF/12" },
     });
     const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
     const details = await openDetails(screen);
     expect(flat(details.querySelector("[data-test=put-right-none]"))).toBe(
-      "This is the credit that cancelled a receipt when it was made a full invoice. Waitron cannot issue a replacement for it with the right date; your tax adviser decides what to issue. The case stays open.",
+      "This is the credit that cancelled receipt FS/123 when it was made full invoice FF/12. Once the tax agency holds both, replace this credit here; if Waitron cannot put them right, your tax adviser decides.",
     );
     expect(action(details)).toBeNull();
 
     setLocale("es");
     const spanish = await openDetails((await mount(request)).screen);
     expect(flat(spanish.querySelector("[data-test=put-right-none]"))).toBe(
-      "Este es el abono que anuló un tique al convertirlo en factura completa. Waitron no puede emitir un rectificativo que lo sustituya con la fecha correcta; tu asesor fiscal decide qué emitir. El caso sigue abierto.",
+      "Este es el abono que anuló el tique FS/123 al pasarlo a la factura completa FF/12. Cuando la Agencia Tributaria tenga los dos, sustituye aquí este abono; si Waitron no puede corregirlos, tu asesor fiscal decide.",
+    );
+  });
+
+  it("names no receipt or invoice for a credit whose full invoice is unknown, in English and Spanish", async () => {
+    const request = server({
+      ...refusedCase(1112, "Fecha superior a la actual"),
+      receiptCredit: true,
+      creditOf: null,
+    });
+    const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
+    const details = await openDetails(screen);
+    expect(flat(details.querySelector("[data-test=put-right-none]"))).toBe(
+      "This is the credit that cancelled a receipt when it was made a full invoice. Once the tax agency holds both the receipt and the full invoice, replace this credit here; if Waitron cannot put them right, your tax adviser decides.",
+    );
+
+    setLocale("es");
+    const spanish = await openDetails((await mount(request)).screen);
+    expect(flat(spanish.querySelector("[data-test=put-right-none]"))).toBe(
+      "Este es el abono que anuló un tique al pasarlo a factura completa. Cuando la Agencia Tributaria tenga el tique y la factura, sustituye aquí este abono; si Waitron no puede corregirlos, tu asesor fiscal decide.",
     );
   });
 

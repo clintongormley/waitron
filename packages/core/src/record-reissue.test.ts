@@ -575,6 +575,23 @@ it("refuses a credit", async () => {
   await expectRefused(creditSaleId, "is_credit");
 });
 
+it("refuses a credit's replacement as a credit", async () => {
+  const receipt = await sell();
+  const { creditSaleId } = await swap(receipt);
+  const { saleId: replacement } = await withTransaction(suite.db, (tx) =>
+    recordReplacement(tx, backend, {
+      origin: deviceOrigin(deviceId),
+      operationDescription: "Sale on premises",
+      nodeId,
+      seriesId: rectSeriesId,
+      correctsSaleId: creditSaleId,
+      authz: { sessionId },
+      clock: refundClock,
+    }),
+  );
+  await expectRefused(replacement, "is_credit");
+});
+
 it("refuses a full invoice, a sale naming a customer", async () => {
   const { saleId } = await withTransaction(suite.db, (tx) =>
     recordSale(tx, backend, {

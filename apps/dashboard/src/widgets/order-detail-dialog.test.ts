@@ -265,7 +265,7 @@ it.each(["en-GB", "es-ES"])(
         ...detail,
         reissue: {
           invoice: { number: "FF/12", customer: "Acme SL" },
-          credit: { number: "FS/140" },
+          credit: { number: "FS/140", replacement: null },
         },
       }),
       liveData: new LiveData(),
@@ -283,6 +283,39 @@ it.each(["en-GB", "es-ES"])(
         .replace("{invoice}", "FF/12")
         .replace("{customer}", "Acme SL")
         .replace("{credit}", "FS/140"),
+    ]);
+  },
+);
+
+it.each(["en-GB", "es-ES"])(
+  "names the credit's replacement beside the credit, in %s",
+  async (locale) => {
+    setLocale(locale);
+    const strings = locale === "es-ES" ? es : en;
+    const api = {
+      getOrder: vi.fn().mockResolvedValue({
+        ...detail,
+        reissue: {
+          invoice: { number: "FF/12", customer: "Acme SL" },
+          credit: { number: "FS/140", replacement: "R/7" },
+        },
+      }),
+      liveData: new LiveData(),
+    } as unknown as DashboardApi;
+    const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api,
+      orderId: "bill-1",
+    });
+    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("FF/12"));
+    const shown = [...el.shadowRoot!.querySelectorAll("li")]
+      .map((item) => item.textContent!.replace(/\s+/g, " ").trim())
+      .filter((text) => text.includes("FF/12"));
+    expect(shown).toEqual([
+      strings["orders.detail.reissued_credit_replaced"]
+        .replace("{invoice}", "FF/12")
+        .replace("{customer}", "Acme SL")
+        .replace("{credit}", "FS/140")
+        .replace("{replacement}", "R/7"),
     ]);
   },
 );

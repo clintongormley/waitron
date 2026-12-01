@@ -1,4 +1,5 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { sales, taxpayer, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
@@ -61,14 +62,39 @@ export async function requireTaxpayerDomicile(tx: Transaction): Promise<string> 
   return row.domicile;
 }
 
-/** A credit (`sales.credits_sale_id`) is never corrected or replaced: refused
+/** Whether `saleId` is a credit (`sales.credits_sale_id`), a credit's replacement, or neither. */
+async function creditRoleOf(
+  tx: Transaction,
+  saleId: SaleId,
+): Promise<"credit" | "replacement" | null> {
+  const replaced = alias(sales, "replaced");
+  const [row] = await tx
+    .select({ creditsSaleId: sales.creditsSaleId, replacedCredits: replaced.creditsSaleId })
+    .from(sales)
+    .leftJoin(
+      replaced,
+      and(eq(replaced.id, sales.correctsSaleId), eq(sales.replacesOriginal, true)),
+    )
+    .where(eq(sales.id, saleId));
+  if (row?.creditsSaleId != null) return "credit";
+  return row?.replacedCredits != null ? "replacement" : null;
+}
+
+/** A credit, or a credit's replacement, is never corrected: refused
  * `sale.correction_not_admitted` with reason `credit`. */
 export async function refuseCreditCorrection(tx: Transaction, saleId: SaleId): Promise<void> {
-  const [row] = await tx
-    .select({ creditsSaleId: sales.creditsSaleId })
-    .from(sales)
-    .where(eq(sales.id, saleId));
-  if (row?.creditsSaleId != null) {
+  if ((await creditRoleOf(tx, saleId)) !== null) {
+    throw new AppError("sale.correction_not_admitted", { reason: "credit" });
+  }
+}
+
+/** A credit may be replaced once; its replacement is not replaced again: refused
+ * `sale.correction_not_admitted` with reason `credit`. */
+export async function refuseCreditReplacementTarget(
+  tx: Transaction,
+  saleId: SaleId,
+): Promise<void> {
+  if ((await creditRoleOf(tx, saleId)) === "replacement") {
     throw new AppError("sale.correction_not_admitted", { reason: "credit" });
   }
 }

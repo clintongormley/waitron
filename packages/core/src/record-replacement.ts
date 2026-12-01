@@ -19,7 +19,10 @@ import { recordIncident } from "./incidents.js";
 import type { IncidentSeverity } from "./incidents.js";
 import { storedCounterparty } from "./counterparty.js";
 import { requireCorrectiveSeries } from "./corrective-series.js";
-import { refuseCreditCorrection, requireTaxpayerDomicile } from "./correction-eligibility.js";
+import {
+  refuseCreditReplacementTarget,
+  requireTaxpayerDomicile,
+} from "./correction-eligibility.js";
 import { replacementOrSelf } from "./correction-target.js";
 
 export interface RecordReplacementInput {
@@ -51,7 +54,7 @@ export async function recordReplacement(
   backend: FiscalBackend,
   input: RecordReplacementInput,
 ): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
-  await refuseCreditCorrection(tx, input.correctsSaleId);
+  await refuseCreditReplacementTarget(tx, input.correctsSaleId);
   const [original] = await tx
     .select({
       locale: sales.locale,

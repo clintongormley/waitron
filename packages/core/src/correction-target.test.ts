@@ -186,8 +186,38 @@ describe("correcting a credit", () => {
     ).toEqual([]);
   }
 
-  it("refuses recording a correction of the credit, writing nothing", async () => {
-    const { credit } = await reissued();
+  /** The credit's replacement, as `recordReplacement` stores it. */
+  function replacementOf(credit: SaleId): Promise<SaleId> {
+    return sale({ total: "-6.00", correctsSaleId: credit, replacesOriginal: true });
+  }
+
+  /** The sale picked, and the one a correction of it would be filed against. */
+  const picks: [string, () => Promise<{ picked: SaleId; target: SaleId }>][] = [
+    [
+      "the credit",
+      async () => {
+        const { credit } = await reissued();
+        return { picked: credit, target: credit };
+      },
+    ],
+    [
+      "the credit's replacement",
+      async () => {
+        const replacement = await replacementOf((await reissued()).credit);
+        return { picked: replacement, target: replacement };
+      },
+    ],
+    [
+      "the credit, once replaced",
+      async () => {
+        const { credit } = await reissued();
+        return { picked: credit, target: await replacementOf(credit) };
+      },
+    ],
+  ];
+
+  it.each(picks)("refuses recording a correction of %s, writing nothing", async (_, pick) => {
+    const { picked, target } = await pick();
     await expectRefusedAsCredit(
       () =>
         withTransaction(suite.db, (tx) =>
@@ -196,7 +226,7 @@ describe("correcting a credit", () => {
             origin: deviceOrigin(seed.deviceId),
             nodeId: seed.nodeId,
             seriesId: rectSeriesId,
-            correctsSaleId: credit,
+            correctsSaleId: picked,
             total: "1.00",
             lines: [
               {
@@ -213,25 +243,25 @@ describe("correcting a credit", () => {
             clock,
           }),
         ),
-      credit,
+      target,
     );
   });
 
-  it("refuses previewing a correction of the credit", async () => {
-    const { credit } = await reissued();
+  it.each(picks)("refuses previewing a correction of %s", async (_, pick) => {
+    const { picked, target } = await pick();
     await expectRefusedAsCredit(
       () =>
         withTransaction(suite.db, (tx) =>
-          previewCorrectionAmounts(tx, new FakeFiscalBackend(suite.db), credit, seed.nodeId, {
+          previewCorrectionAmounts(tx, new FakeFiscalBackend(suite.db), picked, seed.nodeId, {
             gross: decimal("1.00"),
           }),
         ),
-      credit,
+      target,
     );
   });
 
-  it("refuses replacing the credit, writing nothing", async () => {
-    const { credit } = await reissued();
+  it("refuses replacing the credit's replacement, writing nothing", async () => {
+    const replacement = await replacementOf((await reissued()).credit);
     await expectRefusedAsCredit(
       () =>
         withTransaction(suite.db, (tx) =>
@@ -240,12 +270,12 @@ describe("correcting a credit", () => {
             origin: deviceOrigin(seed.deviceId),
             nodeId: seed.nodeId,
             seriesId: rectSeriesId,
-            correctsSaleId: credit,
+            correctsSaleId: replacement,
             authz: { sessionId: "no-session" },
             clock,
           }),
         ),
-      credit,
+      replacement,
     );
   });
 });

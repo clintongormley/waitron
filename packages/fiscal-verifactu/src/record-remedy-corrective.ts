@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { recordCorrection, replacementOrSelf, type RecordCorrectionInput } from "@waitron/core";
 import { sales, type Transaction } from "@waitron/db";
 import { prepareIssueClock, type FiscalRecordRef, type TrustedClock } from "@waitron/fiscal";
@@ -7,6 +7,7 @@ import type { ModuleRouteContext } from "@waitron/module";
 import { canonicalJson } from "@waitron/recovery-pack";
 import { AppError, saleId, type NodeId, type SaleId } from "@waitron/shared";
 import type { VerifactuBackend } from "./backend.js";
+import { receiptAndInvoiceHeld } from "./receipt-and-invoice-held.js";
 import { caseEventByActionKey, findFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { admitRecordRemedy, isInHistory, type RemedyPolicy } from "./record-remedy.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
@@ -159,11 +160,17 @@ export async function applyCorrectiveInvoice(
     throw new AppError("fiscal.remedy_invalid", { registroId: request.registroId });
   const correctsSaleId = saleId(target.saleId);
   const [sale] = await tx
-    .select({ creditsSaleId: sales.creditsSaleId })
+    .select({
+      creditsSaleId: sales.creditsSaleId,
+      held: sql<boolean>`case when ${sales.creditsSaleId} is not null
+        then ${receiptAndInvoiceHeld(correctsSaleId)} else 0 end`.mapWith(Boolean),
+    })
     .from(sales)
     .where(eq(sales.id, correctsSaleId));
+  // A receipt's credit is only ever replaced, and only once AEAT holds both the receipt and the
+  // full invoice made with it: replacing it sooner would leave AEAT counting the sale zero.
   if (
-    sale?.creditsSaleId != null ||
+    (sale?.creditsSaleId != null && !(remedy.kind === "replacement-invoice" && sale.held)) ||
     (await replacementOrSelf(tx, correctsSaleId)) !== correctsSaleId
   )
     throw new AppError("fiscal.remedy_invalid", { registroId: request.registroId });
