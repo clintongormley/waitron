@@ -90,9 +90,6 @@ it.each([
   "revoke",
   "backup-reserve",
   "backup-publish",
-  "guest-menu-publish",
-  "guest-menu-status",
-  "guest-menu-withdraw",
   "backup-stream-configure",
   "backup-stream-observe",
   "staff-certificate-submit",
@@ -117,6 +114,13 @@ it.each([
   expect(verifyMachine(signed, publicKey, claims.origin, action, now)).toEqual(value);
   expect(() => check(signed)).toThrow(InstallationError);
 });
+it.each(["guest-menu-publish", "guest-menu-status", "guest-menu-withdraw"])(
+  "refuses a signed proof for the retired %s action",
+  (action) =>
+    expect(() =>
+      readMachineClaims(proof({ ...claims, action: action as MachineClaims["action"] })),
+    ).toThrow(InstallationError),
+);
 it("refuses a translation release proof as an abandon, and an abandon proof as a release", () => {
   for (const [signedFor, verifiedAs] of [
     ["translation-release", "translation-abandon"],
