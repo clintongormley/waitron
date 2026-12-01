@@ -134,7 +134,7 @@ describe("POST /api/node/membership", () => {
     expect(await readNodeMembership(db)).toEqual(next);
   });
 
-  it("an older or equal chart changes nothing", async () => {
+  it("an older chart or a different chart at the same term changes nothing", async () => {
     const { app, self, peer, peerSigner, stepDown, db, held } = await boxes();
     for (const term of [3, 4]) {
       const stale = chart(term, peerSigner, [
@@ -326,9 +326,15 @@ describe("POST /api/node/membership", () => {
       [peer, "serving-primary"],
     ]);
     expect((await hand(app, { document: fencing })).status).toBe(500);
-    expect(await hand(app, { document: fencing })).toEqual({
+    const reordered = {
+      endorsements: fencing.endorsements,
+      signature: fencing.signature,
+      signerNodeId: fencing.signerNodeId,
+      body: fencing.body,
+    };
+    expect(await hand(app, { document: reordered })).toEqual({
       status: 200,
-      body: { accepted: false },
+      body: { accepted: true },
     });
     expect(stepDown).toHaveBeenCalledTimes(2);
     expect(stepDown.mock.calls[1]![0]).toMatchObject({ successorNodeId: peer, membershipTerm: 5 });

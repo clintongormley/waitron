@@ -509,13 +509,6 @@ Slice 3.
   size check estimates room for three writes. A later write can still fill the file.
   [Detail](replication-cloud.md#the-module-preparation-file-grows-with-every-write-and-a-handover-cannot-promise-room-in-it)
 
-## Bundle: The spare's wait loop: back-off, reasons, stop signals
-
-1 entry, size M.
-
-- **A chart post's yes/no answer cannot distinguish a refusal from an already-held chart.**
-  The route's answer needs a ruling. Left open by A1018 Slice 5 (Ruling R53).
-
 ## Bundle: Remaining setup and failover gaps
 
 - **Setup replay, incomplete adoption and membership trust.** Identify the spare's Servers row,

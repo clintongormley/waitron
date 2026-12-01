@@ -10,10 +10,12 @@ import {
 } from "@waitron/db";
 import {
   acceptMembershipDocument,
+  canonicalize,
   isFencedStanding,
   servingPrimaryNodeId,
   standingOf,
   type AcceptResult,
+  type CanonicalValue,
   type SignedMembershipDocument,
 } from "@waitron/membership";
 import { readHandoverRestriction } from "@waitron/node-db";
@@ -57,11 +59,9 @@ export function saveVerifiedMembership(
 }
 
 /**
- * `POST /api/node/membership` — a box is handed a signed chart. It keeps the chart when it verifies
- * against the stored keys and is strictly newer than the one held. When the chart it then holds
- * fences a selling box that holds no restriction, the box steps down as `superseded` before it
- * sells again. A refused chart answers only `{ accepted: false }`, so the caller learns nothing it
- * did not send.
+ * `POST /api/node/membership` acknowledges a verified chart just saved or already held, so a
+ * repeat can confirm delivery. If the held chart fences a selling box, the post can repair a
+ * stepdown that failed after the chart was saved.
  */
 export function mountNodeMembershipApi(app: Hono, deps: NodeMembershipApiDeps, log: Logger): void {
   const run = createErrorBoundary({}, "node-membership.failed");
@@ -72,11 +72,13 @@ export function mountNodeMembershipApi(app: Hono, deps: NodeMembershipApiDeps, l
       const incoming = documentOf(await readRawJsonBody<unknown>(c));
       if (incoming === null) return c.json({ accepted: false }, 200);
       const { verdict, held: now } = await saveVerifiedMembership(deps.db, incoming);
-      // A chart that verifies but is not newer may be the one already held, sent again because
-      // the stepdown it should have caused failed.
       if (!verdict.accepted && verdict.reason !== "not_newer")
         return c.json({ accepted: false }, 200);
-      const { accepted } = verdict;
+      const accepted =
+        verdict.accepted ||
+        (now !== null &&
+          canonicalize(incoming as unknown as CanonicalValue) ===
+            canonicalize(now as unknown as CanonicalValue));
       // Decided from the chart held now, saved in venue.db before stepDown writes node.db, so a
       // re-send repairs a stepdown that failed.
       if (
