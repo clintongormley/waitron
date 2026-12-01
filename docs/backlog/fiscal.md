@@ -323,9 +323,20 @@ payments or an unpaid departure, and, since #2725, a Counter bill paid through t
 window. Closing a counter bill by transfer still refuses F1 with `sale.full_invoice_unavailable`.
 The shared Full invoice control and automatic recipient prompt are visible at the counter; the
 till saves that choice on the order before the Pay window opens. Pay itself also offers **Full invoice instead**, and **Receipt instead** under a saved full invoice's line. Placing a ticket-then-pay order saves it without issuing an invoice. The retired invoice-first
-zone setting creates no separate public issuance route. Zero-total F1 counter requests retain
-the same refusal. A saved F1 choice still permits the bill to grow above the simplified ceiling;
+zone setting creates no separate public issuance route. A payment that carries the Counter basket
+refuses F1 whatever its total. The till offers neither **Full invoice** nor **Full invoice instead** on
+a Counter bill that comes to €0.00, keeping a full invoice already saved on Pay's line with
+**Receipt instead**; an unsent Counter basket taken to €0.00 after a full invoice was chosen is paid
+with a receipt (A1697). A saved F1 choice still permits the bill to grow above the simplified ceiling;
 the existing recipient checks and F1 series selection remain in place.
+
+**Open, for the owner (left open by A1697):** a Counter bill closed at €0.00 without its basket
+issues a saved F1. On 2026-12-01 two throwaway server tests saved F1 on a €0.00 Counter order and
+closed it through the saved-bill close route (`closeZeroBill`, reached from
+`apps/server/src/bill-payments-api.ts`): placed, by cash and by card reader, and open, each answered
+200, settled, F1. A555's note below says zero-total counter bills refuse F1. The till does not offer
+a full invoice at €0.00, so this is reached only through a choice saved before the bill came to
+€0.00. Whether the box should refuse it is the owner's call.
 
 **Next action:** complete the physical 58/80 mm paper and QR checks, the asesor's
 manual-remedy confirmation and current business-invoice delivery qualification as separate work.
@@ -1245,6 +1256,9 @@ closing that window also prints the receipt unless an original was emailed or se
 `sale.full_invoice_unavailable`. Pinned by the full-invoice cases in
 `apps/server/src/counter-bill-payments.test.ts`. Relayed by the watcher in lane L's
 `questions.md` (2026-11-12 11:31) and the watcher handoff (2026-11-12 11:58).
+
+_2026-12-01, A1697: a €0.00 Counter bill closed without its basket issues a saved F1; see
+[Full invoices at the till](#a231-full-invoices-at-the-till)._
 
 21 November 2026. [#3917](https://github.com/clintongormley/waitron/pull/3917) retired the
 separate counter Collect payment route. See [Full invoices at the till](#a231-full-invoices-at-the-till)

@@ -106,8 +106,9 @@ the limit can be sold.
    No guide change. (Correction, 2026-12-01: this step first said no guide sentence describes the
    Counter's Full invoice. Two do: `apps/server/src/guide/en/table-service.md:221` and
    `apps/server/src/guide/es/table-service.md:216`, "At the counter, choose Full invoice, or Full
-   invoice instead on Pay". Both still read true after this change, which only stops offering it on
-   a bill that comes to €0.00, a case the code handles by itself, so they are left as they are.) No
+   invoice instead on Pay". Both still read true after this change, which stops offering it on a
+   bill that comes to €0.00 and pays such a basket with a receipt when one was chosen earlier. Both
+   are cases the code handles by itself, so they are left as they are.) No
    server change. The owner's rule stays.
 
 ## Size, fiscal, and who lands it
@@ -151,3 +152,27 @@ Two loose ends found in review are fixed here:
   the payment follows as an ordinary receipt. Commit "A Counter basket that comes to nothing pays
   with a receipt, even after Full invoice was chosen". Pinned by four cases in
   `invoice-choice-requests.test.ts`.
+
+Found in the second finish-branch review (2026-12-01) and fixed here:
+
+- **A priced set menu keeps Full invoice.** The panel judges €0.00 by the bill's total, which the
+  Counter screen passes as `billTotal` with set-menu prices included, not by the basket's own lines.
+  A €14.00 set menu whose dishes add nothing keeps Full invoice; a €0.00 one does not. Pinned in
+  `till-counter-screen.set-menus.test.ts`. So option (c)'s "That includes the set-menu case" and
+  step 2's set-menu line hold only for a set menu priced at €0.00.
+- **Pay keeps a saved full invoice at €0.00.** Only **Full invoice instead** is left out; a full
+  invoice the bill already holds keeps its line with Change and **Receipt instead**.
+- **A sent order keeps its saved full invoice.** The switch to a receipt happens only when Cash or
+  Card send the basket with the payment, never when a sent order is collected, and never on a basket
+  holding a set menu.
+- **A lost answer to the switch pays nothing.** The till reads the order to learn whether the switch
+  landed, keeps the basket's unsaved edits unless another device changed the order, and pays on the
+  next tap.
+
+Corrections to the text above: the box refuses a full invoice on a payment that carries the basket,
+whatever its total, but a Counter bill closed at €0.00 without its basket issues a saved F1, so
+"A555 also refuses a full invoice on any zero-total Counter bill however it was saved" is too broad
+(recorded for the owner in `docs/backlog/fiscal.md`, A231). The branch adds about 90 lines of product
+code and about 470 lines of tests, not 10 and 80. The over-limit sale, the "For the reviewer" check
+that it can be sold and the "Questions" line about keeping its fix all move with A1716. A €0.00
+set menu still cannot be paid through Pay, as on main; recorded in `docs/backlog/till.md`.

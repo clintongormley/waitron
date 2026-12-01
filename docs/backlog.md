@@ -271,7 +271,8 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **Reporting — the fiscal remainder (parked)** — left open by the modelo 303 work (#76, #91, #98, #1106).
   [Detail](backlog/fiscal.md#reporting--the-fiscal-remainder-parked)
 
-- **A231/A948. Full invoices at the till** — table bill payments, per-bill unpaid departures and, since #2725, Counter bills paid through the shared Pay window issue F1. Direct `POST /api/pay`, closing a counter bill by transfer and zero-total counter bills still refuse it.
+- **A231/A948. Full invoices at the till** — table bill payments, per-bill unpaid departures and, since #2725, Counter bills paid through the shared Pay window issue F1. Direct `POST /api/pay`, a payment that carries the Counter basket and closing a counter bill by transfer still refuse it. The till offers no full invoice on a Counter bill that comes to €0.00 (A1697).
+  **Open, for the owner:** a Counter bill closed at €0.00 without its basket issues a saved F1, although A555's note says zero-total counter bills refuse it.
   **Next action:** complete physical paper/QR qualification, the asesor's manual-remedy confirmation and current business-invoice delivery qualification as separate work. The owner removed these as switch prerequisites on 2026-10-27.
   An unpaid departure, Print the bill or the close of the business day that issues the invoice of a presented bill loses the table name on it: `issueUnpaidInvoice` saves it only on an open bill (`apps/server/src/working-order-invoice.ts`), and neither `settleIssuedOwingNothing` nor the later collection sets it. A deferred-payment close (`closeBillDeferredTx`, `apps/server/src/deferred-close.ts`) now passes it to `settleIssuedOrder` (A275); a bill that leaves owing needs a decision on when to save it.
   [Issuance and remaining limits](backlog/fiscal.md#a231-full-invoices-at-the-till)
@@ -794,6 +795,10 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 - **The till's home page (Task 9, #729).** — left open by the menus plan. Every menu read from an
   enrolled device also reads the device and the till's setup.
   [Detail](backlog/till.md#the-tills-home-page-task-9-729)
+
+- **A Counter set menu that comes to €0.00 cannot be paid.** Its basket pays only through Pay, and Pay
+  offers no payment when nothing is owed (left open by A1697).
+  [Detail](backlog/till.md#a-counter-set-menu-that-comes-to-000-cannot-be-paid)
 
 ### Printers, the print agent and receipts
 
