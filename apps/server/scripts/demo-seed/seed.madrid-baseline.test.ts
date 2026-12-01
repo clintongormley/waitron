@@ -481,6 +481,7 @@ const ADDED_TABLES = [
   "bill_set_menu_copies",
   "bill_advances",
   "sale_reissues",
+  "takeaway_vat_corrections",
 ];
 const REMOVED_TABLES_WITH_ROWS = ["location_catalogues", "locations", "service_steps"];
 const REMOVED_TABLES = [
