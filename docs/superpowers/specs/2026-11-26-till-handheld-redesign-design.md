@@ -570,6 +570,9 @@ payment…", and cannot be tapped again; if the reader is not ready or refuses, 
 its place (`bill_pay.stop_unavailable`, `bill_pay.stop_refused`). The ring's primary quarter turns while it waits, and
 stands still when the device asks for reduced motion. "Pay the next guest (2 of 3)" afterwards is §7.10's between-guests screen.
 
+_1 December 2026, owner via Lane E’s watcher at 22:52._ Remove the 13 px reader note in both
+languages. The elapsed time ends the waiting text, followed by Cancel payment when available.
+
 **Paid** (`k` 4, brought into line with §7.10's Paid screens). One layout for every Paid screen,
 whole bill or part (a call made in the write-up: `k` 4 and pass 3's `ba` 4, `bb` 3 and `bc` 2 were
 drawn differently). App bar: "‹ Table 4", "Paid" over the bill and what is left on it, nothing on the

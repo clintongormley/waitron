@@ -2548,8 +2548,6 @@ export const en = {
   "bill_pay.take_on_reader": "Take {amount} on {reader}",
   "bill_pay.charge_on_reader": "Charge {amount}",
   "bill_pay.waiting_prompt": "Tap or insert the card",
-  "bill_pay.waiting_note":
-    "The reader is in charge now: this screen moves on by itself when the card is accepted or declined.",
   "bill_pay.waiting_since": "Waiting for {time}",
   "bill_pay.retry": "Try again",
   "presented_pay.balance": "Bill presented",
@@ -5546,8 +5544,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.take_on_reader": "Cobrar {amount} en {reader}",
   "bill_pay.charge_on_reader": "Cobrar {amount}",
   "bill_pay.waiting_prompt": "Acerca o inserta la tarjeta",
-  "bill_pay.waiting_note":
-    "El lector de tarjetas está procesando el cobro. Esta pantalla avanza sola cuando se acepta o se rechaza la tarjeta.",
   "bill_pay.waiting_since": "Esperando desde hace {time}",
   "bill_pay.retry": "Reintentar",
   "presented_pay.balance": "Cuenta presentada",

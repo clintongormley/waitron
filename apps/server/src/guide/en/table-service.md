@@ -1314,8 +1314,8 @@ An amount above what is still due becomes a tip, so check the full card charge w
 sending it. For example, a €50 card contribution towards €40 still due pays €40 off the bill and adds a €10
 tip. If the venue does not take tips, use the amount the refusal says can be charged.
 
-After **Charge**, check the amount and reader on the waiting screen. Ask the guest to tap or insert
-their card on that reader. Wait for the result. If the reader declines the card, choose **Try again**.
+After **Charge**, check the amount and reader on the waiting screen, then ask the guest to tap or
+insert their card on that reader. If the reader declines the card, choose **Try again**.
 
 If the guest changes their mind while the SumUp reader waits for their card, choose
 **Cancel payment**. If the till asks you to cancel on the reader, do it there. Wait for the till

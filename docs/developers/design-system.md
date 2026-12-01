@@ -2075,8 +2075,8 @@ A third form is a `wt-spinner decorative` beside a status text that itself annou
 (`role="status"`), as the Bluetooth pairing row in Add a printer does.
 Pay uses this form while a card is at the reader. Use `--wt-spinner-edge-width` when the ring
 needs a different thickness. In Pay, `--wt-space-1` gives a 4 px edge and
-`--wt-card-waiting-ring-size` gives the 96 px diameter. The amount, elapsed time and note read
-`--wt-card-waiting-amount-size`, `--wt-card-waiting-time-size` and `--wt-card-waiting-note-size`.
+`--wt-card-waiting-ring-size` gives the 96 px diameter. The amount and elapsed time read
+`--wt-card-waiting-amount-size` and `--wt-card-waiting-time-size`.
 
 Use `wt-data-table` for sortable administrative collections such as people, devices and printers.
 Define columns and cell content in the consuming screen so domain actions stay outside the

@@ -2793,6 +2793,7 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
     expect(inWaiting(el, "[data-pay-waiting-amount]")).toBe(money("20.80"));
     expect(inWaiting(el, "[data-pay-waiting-reader]")).toBe("Lector 2");
     expect(inWaiting(el, "[data-pay-waiting-since]")).toBe(since("0:00"));
+    expect(waiting(el)!.shadowRoot!.textContent).not.toContain("The reader is in charge now");
     expect(root(el).querySelector("wt-button")).toBeNull();
     expect(root(el).querySelector("[data-pay-balance]")).toBeNull();
     expect(root(el).querySelector("till-pay-equipment")).toBeNull();

@@ -235,18 +235,9 @@ export class TillCardWaiting extends LitElement {
         font-variant-numeric: tabular-nums;
       }
 
-      .time,
-      .note {
-        color: var(--wt-color-text-muted);
-      }
-
       .time {
+        color: var(--wt-color-text-muted);
         font-size: var(--wt-card-waiting-time-size);
-      }
-
-      .note {
-        font-size: var(--wt-card-waiting-note-size);
-        text-wrap: balance;
       }
 
       @media (orientation: landscape) and (max-height: 480px) {
@@ -256,7 +247,7 @@ export class TillCardWaiting extends LitElement {
         }
 
         .indicator {
-          grid-area: 1 / 1 / span 3;
+          grid-area: 1 / 1 / span 2;
           align-self: center;
         }
       }
@@ -307,7 +298,6 @@ export class TillCardWaiting extends LitElement {
       <p class="time" data-pay-waiting-since>
         ${t("bill_pay.waiting_since").replace("{time}", () => elapsed(seconds))}
       </p>
-      <p class="note">${t("bill_pay.waiting_note")}</p>
     </div>`;
   }
 }

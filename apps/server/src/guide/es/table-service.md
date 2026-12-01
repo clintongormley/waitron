@@ -1404,9 +1404,8 @@ completo antes de enviarlo. Por ejemplo, aportar 50 € con tarjeta cuando queda
 40 € de la cuenta y añade 10 € de propina. Si el local no acepta propinas, usa el importe que el
 mensaje indica que se puede cobrar.
 
-Después de pulsar **Cobrar**, comprueba el importe y el lector de tarjetas en la pantalla de espera.
-Pide al cliente que acerque o inserte su tarjeta en ese lector. Espera el resultado. Si el lector
-rechaza la tarjeta, pulsa **Reintentar**.
+Después de pulsar **Cobrar**, comprueba el importe en la pantalla de espera e indica al cliente en
+qué lector debe acercar o insertar la tarjeta. Si el lector rechaza la tarjeta, pulsa **Reintentar**.
 
 Si el cliente cambia de idea mientras el lector SumUp espera la tarjeta, pulsa **Cancelar cobro**.
 Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se

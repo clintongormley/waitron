@@ -25,7 +25,6 @@
   --wt-font-size-payment-amount: 2.625rem;
   --wt-card-waiting-amount-size: 2.75rem;
   --wt-card-waiting-time-size: 0.9375rem;
-  --wt-card-waiting-note-size: 0.8125rem;
   --wt-card-waiting-ring-size: 96px;
   --wt-text-control-font-size: max(1rem, 1em, var(--wt-font-size-md));
   --wt-field-text-font-size-fine: max(1em, var(--wt-font-size-md));
