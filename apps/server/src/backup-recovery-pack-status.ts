@@ -11,8 +11,8 @@ export type PackStatusInput = {
   cloudOpen: boolean;
   backupsUseOlderKey: boolean;
   masterKey: Pick<MasterKeyRecord, "number" | "name" | "madeAt"> | null;
-  /** The name of master key `masterKey.number - 1`, when there is one. */
-  earlierKeyName: string | null;
+  /** Read only while the pack with the earlier key should still be kept. */
+  readKeyName: (number: number) => Promise<string | null>;
   retention: { count: number; days: number } | undefined;
   schedule: BackupSchedule | undefined;
   now: Date;
@@ -20,10 +20,11 @@ export type PackStatusInput = {
 
 export type PackStatus = {
   latest: null | { number: number; madeAt: string; madeByName: string | null };
-  upToDate: boolean;
   cloudMissing: boolean;
   masterKey: null | { name: string; pack: number | null };
   keep: null | { keyName: string; until: string };
+  /** Until when a pack made before a master-key change now should be kept. */
+  keepOldPackUntil: string;
   backupsUseOlderKey: boolean;
 };
 
@@ -63,18 +64,19 @@ export function keepOldPackUntil(input: {
 
 /** The pack with the earlier master key is kept until the archives made under it should be gone,
  * counted from when the current key was made. */
-function keepOf(input: PackStatusInput): PackStatus["keep"] {
-  if (input.masterKey === null || input.masterKey.number <= 1 || input.earlierKeyName === null)
-    return null;
+async function keepOf(input: PackStatusInput): Promise<PackStatus["keep"]> {
+  if (input.masterKey === null || input.masterKey.number <= 1) return null;
   const until = keepOldPackUntil({
     retention: input.retention,
     schedule: input.schedule,
     now: input.masterKey.madeAt,
   });
-  return input.now.getTime() < Date.parse(until) ? { keyName: input.earlierKeyName, until } : null;
+  if (input.now.getTime() >= Date.parse(until)) return null;
+  const keyName = await input.readKeyName(input.masterKey.number - 1);
+  return keyName === null ? null : { keyName, until };
 }
 
-export function packStatus(input: PackStatusInput): PackStatus {
+export async function packStatus(input: PackStatusInput): Promise<PackStatus> {
   const { record } = input;
   const cloudMissing = input.cloudOpen && record !== null && !record.cloudQr;
   return {
@@ -82,13 +84,13 @@ export function packStatus(input: PackStatusInput): PackStatus {
       record === null
         ? null
         : { number: record.number, madeAt: record.madeAt, madeByName: input.madeByName },
-    upToDate: record !== null && !cloudMissing,
     cloudMissing,
     masterKey:
       input.masterKey === null
         ? null
         : { name: input.masterKey.name, pack: record?.masterKeyPack ?? null },
-    keep: keepOf(input),
+    keep: await keepOf(input),
+    keepOldPackUntil: keepOldPackUntil(input),
     backupsUseOlderKey: input.backupsUseOlderKey,
   };
 }

@@ -1,8 +1,6 @@
 import {
-  nextMasterKeyNumber,
-  readPackRecord,
+  readPackRecordForSave,
   readVenue,
-  savePackRecord,
   withTransaction,
   type Database,
   type PackRecord,
@@ -14,39 +12,23 @@ import { isAppError } from "@waitron/shared";
 import { loadRecoveryPackFonts } from "./invoice-font.js";
 import type { Logger } from "./logger.js";
 
-/** The master key a pack shows, spelled as `encodeMasterKeyCode` spells it, and its row number. */
-export type PackMasterKey = { masterKey: string; masterKeyName: string; number: number };
-
-/** The next pack's number, one past the venue's record. A new-key make only reserves it, so a
- * Print while that key waits can print the same number. */
+/** The next pack's number, one past the venue's record, and the revision a save of it names. A
+ * new-key make only reserves it, so a Print while that key waits can print the same number. */
 export async function nextPackNumber(
   tx: Transaction,
-): Promise<{ number: number; record: PackRecord | null }> {
-  const record = await readPackRecord(tx);
-  return { number: (record?.number ?? 0) + 1, record };
-}
-
-/** Saves `pack` as the venue's latest; `masterKeyPack` names the pack that showed the key. */
-export async function saveLatestPack(
-  tx: Transaction,
-  pack: Omit<PackRecord, "masterKeyPack">,
-  masterKeyPack: number,
-): Promise<void> {
-  await savePackRecord(tx, { ...pack, masterKeyPack });
+): Promise<{ number: number; record: PackRecord | null; revision: number }> {
+  const { record, revision } = await readPackRecordForSave(tx);
+  return { number: (record?.number ?? 0) + 1, record, revision };
 }
 
 /**
  * `cloudAddress` is given only by packs that could print the Cloud QR code: `null` records that this
- * one did not. `parts` is what the pack printed, for the log.
+ * one did not.
  */
 export async function drawRecoveryPack(
   input: Omit<RenderPackInput, "parts" | "file" | "cloudAddress">,
-  details: { masterKey: PackMasterKey; cloudAddress?: string | null },
-): Promise<{
-  pdf: Uint8Array<ArrayBuffer>;
-  cloudQr: boolean;
-  parts: { part: string; state: string }[];
-}> {
+  details: { masterKey: MadeMasterKey; cloudAddress?: string | null },
+): Promise<{ pdf: Uint8Array<ArrayBuffer>; cloudQr: boolean }> {
   const { number, madeAt } = input.pack;
   const { cloudAddress } = details;
   const pdf = await renderRecoveryPack({
@@ -64,40 +46,31 @@ export async function drawRecoveryPack(
       masterKeyHeldBy: null,
     },
   });
-  return {
-    pdf,
-    cloudQr: typeof cloudAddress === "string",
-    parts: [
-      ...(cloudAddress === undefined
-        ? []
-        : [{ part: "emergency", state: cloudAddress === null ? "absent" : "included" }]),
-      { part: "master-key", state: "included" },
-    ],
-  };
+  return { pdf, cloudQr: typeof cloudAddress === "string" };
 }
 
+/** A drawn setup pack, and the record the master key's transaction saves under `revision`. */
+export type SetupPack = { pdf: string; record: PackRecord; revision: number };
+
 /**
- * The pack the provision route ends with: the master key's page alone. A drawing
- * failure is logged and answers no pack; the key is still shown on the screen.
+ * The pack the provision route ends with: the master key's page alone. A drawing failure is
+ * logged and answers no pack; the key is still shown on the screen.
  */
 export async function makeMasterKeyRecoveryPack(
   db: Database,
   locale: PackLocale,
   log: Logger,
   shown: { made: MadeMasterKey; madeAt: string },
-): Promise<string | undefined> {
+): Promise<SetupPack | undefined> {
   return withTransaction(db, async (tx) => {
     const { name: venueName, timeZone } = await readVenue(tx);
-    const { number } = await nextPackNumber(tx);
-    // The setup route writes the key's row after this pack, in a later transaction, so it takes
-    // this number.
-    const masterKeyNumber = await nextMasterKeyNumber(tx);
+    const { number, revision } = await nextPackNumber(tx);
     const { madeAt } = shown;
     let output: Awaited<ReturnType<typeof drawRecoveryPack>>;
     try {
       output = await drawRecoveryPack(
         { locale, timeZone, loadFonts: loadRecoveryPackFonts, pack: { venueName, madeAt, number } },
-        { masterKey: { ...shown.made, number: masterKeyNumber } },
+        { masterKey: shown.made },
       );
     } catch (error) {
       log("warn", "setup.recovery_pack_drawing_failed", {
@@ -105,7 +78,10 @@ export async function makeMasterKeyRecoveryPack(
       });
       return undefined;
     }
-    await saveLatestPack(tx, { number, madeAt, madeBy: null, cloudQr: output.cloudQr }, number);
-    return Buffer.from(output.pdf).toString("base64");
+    return {
+      pdf: Buffer.from(output.pdf).toString("base64"),
+      record: { number, madeAt, madeBy: null, cloudQr: output.cloudQr, masterKeyPack: number },
+      revision,
+    };
   });
 }

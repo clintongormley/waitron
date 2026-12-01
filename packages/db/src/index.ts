@@ -257,10 +257,9 @@ export type { RecoveryPackPartRecord, RecoveryPackRecord } from "./recovery-pack
 export * from "./schema/master-keys.js";
 export {
   insertMasterKey,
-  nextMasterKeyNumber,
   readCurrentMasterKey,
   readCurrentMasterKeyCheck,
-  readMasterKey,
+  readMasterKeyName,
   readMasterKeyPublicKeys,
 } from "./master-keys.js";
 export type { MasterKeyRecord } from "./master-keys.js";
@@ -521,7 +520,12 @@ export type {
 } from "./activity-log.js";
 
 export { VENUE_SETTINGS, BUSINESS_DAY_SETTINGS, FIRST_DAY_START } from "./venue-settings.js";
-export { RECOVERY_PACK_SETTINGS, readPackRecord, savePackRecord } from "./recovery-pack-record.js";
+export {
+  RECOVERY_PACK_SETTINGS,
+  readPackRecord,
+  readPackRecordForSave,
+  savePackRecord,
+} from "./recovery-pack-record.js";
 export type { PackRecord } from "./recovery-pack-record.js";
 export type { BankAccount, VenueSettings, BusinessDaySettings } from "./venue-settings.js";
 

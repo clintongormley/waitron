@@ -156,7 +156,6 @@ function fixture(
       const response = await requests.status();
       expect(response.status).toBe(200);
       return (await response.json()) as {
-        upToDate: boolean;
         backupKey: unknown;
         masterKey: unknown;
         newKeyWaiting?: boolean;

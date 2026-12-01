@@ -15,7 +15,6 @@ afterEach(() => {
 const MADE_AT = "2026-10-12T10:00:00.000Z";
 const BASE: RecoveryPackStatus = {
   latest: null,
-  upToDate: false,
   cloudMissing: false,
   keep: null,
   backupsUseOlderKey: false,
@@ -37,7 +36,7 @@ const LATEST: NonNullable<RecoveryPackStatus["latest"]> = {
 
 const STATES: Record<string, RecoveryPackStatus> = {
   none: BASE,
-  "up to date": { ...BASE, latest: LATEST, upToDate: true },
+  "up to date": { ...BASE, latest: LATEST },
   "no Cloud QR code": {
     ...BASE,
     latest: LATEST,
@@ -47,14 +46,12 @@ const STATES: Record<string, RecoveryPackStatus> = {
   keep: {
     ...BASE,
     latest: { ...LATEST, number: 4 },
-    upToDate: true,
     masterKey: { name: "2026-11-23 · QZJV", pack: 4 },
     keep: { keyName: "2026-10-02 · RW7M", until: "2026-12-23T10:00:00.000Z" },
   },
   "backup key from the old master key": {
     ...BASE,
     latest: LATEST,
-    upToDate: true,
     masterKey: { name: "2026-11-23 · QZJV", pack: 3 },
     backupKey: { ...BASE.backupKey!, changedAt: null, fromCurrentMasterKey: false },
   },

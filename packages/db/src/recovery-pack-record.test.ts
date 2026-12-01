@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CORE_MIGRATIONS } from "./migrations.js";
-import { RECOVERY_PACK_SETTINGS, readPackRecord, savePackRecord } from "./index.js";
+import {
+  RECOVERY_PACK_SETTINGS,
+  readPackRecord,
+  readPackRecordForSave,
+  savePackRecord,
+} from "./index.js";
 import { settings } from "./schema/settings.js";
 import { seedPerson } from "./testing/seed.js";
 import { useVenueDb } from "./testing/venue-db.js";
@@ -34,6 +39,27 @@ describe("the recovery pack record", () => {
     expect(await suite.db.select().from(settings)).toMatchObject([
       { module: "recovery_pack", revision: 2, updatedBy: null },
     ]);
+  });
+
+  it("saves under the revision it read, and refuses once another save came between", async () => {
+    expect(await readPackRecordForSave(suite.db)).toEqual({ record: null, revision: 0 });
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, record, 0));
+    const read = await readPackRecordForSave(suite.db);
+    expect(read).toEqual({ record, revision: 1 });
+    const next = { ...record, number: 4 };
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, next, read.revision));
+    await expect(
+      withTransaction(suite.db, (tx) =>
+        savePackRecord(tx, { ...record, number: 5 }, read.revision),
+      ),
+    ).rejects.toMatchObject({
+      code: "settings.out_of_date",
+      params: { module: "recovery_pack", revision: 2 },
+    });
+    await expect(
+      withTransaction(suite.db, (tx) => savePackRecord(tx, { ...record, number: 5 }, 0)),
+    ).rejects.toMatchObject({ code: "settings.out_of_date" });
+    expect(await readPackRecordForSave(suite.db)).toEqual({ record: next, revision: 2 });
   });
 
   it("is declared as a core document that never travels in an export", () => {

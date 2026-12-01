@@ -532,10 +532,7 @@ describe("a made pack", () => {
         "info",
         "recovery.pack_made",
         expect.objectContaining({
-          parts: [
-            { part: "emergency", state: "absent" },
-            { part: "master-key", state: "included" },
-          ],
+          cloudQr: false,
         }),
       ]);
     },
@@ -734,7 +731,7 @@ describe("a made pack", () => {
     expect(await record()).toMatchObject({ number: 1 });
   });
 
-  it("logs the made pack's parts, and the person, and no code, key, secret or error message in the log or headers", async () => {
+  it("logs the made pack's Cloud QR code, and the person, and no code, key, secret or error message in the log or headers", async () => {
     const f = fixture();
     const response = await f.make(true);
     const file = await readRecoveryPackPdf(new Uint8Array(await response.arrayBuffer()));
@@ -745,10 +742,7 @@ describe("a made pack", () => {
       {
         personId: admin.personId,
         number: 1,
-        parts: [
-          { part: "emergency", state: "absent" },
-          { part: "master-key", state: "included" },
-        ],
+        cloudQr: false,
       },
     ]);
     boxEnv = { ...boxEnv, WAITRON_BACKUP_RECOVERY_KEY: "short" };
@@ -760,10 +754,7 @@ describe("a made pack", () => {
       {
         personId: admin.personId,
         number: 2,
-        parts: [
-          { part: "emergency", state: "absent" },
-          { part: "master-key", state: "included" },
-        ],
+        cloudQr: false,
       },
     ]);
     const cloudFailing = await fixture({
@@ -777,7 +768,7 @@ describe("a made pack", () => {
       "recovery.pack_made",
       expect.objectContaining({
         number: 3,
-        parts: expect.arrayContaining([{ part: "emergency", state: "absent" }]),
+        cloudQr: false,
       }),
     ]);
     const seen = JSON.stringify([
@@ -1081,7 +1072,6 @@ describe("the live change", () => {
 describe("the status route", () => {
   type Answer = {
     latest: { number: number; madeAt: string; madeByName: string | null } | null;
-    upToDate: boolean;
     cloudMissing: boolean;
     masterKey: { name: string; pack: number | null } | null;
     keep: { keyName: string; until: string } | null;
@@ -1195,7 +1185,6 @@ describe("the status route", () => {
     // Daily archives keeping 7: those made with the earlier key are gone 8 days after the change.
     expect(await read(f)).toMatchObject({
       latest: { number: 2 },
-      upToDate: true,
       cloudMissing: false,
       masterKey: { name: shownMasterKey(made).masterKeyName, pack: 2 },
       keep: { keyName: earlier.name, until: "2026-11-07T09:00:00.000Z" },
@@ -1207,7 +1196,7 @@ describe("the status route", () => {
 
   it("says no pack has been made, then the Print with its maker, up to date when the backup key changes", async () => {
     const f = fixture();
-    expect(await read(f)).toMatchObject({ latest: null, upToDate: false });
+    expect(await read(f)).toMatchObject({ latest: null, cloudMissing: false });
     await (await print(f)).arrayBuffer();
     expect(await record()).toMatchObject({ number: 1, madeBy: admin.personId });
     const name = (
@@ -1218,12 +1207,11 @@ describe("the status route", () => {
     )[0]!.name;
     expect(await read(f)).toMatchObject({
       latest: { number: 1, madeAt: "2026-10-30T09:00:00.000Z", madeByName: name },
-      upToDate: true,
+      cloudMissing: false,
     });
     boxEnv = { ...boxEnv, WAITRON_BACKUP_KEY_ROTATED_AT: "2026-10-29T08:00:00.000Z" };
     expect(await read(f)).toMatchObject({
       latest: { number: 1 },
-      upToDate: true,
       cloudMissing: false,
       masterKey: { pack: 1 },
       backupsUseOlderKey: false,
@@ -1249,7 +1237,6 @@ describe("the status route", () => {
     const answer = await read(f);
     expect(answer).toMatchObject({
       latest: { number: 1 },
-      upToDate: true,
       cloudMissing: false,
       masterKey: { pack: 1 },
       backupsUseOlderKey: false,
@@ -1264,7 +1251,6 @@ describe("the status route", () => {
     await withTransaction(suite.db, (tx) => storeArchivePart(tx, {}));
     expect(await read(f)).toMatchObject({
       latest: { number: 1 },
-      upToDate: true,
       cloudMissing: false,
       masterKey: { pack: 1 },
     });
@@ -1297,7 +1283,6 @@ describe("the status route", () => {
     );
     expect(await read(f)).toMatchObject({
       latest: { number: 1 },
-      upToDate: true,
       cloudMissing: false,
       masterKey: { pack: 1 },
     });
@@ -1315,7 +1300,7 @@ describe("the status route", () => {
     )[0]!.name;
     expect(await read(fixture({ node: other }))).toMatchObject({
       latest: { number: 1, madeAt: "2026-10-30T09:00:00.000Z", madeByName: name },
-      upToDate: true,
+      cloudMissing: false,
       masterKey: { pack: 1 },
     });
   });
@@ -1383,6 +1368,11 @@ it.each(["en", "es"] as const)(
     expect((await f.confirm(response)).status).toBe(204);
     const saved = await record();
     expect(saved).toMatchObject({ cloudQr: true });
+    expect(logs).toContainEqual([
+      "info",
+      "recovery.pack_made",
+      expect.objectContaining({ cloudQr: true }),
+    ]);
     for (const value of [
       JSON.stringify(saved),
       JSON.stringify(logs),
@@ -1642,10 +1632,13 @@ describe("the status's Cloud QR code", () => {
     const f = fixture({ cloud });
     await (await print(f)).arrayBuffer();
     expect(await record()).toMatchObject({ number: 1, cloudQr: false });
-    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, cloudMissing: false });
+    expect(await (await f.status()).json()).toMatchObject({
+      latest: { number: 1 },
+      cloudMissing: false,
+    });
     cloud.connection.emergency = async () => display();
     const value = await (await f.status()).json();
-    expect(value).toMatchObject({ latest: { number: 1 }, upToDate: false, cloudMissing: true });
+    expect(value).toMatchObject({ latest: { number: 1 }, cloudMissing: true });
     expect(JSON.stringify(value)).not.toContain("rescue.venue.example");
   });
 
@@ -1653,9 +1646,15 @@ describe("the status's Cloud QR code", () => {
     const cloud = cloudPack();
     const f = fixture({ cloud });
     await savedPack(true);
-    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, cloudMissing: false });
+    expect(await (await f.status()).json()).toMatchObject({
+      latest: { number: 1 },
+      cloudMissing: false,
+    });
     cloud.connection.emergency = async () => display({ open: false, closedReason: "setting_off" });
-    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, cloudMissing: false });
+    expect(await (await f.status()).json()).toMatchObject({
+      latest: { number: 1 },
+      cloudMissing: false,
+    });
   });
 
   it.each([
@@ -1673,7 +1672,10 @@ describe("the status's Cloud QR code", () => {
     const f = fixture({ cloud });
     await savedPack(false);
     cloud.connection.emergency = read;
-    expect(await (await f.status()).json()).toMatchObject({ upToDate: true, cloudMissing: false });
+    expect(await (await f.status()).json()).toMatchObject({
+      latest: { number: 1 },
+      cloudMissing: false,
+    });
   });
 });
 
@@ -1728,7 +1730,7 @@ it("bounds a status read to eight seconds and then says nothing of Cloud", async
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000)),
     ]);
     expect(response).not.toBeNull();
-    expect(await response!.json()).toMatchObject({ upToDate: true, cloudMissing: false });
+    expect(await response!.json()).toMatchObject({ latest: { number: 1 }, cloudMissing: false });
   } finally {
     rejectRead(new Error("test cleanup"));
     await pending;

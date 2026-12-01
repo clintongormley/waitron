@@ -2981,7 +2981,7 @@ describe("the recovery pack calls", () => {
   });
 
   it("reads the status passively and asks for passkey options", async () => {
-    const status = { latest: null, upToDate: false, cloudMissing: false, keep: null };
+    const status = { latest: null, cloudMissing: false, keep: null };
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse(status))

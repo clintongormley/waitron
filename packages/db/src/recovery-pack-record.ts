@@ -56,15 +56,27 @@ export const RECOVERY_PACK_SETTINGS = defineSettingsDocument<PackRecord>({
 });
 
 export async function readPackRecord(db: Database | Transaction): Promise<PackRecord | null> {
-  const saved = await readSettings(db, RECOVERY_PACK_SETTINGS);
-  return saved.revision === 0 ? null : saved.doc;
+  return (await readPackRecordForSave(db)).record;
 }
 
-export async function savePackRecord(tx: Transaction, record: PackRecord): Promise<void> {
-  const { revision } = await readSettings(tx, RECOVERY_PACK_SETTINGS);
+/** The record and the revision a save that replaces it names. */
+export async function readPackRecordForSave(
+  db: Database | Transaction,
+): Promise<{ record: PackRecord | null; revision: number }> {
+  const saved = await readSettings(db, RECOVERY_PACK_SETTINGS);
+  return { record: saved.revision === 0 ? null : saved.doc, revision: saved.revision };
+}
+
+/** Refused with `settings.out_of_date` when the record changed since `revision` was read; with no
+ * `revision`, replaces whatever is saved now. */
+export async function savePackRecord(
+  tx: Transaction,
+  record: PackRecord,
+  revision?: number,
+): Promise<void> {
   await saveSettings(tx, RECOVERY_PACK_SETTINGS, {
     doc: record,
-    expectedRevision: revision,
+    expectedRevision: revision ?? (await readSettings(tx, RECOVERY_PACK_SETTINGS)).revision,
     personId: record.madeBy,
   });
 }

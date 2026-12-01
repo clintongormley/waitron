@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PackRecord } from "@waitron/db";
 import type { BackupSchedule } from "./backup-config.js";
 import {
@@ -24,43 +24,45 @@ const base: PackStatusInput = {
   cloudOpen: false,
   backupsUseOlderKey: false,
   masterKey: { number: 1, name: "2026-10-01 · AAAA", madeAt: new Date("2026-10-01T09:00:00.000Z") },
-  earlierKeyName: null,
+  readKeyName: async () => null,
   retention: { count: 7, days: 30 },
   schedule: daily,
   now: new Date("2026-10-12T11:00:00.000Z"),
 };
 
 const status = (over: Partial<PackStatusInput> = {}) => packStatus({ ...base, ...over });
+// Daily archives keeping 7, from base's `now`.
+const KEEP_OLD_PACK_UNTIL = "2026-10-20T11:00:00.000Z";
 
 describe("the latest pack", () => {
-  it("is null, and not up to date, with no record", () => {
-    expect(status({ record: null, madeByName: null })).toEqual({
+  it("is null with no record", async () => {
+    expect(await status({ record: null, madeByName: null })).toEqual({
       latest: null,
-      upToDate: false,
       cloudMissing: false,
       masterKey: { name: "2026-10-01 · AAAA", pack: null },
       keep: null,
+      keepOldPackUntil: KEEP_OLD_PACK_UNTIL,
       backupsUseOlderKey: false,
     });
   });
 
-  it("is the record, with its maker's name, and up to date", () => {
-    expect(status()).toEqual({
+  it("is the record, with its maker's name", async () => {
+    expect(await status()).toEqual({
       latest: { number: 3, madeAt: "2026-10-12T10:00:00.000Z", madeByName: "Martha Green" },
-      upToDate: true,
       cloudMissing: false,
       masterKey: { name: "2026-10-01 · AAAA", pack: 2 },
       keep: null,
+      keepOldPackUntil: KEEP_OLD_PACK_UNTIL,
       backupsUseOlderKey: false,
     });
   });
 
-  it("names nobody when the person who made it is gone", () => {
-    expect(status({ madeByName: null }).latest!.madeByName).toBeNull();
+  it("names nobody when the person who made it is gone", async () => {
+    expect((await status({ madeByName: null })).latest!.madeByName).toBeNull();
   });
 
-  it("names no master key before the first, even with a record", () => {
-    expect(status({ masterKey: null })).toMatchObject({ masterKey: null, keep: null });
+  it("names no master key before the first, even with a record", async () => {
+    expect(await status({ masterKey: null })).toMatchObject({ masterKey: null, keep: null });
   });
 });
 
@@ -70,16 +72,15 @@ describe("the Cloud QR code", () => {
     ["printed, Cloud not open", true, false, false],
     ["not printed, Cloud open", false, true, true],
     ["not printed, Cloud not open", false, false, false],
-  ] as const)("%s", (_label, cloudQr, cloudOpen, missing) => {
-    const answer = status({ record: { ...RECORD, cloudQr }, cloudOpen });
+  ] as const)("%s", async (_label, cloudQr, cloudOpen, missing) => {
+    const answer = await status({ record: { ...RECORD, cloudQr }, cloudOpen });
     expect(answer.cloudMissing).toBe(missing);
-    expect(answer.upToDate).toBe(!missing);
   });
 
-  it("is not missing with no record, Cloud open", () => {
-    expect(status({ record: null, cloudOpen: true })).toMatchObject({
+  it("is not missing with no record, Cloud open", async () => {
+    expect(await status({ record: null, cloudOpen: true })).toMatchObject({
+      latest: null,
       cloudMissing: false,
-      upToDate: false,
     });
   });
 });
@@ -92,23 +93,39 @@ describe("keeping the pack with the earlier master key", () => {
   };
   // Daily archives keeping 7: the last one made with the earlier key is gone 8 days after the change.
   const until = "2026-10-28T09:00:00.000Z";
-  const keepAt = (now: string) =>
-    status({ masterKey: second, earlierKeyName: "2026-10-01 · AAAA", now: new Date(now) }).keep;
+  const names = new Map([[1, "2026-10-01 · AAAA"]]);
+  const readKeyName = vi.fn(async (number: number) => names.get(number) ?? null);
+  const keepAt = async (now: string, over: Partial<PackStatusInput> = {}) =>
+    (await status({ masterKey: second, readKeyName, now: new Date(now), ...over })).keep;
 
-  it("names the earlier key until the date counted from the new key's making", () => {
-    expect(keepAt("2026-10-20T09:00:00.000Z")).toEqual({ keyName: "2026-10-01 · AAAA", until });
-    expect(keepAt("2026-10-28T08:59:59.999Z")).toEqual({ keyName: "2026-10-01 · AAAA", until });
+  it("names the earlier key until the date counted from the new key's making", async () => {
+    expect(await keepAt("2026-10-20T09:00:00.000Z")).toEqual({
+      keyName: "2026-10-01 · AAAA",
+      until,
+    });
+    expect(await keepAt("2026-10-28T08:59:59.999Z")).toEqual({
+      keyName: "2026-10-01 · AAAA",
+      until,
+    });
+    expect(readKeyName.mock.calls).toEqual([[1], [1]]);
   });
 
-  it("is gone from that date on", () => {
-    expect(keepAt(until)).toBeNull();
+  it("is gone from that date on, without reading the earlier key", async () => {
+    readKeyName.mockClear();
+    expect(await keepAt(until)).toBeNull();
+    expect(readKeyName).not.toHaveBeenCalled();
   });
 
-  it("is never given for the first master key", () => {
+  it("is not given when the earlier key cannot be read", async () => {
+    expect(await keepAt("2026-10-20T09:00:00.000Z", { readKeyName: async () => null })).toBeNull();
+  });
+
+  it("is never given for the first master key, which reads no earlier one", async () => {
+    readKeyName.mockClear();
     expect(
-      status({ earlierKeyName: "2026-09-01 · ZZZZ", now: new Date("2026-10-01T09:00:00.000Z") })
-        .keep,
+      (await status({ readKeyName, now: new Date("2026-10-01T09:00:00.000Z") })).keep,
     ).toBeNull();
+    expect(readKeyName).not.toHaveBeenCalled();
   });
 });
 
@@ -152,7 +169,7 @@ describe("the date a pack made before a master-key change can go", () => {
 });
 
 describe("backups still on the older key", () => {
-  it.each([true, false])("passes %s through", (value) => {
-    expect(status({ backupsUseOlderKey: value }).backupsUseOlderKey).toBe(value);
+  it.each([true, false])("passes %s through", async (value) => {
+    expect((await status({ backupsUseOlderKey: value })).backupsUseOlderKey).toBe(value);
   });
 });

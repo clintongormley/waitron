@@ -30,7 +30,6 @@ const BACKUP_KEY: NonNullable<RecoveryPackStatus["backupKey"]> = {
 function status(overrides: Partial<RecoveryPackStatus> = {}): RecoveryPackStatus {
   return {
     latest: null,
-    upToDate: false,
     cloudMissing: false,
     keep: null,
     backupsUseOlderKey: false,
@@ -164,7 +163,6 @@ const STATES = {
   none: status(),
   "up to date": status({
     latest: latest(),
-    upToDate: true,
   }),
   "out of date": status({
     latest: latest(),
@@ -172,7 +170,6 @@ const STATES = {
   }),
   "pack 4": status({
     latest: latest({ number: 4 }),
-    upToDate: true,
   }),
 } satisfies Record<string, RecoveryPackStatus>;
 
@@ -317,9 +314,7 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
 
   it("says the last pack is up to date without a name when its maker is gone", async () => {
     setLocale(locale);
-    const el = await mount(
-      stubApi(status({ latest: latest({ madeByName: null }), upToDate: true })),
-    );
+    const el = await mount(stubApi(status({ latest: latest({ madeByName: null }) })));
     expect(line(el)).toBe(
       fill("recovery_pack.up_to_date_unnamed", { number: "3", date: day.made }),
     );
@@ -353,7 +348,6 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
       stubApi(
         status({
           latest: latest({ number: 4 }),
-          upToDate: true,
           masterKey: { name: "2026-09-02 · QZJV", pack: 3 },
         }),
       ),
@@ -373,7 +367,6 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
       stubApi(
         status({
           latest: latest({ number: 4 }),
-          upToDate: true,
           masterKey: { name: "2026-11-23 · QZJV", pack: 4 },
           // 00:30 on 23 December in Madrid, still the 22nd in UTC.
           keep: { keyName: "2026-10-02 · RW7M", until: "2026-12-22T23:30:00.000Z" },
@@ -408,9 +401,7 @@ describe("dates", () => {
     ["Pacific/Kiritimati", "2026-10-12T11:30:00.000Z", "13 October"],
     ["Pacific/Pago_Pago", "2026-10-13T09:30:00.000Z", "12 October"],
   ])("are the venue's (%s), not the browser's", async (timeZone, madeAt, day) => {
-    const el = await mount(
-      stubApi(status({ timeZone, latest: latest({ madeAt }), upToDate: true })),
-    );
+    const el = await mount(stubApi(status({ timeZone, latest: latest({ madeAt }) })));
     expect(row(el, "last")).toBe(
       fill("recovery_pack.last_value", { number: "3", date: day, name: "Marta Puig" }),
     );
@@ -498,7 +489,6 @@ describe("reading the status", () => {
     const api = stubApi(
       status({
         latest: latest(),
-        upToDate: true,
         masterKey: { name: "2026-10-02 · RW7M", pack: 3 },
       }),
     );
@@ -509,7 +499,6 @@ describe("reading the status", () => {
     api.getRecoveryPackStatus.mockResolvedValue(
       status({
         latest: latest(),
-        upToDate: true,
         masterKey: { name: "2026-11-23 · QZJV", pack: null },
       }),
     );
@@ -833,7 +822,6 @@ describe("making a pack", () => {
         status({
           timeZone,
           latest: latest({ number: 4, madeAt }),
-          upToDate: true,
         }),
       );
       const { make } = await openDialog(el);
@@ -1045,16 +1033,14 @@ it.each([
     const old = { ...BACKUP_KEY, fromCurrentMasterKey: false };
     const master = { name: "2026-11-23 · QZJV", pack: 1 };
     const stale = await mount(
-      stubApi(status({ latest: latest(), upToDate: true, masterKey: master, backupKey: old })),
+      stubApi(status({ latest: latest(), masterKey: master, backupKey: old })),
     );
     expect(line(stale)).toContain(sentence);
     expect(stale.shadowRoot!.querySelector("[data-test=pack-status]")?.classList).toContain("warn");
-    const current = await mount(
-      stubApi(status({ latest: latest(), upToDate: true, masterKey: master })),
-    );
+    const current = await mount(stubApi(status({ latest: latest(), masterKey: master })));
     expect(line(current)).not.toContain(sentence);
     const noMaster = await mount(
-      stubApi(status({ latest: latest(), upToDate: true, masterKey: null, backupKey: old })),
+      stubApi(status({ latest: latest(), masterKey: null, backupKey: old })),
     );
     expect(line(noMaster)).not.toContain(sentence);
   },
@@ -1241,7 +1227,6 @@ it.each([
     "a keep line",
     status({
       latest: latest({ number: 4 }),
-      upToDate: true,
       keep: { keyName: "2026-10-02 · RW7M", until: "2026-12-23T10:00:00.000Z" },
     }),
   ],

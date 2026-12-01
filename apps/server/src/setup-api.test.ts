@@ -67,7 +67,11 @@ vi.mock("./backup-recovery-pack-output.js", async (original) => ({
   ...(await original<typeof import("./backup-recovery-pack-output.js")>()),
   makeMasterKeyRecoveryPack: async () => {
     masterKeySaves.into.push("drawRecoveryPack");
-    return "PDF";
+    return {
+      pdf: "PDF",
+      record: { number: 1, madeAt: "", madeBy: null, cloudQr: false, masterKeyPack: 1 },
+      revision: 0,
+    };
   },
 }));
 

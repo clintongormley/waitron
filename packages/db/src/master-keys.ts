@@ -36,12 +36,16 @@ export async function readCurrentMasterKey(
   return row ?? null;
 }
 
-export async function readMasterKey(
+export async function readMasterKeyName(
   db: Database | Transaction,
   number: number,
-): Promise<MasterKeyRecord | null> {
-  const [row] = await db.select().from(masterKeys).where(eq(masterKeys.number, number)).limit(1);
-  return row ?? null;
+): Promise<string | null> {
+  const [row] = await db
+    .select({ name: masterKeys.name })
+    .from(masterKeys)
+    .where(eq(masterKeys.number, number))
+    .limit(1);
+  return row?.name ?? null;
 }
 
 export async function readMasterKeyPublicKeys(db: Database | Transaction): Promise<Uint8Array[]> {

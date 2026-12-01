@@ -24,7 +24,6 @@ const KEY = encodeMasterKeyCode(new Uint8Array(16).fill(7));
 function status(number: number | null): RecoveryPackStatus {
   return {
     latest: null,
-    upToDate: false,
     cloudMissing: false,
     keep: null,
     backupsUseOlderKey: false,

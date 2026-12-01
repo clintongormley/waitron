@@ -205,7 +205,6 @@ it("makes a pack over the real TLS listener, drawn with the production font, tha
       expect(await readPackRecord(suite.db)).toMatchObject({ number: file.number, cloudQr: false });
       const fresh = {
         latest: { number: file.number },
-        upToDate: true,
         cloudMissing: false,
         masterKey: { name: master.name, pack: file.number },
       };

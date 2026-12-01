@@ -20,7 +20,6 @@ import "./recovery-pack-dialog.js";
 function status(overrides: Partial<RecoveryPackStatus> = {}): RecoveryPackStatus {
   return {
     latest: null,
-    upToDate: false,
     cloudMissing: false,
     keep: null,
     backupsUseOlderKey: false,

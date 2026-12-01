@@ -227,7 +227,6 @@ function stubApi(
 
 const NO_PACK: RecoveryPackStatus = {
   latest: null,
-  upToDate: false,
   cloudMissing: false,
   keep: null,
   backupsUseOlderKey: false,
@@ -243,12 +242,10 @@ const PACK_UP_TO_DATE: RecoveryPackStatus = {
     madeAt: "2026-10-12T10:00:00.000Z",
     madeByName: "Marta Puig",
   },
-  upToDate: true,
   masterKey: { name: "2026-10-12 · QZJV", pack: 1 },
 };
 const PACK_OUT_OF_DATE: RecoveryPackStatus = {
   ...PACK_UP_TO_DATE,
-  upToDate: false,
   cloudMissing: true,
 };
 

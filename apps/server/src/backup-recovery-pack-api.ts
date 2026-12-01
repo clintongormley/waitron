@@ -4,18 +4,18 @@ import type { Context, Hono } from "hono";
 import { masterKeyMatches, type KeyRing } from "@waitron/credentials";
 import {
   insertMasterKey,
-  nextMasterKeyNumber,
   readCurrentMasterKey,
-  readMasterKey,
+  readMasterKeyName,
   readPackRecord,
   readVenue,
+  savePackRecord,
   withTransaction,
   type Database,
   type Transaction,
 } from "@waitron/db";
 import { authorizeManager, requireFreshManagementSignIn, persons } from "@waitron/identity";
 import type { ProvisionedNode } from "@waitron/module";
-import { makeNewMasterKey, type NewMasterKey } from "@waitron/provisioning";
+import { makeNewMasterKey, type MadeMasterKey, type NewMasterKey } from "@waitron/provisioning";
 import type { PackLocale } from "@waitron/recovery-pack";
 import {
   createErrorBoundary,
@@ -33,13 +33,8 @@ import {
   heldBackupKeyNumber,
   type BackupKeyChangeDeps,
 } from "./backup-key-record.js";
-import {
-  drawRecoveryPack,
-  nextPackNumber,
-  saveLatestPack,
-  type PackMasterKey,
-} from "./backup-recovery-pack-output.js";
-import { keepOldPackUntil, packStatus } from "./backup-recovery-pack-status.js";
+import { drawRecoveryPack, nextPackNumber } from "./backup-recovery-pack-output.js";
+import { packStatus } from "./backup-recovery-pack-status.js";
 import type { BackupRuntimeStatus } from "./backup-supervisor.js";
 import type { Turns } from "./backup-turns.js";
 import type { Logger } from "./logger.js";
@@ -159,13 +154,9 @@ async function readCloudAddress(
 }
 
 /** The typed key, refused unless it is the venue's current master key, as the pack prints it. */
-async function printedMasterKey(tx: Transaction, typed: string): Promise<PackMasterKey> {
+async function printedMasterKey(tx: Transaction, typed: string): Promise<MadeMasterKey> {
   const { bytes, current } = await checkTypedMasterKey(tx, typed);
-  return {
-    masterKey: encodeMasterKeyCode(bytes),
-    masterKeyName: current.name,
-    number: current.number,
-  };
+  return { masterKey: encodeMasterKeyCode(bytes), masterKeyName: current.name };
 }
 
 type MakeInput = {
@@ -183,23 +174,16 @@ async function makePack(
   tx: Transaction,
   deps: BackupRecoveryPackMakeDeps,
   input: MakeInput,
-): Promise<{
-  number: number;
-  madeAt: string;
-  pdf: Uint8Array<ArrayBuffer>;
-  cloudQr: boolean;
-  parts: { part: string; state: string }[];
-}> {
+): Promise<{ number: number; madeAt: string; pdf: Uint8Array<ArrayBuffer>; cloudQr: boolean }> {
   const { request, madeAt, newMasterKey } = input;
   await authorizeManager(tx, { managementSessionId: input.token, permission: "system.manage" });
   await requireFreshManagementSignIn(tx, input.token);
-  const masterKey: PackMasterKey =
-    newMasterKey === undefined
-      ? await printedMasterKey(tx, (request as { masterKey: string }).masterKey)
-      : { ...newMasterKey.made, number: await nextMasterKeyNumber(tx) };
+  const masterKey =
+    newMasterKey?.made ??
+    (await printedMasterKey(tx, (request as { masterKey: string }).masterKey));
   const venue = await readVenue(tx);
-  const { number, record: previous } = await nextPackNumber(tx);
-  const { pdf, cloudQr, parts } = await drawRecoveryPack(
+  const { number, record: previous, revision } = await nextPackNumber(tx);
+  const { pdf, cloudQr } = await drawRecoveryPack(
     {
       locale: request.locale,
       timeZone: venue.timeZone,
@@ -209,12 +193,18 @@ async function makePack(
     { cloudAddress: deps.cloud?.isPrimary() ? input.cloudAddress : null, masterKey },
   );
   if (newMasterKey === undefined)
-    await saveLatestPack(
+    await savePackRecord(
       tx,
-      { number, madeAt, madeBy: input.personId, cloudQr },
-      previous?.masterKeyPack ?? number,
+      {
+        number,
+        madeAt,
+        madeBy: input.personId,
+        cloudQr,
+        masterKeyPack: previous?.masterKeyPack ?? number,
+      },
+      revision,
     );
-  return { number, madeAt, pdf, cloudQr, parts };
+  return { number, madeAt, pdf, cloudQr };
 }
 
 export function mountBackupRecoveryPackMakeApi(
@@ -290,7 +280,7 @@ export function mountBackupRecoveryPackMakeApi(
       log("info", "recovery.pack_made", {
         personId,
         number: made.number,
-        parts: made.parts,
+        cloudQr: made.cloudQr,
       });
       return c.body(made.pdf, 200, {
         "Content-Type": "application/pdf",
@@ -336,11 +326,7 @@ export function mountBackupRecoveryPackMakeApi(
         const loaded = deps.backups();
         const now = deps.now();
         const currentMasterKey = await readCurrentMasterKey(tx);
-        const earlierKey =
-          currentMasterKey === null || currentMasterKey.number <= 1
-            ? null
-            : await readMasterKey(tx, currentMasterKey.number - 1);
-        const status = packStatus({
+        const status = await packStatus({
           record,
           madeByName: maker?.name ?? null,
           cloudOpen: deps.cloud?.isPrimary() === true && cloudAddress !== null,
@@ -349,18 +335,13 @@ export function mountBackupRecoveryPackMakeApi(
             fileKey !== undefined &&
             loaded.recoveryKey !== fileKey,
           masterKey: currentMasterKey,
-          earlierKeyName: earlierKey?.name ?? null,
+          readKeyName: (number) => readMasterKeyName(tx, number),
           retention: loaded.retention,
           schedule: loaded.schedule,
           now,
         });
         return {
           ...status,
-          keepOldPackUntil: keepOldPackUntil({
-            retention: loaded.retention,
-            schedule: loaded.schedule,
-            now,
-          }),
           timeZone: knownZone((await readVenue(tx)).timeZone),
           backupKey: backupKeyFacts(env, currentMasterKey?.publicKey ?? null),
           ...(holder.waiting === undefined ? {} : { newKeyWaiting: true }),
@@ -421,16 +402,13 @@ export function mountBackupRecoveryPackMakeApi(
         madeAt: new Date(waiting.madeAt),
         madeBy: waiting.personId,
       });
-      await saveLatestPack(
-        tx,
-        {
-          number,
-          madeAt: waiting.madeAt,
-          madeBy: waiting.personId,
-          cloudQr: waiting.cloudQr,
-        },
+      await savePackRecord(tx, {
         number,
-      );
+        madeAt: waiting.madeAt,
+        madeBy: waiting.personId,
+        cloudQr: waiting.cloudQr,
+        masterKeyPack: number,
+      });
     });
     holder.forget();
     await takeBackupKey(waiting, bytes);

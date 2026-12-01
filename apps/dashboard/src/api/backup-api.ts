@@ -172,7 +172,6 @@ export function isInstant(value: string): boolean {
  * `PackStatus`, with what the route adds. */
 export interface RecoveryPackStatus {
   latest: null | { number: number; madeAt: string; madeByName: string | null };
-  upToDate: boolean;
   /** Cloud's emergency start is open and the last pack has no Waitron Cloud QR code. */
   cloudMissing: boolean;
   /** The pack with the earlier master key, named by that key, is kept until `until`. */

@@ -615,9 +615,9 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
     const { number, masterKeyName: printed } = await readRecoveryPackPdf(
       Buffer.from(recoveryPackPdf, "base64"),
     );
-    expect(number).toBe(2);
+    expect(number).toBe(1);
     expect(printed).toBe(name);
-    expect(await readPackRecord(venueDb.db)).toMatchObject({ number: 2, masterKeyPack: 2 });
+    expect(await readPackRecord(venueDb.db)).toMatchObject({ number: 1, masterKeyPack: 1 });
   });
 
   it("a retried Preparation saves the venue's pack record under the pack it returned, which shows the master key", async () => {
@@ -628,7 +628,7 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
         .mockResolvedValue(undefined),
     });
     expect((await post(body("prepare"))).status).toBe(500);
-    expect(await readPackRecord(venueDb.db)).toMatchObject({ number: 1, masterKeyPack: 1 });
+    expect(await readPackRecord(venueDb.db)).toBeNull();
     const retried = await post(body("prepare"));
     expect(retried.status).toBe(200);
     const { recoveryPackPdf } = await retried.json();
@@ -640,7 +640,50 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
       cloudQr: false,
       masterKeyPack: file.number,
     });
-    expect(file.number).toBe(2);
+    expect(file.number).toBe(1);
+  });
+
+  it("a Preparation that failed before its key was saved, retried while PDF drawing fails, leaves no pack record", async () => {
+    const post = realApp(PREPRODUCTION_BOX, {
+      persistTrading: vi
+        .fn<NonNullable<SetupDeps["persistTrading"]>>()
+        .mockRejectedValueOnce(new Error("write refused"))
+        .mockResolvedValue(undefined),
+    });
+    expect((await post(body("prepare"))).status).toBe(500);
+    expect(await storedMasterKeys()).toEqual([]);
+    const fonts = vi
+      .spyOn(invoiceFont, "loadRecoveryPackFonts")
+      .mockRejectedValueOnce(new AppError("recovery.pack_invalid", { reason: "shape" }));
+    try {
+      const retried = await post(body("prepare"));
+      expect(retried.status).toBe(200);
+      const result = await retried.json();
+      expect(result).not.toHaveProperty("recoveryPackPdf");
+      expect(await storedMasterKeys()).toMatchObject([{ number: 1, name: result.masterKeyName }]);
+      expect(await readPackRecord(venueDb.db)).toBeNull();
+    } finally {
+      fonts.mockRestore();
+    }
+  });
+
+  it("a Preparation whose key save is refused saves neither the key nor the pack record", async () => {
+    const post = realApp(PREPRODUCTION_BOX, {
+      persistTrading: async () => {
+        venueDb.db.run(
+          sql.raw(
+            "CREATE TRIGGER refuse_key BEFORE INSERT ON master_keys BEGIN SELECT RAISE(ABORT, 'refused'); END",
+          ),
+        );
+      },
+    });
+    try {
+      expect((await post(body("prepare"))).status).toBe(500);
+    } finally {
+      venueDb.db.run(sql.raw("DROP TRIGGER IF EXISTS refuse_key"));
+    }
+    expect(await storedMasterKeys()).toEqual([]);
+    expect(await readPackRecord(venueDb.db)).toBeNull();
   });
 
   it("a Demo retried after its publishing step failed keeps the unshown key's row, and the current key is the one the retry showed", async () => {
@@ -859,7 +902,7 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
     expect(retried.status).toBe(200);
     const { masterKey, masterKeyName: name, recoveryPackPdf } = await retried.json();
     expect(await readRecoveryPackPdf(Buffer.from(recoveryPackPdf, "base64"))).toMatchObject({
-      number: 2,
+      number: 1,
       masterKey,
       masterKeyName: name,
     });
