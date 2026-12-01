@@ -302,8 +302,12 @@ export class ChangedDishQuestion implements ReactiveController {
         permission === "adjustment.apply" ||
         code === "adjustment.approval_required")
     ) {
-      const refused = { code: "authorization.not_permitted" };
-      const approval = { ...carried.approval, error: approverRefusal(refused, approver.personId) };
+      // The box answers a wrong or held-back PIN as it answers someone who may not approve.
+      const error = {
+        ...approverRefusal({ code: "authorization.not_permitted" }, approver.personId),
+        message: t("discount_check.approver_refused"),
+      };
+      const approval = { ...carried.approval, error };
       this.#open({ ...carried, ...request, approval });
       return true;
     }

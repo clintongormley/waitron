@@ -40,6 +40,9 @@ export function askedChanges(asked: AskedDiscount, rows: readonly Row[]): Change
   });
 }
 
+/** What a dish's held discount leaves each line at, and the line each of its rows is on. */
+type HeldDishTakes = Pick<HeldTakes, "rowsLeft"> & { partOf: (rowId: string) => string };
+
 /** What the comp window's limits are judged on, for a comp or discount `judgeComp` is asked about. */
 export interface CompAsk {
   orderId: string;
@@ -64,9 +67,14 @@ export interface CompAsk {
   asked: AskedDiscount | null;
   /** For a dish's discount held on the bill, the rows the held discounts leave each line at with
    * this one among them, and the line each of the request's rows is on once it is given: its floor
-   * is read there rather than on the request's own prices. Null for anything else, and where the
-   * dish's own lines show what it takes. */
-  heldDish: (Pick<HeldTakes, "rowsLeft"> & { partOf: (rowId: string) => string }) | null;
+   * is read there rather than on the request's own prices. Null for anything but a discount held on
+   * a dish; where the bill holds no discount and no set menu and the dish is no till row, so its
+   * own lines show what it takes; where it had to be given to be worked out and there was nothing
+   * to write with (the plan's `floorUntried`); and where `hold` answers it instead. */
+  heldDish: HeldDishTakes | null;
+  /** For a dish's discount the save holds for real, in place of `heldDish` and `reduction`: holds
+   * it once the bill's standing before it is read, and answers both as holding it gives them. */
+  hold?: () => Promise<{ reduction: Decimal; heldDish: HeldDishTakes }>;
   /** Runs `read` on the bill as the request on a line writes it, the write then undone; `partOf`
    * names the line each part of a row is on. Called only under a percentage limit below 100% on a
    * bill holding a discount. Null on the whole bill, and where nothing may be written, as outside a
@@ -97,7 +105,8 @@ export async function compRequestOf(
   // At 100% no dish is below its floor: nothing off it passes its list price.
   const floorBites = reason.maxPercentBp !== null && reason.maxPercentBp < 10000;
   // A dish's own discount is written before the held whole-bill ones are worked out (spec 7.2).
-  const trial = floorBites && ask.asked === null && ask.heldDish === null && held.holdsAny;
+  const trial =
+    floorBites && ask.asked === null && ask.heldDish === null && !ask.hold && held.holdsAny;
   const floorUntried = trial && ask.afterWrite === null;
   const written =
     !trial || ask.afterWrite === null
@@ -108,11 +117,12 @@ export async function compRequestOf(
         }));
   const leftAt = (left: { quantity: number; total: number }[]) =>
     left.map(({ quantity, total }) => ({ quantity, after: centsToDecimal(total) }));
+  let { heldDish, reduction } = ask;
   const afterOf: AfterOf = (row, priced) => {
-    if (ask.heldDish !== null) {
+    if (heldDish !== null) {
       // Holding a discount writes no price, so every part of the row is on one line, whole.
       const quantity = sum(priced.map((part) => part.quantity));
-      const left = ask.heldDish.rowsLeft(ask.heldDish.partOf(row.id), quantity);
+      const left = heldDish.rowsLeft(heldDish.partOf(row.id), quantity);
       return left === null ? [{ quantity, after: lineGross(row, quantity) }] : leftAt(left);
     }
     if (ask.asked !== null) {
@@ -141,6 +151,7 @@ export async function compRequestOf(
     ),
     centsToDecimal(held.reason),
   );
+  if (ask.hold !== undefined) ({ heldDish, reduction } = await ask.hold());
   const billComped = sumDecimals([
     centsToDecimal(held.all),
     ...rows.map((row) => {
@@ -150,11 +161,10 @@ export async function compRequestOf(
   ]);
   return {
     action: ask.action,
-    reduction: ask.reduction,
+    reduction,
     actorPermissions: ask.actorPermissions,
     note: ask.note,
-    takesAll:
-      ask.asked === null ? compareDecimal(ask.reduction, ask.before) === 0 : ask.asked.takesAll,
+    takesAll: ask.asked === null ? compareDecimal(reduction, ask.before) === 0 : ask.asked.takesAll,
     standingOnBill,
     dishes: floorBites && !floorUntried ? dishPrices(ask.writes, rows, ask.carve, afterOf) : [],
     billComped,

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { adjustments, createAdjustmentReason } from "@waitron/adjustments";
+import { adjustments, createAdjustmentReason, insertPendingDiscount } from "@waitron/adjustments";
 import { activityLog, workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -25,6 +25,11 @@ import { addTabRound } from "./testing/order-writer-fixture.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { updateHeldOrder } from "./working-order-held-write.js";
 import "./errors.js";
+
+vi.mock("@waitron/adjustments", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@waitron/adjustments")>();
+  return { ...actual, insertPendingDiscount: vi.fn(actual.insertPendingDiscount) };
+});
 
 // The comp window's percentage or amount off a dish, held on the bill under the dish as a row of
 // its own until the invoice (plan A1621 PR 7c), through the till's routes.
@@ -552,6 +557,27 @@ describe("the comp window judges a dish's discount by what holding it takes", ()
     });
     expect((await give(billId, ask)).json).toMatchObject({ code: "adjustment.approval_required" });
     expect(await held(billId)).toEqual([]);
+  });
+
+  it("holds 50% off three 3.33 Croquettes once when the manager approves it, each Croquette's row naming the manager", async () => {
+    const reasonId = await reasonUpTo("5.00");
+    const { billId, portions, row } = await rowOf("Croquettes", "3");
+    const ask = { action: "discount_percent", percentBp: 5000, reasonId, ...row };
+    vi.mocked(insertPendingDiscount).mockClear();
+
+    const approved = await give(billId, {
+      ...ask,
+      approver: { personId: venue.managerId, pin: PINS.manager },
+    });
+
+    expect(approved.status).toBe(200);
+    expect(vi.mocked(insertPendingDiscount)).toHaveBeenCalledTimes(1);
+    expect(await shown(billId)).toBe("4.98");
+    const rows = await held(billId);
+    expect(rows.map(({ lineId, approvedBy }) => ({ lineId, approvedBy }))).toEqual(
+      expect.arrayContaining(portions.map((lineId) => ({ lineId, approvedBy: venue.managerId }))),
+    );
+    expect(rows).toHaveLength(3);
   });
 
   it("lets 10% off three 3.33 Croquettes through under a 0.99 limit, as it takes 0.99", async () => {

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { beforeAll, expect, it, vi } from "vitest";
+import { beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import {
   activityLog,
   adjustments,
@@ -2118,5 +2118,31 @@ it("answers a recorded counter payment's retry as the same payment after its app
     } finally {
       await setManagerPin(PINS.manager);
     }
+  });
+});
+
+it("answers a recorded counter payment's retry with a wrong discount-approver PIN as the same payment, and counts the PIN", async () => {
+  // The wrong-PIN limit counts within a window read from `performance.now`; this holds it still.
+  const clock = vi.spyOn(performance, "now").mockReturnValue(0);
+  onTestFinished(() => clock.mockRestore());
+  await withoutApply(async () => {
+    const counter = await payCounterAsHalf();
+    const paid = await postPayment(counter.billId, lowering(counter, managerSignsIn()));
+    expect(paid, JSON.stringify(paid.json)).toMatchObject({
+      status: 200,
+      json: { outcome: "received" },
+    });
+    for (let i = 0; i < 4; i++) {
+      const again = await postPayment(counter.billId, lowering(counter, managerSignsIn("9999")));
+      expect(again).toEqual(paid);
+    }
+    expect(await paymentsOf(counter.billId)).toHaveLength(1);
+
+    const other = await payCounterAsHalf();
+    expect(await postPayment(other.billId, lowering(other, managerSignsIn()))).toMatchObject({
+      status: 403,
+      json: notApproved,
+    });
+    expect(await paymentsOf(other.billId)).toEqual([]);
   });
 });

@@ -86,6 +86,7 @@ import {
   giveHeldDiscount,
   heldReplacement,
   heldDishFigures,
+  type Giving,
   replacingDishTotal,
   heldTargetOf,
   type HeldDishFigures,
@@ -231,8 +232,11 @@ export interface Plan {
   /** A held discount as the held discounts' working-out gives it; null when `held` is, and on a
    * dish. */
   asked: AskedDiscount | null;
-  /** A dish's held discount as holding it works out, which `reduction` and `approval` count; null
-   * where its own lines show what it takes, and for anything else. */
+  /** A dish's held discount as holding it works out, which `reduction` and `approval` count, with
+   * what the save held for it (`given`). Null for anything but a discount held on a dish; where the
+   * bill holds no discount and no set menu and the dish is no till row, so its own lines show what
+   * it takes; and where it had to be given to be worked out and there was no `cfg` to write with
+   * (`floorUntried`). */
   dish: HeldDishFigures | null;
   stage: AdjustmentStage | null;
   /** Covers `pastLimits` too: one PIN approves both. */
@@ -350,8 +354,9 @@ export async function cancelRowMembers(
  * holding a discount, is written in a savepoint rolled back, for its reason's floor to count what
  * the held discounts take off the lines it leaves (spec 7.2); a dish's held discount on a till
  * row, or one that releases or splits its dish on a bill holding a discount or set menus, is given
- * and undone ({@link heldDishFigures}), for its limits to judge what holding it takes. With none,
- * as outside a transaction, neither is judged and the plan says so (`floorUntried`).
+ * and undone ({@link heldDishFigures}), for its limits to judge what holding it takes; with
+ * `giving`, as the save plans, it is given and kept, and the plan's `dish.given` says what it holds.
+ * With no `cfg`, as outside a transaction, neither is judged and the plan says so (`floorUntried`).
  */
 export async function planAdjustment(
   tx: Transaction,
@@ -359,6 +364,7 @@ export async function planAdjustment(
   ask: AdjustmentAsk,
   venueLocale: string,
   ending?: Ending,
+  giving?: Giving,
 ): Promise<Plan> {
   const { orderId } = ask;
   const held = await heldTargetOf(tx, ask);
@@ -592,13 +598,18 @@ export async function planAdjustment(
             rows: read,
           },
           held,
+          giving,
         )
       : null;
-  const dish = figures === "untried" ? null : figures;
+  // Holding it for real waits until the limits have read the bill as it stands without it.
+  const hold = typeof figures === "function" ? figures : undefined;
+  let dish = figures === "untried" || typeof figures === "function" ? null : figures;
   if (dish !== null) reduction = dish.takes;
-  if (ask.action !== "cancel" && compareDecimal(reduction, ZERO) === 0) {
+  // A discount held for real that takes nothing is refused as it is held.
+  if (hold === undefined && ask.action !== "cancel" && compareDecimal(reduction, ZERO) === 0) {
     throw new AppError("adjustment.no_reduction", { workingOrderId: orderId });
   }
+  const past = await replacementPastLimits(tx, ask, held);
   const actorPermissions = (await readPersonAuthority(tx, ask.operatorId)).permissions;
   const stage = line === null ? null : stageOf(dishOf(line, view));
   const { verdict, floorUntried } =
@@ -622,6 +633,15 @@ export async function planAdjustment(
           replaces: ask.replacesDiscountId,
           asked,
           heldDish: dish,
+          ...(hold === undefined
+            ? {}
+            : {
+                hold: async () => {
+                  dish = await hold();
+                  reduction = dish.takes;
+                  return { reduction, heldDish: dish };
+                },
+              }),
           afterWrite:
             cfg === null || asked !== null || held?.kind === "line"
               ? null
@@ -640,7 +660,6 @@ export async function planAdjustment(
         });
   if (verdict.kind === "refused") throw new AppError(verdict.code, {});
   if (asked !== null) refuseExceedingAmount(asked, ask);
-  const past = await replacementPastLimits(tx, ask, held);
   return {
     reason,
     reasonName,
@@ -731,8 +750,8 @@ export async function previewAdjustment(
   const { dish } = plan;
   const reduction = swapped?.takes ?? addDecimal(plan.reduction, centsToDecimal(regrouped));
   const replaces = replacing?.replaces ?? (await heldReplacement(tx, ask, plan.held));
-  // The trial write wakes commit observers even when its savepoint rolls back, so it runs only in the
-  // cases below, where the lines alone show the wrong figures for a bill holding discounts.
+  // `previewDiscountedTotal`'s trial write runs only in the cases below, where the lines alone show
+  // the wrong figures for a bill holding discounts.
   const pending =
     plan.asked === null && plan.held?.kind !== "line"
       ? await readPendingDiscounts(tx, [ask.orderId])
@@ -870,7 +889,8 @@ export async function applyAdjustment(
       const before = args.action === "cancel" ? null : await totalBeforeEdit(tx, cfg, args.orderId);
       await endReplacedOnSetMenu(tx, args);
       await endDiscountsCancelledBy(tx, args, () => planAdjustment(tx, cfg, args, venueLocale));
-      const plan = await planAdjustment(tx, cfg, args, venueLocale);
+      const at = attendance?.clock.now().instant;
+      const plan = await planAdjustment(tx, cfg, args, venueLocale, undefined, { before, at });
       requireNoticedLineTaken(noticed, plan.writes);
       const approved = await approvedBy(tx, plan.approval, approver, plan.pastLimits ?? {});
       if (plan.held !== null) {
@@ -879,6 +899,8 @@ export async function applyAdjustment(
           approvedBy: approved,
           attendance,
           complete,
+          given: plan.dish?.given,
+          at,
         });
       }
       const activity =

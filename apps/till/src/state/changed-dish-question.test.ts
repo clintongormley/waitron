@@ -427,6 +427,36 @@ describe("the question about an amount off a dish whose price changed", () => {
   });
 
   it.each([
+    [
+      "en",
+      "That PIN was not accepted, or this person may not approve discounts. Try the PIN again or choose someone who can.",
+    ],
+    [
+      "es",
+      "No se ha aceptado ese PIN o esta persona no puede aprobar descuentos. Vuelve a escribir el PIN o elige a alguien que pueda.",
+    ],
+  ] as const)(
+    "says on the approver's step that the PIN was not accepted or the person may not approve discounts (%s)",
+    async (locale, words) => {
+      const { question, request, fire } = setUp(locale);
+      question.ask(refusal(burger), request());
+      fire("changed-dish-choose", { discountId: "d-burger", choice: "remove" });
+      question.ask(notPermitted, request());
+      fire("changed-dish-approve");
+      await vi.waitFor(() => expect(question.view!.approval).not.toBeNull());
+      fire("changed-dish-pin", { personId: "p-m", pin: "0000" });
+
+      expect(question.ask(notApproved, request())).toBe(true);
+
+      expect(question.view!.approval!.error).toEqual({
+        code: "authorization.not_permitted",
+        personId: "p-m",
+        message: words,
+      });
+    },
+  );
+
+  it.each([
     ["a late dish's wrong PIN", { code: "pin.invalid" }],
     [
       "a late dish's PIN held back after wrong tries",

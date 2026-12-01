@@ -5,7 +5,8 @@ import { withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
 import { overridePinAttempts } from "./till-request-fields.js";
 import "./errors.js";
 
-type Approver = { personId: string; pin: string };
+/** An approver a request names, with the PIN they typed. */
+export type Approver = { personId: string; pin: string };
 
 /**
  * Rethrows `error`, a `pin.invalid` or `pin.throttled` as not permitted: those name nobody, and the

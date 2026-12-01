@@ -8,6 +8,7 @@ import type { RequestReaderStop } from "@waitron/payments";
 import { AppError, compareDecimal, decimal, diskFullIn } from "@waitron/shared";
 import { readRawJsonBody, requireString, requireUuidParam } from "@waitron/server-kit";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
+import type { Approver } from "./approver-pin.js";
 import {
   checkChangedDishApprover,
   countRecordedChangedDishApprover,
@@ -442,7 +443,7 @@ export function mountBillPaymentsApi(
       let basket: CounterPaymentBasket | undefined;
       let lateSend: ReturnType<typeof parseLateSend>;
       let approval: ReturnType<typeof parseCustomItemApproval>;
-      let discountApprover: ReturnType<typeof parseDiscountApprover>;
+      let discountApprover: Approver | undefined;
       if (body.basket !== undefined) {
         assertProfileAction(device, "take-orders");
         const draft = asObject(body.basket);

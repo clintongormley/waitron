@@ -1,6 +1,11 @@
 import type { Database, Transaction } from "@waitron/db";
 import { holds, readPersonAuthority, type PinThrottle } from "@waitron/identity";
-import { checkApproverPin, countApproverPin, refusedAsNotPermitted } from "./approver-pin.js";
+import {
+  checkApproverPin,
+  countApproverPin,
+  refusedAsNotPermitted,
+  type Approver,
+} from "./approver-pin.js";
 import { invalid } from "./bill-allocation.js";
 import type { ChangedDishDiscountAnswer } from "./bill-discounts-rewrite.js";
 import { overrideToCheck } from "./pin-check-ahead.js";
@@ -11,17 +16,15 @@ const PERMISSION = "adjustment.approve";
 
 const notApproved = refusedAsNotPermitted(PERMISSION);
 
-export type DiscountApprover = { personId: string; pin: string };
-
 /** What a save asks of its discount approver: the answers to changed dishes' questions, and the
  * approver the request names. */
 interface ApproverAsk {
   answers: readonly ChangedDishDiscountAnswer[] | undefined;
-  approver: DiscountApprover | undefined;
+  approver: Approver | undefined;
 }
 
 /** `discountApprover` from a body, or undefined when it is absent; an explicit null is refused. */
-export function parseDiscountApprover(value: unknown): DiscountApprover | undefined {
+export function parseDiscountApprover(value: unknown): Approver | undefined {
   if (value === undefined) return undefined;
   if (value === null) throw invalid("discountApprover");
   try {
@@ -37,7 +40,7 @@ async function approverToCheck(
   db: Database,
   sessionId: string,
   ask: ApproverAsk,
-): Promise<DiscountApprover | undefined> {
+): Promise<Approver | undefined> {
   if (!(ask.answers ?? []).some(({ choice }) => choice !== "keep")) return undefined;
   return overrideToCheck(db, { sessionId, permission: PERMISSION }, ask.approver);
 }

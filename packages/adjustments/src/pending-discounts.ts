@@ -34,6 +34,19 @@ export async function deletePendingDiscounts(
   await tx.delete(billDiscounts).where(inArray(billDiscounts.id, [...ids]));
 }
 
+/** Records `approvedBy` as the person who approved each of the rows `ids`. */
+export async function approvePendingDiscounts(
+  tx: Transaction,
+  ids: readonly string[],
+  approvedBy: string,
+): Promise<void> {
+  if (ids.length === 0) return;
+  await tx
+    .update(billDiscounts)
+    .set({ approvedBy })
+    .where(inArray(billDiscounts.id, [...ids]));
+}
+
 /**
  * Every discount held on `billIds`: each bill's own rows and the rows on its lines, bill by bill in
  * the order each bill first appears in `billIds`, each bill's by position, rows at one position by id.

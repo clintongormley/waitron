@@ -297,6 +297,15 @@ describe("till-supervisor-override-dialog", () => {
     const alert = await shownError(el);
     expect(alert!.textContent!.trim()).toBe(codeMessage("authorization.not_permitted"));
   });
+
+  it("shows the words the parent passes in place of the code's", async () => {
+    const { el } = await mount();
+    await pick(el, "sup-1");
+    el.error = { code: "authorization.not_permitted", personId: "sup-1", message: "Try again." };
+    await el.updateComplete;
+    const alert = await shownError(el);
+    expect(alert!.textContent!.trim()).toBe("Try again.");
+  });
 });
 
 describe("till-supervisor-override-dialog: approval prompts", () => {

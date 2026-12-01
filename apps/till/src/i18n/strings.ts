@@ -1851,6 +1851,8 @@ export const en = {
     "Ask someone who can approve it, keep it to carry on, or go back.",
   "discount_check.ask_approval": "Ask for approval",
   "discount_check.approvers_failed": "Could not read who can approve this. Try again.",
+  "discount_check.approver_refused":
+    "That PIN was not accepted, or this person may not approve discounts. Try the PIN again or choose someone who can.",
   "discount_check.new_amount_too_large":
     "A new amount is more than its discount now takes: enter a smaller one.",
   "cancel_below_paid.paid": "Cancelling this leaves the bill below the {amount} already paid.",
@@ -4864,6 +4866,8 @@ export const es: Record<StringKey, string> = {
   "discount_check.ask_approval": "Pedir aprobación",
   "discount_check.approvers_failed":
     "No se pudo cargar la lista de personas que pueden aprobarlo. Inténtalo de nuevo.",
+  "discount_check.approver_refused":
+    "No se ha aceptado ese PIN o esta persona no puede aprobar descuentos. Vuelve a escribir el PIN o elige a alguien que pueda.",
   "discount_check.new_amount_too_large":
     "Un importe nuevo es mayor que lo que ahora descuenta: escribe uno menor.",
   "cancel_below_paid.paid":

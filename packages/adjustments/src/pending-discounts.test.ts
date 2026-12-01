@@ -15,6 +15,7 @@ import { seedPerson } from "@waitron/db/testing/seed.js";
 import { stringToThousandths } from "@waitron/shared";
 import { policySnapshotOf } from "./policy.js";
 import {
+  approvePendingDiscounts,
   copyPendingDiscountsToParts,
   deletePendingDiscounts,
   insertPendingDiscount,
@@ -273,6 +274,26 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
     expect((await held([order])).map(({ id }) => id)).toEqual([kept]);
     await inTx((tx) => deletePendingDiscounts(tx, []));
     expect((await held([order])).map(({ id }) => id)).toEqual([kept]);
+  });
+
+  it("records who approved the rows named and no others", async () => {
+    const order = await bill();
+    const approved = [await give({ workingOrderId: order }), await give({ workingOrderId: order })];
+    const other = await give({ workingOrderId: order, position: 2 });
+    const approvers = async () => {
+      const rows = await inTx((tx) => readPendingDiscounts(tx, [order]));
+      return new Map(rows.map(({ id, approvedBy }) => [id, approvedBy]));
+    };
+    await inTx((tx) => approvePendingDiscounts(tx, [], WAITER));
+    expect([...(await approvers()).values()]).toEqual([null, null, null]);
+    await inTx((tx) => approvePendingDiscounts(tx, approved, WAITER));
+    expect(await approvers()).toEqual(
+      new Map([
+        [approved[0], WAITER],
+        [approved[1], WAITER],
+        [other, null],
+      ]),
+    );
   });
 
   it("puts a whole-bill discount on another bill, the rest left where they were", async () => {

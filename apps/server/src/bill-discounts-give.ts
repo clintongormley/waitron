@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
+  approvePendingDiscounts,
   copyPendingDiscountsToParts,
   deletePendingDiscounts,
   insertPendingDiscount,
@@ -55,7 +56,7 @@ import type { Replaced } from "./set-menu-adjustment.js";
 import { withPlacedOrderOpenForDiscounts } from "./sent-order-open.js";
 import { refuseAdjustedTotal, releaseDishes } from "./set-menu-dish-release.js";
 import { regroupBills, takesSetMenus } from "./set-menu-regroup.js";
-import { assertTabOpen, priceStoredOrder, storedOrderTotal } from "./stored-order-lines.js";
+import { assertTabOpen, storedOrderTotal } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
@@ -253,7 +254,7 @@ function refuseCutDown(ask: AdjustmentAsk, cutDown: boolean, takes: Decimal): vo
 /** A comp or discount {@link holdDiscount} held: its row, the one it replaced, every row it holds
  * (one per portion), what they take in cents, the bill worked out with them, and each line split
  * off for it by the line it came from. */
-interface Held {
+export interface Held {
   discountId: string;
   replaced: string | null;
   ids: ReadonlySet<string>;
@@ -349,26 +350,30 @@ async function holdDiscount(
     await refuseAdjustedTotal(tx, cfg, orderId, opts.before);
   } else {
     // The total the plan worked out came before any dish rejoined a set menu.
-    await refuseBelowAdvances(tx, orderId, () => shownWith(tx, orderId, worked));
+    await refuseBelowAdvances(tx, orderId, () => storedOrderTotal(tx, orderId));
   }
   return { discountId, replaced, ids, takes, bill: bill!, worked, carvedTo };
 }
 
-/** The bill's shown total with its held discounts worked out as `worked`, read on a bill with no
- * sale. */
-async function shownWith(tx: Transaction, orderId: string, worked: WorkedBill): Promise<Decimal> {
-  const lines = (await priceStoredOrder(tx, orderId)).total;
-  return centsToDecimal(decimalToCents(lines) - worked.takes);
+/** What the save of a dish's discount holds it with: the bill's total before the save, for the
+ * simplified-invoice limit, and when it is given. */
+export interface Giving {
+  before: Decimal | null;
+  at: Date | undefined;
 }
+
+/** Holds a dish's discount for real and answers its figures, `given` what it held. */
+export type HoldingDish = () => Promise<HeldDishFigures & { given: Held }>;
 
 /**
  * What the discount on a dish that `plan` judged takes once held, for the comp window and its
  * limits: the bill's shown total now and after, what it takes off each line the window names, and
  * the rows the held discounts leave each line at with it among them (`rowsLeft`, each of the
  * plan's rows found on the line `partOf` names). Worked out without writing where the dish keeps
- * its set menu and its line whole; else given, read and undone, with the save's refusals. Null
- * where the bill holds no discount and no set menu and the dish is no till row, so its own lines
- * show what it takes; "untried" where it must be given and there is no `cfg` to write with.
+ * its set menu and its line whole; else given, read and undone, with the save's refusals, or, with
+ * `giving`, answered as a {@link HoldingDish} that gives it and keeps it. Null where the bill holds
+ * no discount and no set menu and the dish is no till row, so its own lines show what it takes;
+ * "untried" where it must be given and there is no `cfg` to write with.
  */
 export async function heldDishFigures(
   tx: Transaction,
@@ -376,7 +381,8 @@ export async function heldDishFigures(
   ask: AdjustmentAsk,
   plan: GivingPlan & Pick<Plan, "changes" | "rows">,
   target: Extract<HeldTarget, { kind: "line" }>,
-): Promise<HeldDishFigures | "untried" | null> {
+  giving?: Giving,
+): Promise<HeldDishFigures | HoldingDish | "untried" | null> {
   const rowOf = new Map(plan.rows.map((row) => [row.id, row]));
   const row = plan.portions !== null;
   if (!row && plan.carve === null && plan.released.length === 0) {
@@ -402,12 +408,12 @@ export async function heldDishFigures(
   }
   if (cfg === null) return "untried";
   const before = await storedOrderTotal(tx, ask.orderId);
-  return withWriteUndone(tx, async () => {
+  const hold: HoldingDish = async () => {
     const given = await holdDiscount(tx, cfg, ask, plan, target, {
-      before: cfg.simplifiedInvoiceLimit === null ? null : before,
+      before: giving?.before ?? (cfg.simplifiedInvoiceLimit === null ? null : before),
       approvedBy: null,
       held,
-      at: undefined,
+      at: giving?.at,
     });
     const from = new Map([...given.carvedTo].map(([was, now]) => [now, was]));
     const moved = given.worked.discounts
@@ -415,12 +421,19 @@ export async function heldDishFigures(
       .flatMap((one) => linesMovedBy(given.bill, given.worked, one));
     return {
       before,
-      after: await shownWith(tx, ask.orderId, given.worked),
+      after: await storedOrderTotal(tx, ask.orderId),
       takes: centsToDecimal(given.takes),
       lines: previewLines(plan.changes, moved, (id) => rowOf.get(from.get(id) ?? id)!),
       ...linesLeft(given.bill, given.worked),
       partOf: (id) => given.carvedTo.get(id) ?? id,
+      given,
     };
+  };
+  if (giving !== undefined) return hold;
+  return withWriteUndone(tx, async () => {
+    const figures: HeldDishFigures = await hold();
+    delete figures.given;
+    return figures;
   });
 }
 
@@ -432,6 +445,8 @@ export interface HeldDishFigures {
   lines: AdjustmentPreview["lines"];
   rowsLeft: HeldTakes["rowsLeft"];
   partOf: (rowId: string) => string;
+  /** What the save held for it, where it was held for real ({@link HoldingDish}). */
+  given?: Held;
 }
 
 /** Which of a dish's discount's lines `row` is: the dish, or one of its extras by product. */
@@ -500,7 +515,7 @@ export async function replacingDishTotal(
     });
     return {
       before,
-      after: await shownWith(tx, ask.orderId, given.worked),
+      after: await storedOrderTotal(tx, ask.orderId),
       takes: centsToDecimal(given.takes),
     };
   });
@@ -514,8 +529,9 @@ export async function replacingDishTotal(
  * the bill's total before, for the simplified-invoice limit a released dish can raise it past. The
  * plan has already refused an amount its target cannot take (`refuseExceedingAmount`, or the
  * spread over a dish); one the held discounts before it leave a dish too little of is refused
- * here, and one that takes nothing `adjustment.no_reduction`. Moves the bill's and its party's
- * revisions on and records `discount.given`.
+ * here, and one that takes nothing `adjustment.no_reduction`. With `given`, what the plan already
+ * held for it ({@link HoldingDish}), it holds nothing more and records `approvedBy` on those rows.
+ * Moves the bill's and its party's revisions on and records `discount.given`.
  */
 export async function giveHeldDiscount(
   tx: Transaction,
@@ -528,17 +544,23 @@ export async function giveHeldDiscount(
     approvedBy: string | null;
     attendance?: OrderAttendance;
     complete?: () => Promise<TillSaleResult | null>;
+    given?: Held;
+    at: Date | undefined;
   },
 ): Promise<{ adjustmentIds: string[]; revision: number; invoice?: TillSaleResult }> {
   const { orderId } = args;
-  const { attendance, approvedBy } = opts;
-  const at = attendance?.clock.now().instant;
-  const given = await holdDiscount(tx, cfg, args, plan, target, {
-    before: opts.before,
-    approvedBy,
-    held: await readPendingDiscounts(tx, [orderId]),
-    at,
-  });
+  const { attendance, approvedBy, at } = opts;
+  const given =
+    opts.given ??
+    (await holdDiscount(tx, cfg, args, plan, target, {
+      before: opts.before,
+      approvedBy,
+      held: await readPendingDiscounts(tx, [orderId]),
+      at,
+    }));
+  if (opts.given !== undefined && approvedBy !== null) {
+    await approvePendingDiscounts(tx, [...given.ids], approvedBy);
+  }
   const { action, amount, reason } = givenTerms(args, plan);
   await tx
     .update(workingOrders)

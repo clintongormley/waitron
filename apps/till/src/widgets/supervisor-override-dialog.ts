@@ -28,6 +28,8 @@ export interface ApproverRefusal {
   personId: string;
   /** Only on `pin.throttled`: how long the server makes this approver wait. */
   retryAfterSeconds?: number;
+  /** Words in place of the code's, where the caller knows the code covers more than one cause. */
+  message?: string;
 }
 
 export function approverRefusal(error: unknown, personId: string): ApproverRefusal {
@@ -381,7 +383,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
       return t("override.throttled").replace("{n}", String(this.#wait.remaining));
     const refusal = this.#refusalFor(this.selected);
     return refusal !== null && (refusal.retryAfterSeconds ?? 0) === 0 && !this.dismissed
-      ? overrideErrorText(refusal.code)
+      ? (refusal.message ?? overrideErrorText(refusal.code))
       : "";
   }
 
