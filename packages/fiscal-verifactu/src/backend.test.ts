@@ -1494,7 +1494,12 @@ describe("recordCorrection — a restatement", () => {
   });
 
   /** A full invoice (F1) of 12.10, all at 21 %, naming `customer`, issued on 1 March. */
-  async function fullInvoice() {
+  function fullInvoice() {
+    return invoiceOf(figures("12.10", at("21.00", "10.00", "2.10")), customer);
+  }
+
+  /** An invoice filing `filed`, naming `counterparty`, issued on 1 March. */
+  async function invoiceOf(filed: ReturnType<typeof figures>, counterparty: Counterparty | null) {
     const original = brandSaleId(randomUUID());
     await withTransaction(suite.db, async (tx) => {
       await tx.insert(sales).values({
@@ -1523,9 +1528,8 @@ describe("recordCorrection — a restatement", () => {
         issuedAt: new Date("2026-03-01T12:05:00.000Z"),
         offsetMinutes: 60,
         descriptionOfOperation: "Venta en establecimiento",
-        total: decimal("12.10"),
-        vatBreakdown: [at("21.00", "10.00", "2.10")],
-        counterparty: customer,
+        ...filed,
+        counterparty,
       });
     });
     return original;
@@ -1680,6 +1684,74 @@ describe("recordCorrection — a restatement", () => {
     expect(row!.importe_rectificacion).toEqual({
       BaseRectificada: "7.44",
       CuotaRectificada: "1.56",
+    });
+  });
+
+  /** The code and params `filing` refused with, compared whole. */
+  async function refusalOf(filing: Promise<unknown>) {
+    const error = await filing.then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(AppError);
+    return { code: (error as AppError).code, params: (error as AppError).params };
+  }
+
+  // The rate's last line is the filed one, so a comparison keyed by rate alone sees the newest.
+  it.each([
+    ["moving a cent from VAT to base", at("10.00", "0.01", "-0.01"), "5.46", "0.54"],
+    ["netting to zero", at("10.00", "0.10", "-0.10"), "5.55", "0.45"],
+  ])(
+    "refuses replaced figures naming the filed rate twice, a second line %s, and records nothing",
+    async (_name, extra, restatedBase, restatedTax) => {
+      const ticket = await ticketOfNine();
+      const before = await registroCount();
+
+      const refusal = await refusalOf(
+        file(
+          {
+            correctsSaleId: ticket,
+            rectifiesSaleId: ticket,
+            restatement: {
+              replaced: figures("9.00", extra, at("10.00", "8.18", "0.82")),
+              restated: figures("6.00", at("10.00", restatedBase, restatedTax)),
+            },
+          },
+          lessThree,
+        ),
+      );
+
+      expect(refusal).toEqual({
+        code: "fiscal.correction_unsupported",
+        params: { saleId: ticket, tipoFactura: "F2", reason: "replaced_figures_differ" },
+      });
+      expect(await registroCount()).toBe(before);
+    },
+  );
+
+  // Each line rounds to the filed cent, and their sums round to a cent more.
+  it("rectifies the filed figures, not the caller's copy of them at a finer scale", async () => {
+    const receipt = await invoiceOf(
+      figures("9.63", at("10.00", "5.45", "0.55"), at("21.00", "3.00", "0.63")),
+      null,
+    );
+
+    const restatement = await file(
+      {
+        correctsSaleId: receipt,
+        rectifiesSaleId: receipt,
+        restatement: {
+          replaced: figures("9.63", at("10.00", "5.454", "0.554"), at("21.00", "3.004", "0.634")),
+          restated: figures("6.00", at("10.00", "5.45", "0.55")),
+        },
+      },
+      figures("-3.63", at("21.00", "-3.00", "-0.63")),
+    );
+
+    const [row] = await stored(restatement);
+    expect(row!.importe_rectificacion).toEqual({
+      BaseRectificada: "8.45",
+      CuotaRectificada: "1.18",
     });
   });
 

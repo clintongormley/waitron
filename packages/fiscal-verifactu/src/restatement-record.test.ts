@@ -161,6 +161,15 @@ describe("restatementFields", () => {
       change: figures("-3.63", [["21", "-3.00", "-0.63"]]),
     },
     {
+      name: "a replaced split naming one rate twice",
+      replaced: figures("9.00", [
+        ["10", "0.01", "-0.01"],
+        ["10", "8.18", "0.82"],
+      ]),
+      restated: figures("6.00", [["10", "5.46", "0.54"]]),
+      change: figures("-3.00", [["10", "-2.73", "-0.27"]]),
+    },
+    {
       name: "a restated split naming one rate twice",
       replaced: figures("12.00", [["10", "10.91", "1.09"]]),
       restated: figures("12.00", [

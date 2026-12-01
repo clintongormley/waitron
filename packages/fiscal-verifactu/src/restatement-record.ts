@@ -14,10 +14,10 @@ type RestatementFields = Pick<
 >;
 
 /**
- * `restatementFields`, once `replaced` is found to be the figures of the newest version of
- * `namedSaleId` (`filedFiguresFor`), whatever AEAT has answered of it. Refuses
- * `fiscal.correction_unsupported` with `reason: "filed_figures_unreadable"` when those figures
- * cannot be read, and `"replaced_figures_differ"` when `replaced` is not them.
+ * `restatementFields` of the figures the newest version of `namedSaleId` files, whatever AEAT has
+ * answered of it, once `replaced` is found to be them. Refuses `fiscal.correction_unsupported` with
+ * `reason: "filed_figures_unreadable"` when those figures cannot be read, and
+ * `"replaced_figures_differ"` when `replaced` is not them or names a rate twice.
  */
 export async function restatementFor(
   tx: Transaction,
@@ -33,21 +33,31 @@ export async function restatementFor(
       reason: "filed_figures_unreadable",
     });
   }
-  if (!sameFigures(filed.newest, restatement.replaced)) {
+  if (!ratesOnce(restatement.replaced) || !sameFigures(filed.newest, restatement.replaced)) {
     throw new AppError("fiscal.correction_unsupported", {
       ...original,
       reason: "replaced_figures_differ",
     });
   }
-  return restatementFields(restatement, change, original);
+  return restatementFields(
+    { replaced: filed.newest, restated: restatement.restated },
+    change,
+    original,
+  );
+}
+
+/** Whether `figures` names each rate once; `sameFigures` keeps only a rate's last line. */
+function ratesOnce(figures: FiledVersionFigures): boolean {
+  const rates = figures.vatBreakdown.map((line) => decimalToBasisPoints(line.rate));
+  return new Set(rates).size === rates.length;
 }
 
 /**
  * The record fields of a restatement, a corrective by substitution (AEAT's option 1): the restated
  * figures, and in `ImporteRectificacion` the base and VAT of the version it replaces. Refuses
  * `fiscal.correction_unsupported` with `reason: "restated_figures_invalid"` unless `restated` is
- * `restate(replaced, change)`, rate by rate in whole cents and in any order, with each rate once,
- * a total above zero and no negative base or VAT.
+ * `restate(replaced, change)`, rate by rate in whole cents and in any order, with each rate once in
+ * both, a total above zero and no negative base or VAT.
  */
 export function restatementFields(
   restatement: { replaced: FiledVersionFigures; restated: FiledVersionFigures },
@@ -55,9 +65,9 @@ export function restatementFields(
   original: { saleId: string; tipoFactura: string },
 ): RestatementFields {
   const { replaced, restated } = restatement;
-  const rates = restated.vatBreakdown.map((line) => decimalToBasisPoints(line.rate));
   const valid =
-    new Set(rates).size === rates.length &&
+    ratesOnce(replaced) &&
+    ratesOnce(restated) &&
     sameFigures(restated, restate(replaced, change)) &&
     decimalToCents(restated.total) > 0 &&
     restated.vatBreakdown.every(
@@ -65,8 +75,7 @@ export function restatementFields(
     );
   if (!valid) {
     throw new AppError("fiscal.correction_unsupported", {
-      saleId: original.saleId,
-      tipoFactura: original.tipoFactura,
+      ...original,
       reason: "restated_figures_invalid",
     });
   }
