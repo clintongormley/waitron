@@ -7,7 +7,8 @@ import {
   panelBackButton,
   resetPage,
 } from "../widgets/test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { clockTime, setLocale } from "../i18n/t.js";
+import { noOrderWarning } from "../../test/table-warning.js";
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
@@ -46,6 +47,8 @@ const line: TabLine = {
 };
 
 const twoTables: TableParty = { ...switcherParty, tableIds: ["t4", "t5"] };
+const openedAt = "2026-10-10T18:24:00.000Z";
+const namedParty = { ...twoTables, name: "Ana", billCount: 2, openedAt };
 
 function table(id: string, party: TableParty | null, requested = false): TableState {
   return {
@@ -159,6 +162,52 @@ afterEach(() => {
 });
 
 describe("Table and bill actions", () => {
+  it.each([false, true])("opens one table menu from both controls (wide %s)", async (wide) => {
+    const before = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    try {
+      const el = await mountScreen({ party: namedParty, activeTableId: "t5", inShell: wide });
+      el.tables = el.tables.map((row) => ({ ...row, signals: [noOrderWarning(openedAt)] }));
+      await resized(el);
+      expect(el.wide).toBe(wide);
+
+      const sheet = partyMenu(el);
+      const name = sheet.shadowRoot!.querySelector("button")!;
+      const status = el.shadowRoot!.querySelector("till-table-status")!;
+      const pin = status.shadowRoot!.querySelector<HTMLButtonElement>("[data-status-pin]")!;
+      const popup = sheet.shadowRoot!.querySelector("[popover]")!;
+      const summary = `3 guests · €64.00 · 2 bills · seated ${clockTime(new Date(openedAt))}`;
+
+      for (const opener of [name, pin]) {
+        await userEvent.click(opener);
+        expect(popup.matches(":popover-open")).toBe(true);
+        expect(sheet.querySelector("h2")?.textContent).toBe("Table 5 · Ana");
+        expect(sheet.querySelector("[data-table-summary]")?.textContent).toBe(summary);
+        expect(sheet.querySelector('[data-chip="table-warning"]')?.textContent ?? "").toContain(
+          "Take the order",
+        );
+        expect(sheet.querySelector("[data-warning-snooze]")).toBeNull();
+        expect(
+          page.getByRole("button", { name: "Open the order", exact: true }).query(),
+        ).toBeNull();
+        expect(sheet.querySelector('[data-action="allergy"]')?.checkVisibility()).toBe(true);
+        await userEvent.keyboard("{Escape}");
+        await expect.poll(() => opener.matches(":focus")).toBe(true);
+      }
+      await userEvent.click(pin);
+      await userEvent.click(sheet.querySelector('[data-action="allergy"]')!);
+      await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
+      expect(focusOnMenu(el, sheet)).toBe(true);
+
+      el.bills = [];
+      await el.updateComplete;
+      await userEvent.click(name);
+      expect(sheet.querySelector("[data-table-summary]")?.textContent).toContain("€38.50");
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+
   it("opens table choices from the table name in a sheet at the bottom of a phone", async () => {
     await page.viewport(390, 844);
     try {
@@ -177,13 +226,13 @@ describe("Table and bill actions", () => {
       const panel = popup.querySelector('[role="dialog"]')!;
       const handle = getComputedStyle(panel, "::before");
       const firstRow = sheet!.querySelector('[data-action="allergy"]')!;
-      const handleToFirstRow = Math.round(
-        firstRow.getBoundingClientRect().bottom -
-          panel.getBoundingClientRect().top -
-          parseFloat(handle.marginTop) -
-          parseFloat(handle.height),
-      );
-      expect(Math.abs(handleToFirstRow - 84)).toBeLessThanOrEqual(1);
+      const header = sheet!.querySelector("header")!.getBoundingClientRect();
+      const handleBottom =
+        panel.getBoundingClientRect().top +
+        parseFloat(handle.marginTop) +
+        parseFloat(handle.height);
+      expect(header.top).toBeGreaterThanOrEqual(handleBottom);
+      expect(firstRow.getBoundingClientRect().top).toBeGreaterThanOrEqual(header.bottom);
       expect(el.shadowRoot!.activeElement).toBe(sheet!.querySelector('[data-action="allergy"]'));
       const finish = sheet!.querySelector<HTMLElement>("[data-finish-table]")!;
       expect(sheet!.lastElementChild).toBe(finish);
@@ -391,6 +440,7 @@ describe("Table and bill actions", () => {
     ).toBe("3 guests");
     await userEvent.click(trigger);
     await expect.element(page.getByRole("dialog", { name: "Terrace long" })).toBeVisible();
+    expect(sheet.querySelector("[data-saved-name]")?.textContent?.trim()).toBe("Saved as 4");
   });
 
   it.each([

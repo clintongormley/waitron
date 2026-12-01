@@ -1484,7 +1484,7 @@ order column, 420 px wide, or 400 px when the window is upright (`--order-column
 column starts with the 56 px order bar, flush with the top edge. Back returns to Floor or, if the
 order opened from Counter, to Counter. The table name opens its menu, with guests and party name
 on the line below. The status pin is a 44 px button at the bar’s trailing edge. It shows the status
-icon or the table’s colour and opens table details. The bill box fills its row up to ⋮.
+icon or the table’s colour and opens the same menu as the name. The bill box fills its row up to ⋮.
 A kitchen printing problem (`[data-print-problem]`) and a recorded allergy sit under the bill line,
 above a 1 px `--wt-color-border` divider. The allergy's words scroll in their own box past twice
 `--wt-tap-min`. Change stays beside them, so longer notes leave room for the rows and dock.
@@ -1732,8 +1732,9 @@ Spanish), `widgets/dish-options.a11y.test.ts` (axe, both themes, four states),
 `state/choice-rule.test.ts`, and for an opened row `widgets/basket.line-details.test.ts`,
 `widgets/modifier-picker.quantity.test.ts` and `screens/till-table-order-screen.unavailable.test.ts`.
 
-**Table screen: table actions, bill switcher and bill actions.** Tap the table name in the
-order header to open its bottom sheet at every width. The status pin opens table details.
+**Table screen: table actions, bill switcher and bill actions.** Tap the table name or the status
+pin to open the same bottom sheet at every width. A seated table uses the Floor's summary at the
+top. Warnings are read-only here, and Bill requested appears as a switch among the actions.
 The bill picker and its actions sit together before the Eat here / Take away control.
 
 - **The switcher** is a `wt-row-actions` drawn whenever the screen has a party. The outlined trigger

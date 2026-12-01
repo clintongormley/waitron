@@ -18,7 +18,11 @@ import {
 } from "../test/allergy-app-fixture.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { checkBill, tabBill } from "../test/party-app-fixture.js";
-import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
+import {
+  closePartyMenu,
+  openPartyMenu,
+  switchToBill,
+} from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 
@@ -246,6 +250,11 @@ it("keeps the box's discounted figure for the bill left while its own price is s
   await flush(el);
   await addDish(el);
   await vi.waitFor(() => expect(server.drafts.some(({ billId }) => billId === "wo-4")).toBe(true));
+  await openPartyMenu(order);
+  expect(order.shadowRoot!.querySelector("[data-table-summary]")?.textContent).toBe(
+    "2 guests · 2 bills",
+  );
+  await closePartyMenu(order);
   stream.event("change", '[{"type":"order_drafts"}]');
   await flush(el);
   await expect(read.mock.results.at(-1)!.value).resolves.toContainEqual({

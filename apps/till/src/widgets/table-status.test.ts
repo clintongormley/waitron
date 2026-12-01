@@ -4,7 +4,6 @@ import { setLocale } from "../i18n/t.js";
 import { en } from "../i18n/strings.js";
 import "./table-status.js";
 import type { TillTableStatus } from "./table-status.js";
-import type { TillTableDetailsSheet } from "./table-details-sheet.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import type { WtToast } from "@waitron/ui";
 
@@ -72,8 +71,6 @@ const pin = (el: TillTableStatus) =>
   el.shadowRoot!.querySelector<HTMLButtonElement>("[data-status-pin]");
 const toast = (el: TillTableStatus) =>
   el.shadowRoot!.querySelector<WtToast>("wt-toast[data-flash-notice]");
-const sheet = (el: TillTableStatus) =>
-  el.shadowRoot!.querySelector<TillTableDetailsSheet>("till-table-details-sheet");
 const toastMessage = (el: TillTableStatus) =>
   toast(el)!.shadowRoot!.querySelector<HTMLButtonElement>("button.message");
 
@@ -81,12 +78,6 @@ async function settled(el: TillTableStatus): Promise<void> {
   await el.updateComplete;
   const notice = toast(el);
   if (notice) await notice.updateComplete;
-}
-
-function closed(target: EventTarget): Promise<void> {
-  return new Promise((resolve) =>
-    target.addEventListener("wt-close", () => resolve(), { once: true }),
-  );
 }
 
 describe("till-table-status", () => {
@@ -122,9 +113,6 @@ describe("till-table-status", () => {
     });
     expect(pin(el)!.textContent!.trim()).toBe("Bill requested");
     expect(pin(el)!.querySelector("[data-fill]")!.getAttribute("data-fill")).toBe("bill");
-    pin(el)!.click();
-    await el.updateComplete;
-    expect(sheet(el)!.table!.id).toBe("t5");
   });
 
   it("is at least a tap tall", async () => {
@@ -147,72 +135,13 @@ describe("till-table-status", () => {
     expect(getComputedStyle(swatch).backgroundColor).toBe("rgb(1, 2, 3)");
   });
 
-  it("the pin opens the details sheet, headed with the party's name", async () => {
-    const p = party({ name: null, displayName: "Terrace 4, 5", tableIds: ["t4", "t5"] });
-    const { el } = await mount({
-      party: p,
-      tables: [row(p, { id: "t4" }), row(p, { id: "t5" })],
-    });
-    expect(sheet(el)!.table).toBeNull();
-    pin(el)!.click();
-    await el.updateComplete;
-    expect(sheet(el)!.table!.id).toBe("t4");
-    expect(sheet(el)!.heading).toBe("Terrace 4, 5");
-  });
-
-  it("Close closes the pin's sheet", async () => {
-    const p = party();
-    const { el, host } = await mount({ party: p, tables: [row(p)] });
-    const escaped: Event[] = [];
-    host.addEventListener("details-close", (event) => escaped.push(event));
-    pin(el)!.click();
-    await el.updateComplete;
-    await sheet(el)!.updateComplete;
-    const dialog = sheet(el)!.shadowRoot!.querySelector("wt-dialog")!;
-    const gone = closed(dialog);
-    sheet(el)!.shadowRoot!.querySelector<HTMLElement>("[data-details-close]")!.click();
-    await el.updateComplete;
-    await gone;
-    expect(sheet(el)!.table).toBeNull();
-    expect(escaped).toEqual([]);
-  });
-
-  it("does not reopen the sheet for the next party after its table went", async () => {
-    const p = party();
-    const { el } = await mount({ party: p, tables: [row(p)] });
-    pin(el)!.click();
-    await el.updateComplete;
-    expect(sheet(el)!.table).not.toBeNull();
-    el.tables = [];
-    await el.updateComplete;
-    const next = party({ id: "p3", tableIds: ["t-p3"] });
-    el.party = next;
-    el.tables = [row(next, { id: "t-p3" })];
-    await el.updateComplete;
-    expect(sheet(el)!.table).toBeNull();
-  });
-
-  it("does not open the sheet for another party drawn while it is open", async () => {
-    const p = party();
-    const { el } = await mount({ party: p, tables: [row(p)] });
-    pin(el)!.click();
-    await el.updateComplete;
-    const next = party({ id: "p3", tableIds: ["t-p3"] });
-    el.party = next;
-    el.tables = [row(next, { id: "t-p3" })];
-    await el.updateComplete;
-    expect(sheet(el)!.table).toBeNull();
-  });
-
-  it("a re-read updates the pin's sheet", async () => {
+  it("a re-read updates the pin's dish count", async () => {
     const p = party();
     const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 1 })] });
-    pin(el)!.click();
-    await el.updateComplete;
+    expect(pin(el)!.textContent!.trim()).toBe("1 ready");
     const reread = row(p, { readyToServe: 3 });
     el.tables = [reread];
     await el.updateComplete;
-    expect(sheet(el)!.table).toBe(reread);
     expect(pin(el)!.textContent!.trim()).toBe("3 ready");
   });
 
@@ -457,107 +386,3 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
-
-for (const [locale, heading] of [
-  ["en", "Table 4"],
-  ["es", "Mesa 4"],
-]) {
-  it(`names the pin's single-table sheet in ${locale}`, async () => {
-    setLocale(locale!);
-    try {
-      const p = party();
-      const { el } = await mount({ party: p, tables: [row(p)] });
-      pin(el)!.click();
-      await el.updateComplete;
-      expect(sheet(el)!.heading).toBe(heading);
-    } finally {
-      setLocale("en");
-    }
-  });
-}
-
-it("keeps a named single-table party's heading", async () => {
-  const p = party({ name: "Birthday", displayName: "Birthday" });
-  const { el } = await mount({ party: p, tables: [row(p)] });
-  pin(el)!.click();
-  await el.updateComplete;
-  expect(sheet(el)!.heading).toBe("Birthday");
-});
-
-const today = (over: Partial<NonNullable<TableState["today"]>> = {}): TableState["today"] => ({
-  placement: { x: 0, y: 0, width: 2, height: 2, shape: "rect", rotation: 0 },
-  seats: null,
-  fixed: false,
-  takenOff: false,
-  joinId: null,
-  joinSeats: null,
-  zoneRevision: 1,
-  ...over,
-});
-
-it("heads a renamed table's sheet with its name for today, saved as its saved name", async () => {
-  const p = party({ displayName: "Window" });
-  const { el } = await mount({
-    party: p,
-    tables: [row(p, { label: "Counter 4", today: today({ name: "Window" }) })],
-  });
-  pin(el)!.click();
-  await el.updateComplete;
-  expect(sheet(el)!.heading).toBe("Window");
-  expect(sheet(el)!.savedName).toBe("Counter 4");
-});
-
-it("heads a named group's sheet with the group's name, saved as the first table's saved name", async () => {
-  const p = party({ displayName: "García birthday", tableIds: ["t4", "t5"] });
-  const group = today({ joinId: "j1", joinName: "García birthday" });
-  const { el } = await mount({
-    party: p,
-    tables: [
-      row(p, { id: "t4", label: "Counter 4", today: group }),
-      row(p, { id: "t5", label: "Counter 5", today: group }),
-    ],
-  });
-  pin(el)!.click();
-  await el.updateComplete;
-  expect(sheet(el)!.heading).toBe("García birthday");
-  expect(sheet(el)!.savedName).toBe("Counter 4");
-});
-
-it("says no saved name for a table with no name for today", async () => {
-  const p = party();
-  const { el } = await mount({ party: p, tables: [row(p, { today: today() })] });
-  pin(el)!.click();
-  await el.updateComplete;
-  expect(sheet(el)!.heading).toBe("Table 4");
-  expect(sheet(el)!.savedName).toBeNull();
-});
-
-it("heads a lone seated table in a named group with the group's name", async () => {
-  const p = party({ displayName: "García birthday" });
-  const { el } = await mount({
-    party: p,
-    tables: [
-      row(p, { label: "Counter 4", today: today({ joinId: "j1", joinName: "García birthday" }) }),
-    ],
-  });
-  pin(el)!.click();
-  await el.updateComplete;
-  expect(sheet(el)!.heading).toBe("García birthday");
-  expect(sheet(el)!.savedName).toBe("Counter 4");
-});
-
-it("heads a lone seated table in an unnamed group with the group's name as the floor gives it", async () => {
-  const p = party();
-  const group = { joinId: "j1" };
-  const { el } = await mount({
-    party: p,
-    tables: [
-      row(p, { label: "Counter 4", today: today({ ...group, name: "Window" }) }),
-      table({ id: "bar", label: "Bar", today: today(group) }),
-    ],
-  });
-  pin(el)!.click();
-  await el.updateComplete;
-  expect(sheet(el)!.heading).toBe("Bar+Window");
-  expect(sheet(el)!.savedName).toBeNull();
-});

@@ -6118,6 +6118,8 @@ describe("eaten here or taken away", () => {
     });
     expect(segmented(el)).toBeNull();
     expect(label(el)).toBe("Take away");
+    const diningLabel = el.shadowRoot!.querySelector("[data-dining-label]")!;
+    expect(getComputedStyle(diningLabel).overflowWrap).toBe("normal");
     expect(
       el.shadowRoot!.querySelector("[data-dining-label]")!.classList.contains("tone-primary"),
     ).toBe(true);

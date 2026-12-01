@@ -1,9 +1,18 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { PartyAllergyRead } from "@waitron/module";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import type { TableParty } from "../api/floor-api.js";
+import type { TableParty, TableState } from "../api/floor-api.js";
 import { countText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { detailsHeading, groupName, mergeMembersOf, savedNameUnder } from "../state/floor-today.js";
+import "../widgets/table-status.js";
+import type { TillTableStatus } from "../widgets/table-status.js";
+import {
+  floorMenuHeading,
+  floorTableHeader,
+  floorTableMenuStyles,
+} from "../widgets/floor-table-menu.js";
+import { tableMenuDetails, tableMenuDetailsStyles } from "../widgets/table-details-sheet.js";
 
 import {
   allergySummary,
@@ -16,6 +25,64 @@ import {
 export type TablePartyAction =
   "allergy" | "kitchen-note" | "guests" | "name" | "move" | "join" | "split-table";
 
+export function orderMenuTable(
+  tables: readonly TableState[],
+  activeTableId: string | undefined,
+  party: TableParty | null,
+): TableState | undefined {
+  return (
+    tables.find((row) => row.id === activeTableId) ??
+    tables.find((row) => row.id === party?.tableIds[0])
+  );
+}
+
+export function orderTableHeading(
+  tables: readonly TableState[],
+  activeTableId: string | undefined,
+  party: TableParty | null,
+): string {
+  const table = orderMenuTable(tables, activeTableId, party);
+  const joinedName = table?.today?.joinId == null ? null : groupName(mergeMembersOf(tables, table));
+  return table
+    ? detailsHeading(table, joinedName)
+    : (party?.displayName ?? t("table.actions_title"));
+}
+
+export class TableMenuPin {
+  #opener: TillTableStatus | null = null;
+
+  constructor(private readonly root: () => ShadowRoot) {}
+
+  readonly #open = (event: Event): void => {
+    event.stopPropagation();
+    const menu =
+      this.root().querySelector<HTMLElementTagNameMap["wt-row-actions"]>("[data-party-menu]");
+    if (menu === null || menu.hasAttribute("data-open")) return;
+    this.#opener = event.currentTarget as TillTableStatus;
+    menu.show();
+  };
+
+  clear(): void {
+    this.#opener = null;
+  }
+
+  closed(menu: HTMLElement): void {
+    const opener = this.#opener;
+    this.clear();
+    if (this.root().activeElement === menu) opener?.focus();
+  }
+
+  render(tables: TableState[], party: TableParty | null, compact = false): TemplateResult {
+    return html`<till-table-status
+      slot=${compact ? "action" : nothing}
+      ?compact=${compact}
+      .tables=${tables}
+      .party=${party}
+      @table-menu-open=${this.#open}
+    ></till-table-status>`;
+  }
+}
+
 interface TablePartyMenuOptions {
   heading: string;
   inert: boolean;
@@ -23,6 +90,8 @@ interface TablePartyMenuOptions {
   backLabel: string;
   back(): void;
   party: TableParty | null;
+  table?: TableState | undefined;
+  outstanding?: string | null | undefined;
   allergy: PartyAllergyRead | null;
   kitchenNote: string | null | undefined;
   kitchenNoteBusy: boolean;
@@ -30,12 +99,29 @@ interface TablePartyMenuOptions {
   commandBusy: boolean;
   choose(event: Event, action: TablePartyAction): void;
   place(): void;
+  pin: TableMenuPin;
   requestBill(requested: boolean): void;
   finish(): void;
 }
 
 export function tablePartyMenu(options: TablePartyMenuOptions) {
-  const { heading, party, allergy, requested, commandBusy } = options;
+  const { heading, table, party, allergy, requested, commandBusy } = options;
+  const menuHeading = table === undefined ? heading : floorMenuHeading(table, heading);
+  const now = Date.now();
+  const header =
+    table === undefined
+      ? nothing
+      : floorTableHeader(
+          table,
+          menuHeading,
+          now,
+          tableMenuDetails(table, {
+            now,
+            savedName: savedNameUnder(table, heading),
+            showBillRequestChip: false,
+          }),
+          options.outstanding,
+        );
   const subtitle = [
     party?.guestCount == null
       ? null
@@ -48,7 +134,12 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
   const requestBill = (element: HTMLElement, checked: boolean) => {
     if (commandBusy) return;
     element.closest("wt-row-actions")?.hide({ restoreFocus: true });
+    options.pin.clear();
     options.requestBill(checked);
+  };
+  const finish = () => {
+    options.pin.clear();
+    options.finish();
   };
   const row = (action: TablePartyAction, key: StringKey, value: string | number | null = null) =>
     partyActionRow(action, key, value, options.choose, party !== null || action !== "join");
@@ -85,11 +176,15 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
       sheet-variant="menu"
       panel
       label=${heading}
-      sheet-heading=${heading}
+      sheet-heading=${header === nothing ? heading : nothing}
+      sheet-label=${menuHeading}
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
         const menu = event.currentTarget as HTMLElement;
         menu.toggleAttribute("data-open", event.detail.open);
-        if (!event.detail.open) return;
+        if (!event.detail.open) {
+          options.pin.closed(menu);
+          return;
+        }
         options.place();
         const control = menu.querySelector("wt-switch");
         if (control !== null) control.checked = requested;
@@ -99,6 +194,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
         <span class="party-menu-name">${heading}</span>
         <wt-icon name="chevron-down"></wt-icon>
       </span>
+      ${header}
       <div data-table-menu-table>
         ${
           party === null
@@ -111,13 +207,13 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
         ${row("move", "table.action_move_to_table")} ${row("join", "table.action_join")}
         ${hasSplit ? row("split-table", "table.action_split_table") : nothing}
       </div>
-      ${party === null ? nothing : finishTableButton(options.finish)}
+      ${party === null ? nothing : finishTableButton(finish)}
     </wt-row-actions>
     ${options.status}
   </wt-top-bar>`;
 }
 
-export const tablePartyMenuStyles = css`
+const partyMenuStyles = css`
   .party-menu {
     --wt-menu-sheet-heading-padding-top: calc(var(--wt-space-1) - var(--wt-field-line-width));
     display: block;
@@ -125,6 +221,7 @@ export const tablePartyMenuStyles = css`
   }
   .party-menu::part(trigger) {
     display: flex;
+    align-items: center;
     max-inline-size: 100%;
     min-inline-size: 0;
     min-block-size: var(--wt-tap-min);
@@ -184,3 +281,9 @@ export const tablePartyMenuStyles = css`
     font-size: var(--wt-menu-row-label-size);
   }
 `;
+
+export const tablePartyMenuStyles = [
+  floorTableMenuStyles,
+  ...tableMenuDetailsStyles,
+  partyMenuStyles,
+];

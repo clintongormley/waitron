@@ -38,7 +38,6 @@ export function floorDetailsSheet(options: FloorDetailsOptions): TemplateResult 
   return html`<till-table-details-sheet
     ${trackDialog()}
     .table=${options.table}
-    floorMenu
     .primary=${options.primary}
     .heading=${options.heading}
     .savedName=${options.savedName}
@@ -64,14 +63,14 @@ export function floorMenuHeading(table: TableState, heading: string): string {
   return name && name !== heading ? `${heading} · ${name}` : heading;
 }
 
-function summary(table: TableState): string {
+function summary(table: TableState, outstanding: string | null | undefined): string {
   const { party, today } = table;
   if (party !== null) {
     return [
       party.guestCount === null
         ? null
         : countText(party.guestCount, "table.menu_guests", "table.menu_guest"),
-      formatMoney(party.outstanding, currentLocale()),
+      outstanding === null ? null : formatMoney(outstanding ?? party.outstanding, currentLocale()),
       countText(party.billCount, "floor.menu_bills", "floor.menu_bill"),
       party.openedAt === undefined
         ? null
@@ -102,6 +101,7 @@ export function floorTableHeader(
   heading: string,
   now: number,
   jobs: TemplateResult | typeof nothing,
+  outstanding?: string | null,
 ): TemplateResult {
   return html`<header class="table-menu-header">
     <span class="table-menu-swatch" data-fill=${mapLook([table], now).fill} aria-hidden="true"
@@ -109,7 +109,7 @@ export function floorTableHeader(
     >
     <div>
       <h2>${heading}</h2>
-      <p data-table-summary>${summary(table)}</p>
+      <p data-table-summary>${summary(table, outstanding)}</p>
       ${jobs === nothing ? nothing : html`<div class="table-menu-jobs">${jobs}</div>`}
     </div>
   </header>`;
@@ -152,6 +152,7 @@ export const floorTableMenuStyles = css`
   .table-menu-header p {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-normal);
   }
   .table-menu-swatch {
     display: grid;
@@ -186,7 +187,7 @@ export const floorTableMenuStyles = css`
     min-block-size: var(--wt-menu-row-height);
     font-size: var(--wt-menu-row-label-size);
   }
-  .floor-table-menu .table-menu-jobs {
+  .table-menu-jobs {
     margin-block-start: var(--wt-space-1);
   }
   .floor-table-menu [data-today-action] {

@@ -126,19 +126,6 @@ const row = (el: TillTableOrderScreen, id: string) =>
 const rowText = (el: TillTableOrderScreen, id: string, part: "label" | "owes") =>
   billChoiceText(row(el, id)!, part === "owes" ? "value" : "label");
 
-/** The bill-requested chip, read where the table screen draws it: the status pin's details. */
-async function requestedChip(el: TillTableOrderScreen): Promise<HTMLElement | null> {
-  const status = shadow(el).querySelector<HTMLElement & { updateComplete: Promise<boolean> }>(
-    "till-table-status",
-  )!;
-  status.shadowRoot!.querySelector<HTMLElement>("[data-status-pin]")!.click();
-  await status.updateComplete;
-  const sheet = status.shadowRoot!.querySelector<
-    HTMLElement & { updateComplete: Promise<boolean> }
-  >("till-table-details-sheet")!;
-  await sheet.updateComplete;
-  return sheet.shadowRoot!.querySelector<HTMLElement>("[data-chip='bill-requested']");
-}
 const menu = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-table-menu]")!;
 
@@ -398,9 +385,7 @@ describe("till-table-order-screen: the bill request", () => {
       expect(input(el).checked).toBe(requested);
       input(el).click();
       expect(asked).toEqual([{ requested: !requested }]);
-      expect((await requestedChip(el))?.textContent?.trim()).toBe(
-        requested ? "Bill requested" : undefined,
-      );
+      expect(shadow(el).querySelector("[data-party-menu] [data-chip='bill-requested']")).toBeNull();
     },
   );
 
@@ -416,11 +401,12 @@ describe("till-table-order-screen: the bill request", () => {
     },
   );
 
-  it("names the switch and requested status in Spanish", async () => {
+  it("names the switch and shows the saved request in Spanish", async () => {
     setLocale("es");
     const el = await mountScreen({ tables: [floorRow(true)] });
+    await openPartyMenu(el);
     expect(input(el).getAttribute("aria-label")).toBe("Cuenta pedida");
-    expect((await requestedChip(el))!.textContent!.trim()).toBe("Cuenta pedida");
+    expect(input(el).checked).toBe(true);
   });
 });
 

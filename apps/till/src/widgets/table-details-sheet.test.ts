@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
-import "./table-details-sheet.js";
-import type { TillTableDetailsSheet } from "./table-details-sheet.js";
+import { paidWords, partyPaid, type TillTableDetailsSheet } from "./table-details-sheet.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 
@@ -69,7 +68,6 @@ async function mount(over: Partial<TillTableDetailsSheet> = {}): Promise<TillTab
   return el;
 }
 
-const dialogOf = (el: TillTableDetailsSheet) => el.shadowRoot!.querySelector("wt-dialog")!;
 const find = (el: TillTableDetailsSheet, selector: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(selector);
 const text = (el: TillTableDetailsSheet, selector: string) =>
@@ -78,19 +76,6 @@ const lines = (el: TillTableDetailsSheet) =>
   [...el.shadowRoot!.querySelectorAll(".lines > li")].map((li) =>
     li.textContent!.replace(/\s+/g, " ").trim(),
   );
-
-function captureEvents(el: TillTableDetailsSheet): string[] {
-  const seen: string[] = [];
-  el.addEventListener("details-close", (event) => {
-    expect(event.bubbles && event.composed).toBe(true);
-    seen.push("details-close");
-  });
-  el.addEventListener("mark-cleared", (event) => {
-    expect(event.bubbles && event.composed).toBe(true);
-    seen.push(`mark-cleared ${JSON.stringify((event as CustomEvent).detail)}`);
-  });
-  return seen;
-}
 
 describe("till-table-details-sheet", () => {
   it("labels Split tables… in English and Spanish", async () => {
@@ -107,16 +92,22 @@ describe("till-table-details-sheet", () => {
         zoneRevision: 0,
       },
     });
-    const el = await mount({ table: long, heading: "Long table", actions: true });
-    expect(text(el, '[data-today-action="split-off"]')).toBe("Split tables…");
-    setLocale("es-ES");
-    const es = await mount({ table: long, heading: "Long table", actions: true });
-    expect(text(es, '[data-today-action="split-off"]')).toBe("Separar mesas…");
+    for (const [locale, label] of [
+      ["en", "Split tables…"],
+      ["es-ES", "Separar mesas…"],
+    ]) {
+      setLocale(locale!);
+      const el = await mount({ table: long, heading: "Long table", actions: true });
+      expect(find(el, '[data-today-action="split-off"]')!.querySelector("wt-menu-row")!.label).toBe(
+        label,
+      );
+    }
   });
 
   it("is closed with no table", async () => {
     const el = await mount({ table: null });
-    expect(dialogOf(el).open).toBe(false);
+    expect(el.open).toBe(false);
+    expect(find(el, "wt-row-actions")).toBeNull();
   });
 
   it("heads itself with the name it is given and shows today's seats", async () => {
@@ -135,9 +126,8 @@ describe("till-table-details-sheet", () => {
         },
       }),
     });
-    expect(dialogOf(el).open).toBe(true);
-    expect(dialogOf(el).heading).toBe("Terrace 4+5");
-    expect(text(el, "[data-seats]")).toBe("6 seats");
+    expect(text(el, "h2")).toBe("Terrace 4+5");
+    expect(text(el, "[data-table-summary]")).toContain("6 seats");
   });
 
   it("says the saved name under a heading that is today's name, in English and Spanish", async () => {
@@ -156,7 +146,7 @@ describe("till-table-details-sheet", () => {
     expect(find(el, "[data-saved-name]")).toBeNull();
   });
 
-  it("shows a seated party: its name, guests, what it owes, its bills and its kitchen progress", async () => {
+  it("shows the party summary and its kitchen progress", async () => {
     const el = await mount({
       heading: "4",
       table: table({
@@ -174,15 +164,9 @@ describe("till-table-details-sheet", () => {
         }),
       }),
     });
-    expect(text(el, "[data-party-name]")).toBe("Ana");
-    expect(text(el, "[data-guests]")).toBe("Guests: 4");
-    expect(text(el, "[data-owed]")).toBe(
-      `Owes ${formatMoney("47.50", currentLocale())}`.replace(/\s+/g, " "),
-    );
-    expect(find(el, "[data-paid]")).toBeNull();
-    expect(text(el, "[data-bills]")).toBe("Bills: 2");
+    expect(text(el, "h2")).toBe("4 · Ana");
+    expect(text(el, "[data-table-summary]")).toBe("4 guests · €47.50 · 2 bills");
     expect(text(el, "[data-kitchen]")).toBe("3 to serve · 3 ready");
-    expect(find(el, "[data-free]")).toBeNull();
   });
 
   it("leaves out the party's name when it is the heading or staff gave none", async () => {
@@ -190,16 +174,16 @@ describe("till-table-details-sheet", () => {
       heading: "Ana",
       table: table({ ...seated, label: "4", party: party({ name: "Ana", displayName: "Ana" }) }),
     });
-    expect(find(named, "[data-party-name]")).toBeNull();
+    expect(text(named, "h2")).toBe("Ana");
 
     const unnamed = await mount({
       heading: "4+5",
       table: table({ ...seated, label: "4", party: party({ name: null, displayName: "4, 5" }) }),
     });
-    expect(find(unnamed, "[data-party-name]")).toBeNull();
+    expect(text(unnamed, "h2")).toBe("4+5");
   });
 
-  it("leaves out the ready count while a station's ready chip shows, and a single bill", async () => {
+  it("leaves out the ready count while a station's ready chip shows", async () => {
     const el = await mount({
       table: table({
         ...seated,
@@ -224,8 +208,7 @@ describe("till-table-details-sheet", () => {
     });
     expect(text(el, "[data-kitchen]")).toBe("1 to serve");
     expect(find(el, "[data-chip='ready']")).not.toBeNull();
-    expect(find(el, "[data-bills]")).toBeNull();
-    expect(find(el, "[data-guests]")).toBeNull();
+    expect(text(el, "[data-table-summary]")).toBe("€5.00 · 1 bill");
   });
 
   it("says one ready dish in the singular, as the pin does", async () => {
@@ -313,19 +296,17 @@ describe("till-table-details-sheet", () => {
     });
   });
 
-  it("says Nothing owed while a zero-balance bill is still open", async () => {
+  it("keeps a zero-balance party with an open tab off the paid list", async () => {
     const el = await mount({ table: table({ ...seated, hasOpenTab: true, party: party() }) });
-    expect(text(el, "[data-owed]")).toBe("Nothing owed");
-    expect(find(el, "[data-paid]")).toBeNull();
+    expect(partyPaid(el.table!)).toBe(false);
   });
 
   it("says Paid when the party owes nothing", async () => {
     const el = await mount({
       table: table({ ...seated, hasOpenTab: false, party: party({ outstanding: "0.00" }) }),
     });
-    expect(text(el, "[data-paid]")).toBe("Paid");
-    expect(find(el, "[data-owed]")).toBeNull();
-    expect(find(el, "[data-kitchen]")).toBeNull();
+    expect(partyPaid(el.table!)).toBe(true);
+    expect(paidWords(el.table!)).toBe("Paid");
   });
 
   it("says Deferred payment when the party owes nothing and a bill was closed that way", async () => {
@@ -337,7 +318,7 @@ describe("till-table-details-sheet", () => {
         party: party({ outstanding: "0.00" }),
       }),
     });
-    expect(text(el, "[data-paid]")).toBe("Deferred payment");
+    expect(paidWords(el.table!)).toBe("Deferred payment");
   });
 
   it("says Time to fire when the held group is due, and not before", async () => {
@@ -474,9 +455,8 @@ describe("till-table-details-sheet", () => {
             }),
           }),
         });
-        const dialog = dialogOf(el);
-        await dialog.updateComplete;
-        const box = dialog.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+        await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
+        const box = page.getByRole("dialog").element().getBoundingClientRect();
         for (const mark of el.shadowRoot!.querySelectorAll<HTMLElement>("[data-unsent]")) {
           const range = document.createRange();
           range.selectNodeContents(mark);
@@ -503,7 +483,6 @@ describe("till-table-details-sheet", () => {
     expect(find(el, "[data-chip='bill-requested']")).not.toBeNull();
     expect(text(el, "[data-reserved]")).toBe("Reserved 20:30");
     expect(text(el, "[data-delivery]")).toBe("2 to deliver");
-    expect(find(el, "[data-free]")).toBeNull();
   });
 
   it("lists the chips in the card's order", async () => {
@@ -542,6 +521,7 @@ describe("till-table-details-sheet", () => {
         signals: [{ kind: "bill_requested", requestedAt: "2026-10-10T12:00:00Z" }],
       }),
     });
+    await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
     const list = find(el, ".lines")!;
     const last = list.lastElementChild!.getBoundingClientRect();
     const chips = find(el, ".chips")!.getBoundingClientRect();
@@ -600,11 +580,11 @@ describe("till-table-details-sheet", () => {
 
   it("says Free for a free table with nothing on it", async () => {
     const el = await mount({ table: table() });
-    expect(lines(el)).toEqual(["Free"]);
+    expect(text(el, "[data-table-summary]")).toBe("Free");
     expect(find(el, "[data-mark-cleared]")).toBeNull();
   });
 
-  it("does not say Free beside a chip", async () => {
+  it("keeps chips outside the list of jobs", async () => {
     const el = await mount({ table: table({ signals: [{ kind: "long_wait", band: "warm" }] }) });
     expect(lines(el)).toEqual([]);
     expect(find(el, "[data-chip='long-wait']")).not.toBeNull();
@@ -612,48 +592,7 @@ describe("till-table-details-sheet", () => {
 
   it("says a table needs clearing, not that it is free", async () => {
     const el = await mount({ table: table({ condition: "needs_clearing" }) });
-    expect(lines(el)).toEqual(["Needs clearing"]);
-  });
-
-  it("offers Mark cleared only for a table needing clearing, and closes after it", async () => {
-    const el = await mount({ table: table({ condition: "needs_clearing" }) });
-    const seen = captureEvents(el);
-    find(el, "[data-mark-cleared]")!.click();
-    expect(seen).toEqual(['mark-cleared {"tableId":"t1"}', "details-close"]);
-
-    const free = await mount({ table: table() });
-    expect(find(free, "[data-mark-cleared]")).toBeNull();
-  });
-
-  it("Close asks to close", async () => {
-    const el = await mount();
-    const seen = captureEvents(el);
-    find(el, "[data-details-close]")!.click();
-    await el.updateComplete;
-    expect(seen).toEqual(["details-close"]);
-  });
-
-  it("Escape asks to close", async () => {
-    const el = await mount();
-    const seen = captureEvents(el);
-    const closed = new Promise((resolve) =>
-      dialogOf(el).addEventListener("wt-close", resolve, { once: true }),
-    );
-    await userEvent.keyboard("{Escape}");
-    await closed;
-    expect(seen).toEqual(["details-close"]);
-  });
-
-  it("asks nothing when its table is taken away", async () => {
-    const el = await mount();
-    const seen = captureEvents(el);
-    const closed = new Promise((resolve) =>
-      dialogOf(el).addEventListener("wt-close", resolve, { once: true }),
-    );
-    el.table = null;
-    await closed;
-    expect(dialogOf(el).open).toBe(false);
-    expect(seen).toEqual([]);
+    expect(text(el, "[data-table-summary]")).toBe("Needs clearing");
   });
 
   it("reads Spanish", async () => {
@@ -661,10 +600,9 @@ describe("till-table-details-sheet", () => {
     const el = await mount({
       table: table({ ...seated, party: party({ outstanding: "47.50" }) }),
     });
-    expect(text(el, "[data-owed]")).toBe(
-      `Debe ${formatMoney("47.50", "es-ES")}`.replace(/\s+/g, " "),
+    expect(text(el, "[data-table-summary]")).toBe(
+      `${formatMoney("47.50", "es-ES")} · 1 cuenta`.replace(/\s+/g, " "),
     );
-    expect(text(el, "[data-details-close]")).toBe("Cerrar");
   });
 });
 

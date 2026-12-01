@@ -7,7 +7,10 @@ import type { TillTableStatus } from "./table-status.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 
-afterEach(cleanupWidgets);
+afterEach(() => {
+  cleanupWidgets();
+  setLocale("en");
+});
 beforeEach(() => setLocale("es-ES"));
 
 const party: TableParty = {
@@ -118,22 +121,6 @@ describe.each(["light", "dark"] as const)("till-table-status a11y (%s theme)", (
     )!;
     await (notice as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     expect(notice.open).toBe(true);
-    await expectNoA11yViolations(host);
-  });
-
-  it("has no violations with the sheet open from the pin", async () => {
-    const { el, host } = await mountWidget<TillTableStatus>(
-      "till-table-status",
-      { party, tables: [table({ ...seated, pendingToServe: 2 })] },
-      theme,
-    );
-    el.shadowRoot!.querySelector<HTMLButtonElement>("[data-status-pin]")!.click();
-    await el.updateComplete;
-    const sheet = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-      "till-table-details-sheet",
-    )!;
-    await sheet.updateComplete;
-    expect(sheet.shadowRoot!.querySelector("wt-dialog")!.hasAttribute("open")).toBe(true);
     await expectNoA11yViolations(host);
   });
 });
